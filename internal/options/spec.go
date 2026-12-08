@@ -107,6 +107,15 @@ var specs = []Spec{
 		},
 	},
 	{
+		Kind: Transcript, Name: "transcript",
+		Summary: words.Label("transcript.summary"),
+		Args:    []Arg{{Name: words.Label("argument.team"), Desc: words.Label("argument.team-name")}},
+		Flags: []Use{
+			use(flagRun, words.Sentences("flag.run.transcript")),
+			use(flagJSON, words.Sentences("flag.json.transcript")),
+		},
+	},
+	{
 		Kind: Refresh, Name: "refresh",
 		Summary: words.Label("refresh.summary"),
 		Args: []Arg{{

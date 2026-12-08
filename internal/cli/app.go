@@ -188,6 +188,8 @@ func dispatch(ctx context.Context, env ops.Environment, opts *options.Options, s
 		return runDown(ctx, env, opts, stdout, stderr)
 	case options.Status:
 		return runStatus(env, opts, stdout)
+	case options.Transcript:
+		return runTranscript(ctx, opts, stdout)
 	case options.Refresh:
 		return runRefresh(ctx, env, opts, stdout, stderr)
 	case options.Reprompt:

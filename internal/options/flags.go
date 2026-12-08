@@ -92,6 +92,15 @@ var (
 			o.Timeout = ms
 			return nil
 		}}
+	flagRun = &Flag{Name: "run", Value: words.Label("value.run"),
+		Set: func(o *Options, v string) error {
+			run, err := strconv.Atoi(v)
+			if err != nil || run < 1 {
+				return i18n.Errorf("transcript.run_positive")
+			}
+			o.Run = run
+			return nil
+		}}
 	flagPort = &Flag{Name: "port", Value: words.Label("value.port"),
 		Set: func(o *Options, v string) error {
 			port, err := strconv.Atoi(v)
@@ -108,7 +117,7 @@ var (
 
 // allFlags is every flag hergy reads, in the order the cheatsheet lists them.
 var allFlags = []*Flag{
-	flagAI, flagAs, flagDry, flagJSON, flagAll, flagLog, flagGlobal, flagLocal, flagTimeout, flagPort, flagNoOpen,
+	flagAI, flagAs, flagDry, flagJSON, flagAll, flagLog, flagGlobal, flagLocal, flagTimeout, flagPort, flagRun, flagNoOpen,
 	flagTeam, flagProfile, flagPurpose, flagTask, flagFrom, flagLang, flagDir, flagHelp,
 }
 

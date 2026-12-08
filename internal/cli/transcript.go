@@ -1,0 +1,78 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"time"
+
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/options"
+)
+
+func runTranscript(ctx context.Context, opts *options.Options, out io.Writer) error {
+	name, err := domainname.ParseTeamName(opts.Team.String())
+	if err != nil {
+		return err
+	}
+	result, err := ops.ReadTranscript(ctx, ops.TranscriptInput{Team: name, Run: opts.Run})
+	if err != nil {
+		return err
+	}
+	if opts.JSON {
+		if err := json.NewEncoder(out).Encode(result); err != nil {
+			return err
+		}
+	} else if err := writeTranscript(out, result); err != nil {
+		return err
+	}
+	if result.Incomplete() {
+		return reportedError{err: i18n.Errorf("transcript.reason.read_error"), code: 2}
+	}
+	return nil
+}
+
+func writeTranscript(out io.Writer, result ops.TranscriptResult) error {
+	if _, err := fmt.Fprintln(out, i18n.Tf("transcript.header", result.Team, result.Run)); err != nil {
+		return err
+	}
+	for _, row := range result.Rows {
+		kind := i18n.T("transcript.kind." + string(row.Kind))
+		if _, err := fmt.Fprintf(out, "%s\t%s\t%s\t%q\n", row.Time.Format(time.RFC3339Nano), row.Name, kind, row.Body); err != nil {
+			return err
+		}
+	}
+	for _, session := range result.Sessions {
+		if err := writeTranscriptNote(out, session); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeTranscriptNote(out io.Writer, session ops.TranscriptSession) error {
+	if session.Reason != "" {
+		if _, err := fmt.Fprintln(out, i18n.Tf("transcript.unreadable", session.Name, i18n.T("transcript.reason."+session.Reason))); err != nil {
+			return err
+		}
+	}
+	var notes []string
+	if session.Before != 0 || session.After != 0 {
+		notes = append(notes, i18n.Tf("transcript.outside", session.Before, session.After))
+	}
+	if session.NoTimestamp != 0 {
+		notes = append(notes, i18n.Tf("transcript.no_timestamp", session.NoTimestamp))
+	}
+	if session.Malformed != 0 {
+		notes = append(notes, i18n.Tf("transcript.malformed", session.Malformed))
+	}
+	for _, note := range notes {
+		if _, err := fmt.Fprintf(out, "%s\t%s\n", session.Name, note); err != nil {
+			return err
+		}
+	}
+	return nil
+}

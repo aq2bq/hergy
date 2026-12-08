@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Read member and worker session records for running and closed teams with hergy transcript.
+
 ### Changed
 
 - The CLI and API show messages in English. The language setting still selects the text sent to agents and the starter files.
