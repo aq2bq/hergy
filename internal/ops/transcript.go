@@ -217,22 +217,23 @@ func transcriptCompetitors(log sessionlog.Log, selectedHistory sessionlog.Histor
 	return out, nil
 }
 
-func (c transcriptCandidate) conflicts(others []transcriptCandidate) bool {
+func (c transcriptCandidate) conflictReason(others []transcriptCandidate) string {
+	var uncertain string
 	for _, other := range others {
 		if c.ref != other.ref || c.sameOwner(other) {
 			continue
 		}
 		if other.reason == "" && c.window.Overlaps(other.window) {
-			return true
+			return "overlap"
 		}
 		// An incomplete range is harmless only where its recorded endpoint
 		// already rules out concurrent use.
 		if other.reason != "" && (other.start.IsZero() || !other.start.After(c.end)) &&
 			(other.end.IsZero() || other.end.Before(other.start) || !other.end.Before(c.start)) {
-			return true
+			uncertain = other.reason
 		}
 	}
-	return false
+	return uncertain
 }
 
 func (c transcriptCandidate) sameOwner(other transcriptCandidate) bool {
@@ -244,8 +245,8 @@ func (r *TranscriptResult) read(ctx context.Context, locations transcript.Locati
 	for _, candidate := range selected {
 		note := TranscriptSession{Session: len(r.Sessions) + 1, Name: candidate.name, Worker: candidate.worker,
 			Agent: candidate.ref.Agent, ID: candidate.ref.Value, Reason: candidate.reason}
-		if note.Reason == "" && candidate.conflicts(competitors) {
-			note.Reason = "overlap"
+		if note.Reason == "" {
+			note.Reason = candidate.conflictReason(competitors)
 		}
 		if note.Reason == "" {
 			note = r.readCandidate(ctx, locations, read, candidate, note)

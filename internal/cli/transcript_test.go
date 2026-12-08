@@ -95,6 +95,13 @@ func TestTranscriptReportsOverlapAndUnreadableRowsWithoutLosingOtherSessions(t *
 	if got := result.Sessions; got[0].NoTimestamp != 1 || got[0].Malformed != 1 || got[1].Reason != "overlap" || got[2].Reason != "not_found" {
 		t.Fatalf("wrong diagnostics: %+v", got)
 	}
+
+	writeTranscriptLog(t, f, "other", transcriptRecord(t, "other", "theirs", "another", "codex", codexFixtureID, "%4", "started", false))
+	out, _, code = run("transcript", "demo", "--json")
+	result = parseTranscriptResult(t, out)
+	if code != 2 || len(result.Rows) != 2 || len(result.Sessions) != 3 || result.Sessions[1].Reason != "unknown_end" {
+		t.Fatalf("unknown competing end was treated as a known overlap: exit=%d, result=%+v", code, result)
+	}
 }
 
 func TestTranscriptContinuesPastDamageInAnotherRecordedRun(t *testing.T) {
