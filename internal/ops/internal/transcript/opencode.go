@@ -28,7 +28,24 @@ func readOpenCode(ctx context.Context, path, id string) (Records, error) {
 		return Records{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	var v2, legacy bool
+	if err := tx.QueryRowContext(ctx, `SELECT
+		EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'session_v2'),
+		EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'session')`).Scan(&v2, &legacy); err != nil {
+		return Records{}, errors.Join(ErrFormat, err)
+	}
 	var exists bool
+	if v2 {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_v2 WHERE id = ?)`, id).Scan(&exists); err != nil {
+			return Records{}, errors.Join(ErrFormat, err)
+		}
+		if exists {
+			return readOpenCodeV2(ctx, tx, id)
+		}
+	}
+	if !legacy {
+		return Records{}, fs.ErrNotExist
+	}
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session WHERE id = ?)`, id).Scan(&exists); err != nil {
 		return Records{}, errors.Join(ErrFormat, err)
 	}
