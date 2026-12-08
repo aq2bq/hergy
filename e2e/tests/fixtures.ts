@@ -134,8 +134,9 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
     try { await use(); }
     finally {
       const failed = testInfo.status !== testInfo.expectedStatus;
+      // Read the interrupted stack before the snapshot's own JavaScript can run.
+      await finishCDP?.(failed, failed || examine);
       await Promise.all([
-        finishCDP?.(failed, failed || examine),
         failed && record.capture('page-console', async () => events),
         failed && record.capture('page-dom', () => page.content(), 'text/html'),
         (failed || examine) && record.capture('page-performance', () => page.evaluate(() => {
