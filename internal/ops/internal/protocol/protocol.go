@@ -21,11 +21,12 @@ import (
 
 // Agent is a live agent as Herdr reports it.
 type Agent struct {
-	Name   domainname.Seen
-	Kind   string
-	Status string
-	PaneID domainname.PaneID
-	TabID  string
+	Name    domainname.Seen
+	Kind    string
+	Status  string
+	PaneID  domainname.PaneID
+	TabID   string
+	Session SeenSession
 	// Seq is Herdr's state_change_seq: the greater it is, the more recently the
 	// agent changed state. The activity screen reads it to tell the last turn
 	// (設計 5.2).
@@ -68,6 +69,7 @@ func AgentFrom(object map[string]any) Agent {
 	paneID, _ := object["pane_id"].(string)
 	agent.PaneID = domainname.PaneID(paneID)
 	agent.TabID, _ = object["tab_id"].(string)
+	agent.Session = sessionFrom(object["agent_session"])
 	agent.Seq = seqOf(object["state_change_seq"])
 	// Herdr reports the terminal's title twice: as it stands, and with its own
 	// marks (the working mark, the pane's app) stripped. The stripped one is what

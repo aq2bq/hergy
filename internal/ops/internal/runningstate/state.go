@@ -15,6 +15,8 @@ type State struct{ data snapshot }
 // Generation identifies one Begin. Only the state boundary can construct it.
 type Generation struct{ value string }
 
+func (g Generation) String() string { return g.value }
+
 // Generation is the run this reading belongs to, including a run with no receipts.
 func (s State) Generation() Generation { return Generation{value: s.data.Generation} }
 
