@@ -17,6 +17,9 @@ func readClaude(ctx context.Context, projects, id string) (Records, error) {
 	}
 	var path string
 	for _, dir := range dirs {
+		if err := ctx.Err(); err != nil {
+			return Records{}, err
+		}
 		if !dir.IsDir() {
 			continue
 		}

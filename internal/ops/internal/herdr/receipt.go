@@ -1,6 +1,7 @@
 package herdr
 
 import (
+	"context"
 	"strings"
 	"time"
 	"unicode"
@@ -8,6 +9,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
 // ConfirmPrompt owns confirmed sending (d-b4b5, r-990d): herdr must observe
@@ -26,8 +28,8 @@ func (h *Herdr) ConfirmPrompt(target domainname.Target, text i18n.AgentText) err
 }
 
 // Unseen is ConfirmShownPrompt's answer when herdr saw the agent working but
-// the pane never showed the text. An agent that asks a human a question while
-// it starts, and that herdr does not report as blocked, takes the text's
+// neither its record nor its pane confirmed receipt. An agent that asks a
+// human a question while it starts, and that herdr does not report as blocked, takes the text's
 // enter as the answer and drops the text; what it does next reads as working
 // (n-6a78, measured 2026-11-13 with Codex's folder access question).
 type Unseen struct{}
@@ -35,9 +37,8 @@ type Unseen struct{}
 func (*Unseen) Error() string { return i18n.T("launcher.prompt_unseen") }
 
 const (
-	// shownTries and shownStep bound the wait for the agent to draw the text
-	// it was handed after herdr saw it working: as long as herdr itself waits
-	// for the agent to work.
+	// shownTries and shownStep bound the checks after herdr sees the agent
+	// working. Both sources share the same poll interval.
 	shownTries = 25
 	shownStep  = 200 * time.Millisecond
 	// probeRunes is how much of a line is looked for: short enough that no
@@ -46,35 +47,53 @@ const (
 	probeMinRunes = 6
 )
 
-// ConfirmShownPrompt is ConfirmPrompt for a text handed to an agent: after
-// herdr sees the agent working, the pane must also show the text. The three
-// harnesses keep the end of a handed text on the screen from before they work
-// until they stop, and a question that took the text never shows it (measured
-// 2026-11-13, reading every 50 ms). The screen is read
-// before and after, so a text the screen already showed (the last prompt of a
-// member that answered in a line) is not taken for this one. pause waits
-// between two readings and may end the wait. A reading that fails shows
-// nothing. A text with no line to look for leaves herdr's own answer standing.
-func (h *Herdr) ConfirmShownPrompt(target domainname.Target, text i18n.AgentText, pause func(time.Duration) error) error {
+// ConfirmShownPrompt requires evidence of this delivery after Herdr sees the
+// agent working. Compare the pane with its previous view and look for a new
+// user event in the session reported by Herdr.
+func (h *Herdr) ConfirmShownPrompt(target domainname.Target, text i18n.AgentText, now func() time.Time, pause func(time.Duration) error) error {
 	probes := promptProbes(string(text))
-	if len(probes) == 0 {
-		return h.ConfirmPrompt(target, text)
+	var before string
+	if len(probes) != 0 {
+		before, _ = h.ReadVisible(target)
 	}
-	before, _ := h.ReadVisible(target)
+	sentAt := now()
 	if err := h.ConfirmPrompt(target, text); err != nil {
 		return err
 	}
 	for try := range shownTries {
-		if after, err := h.ReadVisible(target); err == nil && showsNewly(before, after, probes) {
+		next := time.Now().Add(shownStep)
+		if len(probes) != 0 {
+			if after, err := h.ReadVisible(target); err == nil && showsNewly(before, after, probes) {
+				return nil
+			}
+		}
+		if h.recordedPrompt(target, string(text), sentAt, next) {
 			return nil
 		}
 		if try < shownTries-1 {
-			if err := pause(shownStep); err != nil {
+			if err := pause(max(0, time.Until(next))); err != nil {
 				return err
 			}
 		}
 	}
 	return &Unseen{}
+}
+
+func (h *Herdr) recordedPrompt(target domainname.Target, text string, sentAt, deadline time.Time) bool {
+	if h.promptRecords == (transcript.Locations{}) || !time.Now().Before(deadline) {
+		return false
+	}
+	agent, err := h.Agent(target)
+	if err != nil || (agent.Name.String() != target.String() && agent.PaneID.String() != target.String()) {
+		return false
+	}
+	source, kind, idKind, value := agent.Session.Parts()
+	if source == "" || kind != agent.Kind || value == "" {
+		return false
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+	return h.promptRecords.ReceivedPrompt(ctx, kind, idKind, value, sentAt, text)
 }
 
 // ReadVisible reads what a live agent's pane shows now. Herdr hands it over

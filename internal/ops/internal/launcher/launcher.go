@@ -1697,7 +1697,7 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 func (l *Launcher) submit(member *definition.Start, target domainname.Target) error {
 	l.stage(i18n.Tf("progress.stage.submitting", member.Name.String()))
 	l.mark(member.Name.String(), i18n.T("progress.mark.prompt_requested"))
-	if err := l.herdr.ConfirmShownPrompt(target, i18n.AgentText(member.Prompt), l.sleeping); err != nil {
+	if err := l.herdr.ConfirmShownPrompt(target, i18n.AgentText(member.Prompt), l.now, l.sleeping); err != nil {
 		_, unseen := errors.AsType[*herdr.Unseen](err)
 		switch code := protocol.ErrorCode(err); {
 		case unseen, code == "agent_prompt_stalled", code == "timeout", code == "agent_blocked":

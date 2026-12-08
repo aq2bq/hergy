@@ -215,7 +215,7 @@ func TestWorkerDownWaitsForNameBeforeRehire(t *testing.T) {
 	if reads != 2 || pauses != 1 || !slices.Equal(base.closed, []string{"old"}) {
 		t.Fatalf("reads=%d pauses=%d closed=%v", reads, pauses, base.closed)
 	}
-	worker := definition.Start{Name: fixtureHerdrName(agent.Name.String()), Short: fixtureShortName("worker"), Kind: "claude", Cwd: t.TempDir(), Prompt: "task", From: fixtureMemberName("lead"), Purpose: "research"}
+	worker := definition.Start{Name: fixtureHerdrName(agent.Name.String()), Short: fixtureShortName("worker"), Kind: "claude", Cwd: t.TempDir(), Prompt: "Review the worker fixture.", From: fixtureMemberName("lead"), Purpose: "research"}
 	if err := l.Hire(&worker, "task"); err != nil {
 		t.Fatalf("rehire before release: %v", err)
 	}

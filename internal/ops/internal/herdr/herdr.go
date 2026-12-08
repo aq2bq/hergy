@@ -13,6 +13,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
 // Port is what Herdr needs from the CLI: the command check, JSON replies, and
@@ -24,10 +25,19 @@ type Port interface {
 }
 
 // Herdr drives Herdr through a port.
-type Herdr struct{ port Port }
+type Herdr struct {
+	port          Port
+	promptRecords transcript.Locations
+}
 
 // New wraps a port.
 func New(port Port) *Herdr { return &Herdr{port: port} }
+
+// WithPromptRecords supplies the native stores used to confirm initial prompts.
+func (h *Herdr) WithPromptRecords(locations transcript.Locations) *Herdr {
+	h.promptRecords = locations
+	return h
+}
 
 // Verify checks the installed commands.
 func (h *Herdr) Verify(mode string) error { return h.port.Verify(mode) }
