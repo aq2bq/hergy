@@ -1,5 +1,6 @@
 import type { Box, Positions, Spot } from './place.js';
 
+type EdgeRoute = [from: Spot, ...corners: Spot[], to: Spot];
 type Obstacle = { left: number; right: number; top: number; bottom: number };
 function crosses(a: Spot, b: Spot, box: Obstacle): boolean {
  let lo = 0, hi = 1;
@@ -10,9 +11,9 @@ function crosses(a: Spot, b: Spot, box: Obstacle): boolean {
  return lo <= hi;
 }
 
-// Route on the boxes' outside edges. Even a packed row's direct connection
-// remains a connection between its two endpoints, rather than a hidden line.
-export function routeEdge(from: Spot, to: Spot, positions: Positions, boxes: Record<string, Box>): Spot[] {
+// Route on the boxes' outside edges. The two endpoints always define a
+// segment, even if they coincide and its length is zero.
+export function routeEdge(from: Spot, to: Spot, positions: Positions, boxes: Record<string, Box>): EdgeRoute {
  const obstacles = Object.entries(positions).filter(([id]) => boxes[id]).map(([id, p]) => ({ left: p[0] - boxes[id].w / 2 - 2, right: p[0] + boxes[id].w / 2 + 2, top: p[1] - boxes[id].h / 2 - 2, bottom: p[1] + boxes[id].h / 2 + 2 }));
  const clear = (a: Spot, b: Spot) => !obstacles.some(box => crosses(a, b, box));
  if (clear(from, to)) return [from, to];
@@ -28,7 +29,11 @@ export function routeEdge(from: Spot, to: Spot, positions: Positions, boxes: Rec
   if (current === end) {
    const path = [to]; let at = end;
    while (at !== start) { at = previous.get(at)!; path.unshift(point(at)); }
-   return path.filter((p, i) => !i || i === path.length - 1 || !((path[i - 1][0] === p[0] && p[0] === path[i + 1][0]) || (path[i - 1][1] === p[1] && p[1] === path[i + 1][1])));
+   const corners = path.slice(1, -1).filter(([x, y], i) => {
+    const before = path[i], after = path[i + 2];
+    return !((before[0] === x && x === after[0]) || (before[1] === y && y === after[1]));
+   });
+   return [from, ...corners, to];
   }
   pending.delete(current);
   const x = current % xs.length, y = Math.floor(current / xs.length), a = point(current);

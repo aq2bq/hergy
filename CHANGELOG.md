@@ -14,6 +14,7 @@
 ### Fixed
 
 - The project button beside the logo no longer breaks into three lines at widths of 1100 to 1300px.
+- Team diagrams stay usable when both ends of a turn line share a position.
 
 ## 0.12.3 - 2026-11-17
 
