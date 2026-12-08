@@ -24,7 +24,7 @@ func releaseLauncher(t *testing.T, survive int) (*Launcher, *fakePort, *time.Dur
 		base.agents[name] = a
 		base.live = append(base.live, a)
 		base.panes = append(base.panes, protocol.Pane{ID: fixturePane(pane), TabID: "t1", Label: fixtureSeen(name)})
-		starts = append(starts, definition.Start{Name: fixtureHerdrName(name), Short: fixtureShortName(strings.TrimPrefix(name, "demo-")), Kind: "claude", Cwd: t.TempDir(), Prompt: "Read the fixture rules and wait."})
+		starts = append(starts, definition.Start{Name: fixtureHerdrName(name), Short: fixtureShortName(strings.TrimPrefix(name, "demo-")), Kind: "claude", Cwd: t.TempDir(), Prompt: "hello"})
 	}
 	reads := map[string]int{}
 	base.onAgentGet = func(name string) {

@@ -119,7 +119,7 @@ func TestConfirmShownPrompt(t *testing.T) {
 		{name: "drawn again in a frame, the last prompt gone from the screen", port: shownPort{before: "┃ - hand the turn to demo-lead when done\n┃\n  ok\n", screens: []string{"┃ - hand the turn to demo-lead when done\n┃\n┃ Build\n"}}, prompt: prompt},
 		{name: "only the last prompt, in a frame", port: shownPort{before: "┃ - hand the turn to demo-lead when done\n┃\n  ok\n", screens: []string{"┃ - hand the turn to demo-lead when done\n┃\n  ok\n┃\n"}}, prompt: prompt, unseen: true, pauses: 24},
 		{name: "a failed reading, then drawn", port: shownPort{screens: []string{"", drawn}}, prompt: prompt, pauses: 1},
-		{name: "no line to look for", port: shownPort{screens: []string{ready}}, prompt: "ok", unseen: true, pauses: 24},
+		{name: "no line to look for", port: shownPort{screens: []string{ready}}, prompt: "ok"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pauses := 0

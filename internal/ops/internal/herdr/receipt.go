@@ -49,23 +49,22 @@ const (
 
 // ConfirmShownPrompt requires evidence of this delivery after Herdr sees the
 // agent working. Compare the pane with its previous view and look for a new
-// user event in the session reported by Herdr.
+// user event in the session reported by Herdr. A text with no line to look
+// for leaves Herdr's answer standing.
 func (h *Herdr) ConfirmShownPrompt(target domainname.Target, text i18n.AgentText, now func() time.Time, pause func(time.Duration) error) error {
 	probes := promptProbes(string(text))
-	var before string
-	if len(probes) != 0 {
-		before, _ = h.ReadVisible(target)
+	if len(probes) == 0 {
+		return h.ConfirmPrompt(target, text)
 	}
+	before, _ := h.ReadVisible(target)
 	sentAt := now()
 	if err := h.ConfirmPrompt(target, text); err != nil {
 		return err
 	}
 	for try := range shownTries {
 		next := time.Now().Add(shownStep)
-		if len(probes) != 0 {
-			if after, err := h.ReadVisible(target); err == nil && showsNewly(before, after, probes) {
-				return nil
-			}
+		if after, err := h.ReadVisible(target); err == nil && showsNewly(before, after, probes) {
+			return nil
 		}
 		if h.recordedPrompt(target, string(text), sentAt, next) {
 			return nil

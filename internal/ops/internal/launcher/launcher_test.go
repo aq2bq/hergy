@@ -318,7 +318,7 @@ func downLauncherFor(t *testing.T, port *fakePort, team string, members ...strin
 	t.Helper()
 	list := make([]definition.Start, len(members))
 	for i, name := range members {
-		list[i] = definition.Start{Name: fixtureHerdrName(name), Short: fixtureShortName(name), Role: "role", Kind: "claude", Prompt: "Read the fixture rules and wait."}
+		list[i] = definition.Start{Name: fixtureHerdrName(name), Short: fixtureShortName(name), Role: "role", Kind: "claude"}
 	}
 	out := &bytes.Buffer{}
 	return New(list, fixtureSeen(team), projectPath(t.TempDir()), herdr.New(port), 30000, out), out
@@ -589,7 +589,7 @@ func TestRefreshStartsAMemberThatIsNotLive(t *testing.T) {
 	if err := l.Refresh(members, ""); err != nil {
 		t.Fatalf("Refresh: %v", err)
 	}
-	want := []string{"agent get", "pane list", "pane process-info", "agent start", "agent read", "agent prompt", "agent read"}
+	want := []string{"agent get", "pane list", "pane process-info", "agent start", "agent prompt"}
 	if got := commandTrail(port.calls); !slices.Equal(got, want) {
 		t.Fatalf("call order %v, want %v", got, want)
 	}
@@ -924,7 +924,7 @@ func TestRefreshRestartsInPlaceInOrder(t *testing.T) {
 	if !slices.Equal(killed, []int{4242}) {
 		t.Fatalf("killed %v, want [4242]", killed)
 	}
-	want := []string{"agent get", "agent get", "pane process-info", "agent get", "agent start", "agent read", "agent prompt", "agent read"}
+	want := []string{"agent get", "agent get", "pane process-info", "agent get", "agent start", "agent prompt"}
 	if got := commandTrail(port.calls); !slices.Equal(got, want) {
 		t.Fatalf("call order %v, want %v", got, want)
 	}
@@ -1054,7 +1054,7 @@ func TestRepromptOnlyPrompts(t *testing.T) {
 	if err := l.Reprompt(members); err != nil {
 		t.Fatalf("Reprompt: %v", err)
 	}
-	want := []string{"agent get", "agent get", "agent read", "agent prompt", "agent read"}
+	want := []string{"agent get", "agent get", "agent prompt"}
 	if got := commandTrail(port.calls); !slices.Equal(got, want) {
 		t.Fatalf("call order %v, want %v", got, want)
 	}
