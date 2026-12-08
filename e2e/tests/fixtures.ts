@@ -1,4 +1,5 @@
 import { observePerformance } from './performance-observation';
+import { diagnosticRecorder, startCDPDiagnostics } from './cdp-diagnostics';
 // One project, one serve, one page per test.
 //
 // The Go walks started a serve for each test (internal/cli startServe: `hergy
@@ -108,12 +109,22 @@ async function listen(page: Page): Promise<string[]> {
 export const test = base.extend<{ reads: Screen; app: App; observations: void }>({
   // Keep observations only for a failed walk. The trace also records the DOM
   // before an action, so an unresponsive renderer does not erase that evidence.
-  observations: [async ({ page }, use, testInfo) => {
+  observations: [async ({ page, browser }, use, testInfo) => {
     await page.addInitScript(observePerformance);
-    const target = /(?:teams-role-modal|nav)\.spec\.ts$/.test(testInfo.file);
+    const discardRoles = testInfo.title.startsWith('DISCARD-roles:');
+    const target = discardRoles || /(?:teams-role-modal|nav)\.spec\.ts$/.test(testInfo.file);
     const examine = target && !!process.env.HERGY_E2E_PERFORMANCE;
-    const profiler = target && (process.env.CI || examine) ? await page.context().newCDPSession(page) : null;
-    if (profiler) { await profiler.send('Profiler.enable'); await profiler.send('Profiler.setSamplingInterval', { interval: 1000 }); await profiler.send('Profiler.start'); }
+    const record = diagnosticRecorder(async (name, body, contentType) => {
+      const extension = contentType === 'application/json' ? 'json' : contentType === 'text/html' ? 'html' : 'txt';
+      const artifact = testInfo.outputPath(name + '.' + extension);
+      writeFileSync(artifact, body);
+      await testInfo.attach(name, { path: artifact, contentType });
+    });
+    const finishCDP = target && (process.env.CI || examine) ? await startCDPDiagnostics(
+      record,
+      () => page.context().newCDPSession(page),
+      discardRoles ? () => browser.newBrowserCDPSession() : undefined,
+    ) : undefined;
     const events: unknown[] = [];
     const consoleMessage = (message: import('@playwright/test').ConsoleMessage) => {
       events.push({ type: message.type(), text: message.text(), location: message.location() });
@@ -123,34 +134,16 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
     try { await use(); }
     finally {
       const failed = testInfo.status !== testInfo.expectedStatus;
-      if (failed || examine) {
-        if (failed) await testInfo.attach('page-console', { body: JSON.stringify(events, null, 2), contentType: 'application/json' });
-        // A hung page may not answer content(). Bound this diagnostic by the
-        // existing action timeout; this does not extend or retry any action.
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-          const deadline = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('the failed page did not answer the DOM snapshot')), testInfo.project.use.actionTimeout);
-          });
-          const [body, timeline, profile] = await Promise.race([Promise.all([failed ? page.content() : Promise.resolve(''), page.evaluate(() => {
-            const diagnostics = (window as typeof window & {hergyDiagnostics?: {snapshot: () => unknown}}).hergyDiagnostics;
-            return diagnostics?.snapshot() || null;
-          }), profiler ? profiler.send('Profiler.stop') : Promise.resolve(null)]), deadline]);
-          if (failed) await testInfo.attach('page-dom', { body, contentType: 'text/html' });
-          const performancePath = testInfo.outputPath('page-performance.json');
-          writeFileSync(performancePath, JSON.stringify(timeline, null, 2));
-          await testInfo.attach('page-performance', { path: performancePath, contentType: 'application/json' });
-          if (profile) {
-            const cpuPath = testInfo.outputPath('page-cpu.json');
-            writeFileSync(cpuPath, JSON.stringify(profile));
-            await testInfo.attach('page-cpu', { path: cpuPath, contentType: 'application/json' });
-          }
-        } catch (error) {
-          await testInfo.attach('page-dom-error', { body: String(error), contentType: 'text/plain' });
-        } finally { clearTimeout(timer); }
-      }
-      if (profiler && !failed && !examine) await profiler.send('Profiler.stop');
-      await profiler?.detach();
+      // Read the interrupted stack before the snapshot's own JavaScript can run.
+      await finishCDP?.(failed, failed || examine);
+      await Promise.all([
+        failed && record.capture('page-console', async () => events),
+        failed && record.capture('page-dom', () => page.content(), 'text/html'),
+        (failed || examine) && record.capture('page-performance', () => page.evaluate(() => {
+          const diagnostics = (window as typeof window & {hergyDiagnostics?: {snapshot: () => unknown}}).hergyDiagnostics;
+          return diagnostics?.snapshot() || null;
+        })),
+      ]);
       page.off('console', consoleMessage); page.off('pageerror', pageError);
     }
   }, { auto: true }],
