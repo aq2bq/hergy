@@ -126,6 +126,7 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 	}
 	emit(in.Observe, Event{Plan: plan})
 	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	err = execute(ctx, l, in.Observe, nil, func() error { return l.Refresh(plan.Members, CurrentPane()) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
 		warning(in.Observe, recordReceivedLaunch(in.Env, r, launchlog.CommandRefresh, plan.Members, l, launchlog.Workspace{}, in.Now))
@@ -195,6 +196,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 	}
 	emit(in.Observe, Event{Plan: out.Plan})
 	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	err = execute(ctx, l, in.Observe, nil, func() error { return l.Hire(worker, in.Task) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
 		warning(in.Observe, runningStateWarning(hireRunningState(r, *worker, in.Now)))

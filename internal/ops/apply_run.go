@@ -125,6 +125,7 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 		return err
 	}
 	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe).WithoutNextHint()
+	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	var starts, resends []definition.Start
 	for _, member := range group {
 		if member.How == ApplyResend {

@@ -433,6 +433,21 @@ func (h *Herdr) Agent(target domainname.Target) (protocol.Agent, error) {
 // AgentNotFound is Herdr's error code when an agent name is not live.
 const AgentNotFound = "agent_not_found"
 
+// IntegrationOutdated reports only a diagnosis Herdr makes explicitly. An
+// absent session can also be normal before the harness emits its session ID.
+func (h *Herdr) IntegrationOutdated(kind string) bool {
+	status, err := h.port.Text("integration", "status", "--outdated-only")
+	if err != nil {
+		return false
+	}
+	for line := range strings.Lines(status) {
+		if strings.HasPrefix(line, kind+": outdated (") {
+			return true
+		}
+	}
+	return false
+}
+
 // ProcessInfo is what a pane's process tree shows: the foreground process
 // group, and the pid of the shell the pane runs.
 type ProcessInfo struct {

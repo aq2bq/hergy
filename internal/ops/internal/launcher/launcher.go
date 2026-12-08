@@ -24,6 +24,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/words"
@@ -46,6 +47,7 @@ type Launcher struct {
 	workspace  string
 	wsLabel    string
 	beforeBoot func(workspace, label string) error
+	sessions   *sessionlog.Recorder
 	// noNext drops the "next: hergy reprompt --all" line a refresh prints after
 	// adding a member: apply is the caller that hands the lineup itself, so the
 	// command line it suggests would be wrong (d-36ef).
@@ -140,6 +142,12 @@ func (l *Launcher) WithWatcher(command []string) *Launcher {
 // WithContext stops the wait when ctx is done. It returns the launcher.
 func (l *Launcher) WithContext(ctx context.Context) *Launcher {
 	l.ctx = ctx
+	return l
+}
+
+// WithSessions attaches the run whose members and workers this operation owns.
+func (l *Launcher) WithSessions(recorder *sessionlog.Recorder) *Launcher {
+	l.sessions = recorder
 	return l
 }
 
@@ -1469,7 +1477,19 @@ func (l *Launcher) closePane(target downTarget, dry bool) (err error) {
 	default:
 		fmt.Fprint(l.out, i18n.Tf("down.closing", name, pane))
 	}
-	return l.herdr.ClosePane(pane)
+	return l.closeAgentPane(target)
+}
+
+func (l *Launcher) closeAgentPane(target downTarget) error {
+	var closeFailed func()
+	if l.sessions != nil {
+		closeFailed = l.sessions.BeforeClose(l.herdr, target.name, target.pane, target.worker)
+	}
+	err := l.herdr.ClosePane(target.pane)
+	if err != nil && closeFailed != nil {
+		closeFailed()
+	}
+	return err
 }
 
 // panesOf maps each live agent name to its pane. The first pane wins, so a
@@ -1591,6 +1611,9 @@ func (l *Launcher) createTab(workspace string, first *definition.Start, label st
 		l.mu.Lock()
 		l.progress.TabID = id
 		l.mu.Unlock()
+		if l.sessions != nil {
+			l.sessions.Begin()
+		}
 	})
 	if err != nil {
 		return "", err
@@ -1641,21 +1664,30 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 	l.failedMember = member.Name.String()
 	l.mu.Unlock()
 	l.mark(member.Name.String(), i18n.T("progress.mark.start_requested"))
-	if err := l.herdr.Start(member, l.paneOf(member.Name.String()), l.timeout); err != nil {
+	pane := l.paneOf(member.Name.String())
+	reason := sessionlog.StartFailed
+	if l.sessions != nil {
+		requestedAt := l.sessions.Now()
+		defer func() { l.sessions.Start(l.herdr, member, pane, requestedAt, reason) }()
+	}
+	if err := l.herdr.Start(member, pane, l.timeout); err != nil {
 		// A member that asks a human a question while it starts is waited on,
 		// not reported: herdr calls it not ready, and the person answers in the
 		// pane (d-d589).
 		if !herdr.StartupBlocked(err) {
 			return err
 		}
+		reason = sessionlog.Undelivered
 		if err := l.awaitStartup(member, next, tabLabel); err != nil {
 			return err
 		}
 	}
+	reason = sessionlog.Undelivered
 	l.mark(member.Name.String(), i18n.T("progress.mark.ready"))
 	if err := l.submit(member, member.Name); err != nil {
 		return err
 	}
+	reason = ""
 	l.mu.Lock()
 	l.started = append(l.started, member.Name.String())
 	l.mu.Unlock()

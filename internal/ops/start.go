@@ -122,6 +122,7 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 		emit(in.Observe, Event{Text: note})
 	}
 	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
+	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	finishState := prepareRunningState(l, in, r, WorkspaceInfo(workspace))
 	defer finishState()
 

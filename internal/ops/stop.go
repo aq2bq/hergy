@@ -16,6 +16,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/source"
@@ -214,7 +215,14 @@ func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Wri
 	if port == nil {
 		port = herdrcli.New(os.Getenv("HERGY_HERDR"))
 	}
-	return newLauncherWithPort(r, in.Timeout, text, stopPort{Port: port, ctx: ctx}).WithWaitClock(in.Now, stopPause(ctx, in.Pause))
+	l := newLauncherWithPort(r, in.Timeout, text, stopPort{Port: port, ctx: ctx}).WithWaitClock(in.Now, stopPause(ctx, in.Pause))
+	state := in.Target.team.State
+	if !in.Dry && state.Generation().String() != "" {
+		l.WithSessions(sessionRecorder(func() sessionlog.Run {
+			return sessionlog.Run{Team: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}
+		}, in.Now, func(err error) { stopEvent(in, StopEvent{Text: runningStateWarning(err)}) }))
+	}
+	return l
 }
 
 // StopWorker closes one worker and lists its leftovers; it never clears the
