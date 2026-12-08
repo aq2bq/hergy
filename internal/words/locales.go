@@ -62,6 +62,7 @@ var localeMessages = map[string]Text{
 	"transcript.reason.missing_start":        english("the session start time is missing"),
 	"transcript.reason.unknown_end":          english("the session end time is unknown"),
 	"transcript.reason.overlap":              english("the session overlaps with another member or worker"),
+	"transcript.reason.overlap_unchecked":    english("the session may overlap with another member or worker, which could not be checked"),
 	"transcript.reason.unsupported":          english("the agent's session format is unsupported"),
 
 	"launch.failed_member":       english("%s failed to {{start}}: %s."),

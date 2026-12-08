@@ -178,6 +178,7 @@
   "transcript.reason.missing_start": "the session start time is missing",
   "transcript.reason.unknown_end": "the session end time is unknown",
   "transcript.reason.overlap": "the session overlaps with another member or worker",
+  "transcript.reason.overlap_unchecked": "the session may overlap with another member or worker, which could not be checked",
   "transcript.reason.unsupported": "the agent's session format is unsupported",
   "launcher.boot_complete": "booted: %s (tab %s)\n",
   "launcher.boot_submitted": "prompts: submitted (document reading continues in each pane)\n",
