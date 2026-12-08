@@ -152,6 +152,7 @@
   "error.startup_ended": "%[1]s's agent (%[2]s) ended after a question while it started (for example, it was told not to trust this folder). If the agent may work in this folder, run %[3]s and answer the question",
   "launch.not_recorded": "the launch was not recorded: %v",
   "state.not_recorded": "the running team state was not saved: %v",
+  "session.not_recorded": "the session records were not saved: %v",
   "launcher.boot_complete": "booted: %s (tab %s)\n",
   "launcher.boot_submitted": "prompts: submitted (document reading continues in each pane)\n",
   "launcher.prompt_unseen": "the pane does not show the prompt",

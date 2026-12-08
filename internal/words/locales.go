@@ -36,6 +36,7 @@ var localeMessages = map[string]Text{
 
 	"launch.not_recorded":        english("the launch was not recorded: %v"),
 	"state.not_recorded":         english("the running {{team}} state was not saved: %v"),
+	"session.not_recorded":       english("the session records were not saved: %v"),
 	"launch.failed_member":       english("%s failed to {{start}}: %s."),
 	"launch.failed_no_member":    english("The {{start}} failed: %s."),
 	"launch.failed_started":      english("Started: %s."),
