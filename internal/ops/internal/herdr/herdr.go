@@ -436,7 +436,7 @@ const AgentNotFound = "agent_not_found"
 // IntegrationOutdated reports only a diagnosis Herdr makes explicitly. An
 // absent session can also be normal before the harness emits its session ID.
 func (h *Herdr) IntegrationOutdated(kind string) bool {
-	status, err := h.port.Text("integration", "status", "--outdated-only")
+	status, err := h.port.Text("integration", "status")
 	if err != nil {
 		return false
 	}
