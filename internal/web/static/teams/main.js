@@ -2285,7 +2285,11 @@ function routeEdge(from, to, positions, boxes) {
         at = previous.get(at);
         path.unshift(point(at));
       }
-      return path.filter((p, i) => !i || i === path.length - 1 || !(path[i - 1][0] === p[0] && p[0] === path[i + 1][0] || path[i - 1][1] === p[1] && p[1] === path[i + 1][1]));
+      const corners = path.slice(1, -1).filter(([x, y], i) => {
+        const before = path[i], after = path[i + 2];
+        return !(before[0] === x && x === after[0] || before[1] === y && y === after[1]);
+      });
+      return [from, ...corners, to];
     }
     pending.delete(current);
     const x = current % xs.length, y = Math.floor(current / xs.length), a = point(current);

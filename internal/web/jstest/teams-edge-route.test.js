@@ -18,3 +18,7 @@ test('an unobstructed connection stays straight, including a vertical connection
  expect(routeEdge([-107, -60], [107, -60], positions, boxes)).toEqual([[-107, -60], [107, -60]]);
  expect(routeEdge([70, -60], [70, 60], positions, boxes)).toEqual([[70, -60], [70, 60]]);
 });
+
+test('coincident endpoints inside a box still form a segment', () => {
+ expect(routeEdge([0, 0], [0, 0], { a: [0, 0] }, { a: { w: 20, h: 20 } })).toEqual([[0, 0], [0, 0]]);
+});
