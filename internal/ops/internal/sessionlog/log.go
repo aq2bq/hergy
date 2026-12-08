@@ -29,7 +29,10 @@ type Phase string
 // Phases distinguish the creation of a run, a start, and a close attempt.
 const (
 	Began       Phase = "began"
+	Starting    Phase = "starting"
 	Started     Phase = "started"
+	Observed    Phase = "observed"
+	Gone        Phase = "gone"
 	Closing     Phase = "closing"
 	CloseFailed Phase = "close_failed"
 )
@@ -86,23 +89,41 @@ func (l Log) path(team domainname.TeamName) (string, error) {
 }
 
 func (l Log) append(team domainname.TeamName, record Record) error {
-	path, err := l.path(team)
-	if err != nil {
-		return err
-	}
+	return l.update(team, true, func(f *os.File) error { return writeRecord(f, record) })
+}
+
+func writeRecord(f *os.File, record Record) error {
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(l.dir, 0o700); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	_, err = f.Write(append(data, '\n'))
+	return err
+}
+
+// update serializes writes and lets the watcher verify its reading under the
+// same lock. The append-only history keeps the same inode for a team.
+func (l Log) update(team domainname.TeamName, create bool, change func(*os.File) error) (err error) {
+	path, err := l.path(team)
 	if err != nil {
 		return err
 	}
-	_, writeErr := f.Write(append(data, '\n'))
-	return errors.Join(writeErr, f.Close())
+	flags := os.O_RDWR | os.O_APPEND
+	if create {
+		if err := os.MkdirAll(l.dir, 0o700); err != nil {
+			return err
+		}
+		flags |= os.O_CREATE
+	}
+	f, err := os.OpenFile(path, flags, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	if err := lock(f); err != nil {
+		return err
+	}
+	return change(f)
 }
 
 // Read returns the records in append order. Added JSON fields are optional
@@ -120,6 +141,10 @@ func (l Log) Read(team domainname.TeamName) ([]Record, error) {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
+	return readRecords(f, team)
+}
+
+func readRecords(f *os.File, team domainname.TeamName) ([]Record, error) {
 	decoder := json.NewDecoder(f)
 	var records []Record
 	for {
@@ -129,10 +154,10 @@ func (l Log) Read(team domainname.TeamName) ([]Record, error) {
 			return records, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%s: record %d: %w", path, len(records)+1, err)
+			return nil, fmt.Errorf("%s: record %d: %w", f.Name(), len(records)+1, err)
 		}
 		if record.Team != team.String() || record.Generation == "" {
-			return nil, fmt.Errorf("%s: record %d has an invalid run", path, len(records)+1)
+			return nil, fmt.Errorf("%s: record %d has an invalid run", f.Name(), len(records)+1)
 		}
 		records = append(records, record)
 	}

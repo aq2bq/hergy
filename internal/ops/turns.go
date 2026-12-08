@@ -22,6 +22,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/options"
@@ -95,6 +96,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	}
 	defer w.screen.end()
 	w.read = herdrRead
+	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
 	w.signals = turns.SignalDir(dir, r.Team.Name.String())
 	w.tells = turns.TellDir(dir, r.Team.Name.String())
 	// Tells that waited while no watcher ran are about turns this watcher did
@@ -174,16 +176,17 @@ func hirersIn(state runningstate.State) (map[string]string, map[string]domainnam
 // turnWatcher is one team's watcher: what it reads herdr through, where the
 // turn's state is kept, and what it saw last time.
 type turnWatcher struct {
-	team   domainname.TeamName
-	graph  *definition.Graph
-	herdr  *herdr.Herdr
-	path   string
-	out    io.Writer
-	read   func() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error)
-	hirers map[string]string
-	clock  func() time.Time
-	state  *turns.State
-	prev   []turns.Agent
+	team     domainname.TeamName
+	graph    *definition.Graph
+	herdr    *herdr.Herdr
+	path     string
+	out      io.Writer
+	read     func() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error)
+	sessions *sessionlog.Recorder
+	hirers   map[string]string
+	clock    func() time.Time
+	state    *turns.State
+	prev     []turns.Agent
 	// snaps is each agent's pane as it last stood while the agent was stopped,
 	// so what it writes in its next turn is the part after it; only agents with
 	// no signal have one (remember). The pane is read
@@ -251,7 +254,7 @@ func (w *turnWatcher) tick() {
 			w.wired[sig.Member] = true
 		}
 	}
-	tabs, agents, agentsRead, err := w.read()
+	tabs, agents, agentsRead, err := w.readTick()
 	if err != nil {
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
 		w.band.failed(err.Error())
@@ -281,7 +284,7 @@ func (w *turnWatcher) tick() {
 			}
 		}
 	}
-	now := w.observe(teamAgents(tabs, agents, w.team.Observation()))
+	now := w.observe(agents)
 	changed := err == nil && w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
 	w.band.seen(now)
 	actions := turns.Step(w.state, turns.Input{
@@ -300,6 +303,34 @@ func (w *turnWatcher) tick() {
 		}
 	}
 	w.draw()
+}
+
+func (w *turnWatcher) readTick() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error) {
+	read := func() ([]sessionlog.LiveAgent, bool) {
+		tabs, agents, agentsRead, err = w.read()
+		if err != nil || !agentsRead {
+			return nil, false
+		}
+		agents = teamAgents(tabs, agents, w.team.Observation())
+		if w.sessions == nil {
+			return nil, true
+		}
+		workerTabs := make(map[string]bool)
+		for _, tab := range tabs {
+			workerTabs[tab.ID] = domainname.IsWorkerTab(tab.Label, w.team.Observation())
+		}
+		live := make([]sessionlog.LiveAgent, 0, len(agents))
+		for _, agent := range agents {
+			live = append(live, sessionlog.LiveAgent{Agent: agent, Worker: workerTabs[agent.TabID]})
+		}
+		return live, true
+	}
+	if w.sessions == nil {
+		read()
+	} else {
+		w.sessions.Watch(read)
+	}
+	return
 }
 
 // snapshot is a pane as it stood at one stop of its agent.

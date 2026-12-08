@@ -18,10 +18,14 @@ import (
 
 type sessionPort struct {
 	*fakePort
-	id string
+	id      string
+	onStart func()
 }
 
 func (p *sessionPort) JSON(args ...string) (map[string]any, error) {
+	if len(args) >= 2 && args[0] == "agent" && args[1] == "start" {
+		p.onStart()
+	}
 	result, err := p.fakePort.JSON(args...)
 	if err == nil && slices.Equal(args, []string{"agent", "get", "p1"}) {
 		result["agent"].(map[string]any)["agent_session"] = map[string]any{
@@ -45,6 +49,12 @@ func TestSessionReadFollowsReceiptAndPrecedesClose(t *testing.T) {
 	recorder := &sessionlog.Recorder{Log: sessionlog.At(filepath.Join(dir, "sessions")),
 		Run: func() sessionlog.Run { return sessionlog.Run{Team: team, Generation: generation, Project: project} },
 		Now: func() time.Time { return clock }, Report: func(err error) { t.Fatal(err) }}
+	port.onStart = func() {
+		rows, err := recorder.Log.Read(team)
+		if err != nil || len(rows) != 1 || rows[0].Phase != sessionlog.Starting || !rows[0].RequestedAt.Equal(clock) {
+			t.Fatalf("start request was not recorded before calling Herdr: %+v, %v", rows, err)
+		}
+	}
 	l := New([]definition.Start{member}, team.Observation(), project, herdr.New(port), 1000, io.Discard).WithSessions(recorder)
 	l.place(member.Name.String(), "p1")
 	if err := l.start(&member, NextRefresh(), ""); err != nil {
@@ -70,10 +80,10 @@ func TestSessionReadFollowsReceiptAndPrecedesClose(t *testing.T) {
 		t.Fatalf("observations outside their operation boundaries: %v", captures)
 	}
 	rows, err := recorder.Log.Read(team)
-	if err != nil || len(rows) != 2 {
+	if err != nil || len(rows) != 3 {
 		t.Fatalf("history = %+v, %v", rows, err)
 	}
-	if rows[0].Reference.Value != "first" || rows[1].Reference.Value != "second" || !rows[1].At.Equal(clock) || !rows[1].RequestedAt.Equal(clock.Add(-time.Second)) {
+	if rows[1].Reference.Value != "first" || rows[2].Reference.Value != "second" || !rows[2].At.Equal(clock) || !rows[2].RequestedAt.Equal(clock.Add(-time.Second)) {
 		t.Fatalf("missing start or closing evidence: %+v", rows)
 	}
 }

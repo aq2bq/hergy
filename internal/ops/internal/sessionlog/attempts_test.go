@@ -24,7 +24,7 @@ func TestAttemptsKeepTheBoundariesOfRestartsAndWorkerCloses(t *testing.T) {
 	outside.Generation = "elsewhere"
 
 	got := Attempts([]Record{member, worker, workerClose, newMember, newWorker, oldClose, outside}, "here")
-	want := []time.Time{restarted, closed, readAt, readAt}
+	want := []time.Time{restarted, restarted, readAt, readAt}
 	if len(got) != len(want) {
 		t.Fatalf("attempts = %d, want %d", len(got), len(want))
 	}
@@ -60,5 +60,34 @@ func TestUntimedReplacementDoesNotKeepAnOldAttemptLive(t *testing.T) {
 	attempt := Attempts([]Record{old, replacement}, "here")[0]
 	if end := attempt.End(start.Add(time.Hour)); !end.IsZero() {
 		t.Fatalf("end = %v, want unknown", end)
+	}
+}
+
+func TestPendingStartBlocksObservationOfTheSamePane(t *testing.T) {
+	from := time.Date(2026, 12, 8, 9, 0, 0, 100_000_000, time.UTC)
+	restart := from.Add(time.Minute)
+	old := Record{Generation: "here", Herdr: "team-lead", Pane: "%1", Kind: "codex", Phase: Started, RequestedAt: &from}
+	request := old
+	request.Phase, request.RequestedAt = Starting, &restart
+	waiting := Attempts([]Record{old, request}, "here")
+	if len(waiting) != 1 || waiting[0].canObserveLive() || !waiting[0].End(time.Time{}).Equal(restart) {
+		t.Fatalf("unresolved replacement did not end the former attempt: %+v", waiting)
+	}
+	outcome := request
+	outcome.Phase = Started
+	for _, reason := range []Reason{Undelivered, StartFailed} {
+		outcome.Reason = reason
+		got := Attempts([]Record{old, request, outcome}, "here")
+		if len(got) != 2 || got[0].canObserveLive() || got[1].canObserveLive() != (reason == Undelivered) {
+			t.Fatalf("wrong live owner after outcome %s: %+v", reason, got)
+		}
+	}
+	outcome.Reason = Missing
+	incomplete := restart.Add(time.Second)
+	unfinished := request
+	unfinished.RequestedAt = &incomplete
+	got := Attempts([]Record{old, request, unfinished, outcome}, "here")
+	if len(got) != 2 || got[1].canObserveLive() {
+		t.Fatalf("a different outcome cleared an unresolved request: %+v", got)
 	}
 }

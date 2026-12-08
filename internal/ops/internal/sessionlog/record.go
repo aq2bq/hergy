@@ -26,18 +26,31 @@ func (r Recorder) Begin() {
 	r.save(run, Record{Phase: Began})
 }
 
+// Starting marks the pane before Herdr can replace its agent. Start records
+// the outcome under the same request time.
+func (r Recorder) Starting(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) {
+	record := startRecord(start, pane, requestedAt)
+	record.Phase = Starting
+	r.save(r.Run(), record)
+}
+
 // Start records a launch attempt and reads its session only after bootstrap receipt.
 func (r Recorder) Start(h *herdr.Herdr, start *definition.Start, pane domainname.PaneID, requestedAt time.Time, reason Reason) {
 	run := r.Run()
 	if run.Generation.String() == "" {
 		return
 	}
-	record := Record{Phase: Started, Name: start.Short.String(), Herdr: start.Name.String(), Pane: pane,
-		Worker: start.From.String() != "", Kind: start.Kind, RequestedAt: &requestedAt, Reason: reason}
+	record := startRecord(start, pane, requestedAt)
+	record.Phase, record.Reason = Started, reason
 	if reason == "" {
 		record.Reference, record.Reason = observe(h, record)
 	}
 	r.save(run, record)
+}
+
+func startRecord(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) Record {
+	return Record{Name: start.Short.String(), Herdr: start.Name.String(), Pane: pane,
+		Worker: start.From.String() != "", Kind: start.Kind, RequestedAt: &requestedAt}
 }
 
 // BeforeClose records the observation while the agent is still available. The
@@ -96,14 +109,33 @@ func observe(h *herdr.Herdr, record Record) (*reference, Reason) {
 		return nil, AgentGone
 	case err != nil:
 		return nil, HerdrError
-	case agent.Name.String() != record.Herdr || agent.PaneID != record.Pane || agent.Kind != record.Kind:
+	}
+	observed := record.withSession(agent)
+	if observed.Reason == Missing && h.IntegrationOutdated(agent.Kind) {
+		return nil, Outdated
+	}
+	return observed.Reference, observed.Reason
+}
+
+// withSession validates a live agent's reference against the recorded identity
+// and returns the observation without writing it to the log.
+func (r Record) withSession(agent protocol.Agent) Record {
+	r.Reference, r.Reason = referenceFrom(agent, r)
+	return r
+}
+
+// matchesAgent reports whether this record and the agent name the same pane,
+// agent name and kind.
+func (r Record) matchesAgent(agent protocol.Agent) bool {
+	return r.Pane != "" && agent.PaneID == r.Pane && agent.Name.String() == r.Herdr && agent.Kind == r.Kind
+}
+
+func referenceFrom(agent protocol.Agent, record Record) (*reference, Reason) {
+	if !record.matchesAgent(agent) {
 		return nil, AgentGone
 	}
 	source, kind, idKind, value := agent.Session.Parts()
 	if value == "" {
-		if h.IntegrationOutdated(agent.Kind) {
-			return nil, Outdated
-		}
 		return nil, Missing
 	}
 	if source == "" || kind != record.Kind || idKind == "" || strings.TrimSpace(value) == "" {

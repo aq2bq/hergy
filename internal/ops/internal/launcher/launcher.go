@@ -1668,6 +1668,7 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 	reason := sessionlog.StartFailed
 	if l.sessions != nil {
 		requestedAt := l.sessions.Now()
+		l.sessions.Starting(member, pane, requestedAt)
 		defer func() { l.sessions.Start(l.herdr, member, pane, requestedAt, reason) }()
 	}
 	if err := l.herdr.Start(member, pane, l.timeout); err != nil {
