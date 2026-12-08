@@ -34,6 +34,11 @@ func (w Window) Overlaps(other Window) bool {
 	return !w.end.Before(other.start) && !other.end.Before(w.start)
 }
 
+// Contains reports whether a timestamp belongs to this inclusive window.
+func (w Window) Contains(at time.Time) bool {
+	return !at.IsZero() && !at.Before(w.start) && !at.After(w.end)
+}
+
 // Excluded counts readable events outside a session's window.
 type Excluded struct {
 	Before int

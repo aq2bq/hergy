@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -61,16 +62,25 @@ func (l Locations) Read(ctx context.Context, agent, kind, id string) (Records, e
 	}
 	switch agent {
 	case "claude":
+		if l.Claude == "" {
+			return Records{}, fs.ErrNotExist
+		}
 		if !uuid.MatchString(id) {
 			return Records{}, ErrUnsupported
 		}
 		return readClaude(ctx, filepath.Join(l.Claude, "projects"), id)
 	case "codex":
+		if l.Codex == "" {
+			return Records{}, fs.ErrNotExist
+		}
 		if !uuid.MatchString(id) {
 			return Records{}, ErrUnsupported
 		}
 		return readCodex(ctx, l.Codex, id)
 	case "opencode":
+		if l.OpenCode == "" {
+			return Records{}, fs.ErrNotExist
+		}
 		return readOpenCode(ctx, l.OpenCode, id)
 	default:
 		return Records{}, ErrUnsupported

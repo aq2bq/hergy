@@ -18,6 +18,8 @@ const (
 	Down
 	// Status reports each member's and worker's live state, and who is stuck.
 	Status
+	// Transcript reads the native session records for a team run.
+	Transcript
 	// Refresh restarts a member: it ends the agent and starts it again.
 	Refresh
 	// Reprompt re-submits a bootstrap prompt, keeping the conversation.
@@ -70,7 +72,7 @@ type Options struct {
 	Kind Kind
 
 	Definition Input  // up/show/new: an unresolved definition word
-	Team       Input  // an unresolved running-team word
+	Team       Input  // an unresolved team word
 	Target     Input  // down: an unresolved team or worker word
 	Member     string // refresh/reprompt/focus/nudge/stop positional, and tell's target
 	// Members are the members apply acts on, by short member name or herdr
@@ -80,6 +82,7 @@ type Options struct {
 	Path    string // projects add positional: the directory to list
 	All     bool   // refresh/reprompt --all
 	Log     bool   // turns --log: print the watcher's log and stop
+	Run     int    // transcript --run: zero selects the latest recorded run
 
 	Name string // hire positional
 	As   string // up only: the team name to boot under (defaults to the team definition name)
@@ -90,7 +93,7 @@ type Options struct {
 
 	Global  bool // migrate: explicitly select the global layer
 	Dry     bool
-	JSON    bool   // --json: print the --dry plan as JSON instead of text
+	JSON    bool   // --json: print the command result as JSON
 	AI      bool   // --ai: cheat prints the agent cheatsheet
 	Dir     string // -C: the project root to resolve against
 	Timeout int    // milliseconds
@@ -226,7 +229,7 @@ var noArgsError = map[Kind]string{
 
 func assignPositionals(o *Options, positionals []string) error {
 	switch o.Kind {
-	case Up, Down, Status, Show, New, Turns:
+	case Up, Down, Status, Transcript, Show, New, Turns:
 		if len(positionals) > 1 {
 			return i18n.Errorf("error.too_many_args", positionals)
 		}
@@ -347,7 +350,7 @@ func validateValues(o *Options) error {
 	if o.Port < 0 || o.Port > maxPort {
 		return i18n.Errorf("error.port_range", maxPort)
 	}
-	if o.JSON && !o.Dry && o.Kind != Status {
+	if o.JSON && !o.Dry && o.Kind != Status && o.Kind != Transcript {
 		return i18n.Errorf("error.json_needs_dry")
 	}
 	return nil
@@ -363,6 +366,10 @@ func validateKind(o *Options) error {
 			return i18n.Errorf("error.member_and_all", commandName(o.Kind))
 		case !o.All && o.Member == "":
 			return i18n.Errorf("error.needs_member", commandName(o.Kind))
+		}
+	case Transcript:
+		if o.Team.String() == "" {
+			return errors.New(Synopsis(Transcript, i18n.English))
 		}
 	case Hire:
 		return validateHire(o)

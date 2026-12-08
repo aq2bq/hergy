@@ -41,23 +41,25 @@ func Attempts(records []Record, generation string) []Attempt {
 		}
 		slot := agentSlot{name: record.Herdr, worker: record.Worker}
 		i, exists := index[slot]
-		if record.Phase == Started {
+		switch record.Phase {
+		case Began:
+			continue
+		case Started:
 			if exists {
 				out[i].replacement = &record
 			}
 			index[slot] = len(out)
 			out = append(out, Attempt{Start: record, Observations: []Record{record}})
-			continue
-		}
-		if !exists || !sameAttempt(out[i].Start, record) {
-			continue
-		}
-		switch record.Phase {
-		case Closing:
+		case Closing, CloseFailed:
+			if !exists || !sameAttempt(out[i].Start, record) {
+				continue
+			}
+			if record.Phase == CloseFailed {
+				out[i].closed = nil
+				continue
+			}
 			out[i].closed = &record
 			out[i].Observations = append(out[i].Observations, record)
-		case CloseFailed:
-			out[i].closed = nil
 		}
 	}
 	return out
