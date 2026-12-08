@@ -220,7 +220,7 @@ func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Wri
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
 			return sessionlog.Run{Team: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}
-		}, in.Now, func(err error) { stopEvent(in, StopEvent{Text: runningStateWarning(err)}) }))
+		}, in.Now, func(text string) { stopEvent(in, StopEvent{Text: text}) }))
 	}
 	return l
 }

@@ -33,7 +33,16 @@ func (p *sessionPort) JSON(_ ...string) (map[string]any, error) {
 		"agent_session": map[string]any{"source": "herdr:codex", "agent": "codex", "kind": "id", "value": p.id}}}, nil
 }
 
-func (p *sessionPort) Text(_ ...string) (string, error) { return p.integration, nil }
+func (p *sessionPort) Text(args ...string) (string, error) {
+	switch {
+	case slices.Equal(args, []string{"integration", "status"}):
+		return p.integration, nil
+	case slices.Equal(args, []string{"integration", "status", "--outdated-only"}):
+		return "installed herdr integrations need updating; run herdr integration install codex and herdr integration install opencode.\n", nil
+	default:
+		return "", nil
+	}
+}
 
 func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	dir := t.TempDir()
@@ -57,7 +66,10 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := &sessionPort{name: target.String(), pane: "w1:p2", integration: "codex: outdated (v8 < v10) (/hooks/codex)\n"}
+	port := &sessionPort{name: target.String(), pane: "w1:p2", integration: `pi: not installed (/hooks/pi)
+codex: outdated (v8 < v10) (/hooks/codex)
+opencode: outdated (v12 < v13) (/hooks/opencode)
+`}
 	h := herdr.New(port)
 	worker := definition.Start{Name: target, Short: short.Short(), From: from, Kind: "codex"}
 	r.Begin()
