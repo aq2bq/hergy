@@ -22,17 +22,20 @@ func (a Attempt) canObserveLive() bool {
 	return a.closed == nil && a.gone == nil && a.replacement == nil && !a.pending && a.Start.Reason != StartFailed
 }
 
-// End returns the known end of this attempt. liveAt is the time the caller
-// confirmed the same agent was still running in this run, or zero.
+// End returns the earliest recorded end of the attempt. liveAt is the time
+// the caller confirmed the same agent was still running, or zero.
 func (a Attempt) End(liveAt time.Time) time.Time {
+	var end time.Time
 	if a.replacement != nil && a.replacement.RequestedAt != nil {
-		return *a.replacement.RequestedAt
+		end = *a.replacement.RequestedAt
 	}
-	if a.closed != nil {
-		return a.closed.At
+	for _, observation := range []*Record{a.closed, a.gone} {
+		if observation != nil && !observation.At.IsZero() && (end.IsZero() || observation.At.Before(end)) {
+			end = observation.At
+		}
 	}
-	if a.gone != nil {
-		return a.gone.At
+	if !end.IsZero() {
+		return end
 	}
 	if a.replacement != nil || a.pending {
 		return time.Time{}

@@ -24,7 +24,7 @@ func TestAttemptsKeepTheBoundariesOfRestartsAndWorkerCloses(t *testing.T) {
 	outside.Generation = "elsewhere"
 
 	got := Attempts([]Record{member, worker, workerClose, newMember, newWorker, oldClose, outside}, "here")
-	want := []time.Time{restarted, restarted, readAt, readAt}
+	want := []time.Time{restarted, closed, readAt, readAt}
 	if len(got) != len(want) {
 		t.Fatalf("attempts = %d, want %d", len(got), len(want))
 	}
@@ -35,6 +35,20 @@ func TestAttemptsKeepTheBoundariesOfRestartsAndWorkerCloses(t *testing.T) {
 	}
 	if len(got[1].Observations) != 2 || got[1].Observations[1].Reason != Missing {
 		t.Fatalf("worker observations = %+v", got[1].Observations)
+	}
+}
+
+func TestDisappearanceEndsAnAttemptBeforeCloseAndRefresh(t *testing.T) {
+	start := time.Date(2026, 12, 8, 9, 0, 0, 100_000_000, time.UTC)
+	disappeared, closed, restarted := start.Add(time.Minute), start.Add(2*time.Minute), start.Add(time.Hour)
+	old := Record{Generation: "here", Herdr: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &start}
+	gone, closing, refresh := old, old, old
+	gone.Phase, gone.At = Gone, disappeared
+	closing.Phase, closing.At = Closing, closed
+	refresh.RequestedAt = &restarted
+	attempts := Attempts([]Record{old, gone, closing, refresh}, "here")
+	if end := attempts[0].End(restarted.Add(time.Minute)); !end.Equal(disappeared) {
+		t.Fatalf("attempt ended at %v, want disappearance at %v", end, disappeared)
 	}
 }
 
