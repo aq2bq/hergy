@@ -2,6 +2,8 @@ package ops
 
 import (
 	"bytes"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,10 +13,127 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
+
+func TestTurnsRecordsSessionsAcrossStartChangesAndDisappearance(t *testing.T) {
+	f := newTurnsFixture(t)
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	teamName, project := fixtureDemoTeam(), projectPath(t.TempDir())
+	generation, err := store.Begin(teamName, runningstate.Launch{Project: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, err := openSessionLog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &sessionlog.Recorder{
+		Log: log, Now: f.w.clock, Report: func(err error) { t.Fatal(err) },
+		Run: func() sessionlog.Run { return sessionlog.Run{Team: teamName, Generation: generation, Project: project} },
+	}
+	f.w.sessions = r
+	const first = "11111111-2222-3333-4444-555555555555"
+	const second = "22222222-2222-3333-4444-555555555555"
+	const workerID = "33333333-2222-3333-4444-555555555555"
+	live := func(name, pane, tab, id string) protocol.Agent {
+		return protocol.AgentFrom(map[string]any{"name": name, "agent": "codex", "pane_id": pane,
+			"tab_id": tab, "agent_status": "idle",
+			"agent_session": map[string]any{"agent": "codex", "source": "fixture", "kind": "id", "value": id}})
+	}
+	tabs := []team.Tab{
+		{ID: "t1", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead"})},
+		{ID: "tw", Label: fixtureSeen("worker:demo/helper"), Agents: fixtureSeenList([]string{"demo-helper"})},
+	}
+	agentsRead := true
+	var duringRead func()
+	f.w.read = func() ([]team.Tab, []protocol.Agent, bool, error) {
+		if duringRead != nil {
+			duringRead()
+		}
+		return tabs, f.agents, agentsRead, nil
+	}
+	rows := func(want int) []sessionlog.Record {
+		t.Helper()
+		got, err := log.Read(teamName)
+		if err != nil || len(got) != want {
+			t.Fatalf("history has %d rows, want %d: %+v, %v", len(got), want, got, err)
+		}
+		return got
+	}
+	member := definition.Start{Name: fixtureHerdrName("demo-lead"), Short: fixtureShortName("lead"), Kind: "codex"}
+	worker := definition.Start{Name: fixtureHerdrName("demo-helper"), Short: fixtureShortName("helper"), Kind: "codex", From: fixtureMemberName("lead")}
+	requested := f.now
+	r.Starting(&member, "p1", requested)
+	f.agents = []protocol.Agent{live("demo-lead", "p1", "t1", first)}
+	f.later(time.Second)
+	rows(1)
+	duringRead = func() { r.Start(f.w.herdr, &member, "p1", requested, sessionlog.Undelivered) }
+	f.later(time.Second)
+	rows(2)
+	duringRead = nil
+	r.Starting(&worker, "p2", f.now)
+	r.Start(f.w.herdr, &worker, "p2", f.now, sessionlog.Undelivered)
+	f.agents = append(f.agents, live("demo-helper", "p2", "tw", workerID))
+	f.later(time.Second)
+	got := rows(6)
+	if got[4].Phase != sessionlog.Observed || got[4].Worker || !got[5].Worker {
+		t.Fatalf("observations assigned to the wrong attempts: %+v", got[4:])
+	}
+	f.later(time.Second)
+	rows(6)
+	f.agents[0] = live("demo-lead", "p1", "t1", second)
+	f.later(time.Second)
+	if id, _ := rows(7)[6].SessionID(); id.Value != second {
+		t.Fatalf("changed reference not recorded: %+v", id)
+	}
+	f.agents = nil
+	agentsRead = false
+	f.later(time.Second)
+	rows(7)
+	agentsRead = true
+	f.later(time.Second)
+	goneAt := f.now
+	for _, row := range rows(9)[7:] {
+		if row.Phase != sessionlog.Gone || !row.At.Equal(goneAt) {
+			t.Fatalf("missing disappearance time: %+v", row)
+		}
+	}
+	f.later(time.Second)
+	rows(9)
+	if err := store.End(teamName); err != nil {
+		t.Fatal(err)
+	}
+	codex := t.TempDir()
+	t.Setenv("CODEX_HOME", codex)
+	dir := filepath.Join(codex, "sessions")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{first, second, workerID} {
+		const event = `{"type":"response_item","timestamp":"%s","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"fixture"}]}}`
+		body := fmt.Sprintf("{\"type\":\"session_meta\",\"payload\":{\"id\":%q}}\n"+event+"\n"+event+"\n",
+			id, goneAt.Format(time.RFC3339Nano), goneAt.Add(time.Nanosecond).Format(time.RFC3339Nano))
+		if err := os.WriteFile(filepath.Join(dir, "rollout-fixture-"+id+".jsonl"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	transcript, err := ReadTranscript(t.Context(), TranscriptInput{Team: teamName})
+	if err != nil || transcript.Incomplete() || len(transcript.Rows) != 3 || len(transcript.Sessions) != 3 {
+		t.Fatalf("closed team did not retain its observed sessions: %+v, %v", transcript, err)
+	}
+	for _, session := range transcript.Sessions {
+		if session.After != 1 {
+			t.Fatalf("conversation was read past disappearance: %+v", session)
+		}
+	}
+}
 
 // turnsPort is a fake herdr for the watcher: the panes' text by herdr name,
 // the prompts it was asked to send, and whether a prompt lands.

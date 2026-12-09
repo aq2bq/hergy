@@ -53,19 +53,23 @@ func (l Log) Teams() ([]domainname.TeamName, error) {
 // History reads one line at a time so a damaged run does not obscure an
 // intact run. The recorder's strict Read still rejects damaged input.
 func (l Log) History(team domainname.TeamName) (History, error) {
-	h := historyReader{History: History{Team: team}, indices: make(map[string]int)}
 	path, err := l.path(team)
 	if err != nil {
-		return h.History, err
+		return History{Team: team}, err
 	}
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return h.History, nil
+		return History{Team: team}, nil
 	}
 	if err != nil {
-		return h.History, err
+		return History{Team: team}, err
 	}
 	defer func() { _ = f.Close() }()
+	return readHistory(f, team)
+}
+
+func readHistory(f *os.File, team domainname.TeamName) (History, error) {
+	h := historyReader{History: History{Team: team}, indices: make(map[string]int)}
 	reader := bufio.NewReader(f)
 	for {
 		line, err := reader.ReadBytes('\n')
@@ -178,7 +182,7 @@ func (h *historyReader) run(generation string) *ArchivedRun {
 
 func validPhase(phase Phase) bool {
 	switch phase {
-	case Began, Started, Closing, CloseFailed:
+	case Began, Starting, Started, Observed, Gone, Closing, CloseFailed:
 		return true
 	default:
 		return false
