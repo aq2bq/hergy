@@ -19,6 +19,7 @@
 
 - The project button beside the logo no longer breaks into three lines at widths of 1100 to 1300px.
 - Team diagrams stay usable when both ends of a turn line share a position.
+- hergy up no longer reports that a member did not receive its starting prompt, or suggests hergy reprompt, when the member's session record shows the prompt arrived.
 
 ## 0.12.3 - 2026-11-17
 
