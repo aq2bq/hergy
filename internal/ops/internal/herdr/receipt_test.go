@@ -1,7 +1,10 @@
 package herdr
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -9,6 +12,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
 func TestConfirmPrompt(t *testing.T) {
@@ -62,6 +66,7 @@ type shownPort struct {
 	screens  []string // "" is a reading herdr fails
 	prompted bool
 	reads    int
+	session  map[string]any
 }
 
 func (p *shownPort) Verify(string) error { return nil }
@@ -69,6 +74,11 @@ func (p *shownPort) Verify(string) error { return nil }
 func (p *shownPort) JSON(args ...string) (map[string]any, error) {
 	if len(args) >= 4 && args[0] == "agent" && args[1] == "prompt" {
 		p.prompted = true
+	}
+	if slices.Equal(args, []string{"agent", "get", "demo-dev"}) {
+		return map[string]any{"agent": map[string]any{
+			"name": "demo-dev", "agent": "codex", "agent_session": p.session,
+		}}, nil
 	}
 	return map[string]any{}, nil
 }
@@ -113,7 +123,7 @@ func TestConfirmShownPrompt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pauses := 0
-			err := New(&tc.port).ConfirmShownPrompt(fixtureSeen("demo-dev"), i18n.AgentText(tc.prompt), func(time.Duration) error {
+			err := New(&tc.port).ConfirmShownPrompt(fixtureSeen("demo-dev"), i18n.AgentText(tc.prompt), time.Now, func(time.Duration) error {
 				pauses++
 				return nil
 			})
@@ -122,6 +132,76 @@ func TestConfirmShownPrompt(t *testing.T) {
 			}
 			if pauses != tc.pauses {
 				t.Fatalf("pauses=%d, want %d", pauses, tc.pauses)
+			}
+		})
+	}
+}
+
+func TestConfirmShownPromptUsesThisDeliveryInTheSessionRecord(t *testing.T) {
+	const id = "12345678-1234-1234-1234-123456789abc"
+	const prompt = "Answer the fixture question.\nHand the turn back when done."
+	const ready = ">_ agent ready"
+	start := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	session := map[string]any{"source": "fixture", "agent": "codex", "kind": "id", "value": id}
+	for _, tc := range []struct {
+		name       string
+		port       shownPort
+		times      []time.Time
+		arrives    bool
+		wantUnseen bool
+		wantPauses int
+	}{
+		{"folder access took the prompt", shownPort{before: "Folder access", screens: []string{ready}, session: session}, nil, false, true, 24},
+		{"reference and user row arrive on the next poll", shownPort{screens: []string{ready}}, nil, true, false, 1},
+		{"no reference but the screen shows receipt", shownPort{screens: []string{ready, prompt}}, nil, false, false, 1},
+		{"only old or simultaneous copies", shownPort{screens: []string{ready}, session: session}, []time.Time{start.Add(-time.Millisecond), start}, false, true, 24},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "sessions", "rollout-fixture-"+id+".jsonl")
+			if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			writeRows := func(times ...time.Time) {
+				t.Helper()
+				file, err := os.Create(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				enc := json.NewEncoder(file)
+				if err := enc.Encode(map[string]any{"type": "session_meta", "payload": map[string]string{"id": id}}); err != nil {
+					t.Fatal(err)
+				}
+				for _, at := range times {
+					if err := enc.Encode(map[string]any{"type": "response_item", "timestamp": at, "payload": map[string]any{
+						"type": "message", "role": "user", "content": []map[string]string{{"type": "input_text", "text": prompt}},
+					}}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := file.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeRows(tc.times...)
+			pauses := 0
+			h := New(&tc.port).WithPromptRecords(transcript.Locations{Codex: root})
+			err := h.ConfirmShownPrompt(fixtureSeen("demo-dev"), prompt, func() time.Time {
+				if tc.port.prompted {
+					t.Error("record cutoff taken after sending")
+				}
+				return start
+			}, func(time.Duration) error {
+				pauses++
+				if tc.arrives {
+					tc.port.session = session
+					writeRows(start.Add(time.Millisecond))
+				}
+				return nil
+			})
+			_, unseen := errors.AsType[*Unseen](err)
+			if unseen != tc.wantUnseen || (err != nil) != tc.wantUnseen || pauses != tc.wantPauses {
+				t.Fatalf("error=%v, pauses=%d, want unseen=%v and pauses=%d", err, pauses, tc.wantUnseen, tc.wantPauses)
 			}
 		})
 	}

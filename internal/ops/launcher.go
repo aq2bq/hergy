@@ -11,5 +11,6 @@ import (
 
 // newLauncherWithPort uses a caller-supplied herdr transport.
 func newLauncherWithPort(r *Resolved, timeout int, out io.Writer, port herdr.Port) *launcher.Launcher {
-	return launcher.New(r.Starts, r.Team.Name.Observation(), r.Project, herdr.New(port), timeout, out)
+	h := herdr.New(port).WithPromptRecords(transcriptLocations())
+	return launcher.New(r.Starts, r.Team.Name.Observation(), r.Project, h, timeout, out)
 }

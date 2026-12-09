@@ -11,7 +11,7 @@ import (
 )
 
 func readCodex(ctx context.Context, root, id string) (Records, error) {
-	path, err := codexPath(root, id)
+	path, err := codexPath(ctx, root, id)
 	if err != nil {
 		return Records{}, err
 	}
@@ -42,11 +42,14 @@ func readCodex(ctx context.Context, root, id string) (Records, error) {
 	return records, err
 }
 
-func codexPath(root, id string) (string, error) {
+func codexPath(ctx context.Context, root, id string) (string, error) {
 	var path string
 	for _, dir := range []string{"sessions", "archived_sessions"} {
 		base := filepath.Join(root, dir)
 		err := filepath.WalkDir(base, func(candidate string, entry fs.DirEntry, err error) error {
+			if cancelled := ctx.Err(); cancelled != nil {
+				return cancelled
+			}
 			if errors.Is(err, fs.ErrNotExist) && candidate == base {
 				return nil
 			}
