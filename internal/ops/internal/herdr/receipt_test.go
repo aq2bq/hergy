@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
@@ -204,6 +205,38 @@ func TestConfirmShownPromptUsesThisDeliveryInTheSessionRecord(t *testing.T) {
 				t.Fatalf("error=%v, pauses=%d, want unseen=%v and pauses=%d", err, pauses, tc.wantUnseen, tc.wantPauses)
 			}
 		})
+	}
+}
+
+func TestConfirmShownPromptAcceptsSessionRecordByPaneID(t *testing.T) {
+	const pane = domainname.PaneID("p7")
+	const id = "12345678-1234-1234-1234-123456789abc"
+	const prompt = "Answer the fixture question."
+	const records = `{"type":"session_meta","payload":{"id":"` + id + `"}}
+{"type":"response_item","timestamp":"2026-12-08T12:00:00.001Z","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"` + prompt + `"}]}}
+`
+	root := t.TempDir()
+	dir := filepath.Join(root, "sessions")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "rollout-fixture-"+id+".jsonl"), []byte(records), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	port := &fakePort{reply: func(_ int, args []string) (map[string]any, error) {
+		if slices.Equal(args, []string{"agent", "get", pane.String()}) {
+			return map[string]any{"agent": map[string]any{
+				"name": "demo-dev", "pane_id": pane.String(), "agent": "codex",
+				"agent_session": map[string]any{"source": "fixture", "agent": "codex", "kind": "id", "value": id},
+			}}, nil
+		}
+		return map[string]any{}, nil
+	}}
+	h := New(port).WithPromptRecords(transcript.Locations{Codex: root})
+	sentAt := time.Date(2026, time.December, 8, 12, 0, 0, 0, time.UTC)
+	if err := h.ConfirmShownPrompt(pane, prompt, func() time.Time { return sentAt }, func(time.Duration) error { return nil }); err != nil {
+		t.Fatalf("ConfirmShownPrompt(%q) returned %T (%v), want receipt", pane, err, err)
 	}
 }
 
