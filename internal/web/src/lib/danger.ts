@@ -11,7 +11,7 @@ import { h } from './preact.js';
 import { read } from './api.js';
 
 export type DangerAction =
-  | 'deleteTeam' | 'deleteRole' | 'deleteProfile' | 'stopTeam' | 'discardRow'
+  | 'deleteTeam' | 'deleteRole' | 'deleteProfile' | 'stopTeam' | 'discardRow' | 'resetTopology'
   | 'unlistProject' | 'revertDraft' | 'removeMember' | 'removeWorker' | 'removeTurn' | 'conflictRevert'
   | 'leaveWithDraft' | 'discardRoleEdit'
   | 'abortStart';
@@ -22,7 +22,7 @@ export const DANGER: Readonly<Record<DangerAction, 'confirm' | 'undoable' | 'non
   unlistProject: 'undoable', revertDraft: 'undoable', removeMember: 'undoable', removeWorker: 'undoable',
   removeTurn: 'undoable', conflictRevert: 'undoable',
   leaveWithDraft: 'confirm', discardRoleEdit: 'confirm',
-  discardRow: 'confirm',
+  discardRow: 'confirm', resetTopology: 'confirm',
   abortStart: 'none',
 };
 

@@ -13,7 +13,7 @@
 import { term } from '../lib/terms.generated.js';
 import { useLayoutEffect, useRef } from '../lib/preact.js';
 import type { JSX } from 'preact';
-import { dkey, recs, rolesIn, setWide } from './state.js';
+import { byKey, rolesIn, setWide } from './state.js';
 import type { Rec } from './state.js';
 import { afterTPrev, fitYbox, TPrev } from './canvas/yaml.js';
 import { Figure, frameOf } from './canvas/figure.js';
@@ -67,7 +67,7 @@ export function fitFigures(): void {
   Array.from(document.querySelectorAll<HTMLElement>('.panel.team-p')).forEach((panel) => {
     const main = panel.querySelector<HTMLElement>('.cv-main'), svg = panel.querySelector<SVGSVGElement>('.cv-canvas svg');
     if (!main || !svg) return;
-    const r = recs.value.find((x) => dkey(x) === panel.dataset.key);
+    const r = byKey(panel.dataset.key || '');
     if (!r) return;
     fitFigure(main, r, { vw: Number(svg.dataset.vw) || 0, vh: Number(svg.dataset.vh) || 0 });
   });
@@ -93,7 +93,7 @@ export function Canvas({ r, vlist }: { r: Rec; vlist: JSX.Element }): JSX.Elemen
         <div class="cv-tools">
           <button class="btn sm" type="button" data-cv-act="m-add" disabled={!rolesIn()}>{`＋ ${term('member')}`}</button>
           <button class="btn sm" type="button" data-cv-act="w-add">{`＋ ${term('worker')}`}</button>
-          <button class="btn sm" type="button" onClick={(event) => { event.stopPropagation(); select(r, { how: 'field', what: null }); }}>{`${term('team')}の${term('description')}を編集`}</button>
+          {!r.run && <button class="btn sm" type="button" onClick={(event) => { event.stopPropagation(); select(r, { how: 'field', what: null }); }}>{`${term('team')}の${term('description')}を編集`}</button>}
           {cur ? <button class="btn sm cv-edit-selection" type="button" onClick={(event) => { event.stopPropagation(); const panel = box.current?.querySelector<HTMLElement>('.cv-side'); if (!panel) return; const summary = box.current?.closest('.tdef')?.querySelector<HTMLElement>(':scope > .sum')?.offsetHeight || 0; movePage('editSelection', panel, { extra: summary + 12 }); (panel.querySelector<HTMLElement>('input, select') || panel.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true }); }}>選択した属性を編集</button> : null}
         </div>
         <div class="cv-canvas"><Figure r={r} /><Menu r={r} /></div>

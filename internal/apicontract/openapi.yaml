@@ -189,6 +189,9 @@ paths:
           description: 並べたプロジェクトのパス。省略するとこの serve のプロジェクトを読む。
           schema:
             type: string
+        - name: run
+          in: query
+          schema: {type: string}
       responses:
         "200":
           description: 1 つの場所にあるチーム定義
@@ -3597,6 +3600,8 @@ components:
       additionalProperties: false
       required: [doc, text, hash, path, effective, hidden]
       properties:
+        modified: {type: boolean}
+        problem: {type: string}
         doc:
           allOf:
             - $ref: '#/components/schemas/TeamDocument'
@@ -3933,6 +3938,7 @@ components:
       additionalProperties: false
       required: [doc, text, hash, path]
       properties:
+        modified: {type: boolean}
         name: {type: string}
         rename:
           $ref: '#/components/schemas/TeamRenamePreview'
@@ -3980,6 +3986,7 @@ components:
       additionalProperties: false
       required: [place, name, member, doc]
       properties:
+        run: {type: string}
         member: {type: string}
         running_team: {type: string}
         hash: {type: string}
@@ -4093,6 +4100,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        run: {type: string}
         rename_to: {type: string}
         project:
           type: string
@@ -4150,6 +4158,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        run: {type: string}
+        reset: {type: boolean}
         carry_roles:
           type: array
           items:

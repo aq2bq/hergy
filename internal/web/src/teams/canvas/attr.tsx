@@ -68,8 +68,8 @@ export function SideAttr({ r }: { r: Rec }): JSX.Element | null {
     const d = changes.list, humanIn = t.turns.some(([, b]) => b === 'human');
     return (
       <>
-        <div class="cv-t"><code>{team}</code><span class="cv-k">{term('team-definition')}</span></div>
-        <div class="cv-f"><label for={`cv-mi-${r.uid}`}>{term('description')}</label><Field id={`cv-mi-${r.uid}`} class="cv-body in-description" data-cv-f="description" value={t.description} autocomplete="off" spellcheck={false} /></div>
+        <div class="cv-t"><code>{team}</code><span class="cv-k">{term(r.run ? 'team' : 'team-definition')}</span></div>
+        {!r.run && <div class="cv-f"><label for={`cv-mi-${r.uid}`}>{term('description')}</label><Field id={`cv-mi-${r.uid}`} class="cv-body in-description" data-cv-f="description" value={t.description} autocomplete="off" spellcheck={false} /></div>}
         <div class="cv-note">{`${term('member')} `}{t.members.length}{` · ${term('worker')} `}{t.workers.length}{` · ${term('turn')} `}{t.turns.length}</div>
         {humanIn ? '' : <div class="cv-warn">{`${term('human')}に届く${term('turn')}がありません。${term('human')}の点の縁の丸から、または${term('human')}へ渡す${term('member')}の縁の丸から、線を引いてください`}</div>}
         {d.length ? <div class="cv-sec">
@@ -148,7 +148,7 @@ export function SideAttr({ r }: { r: Rec }): JSX.Element | null {
       <div class="cv-f">
         <label for={`cv-mr-${r.uid}`}>{term('role')}</label>
         <span class="sel"><select id={`cv-mr-${r.uid}`} data-cv-f="m-role">{role ? null : <option value="" disabled selected>{`${term('role')}を選ぶ`}</option>}{(rolesFor(r) || []).map((x) => <Opt v={x.name} on={x.name === m.role}>{x.name}{x.title ? ` · ${x.title}` : ''}</Opt>)}</select></span>
-        <RoleButton r={r} name={m.role} />
+        {!r.run && <RoleButton r={r} name={m.role} />}
       </div>
       <div class="cv-f">
         <label for={`cv-mp-${r.uid}`}>{term('profile')}</label>

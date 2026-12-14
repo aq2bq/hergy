@@ -158,7 +158,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	query := ops.ResourcePromptInput{Target: ops.ExistingResource(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningTeam, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Definition: ask.Def, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
+	query := ops.ResourcePromptInput{Run: in.Run, Target: ops.ExistingResource(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningTeam, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Definition: ask.Def, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
 	if in.New || in.Base != nil {
 		row, bad := s.t2DraftRowOf(in.apiIn)
 		if bad != nil {
@@ -172,11 +172,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	}
 	query.Runs = func(project domainplace.Project, definition, place string) ([]ops.PromptRun, error) {
 		runs, err := s.promptRuns(project, definition, place)
-		out := make([]ops.PromptRun, 0, len(runs))
-		for _, run := range runs {
-			out = append(out, ops.PromptRun{Team: run.Team, Project: run.Project})
-		}
-		return out, err
+		return modelRuns(runs), err
 	}
 	query.AtProject = func(project domainplace.Project) (*catalog.Catalog, error) {
 		cat, bad := s.catalogAt(project)

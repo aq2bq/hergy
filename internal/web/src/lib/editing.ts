@@ -155,7 +155,7 @@ export type EditingState<D> = Basis<D> & {
   refusalAt?: 'name' | 'doc'; checked?: unknown; born: D; problems: Problem[]; baseProblems: Problem[]; refusal: string;
   conflict: Recovery<D> | null; rename: boolean; savedLine: boolean;
 };
-export type CarryTarget = { kind: ResourceKind; place: 'project' | 'global'; project?: string; name: string | null; part?: string; draftId?: string };
+export type CarryTarget = { run?: string; kind: ResourceKind; place: 'project' | 'global'; project?: string; name: string | null; part?: string; draftId?: string };
 export type Carry<D> = { hash: string; draft: D; target?: CarryTarget; born?: D; saved?: D | null; rename?: boolean };
 export type CompleteCarry<D> = Carry<D> & { target: CarryTarget; born: D; saved: D | null };
 let nextDraft = 0;
@@ -248,12 +248,12 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
   const draftId = (definition.origin ? definition.origin(state.value) === null : initial.saved === null) ? newDraftId(initial.draftId) : '';
   const target = (): CarryTarget => {
     const name = definition.origin ? definition.origin(state.value) : definition.identity.name;
-    return { kind: definition.identity.kind, place: definition.identity.place, project: definition.identity.project, name, ...(definition.part ? { part: definition.part } : {}), ...(name === null ? { draftId } : {}) };
+    return { kind: definition.identity.kind, ...(definition.identity.run ? { run: definition.identity.run } : {}), place: definition.identity.place, project: definition.identity.project, name, ...(definition.part ? { part: definition.part } : {}), ...(name === null ? { draftId } : {}) };
   };
   const matches = (carry: Carry<D>): boolean => {
     if (!carry.target) return true; // drafts written by the preceding UI version
     const expected = target(), got = carry.target;
-    return expected.kind === got.kind && expected.place === got.place && expected.project === got.project && expected.name === got.name && expected.part === got.part && (expected.name !== null || expected.draftId === got.draftId);
+    return expected.kind === got.kind && expected.run === got.run && expected.place === got.place && expected.project === got.project && expected.name === got.name && expected.part === got.part && (expected.name !== null || expected.draftId === got.draftId);
   };
   let alive = true;
   let revision = 0;
@@ -651,7 +651,7 @@ type TeamOptions = { name: string; fresh: boolean; how: string; base: ResourceId
   writes: string[]; hasRoles: boolean; hasProfiles: boolean; teamPath: string; agreementPath: string; renameDraft: string | null;
   born: { name: string; team: TeamDocument; agreement: string } | null };
 export type TeamCarry = { actions: TeamAction[]; folder: TeamOptions; team: CompleteCarry<TeamDocument>; agreement: CompleteCarry<RoleDraft>; teamYaml: CompleteCarry<string>; agreementYaml: CompleteCarry<string> };
-type TeamInitial = { name: string; team: TeamInput; hash: string; agreement: RoleDraft | null; agreementHash: string; teamText?: string; agreementText?: string;
+type TeamInitial = { modified?: boolean; name: string; team: TeamInput; hash: string; agreement: RoleDraft | null; agreementHash: string; teamText?: string; agreementText?: string;
   teamPath?: string; agreementPath?: string; how?: string; base?: ResourceIdentity<'team'> | null; seeded?: boolean; readable?: boolean; draftId?: string; agreementDraftId?: string };
 export type TeamChanges = ReadonlyDeep<{
   members: Record<string, '' | 'new' | 'changed'>;
@@ -697,6 +697,8 @@ function teamChanges(s: ReadonlyDeep<TeamDocument>, t: ReadonlyDeep<TeamDocument
   };
 }
 export type TeamEditing = {
+  readonly modified: { readonly value: boolean };
+  resetTopology: () => Promise<boolean>;
   readonly changes: { readonly value: TeamChanges };
   readonly read: { readonly value: ReadonlyDeep<TeamOptions> };
   readonly team: Editing<'team', TeamDocument, TeamDocument>;
@@ -723,7 +725,9 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
   const meta = signal<TeamOptions>({ name: input.name, fresh: !!input.how, how: input.how || '', base: input.base || null, seeded: input.seeded ?? !input.how,
     starterRoles: false, starterProfile: false, carry: null, writes: [], hasRoles: false, hasProfiles: false, teamPath: input.teamPath || '', agreementPath: input.agreementPath || '', renameDraft: null, born: null });
   const set = (next: Partial<TeamOptions>) => { meta.value = { ...meta.value, ...next }; };
-  const scope = () => ({ place: identity.place, project: identity.project, name: meta.value.name });
+  const modified = signal(!!input.modified);
+  const scope = () => ({ place: identity.place, project: identity.project, name: meta.value.name, ...(identity.run ? { run: identity.run } : {}) });
+  const figure = identity.run ? 'topology' : 'team';
   const creation = (): Pick<Request<'team', 'save'>, 'new' | 'starter_roles' | 'starter_profile' | 'base' | 'carry_roles' | 'carry_profiles'> => {
     const s = meta.value;
     if (!s.fresh) return {};
@@ -739,11 +743,11 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
   const actions = signal<TeamAction[]>([]);
   const operations = (s: ReadonlyDeep<EditingState<TeamDocument>>) => same(applyTeamActions(s.saved || initialTeam, actions.value), s.draft) ? snapshot(actions.value) : teamOperations(s.saved || initialTeam, s.draft);
   let agreement: Control<'team', RoleDraft, { text: string }>;
-  const body = (s: EditingState<TeamDocument>): Request<'team', 'save'> => ({ ...scope(), ...creation(), part: meta.value.fresh ? 'folder' : 'team', hash: s.hash,
+  const body = (s: EditingState<TeamDocument>): Request<'team', 'save'> => ({ ...scope(), ...creation(), part: meta.value.fresh ? 'folder' : figure, hash: s.hash,
     ...(meta.value.fresh ? { agreement_hash: agreement.read.value.hash } : {}), doc: { ops: operations(s), ...(meta.value.fresh ? { doc: roleDoc(agreement.read.value.draft) } : {}) } });
   const team = editing<'team', TeamDocument, TeamDocument>({ identity, part: 'team', origin, shape: TEAM, written: snapshot, name: () => meta.value.name,
-    check: (s) => ({ ...scope(), ...creation(), part: 'team', doc: { ops: operations(s) } }), save: body,
-    remove: (s) => apiDel('team', meta.value.name, identity.place, s.hash, agreement.read.value.hash, identity.project),
+    check: (s) => ({ ...scope(), ...creation(), part: figure, ...(identity.run ? { hash: s.hash } : {}), doc: { ops: operations(s) } }), save: body,
+    remove: identity.run ? undefined : (s) => apiDel('team', meta.value.name, identity.place, s.hash, agreement.read.value.hash, identity.project),
     recovered: (c) => c.file.doc ? teamDocument(c.file.doc as TeamInput) : null,
     saved: (_answer, sent) => sent,
   }, { saved: initialTeam, draft: initialTeam, hash: input.hash, text: input.teamText, path: input.teamPath, readable: input.readable, draftId: input.draftId });
@@ -778,6 +782,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     }
   }
   async function save(part: 'team' | 'agreement', overwrite = false) {
+    if (identity.run && part !== 'team') return undefined;
     const sentActions = operations(team.read.value);
     const fresh = meta.value.fresh, sentName = meta.value.name, sentAgreement = snapshot(agreement.read.value.draft);
     const agVersion = agreement.version(), rawVersion = teamYaml.version(), agRawVersion = agreementYaml.version();
@@ -785,6 +790,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     const answer = await (overwrite ? one.overwrite() : one.save());
     if (!answer?.json) return answer;
     const json = answer.json;
+    if (identity.run) modified.value = !!json.modified;
     if (fresh || part === 'team') actions.value = same(actions.value.slice(0, sentActions.length), sentActions) ? actions.value.slice(sentActions.length) : teamOperations(team.read.value.saved || initialTeam, team.read.value.draft);
     if (fresh) {
       const name = json.name || sentName;
@@ -825,7 +831,18 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     return team.read.value.problems.filter((p) => p.sev === 'err' && !(p.at || p.field || '').startsWith('node:') && !before.has(p.text));
   });
   const take = (): TeamCarry => snapshot({ actions: operations(team.read.value), folder: meta.value, team: team.take(), agreement: agreement.take(), teamYaml: teamYaml.take(), agreementYaml: agreementYaml.take() });
-  return { changes: computed(() => teamChanges(team.read.value.saved || initialTeam, team.read.value.draft)), read: computed(() => snapshot(meta.value)), team: { ...team, save: () => save('team'), overwrite: () => save('team', true), readConflict: () => recover('team'), undoConflict: () => recover('team', true) }, agreement: { ...agreement, save: () => save('agreement'), overwrite: () => save('agreement', true), readConflict: () => recover('agreement'), undoConflict: () => recover('agreement', true) }, teamYaml: rawEditor(teamYaml, 'team'), agreementYaml: rawEditor(agreementYaml, 'agreement'),
+  async function resetTopology(): Promise<boolean> {
+    if (!identity.run || team.dirty.value || team.saving.value) return false;
+    const payload = request<'team', 'save'>('team', meta.value.name, { ...scope(), part: 'topology', reset: true, hash: team.read.value.hash, doc: { ops: [] } });
+    const sent = team.version();
+    const { json } = await apiSave('team', payload);
+    if (!json?.doc || !('members' in json.doc)) return false;
+    actions.value = [];
+    team.accept(teamDocument(json.doc), json.hash, json.text, sent, json.path);
+    modified.value = false;
+    return true;
+  }
+  return { modified, resetTopology, changes: computed(() => teamChanges(team.read.value.saved || initialTeam, team.read.value.draft)), read: computed(() => snapshot(meta.value)), team: { ...team, save: () => save('team'), overwrite: () => save('team', true), readConflict: () => recover('team'), undoConflict: () => recover('team', true) }, agreement: { ...agreement, save: () => save('agreement'), overwrite: () => save('agreement', true), readConflict: () => recover('agreement'), undoConflict: () => recover('agreement', true) }, teamYaml: rawEditor(teamYaml, 'team'), agreementYaml: rawEditor(agreementYaml, 'agreement'),
     operations: computed(() => operations(team.read.value)),
     validation: computed(() => (team.read.value.checked || {}) as Answer<'team', 'check'>), agreementValidation: computed(() => (agreement.read.value.checked || {}) as Answer<'team', 'check'>),
     grew, agreementBlocked: computed(() => { const s = agreement.read.value; const before = new Set(s.baseProblems.filter((p) => p.sev === 'err').map((p) => p.text)); return !s.saved && !s.draft.text || !agreement.dirty.value || s.problems.some((p) => p.sev === 'err' && (!s.saved || !before.has(p.text))); }),
@@ -854,7 +871,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     promptInput: () => ({ ...scope(), ...creation(), part: 'team', hash: team.read.value.hash, doc: { ops: operations(team.read.value) } }),
     take, matches: (carry) => team.matches(carry.team),
     restore: (carry) => {
-      if (!team.matches(carry.team)) return false;
+      if (!team.matches(carry.team) || (identity.run && carry.team.hash !== team.read.value.hash)) return false;
       actions.value = snapshot(carry.actions || []);
       const restored = team.restore(carry.team), rules = agreement.restore(carry.agreement);
       teamYaml.restore(carry.teamYaml); agreementYaml.restore(carry.agreementYaml);

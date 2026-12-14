@@ -392,7 +392,7 @@ var localeMessages = map[string]Text{
 	"error.unknown_placeholder":         english("unknown {{prompt}} placeholder: %%{%s}; take it out or write one the {{prompt}} knows"),
 	"error.prompt_missing_part":         english("%s: %s has no %%{%s}; %%{role_doc} and %%{docs} are the doors the {{role-document}} and the agreements come in through, so write the placeholder back"),
 	"error.worker_name_pattern":         english("{{worker}} name must match [a-z][a-z0-9_-]{0,31}"),
-	"error.worker_exists":               english("%s is already a {{team}} {{member}}; pass another {{worker}} name"),
+	"error.worker_exists":               english("%s is already in use by a {{member}} or {{worker}}. Choose another name"),
 	"error.worker_prompt_required":      english("write the {{worker}}'s name, {{purpose}} and task"),
 	"error.worker_prompt_none":          english("no {{member}} hires a {{worker}} for %s; write a {{member-name}} in from:"),
 	"error.missing_pane_id":             english("%s: the Herdr response has no pane_id; the versions of herdr and hergy may not go together. Check them with `herdr --version` and `hergy version`"),

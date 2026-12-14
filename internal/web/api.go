@@ -45,6 +45,8 @@ type apiIn struct {
 	// RunningTeam is the running team a screen picked for a prompt reading
 	// (⑤ r-ba9b): empty means it picked none.
 	RunningTeam     string          `json:"running_team"`
+	Run             string          `json:"run"`
+	Reset           bool            `json:"reset"`
 	RenameUsers     bool            `json:"rename_users"`
 	RenameTo        *string         `json:"rename_to"`
 	RoleContext     string          `json:"role_context"`
@@ -312,6 +314,7 @@ type apiCheck struct {
 // /api/{kind}/{name} reads it now, and the whole list below it, because the
 // counts move with the save (spec-boundary 5).
 type apiSaved struct {
+	Modified  bool              `json:"modified,omitempty"`
 	Doc       any               `json:"doc"`
 	Text      string            `json:"text"`
 	Hash      string            `json:"hash"`
@@ -392,6 +395,11 @@ func (s *Server) apiGet(w http.ResponseWriter, r *http.Request) {
 	kind, ok := scoped.apiKindOf(r.PathValue("kind"))
 	if !ok {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
+		return
+	}
+	if team, ok := kind.(apiTeam); ok && r.URL.Query().Has("run") {
+		value, bad := team.getTopology(r.PathValue("name"), r.URL.Query().Get("place"), r.URL.Query().Get("run"))
+		apiAnswer(w, value, bad)
 		return
 	}
 	value, refusal := kind.Get(r.PathValue("name"), r.URL.Query().Get("place"))

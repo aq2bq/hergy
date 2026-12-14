@@ -10,7 +10,7 @@ import { boxOf } from '../place.js';
 import type { Spot } from '../place.js';
 import {
   byKey, canvasAct, canvasEndTyping, canvasToast, canvasTyping, canvasUndo, dkey,
-  hasTurn, memberOf, nodeName, openAgree, profilesFor, recs, rolesFor,
+  hasTurn, memberOf, nodeName, openAgree, profilesFor, canvasRows, rolesFor,
   undoRow,
 } from '../state.js';
 import type { CanvasPick, Member, Op, Rec, Team, Worker } from '../state.js';
@@ -43,7 +43,7 @@ function openMenu(r: Rec, at: Spot | null, e: { clientX: number; clientY: number
 }
 const rowOf = (el: Element | null): Rec | null => {
   if (!el) return null;
-  const row = el.closest('.tdef');
+  const row = el.closest('.panel.team-p');
   return row instanceof HTMLElement && row.dataset.key ? byKey(row.dataset.key) : null;
 };
 const svgPt = (svg: SVGSVGElement, at: { clientX: number; clientY: number }): DOMPoint => {
@@ -432,7 +432,7 @@ function nameMsgs(r: Rec, t: Team, m: Member, v: string): string[] {
 }
 // menuRow is the row whose blank space's menu stands open: Esc closes it even
 // when no point is picked (監査 2-8).
-const menuRow = (): Rec | null => recs.value.find((x) => menuOf(x)) || null;
+const menuRow = (): Rec | null => canvasRows().find((x) => menuOf(x)) || null;
 function onKey(e: KeyboardEvent): void {
   const target = e.target instanceof Element ? e.target : null;
   const inField = target ? target.closest('input, select, textarea') : null;

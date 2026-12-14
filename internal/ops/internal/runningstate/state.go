@@ -80,6 +80,7 @@ type Worker struct {
 }
 
 type snapshot struct {
+	Topology          *Topology             `json:"topology,omitempty"`
 	Generation        string                `json:"generation"`
 	Team              string                `json:"team"`
 	Definition        string                `json:"definition"`

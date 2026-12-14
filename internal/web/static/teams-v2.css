@@ -190,6 +190,8 @@ a { color: inherit; text-decoration: none; }
    it may be narrower than what stands inside and scroll there instead. */
 .detail > .dbody { min-width: 0; }
 .dtabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 22px; border-bottom: 1px solid var(--line); }
+.figure-picker { align-self: center; max-width: 100%; margin-bottom: 5px; }
+.figure-picker select { max-width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; font: 13px var(--f-body); background: var(--surface); color: var(--ink); cursor: pointer; }
 .dtl { display: flex; flex-wrap: wrap; gap: 22px; }
 .dacts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 6px; }
 .pill.pending { border: 1px dashed var(--changed); color: var(--changed); }

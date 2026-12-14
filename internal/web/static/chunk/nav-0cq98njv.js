@@ -19,7 +19,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-1xv1q6wd.js";
+} from "./nav-kp3fmmnz.js";
 import {
   term,
   Refusal2,
@@ -28,10 +28,10 @@ import {
   del2,
   saved2,
   problemText2
-} from "./nav-3k0d3904.js";
+} from "./nav-g7wzjchb.js";
 import {
   resource
-} from "./nav-s0ve3rge.js";
+} from "./nav-qmmfey2v.js";
 
 // lib/conflict.tsx
 var str = (v) => typeof v === "string" ? v : "";
@@ -262,9 +262,10 @@ function resourceIdentity(kind, dto) {
   const place = dto.place === "global" ? "global" : "project";
   return Object.freeze({
     kind,
+    ...dto.run ? { run: dto.run } : {},
     name: dto.name ? dto.name : null,
     place,
-    project: place === "global" || !dto.project || dto.project === "global" ? undefined : dto.project
+    project: place === "global" && !dto.run || !dto.project || dto.project === "global" ? undefined : dto.project
   });
 }
 
@@ -432,13 +433,13 @@ function editing(definition, initial) {
   const draftId = (definition.origin ? definition.origin(state.value) === null : initial.saved === null) ? newDraftId(initial.draftId) : "";
   const target = () => {
     const name = definition.origin ? definition.origin(state.value) : definition.identity.name;
-    return { kind: definition.identity.kind, place: definition.identity.place, project: definition.identity.project, name, ...definition.part ? { part: definition.part } : {}, ...name === null ? { draftId } : {} };
+    return { kind: definition.identity.kind, ...definition.identity.run ? { run: definition.identity.run } : {}, place: definition.identity.place, project: definition.identity.project, name, ...definition.part ? { part: definition.part } : {}, ...name === null ? { draftId } : {} };
   };
   const matches = (carry) => {
     if (!carry.target)
       return true;
     const expected = target(), got = carry.target;
-    return expected.kind === got.kind && expected.place === got.place && expected.project === got.project && expected.name === got.name && expected.part === got.part && (expected.name !== null || expected.draftId === got.draftId);
+    return expected.kind === got.kind && expected.run === got.run && expected.place === got.place && expected.project === got.project && expected.name === got.name && expected.part === got.part && (expected.name !== null || expected.draftId === got.draftId);
   };
   let alive = true;
   let revision = 0;
@@ -1098,7 +1099,9 @@ function editTeam(identity, input) {
   const set = (next) => {
     meta.value = { ...meta.value, ...next };
   };
-  const scope = () => ({ place: identity.place, project: identity.project, name: meta.value.name });
+  const modified = y(!!input.modified);
+  const scope = () => ({ place: identity.place, project: identity.project, name: meta.value.name, ...identity.run ? { run: identity.run } : {} });
+  const figure = identity.run ? "topology" : "team";
   const creation = () => {
     const s = meta.value;
     if (!s.fresh)
@@ -1118,7 +1121,7 @@ function editTeam(identity, input) {
   const body = (s) => ({
     ...scope(),
     ...creation(),
-    part: meta.value.fresh ? "folder" : "team",
+    part: meta.value.fresh ? "folder" : figure,
     hash: s.hash,
     ...meta.value.fresh ? { agreement_hash: agreement.read.value.hash } : {},
     doc: { ops: operations(s), ...meta.value.fresh ? { doc: roleDoc(agreement.read.value.draft) } : {} }
@@ -1130,9 +1133,9 @@ function editTeam(identity, input) {
     shape: TEAM,
     written: snapshot,
     name: () => meta.value.name,
-    check: (s) => ({ ...scope(), ...creation(), part: "team", doc: { ops: operations(s) } }),
+    check: (s) => ({ ...scope(), ...creation(), part: figure, ...identity.run ? { hash: s.hash } : {}, doc: { ops: operations(s) } }),
     save: body,
-    remove: (s) => del2("team", meta.value.name, identity.place, s.hash, agreement.read.value.hash, identity.project),
+    remove: identity.run ? undefined : (s) => del2("team", meta.value.name, identity.place, s.hash, agreement.read.value.hash, identity.project),
     recovered: (c) => c.file.doc ? teamDocument(c.file.doc) : null,
     saved: (_answer, sent) => sent
   }, { saved: initialTeam, draft: initialTeam, hash: input.hash, text: input.teamText, path: input.teamPath, readable: input.readable, draftId: input.draftId });
@@ -1188,6 +1191,8 @@ function editTeam(identity, input) {
     }
   }
   async function save(part, overwrite = false) {
+    if (identity.run && part !== "team")
+      return;
     const sentActions = operations(team.read.value);
     const fresh = meta.value.fresh, sentName = meta.value.name, sentAgreement = snapshot(agreement.read.value.draft);
     const agVersion = agreement.version(), rawVersion = teamYaml.version(), agRawVersion = agreementYaml.version();
@@ -1196,6 +1201,8 @@ function editTeam(identity, input) {
     if (!answer?.json)
       return answer;
     const json = answer.json;
+    if (identity.run)
+      modified.value = !!json.modified;
     if (fresh || part === "team")
       actions.value = same(actions.value.slice(0, sentActions.length), sentActions) ? actions.value.slice(sentActions.length) : teamOperations(team.read.value.saved || initialTeam, team.read.value.draft);
     if (fresh) {
@@ -1253,7 +1260,22 @@ function editTeam(identity, input) {
     return team.read.value.problems.filter((p) => p.sev === "err" && !(p.at || p.field || "").startsWith("node:") && !before.has(p.text));
   });
   const take = () => snapshot({ actions: operations(team.read.value), folder: meta.value, team: team.take(), agreement: agreement.take(), teamYaml: teamYaml.take(), agreementYaml: agreementYaml.take() });
+  async function resetTopology() {
+    if (!identity.run || team.dirty.value || team.saving.value)
+      return false;
+    const payload = request("team", meta.value.name, { ...scope(), part: "topology", reset: true, hash: team.read.value.hash, doc: { ops: [] } });
+    const sent = team.version();
+    const { json } = await save2("team", payload);
+    if (!json?.doc || !("members" in json.doc))
+      return false;
+    actions.value = [];
+    team.accept(teamDocument(json.doc), json.hash, json.text, sent, json.path);
+    modified.value = false;
+    return true;
+  }
   return {
+    modified,
+    resetTopology,
     changes: O(() => teamChanges(team.read.value.saved || initialTeam, team.read.value.draft)),
     read: O(() => snapshot(meta.value)),
     team: { ...team, save: () => save("team"), overwrite: () => save("team", true), readConflict: () => recover("team"), undoConflict: () => recover("team", true) },
@@ -1327,7 +1349,7 @@ function editTeam(identity, input) {
     take,
     matches: (carry) => team.matches(carry.team),
     restore: (carry) => {
-      if (!team.matches(carry.team))
+      if (!team.matches(carry.team) || identity.run && carry.team.hash !== team.read.value.hash)
         return false;
       actions.value = snapshot(carry.actions || []);
       const restored = team.restore(carry.team), rules = agreement.restore(carry.agreement);

@@ -1882,6 +1882,8 @@ export interface components {
         };
         /** @description GET /api/team/{name} が返す 1 つの場所のチーム定義。 */
         TeamDefinitionRead: {
+            modified?: boolean;
+            problem?: string;
             /** @description チーム定義の文書 */
             doc: components["schemas"]["TeamDocument"];
             /** @description team.yaml の全文 */
@@ -2061,6 +2063,7 @@ export interface components {
         };
         /** @description 保存したチーム定義またはチームの規則と、保存後の一覧。 */
         TeamSaved: {
+            modified?: boolean;
             name?: string;
             rename?: components["schemas"]["TeamRenamePreview"];
             /** @description 保存したチーム定義またはチームの規則の文書 */
@@ -2086,6 +2089,7 @@ export interface components {
         };
         /** @description メンバーの本文の比較。保存・送信を行わない。 */
         PromptComparisonRequest: {
+            run?: string;
             member: string;
             running_team?: string;
             hash?: string;
@@ -2153,6 +2157,7 @@ export interface components {
         };
         /** @description チーム定義、チームの規則、YAML 全文、ワーカーの初期プロンプトの検査本文。 */
         TeamCheckRequest: {
+            run?: string;
             rename_to?: string;
             /** @description 検査対象を持つ、並べたプロジェクトのパス */
             project?: string;
@@ -2185,6 +2190,8 @@ export interface components {
         };
         /** @description チーム定義またはチームの規則を保存する本文。 */
         TeamSaveRequest: {
+            run?: string;
+            reset?: boolean;
             /** @description コピーで一緒にグローバルに書くロールの文書の名前。選んだものだけを書き、グローバルにある同じ名前は上書きしない（r-7e4a） */
             carry_roles?: string[];
             /** @description コピーで一緒にグローバルに書くプロファイルの名前。選んだものだけを書き、グローバルにある同じ名前は上書きしない（r-7e4a） */
@@ -2523,6 +2530,7 @@ export interface operations {
                 place: "project" | "global";
                 /** @description 並べたプロジェクトのパス。省略するとこの serve のプロジェクトを読む。 */
                 project?: string;
+                run?: string;
             };
             header?: never;
             path: {

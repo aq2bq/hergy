@@ -23,11 +23,15 @@ import { RuleDoc, Counts, Vm, Sev } from '../lib/ruledoc.js';
 import { chars } from '../lib/prose-editor.js';
 import { Field } from '../lib/field.js';
 import { ConflictNotice } from '../lib/conflict.js';
+import { runningFor } from '../lib/hq/state.js';
+import { openSheet, teamCount } from '../lib/apply/state.js';
+import { problemText } from '../lib/api.js';
 import { RunCell } from '../lib/hq/run.js';
 import { state as hq, projectName as hqProjectName } from '../lib/hq.js';
 import { copyGroupOf } from '../lib/copy.js';
 import { movePage } from '../lib/page-position.js';
 import {
+  activeFigure, chooseFigure, selectedRun, runRow, resetFigure, unsavedFigure,
   PLACES, PLACE, DIR, HQ, GROUPED, GROUPS, CURRENT, state, allRecs, groupRecs, rowsInGroup, placeGroups,
   dkey, currentProjectName, teamLabel, dtabOf, isOpenRow, missingOpen,
   rowIssues, dirtyDef, agreeIssues, agreementChanged, teamChanges, vlistParts,
@@ -132,7 +136,7 @@ function Row({ r }: { r: Rec }) {
     if (ask.scroll) movePage('copyRow', el.current);
   }, [focusAsk.value]);
   return (
-    <div class={'tdef' + (open ? ' open' : '') + (dirtyDef(r) ? ' unsaved' : '')} data-name={r.dom} data-key={dkey(r)} ref={el}>
+    <div class={'tdef' + (open ? ' open' : '') + ((dirtyDef(r) || unsavedFigure(r)) ? ' unsaved' : '')} data-name={r.dom} data-key={dkey(r)} ref={el}>
       <div class="sum" role="group" data-act="toggle" onClick={(e) => pressSum(r, e)}><Sum r={r} open={open} /></div>
       {open ? <Detail r={r} /> : null}</div>
   );
@@ -223,6 +227,7 @@ function Sum({ r, open }: { r: Rec; open: boolean }) {
 
 // ---- detail ------------------------------------------------------------
 function Detail({ r }: { r: Rec }) {
+  const figure = activeFigure(r);
   const body = useRef<HTMLDivElement>(null);
   const [floor, setFloor] = useState(0);
   // The tab body never shrinks below the tallest it has been for this
@@ -249,22 +254,41 @@ function Detail({ r }: { r: Rec }) {
       <nav class="dtabs"><DtabsNav r={r} /></nav>
 
       <div class="dbody" ref={body} style={floor ? { minHeight: `${floor}px` } : undefined}>
-        {dtabOf(r) === 'shape' ? <TeamPanel r={r} /> : <AgreePanel r={r} />}
+        {dtabOf(r) !== 'shape' ? <AgreePanel r={r} /> : figure ? <TeamPanel key={dkey(figure)} r={figure} /> :
+          <p role="status">{selectedRun(r)?.loader.error.value ? problemText(selectedRun(r)?.loader.error.value, '読み込めませんでした') : '…'}</p>}
       </div>
     </div>
   );
 }
 
+function FigurePicker({ r }: { r: Rec }) {
+  const selected = selectedRun(r);
+  const live = runningFor(r.name.value, r.place.value, runProject(r)).filter((t) => !t.starting && !t.provisional);
+  if (!live.length && !selected?.team) return null;
+  const pick = (name: string) => {
+    const row = live.find((t) => t.team === name);
+    if (row || !name) void chooseFigure(r, row || { team: '', project: '' });
+  };
+  return <span class="sel figure-picker">
+    <select data-act="figure-target" aria-label={term('topology')} value={selected?.team || ''} onChange={(e) => pick(e.currentTarget.value)}>
+      <option value="">{term('team-definition')} · {r.name.value}{teamChanges(r) ? ' •' : ''}</option>
+      {live.map((t) => <option key={t.team} value={t.team}>{term('team')} · {t.team}{r.place.value === 'global' ? ' · ' + t.project_name : ''}{runRow(r, t.team)?.editing.team.dirty.value ? ' •' : ''}</option>)}
+      {selected?.team && !live.some((t) => t.team === selected.team) && <option value={selected.team} disabled>{term('team')} · {selected.team}</option>}
+    </select>
+  </span>;
+}
+
 function DtabsNav({ r }: { r: Rec }) {
   const cur = dtabOf(r);
   const tabs: [string, string, string, boolean][] = [
-    ['shape', `${term('topology')}`, '', teamChanges(r) > 0],
+    ['shape', term('topology'), '', teamChanges(r) > 0 || unsavedFigure(r)],
     ['agree', term('rule'), num(chars(r.agreeDraft.value.text)), r.agreeSaved.value ? agreementChanged(r) : false],
   ];
   return (
     <>
       <span class="dtl" role="tablist" aria-label={`${term('team-definition')}の編集`}>{tabs.map(([t, label, n, ch]) => <button class={'dtab' + (cur === t ? ' on' : '')} data-act="dtab" data-t={t} role="tab" aria-selected={cur === t} tabIndex={cur === t ? 0 : -1} onClick={() => pressDtab(r, t)}>{label}{n !== '' ? <span class="n">{n}</span> : null}{ch ? <i class="dot"></i> : null}</button>)}</span>
-      <span class="dacts">{!r.draftRow ? <Rename r={r} /> : null}<Dacts r={r} /></span>
+      {cur === 'shape' && !r.draftRow && <FigurePicker r={r} />}
+      {!(cur === 'shape' && selectedRun(r)?.team) && <span class="dacts">{!r.draftRow ? <Rename r={r} /> : null}<Dacts r={r} /></span>}
     </>
   );
 }
@@ -318,7 +342,16 @@ function TeamPanel({ r }: { r: Rec }) {
   // The owner marks a name both places hold: its rows say 優先 / 無効
   // (r-ea17).
   const both = !!r.mark.value;
-  const head = (
+  const head = r.run ? <header class="ph">
+    <span class="state on">{term('team')} · {r.run}</span>
+    <code class="path">{r.project}</code>
+    <span class="phr">
+      {r.resetError.value && <span role="alert" class="sev err">{r.resetError.value}</span>}
+      {r.editing.modified.value && <button class="btn sm" type="button" data-act="reset-topology" {...dangerAttrs('resetTopology')}
+        disabled={!!teamChanges(r) || r.editing.team.saving.value || r.resetting.value} onClick={() => resetFigure(r)}>{term('team-definition')}に戻す</button>}
+      {!!teamCount(r.run) && <button class="btn sm" type="button" data-act="apply-team" onClick={() => openSheet(r.run)}>{term('apply')} · {teamCount(r.run)}</button>}
+    </span>
+  </header> : (
     <header class="ph"><code class="path">{r.teamPath.value}</code>
       <span class="phr">{both ? <span class={'state ' + (r.mark.value === 'hidden' ? 'off' : 'on')}>{r.mark.value === 'hidden' ? term('inactive') : term('preferred')}</span> : null}</span></header>
   );
@@ -329,6 +362,9 @@ function TeamPanel({ r }: { r: Rec }) {
   // right, and its save is the only place that row can be kept. Such a row keeps
   // its save, beside the sentence that says what stopped the figure (r-a028,
   // d-9abb).
+  if (r.run && (r.broken.value || r.resetting.value)) {
+    return <section class="panel team-p" data-key={k}>{head}<p role="status" class="sev err">{r.resetting.value ? '…' : r.problem.value}</p></section>;
+  }
   if (r.broken.value) {
     return (
       <section class="panel team-p" data-key={k}>
@@ -451,7 +487,7 @@ function Foot({ r, agree }: { r: Rec; agree?: boolean }) {
   // stops only when an error the file did not hold has appeared.
   const grown = r.editing.grew.value;
   const grew = grown.length > 0;
-  const refusal = refusalOf(r, agree ? 'a' : 't');
+  const refusal = refusalOf(r, agree ? 'a' : 't') || (r.run && r.editing.team.checkingError.value ? problemText(r.editing.team.checkingError.value, '読み込めませんでした') : '');
   if (r.draftRow) {
     // A row that is not there yet is saved only when its name is one the
     // server will take: the name's problems are the answer's own, and while
@@ -487,7 +523,7 @@ function Foot({ r, agree }: { r: Rec; agree?: boolean }) {
   }
   return (
     <>{notice}<footer class="pf">
-      <button class="btn primary" data-act="t-save" disabled={!n || grew} onClick={() => pressTSave(r)}>保存</button><span class="dirty">{n ? `${n} か所` : ''}</span>{ok}
+      <button class="btn primary" data-act="t-save" disabled={!n || grew || r.editing.team.saving.value} onClick={() => pressTSave(r)}>{r.run ? `${r.run} に保存` : '保存'}</button><span class="dirty">{n ? `${n} か所` : ''}</span>{ok}
       <span class="acts"><button class="btn" data-act="t-revert" {...dangerAttrs('revertDraft')} hidden={!n} onClick={(e) => pressTRevert(r, (e.currentTarget as HTMLElement).closest('.panel') as HTMLElement | null)}>{term('revert')}</button></span>{refusal ? <span class="sev err refusal">{refusal}</span> : null}
     </footer></>
   );

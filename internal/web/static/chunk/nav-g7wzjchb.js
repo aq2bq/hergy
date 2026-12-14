@@ -377,6 +377,7 @@ function answerOf(a, what) {
 }
 var list2 = (kind, opts) => read2(urls.list(kind), opts);
 var get2 = (kind, name, place, project, opts) => read2(urls.get(kind, name, place || "", project || ""), opts);
+var getTopology2 = (name, place, project, run, signal) => read2(urls.get("team", name, place, project) + "&run=" + enc(run), { signal });
 var check2 = (kind, payload, opts) => send("POST", `/api/${kind}/check`, payload.body, opts);
 var save2 = (kind, payload, opts) => send("PUT", `/api/${kind}/${enc(payload.name)}`, payload.body, opts);
 var del2 = (kind, name, place, hash, agreementHash, project, opts) => send("DELETE", urls.del(kind, name, place, hash, agreementHash || "", project || ""), undefined, opts);
@@ -529,4 +530,4 @@ function teamModel2(list) {
   };
 }
 
-export { mark, term, token3, Refusal2, call2, readPromptComparison2, read2, list2, get2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, roleModel2, teamModel2 };
+export { mark, term, token3, Refusal2, call2, readPromptComparison2, read2, list2, get2, getTopology2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, roleModel2, teamModel2 };

@@ -22,14 +22,14 @@ export function registerRunningTeam(
 // Record the actual dry-built body separately from history's blob references.
 export function receiveRunningPrompts(
   app: { state: string; proj: string }, team: string,
-  members: { name: string; prompt: string; sources?: string[] }[],
+  members: { name: string; prompt: string; sources?: string[] }[], executable = 'hergy',
 ): void {
   const file = path.join(app.state, 'hergy', 'teams', `${team}.json`);
   const state = JSON.parse(readFileSync(file, 'utf8'));
   state.members = members.map((member) => ({
     name: member.name, short: member.name.slice(team.length + 1),
     prompt: member.prompt, command: 'up', time: clockStart,
-    executable: 'hergy', lang: 'ja', start: '', env: '',
+    executable, lang: 'ja', start: '', env: '',
     docs: (member.sources ?? []).map((source) => {
       const file = path.isAbsolute(source) ? source : path.join(app.proj, source);
       return { path: file, layer: 'local', text: readFileSync(file, 'utf8') };

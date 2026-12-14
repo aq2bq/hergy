@@ -24,7 +24,7 @@ import { readPromptComparison, problemText } from '../lib/api.js';
 import type { Schemas } from '../lib/api.js';
 import { resource } from '../lib/resource.js';
 import type { Reading } from '../lib/resource.js';
-import { st } from '../lib/hq/state.js';
+import { runningFor, st } from '../lib/hq/state.js';
 import { CURRENT, dkey, promptComparisonInput } from './state.js';
 import type { PromptSegment, Rec } from './state.js';
 
@@ -92,7 +92,7 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   	if (runOf(key) === team) return;
   	promptRun.value = { ...promptRun.value, [key]: team };
   }
-  const pickedRun = (r: Rec): string => runOf(dkey(r));
+  const pickedRun = (r: Rec): string => r.run || runOf(dkey(r));
   const pickRun = (r: Rec, team: string): void => setRun(dkey(r), team);
 
   // liveTeams is the running teams of this definition, as herdr's last reading
@@ -101,9 +101,7 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   function liveTeams(r: Rec): { team: string; project?: string; members?: { name: string; live?: boolean }[] }[] {
   	if (!st.running.value.herdr || !st.running.value.herdr.ok) return [];
   	const project = r.project && r.project !== 'global' ? r.project : CURRENT;
-  	return structuredClone(st.running.value.teams || []).filter((t) => t.definition === r.name.value
-  		&& (t.place || 'project') === r.place.value
-  		&& (r.place.value === 'global' || !project || t.project === project));
+    return structuredClone(runningFor((r.parent || r).name.value, r.place.value, project));
   }
 
   // runningRevision is the live teams of this definition as one string: the part

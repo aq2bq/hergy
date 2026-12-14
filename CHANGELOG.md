@@ -4,6 +4,7 @@
 
 ### Added
 
+- Edit members, turns and workers for one running team in the WebUI and apply the changes without changing its team definition.
 - Read member and worker session records for running and closed teams with hergy transcript.
 
 ### Changed
@@ -17,6 +18,7 @@
 
 ### Fixed
 
+- hergy apply respects the requested team when several teams have a member with the same short name.
 - The project button beside the logo no longer breaks into three lines at widths of 1100 to 1300px.
 - Team diagrams stay usable when both ends of a turn line share a position.
 - hergy up no longer reports that a member did not receive its starting prompt, or suggests hergy reprompt, when the member's session record shows the prompt arrived.

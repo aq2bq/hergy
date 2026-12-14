@@ -128,6 +128,8 @@ type apiTeamAgree struct {
 // apiTeamGet is one team definition in one place, the answer of GET
 // /api/team/{name}.
 type apiTeamGet struct {
+	Modified  bool       `json:"modified,omitempty"`
+	Problem   string     `json:"problem,omitempty"`
 	Doc       apiTeamDoc `json:"doc"`
 	Text      string     `json:"text"`
 	Hash      string     `json:"hash"`
@@ -515,6 +517,9 @@ func (k apiTeam) Get(name, place string) (any, *apiErr) {
 // text. The payload's own shape says which: a Doc is a document's draft, no Doc
 // is a whole text the YAML tab is typing.
 func (k apiTeam) Check(in apiIn) (any, *apiErr) {
+	if in.Part == "topology" || in.Run != "" && in.Part != "worker" {
+		return k.checkFigure(in)
+	}
 	if in.RenameTo != nil {
 		preview, refusal := k.s.renamePreview(in.Name, *in.RenameTo, in.Place.String())
 		return apiCheck{Problems: []apiProblem{}, Rename: preview}, refusal
@@ -611,7 +616,17 @@ func (k apiTeam) checkFigure(in apiIn) (any, *apiErr) {
 		}
 		query.Effect = &op
 	}
-	checked, failure := k.s.resources().CheckResource(query)
+	var checked ops.ResourceChecked
+	var failure *ops.ResourceFailure
+	if in.Part == "topology" || in.Run != "" {
+		t, bad := k.topology(in.Name, in.Place.String(), in.Run)
+		if bad != nil {
+			return nil, bad
+		}
+		checked, failure = t.Inspect(in.Hash, body.ops, query.Effect)
+	} else {
+		checked, failure = k.s.resources().CheckResource(query)
+	}
 	if failure != nil {
 		return nil, k.s.resourceFailure(failure, nil, false)
 	}
@@ -762,6 +777,9 @@ func (k apiTeam) fileOf(name string, in apiIn) (place, kind string, ok bool) {
 // Save is PUT /api/team/{name}: the figure's ops, the agreement's document, or
 // a file's whole text.
 func (k apiTeam) Save(name string, in apiIn) (any, *apiErr) {
+	if in.Part == "topology" || in.Run != "" || in.Reset {
+		return k.saveTopology(name, in)
+	}
 	if in.New || in.Base != nil || in.Part == "folder" {
 		return k.saveFolder(name, in)
 	}

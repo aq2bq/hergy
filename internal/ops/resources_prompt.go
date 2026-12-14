@@ -53,6 +53,7 @@ type ResourcePrompts struct {
 
 // ResourcePromptInput is the shared resource model.
 type ResourcePromptInput struct {
+	Run                                string
 	Target                             ResourceTarget
 	Hash                               string
 	Ops                                []definition.Op
@@ -76,20 +77,21 @@ func (s ResourceScope) PreviewResourcePrompts(in ResourcePromptInput) (*Resource
 		cat = in.Catalog
 		project = cat.Base()
 	}
-	out := &ResourcePrompts{Names: ResourcePromptNames{Team: n, Kind: "definition", Status: "none", Runs: []PromptRun{}}, Errors: map[string]error{}}
-	if in.WithRuns && in.Runs != nil {
-		runs, err := in.Runs(project, n, at.API())
+	out := &ResourcePrompts{Names: in.promptNames(project, n, at.API()), Errors: map[string]error{}}
+	if in.Run != "" {
+		ref, err := NewResourceRef(domainplace.Definition, at, n)
 		if err != nil {
-			out.Names.Status, out.Names.Reason = "error", err.Error()
-		} else {
-			out.Names = SelectResourcePromptName(n, runs, in.Pick)
+			return nil, &ResourceFailure{Text: err.Error()}
 		}
-	}
-	if out.Names.Kind == "run" {
-		out.Names.Naming = domainname.RunningNames(out.Names.Selected.Team)
-	} else {
-		d, _ := domainname.ParseDefinitionName(n)
-		out.Names.Naming = domainname.DefinitionNames(d)
+		topology, failure := s.OpenTopology(ref, in.Run, out.Names.Runs)
+		if failure != nil {
+			return nil, failure
+		}
+		if in.Hash != topology.Hash || topology.Problem != "" {
+			return nil, topologyChanged()
+		}
+		cat = topology.scope.Catalog
+		in.Hash = source.Hash(topology.Text)
 	}
 	if in.Catalog == nil && out.Names.Selected != nil && out.Names.Selected.Project.Compare(project) != domainplace.Same && (!out.Names.Selected.Project.IsZero() || !project.IsZero()) {
 		if in.AtProject != nil {
@@ -142,6 +144,31 @@ func (s ResourceScope) PreviewResourcePrompts(in ResourcePromptInput) (*Resource
 		out.Built = append(out.Built, ResourcePromptText{Name: member.Name.String(), Text: built.Text, Segments: built.Segments, Role: built.Role, HasRole: built.HasRole, Read: built.Read})
 	}
 	return out, nil
+}
+
+// A definition preview can choose an alias for the comparison. A running
+// figure always uses the name of the run whose graph is being edited.
+func (in ResourcePromptInput) promptNames(project domainplace.Project, name, place string) ResourcePromptNames {
+	picked := in.Pick
+	if in.Run != "" {
+		picked = in.Run
+	}
+	names := ResourcePromptNames{Team: name, Kind: "definition", Status: "none", Runs: []PromptRun{}}
+	if in.WithRuns && in.Runs != nil {
+		runs, err := in.Runs(project, name, place)
+		if err != nil {
+			names.Status, names.Reason = "error", err.Error()
+		} else {
+			names = SelectResourcePromptName(name, runs, picked)
+		}
+	}
+	if names.Kind == "run" {
+		names.Naming = domainname.RunningNames(names.Selected.Team)
+	} else {
+		d, _ := domainname.ParseDefinitionName(name)
+		names.Naming = domainname.DefinitionNames(d)
+	}
+	return names
 }
 
 // SelectResourcePromptName reads or changes the selected resource.

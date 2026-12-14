@@ -181,6 +181,8 @@ function answerOf<T>(a: RawAnswer<T>, what: string): T {
 export const list = <K extends Kind>(kind: K, opts?: CallOptions): Promise<Answer<K, 'list'>> => read<Answer<K, 'list'>>(urls.list(kind), opts);
 export const get = <K extends Kind>(kind: K, name: string, place?: Place | '', project?: string, opts?: CallOptions): Promise<Answer<K, 'get'>> =>
   read<Answer<K, 'get'>>(urls.get(kind, name, place || '', project || ''), opts);
+export const getTopology = (name: string, place: Place, project: string, run: string, signal: AbortSignal): Promise<Answer<'team', 'get'>> =>
+  read(urls.get('team', name, place, project) + '&run=' + enc(run), { signal });
 // check is POST /api/{kind}/check: what is wrong with a draft or a text.
 export const check = <K extends Kind>(kind: K, payload: EditedRequest<NoInfer<K>, 'check'>, opts?: CallOptions): Promise<RawAnswer<Answer<K, 'check'>>> =>
   send<Answer<K, 'check'>>('POST', `/api/${kind}/check`, payload.body, opts);

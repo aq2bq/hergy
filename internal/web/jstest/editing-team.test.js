@@ -140,3 +140,38 @@ test('figure marks retain first-member identity when an invalid document repeats
  expect(e.changes.value.members.lead).toBe('');
  expect(e.changes.value.list).toEqual([['c', 'lead のロール lead → other'], ['c', 'lead のプロファイル first → second']]); e.dispose();
 });
+test('a running figure keeps its project, run and version through checks, drafts, save and reset', async () => {
+  const run = (name, project = '/alpha', hash = 'v1') => editTeam(
+    resourceIdentity('team', { name: 'sample', place: 'global', project, run: name }),
+    { name: 'sample', team: team(), hash, agreement: null, agreementHash: '' },
+  );
+  const alpha = run('alpha'), beta = run('beta'), other = run('alpha', '/beta'), source = run(undefined);
+  const worker = { from: 'lead', purpose: 'check', profile: 'first' };
+  const calls = serve((method, url, body) => {
+    if (method === 'PUT') return body.reset
+      ? { doc: team(), hash: 'v3', text: 'original' }
+      : { doc: { ...team(), workers: [worker] }, hash: 'v2', text: 'edited', modified: true };
+    return { problems: [] };
+  });
+  alpha.act([{ kind: 'addWorker', ...worker }]);
+  const carry = alpha.take();
+  for (const otherEditor of [beta, other, source, run('alpha', '/alpha', 'new-start')]) {
+    expect(otherEditor.restore(carry)).toBe(false);
+    expect(otherEditor.team.dirty.value).toBe(false);
+    otherEditor.dispose();
+  }
+  expect(await alpha.resetTopology()).toBe(false);
+  await alpha.checkTeam();
+  await alpha.workerPreview({ name: 'helper', purpose: 'check', task: 'inspect', from: 'lead' });
+  const target = { place: 'global', project: '/alpha', run: 'alpha', name: 'sample', hash: 'v1' };
+  expect(alpha.promptInput()).toMatchObject(target);
+  await alpha.save('team');
+  for (const { body } of calls) expect(body).toMatchObject(target);
+  expect(calls.at(-1).body.part).toBe('topology');
+  expect(alpha.modified.value).toBe(true);
+  expect(await alpha.resetTopology()).toBe(true);
+  expect(calls.at(-1).body).toMatchObject({ ...target, hash: 'v2', reset: true, part: 'topology' });
+  expect(alpha.team.read.value.draft.workers).toEqual([]);
+  expect(alpha.modified.value).toBe(false);
+  alpha.dispose();
+});

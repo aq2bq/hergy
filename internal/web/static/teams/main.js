@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-yyqvsr9q.js";
+} from "../chunk/nav-g3zv8hy0.js";
 import {
   S,
   R,
@@ -29,7 +29,7 @@ import {
   dropUndo,
   dangerAttrs,
   runDanger
-} from "../chunk/nav-1xv1q6wd.js";
+} from "../chunk/nav-kp3fmmnz.js";
 import {
   term,
   call2,
@@ -37,16 +37,17 @@ import {
   read2,
   list2,
   get2,
+  getTopology2,
   hqList2,
   saved2,
   bases2,
   problemText2
-} from "../chunk/nav-3k0d3904.js";
+} from "../chunk/nav-g7wzjchb.js";
 import {
   carryTo2,
   takeDraft2,
   setDirty2
-} from "../chunk/nav-yhj8qpb7.js";
+} from "../chunk/nav-5xr21k2h.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -58,7 +59,7 @@ import {
   editTeam,
   restoreTeam,
   YamlTab2
-} from "../chunk/nav-mka9td9b.js";
+} from "../chunk/nav-0cq98njv.js";
 import {
   num,
   sizeGuideNotice,
@@ -75,7 +76,7 @@ import {
   Counts2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-c4pxrcwq.js";
+} from "../chunk/nav-k0gf8p27.js";
 import {
   rowAddress,
   token2,
@@ -86,26 +87,29 @@ import {
   teamStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-bvnbggvb.js";
+} from "../chunk/nav-vy0h9gj2.js";
 import {
   st,
-  projectName2
-} from "../chunk/nav-sswhnw5b.js";
+  projectName2,
+  runningFor,
+  teamCount,
+  openSheet
+} from "../chunk/nav-zqt00sdx.js";
 import {
   RunCell2
-} from "../chunk/nav-gfmm0ken.js";
+} from "../chunk/nav-34p715xv.js";
 import {
   copyGroupOf,
   groupPlace,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-aw1sm2q6.js";
+} from "../chunk/nav-hqz0trhx.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
 import {
   resource
-} from "../chunk/nav-s0ve3rge.js";
+} from "../chunk/nav-qmmfey2v.js";
 
 // teams/selection-table.ts
 var SIDE_RULES = [
@@ -878,7 +882,7 @@ var dtabOf = (r) => state.value.dtab[r.dom] || "shape";
 var pmodeOf = (r) => state.value.pmode[dkey(r)] || "edit";
 var editorOf = (r, which) => which === "a" ? r.editing.agreement : r.editing.team;
 var okOf = (key) => {
-  const r = recs.value.find((r) => key.slice(1) === dkey(r));
+  const r = canvasRows().find((r) => key.slice(1) === dkey(r));
   return !!r && editorOf(r, key[0]).read.value.savedLine;
 };
 var refusalOf = (r, which) => editorOf(r, which).read.value.refusal || (r.draftRow && !r.seeded.value && r.editing.team.checkingError.value ? problemText2(r.editing.team.checkingError.value, `元にした${term("team-definition")}を読めませんでした`) : "");
@@ -922,6 +926,11 @@ function recOf(init, held) {
   });
   const r = {
     selection,
+    run: init.run || "",
+    parent: init.parent,
+    selected: y(undefined),
+    resetting: y(false),
+    resetError: y(""),
     editing,
     uid: init.uid || 0,
     dom: init.dom,
@@ -937,7 +946,7 @@ function recOf(init, held) {
       const b = r.editing.read.value.base;
       return b ? { place: b.place, name: b.name || "", project: b.project } : null;
     },
-    name: read(() => r.editing.read.value.name),
+    name: read(() => r.run || r.editing.read.value.name),
     place: read(() => r.editing.team.take().target.place),
     teamPath: read(() => r.editing.read.value.teamPath),
     agreePath: read(() => r.editing.read.value.agreementPath),
@@ -1065,8 +1074,132 @@ function defOf(item, project) {
   recs.value = [...recs.value, r];
   return r;
 }
+var runRows = y([]);
+var restoring = y([]);
+var canvasRows = () => [...recs.value, ...runRows.value];
+var selectedRun = (parent) => parent.selected.value;
+var runRow = (parent, team) => runRows.value.find((row) => row.parent === parent && row.run === team);
+var activeFigure = (parent) => {
+  const selected = selectedRun(parent);
+  return selected?.team ? runRow(parent, selected.team) : parent;
+};
+var unsavedFigure = (parent) => runRows.value.some((row) => row.parent === parent && row.editing.team.dirty.value);
+var runLoader = () => resource((signal, parent, choice) => getTopology2(parent.name.value, parent.place.value, choice.project, choice.team, signal));
+async function chooseFigure(parent, choice, carry) {
+  const previous = activeFigure(parent);
+  if (previous)
+    previous.menu.value = null;
+  const last = selectedRun(parent);
+  if (last && !last.carry)
+    last.loader.abort();
+  if (!choice.team) {
+    parent.selected.value = undefined;
+    return;
+  }
+  const pending = restoring.value.find((item) => item.team === choice.team && item.project === choice.project);
+  if (pending) {
+    parent.selected.value = pending;
+    return;
+  }
+  const next = { team: choice.team, project: choice.project, loader: runLoader(), carry };
+  parent.selected.value = next;
+  const existing = runRow(parent, choice.team);
+  if (existing && (existing.editing.team.dirty.value || existing.editing.team.saving.value || existing.resetting.value))
+    return;
+  if (existing) {
+    existing.editing.dispose();
+    forgetUndo(existing);
+    runRows.value = runRows.value.filter((one) => one !== existing);
+  }
+  if (carry)
+    restoring.value = [...restoring.value, next];
+  const data = await next.loader.run(parent, choice);
+  if (carry)
+    restoring.value = restoring.value.filter((one) => one !== next);
+  if (!data)
+    return;
+  const row = figureOf(parent, choice, data);
+  if (carry && !row.broken.value)
+    row.editing.restore(carry);
+  runRows.value = [...runRows.value, row];
+  if (!row.broken.value)
+    await checkTeam(row);
+}
+var runKey = (parent, team) => parent.dom + "|run:" + team;
+function figureOf(parent, choice, data) {
+  const { team, project } = choice;
+  const place = parent.place.value, name = parent.name.value;
+  const editing = editTeam(resourceIdentity("team", { name, place, project, run: team }), {
+    name,
+    team: data.doc,
+    hash: data.hash,
+    teamText: data.text,
+    teamPath: team,
+    modified: data.modified,
+    agreement: null,
+    agreementHash: ""
+  });
+  const r = recOf({
+    uid: ++uids,
+    dom: runKey(parent, team),
+    project,
+    name,
+    place,
+    parent,
+    run: team,
+    draftRow: false,
+    how: "",
+    base: null,
+    seeded: true,
+    teamPath: team,
+    agreePath: "",
+    hash: data.hash,
+    agreeHash: "",
+    broken: !!data.doc.broken,
+    problem: data.problem || "",
+    mark: "",
+    hidden: [],
+    saved: cloneTeam(data.doc),
+    agreeSaved: null,
+    problems: { err: 0, warn: 0 },
+    size: 0,
+    limit: 0,
+    drawMark: 0,
+    menu: null,
+    typed: null,
+    flash: null,
+    lastAct: 0
+  }, editing);
+  seedPlaces(r);
+  return r;
+}
+function resetFigure(r) {
+  const parent = r.parent;
+  if (!r.run || !parent)
+    return;
+  const label = term("team-definition") + "に戻す";
+  runDanger("resetTopology", {
+    confirm: { title: label, label },
+    lost: [term("team") + " " + r.run + " · " + term("topology")],
+    run: async () => {
+      r.resetting.value = true;
+      try {
+        if (!await r.editing.resetTopology())
+          return;
+        saved2();
+        r.resetting.value = false;
+        if (activeFigure(parent) === r)
+          await chooseFigure(parent, { team: r.run, project: r.project });
+      } catch (e) {
+        r.resetError.value = problemText2(e, "保存できませんでした");
+      } finally {
+        r.resetting.value = false;
+      }
+    }
+  });
+}
 var allRecs = () => recs.value;
-var byKey = (k) => recs.value.find((r) => r.key.value === k) || null;
+var byKey = (k) => canvasRows().find((r) => r.key.value === k) || null;
 var byName = (n) => recs.value.find((r) => r.dom === n) || null;
 var recordOfRef = (ref) => {
   const one = parseOpen2(ref)[0];
@@ -1303,6 +1436,14 @@ async function savePart(r, part, overwrite = false) {
   if (!answer?.json)
     return;
   const json = answer.json;
+  if (r.run) {
+    forgetUndo(r);
+    if (!r.editing.team.dirty.value)
+      resetCanvas(r);
+    saved2();
+    checkTeam(r);
+    return;
+  }
   if (fresh) {
     r.dom = domOf(r.name.value, r.project);
     r.places = [r.place.value];
@@ -1468,7 +1609,7 @@ function canvasAct(r, ops, o) {
   (ops || []).forEach((op) => pushOp(r, op));
   ctyping = { key: null, field: null };
   if (o.focus)
-    focusAsk.value = { dom: r.dom, sel: o.focus };
+    focusAsk.value = { dom: r.parent?.dom || r.dom, sel: o.focus };
   checkTeam(r);
   if (o.message)
     canvasToast(r, o.message, true);
@@ -1508,7 +1649,7 @@ function canvasUndo(r) {
   canvasToast(r, point.label || "元に戻しました", false);
 }
 function undoRow() {
-  return recs.value.filter((x) => isOpenRow(x) && (cundo.get(dkey(x)) || []).length).sort((a, b) => (b.lastAct.value || 0) - (a.lastAct.value || 0))[0] || null;
+  return canvasRows().filter((x) => isOpenRow(x.parent || x) && activeFigure(x.parent || x) === x && (cundo.get(dkey(x)) || []).length).sort((a, b) => (b.lastAct.value || 0) - (a.lastAct.value || 0))[0] || null;
 }
 function resetCanvas(r) {
   if (!r)
@@ -1656,7 +1797,9 @@ var rowOfPanel = (r) => ({ saved: r.agreeSaved.value, draft: r.agreeDraft.value 
 function dirty() {
   if (pendingRoleChanges() || roleEntries().some((e) => e.dirty.value))
     return true;
-  for (const r of recs.value)
+  if (restoring.value.length)
+    return true;
+  for (const r of canvasRows())
     if (dirtyDef(r) || r.editing.read.value.renameDraft !== null)
       return true;
   for (const f of yfiles.value)
@@ -1666,7 +1809,7 @@ function dirty() {
 }
 function lost() {
   const out = roleEntries().flatMap((e) => e.dirty.value ? e.lost.value : []);
-  for (const r of recs.value) {
+  for (const r of canvasRows()) {
     if (r.editing.read.value.renameDraft !== null)
       out.push("名前（保存先のファイルも変わる）");
     if (r.editing.team.dirty.value)
@@ -1685,6 +1828,13 @@ function tellDirty() {
 function restore(carried) {
   restoreRoleEdits(carried.roles || []);
   for (const carry of carried.resources || []) {
+    const owner = carry.team.target;
+    if (owner.run && owner.project) {
+      const parent = recs.value.find((r) => r.name.value === owner.name && r.place.value === owner.place && (owner.place === "global" || (r.project || CURRENT) === owner.project));
+      if (parent)
+        chooseFigure(parent, { team: owner.run, project: owner.project }, carry);
+      continue;
+    }
     let r = recs.value.find((r) => r.editing.matches(carry));
     if (r) {
       r.editing.restore(carry);
@@ -1719,7 +1869,7 @@ function restore(carried) {
   }
 }
 function take() {
-  return { roles: takeRoleEdits(), resources: recs.value.filter((r) => dirtyDef(r) || r.editing.read.value.renameDraft !== null || r.editing.teamYaml.dirty.value || r.editing.agreementYaml.dirty.value).map((r) => r.editing.take()), textFiles: yfiles.value.filter((f) => f.editing.dirty.value && !recs.value.some((r) => r.editing.teamYaml === f.editing || r.editing.agreementYaml === f.editing)).map((f) => ({ file: f.file, carry: f.editing.take() })) };
+  return { roles: takeRoleEdits(), resources: canvasRows().filter((r) => dirtyDef(r) || r.editing.read.value.renameDraft !== null || r.editing.teamYaml.dirty.value || r.editing.agreementYaml.dirty.value).map((r) => r.editing.take()).concat(restoring.value.flatMap((item) => item.carry ? [item.carry] : [])), textFiles: yfiles.value.filter((f) => f.editing.dirty.value && !recs.value.some((r) => r.editing.teamYaml === f.editing || r.editing.agreementYaml === f.editing)).map((f) => ({ file: f.file, carry: f.editing.take() })) };
 }
 function pressTab(t) {
   if (state.value.tab === t)
@@ -2739,11 +2889,11 @@ function SideAttr({ r }) {
             }),
             /* @__PURE__ */ u("span", {
               class: "cv-k",
-              children: term("team-definition")
+              children: term(r.run ? "team" : "team-definition")
             })
           ]
         }),
-        /* @__PURE__ */ u("div", {
+        !r.run && /* @__PURE__ */ u("div", {
           class: "cv-f",
           children: [
             /* @__PURE__ */ u("label", {
@@ -3129,7 +3279,7 @@ function SideAttr({ r }) {
               ]
             })
           }),
-          /* @__PURE__ */ u(RoleButton, {
+          !r.run && /* @__PURE__ */ u(RoleButton, {
             r,
             name: m.role
           })
@@ -3418,13 +3568,13 @@ function createPromptSource({ wait = 260 } = {}) {
       return;
     promptRun.value = { ...promptRun.value, [key]: team };
   }
-  const pickedRun = (r) => runOf(dkey(r));
+  const pickedRun = (r) => r.run || runOf(dkey(r));
   const pickRun = (r, team) => setRun(dkey(r), team);
   function liveTeams(r) {
     if (!st.running.value.herdr || !st.running.value.herdr.ok)
       return [];
     const project = r.project && r.project !== "global" ? r.project : CURRENT;
-    return structuredClone(st.running.value.teams || []).filter((t) => t.definition === r.name.value && (t.place || "project") === r.place.value && (r.place.value === "global" || !project || t.project === project));
+    return structuredClone(runningFor((r.parent || r).name.value, r.place.value, project));
   }
   function runningRevision(r) {
     return liveTeams(r).map((t) => [t.team, t.project || "", ...(t.members || []).map((m) => `${m.name}:${m.live ? "1" : "0"}`)].join("\x00")).sort().join("\x01");
@@ -3660,7 +3810,7 @@ function PromptComparison({ r, member, close }) {
       /* @__PURE__ */ u("div", {
         class: "prompt-controls",
         children: [
-          !!answer?.runs.length && /* @__PURE__ */ u("label", {
+          !r.run && !!answer?.runs.length && /* @__PURE__ */ u("label", {
             children: [
               `実行中の${term("team")} `,
               /* @__PURE__ */ u("select", {
@@ -4316,7 +4466,7 @@ function openMenu(r, at, e, workersOnly) {
 var rowOf = (el) => {
   if (!el)
     return null;
-  const row = el.closest(".tdef");
+  const row = el.closest(".panel.team-p");
   return row instanceof HTMLElement && row.dataset.key ? byKey(row.dataset.key) : null;
 };
 var svgPt = (svg, at) => {
@@ -4743,7 +4893,7 @@ function nameMsgs(r, t, m, v) {
     msgs.push(`${term("herdr-name")} ${r.name.value}-${v} が 32 文字を超えます`);
   return msgs;
 }
-var menuRow = () => recs.value.find((x) => menuOf(x)) || null;
+var menuRow = () => canvasRows().find((x) => menuOf(x)) || null;
 function onKey(e) {
   const target = e.target instanceof Element ? e.target : null;
   const inField = target ? target.closest("input, select, textarea") : null;
@@ -4860,7 +5010,7 @@ function fitFigures() {
     const main = panel.querySelector(".cv-main"), svg = panel.querySelector(".cv-canvas svg");
     if (!main || !svg)
       return;
-    const r = recs.value.find((x) => dkey(x) === panel.dataset.key);
+    const r = byKey(panel.dataset.key || "");
     if (!r)
       return;
     fitFigure(main, r, { vw: Number(svg.dataset.vw) || 0, vh: Number(svg.dataset.vh) || 0 });
@@ -4906,7 +5056,7 @@ function Canvas({ r, vlist }) {
                 "data-cv-act": "w-add",
                 children: `＋ ${term("worker")}`
               }),
-              /* @__PURE__ */ u("button", {
+              !r.run && /* @__PURE__ */ u("button", {
                 class: "btn sm",
                 type: "button",
                 onClick: (event) => {
@@ -5297,7 +5447,7 @@ function Row({ r }) {
       movePage("copyRow", el.current);
   }, [focusAsk.value]);
   return /* @__PURE__ */ u("div", {
-    class: "tdef" + (open ? " open" : "") + (dirtyDef(r) ? " unsaved" : ""),
+    class: "tdef" + (open ? " open" : "") + (dirtyDef(r) || unsavedFigure(r) ? " unsaved" : ""),
     "data-name": r.dom,
     "data-key": dkey(r),
     ref: el,
@@ -5489,6 +5639,7 @@ function Sum({ r, open }) {
   });
 }
 function Detail({ r }) {
+  const figure = activeFigure(r);
   const body = A(null);
   const [floor, setFloor] = d(0);
   const hold = q(() => {
@@ -5527,19 +5678,72 @@ function Detail({ r }) {
         class: "dbody",
         ref: body,
         style: floor ? { minHeight: `${floor}px` } : undefined,
-        children: dtabOf(r) === "shape" ? /* @__PURE__ */ u(TeamPanel, {
+        children: dtabOf(r) !== "shape" ? /* @__PURE__ */ u(AgreePanel, {
           r
-        }) : /* @__PURE__ */ u(AgreePanel, {
-          r
+        }) : figure ? /* @__PURE__ */ u(TeamPanel, {
+          r: figure
+        }, dkey(figure)) : /* @__PURE__ */ u("p", {
+          role: "status",
+          children: selectedRun(r)?.loader.error.value ? problemText2(selectedRun(r)?.loader.error.value, "読み込めませんでした") : "…"
         })
       })
     ]
   });
 }
+function FigurePicker({ r }) {
+  const selected = selectedRun(r);
+  const live = runningFor(r.name.value, r.place.value, runProject(r)).filter((t) => !t.starting && !t.provisional);
+  if (!live.length && !selected?.team)
+    return null;
+  const pick = (name) => {
+    const row = live.find((t) => t.team === name);
+    if (row || !name)
+      chooseFigure(r, row || { team: "", project: "" });
+  };
+  return /* @__PURE__ */ u("span", {
+    class: "sel figure-picker",
+    children: /* @__PURE__ */ u("select", {
+      "data-act": "figure-target",
+      "aria-label": term("topology"),
+      value: selected?.team || "",
+      onChange: (e) => pick(e.currentTarget.value),
+      children: [
+        /* @__PURE__ */ u("option", {
+          value: "",
+          children: [
+            term("team-definition"),
+            " · ",
+            r.name.value,
+            teamChanges(r) ? " •" : ""
+          ]
+        }),
+        live.map((t) => /* @__PURE__ */ u("option", {
+          value: t.team,
+          children: [
+            term("team"),
+            " · ",
+            t.team,
+            r.place.value === "global" ? " · " + t.project_name : "",
+            runRow(r, t.team)?.editing.team.dirty.value ? " •" : ""
+          ]
+        }, t.team)),
+        selected?.team && !live.some((t) => t.team === selected.team) && /* @__PURE__ */ u("option", {
+          value: selected.team,
+          disabled: true,
+          children: [
+            term("team"),
+            " · ",
+            selected.team
+          ]
+        })
+      ]
+    })
+  });
+}
 function DtabsNav({ r }) {
   const cur = dtabOf(r);
   const tabs = [
-    ["shape", `${term("topology")}`, "", teamChanges(r) > 0],
+    ["shape", term("topology"), "", teamChanges(r) > 0 || unsavedFigure(r)],
     ["agree", term("rule"), num(chars(r.agreeDraft.value.text)), r.agreeSaved.value ? agreementChanged(r) : false]
   ];
   return /* @__PURE__ */ u(S, {
@@ -5568,7 +5772,10 @@ function DtabsNav({ r }) {
           ]
         }))
       }),
-      /* @__PURE__ */ u("span", {
+      cur === "shape" && !r.draftRow && /* @__PURE__ */ u(FigurePicker, {
+        r
+      }),
+      !(cur === "shape" && selectedRun(r)?.team) && /* @__PURE__ */ u("span", {
         class: "dacts",
         children: [
           !r.draftRow ? /* @__PURE__ */ u(Rename, {
@@ -5637,7 +5844,56 @@ function Dacts({ r }) {
 function TeamPanel({ r }) {
   const k = dkey(r);
   const both = !!r.mark.value;
-  const head = /* @__PURE__ */ u("header", {
+  const head = r.run ? /* @__PURE__ */ u("header", {
+    class: "ph",
+    children: [
+      /* @__PURE__ */ u("span", {
+        class: "state on",
+        children: [
+          term("team"),
+          " · ",
+          r.run
+        ]
+      }),
+      /* @__PURE__ */ u("code", {
+        class: "path",
+        children: r.project
+      }),
+      /* @__PURE__ */ u("span", {
+        class: "phr",
+        children: [
+          r.resetError.value && /* @__PURE__ */ u("span", {
+            role: "alert",
+            class: "sev err",
+            children: r.resetError.value
+          }),
+          r.editing.modified.value && /* @__PURE__ */ u("button", {
+            class: "btn sm",
+            type: "button",
+            "data-act": "reset-topology",
+            ...dangerAttrs("resetTopology"),
+            disabled: !!teamChanges(r) || r.editing.team.saving.value || r.resetting.value,
+            onClick: () => resetFigure(r),
+            children: [
+              term("team-definition"),
+              "に戻す"
+            ]
+          }),
+          !!teamCount(r.run) && /* @__PURE__ */ u("button", {
+            class: "btn sm",
+            type: "button",
+            "data-act": "apply-team",
+            onClick: () => openSheet(r.run),
+            children: [
+              term("apply"),
+              " · ",
+              teamCount(r.run)
+            ]
+          })
+        ]
+      })
+    ]
+  }) : /* @__PURE__ */ u("header", {
     class: "ph",
     children: [
       /* @__PURE__ */ u("code", {
@@ -5653,6 +5909,20 @@ function TeamPanel({ r }) {
       })
     ]
   });
+  if (r.run && (r.broken.value || r.resetting.value)) {
+    return /* @__PURE__ */ u("section", {
+      class: "panel team-p",
+      "data-key": k,
+      children: [
+        head,
+        /* @__PURE__ */ u("p", {
+          role: "status",
+          class: "sev err",
+          children: r.resetting.value ? "…" : r.problem.value
+        })
+      ]
+    });
+  }
   if (r.broken.value) {
     return /* @__PURE__ */ u("section", {
       class: "panel team-p",
@@ -5910,7 +6180,7 @@ function Foot({ r, agree }) {
   }) : null;
   const grown = r.editing.grew.value;
   const grew = grown.length > 0;
-  const refusal = refusalOf(r, agree ? "a" : "t");
+  const refusal = refusalOf(r, agree ? "a" : "t") || (r.run && r.editing.team.checkingError.value ? problemText2(r.editing.team.checkingError.value, "読み込めませんでした") : "");
   if (r.draftRow) {
     const named = r.seeded.value && !(r.nameIssues.value || []).length;
     const held = [];
@@ -6012,9 +6282,9 @@ function Foot({ r, agree }) {
           /* @__PURE__ */ u("button", {
             class: "btn primary",
             "data-act": "t-save",
-            disabled: !n || grew,
+            disabled: !n || grew || r.editing.team.saving.value,
             onClick: () => pressTSave(r),
-            children: "保存"
+            children: r.run ? `${r.run} に保存` : "保存"
           }),
           /* @__PURE__ */ u("span", {
             class: "dirty",

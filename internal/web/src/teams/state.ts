@@ -5,7 +5,8 @@ import { resourceIdentity } from '../lib/resource-identity.js';
 // Resource values, validation, file bases and operation provenance are read
 // through editing. Screens cannot construct a save/check request themselves.
 import { signal, computed } from '../lib/preact.js';
-import { saved as apiSaved, list as apiList, hqList, problemText as apiProblemText, bases } from '../lib/api';
+import { resource } from '../lib/resource.js';
+import { getTopology, saved as apiSaved, list as apiList, hqList, problemText as apiProblemText, bases } from '../lib/api';
 import type { Answer, ApiAnswer, Schemas } from '../lib/api';
 import { select, createSelection, type Selection } from './selection.js';
 
@@ -196,7 +197,7 @@ export const isOpenRow = (r: Rec): boolean => [...state.value.open]
 export const dtabOf = (r: Rec): string => state.value.dtab[r.dom] || 'shape';
 export const pmodeOf = (r: Rec): string => state.value.pmode[dkey(r)] || 'edit';
 const editorOf = (r: Rec, which: string) => which === 'a' ? r.editing.agreement : r.editing.team;
-export const okOf = (key: string): boolean => { const r = recs.value.find((r) => key.slice(1) === dkey(r)); return !!r && editorOf(r, key[0]).read.value.savedLine; };
+export const okOf = (key: string): boolean => { const r = canvasRows().find((r) => key.slice(1) === dkey(r)); return !!r && editorOf(r, key[0]).read.value.savedLine; };
 export const refusalOf = (r: Rec, which: string): string => editorOf(r, which).read.value.refusal || (r.draftRow && !r.seeded.value && r.editing.team.checkingError.value ? apiProblemText(r.editing.team.checkingError.value, `元にした${term('team-definition')}を読めませんでした`) : '');
 export const conflictAt = (r: Rec, which: string) => editorOf(r, which).read.value.conflict;
 const setDtab = (dom: string, t: string) => { put({ dtab: { ...state.value.dtab, [dom]: t } }); };
@@ -238,6 +239,8 @@ type Read<T> = { readonly value: T };
 // server list metadata and the screen's selection/layout, never to a draft.
 export type Rec = {
   editing: TeamEditing;
+  run: string; parent?: Rec; selected: Sig<FigureChoice | undefined>;
+  resetting: Sig<boolean>; resetError: Sig<string>;
   uid: number; dom: string; project: string; places: Place[];
   draftRow: boolean; how: string; base: TeamBase | null;
   name: Read<string>; place: Read<Place>;
@@ -304,6 +307,7 @@ export const cloneTeam = teamDocument;
 // RecInit is a record as it is made: every field a value, the fields that never
 // change and the ones recOf turns into signals of their own.
 type RecInit = {
+  run?: string; parent?: Rec;
   uid?: number; dom: string; project: string; places?: Place[]; draftRow: boolean; how: string; base: TeamBase | null;
   name: string; place: Place; teamPath: string; agreePath: string; hash: string; agreeHash: string;
   broken: boolean; problem: string; mark: string; hidden: { place: string; path?: string; hash?: string }[];
@@ -322,11 +326,11 @@ function recOf(init: RecInit, held?: TeamEditing): Rec {
   const read = <T>(get: () => T): Read<T> => computed(get);
   const selection = createSelection(() => { r.typed.value = null; });
   const r: Rec = {
-    selection,
+    selection, run: init.run || '', parent: init.parent, selected: signal(undefined), resetting: signal(false), resetError: signal(''),
     editing,
     uid: init.uid || 0, dom: init.dom, project: init.project, places: init.places || [],
     get draftRow() { return r.editing.read.value.fresh; }, get how() { return r.editing.read.value.how; }, get base() { const b = r.editing.read.value.base; return b ? { place: b.place, name: b.name || '', project: b.project } : null; },
-    name: read(() => r.editing.read.value.name), place: read(() => r.editing.team.take().target.place),
+    name: read(() => r.run || r.editing.read.value.name), place: read(() => r.editing.team.take().target.place),
     teamPath: read(() => r.editing.read.value.teamPath), agreePath: read(() => r.editing.read.value.agreementPath),
     hash: read(() => r.editing.team.read.value.hash), agreeHash: read(() => r.editing.agreement.read.value.hash), broken: signal(init.broken), problem: signal(init.problem), mark: signal(init.mark), hidden: signal(init.hidden),
     ops: read(() => clone([...r.editing.operations.value])), saved: read(() => teamDocument(r.editing.team.read.value.saved)), draft: read(() => teamDocument(r.editing.team.read.value.draft)),
@@ -437,8 +441,94 @@ function defOf(item: DefItem, project?: string): Rec {
   recs.value = [...recs.value, r];
   return r;
 }
+// A definition row owns the choice of figure. The editors themselves stay
+// separate, including unsaved operations, undo history and validation requests.
+type RunChoice = { team: string; project: string };
+const runRows = signal<Rec[]>([]);
+type FigureChoice = RunChoice & { loader: ReturnType<typeof runLoader>; carry?: TeamCarry };
+const restoring = signal<FigureChoice[]>([]);
+export const canvasRows = () => [...recs.value, ...runRows.value];
+export const selectedRun = (parent: Rec) => parent.selected.value;
+export const runRow = (parent: Rec, team: string) => runRows.value.find((row) => row.parent === parent && row.run === team);
+export const activeFigure = (parent: Rec): Rec | undefined => {
+  const selected = selectedRun(parent);
+  return selected?.team ? runRow(parent, selected.team) : parent;
+};
+export const unsavedFigure = (parent: Rec) => runRows.value.some((row) => row.parent === parent && row.editing.team.dirty.value);
+const runLoader = () => resource((signal, parent: Rec, choice: RunChoice) =>
+  getTopology(parent.name.value, parent.place.value, choice.project, choice.team, signal));
+
+export async function chooseFigure(parent: Rec, choice: RunChoice, carry?: TeamCarry): Promise<void> {
+  const previous = activeFigure(parent);
+  if (previous) previous.menu.value = null;
+  const last = selectedRun(parent);
+  if (last && !last.carry) last.loader.abort();
+  if (!choice.team) { parent.selected.value = undefined; return; }
+  // Restoring drafts is independent of which figure is visible. Switching
+  // targets must not cancel another team's draft or request it a second time.
+  const pending = restoring.value.find((item) => item.team === choice.team && item.project === choice.project);
+  if (pending) { parent.selected.value = pending; return; }
+  const next = { team: choice.team, project: choice.project, loader: runLoader(), carry };
+  parent.selected.value = next;
+  const existing = runRow(parent, choice.team);
+  if (existing && (existing.editing.team.dirty.value || existing.editing.team.saving.value || existing.resetting.value)) return;
+  if (existing) {
+    existing.editing.dispose();
+    forgetUndo(existing);
+    runRows.value = runRows.value.filter((one) => one !== existing);
+  }
+  if (carry) restoring.value = [...restoring.value, next];
+  const data = await next.loader.run(parent, choice);
+  if (carry) restoring.value = restoring.value.filter((one) => one !== next);
+  if (!data) return;
+  const row = figureOf(parent, choice, data);
+  if (carry && !row.broken.value) row.editing.restore(carry);
+  runRows.value = [...runRows.value, row];
+  if (!row.broken.value) await checkTeam(row);
+}
+
+const runKey = (parent: Rec, team: string) => parent.dom + '|run:' + team;
+function figureOf(parent: Rec, choice: RunChoice, data: Answer<'team', 'get'>): Rec {
+  const { team, project } = choice;
+  const place = parent.place.value, name = parent.name.value;
+  const editing = editTeam(resourceIdentity('team', { name, place, project, run: team }), {
+    name, team: data.doc, hash: data.hash, teamText: data.text, teamPath: team, modified: data.modified,
+    agreement: null, agreementHash: '',
+  });
+  const r = recOf({
+    uid: ++uids, dom: runKey(parent, team), project, name, place, parent, run: team,
+    draftRow: false, how: '', base: null, seeded: true, teamPath: team, agreePath: '',
+    hash: data.hash, agreeHash: '', broken: !!data.doc.broken, problem: data.problem || '',
+    mark: '', hidden: [], saved: cloneTeam(data.doc), agreeSaved: null, problems: { err: 0, warn: 0 },
+    size: 0, limit: 0, drawMark: 0, menu: null, typed: null, flash: null, lastAct: 0,
+  }, editing);
+  seedPlaces(r);
+  return r;
+}
+
+export function resetFigure(r: Rec): void {
+  const parent = r.parent;
+  if (!r.run || !parent) return;
+  const label = term('team-definition') + 'に戻す';
+  runDanger('resetTopology', {
+    confirm: { title: label, label },
+    lost: [term('team') + ' ' + r.run + ' · ' + term('topology')],
+    run: async () => {
+      r.resetting.value = true;
+      try {
+        if (!await r.editing.resetTopology()) return;
+        apiSaved();
+        r.resetting.value = false;
+        if (activeFigure(parent) === r) await chooseFigure(parent, { team: r.run, project: r.project });
+      } catch (e) {
+        r.resetError.value = apiProblemText(e, '保存できませんでした');
+      } finally { r.resetting.value = false; }
+    },
+  });
+}
+
 export const allRecs = () => recs.value;
-export const byKey = (k: string): Rec | null => recs.value.find((r: Rec) => r.key.value === k) || null;
+export const byKey = (k: string): Rec | null => canvasRows().find((r: Rec) => r.key.value === k) || null;
 export const byName = (n: string): Rec | null => recs.value.find((r: Rec) => r.dom === n) || null;
 // recordOfRef is the first row an address names: what the rules tab and the
 // missing-row notice need, one row at a time.
@@ -692,6 +782,13 @@ async function savePart(r: Rec, part: 'team' | 'agreement', overwrite = false) {
   const answer = await r.editing.save(part, overwrite);
   if (!answer?.json) return;
   const json = answer.json;
+  if (r.run) {
+    forgetUndo(r);
+    if (!r.editing.team.dirty.value) resetCanvas(r);
+    apiSaved();
+    void checkTeam(r);
+    return;
+  }
   if (fresh) {
     r.dom = domOf(r.name.value, r.project);
     r.places = [r.place.value];
@@ -843,7 +940,7 @@ export function canvasAct(r: Rec, ops: Op[], o?: { undo?: string; focus?: string
   canvasUndoPoint(r, o.undo || '');
   (ops || []).forEach((op) => pushOp(r, op));
   ctyping = { key: null, field: null };
-  if (o.focus) focusAsk.value = { dom: r.dom, sel: o.focus };
+  if (o.focus) focusAsk.value = { dom: r.parent?.dom || r.dom, sel: o.focus };
   checkTeam(r);
   if (o.message) canvasToast(r, o.message, true);
 }
@@ -880,7 +977,7 @@ export function canvasUndo(r: Rec): void {
 // The row the newest operation stands on: ⌘Z acts on it even when nothing is
 // picked (監査 1-1).
 export function undoRow() {
-  return recs.value.filter((x) => isOpenRow(x) && (cundo.get(dkey(x)) || []).length)
+  return canvasRows().filter((x) => isOpenRow(x.parent || x) && activeFigure(x.parent || x) === x && (cundo.get(dkey(x)) || []).length)
     .sort((a, b) => (b.lastAct.value || 0) - (a.lastAct.value || 0))[0] || null;
 }
 // resetCanvas forgets the canvas's picks and places for one row (a save, a
@@ -1025,7 +1122,8 @@ export const rowOfPanel = (r: Rec) => ({ saved: r.agreeSaved.value, draft: r.agr
 // it.
 export function dirty() {
   if (pendingRoleChanges() || roleEntries().some((e) => e.dirty.value)) return true;
-  for (const r of recs.value) if (dirtyDef(r) || r.editing.read.value.renameDraft !== null) return true;
+  if (restoring.value.length) return true;
+  for (const r of canvasRows()) if (dirtyDef(r) || r.editing.read.value.renameDraft !== null) return true;
   for (const f of yfiles.value) if (yamlChanged(f.file)) return true;
   return false;
 }
@@ -1033,7 +1131,7 @@ export function dirty() {
 // each row that differs, in the order the screen holds them (r-1e9a, d-021e).
 export function lost(): string[] {
   const out = roleEntries().flatMap((e) => e.dirty.value ? e.lost.value : []);
-  for (const r of recs.value) { if (r.editing.read.value.renameDraft !== null) out.push('名前（保存先のファイルも変わる）'); if (r.editing.team.dirty.value) out.push(...r.editing.team.lost.value); if (agreementChanged(r)) out.push(...r.editing.agreement.lost.value); }
+  for (const r of canvasRows()) { if (r.editing.read.value.renameDraft !== null) out.push('名前（保存先のファイルも変わる）'); if (r.editing.team.dirty.value) out.push(...r.editing.team.lost.value); if (agreementChanged(r)) out.push(...r.editing.agreement.lost.value); }
   for (const f of yfiles.value) if (f.editing.dirty.value) out.push(...f.editing.lost.value);
   return [...new Set(out)];
 }
@@ -1052,6 +1150,12 @@ export type Carried = { roles?: import('../lib/editing.js').RoleCarry[]; resourc
 export function restore(carried: Carried) {
   restoreRoleEdits(carried.roles || []);
   for (const carry of carried.resources || []) {
+    const owner = carry.team.target;
+    if (owner.run && owner.project) {
+      const parent = recs.value.find((r) => r.name.value === owner.name && r.place.value === owner.place && (owner.place === 'global' || (r.project || CURRENT) === owner.project));
+      if (parent) void chooseFigure(parent, { team: owner.run, project: owner.project }, carry);
+      continue;
+    }
     let r = recs.value.find((r) => r.editing.matches(carry));
     if (r) { r.editing.restore(carry); continue; }
     const target = carry.team.target, group = target.place === 'global' ? 'global' : target.project || '';
@@ -1066,7 +1170,7 @@ export function restore(carried: Carried) {
   for (const c of carried.textFiles || []) fileOf(c.file)?.editing.restore(c.carry);
   for (const c of carried.files || []) { const f = fileOf(c.file); if (f && (!c.hash || f.hash === c.hash) && c.text !== undefined) f.editing.change(c.text); }
 }
-export function take(): Carried { return { roles: takeRoleEdits(), resources: recs.value.filter((r) => dirtyDef(r) || r.editing.read.value.renameDraft !== null || r.editing.teamYaml.dirty.value || r.editing.agreementYaml.dirty.value).map((r) => r.editing.take()), textFiles: yfiles.value.filter((f) => f.editing.dirty.value && !recs.value.some((r) => r.editing.teamYaml === f.editing || r.editing.agreementYaml === f.editing)).map((f) => ({ file: f.file, carry: f.editing.take() })) }; }
+export function take(): Carried { return { roles: takeRoleEdits(), resources: canvasRows().filter((r) => dirtyDef(r) || r.editing.read.value.renameDraft !== null || r.editing.teamYaml.dirty.value || r.editing.agreementYaml.dirty.value).map((r) => r.editing.take()).concat(restoring.value.flatMap((item) => item.carry ? [item.carry] : [])), textFiles: yfiles.value.filter((f) => f.editing.dirty.value && !recs.value.some((r) => r.editing.teamYaml === f.editing || r.editing.agreementYaml === f.editing)).map((f) => ({ file: f.file, carry: f.editing.take() })) }; }
 
 // ---- 押し込み（部品が呼ぶ） --------------------------------------------
 export function pressTab(t: 'list' | 'yaml') {

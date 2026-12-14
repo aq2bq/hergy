@@ -20,7 +20,7 @@ import {
   mark,
   term,
   read2
-} from "./nav-3k0d3904.js";
+} from "./nav-g7wzjchb.js";
 
 // lib/confirm.tsx
 var currentAsk = y(null);
@@ -267,6 +267,7 @@ var DANGER = {
   leaveWithDraft: "confirm",
   discardRoleEdit: "confirm",
   discardRow: "confirm",
+  resetTopology: "confirm",
   abortStart: "none"
 };
 var dangerBrand = Symbol("DangerDecision");

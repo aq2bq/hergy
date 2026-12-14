@@ -1,6 +1,9 @@
 package ops
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -42,25 +45,24 @@ func selectApply(plan DeliveryPlan, in ApplySelectionInput) (ApplySelection, err
 	var out ApplySelection
 	named := map[string]bool{}
 	for _, name := range in.Names {
-		member, ok := plannedByName(plan, name)
-		if !ok {
-			return out, i18n.Errorf("apply.refused_unknown", name)
+		member, err := plannedByName(plan, name, in.Team)
+		if err != nil {
+			return out, err
 		}
 		if !member.Changed {
 			return out, i18n.Errorf("apply.no_change", name)
 		}
 		named[member.Start.Name.String()] = true
-		named[member.Start.Short.String()] = true
 	}
 	for _, row := range plan.Apply.Teams {
-		if row.Error != "" {
-			out.Broken = append(out.Broken, row)
-		}
 		if in.Team != "" && row.Team != in.Team {
 			continue
 		}
+		if row.Error != "" {
+			out.Broken = append(out.Broken, row)
+		}
 		for _, shown := range row.Members {
-			if len(named) > 0 && !named[shown.Name] && !named[shown.Short] {
+			if len(named) > 0 && !named[shown.Name] {
 				continue
 			}
 			member, ok := plan.Members[shown.Name]
@@ -106,16 +108,28 @@ func selectWhole(plan DeliveryPlan, in ApplySelectionInput) ApplySelection {
 	}
 	return out
 }
-func plannedByName(plan DeliveryPlan, name string) (PlannedMember, bool) {
-	if member, ok := plan.Members[name]; ok {
-		return member, true
+func plannedByName(plan DeliveryPlan, name, team string) (PlannedMember, error) {
+	matches := func(m PlannedMember) bool { return team == "" || m.Team.Name.String() == team }
+	if member, ok := plan.Members[name]; ok && matches(member) {
+		return member, nil
 	}
+	var found PlannedMember
+	var teams []string
 	for _, member := range plan.Members {
-		if member.Start.Short.String() == name {
-			return member, true
+		if matches(member) && member.Start.Short.String() == name {
+			found = member
+			teams = append(teams, member.Team.Name.String())
 		}
 	}
-	return PlannedMember{}, false
+	switch len(teams) {
+	case 0:
+		return found, i18n.Errorf("apply.refused_unknown", name)
+	case 1:
+		return found, nil
+	default:
+		slices.Sort(teams)
+		return PlannedMember{}, i18n.Errorf("error.need_running_team", strings.Join(teams, i18n.T("list.separator")))
+	}
 }
 
 // groupByTeam preserves the selected order within each team's single execution.

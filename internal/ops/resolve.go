@@ -352,8 +352,10 @@ func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running team.Ru
 		}
 	}
 	launch := state.Launch()
-	cat = catalogOfRun(cat, launch)
-
+	cat, err := runningCatalog(cat, state)
+	if err != nil {
+		return nil, err
+	}
 	def, err := cat.Definition(launch.Definition.String(), launch.Layer.String())
 	if err != nil {
 		return nil, err

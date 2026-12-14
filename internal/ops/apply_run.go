@@ -162,7 +162,7 @@ func applyTeamState(planned RunningTeam) (runningstate.State, error) {
 	if err != nil {
 		return runningstate.State{}, err
 	}
-	if !exists || state.Generation() != planned.state.Generation() {
+	if !exists || state.Generation() != planned.state.Generation() || state.Topology() != planned.state.Topology() {
 		return runningstate.State{}, refuse("conflict", words.Errorf("apply.run-changed", i18n.English, planned.Name.String()))
 	}
 	return state, nil
