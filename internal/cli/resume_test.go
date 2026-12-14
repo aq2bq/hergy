@@ -79,6 +79,8 @@ profiles:
 		t.Fatalf("missing resumed launch or bootstrap: %s", commands)
 	}
 
+	assertRecordedResumeTarget(t, f)
+
 	var out, stderr bytes.Buffer
 	if code := Run(args, &out, &stderr); code != 1 || !strings.Contains(stderr.String(), "named alias is already running") {
 		t.Fatalf("running team: exit %d, out %q, stderr %q", code, &out, &stderr)
@@ -86,6 +88,38 @@ profiles:
 	down := mustRun(t, "down", "alias", "-C", f.proj)
 	if !strings.Contains(down, "next: hergy up demo --as alias --resume -C '"+f.proj+"'") {
 		t.Fatalf("down resume command: %s", down)
+	}
+}
+
+func assertRecordedResumeTarget(t *testing.T, f *fixture) {
+	t.Helper()
+	data := readFile(t, filepath.Join(f.state, "hergy", "sessions", "alias.jsonl"))
+	type sessionID struct{ Agent, Kind, Value string }
+	want := sessionID{Agent: "claude", Kind: "session_id", Value: "lead-session"}
+	var retained []string
+	for line := range strings.SplitSeq(strings.TrimSpace(data), "\n") {
+		var row struct {
+			Generation, Herdr, Phase string
+			Resume                   *sessionID `json:"resume_reference"`
+		}
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			t.Fatal(err)
+		}
+		if row.Generation == "previous" || (row.Phase != "starting" && row.Phase != "started") {
+			continue
+		}
+		if row.Herdr != "alias-lead" {
+			if row.Resume != nil {
+				t.Errorf("%s started fresh with a recorded resume target: %+v", row.Herdr, row.Resume)
+			}
+			continue
+		}
+		if row.Resume != nil && *row.Resume == want {
+			retained = append(retained, row.Phase)
+		}
+	}
+	if strings.Join(retained, ",") != "starting,started" {
+		t.Fatalf("resume target %+v recorded on %v; want starting and started", want, retained)
 	}
 }
 

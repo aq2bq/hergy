@@ -8,9 +8,9 @@ import (
 
 func TestStartArgsPutsResumeBeforeProfileAndSignal(t *testing.T) {
 	start := Start{
-		Args:       []string{"--model", "example"},
-		ResumeArgs: []string{"resume", "native-id"},
-		Signal:     Signal{Args: []string{"-c", "notify=example"}},
+		Args:   []string{"--model", "example"},
+		Resume: &Resume{Args: []string{"resume", "native-id"}, SessionKind: "id", SessionValue: "native-id"},
+		Signal: Signal{Args: []string{"-c", "notify=example"}},
 	}
 	want := []string{"resume", "native-id", "--model", "example", "-c", "notify=example"}
 	if got := start.StartArgs(); !slices.Equal(got, want) {

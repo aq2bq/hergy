@@ -49,8 +49,12 @@ func (r Recorder) Start(h *herdr.Herdr, start *definition.Start, pane domainname
 }
 
 func startRecord(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) Record {
-	return Record{Name: start.Short.String(), Herdr: start.Name.String(), Pane: pane,
+	record := Record{Name: start.Short.String(), Herdr: start.Name.String(), Pane: pane,
 		Worker: start.From.String() != "", Kind: start.Kind, RequestedAt: &requestedAt}
+	if resume := start.Resume; resume != nil {
+		record.ResumeReference = &SessionID{Agent: start.Kind, Kind: resume.SessionKind, Value: resume.SessionValue}
+	}
+	return record
 }
 
 // BeforeClose records the observation while the agent is still available. The

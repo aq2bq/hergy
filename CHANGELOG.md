@@ -6,6 +6,10 @@
 
 - Resume a closed team's member conversations with `hergy up <definition> [--as <team>] --resume`. After closing a team, `hergy down` prints the command to resume it.
 
+### Fixed
+
+- Retrying `hergy up --resume` after a failed start keeps the conversation each member was trying to resume.
+
 ## 0.12.4 - 2026-12-14
 
 ### Added
