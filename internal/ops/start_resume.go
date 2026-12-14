@@ -81,7 +81,11 @@ func prepareResume(in StartInput, plan *Plan) error {
 	count := 0
 	for i, member := range members {
 		if session, ok := member.choice.(resumeSession); ok {
-			plan.Members[i].ResumeArgs = harness.ResumeArgs(session.Agent, session.Value)
+			plan.Members[i].Resume = &definition.Resume{
+				Args:         harness.ResumeArgs(session.Agent, session.Value),
+				SessionKind:  session.Kind,
+				SessionValue: session.Value,
+			}
 			count++
 		}
 	}

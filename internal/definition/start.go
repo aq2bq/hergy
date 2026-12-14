@@ -55,8 +55,8 @@ type Start struct {
 	// ends (r-378e): kept apart from Args and Env, which stay the profile's,
 	// so a fingerprint, a plan and apply read the profile's alone.
 	Signal Signal
-	// ResumeArgs selects a native session for this launch.
-	ResumeArgs []string
+	// Resume selects a native session for this launch.
+	Resume *Resume
 }
 
 // ReadDocument is a rule file and its contents at prompt construction.
@@ -76,12 +76,23 @@ type Signal struct {
 	Skipped string
 }
 
+// Resume holds the native session identifier and the arguments that select it.
+type Resume struct {
+	Args         []string
+	SessionKind  string
+	SessionValue string
+}
+
 // StartArgs puts the native session selector before the profile and signal arguments.
 func (s *Start) StartArgs() []string {
-	if len(s.ResumeArgs) == 0 && len(s.Signal.Args) == 0 {
+	var resumeArgs []string
+	if s.Resume != nil {
+		resumeArgs = s.Resume.Args
+	}
+	if len(resumeArgs) == 0 && len(s.Signal.Args) == 0 {
 		return s.Args
 	}
-	return slices.Concat(s.ResumeArgs, s.Args, s.Signal.Args)
+	return slices.Concat(resumeArgs, s.Args, s.Signal.Args)
 }
 
 // PaneEnv is the environment the pane is made with: the profile's (with

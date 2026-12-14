@@ -192,9 +192,9 @@ func validPhase(phase Phase) bool {
 // SessionID identifies the native record. Different observations can report
 // the same record through different integration sources.
 type SessionID struct {
-	Agent string
-	Kind  string
-	Value string
+	Agent string `json:"agent"`
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
 }
 
 // SessionID returns a validated reference to the observed native record.
