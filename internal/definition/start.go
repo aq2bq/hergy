@@ -2,6 +2,7 @@ package definition
 
 import (
 	"maps"
+	"slices"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
@@ -54,6 +55,8 @@ type Start struct {
 	// ends (r-378e): kept apart from Args and Env, which stay the profile's,
 	// so a fingerprint, a plan and apply read the profile's alone.
 	Signal Signal
+	// ResumeArgs selects a native session for this launch.
+	ResumeArgs []string
 }
 
 // ReadDocument is a rule file and its contents at prompt construction.
@@ -73,13 +76,12 @@ type Signal struct {
 	Skipped string
 }
 
-// StartArgs is what the harness is started with: the profile's arguments and
-// the signal's.
+// StartArgs puts the native session selector before the profile and signal arguments.
 func (s *Start) StartArgs() []string {
-	if len(s.Signal.Args) == 0 {
+	if len(s.ResumeArgs) == 0 && len(s.Signal.Args) == 0 {
 		return s.Args
 	}
-	return append(append([]string(nil), s.Args...), s.Signal.Args...)
+	return slices.Concat(s.ResumeArgs, s.Args, s.Signal.Args)
 }
 
 // PaneEnv is the environment the pane is made with: the profile's (with
