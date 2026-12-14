@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Resume a closed team's member conversations with `hergy up <definition> [--as <team>] --resume`. After closing a team, `hergy down` prints the command to resume it.
+
 ## 0.12.4 - 2026-12-14
 
 ### Added

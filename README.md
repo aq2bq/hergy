@@ -51,6 +51,12 @@ hergy up myteam --dry
 hergy up myteam
 ```
 
+Stop a team with `hergy down myteam`. Run the printed `next:` command or use
+`hergy up myteam --resume` to resume the members' last recorded conversations in
+this project. For a team started with `--as <team>`, use the same name again.
+Workers stay closed. Add `--dry` to see which members can resume and why the
+others would start fresh. If no member can resume, the team stays closed.
+
 When unsure, read `hergy cheat` or `hergy <command> --help`.
 
 ## A team definition (team.yaml)

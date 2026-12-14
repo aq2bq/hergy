@@ -34,6 +34,14 @@
   "turns.or": "／",
   "turns.question": "hergy より: あなたは書いて止まりましたが、`hergy tell` で誰にも渡していません。%sいま書いた結果は誰に渡しますか。人間に読んでほしい文なら「人間」、渡すものが無ければ「誰にも」です。次の 1 語だけで答えてください: %s",
   "turns.waiting_for": "%s が答えを待っています。",
+  "up.resume.kind_changed": "エージェントの種類が変わった",
+  "up.resume.kind_unsupported": "エージェントの種類が再開に対応していない",
+  "up.resume.no_member_record": "メンバーの記録がない",
+  "up.resume.no_session_reference": "セッションの参照が記録されていない",
+  "up.resume.none": "再開できるメンバーがいません。新しく起動するには --resume を付けずに hergy up を実行してください",
+  "up.resume.read_failed": "再開に使うセッションの記録を読めませんでした: %v",
+  "up.resume.resume": "再開する",
+  "up.resume.start_fresh": "新しく起動する（%s）",
   "workers.allowed_item": "%s → %s",
   "workers.note": "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: %s\n追加のしかた: `%s`\nワーカーは別のタブで起動し、herdr 名は <チーム名>-<ワーカー名> になる。終わると、あなた（%s）に報告してくる。ワーカー名は、名簿と重ならない英小文字にする。\n"
 }

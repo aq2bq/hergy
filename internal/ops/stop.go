@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"os"
@@ -87,6 +88,7 @@ type StopResult struct {
 	Started      bool
 	Leftovers    Leftovers
 	HasLeftovers bool
+	Next         string
 }
 
 // StopTeam owns preconditions, execution and cleanup for every whole-team stop.
@@ -172,7 +174,15 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 	if cleanupErr != nil {
 		return out, cleanupErr
 	}
+	out.Next = stopResumeCommand(plan, closeErr)
 	return out, closeErr
+}
+
+func stopResumeCommand(plan *StopPlan, err error) string {
+	if err != nil || plan.Team.Definition == "" {
+		return ""
+	}
+	return resumeCommand(plan.Team.Definition, plan.Team.Team.String()) + " -C '" + strings.ReplaceAll(plan.Project.String(), "'", "'\\''") + "'"
 }
 
 func teamStopPlan(in StopInput) StopPlan {

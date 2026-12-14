@@ -93,6 +93,7 @@ type Options struct {
 
 	Global  bool // migrate: explicitly select the global layer
 	Dry     bool
+	Resume  bool   // up only: resume members from their recorded sessions
 	JSON    bool   // --json: print the command result as JSON
 	AI      bool   // --ai: cheat prints the agent cheatsheet
 	Dir     string // -C: the project root to resolve against

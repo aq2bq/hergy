@@ -16,6 +16,7 @@ type Plan struct {
 	Members  []definition.Start
 	Mode     string
 	Next     string
+	Resume   []MemberResume
 }
 
 // Progress describes a launcher step without exposing the launcher to a UI.

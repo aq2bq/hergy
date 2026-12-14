@@ -892,6 +892,7 @@ func TestDownProductionShowsNoPerMemberProvenance(t *testing.T) {
 		"demo-builder: closing (pane p2)",
 		"closed: 2",
 		"absent: 0",
+		"next: hergy up demo --resume -C '"+f.proj+"'",
 	)
 	for _, unwanted := range []string{"role file", "reads", "member:"} {
 		if strings.Contains(got, unwanted) {
