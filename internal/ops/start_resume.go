@@ -56,14 +56,14 @@ func planResume(r *Resolved) ([]MemberResume, error) {
 func chooseResume(start definition.Start, previous map[string]sessionlog.SessionID) resumeChoice {
 	ref, recorded := previous[start.Name.String()]
 	switch {
+	case !harness.SupportsResume(start.Kind):
+		return agentKindDoesNotResume
 	case !recorded:
 		return noMemberRecord
 	case ref.Value == "":
 		return noSessionReference
 	case ref.Agent != start.Kind:
 		return agentKindChanged
-	case !harness.SupportsResume(start.Kind):
-		return agentKindDoesNotResume
 	default:
 		return resumeSession(ref)
 	}

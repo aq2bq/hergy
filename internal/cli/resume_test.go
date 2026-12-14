@@ -40,7 +40,7 @@ profiles:
 		{"lead", "claude", "lead-session"},
 		{"unrecorded", "claude", ""},
 		{"changed", "codex", "changed-session"},
-		{"unsupported", "gemini", "unsupported-session"},
+		{"unsupported", "gemini", ""},
 	})
 
 	args := []string{"up", "demo", "--as", "alias", "--resume"}
