@@ -788,10 +788,10 @@ func sharedAgreementError(cat *catalog.Catalog, docs []source.Doc) error {
 func runUp(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
 	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Definition: opts.Definition.DefinitionName(), Name: opts.As,
 		Workspace: ops.WorkspaceInput{Current: true}, Command: hergyCommand(opts), Timeout: opts.Timeout,
-		RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Dry: opts.Dry,
+		RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Dry: opts.Dry, Resume: opts.Resume,
 		Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
-		return dryPlan(stdout, env, plan.Resolved, plan.Mode, plan.Members, opts, plan.Next)
+		return dryPlan(stdout, env, plan, opts)
 	}
 	return operationError(err)
 }
@@ -814,6 +814,7 @@ func cliEvents(stdout, stderr io.Writer, env ops.Environment) func(ops.Event) {
 	return func(event ops.Event) {
 		if event.Plan != nil {
 			printHeader(stdout, event.Plan.Resolved, env, true)
+			printResumePlan(stdout, event.Plan.Resume)
 		}
 		if event.Text != "" {
 			fmt.Fprint(stdout, event.Text)
@@ -899,6 +900,9 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Options, st
 			name = plan.Worker.Herdr.String()
 		}
 		printNext(stdout, "down "+name)
+	}
+	if result.Next != "" {
+		printNext(stdout, result.Next)
 	}
 	return nil
 }
@@ -1072,7 +1076,7 @@ func memberInput(env ops.Environment, opts *options.Options, stdout, stderr io.W
 }
 func displayMemberResult(out ops.MemberResult, err error, env ops.Environment, opts *options.Options, stdout io.Writer) error {
 	if err == nil && opts.Dry && out.Plan != nil {
-		return dryPlan(stdout, env, out.Plan.Resolved, out.Plan.Mode, out.Plan.Members, opts, out.Plan.Next)
+		return dryPlan(stdout, env, out.Plan, opts)
 	}
 	if out.Next != "" {
 		printNext(stdout, out.Next)
@@ -1095,15 +1099,27 @@ func runHire(ctx context.Context, env ops.Environment, opts *options.Options, st
 // dryPlan is the --dry output: the same plan as JSON with --json, and a
 // readable form (the prompt verbatim) by default. next, when not empty, is the
 // command the plan moves on to, printed last and only in the readable form.
-func dryPlan(stdout io.Writer, env ops.Environment, r *ops.Resolved, mode string, members []definition.Start, opts *options.Options, next string) error {
+func dryPlan(stdout io.Writer, env ops.Environment, plan *ops.Plan, opts *options.Options) error {
 	if opts.JSON {
-		return printPlanJSON(stdout, mode, r, members, opts.Timeout)
+		return printPlanJSON(stdout, plan, opts.Timeout)
 	}
-	printPlanText(stdout, mode, r, members, opts.Timeout, env)
-	if next != "" {
-		printNext(stdout, next)
+	field(stdout, label("mode"), plan.Mode)
+	printHeader(stdout, plan.Resolved, env, true)
+	field(stdout, label("timeout"), strconv.Itoa(opts.Timeout))
+	printResumePlan(stdout, plan.Resume)
+	for i := range plan.Members {
+		printMember(stdout, plan.Resolved, &plan.Members[i], env, true)
+	}
+	if plan.Next != "" {
+		printNext(stdout, plan.Next)
 	}
 	return nil
+}
+
+func printResumePlan(w io.Writer, members []ops.MemberResume) {
+	for _, member := range members {
+		field(w, member.Name, member.Description())
+	}
 }
 
 // printHeader is the short provenance every team command shows: the team it
@@ -1201,30 +1217,22 @@ func printPrompt(w io.Writer, prompt string) {
 	}
 }
 
-// printPlanText is the readable --dry plan. It is the same information as the
-// JSON, with each member's prompt shown as the text it is.
-func printPlanText(w io.Writer, mode string, r *ops.Resolved, members []definition.Start, timeout int, env ops.Environment) {
-	field(w, label("mode"), mode)
-	printHeader(w, r, env, true)
-	field(w, label("timeout"), strconv.Itoa(timeout))
-	for i := range members {
-		printMember(w, r, &members[i], env, true)
-	}
-}
-
 // printPlanJSON is the --dry output with --json: the expanded members as JSON.
-func printPlanJSON(w io.Writer, mode string, r *ops.Resolved, members []definition.Start, timeout int) error {
-	plans := make([]map[string]any, len(members))
-	for i := range members {
-		plans[i] = members[i].ToPlan()
+func printPlanJSON(w io.Writer, dry *ops.Plan, timeout int) error {
+	plans := make([]map[string]any, len(dry.Members))
+	for i := range dry.Members {
+		plans[i] = dry.Members[i].ToPlan()
+	}
+	for i, member := range dry.Resume {
+		plans[i]["resume"] = member.Description()
 	}
 	plan := map[string]any{
-		"mode":               mode,
-		"team":               r.Team.Name,
+		"mode":               dry.Mode,
+		"team":               dry.Resolved.Team.Name,
 		"startup_timeout_ms": timeout,
 		"members":            plans,
 	}
-	if def := r.Team.Definition; def != nil && len(def.Graph.Turns) > 0 {
+	if def := dry.Resolved.Team.Definition; def != nil && len(def.Graph.Turns) > 0 {
 		turns := make([]string, len(def.Graph.Turns))
 		for i, turn := range def.Graph.Turns {
 			turns[i] = turn.String()

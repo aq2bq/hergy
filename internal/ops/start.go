@@ -51,6 +51,7 @@ type StartInput struct {
 	ProjectName                   string
 	Command                       string
 	RequirePane, ManagedPane, Dry bool
+	Resume                        bool
 	Timeout                       int
 	Port                          Port
 	Observe                       func(Event)
@@ -73,12 +74,13 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 		return nil, err
 	}
 	in.Definition = r.Team.Definition.Name
-	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: "up " + r.Team.Definition.Name.String()}
-	if r.Team.Name.String() != r.Team.Definition.Name.String() {
-		plan.Next += " --as " + r.Team.Name.String()
+	command := startCommand(in.Definition.String(), r.Team.Name.String())
+	if in.Resume {
+		command = resumeCommand(in.Definition.String(), r.Team.Name.String())
 	}
+	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: strings.TrimPrefix(command, "hergy ")}
 	if in.Dry {
-		return plan, nil
+		return plan, prepareResume(in, plan)
 	}
 	release, err := source.LockTeamStart(r.Team.Definition.TeamYAML.String())
 	if err != nil {
@@ -105,6 +107,9 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	}
 	defer releaseOperation()
 	ctx = child
+	if err := prepareResume(in, plan); err != nil {
+		return plan, err
+	}
 	workspace := herdr.Workspace{}
 	if !in.Workspace.Current {
 		workspace, err = chooseWorkspace(in.Env, in.Workspace, in.Port)
@@ -112,9 +117,8 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 			return nil, err
 		}
 	}
-	command := in.Command
-	if command == "" {
-		command = startCommand(in.Definition.String(), r.Team.Name.String())
+	if in.Command != "" {
+		command = in.Command
 	}
 	emit(in.Observe, Event{Start: &StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command}})
 	emit(in.Observe, Event{Plan: plan})
@@ -290,6 +294,10 @@ func startCommand(definition, name string) string {
 	}
 	return command
 }
+func resumeCommand(definition, name string) string {
+	return startCommand(definition, name) + " --resume"
+}
+
 func watcherCommand(name string, project domainplace.Project) []string {
 	return []string{executable(), "turns", name, "-C", project.String(), "--lang", i18n.HandedLanguage()}
 }

@@ -19,6 +19,9 @@ import (
 // What each member was handed is not known, so the state holds no receipt, and
 // hergy apply reads every member as one with no record.
 func takeOverOlderTeam(in StartInput, r *Resolved) (bool, error) {
+	if in.Resume {
+		return false, nil
+	}
 	store, err := runningstate.Open()
 	if err != nil {
 		return false, nil
