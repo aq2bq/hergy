@@ -16,7 +16,6 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -251,7 +250,7 @@ func teamOfPane(running []team.Running, selfPane domainname.PaneID) domainname.S
 	if selfPane == "" {
 		return domainname.Seen{}
 	}
-	agent, err := herdr.New(herdrcli.New(os.Getenv("HERGY_HERDR"))).Agent(selfPane)
+	agent, err := herdr.New(portOrDefault(nil)).Agent(selfPane)
 	if err != nil {
 		return domainname.Seen{}
 	}
@@ -439,36 +438,14 @@ func herdrTabs() (tabs []team.Tab, agentsRead bool, err error) {
 // not change that identity. Agent and pane names are kept for membership
 // and cleanup, not as substitutes for state.
 func herdrRead() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error) {
-	list, err := herdrTabList()
-	if err != nil {
-		return nil, nil, false, err
-	}
-	panes, _ := herdrPanes()
-	agents, err = herdrAgents()
-	if err != nil {
-		return teamTabs(list, nil, panes), nil, false, nil
-	}
-	return teamTabs(list, agents, panes), agents, true, nil
-}
-
-// herdrPanes reads the labels hergy gave the panes, the way down finds a team
-// whose members are not running (d-da92). A read that fails leaves the panes
-// unknown: the live agents still say whose a tab is.
-func herdrPanes() ([]protocol.Pane, error) {
-	port := herdrcli.New(os.Getenv("HERGY_HERDR"))
-	return herdr.New(port).Panes()
+	read := readInventory(herdr.New(portOrDefault(nil)))
+	return read.Tabs, read.Agents, read.AgentsRead, read.Err
 }
 
 // herdrSpaceList reads herdr's workspaces, with their labels and ids.
 func herdrSpaceList() ([]herdr.Workspace, error) {
-	port := herdrcli.New(os.Getenv("HERGY_HERDR"))
+	port := portOrDefault(nil)
 	return herdr.New(port).Workspaces()
-}
-
-// herdrAgents reads the live agents herdr reports.
-func herdrAgents() ([]protocol.Agent, error) {
-	port := herdrcli.New(os.Getenv("HERGY_HERDR"))
-	return herdr.New(port).LiveAgents()
 }
 
 // teamTabs pairs herdr's tabs with the names of the live agents and of the named
@@ -498,12 +475,6 @@ func teamTabs(tabs []protocol.Tab, agents []protocol.Agent, panes []protocol.Pan
 		})
 	}
 	return out
-}
-
-// herdrTabList lists the tabs herdr reports, with the labels a team is found by.
-func herdrTabList() ([]protocol.Tab, error) {
-	port := herdrcli.New(os.Getenv("HERGY_HERDR"))
-	return herdr.New(port).Tabs()
 }
 
 // CurrentPane is the pane ID inherited from herdr.

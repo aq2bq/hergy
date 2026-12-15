@@ -8,12 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"os"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
@@ -221,10 +218,7 @@ func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Wri
 	if r == nil {
 		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
 	}
-	port := in.Port
-	if port == nil {
-		port = herdrcli.New(os.Getenv("HERGY_HERDR"))
-	}
+	port := portOrDefault(in.Port)
 	l := newLauncherWithPort(r, in.Timeout, text, stopPort{Port: port, ctx: ctx}).WithWaitClock(in.Now, stopPause(ctx, in.Pause))
 	state := in.Target.team.State
 	if !in.Dry && state.Generation().String() != "" {

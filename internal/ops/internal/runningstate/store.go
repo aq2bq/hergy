@@ -47,7 +47,7 @@ func (s Store) Begin(name domainname.TeamName, launch Launch) (Generation, error
 	var generation Generation
 	err := s.locked(name, func() error {
 		generation = Generation{value: s.newGeneration()}
-		data := snapshot{Generation: generation.value, Team: name.String(), Definition: launch.Definition.String(), Project: launch.Project.String(),
+		data := snapshot{Backend: launch.Backend, Generation: generation.value, Team: name.String(), Definition: launch.Definition.String(), Project: launch.Project.String(),
 			Layer: launch.Layer, TeamYAML: launch.TeamYAML.String(), Workspace: launch.Workspace, StartedAt: launch.StartedAt,
 			Executable: launch.Executable, Lang: launch.Lang, WorkerDefinitions: launch.Workers}
 		return s.write(name, data)

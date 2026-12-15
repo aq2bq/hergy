@@ -17,13 +17,13 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/source"
@@ -73,7 +73,18 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err != nil {
 		return err
 	}
-	h := herdr.New(herdrcli.New(os.Getenv("HERGY_HERDR")))
+	run, err := readTurnRun(r.ModelTeamName())
+	if err != nil {
+		return err
+	}
+	if run.Generation() != r.generation {
+		return host.ErrUnbound
+	}
+	bound, err := terminalForRun(ctx, run, nil)
+	if err != nil {
+		return err
+	}
+	h := bound.Driver()
 	if err := h.Verify(protocol.ModeTurns); err != nil {
 		return err
 	}
@@ -90,12 +101,16 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	}
 	defer func() { _ = logFile.Close() }()
 	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, h, turns.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
+	w.hookOnly = h.TurnEnd() == terminal.HookOnly
 	w.screen = &screen{out: stdout}
 	if in.Width != nil {
 		w.band.width = in.Width
 	}
 	defer w.screen.end()
-	w.read = herdrRead
+	w.read = func() ([]team.Tab, []terminal.Agent, bool, error) {
+		read := readInventory(h)
+		return read.Tabs, read.Agents, read.AgentsRead, read.Err
+	}
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
 	w.signals = turns.SignalDir(dir, r.Team.Name.String())
 	w.tells = turns.TellDir(dir, r.Team.Name.String())
@@ -178,10 +193,11 @@ func hirersIn(state runningstate.State) (map[string]string, map[string]domainnam
 type turnWatcher struct {
 	team     domainname.TeamName
 	graph    *definition.Graph
-	herdr    *herdr.Herdr
+	herdr    terminal.Watcher
+	hookOnly bool
 	path     string
 	out      io.Writer
-	read     func() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error)
+	read     func() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error)
 	sessions *sessionlog.Recorder
 	hirers   map[string]string
 	clock    func() time.Time
@@ -208,7 +224,7 @@ type turnWatcher struct {
 	screen *screen
 }
 
-func newTurnWatcher(teamName domainname.TeamName, graph *definition.Graph, h *herdr.Herdr, path string, out io.Writer) *turnWatcher {
+func newTurnWatcher(teamName domainname.TeamName, graph *definition.Graph, h terminal.Watcher, path string, out io.Writer) *turnWatcher {
 	return &turnWatcher{
 		team: teamName, graph: graph, herdr: h, path: path, out: out,
 		hirers: map[string]string{}, clock: time.Now,
@@ -289,14 +305,16 @@ func (w *turnWatcher) tick() {
 	w.band.seen(now)
 	actions := turns.Step(w.state, turns.Input{
 		Team: domainname.RunningNames(w.team.Ref()), Graph: w.graph, Before: w.prev, Now: now, Wrote: w.wrote, At: w.clock(),
-		Tells: tells, Signals: signals, Wired: func(name string) bool { return w.wired[name] },
+		Tells: tells, Signals: signals, HookOnly: w.hookOnly, Wired: func(name string) bool { return w.wired[name] },
 	})
 	w.prev = now
 	for _, action := range actions {
 		w.act(action)
 		w.band.note(action, w.clock())
 	}
-	w.remember(now)
+	if !w.hookOnly {
+		w.remember(now)
+	}
 	if changed || len(actions) > 0 {
 		if err := turns.Save(w.path, w.state); err != nil {
 			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
@@ -305,7 +323,7 @@ func (w *turnWatcher) tick() {
 	w.draw()
 }
 
-func (w *turnWatcher) readTick() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error) {
+func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error) {
 	read := func() ([]sessionlog.LiveAgent, bool) {
 		tabs, agents, agentsRead, err = w.read()
 		if err != nil || !agentsRead {
@@ -342,7 +360,7 @@ type snapshot struct {
 // observe is the team's live agents as the step reads them. It reads nothing
 // of the panes: the snapshots are taken after the step (remember), so a stop's
 // text is read once, after it has been handed on.
-func (w *turnWatcher) observe(live []protocol.Agent) []turns.Agent {
+func (w *turnWatcher) observe(live []terminal.Agent) []turns.Agent {
 	out := make([]turns.Agent, 0, len(live))
 	for _, agent := range live {
 		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()

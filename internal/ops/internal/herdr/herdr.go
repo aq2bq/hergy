@@ -13,6 +13,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
@@ -27,11 +28,12 @@ type Port interface {
 // Herdr drives Herdr through a port.
 type Herdr struct {
 	port          Port
+	stopGroup     func(int) error
 	promptRecords transcript.Locations
 }
 
 // New wraps a port.
-func New(port Port) *Herdr { return &Herdr{port: port} }
+func New(port Port) *Herdr { return &Herdr{port: port, stopGroup: StopGroup} }
 
 // WithPromptRecords supplies the native stores used to confirm initial prompts.
 func (h *Herdr) WithPromptRecords(locations transcript.Locations) *Herdr {
@@ -54,11 +56,7 @@ func (h *Herdr) CurrentWorkspace() (string, error) {
 // Workspace is one herdr workspace: its id, the label on it, and whether it is
 // focused. The headquarters offers these, and names the one a team runs in
 // (d-73fc).
-type Workspace struct {
-	ID      string
-	Label   string
-	Focused bool
-}
+type Workspace = terminal.Workspace
 
 // Workspaces lists the server's workspaces, in herdr's order.
 func (h *Herdr) Workspaces() ([]Workspace, error) {

@@ -22,6 +22,7 @@ func (s State) Generation() Generation { return Generation{value: s.data.Generat
 
 // Launch supplies the facts fixed when a team's tab is about to be created.
 type Launch struct {
+	Backend          Backend
 	Definition       domainname.DefinitionName
 	Project          domainplace.Project
 	Layer            domainplace.Selection
@@ -80,6 +81,7 @@ type Worker struct {
 }
 
 type snapshot struct {
+	Backend           Backend               `json:"backend"`
 	Topology          *Topology             `json:"topology,omitempty"`
 	Generation        string                `json:"generation"`
 	Team              string                `json:"team"`
@@ -107,7 +109,7 @@ func (s State) Launch() Launch {
 	def, _ := domainname.ParseDefinitionName(s.data.Definition)
 	project, _ := domainplace.NewProject(s.data.Project)
 	path, _ := domainplace.NewProject(s.data.TeamYAML)
-	return Launch{Definition: def, Project: project, Layer: s.data.Layer, TeamYAML: path,
+	return Launch{Backend: s.data.Backend, Definition: def, Project: project, Layer: s.data.Layer, TeamYAML: path,
 		Workspace: s.data.Workspace, StartedAt: s.data.StartedAt, Executable: s.data.Executable, Lang: s.data.Lang,
 		Workers: append([]WorkerDefinition(nil), s.data.WorkerDefinitions...)}
 }
