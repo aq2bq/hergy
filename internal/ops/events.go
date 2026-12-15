@@ -88,7 +88,7 @@ func operationLauncher(ctx context.Context, r *Resolved, timeout int, port Port,
 	if err != nil {
 		return nil, err
 	}
-	emit(observe, Event{Text: pluginNote()})
+	emit(observe, Event{Text: pluginNoteFor(driver.TurnEnd() == terminal.HookOnly)})
 	l := launcher.On(r.Starts, r.Team.Name.Observation(), r.Project, driver, timeout, eventWriter{observe}).WithContext(ctx)
 	l.Observe(func(e launcher.Event) { emit(observe, Event{Progress: progressOf(e)}) })
 	return l, nil

@@ -128,7 +128,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err := w.load(); err != nil {
 		return err
 	}
-	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, w.state.Holder))
+	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, w.backendName(), w.state.Holder))
 	if names := slices.Sorted(maps.Keys(w.wired)); len(names) > 0 {
 		fmt.Fprint(w.out, i18n.Tf("turns.wired", strings.Join(names, ", ")))
 	}
@@ -249,6 +249,13 @@ func newTurnWatcher(teamName domainname.TeamName, graph *definition.Graph, h ter
 	}
 }
 
+func (w *turnWatcher) backendName() string {
+	if w.hookOnly {
+		return "Rex"
+	}
+	return "herdr"
+}
+
 // draw redraws the band from the state and what the band noted.
 func (w *turnWatcher) draw() {
 	if w.screen == nil {
@@ -270,7 +277,7 @@ func (w *turnWatcher) load() error {
 func (w *turnWatcher) tick() {
 	tabs, agents, agentsRead, err := w.readTick()
 	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+		fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
 		w.band.failed(err.Error())
 		w.draw()
 		return
@@ -328,14 +335,14 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 			var err error
 			tells, err = turns.TakeTells(w.tells)
 			if err != nil {
-				fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+				fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
 			}
 		}
 		if w.signals != "" {
 			var err error
 			signals, err = turns.TakeReadySignals(w.signals, func(sig turns.Signal) turns.NoteAction { return signalForRun(current, sig) })
 			if err != nil {
-				fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+				fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
 			}
 			for _, sig := range signals {
 				w.wired[sig.Member] = true
@@ -360,7 +367,7 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 		}
 	}
 	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+		fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
 	}
 	return
 }
@@ -614,13 +621,20 @@ func (w *turnWatcher) target(short string) (domainname.Target, error) {
 func (w *turnWatcher) handoffText(msgs []turns.Message) i18n.AgentText {
 	if len(msgs) == 1 {
 		m := msgs[0]
-		return i18n.Handedf("turns.handoff", m.From, m.From, lastLines(m.Text, handoffLines), w.names[m.From])
+		return i18n.Handedf("turns.handoff", m.From, m.From, lastLines(m.Text, handoffLines), w.fullPane("turns.read_full", m.From))
 	}
 	parts := make([]string, 0, len(msgs))
 	for _, m := range msgs {
-		parts = append(parts, string(i18n.Handedf("turns.handoff_one_of_many", m.From, w.names[m.From], lastLines(m.Text, handoffLines))))
+		parts = append(parts, string(i18n.Handedf("turns.handoff_one_of_many", m.From, w.fullPane("turns.read_full_many", m.From), lastLines(m.Text, handoffLines))))
 	}
 	return i18n.Handedf("turns.handoff_many", len(msgs), strings.Join(parts, "\n\n"))
+}
+
+func (w *turnWatcher) fullPane(key, from string) i18n.AgentText {
+	if w.hookOnly {
+		return ""
+	}
+	return i18n.Handedf(key, w.names[from])
 }
 
 // paneDelta is what a pane holds past where it stood before: the lines after

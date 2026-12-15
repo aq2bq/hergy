@@ -117,7 +117,7 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		stopEvent(in, StopEvent{Plan: plan})
 	}
 	if plan.Stopped || plan.Reason != nil {
-		out.PluginNote = pluginNote()
+		out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
 		stopEvent(in, StopEvent{Text: out.PluginNote})
 	}
 	if !in.Dry && in.RequirePane && !managedStopPane(in) {
@@ -128,7 +128,7 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		stopEvent(in, StopEvent{Plan: plan})
 	}
 	if !plan.Stopped && plan.Reason == nil {
-		out.PluginNote = pluginNote()
+		out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
 		stopEvent(in, StopEvent{Text: out.PluginNote})
 	}
 	text := &stopText{observe: in.Observe}
@@ -261,7 +261,7 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 	}
 	out.ShowHeader = true
 	stopEvent(in, StopEvent{Plan: &out.Plan})
-	out.PluginNote = pluginNote()
+	out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
 	stopEvent(in, StopEvent{Text: out.PluginNote})
 	if !in.Dry && in.RequirePane && !managedStopPane(in) {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)

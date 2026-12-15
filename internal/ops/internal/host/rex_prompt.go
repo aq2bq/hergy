@@ -90,7 +90,7 @@ func (r *rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) e
 }
 
 func rexReceipt(out []byte, err error) error {
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		if strings.TrimSpace(line) == "hergy:received" {
 			return nil
 		}

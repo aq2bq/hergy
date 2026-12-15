@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -187,7 +189,8 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	wireStart(worker, r.Team.Name.String())
-	for _, note := range signalNotes([]definition.Start{*worker}) {
+	state, _ := r.runState()
+	for _, note := range signalNotes([]definition.Start{*worker}, state.Launch().Backend == runningstate.Rex()) {
 		emit(in.Observe, Event{Text: note})
 	}
 	out.Plan = &Plan{Resolved: r, Members: []definition.Start{*worker}, Mode: "spawn"}

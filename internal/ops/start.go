@@ -125,10 +125,10 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	}
 	emit(in.Observe, Event{Start: &StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command}})
 	emit(in.Observe, Event{Plan: plan})
-	for _, note := range signalNotes(r.Starts) {
+	for _, note := range signalNotes(r.Starts, start.IsRex()) {
 		emit(in.Observe, Event{Text: note})
 	}
-	emit(in.Observe, Event{Text: pluginNote()})
+	emit(in.Observe, Event{Text: pluginNoteFor(start.IsRex())})
 	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start.Reads(), in.Timeout, eventWriter{in.Observe}).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
 	l.Observe(func(e launcher.Event) { emit(in.Observe, Event{Progress: progressOf(e)}) })
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
