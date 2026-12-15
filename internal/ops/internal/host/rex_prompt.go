@@ -10,25 +10,28 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
+const rexPromptTimeoutMS = 5000
+
 func (r *rex) Prompt(target name.Target, text i18n.AgentText) error {
-	return r.PromptWait(target, text, 5000)
+	return r.sendPrompt(target, text, rexPromptTimeoutMS, false)
 }
 func (r *rex) ConfirmPrompt(target name.Target, text i18n.AgentText) error {
-	return r.Prompt(target, text)
+	return r.PromptWait(target, text, rexPromptTimeoutMS)
 }
 func (r *rex) Bootstrap(target name.Target, text i18n.AgentText, _ func() time.Time, _ func(time.Duration) error) error {
-	return r.Prompt(target, text)
+	return r.ConfirmPrompt(target, text)
 }
 
 const rexPrompt = `
 local block = rex.args.block
-local ready = false
+local awaiting = false
 local owner
 local since
 rex.on("terminal.program_status_changed", function(ctx, ev)
-  if not ready or ctx.block_id ~= block or ev.reason ~= "report" then return end
+  if not awaiting or ctx.block_id ~= block or ev.reason ~= "report" then return end
   local state = ev.record
   if state and state.state == "working" and state.owner
       and state.owner.pid == owner.pid and state.owner.name == owner.name
@@ -38,6 +41,10 @@ rex.on("terminal.program_status_changed", function(ctx, ev)
   end
 end)
 rex.after(0, function()
+  local function refuse(reason)
+    print(reason)
+    rex.stop(3)
+  end
   local function read(method)
     local result, err = rex.call("com.superlogical.terminal." .. method,
       {session_id = rex.session_id, block_id = block, args = {}})
@@ -46,32 +53,45 @@ rex.after(0, function()
   end
   local process = read("process")
   owner = process.foreground
-  if not owner or (type(process.last_exit) == "table" and process.last_exit.exit_code ~= nil) then rex.stop(3) end
+  if not owner or (type(process.last_exit) == "table" and process.last_exit.exit_code ~= nil) then
+    return refuse("hergy:not-ready")
+  end
   local status = read("program_status")
+  local working = false
   for _, record in ipairs(status.records) do
     if record.owner and record.owner.pid == owner.pid and record.owner.name == owner.name
         and record.effective_app == rex.args.app then
-      if record.state == "working" or record.state == "blocked" or record.state == "error" then rex.stop(3) end
+      if record.state == "blocked" then return refuse("hergy:blocked") end
+      if record.state == "error" then return refuse("hergy:not-ready") end
+      if record.state == "working" then working = true end
       if record.state == "idle" or record.state == "done" then
         if not since or record.updated_at > since then since = record.updated_at end
       end
     end
   end
-  if not since then rex.stop(3) end
+  if not working and not since then return refuse("hergy:not-ready") end
   local function input(ty, payload)
     local _, failure = rex.call("block.event", {session_id = rex.session_id, block_id = block,
       event = {type = ty, payload = payload}})
     if failure then error(failure, 0) end
   end
-  ready = true
+  awaiting = rex.args.wait and not working
   print("hergy:submitted")
   input("paste", {text = rex.args.text})
   input("key", {key = "enter", action = "press"})
   input("key", {key = "enter", action = "release"})
+  if not awaiting then
+    print("hergy:sent")
+    rex.stop(0)
+  end
 end)
 `
 
 func (r *rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) error {
+	return r.sendPrompt(target, text, timeout, true)
+}
+
+func (r *rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, wait bool) error {
 	a, err := r.placement(target)
 	if err != nil {
 		return err
@@ -80,7 +100,7 @@ func (r *rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) e
 	if app == "claude" {
 		app = "claude-code"
 	}
-	args, err := json.Marshal(map[string]string{"block": a.BlockID, "app": app, "text": string(text)})
+	args, err := json.Marshal(map[string]any{"block": a.BlockID, "app": app, "text": string(text), "wait": wait})
 	if err != nil {
 		return err
 	}
@@ -90,12 +110,20 @@ func (r *rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) e
 }
 
 func rexReceipt(out []byte, err error) error {
+	submitted := false
 	for line := range strings.SplitSeq(string(out), "\n") {
-		if strings.TrimSpace(line) == "hergy:received" {
+		switch strings.TrimSpace(line) {
+		case "hergy:received", "hergy:sent":
 			return nil
+		case "hergy:submitted":
+			submitted = true
+		case "hergy:blocked":
+			return &terminal.Failure{Kind: terminal.NotReady, Cause: errors.New(words.TermWaitingForPermission.Text(i18n.English))}
+		case "hergy:not-ready":
+			return &terminal.Failure{Kind: terminal.NotReady, Cause: i18n.Errorf("launcher.prompt_unseen")}
 		}
 	}
-	if err != nil && !strings.Contains(string(out), "hergy:submitted") {
+	if err != nil && !submitted {
 		return err
 	}
 	if err == nil {

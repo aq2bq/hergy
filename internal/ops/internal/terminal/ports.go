@@ -126,6 +126,7 @@ const (
 	Gone FailureKind = iota + 1 // authoritative absence, never a read failure
 	StartupQuestion
 	Unconfirmed
+	NotReady // input was refused before submission
 )
 
 func (e *Failure) Error() string { return e.Cause.Error() }
