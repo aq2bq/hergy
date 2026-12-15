@@ -43,7 +43,7 @@ func (h *hqRead) stopInput(env Environment, one runningTeam, read herdrNow) Stop
 	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
 	target := teamStopTarget(running, read.tabs)
 	return StopInput{Env: env, Target: target, Layer: one.Place.Layer(), Timeout: 30000,
-		SelfPane: CurrentPane(), Port: h.act.herdrPort(), Now: h.stopNow, Pause: h.stopPause,
+		SelfPane: CurrentPane(), Port: h.act.port, Now: h.stopNow, Pause: h.stopPause,
 		PendingLaunches: h.visitPendingLaunches, Locks: h.locks}
 }
 

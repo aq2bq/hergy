@@ -53,7 +53,7 @@ func (h *hqRead) ApplyMembers(names []string) (HQLaunch, error) {
 
 func (h *hqRead) applyInput(names []string, observe func(Event)) ApplyInput {
 	return ApplyInput{Now: h.act.clock, Env: h.act.env, Views: h.act.projectViews(), read: func() session { return sessionOf(h.act.readHerdr(h.act.clock())) },
-		Selection: ApplySelectionInput{Names: names, Policy: RequireWholeSelection}, Timeout: 30000, Port: h.act.herdrPort(), Observe: observe, Locks: h.locks}
+		Selection: ApplySelectionInput{Names: names, Policy: RequireWholeSelection}, Timeout: 30000, Port: h.act.port, Observe: observe, Locks: h.locks}
 }
 func (h *hqRead) observeApply(op *launchOp, event Event) {
 	if event.Progress != nil {

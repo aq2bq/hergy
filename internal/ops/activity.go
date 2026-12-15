@@ -17,7 +17,6 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
@@ -149,34 +148,17 @@ func (a *Reader) clock() time.Time {
 	return a.now()
 }
 
-func (a *Reader) herdrPort() herdr.Port {
-	if a.port != nil {
-		return a.port
-	}
-	return herdrcli.New(os.Getenv("HERGY_HERDR"))
-}
-
-// readHerdr reads the current Herdr state. The serve's socket port reads all four
-// lists with one session.snapshot; the command-backed path remains for CLI reads.
+// readHerdr uses the same terminal inventory as status. The socket-backed
+// port includes workspaces in its snapshot.
 func (a *Reader) readHerdr(now time.Time) herdrNow {
-	read := herdrNow{}
-	if snapshotReader, ok := a.herdrPort().(herdr.SnapshotReader); ok {
-		snapshot, err := snapshotReader.SessionSnapshot()
-		if err != nil {
-			read.err = err
-			return read
-		}
-		read.tabs = teamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes)
-		read.agents = snapshot.Agents
-		read.agentsRead = true
-		read.spaces = snapshot.Workspaces
-	} else {
-		tabs, agents, agentsRead, err := herdrRead()
-		read = herdrNow{tabs: tabs, agents: agents, agentsRead: agentsRead, err: err}
-		if err != nil {
-			return read
-		}
-		read.spaces, _ = herdrSpaceList()
+	inventory := readSession(a.port)
+	read := herdrNow{tabs: inventory.Tabs, agents: inventory.Agents, agentsRead: inventory.AgentsRead,
+		spaces: inventory.Workspaces, err: inventory.Err}
+	if read.err != nil {
+		return read
+	}
+	if _, snapshot := a.port.(herdr.SnapshotReader); !snapshot {
+		read.spaces, _ = herdrTerminal(context.Background(), a.port).Workspaces()
 	}
 	a.watcherMu.Lock()
 	read.seen = a.watcher.Observe(watchedAgents(read.agents), now)
@@ -424,7 +406,7 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 	main := mainAgent(t, in.Agents)
 	question := ""
 	if main.String() != "" && (t.State == activity.WaitingAnswer || t.State == activity.WaitingTurn) {
-		if text, err := a.herdrPane(main); err == nil {
+		if text, err := a.readMemberPane(one, main); err == nil {
 			question = askingLine(text)
 			if t.State == activity.WaitingAnswer {
 				question = permissionQuestion(text)
@@ -458,7 +440,7 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 		if node.State != activity.Blocked.Term() && node.State != activity.HandedOver.Term() {
 			continue
 		}
-		text, err := a.herdrPane(node.Herdr)
+		text, err := a.readMemberPane(one, node.Herdr)
 		if err != nil {
 			node.Question = i18n.T("web.activity.question_unread")
 			continue
@@ -613,14 +595,16 @@ func hireSources(state runningstate.State) map[string]string {
 	return out
 }
 
-// herdrPane reads what one member's terminal shows so the waiting row can keep
-// its one-line question (herdr agent read --source detection). An error leaves
-// that line empty.
-func (a *Reader) herdrPane(name domainname.Seen) (string, error) {
-	return herdr.New(a.herdrPort()).Read(name)
+// readMemberPane reads the waiting member through the terminal of its run.
+func (a *Reader) readMemberPane(one runningTeam, member domainname.Seen) (string, error) {
+	bound, err := terminalForRun(context.Background(), one.state, a.port)
+	if err != nil {
+		return "", err
+	}
+	return bound.Driver().Read(member)
 }
 
 // FocusMember rechecks membership before moving focus; it never answers a prompt.
 func (a *Reader) FocusMember(teamName, member string) error {
-	return hqOperationError(Focus(context.Background(), FocusInput{MemberInput: MemberInput{Env: a.env, Member: member, Port: a.herdrPort()}, Policy: FocusLive, TeamName: teamName, Views: a.projectViews()}))
+	return hqOperationError(Focus(context.Background(), FocusInput{MemberInput: MemberInput{Env: a.env, Member: member, Port: a.port}, Policy: FocusLive, TeamName: teamName, Views: a.projectViews()}))
 }

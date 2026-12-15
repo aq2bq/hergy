@@ -16,7 +16,6 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -392,34 +391,10 @@ func currentTeamStates() []runningstate.State {
 	return states
 }
 
-// herdrTabs reads the tabs herdr reports, each with the live agents in it. It is
-// how a team command tells hergy's own tabs apart and finds the team definition
-// behind a running team name; herdrRead is the one read behind it and behind the
-// activity screen.
+// herdrTabs reads the tab inventory, including retained panes.
 func herdrTabs() (tabs []team.Tab, agentsRead bool, err error) {
-	tabs, _, agentsRead, err = herdrRead()
-	return tabs, agentsRead, err
-}
-
-// herdrRead is one read of herdr: the tabs, each with the live agents in it, and
-// the live agents themselves, with the state they are in. It is what hergy status
-// reads a running team from and what the activity screen reads, so both see the
-// same herdr (6 A1).
-//
-// When the agent list cannot be read, the tab and pane snapshot is still
-// returned and agentsRead is false. Callers combine the tabs with registered
-// state to establish team identity; the availability of the agent list does
-// not change that identity. Agent and pane names are kept for membership
-// and cleanup, not as substitutes for state.
-func herdrRead() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error) {
-	read := readInventory(herdr.New(portOrDefault(nil)))
-	return read.Tabs, read.Agents, read.AgentsRead, read.Err
-}
-
-// herdrSpaceList reads herdr's workspaces, with their labels and ids.
-func herdrSpaceList() ([]herdr.Workspace, error) {
-	port := portOrDefault(nil)
-	return herdr.New(port).Workspaces()
+	read := readSession(nil)
+	return read.Tabs, read.AgentsRead, read.Err
 }
 
 // teamTabs pairs herdr's tabs with the names of the live agents and of the named
