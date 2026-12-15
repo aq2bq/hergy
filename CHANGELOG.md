@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.12.6 - 2026-12-15
+
+### Added
+
+- The activity screen of `hergy serve` shows teams running in Rex next to herdr teams, and can stop them and move to their members.
 
 ### Fixed
 
