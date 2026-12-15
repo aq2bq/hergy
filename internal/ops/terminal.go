@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 
@@ -16,18 +18,27 @@ import (
 
 // terminalForUp selects the terminal only for the start operation.
 func terminalForUp(ctx context.Context, in StartInput) (host.Start, error) {
-	if in.Workspace.Current {
-		if block, present := os.LookupEnv("REX_BLOCK"); present {
-			if block == "" {
-				return host.Start{}, host.ErrUnbound
+	h := herdrTerminal(ctx, in.Port)
+	if !in.RequirePane {
+		return host.OnHerdr(h), nil
+	}
+	leader, err := unix.Getsid(0)
+	if err == nil && leader > 0 {
+		// Each multiplexer starts its PTY in a new OS session. An outer
+		// multiplexer can pass its IDs down, but its PTY has a different leader.
+		if pane := CurrentPane(); in.ManagedPane && pane != "" {
+			info, err := h.PaneProcessInfo(pane)
+			if err == nil && info.ShellPID == leader {
+				return host.OnHerdr(h), nil
 			}
-			return host.OnRex(ctx, block)
+		}
+		if in.Workspace.Current {
+			if start, err := host.OnRex(ctx, os.Getenv("REX_BLOCK"), leader); err == nil {
+				return start, nil
+			}
 		}
 	}
-	if in.RequirePane && (!in.ManagedPane || CurrentPane() == "") {
-		return host.Start{}, words.Errorf("runtime.managed-pane", i18n.English)
-	}
-	return host.OnHerdr(herdrTerminal(ctx, in.Port)), nil
+	return host.Start{}, words.Errorf("runtime.managed-pane", i18n.English)
 }
 
 // terminalForRun is shared by operations after team resolution. Even for a

@@ -13,6 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team" // serveEnv is the environment the screens read, built the way Run builds it.
+	"github.com/aq2bq/hergy/internal/ops/teststate"
 	// fixture is one temporary project with a global config directory outside the
 	// home directory, so paths inside the project go relative and paths under the
 	// config directory stay absolute.
@@ -68,7 +69,7 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) herdr(t *testing.T, script string) {
 	t.Helper()
 	path := filepath.Join(f.cfg, "herdr")
-	if err := os.WriteFile(path, []byte(drawingPanes(script)), 0o755); err != nil {
+	if err := os.WriteFile(path, []byte(teststate.WithCallerPane(t, drawingPanes(script))), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HERGY_HERDR", path)

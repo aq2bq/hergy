@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/ops/teststate"
 
 	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -161,7 +162,7 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) herdr(t *testing.T, script string) {
 	t.Helper()
 	path := filepath.Join(f.cfg, "herdr")
-	if err := os.WriteFile(path, []byte(drawingPanes(script)), 0o755); err != nil {
+	if err := os.WriteFile(path, []byte(teststate.WithCallerPane(t, drawingPanes(script))), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HERGY_HERDR", path)

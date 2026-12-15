@@ -23,13 +23,24 @@ func OnHerdr(h *herdr.Herdr) Start {
 	return Start{driver: h}
 }
 
-// OnRex checks the caller block before selecting a Rex session.
-func OnRex(ctx context.Context, raw string) (Start, error) {
+// OnRex binds a launch only when the named block owns the caller's PTY.
+func OnRex(ctx context.Context, raw string, sessionLeader int) (Start, error) {
 	block, err := rexid.ParseBlock(raw)
 	if err != nil {
 		return Start{}, err
 	}
-	return Start{driver: &rex{ctx: ctx, caller: block}}, nil
+	r := &rex{ctx: ctx, caller: block}
+	if _, err := r.CurrentWorkspace(); err != nil {
+		return Start{}, err
+	}
+	process, err := r.process(block)
+	if err != nil {
+		return Start{}, err
+	}
+	if sessionLeader <= 0 || process.Child.PID != sessionLeader || process.LastExit != nil {
+		return Start{}, ErrUnbound
+	}
+	return Start{driver: r}, nil
 }
 
 // bootReads hides the dynamic driver as well as the mutating method set.
