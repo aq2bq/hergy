@@ -81,6 +81,7 @@ type Worker struct {
 }
 
 type snapshot struct {
+	Reserved          bool                  `json:"reserved,omitempty"`
 	Backend           Backend               `json:"backend"`
 	Topology          *Topology             `json:"topology,omitempty"`
 	Generation        string                `json:"generation"`

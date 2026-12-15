@@ -526,10 +526,9 @@ func (st *State) emptyBox(in Input) []Action {
 	return out
 }
 
-// stopped is whether an agent's turn is over as herdr sees it: not working and
-// not waiting on a person (blocked is not a stop).
+// stopped requires an observation that the agent can accept input.
 func stopped(a Agent) bool {
-	return a.Status != working && a.Status != blocked
+	return a.Status == "idle" || a.Status == "done"
 }
 
 func (in Input) wrote(name string) string {

@@ -43,23 +43,48 @@ func (s Store) Path(name domainname.TeamName) string {
 	return filepath.Join(s.dir, name.String()+".json")
 }
 
-// Begin replaces all facts of a previous run, including receipts and workers.
-func (s Store) Begin(name domainname.TeamName, launch Launch) (Generation, error) {
+// Begin replaces the recorded run. Production starts use Reserve.
+func (s Store) Begin(team domainname.TeamName, launch Launch) (Generation, error) {
+	return s.begin(team, launch, nil)
+}
+
+var ErrReserved = errors.New("team already reserved")
+
+// Reserve compares the generation observed before starting and claims the name
+// until creation publishes the run or cleanup removes that generation.
+func (s Store) Reserve(team domainname.TeamName, launch Launch, previous Generation) (Generation, error) {
+	return s.begin(team, launch, &previous)
+}
+
+func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generation) (Generation, error) {
 	if err := validateWorkspace(launch.Backend, launch.Workspace); err != nil {
 		return Generation{}, err
 	}
 	var generation Generation
-	err := s.locked(name, func() error {
+	err := s.locked(team, func() error {
+		if previous != nil {
+			current, _, err := s.Read(team)
+			if err != nil {
+				return err
+			}
+			if current.Generation() != *previous || current.data.Reserved {
+				return ErrReserved
+			}
+		}
 		generation = Generation{value: s.newGeneration()}
-		data := snapshot{Backend: launch.Backend, Generation: generation.value, Team: name.String(), Definition: launch.Definition.String(), Project: launch.Project.String(),
+		data := snapshot{Backend: launch.Backend, Reserved: previous != nil, Generation: generation.value, Team: team.String(), Definition: launch.Definition.String(), Project: launch.Project.String(),
 			Layer: launch.Layer, TeamYAML: launch.TeamYAML.String(), Workspace: launch.Workspace, StartedAt: launch.StartedAt,
 			Executable: launch.Executable, Lang: launch.Lang, WorkerDefinitions: launch.Workers}
-		return s.write(name, data)
+		return s.write(team, data)
 	})
 	if err != nil {
 		return Generation{}, err
 	}
 	return generation, nil
+}
+
+func (s Store) Publish(team domainname.TeamName, generation Generation) error {
+	return s.update(team, generation, func(data *snapshot) { data.Reserved = false })
 }
 
 // Read returns this run, or false when it is absent. A malformed file is an error.
@@ -249,4 +274,20 @@ func validateWorkspace(backend Backend, workspace Workspace) error {
 	}
 	_, err := rexid.ParseSession(workspace.ID)
 	return err
+}
+
+// EndGeneration removes only the specified generation.
+func (s Store) EndGeneration(team domainname.TeamName, generation Generation) error {
+	return s.WithGeneration(team, generation, func(State) error { return os.Remove(s.Path(team)) })
+}
+
+// WithGeneration holds the name's lock while using generation-sensitive data.
+func (s Store) WithGeneration(team domainname.TeamName, generation Generation, fn func(State) error) error {
+	return s.locked(team, func() error {
+		state, exists, err := s.Read(team)
+		if err != nil || !exists || state.Generation() != generation {
+			return err
+		}
+		return fn(state)
+	})
 }

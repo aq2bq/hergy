@@ -101,6 +101,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	}
 	defer func() { _ = logFile.Close() }()
 	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, h, turns.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
+	w.generation = run.Generation()
 	w.hookOnly = h.TurnEnd() == terminal.HookOnly
 	w.screen = &screen{out: stdout}
 	if in.Width != nil {
@@ -116,7 +117,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	w.tells = turns.TellDir(dir, r.Team.Name.String())
 	// Tells that waited while no watcher ran are about turns this watcher did
 	// not see: they are dropped, so a member is not asked about a turn long gone.
-	if _, err := turns.TakeTells(w.tells); err != nil {
+	if err := runStartupTells(w, run); err != nil {
 		return err
 	}
 	for _, s := range r.Starts {
@@ -142,6 +143,20 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 			w.tick()
 		}
 	}
+}
+
+func runStartupTells(w *turnWatcher, run runningstate.State) error {
+	if w.hookOnly {
+		return nil
+	}
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	return store.WithGeneration(w.team, run.Generation(), func(runningstate.State) error {
+		_, err := turns.TakeTells(w.tells)
+		return err
+	})
 }
 
 // openTurnsLog opens the team's log for appending, making the directory.
@@ -191,18 +206,19 @@ func hirersIn(state runningstate.State) (map[string]string, map[string]domainnam
 // turnWatcher is one team's watcher: what it reads herdr through, where the
 // turn's state is kept, and what it saw last time.
 type turnWatcher struct {
-	team     domainname.TeamName
-	graph    *definition.Graph
-	herdr    terminal.Watcher
-	hookOnly bool
-	path     string
-	out      io.Writer
-	read     func() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error)
-	sessions *sessionlog.Recorder
-	hirers   map[string]string
-	clock    func() time.Time
-	state    *turns.State
-	prev     []turns.Agent
+	team       domainname.TeamName
+	graph      *definition.Graph
+	herdr      terminal.Watcher
+	hookOnly   bool
+	generation runningstate.Generation
+	path       string
+	out        io.Writer
+	read       func() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error)
+	sessions   *sessionlog.Recorder
+	hirers     map[string]string
+	clock      func() time.Time
+	state      *turns.State
+	prev       []turns.Agent
 	// snaps is each agent's pane as it last stood while the agent was stopped,
 	// so what it writes in its next turn is the part after it; only agents with
 	// no signal have one (remember). The pane is read
@@ -250,26 +266,8 @@ func (w *turnWatcher) load() error {
 	return nil
 }
 
-// tick takes the tells and the signals, reads herdr once and does what the
-// step says.
+// tick checks the observation and its generation before removing queued inputs.
 func (w *turnWatcher) tick() {
-	var tells []turns.Tell
-	if w.tells != "" {
-		var err error
-		if tells, err = turns.TakeTells(w.tells); err != nil {
-			fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
-		}
-	}
-	var signals []turns.Signal
-	if w.signals != "" {
-		var err error
-		if signals, err = turns.TakeSignals(w.signals); err != nil {
-			fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
-		}
-		for _, sig := range signals {
-			w.wired[sig.Member] = true
-		}
-	}
 	tabs, agents, agentsRead, err := w.readTick()
 	if err != nil {
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
@@ -280,10 +278,9 @@ func (w *turnWatcher) tick() {
 	if !agentsRead {
 		return
 	}
-	run, err := readTurnRun(w.team)
-	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
-		run = runningstate.State{}
+	run, tells, signals, ready := w.turnInputs()
+	if !ready {
+		return
 	}
 	w.hirers, w.names = hirersIn(run)
 	// Retain recipients witnessed in worker tabs or named panes, even when
@@ -301,7 +298,7 @@ func (w *turnWatcher) tick() {
 		}
 	}
 	now := w.observe(agents)
-	changed := err == nil && w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
+	changed := w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
 	w.band.seen(now)
 	actions := turns.Step(w.state, turns.Input{
 		Team: domainname.RunningNames(w.team.Ref()), Graph: w.graph, Before: w.prev, Now: now, Wrote: w.wrote, At: w.clock(),
@@ -321,6 +318,46 @@ func (w *turnWatcher) tick() {
 		}
 	}
 	w.draw()
+}
+
+func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []turns.Signal, ready bool) {
+	take := func(current runningstate.State) error {
+		run, ready = current, true
+		if w.tells != "" {
+			var err error
+			tells, err = turns.TakeTells(w.tells)
+			if err != nil {
+				fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+			}
+		}
+		if w.signals != "" {
+			var err error
+			signals, err = turns.TakeSignals(w.signals)
+			if err != nil {
+				fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+			}
+			for _, sig := range signals {
+				w.wired[sig.Member] = true
+			}
+		}
+		return nil
+	}
+	store, err := runningstate.Open()
+	if err == nil {
+		if w.generation.String() != "" {
+			err = store.WithGeneration(w.team, w.generation, take)
+		} else {
+			var current runningstate.State
+			current, _, err = store.Read(w.team)
+			if err == nil {
+				err = take(current)
+			}
+		}
+	}
+	if err != nil {
+		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+	}
+	return
 }
 
 func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error) {

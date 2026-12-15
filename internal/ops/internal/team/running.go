@@ -35,9 +35,16 @@ type Tab struct {
 // RunningTeams intersects registered run state with exact tab labels. A new
 // tab belongs to its run even before a pane is named or an agent starts.
 func RunningTeams(tabs []Tab, states []runningstate.State) []Running {
+	return RunningOn(tabs, states, runningstate.Herdr())
+}
+
+// RunningOn joins the tabs from one backend with its registrations.
+func RunningOn(tabs []Tab, states []runningstate.State, backend runningstate.Backend) []Running {
 	byName := make(map[string]runningstate.State, len(states))
 	for _, state := range states {
-		byName[state.Name().String()] = state
+		if state.Launch().Backend == backend {
+			byName[state.Name().String()] = state
+		}
 	}
 	seen := map[string]bool{}
 	var out []Running
@@ -47,6 +54,9 @@ func RunningTeams(tabs []Tab, states []runningstate.State) []Running {
 			continue
 		}
 		launch := state.Launch()
+		if backend == runningstate.Rex() && launch.Workspace.ID != tab.WorkspaceID {
+			continue
+		}
 		seen[tab.Label.String()] = true
 		out = append(out, Running{Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project, State: state})
 	}
