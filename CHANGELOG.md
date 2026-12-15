@@ -4,6 +4,7 @@
 
 ### Added
 
+- Run teams from a Rex terminal with the hergy CLI.
 - Resume a closed team's member conversations with `hergy up <definition> [--as <team>] --resume`. After closing a team, `hergy down` prints the command to resume it.
 
 ### Fixed
