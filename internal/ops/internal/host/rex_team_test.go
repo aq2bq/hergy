@@ -1,0 +1,63 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+)
+
+func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
+	store := runningstate.At(t.TempDir())
+	project, err := place.NewProject(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	team, _ := name.ParseTeamName("demo")
+	def, _ := name.ParseDefinitionName("demo")
+	lead, _ := name.ParseMemberName("lead")
+	other, _ := name.ParseMemberName("other")
+	member, _ := team.Member(lead)
+	unregistered, _ := team.Member(other)
+	session, _ := rexid.ParseSession("session:01a27827-3a32-7de2-8311-7bab3356b0bd")
+	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
+	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
+	gen, err := store.Reserve(team, runningstate.Launch{Backend: runningstate.Rex(), Definition: def, Project: project, TeamYAML: project,
+		Workspace: runningstate.Workspace{ID: session.String()}}, runningstate.Generation{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := store.NewRexAttempt(team, gen, member.String(), "codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.PlaceRexAttempt(team, gen, a, window, block); err != nil {
+		t.Fatal(err)
+	}
+	readChoice := 0
+	d := &rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+		if slices.Equal(args, []string{"api", "call", "-s", session.String(), "session.view"}) {
+			return []byte(`{"session_id":"` + session.String() + `","windows":[{"window_id":"` + window.String() + `","layers":[{"blocks":[{"block_id":"` + block.String() + `","label":"demo-lead"}]}]}]}`), nil
+		}
+		if slices.Equal(args, []string{"block", "call", "-s", session.String(), "-b", block.String(), "program_resume_records"}) {
+			readChoice++
+			return []byte(`{"records":[{"chosen":true,"trusted":true,"env":["secret=value"]}]}`), nil
+		}
+		return nil, errors.New("unexpected Rex request")
+	}}
+	d.bind(team, gen, session, store)
+	selected := &rexTeam{driver: d}
+	if _, err := selected.ChosenResume(unregistered); !terminal.Is(err, terminal.Gone) {
+		t.Fatalf("foreign label result: %v", err)
+	}
+	got, err := selected.ChosenResume(member)
+	if err != nil || got != (ResumeChoice{Chosen: true, Trusted: true}) || readChoice != 1 {
+		t.Fatalf("choice = %+v, %v, calls = %d", got, err, readChoice)
+	}
+}
