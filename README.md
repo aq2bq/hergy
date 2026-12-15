@@ -6,13 +6,13 @@ English | [日本語](README.ja.md)
 >
 > hergy is an experimental project. How you use it may change significantly for a while, and compatibility is not promised yet.
 
-hergy is a small CLI, built on [herdr](https://github.com/herdrdev/herdr) and [gy](https://github.com/aq2bq/gy), for getting through highly uncertain work with a team of AI agents.
+hergy is a small CLI, built on [gy](https://github.com/aq2bq/gy) and either [herdr](https://github.com/herdrdev/herdr) or [Rex](https://www.superlogical.com/rex), for getting through highly uncertain work with a team of AI agents.
 
-hergy is for people who want to build things with a team of AI agents, with as little effort as possible. Write in YAML who runs in which role on which model, and hergy brings the whole team up on herdr at once.
+hergy is for people who want to build things with a team of AI agents, with as little effort as possible. Write in YAML who runs in which role on which model, and hergy brings the whole team up at once.
 
 ## What hergy does, and what it doesn't
 
-hergy only manages and runs the team's makeup and its rules. The AI agent harnesses that vendors provide, such as Claude Code, Codex and OpenCode, are used as they are. Coordination between agents, status checks and startup are left to herdr as they are.
+hergy only manages and runs the team's makeup and its rules. The AI agent harnesses that vendors provide, such as Claude Code, Codex and OpenCode, are used as they are. Coordination between agents, status checks and startup use the terminal that hosts the team.
 Needs, questions, requirements, acceptance criteria, decisions and the like that come up during a session are all recorded in gy and used from there.
 
 For now, hergy aims to make putting a team together easy, by managing and running the roles and rules you set for your team as files.
@@ -26,7 +26,7 @@ go install github.com/aq2bq/hergy@latest
 npx skills add aq2bq/hergy
 ```
 
-You also need [herdr](https://github.com/herdrdev/herdr) and the agent CLIs you use (`claude`, `codex`, `opencode` and so on).
+You also need [herdr](https://github.com/herdrdev/herdr) or [Rex](https://www.superlogical.com/rex) and the agent CLIs you use (`claude`, `codex`, `opencode` and so on).
 
 ### Telling the AI about hergy
 
@@ -44,7 +44,7 @@ Start by writing a team definition.
 hergy new myteam
 ```
 
-Run it in a herdr shell pane.
+Run it in a herdr shell pane or a Rex terminal block.
 
 ```sh
 hergy up myteam --dry

@@ -1,6 +1,10 @@
 package ops
 
-import "github.com/aq2bq/hergy/internal/ops/internal/team"
+import (
+	"context"
+
+	"github.com/aq2bq/hergy/internal/ops/internal/team"
+)
 
 // Environment locates the invocation's project and configuration sources.
 // It is a read model; it exposes no running-team or herdr operations.
@@ -22,8 +26,8 @@ func ReadConfiguration(text, path string) (Configuration, error) { return team.R
 // An unavailable session preserves ls's definition-only fallback.
 func RunningDefinitions() map[string][]string {
 	out := map[string][]string{}
-	if tabs, _, err := herdrTabs(); err == nil {
-		for _, t := range team.RunningTeams(tabs, currentTeamStates()) {
+	if runs, err := discoverTeams(context.Background(), nil, ""); err == nil {
+		for _, t := range runs {
 			out[t.Definition] = append(out[t.Definition], t.Team.String())
 		}
 	}

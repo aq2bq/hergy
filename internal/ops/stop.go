@@ -8,12 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"os"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
@@ -120,10 +117,10 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		stopEvent(in, StopEvent{Plan: plan})
 	}
 	if plan.Stopped || plan.Reason != nil {
-		out.PluginNote = pluginNote()
+		out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
 		stopEvent(in, StopEvent{Text: out.PluginNote})
 	}
-	if !in.Dry && in.RequirePane && (!in.ManagedPane || in.SelfPane == "") {
+	if !in.Dry && in.RequirePane && !managedStopPane(in) {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	if !out.ShowHeader {
@@ -131,19 +128,23 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		stopEvent(in, StopEvent{Plan: plan})
 	}
 	if !plan.Stopped && plan.Reason == nil {
-		out.PluginNote = pluginNote()
+		out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
 		stopEvent(in, StopEvent{Text: out.PluginNote})
 	}
 	text := &stopText{observe: in.Observe}
-	l := stopLauncher(ctx, in, plan, text).WithContext(ctx)
+	l, err := stopLauncher(ctx, in, plan, text)
+	if err != nil {
+		return out, err
+	}
+	self := stopSelf(in)
 	var closeErr error
 	switch {
 	case plan.Stopped:
-		_, closeErr = l.DownStopped(plan.Team.Team.Observation(), in.SelfPane, in.Dry)
+		_, closeErr = l.DownStopped(plan.Team.Team.Observation(), self, in.Dry)
 	case plan.Built == nil:
-		_, closeErr = l.DownByName(plan.Members, in.SelfPane, in.Dry)
+		_, closeErr = l.DownByName(plan.Members, self, in.Dry)
 	default:
-		_, closeErr = l.Down(plan.Built.Starts, in.SelfPane, in.Dry)
+		_, closeErr = l.Down(plan.Built.Starts, self, in.Dry)
 	}
 	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
 	if in.Dry {
@@ -168,7 +169,7 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 	}
 	out.Leftovers = readLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	cleanupErr := errors.Join(clearTurn(plan.Team.Team.String()), clearRunningState(plan.Team.Team.String()))
+	cleanupErr := finishStoppedRun(in.Target.team.State, plan.Team.Team.String())
 	in.Locks.CancelTeam(plan.Team.Team.String())
 	finishLaunchFor(plan.Team.Team.Observation(), in.PendingLaunches, in.Now)
 	if cleanupErr != nil {
@@ -216,23 +217,29 @@ func teamStopPlan(in StopInput) StopPlan {
 	return plan
 }
 
-func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Writer) *launcher.Launcher {
+func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Writer) (*launcher.Launcher, error) {
 	r := plan.Built
 	if r == nil {
 		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
 	}
-	port := in.Port
-	if port == nil {
-		port = herdrcli.New(os.Getenv("HERGY_HERDR"))
-	}
-	l := newLauncherWithPort(r, in.Timeout, text, stopPort{Port: port, ctx: ctx}).WithWaitClock(in.Now, stopPause(ctx, in.Pause))
 	state := in.Target.team.State
+	var l *launcher.Launcher
+	if state.Launch().Backend == runningstate.Rex() {
+		bound, err := terminalForRun(ctx, state, in.Port)
+		if err != nil {
+			return nil, err
+		}
+		l = launcher.On(r.Starts, plan.Team.Team.Observation(), plan.Project, bound.Driver(), in.Timeout, text)
+	} else {
+		l = newLauncherWithPort(r, in.Timeout, text, stopPort{Port: portOrDefault(in.Port), ctx: ctx})
+	}
+	l.WithContext(ctx).WithWaitClock(in.Now, stopPause(ctx, in.Pause))
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
 			return sessionlog.Run{Team: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}
 		}, in.Now, func(text string) { stopEvent(in, StopEvent{Text: text}) }))
 	}
-	return l
+	return l, nil
 }
 
 // StopWorker closes one worker and lists its leftovers; it never clears the
@@ -254,14 +261,17 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 	}
 	out.ShowHeader = true
 	stopEvent(in, StopEvent{Plan: &out.Plan})
-	out.PluginNote = pluginNote()
+	out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
 	stopEvent(in, StopEvent{Text: out.PluginNote})
-	if !in.Dry && in.RequirePane && (!in.ManagedPane || in.SelfPane == "") {
+	if !in.Dry && in.RequirePane && !managedStopPane(in) {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	text := &stopText{observe: in.Observe}
-	l := stopLauncher(ctx, in, &out.Plan, text).WithContext(ctx)
-	_, err = l.DownWorker(worker.Label, in.SelfPane, in.Dry)
+	l, err := stopLauncher(ctx, in, &out.Plan, text)
+	if err != nil {
+		return out, err
+	}
+	_, err = l.DownWorker(worker.Label, stopSelf(in), in.Dry)
 	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
 	out.Started = !in.Dry
 	if !in.Dry {
@@ -346,3 +356,27 @@ func (w *stopText) Write(text []byte) (int, error) {
 }
 
 func (w *stopText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
+
+func stopSelf(in StopInput) domainname.PaneID {
+	if in.Target.team.State.Launch().Backend == runningstate.Rex() {
+		return currentRexPane()
+	}
+	return in.SelfPane
+}
+func managedStopPane(in StopInput) bool {
+	return managedCaller(in.ManagedPane, in.SelfPane)
+}
+func finishStoppedRun(state runningstate.State, teamName string) error {
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	if state.Generation().String() == "" {
+		team, err := domainname.ParseTeamName(teamName)
+		if err != nil {
+			return clearTurn(teamName)
+		}
+		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
+	}
+	return store.Finish(state.Name(), state.Generation(), func() error { return clearTurn(teamName) })
+}

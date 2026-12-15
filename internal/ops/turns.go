@@ -17,13 +17,13 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/source"
@@ -73,7 +73,18 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err != nil {
 		return err
 	}
-	h := herdr.New(herdrcli.New(os.Getenv("HERGY_HERDR")))
+	run, err := readTurnRun(r.ModelTeamName())
+	if err != nil {
+		return err
+	}
+	if run.Generation() != r.generation {
+		return host.ErrUnbound
+	}
+	bound, err := terminalForRun(ctx, run, nil)
+	if err != nil {
+		return err
+	}
+	h := bound.Driver()
 	if err := h.Verify(protocol.ModeTurns); err != nil {
 		return err
 	}
@@ -90,18 +101,23 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	}
 	defer func() { _ = logFile.Close() }()
 	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, h, turns.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
+	w.generation = run.Generation()
+	w.hookOnly = h.TurnEnd() == terminal.HookOnly
 	w.screen = &screen{out: stdout}
 	if in.Width != nil {
 		w.band.width = in.Width
 	}
 	defer w.screen.end()
-	w.read = herdrRead
+	w.read = func() ([]team.Tab, []terminal.Agent, bool, error) {
+		read := readInventory(h)
+		return read.Tabs, read.Agents, read.AgentsRead, read.Err
+	}
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
 	w.signals = turns.SignalDir(dir, r.Team.Name.String())
 	w.tells = turns.TellDir(dir, r.Team.Name.String())
 	// Tells that waited while no watcher ran are about turns this watcher did
 	// not see: they are dropped, so a member is not asked about a turn long gone.
-	if _, err := turns.TakeTells(w.tells); err != nil {
+	if err := runStartupTells(w, run); err != nil {
 		return err
 	}
 	for _, s := range r.Starts {
@@ -112,7 +128,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err := w.load(); err != nil {
 		return err
 	}
-	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, w.state.Holder))
+	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, w.backendName(), w.state.Holder))
 	if names := slices.Sorted(maps.Keys(w.wired)); len(names) > 0 {
 		fmt.Fprint(w.out, i18n.Tf("turns.wired", strings.Join(names, ", ")))
 	}
@@ -127,6 +143,20 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 			w.tick()
 		}
 	}
+}
+
+func runStartupTells(w *turnWatcher, run runningstate.State) error {
+	if w.hookOnly {
+		return nil
+	}
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	return store.WithGeneration(w.team, run.Generation(), func(runningstate.State) error {
+		_, err := turns.TakeTells(w.tells)
+		return err
+	})
 }
 
 // openTurnsLog opens the team's log for appending, making the directory.
@@ -176,17 +206,19 @@ func hirersIn(state runningstate.State) (map[string]string, map[string]domainnam
 // turnWatcher is one team's watcher: what it reads herdr through, where the
 // turn's state is kept, and what it saw last time.
 type turnWatcher struct {
-	team     domainname.TeamName
-	graph    *definition.Graph
-	herdr    *herdr.Herdr
-	path     string
-	out      io.Writer
-	read     func() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error)
-	sessions *sessionlog.Recorder
-	hirers   map[string]string
-	clock    func() time.Time
-	state    *turns.State
-	prev     []turns.Agent
+	team       domainname.TeamName
+	graph      *definition.Graph
+	herdr      terminal.Watcher
+	hookOnly   bool
+	generation runningstate.Generation
+	path       string
+	out        io.Writer
+	read       func() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error)
+	sessions   *sessionlog.Recorder
+	hirers     map[string]string
+	clock      func() time.Time
+	state      *turns.State
+	prev       []turns.Agent
 	// snaps is each agent's pane as it last stood while the agent was stopped,
 	// so what it writes in its next turn is the part after it; only agents with
 	// no signal have one (remember). The pane is read
@@ -208,13 +240,20 @@ type turnWatcher struct {
 	screen *screen
 }
 
-func newTurnWatcher(teamName domainname.TeamName, graph *definition.Graph, h *herdr.Herdr, path string, out io.Writer) *turnWatcher {
+func newTurnWatcher(teamName domainname.TeamName, graph *definition.Graph, h terminal.Watcher, path string, out io.Writer) *turnWatcher {
 	return &turnWatcher{
 		team: teamName, graph: graph, herdr: h, path: path, out: out,
 		hirers: map[string]string{}, clock: time.Now,
 		snaps: map[string]snapshot{}, names: map[string]domainname.Seen{}, wired: map[string]bool{},
 		band: newBand(teamName.String()),
 	}
+}
+
+func (w *turnWatcher) backendName() string {
+	if w.hookOnly {
+		return "Rex"
+	}
+	return "herdr"
 }
 
 // draw redraws the band from the state and what the band noted.
@@ -234,29 +273,11 @@ func (w *turnWatcher) load() error {
 	return nil
 }
 
-// tick takes the tells and the signals, reads herdr once and does what the
-// step says.
+// tick checks the observation and its generation before removing queued inputs.
 func (w *turnWatcher) tick() {
-	var tells []turns.Tell
-	if w.tells != "" {
-		var err error
-		if tells, err = turns.TakeTells(w.tells); err != nil {
-			fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
-		}
-	}
-	var signals []turns.Signal
-	if w.signals != "" {
-		var err error
-		if signals, err = turns.TakeSignals(w.signals); err != nil {
-			fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
-		}
-		for _, sig := range signals {
-			w.wired[sig.Member] = true
-		}
-	}
 	tabs, agents, agentsRead, err := w.readTick()
 	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
+		fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
 		w.band.failed(err.Error())
 		w.draw()
 		return
@@ -264,10 +285,9 @@ func (w *turnWatcher) tick() {
 	if !agentsRead {
 		return
 	}
-	run, err := readTurnRun(w.team)
-	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
-		run = runningstate.State{}
+	run, tells, signals, ready, rosterKnown := w.turnInputs()
+	if !ready {
+		return
 	}
 	w.hirers, w.names = hirersIn(run)
 	// Retain recipients witnessed in worker tabs or named panes, even when
@@ -285,18 +305,20 @@ func (w *turnWatcher) tick() {
 		}
 	}
 	now := w.observe(agents)
-	changed := err == nil && w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
+	changed := rosterKnown && w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
 	w.band.seen(now)
 	actions := turns.Step(w.state, turns.Input{
 		Team: domainname.RunningNames(w.team.Ref()), Graph: w.graph, Before: w.prev, Now: now, Wrote: w.wrote, At: w.clock(),
-		Tells: tells, Signals: signals, Wired: func(name string) bool { return w.wired[name] },
+		Tells: tells, Signals: signals, HookOnly: w.hookOnly, Wired: func(name string) bool { return w.wired[name] },
 	})
 	w.prev = now
 	for _, action := range actions {
 		w.act(action)
 		w.band.note(action, w.clock())
 	}
-	w.remember(now)
+	if !w.hookOnly {
+		w.remember(now)
+	}
 	if changed || len(actions) > 0 {
 		if err := turns.Save(w.path, w.state); err != nil {
 			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
@@ -305,7 +327,80 @@ func (w *turnWatcher) tick() {
 	w.draw()
 }
 
-func (w *turnWatcher) readTick() (tabs []team.Tab, agents []protocol.Agent, agentsRead bool, err error) {
+func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []turns.Signal, ready, rosterKnown bool) {
+	take := func(current runningstate.State) error {
+		run, ready = current, true
+		rosterKnown = true
+		if w.tells != "" {
+			var err error
+			tells, err = turns.TakeTells(w.tells)
+			if err != nil {
+				fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
+			}
+		}
+		if w.signals != "" {
+			var err error
+			signals, err = turns.TakeReadySignals(w.signals, func(sig turns.Signal) turns.NoteAction { return signalForRun(current, sig) })
+			if err != nil {
+				fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
+			}
+			for _, sig := range signals {
+				w.wired[sig.Member] = true
+			}
+		}
+		return nil
+	}
+	store, err := runningstate.Open()
+	if err == nil {
+		if w.generation.String() != "" {
+			err = store.WithGeneration(w.team, w.generation, take)
+		} else {
+			var current runningstate.State
+			current, _, err = store.Read(w.team)
+			if err == nil {
+				err = take(current)
+			} else {
+				// A legacy watcher can still process tells without pruning an unknown roster.
+				_ = take(runningstate.State{})
+				rosterKnown = false
+			}
+		}
+	}
+	if err != nil {
+		fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
+	}
+	return
+}
+
+func signalForRun(run runningstate.State, sig turns.Signal) turns.NoteAction {
+	if run.Launch().Backend != runningstate.Rex() {
+		if sig.Attempt != "" {
+			return turns.DiscardNote
+		}
+		return turns.TakeNote
+	}
+	if sig.Generation != run.Generation().String() {
+		return turns.DiscardNote
+	}
+	short, err := domainname.ParseMemberName(sig.Member)
+	if err != nil {
+		return turns.DiscardNote
+	}
+	label := domainname.RunningNames(run.Name().Ref()).Member(short)
+	attempt, ok := run.RexAttempt(label)
+	if !ok || attempt.ID != sig.Attempt {
+		return turns.DiscardNote
+	}
+	if attempt.BlockID == "" {
+		return turns.KeepNote
+	}
+	if attempt.BlockID != sig.Block {
+		return turns.DiscardNote
+	}
+	return turns.TakeNote
+}
+
+func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error) {
 	read := func() ([]sessionlog.LiveAgent, bool) {
 		tabs, agents, agentsRead, err = w.read()
 		if err != nil || !agentsRead {
@@ -342,7 +437,7 @@ type snapshot struct {
 // observe is the team's live agents as the step reads them. It reads nothing
 // of the panes: the snapshots are taken after the step (remember), so a stop's
 // text is read once, after it has been handed on.
-func (w *turnWatcher) observe(live []protocol.Agent) []turns.Agent {
+func (w *turnWatcher) observe(live []terminal.Agent) []turns.Agent {
 	out := make([]turns.Agent, 0, len(live))
 	for _, agent := range live {
 		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
@@ -526,13 +621,20 @@ func (w *turnWatcher) target(short string) (domainname.Target, error) {
 func (w *turnWatcher) handoffText(msgs []turns.Message) i18n.AgentText {
 	if len(msgs) == 1 {
 		m := msgs[0]
-		return i18n.Handedf("turns.handoff", m.From, m.From, lastLines(m.Text, handoffLines), w.names[m.From])
+		return i18n.Handedf("turns.handoff", m.From, m.From, lastLines(m.Text, handoffLines), w.fullPane("turns.read_full", m.From))
 	}
 	parts := make([]string, 0, len(msgs))
 	for _, m := range msgs {
-		parts = append(parts, string(i18n.Handedf("turns.handoff_one_of_many", m.From, w.names[m.From], lastLines(m.Text, handoffLines))))
+		parts = append(parts, string(i18n.Handedf("turns.handoff_one_of_many", m.From, w.fullPane("turns.read_full_many", m.From), lastLines(m.Text, handoffLines))))
 	}
 	return i18n.Handedf("turns.handoff_many", len(msgs), strings.Join(parts, "\n\n"))
+}
+
+func (w *turnWatcher) fullPane(key, from string) i18n.AgentText {
+	if w.hookOnly {
+		return ""
+	}
+	return i18n.Handedf(key, w.names[from])
 }
 
 // paneDelta is what a pane holds past where it stood before: the lines after

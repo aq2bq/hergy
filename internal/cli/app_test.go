@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/ops/teststate"
 
 	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -161,7 +162,7 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) herdr(t *testing.T, script string) {
 	t.Helper()
 	path := filepath.Join(f.cfg, "herdr")
-	if err := os.WriteFile(path, []byte(drawingPanes(script)), 0o755); err != nil {
+	if err := os.WriteFile(path, []byte(teststate.WithCallerPane(t, drawingPanes(script))), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HERGY_HERDR", path)
@@ -1591,15 +1592,18 @@ func TestTwoTeamsWithTheSameMemberNamesDoNotCollide(t *testing.T) {
 }
 
 // TestUpDryPromptSendsHiringThroughHergy: the member's bootstrap prompt tells it
-// to add a teammate with hergy hire, not herdr agent start.
+// to add a worker through hergy in either terminal multiplexer.
 func TestUpDryPromptSendsHiringThroughHergy(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	got := mustRun(t, "up", "demo", "--dry")
-	for _, want := range []string{"hergy hire", "herdr agent start"} {
+	for _, want := range []string{"Add workers with `hergy hire`.", "terminal multiplexer command"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("the member's prompt does not mention %q:\n%s", want, got)
 		}
+	}
+	if strings.Contains(got, "herdr agent start") {
+		t.Fatal("the member's prompt still mentions the herdr-specific start command")
 	}
 }
 

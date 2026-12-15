@@ -188,6 +188,9 @@ type Input struct {
 	Tells []Tell
 	// Signals is what the harnesses said since the last step, oldest first.
 	Signals []Signal
+	// HookOnly means stopped states are observations for display and delivery
+	// readiness. They neither close a turn nor identify a duplicate signal.
+	HookOnly bool
 	// Wired says whether a member's harness was given a signal to send, so its
 	// stop waits for the signal (SignalGrace) instead of reading the pane. Nil
 	// wires nobody.
@@ -344,8 +347,10 @@ func Step(st *State, in Input) []Action {
 	var out []Action
 	out = append(out, st.told(in)...)
 	out = append(out, st.signaled(in, now)...)
-	out = append(out, st.seenStopped(in, before, now)...)
-	out = append(out, st.waitedEnough(in, now)...)
+	if !in.HookOnly {
+		out = append(out, st.seenStopped(in, before, now)...)
+		out = append(out, st.waitedEnough(in, now)...)
+	}
 	out = append(out, st.started(in, before)...)
 	out = append(out, st.lateOpeners(in, now)...)
 	out = append(out, st.emptyBox(in)...)
@@ -406,16 +411,18 @@ func (st *State) signaled(in Input, now map[string]Agent) []Action {
 		if !live {
 			a = Agent{Name: sig.Member}
 		}
-		if live && stopped(a) && st.Handed[a.Name] == a.Seq {
+		if !in.HookOnly && live && stopped(a) && st.Handed[a.Name] == a.Seq {
 			out = append(out, Action{Kind: Dropped, From: a.Name, Source: sig.Source})
 			continue
 		}
 		delete(st.Waiting, a.Name)
-		if live && stopped(a) {
-			st.Handed[a.Name] = a.Seq
-			delete(st.Signaled, a.Name)
-		} else {
-			st.Signaled[a.Name] = in.At
+		if !in.HookOnly {
+			if live && stopped(a) {
+				st.Handed[a.Name] = a.Seq
+				delete(st.Signaled, a.Name)
+			} else {
+				st.Signaled[a.Name] = in.At
+			}
 		}
 		out = append(out, st.ended(in, a, now, sig.Text, RouteSignal, sig.Source)...)
 		if live && !stopped(a) {
@@ -519,10 +526,9 @@ func (st *State) emptyBox(in Input) []Action {
 	return out
 }
 
-// stopped is whether an agent's turn is over as herdr sees it: not working and
-// not waiting on a person (blocked is not a stop).
+// stopped requires an observation that the agent can accept input.
 func stopped(a Agent) bool {
-	return a.Status != working && a.Status != blocked
+	return a.Status == "idle" || a.Status == "done"
 }
 
 func (in Input) wrote(name string) string {

@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 // Port is the transport supplied by an entry point or a deterministic test.
@@ -27,6 +28,7 @@ func portOrDefault(port Port) Port {
 
 // session is one herdr reading used by operation preconditions.
 type session struct {
+	Runs       []team.Running
 	Seen       map[string]activity.Watch
 	Tabs       []team.Tab
 	Agents     []protocol.Agent
@@ -44,7 +46,10 @@ func readSession(port Port) session {
 		snap, err := p.SessionSnapshot()
 		return session{Tabs: teamTabs(snap.Tabs, snap.Agents, snap.Panes), Agents: snap.Agents, Workspaces: snap.Workspaces, AgentsRead: true, Err: err}
 	}
-	h := herdr.New(port)
+	return readInventory(herdr.New(port))
+}
+
+func readInventory(h terminal.Inventory) session {
 	tabs, err := h.Tabs()
 	if err != nil {
 		return session{Err: err}

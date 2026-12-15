@@ -7,8 +7,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 // Recorder applies one operation's run identity, clock, and storage error
@@ -35,7 +34,7 @@ func (r Recorder) Starting(start *definition.Start, pane domainname.PaneID, requ
 }
 
 // Start records a launch attempt and reads its session only after bootstrap receipt.
-func (r Recorder) Start(h *herdr.Herdr, start *definition.Start, pane domainname.PaneID, requestedAt time.Time, reason Reason) {
+func (r Recorder) Start(h terminal.Sessions, start *definition.Start, pane domainname.PaneID, requestedAt time.Time, reason Reason) {
 	run := r.Run()
 	if run.Generation.String() == "" {
 		return
@@ -44,6 +43,10 @@ func (r Recorder) Start(h *herdr.Herdr, start *definition.Start, pane domainname
 	record.Phase, record.Reason = Started, reason
 	if reason == "" {
 		record.Reference, record.Reason = observe(h, record)
+	} else if retained, ok := h.(terminal.RetainedSessions); ok {
+		if agent, err := retained.RetainedSession(pane); err == nil {
+			record.Reference, _ = referenceFrom(agent, record)
+		}
 	}
 	r.save(run, record)
 }
@@ -59,7 +62,7 @@ func startRecord(start *definition.Start, pane domainname.PaneID, requestedAt ti
 
 // BeforeClose records the observation while the agent is still available. The
 // returned function cancels that boundary if Herdr refuses the close.
-func (r Recorder) BeforeClose(h *herdr.Herdr, name domainname.Seen, pane domainname.PaneID, worker bool) func() {
+func (r Recorder) BeforeClose(h terminal.Sessions, name domainname.Seen, pane domainname.PaneID, worker bool) func() {
 	run := r.Run()
 	if run.Generation.String() == "" {
 		return nil
@@ -106,10 +109,14 @@ func (r Recorder) save(run Run, record Record) {
 	}
 }
 
-func observe(h *herdr.Herdr, record Record) (*reference, Reason) {
-	agent, err := h.Agent(record.Pane)
+func observe(h terminal.Sessions, record Record) (*reference, Reason) {
+	read := h.Lookup
+	if retained, ok := h.(terminal.RetainedSessions); ok {
+		read = retained.RetainedSession
+	}
+	agent, err := read(record.Pane)
 	switch {
-	case protocol.ErrorCode(err) == herdr.AgentNotFound:
+	case terminal.Is(err, terminal.Gone):
 		return nil, AgentGone
 	case err != nil:
 		return nil, HerdrError
@@ -123,18 +130,18 @@ func observe(h *herdr.Herdr, record Record) (*reference, Reason) {
 
 // withSession validates a live agent's reference against the recorded identity
 // and returns the observation without writing it to the log.
-func (r Record) withSession(agent protocol.Agent) Record {
+func (r Record) withSession(agent terminal.Agent) Record {
 	r.Reference, r.Reason = referenceFrom(agent, r)
 	return r
 }
 
 // matchesAgent reports whether this record and the agent name the same pane,
 // agent name and kind.
-func (r Record) matchesAgent(agent protocol.Agent) bool {
+func (r Record) matchesAgent(agent terminal.Agent) bool {
 	return r.Pane != "" && agent.PaneID == r.Pane && agent.Name.String() == r.Herdr && agent.Kind == r.Kind
 }
 
-func referenceFrom(agent protocol.Agent, record Record) (*reference, Reason) {
+func referenceFrom(agent terminal.Agent, record Record) (*reference, Reason) {
 	if !record.matchesAgent(agent) {
 		return nil, AgentGone
 	}

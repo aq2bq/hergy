@@ -52,8 +52,11 @@ func takeOverOlderTeam(in StartInput, r *Resolved) (bool, error) {
 			workspace.Label = space.Label
 		}
 	}
-	if r.generation, err = beginRunningState(store, in.Env, r, workspace, in.Now); err != nil {
+	if r.generation, err = store.Reserve(r.ModelTeamName(), launchFacts(in.Env, r, workspace, in.Now), runningstate.Generation{}); err != nil {
 		return false, words.Errorf("up.state-unavailable", i18n.English, err)
+	}
+	if err := store.Publish(r.ModelTeamName(), r.generation); err != nil {
+		return false, err
 	}
 	emit(in.Observe, Event{Text: i18n.Tf("up.took_over", r.Team.Name.String(), tab.ID)})
 	return true, nil

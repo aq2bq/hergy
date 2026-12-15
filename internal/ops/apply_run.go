@@ -124,7 +124,11 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 	if err != nil {
 		return err
 	}
-	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe).WithoutNextHint()
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return err
+	}
+	l.WithoutNextHint()
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	var starts, resends []definition.Start
 	for _, member := range group {

@@ -7,10 +7,11 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
@@ -35,6 +36,13 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	if err != nil {
 		return TellResult{}, err
 	}
+	var driver terminal.Driver
+	if !in.Dry {
+		driver, err = operationDriver(ctx, r, in.Port)
+		if err != nil {
+			return TellResult{}, err
+		}
+	}
 	parties := tellParties(r, in)
 	out := TellResult{Human: turns.IsHuman(in.Member)}
 	if !out.Human && in.Body == "" {
@@ -45,9 +53,8 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if err != nil {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
-	} else if !in.Dry && CurrentPane() != "" {
-		pane := CurrentPane()
-		if agent, e := herdr.New(portOrDefault(in.Port)).Agent(pane); e == nil {
+	} else if !in.Dry && memberSelf(r) != "" {
+		if agent, e := driver.Lookup(memberSelf(r)); e == nil {
 			for _, party := range parties {
 				if party == agent.Name {
 					out.From = party
@@ -64,7 +71,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if out.From.String() == "" {
 			return out, i18n.Errorf("error.tell_human_from_person")
 		}
-		if err := recordTell(r.Team.Name.Observation(), out.From, turns.Human, in.Now); err != nil {
+		if err := recordTeamTell(r, func() error { return recordTell(r.Team.Name.Observation(), out.From, turns.Human, in.Now) }); err != nil {
 			return out, err
 		}
 		emit(in.Observe, Event{Text: i18n.T("send.told_human")})
@@ -80,15 +87,17 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		return out, nil
 	}
 	emit(in.Observe, Event{Text: pluginNote()})
-	h := herdr.New(stopPort{Port: portOrDefault(in.Port), ctx: ctx})
-	if err := h.Verify(protocol.ModePrompt); err != nil {
+	if err := driver.Verify(protocol.ModePrompt); err != nil {
 		return out, err
 	}
-	if err := h.Prompt(out.To, text); err != nil {
-		return out, err
-	}
-	emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
-	return out, recordTell(r.Team.Name.Observation(), out.From, domainname.ShortIn(out.To, r.Team.Name.Observation()).String(), in.Now)
+	err = recordTeamTell(r, func() error {
+		if err := driver.Prompt(out.To, text); err != nil {
+			return err
+		}
+		emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
+		return recordTell(r.Team.Name.Observation(), out.From, domainname.ShortIn(out.To, r.Team.Name.Observation()).String(), in.Now)
+	})
+	return out, err
 }
 
 func findTellParty(team domainname.Seen, parties []domainname.Seen, raw string) (domainname.Seen, error) {
@@ -116,7 +125,11 @@ func tellParties(r *Resolved, in TellInput) []domainname.Seen {
 	if in.Dry {
 		return parties
 	}
-	read := readSession(in.Port)
+	state, exists := currentTeamState(r.ModelTeamName())
+	if !exists || (r.generation.String() != "" && state.Generation() != r.generation) {
+		return parties
+	}
+	read := runRead(context.Background(), state, in.Port)
 	if read.Err != nil {
 		return parties
 	}
@@ -129,10 +142,6 @@ func tellParties(r *Resolved, in TellInput) []domainname.Seen {
 		if _, ok := tab.Label.WorkerIn(r.Team.Name.Observation()); ok {
 			tabs[tab.Label] = true
 		}
-	}
-	state, exists := currentTeamState(r.ModelTeamName())
-	if !exists {
-		return parties
 	}
 	seen := map[domainname.Seen]bool{}
 	for _, hired := range state.Workers() {
@@ -158,4 +167,28 @@ func recordTell(teamName, fromHerdr domainname.Seen, to string, now func() time.
 		now = time.Now
 	}
 	return turns.WriteTell(turns.TellDir(dir, teamName.String()), turns.Tell{From: from, To: to, At: now()})
+}
+
+// Keep the Rex watcher from taking a fast hook before the tell is recorded.
+func recordTeamTell(r *Resolved, send func() error) error {
+	state, err := r.runState()
+	if err != nil {
+		return err
+	}
+	if state.Launch().Backend != runningstate.Rex() {
+		return send()
+	}
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	applied := false
+	err = store.WithGeneration(r.ModelTeamName(), r.generation, func(runningstate.State) error {
+		applied = true
+		return send()
+	})
+	if err == nil && !applied {
+		return runningstate.ErrRunChanged
+	}
+	return err
 }

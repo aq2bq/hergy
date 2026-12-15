@@ -8,6 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 // Plan is the resolved input shown before an operation starts, or as a dry plan.
@@ -67,11 +68,30 @@ func (w eventWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func operationLauncher(ctx context.Context, r *Resolved, timeout int, port Port, observe func(Event)) *launcher.Launcher {
-	emit(observe, Event{Text: pluginNote()})
-	l := newLauncherWithPort(r, timeout, eventWriter{observe}, stopPort{Port: portOrDefault(port), ctx: ctx}).WithContext(ctx)
+func operationDriver(ctx context.Context, r *Resolved, port Port) (terminal.Driver, error) {
+	if r.generation.String() == "" {
+		return herdrTerminal(ctx, port), nil
+	}
+	state, err := r.runState()
+	if err != nil {
+		return nil, err
+	}
+	bound, err := terminalForRun(ctx, state, port)
+	if err != nil {
+		return nil, err
+	}
+	return bound.Driver(), nil
+}
+
+func operationLauncher(ctx context.Context, r *Resolved, timeout int, port Port, observe func(Event)) (*launcher.Launcher, error) {
+	driver, err := operationDriver(ctx, r, port)
+	if err != nil {
+		return nil, err
+	}
+	emit(observe, Event{Text: pluginNoteFor(driver.TurnEnd() == terminal.HookOnly)})
+	l := launcher.On(r.Starts, r.Team.Name.Observation(), r.Project, driver, timeout, eventWriter{observe}).WithContext(ctx)
 	l.Observe(func(e launcher.Event) { emit(observe, Event{Progress: progressOf(e)}) })
-	return l
+	return l, nil
 }
 
 // progressOf adapts the launcher while the remaining callers migrate.

@@ -13,5 +13,5 @@ Show the person a dry plan before starting a team or applying changes. Keep a st
 
 Start settings work in the project's `.hergy/`; ask the person before changing `~/.config/hergy/`. Before removing a worktree, check its uncommitted changes and commits not in main. When a document is too long, look for duplicate or unnecessary rules before cutting meaning.
 
-When displaying environment variables, pass one name per `printenv` call. Check the herdr environment with the exit status of `test "${HERDR_ENV:-}" = 1`.
+When displaying environment variables, pass one name per `printenv` call.
 

@@ -1,0 +1,410 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+)
+
+type rexView struct {
+	Session string `json:"session_id"`
+	Label   string
+	Windows []rexWindow
+}
+
+type rexWindow struct {
+	ID     string `json:"window_id"`
+	Label  string
+	Layers []struct {
+		Layout rexNode
+		Blocks []struct {
+			ID    string `json:"block_id"`
+			Label string
+		}
+	}
+}
+
+func readRexView(ctx context.Context, run rexCommand, id rexid.Session) (rexView, error) {
+	view, err := rexJSON[rexView](ctx, run, nil, "api", "call", "-s", id.String(), "session.view")
+	if err != nil {
+		return rexView{}, err
+	}
+	if view.Session != id.String() {
+		return rexView{}, ErrUnbound
+	}
+	for _, window := range view.Windows {
+		if _, err := rexid.ParseWindow(window.ID); err != nil {
+			return rexView{}, err
+		}
+		for _, layer := range window.Layers {
+			for _, block := range layer.Blocks {
+				if _, err := rexid.ParseBlock(block.ID); err != nil {
+					return rexView{}, err
+				}
+			}
+		}
+	}
+	return view, nil
+}
+
+func (r *rex) current() (runningstate.State, error) {
+	run, exists, err := r.store.Read(r.team)
+	if err != nil {
+		return runningstate.State{}, err
+	}
+	if !exists || run.Generation() != r.generation {
+		return runningstate.State{}, runningstate.ErrRunChanged
+	}
+	return run, nil
+}
+
+func (v rexView) owns(a runningstate.RexAttempt) bool {
+	for _, window := range v.Windows {
+		if window.ID != a.WindowID {
+			continue
+		}
+		for _, layer := range window.Layers {
+			for _, block := range layer.Blocks {
+				if block.ID == a.BlockID && block.Label == a.Label {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func rexTabs(view rexView, run runningstate.State) []terminal.Tab {
+	windows := make(map[string]bool)
+	for _, a := range run.RexAttempts() {
+		if view.owns(a) {
+			windows[a.WindowID] = true
+		}
+	}
+	var tabs []terminal.Tab
+	for _, window := range view.Windows {
+		if windows[window.ID] {
+			tabs = append(tabs, terminal.Tab{ID: window.ID, Label: observedname.Observe(window.Label), WorkspaceID: view.Session})
+		}
+	}
+	return tabs
+}
+
+// RexTabs reads one session and returns only registered windows in that session.
+func RexTabs(ctx context.Context, states []runningstate.State) ([]terminal.Tab, error) {
+	if len(states) == 0 {
+		return nil, nil
+	}
+	id, err := rexid.ParseSession(states[0].Launch().Workspace.ID)
+	if err != nil {
+		return nil, err
+	}
+	view, err := readRexView(ctx, rexcli.Run, id)
+	if err != nil {
+		return nil, err
+	}
+	var tabs []terminal.Tab
+	for _, state := range states {
+		if state.Launch().Backend != runningstate.Rex() || state.Launch().Workspace.ID != id.String() {
+			return nil, ErrUnbound
+		}
+		tabs = append(tabs, rexTabs(view, state)...)
+	}
+	return tabs, nil
+}
+
+func (r *rex) observation() (rexView, runningstate.State, error) {
+	view, err := readRexView(r.ctx, r.command(), r.session)
+	if err != nil {
+		return rexView{}, runningstate.State{}, err
+	}
+	run, err := r.current()
+	return view, run, err
+}
+
+func (r *rex) Tabs() ([]terminal.Tab, error) {
+	view, state, err := r.observation()
+	if err != nil {
+		return nil, err
+	}
+	return rexTabs(view, state), nil
+}
+
+func (r *rex) Panes() ([]terminal.Pane, error) {
+	view, state, err := r.observation()
+	if err != nil {
+		return nil, err
+	}
+	var panes []terminal.Pane
+	for _, a := range state.RexAttempts() {
+		if view.owns(a) {
+			panes = append(panes, terminal.Pane{ID: name.PaneID(a.BlockID), Label: observedname.Observe(a.Label), TabID: a.WindowID})
+		}
+	}
+	return panes, nil
+}
+
+func (r *rex) LiveAgentNames() ([]string, error) {
+	view, err := readRexView(r.ctx, r.command(), r.session)
+	if err != nil {
+		return nil, err
+	}
+	var labels []string
+	for _, window := range view.Windows {
+		for _, layer := range window.Layers {
+			for _, block := range layer.Blocks {
+				labels = append(labels, block.Label)
+			}
+		}
+	}
+	return labels, nil
+}
+
+func (r *rex) LiveAgents() ([]terminal.Agent, error) {
+	view, run, err := r.observation()
+	if err != nil {
+		return nil, err
+	}
+	var agents []terminal.Agent
+	for _, a := range run.RexAttempts() {
+		if a.Kind == "" || !view.owns(a) {
+			continue
+		}
+		agent, err := r.agent(a)
+		if terminal.Is(err, terminal.Gone) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		agents = append(agents, agent)
+	}
+	slices.SortFunc(agents, func(a, b terminal.Agent) int {
+		if a.Name.String() < b.Name.String() {
+			return -1
+		}
+		if a.Name == b.Name {
+			return 0
+		}
+		return 1
+	})
+	return agents, nil
+}
+
+func (r *rex) placement(target name.Target) (runningstate.RexAttempt, error) {
+	view, run, err := r.observation()
+	if err != nil {
+		return runningstate.RexAttempt{}, err
+	}
+	for _, a := range run.RexAttempts() {
+		if a.Label != target.String() && a.BlockID != target.String() {
+			continue
+		}
+		if view.owns(a) {
+			return a, nil
+		}
+	}
+	return runningstate.RexAttempt{}, gone(target)
+}
+
+func gone(target name.Target) error {
+	return &terminal.Failure{Kind: terminal.Gone, Cause: fmt.Errorf("rex target %s has no matching block or process", target.String())}
+}
+
+func (r *rex) FindPane(target name.Target) (name.PaneID, error) {
+	a, err := r.placement(target)
+	return name.PaneID(a.BlockID), err
+}
+
+func (r *rex) Lookup(target name.Target) (terminal.Agent, error) {
+	a, err := r.placement(target)
+	if err != nil {
+		return terminal.Agent{}, err
+	}
+	return r.agent(a)
+}
+
+func (r *rex) RetainedSession(target name.Target) (terminal.Agent, error) {
+	a, err := r.placement(target)
+	if err != nil {
+		return terminal.Agent{}, err
+	}
+	return rexAgent(a), nil
+}
+
+func rexAgent(a runningstate.RexAttempt) terminal.Agent {
+	result := terminal.Agent{Name: observedname.Observe(a.Label), Kind: a.Kind, PaneID: name.PaneID(a.BlockID), TabID: a.WindowID}
+	if a.SeenBlockID == a.BlockID && a.SessionID != "" {
+		result.Session = terminal.ObserveSession("rex-turn-done", a.Kind, "id", a.SessionID)
+	}
+	return result
+}
+
+func (r *rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
+	block, err := rexid.ParseBlock(a.BlockID)
+	if err != nil {
+		return terminal.Agent{}, err
+	}
+	p, err := r.process(block)
+	if err != nil {
+		return terminal.Agent{}, err
+	}
+	if p.LastExit != nil || a.Kind == "" {
+		return terminal.Agent{}, gone(name.PaneID(a.BlockID))
+	}
+	reports, err := r.statuses(block)
+	if err != nil {
+		return terminal.Agent{}, err
+	}
+	status := matchRexStatus(p, reports, a.Kind)
+	result := rexAgent(a)
+	result.Status, result.Title = status.State, status.Title
+	return result, nil
+}
+
+type rexProcessIdentity struct {
+	PID  int
+	Name string
+	Cwd  string
+}
+
+type rexProcess struct {
+	Foreground rexProcessIdentity
+	Child      rexProcessIdentity
+	LastExit   *struct {
+		Code int `json:"exit_code"`
+	} `json:"last_exit"`
+}
+
+type rexStatus struct {
+	State, App, Title string
+	Updated           time.Time `json:"updated_at"`
+	Owner             rexProcessIdentity
+}
+
+func rexBlockRead[T any](r *rex, block rexid.Block, method string) (T, error) {
+	return rexJSON[T](r.ctx, r.command(), nil, "block", "call", "-s", r.session.String(), "-b", block.String(), method)
+}
+
+func (r *rex) process(block rexid.Block) (rexProcess, error) {
+	return rexBlockRead[rexProcess](r, block, "process")
+}
+
+func (r *rex) statuses(block rexid.Block) ([]rexStatus, error) {
+	res, err := rexBlockRead[struct{ Records []rexStatus }](r, block, "program_status")
+	return res.Records, err
+}
+
+func matchRexStatus(proc rexProcess, statuses []rexStatus, kind string) rexStatus {
+	var best rexStatus
+	app := kind
+	if kind == "claude" {
+		app = "claude-code"
+	}
+	for _, status := range statuses {
+		if proc.Foreground.PID == 0 || status.Owner.PID != proc.Foreground.PID || status.Owner.Name != proc.Foreground.Name || status.App != app {
+			continue
+		}
+		if rank(status.State) > rank(best.State) || (rank(status.State) == rank(best.State) && status.Updated.After(best.Updated)) {
+			best = status
+		}
+	}
+	return best
+}
+
+func rank(state string) int {
+	switch state {
+	case "blocked":
+		return 4
+	case "working":
+		return 3
+	case "error":
+		return 2
+	case "idle", "done":
+		return 1
+	default:
+		return 0
+	}
+}
+
+func (r *rex) blockFor(target name.Target) (rexid.Block, error) {
+	a, err := r.placement(target)
+	if err != nil {
+		return rexid.Block{}, err
+	}
+	return rexid.ParseBlock(a.BlockID)
+}
+
+func (r *rex) capture(block rexid.Block) (string, error) {
+	out, err := r.command()(r.ctx, nil, "capture", "-s", r.session.String(), "-b", block.String(), "--trim", "--unwrap")
+	return string(out), err
+}
+
+func (r *rex) Read(target name.Target) (string, error) {
+	block, err := r.blockFor(target)
+	if err != nil {
+		return "", err
+	}
+	return r.capture(block)
+}
+
+func (r *rex) ReadRecent(target name.Target, limit int) (string, error) {
+	block, err := r.blockFor(target)
+	if err != nil {
+		return "", err
+	}
+	out, err := r.capture(block)
+	if err != nil {
+		return "", err
+	}
+	return tailLines(out, limit), nil
+}
+
+func (r *rex) Vacant(pane name.PaneID) (bool, error) {
+	block, err := r.blockFor(pane)
+	if err != nil {
+		return false, err
+	}
+	p, err := r.process(block)
+	return p.LastExit != nil && p.Foreground.PID == 0 && p.Child.PID == 0, err
+}
+
+func (r *rex) Focus(target name.Target) error {
+	block, err := r.blockFor(target)
+	if err != nil {
+		return err
+	}
+	return r.api("session.focus_block", map[string]any{"block_id": block.String()})
+}
+
+func (r *rex) Interrupt(target name.Target) error {
+	block, err := r.blockFor(target)
+	if err != nil {
+		return err
+	}
+	_, err = r.command()(r.ctx, nil, "send-key", "-s", r.session.String(), "-b", block.String(), "escape")
+	return err
+}
+
+func tailLines(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+var errRexLayout = errors.New("rex placement changed")

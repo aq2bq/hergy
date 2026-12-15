@@ -1,5 +1,12 @@
 package words
 
+const (
+	contactEnvironmentEN = "- This team runs in a terminal multiplexer, either herdr or Rex."
+	contactEnvironmentJA = "- このチームはターミナルマルチプレクサの herdr または Rex で動いている。"
+	contactTellEN        = "- Pass messages with `hergy tell`. Sending them directly through the terminal multiplexer bypasses hergy's {{turn}} tracking."
+	contactTellJA        = "- 伝言は `hergy tell` で渡す。ターミナルマルチプレクサのコマンドで直接送ると、hergy が誰の{{turn}}か分からなくなる。"
+)
+
 // localeMessages owns translated output that is not an operation rule or a help
 // label. It uses the same Text templates and vocabulary as the rule catalog.
 var localeMessages = map[string]Text{
@@ -106,10 +113,12 @@ var localeMessages = map[string]Text{
 	"launcher.watcher_started":           english("watcher: %s's {{turn}}s are handed on by the watcher in pane %s\n"),
 	"launcher.watcher_rows":              english("watcher: pane %s keeps %d rows\n"),
 	"launcher.watcher_failed":            english("watcher: %s's watcher could not be started (%s); hergy turns %s {{start}}s it\n"),
-	"launcher.signal_skipped_args":       english("%s (%s): the {{profile}} passes the same {{start}} argument itself, so no {{turn}}-end signal is wired; stops are seen through herdr\n"),
-	"launcher.signal_skipped_env":        english("%s (opencode): the {{profile}}'s OPENCODE_CONFIG_CONTENT is not JSON hergy can add to, so no {{turn}}-end signal is wired; stops are seen through herdr\n"),
-	"launcher.signal_skipped_standalone": english("%s (opencode): not --standalone, so no {{turn}}-end signal is wired (a shared server does not read the pane's environment); stops are seen through herdr\n"),
-	"launcher.plugin_failed":             english("the opencode plugin could not be written (%s); opencode {{member}}s' stops are seen through herdr\n"),
+	"launcher.unwired_herdr":             english("; stops are seen through herdr"),
+	"launcher.plugin_failed_herdr":       english("; opencode {{member}}s' stops are seen through herdr"),
+	"launcher.signal_skipped_args":       english("%s (%s): the {{profile}} passes the same {{start}} argument itself, so no {{turn}}-end signal is wired%s\n"),
+	"launcher.signal_skipped_env":        english("%s (opencode): the {{profile}}'s OPENCODE_CONFIG_CONTENT is not JSON hergy can add to, so no {{turn}}-end signal is wired%s\n"),
+	"launcher.signal_skipped_standalone": english("%s (opencode): not --standalone, so no {{turn}}-end signal is wired (a shared server does not read the pane's environment)%s\n"),
+	"launcher.plugin_failed":             english("the opencode plugin could not be written (%s)%s\n"),
 
 	"progress.mark.bootstrap_undelivered": english("bootstrap not received"),
 	"progress.stage.preflight":            english("preflight"),
@@ -217,17 +226,19 @@ var localeMessages = map[string]Text{
 	"turns.note":                 bilingual("\n## Who you hand the {{turn}} to\nYou hand the {{turn}} to:\n%s\n", "\n## {{hands-the-turn-to}}相手\nあなたが{{hands-the-turn-to}}相手:\n%s\n"),
 	"turns.member_item":          bilingual("- %s ({{role}} %s)", "- %s（{{role}} %s）"),
 	"turns.human_item":           bilingual("- {{human}} (hand the {{turn}} over and stop until the person answers)", "- {{human}}（{{turn}}を渡したら、止まって人の答えを待つ）"),
-	"turns.handoff":              bilingual("From hergy: %s's {{turn}} has ended, and the {{turn}} is yours. What %s wrote in its pane:\n\n%s\n\n(The whole pane: `herdr agent read %s`. Hand your result on with `hergy tell <name> \"<text>\"` before you stop.)", "hergy より: %s の{{turn}}が終わり、あなたの{{turn}}です。%s がペインに書いた内容:\n\n%s\n\n（全文は `herdr agent read %s` で読めます。結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）"),
+	"turns.handoff":              bilingual("From hergy: %s's {{turn}} has ended, and the {{turn}} is yours. What %s wrote in its pane:\n\n%s\n\n(%sHand your result on with `hergy tell <name> \"<text>\"` before you stop.)", "hergy より: %s の{{turn}}が終わり、あなたの{{turn}}です。%s がペインに書いた内容:\n\n%s\n\n（%s結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）"),
 	"turns.handoff_many":         bilingual("From hergy: the {{turn}} is yours. %d messages came while you were {{working}}.\n\n%s\n\n(Hand your result on with `hergy tell <name> \"<text>\"` before you stop.)", "hergy より: あなたの{{turn}}です。あなたが作業している間に %d 通が届いていました。\n\n%s\n\n（結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）"),
-	"turns.handoff_one_of_many":  bilingual("---- from %s (the whole pane: `herdr agent read %s`):\n%s", "---- %s より（全文は `herdr agent read %s`）:\n%s"),
-	"turns.watching":             english("Watching {{team}} %s's {{turn}} (herdr is read once a second). Holder now: %s\n"),
+	"turns.handoff_one_of_many":  bilingual("---- from %s%s:\n%s", "---- %s より%s:\n%s"),
+	"turns.read_full":            bilingual("The whole pane: `herdr agent read %s`. ", "全文は `herdr agent read %s` で読めます。"),
+	"turns.read_full_many":       bilingual(" (the whole pane: `herdr agent read %s`)", "（全文は `herdr agent read %s`）"),
+	"turns.watching":             english("Watching {{team}} %s's {{turn}} (%s is read once a second). Holder now: %s\n"),
 	"turns.delivered":            english("%s -> %s: handed on (%d lines)%s\n"),
 	"turns.boxed":                english("%s -> %s: boxed, the recipient is {{working}}%s\n"),
 	"turns.to_human_edge":        english("%s -> the {{human}}: the {{turn}} went to the {{human}}%s\n"),
 	"turns.to_human_silent":      english("%s stopped without writing a line; %snothing to hand on, so the {{turn}} is the {{human}}'s%s\n"),
 	"turns.to_human_undelivered": english("%s → %s: could not be handed on (%s). The {{turn}} goes to the {{human}}\n"),
 	"turns.started":              english("the {{human}} started %s's {{turn}}\n"),
-	"turns.read_error":           english("herdr cannot be read: %s\n"),
+	"turns.read_error":           english("%s cannot be read: %s\n"),
 	"turns.save_error":           english("the {{turn}}'s state cannot be written: %s\n"),
 	"turns.wired":                english("{{member}}s whose harness signals the end of a {{turn}}: %s\n"),
 	"turns.route_signal":         english("[signal: %s]"),
@@ -628,8 +639,8 @@ var localeMessages = map[string]Text{
 	"roster.mark": bilingual(" (you)", "（あなた）"),
 	"roster.line": bilingual("- %s: %s (%s) — %s%s", "- %s: %s（%s）— %s%s"),
 
-	"herdr.guide_member": bilingual("- Hand your result, and what you need someone to do next, on with `hergy tell <name> \"<text>\"`, then stop. The name is the short one in the roster (lead, for example).\n- Text for the person: write it in your own pane, hand it on with `hergy tell {{human}}`, then stop.\n- If you stop without handing on, hergy asks who it is for. Answer with one name, \"{{human}}\" or \"nobody\".\n- Do not use `herdr agent prompt`: hergy would lose whose {{turn}} it is.\n- To add a teammate use `hergy hire`, not `herdr agent start`: a teammate started through herdr is missing from hergy's roster, down and status.", "- 結果と、次に誰かにしてほしいことは、`hergy tell <名前> \"<本文>\"` で渡してから止まる。名前は名簿の短い名前（lead など）。\n- {{human}}に読んでほしい文は、自分のペインに書き、`hergy tell {{human}}` と渡してから止まる。\n- 誰にも渡さずに止まると、hergy が「誰に渡しますか」と聞く。名前 1 語か「{{human}}」か「誰にも」で答える。\n- `herdr agent prompt` は使わない。hergy が誰の{{turn}}か分からなくなる。\n- 仲間を増やすときは `herdr agent start` ではなく `hergy hire` を使う。herdr で直接{{start}}した仲間は、hergy の名簿・down・status に出てこない。"),
-	"herdr.guide_worker": bilingual("- Hand your result on with `hergy tell <the {{member}} that hired you> \"<text>\"`, then stop. A question before you are done goes the same way.\n- If you stop without handing on, hergy asks who it is for. Answer with one name.\n- Do not use `herdr agent prompt`: hergy would lose whose {{turn}} it is.\n- A {{worker}} adds no teammates: ask the {{member}} that hired you if another {{worker}} is needed.", "- 結果は `hergy tell <追加した{{member}}> \"<本文>\"` で渡してから止まる。途中で聞きたいことも、同じ道で渡す。\n- 渡さずに止まると、hergy が「誰に渡しますか」と聞く。名前 1 語で答える。\n- `herdr agent prompt` は使わない。hergy が誰の{{turn}}か分からなくなる。\n- {{worker}}は仲間を増やさない。{{worker}}が必要なら、自分を追加した{{member}}に頼む。"),
+	"herdr.guide_member": bilingual(contactEnvironmentEN+"\n- Hand your result, and what you need someone to do next, on with `hergy tell <name> \"<text>\"`, then stop. The name is the short one in the roster (lead, for example).\n- Text for the person: write it in your own pane, hand it on with `hergy tell {{human}}`, then stop.\n- If you stop without handing on, hergy asks who it is for. Answer with one name, \"{{human}}\" or \"nobody\".\n"+contactTellEN+"\n- Add {{worker}}s with `hergy hire`. Starting them directly with a terminal multiplexer command bypasses hergy's roster, down and status.", contactEnvironmentJA+"\n- 結果と、次に誰かにしてほしいことは、`hergy tell <名前> \"<本文>\"` で渡してから止まる。名前は名簿の短い名前（lead など）。\n- {{human}}に読んでほしい文は、自分のペインに書き、`hergy tell {{human}}` と渡してから止まる。\n- 誰にも渡さずに止まると、hergy が「誰に渡しますか」と聞く。名前 1 語か「{{human}}」か「誰にも」で答える。\n"+contactTellJA+"\n- {{worker}}を追加するときは `hergy hire` を使う。ターミナルマルチプレクサのコマンドで直接{{start}}すると、hergy の名簿・down・status の対象から外れる。"),
+	"herdr.guide_worker": bilingual(contactEnvironmentEN+"\n- Hand your result on with `hergy tell <the {{member}} that hired you> \"<text>\"`, then stop. A question before you are done goes the same way.\n- If you stop without handing on, hergy asks who it is for. Answer with one name.\n"+contactTellEN+"\n- A {{worker}} adds no teammates: ask the {{member}} that hired you if another {{worker}} is needed.", contactEnvironmentJA+"\n- 結果は `hergy tell <追加した{{member}}> \"<本文>\"` で渡してから止まる。途中で聞きたいことも、同じ道で渡す。\n- 渡さずに止まると、hergy が「誰に渡しますか」と聞く。名前 1 語で答える。\n"+contactTellJA+"\n- {{worker}}は仲間を増やさない。{{worker}}が必要なら、自分を追加した{{member}}に頼む。"),
 
 	"workers.allowed_item": bilingual("%s → %s", "%s → %s"),
 	"workers.note":         bilingual("\n## Spawning {{worker}}s\nWhen needed, you may spawn a {{worker}} for one of these {{purpose}}-to-profile pairs: %s\nHow to spawn: `%s`\nThe {{worker}} {{start}}s in another tab; its {{herdr-name}} is \"<{{team}}>-<{{worker}}>\". It reports back to you (%s) when done. {{worker|cap}} names are lower-case ASCII and must not collide with the roster.\n", "\n## {{worker}}の追加\n必要なときは、次の「{{purpose}} → {{profile}}」の組で{{worker}}を追加してよい: %s\n追加のしかた: `%s`\n{{worker}}は別のタブで{{start}}し、{{herdr-name}}は <{{team-name}}>-<{{worker}}名> になる。終わると、あなた（%s）に報告してくる。{{worker}}名は、名簿と重ならない英小文字にする。\n"),

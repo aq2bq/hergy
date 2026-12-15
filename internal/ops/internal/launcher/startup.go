@@ -8,8 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 // An agent that asks a human a question while it starts — Claude Code asking
@@ -97,9 +96,9 @@ const startupSettleFor = time.Second
 func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabLabel string) error {
 	name := member.Name.String()
 	command := next.Command(member)
-	agent, err := l.herdr.Agent(member.Name)
+	agent, err := l.driver.Lookup(member.Name)
 	if err != nil {
-		if protocol.ErrorCode(err) == herdr.AgentNotFound {
+		if terminal.Is(err, terminal.Gone) {
 			return l.endedStartup(member, command)
 		}
 		return err
@@ -127,7 +126,7 @@ func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabL
 	fmt.Fprint(l.out, i18n.Tf("launcher.startup_blocked", name, tab, l.paneOf(name), member.Kind))
 	for {
 		switch {
-		case err != nil && protocol.ErrorCode(err) == herdr.AgentNotFound:
+		case err != nil && terminal.Is(err, terminal.Gone):
 			return l.endedStartup(member, command)
 		case err != nil:
 			return err
@@ -137,7 +136,7 @@ func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabL
 			// with the question is gone.
 			ready, settleErr := l.settleStartup(member.Name)
 			switch {
-			case settleErr != nil && protocol.ErrorCode(settleErr) == herdr.AgentNotFound:
+			case settleErr != nil && terminal.Is(settleErr, terminal.Gone):
 				return l.endedStartup(member, command)
 			case settleErr != nil:
 				return settleErr
@@ -147,12 +146,12 @@ func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabL
 			}
 			// A second question in a row (the trust of a folder, then the import
 			// of a parent's CLAUDE.md): wait for its answer.
-			agent, err = l.herdr.Agent(member.Name)
+			agent, err = l.driver.Lookup(member.Name)
 		default:
 			if err := l.sleeping(startupWatchStep); err != nil {
 				return err
 			}
-			agent, err = l.herdr.Agent(member.Name)
+			agent, err = l.driver.Lookup(member.Name)
 		}
 	}
 }
@@ -164,7 +163,7 @@ func (l *Launcher) settleStartup(name domainname.HerdrName) (bool, error) {
 	if err := l.sleeping(startupSettleFor); err != nil {
 		return false, err
 	}
-	agent, err := l.herdr.Agent(name)
+	agent, err := l.driver.Lookup(name)
 	if err != nil {
 		return false, err
 	}
@@ -173,7 +172,7 @@ func (l *Launcher) settleStartup(name domainname.HerdrName) (bool, error) {
 
 // labelOfTab is herdr's label for one tab, or "" when herdr no longer lists it.
 func (l *Launcher) labelOfTab(id string) (string, error) {
-	tabs, err := l.herdr.Tabs()
+	tabs, err := l.driver.Tabs()
 	if err != nil {
 		return "", err
 	}

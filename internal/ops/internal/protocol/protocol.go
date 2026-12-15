@@ -1,5 +1,5 @@
 // Package protocol interprets the Herdr CLI: its help text, its JSON replies,
-// and what a live agent is. It guesses compatibility from no Herdr version;
+// and terminal observations. It guesses compatibility from no Herdr version;
 // it inspects the installed commands and rejects JSON it does not understand.
 package protocol
 
@@ -12,52 +12,13 @@ import (
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
 
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/words"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
-// Agent is a live agent as Herdr reports it.
-type Agent struct {
-	Name    domainname.Seen
-	Kind    string
-	Status  string
-	PaneID  domainname.PaneID
-	TabID   string
-	Session SeenSession
-	// Seq is Herdr's state_change_seq: the greater it is, the more recently the
-	// agent changed state. The activity screen reads it to tell the last turn
-	// (設計 5.2).
-	Seq int
-	// Title is what the agent's terminal says it is doing, with Herdr's own
-	// marks stripped. It is empty when Herdr reports none.
-	Title string
-}
-
-// Check verifies the live agent still is the member the config describes, and
-// is not in the middle of work.
-func (a Agent) Check(name, kind string) error {
-	if a.Name.String() != name || a.Kind != kind {
-		return i18n.Errorf("error.live_mismatch", name)
-	}
-	return a.CheckLive(name)
-}
-
-// CheckLive verifies the live agent is the member and is not in the middle of
-// work, without comparing the kind. refresh reads the settings again first, so
-// the live agent is still running the kind those settings had before an edit;
-// requiring the new kind here would block the very refresh that applies it.
-func (a Agent) CheckLive(name string) error {
-	if a.Name.String() != name {
-		return i18n.Errorf("error.live_name_mismatch", name)
-	}
-	if a.Status != "idle" && a.Status != "done" {
-		return words.Errorf("refresh.state", i18n.English, name, a.Status)
-	}
-	return nil
-}
+// Agent retains the name used by existing Herdr readers.
+type Agent = terminal.Agent
 
 // AgentFrom builds an Agent from a Herdr agent object.
 func AgentFrom(object map[string]any) Agent {
@@ -101,14 +62,8 @@ func seqOf(value any) int {
 	}
 }
 
-// Tab is one live tab as Herdr reports it.
-type Tab struct {
-	ID    string
-	Label domainname.Seen
-	// WorkspaceID is the workspace the tab stands in. The headquarters names
-	// the workspace a running team is in (d-73fc).
-	WorkspaceID string
-}
+// Tab retains the name used by existing Herdr readers.
+type Tab = terminal.Tab
 
 // TabFrom builds a Tab from a Herdr tab object.
 func TabFrom(object map[string]any) Tab {
@@ -120,17 +75,8 @@ func TabFrom(object map[string]any) Tab {
 	return tab
 }
 
-// Pane is one live pane as Herdr reports it. Label is the name pane rename set,
-// and TabID is the tab the pane is in.
-type Pane struct {
-	ID    domainname.PaneID
-	Label domainname.Seen
-	TabID string
-	// Cwd is the directory the pane stands in. The headquarters reads it to tell
-	// an unrecorded team's project: a tab and its named panes are in the project
-	// the work runs in (d-73fc).
-	Cwd domainplace.Seen
-}
+// Pane retains the name used by existing Herdr readers.
+type Pane = terminal.Pane
 
 // PaneFrom builds a Pane from a Herdr pane object. The name hergy gives a pane
 // with pane rename comes back as "label", which is empty for a pane hergy did not

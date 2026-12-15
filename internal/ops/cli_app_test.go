@@ -1183,15 +1183,18 @@ func TestTwoTeamsWithTheSameMemberNamesDoNotCollide(t *testing.T) {
 }
 
 // TestUpDryPromptSendsHiringThroughHergy: the member's bootstrap prompt tells it
-// to add a teammate with hergy hire, not herdr agent start.
+// to add a worker through hergy in either terminal multiplexer.
 func TestUpDryPromptSendsHiringThroughHergy(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	got := mustRun(t, "up", "demo", "--dry")
-	for _, want := range []string{"hergy hire", "herdr agent start"} {
+	for _, want := range []string{"Add workers with `hergy hire`.", "terminal multiplexer command"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("the member's prompt does not mention %q:\n%s", want, got)
 		}
+	}
+	if strings.Contains(got, "herdr agent start") {
+		t.Fatal("the member's prompt still mentions the herdr-specific start command")
 	}
 }
 

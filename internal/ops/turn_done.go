@@ -5,9 +5,12 @@ import (
 	"os"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
@@ -42,11 +45,55 @@ func TurnDone(in TurnDoneInput) error {
 		return err
 	}
 	sig := turns.Signal{Member: in.Member, At: now(), Text: text, Source: source}
-	if err := turns.WriteSignal(turns.SignalDir(dir, in.Team), sig); err != nil {
+	if err := saveTurnSignal(dir, in, sig); err != nil {
 		return err
 	}
 	if source == "codex" {
 		harness.NotifyThen(os.Getenv(harness.EnvNotifyThen), in.Payload)
 	}
 	return nil
+}
+
+func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal) error {
+	sig.Generation, sig.Attempt = os.Getenv(harness.EnvRexGeneration), os.Getenv(harness.EnvRexAttempt)
+	signals := turns.SignalDir(dir, in.Team)
+	if sig.Generation == "" && sig.Attempt == "" {
+		if team, err := name.ParseTeamName(in.Team); err == nil {
+			state, err := readTurnRun(team)
+			if err != nil {
+				return err
+			}
+			if state.Launch().Backend == runningstate.Rex() {
+				return nil
+			}
+		}
+		return turns.WriteSignal(signals, sig)
+	}
+	block, err := rexid.ParseBlock(os.Getenv("REX_BLOCK"))
+	if err != nil {
+		return err
+	}
+	sig.Block = block.String()
+	team, err := name.ParseTeamName(in.Team)
+	if err != nil {
+		return err
+	}
+	short, err := name.ParseMemberName(in.Member)
+	if err != nil {
+		return err
+	}
+	label := name.RunningNames(team.Ref()).Member(short)
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	id := harness.NativeSessionID(sig.Source, in.Payload, in.Raw)
+	err = store.ObserveRexTurn(team, sig.Generation, label, sig.Attempt, sig.Source, block, id)
+	if errors.Is(err, runningstate.ErrRunChanged) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return turns.WriteSignal(signals, sig)
 }

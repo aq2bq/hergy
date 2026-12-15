@@ -6,13 +6,13 @@
 >
 > hergyは実験中のプロジェクトです。当面の間は利用方法が大きく変わる恐れがあります。互換性はまだ保証できません。
 
-hergyは[herdr](https://github.com/herdrdev/herdr) + [gy](https://github.com/aq2bq/gy)をベースにした、不確実性の高いものづくりをAIエージェントチームで乗り切るための小さなCLIです。
+hergyは[gy](https://github.com/aq2bq/gy)と[herdr](https://github.com/herdrdev/herdr)または[Rex](https://www.superlogical.com/rex)を使う、不確実性の高いものづくりをAIエージェントチームで乗り切るための小さなCLIです。
 
-hergy は、AI で楽してチームを組み、ものづくりをしたい人のための道具です。誰を、どのロールで、どのモデルで動かすかを YAML に書けば、そのチームを herdr の上に一度に立ち上げます。
+hergy は、AI で楽してチームを組み、ものづくりをしたい人のための道具です。誰を、どのロールで、どのモデルで動かすかを YAML に書けば、そのチームを一度に立ち上げます。
 
 ## hergy は何をして、何をしないのか
 
-hergy が持つのは、チームの編成と規律を管理、運用するだけで、Claude Code・Codex・OpenCode など各ベンダーが提供するAIエージェントハーネスはそのまま利用します。チーム内のエージェントの連携、状態確認、起動はそのままherdrを利用します。
+hergy が持つのは、チームの編成と規律を管理、運用するだけで、Claude Code・Codex・OpenCode など各ベンダーが提供するAIエージェントハーネスはそのまま利用します。チーム内のエージェントの連携、状態確認、起動はチームを動かす端末に任せます。
 セッション中のニーズ、論点、要求、受け入れ条件、決定などは全てgyへ記録され、利用されます。
 
 hergy では、ユーザー自身が設定したチームのロール、規律をファイルで管理、運用し、チームの編成、組成を楽にすることを今は目指しています。
@@ -26,7 +26,7 @@ go install github.com/aq2bq/hergy@latest
 npx skills add aq2bq/hergy
 ```
 
-[herdr](https://github.com/herdrdev/herdr) と、使うエージェント CLI（`claude`、`codex`、`opencode` など）も必要です。
+[herdr](https://github.com/herdrdev/herdr) または [Rex](https://www.superlogical.com/rex) と、使うエージェント CLI（`claude`、`codex`、`opencode` など）も必要です。
 
 ### hergy について伝える
 
@@ -44,7 +44,7 @@ hergy のチームを起動・片付けるとき、チーム定義を書くと�
 hergy new myteam
 ```
 
-herdr のシェルペインで実行します。
+herdr のシェルペインか Rex の端末で実行します。
 
 ```sh
 hergy up myteam --dry

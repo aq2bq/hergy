@@ -1,0 +1,382 @@
+package host
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+)
+
+func (r *rex) OpenTab(workspace, label string, member *definition.Start, onTab func(string)) (name.PaneID, error) {
+	session, err := rexid.ParseSession(workspace)
+	if err != nil || session != r.session {
+		return "", ErrUnbound
+	}
+	a, err := r.startRex(member, "", "", "", 0)
+	if a.WindowID != "" {
+		onTab(a.WindowID)
+	}
+	if err != nil {
+		return name.PaneID(a.BlockID), err
+	}
+	return name.PaneID(a.BlockID), r.renameWindow(a.WindowID, label)
+}
+
+func (r *rex) renameWindow(window, label string) error {
+	return r.api("session.set_window_label", map[string]any{"window_id": window, "label": label})
+}
+
+func (r *rex) SplitMember(from name.PaneID, direction string, member *definition.Start) (name.PaneID, error) {
+	anchor, err := r.placement(from)
+	if err != nil {
+		return "", err
+	}
+	a, err := r.startRex(member, anchor.BlockID, anchor.WindowID, direction, 50)
+	return name.PaneID(a.BlockID), err
+}
+
+func (r *rex) startRex(member *definition.Start, anchor, window, direction string, share float64) (runningstate.RexAttempt, error) {
+	a, err := r.store.NewRexAttempt(r.team, r.generation, member.Name.String(), member.Kind)
+	if err != nil {
+		return a, err
+	}
+	env := frameEnv(member.PaneEnv())
+	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
+	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, rexProgram(member), env)
+}
+
+func (r *rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
+	placed, err := r.runBlock(a, anchor, window, direction, share, cwd, command, env)
+	if err != nil && placed.BlockID == "" {
+		return placed, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, old))
+	}
+	return placed, err
+}
+
+func rexProgram(member *definition.Start) []string {
+	return slices.Concat([]string{member.Kind}, member.StartArgs())
+}
+
+// Only a path to a single-use environment file is saved with a Rex block.
+// The shell unlinks it before exec, so profile secrets never reach Rex's env or argv.
+func frameEnv(values map[string]string) map[string]string {
+	env := make(map[string]string)
+	for _, key := range []string{"PATH", "LANG", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "HERGY_RELEASE", "HERGY_BIN"} {
+		if val, ok := os.LookupEnv(key); ok {
+			env[key] = val
+		}
+	}
+	maps.Copy(env, values)
+	return env
+}
+
+var envKey = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*$`)
+
+func rexEnvFile(env map[string]string) (string, error) {
+	file, err := os.CreateTemp("", "hergy-rex-env-*")
+	if err != nil {
+		return "", err
+	}
+	writeErr := writeRexEnv(file, env)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		_ = os.Remove(file.Name())
+		return "", err
+	}
+	return file.Name(), nil
+}
+
+func writeRexEnv(file *os.File, env map[string]string) error {
+	for _, key := range slices.Sorted(maps.Keys(env)) {
+		if !envKey.MatchString(key) || strings.ContainsRune(env[key], 0) || key == "REX_BLOCK" {
+			return fmt.Errorf("invalid Rex environment entry %q", key)
+		}
+		value := strings.ReplaceAll(env[key], "'", "'\"'\"'")
+		if _, err := fmt.Fprintf(file, "%s='%s'\n", key, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const readRexEnv = `set -a
+. "$1" || exit 125
+set +a
+/bin/rm -f -- "$1" || exit 125
+shift
+exec "$@"`
+
+func (r *rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
+	if len(command) == 0 {
+		return a, errors.New("rex program is empty")
+	}
+	file, err := rexEnvFile(env)
+	if err != nil {
+		return a, err
+	}
+	args := []string{"run", "-s", r.session.String(), "-c", cwd, "--label", a.Label, "--keep-open", "--focus=false", "--shell=none", "--json"}
+	if anchor != "" {
+		if direction == "down" {
+			direction = "below"
+		}
+		if direction == "up" {
+			direction = "above"
+		}
+		args = append(args, "-b", anchor, "--split", direction, "--ratio", strconv.FormatFloat(share, 'f', 0, 64))
+	}
+	args = append(args, "--", "/bin/sh", "-c", readRexEnv, "hergy-rex", file)
+	args = append(args, command...)
+	placedOK := false
+	defer func() {
+		if !placedOK {
+			_ = os.Remove(file)
+		}
+	}()
+	raw, err := r.command()(r.ctx, nil, args...)
+	if err != nil {
+		return a, err
+	}
+	var placed struct {
+		Window string   `json:"window_id"`
+		Blocks []string `json:"block_ids"`
+	}
+	if err := json.Unmarshal(raw, &placed); err != nil {
+		return a, err
+	}
+	if len(placed.Blocks) != 1 {
+		return a, errRexLayout
+	}
+	blockID, err := rexid.ParseBlock(placed.Blocks[0])
+	if err != nil {
+		return a, err
+	}
+	if placed.Window != "" {
+		window = placed.Window
+	}
+	windowID, err := rexid.ParseWindow(window)
+	if err != nil {
+		return a, err
+	}
+	placedOK = true
+	a.BlockID, a.WindowID = blockID.String(), windowID.String()
+	err = r.store.PlaceRexAttempt(r.team, r.generation, a, windowID, blockID)
+	if err != nil {
+		_ = r.closeBlock(blockID)
+	}
+	return a, err
+}
+
+func (r *rex) Rename(pane name.PaneID, label name.PaneLabel) error {
+	a, err := r.placement(pane)
+	if err != nil {
+		return err
+	}
+	if a.Label != label.String() {
+		return errRexLayout
+	}
+	return nil
+}
+
+func (r *rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed func(name.PaneID)) error {
+	anchor, err := r.placement(root)
+	if err != nil {
+		return err
+	}
+	a, err := r.store.NewRexAttempt(r.team, r.generation, strip.Name.String(), "")
+	if err != nil {
+		return err
+	}
+	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, strip.Command, frameEnv(strip.Env))
+	if a.BlockID != "" {
+		placed(name.PaneID(a.BlockID))
+	}
+	return err
+}
+
+func (r *rex) PaneRows(pane name.PaneID) (int, error) {
+	block, err := r.blockFor(pane)
+	if err != nil {
+		return 0, err
+	}
+	size, err := rexBlockRead[struct{ Rows int }](r, block, "size")
+	return size.Rows, err
+}
+
+func (r *rex) Resize(pane name.PaneID, direction string, move float64) (bool, error) {
+	a, err := r.placement(pane)
+	if err != nil {
+		return false, err
+	}
+	view, err := readRexView(r.ctx, r.command(), r.session)
+	if err != nil {
+		return false, err
+	}
+	for _, w := range view.Windows {
+		if w.ID != a.WindowID {
+			continue
+		}
+		for _, layer := range w.Layers {
+			split := layer.Layout.border(a.BlockID, direction)
+			if split == nil {
+				continue
+			}
+			ratio := split.Ratio + move
+			if ratio <= 0 || ratio >= 1 {
+				return false, nil
+			}
+			err := r.api("session.resize_pane", map[string]any{
+				"direction": split.Direction, "before_block_id": split.Before.first(), "after_block_id": split.After.first(), "ratio": ratio})
+			return err == nil, err
+		}
+	}
+	return false, nil
+}
+
+type rexNode struct {
+	Block string `json:"block_id"`
+	Split *rexSplit
+}
+type rexSplit struct {
+	Direction     string
+	Ratio         float64
+	Before, After *rexNode
+}
+
+func (n *rexNode) first() string {
+	if n == nil {
+		return ""
+	}
+	if n.Split == nil {
+		return n.Block
+	}
+	return n.Split.Before.first()
+}
+func (n *rexNode) contains(block string) bool {
+	return n != nil && (n.Block == block || (n.Split != nil && (n.Split.Before.contains(block) || n.Split.After.contains(block))))
+}
+func (n *rexNode) border(block, direction string) *rexSplit {
+	if n == nil || n.Split == nil || !n.contains(block) {
+		return nil
+	}
+	if split := n.Split.Before.border(block, direction); split != nil {
+		return split
+	}
+	if split := n.Split.After.border(block, direction); split != nil {
+		return split
+	}
+	if direction == "down" && n.Split.Direction == "vertical" && n.Split.Before.contains(block) {
+		return n.Split
+	}
+	return nil
+}
+
+func (r *rex) closeBlock(block rexid.Block) error {
+	return r.api("block.close", map[string]any{"block_id": block.String()})
+}
+
+func (r *rex) ClosePane(pane name.PaneID) error {
+	block, err := r.blockFor(pane)
+	if terminal.Is(err, terminal.Gone) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return r.closeBlock(block)
+}
+
+func (r *rex) CloseTab(raw string) error {
+	window, err := rexid.ParseWindow(raw)
+	if err != nil {
+		return err
+	}
+	panes, err := r.Panes()
+	if err != nil {
+		return err
+	}
+	for _, p := range panes {
+		if p.TabID == window.String() {
+			if err := r.ClosePane(p.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (r *rex) Release(pane name.PaneID, member name.HerdrName) error {
+	if err := r.validateReplace(pane, member, true); err != nil {
+		return err
+	}
+	return r.ClosePane(pane)
+}
+
+func (r *rex) Replacement(pane name.PaneID, member *definition.Start) (name.PaneID, error) {
+	return r.ReplaceBlock(pane, member, false)
+}
+
+func (r *rex) validateReplace(pane name.PaneID, member name.HerdrName, live bool) error {
+	if live {
+		agent, err := r.Lookup(pane)
+		if err != nil {
+			return err
+		}
+		return agent.CheckLive(member.String())
+	}
+	vacant, err := r.Vacant(pane)
+	if err == nil && !vacant {
+		return errRexLayout
+	}
+	return err
+}
+
+func (r *rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool) (name.PaneID, error) {
+	previous, err := r.placement(pane)
+	if err != nil {
+		return "", err
+	}
+	if err := r.validateReplace(pane, member.Name, live); err != nil {
+		return "", err
+	}
+	oldBlock, err := rexid.ParseBlock(previous.BlockID)
+	if err != nil {
+		return "", err
+	}
+	a, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
+	if err != nil {
+		return "", err
+	}
+	env := frameEnv(member.PaneEnv())
+	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
+	// Split the old leaf, then close it so the new leaf inherits the same space.
+	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, rexProgram(member), env)
+	if err != nil {
+		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
+	}
+	if err := r.closeBlock(oldBlock); err != nil {
+		return "", errors.Join(err, r.rollbackReplacement(next, previous))
+	}
+	return name.PaneID(next.BlockID), nil
+}
+
+func (r *rex) rollbackReplacement(next, old runningstate.RexAttempt) error {
+	block, err := rexid.ParseBlock(next.BlockID)
+	if err != nil {
+		return err
+	}
+	if err := r.closeBlock(block); err != nil {
+		return err
+	}
+	return r.store.RestoreRexAttempt(r.team, r.generation, next, old)
+}

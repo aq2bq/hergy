@@ -65,7 +65,7 @@ var labels = map[string]Text{
 	"version.summary":             english("Show the version"),
 	"cheat.summary":               english("Show the {{cheatsheet}}"),
 	"people.steps":                english("hergy cheat\n\nFirst steps\n  hergy new myteam\n  edit team.yaml\n  hergy up myteam\n\n"),
-	"usage.intro":                 english("hergy - run a {{team}} of {{agent}}s on top of herdr\n\nUsage: hergy <command> [options]\n\n"),
+	"usage.intro":                 english("hergy - run a {{team}} of {{agent}}s on herdr or Rex\n\nUsage: hergy <command> [options]\n\n"),
 	// The two sections under the command list. A row is "label<TAB>text"; the
 	// help lines its second column up with the command list's.
 	"usage.options": english("Common options\n--dry\tShow what would happen, and do nothing\n--as <{{team}}>\tRun the same {{team-definition}} under another {{team-name}} (up only)\n--team <{{team}}>\tThe {{team}} for apply, refresh, reprompt, hire, focus, nudge, stop and tell\n-C <dir>\tUse this directory as the {{project}}\n--lang en|ja\t[[flag.lang]]\n--port <port>\tThe port hergy serve listens on (default 8787)\n"),
@@ -129,5 +129,5 @@ var rules = []Rule{
 	{ID: "refresh.no-team-pane", Statement: english("%s: the {{team}} tab is absent or has no pane to split; run `hergy down` then `hergy up`"), ErrorKey: "error.refresh_no_pane", Slots: []TermID{"member"}},
 	{ID: "start.cwd-directory", Statement: english("cwd is not a directory: %s; pass a directory to -C"), ErrorKey: "error.cwd_not_dir", Slots: []TermID{"place"}},
 	{ID: "start.live-names", Statement: english("live {{agent}} names already in use: %s; run `hergy down`, then run this again"), ErrorKey: "error.live_names_in_use", Slots: []TermID{"herdr-name"}},
-	{ID: "runtime.managed-pane", Statement: english("run inside a Herdr-managed shell pane (HERDR_ENV=1 and HERDR_PANE_ID are required)"), ErrorKey: "error.not_under_herdr"},
+	{ID: "runtime.managed-pane", Statement: english("run inside a herdr shell pane or a Rex terminal block"), ErrorKey: "error.not_under_herdr"},
 }

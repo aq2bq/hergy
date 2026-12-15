@@ -20,16 +20,17 @@ export default {
       try {
         const s = await ctx.session.get({ sessionID })
         const info = s && (s.data || s)
-        return !(info && info.parentID)
+        if (info && info.id) return !info.parentID
+        return !process.env.HERGY_REX_ATTEMPT
       } catch {
-        return true
+        return !process.env.HERGY_REX_ATTEMPT
       }
     }
-    const send = (text) => {
+    const send = (text, sessionID) => {
       try {
         const child = spawn(bin, ["turn-done", team, member], { stdio: ["pipe", "ignore", "ignore"] })
         child.on("error", () => {})
-        child.stdin.end(JSON.stringify({ source: "opencode", last_assistant_message: text }))
+        child.stdin.end(JSON.stringify({ source: "opencode", last_assistant_message: text, session_id: sessionID }))
       } catch {}
     }
     ;(async () => {
@@ -45,7 +46,7 @@ export default {
           } else if (ev.type.startsWith("session.execution.")) {
             const text = (texts.get(id) || []).join("\n")
             texts.delete(id)
-            if (await isRoot(id)) send(text)
+            if (await isRoot(id)) send(text, id)
           }
         }
       } catch {}
