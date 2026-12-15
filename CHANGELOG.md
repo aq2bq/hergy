@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `hergy tell` submits messages to working Rex team members just as it does in herdr.
+
 ## 0.12.5 - 2026-12-15
 
 ### Added

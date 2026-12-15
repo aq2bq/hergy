@@ -43,3 +43,22 @@ func TestRexStatusMatchesProcessAndDoesNotHideBlockingChildren(t *testing.T) {
 		t.Fatalf("other process inherited status: %s", got)
 	}
 }
+
+func TestRexReceiptAcceptsSubmissionToWorkingAgent(t *testing.T) {
+	// The agent was already working when Rex submitted the input, so there
+	// is no new working transition to confirm.
+	out := []byte("hergy:submitted\nhergy:sent\n")
+	if err := rexReceipt(out, nil); err != nil {
+		t.Fatalf("submission to a working agent: %v", err)
+	}
+}
+
+func TestRexReceiptClassifiesRefusalBeforeSubmission(t *testing.T) {
+	raw := errors.New("rex do: listening: 1 handler; exit status 3")
+	for _, marker := range []string{"hergy:blocked", "hergy:not-ready"} {
+		err := rexReceipt([]byte(marker+"\n"), raw)
+		if !terminal.Is(err, terminal.NotReady) || strings.Contains(err.Error(), "rex do:") {
+			t.Errorf("%s: expected a terminal refusal, got %v", marker, err)
+		}
+	}
+}
