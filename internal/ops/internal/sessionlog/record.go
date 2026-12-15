@@ -43,6 +43,10 @@ func (r Recorder) Start(h terminal.Sessions, start *definition.Start, pane domai
 	record.Phase, record.Reason = Started, reason
 	if reason == "" {
 		record.Reference, record.Reason = observe(h, record)
+	} else if retained, ok := h.(terminal.RetainedSessions); ok {
+		if agent, err := retained.RetainedSession(pane); err == nil {
+			record.Reference, _ = referenceFrom(agent, record)
+		}
 	}
 	r.save(run, record)
 }
@@ -106,7 +110,11 @@ func (r Recorder) save(run Run, record Record) {
 }
 
 func observe(h terminal.Sessions, record Record) (*reference, Reason) {
-	agent, err := h.Lookup(record.Pane)
+	read := h.Lookup
+	if retained, ok := h.(terminal.RetainedSessions); ok {
+		read = retained.RetainedSession
+	}
+	agent, err := read(record.Pane)
 	switch {
 	case terminal.Is(err, terminal.Gone):
 		return nil, AgentGone

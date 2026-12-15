@@ -4,6 +4,9 @@ import (
 	"context"
 	"os"
 
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -11,9 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// terminalForUp is the proposed StartTeam selection point after dry planning.
-// Explicit workspace starts (WebUI) keep their existing Herdr transport.
-// StartTeam will switch to this path once the Rex adapter can actually boot.
+// terminalForUp selects the terminal only for the start operation.
 func terminalForUp(ctx context.Context, in StartInput) (host.Start, error) {
 	if in.Workspace.Current {
 		if block, present := os.LookupEnv("REX_BLOCK"); present {
@@ -37,4 +38,16 @@ func terminalForRun(ctx context.Context, state runningstate.State, port Port) (h
 
 func herdrTerminal(ctx context.Context, port Port) *herdr.Herdr {
 	return herdr.New(stopPort{Port: portOrDefault(port), ctx: ctx}).WithPromptRecords(transcriptLocations())
+}
+
+func currentRexPane() name.PaneID {
+	block, err := rexid.ParseBlock(os.Getenv("REX_BLOCK"))
+	if err != nil {
+		return ""
+	}
+	return name.PaneID(block.String())
+}
+
+func managedCaller(herdrPane bool, pane name.PaneID) bool {
+	return (herdrPane && pane != "") || currentRexPane() != ""
 }

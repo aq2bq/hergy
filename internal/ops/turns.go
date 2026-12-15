@@ -278,7 +278,7 @@ func (w *turnWatcher) tick() {
 	if !agentsRead {
 		return
 	}
-	run, tells, signals, ready := w.turnInputs()
+	run, tells, signals, ready, rosterKnown := w.turnInputs()
 	if !ready {
 		return
 	}
@@ -298,7 +298,7 @@ func (w *turnWatcher) tick() {
 		}
 	}
 	now := w.observe(agents)
-	changed := w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
+	changed := rosterKnown && w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
 	w.band.seen(now)
 	actions := turns.Step(w.state, turns.Input{
 		Team: domainname.RunningNames(w.team.Ref()), Graph: w.graph, Before: w.prev, Now: now, Wrote: w.wrote, At: w.clock(),
@@ -320,9 +320,10 @@ func (w *turnWatcher) tick() {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []turns.Signal, ready bool) {
+func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []turns.Signal, ready, rosterKnown bool) {
 	take := func(current runningstate.State) error {
 		run, ready = current, true
+		rosterKnown = true
 		if w.tells != "" {
 			var err error
 			tells, err = turns.TakeTells(w.tells)
@@ -332,7 +333,7 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 		}
 		if w.signals != "" {
 			var err error
-			signals, err = turns.TakeSignals(w.signals)
+			signals, err = turns.TakeReadySignals(w.signals, func(sig turns.Signal) turns.NoteAction { return signalForRun(current, sig) })
 			if err != nil {
 				fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
 			}
@@ -351,6 +352,10 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 			current, _, err = store.Read(w.team)
 			if err == nil {
 				err = take(current)
+			} else {
+				// A legacy watcher can still process tells without pruning an unknown roster.
+				_ = take(runningstate.State{})
+				rosterKnown = false
 			}
 		}
 	}
@@ -358,6 +363,34 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", err.Error()))
 	}
 	return
+}
+
+func signalForRun(run runningstate.State, sig turns.Signal) turns.NoteAction {
+	if run.Launch().Backend != runningstate.Rex() {
+		if sig.Attempt != "" {
+			return turns.DiscardNote
+		}
+		return turns.TakeNote
+	}
+	if sig.Generation != run.Generation().String() {
+		return turns.DiscardNote
+	}
+	short, err := domainname.ParseMemberName(sig.Member)
+	if err != nil {
+		return turns.DiscardNote
+	}
+	label := domainname.RunningNames(run.Name().Ref()).Member(short)
+	attempt, ok := run.RexAttempt(label)
+	if !ok || attempt.ID != sig.Attempt {
+		return turns.DiscardNote
+	}
+	if attempt.BlockID == "" {
+		return turns.KeepNote
+	}
+	if attempt.BlockID != sig.Block {
+		return turns.DiscardNote
+	}
+	return turns.TakeNote
 }
 
 func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error) {

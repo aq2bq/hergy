@@ -9,9 +9,13 @@ import (
 // decodes to the zero value, Herdr. Only an absent field gets this default.
 type Backend struct{ rex bool }
 
+// Herdr is the backend used by old registrations without a backend field.
 func Herdr() Backend { return Backend{} }
-func Rex() Backend   { return Backend{rex: true} }
 
+// Rex is the backend for registrations with a complete Rex session ID.
+func Rex() Backend { return Backend{rex: true} }
+
+// MarshalJSON writes the explicit backend for new registrations.
 func (b Backend) MarshalJSON() ([]byte, error) {
 	if b == Rex() {
 		return json.Marshal("rex")
@@ -19,6 +23,7 @@ func (b Backend) MarshalJSON() ([]byte, error) {
 	return json.Marshal("herdr")
 }
 
+// UnmarshalJSON rejects explicit unknown values, including null.
 func (b *Backend) UnmarshalJSON(data []byte) error {
 	var name string
 	if err := json.Unmarshal(data, &name); err != nil {

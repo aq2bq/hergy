@@ -3,89 +3,139 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
-// rex is the proposed adapter, not yet connected to the CLI. Only up
-// resolves caller. All subsequent operations use the recorded session.
 type rex struct {
 	ctx        context.Context
 	caller     rexid.Block
 	team       name.TeamName
 	generation runningstate.Generation
 	session    rexid.Session
+	store      runningstate.Store
+	run        rexCommand
 }
 
-// bind runs before the first program is placed. Its hook can therefore
-// carry the same generation even if it fires before Begin returns.
-func (r *rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session) {
-	r.team, r.generation, r.session = team, gen, session
+func (r *rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session, store runningstate.Store) {
+	r.team, r.generation, r.session, r.store = team, gen, session, store
 }
 
 var _ terminal.Driver = (*rex)(nil)
 
 func (*rex) TurnEnd() terminal.TurnEnd { return terminal.HookOnly }
 
-func (*rex) Verify(mode string) error { return errors.ErrUnsupported }
+func (r *rex) Verify(string) error {
+	_, err := r.CurrentWorkspace()
+	return err
+}
+
 func (r *rex) CurrentWorkspace() (string, error) {
-	if r.generation.String() != "" {
+	if r.session.String() != "" {
 		return r.session.String(), nil
 	}
-	panic("todo: target.resolve caller")
-}
-func (*rex) Workspace(id string) (terminal.Workspace, error) { panic("todo: session.view") }
-func (*rex) Tabs() ([]terminal.Tab, error)                   { panic("todo: session.view windows") }
-func (*rex) Panes() ([]terminal.Pane, error)                 { panic("todo: session.view blocks") }
-func (*rex) LiveAgents() ([]terminal.Agent, error)           { panic("todo: process and program_status") }
-func (*rex) LiveAgentNames() ([]string, error)               { panic("todo: names in use") }
-func (*rex) Lookup(name.Target) (terminal.Agent, error)      { panic("todo: resolve owned block and owner") }
-func (*rex) FindPane(name.Target) (name.PaneID, error)       { panic("todo: exact member label") }
-func (*rex) IntegrationOutdated(string) bool                 { return false }
-
-func (*rex) OpenTab(workspace, label string, first *definition.Start, onTab func(string)) (name.PaneID, error) {
-	panic("todo: session.new_window with root program")
-}
-func (*rex) SplitMember(from name.PaneID, direction string, member *definition.Start) (name.PaneID, error) {
-	panic("todo: session.new_split with program")
-}
-func (*rex) Rename(name.PaneID, name.PaneLabel) error { panic("todo: session.set_block_label") }
-func (*rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed func(name.PaneID)) error {
-	panic("todo: session.new_split with turns command")
-}
-func (*rex) PaneRows(name.PaneID) (int, error)                 { panic("todo: terminal.size") }
-func (*rex) Resize(name.PaneID, string, float64) (bool, error) { panic("todo: session.resize_pane") }
-func (*rex) ClosePane(name.PaneID) error                       { panic("todo: block.close") }
-func (*rex) CloseTab(string) error                             { panic("todo: session.close_window after ownership check") }
-
-func (*rex) Begin(*definition.Start, name.PaneID, int) error {
-	panic("todo: wait for readiness or report startup question")
-}
-func (*rex) Vacant(name.PaneID) (bool, error) { panic("todo: process and last_exit") }
-func (*rex) Release(name.PaneID, name.HerdrName) error {
-	panic("todo: release only the verified block")
-}
-func (*rex) Replacement(name.PaneID, *definition.Start) (name.PaneID, error) {
-	panic("todo: replace an exited block and return its successor")
+	if r.caller.String() == "" {
+		return "", ErrUnbound
+	}
+	type resolution struct {
+		Results []struct {
+			Status string
+			Target struct {
+				Session string `json:"session_id"`
+			}
+		}
+	}
+	req := map[string]any{"kinds": []string{"session"}, "queries": []string{r.caller.String()}}
+	res, err := rexJSON[resolution](r.ctx, r.command(), req, "api", "call", "target.resolve", "-")
+	if err != nil {
+		return "", err
+	}
+	if len(res.Results) != 1 || res.Results[0].Status != "resolved" {
+		return "", ErrUnbound
+	}
+	id, err := rexid.ParseSession(res.Results[0].Target.Session)
+	if err != nil {
+		return "", err
+	}
+	r.session = id
+	return id.String(), nil
 }
 
-func (*rex) Read(name.Target) (string, error)            { panic("todo: terminal.format screen") }
-func (*rex) ReadRecent(name.Target, int) (string, error) { panic("todo: terminal.format scrollback") }
-func (*rex) Focus(name.Target) error                     { panic("todo: session.focus_block") }
-func (*rex) Interrupt(name.Target) error                 { panic("todo: block.event escape") }
-func (*rex) Prompt(name.Target, i18n.AgentText) error    { panic("todo: one paste and enter") }
-func (*rex) PromptWait(name.Target, i18n.AgentText, int) error {
-	panic("todo: subscribe before input and require a new working event")
+func (r *rex) Workspace(raw string) (terminal.Workspace, error) {
+	id, err := rexid.ParseSession(raw)
+	if err != nil || id != r.session {
+		return terminal.Workspace{}, ErrUnbound
+	}
+	v, err := readRexView(r.ctx, r.command(), id)
+	return terminal.Workspace{ID: id.String(), Label: v.Label}, err
 }
-func (*rex) ConfirmPrompt(name.Target, i18n.AgentText) error {
-	panic("todo: confirmed handoff")
+
+func (*rex) IntegrationOutdated(string) bool { return false }
+
+func (r *rex) Begin(_ *definition.Start, pane name.PaneID, timeout int) error {
+	block, err := rexid.ParseBlock(pane.String())
+	if err != nil {
+		return err
+	}
+	a, err := r.placement(pane)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(r.ctx, time.Duration(timeout)*time.Millisecond)
+	defer cancel()
+	check := *r
+	check.ctx = ctx
+	tick := time.NewTicker(150 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		state, err := check.readiness(block, a.Kind)
+		if err != nil {
+			return err
+		}
+		switch state {
+		case "idle", "done":
+			return nil
+		case "blocked":
+			return &terminal.Failure{Kind: terminal.StartupQuestion, Cause: errors.New("blocked during startup")}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-tick.C:
+		}
+	}
 }
-func (*rex) Bootstrap(name.Target, i18n.AgentText, func() time.Time, func(time.Duration) error) error {
-	panic("todo: confirm bootstrap, distinguish unconfirmed from transport failure")
+
+func (r *rex) readiness(block rexid.Block, kind string) (string, error) {
+	proc, err := r.process(block)
+	if err != nil {
+		return "", err
+	}
+	if proc.LastExit != nil {
+		return "", fmt.Errorf("rex program exited: %d", proc.LastExit.Code)
+	}
+	states, err := r.statuses(block)
+	if err != nil {
+		return "", err
+	}
+	s := matchRexStatus(proc, states, kind)
+	if s.State != "" || kind != "claude" {
+		return s.State, nil
+	}
+	screen, err := r.capture(block)
+	if err != nil {
+		return "", err
+	}
+	if strings.Contains(screen, "Allow external CLAUDE.md file imports?") ||
+		strings.Contains(screen, "Yes, I trust this folder and its repository") {
+		return "blocked", nil
+	}
+	return "", nil
 }

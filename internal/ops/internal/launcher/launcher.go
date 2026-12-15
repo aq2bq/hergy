@@ -36,6 +36,7 @@ type Launcher struct {
 	project domainplace.Project
 	timeout int
 	driver  terminal.Driver
+	boot    terminal.BootReads
 	out     io.Writer
 	// ctx stops a wait when the caller that asked for the operation goes away,
 	// as the headquarters does when the start is given up. A launcher without
@@ -44,7 +45,7 @@ type Launcher struct {
 	observe    func(Event)
 	workspace  string
 	wsLabel    string
-	beforeBoot func(workspace, label string) error
+	beforeBoot func(workspace, label string) (terminal.Driver, error)
 	sessions   *sessionlog.Recorder
 	// noNext drops the "next: hergy reprompt --all" line a refresh prints after
 	// adding a member: apply is the caller that hands the lineup itself, so the
@@ -89,6 +90,7 @@ func On(starts []definition.Start, team domainname.Seen, project domainplace.Pro
 		project:  project,
 		timeout:  timeoutMS,
 		driver:   h,
+		boot:     h,
 		out:      out,
 		now:      time.Now,
 		pause:    time.Sleep,
@@ -163,11 +165,16 @@ func (l *Launcher) WorkspaceID() string { return l.workspace }
 // WorkspaceLabel is that workspace's label, when herdr could be read.
 func (l *Launcher) WorkspaceLabel() string { return l.wsLabel }
 
-// BeforeBoot installs the operation's callback after workspace resolution and
-// before creating any team tab. Returning an error prevents creation.
-func (l *Launcher) BeforeBoot(fn func(workspace, label string) error) *Launcher {
-	l.beforeBoot = fn
+// OnBoot requires the run's driver only after preflight is complete.
+func OnBoot(starts []definition.Start, team domainname.Seen, project domainplace.Project, reads terminal.BootReads, timeout int, out io.Writer) *Launcher {
+	l := On(starts, team, project, nil, timeout, out)
+	l.boot = reads
 	return l
+}
+
+// BeforeBoot installs the reservation made after preflight and before placement.
+func (l *Launcher) BeforeBoot(fn func(workspace, label string) (terminal.Driver, error)) {
+	l.beforeBoot = fn
 }
 
 // CreatedTeamTab includes a tab whose root pane could not subsequently be read.
@@ -194,13 +201,15 @@ func (l *Launcher) BootIn(workspace, up string) error {
 		return err
 	}
 	l.workspace = workspace
-	if space, err := l.driver.Workspace(workspace); err == nil {
+	if space, err := l.boot.Workspace(workspace); err == nil {
 		l.wsLabel = space.Label
 	}
 	if l.beforeBoot != nil {
-		if err := l.beforeBoot(workspace, l.wsLabel); err != nil {
+		driver, err := l.beforeBoot(workspace, l.wsLabel)
+		if err != nil {
 			return err
 		}
+		l.driver = driver
 	}
 	root, err := l.createTab(workspace, &members[0], l.teamTabLabel())
 	if err != nil {
@@ -843,6 +852,9 @@ func (l *Launcher) addMember(member *definition.Start, from domainname.PaneID, d
 // live is only started.
 func (l *Launcher) restart(target refreshTarget, next StartupNext) error {
 	member, pane := target.member, target.pane
+	if direct, ok := l.driver.(terminal.DirectRefresh); ok {
+		return l.restartDirect(direct, target, next)
+	}
 	if target.live {
 		// Check once more, right before stopping: time passed since the first
 		// check (with --all, the earlier members' restarts), and the member may
@@ -873,6 +885,23 @@ func (l *Launcher) restart(target refreshTarget, next StartupNext) error {
 	if replacement != pane {
 		l.placeCreated(member.Name.String(), replacement)
 	}
+	return l.start(member, next, "")
+}
+
+func (l *Launcher) restartDirect(d terminal.DirectRefresh, target refreshTarget, next StartupNext) error {
+	member, pane := target.member, target.pane
+	var failed func()
+	if l.sessions != nil {
+		failed = l.sessions.BeforeClose(l.driver, member.Name.Observation(), pane, member.From.String() != "")
+	}
+	replacement, err := d.ReplaceBlock(pane, member, target.live)
+	if err != nil {
+		if failed != nil {
+			failed()
+		}
+		return err
+	}
+	l.placeCreated(member.Name.String(), replacement)
 	return l.start(member, next, "")
 }
 
@@ -1557,7 +1586,7 @@ func (l *Launcher) report() []string {
 // preflight is everything that can be checked without changing Herdr; it also
 // returns the caller's workspace.
 func (l *Launcher) preflight(members []definition.Start) (string, error) {
-	workspace, err := l.driver.CurrentWorkspace()
+	workspace, err := l.boot.CurrentWorkspace()
 	if err != nil {
 		return "", err
 	}
@@ -1576,13 +1605,13 @@ func (l *Launcher) preflightIn(workspace string, members []definition.Start) err
 			return words.Errorf("start.cwd-directory", i18n.English, members[i].Cwd)
 		}
 	}
-	if err := l.driver.Verify(protocol.ModeBoot); err != nil {
+	if err := l.boot.Verify(protocol.ModeBoot); err != nil {
 		return err
 	}
 	if workspace == "" {
 		return i18n.Errorf("error.workspace_missing")
 	}
-	live, err := l.driver.LiveAgentNames()
+	live, err := l.boot.LiveAgentNames()
 	if err != nil {
 		return err
 	}

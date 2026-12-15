@@ -59,6 +59,10 @@ func writeNote(dir string, note any, at time.Time, who string) error {
 // takeNotes reads every JSON note in dir, oldest first by name, and removes
 // them. A directory that is not there holds none.
 func takeNotes[T any](dir string) ([]T, error) {
+	return takeNotesIf[T](dir, nil)
+}
+
+func takeNotesIf[T any](dir string, selectNote func(T) NoteAction) ([]T, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -82,7 +86,17 @@ func takeNotes[T any](dir string) ([]T, error) {
 		}
 		var note T
 		if err := json.Unmarshal(raw, &note); err == nil {
-			out = append(out, note)
+			action := TakeNote
+			if selectNote != nil {
+				action = selectNote(note)
+			}
+			switch action {
+			case KeepNote:
+				continue
+			case TakeNote:
+				out = append(out, note)
+			case DiscardNote:
+			}
 		}
 		if err := os.Remove(path); err != nil {
 			return out, err

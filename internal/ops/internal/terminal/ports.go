@@ -26,9 +26,15 @@ type Sessions interface {
 	IntegrationOutdated(kind string) bool
 }
 
+// RetainedSessions offers references bound by a hook even after the process exits.
+type RetainedSessions interface {
+	RetainedSession(name.Target) (Agent, error)
+}
+
 // TurnEnd tells the watcher which evidence can close a turn.
 type TurnEnd uint8
 
+// Completion evidence varies by driver.
 const (
 	HookOnly TurnEnd = iota
 	HookOrObservedStop
@@ -77,6 +83,11 @@ type Refresh interface {
 	Replacement(name.PaneID, *definition.Start) (name.PaneID, error)
 }
 
+// DirectRefresh replaces a block whose position would otherwise disappear on close.
+type DirectRefresh interface {
+	ReplaceBlock(name.PaneID, *definition.Start, bool) (name.PaneID, error)
+}
+
 // BootReads is the part of a driver available before a team has a run record.
 type BootReads interface {
 	Verify(mode string) error
@@ -85,6 +96,7 @@ type BootReads interface {
 	LiveAgentNames() ([]string, error)
 }
 
+// Driver exposes the operations on a terminal bound to a team.
 type Driver interface {
 	Inventory
 	Watcher
@@ -106,8 +118,10 @@ type Failure struct {
 	Cause error
 }
 
+// FailureKind identifies outcomes that change the operation’s next action.
 type FailureKind uint8
 
+// Failures with distinct recovery paths.
 const (
 	Gone FailureKind = iota + 1 // authoritative absence, never a read failure
 	StartupQuestion
@@ -117,6 +131,7 @@ const (
 func (e *Failure) Error() string { return e.Cause.Error() }
 func (e *Failure) Unwrap() error { return e.Cause }
 
+// Is reports whether the driver classified an error as kind.
 func Is(err error, kind FailureKind) bool {
 	f, ok := errors.AsType[*Failure](err)
 	return ok && f.Kind == kind

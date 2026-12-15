@@ -2,6 +2,7 @@ package protocol
 
 import "github.com/aq2bq/hergy/internal/ops/internal/terminal"
 
+// SeenSession is a native session reference observed by herdr.
 type SeenSession = terminal.SeenSession
 
 func sessionFrom(raw any) SeenSession {

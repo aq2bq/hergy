@@ -7,19 +7,20 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// IDs belong to a single driver. A workspace contains tabs, a tab contains
-// panes. These are session, window and block, respectively, on Rex.
+// Workspace is the terminal container for a team’s tabs. On Rex it is a session.
 type Workspace struct {
 	ID, Label string
 	Focused   bool
 }
 
+// Tab describes a tab in one terminal workspace.
 type Tab struct {
 	ID          string
 	Label       domainname.Seen
 	WorkspaceID string
 }
 
+// Pane describes a terminal pane in its tab.
 type Pane struct {
 	ID    domainname.PaneID
 	Label domainname.Seen
@@ -64,10 +65,12 @@ func (a Agent) CheckLive(name string) error {
 // SeenSession is an observation. Only sessionlog can bind it to an attempt.
 type SeenSession struct{ source, agent, kind, value string }
 
+// ObserveSession holds a native reference until its owning attempt is known.
 func ObserveSession(source, agent, kind, value string) SeenSession {
 	return SeenSession{source, agent, kind, value}
 }
 
+// Parts returns the fields for session logging.
 func (s SeenSession) Parts() (source, agent, kind, value string) {
 	return s.source, s.agent, s.kind, s.value
 }

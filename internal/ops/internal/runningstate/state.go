@@ -81,6 +81,7 @@ type Worker struct {
 }
 
 type snapshot struct {
+	RexAttempts       map[string]RexAttempt `json:"rex_attempts,omitempty"`
 	Reserved          bool                  `json:"reserved,omitempty"`
 	Backend           Backend               `json:"backend"`
 	Topology          *Topology             `json:"topology,omitempty"`

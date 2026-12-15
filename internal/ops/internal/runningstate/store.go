@@ -48,6 +48,7 @@ func (s Store) Begin(team domainname.TeamName, launch Launch) (Generation, error
 	return s.begin(team, launch, nil)
 }
 
+// ErrReserved reports contention for a team name.
 var ErrReserved = errors.New("team already reserved")
 
 // Reserve compares the generation observed before starting and claims the name
@@ -83,6 +84,7 @@ func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generati
 	return generation, nil
 }
 
+// Publish marks the reserved run as placed.
 func (s Store) Publish(team domainname.TeamName, generation Generation) error {
 	return s.update(team, generation, func(data *snapshot) { data.Reserved = false })
 }
@@ -119,6 +121,9 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 	}
 	if err := validateWorkspace(data.Backend, data.Workspace); err != nil {
 		return State{}, false, fmt.Errorf("%s: %w", s.Path(name), err)
+	}
+	if err := validateRexAttempts(data); err != nil {
+		return State{}, false, err
 	}
 	return State{data: data}, true, nil
 }
@@ -220,6 +225,7 @@ func (s Store) Hire(name domainname.TeamName, generation Generation, worker Work
 func (s Store) RemoveWorker(name domainname.TeamName, generation Generation, worker string) error {
 	return s.update(name, generation, func(data *snapshot) {
 		data.Workers = slices.DeleteFunc(data.Workers, func(old Worker) bool { return old.Name == worker })
+		delete(data.RexAttempts, worker)
 	})
 }
 
@@ -289,5 +295,23 @@ func (s Store) WithGeneration(team domainname.TeamName, generation Generation, f
 			return err
 		}
 		return fn(state)
+	})
+}
+
+// Finish runs cleanup and removes the matching generation under its lock.
+func (s Store) Finish(team domainname.TeamName, generation Generation, cleanup func() error) error {
+	return s.WithGeneration(team, generation, func(State) error {
+		return errors.Join(cleanup(), os.Remove(s.Path(team)))
+	})
+}
+
+// IfUnregistered runs legacy cleanup only while the name has no registration.
+func (s Store) IfUnregistered(team domainname.TeamName, apply func() error) error {
+	return s.locked(team, func() error {
+		_, exists, err := s.Read(team)
+		if err != nil || exists {
+			return err
+		}
+		return apply()
 	})
 }

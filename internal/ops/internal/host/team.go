@@ -18,10 +18,12 @@ type Start struct {
 	driver terminal.Driver
 }
 
+// OnHerdr prepares herdr reads for a launch.
 func OnHerdr(h *herdr.Herdr) Start {
 	return Start{driver: h}
 }
 
+// OnRex checks the caller block before selecting a Rex session.
 func OnRex(ctx context.Context, raw string) (Start, error) {
 	block, err := rexid.ParseBlock(raw)
 	if err != nil {
@@ -33,9 +35,14 @@ func OnRex(ctx context.Context, raw string) (Start, error) {
 // bootReads hides the dynamic driver as well as the mutating method set.
 type bootReads struct{ terminal.BootReads }
 
+// Reads exposes only preflight observations.
 func (s Start) Reads() terminal.BootReads { return bootReads{s.driver} }
 
-func (s Start) Begin(store runningstate.Store, team name.TeamName, facts runningstate.Launch) (terminal.Driver, runningstate.Generation, error) {
+// IsRex reports whether the caller selected Rex.
+func (s Start) IsRex() bool { _, direct := s.driver.(*rex); return direct }
+
+// Begin reserves the team and returns the driver bound to that generation.
+func (s Start) Begin(store runningstate.Store, team name.TeamName, facts runningstate.Launch, previous runningstate.Generation) (terminal.Driver, runningstate.Generation, error) {
 	if s.driver == nil {
 		return nil, runningstate.Generation{}, ErrUnbound
 	}
@@ -51,12 +58,12 @@ func (s Start) Begin(store runningstate.Store, team name.TeamName, facts running
 		bound.session = session
 		driver = &bound
 	}
-	gen, err := store.Begin(team, facts)
+	gen, err := store.Reserve(team, facts, previous)
 	if err != nil {
 		return nil, runningstate.Generation{}, err
 	}
 	if r, direct := driver.(*rex); direct {
-		r.bind(team, gen, r.session)
+		r.bind(team, gen, r.session, store)
 	}
 	return driver, gen, nil
 }
@@ -69,12 +76,16 @@ type Team interface {
 	bound()
 }
 
+// HerdrTeam is a registered herdr run.
 type HerdrTeam struct {
 	state  runningstate.State
 	driver *herdr.Herdr
 }
 
-func (t *HerdrTeam) Driver() terminal.Driver   { return t.driver }
+// Driver returns the terminal operations for the run.
+func (t *HerdrTeam) Driver() terminal.Driver { return t.driver }
+
+// State returns the registration used to open the run.
 func (t *HerdrTeam) State() runningstate.State { return t.state }
 func (*HerdrTeam) bound()                      {}
 
@@ -100,12 +111,33 @@ func (t *rexTeam) Driver() terminal.Driver   { return t.driver }
 func (t *rexTeam) State() runningstate.State { return t.state }
 func (*rexTeam) bound()                      {}
 func (*rexTeam) onRex()                      {}
-func (*rexTeam) ChosenResume(name.HerdrName) (ResumeChoice, error) {
-	panic("todo: check membership and read program_resume_records")
+func (t *rexTeam) ChosenResume(member name.HerdrName) (ResumeChoice, error) {
+	a, err := t.driver.placement(member)
+	if err != nil {
+		return ResumeChoice{}, err
+	}
+	if a.Kind == "" {
+		return ResumeChoice{}, ErrUnbound
+	}
+	block, err := rexid.ParseBlock(a.BlockID)
+	if err != nil {
+		return ResumeChoice{}, err
+	}
+	result, err := rexBlockRead[struct{ Records []ResumeChoice }](t.driver, block, "program_resume_records")
+	if err != nil {
+		return ResumeChoice{}, err
+	}
+	for _, record := range result.Records {
+		if record.Chosen {
+			return record, nil
+		}
+	}
+	return ResumeChoice{}, nil
 }
 
 var _ RexTeam = (*rexTeam)(nil)
 
+// ErrUnbound means no verified block, session or run was selected.
 var ErrUnbound = errors.New("terminal: missing launch identity")
 
 // Open requires a store reading. The Herdr factory is lazy: an operation on
@@ -120,8 +152,12 @@ func Open(ctx context.Context, state runningstate.State, newHerdr func() *herdr.
 		if err != nil {
 			return nil, err
 		}
+		store, err := runningstate.Open()
+		if err != nil {
+			return nil, err
+		}
 		driver := &rex{ctx: ctx}
-		driver.bind(state.Name(), state.Generation(), session)
+		driver.bind(state.Name(), state.Generation(), session, store)
 		return &rexTeam{state: state, driver: driver}, nil
 	}
 	return &HerdrTeam{state: state, driver: newHerdr()}, nil

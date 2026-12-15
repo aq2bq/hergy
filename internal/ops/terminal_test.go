@@ -31,7 +31,7 @@ func TestTerminalBoundAtLaunch(t *testing.T) {
 		if _, ok := start.Reads().(interface{ CloseTab(string) error }); ok {
 			t.Fatal("a boot driver cannot be a running Rex team")
 		}
-		_, gen, err := start.Begin(store, team, facts)
+		_, gen, err := start.Begin(store, team, facts, runningstate.Generation{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -59,6 +59,9 @@ func TestTerminalBoundAtLaunch(t *testing.T) {
 			if id, err := bound.Driver().CurrentWorkspace(); err != nil || id != "session:01a27827-3a32-7de2-8311-7bab3356b0bd" {
 				t.Fatalf("lost stored session: %q, %v", id, err)
 			}
+		}
+		if err := store.EndGeneration(team, gen); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if _, err := terminalForRun(t.Context(), runningstate.State{}, nil); !errors.Is(err, host.ErrUnbound) {

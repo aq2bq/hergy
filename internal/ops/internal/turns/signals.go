@@ -8,7 +8,7 @@ import (
 // Signal is a harness's own word that a member's turn ended (r-378e): hergy
 // turn-done writes one when Claude Code's Stop hook, Codex's notify or
 // opencode's plugin calls it, with the turn's last reply. The watcher reads
-// signals before herdr: a signal ends the turn whatever herdr's status says,
+// signals after checking the run: a signal ends the turn independently of status,
 // and its text is what is handed on (d-ef1d).
 type Signal struct {
 	// Member is the short name of the member or worker whose turn ended.
@@ -17,7 +17,10 @@ type Signal struct {
 	// Text is the last reply of the turn, as the harness gave it.
 	Text string `json:"text"`
 	// Source is which harness spoke: claude, codex or opencode.
-	Source string `json:"source"`
+	Source     string `json:"source"`
+	Generation string `json:"generation,omitempty"`
+	Attempt    string `json:"attempt,omitempty"`
+	Block      string `json:"block,omitempty"`
 }
 
 // SignalGrace is how long a wired member's stop, as herdr sees it, waits for
@@ -42,4 +45,19 @@ func WriteSignal(dir string, sig Signal) error {
 // removes them. A directory that is not there holds none.
 func TakeSignals(dir string) ([]Signal, error) {
 	return takeNotes[Signal](dir)
+}
+
+// NoteAction decides whether a matching signal can be removed now.
+type NoteAction uint8
+
+// A signal can be taken, held until its block is known, or discarded.
+const (
+	TakeNote NoteAction = iota
+	KeepNote
+	DiscardNote
+)
+
+// TakeReadySignals removes the selected signals and leaves pending ones on disk.
+func TakeReadySignals(dir string, selectNote func(Signal) NoteAction) ([]Signal, error) {
+	return takeNotesIf(dir, selectNote)
 }

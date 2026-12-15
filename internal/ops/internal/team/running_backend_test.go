@@ -25,8 +25,15 @@ func TestHerdrInventoryCannotDiscoverRexRegistration(t *testing.T) {
 	if !ok || err != nil {
 		t.Fatalf("read run: %t, %v", ok, err)
 	}
-	tabs := []Tab{{ID: "one", Label: team.Observation()}}
+	tabs := []Tab{{ID: "one", Label: team.Observation(), WorkspaceID: "session:01a27827-3a32-7de2-8311-7bab3356b0be"}}
 	if got := RunningTeams(tabs, []runningstate.State{record}); len(got) != 0 {
 		t.Fatalf("a herdr tab matched a Rex registration: %+v", got)
+	}
+	if got := RunningOn(tabs, []runningstate.State{record}, runningstate.Rex()); len(got) != 0 {
+		t.Fatalf("Rex tab from another session matched: %+v", got)
+	}
+	tabs[0].WorkspaceID = launch.Workspace.ID
+	if got := RunningOn(tabs, []runningstate.State{record}, runningstate.Rex()); len(got) != 1 {
+		t.Fatalf("Rex tab from the recorded session did not match: %+v", got)
 	}
 }

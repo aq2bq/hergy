@@ -1,0 +1,45 @@
+package host
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+)
+
+func TestRexReceiptRetainsAWorkingTransitionAfterDone(t *testing.T) {
+	// The subscription reports receipt even when a later status poll already
+	// sees done, so there is no follow-up poll or second Enter in the caller.
+	if err := rexReceipt([]byte("hergy:submitted\nhergy:received\n"), nil); err != nil {
+		t.Fatal(err)
+	}
+	ambiguous := errors.New("disconnected after input")
+	if err := rexReceipt([]byte("hergy:submitted\n"), ambiguous); !terminal.Is(err, terminal.Unconfirmed) {
+		t.Fatalf("input after disconnect must remain unconfirmed: %v", err)
+	}
+	if err := rexReceipt(nil, ambiguous); !errors.Is(err, ambiguous) || terminal.Is(err, terminal.Unconfirmed) {
+		t.Fatalf("lost the pre-input failure: %v", err)
+	}
+	subscribe, paste := strings.Index(rexPrompt, `rex.on("terminal.program_status_changed"`), strings.Index(rexPrompt, `input("paste"`)
+	if subscribe < 0 || paste < subscribe {
+		t.Fatal("input must be registered after the subscription")
+	}
+}
+
+func TestRexStatusMatchesProcessAndDoesNotHideBlockingChildren(t *testing.T) {
+	at := time.Unix(100, 0)
+	owner := rexProcessIdentity{PID: 42, Name: "codex"}
+	reports := []rexStatus{
+		{State: "working", App: "codex", Owner: rexProcessIdentity{PID: 42, Name: "zsh"}, Updated: at.Add(time.Second)},
+		{State: "blocked", App: "codex", Owner: owner, Updated: at},
+		{State: "idle", App: "codex", Owner: owner, Updated: at.Add(time.Second)},
+	}
+	if got := matchRexStatus(rexProcess{Foreground: owner}, reports, "codex").State; got != "blocked" {
+		t.Fatalf("startup question hidden by idle report: %s", got)
+	}
+	if got := matchRexStatus(rexProcess{Foreground: rexProcessIdentity{PID: 7, Name: "codex"}}, reports, "codex").State; got != "" {
+		t.Fatalf("other process inherited status: %s", got)
+	}
+}

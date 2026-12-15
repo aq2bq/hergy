@@ -92,14 +92,17 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 		return nil, err
 	}
 	plan.Resolved, plan.Members = r, r.Starts
-	if in.RequirePane && (!in.ManagedPane || CurrentPane() == "") {
-		return nil, words.Errorf("runtime.managed-pane", i18n.English)
-	}
-	if took, err := takeOverOlderTeam(in, r); took || err != nil {
-		return plan, err
-	}
-	if _, err = startName(in, true); err != nil {
+	start, err := terminalForUp(ctx, in)
+	if err != nil {
 		return nil, err
+	}
+	if !start.IsRex() {
+		if took, err := takeOverOlderTeam(in, r); took || err != nil {
+			return plan, err
+		}
+		if _, err := startName(in, true); err != nil {
+			return nil, err
+		}
 	}
 	child, releaseOperation, err := in.Locks.acquire(ctx, []string{r.Team.Name.String()})
 	if err != nil {
@@ -125,9 +128,11 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	for _, note := range signalNotes(r.Starts) {
 		emit(in.Observe, Event{Text: note})
 	}
-	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
+	emit(in.Observe, Event{Text: pluginNote()})
+	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start.Reads(), in.Timeout, eventWriter{in.Observe}).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
+	l.Observe(func(e launcher.Event) { emit(in.Observe, Event{Progress: progressOf(e)}) })
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	finishState := prepareRunningState(l, in, r, WorkspaceInfo(workspace))
+	finishState := prepareRunningState(ctx, l, start, in, r, WorkspaceInfo(workspace))
 	defer finishState()
 
 	transform := func(err error) error {

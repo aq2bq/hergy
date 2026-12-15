@@ -1,7 +1,11 @@
 package ops
 
 import (
+	"context"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -20,7 +24,7 @@ func operationTime(now func() time.Time) time.Time {
 	return time.Now()
 }
 
-func beginRunningState(store runningstate.Store, env Environment, r *Resolved, workspace runningstate.Workspace, now func() time.Time) (runningstate.Generation, error) {
+func launchFacts(env Environment, r *Resolved, workspace runningstate.Workspace, now func() time.Time) runningstate.Launch {
 	launch := runningstate.Launch{Definition: r.Team.Definition.Name, Project: env.ProjectRoot,
 		Layer: domainplace.Selection(r.Team.Definition.Layer), TeamYAML: r.Team.Definition.TeamYAML.Project(),
 		Workspace: workspace, StartedAt: operationTime(now), Executable: executable(), Lang: i18n.HandedLanguage()}
@@ -33,7 +37,7 @@ func beginRunningState(store runningstate.Store, env Environment, r *Resolved, w
 			From: worker.From, Purpose: worker.Purpose.String(), Profile: worker.Profile,
 			Start: runningstate.StartFingerprint(p.Kind, p.Args), Env: runningstate.EnvFingerprint(p.Env)})
 	}
-	return store.Begin(r.ModelTeamName(), launch)
+	return launch
 }
 
 func receiveRunningState(r *Resolved, command string, members []definition.Start, now func() time.Time, started, created func(string) bool) error {
@@ -93,44 +97,47 @@ func runningStateWarning(err error) string {
 	return ""
 }
 
-// Legacy observed team names need not be valid file keys; they have no new state.
-func endRunningState(store runningstate.Store, raw string) error {
-	name, err := domainname.ParseTeamName(raw)
-	if err != nil {
-		return nil
-	}
-	return store.End(name)
-}
-
 // prepareRunningState installs the start operation's write at the launcher's
 // workspace boundary; cleanup removes it only if no tab was created.
-func prepareRunningState(l *launcher.Launcher, in StartInput, r *Resolved, workspace WorkspaceInfo) func() {
+func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func() {
 	store, stateErr := runningstate.Open()
 	began := false
-	l.BeforeBoot(func(id, label string) error {
-		if stateErr == nil {
-			if label == "" {
-				label = workspace.Label
-			}
-			r.generation, stateErr = beginRunningState(store, in.Env, r, runningstate.Workspace{ID: id, Label: label}, in.Now)
-			began = stateErr == nil
-		}
+	l.BeforeBoot(func(id, label string) (terminal.Driver, error) {
 		if stateErr != nil {
-			return words.Errorf("up.state-unavailable", i18n.English, stateErr)
+			return nil, words.Errorf("up.state-unavailable", i18n.English, stateErr)
 		}
-		return nil
+		if label == "" {
+			label = workspace.Label
+		}
+		previous, _, err := store.Read(r.ModelTeamName())
+		if err != nil {
+			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
+		}
+		if previous.Generation().String() != "" {
+			running, err := discoverTeams(ctx, in.Port, r.Team.Name.String())
+			if err != nil {
+				return nil, err
+			}
+			if len(running) > 0 {
+				return nil, words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())
+			}
+		}
+		facts := launchFacts(in.Env, r, runningstate.Workspace{ID: id, Label: label}, in.Now)
+		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation())
+		if err != nil {
+			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
+		}
+		r.generation, began = gen, true
+		return driver, nil
 	})
 	return func() {
-		if began && !l.CreatedTeamTab() {
-			warning(in.Observe, runningStateWarning(store.End(r.ModelTeamName())))
+		if !began {
+			return
 		}
+		if l.CreatedTeamTab() {
+			warning(in.Observe, runningStateWarning(store.Publish(r.ModelTeamName(), r.generation)))
+			return
+		}
+		warning(in.Observe, runningStateWarning(store.EndGeneration(r.ModelTeamName(), r.generation)))
 	}
-}
-
-func clearRunningState(raw string) error {
-	store, err := runningstate.Open()
-	if err != nil {
-		return err
-	}
-	return endRunningState(store, raw)
 }
