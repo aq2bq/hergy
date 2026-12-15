@@ -14,7 +14,6 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
@@ -24,15 +23,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// This file is the reading behind the activity screen (spec-activity, r-8a67):
-// which teams of this project are running, how each one is doing, and, for one
-// team tile, its members and workers. It is here rather than in
-// internal/web because this layer reads herdr (6 A1);
-// the screen is handed the answer.
-//
-// The reading of herdr is shared with hergy status: both call readRunningTeams,
-// which is runningTeams plus each team's built definition (6 A1).
-
+// The activity screen reads each registered team through its terminal.
 type herdrNow struct {
 	tabs       []team.Tab
 	agents     []protocol.Agent
@@ -42,6 +33,8 @@ type herdrNow struct {
 	spaces []herdr.Workspace
 	seen   map[string]activity.Watch
 	err    error
+	runs   []team.Running
+	rex    map[string]session
 }
 
 // Reader is the shared reading behind a headquarters and activity screen. Herdr is read for each
@@ -166,6 +159,38 @@ func (a *Reader) readHerdr(now time.Time) herdrNow {
 	return read
 }
 
+// readActivity discovers the same runs as status and keeps a Rex team's
+// inventory separate from the herdr snapshot and from other Rex sessions.
+func (a *Reader) readActivity(now time.Time) herdrNow {
+	read := a.readHerdr(now)
+	ctx := context.Background()
+	runs, err := discoverTeamsWithHerdr(ctx, "", func() session { return sessionOf(read) })
+	read.runs = make([]team.Running, 0, len(runs))
+	read.rex = make(map[string]session)
+	for _, run := range runs {
+		if run.State.Launch().Backend == runningstate.Rex() {
+			inventory := runRead(ctx, run.State, a.port)
+			if inventory.Err != nil || len(inventory.Tabs) == 0 {
+				continue
+			}
+			inventory.Seen = make(map[string]activity.Watch, len(inventory.Agents))
+			for _, agent := range inventory.Agents {
+				if !agent.StatusAt.IsZero() {
+					inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}
+				}
+			}
+			read.rex[run.Team.String()] = inventory
+		}
+		read.runs = append(read.runs, run)
+	}
+	if len(read.runs) > 0 {
+		read.err = nil
+	} else if read.err != nil && err != nil {
+		read.err = err
+	}
+	return read
+}
+
 // watchedAgents is the live agents as the watcher reads them: the name herdr
 // knows each by, its state, and its state_change_seq. Every agent herdr reports
 // is taken, not only this project's teams' members, because the watcher remembers
@@ -197,12 +222,12 @@ func (a *Reader) projectViews() []projectView {
 }
 
 // List is GET /api/activity: the running teams of this project, in the order of
-// activity.Sort, and the band's two numbers. It reads herdr and the launch record
-// and the team definitions, and neither gy nor a pane (spec-activity 3).
+// activity.Sort, and the band's two numbers. It uses the registered runs and
+// their terminal inventories.
 func (a *Reader) List() ActivityList {
 	now := a.clock()
 	list := ActivityList{Items: []ActivityItem{}, Herdr: ActivityNote{OK: true}}
-	read := a.readHerdr(now)
+	read := a.readActivity(now)
 	if read.err != nil {
 		// herdr is not there: the screen says so in herdr's own words and the
 		// band writes no number (2.7).
@@ -214,6 +239,7 @@ func (a *Reader) List() ActivityList {
 	for _, one := range teams {
 		rows = append(rows, activityRow{
 			team:        judgeRead(one, read, now),
+			backend:     terminalBackend(one.state),
 			definition:  one.Definition,
 			broken:      one.Broken,
 			project:     one.Project,
@@ -230,6 +256,7 @@ func (a *Reader) List() ActivityList {
 // needs beside it.
 type activityRow struct {
 	team        judgedTeam
+	backend     string
 	definition  string
 	broken      string
 	project     domainplace.Project
@@ -280,7 +307,8 @@ func waitingMembers(t activity.Team) int {
 func itemOf(row activityRow) ActivityItem {
 	t := row.team.Team
 	item := ActivityItem{
-		Name: t.Name.String(),
+		Name:    t.Name.String(),
+		Backend: row.backend,
 		Summary: ActivitySummary{
 			Definition: row.definition,
 			State:      t.State.Term(),
@@ -353,7 +381,7 @@ func (a *Reader) StopTargets(name string) ([]string, int, bool) {
 	if a.hq == nil {
 		return nil, 0, false
 	}
-	read := a.hq.act.readHerdr(a.hq.act.clock())
+	read := a.readActivity(a.clock())
 	one, found := a.hq.findRunning(read, name)
 	if !found {
 		return nil, 0, false
@@ -369,7 +397,7 @@ func (a *Reader) StopTargets(name string) ([]string, int, bool) {
 // One reads one team's members, workers and current question.
 func (a *Reader) One(name string) (ActivityDoc, bool) {
 	now := a.clock()
-	read := a.readHerdr(now)
+	read := a.readActivity(now)
 	if read.err != nil {
 		// A herdr that cannot be read cannot say which teams are running, so
 		// there is no such team to open. The list is the answer that carries the
@@ -389,21 +417,11 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 		return ActivityDoc{}, false
 	}
 
-	var graph *definition.Graph
-	agents := agentsRead(read, one.Name)
-	if one.Built != nil {
-		graph = one.Built.Team.Definition.Graph
-	} else {
-		// A definition that does not read leaves the live agents as the only
-		// members known (2.2), so they stand in the right-hand column.
-		graph = nil
-	}
-	turn, watching := readTeamTurn(one.Name, read.tabs)
-	in := activity.Input{Team: one.Name, Graph: graph, Agents: agents, Seen: read.seen, Now: now, Turn: turnInput(turn), Watching: watching}
-	t := activity.Of(in)
+	inventory := sessionOf(read).forRun(one.state)
+	t := judgeOf(one, inventory, now).Team
 	// Keep the one line the waiting row already shows, without returning the
 	// pane's tail to the screen. The opened tile itself needs no pane content.
-	main := mainAgent(t, in.Agents)
+	main := mainAgent(t, agentsOf(inventory, one.Name))
 	question := ""
 	if main.String() != "" && (t.State == activity.WaitingAnswer || t.State == activity.WaitingTurn) {
 		if text, err := a.readMemberPane(one, main); err == nil {
@@ -425,7 +443,7 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 	// worker: the title herdr strips for us (d-b4b9), and the hire lines of the
 	// launch record. The title stands as herdr gives it, whatever the state.
 	titles := map[string]string{}
-	for _, agent := range read.agents {
+	for _, agent := range inventory.Agents {
 		if agent.Title != "" {
 			titles[agent.Name.String()] = agent.Title
 		}

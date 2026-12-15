@@ -8,6 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
 	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
@@ -29,12 +30,21 @@ func portOrDefault(port Port) Port {
 // session is one herdr reading used by operation preconditions.
 type session struct {
 	Runs       []team.Running
+	Rex        map[string]session
 	Seen       map[string]activity.Watch
 	Tabs       []team.Tab
 	Agents     []protocol.Agent
 	Workspaces []herdr.Workspace
 	AgentsRead bool
 	Err        error
+}
+
+// forRun returns only the inventory that can establish membership of this run.
+func (s session) forRun(run runningstate.State) session {
+	if run.Launch().Backend == runningstate.Rex() {
+		return s.Rex[run.Name().String()]
+	}
+	return s
 }
 
 // readSession reads current state, without a screen cache or project filter.

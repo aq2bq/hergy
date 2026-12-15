@@ -268,7 +268,7 @@ func (r *rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
 	}
 	status := matchRexStatus(p, reports, a.Kind)
 	result := rexAgent(a)
-	result.Status, result.Title = status.State, status.Title
+	result.Status, result.Title, result.StatusAt = status.State, status.Title, status.Updated
 	return result, nil
 }
 

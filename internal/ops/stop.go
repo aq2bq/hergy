@@ -192,15 +192,7 @@ func teamStopPlan(in StopInput) StopPlan {
 	plan := StopPlan{Team: TeamIdentity(chosen), Project: project, Stopped: in.Target.stopped,
 		Workers: workerNamesOf(in.Target.tabs, chosen.Team.Observation()), Owner: teamLeftovers(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
-	if plan.Built != nil {
-		for _, start := range plan.Built.Starts {
-			plan.MemberLabels = append(plan.MemberLabels, start.Short.String())
-		}
-	} else {
-		for _, member := range team.MemberAgents(in.Target.tabs, chosen.Team.Observation()) {
-			plan.MemberLabels = append(plan.MemberLabels, member.String())
-		}
-	}
+	plan.MemberLabels = stopMemberLabels(plan.Built, chosen, in.Target.tabs)
 	if plan.Stopped {
 		plan.Members = team.MemberPanes(in.Target.tabs, chosen.Team.Observation())
 		plan.Reason = nil
@@ -215,6 +207,28 @@ func teamStopPlan(in StopInput) StopPlan {
 	}
 
 	return plan
+}
+
+func stopMemberLabels(built *Resolved, run team.Running, tabs []team.Tab) []string {
+	var labels []string
+	name := run.Team.Observation()
+	switch {
+	case run.State.Launch().Backend == runningstate.Rex():
+		for _, pane := range team.MemberPanes(tabs, name) {
+			if pane.String() != name.Watcher().String() {
+				labels = append(labels, domainname.ShortIn(pane, name).String())
+			}
+		}
+	case built != nil:
+		for _, start := range built.Starts {
+			labels = append(labels, start.Short.String())
+		}
+	default:
+		for _, member := range team.MemberAgents(tabs, name) {
+			labels = append(labels, member.String())
+		}
+	}
+	return labels
 }
 
 func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Writer) (*launcher.Launcher, error) {

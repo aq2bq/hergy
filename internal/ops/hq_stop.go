@@ -17,7 +17,7 @@ import (
 
 // Stop is POST /api/hq/stop.
 func (h *hqRead) Stop(teamName string) (HQStopped, error) {
-	read := h.act.readHerdr(h.act.clock())
+	read := h.act.readActivity(h.act.clock())
 	if read.err != nil {
 		return HQStopped{}, hqRefuse(http.StatusServiceUnavailable, read.err.Error())
 	}
@@ -41,9 +41,9 @@ func (h *hqRead) Stop(teamName string) (HQStopped, error) {
 
 func (h *hqRead) stopInput(env Environment, one runningTeam, read herdrNow) StopInput {
 	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
-	target := teamStopTarget(running, read.tabs)
+	target := teamStopTarget(running, sessionOf(read).forRun(one.state).Tabs)
 	return StopInput{Env: env, Target: target, Layer: one.Place.Layer(), Timeout: 30000,
-		SelfPane: CurrentPane(), Port: h.act.port, Now: h.stopNow, Pause: h.stopPause,
+		SelfPane: selfPane(one.state), Port: h.act.port, Now: h.stopNow, Pause: h.stopPause,
 		PendingLaunches: h.visitPendingLaunches, Locks: h.locks}
 }
 

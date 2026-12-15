@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"time"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -37,6 +39,7 @@ type Agent struct {
 	Session      SeenSession
 	Seq          int // native order where available; never proof that a turn ended
 	Title        string
+	StatusAt     time.Time // native report time when available
 }
 
 // Check verifies the live agent still is the member the config describes, and
