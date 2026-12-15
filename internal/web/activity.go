@@ -50,6 +50,7 @@ type ActivityList struct {
 
 // ActivityItem is one running team tile in the list.
 type ActivityItem struct {
+	Backend string          `json:"backend,omitempty"`
 	Name    string          `json:"name"`
 	Summary ActivitySummary `json:"summary"`
 	// Error is why this team's definition cannot be read, as hergy status

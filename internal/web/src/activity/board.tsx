@@ -21,6 +21,7 @@ const whereText = (t: ActivityTeam, node: Pick<CrewMember, 'herdr' | 'name'> | n
 ].filter(Boolean).join(' · ');
 // A waiting member's question and the action to answer it live in its team card.
 function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
+  const terminal = t.backend === 'rex' ? 'Rex' : 'herdr';
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [moved, setMoved] = useState('');
@@ -28,7 +29,7 @@ function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
     if (pending) return;
     setPending(m.herdr); setError(''); setMoved('');
     try { await call('POST', '/api/activity/focus', { team: t.name, member: m.herdr }); setMoved(m.herdr); }
-    catch (e) { setError(problemText(e, 'herdr でペインへ移動できませんでした')); }
+    catch (e) { setError(problemText(e, `${terminal} でペインへ移動できませんでした`)); }
     finally { setPending(''); }
   }
   const waiting = t.crew.filter((m) => m.state === 'blocked' || m.state === 'handed');
@@ -39,7 +40,7 @@ function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
       <code>{m.herdr || (t.name + '-' + m.name)}</code>
       <span class="hq-question">{q}</span>
       <span class="hq-where">{whereText(t, m)}</span>
-      <button type="button" class="hq-btn" disabled={!!pending} aria-busy={pending === m.herdr} onClick={() => focus(m)}>{pending === m.herdr ? '移動中…' : moved === m.herdr ? 'herdr で移動しました' : 'herdr でペインへ移動'}</button>
+      <button type="button" class="hq-btn" disabled={!!pending} aria-busy={pending === m.herdr} onClick={() => focus(m)}>{pending === m.herdr ? '移動中…' : moved === m.herdr ? `${terminal} で移動しました` : `${terminal} でペインへ移動`}</button>
     </div>;
   })}{error ? <p role="alert" class="hq-err">{error}</p> : null}</div>;
 }
