@@ -271,7 +271,14 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 func (h *hqRead) startInput(env Environment, in HQLaunchIn) StartInput {
 	definition, _ := domainname.ParseDefinitionName(in.Definition)
 	return StartInput{Env: env, Definition: definition, Name: in.Name, Place: in.Place,
-		Workspace: WorkspaceInput{ID: in.Workspace.ID, New: in.Workspace.New}, ProjectName: h.projectNameIn(env.ProjectRoot), Timeout: 30000, Port: h.act.port, Locks: h.locks}
+		Destination: hqStartDestination(in.Workspace), keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Timeout: 30000, Port: h.act.port, Locks: h.locks}
+}
+
+func hqStartDestination(in HQWorkspaceIn) domainplace.StartDestination {
+	if label := strings.TrimSpace(in.New); label != "" {
+		return domainplace.NewHerdrWorkspace(label)
+	}
+	return domainplace.ExistingHerdrWorkspace(in.ID)
 }
 
 func (h *hqRead) finishOperation(ctx context.Context, op *launchOp, err error) {
@@ -314,7 +321,7 @@ func (h *hqRead) startName(in HQLaunchIn, env Environment) (string, error) {
 	return name, hqOperationError(err)
 }
 func (h *hqRead) startWorkspace(in HQWorkspaceIn, env Environment) (HQWorkspace, error) {
-	workspace, err := chooseWorkspace(env, WorkspaceInput{ID: in.ID, New: in.New}, h.act.port)
+	workspace, err := chooseWorkspace(env, hqStartDestination(in), h.act.port, nil)
 	return HQWorkspace{ID: workspace.ID, Label: workspace.Label}, hqOperationError(err)
 }
 
@@ -422,7 +429,7 @@ func (h *hqRead) activeLaunch(teamName string) (string, bool) {
 // runStart runs one start in the background and keeps its progress.
 func (h *hqRead) runStart(ctx context.Context, op *launchOp, env Environment, _ *Resolved, in HQLaunchIn, workspace HQWorkspace) {
 	input := h.startInput(env, in)
-	input.Workspace = WorkspaceInput{ID: workspace.ID}
+	input.Destination = domainplace.ExistingHerdrWorkspace(workspace.ID)
 	input.Observe = func(event Event) {
 		if event.Progress != nil {
 			h.observe(op, *event.Progress)

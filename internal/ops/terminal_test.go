@@ -33,7 +33,7 @@ func TestTerminalBoundAtLaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	fakeRexCaller(t, sid)
-	in := StartInput{Workspace: WorkspaceInput{Current: true}, RequirePane: true,
+	in := StartInput{RequirePane: true,
 		Port: callerPanePort{t: t, shell: sid}}
 	t.Setenv("HERDR_PANE_ID", "w1:p1")
 	t.Setenv("REX_BLOCK", testRexBlock)
@@ -103,7 +103,7 @@ func TestTerminalForUpUsesTheCallersPTY(t *testing.T) {
 			fakeRexCaller(t, tc.rexChild)
 			t.Setenv("REX_BLOCK", testRexBlock)
 			t.Setenv("HERDR_PANE_ID", "w1:p1")
-			in := StartInput{Workspace: WorkspaceInput{Current: true}, ManagedPane: true, RequirePane: true,
+			in := StartInput{ManagedPane: true, RequirePane: true,
 				Port: callerPanePort{t: t, shell: tc.herdrShell}}
 			start, err := terminalForUp(t.Context(), in)
 			if tc.wantUnbound {

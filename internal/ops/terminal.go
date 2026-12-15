@@ -7,6 +7,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -19,7 +20,7 @@ import (
 // terminalForUp selects the terminal only for the start operation.
 func terminalForUp(ctx context.Context, in StartInput) (host.Start, error) {
 	h := herdrTerminal(ctx, in.Port)
-	if !in.RequirePane {
+	if _, createsWorkspace := in.Destination.(domainplace.NewHerdrWorkspace); createsWorkspace || !in.RequirePane {
 		return host.OnHerdr(h), nil
 	}
 	leader, err := unix.Getsid(0)
@@ -32,7 +33,7 @@ func terminalForUp(ctx context.Context, in StartInput) (host.Start, error) {
 				return host.OnHerdr(h), nil
 			}
 		}
-		if in.Workspace.Current {
+		if in.Destination == nil {
 			if start, err := host.OnRex(ctx, os.Getenv("REX_BLOCK"), leader); err == nil {
 				return start, nil
 			}

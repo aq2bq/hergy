@@ -93,27 +93,15 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	// Every other command stands on the settings, so a broken config.yaml stops
 	// it here, as it always has. validate is the one that reports the file
 	// itself, and the usage above has already answered (d-dfdd).
-	if problem != nil && opts.Kind != options.Validate {
+	if problem != nil && opts.Kind != options.Validate && !opts.RemoteUp() {
 		fail(stderr, problem)
 		return 1
 	}
 
-	env, err := ops.NewEnvironment()
+	env, err := localEnvironment(opts)
 	if err != nil {
 		fail(stderr, err)
 		return 1
-	}
-	if opts.Dir != "" {
-		project, pathErr := domainplace.NewProject(opts.Dir)
-		if pathErr != nil {
-			fail(stderr, pathErr)
-			return 1
-		}
-		env, err = env.WithProject(project)
-		if err != nil {
-			fail(stderr, err)
-			return 1
-		}
 	}
 	if err := dispatch(ctx, env, opts, stdout, stderr); err != nil {
 		if reported, ok := errors.AsType[reportedError](err); ok {
@@ -123,6 +111,21 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+func localEnvironment(opts *options.Options) (ops.Environment, error) {
+	if opts.RemoteUp() {
+		return ops.Environment{}, nil
+	}
+	env, err := ops.NewEnvironment()
+	if err != nil || opts.Dir == "" {
+		return env, err
+	}
+	project, err := domainplace.NewProject(opts.Dir)
+	if err != nil {
+		return ops.Environment{}, err
+	}
+	return env.WithProject(project)
 }
 
 // chooseLanguage picks the language this run prints in, and says what keeps the
@@ -787,11 +790,16 @@ func sharedAgreementError(cat *catalog.Catalog, docs []source.Doc) error {
 
 func runUp(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
 	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Definition: opts.Definition.DefinitionName(), Name: opts.As,
-		Workspace: ops.WorkspaceInput{Current: true}, Command: hergyCommand(opts), Timeout: opts.Timeout,
+		Destination: opts.Destination, Command: hergyCommand(opts), Timeout: opts.Timeout, TimeoutSpecified: opts.TimeoutSpecified(),
+		RemoteDir: opts.Dir, Lang: opts.Lang,
 		RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Dry: opts.Dry, Resume: opts.Resume,
 		Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
 		return dryPlan(stdout, env, plan, opts)
+	}
+	if child, ok := errors.AsType[*ops.StartExit](err); ok {
+		fail(stderr, err)
+		return reportedError{err: err, code: child.Code}
 	}
 	return operationError(err)
 }

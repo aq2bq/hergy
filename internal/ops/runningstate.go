@@ -99,7 +99,7 @@ func runningStateWarning(err error) string {
 
 // prepareRunningState installs the start operation's write at the launcher's
 // workspace boundary; cleanup removes it only if no tab was created.
-func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func() {
+func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(bool) {
 	store, stateErr := runningstate.Open()
 	began := false
 	l.BeforeBoot(func(id, label string) (terminal.Driver, error) {
@@ -130,11 +130,11 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.S
 		r.generation, began = gen, true
 		return driver, nil
 	})
-	return func() {
+	return func(keepRun bool) {
 		if !began {
 			return
 		}
-		if l.CreatedTeamTab() {
+		if keepRun && l.CreatedTeamTab() {
 			warning(in.Observe, runningStateWarning(store.Publish(r.ModelTeamName(), r.generation)))
 			return
 		}

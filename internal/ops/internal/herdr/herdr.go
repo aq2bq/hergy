@@ -122,6 +122,15 @@ func (h *Herdr) CreateWorkspace(label, cwd string) (Workspace, error) {
 	return workspaceFrom(object), nil
 }
 
+// CloseWorkspace closes a workspace by its server-assigned ID.
+func (h *Herdr) CloseWorkspace(id string) error {
+	if id == "" {
+		return i18n.Errorf("error.herdr_workspaces")
+	}
+	_, err := h.port.JSON("workspace", "close", id)
+	return err
+}
+
 // workspaceFrom reads one workspace object.
 func workspaceFrom(object map[string]any) Workspace {
 	space := Workspace{}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -84,8 +85,9 @@ type Options struct {
 	Log     bool   // turns --log: print the watcher's log and stop
 	Run     int    // transcript --run: zero selects the latest recorded run
 
-	Name string // hire positional
-	As   string // up only: the team name to boot under (defaults to the team definition name)
+	Name        string // hire positional
+	Destination domainplace.StartDestination
+	As          string // up only: the team name to boot under (defaults to the team definition name)
 
 	Purpose string
 	Task    string
@@ -109,7 +111,8 @@ type Options struct {
 	// run it again from what the message says.
 	Argv []string
 
-	seen map[string]bool
+	session, host, workspace string
+	seen                     map[string]bool
 }
 
 const (
@@ -361,6 +364,8 @@ func validateValues(o *Options) error {
 // reprompt acts on, the flags hire needs, and the name a show or a new needs.
 func validateKind(o *Options) error {
 	switch o.Kind {
+	case Up:
+		return o.selectUpDestination()
 	case Refresh, Reprompt:
 		switch {
 		case o.All && o.Member != "":
@@ -384,6 +389,42 @@ func validateKind(o *Options) error {
 		}
 	default:
 		// the other commands have nothing to check beyond the shared flags above.
+	}
+	return nil
+}
+
+// RemoteUp reports whether -C and the definition belong to a different machine.
+func (o *Options) RemoteUp() bool {
+	session, ok := o.Destination.(domainplace.RexSession)
+	return ok && session.Server() != ""
+}
+
+// TimeoutSpecified reports whether the caller set the startup timeout.
+func (o *Options) TimeoutSpecified() bool { return o.seen[flagTimeout.Name] }
+
+func (o *Options) selectUpDestination() error {
+	session, workspace, host := o.seen["session"], o.seen["workspace"], o.seen["host"]
+	switch {
+	case session && workspace:
+		return i18n.Errorf("up.destination.exclusive")
+	case host && !session:
+		return i18n.Errorf("up.destination.host_requires_session")
+	}
+	for _, option := range []struct{ name, value string }{
+		{"session", o.session}, {"workspace", o.workspace}, {"host", o.host},
+	} {
+		if o.seen[option.name] && strings.TrimSpace(option.value) == "" {
+			return i18n.Errorf("error.flag_needs_value", option.name)
+		}
+	}
+	switch {
+	case session:
+		o.Destination = domainplace.NewRexSession(o.session, o.host)
+	case workspace:
+		o.Destination = domainplace.NewHerdrWorkspace(strings.TrimSpace(o.workspace))
+	}
+	if o.Dry && o.RemoteUp() {
+		return i18n.Errorf("error.flag_not_allowed", "host", "up --dry")
 	}
 	return nil
 }

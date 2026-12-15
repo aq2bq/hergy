@@ -6,7 +6,7 @@ import "testing"
 // "does the command take this flag" without tripping on the value.
 var validValue = map[string]string{
 	"as": "alpha", "dir": ".", "team": "t", "profile": "p", "purpose": "x",
-	"task": "t", "from": "m", "lang": "en", "timeout": "5000", "port": "8787", "run": "1",
+	"session": "start", "host": "lab", "workspace": "start", "task": "t", "from": "m", "lang": "en", "timeout": "5000", "port": "8787", "run": "1",
 }
 
 // flagArgs writes a flag the way the command line does: the switch alone, or
@@ -71,6 +71,9 @@ func TestParserAcceptsExactlyTheTable(t *testing.T) {
 			argv := append(argvOf(s, n, nil), flagArgs(f)...)
 			if f == flagJSON && accepts(s, flagDry) {
 				argv = append(argv, "--dry") // --json is an error without --dry
+			}
+			if f == flagHost && accepts(s, flagSession) {
+				argv = append(argv, flagArgs(flagSession)...)
 			}
 			_, err := Parse(argv)
 			if want := accepts(s, f); want && err != nil {

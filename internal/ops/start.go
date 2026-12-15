@@ -15,8 +15,10 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/check"
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
@@ -33,13 +35,6 @@ func (e *Refusal) Error() string          { return e.Err.Error() }
 func (e *Refusal) Unwrap() error          { return e.Err }
 func refuse(kind string, err error) error { return &Refusal{Kind: kind, Err: err} }
 
-// WorkspaceInput preserves the current-workspace CLI policy and the screen's
-// explicit free workspace or new label as different inputs.
-type WorkspaceInput struct {
-	Current bool
-	ID, New string
-}
-
 // StartInput is a team start, shared by CLI and screens.
 type StartInput struct {
 	Locks                         *OperationLocks
@@ -47,12 +42,15 @@ type StartInput struct {
 	Definition                    domainname.DefinitionName
 	Name                          string
 	Place                         domainplace.Selection
-	Workspace                     WorkspaceInput
+	Destination                   domainplace.StartDestination
+	RemoteDir, Lang               string
 	ProjectName                   string
 	Command                       string
 	RequirePane, ManagedPane, Dry bool
 	Resume                        bool
 	Timeout                       int
+	TimeoutSpecified              bool
+	keepNewWorkspace              bool
 	Port                          Port
 	Observe                       func(Event)
 	Now                           func() time.Time
@@ -69,11 +67,22 @@ type StartPlan struct {
 // StartTeam owns definition checks, its start lock, name collision checking,
 // workspace selection, boot, cancellation and the confirmed-recipient record.
 func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
+	rex, isRex := in.Destination.(domainplace.RexSession)
+	if isRex && rex.Server() != "" {
+		return nil, startInNewRexSession(ctx, in, rex, nil)
+	}
 	r, err := resolveStart(in)
 	if err != nil {
 		return nil, err
 	}
 	in.Definition = r.Team.Definition.Name
+	if isRex && !in.Dry {
+		return nil, startInNewRexSession(ctx, in, rex, r)
+	}
+	return startHere(ctx, in, r)
+}
+
+func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	command := startCommand(in.Definition.String(), r.Team.Name.String())
 	if in.Resume {
 		command = resumeCommand(in.Definition.String(), r.Team.Name.String())
@@ -96,7 +105,9 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !start.IsRex() {
+	_, newWorkspace := in.Destination.(domainplace.NewHerdrWorkspace)
+	disposable := newWorkspace && !in.keepNewWorkspace
+	if !start.IsRex() && !disposable {
 		if took, err := takeOverOlderTeam(in, r); took || err != nil {
 			return plan, err
 		}
@@ -114,8 +125,12 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 		return plan, err
 	}
 	workspace := herdr.Workspace{}
-	if !in.Workspace.Current {
-		workspace, err = chooseWorkspace(in.Env, in.Workspace, in.Port)
+	if in.Destination != nil {
+		var preflight func() error
+		if disposable {
+			preflight = func() error { return newLocationNameAvailable(ctx, in, r) }
+		}
+		workspace, err = chooseWorkspace(in.Env, in.Destination, in.Port, preflight)
 		if err != nil {
 			return nil, err
 		}
@@ -123,7 +138,13 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	if in.Command != "" {
 		command = in.Command
 	}
-	emit(in.Observe, Event{Start: &StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command}})
+	launch := StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command}
+	return plan, bootHere(ctx, in, plan, launch, start, disposable)
+}
+
+func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, start host.Start, disposable bool) error {
+	r, command, workspace := launch.Resolved, launch.Command, launch.Workspace
+	emit(in.Observe, Event{Start: &launch})
 	emit(in.Observe, Event{Plan: plan})
 	for _, note := range signalNotes(r.Starts, start.IsRex()) {
 		emit(in.Observe, Event{Text: note})
@@ -132,8 +153,9 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start.Reads(), in.Timeout, eventWriter{in.Observe}).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
 	l.Observe(func(e launcher.Event) { emit(in.Observe, Event{Progress: progressOf(e)}) })
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	finishState := prepareRunningState(ctx, l, start, in, r, WorkspaceInfo(workspace))
-	defer finishState()
+	finishState := prepareRunningState(ctx, l, start, in, r, workspace)
+	keepRun := true
+	defer func() { finishState(keepRun) }()
 
 	transform := func(err error) error {
 		if launcher.IsUndelivered(err) {
@@ -146,12 +168,17 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 		}
 		return &LaunchFailure{Failed: f, Project: project, Command: failedStartCommand(f, r.Team.Name.String(), command)}
 	}
-	err = execute(ctx, l, in.Observe, transform, func() error {
-		if in.Workspace.Current {
+	observe := startFailureObserver(in.Observe, start.IsRex(), disposable)
+	err := execute(ctx, l, observe, transform, func() error {
+		if in.Destination == nil {
 			return l.Boot(command)
 		}
 		return l.BootIn(workspace.ID, command)
 	})
+	if disposable && err != nil {
+		keepRun = !closeFailedWorkspace(ctx, in, workspace.ID)
+		return err
+	}
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
 		label := workspace.Label
 		if label == "" {
@@ -161,7 +188,15 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 		warning(in.Observe, note)
 		warning(in.Observe, unlistedProjectNote(in.Env))
 	}
-	return plan, err
+	return err
+}
+
+func closeFailedWorkspace(ctx context.Context, in StartInput, id string) bool {
+	err := herdrTerminal(context.WithoutCancel(ctx), in.Port).CloseWorkspace(id)
+	if err != nil {
+		warning(in.Observe, err.Error())
+	}
+	return err == nil
 }
 
 func resolveStart(in StartInput) (*Resolved, error) {
@@ -229,6 +264,27 @@ func startName(in StartInput, checkRunning bool) (string, error) {
 	return name, nil
 }
 
+// newLocationNameAvailable checks registered Rex teams as well as herdr's
+// legacy names, before either backend creates a new place.
+func newLocationNameAvailable(ctx context.Context, in StartInput, r *Resolved) error {
+	if _, err := checkStartName(in); err != nil {
+		return err
+	}
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	state, exists, err := store.Read(r.ModelTeamName())
+	if err != nil || !exists || state.Launch().Backend != runningstate.Rex() {
+		return err
+	}
+	runs, err := discoverTeams(ctx, in.Port, r.Team.Name.String())
+	if err == nil && len(runs) > 0 {
+		return refuse("conflict", words.Errorf("up.name-taken", i18n.English, r.Team.Name.String()))
+	}
+	return err
+}
+
 func nameRunning(name string, read session) bool {
 	if read.Err != nil {
 		return false
@@ -256,16 +312,22 @@ func nameRunning(name string, read session) bool {
 }
 
 // chooseWorkspace resolves the screen's explicit choice, rejecting occupied workspaces.
-func chooseWorkspace(env Environment, in WorkspaceInput, port Port) (herdr.Workspace, error) {
+func chooseWorkspace(env Environment, destination domainplace.StartDestination, port Port, preflight func() error) (herdr.Workspace, error) {
 	h := herdr.New(portOrDefault(port))
 	spaces, err := h.Workspaces()
 	if err != nil {
 		return herdr.Workspace{}, refuse("unavailable", err)
 	}
-	if label := strings.TrimSpace(in.New); label != "" {
+	if newLabel, ok := destination.(domainplace.NewHerdrWorkspace); ok {
+		label := string(newLabel)
 		for _, space := range spaces {
 			if space.Label == label {
 				return herdr.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_taken", label))
+			}
+		}
+		if preflight != nil {
+			if err := preflight(); err != nil {
+				return herdr.Workspace{}, err
 			}
 		}
 		space, err := h.CreateWorkspace(label, env.ProjectRoot.String())
@@ -274,8 +336,9 @@ func chooseWorkspace(env Environment, in WorkspaceInput, port Port) (herdr.Works
 		}
 		return space, nil
 	}
+	id, _ := destination.(domainplace.ExistingHerdrWorkspace)
 	for _, space := range spaces {
-		if space.ID != in.ID {
+		if space.ID != string(id) {
 			continue
 		}
 		read := readSession(port)
@@ -288,7 +351,7 @@ func chooseWorkspace(env Environment, in WorkspaceInput, port Port) (herdr.Works
 		}
 		return space, nil
 	}
-	return herdr.Workspace{}, refuse("invalid", i18n.Errorf("web.hq.workspace_missing", in.ID))
+	return herdr.Workspace{}, refuse("invalid", i18n.Errorf("web.hq.workspace_missing", id))
 }
 
 // startCommand is the recovery command shared by startup progress and errors.
