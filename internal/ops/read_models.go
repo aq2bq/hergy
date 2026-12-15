@@ -84,6 +84,7 @@ type HQRunning struct {
 
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
+	Backend     string
 	Team        domainname.TeamRef
 	Definition  string
 	Place       string
@@ -285,6 +286,7 @@ type ActivityList struct {
 
 // ActivityItem is one running team tile in the list.
 type ActivityItem struct {
+	Backend string
 	Name    string
 	Summary ActivitySummary
 	// Error is why this team's definition cannot be read, as hergy status

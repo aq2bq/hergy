@@ -40,7 +40,7 @@ import {
   openSheet,
   memberStateWord,
   teamStateWord
-} from "../chunk/nav-zqt00sdx.js";
+} from "../chunk/nav-04scb8wg.js";
 import {
   rowAddress,
   token2,
@@ -54,7 +54,7 @@ import {
 import {
   TeamFigure2,
   exports_hq
-} from "../chunk/nav-34p715xv.js";
+} from "../chunk/nav-b3gdmrkk.js";
 import {
   resource
 } from "../chunk/nav-qmmfey2v.js";
@@ -136,6 +136,7 @@ function sheetOf(item, docs) {
   }));
   const state = teamStates[item.summary.state];
   return {
+    backend: item.backend,
     name: item.name,
     project: item.project,
     projectName: item.project_name || (exports_hq ? projectName2(item.project) : ""),
@@ -257,6 +258,7 @@ var whereText = (t, node) => [
   `ペイン ${node && node.herdr || t.name}`
 ].filter(Boolean).join(" · ");
 function Waiting({ team: t }) {
+  const terminal = t.backend === "rex" ? "Rex" : "herdr";
   const [error, setError] = d("");
   const [pending, setPending] = d("");
   const [moved, setMoved] = d("");
@@ -270,7 +272,7 @@ function Waiting({ team: t }) {
       await call2("POST", "/api/activity/focus", { team: t.name, member: m.herdr });
       setMoved(m.herdr);
     } catch (e) {
-      setError(problemText2(e, "herdr でペインへ移動できませんでした"));
+      setError(problemText2(e, `${terminal} でペインへ移動できませんでした`));
     } finally {
       setPending("");
     }
@@ -304,7 +306,7 @@ function Waiting({ team: t }) {
               disabled: !!pending,
               "aria-busy": pending === m.herdr,
               onClick: () => focus(m),
-              children: pending === m.herdr ? "移動中…" : moved === m.herdr ? "herdr で移動しました" : "herdr でペインへ移動"
+              children: pending === m.herdr ? "移動中…" : moved === m.herdr ? `${terminal} で移動しました` : `${terminal} でペインへ移動`
             })
           ]
         }, m.herdr);

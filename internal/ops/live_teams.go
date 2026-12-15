@@ -14,6 +14,12 @@ import (
 // discoverTeams starts from registrations. Reads that failed cannot prove a
 // team is absent, or match a tab from a different group.
 func discoverTeams(ctx context.Context, port Port, wanted string) ([]team.Running, error) {
+	return discoverTeamsWithHerdr(ctx, wanted, func() session { return readSession(port) })
+}
+
+// discoverTeamsWithHerdr shares the registration join with callers that already
+// hold a herdr snapshot for the rest of their answer.
+func discoverTeamsWithHerdr(ctx context.Context, wanted string, readHerdr func() session) ([]team.Running, error) {
 	store, err := runningstate.Open()
 	if err != nil {
 		return nil, err
@@ -46,7 +52,7 @@ func discoverTeams(ctx context.Context, port Port, wanted string) ([]team.Runnin
 	var found []team.Running
 	var unavailable []error
 	if len(herdrStates) > 0 || len(rexStates) == 0 {
-		read := readSession(port)
+		read := readHerdr()
 		if read.Err != nil {
 			unavailable = append(unavailable, read.Err)
 		}
@@ -135,4 +141,11 @@ func selfPane(state runningstate.State) name.PaneID {
 func memberSelf(r *Resolved) name.PaneID {
 	state, _ := r.runState()
 	return selfPane(state)
+}
+
+func terminalBackend(state runningstate.State) string {
+	if state.Launch().Backend == runningstate.Rex() {
+		return "rex"
+	}
+	return "herdr"
 }

@@ -615,7 +615,7 @@ var localeMessages = map[string]Text{
 	"web.hq.tab_created":             english("Created tab %s"),
 	"web.hq.panes_created":           english("Created %d panes"),
 	"web.activity.herdr_unavailable": english("Could not read Herdr state. Check the Herdr installation, running state and connection settings."),
-	"web.activity.focus_failed":      english("Could not move to the pane in herdr. Check the Herdr installation, running state and execution permissions."),
+	"web.activity.focus_failed":      english("Could not move to the pane in %s. Check the %s installation, running state and execution permissions."),
 	"web.activity.question_unread":   english("The question could not be read from the screen. Open the pane in herdr to check it."),
 	"web.rename.name":                english("Enter a different name, starting with a lowercase letter, using lowercase letters, digits, hyphens or underscores, up to 25 characters."),
 	"web.rename.place":               english("Select the {{project}} or {{global}} {{place}} again."),

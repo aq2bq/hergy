@@ -107,7 +107,7 @@ func readRunningTeamsIn(views []ProjectView, read session, _ bool) []RunningTeam
 			Project: view.Path, ProjectName: view.Name, Catalog: catalogOfRun(view.Cat, entry.State.Launch()),
 			Place: entry.State.Launch().Layer.At(view.Path),
 		}
-		if tab, found := teamTab(read.Tabs, entry.Team.Observation()); found {
+		if tab, found := teamTab(read.forRun(entry.State).Tabs, entry.Team.Observation()); found {
 			one.TabID = tab.ID
 			one.WorkspaceID = entry.State.Launch().Workspace.ID
 			one.WorkspaceLabel = entry.State.Launch().Workspace.Label

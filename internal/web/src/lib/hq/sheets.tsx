@@ -458,7 +458,8 @@ function StopSheet({ team }: { team: string }): JSX.Element {
   const [result, setResult] = useState<HQStopped | null>(null);
   // Closing panes can remove the row while this request still awaits name
   // release. Keep the submitted operation and its eventual refusal visible.
-  const [running] = useState(() => Boolean(runningTeam(team)));
+  const [running] = useState(() => runningTeam(team));
+  const terminal = running?.backend === 'rex' ? 'Rex' : 'herdr';
   const stop = async (): Promise<void> => {
     try {
       const request = { team } satisfies HQStopRequest;
@@ -480,7 +481,7 @@ function StopSheet({ team }: { team: string }): JSX.Element {
   }
   return <>
       <Head title={error ? "終了できませんでした" : term('down')} label={team} />
-      {!error ? <p class="hq-sub" role="status">ペインを閉じ、herdr から名前が消えるまで待っています。</p> : null}
+      {!error ? <p class="hq-sub" role="status">ペインを閉じ、{terminal} から名前が消えるまで待っています。</p> : null}
       <Err text={error} />
       {error ? <div class="hq-acts"><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></div> : null}
     </>;

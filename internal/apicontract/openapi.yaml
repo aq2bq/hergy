@@ -2253,6 +2253,10 @@ components:
       additionalProperties: false
       required: [name, summary, error, project, project_name, place, workspace]
       properties:
+        backend:
+          type: string
+          enum: [herdr, rex]
+          description: チームを起動した端末
         name:
           type: string
           description: チーム名
@@ -2813,6 +2817,10 @@ components:
       additionalProperties: false
       required: [team, definition, place, project, project_name, workspace, tab, starting, members, workers, waiting, not_up]
       properties:
+        backend:
+          type: string
+          enum: [herdr, rex]
+          description: チームを起動した端末
         team:
           type: string
           description: チーム名

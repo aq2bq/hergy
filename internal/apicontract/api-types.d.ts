@@ -1102,6 +1102,11 @@ export interface components {
         };
         /** @description アクティビティの一覧にあるチームの札 1 件 */
         ActivityItem: {
+            /**
+             * @description チームを起動した端末
+             * @enum {string}
+             */
+            backend?: "herdr" | "rex";
             /** @description チーム名 */
             name: string;
             /** @description チームの状態と長さ */
@@ -1431,6 +1436,11 @@ export interface components {
         };
         /** @description 本部の一覧にある動いているチーム */
         HQRunningTeam: {
+            /**
+             * @description チームを起動した端末
+             * @enum {string}
+             */
+            backend?: "herdr" | "rex";
             /** @description チーム名 */
             team: string;
             /** @description チームの起動元になったチーム定義名 */

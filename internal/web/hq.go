@@ -135,6 +135,7 @@ type HQRunning struct {
 
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
+	Backend     string              `json:"backend,omitempty"`
 	Team        domainname.TeamRef  `json:"team"`
 	Definition  string              `json:"definition"`
 	Place       string              `json:"place"`

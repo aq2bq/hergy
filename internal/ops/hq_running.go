@@ -23,7 +23,7 @@ import (
 // Running is GET /api/hq/running.
 func (h *hqRead) Running() HQRunning {
 	now := h.act.clock()
-	read := h.act.readHerdr(now)
+	read := h.act.readActivity(now)
 	out := HQRunning{Herdr: ActivityNote{OK: true}, Teams: []HQRunningTeam{}}
 	if read.err != nil {
 		out.Herdr = ActivityNote{OK: false, Text: i18n.T("web.activity.herdr_unavailable")}
@@ -40,6 +40,7 @@ func (h *hqRead) runningOf(one runningTeam, read herdrNow, now time.Time) HQRunn
 	judged := judgeRead(one, read, now)
 	teamName := one.Name
 	out := HQRunningTeam{
+		Backend:     terminalBackend(one.state),
 		Team:        domainname.TeamFromObservation(teamName),
 		Definition:  one.Definition,
 		Place:       one.Place.API(),

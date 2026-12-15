@@ -66,7 +66,7 @@ func dtoHQRunning(in ops.HQRunning) HQRunning {
 	return out
 }
 func dtoHQRunningTeam(in ops.HQRunningTeam) HQRunningTeam {
-	out := HQRunningTeam{}
+	out := HQRunningTeam{Backend: in.Backend}
 	out.Team = in.Team
 	out.Definition = in.Definition
 	out.Place = in.Place
@@ -292,7 +292,7 @@ func dtoActivityList(in ops.ActivityList) ActivityList {
 	return out
 }
 func dtoActivityItem(in ops.ActivityItem) ActivityItem {
-	out := ActivityItem{}
+	out := ActivityItem{Backend: in.Backend}
 	out.Name = in.Name
 	out.Summary = dtoActivitySummary(in.Summary)
 	out.Error = in.Error

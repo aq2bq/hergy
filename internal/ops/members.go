@@ -291,7 +291,7 @@ type FocusInput struct {
 func Focus(ctx context.Context, input FocusInput) error {
 	in := input.MemberInput
 	if input.Policy == FocusLive {
-		return focusLive(input)
+		return focusLive(ctx, input)
 	}
 	r, err := resolveMember(in, false)
 	if err != nil {
@@ -334,19 +334,23 @@ func senderName(r *Resolved, pane domainname.PaneID, port Port) domainname.Seen 
 	return domainname.Seen{}
 }
 
-func focusLive(in FocusInput) error {
-	read := readSession(in.Port)
-	if read.Err == nil {
-		for _, one := range readRunningTeamsIn(in.Views, read, false) {
-			if one.Name.String() != in.TeamName {
-				continue
-			}
-			for _, node := range judgeOf(one, read, time.Now()).Nodes {
+func focusLive(ctx context.Context, in FocusInput) error {
+	runs, err := discoverTeams(ctx, in.Port, in.TeamName)
+	run, found := team.FindRunning(runs, in.TeamName)
+	if err == nil && found {
+		inventory := runRead(ctx, run.State, in.Port)
+		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []team.Running{run}}, false) {
+			for _, node := range judgeOf(one, inventory, time.Now()).Nodes {
 				if node.Herdr.String() != in.Member || node.State.Slug() == "absent" {
 					continue
 				}
-				if err := herdr.New(portOrDefault(in.Port)).Focus(node.Herdr); err != nil {
-					return refuse("internal", errors.New(i18n.T("web.activity.focus_failed")))
+				bound, err := terminalForRun(ctx, run.State, in.Port)
+				if err != nil || bound.Driver().Focus(node.Herdr) != nil {
+					terminal, product := "herdr", "Herdr"
+					if terminalBackend(run.State) == "rex" {
+						terminal, product = "Rex", "Rex"
+					}
+					return refuse("internal", i18n.Errorf("web.activity.focus_failed", terminal, product))
 				}
 				return nil
 			}

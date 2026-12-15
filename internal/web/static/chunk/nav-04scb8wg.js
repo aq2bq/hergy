@@ -1348,7 +1348,8 @@ function runStart(launch) {
 function StopSheet({ team }) {
   const [error, setError] = d("");
   const [result, setResult] = d(null);
-  const [running] = d(() => Boolean(runningTeam2(team)));
+  const [running] = d(() => runningTeam2(team));
+  const terminal = running?.backend === "rex" ? "Rex" : "herdr";
   const stop = async () => {
     try {
       const request = { team };
@@ -1393,7 +1394,11 @@ function StopSheet({ team }) {
       !error ? /* @__PURE__ */ u("p", {
         class: "hq-sub",
         role: "status",
-        children: "ペインを閉じ、herdr から名前が消えるまで待っています。"
+        children: [
+          "ペインを閉じ、",
+          terminal,
+          " から名前が消えるまで待っています。"
+        ]
       }) : null,
       /* @__PURE__ */ u(Err, {
         text: error

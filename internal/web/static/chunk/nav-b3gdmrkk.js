@@ -42,7 +42,7 @@ import {
   teamCount,
   openSheet,
   memberStateWord
-} from "./nav-zqt00sdx.js";
+} from "./nav-04scb8wg.js";
 import {
   token2,
   parseOpen2,
