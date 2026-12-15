@@ -54,7 +54,7 @@ func (r *rex) startRex(member *definition.Start, anchor, window, direction strin
 	}
 	env := frameEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
-	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, member.StartArgs(), env)
+	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, rexProgram(member), env)
 }
 
 func (r *rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
@@ -63,6 +63,10 @@ func (r *rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, directi
 		return placed, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, old))
 	}
 	return placed, err
+}
+
+func rexProgram(member *definition.Start) []string {
+	return slices.Concat([]string{member.Kind}, member.StartArgs())
 }
 
 // Only a path to a single-use environment file is saved with a Rex block.
@@ -356,7 +360,7 @@ func (r *rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	env := frameEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
 	// Split the old leaf, then close it so the new leaf inherits the same space.
-	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, member.StartArgs(), env)
+	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, rexProgram(member), env)
 	if err != nil {
 		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
