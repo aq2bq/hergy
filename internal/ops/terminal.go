@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -21,7 +20,7 @@ func terminalForUp(ctx context.Context, in StartInput) (host.Start, error) {
 			if block == "" {
 				return host.Start{}, host.ErrUnbound
 			}
-			return host.OnRex(ctx, name.PaneID(block)), nil
+			return host.OnRex(ctx, block)
 		}
 	}
 	if in.RequirePane && (!in.ManagedPane || CurrentPane() == "") {

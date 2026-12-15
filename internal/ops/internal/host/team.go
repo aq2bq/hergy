@@ -10,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 // Start ties the driver to the backend that Begin will persist.
@@ -21,29 +22,43 @@ func OnHerdr(h *herdr.Herdr) Start {
 	return Start{driver: h}
 }
 
-func OnRex(ctx context.Context, block name.PaneID) Start {
-	return Start{driver: &rex{ctx: ctx, caller: block}}
+func OnRex(ctx context.Context, raw string) (Start, error) {
+	block, err := rexid.ParseBlock(raw)
+	if err != nil {
+		return Start{}, err
+	}
+	return Start{driver: &rex{ctx: ctx, caller: block}}, nil
 }
 
-func (s Start) Driver() terminal.Driver { return s.driver }
+// bootReads hides the dynamic driver as well as the mutating method set.
+type bootReads struct{ terminal.BootReads }
 
-func (s Start) Begin(store runningstate.Store, team name.TeamName, facts runningstate.Launch) (runningstate.Generation, error) {
+func (s Start) Reads() terminal.BootReads { return bootReads{s.driver} }
+
+func (s Start) Begin(store runningstate.Store, team name.TeamName, facts runningstate.Launch) (terminal.Driver, runningstate.Generation, error) {
 	if s.driver == nil {
-		return runningstate.Generation{}, ErrUnbound
+		return nil, runningstate.Generation{}, ErrUnbound
 	}
-	r, direct := s.driver.(*rex)
 	facts.Backend = runningstate.Herdr()
-	if direct {
-		if r.caller == "" || facts.Workspace.ID == "" {
-			return runningstate.Generation{}, ErrUnbound
+	driver := s.driver
+	if r, direct := s.driver.(*rex); direct {
+		session, err := rexid.ParseSession(facts.Workspace.ID)
+		if err != nil {
+			return nil, runningstate.Generation{}, err
 		}
 		facts.Backend = runningstate.Rex()
+		bound := *r
+		bound.session = session
+		driver = &bound
 	}
 	gen, err := store.Begin(team, facts)
-	if direct && err == nil {
-		r.bind(team, gen, facts.Workspace.ID)
+	if err != nil {
+		return nil, runningstate.Generation{}, err
 	}
-	return gen, err
+	if r, direct := driver.(*rex); direct {
+		r.bind(team, gen, r.session)
+	}
+	return driver, gen, nil
 }
 
 // Team is a binding for an existing run. Only Open constructs the two
@@ -101,11 +116,12 @@ func Open(ctx context.Context, state runningstate.State, newHerdr func() *herdr.
 	}
 	launch := state.Launch()
 	if launch.Backend == runningstate.Rex() {
-		if launch.Workspace.ID == "" {
-			return nil, ErrUnbound
+		session, err := rexid.ParseSession(launch.Workspace.ID)
+		if err != nil {
+			return nil, err
 		}
 		driver := &rex{ctx: ctx}
-		driver.bind(state.Name(), state.Generation(), launch.Workspace.ID)
+		driver.bind(state.Name(), state.Generation(), session)
 		return &rexTeam{state: state, driver: driver}, nil
 	}
 	return &HerdrTeam{state: state, driver: newHerdr()}, nil

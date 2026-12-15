@@ -19,19 +19,19 @@ func TestTerminalBoundAtLaunch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	facts := runningstate.Launch{Project: project, TeamYAML: project, Definition: def, Workspace: runningstate.Workspace{ID: "s1"}}
+	facts := runningstate.Launch{Project: project, TeamYAML: project, Definition: def, Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}
 	in := StartInput{Workspace: WorkspaceInput{Current: true}, ManagedPane: true, RequirePane: true}
 	t.Setenv("HERDR_PANE_ID", "p1")
-	t.Setenv("REX_BLOCK", "block:caller")
+	t.Setenv("REX_BLOCK", "block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	for _, wantRex := range []bool{true, false} {
 		start, err := terminalForUp(t.Context(), in)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := start.Driver().(host.RexTeam); ok {
+		if _, ok := start.Reads().(interface{ CloseTab(string) error }); ok {
 			t.Fatal("a boot driver cannot be a running Rex team")
 		}
-		gen, err := start.Begin(store, team, facts)
+		_, gen, err := start.Begin(store, team, facts)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +56,7 @@ func TestTerminalBoundAtLaunch(t *testing.T) {
 			t.Fatalf("wrong binding %T for generation %s", bound, gen.String())
 		}
 		if isRex {
-			if id, err := bound.Driver().CurrentWorkspace(); err != nil || id != "s1" {
+			if id, err := bound.Driver().CurrentWorkspace(); err != nil || id != "session:01a27827-3a32-7de2-8311-7bab3356b0bd" {
 				t.Fatalf("lost stored session: %q, %v", id, err)
 			}
 		}

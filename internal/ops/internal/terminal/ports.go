@@ -77,13 +77,20 @@ type Refresh interface {
 	Replacement(name.PaneID, *definition.Start) (name.PaneID, error)
 }
 
+// BootReads is the part of a driver available before a team has a run record.
+type BootReads interface {
+	Verify(mode string) error
+	CurrentWorkspace() (string, error)
+	Workspace(id string) (Workspace, error)
+	LiveAgentNames() ([]string, error)
+}
+
 type Driver interface {
 	Inventory
 	Watcher
 	Layout
 	Refresh
-	Verify(mode string) error
-	LiveAgentNames() ([]string, error)
+	BootReads
 	Begin(*definition.Start, name.PaneID, int) error
 	Bootstrap(name.Target, i18n.AgentText, func() time.Time, func(time.Duration) error) error
 	Prompt(name.Target, i18n.AgentText) error

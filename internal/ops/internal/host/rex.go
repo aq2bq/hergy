@@ -10,21 +10,22 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 // rex is the proposed adapter, not yet connected to the CLI. Only up
 // resolves caller. All subsequent operations use the recorded session.
 type rex struct {
 	ctx        context.Context
-	caller     name.PaneID
+	caller     rexid.Block
 	team       name.TeamName
 	generation runningstate.Generation
-	session    string
+	session    rexid.Session
 }
 
 // bind runs before the first program is placed. Its hook can therefore
 // carry the same generation even if it fires before Begin returns.
-func (r *rex) bind(team name.TeamName, gen runningstate.Generation, session string) {
+func (r *rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session) {
 	r.team, r.generation, r.session = team, gen, session
 }
 
@@ -35,7 +36,7 @@ func (*rex) TurnEnd() terminal.TurnEnd { return terminal.HookOnly }
 func (*rex) Verify(mode string) error { return errors.ErrUnsupported }
 func (r *rex) CurrentWorkspace() (string, error) {
 	if r.generation.String() != "" {
-		return r.session, nil
+		return r.session.String(), nil
 	}
 	panic("todo: target.resolve caller")
 }

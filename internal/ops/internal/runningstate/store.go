@@ -13,6 +13,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 // Store writes one file per team. There is no log replay or backfill.
@@ -44,6 +45,9 @@ func (s Store) Path(name domainname.TeamName) string {
 
 // Begin replaces all facts of a previous run, including receipts and workers.
 func (s Store) Begin(name domainname.TeamName, launch Launch) (Generation, error) {
+	if err := validateWorkspace(launch.Backend, launch.Workspace); err != nil {
+		return Generation{}, err
+	}
 	var generation Generation
 	err := s.locked(name, func() error {
 		generation = Generation{value: s.newGeneration()}
@@ -87,6 +91,9 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 		if _, err := domainplace.NewProject(path); err != nil {
 			return State{}, false, err
 		}
+	}
+	if err := validateWorkspace(data.Backend, data.Workspace); err != nil {
+		return State{}, false, fmt.Errorf("%s: %w", s.Path(name), err)
 	}
 	return State{data: data}, true, nil
 }
@@ -234,4 +241,12 @@ func (s Store) write(name domainname.TeamName, data snapshot) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), s.Path(name))
+}
+
+func validateWorkspace(backend Backend, workspace Workspace) error {
+	if backend != Rex() {
+		return nil
+	}
+	_, err := rexid.ParseSession(workspace.ID)
+	return err
 }
