@@ -92,7 +92,10 @@ type ProjectView struct {
 // readRunningTeamsIn keeps the runs whose registered projects are visible.
 // Herdr supplies tab existence; state supplies each run's provenance.
 func readRunningTeamsIn(views []ProjectView, read session, _ bool) []RunningTeam {
-	running := team.RunningTeams(read.Tabs, currentTeamStates())
+	running := read.Runs
+	if running == nil {
+		running = team.RunningTeams(read.Tabs, currentTeamStates())
+	}
 	out := make([]RunningTeam, 0, len(running))
 	for _, entry := range running {
 		view, ok := projectOf(entry, views)

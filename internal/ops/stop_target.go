@@ -1,7 +1,10 @@
 package ops
 
 import (
+	"context"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/options"
 )
@@ -81,11 +84,33 @@ func (s StopTarget) IsWorker() bool { return s.worker != nil }
 // ResolveStop resolves the CLI word against one reading of herdr, including a
 // tab left by a start that stopped before a member ran.
 func ResolveStop(input options.Input) (StopTarget, error) {
-	tabs, _, err := herdrTabs()
-	if err != nil {
+	ctx := context.Background()
+	if wanted, err := domainname.ParseTeamName(input.String()); err == nil {
+		state, exists := currentTeamState(wanted)
+		if exists && state.Launch().Backend == runningstate.Rex() {
+			read := runRead(ctx, state, nil)
+			if read.Err != nil {
+				return StopTarget{}, read.Err
+			}
+			launch := state.Launch()
+			one := team.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
+			return teamStopTarget(one, read.Tabs), nil
+		}
+	}
+	running, err := discoverTeams(ctx, nil, "")
+	tabs, _, herdrErr := herdrTabs()
+	if err != nil && herdrErr != nil {
 		return StopTarget{}, err
 	}
-	running := team.RunningTeams(tabs, currentTeamStates())
+	for _, one := range running {
+		if one.State.Launch().Backend != runningstate.Rex() {
+			continue
+		}
+		read := runRead(ctx, one.State, nil)
+		if read.Err == nil {
+			tabs = append(tabs, read.Tabs...)
+		}
+	}
 	chosen, worker, err := pickDown(running, tabs, input)
 	if err == nil {
 		if worker != nil {

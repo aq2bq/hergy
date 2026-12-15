@@ -43,21 +43,15 @@ func resolveMember(in MemberInput, dryRead bool) (*Resolved, error) {
 	if dryRead {
 		return resolveTeamDry(cat, in.Env.ProjectRoot, &options.Options{Team: in.Team})
 	}
-	read := readSession(in.Port)
-	if read.Err != nil {
-		return nil, read.Err
+	running, err := discoverTeams(context.Background(), in.Port, in.Team.String())
+	if err != nil {
+		return nil, err
 	}
-	running := team.RunningTeams(read.Tabs, currentTeamStates())
 	names := make([]domainname.TeamRef, len(running))
 	for i, one := range running {
 		names[i] = one.Team
 	}
-	var inferred domainname.Seen
-	if in.Team.String() == "" && len(running) > 1 && CurrentPane() != "" {
-		if agent, err := herdr.New(portOrDefault(in.Port)).Agent(CurrentPane()); err == nil {
-			inferred = teamOfAgent(running, agent.Name)
-		}
-	}
+	inferred := currentTeamHint(context.Background(), running, in.Port)
 	selected, err := in.Team.ResolveTeam(names, inferred)
 	if err != nil {
 		return nil, err
@@ -87,7 +81,7 @@ func memberPlan(in MemberInput, mode string, dryRead bool) (*Plan, error) {
 }
 
 func requireMemberPane(in MemberInput) error {
-	if in.RequirePane && (!in.ManagedPane || CurrentPane() == "") {
+	if in.RequirePane && !managedCaller(in.ManagedPane, CurrentPane()) {
 		return words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	return nil
@@ -101,8 +95,11 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	r := plan.Resolved
-	probe := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
-	newPanes, err := probe.RefreshDry(plan.Members, CurrentPane())
+	probe, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return out, err
+	}
+	newPanes, err := probe.RefreshDry(plan.Members, memberSelf(r))
 	if err != nil {
 		return out, err
 	}
@@ -125,9 +122,12 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: plan})
-	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return out, err
+	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	err = execute(ctx, l, in.Observe, nil, func() error { return l.Refresh(plan.Members, CurrentPane()) })
+	err = execute(ctx, l, in.Observe, nil, func() error { return l.Refresh(plan.Members, memberSelf(r)) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
 		warning(in.Observe, recordReceivedLaunch(in.Env, r, launchlog.CommandRefresh, plan.Members, l, launchlog.Workspace{}, in.Now))
 	}
@@ -154,7 +154,10 @@ func Reprompt(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: plan})
-	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return out, err
+	}
 	sent := promptsToResend(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, r, plan.Members)
 	err = execute(ctx, l, in.Observe, nil, func() error { return l.Reprompt(sent) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
@@ -195,7 +198,10 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: out.Plan})
-	l := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return out, err
+	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	err = execute(ctx, l, in.Observe, nil, func() error { return l.Hire(worker, in.Task) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
@@ -227,7 +233,11 @@ func Nudge(ctx context.Context, in MemberInput, body string) error {
 		emit(in.Observe, Event{Text: i18n.Tf("send.dry", member.Name.String(), text)})
 		return nil
 	}
-	return operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe).Nudge(member, text)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return err
+	}
+	return l.Nudge(member, text)
 }
 
 // StopMember interrupts a turn while retaining its conversation and turn record.
@@ -245,7 +255,11 @@ func StopMember(ctx context.Context, in MemberInput) (MemberResult, error) {
 		emit(in.Observe, Event{Text: i18n.Tf("stop.dry", member.Name.String())})
 		return out, nil
 	}
-	stopped, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe).Stop(member, CurrentPane())
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return out, err
+	}
+	stopped, err := l.Stop(member, memberSelf(r))
 	_, notStopped := errors.AsType[launcher.StopNotStopped](err)
 	if stopped || notStopped {
 		out.Next = "refresh " + member.Name.String() + " --team " + r.Team.Name.String()
@@ -284,7 +298,11 @@ func Focus(ctx context.Context, input FocusInput) error {
 	if err != nil {
 		return err
 	}
-	return operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe).Focus(member)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return err
+	}
+	return l.Focus(member)
 }
 
 // sendText formats the common sender prefix, including messages sent by tell.

@@ -2,6 +2,7 @@
 package ops
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"os"
@@ -223,14 +224,11 @@ func (r *Resolved) ModelTeamName() domainname.TeamName {
 // reprompt, hire) and builds the team definition it was booted from. An empty
 // name picks the one running team, or stops and names the candidates.
 func resolveTeam(cat *catalog.Catalog, base domainplace.Project, opts *options.Options) (*Resolved, error) {
-	running, err := runningTeams()
+	running, err := discoverTeams(context.Background(), nil, opts.Team.String())
 	if err != nil {
 		return nil, err
 	}
-	var inferred domainname.Seen
-	if opts.Team.String() == "" && len(running) > 1 {
-		inferred = teamOfPane(running, CurrentPane())
-	}
+	inferred := currentTeamHint(context.Background(), running, nil)
 	names := make([]domainname.TeamRef, len(running))
 	for i, one := range running {
 		names[i] = one.Team
@@ -241,20 +239,6 @@ func resolveTeam(cat *catalog.Catalog, base domainplace.Project, opts *options.O
 	}
 	chosen, _ := team.FindRunning(running, selected.String())
 	return buildRunning(cat, base, chosen)
-}
-
-// teamOfPane is the running team whose member or worker runs in the pane hergy
-// was typed in, or "" from any other pane. A member that types hergy tell while
-// several teams run names no team: its own pane says which (r-103d).
-func teamOfPane(running []team.Running, selfPane domainname.PaneID) domainname.Seen {
-	if selfPane == "" {
-		return domainname.Seen{}
-	}
-	agent, err := herdr.New(portOrDefault(nil)).Agent(selfPane)
-	if err != nil {
-		return domainname.Seen{}
-	}
-	return teamOfAgent(running, agent.Name)
 }
 
 // teamOfAgent is the running team an agent's herdr name belongs to, or "".
@@ -392,16 +376,6 @@ func catalogOfRun(cat *catalog.Catalog, launch runningstate.Launch) *catalog.Cat
 		env.LocalDir = dir
 	}
 	return env.Catalog(cat.Reader())
-}
-
-// runningTeams reads herdr's tabs and this machine's run state, and returns
-// the running teams.
-func runningTeams() ([]team.Running, error) {
-	tabs, _, err := herdrTabs()
-	if err != nil {
-		return nil, err
-	}
-	return team.RunningTeams(tabs, currentTeamStates()), nil
 }
 
 // currentTeamStates reads this machine's active run registrations. History is

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/activity"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -48,44 +48,56 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	if in.Team.String() != "" {
 		r, err := resolveMember(in.MemberInput, false)
 		if err != nil {
-			read := readSession(in.Port)
-			if isRunningTeam(read, in.Team.String()) {
+			if runs, _ := discoverTeams(ctx, in.Port, in.Team.String()); len(runs) > 0 {
 				return nil, errors.New(err.Error() + "\n" + i18n.Tf("status.can_down", in.Team.String()))
 			}
 			return nil, err
 		}
-		one := RunningTeam{Name: r.Team.Name.Observation(), Definition: r.Team.Definition.Name.String(), Project: in.Env.ProjectRoot, Built: r}
-		result, err := statusTeam(ctx, in, one, readSession(in.Port))
+		state, err := r.runState()
+		if err != nil {
+			return nil, err
+		}
+		one := RunningTeam{Name: r.Team.Name.Observation(), Definition: r.Team.Definition.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
+		result, err := statusTeam(ctx, in, one, runRead(ctx, state, in.Port))
 		if err != nil {
 			return nil, err
 		}
 		return []TeamStatus{result}, nil
 	}
-	read := readSession(in.Port)
-	if read.Err != nil {
-		return nil, read.Err
+	runs, err := discoverTeams(ctx, in.Port, "")
+	if err != nil {
+		return nil, err
 	}
-	running := readRunningTeams(in.Env, read)
+	running := readRunningTeams(in.Env, session{Runs: runs})
 	out := make([]TeamStatus, 0, len(running))
+	var unavailable []error
 	for _, one := range running {
-		result, err := statusTeam(ctx, in, one, read)
+		result, err := statusTeam(ctx, in, one, runRead(ctx, one.state, in.Port))
 		if err != nil {
-			return nil, err
+			if one.state.Launch().Backend != runningstate.Rex() {
+				return nil, err
+			}
+			unavailable = append(unavailable, err)
+			continue
 		}
 		out = append(out, result)
 	}
+	if len(out) == 0 {
+		return out, errors.Join(unavailable...)
+	}
 	return out, nil
 }
-func isRunningTeam(read session, name string) bool {
-	_, ok := team.FindRunning(team.RunningTeams(read.Tabs, currentTeamStates()), name)
-	return ok
-}
+
 func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session) (TeamStatus, error) {
 	out := TeamStatus{Team: one}
 	if one.Built == nil {
 		return out, nil
 	}
-	rows, err := operationLauncher(ctx, one.Built, in.Timeout, in.Port, in.Observe).Status(one.Built.Starts)
+	l, err := operationLauncher(ctx, one.Built, in.Timeout, in.Port, in.Observe)
+	if err != nil {
+		return out, err
+	}
+	rows, err := l.Status(one.Built.Starts)
 	if err != nil {
 		return out, err
 	}

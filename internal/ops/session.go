@@ -28,6 +28,7 @@ func portOrDefault(port Port) Port {
 
 // session is one herdr reading used by operation preconditions.
 type session struct {
+	Runs       []team.Running
 	Seen       map[string]activity.Watch
 	Tabs       []team.Tab
 	Agents     []protocol.Agent
