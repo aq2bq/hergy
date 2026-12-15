@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -113,6 +114,11 @@ func (r *rex) Begin(_ *definition.Start, pane name.PaneID, timeout int) error {
 	}
 }
 
+// OpenCode draws the model row immediately above the composer's bottom border
+// when it has loaded the catalog and selected an agent. The label can omit the
+// agent and provider in a narrow terminal.
+var openCodeModelRow = regexp.MustCompile(`(?m)^[ 	]*┃[ 	]+\S[^\n]*\n[ 	]*╹▀`)
+
 func (r *rex) readiness(block rexid.Block, kind string) (string, error) {
 	proc, err := r.process(block)
 	if err != nil {
@@ -126,6 +132,13 @@ func (r *rex) readiness(block rexid.Block, kind string) (string, error) {
 		return "", err
 	}
 	s := matchRexStatus(proc, states, kind)
+	if kind == "opencode" && (s.State == "idle" || s.State == "done") {
+		// OpenCode reports idle before its composer can submit the bootstrap.
+		screen, err := r.capture(block)
+		if err != nil || !openCodeModelRow.MatchString(screen) {
+			return "", err
+		}
+	}
 	if s.State != "" || kind != "claude" {
 		return s.State, nil
 	}
