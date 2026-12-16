@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.7 - 2026-12-16
+
+### Added
+
+- Start a team in a new Rex session with `hergy up --session <name>`, on another machine known to Rex with `--host <machine>`, or in a new herdr workspace with `hergy up --workspace <name>`.
+
 ## 0.12.6 - 2026-12-15
 
 ### Added
