@@ -75,6 +75,9 @@ var specs = []Spec{
 		}},
 		Flags: []Use{
 			use(flagAs, words.Sentences("flag.as.up")),
+			use(flagSession, words.Sentences("flag.session.up")),
+			use(flagHost, words.Sentences("flag.host.up")),
+			use(flagWorkspace, words.Sentences("flag.workspace.up")),
 			use(flagResume, words.Sentences("flag.resume.up")),
 			use(flagDry, words.Sentences("flag.dry.up")),
 			use(flagJSON, descJSON),

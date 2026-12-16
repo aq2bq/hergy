@@ -43,6 +43,10 @@ var localeMessages = map[string]Text{
 
 	"launch.not_recorded":                    english("the launch was not recorded: %v"),
 	"state.not_recorded":                     english("the running {{team}} state was not saved: %v"),
+	"up.destination.session_taken":           bilingual("Rex session %s already exists. Write another name", "Rex のセッション %s はすでにあります。別の名前を指定してください"),
+	"up.destination.exclusive":               bilingual("--session and --workspace cannot be used together", "--session と --workspace は一緒に使えません"),
+	"up.destination.host_requires_session":   bilingual("--host needs --session", "--host は --session と一緒に使います"),
+	"up.destination.child_failed":            bilingual("hergy up in session %s failed (exit code %d)", "セッション %s の中の hergy up が失敗しました（終了コード %d）"),
 	"up.resume.resume":                       bilingual("resume", "再開する"),
 	"up.resume.start_fresh":                  bilingual("start fresh (%s)", "新しく起動する（%s）"),
 	"up.resume.no_member_record":             bilingual("no member record", "メンバーの記録がない"),

@@ -76,6 +76,13 @@ var (
 	flagAs = &Flag{Name: "as", Value: words.Label("value.team"),
 		Set: setsValue(func(o *Options, v string) { o.As = v })}
 
+	flagSession = &Flag{Name: "session", Value: words.Label("value.name"),
+		Set: setsValue(func(o *Options, v string) { o.session = v })}
+	flagHost = &Flag{Name: "host", Value: words.Label("value.name"),
+		Set: setsValue(func(o *Options, v string) { o.host = v })}
+	flagWorkspace = &Flag{Name: "workspace", Value: words.Label("value.name"),
+		Set: setsValue(func(o *Options, v string) { o.workspace = v })}
+
 	flagPurpose = &Flag{Name: "purpose", Value: words.Label("value.purpose"),
 		Set: setsValue(func(o *Options, v string) { o.Purpose = v })}
 	flagTask = &Flag{Name: "task", Value: words.Label("value.task"),
@@ -119,7 +126,7 @@ var (
 // allFlags is every flag hergy reads, in the order the cheatsheet lists them.
 var allFlags = []*Flag{
 	flagAI, flagAs, flagResume, flagDry, flagJSON, flagAll, flagLog, flagGlobal, flagLocal, flagTimeout, flagPort, flagRun, flagNoOpen,
-	flagTeam, flagProfile, flagPurpose, flagTask, flagFrom, flagLang, flagDir, flagHelp,
+	flagTeam, flagProfile, flagSession, flagHost, flagWorkspace, flagPurpose, flagTask, flagFrom, flagLang, flagDir, flagHelp,
 }
 
 // lookupFlag finds the flag a spelling on the command line names, or nil.

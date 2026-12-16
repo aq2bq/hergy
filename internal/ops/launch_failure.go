@@ -1,6 +1,8 @@
 package ops
 
 import (
+	"errors"
+	"os"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -13,13 +15,7 @@ import (
 // with the project it is typed in. project is the project's name, and command the
 // way on, as the command line writes it.
 func startFailureText(f StartFailure, project, command string) string {
-	reason := strings.TrimRight(f.Reason, "。. ")
-	lines := make([]string, 0, 5)
-	if f.Member != "" {
-		lines = append(lines, i18n.Tf("launch.failed_member", f.Member, reason))
-	} else {
-		lines = append(lines, i18n.Tf("launch.failed_no_member", reason))
-	}
+	lines := []string{startFailureCause(f)}
 	if len(f.Started) > 0 {
 		lines = append(lines, i18n.Tf("launch.failed_started", strings.Join(f.Started, i18n.T("list.separator"))))
 	} else {
@@ -34,6 +30,29 @@ func startFailureText(f StartFailure, project, command string) string {
 	}
 	lines = append(lines, i18n.Tf("launch.failed_next", project, command))
 	return strings.Join(lines, i18n.T("launch.failed_gap"))
+}
+
+func startFailureCause(f StartFailure) string {
+	reason := strings.TrimRight(f.Reason, "。. ")
+	if f.Member != "" {
+		return i18n.Tf("launch.failed_member", f.Member, reason)
+	}
+	return i18n.Tf("launch.failed_no_member", reason)
+}
+
+// The owner of a newly created place closes it on failure. Keep the cause and
+// the progress shown so far, omitting directions for a retained pane.
+func startFailureObserver(observe func(Event), rex, disposableWorkspace bool) func(Event) {
+	if !disposableWorkspace && (!rex || os.Getenv(envNewRexSession) != "1") {
+		return observe
+	}
+	return func(event Event) {
+		if failure, ok := errors.AsType[*LaunchFailure](event.Failure); ok {
+			event.Failure = errors.New(startFailureCause(failure.Failed))
+		}
+		event.Diagnostics = ""
+		emit(observe, event)
+	}
 }
 
 // failedStartCommand is the command that goes on after a start stopped partway:

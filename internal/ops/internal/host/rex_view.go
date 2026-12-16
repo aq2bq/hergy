@@ -109,7 +109,7 @@ func RexTabs(ctx context.Context, states []runningstate.State) ([]terminal.Tab, 
 	if err != nil {
 		return nil, err
 	}
-	view, err := readRexView(ctx, rexcli.Run, id)
+	view, err := readRexViewForDiscovery(ctx, rexcli.Run, id)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +121,22 @@ func RexTabs(ctx context.Context, states []runningstate.State) ([]terminal.Tab, 
 		tabs = append(tabs, rexTabs(view, state)...)
 	}
 	return tabs, nil
+}
+
+// A failed boot can leave a registration after its session was closed.
+// A successful inventory can establish that the recorded session is gone.
+func readRexViewForDiscovery(ctx context.Context, run rexCommand, id rexid.Session) (rexView, error) {
+	view, err := readRexView(ctx, run, id)
+	if err == nil {
+		return view, nil
+	}
+	sessions, listErr := rexSessions(ctx, func(ctx context.Context, args ...string) ([]byte, error) {
+		return run(ctx, nil, args...)
+	})
+	if listErr == nil && !slices.ContainsFunc(sessions, func(s rexSessionInfo) bool { return s.ID == id.String() }) {
+		return rexView{Session: id.String()}, nil
+	}
+	return rexView{}, err
 }
 
 func (r *rex) observation() (rexView, runningstate.State, error) {

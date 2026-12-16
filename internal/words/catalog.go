@@ -3,6 +3,7 @@ package words
 var labels = map[string]Text{
 	"flag.aliases":                english("Aliases: %s."),
 	"value.profile":               english("<{{profile}}>"),
+	"value.name":                  bilingual("<name>", "<名前>"),
 	"value.dir":                   english("<dir>"),
 	"value.team":                  english("<{{team}}>"),
 	"value.purpose":               english("<{{purpose}}>"),
@@ -90,6 +91,9 @@ var rules = []Rule{
 	{ID: "hire.purpose-nobody", Statement: english("no {{member}} may hire a {{worker}} for \"%s\"; who may hire for what: %s. Pass one of those {{purpose}}s"), ErrorKey: "error.hire_purpose_nobody", Slots: []TermID{"purpose", "member"}},
 	{ID: "hire.from-many", Statement: english("--from is required ({{member}}s hiring for this {{purpose}}: %s)"), ErrorKey: "error.from_required_many", Slots: []TermID{"member"}},
 	{ID: "flag.as.up", Statement: english("{{start|cap}} the {{team}} under this {{team-name}} (default: the {{team-definition-name}})")},
+	{ID: "flag.session.up", Statement: bilingual("Create a new Rex session with this name and start the team in it", "Rex に、この名前のセッションを新しく作り、その中でチームを起動する")},
+	{ID: "flag.host.up", Statement: bilingual("Create the --session session on another machine known to Rex", "--session のセッションを、Rex に登録したほかのマシンに作る")},
+	{ID: "flag.workspace.up", Statement: bilingual("Create a new herdr workspace with this name and start the team in it", "herdr に、この名前のワークスペースを新しく作り、その中でチームを起動する")},
 	{ID: "flag.resume.up", Statement: bilingual("Resume members from the last run of this team in the project", "このプロジェクトでのチームの最後の回からメンバーの会話を再開する")},
 	{ID: "flag.dry.up", Statement: english("Print the plan (each {{member}}'s {{prompt}} as text) and {{start}} nothing")},
 	{ID: "flag.dry.down", Statement: english("Print what would close and close nothing")},

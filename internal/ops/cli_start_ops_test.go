@@ -62,7 +62,7 @@ func TestStartTeamTrimsNameAndPreservesWorkspacePolicies(t *testing.T) {
 	mustRun(t, "up", "demo", "--as", "occupied")
 	env := serveEnv(t)
 	definition, _ := domainname.ParseDefinitionName("demo")
-	plan, err := StartTeam(context.Background(), StartInput{Env: env, Definition: definition, Name: " next ", Workspace: WorkspaceInput{Current: true}, Timeout: 1000})
+	plan, err := StartTeam(context.Background(), StartInput{Env: env, Definition: definition, Name: " next ", Timeout: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestStartTeamCancellationUsesSharedProgressAndWritesNoRecord(t *testing.T) 
 	defer cancel()
 	sawQuestion := false
 	port := startQuestionPort{herdrcli.New(os.Getenv("HERGY_HERDR"))}
-	_, err := StartTeam(ctx, StartInput{Env: env, Definition: definition, Workspace: WorkspaceInput{Current: true}, Timeout: 1000, Port: port, Observe: func(event Event) {
+	_, err := StartTeam(ctx, StartInput{Env: env, Definition: definition, Timeout: 1000, Port: port, Observe: func(event Event) {
 		if event.Progress != nil && event.Progress.Waiting != nil {
 			sawQuestion = true
 			cancel()

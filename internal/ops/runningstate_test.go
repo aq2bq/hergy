@@ -95,7 +95,7 @@ func TestRunningStateExistsBeforeAliasTabAndKeepsStartupFacts(t *testing.T) {
 		}
 	}}
 	definition, _ := domainname.NewDefinitionName("demo")
-	_, err := StartTeam(context.Background(), StartInput{Env: env, Definition: definition, Name: "fresh", Workspace: WorkspaceInput{Current: true},
+	_, err := StartTeam(context.Background(), StartInput{Env: env, Definition: definition, Name: "fresh",
 		Port: port, Timeout: 1000, Now: func() time.Time { return at }})
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestRunningStateStartFailureAndCancellation(t *testing.T) {
 				port.failAt = "tab create"
 			}
 			definition, _ := domainname.NewDefinitionName("demo")
-			_, err := StartTeam(ctx, StartInput{Env: env, Definition: definition, Workspace: WorkspaceInput{Current: true}, Port: port, Timeout: 1000,
+			_, err := StartTeam(ctx, StartInput{Env: env, Definition: definition, Port: port, Timeout: 1000,
 				Observe: func(event Event) {
 					if tc.cancel && tc.retained && event.Progress != nil && event.Progress.CreatedTab != "" {
 						cancel()

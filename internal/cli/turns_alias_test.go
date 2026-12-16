@@ -24,7 +24,7 @@ func TestAliasDuringStartupResolvesTurnsTellAndStatus(t *testing.T) {
 	}
 	definition, _ := domainname.ParseDefinitionName("demo")
 	observed := false
-	_, err = ops.StartTeam(context.Background(), ops.StartInput{Env: env, Definition: definition, Name: "alpha", Workspace: ops.WorkspaceInput{Current: true}, Timeout: 1000,
+	_, err = ops.StartTeam(context.Background(), ops.StartInput{Env: env, Definition: definition, Name: "alpha", Timeout: 1000,
 		Now: func() time.Time { return time.Unix(1, 0) }, Observe: func(event ops.Event) {
 			if event.Progress == nil || event.Progress.CreatedTab == "" {
 				return
