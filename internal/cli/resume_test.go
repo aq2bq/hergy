@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -43,17 +44,49 @@ profiles:
 		{"unsupported", "gemini", ""},
 	})
 
+	storage := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", storage)
+	writeFile(t, filepath.Join(storage, "projects", "fixture", "lead-session.jsonl"), "")
+	writeFile(t, filepath.Join(storage, "projects", "fixture", "unrecorded-choice.jsonl"), "")
 	args := []string{"up", "demo", "--as", "alias", "--resume"}
 	dry := mustRun(t, append(args, "--dry")...)
 	if _, err := os.Stat(log); !os.IsNotExist(err) {
 		t.Fatalf("dry resume contacted herdr: %v", err)
 	}
-	up := mustRun(t, args...)
+	var blockedOut, blockedErr bytes.Buffer
+	if code := Run(args, &blockedOut, &blockedErr); code != 1 ||
+		!strings.Contains(blockedErr.String(), "Some members cannot resume") ||
+		!strings.Contains(blockedOut.String(), "alias-absent: no record in the last run") ||
+		!strings.Contains(blockedOut.String(), "alias-unrecorded: no recorded session reference") {
+		t.Fatalf("blocked resume: exit %d, out %q, stderr %q", code, &blockedOut, &blockedErr)
+	}
+	if strings.Contains(readFile(t, log), "tab create") {
+		t.Fatal("blocked resume created a tab")
+	}
+	freshMissing := append(slices.Clone(args), "--fresh", "absent", "--fresh", "unrecorded")
+	for _, invalid := range [][]string{
+		{"--fresh", "not-in-roster"},
+		{"--fresh", "lead", "--resume-from", "alias-lead=lead-session"},
+		{"--resume-from", "lead=missing-session"},
+	} {
+		var out, stderr bytes.Buffer
+		if code := Run(append(slices.Clone(freshMissing), invalid...), &out, &stderr); code != 1 {
+			t.Fatalf("invalid resume: exit %d, out %q, stderr %q", code, &out, &stderr)
+		}
+		if len(invalid) == 4 && !strings.Contains(stderr.String(), "--resume-from and --fresh cannot be used together for member lead") {
+			t.Errorf("conflicting selections: %s", &stderr)
+		}
+		if invalid[0] == "--resume-from" && !strings.Contains(out.String(), "conversation not in storage (missing-session)") {
+			t.Fatalf("the selected missing session was not identified: %s", &out)
+		}
+	}
+	if strings.Contains(readFile(t, log), "tab create") {
+		t.Fatal("invalid override created a tab")
+	}
+	up := mustRun(t, append(slices.Clone(args), "--fresh", "absent", "--resume-from", "unrecorded=unrecorded-choice")...)
 	for _, output := range []string{dry, up} {
 		for _, want := range []string{
-			"alias-lead: resume",
-			"alias-absent: start fresh (no member record)",
-			"alias-unrecorded: start fresh (no recorded session reference)",
+			"alias-lead: resume (lead-session)",
 			"alias-changed: start fresh (agent kind changed)",
 			"alias-unsupported: start fresh (agent kind does not support resume)",
 		} {
@@ -68,6 +101,10 @@ profiles:
 		case strings.HasPrefix(call, "agent start alias-lead "):
 			if !strings.Contains(call, " -- --resume lead-session --model example ") {
 				t.Errorf("lead launch args: %s", call)
+			}
+		case strings.HasPrefix(call, "agent start alias-unrecorded "):
+			if !strings.Contains(call, " -- --resume unrecorded-choice --model example ") {
+				t.Errorf("selected launch args: %s", call)
 			}
 		case strings.HasPrefix(call, "agent start alias-"):
 			if strings.Contains(call, "--resume") {
@@ -108,6 +145,9 @@ func assertRecordedResumeTarget(t *testing.T, f *fixture) {
 		if row.Generation == "previous" || (row.Phase != "starting" && row.Phase != "started") {
 			continue
 		}
+		if row.Herdr == "alias-unrecorded" {
+			continue
+		}
 		if row.Herdr != "alias-lead" {
 			if row.Resume != nil {
 				t.Errorf("%s started fresh with a recorded resume target: %+v", row.Herdr, row.Resume)
@@ -144,14 +184,14 @@ func TestResumeWithNoSessionsDoesNotStart(t *testing.T) {
 		t.Fatalf("dry JSON members: %+v", plan.Members)
 	}
 	for i, name := range []string{"demo-lead", "demo-builder"} {
-		if member := plan.Members[i]; member.Name != name || member.Resume != "start fresh (no member record)" {
+		if member := plan.Members[i]; member.Name != name || member.Resume != "no record in the last run" {
 			t.Errorf("dry JSON member: %+v", member)
 		}
 	}
 	var out, stderr bytes.Buffer
 	code := Run([]string{"up", "demo", "--resume"}, &out, &stderr)
-	if code != 1 || !strings.Contains(out.String(), "demo-lead: start fresh (no member record)") ||
-		!strings.Contains(stderr.String(), "no member can resume") {
+	if code != 1 || !strings.Contains(out.String(), "demo-lead: no record in the last run") ||
+		!strings.Contains(stderr.String(), "Some members cannot resume") {
 		t.Fatalf("exit %d, out %q, stderr %q", code, &out, &stderr)
 	}
 	for _, action := range []string{"tab create", "agent start"} {

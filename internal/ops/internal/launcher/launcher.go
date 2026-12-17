@@ -243,6 +243,9 @@ func (l *Launcher) BootIn(workspace, up string) error {
 	if err := errors.Join(undelivered...); err != nil {
 		return err
 	}
+	if l.sessions != nil {
+		l.sessions.Booted(members)
+	}
 	fmt.Fprintf(l.out, i18n.T("launcher.boot_complete"), l.team, l.tabID())
 	fmt.Fprint(l.out, i18n.T("launcher.boot_submitted"))
 	return nil
@@ -1629,7 +1632,7 @@ func (l *Launcher) createTab(workspace string, first *definition.Start, label st
 		l.progress.TabID = id
 		l.mu.Unlock()
 		if l.sessions != nil {
-			l.sessions.Begin()
+			l.sessions.Begin(l.starts...)
 		}
 	})
 	if err != nil {

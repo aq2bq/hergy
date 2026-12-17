@@ -20,9 +20,21 @@ type Recorder struct {
 }
 
 // Begin records the creation of the team's tab, even if its agents fail to start.
-func (r Recorder) Begin() {
-	run := r.Run()
-	r.save(run, Record{Phase: Began})
+func (r Recorder) Begin(starts ...definition.Start) {
+	refs := make(map[string]SessionID)
+	for _, start := range starts {
+		if resume := start.Resume; resume != nil {
+			refs[start.Name.String()] = SessionID{Agent: start.Kind, Kind: resume.SessionKind, Value: resume.SessionValue}
+		}
+	}
+	r.save(r.Run(), Record{Phase: Began, PlannedResume: refs})
+}
+
+// Booted marks a resumed team's completed boot.
+func (r Recorder) Booted(starts []definition.Start) {
+	if slices.ContainsFunc(starts, func(s definition.Start) bool { return s.Resume != nil }) {
+		r.save(r.Run(), Record{Phase: Booted})
+	}
 }
 
 // Starting marks the pane before Herdr can replace its agent. Start records

@@ -20,6 +20,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -48,6 +49,7 @@ type StartInput struct {
 	Command                       string
 	RequirePane, ManagedPane, Dry bool
 	Resume                        bool
+	ResumeOverrides               []options.ResumeOverride
 	Timeout                       int
 	TimeoutSpecified              bool
 	keepNewWorkspace              bool
@@ -89,7 +91,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	}
 	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: strings.TrimPrefix(command, "hergy ")}
 	if in.Dry {
-		return plan, prepareResume(in, plan)
+		return plan, prepareResume(ctx, in, plan)
 	}
 	release, err := source.LockTeamStart(r.Team.Definition.TeamYAML.String())
 	if err != nil {
@@ -121,7 +123,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	}
 	defer releaseOperation()
 	ctx = child
-	if err := prepareResume(in, plan); err != nil {
+	if err := prepareResume(ctx, in, plan); err != nil {
 		return plan, err
 	}
 	workspace := herdr.Workspace{}

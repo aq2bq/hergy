@@ -29,6 +29,7 @@ type Phase string
 // Phases distinguish the creation of a run, a start, and a close attempt.
 const (
 	Began       Phase = "began"
+	Booted      Phase = "booted"
 	Starting    Phase = "starting"
 	Started     Phase = "started"
 	Observed    Phase = "observed"
@@ -60,20 +61,21 @@ type reference struct {
 
 // Record is one observation of a team run or one of its native sessions.
 type Record struct {
-	Team            string            `json:"team"`
-	Generation      string            `json:"generation"`
-	Project         string            `json:"project"`
-	Phase           Phase             `json:"phase"`
-	At              time.Time         `json:"at"`
-	RequestedAt     *time.Time        `json:"requested_at,omitempty"`
-	Name            string            `json:"name,omitempty"`
-	Herdr           string            `json:"herdr,omitempty"`
-	Pane            domainname.PaneID `json:"pane,omitempty"`
-	Worker          bool              `json:"worker,omitempty"`
-	Kind            string            `json:"kind,omitempty"`
-	Reference       *reference        `json:"reference,omitempty"`
-	ResumeReference *SessionID        `json:"resume_reference,omitempty"`
-	Reason          Reason            `json:"reason,omitempty"`
+	Team            string               `json:"team"`
+	Generation      string               `json:"generation"`
+	Project         string               `json:"project"`
+	Phase           Phase                `json:"phase"`
+	At              time.Time            `json:"at"`
+	RequestedAt     *time.Time           `json:"requested_at,omitempty"`
+	Name            string               `json:"name,omitempty"`
+	Herdr           string               `json:"herdr,omitempty"`
+	Pane            domainname.PaneID    `json:"pane,omitempty"`
+	Worker          bool                 `json:"worker,omitempty"`
+	Kind            string               `json:"kind,omitempty"`
+	Reference       *reference           `json:"reference,omitempty"`
+	ResumeReference *SessionID           `json:"resume_reference,omitempty"`
+	PlannedResume   map[string]SessionID `json:"planned_resume,omitempty"`
+	Reason          Reason               `json:"reason,omitempty"`
 }
 
 // Log stores each team's history separately from its current running state.

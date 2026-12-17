@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,7 +40,13 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 			"XDG_STATE_HOME="+os.Getenv("XDG_STATE_HOME"),
 		)
 		definition, name, lang = local.Team.Definition.Name.String(), local.Team.Name.String(), i18n.HandedLanguage()
-		preflight = func() error { return newLocationNameAvailable(ctx, in, local) }
+		preflight = func() error {
+			if err := newLocationNameAvailable(ctx, in, local); err != nil {
+				return err
+			}
+			plan := &Plan{Resolved: local, Members: slices.Clone(local.Starts), Mode: "boot"}
+			return prepareResume(ctx, in, plan)
+		}
 	}
 	req.Command = rexUpCommand(bin, definition, name, lang, in)
 	req.Output = func(screen string, failed bool) {
@@ -77,6 +84,9 @@ func rexUpCommand(bin, definition, name, lang string, in StartInput) []string {
 	}
 	if in.Resume {
 		args = append(args, "--resume")
+	}
+	for _, override := range in.ResumeOverrides {
+		args = append(args, override.Args()...)
 	}
 	if in.TimeoutSpecified {
 		args = append(args, "--timeout", strconv.Itoa(in.Timeout))
