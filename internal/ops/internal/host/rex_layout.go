@@ -71,13 +71,19 @@ func rexProgram(member *definition.Start) []string {
 }
 
 func (r *rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttempt, env map[string]string) []string {
-	if member.Kind != "codex" {
+	switch member.Kind {
+	case "codex":
+		delete(env, harness.EnvRexResumeToken)
+	case "claude":
+	default:
 		return rexProgram(member)
 	}
-	delete(env, harness.EnvRexResumeToken)
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return rexProgram(member)
+	}
+	if member.Kind == "claude" {
+		return append([]string{member.Kind}, harness.RexClaudeArgs(member, dir, r.generation.String(), a.ID)...)
 	}
 	bin, err := os.Executable()
 	if err != nil {

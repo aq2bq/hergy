@@ -92,13 +92,27 @@ func Wire(start *definition.Start, team string, here Here) {
 	}
 }
 
+type claudeSettings struct {
+	Hooks map[string][]claudeHookGroup `json:"hooks"`
+}
+
+type claudeHookGroup struct {
+	Hooks []claudeHook `json:"hooks"`
+}
+
+type claudeHook struct {
+	Command string `json:"command"`
+	Type    string `json:"type"`
+}
+
 func claude(start *definition.Start, team string, here Here) definition.Signal {
 	if slices.ContainsFunc(start.Args, func(a string) bool { return a == "--settings" || strings.HasPrefix(a, "--settings=") }) {
 		return definition.Signal{Skipped: SkippedArgs}
 	}
-	settings := map[string]any{"hooks": map[string]any{"Stop": []any{
-		map[string]any{"hooks": []any{map[string]any{"type": "command", "command": shellWords(here.Bin, "turn-done", team, start.Short.String())}}},
-	}}}
+	command := shellWords(here.Bin, "turn-done", team, start.Short.String())
+	settings := claudeSettings{Hooks: map[string][]claudeHookGroup{
+		"Stop": {{Hooks: []claudeHook{{Command: command, Type: "command"}}}},
+	}}
 	return definition.Signal{Wired: true, Args: []string{"--settings", jsonText(settings)}}
 }
 

@@ -78,8 +78,7 @@ func RexCodexProgram(bin, stateDir, generation, attempt string, start *definitio
 		if notify, ok := strings.CutPrefix(arg, "notify="); ok {
 			var hook []string
 			if json.Unmarshal([]byte(notify), &hook) == nil && len(hook) > 0 {
-				env := []string{"/usr/bin/env", EnvRexGeneration + "=" + generation, EnvRexAttempt + "=" + attempt,
-					"XDG_STATE_HOME=" + filepath.Dir(stateDir)}
+				env := rexTurnEnv(stateDir, generation, attempt)
 				member.Signal.Args[i] = "notify=" + jsonText(append(env, hook...))
 			}
 		}
