@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.8 - 2026-12-17
+
+### Added
+
+- `hergy up --resume` checks every member's conversation in the harness's storage before starting anyone, and stops when a conversation is missing or a member has no record in the last run. Choose for each member with `--resume-from <member>=<ID>` or `--fresh <member>`.
+- Codex members started in Rex report their conversation to Rex, so Rex brings them back in the same conversation after it restarts.
+
+### Changed
+
+- hergy starts Codex members with `-C <working directory>` and `-c check_for_update_on_startup=false`, unless their profile sets these.
+
 ## 0.12.7 - 2026-12-16
 
 ### Added
