@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.9 - 2026-12-18
+
+### Fixed
+
+- After Rex restarts and brings a Claude Code member back, hergy records the end of the member's turn again, so the watcher hands the turn on.
+
 ## 0.12.8 - 2026-12-17
 
 ### Added
