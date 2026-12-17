@@ -50,11 +50,11 @@ func TestWireCodexPassesNotifyAndKeepsThePersons(t *testing.T) {
 	}
 	s := &definition.Start{Short: fixtureShortName("dev"), Kind: "codex", Args: []string{"-m", "gpt"}}
 	Wire(s, "demo", h)
-	if !s.Signal.Wired || len(s.Signal.Args) != 2 || s.Signal.Args[0] != "-c" {
+	if !s.Signal.Wired || len(s.Signal.Args) != 4 || s.Signal.Args[2] != "-c" {
 		t.Fatalf("Signal = %+v", s.Signal)
 	}
-	if s.Signal.Args[1] != `notify=["/opt/hergy bin/hergy","turn-done","demo","dev"]` {
-		t.Errorf("notify = %s", s.Signal.Args[1])
+	if s.Signal.Args[3] != `notify=["/opt/hergy bin/hergy","turn-done","demo","dev"]` {
+		t.Errorf("notify = %s", s.Signal.Args[3])
 	}
 	if s.Signal.Env[EnvNotifyThen] != `["/Apps/Notify.app/notify","turn-ended"]` {
 		t.Errorf("then = %q, want the person's notify", s.Signal.Env[EnvNotifyThen])

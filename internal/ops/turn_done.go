@@ -88,12 +88,18 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal) error {
 		return err
 	}
 	id := harness.NativeSessionID(sig.Source, in.Payload, in.Raw)
-	err = store.ObserveRexTurn(team, sig.Generation, label, sig.Attempt, sig.Source, block, id)
+	changed, err := store.ObserveRexTurn(team, sig.Generation, label, sig.Attempt, sig.Source, block, id)
 	if errors.Is(err, runningstate.ErrRunChanged) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return turns.WriteSignal(signals, sig)
+	if err := turns.WriteSignal(signals, sig); err != nil {
+		return err
+	}
+	if changed && sig.Source == "codex" {
+		harness.ReportRexCodexResume(dir, sig.Attempt, id, os.Getppid(), sig.At)
+	}
+	return nil
 }

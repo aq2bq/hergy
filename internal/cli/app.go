@@ -46,6 +46,16 @@ func (e reportedError) Unwrap() error { return e.err }
 
 // Run executes one command line and returns the process exit code.
 func Run(argv []string, stdout, stderr io.Writer) int {
+	if len(argv) > 0 && argv[0] == ops.RexCodexLauncher {
+		if len(argv) < 3 {
+			return 1
+		}
+		if err := ops.ExecRexCodex(argv[1], argv[2], argv[3:]); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
 	// Load the locales and check them before anything can print. The failures
 	// below happen before a language is in use, so they keep a plain prefix.
 	if err := i18n.Init(); err != nil {

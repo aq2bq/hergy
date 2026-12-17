@@ -15,6 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
@@ -54,7 +55,7 @@ func (r *rex) startRex(member *definition.Start, anchor, window, direction strin
 	}
 	env := frameEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
-	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, rexProgram(member), env)
+	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, r.rexMemberProgram(member, a, env), env)
 }
 
 func (r *rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
@@ -67,6 +68,22 @@ func (r *rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, directi
 
 func rexProgram(member *definition.Start) []string {
 	return slices.Concat([]string{member.Kind}, member.StartArgs())
+}
+
+func (r *rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttempt, env map[string]string) []string {
+	if member.Kind != "codex" {
+		return rexProgram(member)
+	}
+	delete(env, harness.EnvRexResumeToken)
+	dir, err := screenlog.DefaultDir()
+	if err != nil {
+		return rexProgram(member)
+	}
+	bin, err := os.Executable()
+	if err != nil {
+		bin = "hergy"
+	}
+	return harness.RexCodexProgram(bin, dir, r.generation.String(), a.ID, member)
 }
 
 // Only a path to a single-use environment file is saved with a Rex block.
@@ -172,7 +189,7 @@ func (r *rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 	a.BlockID, a.WindowID = blockID.String(), windowID.String()
 	err = r.store.PlaceRexAttempt(r.team, r.generation, a, windowID, blockID)
 	if err != nil {
-		_ = r.closeBlock(blockID)
+		_ = r.closeAttempt(a)
 	}
 	return a, err
 }
@@ -285,15 +302,33 @@ func (r *rex) closeBlock(block rexid.Block) error {
 	return r.api("block.close", map[string]any{"block_id": block.String()})
 }
 
+func forgetRexAttempt(attempt string) {
+	if dir, err := screenlog.DefaultDir(); err == nil {
+		_ = harness.ForgetRexCredential(dir, attempt)
+	}
+}
+
+func (r *rex) closeAttempt(a runningstate.RexAttempt) error {
+	block, err := rexid.ParseBlock(a.BlockID)
+	if err != nil {
+		return err
+	}
+	if err := r.closeBlock(block); err != nil {
+		return err
+	}
+	forgetRexAttempt(a.ID)
+	return nil
+}
+
 func (r *rex) ClosePane(pane name.PaneID) error {
-	block, err := r.blockFor(pane)
+	a, err := r.placement(pane)
 	if terminal.Is(err, terminal.Gone) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return r.closeBlock(block)
+	return r.closeAttempt(a)
 }
 
 func (r *rex) CloseTab(raw string) error {
@@ -349,10 +384,6 @@ func (r *rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	if err := r.validateReplace(pane, member.Name, live); err != nil {
 		return "", err
 	}
-	oldBlock, err := rexid.ParseBlock(previous.BlockID)
-	if err != nil {
-		return "", err
-	}
 	a, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
 	if err != nil {
 		return "", err
@@ -360,22 +391,18 @@ func (r *rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	env := frameEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
 	// Split the old leaf, then close it so the new leaf inherits the same space.
-	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, rexProgram(member), env)
+	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, r.rexMemberProgram(member, a, env), env)
 	if err != nil {
 		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
-	if err := r.closeBlock(oldBlock); err != nil {
+	if err := r.closeAttempt(previous); err != nil {
 		return "", errors.Join(err, r.rollbackReplacement(next, previous))
 	}
 	return name.PaneID(next.BlockID), nil
 }
 
 func (r *rex) rollbackReplacement(next, old runningstate.RexAttempt) error {
-	block, err := rexid.ParseBlock(next.BlockID)
-	if err != nil {
-		return err
-	}
-	if err := r.closeBlock(block); err != nil {
+	if err := r.closeAttempt(next); err != nil {
 		return err
 	}
 	return r.store.RestoreRexAttempt(r.team, r.generation, next, old)

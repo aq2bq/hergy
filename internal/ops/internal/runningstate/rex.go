@@ -112,18 +112,21 @@ func (s Store) PlaceRexAttempt(team name.TeamName, gen Generation, a RexAttempt,
 
 // ObserveRexTurn binds a native session to a reported block, even when the
 // block creation request has yet to return its ID.
-func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, kind string, block rexid.Block, sessionID string) error {
-	return s.mutateRex(team, Generation{value: generation}, func(data *snapshot) error {
+func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, kind string, block rexid.Block, sessionID string) (bool, error) {
+	changed := false
+	err := s.mutateRex(team, Generation{value: generation}, func(data *snapshot) error {
 		a := data.RexAttempts[label]
 		if a.ID == "" || a.ID != attempt || a.Kind != kind || (a.BlockID != "" && a.BlockID != block.String()) {
 			return ErrRunChanged
 		}
 		if sessionID != "" {
+			changed = a.SessionID != sessionID || a.SeenBlockID != block.String()
 			a.SeenBlockID, a.SessionID = block.String(), sessionID
 			data.RexAttempts[label] = a
 		}
 		return nil
 	})
+	return changed && err == nil, err
 }
 
 func (s Store) mutateRex(team name.TeamName, gen Generation, change func(*snapshot) error) error {

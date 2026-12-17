@@ -103,12 +103,15 @@ func claude(start *definition.Start, team string, here Here) definition.Signal {
 }
 
 func codex(start *definition.Start, team string, here Here) definition.Signal {
+	sig := definition.Signal{Args: codexDefaults(start.Cwd, start.Args)}
 	for i, a := range start.Args {
 		if strings.HasPrefix(a, "notify=") || (a == "-c" && i+1 < len(start.Args) && strings.HasPrefix(start.Args[i+1], "notify=")) {
-			return definition.Signal{Skipped: SkippedArgs}
+			sig.Skipped = SkippedArgs
+			return sig
 		}
 	}
-	sig := definition.Signal{Wired: true, Args: []string{"-c", "notify=" + jsonText([]string{here.Bin, "turn-done", team, start.Short.String()})}}
+	sig.Wired = true
+	sig.Args = append(sig.Args, "-c", "notify="+jsonText([]string{here.Bin, "turn-done", team, start.Short.String()}))
 	if then, ok := CodexNotify(here.CodexHome); ok {
 		sig.Env = map[string]string{EnvNotifyThen: jsonText(then)}
 	}
