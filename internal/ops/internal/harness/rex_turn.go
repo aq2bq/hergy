@@ -35,3 +35,15 @@ func RexClaudeArgs(start *definition.Start, stateDir, generation, attempt string
 	member.Signal.Args[1] = jsonText(settings)
 	return member.StartArgs()
 }
+
+// ForgetRexAttempt removes files owned by a stopped member invocation.
+func ForgetRexAttempt(stateDir, kind, attempt string) error {
+	switch kind {
+	case "codex":
+		return ForgetRexCredential(stateDir, attempt)
+	case "opencode":
+		return ForgetRexOpenCode(stateDir, attempt)
+	default:
+		return nil
+	}
+}

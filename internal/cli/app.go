@@ -56,6 +56,16 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
+	if len(argv) > 0 && argv[0] == ops.RexOpenCodeLauncher {
+		if len(argv) < 3 {
+			return 1
+		}
+		code, err := ops.RunRexOpenCode(argv[1], argv[2], argv[3:])
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+		}
+		return code
+	}
 	// Load the locales and check them before anything can print. The failures
 	// below happen before a language is in use, so they keep a plain prefix.
 	if err := i18n.Init(); err != nil {
