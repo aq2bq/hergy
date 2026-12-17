@@ -40,6 +40,11 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	if err := TurnDone(input); err != nil {
 		t.Fatal(err)
 	}
+	title := input
+	title.Payload = codexTitleNotify
+	if err := TurnDone(title); err != nil {
+		t.Fatal(err)
+	}
 	state, _, err := store.Read(team)
 	got, _ := state.RexAttempt("demo-lead")
 	if err != nil || got.SessionID != id || got.BlockID != "" {
