@@ -76,7 +76,7 @@ func Attempts(records []Record, generation string) []Attempt {
 		slot := agentSlot{name: record.Herdr, worker: record.Worker}
 		i, exists := index[slot]
 		switch record.Phase {
-		case Began:
+		case Began, Booted:
 			continue
 		case Starting:
 			pending[requestKey(record, slot)] = struct{}{}
@@ -118,7 +118,7 @@ func (a *Attempt) addObservation(record Record) {
 		a.Observations = append(a.Observations, record)
 	case Observed:
 		a.Observations = append(a.Observations, record)
-	case Began, Starting, Started:
+	case Began, Booted, Starting, Started:
 		// A start is handled by Attempts before attaching observations.
 	}
 }

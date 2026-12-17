@@ -46,6 +46,16 @@ func (e reportedError) Unwrap() error { return e.err }
 
 // Run executes one command line and returns the process exit code.
 func Run(argv []string, stdout, stderr io.Writer) int {
+	if len(argv) > 0 && argv[0] == ops.RexCodexLauncher {
+		if len(argv) < 3 {
+			return 1
+		}
+		if err := ops.ExecRexCodex(argv[1], argv[2], argv[3:]); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
 	// Load the locales and check them before anything can print. The failures
 	// below happen before a language is in use, so they keep a plain prefix.
 	if err := i18n.Init(); err != nil {
@@ -792,7 +802,7 @@ func runUp(ctx context.Context, env ops.Environment, opts *options.Options, stdo
 	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Definition: opts.Definition.DefinitionName(), Name: opts.As,
 		Destination: opts.Destination, Command: hergyCommand(opts), Timeout: opts.Timeout, TimeoutSpecified: opts.TimeoutSpecified(),
 		RemoteDir: opts.Dir, Lang: opts.Lang,
-		RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Dry: opts.Dry, Resume: opts.Resume,
+		RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Dry: opts.Dry, Resume: opts.Resume, ResumeOverrides: opts.ResumeOverrides,
 		Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
 		return dryPlan(stdout, env, plan, opts)
@@ -1127,6 +1137,9 @@ func dryPlan(stdout io.Writer, env ops.Environment, plan *ops.Plan, opts *option
 func printResumePlan(w io.Writer, members []ops.MemberResume) {
 	for _, member := range members {
 		field(w, member.Name, member.Description())
+		for _, command := range member.Alternatives {
+			fmt.Fprintln(w, command)
+		}
 	}
 }
 
@@ -1233,6 +1246,9 @@ func printPlanJSON(w io.Writer, dry *ops.Plan, timeout int) error {
 	}
 	for i, member := range dry.Resume {
 		plans[i]["resume"] = member.Description()
+		if len(member.Alternatives) > 0 {
+			plans[i]["resume_alternatives"] = member.Alternatives
+		}
 	}
 	plan := map[string]any{
 		"mode":               dry.Mode,

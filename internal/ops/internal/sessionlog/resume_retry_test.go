@@ -89,7 +89,22 @@ func TestLatestMemberSessionsKeepsFreshConversationBoundary(t *testing.T) {
 	})
 }
 
+func TestResumeKeepsPlannedConversationsAfterPartialBoot(t *testing.T) {
+	planned := map[string]SessionID{
+		"core-lead":    {Agent: "codex", Kind: "id", Value: "lead-before"},
+		"core-builder": {Agent: "codex", Kind: "id", Value: "builder-before"},
+	}
+	rows := []resumeLogRow{
+		{run: "initial", phase: Started, member: "lead", observed: "lead-before"},
+		{run: "initial", phase: Started, member: "builder", observed: "builder-before"},
+		{run: "retry", phase: Began, planned: planned},
+		{run: "retry", phase: Started, member: "lead", resume: "lead-before", observed: "lead-after"},
+	}
+	checkResumeHistory(t, rows, map[string]string{"core-lead": "lead-before", "core-builder": "builder-before"})
+}
+
 type resumeLogRow struct {
+	planned                       map[string]SessionID
 	run, member, observed, resume string
 	phase                         Phase
 	reason                        Reason
@@ -124,6 +139,9 @@ func checkResumeHistory(t *testing.T, rows []resumeLogRow, want map[string]strin
 			entry["resume_reference"] = map[string]string{
 				"agent": "codex", "kind": "id", "value": row.resume,
 			}
+		}
+		if row.planned != nil {
+			entry["planned_resume"] = row.planned
 		}
 		if row.reason != "" {
 			entry["reason"] = row.reason

@@ -56,7 +56,7 @@ func codexPath(ctx context.Context, root, id string) (string, error) {
 			if err != nil {
 				return err
 			}
-			if !entry.Type().IsRegular() || !strings.HasPrefix(entry.Name(), "rollout-") || !strings.HasSuffix(entry.Name(), "-"+id+".jsonl") {
+			if !entry.Type().IsRegular() || !CodexRolloutMatches(entry.Name(), id) {
 				return nil
 			}
 			if path != "" {
@@ -73,6 +73,11 @@ func codexPath(ctx context.Context, root, id string) (string, error) {
 		return "", fs.ErrNotExist
 	}
 	return path, nil
+}
+
+// CodexRolloutMatches identifies a Codex rollout filename for this session.
+func CodexRolloutMatches(filename, id string) bool {
+	return strings.HasPrefix(filename, "rollout-") && strings.HasSuffix(filename, "-"+id+".jsonl")
 }
 
 type codexLine struct {

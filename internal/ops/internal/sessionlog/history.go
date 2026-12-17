@@ -182,7 +182,7 @@ func (h *historyReader) run(generation string) *ArchivedRun {
 
 func validPhase(phase Phase) bool {
 	switch phase {
-	case Began, Starting, Started, Observed, Gone, Closing, CloseFailed:
+	case Began, Booted, Starting, Started, Observed, Gone, Closing, CloseFailed:
 		return true
 	default:
 		return false

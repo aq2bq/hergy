@@ -93,16 +93,17 @@ type Options struct {
 	Task    string
 	From    string // hire: the hiring member; tell: who the message is from (default: the pane's member, else the human)
 
-	Global  bool // migrate: explicitly select the global layer
-	Dry     bool
-	Resume  bool   // up only: resume members from their recorded sessions
-	JSON    bool   // --json: print the command result as JSON
-	AI      bool   // --ai: cheat prints the agent cheatsheet
-	Dir     string // -C: the project root to resolve against
-	Timeout int    // milliseconds
-	Lang    string // --lang: the language for this run
-	Port    int    // serve: the port to listen on (0: the operating system picks one)
-	NoOpen  bool   // serve --no-open: print the URL and open no browser
+	Global          bool // migrate: explicitly select the global layer
+	Dry             bool
+	ResumeOverrides []ResumeOverride
+	Resume          bool   // up only: resume members from their recorded sessions
+	JSON            bool   // --json: print the command result as JSON
+	AI              bool   // --ai: cheat prints the agent cheatsheet
+	Dir             string // -C: the project root to resolve against
+	Timeout         int    // milliseconds
+	Lang            string // --lang: the language for this run
+	Port            int    // serve: the port to listen on (0: the operating system picks one)
+	NoOpen          bool   // serve --no-open: print the URL and open no browser
 
 	HelpText string
 
@@ -365,6 +366,9 @@ func validateValues(o *Options) error {
 func validateKind(o *Options) error {
 	switch o.Kind {
 	case Up:
+		if !o.Resume && len(o.ResumeOverrides) > 0 {
+			return i18n.Errorf("up.resume.override_needs_resume", o.ResumeOverrides[0].flag())
+		}
 		return o.selectUpDestination()
 	case Refresh, Reprompt:
 		switch {

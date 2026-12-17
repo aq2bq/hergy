@@ -304,7 +304,7 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 			if nameErr == nil {
 				stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Herdr.String())
 				if stateErr == nil {
-					stateErr = forgetStoppedWorker(in, worker)
+					stateErr = errors.Join(forgetStoppedWorker(in, worker), forgetStoppedRex(in.Target.team.State, worker.Herdr.String()))
 				}
 			}
 		}
@@ -392,5 +392,7 @@ func finishStoppedRun(state runningstate.State, teamName string) error {
 		}
 		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
 	}
-	return store.Finish(state.Name(), state.Generation(), func() error { return clearTurn(teamName) })
+	return store.Finish(state.Name(), state.Generation(), func() error {
+		return errors.Join(clearTurn(teamName), forgetStoppedRex(state, ""))
+	})
 }

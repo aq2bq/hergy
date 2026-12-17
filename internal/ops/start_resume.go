@@ -1,28 +1,34 @@
 package ops
 
 import (
+	"context"
+	"slices"
+	"strings"
+
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
+	"github.com/aq2bq/hergy/internal/options"
 )
 
-// MemberResume is a member's decision to resume a session or start fresh.
+// MemberResume is a member's checked choice and recovery commands.
 type MemberResume struct {
-	Name   string
-	choice resumeChoice
+	Name         string
+	Alternatives []string
+	choice       resumeChoice
 }
 
-// Description describes the launch decision and why a member starts fresh.
+// Description describes the launch decision, including the checked ID.
 func (m MemberResume) Description() string { return m.choice.description() }
 
-type resumeChoice interface {
-	description() string
-}
+type resumeChoice interface{ description() string }
 
 type resumeSession sessionlog.SessionID
 
-func (resumeSession) description() string { return i18n.T("up.resume.resume") }
+func (s resumeSession) description() string {
+	return resumeWithID(i18n.T("up.resume.resume"), s.Value)
+}
 
 type freshStartReason string
 
@@ -37,20 +43,66 @@ func (r freshStartReason) description() string {
 	return i18n.Tf("up.resume.start_fresh", i18n.T(string(r)))
 }
 
-func planResume(r *Resolved) ([]MemberResume, error) {
+type explicitFresh struct{}
+
+func (explicitFresh) description() string {
+	return i18n.Tf("up.resume.start_fresh", "--fresh")
+}
+
+type resumeBlocked struct {
+	reason string
+	id     string
+}
+
+func (b resumeBlocked) description() string {
+	return resumeWithID(i18n.T(b.reason), b.id)
+}
+
+func resumeWithID(reason, id string) string {
+	if id == "" {
+		return reason
+	}
+	return reason + " (" + id + ")"
+}
+
+func resumeOverrides(r *Resolved, selections []options.ResumeOverride) (map[string]options.ResumeOverride, error) {
+	out := make(map[string]options.ResumeOverride, len(selections))
+	for _, selection := range selections {
+		member, err := r.Member(selection.Member)
+		if err != nil {
+			return nil, err
+		}
+		key := member.Name.String()
+		if previous, exists := out[key]; exists && (previous.ID == "") != (selection.ID == "") {
+			return nil, i18n.Errorf("up.resume.conflicting_choices", member.Short.String())
+		}
+		out[key] = selection
+	}
+	return out, nil
+}
+
+func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume, error) {
+	overrides, err := resumeOverrides(r, in.ResumeOverrides)
+	if err != nil {
+		return nil, refuse("invalid", err)
+	}
 	log, err := openSessionLog()
 	if err != nil {
 		return nil, i18n.Errorf("up.resume.read_failed", err)
 	}
-	previous, err := log.LatestMemberSessions(r.ModelTeamName(), r.Project)
+	previous, err := log.ResumeSessions(r.ModelTeamName(), r.Project)
 	if err != nil {
 		return nil, i18n.Errorf("up.resume.read_failed", err)
 	}
-	plan := make([]MemberResume, len(r.Starts))
-	for i, start := range r.Starts {
-		plan[i] = MemberResume{Name: start.Name.String(), choice: chooseResume(start, previous)}
+	plan := make([]MemberResume, 0, len(r.Starts))
+	for _, start := range r.Starts {
+		choice := chooseResume(start, previous.Latest)
+		if override, ok := overrides[start.Name.String()]; ok {
+			choice = overrideResume(start, override)
+		}
+		plan = append(plan, checkResumeChoice(ctx, in, start, choice, previous.Previous[start.Name.String()]))
 	}
-	return plan, nil
+	return plan, ctx.Err()
 }
 
 func chooseResume(start definition.Start, previous map[string]sessionlog.SessionID) resumeChoice {
@@ -59,9 +111,9 @@ func chooseResume(start definition.Start, previous map[string]sessionlog.Session
 	case !harness.SupportsResume(start.Kind):
 		return agentKindDoesNotResume
 	case !recorded:
-		return noMemberRecord
+		return resumeBlocked{reason: string(noMemberRecord)}
 	case ref.Value == "":
-		return noSessionReference
+		return resumeBlocked{reason: string(noSessionReference)}
 	case ref.Agent != start.Kind:
 		return agentKindChanged
 	default:
@@ -69,27 +121,86 @@ func chooseResume(start definition.Start, previous map[string]sessionlog.Session
 	}
 }
 
-func prepareResume(in StartInput, plan *Plan) error {
+func overrideResume(start definition.Start, override options.ResumeOverride) resumeChoice {
+	if override.ID == "" {
+		return explicitFresh{}
+	}
+	if !harness.SupportsResume(start.Kind) {
+		return agentKindDoesNotResume
+	}
+	return resumeSession{Agent: start.Kind, Kind: "id", Value: override.ID}
+}
+
+func checkResumeChoice(ctx context.Context, in StartInput, start definition.Start, choice resumeChoice, prior []sessionlog.SessionID) MemberResume {
+	result := MemberResume{Name: start.Name.String(), choice: choice}
+	selected, resumes := choice.(resumeSession)
+	_, blocked := choice.(resumeBlocked)
+	if !resumes && !blocked {
+		return result
+	}
+
+	var ids []string
+	if resumes {
+		ids = append(ids, selected.Value)
+	}
+	for _, id := range prior {
+		if id.Agent == start.Kind && !slices.Contains(ids, id.Value) {
+			ids = append(ids, id.Value)
+		}
+	}
+	found, err := harness.CheckNativeSessions(ctx, start, ids)
+	if resumes {
+		if found[selected.Value] {
+			return result
+		}
+		reason := "up.resume.not_in_storage"
+		if err != nil {
+			reason = "up.resume.storage_unavailable"
+		}
+		result.choice = resumeBlocked{reason: reason, id: selected.Value}
+	}
+	for _, id := range ids {
+		if id != selected.Value && found[id] {
+			result.Alternatives = append(result.Alternatives, resumeAlternative(in, start.Short.String(), id))
+		}
+	}
+	return result
+}
+
+func resumeAlternative(in StartInput, member, id string) string {
+	option := "--resume-from '" + strings.ReplaceAll(member+"="+id, "'", `'\''`) + "'"
+	if in.Command == "" {
+		return option
+	}
+	return in.Command + " " + option
+}
+
+func prepareResume(ctx context.Context, in StartInput, plan *Plan) error {
 	if !in.Resume {
 		return nil
 	}
-	members, err := planResume(plan.Resolved)
+	members, err := planResume(ctx, in, plan.Resolved)
 	if err != nil {
 		return err
 	}
 	plan.Resume = members
-	count := 0
+	var canStart, blocked bool
 	for i, member := range members {
-		if session, ok := member.choice.(resumeSession); ok {
+		switch choice := member.choice.(type) {
+		case resumeSession:
 			plan.Members[i].Resume = &definition.Resume{
-				Args:         harness.ResumeArgs(session.Agent, session.Value),
-				SessionKind:  session.Kind,
-				SessionValue: session.Value,
+				Args:         harness.ResumeArgs(choice.Agent, choice.Value),
+				SessionKind:  choice.Kind,
+				SessionValue: choice.Value,
 			}
-			count++
+			canStart = true
+		case explicitFresh:
+			canStart = true
+		case resumeBlocked:
+			blocked = true
 		}
 	}
-	if count > 0 {
+	if canStart && !blocked {
 		return nil
 	}
 	plan.Next = ""
@@ -97,5 +208,8 @@ func prepareResume(in StartInput, plan *Plan) error {
 		return nil
 	}
 	emit(in.Observe, Event{Plan: plan})
+	if blocked {
+		return refuse("invalid", i18n.Errorf("up.resume.blocked"))
+	}
 	return refuse("invalid", i18n.Errorf("up.resume.none"))
 }

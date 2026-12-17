@@ -5,7 +5,7 @@ import "testing"
 // validValue is a value each flag that takes one accepts, so a test can ask
 // "does the command take this flag" without tripping on the value.
 var validValue = map[string]string{
-	"as": "alpha", "dir": ".", "team": "t", "profile": "p", "purpose": "x",
+	"as": "alpha", "fresh": "lead", "resume-from": "lead=conversation", "dir": ".", "team": "t", "profile": "p", "purpose": "x",
 	"session": "start", "host": "lab", "workspace": "start", "task": "t", "from": "m", "lang": "en", "timeout": "5000", "port": "8787", "run": "1",
 }
 
@@ -74,6 +74,9 @@ func TestParserAcceptsExactlyTheTable(t *testing.T) {
 			}
 			if f == flagHost && accepts(s, flagSession) {
 				argv = append(argv, flagArgs(flagSession)...)
+			}
+			if (f == flagFresh || f == flagResumeFrom) && accepts(s, flagResume) {
+				argv = append(argv, "--resume")
 			}
 			_, err := Parse(argv)
 			if want := accepts(s, f); want && err != nil {
