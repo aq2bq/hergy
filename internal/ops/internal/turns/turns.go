@@ -336,6 +336,8 @@ func (st *State) init() {
 // Step reads one observation and says what to do. It changes st.
 func Step(st *State, in Input) []Action {
 	st.init()
+	// An answer can clear its question before started sees the same observation.
+	askedBefore := maps.Clone(st.Asked)
 	before := map[string]Agent{}
 	for _, a := range in.Before {
 		before[a.Name] = a
@@ -351,7 +353,7 @@ func Step(st *State, in Input) []Action {
 		out = append(out, st.seenStopped(in, before, now)...)
 		out = append(out, st.waitedEnough(in, now)...)
 	}
-	out = append(out, st.started(in, before)...)
+	out = append(out, st.started(in, before, askedBefore)...)
 	out = append(out, st.lateOpeners(in, now)...)
 	out = append(out, st.emptyBox(in)...)
 	return out
@@ -489,7 +491,7 @@ func (st *State) waitedEnough(in Input, now map[string]Agent) []Action {
 // started notes each turn herdr saw begin. One a tell, a delivery or a
 // question of hergy's opened is their landing; any other is the person's,
 // typed in the pane.
-func (st *State) started(in Input, before map[string]Agent) []Action {
+func (st *State) started(in Input, before map[string]Agent, askedBefore map[string]Question) []Action {
 	var out []Action
 	for _, a := range in.Now {
 		was, seen := before[a.Name]
@@ -497,7 +499,9 @@ func (st *State) started(in Input, before map[string]Agent) []Action {
 			continue
 		}
 		st.Started[a.Name] = in.At
-		if _, asked := st.Asked[a.Name]; asked || len(st.Opened[a.Name]) > 0 {
+		_, wasAsked := askedBefore[a.Name]
+		_, asked := st.Asked[a.Name]
+		if wasAsked || asked || len(st.Opened[a.Name]) > 0 {
 			continue
 		}
 		st.hold(a.Name, Human, in.At)
