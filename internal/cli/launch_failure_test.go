@@ -185,6 +185,7 @@ func TestAStartSaysItsFirstLineAtOnce(t *testing.T) {
 			t.Errorf("OpenCode plugin write did not finish before fixture cleanup: index.js has mode %v", info.Mode())
 		}
 	})
+	defer finish()
 	if len(launch.Steps) == 0 || launch.Steps[0].Text != i18n.T("progress.stage.creating_tab") {
 		t.Errorf("the accepted start says %+v, want the first line %q", launch.Steps, i18n.T("progress.stage.creating_tab"))
 	}
