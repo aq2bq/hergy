@@ -2,6 +2,7 @@ package turns
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -38,6 +39,50 @@ func TestASignalEndsTheTurnBeforeHerdrSeesTheStop(t *testing.T) {
 	}
 	if st.Handed["dev"] != 3 || len(st.Signaled) != 0 || len(st.Waiting) != 0 {
 		t.Errorf("state = %+v, want dev's stop 3 marked handed and nothing waiting", st)
+	}
+}
+
+func TestStepDoesNotTreatAnAnswerAsTheHumanStartingATurn(t *testing.T) {
+	for _, tc := range []struct {
+		name, before, now string
+		hookOnly          bool
+		tell              bool
+	}{
+		{name: "idle to working", before: "idle", now: "working"},
+		{name: "idle to working with hooks only", before: "idle", now: "working", hookOnly: true},
+		{name: "still working", before: "working", now: "working"},
+		{name: "still idle", before: "idle", now: "idle"},
+		{name: "also told to lead", before: "idle", now: "working", tell: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := &State{
+				Team: fixtureSeen("t"), Holder: "lead", From: "spec",
+				Asked: map[string]Question{
+					"lead": {Seq: 3, At: at.Add(-time.Second), Text: "result", Candidates: []string{"spec"}},
+				},
+			}
+			in := Input{
+				Graph: ring(), At: at, HookOnly: tc.hookOnly,
+				Before:  []Agent{{Name: "lead", Status: tc.before, Seq: 3}},
+				Now:     []Agent{{Name: "lead", Status: tc.now, Seq: 4}},
+				Signals: []Signal{{Member: "lead", At: at, Text: Nobody, Source: "claude"}},
+			}
+			var want []Action
+			if tc.tell {
+				in.Tells = []Tell{{From: "spec", To: "lead", At: at}}
+				want = append(want, Action{Kind: Told, From: "spec", To: "lead"})
+			}
+			want = append(want, Action{Kind: ToHuman, From: "lead", Why: WhyNobody, Route: RouteSignal, Source: "claude"})
+			if got := Step(st, in); !reflect.DeepEqual(got, want) {
+				t.Errorf("Step = %+v, want %+v", got, want)
+			}
+			if st.Holder != Human || st.From != "lead" || st.Why != WhyNobody || len(st.Asked) != 0 {
+				t.Errorf("holder=%q from=%q why=%q asked=%v, want human holding from lead because nobody was named", st.Holder, st.From, st.Why, st.Asked)
+			}
+			if tc.tell && !slices.Equal(st.Opened["lead"], []Opening{{By: "spec", At: at}}) {
+				t.Errorf("lead's openings = %+v, want spec's tell", st.Opened["lead"])
+			}
+		})
 	}
 }
 
