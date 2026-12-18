@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.10 - 2026-12-18
+
+### Added
+
+- OpenCode members started in Rex report their conversation to Rex, so Rex brings them back in the same conversation after it restarts.
+
+### Changed
+
+- The first instructions tell members and workers to run everyday commands with their own command tool instead of opening tabs or panes with a terminal multiplexer, and to run `hergy tell` in their own pane.
+
+### Fixed
+
+- The watcher no longer records the human as starting a member's turn when the member answers hergy's "who is it for" question.
+
 ## 0.12.9 - 2026-12-18
 
 ### Fixed
