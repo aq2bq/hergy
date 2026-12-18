@@ -74,7 +74,7 @@ func (r *rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttem
 	switch member.Kind {
 	case "codex":
 		delete(env, harness.EnvRexResumeToken)
-	case "claude":
+	case "claude", "opencode":
 	default:
 		return rexProgram(member)
 	}
@@ -88,6 +88,9 @@ func (r *rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttem
 	bin, err := os.Executable()
 	if err != nil {
 		bin = "hergy"
+	}
+	if member.Kind == "opencode" {
+		return harness.RexOpenCodeProgram(bin, dir, a.ID, member, env)
 	}
 	return harness.RexCodexProgram(bin, dir, r.generation.String(), a.ID, member)
 }
@@ -166,6 +169,20 @@ func (r *rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 			_ = os.Remove(file)
 		}
 	}()
+	if a.Kind == "opencode" {
+		dir, err := screenlog.DefaultDir()
+		if err != nil {
+			return a, err
+		}
+		if err := harness.PrepareRexOpenCode(dir, a.ID); err != nil {
+			return a, err
+		}
+		defer func() {
+			if !placedOK {
+				_ = harness.ForgetRexOpenCode(dir, a.ID)
+			}
+		}()
+	}
 	raw, err := r.command()(r.ctx, nil, args...)
 	if err != nil {
 		return a, err
@@ -308,10 +325,12 @@ func (r *rex) closeBlock(block rexid.Block) error {
 	return r.api("block.close", map[string]any{"block_id": block.String()})
 }
 
-func forgetRexAttempt(attempt string) {
-	if dir, err := screenlog.DefaultDir(); err == nil {
-		_ = harness.ForgetRexCredential(dir, attempt)
+func forgetRexAttempt(a runningstate.RexAttempt) error {
+	dir, err := screenlog.DefaultDir()
+	if err != nil {
+		return err
 	}
+	return harness.ForgetRexAttempt(dir, a.Kind, a.ID)
 }
 
 func (r *rex) closeAttempt(a runningstate.RexAttempt) error {
@@ -322,7 +341,9 @@ func (r *rex) closeAttempt(a runningstate.RexAttempt) error {
 	if err := r.closeBlock(block); err != nil {
 		return err
 	}
-	forgetRexAttempt(a.ID)
+	// Once the block is gone, a cleanup error cannot roll a replacement
+	// back to it. Team and worker down also clean their recorded attempts.
+	_ = forgetRexAttempt(a)
 	return nil
 }
 

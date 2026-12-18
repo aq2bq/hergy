@@ -16,6 +16,14 @@ func ExecRexCodex(stateDir, attempt string, args []string) error {
 	return harness.ExecRexCodex(stateDir, attempt, args)
 }
 
+// RexOpenCodeLauncher identifies the OpenCode entry point used by the Rex host.
+const RexOpenCodeLauncher = harness.RexOpenCodeLauncher
+
+// RunRexOpenCode runs the launcher on the member's terminal.
+func RunRexOpenCode(stateDir, attempt string, args []string) (int, error) {
+	return harness.RunRexOpenCode(executable(), stateDir, attempt, args)
+}
+
 func forgetStoppedRex(state runningstate.State, member string) error {
 	if state.Launch().Backend != runningstate.Rex() {
 		return nil
@@ -25,8 +33,8 @@ func forgetStoppedRex(state runningstate.State, member string) error {
 		return err
 	}
 	for _, attempt := range state.RexAttempts() {
-		if attempt.Kind == "codex" && (member == "" || attempt.Label == member) {
-			err = errors.Join(err, harness.ForgetRexCredential(dir, attempt.ID))
+		if member == "" || attempt.Label == member {
+			err = errors.Join(err, harness.ForgetRexAttempt(dir, attempt.Kind, attempt.ID))
 		}
 	}
 	return err

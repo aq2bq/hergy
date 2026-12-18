@@ -6,6 +6,8 @@
 // <member>` with the turn's text, so hergy's watcher hands the turn on without
 // reading the pane.
 import { spawn } from "node:child_process"
+import { constants } from "node:fs"
+import { open } from "node:fs/promises"
 
 export default {
   id: "hergy.turns",
@@ -14,6 +16,17 @@ export default {
     const team = process.env.HERGY_TEAM
     const member = process.env.HERGY_MEMBER
     if (!bin || !team || !member) return
+    const reports = process.env.HERGY_OPENCODE_REPORTS
+    const report = async (id) => {
+      try {
+        const pipe = await open(reports, constants.O_WRONLY | constants.O_NONBLOCK)
+        try {
+          await pipe.writeFile(id + "\n")
+        } finally {
+          await pipe.close()
+        }
+      } catch {}
+    }
     const texts = new Map()
     const controller = new AbortController()
     const isRoot = async (sessionID) => {
@@ -37,10 +50,14 @@ export default {
       try {
         for await (const ev of ctx.event.subscribe({ signal: controller.signal })) {
           const d = ev.data || ev.properties || {}
+          if (reports && ev.type === "session.created" && d.info?.id && !d.info.parentID) {
+            await report(d.info.id)
+          }
           const id = d.sessionID
           if (!id) continue
           if (ev.type === "session.execution.started") {
             texts.set(id, [])
+            if (reports && await isRoot(id)) await report(id)
           } else if (ev.type === "session.text.ended") {
             texts.set(id, (texts.get(id) || []).concat(d.text || ""))
           } else if (ev.type.startsWith("session.execution.")) {

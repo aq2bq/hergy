@@ -128,7 +128,10 @@ func credentialName(attempt string) string {
 }
 
 func openCredentialRoot(stateDir string) (*os.Root, error) {
-	dir := credentialDir(stateDir)
+	return openPrivateRexDir(credentialDir(stateDir))
+}
+
+func openPrivateRexDir(dir string) (*os.Root, error) {
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return nil, err
@@ -184,14 +187,16 @@ func ForgetRexCredential(stateDir, attempt string) error {
 // ReportRexCodexResume is best effort. The existing turn notification and
 // session record stand even if the terminal cannot accept a resume report.
 func ReportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time) {
-	reportRexCodexResume(stateDir, attempt, id, pid, at, func(frame []byte) {
-		tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0)
-		if err != nil {
-			return
-		}
-		defer func() { _ = tty.Close() }()
-		_, _ = tty.Write(frame)
-	})
+	reportRexCodexResume(stateDir, attempt, id, pid, at, writeRexResumeFrame)
+}
+
+func writeRexResumeFrame(frame []byte) {
+	tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0)
+	if err != nil {
+		return
+	}
+	defer func() { _ = tty.Close() }()
+	_, _ = tty.Write(frame)
 }
 
 func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, send func([]byte)) {
@@ -200,14 +205,18 @@ func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, s
 		return
 	}
 	args := slices.Concat([]string{"codex", "resume", id}, record.Args)
+	send(rexResumeFrame(args, record.Cwd, record.Token, pid, at))
+}
+
+func rexResumeFrame(args []string, directory, token string, pid int, at time.Time) []byte {
 	encoded := make([]string, len(args))
 	for i, arg := range args {
 		encoded[i] = base64.StdEncoding.EncodeToString([]byte(arg))
 	}
-	cwd := base64.StdEncoding.EncodeToString([]byte(record.Cwd))
+	cwd := base64.StdEncoding.EncodeToString([]byte(directory))
 	fields := fmt.Sprintf("pid=%d:time=%d:argv=%s:cwd=%s", pid, at.Unix(), strings.Join(encoded, ","), cwd)
-	mac := sha256.Sum256([]byte(fields + ":" + record.Token))
-	send(fmt.Appendf(nil, "\x1b]7577;%s:mac=%x\x1b\\", fields, mac))
+	mac := sha256.Sum256([]byte(fields + ":" + token))
+	return fmt.Appendf(nil, "\x1b]7577;%s:mac=%x\x1b\\", fields, mac)
 }
 
 func readRexCredential(stateDir, attempt string) (rexCredential, error) {
