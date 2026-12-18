@@ -1,14 +1,17 @@
 package cli
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/web"
+	"golang.org/x/sys/unix"
 )
 
 // withThirdMember gives demo a third member, writer, so a start that fails on
@@ -143,6 +146,16 @@ func TestAStartSaysItsFirstLineAtOnce(t *testing.T) {
 	withThirdMember(t, f)
 	failingThirdHerdr(t, f)
 
+	// The launch reads the old plugin before replacing it. A FIFO holds that
+	// read open until the test lets the write proceed.
+	plugin := filepath.Join(f.state, "hergy", "opencode", "hergy-turns", "index.js")
+	if err := os.MkdirAll(filepath.Dir(plugin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Mkfifo(plugin, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	env := serveEnv(t)
 	read := newActivityRead(env)
 	launch, err := read.StartLaunch(web.HQLaunchIn{
@@ -152,6 +165,26 @@ func TestAStartSaysItsFirstLineAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartLaunch: %v", err)
 	}
+	writer, err := os.OpenFile(plugin, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish := sync.OnceFunc(func() {
+		if err := writer.Close(); err != nil {
+			t.Error(err)
+		}
+		waitLaunch(t, read, launch.ID)
+	})
+	t.Cleanup(func() {
+		defer finish()
+		info, err := os.Lstat(plugin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !info.Mode().IsRegular() {
+			t.Errorf("OpenCode plugin write did not finish before fixture cleanup: index.js has mode %v", info.Mode())
+		}
+	})
 	if len(launch.Steps) == 0 || launch.Steps[0].Text != i18n.T("progress.stage.creating_tab") {
 		t.Errorf("the accepted start says %+v, want the first line %q", launch.Steps, i18n.T("progress.stage.creating_tab"))
 	}
