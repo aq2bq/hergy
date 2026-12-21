@@ -99,12 +99,17 @@ func (r *rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttem
 // The shell unlinks it before exec, so profile secrets never reach Rex's env or argv.
 func frameEnv(values map[string]string) map[string]string {
 	env := make(map[string]string)
-	for _, key := range []string{"PATH", "LANG", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "HERGY_RELEASE", "HERGY_BIN"} {
-		if val, ok := os.LookupEnv(key); ok {
+	for _, key := range []string{"PATH", "LANG", "REX_SERVER", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "HERGY_RELEASE", "HERGY_BIN"} {
+		if val, ok := os.LookupEnv(key); ok && (key != "REX_SERVER" || val != "") {
 			env[key] = val
 		}
 	}
-	maps.Copy(env, values)
+	// Members and the watcher use the launcher's server to find their team.
+	for key, val := range values {
+		if key != "REX_SERVER" {
+			env[key] = val
+		}
+	}
 	return env
 }
 
@@ -237,10 +242,7 @@ func (r *rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed f
 	if err != nil {
 		return err
 	}
-	// The watcher must discover the registration through the server that placed it.
-	env := frameEnv(strip.Env)
-	env["REX_SERVER"] = os.Getenv("REX_SERVER")
-	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, strip.Command, env)
+	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, strip.Command, frameEnv(strip.Env))
 	if a.BlockID != "" {
 		placed(name.PaneID(a.BlockID))
 	}
