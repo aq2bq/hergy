@@ -244,7 +244,7 @@ var localeMessages = map[string]Text{
 	"turns.handoff_one_of_many":  bilingual("---- from %s%s:\n%s", "---- %s より%s:\n%s"),
 	"turns.read_full":            bilingual("The whole pane: `herdr agent read %s`. ", "全文は `herdr agent read %s` で読めます。"),
 	"turns.read_full_many":       bilingual(" (the whole pane: `herdr agent read %s`)", "（全文は `herdr agent read %s`）"),
-	"turns.watching":             english("Watching {{team}} %s's {{turn}} (%s is read once a second). Holder now: %s\n"),
+	"turns.watching":             english("Watching {{team}} %s's {{turn}} (%s). Holder now: %s\n"),
 	"turns.delivered":            english("%s -> %s: handed on (%d lines)%s\n"),
 	"turns.boxed":                english("%s -> %s: boxed, the recipient is {{working}}%s\n"),
 	"turns.to_human_edge":        english("%s -> the {{human}}: the {{turn}} went to the {{human}}%s\n"),

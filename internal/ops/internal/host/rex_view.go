@@ -17,9 +17,10 @@ import (
 )
 
 type rexView struct {
-	Session string `json:"session_id"`
-	Label   string
-	Windows []rexWindow
+	Session  string `json:"session_id"`
+	Revision uint64
+	Label    string
+	Windows  []rexWindow
 }
 
 type rexWindow struct {
@@ -39,22 +40,26 @@ func readRexView(ctx context.Context, run rexCommand, id rexid.Session) (rexView
 	if err != nil {
 		return rexView{}, err
 	}
+	return view, view.validate(id)
+}
+
+func (view rexView) validate(id rexid.Session) error {
 	if view.Session != id.String() {
-		return rexView{}, ErrUnbound
+		return ErrUnbound
 	}
 	for _, window := range view.Windows {
 		if _, err := rexid.ParseWindow(window.ID); err != nil {
-			return rexView{}, err
+			return err
 		}
 		for _, layer := range window.Layers {
 			for _, block := range layer.Blocks {
 				if _, err := rexid.ParseBlock(block.ID); err != nil {
-					return rexView{}, err
+					return err
 				}
 			}
 		}
 	}
-	return view, nil
+	return nil
 }
 
 func (r *rex) current() (runningstate.State, error) {
@@ -68,8 +73,8 @@ func (r *rex) current() (runningstate.State, error) {
 	return run, nil
 }
 
-func (v rexView) owns(a runningstate.RexAttempt) bool {
-	for _, window := range v.Windows {
+func (view rexView) owns(a runningstate.RexAttempt) bool {
+	for _, window := range view.Windows {
 		if window.ID != a.WindowID {
 			continue
 		}
@@ -161,13 +166,17 @@ func (r *rex) Panes() ([]terminal.Pane, error) {
 	if err != nil {
 		return nil, err
 	}
+	return rexPanes(view, state), nil
+}
+
+func rexPanes(view rexView, state runningstate.State) []terminal.Pane {
 	var panes []terminal.Pane
 	for _, a := range state.RexAttempts() {
 		if view.owns(a) {
 			panes = append(panes, terminal.Pane{ID: name.PaneID(a.BlockID), Label: observedname.Observe(a.Label), TabID: a.WindowID})
 		}
 	}
-	return panes, nil
+	return panes
 }
 
 func (r *rex) LiveAgentNames() ([]string, error) {

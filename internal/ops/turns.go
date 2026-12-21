@@ -30,9 +30,8 @@ import (
 )
 
 // hergy turns <team>: the watcher that keeps the team's turn and acts when a
-// turn ends unhanded (r-103d; d-90e0, d-5b60). Once a second it takes the
-// tells hergy tell recorded and the signals the harnesses wrote (hergy
-// turn-done, r-378e), reads herdr, hands the step in internal/turns all of it,
+// turn ends unhanded (r-103d; d-90e0, d-5b60). It reads the live members,
+// recorded tells and harness signals, hands the step in internal/turns all of it,
 // and does what the step says: asks a member who its result is for, delivers
 // it as the member answers, keeps the box, writes the turn's state, and writes
 // one line per event, with how the end was seen, to the team's log
@@ -133,6 +132,9 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		fmt.Fprint(w.out, i18n.Tf("turns.wired", strings.Join(names, ", ")))
 	}
 	w.draw()
+	if rex, ok := bound.(host.RexTeam); ok {
+		return w.watchRex(ctx, rex)
+	}
 	ticker := time.NewTicker(turnsTick)
 	defer ticker.Stop()
 	for {

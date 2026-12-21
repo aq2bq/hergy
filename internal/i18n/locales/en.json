@@ -672,7 +672,7 @@
   "turns.handoff_one_of_many": "---- from %s%s:\n%s",
   "turns.read_full": "The whole pane: `herdr agent read %s`. ",
   "turns.read_full_many": " (the whole pane: `herdr agent read %s`)",
-  "turns.watching": "Watching team %s's turn (%s is read once a second). Holder now: %s\n",
+  "turns.watching": "Watching team %s's turn (%s). Holder now: %s\n",
   "turns.delivered": "%s -> %s: handed on (%d lines)%s\n",
   "turns.boxed": "%s -> %s: boxed, the recipient is working%s\n",
   "turns.to_human_edge": "%s -> the human: the turn went to the human%s\n",
