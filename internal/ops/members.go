@@ -336,8 +336,11 @@ func senderName(ctx context.Context, r *Resolved, pane domainname.PaneID) domain
 
 func focusLive(ctx context.Context, in FocusInput) error {
 	runs, err := discoverTeams(ctx, in.TeamName)
+	if err != nil {
+		return refuse("unavailable", errors.New(i18n.T("web.activity.rex_unavailable")))
+	}
 	run, found := team.FindRunning(runs, in.TeamName)
-	if err == nil && found {
+	if found {
 		inventory := runRead(ctx, run.State)
 		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []team.Running{run}}, false) {
 			for _, node := range judgeOf(one, inventory, time.Now()).Nodes {

@@ -6,6 +6,7 @@
 import { chromium } from '@playwright/test';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
+import { fixtureBun } from './fixture.mjs';
 import { registerFixture } from './rex-fixture.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
@@ -216,7 +217,7 @@ function createFixture() {
   const executable = path.join(bin, 'rex');
   writeDocument(executable, `#!/bin/sh
 sleep ${wait}
-exec node "${path.join(here, 'rex-fixture.mjs')}" "$@"
+exec "${fixtureBun}" "${path.join(here, 'rex-fixture.mjs')}" "$@"
 `);
   chmodSync(executable, 0o755);
   return { home, config, state, projectPaths, bin };

@@ -23,6 +23,7 @@ export function registerRunningTeam(
 // Refresh block placements after a test changes the terminal fixture.
 export function refreshFixtureAttempts(app: { state: string; work: string }): void {
   const dir = path.join(app.state, 'hergy', 'teams');
+  mkdirSync(dir, { recursive: true });
   for (const entry of readdirSync(dir)) {
     if (!entry.endsWith('.json')) continue;
     const file = path.join(dir, entry);

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export function fixtureID(kind, label) {
@@ -65,7 +65,6 @@ export function runRexFixture(work, argv) {
   const session = flag('-s') || mainSession;
   const block = flag('-b');
   const dir = path.join(work, 'rex');
-  mkdirSync(dir, { recursive: true });
   const dataFile = path.join(dir, 'created.json');
   const created = read(dataFile, { sessions: [], tabs: [], agents: [], closed: [] });
   const save = () => atomically(dataFile, created);

@@ -18,7 +18,7 @@ import {
   A,
   y,
   u
-} from "../chunk/nav-vq3f9tq9.js";
+} from "../chunk/nav-zn7g81kr.js";
 import {
   term,
   saved2,
@@ -29,7 +29,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-kw9etjp6.js";
+} from "../chunk/nav-fsq4mfg7.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -38,11 +38,11 @@ import {
   restoreRole,
   editRoleAssignments,
   YamlTab2
-} from "../chunk/nav-xxtwg44b.js";
+} from "../chunk/nav-1t890ydr.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-gt768d10.js";
+} from "../chunk/nav-qj0k0qej.js";
 import {
   rowAddress,
   readOpen2,
@@ -59,16 +59,16 @@ import {
   Badge2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-hwtw1xpq.js";
+} from "../chunk/nav-jm6ys35q.js";
 import {
   copyGroupOf,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-x4903v0t.js";
+} from "../chunk/nav-mc7zz03c.js";
 import {
   Field
-} from "../chunk/nav-1keyd472.js";
-import"../chunk/nav-f3ee0xqc.js";
+} from "../chunk/nav-9htrbyn7.js";
+import"../chunk/nav-y8gg4ttb.js";
 
 // roles/state.ts
 var view = document.getElementById("view");

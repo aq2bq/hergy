@@ -36,6 +36,10 @@ export const repo = path.resolve(here, '..', '..');
 // build.mjs), so its clock and zone can be placed (d-f978).
 export const hergyBin = process.env.HERGY_BIN || path.join(here, '..', '.bin', 'hergy');
 
+// The browser gate already provides Bun in the repository's tool directory.
+const pinnedBun = path.join(repo, '.bin', 'bun');
+export const fixtureBun = existsSync(pinnedBun) ? pinnedBun : 'bun';
+
 // clockStart is the moment the run's screens are read at (r-f647): the serve
 // reads it as its own beginning (HERGY_E2E_NOW, d-f978), and the fixture's
 // moments are counted back from it. It is a fixed moment, so what the rows say
@@ -104,9 +108,12 @@ export function lay(screen) {
   // The activity screen's own places: a made-up Rex and gy, the project's
   // ledger, and the launch record, with the fixture's moments filled in.
   const work = path.join(cfg, 'activity');
+  mkdirSync(path.join(work, 'rex'), { recursive: true });
   const rexs = path.join(cfg, 'bin');
   mkdirSync(rexs, { recursive: true });
-  writeFileSync(path.join(rexs, 'rex'), '#!/bin/sh\nexec node "' + path.join(here, 'rex-fixture.mjs') + '" "$@"\n', { mode: 0o755 });
+  writeFileSync(path.join(rexs, 'rex'), `#!/bin/sh
+exec "${fixtureBun}" "${path.join(here, 'rex-fixture.mjs')}" "$@"
+`, { mode: 0o755 });
   let gy = path.join(cfg, 'no-gy');
   if (screen === 'activity') {
     const at = new Date(clockStart);

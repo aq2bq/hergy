@@ -12,7 +12,7 @@
 //   @preact/signals-core 1.14.5 — MIT
 //   @preact/signals 2.11.4 — MIT
 
-// ../../../../../tools/webvendor/node_modules/preact/dist/preact.module.js
+// ../../../tools/webvendor/node_modules/preact/dist/preact.module.js
 var n;
 var l;
 var u2;
@@ -326,7 +326,7 @@ n = w.slice, l = { __e: function(n, l, u, t) {
   return n.__v.__b - l.__v.__b;
 }, H.__r = 0, f = Math.random().toString(8), c = "__d" + f, a = "__a" + f, s = /(PointerCapture)$|Capture$/i, h2 = 0, p = V(false), v = V(true), y2 = 0;
 
-// ../../../../../tools/webvendor/node_modules/htm/dist/htm.module.js
+// ../../../tools/webvendor/node_modules/htm/dist/htm.module.js
 var n2 = function(t, s, r, e) {
   var u;
   s[0] = 0;
@@ -351,7 +351,7 @@ function htm_module_default(s) {
     return p(), h;
   }(s)), r), arguments, [])).length > 1 ? r : r[0];
 }
-// ../../../../../tools/webvendor/node_modules/preact/hooks/dist/hooks.module.js
+// ../../../tools/webvendor/node_modules/preact/hooks/dist/hooks.module.js
 var t3;
 var r2;
 var u3;
@@ -502,7 +502,7 @@ function C2(n, t) {
 function D2(n, t) {
   return typeof t == "function" ? t(n) : t;
 }
-// ../../../../../tools/webvendor/node_modules/@preact/signals-core/dist/signals-core.module.js
+// ../../../tools/webvendor/node_modules/@preact/signals-core/dist/signals-core.module.js
 var i3 = Symbol.for("preact-signals");
 function t4() {
   if (!(v3 > 1)) {
@@ -935,7 +935,7 @@ function x(i, t) {
   return n;
 }
 
-// ../../../../../tools/webvendor/node_modules/@preact/signals/dist/signals.module.js
+// ../../../tools/webvendor/node_modules/@preact/signals/dist/signals.module.js
 var h4;
 var d4;
 var p4;
@@ -1185,7 +1185,7 @@ function M() {
 
 // lib/preact.ts
 var html = htm_module_default.bind(k);
-// ../../../../../tools/webvendor/node_modules/preact/jsx-runtime/dist/jsxRuntime.module.js
+// ../../../tools/webvendor/node_modules/preact/jsx-runtime/dist/jsxRuntime.module.js
 var f4 = 0;
 function u(e, t, n, o, i, u) {
   t || (t = {});

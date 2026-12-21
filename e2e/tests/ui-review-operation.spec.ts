@@ -26,7 +26,7 @@ test('moving to a pane announces progress while waiting and says it was done', a
 
 test('missing rex executable gives an actionable error without exec details', async ({ page, app }) => {
   await page.goto(app.base + '/activity'); await ready(page);
-  rmSync(path.join(app.work, 'bin', 'rex'));
+  rmSync(path.join(app.env.REX_BIN_DIR, 'rex'));
   await page.locator('.hq-tile[data-team="migrate"] .hq-wait .hq-btn').click();
   await expect(page.getByRole('alert')).toContainText('Check the Rex installation');
   await expect(page.getByRole('alert')).not.toContainText('fork/exec');

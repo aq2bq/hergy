@@ -19,11 +19,11 @@ import {
   y,
   O,
   u
-} from "../chunk/nav-vq3f9tq9.js";
+} from "../chunk/nav-zn7g81kr.js";
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-kw9etjp6.js";
+} from "../chunk/nav-fsq4mfg7.js";
 import {
   term,
   profileModel2
@@ -31,7 +31,7 @@ import {
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-gt768d10.js";
+} from "../chunk/nav-qj0k0qej.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -40,7 +40,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-xxtwg44b.js";
+} from "../chunk/nav-1t890ydr.js";
 import {
   rowAddress,
   readOpen2,
@@ -53,11 +53,11 @@ import {
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-x4903v0t.js";
+} from "../chunk/nav-mc7zz03c.js";
 import {
   Field
-} from "../chunk/nav-1keyd472.js";
-import"../chunk/nav-f3ee0xqc.js";
+} from "../chunk/nav-9htrbyn7.js";
+import"../chunk/nav-y8gg4ttb.js";
 
 // profiles/state.ts
 function mustElement(id) {

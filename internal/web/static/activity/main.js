@@ -20,14 +20,14 @@ import {
   y,
   O,
   u
-} from "../chunk/nav-vq3f9tq9.js";
+} from "../chunk/nav-zn7g81kr.js";
 import {
   term,
   call2,
   read2,
   problemText2
 } from "../chunk/nav-ahn2eq54.js";
-import"../chunk/nav-kw9etjp6.js";
+import"../chunk/nav-fsq4mfg7.js";
 import {
   bandActivity2,
   setRunning2,
@@ -40,7 +40,7 @@ import {
   openSheet,
   memberStateWord,
   teamStateWord
-} from "../chunk/nav-hdadpq6q.js";
+} from "../chunk/nav-v2jg79w8.js";
 import {
   rowAddress,
   token2,
@@ -54,10 +54,10 @@ import {
 import {
   TeamFigure2,
   exports_hq
-} from "../chunk/nav-sa5853s5.js";
+} from "../chunk/nav-pkya2nd5.js";
 import {
   resource
-} from "../chunk/nav-f3ee0xqc.js";
+} from "../chunk/nav-y8gg4ttb.js";
 
 // activity/state.ts
 var POLL = 1e4;

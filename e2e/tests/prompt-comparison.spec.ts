@@ -49,7 +49,7 @@ for (const theme of ['light','dark'] as const) {
   }).toBe(true);
   await entry.click();
   const expectedKinds=expectedOrigins(comparison.segments);
-  for(const kind of ['roster','rex','turns','workers']) {
+  for(const kind of ['roster','contact','turns','workers']) {
    await expect.poll(()=>page.locator(`.cv-topology-section[data-kind=${kind}] pre`).allTextContents().then(x=>x.join('')))
     .toBe(comparison.segments.filter((x:{kind:string})=>x.kind===kind).map((x:{text:string})=>x.text).join(''));
   }
@@ -76,7 +76,7 @@ for (const theme of ['light','dark'] as const) {
   })));
   await expect.poll(async () => {
    const rows = await bands(), bad: string[] = [];
-   for (const [kind, heading, marks] of [['roster', '## 名簿\n', 0], ['rex', '## 連絡\n', 0], ['turns', '## ターンを渡す相手\n', 1], ['workers', '## ワーカーの追加\n', 1]] as const) {
+   for (const [kind, heading, marks] of [['roster', '## 名簿\n', 0], ['contact', '## 連絡\n', 0], ['turns', '## ターンを渡す相手\n', 1], ['workers', '## ワーカーの追加\n', 1]] as const) {
     const inside = rows.filter((row) => row.section === kind);
     if (!inside.length) { bad.push(`${kind}: no rows`); continue; }
     if (!inside[0].start) bad.push(`${kind}: no start`);
@@ -169,7 +169,7 @@ for (const theme of ['light','dark'] as const) {
 // Independent character-by-character oracle; newline belongs to its ending line.
 function expectedOrigins(segments:{kind:string;text:string}[]) {
  const result:string[][]=[[]];let line=0;
- const marked=new Set(['roster','rex','turns','workers','role_doc','team_rules']);
+ const marked=new Set(['roster','contact','turns','workers','role_doc','team_rules']);
  for(const segment of segments) for(const char of segment.text) {
   if(marked.has(segment.kind)&&!result[line].includes(segment.kind))result[line].push(segment.kind);
   if(char==='\n') {line++;result.push([]);}

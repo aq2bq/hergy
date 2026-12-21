@@ -103,7 +103,8 @@ test('a name the server refuses stays beside the name field, and nothing starts'
     writeFileSync(file + '.tmp', JSON.stringify({ result: { [name]: rows } }));
     renameSync(file + '.tmp', file);
   }
-  registerRunningTeam(app, 'taken', 'alpha-dev');
+  registerRunningTeam(app, 'taken', 'shared', 'global',
+    path.join(app.cfg, 'hergy', 'teams', 'shared', 'team.yaml'));
 
   await page.goto(`${app.base}/teams`);
   await wait(page, there('#view .tdef'));
