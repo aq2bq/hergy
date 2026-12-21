@@ -239,7 +239,7 @@ var localeMessages = map[string]Text{
 	"turns.handoff":              bilingual("From hergy: %s's {{turn}} has ended, and the {{turn}} is yours. What %s wrote in its pane:\n\n%s\n\n(%sHand your result on with `hergy tell <name> \"<text>\"` before you stop.)", "hergy より: %s の{{turn}}が終わり、あなたの{{turn}}です。%s がペインに書いた内容:\n\n%s\n\n（%s結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）"),
 	"turns.handoff_many":         bilingual("From hergy: the {{turn}} is yours. %d messages came while you were {{working}}.\n\n%s\n\n(Hand your result on with `hergy tell <name> \"<text>\"` before you stop.)", "hergy より: あなたの{{turn}}です。あなたが作業している間に %d 通が届いていました。\n\n%s\n\n（結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）"),
 	"turns.handoff_one_of_many":  bilingual("---- from %s%s:\n%s", "---- %s より%s:\n%s"),
-	"turns.watching":             english("Watching {{team}} %s's {{turn}} (%s is read once a second). Holder now: %s\n"),
+	"turns.watching":             english("Watching {{team}} %s's {{turn}} (%s). Holder now: %s\n"),
 	"turns.delivered":            english("%s -> %s: handed on (%d lines)%s\n"),
 	"turns.boxed":                english("%s -> %s: boxed, the recipient is {{working}}%s\n"),
 	"turns.to_human_edge":        english("%s -> the {{human}}: the {{turn}} went to the {{human}}%s\n"),
