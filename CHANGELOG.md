@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0 - 2026-12-21
+
+### Removed
+
+- herdr support. hergy runs teams in Rex only; `hergy up --workspace` and the herdr workspaces in the WebUI are gone.
+
+### Fixed
+
+- The panes hergy starts in Rex (members and the watcher) connect to the Rex server the team was started on, so the watcher no longer exits with "no running team" when Rex runs at an address other than the default.
+
 ## 0.12.11 - 2026-12-21
 
 ### Fixed
