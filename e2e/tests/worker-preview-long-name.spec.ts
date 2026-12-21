@@ -41,7 +41,7 @@ test('PREVIEW-LONG-1 a long definition name still shows the worker\'s text', asy
   await expect(preview).toBeVisible();
   await expect(preview.locator('.cv-pr')).toBeVisible();
   await expect(preview).toContainText('<ワーカー名>');
-  // The herdr name's shape is not reported: the text itself is shown.
-  await expect(preview).not.toContainText('herdr 名');
+  // The rex name's shape is not reported: the text itself is shown.
+  await expect(preview).not.toContainText('エージェント名');
   await page.screenshot({ path: info.outputPath('preview-long-light.png') });
 });

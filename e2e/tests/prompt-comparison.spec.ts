@@ -1,4 +1,4 @@
-import { registerRunningTeam, receiveRunningPrompts } from './running-state';
+import { registerRunningTeam, receiveRunningPrompts, refreshFixtureAttempts } from './running-state';
 import { test, expect } from './fixtures';
 import { ready } from './helpers';
 import { execFileSync } from 'node:child_process';
@@ -14,7 +14,7 @@ for (const theme of ['light','dark'] as const) {
   await page.emulateMedia({colorScheme:theme});
   const yaml=path.join(app.proj,'.hergy/teams/core/team.yaml');
  registerRunningTeam(app,'core','core');
-  // Use the CLI's real prompt builder and launch-log format; Herdr membership
+  // Use the CLI's real prompt builder and launch-log format; rex membership
   // is the isolated fixture's, not an agent on the developer's machine.
   const plan=JSON.parse(execFileSync(hergyBin,['up','core','--dry','--json','--lang','ja'],{cwd:app.proj,env:{...process.env,...app.env},encoding:'utf8'}));
   receiveRunningPrompts(app, 'core', plan.members);
@@ -24,9 +24,10 @@ for (const theme of ['light','dark'] as const) {
    return {name:m.name,short:m.name.replace('core-',''),prompt:hash};
   });
   writeFileSync(path.join(dir,'log.jsonl'),JSON.stringify({time:new Date().toISOString(),command:'up',project:app.proj,layer:'local',definition:'core',team:'core',team_yaml:yaml,members})+'\n');
-  const herdr=path.join(app.work,'herdr');mkdirSync(herdr,{recursive:true});
-  writeFileSync(path.join(herdr,'tabs.json'),JSON.stringify({result:{tabs:[{tab_id:'t1',label:'core',workspace_id:'w1'}]}}));
-  writeFileSync(path.join(herdr,'agents.json'),JSON.stringify({result:{agents:members.map((m:{name:string},i:number)=>({name:m.name,agent:'claude',agent_status:'idle',pane_id:`p${i+1}`,tab_id:'t1',workspace_id:'w1'}))}}));
+  const rex=path.join(app.work,'rex');mkdirSync(rex,{recursive:true});
+  writeFileSync(path.join(rex,'tabs.json'),JSON.stringify({result:{tabs:[{tab_id:'t1',label:'core',workspace_id:'w1'}]}}));
+  writeFileSync(path.join(rex,'agents.json'),JSON.stringify({result:{agents:members.map((m:{name:string},i:number)=>({name:m.name,agent:'claude',agent_status:'idle',pane_id:`p${i+1}`,tab_id:'t1',workspace_id:'w1'}))}}));
+  refreshFixtureAttempts(app);
   const before=readFileSync(yaml,'utf8');
   writeFileSync(yaml,before.replace('  - lead -> impl-a\n',''));
   const current=JSON.parse(execFileSync(hergyBin,['up','core','--dry','--json','--lang','ja'],{cwd:app.proj,env:{...process.env,...app.env},encoding:'utf8'}));
@@ -48,7 +49,7 @@ for (const theme of ['light','dark'] as const) {
   }).toBe(true);
   await entry.click();
   const expectedKinds=expectedOrigins(comparison.segments);
-  for(const kind of ['roster','herdr','turns','workers']) {
+  for(const kind of ['roster','rex','turns','workers']) {
    await expect.poll(()=>page.locator(`.cv-topology-section[data-kind=${kind}] pre`).allTextContents().then(x=>x.join('')))
     .toBe(comparison.segments.filter((x:{kind:string})=>x.kind===kind).map((x:{text:string})=>x.text).join(''));
   }
@@ -75,7 +76,7 @@ for (const theme of ['light','dark'] as const) {
   })));
   await expect.poll(async () => {
    const rows = await bands(), bad: string[] = [];
-   for (const [kind, heading, marks] of [['roster', '## 名簿\n', 0], ['herdr', '## 連絡\n', 0], ['turns', '## ターンを渡す相手\n', 1], ['workers', '## ワーカーの追加\n', 1]] as const) {
+   for (const [kind, heading, marks] of [['roster', '## 名簿\n', 0], ['rex', '## 連絡\n', 0], ['turns', '## ターンを渡す相手\n', 1], ['workers', '## ワーカーの追加\n', 1]] as const) {
     const inside = rows.filter((row) => row.section === kind);
     if (!inside.length) { bad.push(`${kind}: no rows`); continue; }
     if (!inside[0].start) bad.push(`${kind}: no start`);
@@ -168,7 +169,7 @@ for (const theme of ['light','dark'] as const) {
 // Independent character-by-character oracle; newline belongs to its ending line.
 function expectedOrigins(segments:{kind:string;text:string}[]) {
  const result:string[][]=[[]];let line=0;
- const marked=new Set(['roster','herdr','turns','workers','role_doc','team_rules']);
+ const marked=new Set(['roster','rex','turns','workers','role_doc','team_rules']);
  for(const segment of segments) for(const char of segment.text) {
   if(marked.has(segment.kind)&&!result[line].includes(segment.kind))result[line].push(segment.kind);
   if(char==='\n') {line++;result.push([]);}

@@ -6,7 +6,7 @@
 // The file lives under $XDG_STATE_HOME/hergy, next to the launch record: like a
 // launch, a screen hergy has seen is a fact about this machine. It holds no
 // screen text — only the hash — and one entry per member, keyed by the name
-// herdr knows it by.
+// Rex knows it by.
 package screenlog
 
 import (

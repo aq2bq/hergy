@@ -23,7 +23,7 @@ func testLaunch(t *testing.T) Launch {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Launch{Definition: def, Project: root, Layer: "local", TeamYAML: path, Workspace: Workspace{ID: "w1", Label: "work"},
+	return Launch{Definition: def, Project: root, Layer: "local", TeamYAML: path, Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
 		StartedAt: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), Executable: "/bin/hergy", Lang: "en",
 		Workers: []WorkerDefinition{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
 }

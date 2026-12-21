@@ -60,7 +60,7 @@ type apiIn struct {
 	// folder of two documents: it rides a DELETE in the query beside Hash
 	// (spec-teams B6).
 	AgreementHash string `json:"agreement_hash"`
-	// Members is the herdr names a POST /api/delivery hands the prompt to.
+	// Members is the Rex names a POST /api/delivery hands the prompt to.
 	Members []string `json:"members"`
 	// StarterRoles says the person chose the starter roles for a definition that
 	// is not there yet: a starter role document neither place holds is written

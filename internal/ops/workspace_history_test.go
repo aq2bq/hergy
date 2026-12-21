@@ -22,19 +22,19 @@ func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
 			h := newActivityRead(env).hq
 			t.Run("project", func(t *testing.T) {
 				got, found := h.latestProjectLaunch(env.ProjectRoot)
-				if !found || got.WorkspaceID != "w1" {
+				if !found || got.WorkspaceID != hqProjectSession {
 					t.Fatalf("latest project launch = %+v found=%t; want workspace w1", got, found)
 				}
 			})
 			t.Run("definition", func(t *testing.T) {
 				got, found, err := latestLaunch(path)
-				if err != nil || !found || got.WorkspaceID != "w1" {
+				if err != nil || !found || got.WorkspaceID != hqProjectSession {
 					t.Fatalf("latest definition launch = %+v found=%t err=%v; want workspace w1", got, found, err)
 				}
 			})
 			t.Run("start sheet", func(t *testing.T) {
-				got := h.lastWorkspaceOf(herdrNow{}, path)
-				if got == nil || got.ID != "w1" {
+				got := h.lastWorkspaceOf(session{}, path)
+				if got == nil || got.ID != hqProjectSession {
 					t.Fatalf("last workspace = %+v; want w1", got)
 				}
 			})
@@ -51,7 +51,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	for _, project := range []string{f.proj, t.TempDir()} {
 		// These old entries carry real launch identity fields. Skipping empty team
 		// or definition names is insufficient to keep them out of history.
-		if err := log.Append(launchlog.Record{Command: "hire", Team: fixtureSeen("legacy-alias"), Project: observedplace.Observe(project), TeamYAML: path.Seen(), Workspace: "proj-dev", WorkspaceID: "w1"}); err != nil {
+		if err := log.Append(launchlog.Record{Command: "hire", Team: fixtureSeen("legacy-alias"), Project: observedplace.Observe(project), TeamYAML: path.Seen(), Workspace: "proj-dev", WorkspaceID: hqProjectSession}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -64,7 +64,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	if got := h.lastTeamsByWorkspace()["proj-dev"]; got != "core" {
 		t.Fatalf("hire replaced workspace team: %q", got)
 	}
-	if got := h.lastWorkspaceOf(herdrNow{}, path); got == nil || got.ID != "w1" {
+	if got := h.lastWorkspaceOf(session{}, path); got == nil || got.ID != hqProjectSession {
 		t.Fatalf("hire replaced definition workspace: %+v", got)
 	}
 	r, err := ReadDefinition(env.Catalog(source.Disk{}), env.ProjectRoot, "core", "core")

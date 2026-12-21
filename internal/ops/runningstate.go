@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -102,7 +101,7 @@ func runningStateWarning(err error) string {
 func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(bool) {
 	store, stateErr := runningstate.Open()
 	began := false
-	l.BeforeBoot(func(id, label string) (terminal.Driver, error) {
+	l.BeforeBoot(func(id, label string) (*host.Rex, error) {
 		if stateErr != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, stateErr)
 		}
@@ -114,7 +113,7 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.S
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
 		if previous.Generation().String() != "" {
-			running, err := discoverTeams(ctx, in.Port, r.Team.Name.String())
+			running, err := discoverTeams(ctx, r.Team.Name.String())
 			if err != nil {
 				return nil, err
 			}

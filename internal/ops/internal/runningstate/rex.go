@@ -132,9 +132,6 @@ func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, ki
 func (s Store) mutateRex(team name.TeamName, gen Generation, change func(*snapshot) error) error {
 	applied := false
 	err := s.WithGeneration(team, gen, func(state State) error {
-		if state.Launch().Backend != Rex() {
-			return ErrRunChanged
-		}
 		if err := change(&state.data); err != nil {
 			return err
 		}
@@ -148,9 +145,6 @@ func (s Store) mutateRex(team name.TeamName, gen Generation, change func(*snapsh
 }
 
 func validateRexAttempts(data snapshot) error {
-	if len(data.RexAttempts) > 0 && data.Backend != Rex() {
-		return ErrRunChanged
-	}
 	for label, a := range data.RexAttempts {
 		if a.Label != label || a.ID == "" || (a.WindowID == "") != (a.BlockID == "") {
 			return fmt.Errorf("invalid Rex placement for %q", label)

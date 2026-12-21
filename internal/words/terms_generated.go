@@ -9,7 +9,7 @@ const (
 	TermDescription          TermID = "description"
 	TermMember               TermID = "member"
 	TermMemberName           TermID = "member-name"
-	TermHerdrName            TermID = "herdr-name"
+	TermAgentName            TermID = "agent-name"
 	TermWorker               TermID = "worker"
 	TermLayer                TermID = "layer"
 	TermProject              TermID = "project"

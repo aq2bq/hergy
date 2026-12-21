@@ -4,18 +4,17 @@ import (
 	"context"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/options"
 )
 
 // downWorker is one worker hergy down closes on its own: the team it belongs to,
-// the short name on its tab ("worker:<team>/<short>"), its herdr name, and the
+// the short name on its tab ("worker:<team>/<short>"), its agent name, and the
 // tab's label.
 type downWorker struct {
 	Team  domainname.Seen
 	Short domainname.Seen
-	Herdr domainname.Seen
+	Agent domainname.Seen
 	Label domainname.Seen
 }
 
@@ -34,14 +33,14 @@ func runningWorkersOf(tabs []team.Tab, running []team.Running) []downWorker {
 			continue
 		}
 		out = append(out, downWorker{
-			Team: worker.Team(), Short: worker.Short(), Herdr: worker.Agent(), Label: tab.Label,
+			Team: worker.Team(), Short: worker.Short(), Agent: worker.Agent(), Label: tab.Label,
 		})
 	}
 	return out
 }
 
 // pickDown is hergy down's argument: a running team first, then, when no team
-// carries the name, one worker of a running team, by its short name or its herdr
+// carries the name, one worker of a running team, by its short name or its Rex
 // name. A name that is both is refused, naming both, and so is a short name two
 // teams' workers carry (d-fa05).
 func pickDown(running []team.Running, tabs []team.Tab, input options.Input) (team.Running, *downWorker, error) {
@@ -51,7 +50,7 @@ func pickDown(running []team.Running, tabs []team.Tab, input options.Input) (tea
 	}
 	var workers []options.Worker
 	for _, worker := range runningWorkersOf(tabs, running) {
-		workers = append(workers, options.Worker{Team: worker.Team, Short: worker.Short, Herdr: worker.Herdr, Label: worker.Label})
+		workers = append(workers, options.Worker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
 	}
 	choice, err := input.ResolveDown(teams, workers)
 	if err != nil {
@@ -63,7 +62,7 @@ func pickDown(running []team.Running, tabs []team.Tab, input options.Input) (tea
 		return one, nil, nil
 	case options.DownWorker:
 		worker := chosen.Worker
-		return team.Running{}, &downWorker{Team: worker.Team, Short: worker.Short, Herdr: worker.Herdr, Label: worker.Label}, nil
+		return team.Running{}, &downWorker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label}, nil
 	default:
 		panic("unreachable down choice")
 	}
@@ -81,14 +80,14 @@ type StopTarget struct {
 // IsWorker reports which of the two stop operations accepts this target.
 func (s StopTarget) IsWorker() bool { return s.worker != nil }
 
-// ResolveStop resolves the CLI word against one reading of herdr, including a
+// ResolveStop resolves the CLI word against one reading of Rex, including a
 // tab left by a start that stopped before a member ran.
 func ResolveStop(input options.Input) (StopTarget, error) {
 	ctx := context.Background()
 	if wanted, err := domainname.ParseTeamName(input.String()); err == nil {
 		state, exists := currentTeamState(wanted)
-		if exists && state.Launch().Backend == runningstate.Rex() {
-			read := runRead(ctx, state, nil)
+		if exists {
+			read := runRead(ctx, state)
 			if read.Err != nil {
 				return StopTarget{}, read.Err
 			}
@@ -97,16 +96,13 @@ func ResolveStop(input options.Input) (StopTarget, error) {
 			return teamStopTarget(one, read.Tabs), nil
 		}
 	}
-	running, err := discoverTeams(ctx, nil, "")
-	tabs, _, herdrErr := herdrTabs()
-	if err != nil && herdrErr != nil {
+	running, err := discoverTeams(ctx, "")
+	if err != nil {
 		return StopTarget{}, err
 	}
+	var tabs []team.Tab
 	for _, one := range running {
-		if one.State.Launch().Backend != runningstate.Rex() {
-			continue
-		}
-		read := runRead(ctx, one.State, nil)
+		read := runRead(ctx, one.State)
 		if read.Err == nil {
 			tabs = append(tabs, read.Tabs...)
 		}
@@ -119,13 +115,6 @@ func ResolveStop(input options.Input) (StopTarget, error) {
 		}
 		return teamStopTarget(chosen, tabs), nil
 	}
-	if _, exists := team.FindRunning(running, input.String()); exists {
-		return StopTarget{}, err
-	}
-	if one, found := stoppedTeam(tabs, input.String()); found {
-		return StopTarget{team: one, tabs: tabs, stopped: true}, nil
-	}
-
 	return StopTarget{}, err
 }
 
@@ -135,29 +124,6 @@ func teamStopTarget(one team.Running, tabs []team.Tab) StopTarget {
 	return StopTarget{team: one, tabs: tabs, stopped: !hasLiveAgent(tabs, one.Team.Observation()) && len(team.MemberPanes(tabs, one.Team.Observation())) > 0}
 }
 
-// stoppedTeam is down's explicit cleanup route for an unregistered tab. It
-// supplies no definition or project inferred from a label, cwd or old launch.
-func stoppedTeam(tabs []team.Tab, input string) (team.Running, bool) {
-	if input == "" {
-		return team.Running{}, false
-	}
-	for _, tab := range tabs {
-		if worker, ok := tab.Label.WorkerIn(stopWord(input)); ok {
-			return team.Running{Team: domainname.TeamFromObservation(worker.Team())}, true
-		}
-		if tab.Label.String() == input {
-			return team.Running{Team: domainname.TeamFromObservation(tab.Label)}, true
-		}
-	}
-	return team.Running{}, false
-}
-
 func hasLiveAgent(tabs []team.Tab, name domainname.Seen) bool {
 	return len(team.MemberAgents(tabs, name)) > 0
 }
-
-// stopWord is unresolved input used only to scope an observed worker label.
-// It cannot be passed to herdr or used as a model name.
-type stopWord string
-
-func (w stopWord) String() string { return string(w) }

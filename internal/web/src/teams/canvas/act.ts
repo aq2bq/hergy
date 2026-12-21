@@ -73,7 +73,7 @@ function addMember(r: Rec, at: Spot | null): void {
   });
 }
 // copyName is the free name a copy of one member takes: the member's own name with
-// -2, then -3, -4, …, until the draft holds no such name and the herdr name still
+// -2, then -3, -4, …, until the draft holds no such name and the rex name still
 // fits its pattern (d-48a9). Empty when no number fits: a copy needs a name hergy
 // can start.
 function copyName(r: Rec, t: Team, m: Member): string {
@@ -94,7 +94,7 @@ function copyMember(r: Rec): void {
   if (!m) return;
   const name = copyName(r, t, m);
   if (!name) {
-    canvasToast(r, `${term('member')} ${m.name} の複製に使える名前がありません（${term('herdr-name')}が 32 文字を超えます）`, false);
+    canvasToast(r, `${term('member')} ${m.name} の複製に使える名前がありません（${term('agent-name')}が 32 文字を超えます）`, false);
     return;
   }
   const ops: Op[] = [teamActions.addMember(name, m.role, m.profile)];
@@ -427,7 +427,7 @@ function nameMsgs(r: Rec, t: Team, m: Member, v: string): string[] {
   const msgs: string[] = [];
   if (!NAME.test(v)) msgs.push('英小文字で始め、英小文字・数字・ハイフン・下線で 32 文字以内にしてください');
   if (nameTaken(t, m, v)) msgs.push(`この${term('team')}にもういます`);
-  if (`${r.name.value}-${v}`.length > 32) msgs.push(`${term('herdr-name')} ${r.name.value}-${v} が 32 文字を超えます`);
+  if (`${r.name.value}-${v}`.length > 32) msgs.push(`${term('agent-name')} ${r.name.value}-${v} が 32 文字を超えます`);
   return msgs;
 }
 // menuRow is the row whose blank space's menu stands open: Esc closes it even

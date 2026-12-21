@@ -35,7 +35,7 @@ function page() {
   document.body.appendChild(data);
 }
 
-const run = (teams) => ({ herdr: { ok: true, text: '' }, teams });
+const run = (teams) => ({ rex: { ok: true, text: '' }, teams });
 const live = {
   team: 'core', definition: 'core', place: 'project', project: '/work/alpha', project_name: 'alpha',
   workspace: { id: 'w1', label: '本体' }, members: [], workers: [], waiting: [],

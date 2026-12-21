@@ -101,7 +101,7 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	// cheat is answered before anything touches the environment: it reads no
-	// team settings and no Herdr, so it prints even when they are absent.
+	// team settings and no Agent, so it prints even when they are absent.
 	if opts.Kind == options.Cheat {
 		if opts.AI {
 			fmt.Fprint(stdout, cheat.Machine)
@@ -240,7 +240,7 @@ func dispatch(ctx context.Context, env ops.Environment, opts *options.Options, s
 
 func runLs(env ops.Environment, stdout io.Writer) error {
 	// The running teams, grouped by the team definition they were booted from.
-	// Outside herdr the tabs cannot be read; then only the definitions show.
+	// Outside Rex the tabs cannot be read; then only the definitions show.
 	running := ops.RunningDefinitions()
 	shown := 0
 	for _, row := range env.Catalog(source.Disk{}).Definitions() {
@@ -487,7 +487,7 @@ func validateRoleFile(stdout io.Writer, env ops.Environment, cat *catalog.Catalo
 }
 
 // runValidate reads every settings file the way up does, shows one line per
-// file, and fails when any of them is broken. It never touches Herdr. After the
+// file, and fails when any of them is broken. It never touches Agent. After the
 // files, it counts what the rules carry: where they came from, why they are
 // there, and whether anything shows they were kept. That count is not a break:
 // it changes no exit code.
@@ -812,7 +812,7 @@ func runUp(ctx context.Context, env ops.Environment, opts *options.Options, stdo
 	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Definition: opts.Definition.DefinitionName(), Name: opts.As,
 		Destination: opts.Destination, Command: hergyCommand(opts), Timeout: opts.Timeout, TimeoutSpecified: opts.TimeoutSpecified(),
 		RemoteDir: opts.Dir, Lang: opts.Lang,
-		RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Dry: opts.Dry, Resume: opts.Resume, ResumeOverrides: opts.ResumeOverrides,
+		Dry: opts.Dry, Resume: opts.Resume, ResumeOverrides: opts.ResumeOverrides,
 		Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
 		return dryPlan(stdout, env, plan, opts)
@@ -884,7 +884,7 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Options, st
 		return err
 	}
 	in := ops.StopInput{Env: env, Target: target, Timeout: opts.Timeout, SelfPane: ops.CurrentPane(),
-		RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Dry: opts.Dry, PlanOnly: opts.JSON}
+		RequirePane: true, Dry: opts.Dry, PlanOnly: opts.JSON}
 	in.Observe = func(event ops.StopEvent) {
 		if event.Plan != nil {
 			printStopPlan(stdout, *event.Plan, env)
@@ -925,7 +925,7 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Options, st
 	if opts.Dry && (plan.Worker != nil || result.Closed.Members+result.Closed.Workers+result.Closed.Watchers > 0) {
 		name := plan.Team.Team.String()
 		if plan.Worker != nil {
-			name = plan.Worker.Herdr.String()
+			name = plan.Worker.Agent.String()
 		}
 		printNext(stdout, "down "+name)
 	}
@@ -938,7 +938,7 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Options, st
 func printStopPlan(stdout io.Writer, plan ops.StopPlan, env ops.Environment) {
 	switch {
 	case plan.Worker != nil:
-		field(stdout, label("worker"), plan.Worker.Herdr.String())
+		field(stdout, label("worker"), plan.Worker.Agent.String())
 		indentField(stdout, 1, label("team"), plan.Worker.Team.String())
 	case plan.Stopped:
 		field(stdout, label("team"), plan.Team.Team.String())
@@ -957,7 +957,7 @@ func printStopPlan(stdout io.Writer, plan ops.StopPlan, env ops.Environment) {
 
 // runStatus reports each member's and worker's live state, one "name: state"
 // line each, then the judgement: who is waiting on the human, or that nobody is
-// working. It only reads Herdr, so it runs outside a herdr-managed pane too.
+// working. It only reads Agent, so it runs outside a Rex-managed pane too.
 // With no team name it lists every running team, one block each.
 func runStatus(env ops.Environment, opts *options.Options, stdout io.Writer) error {
 	rows, err := ops.Status(context.Background(), ops.StatusInput{MemberInput: memberInput(env, opts, stdout, io.Discard), Now: screenClock})
@@ -1100,7 +1100,7 @@ func runStop(env ops.Environment, opts *options.Options, stdout io.Writer) error
 }
 
 func memberInput(env ops.Environment, opts *options.Options, stdout, stderr io.Writer) ops.MemberInput {
-	return ops.MemberInput{Env: env, Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout, RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Observe: cliEvents(stdout, stderr, env)}
+	return ops.MemberInput{Env: env, Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout, RequirePane: true, Observe: cliEvents(stdout, stderr, env)}
 }
 func displayMemberResult(out ops.MemberResult, err error, env ops.Environment, opts *options.Options, stdout io.Writer) error {
 	if err == nil && opts.Dry && out.Plan != nil {

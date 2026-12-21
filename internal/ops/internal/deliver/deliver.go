@@ -1,6 +1,6 @@
 // Package deliver says what changed for a running member since the prompt hergy
 // last handed it, and names the rules, turns and workers that changed. It reads
-// no herdr and no files: the caller hands it the old prompt and documents from
+// no Rex and no files: the caller hands it the old prompt and documents from
 // the launch record and the current member's prompt, so the comparison can be
 // tested without a running team.
 package deliver
@@ -27,7 +27,7 @@ type Answer struct {
 	Teams   []Team    `json:"teams"`
 	Sent    []string  `json:"sent,omitempty"`
 	Refused []Refusal `json:"refused,omitempty"`
-	Herdr   Note      `json:"herdr"`
+	Agent   Note      `json:"agent"`
 }
 
 // Team is one running team's stale members, in the order the activity lists

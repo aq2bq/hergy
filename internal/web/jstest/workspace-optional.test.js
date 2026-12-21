@@ -25,7 +25,7 @@ const teams = [
 ];
 
 const running = {
-  herdr: { ok: true, text: '' },
+  rex: { ok: true, text: '' },
   teams: teams.map((team) => ({
     team: team.name, definition: team.name, place: 'project', project: team.project,
     project_name: team.project_name, workspace: team.workspace,
@@ -37,7 +37,7 @@ test('an empty workspace has no trailing separator or stop-sheet row, and a name
   history.replaceState({}, '', '/activity');
   activityPage();
   serve((method, url) => {
-    if (url === '/api/activity') return { items: teams, herdr: { ok: true }, running: 2, waiting: 0 };
+    if (url === '/api/activity') return { items: teams, rex: { ok: true }, running: 2, waiting: 0 };
     if (url === '/api/activity/empty' || url === '/api/activity/named') return { doc: { nodes: [], hired: [], question: '' } };
     if (url === '/api/danger/activity/empty') return { lines: ['メンバー 0 人のペインを閉じます。', '会話は残りません。'] };
     if (url === '/api/danger/activity/named') return { lines: ['メンバー 0 人のペインを閉じます。', 'ワークスペース w1 は閉じません。', '会話は残りません。'] };
@@ -74,7 +74,7 @@ test('the headquarters movement field has no dangling separator when the workspa
   const { RunCell } = await import('../src/lib/hq/run.js');
   const mount = document.getElementById('mount');
   const answer = (workspace) => ({
-    herdr: { ok: true, text: '' },
+    rex: { ok: true, text: '' },
     teams: [{
       team: 'core', definition: 'core', place: 'global', project: '/work/alpha', project_name: 'alpha',
       workspace, members: [], workers: [], waiting: [], starting: false,

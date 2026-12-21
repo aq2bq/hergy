@@ -28,20 +28,20 @@ func (n Naming) Member(member MemberName) string {
 }
 
 // Worker is a preview spelling. The short part may be a UI placeholder and is
-// never made into a herdr target.
+// never made into a Rex target.
 func (n Naming) Worker(short string) string { return targetSpelling(n.String(), short) }
 
 // MemberTarget checks the prospective or running member using the same rule.
-func (n Naming) MemberTarget(member MemberName) (HerdrName, error) {
+func (n Naming) MemberTarget(member MemberName) (AgentName, error) {
 	t, model := n.team.Model()
 	if !model {
 		var err error
 		if n.team.String() != "" {
-			return HerdrName{}, &Problem{Kind: Herdr, Value: n.Member(member), Max: 32}
+			return AgentName{}, &Problem{Kind: Agent, Value: n.Member(member), Max: 32}
 		}
 		t, err = n.definition.Team()
 		if err != nil {
-			return HerdrName{}, &Problem{Kind: Herdr, Value: n.Member(member), Max: 32}
+			return AgentName{}, &Problem{Kind: Agent, Value: n.Member(member), Max: 32}
 		}
 	}
 	return t.Member(member)
@@ -51,7 +51,7 @@ func (n Naming) MemberTarget(member MemberName) (HerdrName, error) {
 func (n TeamName) Observation() Seen { return Seen(n) }
 
 // Observation retains the constructed target for read-only operations.
-func (n HerdrName) Observation() Seen { return Seen(n) }
+func (n AgentName) Observation() Seen { return Seen(n) }
 
 // Observation retains the checked short member spelling.
 func (n MemberName) Observation() Seen { return Seen(n) }
@@ -60,16 +60,16 @@ func (n MemberName) Observation() Seen { return Seen(n) }
 func (n ShortName) Observation() Seen { return Seen(n) }
 
 // WorkerTarget checks a real worker, as distinct from a preview placeholder.
-func (n Naming) WorkerTarget(worker WorkerName) (HerdrName, error) {
+func (n Naming) WorkerTarget(worker WorkerName) (AgentName, error) {
 	t, model := n.team.Model()
 	if !model {
 		var err error
 		if n.team.String() != "" {
-			return HerdrName{}, &Problem{Kind: Herdr, Value: n.Worker(worker.s), Max: 32}
+			return AgentName{}, &Problem{Kind: Agent, Value: n.Worker(worker.s), Max: 32}
 		}
 		t, err = n.definition.Team()
 		if err != nil {
-			return HerdrName{}, &Problem{Kind: Herdr, Value: n.Worker(worker.s), Max: 32}
+			return AgentName{}, &Problem{Kind: Agent, Value: n.Worker(worker.s), Max: 32}
 		}
 	}
 	return t.Worker(worker)
@@ -96,7 +96,7 @@ func (n Naming) Contains(raw string) bool {
 type NamingSet []Naming
 
 // Resolve reads the longest matching context. Its short result is display text,
-// so a ledger writer cannot become a herdr target through this operation.
+// so a ledger writer cannot become a Rex target through this operation.
 func (all NamingSet) Resolve(raw string) (Naming, string, bool) {
 	teams := make([]Seen, len(all))
 	for i, n := range all {

@@ -34,5 +34,3 @@ func fixtureSeenList(ss []string) []domainname.Seen {
 	}
 	return out
 }
-
-func fixturePane(s string) domainname.PaneID { return domainname.PaneID(s) }

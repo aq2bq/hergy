@@ -7,14 +7,10 @@ import (
 type runningTeam = RunningTeam
 type projectView = ProjectView
 
-func sessionOf(read herdrNow) session {
-	return session{Runs: read.runs, Rex: read.rex, Tabs: read.tabs, Agents: read.agents, AgentsRead: read.agentsRead, Workspaces: read.spaces, Seen: read.seen, Err: read.err}
+func readVisibleTeams(views []projectView, read session, lenient bool) []runningTeam {
+	return readRunningTeamsIn(views, read, lenient)
 }
 
-func readVisibleTeams(views []projectView, read herdrNow, lenient bool) []runningTeam {
-	return readRunningTeamsIn(views, sessionOf(read), lenient)
-}
-
-func judgeRead(one runningTeam, read herdrNow, now time.Time) judgedTeam {
-	return judgeOf(one, sessionOf(read).forRun(one.state), now)
+func judgeRead(one runningTeam, read session, now time.Time) judgedTeam {
+	return judgeOf(one, read.forRun(one.state), now)
 }

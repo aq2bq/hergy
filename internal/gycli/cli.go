@@ -1,7 +1,7 @@
 // Package gycli runs the gy binary. It is the only place that starts a gy
 // process, so a fake gy can be substituted with HERGY_GY, and the activity's
 // questions come from gy's own output rather than from hergy holding a ledger
-// (I17, 設計 5.3). It sits beside herdrcli: both are the top layer, reached from
+// (I17, 設計 5.3). It sits beside rexcli: both are the top layer, reached from
 // the app only.
 package gycli
 
@@ -19,7 +19,7 @@ import (
 )
 
 // configName is the file whose presence at a project root says gy is used here
-// (設計 5.3): without it, hergy makes the activity from herdr alone and says
+// (設計 5.3): without it, hergy makes the activity from Rex alone and says
 // nothing.
 const configName = "gy.toml"
 
@@ -36,7 +36,7 @@ type CLI struct {
 // writer that asked it (設計 5.3).
 //
 // A project with no gy.toml, or a machine with no gy on PATH, is no gy here:
-// the answer is no questions and no error, so the activity is made from herdr
+// the answer is no questions and no error, so the activity is made from Rex
 // alone (I17). A gy that is there and cannot be read is an error, told apart
 // from the absent case.
 func OpenQuestions(dir string) ([]activity.Question, error) {
@@ -44,7 +44,7 @@ func OpenQuestions(dir string) ([]activity.Question, error) {
 }
 
 // OpenQuestionsBy reads the open questions of one project that one of writers
-// asked, newest read first in gy's own order (6 A5): a screen names the herdr
+// asked, newest read first in gy's own order (6 A5): a screen names the Rex
 // names of one team's members and shows only what they asked, and the questions
 // of everyone else are never even asked about. An empty writers means every
 // writer.

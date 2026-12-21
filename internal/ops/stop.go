@@ -11,6 +11,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
@@ -32,10 +33,8 @@ type StopInput struct {
 	Timeout         int
 	SelfPane        domainname.PaneID
 	RequirePane     bool
-	ManagedPane     bool
 	Dry             bool
 	PlanOnly        bool
-	Port            Port
 	Now             func() time.Time
 	Pause           func(time.Duration)
 	PendingLaunches func(func(PendingLaunch))
@@ -66,7 +65,7 @@ type StopPlan struct {
 }
 
 // StoppedWorker identifies the single worker selected by down.
-type StoppedWorker struct{ Team, Herdr domainname.Seen }
+type StoppedWorker struct{ Team, Agent domainname.Seen }
 
 // StopClosed counts successful pane closes. The watcher is separate so each
 // entry point can select the counts it presents without altering the API.
@@ -117,10 +116,10 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		stopEvent(in, StopEvent{Plan: plan})
 	}
 	if plan.Stopped || plan.Reason != nil {
-		out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
+		out.PluginNote = pluginNote()
 		stopEvent(in, StopEvent{Text: out.PluginNote})
 	}
-	if !in.Dry && in.RequirePane && !managedStopPane(in) {
+	if !in.Dry && in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	if !out.ShowHeader {
@@ -128,7 +127,7 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		stopEvent(in, StopEvent{Plan: plan})
 	}
 	if !plan.Stopped && plan.Reason == nil {
-		out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
+		out.PluginNote = pluginNote()
 		stopEvent(in, StopEvent{Text: out.PluginNote})
 	}
 	text := &stopText{observe: in.Observe}
@@ -136,7 +135,7 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 	if err != nil {
 		return out, err
 	}
-	self := stopSelf(in)
+	self := in.SelfPane
 	var closeErr error
 	switch {
 	case plan.Stopped:
@@ -192,7 +191,7 @@ func teamStopPlan(in StopInput) StopPlan {
 	plan := StopPlan{Team: TeamIdentity(chosen), Project: project, Stopped: in.Target.stopped,
 		Workers: workerNamesOf(in.Target.tabs, chosen.Team.Observation()), Owner: teamLeftovers(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
-	plan.MemberLabels = stopMemberLabels(plan.Built, chosen, in.Target.tabs)
+	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs)
 	if plan.Stopped {
 		plan.Members = team.MemberPanes(in.Target.tabs, chosen.Team.Observation())
 		plan.Reason = nil
@@ -209,23 +208,12 @@ func teamStopPlan(in StopInput) StopPlan {
 	return plan
 }
 
-func stopMemberLabels(built *Resolved, run team.Running, tabs []team.Tab) []string {
+func stopMemberLabels(run team.Running, tabs []team.Tab) []string {
 	var labels []string
 	name := run.Team.Observation()
-	switch {
-	case run.State.Launch().Backend == runningstate.Rex():
-		for _, pane := range team.MemberPanes(tabs, name) {
-			if pane.String() != name.Watcher().String() {
-				labels = append(labels, domainname.ShortIn(pane, name).String())
-			}
-		}
-	case built != nil:
-		for _, start := range built.Starts {
-			labels = append(labels, start.Short.String())
-		}
-	default:
-		for _, member := range team.MemberAgents(tabs, name) {
-			labels = append(labels, member.String())
+	for _, pane := range team.MemberPanes(tabs, name) {
+		if pane.String() != name.Watcher().String() {
+			labels = append(labels, domainname.ShortIn(pane, name).String())
 		}
 	}
 	return labels
@@ -237,16 +225,11 @@ func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Wri
 		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
 	}
 	state := in.Target.team.State
-	var l *launcher.Launcher
-	if state.Launch().Backend == runningstate.Rex() {
-		bound, err := terminalForRun(ctx, state, in.Port)
-		if err != nil {
-			return nil, err
-		}
-		l = launcher.On(r.Starts, plan.Team.Team.Observation(), plan.Project, bound.Driver(), in.Timeout, text)
-	} else {
-		l = newLauncherWithPort(r, in.Timeout, text, stopPort{Port: portOrDefault(in.Port), ctx: ctx})
+	bound, err := host.Open(ctx, state)
+	if err != nil {
+		return nil, err
 	}
+	l := launcher.On(r.Starts, plan.Team.Team.Observation(), plan.Project, bound, in.Timeout, text)
 	l.WithContext(ctx).WithWaitClock(in.Now, stopPause(ctx, in.Pause))
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
@@ -265,8 +248,8 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 	}
 	project := stopProject(in.Target.team.Project, in.Env.ProjectRoot)
 	out.Plan = StopPlan{Team: TeamIdentity{Team: domainname.TeamFromObservation(worker.Team)},
-		Project: project, Worker: &StoppedWorker{Team: worker.Team, Herdr: worker.Herdr},
-		Workers: []domainname.Seen{worker.Herdr}, Owner: workerLeftovers(project, worker.Team.String(), worker.Herdr.String())}
+		Project: project, Worker: &StoppedWorker{Team: worker.Team, Agent: worker.Agent},
+		Workers: []domainname.Seen{worker.Agent}, Owner: workerLeftovers(project, worker.Team.String(), worker.Agent.String())}
 	dirs := workerPaneDirs(in.Target.tabs, worker.Label)
 	if in.PlanOnly {
 		out.Leftovers = readLeftovers(project, out.Plan.Owner.Since, dirs)
@@ -275,9 +258,9 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 	}
 	out.ShowHeader = true
 	stopEvent(in, StopEvent{Plan: &out.Plan})
-	out.PluginNote = pluginNoteFor(in.Target.team.State.Launch().Backend == runningstate.Rex())
+	out.PluginNote = pluginNote()
 	stopEvent(in, StopEvent{Text: out.PluginNote})
-	if !in.Dry && in.RequirePane && !managedStopPane(in) {
+	if !in.Dry && in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	text := &stopText{observe: in.Observe}
@@ -285,7 +268,7 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 	if err != nil {
 		return out, err
 	}
-	_, err = l.DownWorker(worker.Label, stopSelf(in), in.Dry)
+	_, err = l.DownWorker(worker.Label, in.SelfPane, in.Dry)
 	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
 	out.Started = !in.Dry
 	if !in.Dry {
@@ -302,9 +285,9 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 		if stateErr == nil {
 			name, nameErr := domainname.ParseTeamName(worker.Team.String())
 			if nameErr == nil {
-				stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Herdr.String())
+				stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
 				if stateErr == nil {
-					stateErr = errors.Join(forgetStoppedWorker(in, worker), forgetStoppedRex(in.Target.team.State, worker.Herdr.String()))
+					stateErr = errors.Join(forgetStoppedWorker(in, worker), forgetStoppedRex(in.Target.team.State, worker.Agent.String()))
 				}
 			}
 		}
@@ -371,15 +354,6 @@ func (w *stopText) Write(text []byte) (int, error) {
 
 func (w *stopText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
 
-func stopSelf(in StopInput) domainname.PaneID {
-	if in.Target.team.State.Launch().Backend == runningstate.Rex() {
-		return currentRexPane()
-	}
-	return in.SelfPane
-}
-func managedStopPane(in StopInput) bool {
-	return managedCaller(in.ManagedPane, in.SelfPane)
-}
 func finishStoppedRun(state runningstate.State, teamName string) error {
 	store, err := runningstate.Open()
 	if err != nil {

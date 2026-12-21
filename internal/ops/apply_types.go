@@ -25,7 +25,7 @@ type ReadNote struct {
 
 // ApplyList is the operation's read model, projected into DTOs by adapters.
 type ApplyList struct {
-	Herdr ReadNote
+	Rex   ReadNote
 	Count int
 	Teams []ApplyTeam
 }

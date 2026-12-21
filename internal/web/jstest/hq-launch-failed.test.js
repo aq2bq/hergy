@@ -25,14 +25,14 @@ const failed = {
 };
 
 const running = () => ({
-  herdr: { ok: true, text: '' },
+  rex: { ok: true, text: '' },
   teams: [{
     team: 'draft', definition: 'draft', place: 'global', project: '/work/atlas', project_name: 'atlas',
     workspace: { id: 'w1', label: '本体' }, tab: { id: 't1', label: 'draft' },
     members: [
-      { name: 'lead', herdr: 'draft-lead', live: true, state: 'idle' },
-      { name: 'builder', herdr: 'draft-builder', live: true, state: 'idle' },
-      { name: 'writer', herdr: '', live: false, state: 'absent' },
+      { name: 'lead', agent: 'draft-lead', live: true, state: 'idle' },
+      { name: 'builder', agent: 'draft-builder', live: true, state: 'idle' },
+      { name: 'writer', agent: '', live: false, state: 'absent' },
     ],
     workers: [], waiting: [], starting: false,
   }],

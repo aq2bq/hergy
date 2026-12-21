@@ -37,8 +37,8 @@ const unchangedTeam = {
 const sheet = {
   doc: {
     nodes: [
-      { name: 'lead', herdr: 'core-lead', state: 'idle', at: '', stale: true },
-      { name: 'spec2', herdr: '', state: 'absent', at: '', stale: false },
+      { name: 'lead', agent: 'core-lead', state: 'idle', at: '', stale: true },
+      { name: 'spec2', agent: '', state: 'absent', at: '', stale: false },
     ],
     hired: [],
     question: '',
@@ -48,7 +48,7 @@ const sheet = {
 // applyAnswer is the apply reading: both members need something, one 送り直す
 // and one 起動する.
 const applyAnswer = () => ({
-  herdr: { ok: true }, count: 2,
+  rex: { ok: true }, count: 2,
   teams: [{
     team: 'core', definition: 'core', project: '/work/alpha', project_name: '注文 API',
     members: [
@@ -71,13 +71,13 @@ test('the opened team carries the count once, and the sheet applies that team', 
   history.replaceState({}, '', '/activity');
   layout();
   const running = {
-    herdr: { ok: true, text: '' },
+    rex: { ok: true, text: '' },
     teams: [{
       team: 'core', definition: 'core', place: 'project', project: '/work/alpha', project_name: 'alpha',
       workspace: { id: 'w1', label: '本体' }, tab: { id: 't1', label: 'core' },
       members: [
-        { name: 'lead', herdr: 'core-lead', live: true, state: 'idle' },
-        { name: 'spec2', herdr: '', live: false, state: 'absent' },
+        { name: 'lead', agent: 'core-lead', live: true, state: 'idle' },
+        { name: 'spec2', agent: '', live: false, state: 'absent' },
       ],
       not_up: ['spec2'], workers: [], waiting: [], starting: false,
     }],
@@ -85,7 +85,7 @@ test('the opened team carries the count once, and the sheet applies that team', 
   const asked = serve((method, url) => {
     if (url === '/api/apply/count') return { count: 2 };
     if (url === '/api/apply') return method === 'POST' ? { launch } : applyAnswer();
-    if (url === '/api/activity') return { items: [team, unchangedTeam], herdr: { ok: true }, running: 2, waiting: 0 };
+    if (url === '/api/activity') return { items: [team, unchangedTeam], rex: { ok: true }, running: 2, waiting: 0 };
     if (url === '/api/activity/core') return sheet;
     if (url === '/api/activity/quiet') return { doc: { nodes: [], hired: [], question: '' } };
     if (url === '/api/hq/running') return running;

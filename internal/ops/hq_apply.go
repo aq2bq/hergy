@@ -14,7 +14,7 @@ import (
 // sheet reads its progress and any startup question the way it reads a start's.
 
 // ApplyMembers is POST /api/apply: apply the drift to the named members, by
-// herdr name. Nothing is applied when one named member has nothing to apply or
+// agent name. Nothing is applied when one named member has nothing to apply or
 // cannot be applied now: the sheet sends what it read, and a refusal names the
 // members to look at.
 func (h *hqRead) ApplyMembers(names []string) (HQLaunch, error) {
@@ -52,8 +52,8 @@ func (h *hqRead) ApplyMembers(names []string) (HQLaunch, error) {
 }
 
 func (h *hqRead) applyInput(names []string, observe func(Event)) ApplyInput {
-	return ApplyInput{Now: h.act.clock, Env: h.act.env, Views: h.act.projectViews(), read: func() session { return sessionOf(h.act.readHerdr(h.act.clock())) },
-		Selection: ApplySelectionInput{Names: names, Policy: RequireWholeSelection}, Timeout: 30000, Port: h.act.port, Observe: observe, Locks: h.locks}
+	return ApplyInput{Now: h.act.clock, Env: h.act.env, Views: h.act.projectViews(), read: func() session { return h.act.readActivity() },
+		Selection: ApplySelectionInput{Names: names, Policy: RequireWholeSelection}, Timeout: 30000, Observe: observe, Locks: h.locks}
 }
 func (h *hqRead) observeApply(op *launchOp, event Event) {
 	if event.Progress != nil {
@@ -62,13 +62,6 @@ func (h *hqRead) observeApply(op *launchOp, event Event) {
 	if event.Applied != nil {
 		h.stepApplied(op, event.Applied.Member)
 	}
-}
-func applySelection(plan deliveryPlan, names []string) ([]plannedMember, []string) {
-	selection, err := selectApply(plan, ApplySelectionInput{Names: names, Policy: RequireWholeSelection})
-	if err != nil {
-		return nil, []string{err.Error()}
-	}
-	return selection.Selected, selection.Refusals
 }
 
 // applyLaunch is the answer's starting state: the teams and members it applies,
@@ -107,21 +100,6 @@ func shortsOfStarts(members []plannedMember) []string {
 		out = append(out, member.Start.Short.String())
 	}
 	return out
-}
-
-// runApply applies one group of members after another. A team is built from its
-// own project, and its members are started, restarted or handed the prompt again
-// with the launcher the command line uses; the record keeps the plain prompt, so
-// the next comparison does not see the preamble as a change.
-func (h *hqRead) runApply(ctx context.Context, op *launchOp, selected []plannedMember) {
-	var names []string
-	for _, member := range selected {
-		names = append(names, member.Start.Name.String())
-	}
-	input := h.applyInput(names, func(event Event) { h.observeApply(op, event) })
-	input.Accepted = func(selection ApplySelection) { op.mu.Lock(); op.teams = selection.Teams(); op.mu.Unlock() }
-	_, err := Apply(ctx, input)
-	h.finishOperation(ctx, op, err)
 }
 
 // stepApplied is one member's line of the apply's progress.

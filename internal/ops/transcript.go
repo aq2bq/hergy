@@ -22,7 +22,6 @@ import (
 type TranscriptInput struct {
 	Team domainname.TeamName
 	Run  int
-	Port Port
 	Now  func() time.Time
 }
 
@@ -92,7 +91,7 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 		return result, i18n.Errorf("transcript.no_run", in.Team.String(), run)
 	}
 	archive := runs[run-1]
-	live := transcriptLive{port: in.Port, at: now}
+	live := transcriptLive{ctx: ctx, at: now}
 	selected := transcriptCandidates(history.Team, archive, &live)
 	if len(archive.Damaged) != 0 || len(selected) == 0 {
 		if len(selected) == 0 {
@@ -114,7 +113,7 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 }
 
 type transcriptCandidate struct {
-	team, generation, name, herdr string
+	team, generation, name, agent string
 	worker                        bool
 	ref                           sessionlog.SessionID
 	start, end                    time.Time
@@ -127,9 +126,9 @@ func transcriptCandidates(team domainname.TeamName, archive sessionlog.ArchivedR
 	for _, attempt := range sessionlog.Attempts(archive.Records, archive.Generation) {
 		start := attempt.Start
 		candidate := transcriptCandidate{team: team.String(), generation: archive.Generation, name: start.Name,
-			herdr: start.Herdr, worker: start.Worker}
+			agent: start.Agent, worker: start.Worker}
 		if candidate.name == "" {
-			candidate.name = start.Herdr
+			candidate.name = start.Agent
 		}
 		if start.RequestedAt != nil {
 			candidate.start = *start.RequestedAt
@@ -304,7 +303,7 @@ func (c transcriptCandidate) conflictReason(others transcriptCompetition) string
 }
 
 func (c transcriptCandidate) sameOwner(other transcriptCandidate) bool {
-	return c.team == other.team && c.generation == other.generation && c.herdr == other.herdr && c.worker == other.worker
+	return c.team == other.team && c.generation == other.generation && c.agent == other.agent && c.worker == other.worker
 }
 
 func (r *TranscriptResult) read(ctx context.Context, locations transcript.Locations, selected []transcriptCandidate, competitors transcriptCompetition) {
@@ -390,7 +389,7 @@ func transcriptLocations() transcript.Locations {
 // transcriptLive only supplies an end for a still registered run and the
 // exact live pane named for the attempt.
 type transcriptLive struct {
-	port   Port
+	ctx    context.Context
 	at     time.Time
 	states map[domainname.TeamName]runningstate.State
 	read   *session
@@ -415,13 +414,14 @@ func (l *transcriptLive) current(name domainname.TeamName, generation string) *s
 		return nil
 	}
 	if l.read == nil {
-		read := readSession(l.port)
+		read := readSession(l.ctx)
 		l.read = &read
 	}
 	if l.read.Err != nil {
 		return nil
 	}
-	return l.read
+	read := l.read.forRun(state)
+	return &read
 }
 
 func (l *transcriptLive) running(name domainname.TeamName, generation string) bool {
@@ -457,7 +457,7 @@ func (l *transcriptLive) confirm(name domainname.TeamName, start sessionlog.Reco
 		return time.Time{}
 	}
 	for _, agent := range read.Agents {
-		if agent.TabID == tab && agent.PaneID == start.Pane && agent.Name.String() == start.Herdr && agent.Kind == start.Kind {
+		if agent.TabID == tab && agent.PaneID == start.Pane && agent.Name.String() == start.Agent && agent.Kind == start.Kind {
 			return l.at
 		}
 	}

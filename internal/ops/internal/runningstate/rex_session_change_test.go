@@ -16,7 +16,7 @@ func TestRexSessionChangeIsReportedOnlyOnce(t *testing.T) {
 	}
 	team, _ := name.ParseTeamName("demo")
 	def, _ := name.ParseDefinitionName("demo")
-	gen, err := store.Reserve(team, Launch{Backend: Rex(), Definition: def, Project: project, TeamYAML: project,
+	gen, err := store.Reserve(team, Launch{Definition: def, Project: project, TeamYAML: project,
 		Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, Generation{})
 	if err != nil {
 		t.Fatal(err)

@@ -25,12 +25,7 @@ func NewRexSession(label, server string) RexSession {
 	return RexSession{label: label, server: strings.TrimSpace(server)}
 }
 
-// NewHerdrWorkspace selects a workspace to create by label.
-type NewHerdrWorkspace string
+// ExistingRexSession selects a session by its full ID.
+type ExistingRexSession string
 
-func (NewHerdrWorkspace) startDestination() {}
-
-// ExistingHerdrWorkspace selects a workspace by ID for the headquarters.
-type ExistingHerdrWorkspace string
-
-func (ExistingHerdrWorkspace) startDestination() {}
+func (ExistingRexSession) startDestination() {}

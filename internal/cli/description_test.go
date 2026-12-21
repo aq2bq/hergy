@@ -107,54 +107,6 @@ func TestValidateStopsOnABadDescription(t *testing.T) {
 	}
 }
 
-// TestStatusNamesWhyARunningTeamsDefinitionDoesNotRead: a running team whose
-// definition is here but does not read is not "in another project": status says
-// why the file does not read, with its path (D1). A definition that is not here
-// at all keeps the sentence that says so.
-func TestStatusNamesWhyARunningTeamsDefinitionDoesNotRead(t *testing.T) {
-	f := newFixture(t)
-	initLocales(t)
-	mustRun(t, "new", "demo")
-	f.statefulHerdr(t)
-	t.Setenv("HERDR_ENV", "1")
-	t.Setenv("HERDR_PANE_ID", "p9")
-	mustRun(t, "up", "demo")
-
-	writeFile(t, filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml"),
-		"version: 1\n"+
-			"members:\n  - name: lead\n    role: lead\n    profile: claude-default\n"+
-			"  - name: builder\n    role: builder\n    profile: claude-default\n")
-
-	got := mustRun(t, "status")
-	if strings.Contains(got, i18n.T("status.definition_elsewhere")) {
-		t.Errorf("status says a definition that is here is in another project:\n%s", got)
-	}
-	want := i18n.Tf("error.description_missing", ".hergy/teams/demo/team.yaml")
-	if !strings.Contains(got, want) {
-		t.Errorf("status does not say why the file does not read (%q):\n%s", want, got)
-	}
-}
-
-// TestStatusSaysWhenTheDefinitionIsNotHere: a running team whose definition is
-// gone from this project keeps the sentence that says so (D1's other half).
-func TestStatusSaysWhenTheDefinitionIsNotHere(t *testing.T) {
-	f := newFixture(t)
-	initLocales(t)
-	mustRun(t, "new", "demo")
-	f.statefulHerdr(t)
-	t.Setenv("HERDR_ENV", "1")
-	t.Setenv("HERDR_PANE_ID", "p9")
-	mustRun(t, "up", "demo")
-
-	if err := os.RemoveAll(filepath.Join(f.proj, ".hergy", "teams", "demo")); err != nil {
-		t.Fatal(err)
-	}
-	got := mustRun(t, "status")
-	if !strings.Contains(got, i18n.T("status.definition_elsewhere")) {
-		t.Errorf("status does not say the definition is not in this project:\n%s", got)
-	}
-}
-
 // TestValidateWarnsAboutTheStarterDescription: the starter team's description is an
 // example, so a definition that still writes it reads and boots, and hergy
 // validate warns that its team has not said what it is for (d-3cae). The

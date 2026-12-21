@@ -1,9 +1,10 @@
 // Package teststate creates explicit run registrations for operation, CLI and
-// API tests. It never reconstructs state from launch history or herdr output.
+// API tests. It never reconstructs state from launch history or Rex output.
 package teststate
 
 import (
 	"path/filepath"
+	"strings"
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -20,7 +21,7 @@ type Doc = runningstate.Doc
 // WorkerDefinition is one startup worker profile supplied by a test.
 type WorkerDefinition = runningstate.WorkerDefinition
 
-// Team describes one run independently of its live herdr fixture.
+// Team describes one run independently of its live Rex fixture.
 type Team struct {
 	Name, Definition, Project, Layer, TeamYAML string
 	WorkspaceID, WorkspaceLabel                string
@@ -72,9 +73,16 @@ func Write(in Team) error {
 		in.Lang = "en"
 	}
 	generation, err := store.Begin(name, runningstate.Launch{Definition: def, Project: project, Layer: domainplace.Selection(in.Layer), TeamYAML: path,
-		Workspace: runningstate.Workspace{ID: in.WorkspaceID, Label: in.WorkspaceLabel}, StartedAt: in.StartedAt, Executable: in.Executable, Lang: in.Lang, Workers: in.WorkerDefinitions})
+		Workspace: runningstate.Workspace{ID: sessionID(in.WorkspaceID), Label: in.WorkspaceLabel}, StartedAt: in.StartedAt, Executable: in.Executable, Lang: in.Lang, Workers: in.WorkerDefinitions})
 	if err != nil {
 		return err
 	}
 	return store.Receive(name, generation, in.Members)
+}
+
+func sessionID(id string) string {
+	if strings.HasPrefix(id, "session:") {
+		return id
+	}
+	return "session:01a27827-3a32-7de2-8311-7bab3356b0bd"
 }

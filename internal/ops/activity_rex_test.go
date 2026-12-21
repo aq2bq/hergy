@@ -16,7 +16,12 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
-func TestActivityShowsRegisteredRexTeamAlongsideHerdr(t *testing.T) {
+const (
+	testRexSession = "session:01a27827-3a32-7de2-8311-7bab3356b0bd"
+	testRexBlock   = "block:01a27827-3a33-7c5c-b1d2-efc82d98023c"
+)
+
+func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 	f := newActivityFixture(t)
 	log := activityRex(t, f)
 	r := f.reader(t)
@@ -25,7 +30,7 @@ func TestActivityShowsRegisteredRexTeamAlongsideHerdr(t *testing.T) {
 		return slices.IndexFunc(list.Items, func(item ActivityItem) bool { return item.Name == team })
 	}
 	index := find("rex-core")
-	if index < 0 || find("core") < 0 {
+	if index < 0 {
 		t.Fatalf("missing run in %+v", list.Items)
 	}
 	item := list.Items[index]
@@ -34,7 +39,7 @@ func TestActivityShowsRegisteredRexTeamAlongsideHerdr(t *testing.T) {
 		t.Fatalf("wrong Rex activity: %+v", item)
 	}
 	doc, ok := r.One("rex-core")
-	if !ok || !slices.ContainsFunc(doc.Nodes, func(node ActivityNode) bool { return node.Herdr.String() == "rex-core-lead" }) {
+	if !ok || !slices.ContainsFunc(doc.Nodes, func(node ActivityNode) bool { return node.Agent.String() == "rex-core-lead" }) {
 		t.Fatalf("Rex members: %+v, %t", doc, ok)
 	}
 	members, workers, ok := r.StopTargets("rex-core")
@@ -66,7 +71,7 @@ func activityRex(t *testing.T, f *activityFixture) string {
 	)
 	window, _ := rexid.ParseWindow(windowID)
 	gen, err := store.Reserve(team, runningstate.Launch{
-		Backend: runningstate.Rex(), Definition: definition, Project: projectPath(f.proj),
+		Definition: definition, Project: projectPath(f.proj),
 		TeamYAML:  projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml")),
 		Workspace: runningstate.Workspace{ID: testRexSession, Label: "Rex"},
 	}, runningstate.Generation{})
@@ -97,6 +102,7 @@ func activityRex(t *testing.T, f *activityFixture) string {
 	script := fmt.Sprintf(`#!/bin/sh
 shift 2
 case "$*" in
+  "ls --json") echo '{"sessions":[{"session_id":"%[1]s","label":"Rex"}]}' ;;
   "api call -s %[1]s session.view")
     echo '{"session_id":"%[1]s","windows":[{"window_id":"%[2]s","label":"rex-core","layers":[{"blocks":[{"block_id":"%[3]s","label":"rex-core-lead"},{"block_id":"%[4]s","label":"rex-core-turns"}]}]}]}'
     ;;

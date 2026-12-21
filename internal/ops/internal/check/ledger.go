@@ -92,7 +92,7 @@ func teamWriter(def *definition.Definition, teams []domainname.Naming, actor str
 
 // asksOutsideTeam is whether a question's decider is no member of the team: the
 // human, another team, or nobody. A decider is written the way gy records a
-// writer, so a member's is its herdr name.
+// writer, so a member's is its agent name.
 func asksOutsideTeam(def *definition.Definition, teams []domainname.Naming, node string, decider Decider) (bool, error) {
 	who, err := decider(node)
 	if err != nil {

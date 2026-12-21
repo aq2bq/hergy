@@ -54,7 +54,7 @@ func runServe(ctx context.Context, env ops.Environment, opts *options.Options, s
 	// file's version moved (d-e00b).
 	memo := source.NewMemo()
 	cat := env.Catalog(memo)
-	read := ops.NewReader(ops.ReaderInput{UseSocket: true, Env: env, Source: memo, Context: ctx, Now: serveClock})
+	read := ops.NewReader(ops.ReaderInput{Env: env, Source: memo, Context: ctx, Now: serveClock})
 	server, err := web.New(cat, web.FromOps(read))
 	if err != nil {
 		return err

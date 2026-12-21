@@ -60,11 +60,11 @@ test('AC-6e5b four member columns hold ten workers and keep turns above the memb
         { name: 'large', project: '/work/alpha', project_name: 'alpha', summary: { definition: 'large', state: 'working' } },
         { name: 'idle', project: '/work/alpha', project_name: 'alpha', summary: { definition: 'idle', state: 'working' } },
       ],
-      herdr: { ok: true, text: '' }, running: 1, waiting: 1,
+      rex: { ok: true, text: '' }, running: 1, waiting: 1,
     };
     if (url === '/api/activity/large') return {
       doc: {
-        nodes: members.map((member) => ({ ...member, herdr: `large-${member.name}`, at: null })),
+        nodes: members.map((member) => ({ ...member, agent: `large-${member.name}`, at: null })),
         hired: workers,
         question: '',
       },
@@ -79,7 +79,7 @@ test('AC-6e5b four member columns hold ten workers and keep turns above the memb
         } } } }] },
       }],
     };
-    if (url === '/api/apply') return { herdr: { ok: true }, count: 1, teams: [{ team: 'large', members: [{ name: 'large-lead' }] }] };
+    if (url === '/api/apply') return { rex: { ok: true }, count: 1, teams: [{ team: 'large', members: [{ name: 'large-lead' }] }] };
     if (url === '/api/apply/count') return { count: 1 };
     return undefined;
   });

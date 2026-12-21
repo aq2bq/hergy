@@ -47,7 +47,7 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place st
 	if err != nil {
 		return HQLaunchOptions{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
-	read := h.act.readHerdr(h.act.clock())
+	read := h.act.readActivity()
 	out := HQLaunchOptions{
 		Definition: definitionName, Place: place, Description: def.Description,
 		Project:          &HQRef{Path: env.ProjectRoot, Name: h.projectNameIn(env.ProjectRoot), Display: h.act.env.DisplayPath(env.ProjectRoot.String())},
@@ -143,17 +143,17 @@ func memberOptions(def *definition.Definition) []HQMember {
 	}
 	out := make([]HQMember, 0, len(def.Graph.Members))
 	for _, member := range def.Graph.Members {
-		out = append(out, HQMember{Name: member.Name.String(), Herdr: domainname.DefinitionNames(def.Name).Member(member.Name)})
+		out = append(out, HQMember{Name: member.Name.String(), Agent: domainname.DefinitionNames(def.Name).Member(member.Name)})
 	}
 	return out
 }
 
-// clashesIn is the running teams already using one name, read from the Herdr
+// clashesIn is the running teams already using one name, read from the Agent
 // snapshot the caller just made: a clash is a decision, so it uses current state
 // (r-b7e1).
-func clashesIn(read herdrNow, act *Reader, name string, _ domainplace.Project) []HQClash {
+func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []HQClash {
 	out := []HQClash{}
-	if read.err != nil {
+	if read.Err != nil {
 		return out
 	}
 	for _, one := range act.teamsOf(read) {
@@ -167,7 +167,7 @@ func clashesIn(read herdrNow, act *Reader, name string, _ domainplace.Project) [
 // workspaceChoices is the start sheet's workspaces in the order spec 5 章 gives:
 // the one it last ran in, the ones starting with the project's name, the other
 // free ones, and the ones with a team (which cannot be chosen).
-func (h *hqRead) workspaceChoices(read herdrNow, teamYAML domainplace.Project, project domainplace.Project) []HQWorkspaceChoice {
+func (h *hqRead) workspaceChoices(read session, teamYAML domainplace.Project, project domainplace.Project) []HQWorkspaceChoice {
 	last := h.lastWorkspaceOf(read, teamYAML)
 	busy := map[string]runningTeam{}
 	for _, one := range h.act.teamsOf(read) {
@@ -176,8 +176,8 @@ func (h *hqRead) workspaceChoices(read herdrNow, teamYAML domainplace.Project, p
 		}
 	}
 	prefix := filepath.Base(project.String())
-	choices := make([]HQWorkspaceChoice, 0, len(read.spaces))
-	for _, space := range read.spaces {
+	choices := make([]HQWorkspaceChoice, 0, len(read.Workspaces))
+	for _, space := range read.Workspaces {
 		choice := HQWorkspaceChoice{
 			HQWorkspace: HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused},
 		}
@@ -271,14 +271,14 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 func (h *hqRead) startInput(env Environment, in HQLaunchIn) StartInput {
 	definition, _ := domainname.ParseDefinitionName(in.Definition)
 	return StartInput{Env: env, Definition: definition, Name: in.Name, Place: in.Place,
-		Destination: hqStartDestination(in.Workspace), keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Timeout: 30000, Port: h.act.port, Locks: h.locks}
+		Destination: hqStartDestination(in.Workspace), keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Timeout: 30000, Locks: h.locks}
 }
 
 func hqStartDestination(in HQWorkspaceIn) domainplace.StartDestination {
 	if label := strings.TrimSpace(in.New); label != "" {
-		return domainplace.NewHerdrWorkspace(label)
+		return domainplace.NewRexSession(label, "")
 	}
-	return domainplace.ExistingHerdrWorkspace(in.ID)
+	return domainplace.ExistingRexSession(in.ID)
 }
 
 func (h *hqRead) finishOperation(ctx context.Context, op *launchOp, err error) {
@@ -312,17 +312,6 @@ func (h *hqRead) startProjectEnv(input domainplace.Input) (Environment, error) {
 		return Environment{}, hqRefuse(http.StatusUnprocessableEntity, i18n.T("web.error.project_unknown"))
 	}
 	return h.act.envAt(want)
-}
-
-// startName and startWorkspace are read-only operation adapters used by the
-// start sheet. StartTeam repeats their preconditions under its start lock.
-func (h *hqRead) startName(in HQLaunchIn, env Environment) (string, error) {
-	name, err := checkStartName(h.startInput(env, in))
-	return name, hqOperationError(err)
-}
-func (h *hqRead) startWorkspace(in HQWorkspaceIn, env Environment) (HQWorkspace, error) {
-	workspace, err := chooseWorkspace(env, hqStartDestination(in), h.act.port, nil)
-	return HQWorkspace{ID: workspace.ID, Label: workspace.Label}, hqOperationError(err)
 }
 
 // context is the serve's own lifetime, or a background one for a reading built
@@ -426,23 +415,6 @@ func (h *hqRead) activeLaunch(teamName string) (string, bool) {
 	return "", false
 }
 
-// runStart runs one start in the background and keeps its progress.
-func (h *hqRead) runStart(ctx context.Context, op *launchOp, env Environment, _ *Resolved, in HQLaunchIn, workspace HQWorkspace) {
-	input := h.startInput(env, in)
-	input.Destination = domainplace.ExistingHerdrWorkspace(workspace.ID)
-	input.Observe = func(event Event) {
-		if event.Progress != nil {
-			h.observe(op, *event.Progress)
-		}
-	}
-	_, err := StartTeam(ctx, input)
-	h.finishOperation(ctx, op, err)
-}
-
-// startCommand is the hergy up the start is the same as, made from the
-// definition and the name it runs under. A startup question and its progress use
-// the one function, so the two never name a different command (r-b7e1).
-
 // subject is what a launch's last line is about: the team a start booted, or the
 // members a refresh started (r-5d1a). Both read 起動しました, as hergy calls it.
 func (op *launchOp) subject() string {
@@ -478,7 +450,7 @@ func (h *hqRead) observe(op *launchOp, event Progress) {
 	if event.Waiting != nil {
 		op.launch.Phase = "awaiting"
 		op.launch.Waiting = &HQWaiting{
-			Member: event.Waiting.Member, Herdr: event.Waiting.Herdr,
+			Member: event.Waiting.Member, Agent: event.Waiting.Agent,
 			Workspace: event.Waiting.Workspace, Tab: event.Waiting.Tab,
 			Pane: event.Waiting.Pane,
 		}

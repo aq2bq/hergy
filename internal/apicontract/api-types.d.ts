@@ -511,7 +511,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** herdr のワークスペース */
+        /** Rex のワークスペース */
         get: operations["listHQWorkspaces"];
         put?: never;
         post?: never;
@@ -1097,16 +1097,11 @@ export interface components {
             running: number;
             /** @description 人間を待っているメンバーの数 */
             waiting: number;
-            /** @description herdr を読めたかと、読めない理由 */
-            herdr: components["schemas"]["ActivityNote"];
+            /** @description Rex を読めたかと、読めない理由 */
+            rex: components["schemas"]["ActivityNote"];
         };
         /** @description アクティビティの一覧にあるチームの札 1 件 */
         ActivityItem: {
-            /**
-             * @description チームを起動した端末
-             * @enum {string}
-             */
-            backend?: "herdr" | "rex";
             /** @description チーム名 */
             name: string;
             /** @description チームの状態と長さ */
@@ -1199,8 +1194,8 @@ export interface components {
             question?: string;
             /** @description メンバー名、またはワーカー名 */
             name: string;
-            /** @description メンバーまたはワーカーの herdr 名 */
-            herdr: string;
+            /** @description メンバーまたはワーカーの エージェント名 */
+            agent: string;
             /**
              * @description メンバーまたはワーカーの状態
              * @enum {string}
@@ -1212,20 +1207,20 @@ export interface components {
              */
             at: number | null;
             lower: boolean;
-            /** @description herdr が示す作業名 */
+            /** @description Rex が示す作業名 */
             doing?: string;
             /** @description このワーカーを雇ったメンバー名 */
             from?: string;
         };
         /** @description ずれを反映するメンバー */
         ApplyRequest: {
-            /** @description 反映するメンバーの herdr 名 */
+            /** @description 反映するメンバーの エージェント名 */
             members: string[];
         };
         /** @description 動いているチームの、保存した定義とのずれ */
         ApplyList: {
-            /** @description herdr を読めたかと、読めない理由 */
-            herdr: components["schemas"]["ActivityNote"];
+            /** @description Rex を読めたかと、読めない理由 */
+            rex: components["schemas"]["ActivityNote"];
             /** @description 反映していない変更の数 */
             count: number;
             /** @description ずれのあるチーム */
@@ -1250,7 +1245,7 @@ export interface components {
         };
         /** @description 保存した定義とずれているメンバーと、反映の仕方 */
         ApplyMember: {
-            /** @description メンバーの herdr 名 */
+            /** @description メンバーの エージェント名 */
             name: string;
             /** @description メンバー名 */
             short: string;
@@ -1429,18 +1424,13 @@ export interface components {
         };
         /** @description 本部が読む動いているチーム */
         HQRunning: {
-            /** @description herdr を読めたかと、読めない理由 */
-            herdr: components["schemas"]["ActivityNote"];
+            /** @description Rex を読めたかと、読めない理由 */
+            rex: components["schemas"]["ActivityNote"];
             /** @description 動いているチームの一覧 */
             teams: components["schemas"]["HQRunningTeam"][];
         };
         /** @description 本部の一覧にある動いているチーム */
         HQRunningTeam: {
-            /**
-             * @description チームを起動した端末
-             * @enum {string}
-             */
-            backend?: "herdr" | "rex";
             /** @description チーム名 */
             team: string;
             /** @description チームの起動元になったチーム定義名 */
@@ -1470,13 +1460,13 @@ export interface components {
             /** @description チーム定義を組み立てられない理由。組み立てられるときは省略 */
             error?: string;
         };
-        /** @description herdr のワークスペース */
+        /** @description Rex のワークスペース */
         HQWorkspace: {
             /** @description ワークスペースの ID */
             id: string;
             /** @description ワークスペース名 */
             label: string;
-            /** @description herdr で選択中か */
+            /** @description Rex で選択中か */
             focused?: boolean;
             /** @description ワークスペースで動いているチーム名 */
             team?: string;
@@ -1496,8 +1486,8 @@ export interface components {
         HQMember: {
             /** @description メンバー名 */
             name: string;
-            /** @description メンバーの herdr 名 */
-            herdr: string;
+            /** @description メンバーの エージェント名 */
+            agent: string;
             /** @description メンバーの agent が動いているか */
             live: boolean;
             /** @description メンバーのアクティビティ状態 */
@@ -1512,9 +1502,9 @@ export interface components {
             /** @description ワーカーの agent が動いているか */
             live: boolean;
         };
-        /** @description herdr のワークスペース一覧 */
+        /** @description Rex のワークスペース一覧 */
         HQWorkspaces: {
-            /** @description herdr が読むワークスペース */
+            /** @description Rex が読むワークスペース */
             workspaces: components["schemas"]["HQWorkspace"][];
         };
         /** @description チーム定義を起動する欄の選択肢 */
@@ -1566,7 +1556,7 @@ export interface components {
             id: string;
             /** @description ワークスペース名 */
             label: string;
-            /** @description herdr で選択中か */
+            /** @description Rex で選択中か */
             focused?: boolean;
             /** @description ワークスペースで動いているチーム名 */
             team?: string;
@@ -1661,8 +1651,8 @@ export interface components {
         HQWaiting: {
             /** @description 質問を出したメンバー名 */
             member: string;
-            /** @description 質問を出したメンバーの herdr 名 */
-            herdr: string;
+            /** @description 質問を出したメンバーの エージェント名 */
+            agent: string;
             /** @description 質問があるワークスペース名 */
             workspace: string;
             /** @description 質問がある tab 名 */
@@ -1962,7 +1952,7 @@ export interface components {
         };
         /** @description 1 人のメンバーの初期プロンプトで変わる部分。 */
         TeamEffectLine: {
-            /** @description 影響を受けるメンバーの herdr 名 */
+            /** @description 影響を受けるメンバーの エージェント名 */
             member: string;
             /** @description 変わる初期プロンプトのターンまたはワーカー */
             part: string;
@@ -2314,7 +2304,7 @@ export interface components {
             task?: string;
             /** @description ワーカーを起動するメンバー名。空なら目的から決める。 */
             from?: string;
-            /** @description 画面が hire の前に読むプレビュー。名前と依頼は仮の値なので、herdr 名の長さの検査をしない（r-933c）。 */
+            /** @description 画面が hire の前に読むプレビュー。名前と依頼は仮の値なので、エージェント名の長さの検査をしない（r-933c）。 */
             preview?: boolean;
             /** @description プレビューを頼むときの、保存していない編集 */
             ops?: components["schemas"]["TeamOperation"][] | null;
@@ -3750,7 +3740,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 動いているチームと herdr の状態 */
+            /** @description 動いているチームと Rex の状態 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3779,7 +3769,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description herdr のワークスペース */
+            /** @description Rex のワークスペース */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3890,7 +3880,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description 本部または herdr を読めない */
+            /** @description 本部または Rex を読めない */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4030,7 +4020,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description 本部または herdr を読めない */
+            /** @description 本部または Rex を読めない */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -1,9 +1,8 @@
 package ops
 
 import (
-	"errors"
+	"fmt"
 	"io/fs"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,53 +10,60 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+
 	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
-	"github.com/aq2bq/hergy/internal/ops/internal/team" // hqHerdr is a fake herdr with two workspaces and two teams, one in each. It
+	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
-	// answers the calls the headquarters makes: the tabs with their workspace, the
-	// panes hergy named, the agents, the workspaces, and the calls a raise makes (a
-	// member with no pane is given one in the team's tab). Every call is written to
-	// the fixture's herdr.log, so a test can read what a raise did.
 )
 
-const hqHerdr = `#!/bin/sh
-log="${HERDR_TEST_LOG:-}"
-[ -n "$log" ] && printf '%s\n' "$*" >> "$log"
-g="$1"; s="$2"
-if [ -z "$s" ]; then
-  echo "herdr $g"
-  for x in get prompt start list read focus send-keys current split rename close create process-info; do echo "  herdr $g $x"; done
-  exit 0
-fi
-case "$g $s" in
-  "tab list") echo '{"result":{"tabs":[
-    {"tab_id":"t1","label":"core","workspace_id":"w3"},
-    {"tab_id":"t2","label":"ledger","workspace_id":"w2"}]}}' ;;
-  "agent list") echo '{"result":{"agents":[
-    {"name":"core-lead","agent":"claude","agent_status":"blocked","pane_id":"p1","tab_id":"t1","state_change_seq":2},
-    {"name":"ledger-lead","agent":"claude","agent_status":"idle","pane_id":"p2","tab_id":"t2","state_change_seq":1}]}}' ;;
-  "agent get")
-    case "$3" in
-      core-lead|p1) echo '{"result":{"agent":{"name":"core-lead","agent":"claude","agent_status":"blocked","pane_id":"p1","tab_id":"t1","state_change_seq":2}}}' ;;
-      ledger-lead|p2) echo '{"result":{"agent":{"name":"ledger-lead","agent":"claude","agent_status":"idle","pane_id":"p2","tab_id":"t2","state_change_seq":1}}}' ;;
-      *) echo '{"error":{"code":"agent_not_found"}}' ;;
-    esac ;;
-  "pane list") echo '{"result":{"panes":[
-    {"pane_id":"p1","label":"core-lead","tab_id":"t1","workspace_id":"w3"},
-    {"pane_id":"p2","label":"ledger-lead","tab_id":"t2","workspace_id":"w2"}]}}' ;;
-  "pane split") echo '{"result":{"pane":{"pane_id":"p9"}}}' ;;
-  "workspace list") echo '{"result":{"workspaces":[
-    {"workspace_id":"w1","label":"proj-dev","focused":false},
-    {"workspace_id":"w2","label":"ledger-dev","focused":false},
-    {"workspace_id":"w3","label":"scratch","focused":false}]}}' ;;
-  "workspace get") echo '{"result":{"workspace":{"workspace_id":"'"$3"'","label":"proj-dev"}}}' ;;
-  *) echo '{"result":{}}' ;;
+const (
+	hqProjectSession = "session:01a27827-3a32-7de2-8311-7bab3356b0b1"
+	hqLedgerSession  = "session:01a27827-3a32-7de2-8311-7bab3356b0b2"
+	hqScratchSession = "session:01a27827-3a32-7de2-8311-7bab3356b0b3"
+)
+
+func hqRexFixture(t *testing.T) {
+	t.Helper()
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const windowID = "window:01a27827-3a5c-74e5-a45d-90b85942a5e0"
+	window, _ := rexid.ParseWindow(windowID)
+	block, _ := rexid.ParseBlock(testRexBlock)
+	for _, label := range []string{"core", "ledger"} {
+		run := teamState(t, label)
+		a, err := store.NewRexAttempt(run.Name(), run.Generation(), label+"-lead", "claude")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.PlaceRexAttempt(run.Name(), run.Generation(), a, window, block); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := fmt.Sprintf(`#!/bin/sh
+shift 2
+case "$*" in
+  "ls --json") echo '{"sessions":[{"session_id":"%[1]s","label":"proj-dev"},{"session_id":"%[2]s","label":"ledger-dev"},{"session_id":"%[3]s","label":"scratch"}]}' ;;
+  "api call -s %[3]s session.view") echo '{"session_id":"%[3]s","windows":[{"window_id":"%[4]s","label":"core","layers":[{"blocks":[{"block_id":"%[5]s","label":"core-lead"}]}]}]}' ;;
+  "api call -s %[2]s session.view") echo '{"session_id":"%[2]s","windows":[{"window_id":"%[4]s","label":"ledger","layers":[{"blocks":[{"block_id":"%[5]s","label":"ledger-lead"}]}]}]}' ;;
+  "block call -s %[3]s -b %[5]s program_status") echo '{"records":[{"app":"claude-code","state":"blocked","owner":{"pid":31,"name":"claude"}}]}' ;;
+  "block call -s %[2]s -b %[5]s program_status") echo '{"records":[{"app":"claude-code","state":"idle","owner":{"pid":31,"name":"claude"}}]}' ;;
+  *" process") echo '{"foreground":{"pid":31,"name":"claude"}}' ;;
+  *) exit 1 ;;
 esac
-`
+`, hqProjectSession, hqLedgerSession, hqScratchSession, windowID, testRexBlock)
+	file := filepath.Join(os.Getenv("REX_BIN_DIR"), "rex")
+	if err := os.WriteFile(file, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // hqFixture is the fixture with another project listed beside the current one,
 // and a launch record of the team in each.
@@ -81,7 +87,7 @@ func hqFixture(t *testing.T) (*fixture, Environment, string) {
 		{"core", f.proj}, {"ledger", other},
 	} {
 		if err := teststate.Write(teststate.Team{Name: one.teamName, Definition: one.teamName, Project: one.project,
-			WorkspaceID: map[string]string{f.proj: "w3", other: "w2"}[one.project], WorkspaceLabel: map[string]string{f.proj: "scratch", other: "ledger-dev"}[one.project]}); err != nil {
+			WorkspaceID: map[string]string{f.proj: hqScratchSession, other: hqLedgerSession}[one.project], WorkspaceLabel: map[string]string{f.proj: "scratch", other: "ledger-dev"}[one.project]}); err != nil {
 			t.Fatal(err)
 		}
 		if err := log.Append(launchlog.Record{
@@ -89,12 +95,12 @@ func hqFixture(t *testing.T) (*fixture, Environment, string) {
 			Project: observedplace.Observe(one.project), Team: fixtureSeen(one.teamName),
 			TeamYAML:    observedplace.Observe(filepath.Join(one.project, ".hergy", "teams", one.teamName, "team.yaml")),
 			Workspace:   map[string]string{f.proj: "proj-dev", other: "ledger-dev"}[one.project],
-			WorkspaceID: map[string]string{f.proj: "w1", other: "w2"}[one.project],
+			WorkspaceID: map[string]string{f.proj: hqProjectSession, other: hqLedgerSession}[one.project],
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	f.herdr(t, hqHerdr)
+	hqRexFixture(t)
 	env, err := team.NewEnv()
 	if err != nil {
 		t.Fatal(err)
@@ -211,13 +217,13 @@ func TestLaunchOptionsOffersTheLastWorkspaceThenTheFreeOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.LastWorkspace == nil || options.LastWorkspace.ID != "w1" {
+	if options.LastWorkspace == nil || options.LastWorkspace.ID != hqProjectSession {
 		t.Errorf("last workspace = %+v, want w1", options.LastWorkspace)
 	}
 	if len(options.Workspaces) != 3 {
 		t.Fatalf("workspaces = %+v", options.Workspaces)
 	}
-	if options.Workspaces[0].ID != "w1" || options.Workspaces[0].Why != "last" || !options.Workspaces[0].Selectable {
+	if options.Workspaces[0].ID != hqProjectSession || options.Workspaces[0].Why != "last" || !options.Workspaces[0].Selectable {
 		t.Errorf("the first workspace = %+v, want the last one", options.Workspaces[0])
 	}
 	busy := options.Workspaces[len(options.Workspaces)-1]
@@ -310,45 +316,13 @@ func TestStartLaunchRefusesANameThatIsRunning(t *testing.T) {
 
 	_, err := read.StartLaunch(HQLaunchIn{
 		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "project",
-		Workspace: HQWorkspaceIn{ID: "w1"},
+		Workspace: HQWorkspaceIn{ID: hqProjectSession},
 	})
 	if err == nil {
 		t.Fatal("a taken name was accepted")
 	}
 	if !strings.Contains(err.Error(), "core") {
 		t.Errorf("the refusal does not name the team: %v", err)
-	}
-}
-
-// TestStartNameFollowsUpAs: an empty name is the definition's name, and the
-// shape of a written name is the check hergy up --as makes, with the refusal
-// saying it belongs to the name field (r-df61, d-b023).
-func TestStartNameFollowsUpAs(t *testing.T) {
-	f := newFixture(t)
-	mustRun(t, "new", "wave")
-	f.herdr(t, hqHerdr)
-	env, err := team.NewEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	read := newActivityRead(env)
-	read.now = func() time.Time { return activityNow }
-
-	if name, err := read.hq.startName(HQLaunchIn{Definition: "wave"}, env); err != nil || name != "wave" {
-		t.Errorf("an empty name = %q, %v; want the definition's name", name, err)
-	}
-	if name, err := read.hq.startName(HQLaunchIn{Definition: "wave", Name: "dev2"}, env); err != nil || name != "dev2" {
-		t.Errorf("a written name = %q, %v; want dev2", name, err)
-	}
-	_, err = read.hq.startName(HQLaunchIn{Definition: "wave", Name: "Bad Name"}, env)
-	hq, ok := errors.AsType[*HQError](err)
-	if !ok || hq.Status != http.StatusUnprocessableEntity || hq.At != "name" {
-		t.Errorf("a name hergy up --as refuses = %#v, %v; want a 422 at name", hq, err)
-	}
-	_, err = read.hq.startName(HQLaunchIn{Definition: "wave", Name: "core"}, env)
-	hq, ok = errors.AsType[*HQError](err)
-	if !ok || hq.Status != http.StatusConflict || hq.At != "name" {
-		t.Errorf("a running name = %#v, %v; want a 409 at name", hq, err)
 	}
 }
 
@@ -360,7 +334,7 @@ func TestStartLaunchRefusesABusyWorkspace(t *testing.T) {
 
 	_, err := read.StartLaunch(HQLaunchIn{
 		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "project", Name: "core-second",
-		Workspace: HQWorkspaceIn{ID: "w3"},
+		Workspace: HQWorkspaceIn{ID: hqScratchSession},
 	})
 	if err == nil {
 		t.Fatal("a busy workspace was accepted")
@@ -402,7 +376,7 @@ func TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject(t *testing.T) {
 
 	_, err := read.StartLaunch(HQLaunchIn{
 		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "global",
-		Workspace: HQWorkspaceIn{ID: "w1"},
+		Workspace: HQWorkspaceIn{ID: hqProjectSession},
 	})
 	if err == nil {
 		t.Fatal("a global definition shadowed by the project was accepted")
@@ -425,14 +399,14 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	h.observe(op, Progress{
 		Stage: "待っています",
 		Waiting: &Waiting{
-			Member: "lead", Herdr: "core-lead", Workspace: "p-dev", Tab: "core", Pane: "core-lead",
+			Member: "lead", Agent: "core-lead", Workspace: "p-dev", Tab: "core", Pane: "core-lead",
 		},
 	})
 	state := op.snapshot()
 	if state.Phase != "awaiting" || state.Waiting == nil {
 		t.Fatalf("the launch = %+v, want awaiting with a waiting member", state)
 	}
-	if state.Waiting.Herdr != "core-lead" || state.Waiting.Pane != "core-lead" || state.Waiting.Command != "hergy up core" {
+	if state.Waiting.Agent != "core-lead" || state.Waiting.Pane != "core-lead" || state.Waiting.Command != "hergy up core" {
 		t.Errorf("waiting = %+v", state.Waiting)
 	}
 	h.observe(op, Progress{State: "bootstrap received", Member: "lead"})
@@ -445,171 +419,6 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	h.finish(op, "done", "")
 	if state = op.snapshot(); state.Phase != "done" {
 		t.Errorf("the finished launch = %+v", state)
-	}
-}
-
-// stateHerdr is a fake herdr whose answers are files a test may rewrite, so a
-// test can make a team appear and disappear the way another serve's stop does.
-// A pane close empties the tabs, panes and agents: what herdr reports after a
-// team is put away.
-func (f *fixture) stateHerdr(t *testing.T) string {
-	seedRunningTeam(t, f.proj, "wave", "wave")
-	t.Helper()
-	dir := filepath.Join(f.cfg, "state-herdr")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	tabs := filepath.Join(dir, "tabs.json")
-	panes := filepath.Join(dir, "panes.json")
-	agents := filepath.Join(dir, "agents.json")
-	spaces := filepath.Join(dir, "workspaces.json")
-	f.writeHerdrState(t, dir, true)
-	script := `#!/bin/sh
-d='` + dir + `'
-g="$1"; s="$2"
-if [ -z "$s" ]; then
-  echo "herdr $g"
-  for x in get prompt start list read focus send-keys current split rename close create process-info; do echo "  herdr $g $x"; done
-  exit 0
-fi
-case "$g $s" in
-  "tab list") cat '` + tabs + `' ;;
-  "pane list") cat '` + panes + `' ;;
-  "agent get") echo '{"error":{"code":"agent_not_found"}}' ;;
-  "agent list") cat '` + agents + `' ;;
-  "workspace list") cat '` + spaces + `' ;;
-  "pane current") echo '{"result":{"pane":{"workspace_id":"w1"}}}' ;;
-  "pane close")
-    printf '{"result":{"tabs":[]}}' > '` + tabs + `'
-    printf '{"result":{"panes":[]}}' > '` + panes + `'
-    printf '{"result":{"agents":[]}}' > '` + agents + `'
-    echo '{"result":{}}' ;;
-  *) echo '{"result":{}}' ;;
-esac
-`
-	f.herdr(t, script)
-	return dir
-}
-
-// writeHerdrState writes the files the stateful fake answers: one team, or
-// nothing.
-func (f *fixture) writeHerdrState(t *testing.T, dir string, present bool) {
-	t.Helper()
-	tabs := `{"result":{"tabs":[]}}`
-	panes := `{"result":{"panes":[]}}`
-	agents := `{"result":{"agents":[]}}`
-	if present {
-		tabs = `{"result":{"tabs":[{"tab_id":"t1","label":"wave","workspace_id":"w1"}]}}`
-		panes = `{"result":{"panes":[{"pane_id":"p1","label":"wave-lead","tab_id":"t1","workspace_id":"w1"}]}}`
-		agents = `{"result":{"agents":[{"name":"wave-lead","agent":"claude","agent_status":"idle","pane_id":"p1","tab_id":"t1"}]}}`
-	}
-	for name, text := range map[string]string{"tabs.json": tabs, "panes.json": panes, "agents.json": agents} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(dir, "workspaces.json"), []byte(`{"result":{"workspaces":[{"workspace_id":"w1","label":"wave-dev","focused":false}]}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TestStopReadsCurrentHerdrState: a team another serve has just put away is
-// gone, not stopped again; and the stop this serve makes shows in the next read.
-func TestStopReadsCurrentHerdrState(t *testing.T) {
-	f := newFixture(t)
-	mustRun(t, "new", "wave")
-	dir := f.stateHerdr(t)
-	env, err := team.NewEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	read := newActivityRead(env)
-	read.now = func() time.Time { return activityNow }
-
-	if got := len(read.Running().Teams); got != 1 {
-		t.Fatalf("the priming read holds %d teams, want wave", got)
-	}
-
-	f.writeHerdrState(t, dir, false)
-	if _, err := read.Stop("wave"); err == nil {
-		t.Fatal("stopping a team another serve put away succeeded")
-	} else if hq, ok := errors.AsType[*HQError](err); !ok || hq.Status != http.StatusNotFound {
-		t.Errorf("stopping a team that is gone = %v, want 404", err)
-	}
-
-	f.writeHerdrState(t, dir, true)
-	if got := len(read.Running().Teams); got != 1 {
-		t.Fatalf("the second priming read holds %d teams", got)
-	}
-	if _, err := read.Stop("wave"); err != nil {
-		t.Fatal(err)
-	}
-	if got := len(read.Running().Teams); got != 0 {
-		t.Errorf("the read right after a stop holds %d teams, want none", got)
-	}
-}
-
-// TestAStartDecisionReadsCurrentHerdrState: the name, clash and workspace a
-// start decides on come from the current Herdr state (r-b7e1).
-func TestAStartDecisionReadsCurrentHerdrState(t *testing.T) {
-	f := newFixture(t)
-	mustRun(t, "new", "wave")
-	dir := f.stateHerdr(t)
-	env, err := team.NewEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	read := newActivityRead(env)
-	read.now = func() time.Time { return activityNow }
-
-	if got := len(read.Running().Teams); got != 1 {
-		t.Fatalf("the priming read holds %d teams", got)
-	}
-	f.writeHerdrState(t, dir, false)
-	if name, err := read.hq.startName(HQLaunchIn{Definition: "wave"}, env); err != nil || name != "wave" {
-		t.Errorf("startName after another serve stopped the team = %q, %v", name, err)
-	}
-	options, err := read.LaunchOptions(domainplace.Input(env.ProjectRoot.String()), "wave", "project")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(options.Clash) != 0 {
-		t.Errorf("the clash list holds %+v after the team went", options.Clash)
-	}
-	if _, err := read.hq.startWorkspace(HQWorkspaceIn{ID: "w1"}, env); err != nil {
-		t.Errorf("the emptied workspace was refused: %v", err)
-	}
-}
-
-// TestAnUnrecordedTeamBelongsToTheProjectItsPanesStandIn: a tab this machine has
-// no launch record of is placed by where its named panes stand, so another
-// project's team is not taken for this one's (d-73fc).
-func TestUnregisteredTabsAreNeverPlacedByPaneCwd(t *testing.T) {
-	f := newFixture(t)
-	dir := f.stateHerdr(t)
-	env := serveEnv(t)
-	read := newActivityRead(env)
-	for _, cwd := range []string{f.proj, filepath.Join(filepath.Dir(f.proj), "other")} {
-		writeState(t, dir, "stray", cwd)
-		if got := len(read.Running().Teams); got != 0 {
-			t.Fatalf("unregistered tab with cwd %s became a team", cwd)
-		}
-	}
-	seedRunningTeam(t, f.proj, "stray", "stray")
-	if got := len(read.Running().Teams); got != 1 {
-		t.Fatalf("registered project was replaced by cwd: %d", got)
-	}
-}
-
-func writeState(t *testing.T, dir, name, cwd string) {
-	t.Helper()
-	tabs := `{"result":{"tabs":[{"tab_id":"t1","label":"` + name + `","workspace_id":"w1"}]}}`
-	panes := `{"result":{"panes":[{"pane_id":"p1","label":"` + name + `-lead","tab_id":"t1","workspace_id":"w1","cwd":"` + cwd + `"}]}}`
-	agents := `{"result":{"agents":[{"name":"` + name + `-lead","agent":"claude","agent_status":"idle","pane_id":"p1","tab_id":"t1"}]}}`
-	for file, text := range map[string]string{"tabs.json": tabs, "panes.json": panes, "agents.json": agents} {
-		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
 	}
 }
 
@@ -711,65 +520,5 @@ func TestAProjectListedByASubdirectoryIsTheRepository(t *testing.T) {
 	}
 	if _, err := read.ProjectCatalog(listed.Path); err != nil {
 		t.Errorf("the screen's read of the listed project was refused: %v", err)
-	}
-}
-
-// The activity keeps the recorded definition and its place even when a local
-// definition appears later, or the recorded global definition disappears.
-func TestActivityKeepsTheLaunchDefinitionPlace(t *testing.T) {
-	for _, state := range []string{"global", "shadowed", "missing"} {
-		t.Run(state, func(t *testing.T) {
-			f, env, _ := hqFixture(t)
-			global := filepath.Join(f.cfg, "hergy", "teams", "blueprint")
-			if err := os.MkdirAll(filepath.Dir(global), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.Rename(filepath.Join(f.proj, ".hergy", "teams", "core"), global); err != nil {
-				t.Fatal(err)
-			}
-			if err := teststate.Write(teststate.Team{Name: "core", Definition: "blueprint", Project: f.proj, Layer: "global",
-				TeamYAML: filepath.Join(global, "team.yaml"), WorkspaceID: "w1", WorkspaceLabel: "proj-dev"}); err != nil {
-				t.Fatal(err)
-			}
-			log := launchlog.At(filepath.Join(f.state, "hergy", "launches"))
-			if err := log.Append(launchlog.Record{
-				Time: "2026-11-05T09:00:00+09:00", Command: launchlog.CommandUp,
-				Project: observedplace.Observe(f.proj), Team: fixtureSeen("core"),
-				TeamYAML: observedplace.Observe(filepath.Join(global, "team.yaml")),
-			}); err != nil {
-				t.Fatal(err)
-			}
-			if state == "shadowed" {
-				mustRun(t, "new", "blueprint")
-			}
-			if state == "missing" {
-				if err := os.Remove(filepath.Join(global, "team.yaml")); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			f.herdr(t, strings.Replace(hqHerdr,
-				`"pane_id":"p1","label":"core-lead",`,
-				`"pane_id":"p1","label":"core-lead","cwd":"`+f.proj+`",`, 1))
-			read := newActivityRead(env)
-			read.now = func() time.Time { return activityNow }
-			list := read.List()
-			found := false
-			for _, item := range list.Items {
-				if item.Name != "core" {
-					continue
-				}
-				found = true
-				if item.Place != "global" || item.Summary.Definition != "blueprint" || item.Project.String() != f.proj {
-					t.Errorf("launch definition and project were not kept: %+v", item)
-				}
-				if (item.Error != "") != (state == "missing") {
-					t.Errorf("definition error = %q for %s", item.Error, state)
-				}
-			}
-			if !found {
-				t.Fatalf("the running team is missing: %+v", list)
-			}
-		})
 	}
 }

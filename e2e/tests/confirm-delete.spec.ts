@@ -78,11 +78,11 @@ test('DEL-PLACE-1 the delete asks in a dialog, away from the button', async ({ p
 
 test('DEL-PLACE-2 the headquarters stop asks in the same dialog', async ({ page, app }, info) => {
   await page.route('**/api/hq/running', (route) => route.fulfill({ json: {
-    herdr: { ok: true, text: '' },
+    rex: { ok: true, text: '' },
     teams: [{
       team: 'core', definition: 'core', place: 'project', project: realpathSync(app.proj), project_name: 'fixture',
       workspace: { id: 'w1', label: 'main' }, tab: { id: 't1', label: 'core' },
-      members: [{ name: 'lead', herdr: 'core-lead', live: true, state: 'idle' }],
+      members: [{ name: 'lead', agent: 'core-lead', live: true, state: 'idle' }],
       workers: [], waiting: [], starting: false,
     }],
   } }));

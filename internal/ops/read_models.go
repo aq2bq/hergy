@@ -78,13 +78,12 @@ type HQRef struct {
 // HQRunning is GET /api/hq/running: the running teams of the listed projects,
 // read from the same activity reading the activity screen uses.
 type HQRunning struct {
-	Herdr ActivityNote
+	Rex   ActivityNote
 	Teams []HQRunningTeam
 }
 
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
-	Backend     string
 	Team        domainname.TeamRef
 	Definition  string
 	Place       string
@@ -106,7 +105,7 @@ type HQRunningTeam struct {
 	Error string
 }
 
-// HQWorkspace is one herdr workspace: its id, its label, and the team that is in
+// HQWorkspace is one Rex workspace: its id, its label, and the team that is in
 // it (one team to a workspace, d-73fc).
 type HQWorkspace struct {
 	ID          string
@@ -123,11 +122,11 @@ type HQTab struct {
 	Label string
 }
 
-// HQMember is one member of a running team: its short name, the name herdr knows
+// HQMember is one member of a running team: its short name, the name Rex knows
 // it by, whether an agent is live there, and its state.
 type HQMember struct {
 	Name  string
-	Herdr string
+	Agent string
 	Live  bool
 	State string
 }
@@ -231,7 +230,7 @@ type HQLaunchStep struct {
 // (d-d589).
 type HQWaiting struct {
 	Member    string
-	Herdr     string
+	Agent     string
 	Workspace string
 	Tab       string
 	Pane      string
@@ -281,12 +280,11 @@ type ActivityList struct {
 	Items   []ActivityItem
 	Running int
 	Waiting int
-	Herdr   ActivityNote
+	Rex     ActivityNote
 }
 
 // ActivityItem is one running team tile in the list.
 type ActivityItem struct {
-	Backend string
 	Name    string
 	Summary ActivitySummary
 	// Error is why this team's definition cannot be read, as hergy status
@@ -295,14 +293,14 @@ type ActivityItem struct {
 	// Place is where the team's launch definition was read: project or global.
 	Place string
 	// Project is the listed project the team belongs to, and ProjectName is
-	// what a person reads beside it (d-73fc). Workspace is the herdr workspace
+	// what a person reads beside it (d-73fc). Workspace is the Rex workspace
 	// its tab stands in.
 	Project     domainplace.Project
 	ProjectName string
 	Workspace   ActivitySpace
 }
 
-// ActivitySpace is one herdr workspace as the activity names it.
+// ActivitySpace is one Rex workspace as the activity names it.
 type ActivitySpace struct {
 	ID    string
 	Label string
@@ -370,16 +368,16 @@ type ActivityNode struct {
 	// Name is the member's short name, and a worker's name with the team's own
 	// prefix taken off ("deps" for the agent "core-deps", X1).
 	Name string
-	// Herdr is the agent's name as herdr knows it, for the row's own mark of
+	// Agent is the agent's name as Rex knows it, for the row's own mark of
 	// the member the line is about.
-	Herdr domainname.Seen
+	Agent domainname.Seen
 	// State is the vocabulary ID for the member or worker state.
 	State words.TermID
 	// At is zero when the member is working or has no agent.
 	At time.Time
 	// Lower means the state began on or before At.
 	Lower bool
-	// Doing is what the agent's terminal says it is doing, exactly as herdr
+	// Doing is what the agent's terminal says it is doing, exactly as Rex
 	// strips its own marks from the title (d-b4b9). It is shown whatever the
 	// state, and left out when the title is empty.
 	Doing string

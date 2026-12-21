@@ -2,13 +2,11 @@
 //
 //   bun e2e/scripts/measure.mjs
 //
-// Each run owns its HOME, XDG directories, projects, fake Herdr and serve. The
-// command fake takes 120ms per call; the optional socket fake answers in 2ms,
-// matching the measured costs of the real process and socket paths.
+// Each run owns its HOME, XDG directories, projects, fake Rex and serve.
 import { chromium } from '@playwright/test';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
-import { createServer } from 'node:net';
+import { registerFixture } from './rex-fixture.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,7 +38,6 @@ const buildDir = path.join(repo, 'e2e', '.bin');
 const hergyBin = path.join(buildDir, 'hergy-measure');
 let serve;
 let browser;
-let socketServer;
 
 function yamlString(value) {
   return JSON.stringify(value);
@@ -153,8 +150,10 @@ function createFixture() {
   writeDocument(path.join(configHergy, 'profiles.yaml'), profilesYAML());
   writeDocument(path.join(state, 'hergy', 'launches', 'log.jsonl'), '');
 
-  const herdrDir = path.join(root, 'herdr');
-  mkdirSync(herdrDir, { recursive: true });
+  const rexDir = path.join(root, 'rex');
+  const bin = path.join(root, 'bin');
+  mkdirSync(rexDir, { recursive: true });
+  mkdirSync(bin, { recursive: true });
   const active = teams.filter((team) => team.active);
   const tabs = active.map((team, index) => ({
     tab_id: `t${index + 1}`,
@@ -205,146 +204,22 @@ function createFixture() {
     tab_count: 1,
     agent_status: 'working',
   }));
-  const snapshot = {
-    version: 'perf-fixture',
-    protocol: 22,
-    workspaces,
-    tabs: tabs.map((tab, index) => ({
-      ...tab,
-      number: index + 1,
-      focused: index === 0,
-      pane_count: panes.filter((pane) => pane.tab_id === tab.tab_id).length,
-      agent_status: 'working',
-    })),
-    panes: panes.map((pane) => ({
-      ...pane,
-      terminal_id: `term-${pane.pane_id}`,
-      focused: false,
-      agent_status: agents.find((agent) => agent.pane_id === pane.pane_id)?.agent_status ?? 'idle',
-      revision: 1,
-    })),
-    layouts: [],
-    agents: agents.map((agent) => ({
-      ...agent,
-      terminal_id: `term-${agent.pane_id}`,
-      focused: false,
-      revision: 1,
-      interactive_ready: true,
-      launch_pending: false,
-      screen_detection_skipped: false,
-    })),
-  };
-
-  for (const [name, value] of Object.entries({ tabs, panes, agents, workspaces })) {
-    writeDocument(path.join(herdrDir, `${name}.json`), JSON.stringify({ result: { [name]: value } }));
+  for (const [name, value] of Object.entries({ tabs, agents, workspaces })) {
+    writeDocument(path.join(rexDir, `${name}.json`), JSON.stringify({ result: { [name]: value } }));
   }
-  writeDocument(path.join(herdrDir, 'current.json'), JSON.stringify({ result: { pane: { workspace_id: 'w1' } } }));
-  writeDocument(path.join(herdrDir, 'first-agent.json'), JSON.stringify({ result: agents[0] }));
-  writeDocument(path.join(herdrDir, 'process-info.json'), JSON.stringify({ result: { process_info: { pane_id: panes[0].pane_id, foreground_process_group_id: 10, shell_pid: 10 } } }));
-  writeDocument(path.join(herdrDir, 'read.txt'), '');
-
-  const commandDelay = (sample.herdrDelayMs.command / 1000).toFixed(3);
-  const fakeHerdr = `#!/bin/sh
-group="${'${1:-}'}"
-sub="${'${2:-}'}"
-here="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-if [ -z "$sub" ]; then
-  printf 'herdr %s\\n' "$group"
-  printf '  get\\n  prompt\\n  start\\n  list\\n  read\\n  focus\\n  send-keys\\n  current\\n  split\\n  rename\\n  close\\n  create\\n  process-info\\n'
-  exit 0
-fi
-sleep ${commandDelay}
-case "$group $sub" in
-  "tab list") cat "$here/tabs.json" ;;
-  "pane list") cat "$here/panes.json" ;;
-  "agent list") cat "$here/agents.json" ;;
-  "workspace list") cat "$here/workspaces.json" ;;
-  "pane current") cat "$here/current.json" ;;
-  "agent get") cat "$here/first-agent.json" ;;
-  "agent read") cat "$here/read.txt" ;;
-  "pane process-info") cat "$here/process-info.json" ;;
-  *) printf '{"result":{}}\\n' ;;
-esac
-`;
-  const herdrBin = path.join(herdrDir, 'herdr');
-  writeDocument(herdrBin, fakeHerdr);
-  chmodSync(herdrBin, 0o755);
-
-  return {
-    home,
-    config,
-    state,
-    projectPaths,
-    herdrBin,
-    socketPath: path.join(root, 'herdr.sock'),
-    snapshot,
-  };
-}
-
-function socketAnswer(method, params, snapshot) {
-  const firstAgent = snapshot.agents[0];
-  const firstPane = snapshot.panes[0];
-  if (method === 'session.snapshot') return { type: 'session_snapshot', snapshot };
-  if (method === 'tab.list') return { type: 'tab_list', tabs: snapshot.tabs };
-  if (method === 'pane.list') return { type: 'pane_list', panes: snapshot.panes };
-  if (method === 'agent.list') return { type: 'agent_list', agents: snapshot.agents };
-  if (method === 'workspace.list') return { type: 'workspace_list', workspaces: snapshot.workspaces };
-  if (method === 'pane.current') return { type: 'pane_current', pane: firstPane };
-  if (method === 'agent.get') return { type: 'agent_info', agent: firstAgent };
-  if (method === 'agent.read' || method === 'pane.read') {
-    return {
-      type: 'pane_read',
-      read: {
-        pane_id: firstPane.pane_id,
-        workspace_id: firstPane.workspace_id,
-        tab_id: firstPane.tab_id,
-        source: params?.source ?? 'detection',
-        format: params?.format ?? 'text',
-        text: '',
-        revision: 1,
-        truncated: false,
-      },
-    };
+  for (const team of active) {
+    const file = path.join(state, 'hergy', 'teams', team.name + '.json');
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    writeDocument(file, JSON.stringify(registerFixture(saved, root)));
   }
-  if (method === 'pane.process_info') {
-    return { type: 'pane_process_info', process_info: { pane_id: firstPane.pane_id, foreground_process_group_id: 10, shell_pid: 10 } };
-  }
-  return { type: 'ok' };
-}
-
-async function listenSocket(socketPath, snapshot) {
-  const server = createServer((connection) => {
-    let pending = '';
-    connection.setEncoding('utf8');
-    connection.on('data', (chunk) => {
-      pending += chunk;
-      for (;;) {
-        const newline = pending.indexOf('\n');
-        if (newline < 0) break;
-        const line = pending.slice(0, newline);
-        pending = pending.slice(newline + 1);
-        if (!line) continue;
-        const request = JSON.parse(line);
-        void (async () => {
-          await delay(sample.herdrDelayMs.socket);
-          const response = {
-            id: request.id,
-            result: socketAnswer(request.method, request.params ?? {}, snapshot),
-          };
-          connection.write(`${JSON.stringify(response)}\n`);
-        })();
-      }
-    });
-    connection.on('error', () => {});
-  });
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(socketPath, () => {
-      server.removeListener('error', reject);
-      resolve();
-    });
-  });
-  return server;
+  const wait = (sample.rexDelayMs / 1000).toFixed(3);
+  const executable = path.join(bin, 'rex');
+  writeDocument(executable, `#!/bin/sh
+sleep ${wait}
+exec node "${path.join(here, 'rex-fixture.mjs')}" "$@"
+`);
+  chmodSync(executable, 0o755);
+  return { home, config, state, projectPaths, bin };
 }
 
 async function startServe(fixture) {
@@ -355,11 +230,15 @@ async function startServe(fixture) {
       HOME: fixture.home,
       XDG_CONFIG_HOME: fixture.config,
       XDG_STATE_HOME: fixture.state,
-      HERDR_ENV: '',
-      HERDR_PANE_ID: '',
+
+
+      REX_BLOCK: '',
+      REX_BIN_DIR: fixture.bin,
+      REX_FIXTURE: root,
+      REX_SERVER: `unix://${root}/unavailable.sock`,
       HERGY_GY: path.join(root, 'no-gy'),
-      HERGY_HERDR: fixture.herdrBin,
-      HERDR_SOCKET_PATH: fixture.socketPath,
+
+
       HERGY_E2E_NOW: '2026-10-29T12:00:00+09:00',
       TZ: 'Asia/Tokyo',
       GIT_CONFIG_GLOBAL: '/dev/null',
@@ -434,7 +313,6 @@ async function main() {
   const fixture = createFixture();
   mkdirSync(buildDir, { recursive: true });
   execFileSync('go', ['build', '-tags', 'e2e', '-o', hergyBin, '.'], { cwd: repo, stdio: 'inherit' });
-  socketServer = await listenSocket(fixture.socketPath, fixture.snapshot);
   const base = await startServe(fixture);
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
@@ -493,7 +371,7 @@ async function main() {
     `\n見本: ${projects.length} プロジェクト、${teams.length} チーム、` +
       `${teams[0].members}+${teams[0].workers}=13 の大きなチームと他 3 チーム、` +
       `${Object.values(rolesByProject).flat().length} ロール、各文書 ${sample.rulesPerDocument} 規則。\n` +
-      `Herdr 模擬待ち時間: コマンド ${sample.herdrDelayMs.command}ms、socket ${sample.herdrDelayMs.socket}ms。\n`,
+      `Rex 模擬待ち時間: コマンド ${sample.rexDelayMs}ms。\n`,
   );
 }
 
@@ -502,6 +380,5 @@ try {
 } finally {
   if (browser) await browser.close();
   await stopServe();
-  if (socketServer) await new Promise((resolve) => socketServer.close(resolve));
   rmSync(root, { recursive: true, force: true });
 }

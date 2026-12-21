@@ -27,19 +27,19 @@ test('cards show every waiting member once and keep the pane action states', asy
   const asked = serve((method, url) => {
     if (url === '/api/activity') return {
       items: [team('core', 'handed', { seconds: 120, at: at(1), lower: false }), team('migrate', 'waiting-for-permission', { seconds: 60, at: at(3), lower: true }), team('stalled', 'stalled', null, { holder: 'lead', from: 'human', text: 'turn: lead' })],
-      herdr: { ok: true }, running: 3, waiting: 3,
+      rex: { ok: true }, running: 3, waiting: 3,
     };
     if (url === '/api/activity/core') return sheet([
-      { name: 'lead', herdr: 'core-lead', state: 'handed', at: at(1), question: 'Continue with the change?' },
-      { name: 'reviewer', herdr: 'core-reviewer', state: 'waiting-for-permission', at: at(2), question: 'Allow this command?' },
-      ...['working', 'idle', 'not-running'].map((state) => ({ name: state, herdr: `core-${state}`, state })),
+      { name: 'lead', agent: 'core-lead', state: 'handed', at: at(1), question: 'Continue with the change?' },
+      { name: 'reviewer', agent: 'core-reviewer', state: 'waiting-for-permission', at: at(2), question: 'Allow this command?' },
+      ...['working', 'idle', 'not-running'].map((state) => ({ name: state, agent: `core-${state}`, state })),
     ]);
     if (url === '/api/activity/migrate') return sheet([
-      { name: 'tester', herdr: 'migrate-tester', state: 'waiting-for-permission', at: at(3) },
+      { name: 'tester', agent: 'migrate-tester', state: 'waiting-for-permission', at: at(3) },
     ], 'Trust this folder?');
-    if (url === '/api/activity/stalled') return sheet([{ name: 'lead', herdr: 'stalled-lead', state: 'idle', at: null }]);
+    if (url === '/api/activity/stalled') return sheet([{ name: 'lead', agent: 'stalled-lead', state: 'idle', at: null }]);
     if (url === '/api/activity/focus') {
-      if (fail) throw new Error('herdr でペインへ移動できませんでした');
+      if (fail) throw new Error('Rex でペインへ移動できませんでした');
       return focused.promise;
     }
     return undefined;
@@ -87,7 +87,7 @@ test('cards show every waiting member once and keep the pane action states', asy
   ]);
   focused.resolve({ ok: true });
   await settle();
-  expect(button.textContent).toBe('herdr で移動しました');
+  expect(button.textContent).toBe('Rex で移動しました');
   expect(button.disabled).toBe(false);
 
   fail = true;
@@ -95,6 +95,6 @@ test('cards show every waiting member once and keep the pane action states', asy
   other.click();
   await settle();
   expect(other.disabled).toBe(false);
-  expect(other.textContent).toBe('herdr でペインへ移動');
-  expect(document.querySelector('.hq-tile[data-team="core"] [role="alert"]').textContent).toContain('herdr でペインへ移動できませんでした');
+  expect(other.textContent).toBe('Rex でペインへ移動');
+  expect(document.querySelector('.hq-tile[data-team="core"] [role="alert"]').textContent).toContain('Rex でペインへ移動できませんでした');
 });

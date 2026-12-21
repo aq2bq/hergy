@@ -10,9 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 // This file is the running teams and the workspaces as the headquarters reads
@@ -23,10 +21,10 @@ import (
 // Running is GET /api/hq/running.
 func (h *hqRead) Running() HQRunning {
 	now := h.act.clock()
-	read := h.act.readActivity(now)
-	out := HQRunning{Herdr: ActivityNote{OK: true}, Teams: []HQRunningTeam{}}
-	if read.err != nil {
-		out.Herdr = ActivityNote{OK: false, Text: i18n.T("web.activity.herdr_unavailable")}
+	read := h.act.readActivity()
+	out := HQRunning{Rex: ActivityNote{OK: true}, Teams: []HQRunningTeam{}}
+	if read.Err != nil {
+		out.Rex = ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
 		return out
 	}
 	for _, one := range h.act.teamsOf(read) {
@@ -36,11 +34,11 @@ func (h *hqRead) Running() HQRunning {
 }
 
 // runningOf is one running team as the headquarters names it.
-func (h *hqRead) runningOf(one runningTeam, read herdrNow, now time.Time) HQRunningTeam {
+func (h *hqRead) runningOf(one runningTeam, read session, now time.Time) HQRunningTeam {
 	judged := judgeRead(one, read, now)
 	teamName := one.Name
 	out := HQRunningTeam{
-		Backend:     terminalBackend(one.state),
+
 		Team:        domainname.TeamFromObservation(teamName),
 		Definition:  one.Definition,
 		Place:       one.Place.API(),
@@ -60,12 +58,12 @@ func (h *hqRead) runningOf(one runningTeam, read herdrNow, now time.Time) HQRunn
 	}
 	for _, node := range judged.Nodes {
 		out.Members = append(out.Members, HQMember{
-			Name: node.Name, Herdr: node.Herdr.String(), Live: node.Herdr.String() != "",
+			Name: node.Name, Agent: node.Agent.String(), Live: node.Agent.String() != "",
 			State: node.State.Slug(),
 		})
 		// A member no agent is live for is one hergy has not started, or one whose
 		// agent ended: a screen offers to start it (r-5d1a).
-		if node.Herdr.String() == "" {
+		if node.Agent.String() == "" {
 			out.NotUp = append(out.NotUp, node.Name)
 		}
 		if node.State == activity.Blocked || node.State == activity.HandedOver {
@@ -74,9 +72,9 @@ func (h *hqRead) runningOf(one runningTeam, read herdrNow, now time.Time) HQRunn
 	}
 	for _, hired := range judged.Hired {
 		out.Workers = append(out.Workers, HQWorker{
-			Name: domainname.ShortIn(hired.Herdr, teamName).String(),
-			Tab:  protocolWorkerTab(teamName, domainname.ShortIn(hired.Herdr, teamName)),
-			Live: hired.Herdr.String() != "",
+			Name: domainname.ShortIn(hired.Agent, teamName).String(),
+			Tab:  protocolWorkerTab(teamName, domainname.ShortIn(hired.Agent, teamName)),
+			Live: hired.Agent.String() != "",
 		})
 	}
 	return out
@@ -87,13 +85,12 @@ func protocolWorkerTab(teamName, worker domainname.Seen) string {
 	return domainname.RunningNames(domainname.TeamFromObservation(teamName)).WorkerTab(worker.String())
 }
 
-// Workspaces is GET /api/hq/workspaces: herdr's workspaces, the team in each, and
+// Workspaces is GET /api/hq/workspaces: Rex's workspaces, the team in each, and
 // the team that last ran there.
 func (h *hqRead) Workspaces() HQWorkspaces {
-	now := h.act.clock()
-	read := h.act.readHerdr(now)
+	read := h.act.readActivity()
 	out := HQWorkspaces{Workspaces: []HQWorkspace{}}
-	if read.err != nil {
+	if read.Err != nil {
 		return out
 	}
 	teams := map[string]runningTeam{}
@@ -101,7 +98,7 @@ func (h *hqRead) Workspaces() HQWorkspaces {
 		teams[one.WorkspaceID] = one
 	}
 	last := h.lastTeamsByWorkspace()
-	for _, space := range read.spaces {
+	for _, space := range read.Workspaces {
 		out.Workspaces = append(out.Workspaces, h.workspaceOf(space, teams[space.ID], last[space.Label]))
 	}
 	return out
@@ -109,7 +106,7 @@ func (h *hqRead) Workspaces() HQWorkspaces {
 
 // workspaceOf is one workspace with the team in it and the team that last ran
 // there.
-func (h *hqRead) workspaceOf(space herdr.Workspace, running runningTeam, last string) HQWorkspace {
+func (h *hqRead) workspaceOf(space terminal.Workspace, running runningTeam, last string) HQWorkspace {
 	one := HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastTeam: last}
 	if running.Name.String() != "" {
 		one.Team = running.Name.String()
@@ -134,13 +131,13 @@ func (h *hqRead) lastTeamsByWorkspace() map[string]string {
 // free: the start sheet offers it first (spec 5 章). A definition is told by the
 // team.yaml its launch read, so two projects' same-named definitions do not take
 // each other's launch (M1).
-func (h *hqRead) lastWorkspaceOf(read herdrNow, teamYAML domainplace.Project) *HQWorkspace {
+func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *HQWorkspace {
 	record, ok, err := latestLaunch(teamYAML)
 	if err != nil || !ok {
 		return nil
 	}
 	squatter := ""
-	for _, running := range team.RunningTeams(read.tabs, currentTeamStates()) {
+	for _, running := range read.Runs {
 		if running.State.Launch().Workspace.ID == record.WorkspaceID {
 			squatter = running.Team.String()
 			break

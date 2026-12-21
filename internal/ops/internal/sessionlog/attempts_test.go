@@ -10,8 +10,8 @@ func TestAttemptsKeepTheBoundariesOfRestartsAndWorkerCloses(t *testing.T) {
 	closed := first.Add(time.Minute)
 	restarted := first.Add(time.Hour)
 	readAt := restarted.Add(time.Minute)
-	member := Record{Generation: "here", Herdr: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &first}
-	worker := Record{Generation: "here", Herdr: "team-worker", Pane: "%2", Worker: true, Phase: Started, RequestedAt: &first}
+	member := Record{Generation: "here", Agent: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &first}
+	worker := Record{Generation: "here", Agent: "team-worker", Pane: "%2", Worker: true, Phase: Started, RequestedAt: &first}
 	workerClose := worker
 	workerClose.Phase, workerClose.At, workerClose.Reason = Closing, closed, Missing
 	newMember := member
@@ -41,7 +41,7 @@ func TestAttemptsKeepTheBoundariesOfRestartsAndWorkerCloses(t *testing.T) {
 func TestDisappearanceEndsAnAttemptBeforeCloseAndRefresh(t *testing.T) {
 	start := time.Date(2026, 12, 8, 9, 0, 0, 100_000_000, time.UTC)
 	disappeared, closed, restarted := start.Add(time.Minute), start.Add(2*time.Minute), start.Add(time.Hour)
-	old := Record{Generation: "here", Herdr: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &start}
+	old := Record{Generation: "here", Agent: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &start}
 	gone, closing, refresh := old, old, old
 	gone.Phase, gone.At = Gone, disappeared
 	closing.Phase, closing.At = Closing, closed
@@ -55,7 +55,7 @@ func TestDisappearanceEndsAnAttemptBeforeCloseAndRefresh(t *testing.T) {
 func TestFailedCloseDoesNotSupplyAnEnd(t *testing.T) {
 	start := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 	readAt := start.Add(time.Hour)
-	began := Record{Generation: "here", Herdr: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &start}
+	began := Record{Generation: "here", Agent: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &start}
 	closed := began
 	closed.Phase, closed.At = Closing, start.Add(time.Minute)
 	failed := began
@@ -68,7 +68,7 @@ func TestFailedCloseDoesNotSupplyAnEnd(t *testing.T) {
 
 func TestUntimedReplacementDoesNotKeepAnOldAttemptLive(t *testing.T) {
 	start := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
-	old := Record{Generation: "here", Herdr: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &start}
+	old := Record{Generation: "here", Agent: "team-lead", Pane: "%1", Phase: Started, RequestedAt: &start}
 	replacement := old
 	replacement.RequestedAt = nil
 	attempt := Attempts([]Record{old, replacement}, "here")[0]
@@ -80,7 +80,7 @@ func TestUntimedReplacementDoesNotKeepAnOldAttemptLive(t *testing.T) {
 func TestPendingStartBlocksObservationOfTheSamePane(t *testing.T) {
 	from := time.Date(2026, 12, 8, 9, 0, 0, 100_000_000, time.UTC)
 	restart := from.Add(time.Minute)
-	old := Record{Generation: "here", Herdr: "team-lead", Pane: "%1", Kind: "codex", Phase: Started, RequestedAt: &from}
+	old := Record{Generation: "here", Agent: "team-lead", Pane: "%1", Kind: "codex", Phase: Started, RequestedAt: &from}
 	request := old
 	request.Phase, request.RequestedAt = Starting, &restart
 	waiting := Attempts([]Record{old, request}, "here")

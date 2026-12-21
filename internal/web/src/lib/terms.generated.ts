@@ -8,6 +8,10 @@ export const terms = {
     "en": "agent",
     "ja": "エージェント"
   },
+  "agent-name": {
+    "en": "agent name",
+    "ja": "エージェント名"
+  },
   "apply": {
     "en": "apply",
     "ja": "反映"
@@ -59,10 +63,6 @@ export const terms = {
   "headquarters": {
     "en": "headquarters",
     "ja": "本部"
-  },
-  "herdr-name": {
-    "en": "herdr name",
-    "ja": "herdr 名"
   },
   "human": {
     "en": "human",

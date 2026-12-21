@@ -8,10 +8,10 @@ import (
 // The activity screen's answer (spec-activity 3). The screen draws every row,
 // every sentence in it and every count from these shapes, and it writes no time
 // and no length of its own: the reading behind them is internal/ops's, which is
-// the only layer that touches herdr and gy (6 A1, V1).
+// the only layer that touches Rex and gy (6 A1, V1).
 
 // Activity is how the screen reads the teams running in this project. The
-// reading is handed in, so the screen and its tests do not start herdr: hergy
+// reading is handed in, so the screen and its tests do not start Rex: hergy
 // serve builds one in internal/ops and hands it to New.
 type Activity interface {
 	// List is GET /api/activity: the running teams, in the order of
@@ -29,11 +29,11 @@ type Activity interface {
 // noActivity is the reading of a server built without one: nothing is running
 // and nothing is wrong, so the screen says there is no team running (2.7). It is
 // what a test that is not about the activity gets, and it is the same answer as
-// a herdr that reports no team.
+// a Rex that reports no team.
 type noActivity struct{}
 
 func (noActivity) List() ActivityList {
-	return ActivityList{Items: []ActivityItem{}, Herdr: ActivityNote{OK: true}}
+	return ActivityList{Items: []ActivityItem{}, Rex: ActivityNote{OK: true}}
 }
 
 func (noActivity) One(string) (ActivityDoc, bool) { return ActivityDoc{}, false }
@@ -45,12 +45,11 @@ type ActivityList struct {
 	Items   []ActivityItem `json:"items"`
 	Running int            `json:"running"`
 	Waiting int            `json:"waiting"`
-	Herdr   ActivityNote   `json:"herdr"`
+	Rex     ActivityNote   `json:"rex"`
 }
 
 // ActivityItem is one running team tile in the list.
 type ActivityItem struct {
-	Backend string          `json:"backend,omitempty"`
 	Name    string          `json:"name"`
 	Summary ActivitySummary `json:"summary"`
 	// Error is why this team's definition cannot be read, as hergy status
@@ -59,14 +58,14 @@ type ActivityItem struct {
 	// Place is where the team's launch definition was read: project or global.
 	Place string `json:"place"`
 	// Project is the listed project the team belongs to, and ProjectName is
-	// what a person reads beside it (d-73fc). Workspace is the herdr workspace
+	// what a person reads beside it (d-73fc). Workspace is the Rex workspace
 	// its tab stands in.
 	Project     domainplace.Project `json:"project"`
 	ProjectName string              `json:"project_name"`
 	Workspace   ActivitySpace       `json:"workspace"`
 }
 
-// ActivitySpace is one herdr workspace as the activity names it.
+// ActivitySpace is one Rex workspace as the activity names it.
 type ActivitySpace struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
@@ -134,16 +133,16 @@ type ActivityNode struct {
 	// Name is the member's short name, and a worker's name with the team's own
 	// prefix taken off ("deps" for the agent "core-deps", X1).
 	Name string `json:"name"`
-	// Herdr is the agent's name as herdr knows it, for the row's own mark of
+	// Agent is the agent's name as Rex knows it, for the row's own mark of
 	// the member the line is about.
-	Herdr domainname.Seen `json:"herdr"`
+	Agent domainname.Seen `json:"agent"`
 	// State is the vocabulary ID for the member or worker state.
 	State string `json:"state"`
 	// At is the start as Unix milliseconds, or null when unknown.
 	At *int64 `json:"at"`
 	// Lower means the state began on or before At.
 	Lower bool `json:"lower"`
-	// Doing is what the agent's terminal says it is doing, exactly as herdr
+	// Doing is what the agent's terminal says it is doing, exactly as Rex
 	// strips its own marks from the title (d-b4b9). It is shown whatever the
 	// state, and left out when the title is empty.
 	Doing string `json:"doing,omitempty"`

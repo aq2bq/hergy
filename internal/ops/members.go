@@ -6,12 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
@@ -23,15 +21,14 @@ import (
 
 // MemberInput is an unresolved CLI member selection with an execution policy.
 type MemberInput struct {
-	Env                      Environment
-	Team                     options.Input
-	Member                   string
-	All, Dry                 bool
-	Timeout                  int
-	RequirePane, ManagedPane bool
-	Port                     Port
-	Observe                  func(Event)
-	Now                      func() time.Time
+	Env         Environment
+	Team        options.Input
+	Member      string
+	All, Dry    bool
+	Timeout     int
+	RequirePane bool
+	Observe     func(Event)
+	Now         func() time.Time
 }
 
 // MemberResult carries a dry plan or the next action after interruption.
@@ -45,7 +42,7 @@ func resolveMember(in MemberInput, dryRead bool) (*Resolved, error) {
 	if dryRead {
 		return resolveTeamDry(cat, in.Env.ProjectRoot, &options.Options{Team: in.Team})
 	}
-	running, err := discoverTeams(context.Background(), in.Port, in.Team.String())
+	running, err := discoverTeams(context.Background(), in.Team.String())
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +50,7 @@ func resolveMember(in MemberInput, dryRead bool) (*Resolved, error) {
 	for i, one := range running {
 		names[i] = one.Team
 	}
-	inferred := currentTeamHint(context.Background(), running, in.Port)
+	inferred := currentTeamHint(context.Background(), running)
 	selected, err := in.Team.ResolveTeam(names, inferred)
 	if err != nil {
 		return nil, err
@@ -83,7 +80,7 @@ func memberPlan(in MemberInput, mode string, dryRead bool) (*Plan, error) {
 }
 
 func requireMemberPane(in MemberInput) error {
-	if in.RequirePane && !managedCaller(in.ManagedPane, CurrentPane()) {
+	if in.RequirePane && CurrentPane() == "" {
 		return words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	return nil
@@ -97,11 +94,11 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	r := plan.Resolved
-	probe, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	probe, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
 	}
-	newPanes, err := probe.RefreshDry(plan.Members, memberSelf(r))
+	newPanes, err := probe.RefreshDry(plan.Members, CurrentPane())
 	if err != nil {
 		return out, err
 	}
@@ -124,12 +121,12 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: plan})
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
 	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	err = execute(ctx, l, in.Observe, nil, func() error { return l.Refresh(plan.Members, memberSelf(r)) })
+	err = execute(ctx, l, in.Observe, nil, func() error { return l.Refresh(plan.Members, CurrentPane()) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
 		warning(in.Observe, recordReceivedLaunch(in.Env, r, launchlog.CommandRefresh, plan.Members, l, launchlog.Workspace{}, in.Now))
 	}
@@ -156,7 +153,7 @@ func Reprompt(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: plan})
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
 	}
@@ -189,8 +186,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	wireStart(worker, r.Team.Name.String())
-	state, _ := r.runState()
-	for _, note := range signalNotes([]definition.Start{*worker}, state.Launch().Backend == runningstate.Rex()) {
+	for _, note := range signalNotes([]definition.Start{*worker}) {
 		emit(in.Observe, Event{Text: note})
 	}
 	out.Plan = &Plan{Resolved: r, Members: []definition.Start{*worker}, Mode: "spawn"}
@@ -201,7 +197,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: out.Plan})
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
 	}
@@ -229,14 +225,14 @@ func Nudge(ctx context.Context, in MemberInput, body string) error {
 	}
 	var from domainname.Seen
 	if !in.Dry {
-		from = senderName(r, CurrentPane(), in.Port)
+		from = senderName(ctx, r, CurrentPane())
 	}
 	text := sendText(from.String(), message)
 	if in.Dry {
 		emit(in.Observe, Event{Text: i18n.Tf("send.dry", member.Name.String(), text)})
 		return nil
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return err
 	}
@@ -258,11 +254,11 @@ func StopMember(ctx context.Context, in MemberInput) (MemberResult, error) {
 		emit(in.Observe, Event{Text: i18n.Tf("stop.dry", member.Name.String())})
 		return out, nil
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
 	}
-	stopped, err := l.Stop(member, memberSelf(r))
+	stopped, err := l.Stop(member, CurrentPane())
 	_, notStopped := errors.AsType[launcher.StopNotStopped](err)
 	if stopped || notStopped {
 		out.Next = "refresh " + member.Name.String() + " --team " + r.Team.Name.String()
@@ -301,7 +297,7 @@ func Focus(ctx context.Context, input FocusInput) error {
 	if err != nil {
 		return err
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return err
 	}
@@ -318,11 +314,15 @@ func sendText(from string, body i18n.AgentText) i18n.AgentText {
 }
 
 // senderName reads the sender from a pane and matches it against resolved members.
-func senderName(r *Resolved, pane domainname.PaneID, port Port) domainname.Seen {
+func senderName(ctx context.Context, r *Resolved, pane domainname.PaneID) domainname.Seen {
 	if pane == "" {
 		return domainname.Seen{}
 	}
-	agent, err := herdr.New(portOrDefault(port)).Agent(pane)
+	bound, err := operationDriver(ctx, r)
+	if err != nil {
+		return domainname.Seen{}
+	}
+	agent, err := bound.Lookup(pane)
 	if err != nil {
 		return domainname.Seen{}
 	}
@@ -335,22 +335,18 @@ func senderName(r *Resolved, pane domainname.PaneID, port Port) domainname.Seen 
 }
 
 func focusLive(ctx context.Context, in FocusInput) error {
-	runs, err := discoverTeams(ctx, in.Port, in.TeamName)
+	runs, err := discoverTeams(ctx, in.TeamName)
 	run, found := team.FindRunning(runs, in.TeamName)
 	if err == nil && found {
-		inventory := runRead(ctx, run.State, in.Port)
+		inventory := runRead(ctx, run.State)
 		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []team.Running{run}}, false) {
 			for _, node := range judgeOf(one, inventory, time.Now()).Nodes {
-				if node.Herdr.String() != in.Member || node.State.Slug() == "absent" {
+				if node.Agent.String() != in.Member || node.State.Slug() == "absent" {
 					continue
 				}
-				bound, err := terminalForRun(ctx, run.State, in.Port)
-				if err != nil || bound.Driver().Focus(node.Herdr) != nil {
-					terminal, product := "herdr", "Herdr"
-					if terminalBackend(run.State) == "rex" {
-						terminal, product = "Rex", "Rex"
-					}
-					return refuse("internal", i18n.Errorf("web.activity.focus_failed", terminal, product))
+				bound, err := host.Open(ctx, run.State)
+				if err != nil || bound.Focus(node.Agent) != nil {
+					return refuse("internal", i18n.Errorf("web.activity.focus_failed", "Rex", "Rex"))
 				}
 				return nil
 			}

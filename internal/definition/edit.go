@@ -113,7 +113,7 @@ func WorkerPurpose(from, old, next string) Op {
 }
 
 // AddMember is the op that appends one member. The three fields are required;
-// the name is the short name, and the herdr name (<team>-<name>) is checked
+// the name is the short name, and the agent name (<team>-<name>) is checked
 // where the file is written, from the team.yaml's own directory. A role that no
 // role document holds is allowed: the team definition's check reports it
 // (d-a575).
@@ -756,14 +756,14 @@ func valueScalar(value string) *yaml.Node {
 }
 
 // teamNameOf is the team a team.yaml belongs to: the directory it stands in.
-// A member's herdr name is <team>-<name>, and the check for it needs the name
+// A member's agent name is <team>-<name>, and the check for it needs the name
 // the file itself does not write (the folder's).
 func teamNameOf(path string) string {
 	return filepath.Base(filepath.Dir(path))
 }
 
 // addMemberLines appends one members: entry. The three fields are required, the
-// herdr name has to fit its pattern, and the member's name has to be new in this
+// agent name has to fit its pattern, and the member's name has to be new in this
 // definition. The entry is written the way the entries beside it are.
 func addMemberLines(src *yamledit.Source, root *yaml.Node, name, role, profileName, path string) error {
 	if name == "" || role == "" || profileName == "" {
@@ -774,7 +774,7 @@ func addMemberLines(src *yamledit.Source, root *yaml.Node, name, role, profileNa
 		return i18n.Errorf("error.name_pattern", "members")
 	}
 	if _, err := memberNaming(path).MemberTarget(memberName); err != nil {
-		return i18n.Errorf("error.herdr_name_pattern", memberNaming(path).Member(memberName))
+		return i18n.Errorf("error.agent_name_pattern", memberNaming(path).Member(memberName))
 	}
 	if _, ok := findMember(root, name); ok {
 		return i18n.Errorf("error.edit_member_twice", name)
@@ -845,7 +845,7 @@ func renameMemberLines(src *yamledit.Source, root *yaml.Node, old, next, path st
 		return i18n.Errorf("error.name_pattern", "members")
 	}
 	if _, err := memberNaming(path).MemberTarget(memberName); err != nil {
-		return i18n.Errorf("error.herdr_name_pattern", memberNaming(path).Member(memberName))
+		return i18n.Errorf("error.agent_name_pattern", memberNaming(path).Member(memberName))
 	}
 	if _, exists := findMember(root, next); exists {
 		return i18n.Errorf("error.edit_member_twice", next)

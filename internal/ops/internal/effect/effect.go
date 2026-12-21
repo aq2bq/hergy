@@ -239,7 +239,7 @@ func profileParts(before, after View, bm, am definition.MemberNode) []PartChange
 }
 
 // diffTurns is the parties a member hands the turn to that left or came in,
-// named as a member reads them (the short member name, not the herdr name). A
+// named as a member reads them (the short member name, not the agent name). A
 // turn is its party: a role that moved under the same party is not a turn change
 // (the roster part carries that), so the party's role is only read for the line.
 func diffTurns(before, after []prompt.TurnPart, team domainname.Naming) *PartChange {

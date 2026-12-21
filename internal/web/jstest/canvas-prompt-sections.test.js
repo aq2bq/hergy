@@ -13,14 +13,14 @@ test('a template heading, with a blank line under it, stands inside its section 
   const template = 'あなたは core-lead です。\n## メンバー\n\n';
   const roster = '- core-builder（ロール builder）\n';
   const contactHeading = '## 連絡\n';
-  const contact = '- herdr で送る。\n';
+  const contact = '- Rex で送る。\n';
   const turns = '## ターンを渡す相手\n- core-builder\n';
   const current = template + roster + contactHeading + contact + turns;
   const segments = [
     { kind: 'template', text: template, origin: { kind: 'hergy' } },
     { kind: 'roster', text: roster, origin: { kind: 'roster' } },
     { kind: 'template', text: contactHeading, origin: { kind: 'hergy' } },
-    { kind: 'herdr', text: contact, origin: { kind: 'hergy' } },
+    { kind: 'contact', text: contact, origin: { kind: 'hergy' } },
     { kind: 'turns', text: turns, origin: { kind: 'turns' } },
   ];
   const answer = { runs: [], selected: null, status: 'draft', reason: '', recorded: null, current, segments,
@@ -61,6 +61,6 @@ test('a template heading, with a blank line under it, stands inside its section 
 
   // The 連絡 heading starts its own band, not the roster's.
   const contactHeadingRow = row('## 連絡\n');
-  expect(contactHeadingRow.dataset.section).toBe('herdr');
+  expect(contactHeadingRow.dataset.section).toBe('contact');
   expect(contactHeadingRow.hasAttribute('data-section-start')).toBe(true);
 });

@@ -7,8 +7,8 @@ import (
 	"io"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 // Plan is the resolved input shown before an operation starts, or as a dry plan.
@@ -30,8 +30,8 @@ type Progress struct {
 	CreatedPanes         int
 }
 
-// Waiting is the startup question that the person answers in herdr.
-type Waiting struct{ Member, Herdr, Workspace, Tab, Pane string }
+// Waiting is the startup question that the person answers in Rex.
+type Waiting struct{ Member, Agent, Workspace, Tab, Pane string }
 
 // Event is the one stream for command output and screen operation state.
 // Only adapters choose where to display its text or warning.
@@ -68,27 +68,20 @@ func (w eventWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func operationDriver(ctx context.Context, r *Resolved, port Port) (terminal.Driver, error) {
-	if r.generation.String() == "" {
-		return herdrTerminal(ctx, port), nil
-	}
+func operationDriver(ctx context.Context, r *Resolved) (*host.Rex, error) {
 	state, err := r.runState()
 	if err != nil {
 		return nil, err
 	}
-	bound, err := terminalForRun(ctx, state, port)
-	if err != nil {
-		return nil, err
-	}
-	return bound.Driver(), nil
+	return host.Open(ctx, state)
 }
 
-func operationLauncher(ctx context.Context, r *Resolved, timeout int, port Port, observe func(Event)) (*launcher.Launcher, error) {
-	driver, err := operationDriver(ctx, r, port)
+func operationLauncher(ctx context.Context, r *Resolved, timeout int, observe func(Event)) (*launcher.Launcher, error) {
+	driver, err := operationDriver(ctx, r)
 	if err != nil {
 		return nil, err
 	}
-	emit(observe, Event{Text: pluginNoteFor(driver.TurnEnd() == terminal.HookOnly)})
+	emit(observe, Event{Text: pluginNote()})
 	l := launcher.On(r.Starts, r.Team.Name.Observation(), r.Project, driver, timeout, eventWriter{observe}).WithContext(ctx)
 	l.Observe(func(e launcher.Event) { emit(observe, Event{Progress: progressOf(e)}) })
 	return l, nil
@@ -98,7 +91,7 @@ func operationLauncher(ctx context.Context, r *Resolved, timeout int, port Port,
 func progressOf(e launcher.Event) *Progress {
 	p := &Progress{Stage: e.Stage, Member: e.Member, State: e.State, Pane: e.Pane.String(), TabID: e.TabID, Workspace: e.Workspace, CreatedTab: e.CreatedTab, CreatedPanes: e.CreatedPanes}
 	if e.Waiting != nil {
-		p.Waiting = &Waiting{Member: e.Waiting.Member, Herdr: e.Waiting.Herdr, Workspace: e.Waiting.Workspace, Tab: e.Waiting.Tab, Pane: e.Waiting.Pane}
+		p.Waiting = &Waiting{Member: e.Waiting.Member, Agent: e.Waiting.Agent, Workspace: e.Waiting.Workspace, Tab: e.Waiting.Tab, Pane: e.Waiting.Pane}
 	}
 	return p
 }

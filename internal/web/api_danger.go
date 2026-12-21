@@ -167,8 +167,5 @@ func (s *Server) dangerLossActivity(team string) ([]string, *apiErr) {
 		lines = append(lines, tf("danger.stop_workspace", label))
 	}
 	lines = append(lines, t("danger.irreversible"))
-	if item.Backend != "rex" {
-		lines = append(lines, t("danger.stop_talk"))
-	}
 	return lines, nil
 }

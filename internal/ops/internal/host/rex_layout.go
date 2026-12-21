@@ -20,7 +20,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
-func (r *rex) OpenTab(workspace, label string, member *definition.Start, onTab func(string)) (name.PaneID, error) {
+// OpenTab opens a tab and returns its first pane.
+func (r *Rex) OpenTab(workspace, label string, member *definition.Start, onTab func(string)) (name.PaneID, error) {
 	session, err := rexid.ParseSession(workspace)
 	if err != nil || session != r.session {
 		return "", ErrUnbound
@@ -35,11 +36,12 @@ func (r *rex) OpenTab(workspace, label string, member *definition.Start, onTab f
 	return name.PaneID(a.BlockID), r.renameWindow(a.WindowID, label)
 }
 
-func (r *rex) renameWindow(window, label string) error {
+func (r *Rex) renameWindow(window, label string) error {
 	return r.api("session.set_window_label", map[string]any{"window_id": window, "label": label})
 }
 
-func (r *rex) SplitMember(from name.PaneID, direction string, member *definition.Start) (name.PaneID, error) {
+// SplitMember starts the member in a split beside the given pane.
+func (r *Rex) SplitMember(from name.PaneID, direction string, member *definition.Start) (name.PaneID, error) {
 	anchor, err := r.placement(from)
 	if err != nil {
 		return "", err
@@ -48,7 +50,7 @@ func (r *rex) SplitMember(from name.PaneID, direction string, member *definition
 	return name.PaneID(a.BlockID), err
 }
 
-func (r *rex) startRex(member *definition.Start, anchor, window, direction string, share float64) (runningstate.RexAttempt, error) {
+func (r *Rex) startRex(member *definition.Start, anchor, window, direction string, share float64) (runningstate.RexAttempt, error) {
 	a, err := r.store.NewRexAttempt(r.team, r.generation, member.Name.String(), member.Kind)
 	if err != nil {
 		return a, err
@@ -58,7 +60,7 @@ func (r *rex) startRex(member *definition.Start, anchor, window, direction strin
 	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, r.rexMemberProgram(member, a, env), env)
 }
 
-func (r *rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
+func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
 	placed, err := r.runBlock(a, anchor, window, direction, share, cwd, command, env)
 	if err != nil && placed.BlockID == "" {
 		return placed, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, old))
@@ -70,7 +72,7 @@ func rexProgram(member *definition.Start) []string {
 	return slices.Concat([]string{member.Kind}, member.StartArgs())
 }
 
-func (r *rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttempt, env map[string]string) []string {
+func (r *Rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttempt, env map[string]string) []string {
 	switch member.Kind {
 	case "codex":
 		delete(env, harness.EnvRexResumeToken)
@@ -148,7 +150,7 @@ set +a
 shift
 exec "$@"`
 
-func (r *rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
+func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
 	if len(command) == 0 {
 		return a, errors.New("rex program is empty")
 	}
@@ -222,7 +224,8 @@ func (r *rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 	return a, err
 }
 
-func (r *rex) Rename(pane name.PaneID, label name.PaneLabel) error {
+// Rename sets the Rex pane label.
+func (r *Rex) Rename(pane name.PaneID, label name.PaneLabel) error {
 	a, err := r.placement(pane)
 	if err != nil {
 		return err
@@ -233,7 +236,8 @@ func (r *rex) Rename(pane name.PaneID, label name.PaneLabel) error {
 	return nil
 }
 
-func (r *rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed func(name.PaneID)) error {
+// StartWatcher opens a split for the turn watcher.
+func (r *Rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed func(name.PaneID)) error {
 	anchor, err := r.placement(root)
 	if err != nil {
 		return err
@@ -249,7 +253,8 @@ func (r *rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed f
 	return err
 }
 
-func (r *rex) PaneRows(pane name.PaneID) (int, error) {
+// PaneRows reads the pane height in terminal rows.
+func (r *Rex) PaneRows(pane name.PaneID) (int, error) {
 	block, err := r.blockFor(pane)
 	if err != nil {
 		return 0, err
@@ -258,7 +263,8 @@ func (r *rex) PaneRows(pane name.PaneID) (int, error) {
 	return size.Rows, err
 }
 
-func (r *rex) Resize(pane name.PaneID, direction string, move float64) (bool, error) {
+// Resize moves the split boundary for a pane.
+func (r *Rex) Resize(pane name.PaneID, direction string, move float64) (bool, error) {
 	a, err := r.placement(pane)
 	if err != nil {
 		return false, err
@@ -326,7 +332,7 @@ func (n *rexNode) border(block, direction string) *rexSplit {
 	return nil
 }
 
-func (r *rex) closeBlock(block rexid.Block) error {
+func (r *Rex) closeBlock(block rexid.Block) error {
 	return r.api("block.close", map[string]any{"block_id": block.String()})
 }
 
@@ -338,7 +344,7 @@ func forgetRexAttempt(a runningstate.RexAttempt) error {
 	return harness.ForgetRexAttempt(dir, a.Kind, a.ID)
 }
 
-func (r *rex) closeAttempt(a runningstate.RexAttempt) error {
+func (r *Rex) closeAttempt(a runningstate.RexAttempt) error {
 	block, err := rexid.ParseBlock(a.BlockID)
 	if err != nil {
 		return err
@@ -352,7 +358,8 @@ func (r *rex) closeAttempt(a runningstate.RexAttempt) error {
 	return nil
 }
 
-func (r *rex) ClosePane(pane name.PaneID) error {
+// ClosePane closes a Rex pane.
+func (r *Rex) ClosePane(pane name.PaneID) error {
 	a, err := r.placement(pane)
 	if terminal.Is(err, terminal.Gone) {
 		return nil
@@ -363,7 +370,8 @@ func (r *rex) ClosePane(pane name.PaneID) error {
 	return r.closeAttempt(a)
 }
 
-func (r *rex) CloseTab(raw string) error {
+// CloseTab closes a Rex tab.
+func (r *Rex) CloseTab(raw string) error {
 	window, err := rexid.ParseWindow(raw)
 	if err != nil {
 		return err
@@ -382,18 +390,7 @@ func (r *rex) CloseTab(raw string) error {
 	return nil
 }
 
-func (r *rex) Release(pane name.PaneID, member name.HerdrName) error {
-	if err := r.validateReplace(pane, member, true); err != nil {
-		return err
-	}
-	return r.ClosePane(pane)
-}
-
-func (r *rex) Replacement(pane name.PaneID, member *definition.Start) (name.PaneID, error) {
-	return r.ReplaceBlock(pane, member, false)
-}
-
-func (r *rex) validateReplace(pane name.PaneID, member name.HerdrName, live bool) error {
+func (r *Rex) validateReplace(pane name.PaneID, member name.AgentName, live bool) error {
 	if live {
 		agent, err := r.Lookup(pane)
 		if err != nil {
@@ -408,7 +405,8 @@ func (r *rex) validateReplace(pane name.PaneID, member name.HerdrName, live bool
 	return err
 }
 
-func (r *rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool) (name.PaneID, error) {
+// ReplaceBlock starts the member in the existing layout and retires the old pane.
+func (r *Rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool) (name.PaneID, error) {
 	previous, err := r.placement(pane)
 	if err != nil {
 		return "", err
@@ -433,7 +431,7 @@ func (r *rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	return name.PaneID(next.BlockID), nil
 }
 
-func (r *rex) rollbackReplacement(next, old runningstate.RexAttempt) error {
+func (r *Rex) rollbackReplacement(next, old runningstate.RexAttempt) error {
 	if err := r.closeAttempt(next); err != nil {
 		return err
 	}

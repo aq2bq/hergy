@@ -50,7 +50,7 @@ func (w Input) ResolveTeam(teams []domainname.TeamRef, inferred domainname.Seen)
 }
 
 // Worker is a worker read from a running team's worker tab, not a new model name.
-type Worker struct{ Team, Short, Herdr, Label domainname.Seen }
+type Worker struct{ Team, Short, Agent, Label domainname.Seen }
 
 // DownChoice is the closed team/worker sum returned after resolving down's word.
 type DownChoice interface{ downChoice() }
@@ -92,13 +92,13 @@ func (w Input) ResolveDown(teams []domainname.Seen, workers []Worker) (DownChoic
 	}
 	var matched []Worker
 	for _, worker := range workers {
-		if worker.Short.String() == raw || worker.Herdr.String() == raw {
+		if worker.Short.String() == raw || worker.Agent.String() == raw {
 			matched = append(matched, worker)
 		}
 	}
 	switch {
 	case chosen.String() != "" && len(matched) > 0:
-		return nil, i18n.Errorf("error.down_both", raw, chosen, matched[0].Herdr)
+		return nil, i18n.Errorf("error.down_both", raw, chosen, matched[0].Agent)
 	case chosen.String() != "":
 		return DownTeam{Team: chosen}, nil
 	case len(matched) == 1:
@@ -106,7 +106,7 @@ func (w Input) ResolveDown(teams []domainname.Seen, workers []Worker) (DownChoic
 	case len(matched) > 1:
 		names := make([]string, len(matched))
 		for i, worker := range matched {
-			names[i] = worker.Herdr.String()
+			names[i] = worker.Agent.String()
 		}
 		return nil, i18n.Errorf("error.worker_ambiguous", raw, strings.Join(names, i18n.T("list.separator")))
 	default:

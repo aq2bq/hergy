@@ -4,13 +4,14 @@
 // the name's field.
 //
 // The headquarters fixture (testdata/hq) holds alpha's own definition
-// (alpha-dev) and the global one (shared); the fake herdr gives the start a
+// (alpha-dev) and the global one (shared); the fake rex gives the start a
 // workspace and a tab, so a start is a real one: the launch record and the row's
 // team name are read back (fixture.mjs).
 import { test, expect } from './fixtures';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { press, q, readTo, set, there, wait } from './helpers';
+import { registerRunningTeam } from './running-state';
 
 test.use({ reads: 'hq' });
 
@@ -26,7 +27,7 @@ const title = `${SHEET}.querySelector('.hq-h b').textContent`;
 const nameField = `${SHEET}.querySelector('#hq-as')`;
 
 // chooseNewWorkspace picks 新しく作る, the one workspace a start can make when
-// the fake herdr lists none for the sheet.
+// the fake rex lists none for the sheet.
 const chooseNewWorkspace = (page: Parameters<typeof press>[0]) =>
   press(page, `${SHEET}.querySelector('input[name=hq-ws][value="__new"]')`);
 
@@ -90,13 +91,19 @@ test('an empty team name starts the team under the definition name', async ({ pa
 });
 
 test('a name the server refuses stays beside the name field, and nothing starts', async ({ page, app }) => {
-  // A live agent named taken-lead is a running team named taken, so the
-  // server's own hergy up --as check refuses that name too.
-  const herdr = path.join(app.work, 'herdr');
-  mkdirSync(herdr, { recursive: true });
-  writeFileSync(path.join(herdr, 'agents.json'), JSON.stringify({
-    result: { agents: [{ name: 'taken-lead', pane_id: 'p1', tab_id: 't1' }] },
-  }));
+  // Register a real run with a Rex observation so the start refuses its name.
+  const rex = path.join(app.work, 'rex');
+  mkdirSync(rex, { recursive: true });
+  const observations = {
+    agents: [{ name: 'taken-lead', pane_id: 'p1', tab_id: 't1' }],
+    tabs: [{ label: 'taken', tab_id: 't1', workspace_id: 'w1' }],
+  };
+  for (const [name, rows] of Object.entries(observations)) {
+    const file = path.join(rex, name + '.json');
+    writeFileSync(file + '.tmp', JSON.stringify({ result: { [name]: rows } }));
+    renameSync(file + '.tmp', file);
+  }
+  registerRunningTeam(app, 'taken', 'alpha-dev');
 
   await page.goto(`${app.base}/teams`);
   await wait(page, there('#view .tdef'));

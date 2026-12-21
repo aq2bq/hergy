@@ -1,65 +1,57 @@
 package ops
 
 import (
-	"os"
+	"context"
 
 	"github.com/aq2bq/hergy/internal/activity"
-
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdrcli"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
-// Port is the transport supplied by an entry point or a deterministic test.
-type Port interface {
-	Verify(string) error
-	JSON(...string) (map[string]any, error)
-	Text(...string) (string, error)
-}
-
-func portOrDefault(port Port) Port {
-	if port != nil {
-		return port
-	}
-	return herdrcli.New(os.Getenv("HERGY_HERDR"))
-}
-
-// session is one herdr reading used by operation preconditions.
+// session holds the observed runs and the inventory scoped to each one.
 type session struct {
 	Runs       []team.Running
-	Rex        map[string]session
+	ByTeam     map[string]session
 	Seen       map[string]activity.Watch
 	Tabs       []team.Tab
-	Agents     []protocol.Agent
-	Workspaces []herdr.Workspace
+	Agents     []terminal.Agent
+	Workspaces []terminal.Workspace
 	AgentsRead bool
 	Err        error
 }
 
-// forRun returns only the inventory that can establish membership of this run.
-func (s session) forRun(run runningstate.State) session {
-	if run.Launch().Backend == runningstate.Rex() {
-		return s.Rex[run.Name().String()]
+func (s session) forRun(run runningstate.State) session { return s.ByTeam[run.Name().String()] }
+
+func readSession(ctx context.Context) session {
+	spaces, err := host.Sessions(ctx)
+	if err != nil {
+		return session{Err: err}
 	}
-	return s
+	runs, err := discoverTeams(ctx, "")
+	if err != nil {
+		return session{Workspaces: spaces, Err: err}
+	}
+	read := session{Workspaces: spaces, ByTeam: make(map[string]session, len(runs))}
+	for _, run := range runs {
+		inventory := runRead(ctx, run.State)
+		if inventory.Err != nil || len(inventory.Tabs) == 0 {
+			continue
+		}
+		inventory.Seen = make(map[string]activity.Watch, len(inventory.Agents))
+		for _, agent := range inventory.Agents {
+			if !agent.StatusAt.IsZero() {
+				inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}
+			}
+		}
+		read.ByTeam[run.Team.String()] = inventory
+		read.Runs = append(read.Runs, run)
+	}
+	return read
 }
 
-// readSession reads current state, without a screen cache or project filter.
-func readSession(port Port) session {
-	port = portOrDefault(port)
-	if p, ok := port.(interface {
-		SessionSnapshot() (herdr.SessionSnapshot, error)
-	}); ok {
-		snap, err := p.SessionSnapshot()
-		return session{Tabs: teamTabs(snap.Tabs, snap.Agents, snap.Panes), Agents: snap.Agents, Workspaces: snap.Workspaces, AgentsRead: true, Err: err}
-	}
-	return readInventory(herdr.New(port))
-}
-
-func readInventory(h terminal.Inventory) session {
+func readInventory(h *host.Rex) session {
 	tabs, err := h.Tabs()
 	if err != nil {
 		return session{Err: err}

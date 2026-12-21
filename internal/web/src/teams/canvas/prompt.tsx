@@ -148,16 +148,16 @@ export function WorkerPromptSection({ r, w, i }: { r: Rec; w: Worker; i: number 
       }
     };
     const agreeAt = blocks.findIndex(({ seg, a, b }) => seg.kind === 'template' && lines.slice(a, b).some((x) => x.startsWith('## 依頼')));
-    let herdrSeen = false;
+    let contactSeen = false;
     body = blocks.map(({ seg, a, b }, n) => {
-      if (seg.kind === 'herdr') {
-        herdrSeen = true;
+      if (seg.kind === 'contact') {
+        contactSeen = true;
         return <div class="cv-fold cv-fixed" data-a={a} data-b={b}><span class="cv-range">{prange(a, b)}</span><details><summary>連絡のしかた<span>{` · hergy の決まった文 · どの${term('worker')}でも同じ`}</span></summary><PLines lines={lines} a={a} b={b} slot={slotText} /></details></div>;
       }
       let label: ComponentChildren = '';
       if (n === 0) label = <div class="cv-pbl"><b>冒頭</b><span class="cv-ptpl">ひな形: hergy の既定</span></div>;
       else if (n === agreeAt) label = <div class="cv-pbl"><b>依頼</b><span>hire の --task</span></div>;
-      else if (herdrSeen) label = <div class="cv-pbl"><b>報告</b><span>{`追加した${term('member')}へ`}</span></div>;
+      else if (contactSeen) label = <div class="cv-pbl"><b>報告</b><span>{`追加した${term('member')}へ`}</span></div>;
       return <>{label}<PLines lines={lines} a={a} b={b} slot={slotText} /></>;
     });
   }

@@ -27,7 +27,7 @@ const (
 	feedBlock   = "block:01a27827-3a33-7c5c-b1d2-efc82d98023c"
 )
 
-func feedTeam(t *testing.T) *rexTeam {
+func feedTeam(t *testing.T) *Rex {
 	t.Helper()
 	store := runningstate.At(t.TempDir())
 	project, err := place.NewProject(t.TempDir())
@@ -39,7 +39,7 @@ func feedTeam(t *testing.T) *rexTeam {
 	session, _ := rexid.ParseSession(feedSession)
 	window, _ := rexid.ParseWindow(feedWindow)
 	block, _ := rexid.ParseBlock(feedBlock)
-	gen, err := store.Begin(team, runningstate.Launch{Backend: runningstate.Rex(), Definition: def, Project: project, TeamYAML: project,
+	gen, err := store.Begin(team, runningstate.Launch{Definition: def, Project: project, TeamYAML: project,
 		Workspace: runningstate.Workspace{ID: feedSession}})
 	if err != nil {
 		t.Fatal(err)
@@ -51,9 +51,9 @@ func feedTeam(t *testing.T) *rexTeam {
 	if err := store.PlaceRexAttempt(team, gen, a, window, block); err != nil {
 		t.Fatal(err)
 	}
-	driver := &rex{ctx: t.Context()}
+	driver := &Rex{ctx: t.Context()}
 	driver.bind(team, gen, session, store)
-	return &rexTeam{driver: driver}
+	return driver
 }
 
 type feedScript struct {

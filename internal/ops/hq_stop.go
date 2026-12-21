@@ -17,9 +17,9 @@ import (
 
 // Stop is POST /api/hq/stop.
 func (h *hqRead) Stop(teamName string) (HQStopped, error) {
-	read := h.act.readActivity(h.act.clock())
-	if read.err != nil {
-		return HQStopped{}, hqRefuse(http.StatusServiceUnavailable, read.err.Error())
+	read := h.act.readActivity()
+	if read.Err != nil {
+		return HQStopped{}, hqRefuse(http.StatusServiceUnavailable, read.Err.Error())
 	}
 	one, found := h.findRunning(read, teamName)
 	if !found {
@@ -39,16 +39,16 @@ func (h *hqRead) Stop(teamName string) (HQStopped, error) {
 		StoppedAt: clockText(time.Now()), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
 }
 
-func (h *hqRead) stopInput(env Environment, one runningTeam, read herdrNow) StopInput {
+func (h *hqRead) stopInput(env Environment, one runningTeam, read session) StopInput {
 	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
-	target := teamStopTarget(running, sessionOf(read).forRun(one.state).Tabs)
+	target := teamStopTarget(running, read.forRun(one.state).Tabs)
 	return StopInput{Env: env, Target: target, Layer: one.Place.Layer(), Timeout: 30000,
-		SelfPane: selfPane(one.state), Port: h.act.port, Now: h.stopNow, Pause: h.stopPause,
+		SelfPane: CurrentPane(), Now: h.stopNow, Pause: h.stopPause,
 		PendingLaunches: h.visitPendingLaunches, Locks: h.locks}
 }
 
 // findRunning is one running team the headquarters shows, by name.
-func (h *hqRead) findRunning(read herdrNow, name string) (runningTeam, bool) {
+func (h *hqRead) findRunning(read session, name string) (runningTeam, bool) {
 	for _, one := range h.act.teamsOf(read) {
 		if one.Name.String() == name {
 			return one, true
@@ -61,7 +61,7 @@ func (h *hqRead) findRunning(read herdrNow, name string) (runningTeam, bool) {
 // stopTarget is presentation of the operation's plan, without its execution.
 type stopTarget struct{ members, workers []string }
 
-func (h *hqRead) stopTargets(env Environment, one runningTeam, read herdrNow) stopTarget {
+func (h *hqRead) stopTargets(env Environment, one runningTeam, read session) stopTarget {
 	in := h.stopInput(env, one, read)
 	in.PlanOnly = true
 	result, _ := StopTeam(context.Background(), in)

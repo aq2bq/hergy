@@ -3,10 +3,10 @@
 import { test, expect } from './fixtures';
 
 const members = [
-  { name: 'lead', herdr: 'large-lead', state: 'working', at: null, doing: '設計を読む' },
-  { name: 'webui-design', herdr: 'large-webui-design', state: 'idle', at: null },
-  { name: 'long-reviewer', herdr: 'large-long-reviewer', state: 'waiting-for-permission', at: null },
-  { name: 'qa', herdr: 'large-qa', state: 'not-running', at: null },
+  { name: 'lead', agent: 'large-lead', state: 'working', at: null, doing: '設計を読む' },
+  { name: 'webui-design', agent: 'large-webui-design', state: 'idle', at: null },
+  { name: 'long-reviewer', agent: 'large-long-reviewer', state: 'waiting-for-permission', at: null },
+  { name: 'qa', agent: 'large-qa', state: 'not-running', at: null },
 ];
 const workers = [
   { name: 'impl-b', from: 'lead', state: 'working' },
@@ -32,7 +32,7 @@ test('the activity tile and its actions fit at 1440 and 760 pixels', async ({ pa
   await page.route('**/api/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     let body: unknown = {};
-    if (pathname === '/api/activity') body = { items: [team], herdr: { ok: true, text: '' }, running: 1, waiting: 0 };
+    if (pathname === '/api/activity') body = { items: [team], rex: { ok: true, text: '' }, running: 1, waiting: 0 };
     else if (pathname === '/api/activity/large') body = { doc: { nodes: members, hired: workers, question: '' } };
     else if (pathname === '/api/hq/teams') body = {
       groups: [{
@@ -43,11 +43,11 @@ test('the activity tile and its actions fit at 1440 and 760 pixels', async ({ pa
       }],
     };
     else if (pathname === '/api/hq/projects') body = { mode: 'listed', current: { path: app.proj, name: 'fixture' }, projects: [{ path: app.proj, name: 'fixture', listed: true, definitions: 1 }], global: { definitions: 0 } };
-    else if (pathname === '/api/hq/running') body = { herdr: { ok: true, text: '' }, teams: [] };
+    else if (pathname === '/api/hq/running') body = { rex: { ok: true, text: '' }, teams: [] };
     else if (pathname === '/api/hq/workspaces') body = { workspaces: [] };
     else if (['/api/hq/teams', '/api/hq/roles', '/api/hq/profiles'].includes(pathname)) body = { groups: [] };
     else if (pathname === '/api/apply/count') body = { count: 0 };
-    else if (pathname === '/api/apply') body = { herdr: { ok: true, text: '' }, count: 0, teams: [] };
+    else if (pathname === '/api/apply') body = { rex: { ok: true, text: '' }, count: 0, teams: [] };
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
 

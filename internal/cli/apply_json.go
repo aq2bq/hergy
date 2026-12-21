@@ -6,7 +6,7 @@ import (
 )
 
 type jsonApplyList struct {
-	Herdr jsonReadNote    `json:"herdr"`
+	Rex   jsonReadNote    `json:"rex"`
 	Count int             `json:"count"`
 	Teams []jsonApplyTeam `json:"teams"`
 }

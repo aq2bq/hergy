@@ -131,7 +131,7 @@ func New(cat *catalog.Catalog, act Activity) (*Server, error) {
 var WrapForTest func(http.Handler) http.Handler
 
 // activity is the reading behind the activity screen, never nil: a server built
-// without one reads as a herdr with nothing in it.
+// without one reads as a Rex with nothing in it.
 func (s *Server) activity() Activity {
 	if s.act == nil {
 		return noActivity{}

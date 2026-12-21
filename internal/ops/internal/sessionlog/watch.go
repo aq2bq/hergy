@@ -45,7 +45,7 @@ func (r Recorder) recordWatch(run Run, before os.FileInfo, agents []LiveAgent) e
 		if err != nil {
 			return err
 		}
-		// A launch may replace the agent in place while Herdr is being read.
+		// A launch may replace the agent in place while Agent is being read.
 		// Discard this snapshot if the append-only log changed in that interval.
 		if !os.SameFile(before, after) || before.Size() != after.Size() {
 			return nil

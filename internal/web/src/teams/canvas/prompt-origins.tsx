@@ -4,10 +4,10 @@ import type { Schemas } from '../../lib/api.js';
 
 type Segment = Schemas['TeamPromptSegment'];
 export const topologySections = [
- ['roster', '名簿'], ['herdr', '連絡'], ['turns', turnRecipientLabel()], ['workers', `${term('worker')}の追加`],
+ ['roster', '名簿'], ['contact', '連絡'], ['turns', turnRecipientLabel()], ['workers', `${term('worker')}の追加`],
 ] as const;
 const labels: Record<string, string> = {
- roster: '名簿', herdr: '連絡', turns: term('turn'), workers: term('worker'),
+ roster: '名簿', contact: '連絡', turns: term('turn'), workers: term('worker'),
  role_doc: `${term('role')}の${term('rule')}`, team_rules: term('team-agreement'),
 };
 export type OriginLine = {text: string; segments: Segment[]};

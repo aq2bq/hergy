@@ -37,7 +37,7 @@ func (r Recorder) Booted(starts []definition.Start) {
 	}
 }
 
-// Starting marks the pane before Herdr can replace its agent. Start records
+// Starting marks the pane before Agent can replace its agent. Start records
 // the outcome under the same request time.
 func (r Recorder) Starting(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) {
 	record := startRecord(start, pane, requestedAt)
@@ -55,16 +55,14 @@ func (r Recorder) Start(h terminal.Sessions, start *definition.Start, pane domai
 	record.Phase, record.Reason = Started, reason
 	if reason == "" {
 		record.Reference, record.Reason = observe(h, record)
-	} else if retained, ok := h.(terminal.RetainedSessions); ok {
-		if agent, err := retained.RetainedSession(pane); err == nil {
-			record.Reference, _ = referenceFrom(agent, record)
-		}
+	} else if agent, err := h.RetainedSession(pane); err == nil {
+		record.Reference, _ = referenceFrom(agent, record)
 	}
 	r.save(run, record)
 }
 
 func startRecord(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) Record {
-	record := Record{Name: start.Short.String(), Herdr: start.Name.String(), Pane: pane,
+	record := Record{Name: start.Short.String(), Agent: start.Name.String(), Pane: pane,
 		Worker: start.From.String() != "", Kind: start.Kind, RequestedAt: &requestedAt}
 	if resume := start.Resume; resume != nil {
 		record.ResumeReference = &SessionID{Agent: start.Kind, Kind: resume.SessionKind, Value: resume.SessionValue}
@@ -73,7 +71,7 @@ func startRecord(start *definition.Start, pane domainname.PaneID, requestedAt ti
 }
 
 // BeforeClose records the observation while the agent is still available. The
-// returned function cancels that boundary if Herdr refuses the close.
+// returned function cancels that boundary if Agent refuses the close.
 func (r Recorder) BeforeClose(h terminal.Sessions, name domainname.Seen, pane domainname.PaneID, worker bool) func() {
 	run := r.Run()
 	if run.Generation.String() == "" {
@@ -101,7 +99,7 @@ func (r Recorder) find(run Run, name domainname.Seen, pane domainname.PaneID, wo
 		return Record{}, false
 	}
 	for _, record := range slices.Backward(records) {
-		if record.Phase == Started && record.Generation == run.Generation.String() && record.Herdr == name.String() && record.Worker == worker {
+		if record.Phase == Started && record.Generation == run.Generation.String() && record.Agent == name.String() && record.Worker == worker {
 			return record, record.Pane == pane && record.Reason != StartFailed
 		}
 	}
@@ -122,21 +120,14 @@ func (r Recorder) save(run Run, record Record) {
 }
 
 func observe(h terminal.Sessions, record Record) (*reference, Reason) {
-	read := h.Lookup
-	if retained, ok := h.(terminal.RetainedSessions); ok {
-		read = retained.RetainedSession
-	}
-	agent, err := read(record.Pane)
+	agent, err := h.RetainedSession(record.Pane)
 	switch {
 	case terminal.Is(err, terminal.Gone):
 		return nil, AgentGone
 	case err != nil:
-		return nil, HerdrError
+		return nil, AgentReadError
 	}
 	observed := record.withSession(agent)
-	if observed.Reason == Missing && h.IntegrationOutdated(agent.Kind) {
-		return nil, Outdated
-	}
 	return observed.Reference, observed.Reason
 }
 
@@ -150,7 +141,7 @@ func (r Record) withSession(agent terminal.Agent) Record {
 // matchesAgent reports whether this record and the agent name the same pane,
 // agent name and kind.
 func (r Record) matchesAgent(agent terminal.Agent) bool {
-	return r.Pane != "" && agent.PaneID == r.Pane && agent.Name.String() == r.Herdr && agent.Kind == r.Kind
+	return r.Pane != "" && agent.PaneID == r.Pane && agent.Name.String() == r.Agent && agent.Kind == r.Kind
 }
 
 func referenceFrom(agent terminal.Agent, record Record) (*reference, Reason) {

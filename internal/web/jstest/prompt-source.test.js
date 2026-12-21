@@ -47,20 +47,20 @@ test('a start, a stop and a pick change the key and read again', async () => {
   // A team starts: the live reading changes, so the key does, and the column
   // reads again with no press.
   live = [{ team: 'core', project: '', members: [{ name: 'core-lead', live: true }] }];
-  setRunning({ herdr: { ok: true }, teams: [{ team: 'core', definition: 'core', place: 'project', project: '', members: [{ name: 'core-lead', live: true }] }] });
+  setRunning({ rex: { ok: true }, teams: [{ team: 'core', definition: 'core', place: 'project', project: '', members: [{ name: 'core-lead', live: true }] }] });
   await flush(); await flush();
   expect(reads()).toBeGreaterThan(first);
   expect(note()).toContain('実行中のチーム core の名前で作っています。');
 
   // It stops: the key moves again, and the definition's name comes back.
   live = [];
-  setRunning({ herdr: { ok: true }, teams: [] });
+  setRunning({ rex: { ok: true }, teams: [] });
   await flush(); await flush();
   expect(note()).toContain('チーム定義名 core で作っています。');
 
   // Two run and a person picks one in the dialog: the pick is part of the key.
   live = [{ team: 'core', project: '' }, { team: 'core-hotfix', project: '' }];
-  setRunning({ herdr: { ok: true }, teams: [
+  setRunning({ rex: { ok: true }, teams: [
     { team: 'core', definition: 'core', place: 'project', project: '', members: [{ name: 'core-lead', live: true }] },
     { team: 'core-hotfix', definition: 'core', place: 'project', project: '', members: [{ name: 'core-hotfix-lead', live: true }] },
   ] });

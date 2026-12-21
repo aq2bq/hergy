@@ -1,7 +1,7 @@
 // Package layout plans the panes of a new tab.
 package layout
 
-// Step is one pane operation, in the order Herdr must run them.
+// Step is one pane operation, in the order Agent must run them.
 type Step interface{ isStep() }
 
 // Split splits the pane `Source` holds and gives the new pane to `Target`.

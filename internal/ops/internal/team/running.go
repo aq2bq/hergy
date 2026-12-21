@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 )
 
-// Running is a registered run with an exactly matching tab in herdr. State
+// Running is a registered run with an exactly matching Rex window. State
 // supplies the definition and project even while the tab is still empty.
 type Running struct {
 	State      runningstate.State
@@ -17,7 +17,7 @@ type Running struct {
 	Project    domainplace.Project
 }
 
-// Tab is herdr's tab and the agents, named panes and working directories read
+// Tab is a Rex window and the agents, named panes and working directories read
 // with it. Membership and cleanup use the contents; identity uses its label.
 type Tab struct {
 	ID          string
@@ -35,16 +35,9 @@ type Tab struct {
 // RunningTeams intersects registered run state with exact tab labels. A new
 // tab belongs to its run even before a pane is named or an agent starts.
 func RunningTeams(tabs []Tab, states []runningstate.State) []Running {
-	return RunningOn(tabs, states, runningstate.Herdr())
-}
-
-// RunningOn joins the tabs from one backend with its registrations.
-func RunningOn(tabs []Tab, states []runningstate.State, backend runningstate.Backend) []Running {
 	byName := make(map[string]runningstate.State, len(states))
 	for _, state := range states {
-		if state.Launch().Backend == backend {
-			byName[state.Name().String()] = state
-		}
+		byName[state.Name().String()] = state
 	}
 	seen := map[string]bool{}
 	var out []Running
@@ -54,7 +47,7 @@ func RunningOn(tabs []Tab, states []runningstate.State, backend runningstate.Bac
 			continue
 		}
 		launch := state.Launch()
-		if backend == runningstate.Rex() && launch.Workspace.ID != tab.WorkspaceID {
+		if launch.Workspace.ID != tab.WorkspaceID {
 			continue
 		}
 		seen[tab.Label.String()] = true

@@ -41,7 +41,7 @@ func (f fakeHQ) Running() HQRunning {
 	if f.running.Teams != nil {
 		return f.running
 	}
-	return HQRunning{Herdr: ActivityNote{OK: true}}
+	return HQRunning{Rex: ActivityNote{OK: true}}
 }
 func (f fakeHQ) Workspaces() HQWorkspaces { return HQWorkspaces{} }
 func (f fakeHQ) LaunchOptions(domainplace.Input, string, string) (HQLaunchOptions, error) {
@@ -374,9 +374,9 @@ func TestTheBandSaysHowManyProjects(t *testing.T) {
 // answer goes through the API, so openapi.yaml holds the field (n-e3de).
 func TestHQRunningCarriesWhyADefinitionCannotBeBuilt(t *testing.T) {
 	f := newFixture(t)
-	hq := fakeHQ{running: HQRunning{Herdr: ActivityNote{OK: true}, Teams: []HQRunningTeam{{
+	hq := fakeHQ{running: HQRunning{Rex: ActivityNote{OK: true}, Teams: []HQRunningTeam{{
 		Team: fixtureTeam("core"), Definition: "core", Place: "project", Project: projectPath(f.proj), ProjectName: "proj",
-		Members: []HQMember{{Name: "lead", Herdr: "core-lead", Live: true, State: "idle"}},
+		Members: []HQMember{{Name: "lead", Agent: "core-lead", Live: true, State: "idle"}},
 		Workers: []HQWorker{}, Waiting: []string{}, NotUp: []string{},
 		Error: "ロール名「進行管理」は使えません",
 	}}}}

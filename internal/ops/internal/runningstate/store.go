@@ -58,7 +58,7 @@ func (s Store) Reserve(team domainname.TeamName, launch Launch, previous Generat
 }
 
 func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generation) (Generation, error) {
-	if err := validateWorkspace(launch.Backend, launch.Workspace); err != nil {
+	if _, err := rexid.ParseSession(launch.Workspace.ID); err != nil {
 		return Generation{}, err
 	}
 	var generation Generation
@@ -73,7 +73,7 @@ func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generati
 			}
 		}
 		generation = Generation{value: s.newGeneration()}
-		data := snapshot{Backend: launch.Backend, Reserved: previous != nil, Generation: generation.value, Team: team.String(), Definition: launch.Definition.String(), Project: launch.Project.String(),
+		data := snapshot{Backend: "rex", Reserved: previous != nil, Generation: generation.value, Team: team.String(), Definition: launch.Definition.String(), Project: launch.Project.String(),
 			Layer: launch.Layer, TeamYAML: launch.TeamYAML.String(), Workspace: launch.Workspace, StartedAt: launch.StartedAt,
 			Executable: launch.Executable, Lang: launch.Lang, WorkerDefinitions: launch.Workers}
 		return s.write(team, data)
@@ -119,7 +119,10 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 			return State{}, false, err
 		}
 	}
-	if err := validateWorkspace(data.Backend, data.Workspace); err != nil {
+	if data.Backend != "rex" {
+		return State{}, false, nil
+	}
+	if _, err := rexid.ParseSession(data.Workspace.ID); err != nil {
 		return State{}, false, fmt.Errorf("%s: %w", s.Path(name), err)
 	}
 	if err := validateRexAttempts(data); err != nil {
@@ -272,14 +275,6 @@ func (s Store) write(name domainname.TeamName, data snapshot) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), s.Path(name))
-}
-
-func validateWorkspace(backend Backend, workspace Workspace) error {
-	if backend != Rex() {
-		return nil
-	}
-	_, err := rexid.ParseSession(workspace.ID)
-	return err
 }
 
 // EndGeneration removes only the specified generation.

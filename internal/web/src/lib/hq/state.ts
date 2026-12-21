@@ -49,7 +49,7 @@ export const esc = (s: unknown): string => String(s == null ? '' : s).replace(/[
 // プロジェクトごとの組の配列（API の groups と同じ形）。組は最後にグローバルが 1 つ。
 export const st = {
   projects: signal<HQProjects | null>(null),
-  running: signal<RunningState>({ herdr: { ok: true, text: '' }, teams: [] }),
+  running: signal<RunningState>({ rex: { ok: true, text: '' }, teams: [] }),
   workspaces: signal<HQWorkspace[]>([]),
   groups: signal<GroupSets>({ teams: [], roles: [], profiles: [] }),
   loaded: signal<boolean>(false),
@@ -240,7 +240,7 @@ export async function readRunning() {
 
 // sameTeam is the team a row is about: its name and its project. Two readings of
 // one team are one row, whether one of them is the provisional line a start adds
-// before herdr has a tab (r-5b96 audit S1).
+// before rex has a tab (r-5b96 audit S1).
 const sameTeam = (t: Pick<HQRunningTeam, 'team' | 'project'>): string => t.team + '\u0000' + (t.project || '');
 function mergeRunning(running: HQRunning): RunningState {
   const real: RunningTeam[] = (running.teams || []).slice();
@@ -251,9 +251,9 @@ function mergeRunning(running: HQRunning): RunningState {
   return Object.assign({}, running, { teams: real.concat(provisional) });
 }
 
-// noteStarting tells the list a team is starting now, before herdr has a tab for
+// noteStarting tells the list a team is starting now, before rex has a tab for
 // it: the row says 起動の途中 at once, and the next reading replaces this with the
-// team as herdr sees it (r-5b96 audit R5).
+// team as rex sees it (r-5b96 audit R5).
 export function noteStarting(launch: HQLaunch): void {
   const teams = (st.running.value.teams || []).filter((t) => sameTeam(t) !== sameTeam(launch));
   teams.push({

@@ -6,7 +6,7 @@ import (
 
 // ApplyDTO converts an operation plan to the HTTP response shape.
 func ApplyDTO(in ops.ApplyList) ApplyList {
-	out := ApplyList{Herdr: ActivityNote{OK: in.Herdr.OK, Text: in.Herdr.Text}, Count: in.Count, Teams: []ApplyTeam{}}
+	out := ApplyList{Rex: ActivityNote{OK: in.Rex.OK, Text: in.Rex.Text}, Count: in.Count, Teams: []ApplyTeam{}}
 	for _, team := range in.Teams {
 		row := ApplyTeam{Team: team.Team, Definition: team.Definition, Project: team.Project, ProjectName: team.ProjectName, Error: team.Error, Notes: team.Notes, Members: []ApplyMember{}}
 		for _, member := range team.Members {

@@ -34,7 +34,7 @@ func TestServeKeepsTheHandedLanguageAndAnswersInEnglish(t *testing.T) {
 	if !strings.Contains(string(body), "チーム定義") {
 		t.Errorf("the teams page lost its Japanese labels:\n%s", body)
 	}
-	if got, want := i18n.T("web.activity.herdr_unavailable"), string(i18n.Text("en", "web.activity.herdr_unavailable")); got != want {
+	if got, want := i18n.T("web.activity.rex_unavailable"), string(i18n.Text("en", "web.activity.rex_unavailable")); got != want {
 		t.Errorf("a sentence the screens are answered with reads %q, want the English %q", got, want)
 	}
 }

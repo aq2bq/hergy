@@ -7,7 +7,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 )
 
@@ -45,27 +45,5 @@ func TestRexOpenCodeStartsTheLauncher(t *testing.T) {
 				t.Fatalf("Rex start arguments = %q, want launcher followed by %q", *commands, want)
 			}
 		})
-	}
-}
-
-func TestHerdrOpenCodeKeepsOriginalLaunch(t *testing.T) {
-	member := stopHookMember(t)
-	member.Kind = "opencode"
-	member.Args = []string{"--standalone"}
-	member.Env = map[string]string{"GY_ACTOR": "demo-lead"}
-	stateDir := t.TempDir()
-	harness.Wire(member, "demo", harness.Here{Bin: "/usr/bin/hergy", StateDir: stateDir})
-	port := &stopHookPort{}
-	if err := herdr.New(port).Start(member, "pane", 5000); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"agent", "start", "demo-lead", "--kind", "opencode", "--pane", "pane", "--timeout", "5000", "--", "--standalone"}
-	if !slices.Equal(port.args, want) {
-		t.Fatalf("herdr start arguments = %q, want %q", port.args, want)
-	}
-	env := member.PaneEnv()
-	if len(env) != 5 || env["GY_ACTOR"] != "demo-lead" || env["HERGY_TEAM"] != "demo" ||
-		env["HERGY_MEMBER"] != "lead" || env["HERGY_BIN"] != "/usr/bin/hergy" || env[harness.EnvConfigContent] == "" {
-		t.Fatal("herdr OpenCode did not keep the original environment")
 	}
 }

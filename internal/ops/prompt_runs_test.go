@@ -14,7 +14,7 @@ func TestRunningHoldKeepsOneReadingForTwoSeconds(t *testing.T) {
 	calls := 0
 	read := func() HQRunning {
 		calls++
-		return HQRunning{Herdr: ActivityNote{OK: true}, Teams: []HQRunningTeam{{Team: fixtureRunningTeam("core")}}}
+		return HQRunning{Rex: ActivityNote{OK: true}, Teams: []HQRunningTeam{{Team: fixtureRunningTeam("core")}}}
 	}
 	if got := hold.within(at, read); len(got.Teams) != 1 || calls != 1 {
 		t.Fatalf("first reading = %+v, calls %d", got, calls)

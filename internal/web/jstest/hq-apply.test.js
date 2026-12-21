@@ -46,14 +46,14 @@ function page() {
 // running is the headquarters' reading: core is up with its two agents live, and
 // spec2 is written in the definition but no agent is live for it.
 const running = () => ({
-  herdr: { ok: true, text: '' },
+  rex: { ok: true, text: '' },
   teams: [{
     team: 'core', definition: 'core', place: 'project', project: '/work/alpha', project_name: 'alpha',
     workspace: { id: 'w1', label: '本体' }, tab: { id: 't1', label: 'core' },
     members: [
-      { name: 'lead', herdr: 'core-lead', live: true, state: 'idle' },
-      { name: 'builder', herdr: 'core-builder', live: true, state: 'idle' },
-      { name: 'spec2', herdr: '', live: false, state: 'absent' },
+      { name: 'lead', agent: 'core-lead', live: true, state: 'idle' },
+      { name: 'builder', agent: 'core-builder', live: true, state: 'idle' },
+      { name: 'spec2', agent: '', live: false, state: 'absent' },
     ],
     not_up: ['spec2'], workers: [], waiting: [], starting: false,
   }],
@@ -62,7 +62,7 @@ const running = () => ({
 // applyAnswer is the apply reading: the member the definition added is started
 // by the apply, and the lead's rule changed.
 const applyAnswer = () => ({
-  herdr: { ok: true }, count: 2,
+  rex: { ok: true }, count: 2,
   teams: [{
     team: 'core', definition: 'core', project: '/work/alpha', project_name: 'alpha',
     members: [
@@ -150,7 +150,7 @@ test('the 動き column carries the count a change is not applied yet, and the s
         launch: launch({
           phase: 'awaiting',
           waiting: {
-            member: 'spec2', herdr: 'core-spec2', workspace: '本体', tab: 'core (t1)',
+            member: 'spec2', agent: 'core-spec2', workspace: '本体', tab: 'core (t1)',
             pane: 'core-spec2', command: 'hergy apply core-spec2',
           },
         }),

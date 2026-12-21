@@ -30,10 +30,10 @@ test('the row of a team whose definition cannot be built says why', async () => 
   layout();
   serve((method, url) => {
     if (url === '/api/activity') {
-      return { items: [team], herdr: { ok: true }, running: 1, waiting: 0 };
+      return { items: [team], rex: { ok: true }, running: 1, waiting: 0 };
     }
     if (url === '/api/activity/core') {
-      return { doc: { nodes: [{ name: 'lead', herdr: 'core-lead', state: 'idle', at: '' }], hired: [], question: '' } };
+      return { doc: { nodes: [{ name: 'lead', agent: 'core-lead', state: 'idle', at: '' }], hired: [], question: '' } };
     }
     return undefined;
   });

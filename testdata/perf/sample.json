@@ -12,8 +12,5 @@
     { "project": "gamma", "name": "docs", "members": 2, "workers": 1, "active": true }
   ],
   "rulesPerDocument": 24,
-  "herdrDelayMs": {
-    "command": 120,
-    "socket": 2
-  }
+  "rexDelayMs": 120
 }

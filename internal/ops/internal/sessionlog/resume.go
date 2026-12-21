@@ -42,10 +42,10 @@ func (l Log) ResumeSessions(team domainname.TeamName, project domainplace.Projec
 			continue
 		}
 		if id, valid := record.SessionID(); valid {
-			h.Previous[record.Herdr] = append(h.Previous[record.Herdr], id)
+			h.Previous[record.Agent] = append(h.Previous[record.Agent], id)
 		}
 		if ref := record.ResumeReference; validResumeRef(ref, record.Kind) {
-			h.Previous[record.Herdr] = append(h.Previous[record.Herdr], *ref)
+			h.Previous[record.Agent] = append(h.Previous[record.Agent], *ref)
 		}
 		for member, ref := range record.PlannedResume {
 			h.Previous[member] = append(h.Previous[member], ref)
@@ -68,14 +68,14 @@ func latestSessions(records []Record, latest string) map[string]SessionID {
 		case Booted:
 			completed = true
 		case Starting, Started:
-			if record.Herdr == "" {
+			if record.Agent == "" {
 				continue
 			}
 			ref := SessionID{}
 			if validResumeRef(record.ResumeReference, record.Kind) {
 				ref = *record.ResumeReference
 			}
-			members[record.Herdr] = ref
+			members[record.Agent] = ref
 		case Observed, Gone, Closing, CloseFailed:
 			// Attempts pairs observations with the start that owns them.
 		}
@@ -85,7 +85,7 @@ func latestSessions(records []Record, latest string) map[string]SessionID {
 			continue
 		}
 		if id := lastReference(attempt.Observations); id != (SessionID{}) {
-			members[attempt.Start.Herdr] = id
+			members[attempt.Start.Agent] = id
 		}
 	}
 	if !completed {

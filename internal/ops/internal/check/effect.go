@@ -14,7 +14,7 @@ import (
 // EffectLine is one member's part that a change moves, as the lines the prompt
 // writes it with (spec-teams 1.4.4, X3).
 type EffectLine struct {
-	Member  string   `json:"member"` // the herdr name "<team>-<member>"
+	Member  string   `json:"member"` // the agent name "<team>-<member>"
 	Part    string   `json:"part"`   // "turns" or "workers"
 	Removed []string `json:"removed"`
 	Added   []string `json:"added"`
@@ -136,7 +136,7 @@ func effectLines(team domainname.Naming, before, after effect.View, changes []ef
 }
 
 // turnEffectLines is the "ターンを渡す相手" lines of a change, exactly the prompt's
-// own: the human's one line, or a member's line naming its herdr name and role.
+// own: the human's one line, or a member's line naming its agent name and role.
 func turnEffectLines(team domainname.Naming, names []effect.Named) []string {
 	var out []string
 	for _, named := range names {

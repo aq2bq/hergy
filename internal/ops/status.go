@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/activity"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -48,7 +47,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	if in.Team.String() != "" {
 		r, err := resolveMember(in.MemberInput, false)
 		if err != nil {
-			if runs, _ := discoverTeams(ctx, in.Port, in.Team.String()); len(runs) > 0 {
+			if runs, _ := discoverTeams(ctx, in.Team.String()); len(runs) > 0 {
 				return nil, errors.New(err.Error() + "\n" + i18n.Tf("status.can_down", in.Team.String()))
 			}
 			return nil, err
@@ -58,13 +57,13 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 			return nil, err
 		}
 		one := RunningTeam{Name: r.Team.Name.Observation(), Definition: r.Team.Definition.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
-		result, err := statusTeam(ctx, in, one, runRead(ctx, state, in.Port))
+		result, err := statusTeam(ctx, in, one, runRead(ctx, state))
 		if err != nil {
 			return nil, err
 		}
 		return []TeamStatus{result}, nil
 	}
-	runs, err := discoverTeams(ctx, in.Port, "")
+	runs, err := discoverTeams(ctx, "")
 	if err != nil {
 		return nil, err
 	}
@@ -72,11 +71,8 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	out := make([]TeamStatus, 0, len(running))
 	var unavailable []error
 	for _, one := range running {
-		result, err := statusTeam(ctx, in, one, runRead(ctx, one.state, in.Port))
+		result, err := statusTeam(ctx, in, one, runRead(ctx, one.state))
 		if err != nil {
-			if one.state.Launch().Backend != runningstate.Rex() {
-				return nil, err
-			}
 			unavailable = append(unavailable, err)
 			continue
 		}
@@ -93,7 +89,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	if one.Built == nil {
 		return out, nil
 	}
-	l, err := operationLauncher(ctx, one.Built, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, one.Built, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
 	}
@@ -110,7 +106,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	input := activity.Input{Team: one.Name, Turn: turnInput(turn), Watching: watching, Now: operationTime(in.Now)}
 	for _, row := range rows {
 		if row.Live {
-			input.Agents = append(input.Agents, activity.Agent{Herdr: observedname.Observe(row.Name), Status: row.State})
+			input.Agents = append(input.Agents, activity.Agent{Agent: observedname.Observe(row.Name), Status: row.State})
 		}
 	}
 	out.Judgement = activity.Of(input).State.Text()

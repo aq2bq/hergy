@@ -24,7 +24,7 @@ import (
 // teams and their states are one reading with the activity screen.
 //
 // The starts are kept here, in memory: a serve that stops forgets them, and the
-// teams it started stay in herdr to be read as running teams by the next serve
+// teams it started stay in Rex to be read as running teams by the next serve
 // (lead's answer to api.md 10 節).
 
 // hqRead is one serve's headquarters reading.
@@ -358,9 +358,8 @@ func (h *hqRead) globalCounts() HQGlobal {
 
 // runningIn is how many running teams belong to one project.
 func (h *hqRead) runningIn(path domainplace.Project) int {
-	now := h.act.clock()
-	read := h.act.readHerdr(now)
-	if read.err != nil {
+	read := h.act.readActivity()
+	if read.Err != nil {
 		return 0
 	}
 	count := 0

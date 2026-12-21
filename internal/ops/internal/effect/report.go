@@ -20,7 +20,7 @@ type HumanTurn struct {
 // Preview is the "保存すると" lines of design 4: one line for each party, worker
 // or part a change moves, or the one line that says no member's prompt moves.
 // The member and the party are named as a person reads them (the short member
-// name and its role), not by herdr name.
+// name and its role), not by agent name.
 //
 // The roster is every member's line when it moves, so when it moves for all of
 // them one line says so instead of one line per member (T1).

@@ -59,11 +59,11 @@ for (const end of ['blank', 'new turn', 'existing turn', 'self', 'cancel', 'lost
 
 test('the team definition action opens the end sheet', async ({ page, app }) => {
   await page.route('**/api/hq/running', (route) => route.fulfill({ json: {
-    herdr: { ok: true, text: '' },
+    rex: { ok: true, text: '' },
     teams: [{
       team: 'core', definition: 'core', place: 'project', project: realpathSync(app.proj), project_name: 'fixture',
       workspace: { id: 'w1', label: 'main' }, tab: { id: 't1', label: 'core' },
-      members: [{ name: 'lead', herdr: 'core-lead', live: true, state: 'idle' }],
+      members: [{ name: 'lead', agent: 'core-lead', live: true, state: 'idle' }],
       workers: [], waiting: [], starting: false,
     }],
   } }));

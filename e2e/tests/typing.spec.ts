@@ -71,7 +71,7 @@ test.describe('the team screen’s text fields', () => {
   test.use({ reads: 'teams' });
 
   test('TYPING-1 the description and the name hold every letter with the focus', async ({ page, app }) => {
-    await page.route('**/api/hq/running', (route) => route.fulfill({ json: { herdr: { ok: true, text: '' }, teams: [] } }));
+    await page.route('**/api/hq/running', (route) => route.fulfill({ json: { rex: { ok: true, text: '' }, teams: [] } }));
     await page.goto(`${app.base}/teams?open=core`);
     await wait(page, there('.tdef[data-name="core"] .in-description'));
 
@@ -105,7 +105,7 @@ test.describe('the team screen’s text fields', () => {
   });
 
   test('TYPING-2 a definition being named holds every letter with the focus', async ({ page, app }) => {
-    await page.route('**/api/hq/running', (route) => route.fulfill({ json: { herdr: { ok: true, text: '' }, teams: [] } }));
+    await page.route('**/api/hq/running', (route) => route.fulfill({ json: { rex: { ok: true, text: '' }, teams: [] } }));
     await page.goto(`${app.base}/teams`);
     await wait(page, there('[data-act=new]'));
     await press(page, q('[data-act=new]'));

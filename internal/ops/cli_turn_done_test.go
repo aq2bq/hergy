@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
+	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	// becomes one signal in the team's signal directory, with the turn's last
 	// reply and which harness spoke (r-378e).
 	// TestTurnDoneCallsThePersonsCodexNotifyAfterwards: Codex's JSON comes as one
@@ -17,6 +19,7 @@ import (
 
 func TestTurnDoneWritesTheHarnessesSignal(t *testing.T) {
 	f := newFixture(t)
+	turnDoneAttempt(t, "lead", "claude")
 	stdin := strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"積んだ。\n→ spec"}`)
 	if got := runWithStdin(t, stdin, "turn-done", "demo", "lead"); strings.TrimSpace(got) != "" {
 		t.Errorf("turn-done printed %q, want nothing", got)
@@ -36,6 +39,7 @@ func TestTurnDoneWritesTheHarnessesSignal(t *testing.T) {
 
 func TestTurnDoneCallsThePersonsCodexNotifyAfterwards(t *testing.T) {
 	f := newFixture(t)
+	turnDoneAttempt(t, "dev", "codex")
 	called := filepath.Join(f.cfg, "notified.txt")
 	script := filepath.Join(f.cfg, "notify.sh")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s|%s' \"$1\" \"$2\" > '"+called+"'\n"), 0o755); err != nil {
@@ -58,4 +62,30 @@ func TestTurnDoneCallsThePersonsCodexNotifyAfterwards(t *testing.T) {
 	if string(got) != "turn-ended|"+payload {
 		t.Errorf("the person's notify got %q, want turn-ended and the same JSON", got)
 	}
+}
+
+func turnDoneAttempt(t *testing.T, member, kind string) {
+	t.Helper()
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	team := fixtureDemoTeam()
+	project := projectPath(t.TempDir())
+	gen, err := store.Begin(team, runningstate.Launch{Project: project, TeamYAML: project, Definition: fixtureDefinitionName(), Workspace: runningstate.Workspace{ID: testRexSession}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := store.NewRexAttempt(team, gen, "demo-"+member, kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, _ := rexid.ParseBlock(testRexBlock)
+	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
+	if err := store.PlaceRexAttempt(team, gen, a, window, block); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HERGY_REX_GENERATION", gen.String())
+	t.Setenv("HERGY_REX_ATTEMPT", a.ID)
+	t.Setenv("REX_BLOCK", block.String())
 }

@@ -70,10 +70,10 @@ func Attempts(records []Record, generation string) []Attempt {
 	index := make(map[agentSlot]int)
 	pending := make(map[startKey]struct{})
 	for _, record := range records {
-		if record.Generation != generation || record.Herdr == "" {
+		if record.Generation != generation || record.Agent == "" {
 			continue
 		}
-		slot := agentSlot{name: record.Herdr, worker: record.Worker}
+		slot := agentSlot{name: record.Agent, worker: record.Worker}
 		i, exists := index[slot]
 		switch record.Phase {
 		case Began, Booted:

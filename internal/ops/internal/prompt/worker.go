@@ -6,13 +6,13 @@ import (
 )
 
 // WorkerInput is what one worker's prompt is built from: the team, the member
-// that hires it, its purpose and herdr name, and the task the hire gives it.
+// that hires it, its purpose and agent name, and the task the hire gives it.
 type WorkerInput struct {
 	Team     string
-	Lead     string // the hiring member's herdr name
+	Lead     string // the hiring member's agent name
 	LeadRole string
 	Purpose  string
-	Name     string // the worker's herdr name, "<team>-<worker>"
+	Name     string // the worker's agent name, "<team>-<worker>"
 	Task     string
 }
 
@@ -38,8 +38,8 @@ func Worker(in WorkerInput) (*Built, error) {
 				origin: definition.PromptOrigin{Kind: "hire", Name: in.Name},
 			}}
 		},
-		"herdr": func() []agentPart {
-			return oneSegment("herdr", HerdrWorker(), definition.PromptOrigin{Kind: "hergy"})
+		"contact": func() []agentPart {
+			return oneSegment("contact", ContactWorker(), definition.PromptOrigin{Kind: "hergy"})
 		},
 	}
 	text, segments, err := expandSegments(WorkerTemplate(), definition.PromptOrigin{Kind: "hergy"}, simple, parts)

@@ -227,7 +227,7 @@ func TestEveryCallFillsTheMessagesValues(t *testing.T) {
 	}
 	// The scan reads the calls it is there for: a message this repository formats
 	// in more than one place, and one whose values were short (n-60fd, r-bac8).
-	for _, key := range []string{"error.layer_flag_gone", "error.agent_not_gone"} {
+	for _, key := range []string{"error.layer_flag_gone"} {
 		if !seen[key] {
 			t.Fatalf("the scan read no call that fills %s; it is not reading the sources", key)
 		}

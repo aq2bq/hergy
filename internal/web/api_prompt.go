@@ -20,7 +20,7 @@ import (
 // PromptReader reads recorded bodies and the live teams of one definition. It
 // never sends or records a prompt.
 type PromptReader interface {
-	// PromptRuns is every team of one definition that runs, in herdr's order.
+	// PromptRuns is every team of one definition that runs, in Rex's order.
 	PromptRuns(project domainplace.Project, definition, place string) ([]PromptRun, error)
 	// PromptHistory is the recorded body of one member of the team named by
 	// running. The team is chosen by promptsFor; this reads the record and says

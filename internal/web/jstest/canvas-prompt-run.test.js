@@ -33,9 +33,9 @@ let mode = 'two';
 test('the note names the team the shown text was built with, in every case', async () => {
   history.replaceState({}, '', '/teams?open=core');
   layout('teams-data', island());
-  let liveState = { herdr: { ok: true }, teams: [] };
+  let liveState = { rex: { ok: true }, teams: [] };
   const live = (teams) => {
-    liveState = { herdr: { ok: true }, teams: teams.map((team) => ({ team, definition: 'core', place: 'project', project: '', members: [{ name: `${team}-lead`, live: true }] })) };
+    liveState = { rex: { ok: true }, teams: teams.map((team) => ({ team, definition: 'core', place: 'project', project: '', members: [{ name: `${team}-lead`, live: true }] })) };
     setRunning(liveState);
   };
   live(['core', 'core-hotfix']);

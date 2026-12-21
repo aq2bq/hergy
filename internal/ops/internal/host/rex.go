@@ -1,3 +1,4 @@
+// Package host connects team operations to Rex sessions and panes.
 package host
 
 import (
@@ -8,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
-type rex struct {
+// Rex knows the session and generation that own a team operation.
+type Rex struct {
 	ctx        context.Context
 	caller     rexid.Block
 	team       name.TeamName
@@ -25,20 +26,11 @@ type rex struct {
 	run        rexCommand
 }
 
-func (r *rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session, store runningstate.Store) {
+func (r *Rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session, store runningstate.Store) {
 	r.team, r.generation, r.session, r.store = team, gen, session, store
 }
 
-var _ terminal.Driver = (*rex)(nil)
-
-func (*rex) TurnEnd() terminal.TurnEnd { return terminal.HookOnly }
-
-func (r *rex) Verify(string) error {
-	_, err := r.CurrentWorkspace()
-	return err
-}
-
-func (r *rex) CurrentWorkspace() (string, error) {
+func (r *Rex) resolveCallerSession() (string, error) {
 	if r.session.String() != "" {
 		return r.session.String(), nil
 	}
@@ -69,7 +61,9 @@ func (r *rex) CurrentWorkspace() (string, error) {
 	return id.String(), nil
 }
 
-func (r *rex) Workspace(raw string) (terminal.Workspace, error) {
+// Workspace resolves a Rex session by ID.
+func (s Start) Workspace(raw string) (terminal.Workspace, error) {
+	r := s.driver
 	id, err := rexid.ParseSession(raw)
 	if err != nil || id != r.session {
 		return terminal.Workspace{}, ErrUnbound
@@ -78,9 +72,8 @@ func (r *rex) Workspace(raw string) (terminal.Workspace, error) {
 	return terminal.Workspace{ID: id.String(), Label: v.Label}, err
 }
 
-func (*rex) IntegrationOutdated(string) bool { return false }
-
-func (r *rex) Begin(_ *definition.Start, pane name.PaneID, timeout int) error {
+// Begin waits for the pane to report an agent owner.
+func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 	block, err := rexid.ParseBlock(pane.String())
 	if err != nil {
 		return err
@@ -119,7 +112,7 @@ func (r *rex) Begin(_ *definition.Start, pane name.PaneID, timeout int) error {
 // agent and provider in a narrow terminal.
 var openCodeModelRow = regexp.MustCompile(`(?m)^[ 	]*┃[ 	]+\S[^\n]*\n[ 	]*╹▀`)
 
-func (r *rex) readiness(block rexid.Block, kind string) (string, error) {
+func (r *Rex) readiness(block rexid.Block, kind string) (string, error) {
 	proc, err := r.process(block)
 	if err != nil {
 		return "", err

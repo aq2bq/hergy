@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-g3zv8hy0.js";
+} from "../chunk/nav-dm2fm9gz.js";
 import {
   S,
   R,
@@ -20,14 +20,14 @@ import {
   y,
   O,
   u
-} from "../chunk/nav-zn7g81kr.js";
+} from "../chunk/nav-vq3f9tq9.js";
 import {
   term,
   call2,
   read2,
   problemText2
-} from "../chunk/nav-g7wzjchb.js";
-import"../chunk/nav-kp3fmmnz.js";
+} from "../chunk/nav-ahn2eq54.js";
+import"../chunk/nav-kw9etjp6.js";
 import {
   bandActivity2,
   setRunning2,
@@ -40,7 +40,7 @@ import {
   openSheet,
   memberStateWord,
   teamStateWord
-} from "../chunk/nav-04scb8wg.js";
+} from "../chunk/nav-hdadpq6q.js";
 import {
   rowAddress,
   token2,
@@ -50,14 +50,14 @@ import {
   teamStatusReadFailure,
   launchWaitingLabel,
   stopTeamLabel
-} from "../chunk/nav-vy0h9gj2.js";
+} from "../chunk/nav-rx4r7bvz.js";
 import {
   TeamFigure2,
   exports_hq
-} from "../chunk/nav-b3gdmrkk.js";
+} from "../chunk/nav-sa5853s5.js";
 import {
   resource
-} from "../chunk/nav-qmmfey2v.js";
+} from "../chunk/nav-f3ee0xqc.js";
 
 // activity/state.ts
 var POLL = 1e4;
@@ -105,14 +105,14 @@ function sheetOf(item, docs) {
   const def = exports_hq && definitionOf2(item.project, defName, item.place) || null;
   const nodes = doc ? (doc.nodes || []).map((n) => ({
     name: n.name,
-    herdr: n.herdr || item.name + "-" + n.name,
+    agent: n.agent || item.name + "-" + n.name,
     state: nodeStates[n.state],
     at: n.at,
     doing: n.doing || "",
     question: n.question
   })) : (run && run.members || []).map((m) => ({
     name: m.name,
-    herdr: m.herdr || item.name + "-" + m.name,
+    agent: m.agent || item.name + "-" + m.name,
     state: m.state,
     at: null,
     doing: ""
@@ -136,7 +136,6 @@ function sheetOf(item, docs) {
   }));
   const state = teamStates[item.summary.state];
   return {
-    backend: item.backend,
     name: item.name,
     project: item.project,
     projectName: item.project_name || (exports_hq ? projectName2(item.project) : ""),
@@ -162,7 +161,7 @@ async function readBoard(stop) {
     await readGroups2();
   const answer = await read2("/api/activity", { signal: stop });
   const items = answer.items || [];
-  const note = answer.herdr || { ok: true, text: "" };
+  const note = answer.rex || { ok: true, text: "" };
   const running = await read2("/api/hq/running", { signal: stop }).catch(() => null);
   if (running && exports_hq) {
     setRunning2(running);
@@ -255,24 +254,23 @@ function sinceText(at, lower) {
 var whereText = (t, node) => [
   t.workspace ? `${term("workspace")} ${t.workspace}` : "",
   `タブ ${t.name}`,
-  `ペイン ${node && node.herdr || t.name}`
+  `ペイン ${node && node.agent || t.name}`
 ].filter(Boolean).join(" · ");
 function Waiting({ team: t }) {
-  const terminal = t.backend === "rex" ? "Rex" : "herdr";
   const [error, setError] = d("");
   const [pending, setPending] = d("");
   const [moved, setMoved] = d("");
   async function focus(m) {
     if (pending)
       return;
-    setPending(m.herdr);
+    setPending(m.agent);
     setError("");
     setMoved("");
     try {
-      await call2("POST", "/api/activity/focus", { team: t.name, member: m.herdr });
-      setMoved(m.herdr);
+      await call2("POST", "/api/activity/focus", { team: t.name, member: m.agent });
+      setMoved(m.agent);
     } catch (e) {
-      setError(problemText2(e, `${terminal} でペインへ移動できませんでした`));
+      setError(problemText2(e, `Rex でペインへ移動できませんでした`));
     } finally {
       setPending("");
     }
@@ -287,10 +285,10 @@ function Waiting({ team: t }) {
         const q = m.question || t.question || (t.starting ? `${term("start")}の途中で、このフォルダを信頼するかを聞いています` : "");
         return /* @__PURE__ */ u("div", {
           class: "hq-wait",
-          "data-member": m.herdr,
+          "data-member": m.agent,
           children: [
             /* @__PURE__ */ u("code", {
-              children: m.herdr || t.name + "-" + m.name
+              children: m.agent || t.name + "-" + m.name
             }),
             /* @__PURE__ */ u("span", {
               class: "hq-question",
@@ -304,12 +302,12 @@ function Waiting({ team: t }) {
               type: "button",
               class: "hq-btn",
               disabled: !!pending,
-              "aria-busy": pending === m.herdr,
+              "aria-busy": pending === m.agent,
               onClick: () => focus(m),
-              children: pending === m.herdr ? "移動中…" : moved === m.herdr ? `${terminal} で移動しました` : `${terminal} でペインへ移動`
+              children: pending === m.agent ? "移動中…" : moved === m.agent ? `Rex で移動しました` : `Rex でペインへ移動`
             })
           ]
-        }, m.herdr);
+        }, m.agent);
       }),
       error ? /* @__PURE__ */ u("p", {
         role: "alert",

@@ -19,7 +19,7 @@ test('activity shows a failed fetch, recovers, and retains cards after a later f
   expect(document.querySelector('#list .gone')).toBe(null);
 
   const second = state.refresh();
-  answers[1].resolve({ items: [{ name: 'core', project: '', summary: { definition: 'core', state: 'working' } }], herdr: { ok: true } });
+  answers[1].resolve({ items: [{ name: 'core', project: '', summary: { definition: 'core', state: 'working' } }], rex: { ok: true } });
   await second;
   await settle();
   expect(document.querySelector('[data-role="hq-error"]')).toBe(null);
@@ -33,7 +33,7 @@ test('activity shows a failed fetch, recovers, and retains cards after a later f
   expect(document.querySelector('.hq-tile')?.dataset.team).toBe('core');
 
   const fourth = state.refresh();
-  answers[3].resolve({ items: [], herdr: { ok: true } });
+  answers[3].resolve({ items: [], rex: { ok: true } });
   await fourth;
   await settle();
   expect(document.querySelector('[data-role="hq-error"]')).toBe(null);

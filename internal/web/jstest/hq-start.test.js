@@ -14,7 +14,7 @@ import { startSheet } from '../src/lib/hq/sheets.js';
 const options = (over) => Object.assign({
   definition: 'core', place: 'project',
   project: { path: '/work/alpha', name: 'alpha' },
-  members: [{ name: 'lead', herdr: 'core-lead' }],
+  members: [{ name: 'lead', agent: 'core-lead' }],
   clash: [], suggested_name: 'core-alpha', new_workspace_name: 'core',
   last_workspace: { id: 'w1', label: 'main' },
   workspaces: [{ id: 'w1', label: 'main', selectable: true, why: 'last' }],
@@ -36,7 +36,7 @@ async function open(definition, place, project) {
 
 function page() {
   layout('teams-data', {});
-  setRunning({ herdr: { ok: true, text: '' }, teams: [] });
+  setRunning({ rex: { ok: true, text: '' }, teams: [] });
 }
 
 test('the start button says what it does, and a team of its own name is shown', async () => {
@@ -54,7 +54,7 @@ test('the start button says what it does, and a team of its own name is shown', 
   // A team started under a name of its own stands in the 動き column, beside
   // the definition's row (r-df61).
   setRunning({
-    herdr: { ok: true, text: '' },
+    rex: { ok: true, text: '' },
     teams: [{
       team: 'dev2', definition: 'core', place: 'project', project: '/work/alpha', project_name: 'alpha',
       workspace: { id: 'w1', label: 'main' }, members: [], workers: [], waiting: [], starting: false,

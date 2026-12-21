@@ -10,6 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
@@ -100,6 +101,39 @@ func rexSessions(ctx context.Context, call rexCall) ([]rexSessionInfo, error) {
 		return nil, ErrUnbound
 	}
 	return list.Sessions, nil
+}
+
+// Sessions lists the local Rex server's sessions.
+func Sessions(ctx context.Context) ([]terminal.Workspace, error) {
+	list, err := rexSessions(ctx, func(ctx context.Context, args ...string) ([]byte, error) {
+		return rexcli.Run(ctx, nil, args...)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]terminal.Workspace, 0, len(list))
+	for _, item := range list {
+		if _, err := rexid.ParseSession(item.ID); err != nil {
+			return nil, err
+		}
+		out = append(out, terminal.Workspace{ID: item.ID, Label: item.Label})
+	}
+	return out, nil
+}
+
+// CreateSession opens a local Rex session for an HQ launch.
+func CreateSession(ctx context.Context, label, dir string) (terminal.Workspace, error) {
+	if label == "" || strings.HasPrefix(label, "-") {
+		return terminal.Workspace{}, i18n.Errorf("error.flag_needs_value", "session")
+	}
+	result, err := rexJSON[rexSessionInfo](ctx, rexcli.Run, nil, "new", label, "--cwd", dir, "--json")
+	if err != nil {
+		return terminal.Workspace{}, err
+	}
+	if _, err := rexid.ParseSession(result.ID); err != nil {
+		return terminal.Workspace{}, err
+	}
+	return terminal.Workspace{ID: result.ID, Label: label}, nil
 }
 
 func createRexSession(ctx context.Context, call rexCall, req RexSessionRequest) (rexid.Session, rexid.Block, error) {
