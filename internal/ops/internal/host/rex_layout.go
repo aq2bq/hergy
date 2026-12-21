@@ -237,7 +237,10 @@ func (r *rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed f
 	if err != nil {
 		return err
 	}
-	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, strip.Command, frameEnv(strip.Env))
+	// The watcher must discover the registration through the server that placed it.
+	env := frameEnv(strip.Env)
+	env["REX_SERVER"] = os.Getenv("REX_SERVER")
+	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, strip.Command, env)
 	if a.BlockID != "" {
 		placed(name.PaneID(a.BlockID))
 	}
