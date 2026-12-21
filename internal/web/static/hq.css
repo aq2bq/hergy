@@ -142,7 +142,7 @@
 .hq-runc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .hq-on { font-size: 12px; line-height: 1.5; padding: 0 8px; border-radius: 4px; background: var(--accent-soft); color: var(--ink); white-space: nowrap; font-weight: 500; }
 .hq-on.wait { background: var(--warn); color: var(--on-warn); }
-.hq-wsn { font-family: var(--f-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.hq-wsn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
 .hq-tn { font-family: var(--f-mono); font-size: 12px; color: var(--ink); white-space: nowrap; }
 .hq-last { font-size: 12px; color: var(--faint); white-space: nowrap; }
 /* A member of a running team that is not up yet, and 起動 (r-5d1a). */

@@ -8,8 +8,6 @@ export function fixtureID(kind, label) {
   return `${kind}:${hash.slice(0, 8)}-${hash.slice(8, 12)}-7${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
 }
 
-const mainSession = fixtureID('session', 'w1');
-
 function read(file, fallback) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback;
 }

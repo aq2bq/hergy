@@ -751,7 +751,6 @@ var localeMessages = map[string]Text{
 	"danger.stop_members":   english("Close the panes of %d {{member}}s (%s)."),
 	"danger.stop_workers":   english("%d {{worker}}s’ tabs close too."),
 	"danger.stop_workspace": english("Workspace %s stays."),
-	"danger.stop_talk":      english("The conversation does not stay. This cannot be taken back."),
 	"danger.team_running":   english("The {{team}} %s is running. It is not stopped."),
 	"danger.irreversible":   english("This cannot be taken back."),
 }

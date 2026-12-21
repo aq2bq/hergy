@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -191,7 +193,7 @@ func teamStopPlan(in StopInput) StopPlan {
 	plan := StopPlan{Team: TeamIdentity(chosen), Project: project, Stopped: in.Target.stopped,
 		Workers: workerNamesOf(in.Target.tabs, chosen.Team.Observation()), Owner: teamLeftovers(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
-	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs)
+	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs, plan.Built)
 	if plan.Stopped {
 		plan.Members = team.MemberPanes(in.Target.tabs, chosen.Team.Observation())
 		plan.Reason = nil
@@ -208,15 +210,25 @@ func teamStopPlan(in StopInput) StopPlan {
 	return plan
 }
 
-func stopMemberLabels(run team.Running, tabs []team.Tab) []string {
-	var labels []string
+func stopMemberLabels(run team.Running, tabs []team.Tab, built *Resolved) []string {
 	name := run.Team.Observation()
+	remaining := map[string]bool{}
 	for _, pane := range team.MemberPanes(tabs, name) {
 		if pane.String() != name.Watcher().String() {
-			labels = append(labels, domainname.ShortIn(pane, name).String())
+			remaining[domainname.ShortIn(pane, name).String()] = true
 		}
 	}
-	return labels
+	var labels []string
+	if built != nil {
+		for _, member := range built.Starts {
+			short := member.Short.String()
+			if remaining[short] {
+				labels = append(labels, short)
+				delete(remaining, short)
+			}
+		}
+	}
+	return append(labels, slices.Sorted(maps.Keys(remaining))...)
 }
 
 func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Writer) (*launcher.Launcher, error) {

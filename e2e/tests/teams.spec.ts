@@ -70,7 +70,7 @@ test('the team definition action opens the end sheet', async ({ page, app }) => 
   await page.route('**/api/danger/activity/core*', (route) => route.fulfill({ json: { lines: [
     'Close the panes of 1 members (core-lead).',
     'ワークスペース main は閉じません。',
-    'The conversation does not stay. This cannot be taken back.',
+    'This cannot be taken back.',
   ] } }));
   await page.goto(`${app.base}/teams`);
   const end = page.locator('.tdef .hq-runc [data-hq="stop"]');
@@ -82,7 +82,7 @@ test('the team definition action opens the end sheet', async ({ page, app }) => 
   const ask = page.locator('.confirm');
   await expect(ask.locator('h2')).toHaveText('チーム core を終了しますか');
   await expect(ask).toContainText('Close the panes of 1 members (core-lead).');
-  await expect(ask).toContainText('The conversation does not stay. This cannot be taken back.');
+  await expect(ask).toContainText('This cannot be taken back.');
   await expect(ask.locator('.btn.danger.solid')).toHaveText('終了する');
   await ask.getByRole('button', { name: 'やめる', exact: true }).click();
   await expect(ask).toHaveCount(0);

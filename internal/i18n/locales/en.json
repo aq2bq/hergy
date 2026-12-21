@@ -646,7 +646,6 @@
   "danger.stop_members": "Close the panes of %d members (%s).",
   "danger.stop_workers": "%d workers’ tabs close too.",
   "danger.stop_workspace": "Workspace %s stays.",
-  "danger.stop_talk": "The conversation does not stay. This cannot be taken back.",
   "danger.team_running": "The team %s is running. It is not stopped.",
   "danger.irreversible": "This cannot be taken back.",
   "turns.handoff": "From hergy: %s's turn has ended, and the turn is yours. What %s wrote in its pane:\n\n%s\n\n(%sHand your result on with `hergy tell <name> \"<text>\"` before you stop.)",
