@@ -180,9 +180,11 @@ func rexPanes(view rexView, state runningstate.State) []terminal.Pane {
 	return panes
 }
 
-// PaneLabels reads current pane labels before the launch reserves a team.
-func (s Start) PaneLabels() ([]string, error) {
-	r := s.driver
+// PaneLabels reads pane labels before the launch reserves a team.
+func (s Start) PaneLabels() ([]string, error) { return s.driver.PaneLabels() }
+
+// PaneLabels reads current pane labels in the session.
+func (r *Rex) PaneLabels() ([]string, error) {
 	view, err := readRexView(r.ctx, r.command(), r.session)
 	if err != nil {
 		return nil, err

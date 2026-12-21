@@ -182,12 +182,7 @@ func (l *Launcher) CreatedTeamTab() bool { return l.tabID() != "" }
 // the bootstrap prompts. up is the hergy up the person typed, printed as the way
 // on when a member's question stops the boot.
 func (l *Launcher) Boot(up string) error {
-	members := l.starts
-	workspace, err := l.preflight(members)
-	if err != nil {
-		return err
-	}
-	return l.BootIn(workspace, up)
+	return l.BootIn(l.boot.SessionID(), up)
 }
 
 // BootIn boots the team in one workspace, chosen by the caller: the headquarters
@@ -195,7 +190,7 @@ func (l *Launcher) Boot(up string) error {
 // in (d-73fc). The preflight's own workspace is not read here.
 func (l *Launcher) BootIn(workspace, up string) error {
 	members := l.starts
-	if err := l.preflightIn(workspace, members); err != nil {
+	if err := l.preflightIn(workspace, members, l.boot.PaneLabels); err != nil {
 		return err
 	}
 	l.workspace = workspace
@@ -894,8 +889,8 @@ func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)
 // Hire starts one worker in a tab of its own, so the team layout stays as booted.
 func (l *Launcher) Hire(worker *definition.Start, task string) error {
 	l.progress = progress.Start([]string{worker.Name.String()})
-	workspace, err := l.preflight([]definition.Start{*worker})
-	if err != nil {
+	workspace := l.driver.SessionID()
+	if err := l.preflightIn(workspace, []definition.Start{*worker}, l.driver.PaneLabels); err != nil {
 		return err
 	}
 	label := domainname.RunningNames(domainname.TeamFromObservation(l.team)).WorkerTab(worker.Short.String())
@@ -1506,20 +1501,10 @@ func (l *Launcher) report() []string {
 	return l.progress.Report()
 }
 
-// preflight is everything that can be checked without changing Rex; it also
-// returns the caller's workspace.
-func (l *Launcher) preflight(members []definition.Start) (string, error) {
-	workspace := l.boot.SessionID()
-	if err := l.preflightIn(workspace, members); err != nil {
-		return "", err
-	}
-	return workspace, nil
-}
-
 // preflightIn is the checks every boot makes, in a workspace the caller chose:
 // the members' directories, the Rex commands, that no member's name is live,
 // and that the workspace is there.
-func (l *Launcher) preflightIn(workspace string, members []definition.Start) error {
+func (l *Launcher) preflightIn(workspace string, members []definition.Start, paneLabels func() ([]string, error)) error {
 	for i := range members {
 		if !isDir(members[i].Cwd) {
 			return words.Errorf("start.cwd-directory", i18n.English, members[i].Cwd)
@@ -1528,7 +1513,7 @@ func (l *Launcher) preflightIn(workspace string, members []definition.Start) err
 	if workspace == "" {
 		return i18n.Errorf("error.workspace_missing")
 	}
-	live, err := l.boot.PaneLabels()
+	live, err := paneLabels()
 	if err != nil {
 		return err
 	}

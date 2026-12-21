@@ -42,7 +42,10 @@ func InSession(ctx context.Context, id string) (Start, error) {
 }
 
 // SessionID returns the verified session selected for the launch.
-func (s Start) SessionID() string { return s.driver.session.String() }
+func (s Start) SessionID() string { return s.driver.SessionID() }
+
+// SessionID returns the verified session for this run.
+func (r *Rex) SessionID() string { return r.session.String() }
 
 // Begin reserves the team and returns Rex bound to that generation.
 func (s Start) Begin(store runningstate.Store, team name.TeamName, facts runningstate.Launch, previous runningstate.Generation) (*Rex, runningstate.Generation, error) {
