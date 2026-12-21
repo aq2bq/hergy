@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.11 - 2026-12-21
+
+### Fixed
+
+- The watcher of a Rex team subscribes to Rex events and reads the team only when something changes, instead of starting rex commands every second.
+
 ## 0.12.10 - 2026-12-18
 
 ### Added
