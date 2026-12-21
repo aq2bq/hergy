@@ -105,6 +105,7 @@ func (*HerdrTeam) bound()                      {}
 type RexTeam interface {
 	Team
 	ChosenResume(member name.HerdrName) (ResumeChoice, error)
+	TurnFeed(context.Context, string) (*RexTurnFeed, error)
 	onRex()
 }
 
