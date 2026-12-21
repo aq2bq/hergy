@@ -10,7 +10,7 @@ import (
 )
 
 // startFailureText is what a start that stopped partway says, the same on the
-// command line and on a screen (d-5f02): the member herdr refused, herdr's own
+// command line and on a screen (d-5f02): the member Rex refused, Rex's own
 // reason in words, who started and what remains, and the command that goes on,
 // with the project it is typed in. project is the project's name, and command the
 // way on, as the command line writes it.
@@ -42,8 +42,8 @@ func startFailureCause(f StartFailure) string {
 
 // The owner of a newly created place closes it on failure. Keep the cause and
 // the progress shown so far, omitting directions for a retained pane.
-func startFailureObserver(observe func(Event), rex, disposableWorkspace bool) func(Event) {
-	if !disposableWorkspace && (!rex || os.Getenv(envNewRexSession) != "1") {
+func startFailureObserver(observe func(Event)) func(Event) {
+	if os.Getenv(envNewRexSession) != "1" {
 		return observe
 	}
 	return func(event Event) {

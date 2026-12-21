@@ -9,7 +9,7 @@ test('a late stop timeout stays visible after the running row disappears', async
   let teams = [{ team: 'draft', definition: 'draft', project: '/work/atlas', project_name: 'atlas', place: 'project', workspace: { id: 'w1', label: 'atlas' }, tab: { id: 't1', label: 'draft' }, members: [], workers: [], waiting: [], starting: false }];
   const stop = later();
   serve((method, url) => {
-    if (url === '/api/hq/running') return { herdr: { ok: true, text: '' }, teams };
+    if (url === '/api/hq/running') return { rex: { ok: true, text: '' }, teams };
     if (url === '/api/hq/stop') return stop.promise;
     return undefined;
   });

@@ -12,8 +12,9 @@ import (
 func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	project := t.TempDir()
+	const session = "session:01a27827-3a32-7de2-8311-7bab3356b0b3"
 	for _, name := range []string{"fresh", "stopped"} {
-		if err := teststate.Write(teststate.Team{Name: name, Definition: "definition", Project: project, WorkspaceID: "recorded-space", WorkspaceLabel: "recorded label"}); err != nil {
+		if err := teststate.Write(teststate.Team{Name: name, Definition: "definition", Project: project, WorkspaceID: session, WorkspaceLabel: "recorded label"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -26,13 +27,13 @@ func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	tabs := []Tab{
-		{ID: "new", Label: fixtureSeen("fresh"), PaneDirs: seenPaths([]string{filepath.Join(project, "elsewhere")})}, // no pane names or agents
+		{ID: "new", WorkspaceID: session, Label: fixtureSeen("fresh"), PaneDirs: seenPaths([]string{filepath.Join(project, "elsewhere")})}, // no pane names or agents
 		{ID: "legacy", Label: fixtureSeen("team:fresh@wrong")},
 		{ID: "unregistered", Label: fixtureSeen("old"), Agents: fixtureSeenList([]string{"old-lead"}), Panes: fixtureSeenList([]string{"old-lead"})},
 		{ID: "duplicate", Label: fixtureSeen("fresh")},
 	}
 	got := RunningTeams(tabs, states)
-	if len(got) != 1 || got[0].Team.String() != "fresh" || got[0].Definition != "definition" || got[0].Project.String() != projectPath(project).String() || got[0].State.Launch().Workspace.ID != "recorded-space" {
+	if len(got) != 1 || got[0].Team.String() != "fresh" || got[0].Definition != "definition" || got[0].Project.String() != projectPath(project).String() || got[0].State.Launch().Workspace.ID != session {
 		t.Fatalf("running=%+v", got)
 	}
 	if got := RunningTeams(tabs, nil); len(got) != 0 {

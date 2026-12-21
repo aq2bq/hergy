@@ -15,7 +15,7 @@ const change = (kind: string, document: string, rule: string, text: string) => (
 // answer is the sheet's reading: one member of each way, and two hergy cannot
 // apply now.
 const answer = {
-  herdr: { ok: true },
+  rex: { ok: true },
   count: 5,
   teams: [{
     team: 'core', definition: 'core', project_name: '注文 API',

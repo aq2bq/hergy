@@ -14,21 +14,21 @@ test('moving to a pane announces progress while waiting and says it was done', a
   });
   await page.goto(app.base + '/activity'); await ready(page);
   const button = page.locator('.hq-tile[data-team="migrate"] .hq-wait .hq-btn');
-  await expect(button).toHaveText('herdr でペインへ移動');
+  await expect(button).toHaveText('Rex でペインへ移動');
   await button.click();
   await expect(button).toHaveText('移動中…');
   await expect(button).toBeDisabled();
   await expect(button).toHaveAttribute('aria-busy', 'true');
   release();
-  await expect(button).toHaveText('herdr で移動しました');
+  await expect(button).toHaveText('Rex で移動しました');
   await expect(button).toBeEnabled();
 });
 
-test('missing herdr executable gives an actionable error without exec details', async ({ page, app }) => {
+test('missing rex executable gives an actionable error without exec details', async ({ page, app }) => {
   await page.goto(app.base + '/activity'); await ready(page);
-  rmSync(path.join(app.work, 'bin', 'herdr'));
+  rmSync(path.join(app.env.REX_BIN_DIR, 'rex'));
   await page.locator('.hq-tile[data-team="migrate"] .hq-wait .hq-btn').click();
-  await expect(page.getByRole('alert')).toContainText('Check the Herdr installation');
+  await expect(page.getByRole('alert')).toContainText('Check the Rex installation');
   await expect(page.getByRole('alert')).not.toContainText('fork/exec');
 });
 
@@ -61,7 +61,7 @@ test('390px activity controls fit the viewport', async ({ page, app }, testInfo)
   await reply.scrollIntoViewIfNeeded();
   await expect(reply).toBeInViewport();
   await reply.click();
-  await expect(reply).toHaveText('herdr で移動しました');
+  await expect(reply).toHaveText('Rex で移動しました');
   await page.screenshot({ path: testInfo.outputPath('activity-390.png'), fullPage: true });
 });
 

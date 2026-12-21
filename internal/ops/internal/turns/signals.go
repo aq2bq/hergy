@@ -23,7 +23,7 @@ type Signal struct {
 	Block      string `json:"block,omitempty"`
 }
 
-// SignalGrace is how long a wired member's stop, as herdr sees it, waits for
+// SignalGrace is how long a wired member's stop, as Rex sees it, waits for
 // the harness's signal before the pane is read instead (d-5f1a): the signal is
 // written before the harness goes idle, so it is normally there first, and one
 // that is not within this time is not coming.

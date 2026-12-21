@@ -2,17 +2,17 @@ package name
 
 import "strings"
 
-// Target is an agent name accepted by herdr. Only a constructed HerdrName or
-// an observation can be sent back to herdr; a bare string cannot be a target.
+// Target is an agent name accepted by Rex. Only a constructed AgentName or
+// an observation can be sent back to Rex; a bare string cannot be a target.
 type Target interface {
 	String() string
-	herdrTarget()
+	terminalTarget()
 }
 
-func (HerdrName) herdrTarget() {}
-func (Seen) herdrTarget()      {}
+func (AgentName) terminalTarget() {}
+func (Seen) terminalTarget()      {}
 
-// Seen preserves a name read from herdr, including legacy and foreign names.
+// Seen preserves a name read from Rex, including legacy and foreign names.
 // It carries no promise about the name's shape.
 type Seen struct{ s string }
 
@@ -75,13 +75,13 @@ func (n Seen) WorkerTab() (ObservedWorker, bool) {
 func (n DefinitionName) Team() (TeamName, error) { return ParseTeamName(n.s) }
 
 // PaneLabel is either a model agent label, a watcher label, or a label read from
-// herdr. It cannot be implemented outside this package.
+// Rex. It cannot be implemented outside this package.
 type PaneLabel interface {
 	String() string
 	paneLabel()
 }
 
-func (HerdrName) paneLabel() {}
+func (AgentName) paneLabel() {}
 func (PaneName) paneLabel()  {}
 func (Seen) paneLabel()      {}
 
@@ -198,7 +198,7 @@ func (n Seen) Observation() Seen { return n }
 type PaneID string
 
 func (id PaneID) String() string { return string(id) }
-func (PaneID) herdrTarget()      {}
+func (PaneID) terminalTarget()   {}
 
 // WorkerIn reads a worker label already scoped to a known team. Unlike the
 // unscoped tab reader it retains legacy team names containing a slash. The
@@ -220,7 +220,7 @@ func (n *Seen) UnmarshalText(raw []byte) error {
 		*n = Seen{}
 		return nil
 	}
-	var checked HerdrName
+	var checked AgentName
 	if err := checked.UnmarshalText(raw); err != nil {
 		return err
 	}

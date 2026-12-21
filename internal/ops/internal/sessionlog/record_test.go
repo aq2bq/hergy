@@ -10,38 +10,27 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
 	"github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 type sessionPort struct {
-	name, pane, id, integration string
-	err                         error
-	gets                        int
+	name, pane, id string
+	err            error
+	gets           int
 }
 
-func (p *sessionPort) Verify(string) error { return nil }
+func (p *sessionPort) Lookup(target domainname.Target) (terminal.Agent, error) {
+	return p.RetainedSession(target)
+}
 
-func (p *sessionPort) JSON(_ ...string) (map[string]any, error) {
+func (p *sessionPort) RetainedSession(domainname.Target) (terminal.Agent, error) {
 	p.gets++
 	if p.err != nil {
-		return nil, p.err
+		return terminal.Agent{}, p.err
 	}
-	return map[string]any{"agent": map[string]any{"name": p.name, "pane_id": p.pane, "agent": "codex",
-		"agent_session": map[string]any{"source": "herdr:codex", "agent": "codex", "kind": "id", "value": p.id}}}, nil
-}
-
-func (p *sessionPort) Text(args ...string) (string, error) {
-	switch {
-	case slices.Equal(args, []string{"integration", "status"}):
-		return p.integration, nil
-	case slices.Equal(args, []string{"integration", "status", "--outdated-only"}):
-		return "installed herdr integrations need updating; run herdr integration install codex and herdr integration install opencode.\n", nil
-	default:
-		return "", nil
-	}
+	return terminal.Agent{Name: name.Observe(p.name), PaneID: domainname.PaneID(p.pane), Kind: "codex", Session: terminal.ObserveSession("rex-turn-done", "codex", "id", p.id)}, nil
 }
 
 func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
@@ -49,7 +38,7 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	store := runningstate.At(filepath.Join(dir, "teams"))
 	team, _ := domainname.ParseTeamName("demo")
 	project, _ := domainplace.NewProject(dir)
-	gen, err := store.Begin(team, runningstate.Launch{Project: project})
+	gen, err := store.Begin(team, runningstate.Launch{Project: project, Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,11 +55,8 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := &sessionPort{name: target.String(), pane: "w1:p2", integration: `pi: not installed (/hooks/pi)
-codex: outdated (v8 < v10) (/hooks/codex)
-opencode: outdated (v12 < v13) (/hooks/opencode)
-`}
-	h := herdr.New(port)
+	port := &sessionPort{name: target.String(), pane: "w1:p2"}
+	h := port
 	worker := definition.Start{Name: target, Short: short.Short(), From: from, Kind: "codex"}
 	r.Begin()
 	r.Start(h, &worker, "w1:p2", requested, "")
@@ -89,7 +75,7 @@ opencode: outdated (v12 < v13) (/hooks/opencode)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 3 || rows[0].Phase != Began || rows[1].Reason != Outdated || rows[2].Phase != Closing {
+	if len(rows) != 3 || rows[0].Phase != Began || rows[1].Reason != Missing || rows[2].Phase != Closing {
 		t.Fatalf("wrong history: %+v", rows)
 	}
 	last := rows[2]
@@ -105,7 +91,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	dir := t.TempDir()
 	team, _ := domainname.ParseTeamName("demo")
 	project, _ := domainplace.NewProject(dir)
-	gen, err := runningstate.At(filepath.Join(dir, "teams")).Begin(team, runningstate.Launch{Project: project})
+	gen, err := runningstate.At(filepath.Join(dir, "teams")).Begin(team, runningstate.Launch{Project: project, Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +101,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	r := Recorder{Log: At(dir), Run: func() Run { return Run{team, gen, project} },
 		Now: func() time.Time { return time.Unix(10, 0) }, Report: func(err error) { t.Fatal(err) }}
 	port := &sessionPort{name: target.String(), pane: "w1:p1", id: "first"}
-	h := herdr.New(port)
+	h := port
 	r.Start(h, &start, "w1:p1", time.Unix(1, 0), "")
 	port.id = "second"
 	cancel := r.BeforeClose(h, name.Observe(target.String()), "w1:p1", false)
@@ -123,7 +109,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 		t.Fatal("closing observation missing")
 	}
 	cancel()
-	_, port.err = protocol.Result(nil, `{"error":{"code":"agent_not_found"}}`, "", 1)
+	port.err = &terminal.Failure{Kind: terminal.Gone}
 	if r.BeforeClose(h, name.Observe(target.String()), "w1:p1", false) == nil {
 		t.Fatal("missing session at close was dropped")
 	}

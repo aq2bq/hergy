@@ -56,7 +56,7 @@ func dtoHQRef(in ops.HQRef) HQRef {
 }
 func dtoHQRunning(in ops.HQRunning) HQRunning {
 	out := HQRunning{}
-	out.Herdr = dtoActivityNote(in.Herdr)
+	out.Rex = dtoActivityNote(in.Rex)
 	if in.Teams != nil {
 		out.Teams = make([]HQRunningTeam, len(in.Teams))
 		for i, v := range in.Teams {
@@ -66,7 +66,7 @@ func dtoHQRunning(in ops.HQRunning) HQRunning {
 	return out
 }
 func dtoHQRunningTeam(in ops.HQRunningTeam) HQRunningTeam {
-	out := HQRunningTeam{Backend: in.Backend}
+	out := HQRunningTeam{}
 	out.Team = in.Team
 	out.Definition = in.Definition
 	out.Place = in.Place
@@ -112,7 +112,7 @@ func dtoHQTab(in ops.HQTab) HQTab {
 func dtoHQMember(in ops.HQMember) HQMember {
 	out := HQMember{}
 	out.Name = in.Name
-	out.Herdr = in.Herdr
+	out.Agent = in.Agent
 	out.Live = in.Live
 	out.State = in.State
 	return out
@@ -233,7 +233,7 @@ func dtoHQLaunchStep(in ops.HQLaunchStep) HQLaunchStep {
 func dtoHQWaiting(in ops.HQWaiting) HQWaiting {
 	out := HQWaiting{}
 	out.Member = in.Member
-	out.Herdr = in.Herdr
+	out.Agent = in.Agent
 	out.Workspace = in.Workspace
 	out.Tab = in.Tab
 	out.Pane = in.Pane
@@ -288,11 +288,11 @@ func dtoActivityList(in ops.ActivityList) ActivityList {
 	}
 	out.Running = in.Running
 	out.Waiting = in.Waiting
-	out.Herdr = dtoActivityNote(in.Herdr)
+	out.Rex = dtoActivityNote(in.Rex)
 	return out
 }
 func dtoActivityItem(in ops.ActivityItem) ActivityItem {
-	out := ActivityItem{Backend: in.Backend}
+	out := ActivityItem{}
 	out.Name = in.Name
 	out.Summary = dtoActivitySummary(in.Summary)
 	out.Error = in.Error
@@ -364,7 +364,7 @@ func dtoActivityNode(in ops.ActivityNode) ActivityNode {
 	out := ActivityNode{}
 	out.Question = in.Question
 	out.Name = in.Name
-	out.Herdr = in.Herdr
+	out.Agent = in.Agent
 	out.State = string(in.State)
 	if !in.At.IsZero() {
 		at := in.At.UnixMilli()

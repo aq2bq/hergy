@@ -16,11 +16,11 @@ import (
 
 // This file is the headquarters (d-73fc, r-b7e1): the projects a global
 // config.yaml lists, the teams, roles and profiles of every listed project and of
-// the global layer, the workspaces of herdr, and starting and stopping a team
+// the global layer, the workspaces of Rex, and starting and stopping a team
 // from the screens.
 //
-// The reading is internal/ops's: it reads the config, herdr and the launch record,
-// because only that layer starts herdr (6 A1). The server only puts the answer in
+// The reading is internal/ops's: it reads the config, Rex and the launch record,
+// because only that layer starts Rex (6 A1). The server only puts the answer in
 // the boundary's shape. A server built without one answers 503: the screens that
 // ask for it are the headquarters, and a hergy without a headquarters reading is
 // not a state a person can reach.
@@ -129,13 +129,12 @@ type HQGroups struct {
 // HQRunning is GET /api/hq/running: the running teams of the listed projects,
 // read from the same activity reading the activity screen uses.
 type HQRunning struct {
-	Herdr ActivityNote    `json:"herdr"`
+	Rex   ActivityNote    `json:"rex"`
 	Teams []HQRunningTeam `json:"teams"`
 }
 
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
-	Backend     string              `json:"backend,omitempty"`
 	Team        domainname.TeamRef  `json:"team"`
 	Definition  string              `json:"definition"`
 	Place       string              `json:"place"`
@@ -157,7 +156,7 @@ type HQRunningTeam struct {
 	Error string `json:"error,omitempty"`
 }
 
-// HQWorkspace is one herdr workspace: its id, its label, and the team that is in
+// HQWorkspace is one Rex workspace: its id, its label, and the team that is in
 // it (one team to a workspace, d-73fc).
 type HQWorkspace struct {
 	ID          string              `json:"id"`
@@ -174,11 +173,11 @@ type HQTab struct {
 	Label string `json:"label"`
 }
 
-// HQMember is one member of a running team: its short name, the name herdr knows
+// HQMember is one member of a running team: its short name, the name Rex knows
 // it by, whether an agent is live there, and its state.
 type HQMember struct {
 	Name  string `json:"name"`
-	Herdr string `json:"herdr"`
+	Agent string `json:"agent"`
 	Live  bool   `json:"live"`
 	State string `json:"state"`
 }
@@ -292,7 +291,7 @@ type HQLaunchStep struct {
 // (d-d589).
 type HQWaiting struct {
 	Member    string `json:"member"`
-	Herdr     string `json:"herdr"`
+	Agent     string `json:"agent"`
 	Workspace string `json:"workspace"`
 	Tab       string `json:"tab"`
 	Pane      string `json:"pane"`

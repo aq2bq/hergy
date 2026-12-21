@@ -17,7 +17,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { hergyBin, lay, startHerdrSocket, zone } from '../scripts/fixture.mjs';
+import { hergyBin, lay, zone } from '../scripts/fixture.mjs';
 
 // Screen is the screen a walk reads: the fixture each one stands on.
 export type Screen = 'nav' | 'profiles' | 'roles' | 'teams' | 'activity' | 'hq';
@@ -29,7 +29,7 @@ export type App = {
   cfg: string;
   state: string;
   home: string;
-  work: string; // the activity fixture's bin/, herdr/ and gy/
+  work: string; // the activity fixture's bin/, rex/ and gy/
   env: Record<string, string>; // the settings the fixture's own hergy runs with
 };
 
@@ -41,6 +41,7 @@ async function startServe(fixture: {
 }): Promise<{ url: string; child: ChildProcess }> {
   const child = spawn(hergyBin, ['serve', '--no-open', '--port', '0'], {
     cwd: fixture.proj,
+    detached: true,
     env: { ...process.env, ...fixture.env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -67,11 +68,20 @@ async function startServe(fixture: {
 
 // stopServe stops one serve and waits for it to go.
 async function stopServe(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null) return;
-  const gone = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-  child.kill('SIGTERM');
-  await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, 10_000))]);
-  if (child.exitCode === null) child.kill('SIGKILL');
+  if (child.exitCode === null && child.signalCode === null) {
+    const gone = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+    child.kill('SIGTERM');
+    await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await gone;
+  }
+  if (child.pid !== undefined) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
+  }
 }
 
 // listen starts listening to what the page writes in red, the way the Go walks
@@ -151,7 +161,6 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
   reads: ['teams', { option: true }],
   app: async ({ reads, page }, use) => {
     const fixture = lay(reads);
-    const stopHerdrSocket = await startHerdrSocket(fixture);
     let child: ChildProcess | undefined;
     try {
       const served = await startServe(fixture);
@@ -170,7 +179,6 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
       expect(said, 'the screens wrote to the console').toEqual([]);
     } finally {
       if (child) await stopServe(child);
-      await stopHerdrSocket();
       rmSync(fixture.root, { recursive: true, force: true });
     }
   },
@@ -200,9 +208,8 @@ export function hergyNew(name: string): {
         XDG_CONFIG_HOME: path.join(root, 'cfg'),
         XDG_STATE_HOME: path.join(root, 'state'),
         HOME: path.join(root, 'home'),
-        HERDR_ENV: '',
-        HERDR_PANE_ID: '',
-        HERGY_HERDR: path.join(root, 'cfg', 'no-herdr'),
+        REX_BLOCK: '',
+        REX_SERVER: `unix://${root}/unavailable.sock`,
         HERGY_GY: path.join(root, 'cfg', 'no-gy'),
         TZ: zone,
       },

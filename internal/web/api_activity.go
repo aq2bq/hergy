@@ -3,12 +3,12 @@ package web
 import "net/http"
 
 // The activity kind (spec-activity 3, r-8a67): the running teams, read from
-// herdr and the launch record. It is the one kind of the boundary that is read
+// Rex and the launch record. It is the one kind of the boundary that is read
 // only, so the three writes are refused with 405 at the route, before the write
 // guard, and a caller that asks what the URL takes is answered honestly rather
 // than with a complaint about a token it could not have.
 //
-// The reading itself is not here: internal/ops reads herdr, gy and the launch
+// The reading itself is not here: internal/ops reads Rex, gy and the launch
 // record and hands the answer over (6 A1). This kind only puts it in the
 // boundary's shape.
 

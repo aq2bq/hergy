@@ -58,7 +58,7 @@ function memberMsgs(r: Rec, t: Team, m: Member): string[] {
   const msgs: string[] = [];
   if (!NAME.test(m.name)) msgs.push('英小文字で始め、英小文字・数字・ハイフン・下線で 32 文字以内にしてください');
   if (t.members.filter((x) => x.name === m.name).length > 1) msgs.push(`この${term('team')}にもういます`);
-  if (`${r.name.value}-${m.name}`.length > 32) msgs.push(`${term('herdr-name')} ${r.name.value}-${m.name} が 32 文字を超えます`);
+  if (`${r.name.value}-${m.name}`.length > 32) msgs.push(`${term('agent-name')} ${r.name.value}-${m.name} が 32 文字を超えます`);
   return msgs;
 }
 
@@ -143,7 +143,7 @@ export function SideAttr({ r }: { r: Rec }): JSX.Element | null {
         <label for={`cv-mn-${r.uid}`}>{term('member-name')}</label>
         <Field id={`cv-mn-${r.uid}`} data-cv-f="m-name" value={mine ? mine.value : m.name} spellcheck={false} autocomplete="off" />
         {msgs.map((x) => <span class="cv-msg">{x}</span>)}
-        <span class="cv-sub">{`${term('herdr-name')} `}{`${team}-${m.name}`}</span>
+        <span class="cv-sub">{`${term('agent-name')} `}{`${team}-${m.name}`}</span>
       </div>
       <div class="cv-f">
         <label for={`cv-mr-${r.uid}`}>{term('role')}</label>

@@ -15,9 +15,7 @@ func TestUpRejectsIncompatibleDestinations(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"both places", []string{"--session", "trial", "--workspace", "elsewhere"}, "--session and --workspace cannot be used together"},
 		{"host alone", []string{"--host", "lab"}, "--host needs --session"},
-		{"host with workspace", []string{"--host", "lab", "--workspace", "trial"}, "--host needs --session"},
 		{"empty label", []string{"--session="}, "--session needs a value; write the value after the option"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

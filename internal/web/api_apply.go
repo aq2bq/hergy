@@ -34,12 +34,12 @@ type Applier interface {
 	Apply() ApplyList
 	// ApplyCount is the band's number alone.
 	ApplyCount() int
-	// ApplyMembers applies the drift to the named members, by herdr name, and
+	// ApplyMembers applies the drift to the named members, by agent name, and
 	// answers the start whose progress the sheet reads.
 	ApplyMembers(members []string) (HQLaunch, error)
 }
 
-// ApplyIn is POST /api/apply's body: the members to apply, by herdr name.
+// ApplyIn is POST /api/apply's body: the members to apply, by agent name.
 type ApplyIn struct {
 	Members []string `json:"members"`
 }
@@ -47,7 +47,7 @@ type ApplyIn struct {
 // ApplyList is GET /api/apply: the running teams that differ from their saved
 // definition, and the band's count. Only teams and members with drift are here.
 type ApplyList struct {
-	Herdr ActivityNote `json:"herdr"`
+	Rex   ActivityNote `json:"rex"`
 	Count int          `json:"count"`
 	Teams []ApplyTeam  `json:"teams"`
 }
@@ -108,9 +108,9 @@ func (s *Server) apiApply(w http.ResponseWriter, r *http.Request) {
 }
 
 // emptyApply is what a server with no applier answers: nothing to apply, and a
-// herdr that could be read.
+// Rex that could be read.
 func emptyApply() ApplyList {
-	return ApplyList{Herdr: ActivityNote{OK: true}, Teams: []ApplyTeam{}}
+	return ApplyList{Rex: ActivityNote{OK: true}, Teams: []ApplyTeam{}}
 }
 
 // apiApplyList answers GET /api/apply.

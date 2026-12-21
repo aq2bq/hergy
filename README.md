@@ -6,7 +6,7 @@ English | [日本語](README.ja.md)
 >
 > hergy is an experimental project. How you use it may change significantly for a while, and compatibility is not promised yet.
 
-hergy is a small CLI, built on [gy](https://github.com/aq2bq/gy) and either [herdr](https://github.com/herdrdev/herdr) or [Rex](https://www.superlogical.com/rex), for getting through highly uncertain work with a team of AI agents.
+hergy is a small CLI, built on [gy](https://github.com/aq2bq/gy) and [Rex](https://www.superlogical.com/rex), for getting through highly uncertain work with a team of AI agents.
 
 hergy is for people who want to build things with a team of AI agents, with as little effort as possible. Write in YAML who runs in which role on which model, and hergy brings the whole team up at once.
 
@@ -26,7 +26,7 @@ go install github.com/aq2bq/hergy@latest
 npx skills add aq2bq/hergy
 ```
 
-You also need [herdr](https://github.com/herdrdev/herdr) or [Rex](https://www.superlogical.com/rex) and the agent CLIs you use (`claude`, `codex`, `opencode` and so on).
+You also need [Rex](https://www.superlogical.com/rex) and the agent CLIs you use (`claude`, `codex`, `opencode` and so on).
 
 ### Telling the AI about hergy
 
@@ -44,7 +44,7 @@ Start by writing a team definition.
 hergy new myteam
 ```
 
-Run it in a herdr shell pane or a Rex terminal block.
+Run it in a Rex terminal block.
 
 ```sh
 hergy up myteam --dry

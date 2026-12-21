@@ -552,7 +552,7 @@ type apiWorkerIn struct {
 	From    string `json:"from"`
 	// Preview is the screen's reading before a hire: the name and task are the
 	// screen's placeholders, replaced by <ワーカー名> and <依頼> when drawn, so
-	// the herdr name's length is not held against them (r-933c, d-26ce).
+	// the agent name's length is not held against them (r-933c, d-26ce).
 	Preview bool `json:"preview"`
 }
 
@@ -585,7 +585,7 @@ func (k apiTeam) checkWorkerPrompt(in apiIn) (any, *apiErr) {
 			return nil, refuse(http.StatusUnprocessableEntity, i18n.T("error.worker_name_pattern"))
 		}
 		if _, err := built.Names.Naming.WorkerTarget(workerName); err != nil {
-			return nil, refuse(http.StatusUnprocessableEntity, i18n.Tf("error.herdr_name_pattern", built.Names.Naming.Worker(body.Name)))
+			return nil, refuse(http.StatusUnprocessableEntity, i18n.Tf("error.agent_name_pattern", built.Names.Naming.Worker(body.Name)))
 		}
 	}
 	if built.WorkerErr != nil {

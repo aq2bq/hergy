@@ -7,16 +7,15 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
 // TellInput names an unresolved recipient and optional sender. Dry mode keeps
-// the existing definition-only contract: it reads neither herdr nor workers.
+// the existing definition-only contract: it reads neither Rex nor workers.
 type TellInput struct {
 	MemberInput
 	From, Body string
@@ -36,9 +35,9 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	if err != nil {
 		return TellResult{}, err
 	}
-	var driver terminal.Driver
+	var driver *host.Rex
 	if !in.Dry {
-		driver, err = operationDriver(ctx, r, in.Port)
+		driver, err = operationDriver(ctx, r)
 		if err != nil {
 			return TellResult{}, err
 		}
@@ -53,8 +52,8 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if err != nil {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
-	} else if !in.Dry && memberSelf(r) != "" {
-		if agent, e := driver.Lookup(memberSelf(r)); e == nil {
+	} else if !in.Dry && CurrentPane() != "" {
+		if agent, e := driver.Lookup(CurrentPane()); e == nil {
 			for _, party := range parties {
 				if party == agent.Name {
 					out.From = party
@@ -87,9 +86,6 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		return out, nil
 	}
 	emit(in.Observe, Event{Text: pluginNote()})
-	if err := driver.Verify(protocol.ModePrompt); err != nil {
-		return out, err
-	}
 	err = recordTeamTell(r, func() error {
 		if err := driver.Prompt(out.To, text); err != nil {
 			return err
@@ -129,7 +125,7 @@ func tellParties(r *Resolved, in TellInput) []domainname.Seen {
 	if !exists || (r.generation.String() != "" && state.Generation() != r.generation) {
 		return parties
 	}
-	read := runRead(context.Background(), state, in.Port)
+	read := runRead(context.Background(), state)
 	if read.Err != nil {
 		return parties
 	}
@@ -154,14 +150,14 @@ func tellParties(r *Resolved, in TellInput) []domainname.Seen {
 	return parties
 }
 
-func recordTell(teamName, fromHerdr domainname.Seen, to string, now func() time.Time) error {
+func recordTell(teamName, fromAgent domainname.Seen, to string, now func() time.Time) error {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return err
 	}
 	from := ""
-	if fromHerdr.String() != "" {
-		from = domainname.ShortIn(fromHerdr, teamName).String()
+	if fromAgent.String() != "" {
+		from = domainname.ShortIn(fromAgent, teamName).String()
 	}
 	if now == nil {
 		now = time.Now
@@ -171,13 +167,6 @@ func recordTell(teamName, fromHerdr domainname.Seen, to string, now func() time.
 
 // Keep the Rex watcher from taking a fast hook before the tell is recorded.
 func recordTeamTell(r *Resolved, send func() error) error {
-	state, err := r.runState()
-	if err != nil {
-		return err
-	}
-	if state.Launch().Backend != runningstate.Rex() {
-		return send()
-	}
 	store, err := runningstate.Open()
 	if err != nil {
 		return err

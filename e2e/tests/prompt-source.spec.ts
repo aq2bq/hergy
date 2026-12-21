@@ -1,4 +1,4 @@
-import { registerRunningTeam, receiveRunningPrompts } from './running-state';
+import { registerRunningTeam, receiveRunningPrompts, refreshFixtureAttempts } from './running-state';
 // ⑤ r-ba9b / ac-c7ee / ac-1f12: the prompt's table. What a member or a worker is
 // handed is read by one owner, follows the definition's unsaved edits and the
 // running teams (no run, one, one alias, two), and matches what the same hergy
@@ -28,7 +28,7 @@ const hirePrompt = (app: App, team: string): string => (JSON.parse(run(app, [
   'hire', 'w1', '--purpose', '依存の更新', '--task', '読み取る', '--from', 'lead', '--team', team, '--dry', '--json',
 ])) as Plan).members[0].prompt;
 
-// setLive writes the launch record and herdr's answer for the teams named: the
+// setLive writes the launch record and rex's answer for the teams named: the
 // screen reads them at its next ten-second reading, with no press.
 function setLive(app: App, teams: string[]): void {
   const dir = path.join(app.state, 'hergy/launches');
@@ -55,10 +55,11 @@ function setLive(app: App, teams: string[]): void {
     members.forEach((m, mi) => agents.push({ name: m.name, agent: 'claude', agent_status: 'idle', pane_id: `p${ti}-${mi}`, tab_id: tab, workspace_id: 'w1' }));
   });
   writeFileSync(path.join(dir, 'log.jsonl'), lines.join('\n') + (lines.length ? '\n' : ''));
-  const herdr = path.join(app.work, 'herdr');
-  mkdirSync(herdr, { recursive: true });
-  writeFileSync(path.join(herdr, 'tabs.json'), JSON.stringify({ result: { tabs } }));
-  writeFileSync(path.join(herdr, 'agents.json'), JSON.stringify({ result: { agents } }));
+  const rex = path.join(app.work, 'rex');
+  mkdirSync(rex, { recursive: true });
+  writeFileSync(path.join(rex, 'tabs.json'), JSON.stringify({ result: { tabs } }));
+  writeFileSync(path.join(rex, 'agents.json'), JSON.stringify({ result: { agents } }));
+  refreshFixtureAttempts(app);
 }
 
 const panel = (page: import('@playwright/test').Page) => page.locator('.tdef[data-name="core"] .cv-topology-prompt');

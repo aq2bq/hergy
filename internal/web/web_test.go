@@ -196,7 +196,7 @@ func TestNAV_O1_RootGoesToTheRunningScreenOrTheDefinitions(t *testing.T) {
 	// One team of this project running: the activity screen, because what the
 	// human is being asked for is why they came.
 	server, err := New(f.catalog(), fakeActivity{
-		list: ActivityList{Items: []ActivityItem{{Name: "demo"}}, Running: 1, Herdr: ActivityNote{OK: true}},
+		list: ActivityList{Items: []ActivityItem{{Name: "demo"}}, Running: 1, Rex: ActivityNote{OK: true}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestNAV_O1_RootGoesToTheRunningScreenOrTheDefinitions(t *testing.T) {
 func TestTheActivityCountsStandOnEveryBand(t *testing.T) {
 	f := newFixture(t)
 	server, err := New(f.catalog(), fakeActivity{
-		list: ActivityList{Items: []ActivityItem{{Name: "demo"}}, Running: 4, Waiting: 2, Herdr: ActivityNote{OK: true}},
+		list: ActivityList{Items: []ActivityItem{{Name: "demo"}}, Running: 4, Waiting: 2, Rex: ActivityNote{OK: true}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -261,7 +261,7 @@ func TestTheBandWritesNoActivityNumberThatIsNotThere(t *testing.T) {
 	}
 
 	server, err := New(f.catalog(), fakeActivity{
-		list: ActivityList{Items: []ActivityItem{}, Herdr: ActivityNote{OK: false, Text: "herdr を実行できません"}},
+		list: ActivityList{Items: []ActivityItem{}, Rex: ActivityNote{OK: false, Text: "herdr を実行できません"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -393,7 +393,7 @@ func TestTheBandKeyBelongsToItsProject(t *testing.T) {
 // Every screen names the same icon, and the icon is served as an SVG image.
 func TestEveryScreenLinksTheFavicon(t *testing.T) {
 	f := newFixture(t)
-	server, err := New(f.catalog(), fakeActivity{list: ActivityList{Herdr: ActivityNote{OK: true}}})
+	server, err := New(f.catalog(), fakeActivity{list: ActivityList{Rex: ActivityNote{OK: true}}})
 	if err != nil {
 		t.Fatal(err)
 	}

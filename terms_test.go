@@ -63,7 +63,7 @@ func buildGlossary() []term {
 			{lang: "ja", word: "担当"},
 		}},
 		{id: "member-name"},
-		{id: "herdr-name"},
+		{id: "agent-name"},
 		{id: "worker"},
 		{id: "layer", banned: []ban{
 			// The layer is hergy's own word. A person reads the place by its

@@ -426,10 +426,10 @@ function RunSheet({ id, launch: first }: { id: string; launch: HQLaunch }): JSX.
         const mark = now ? 'now' : step.kind === 'done' || step.kind === 'member' ? 'done' : '';
         return <li class={mark}><span>{step.text}</span></li>;
       })}</ul>
-      <div data-role="waitbox">{launch.waiting ? <div class="hq-wait"><div class="hq-wh"><span class="hq-on wait">{term('waiting-for-permission')}</span><b><code>{launch.waiting.herdr}</code>{` が、${term('start')}の途中で確認に答えを待っています`}</b></div>
+      <div data-role="waitbox">{launch.waiting ? <div class="hq-wait"><div class="hq-wh"><span class="hq-on wait">{term('waiting-for-permission')}</span><b><code>{launch.waiting.agent}</code>{` が、${term('start')}の途中で確認に答えを待っています`}</b></div>
           {waitingWhere ? <p class="hq-where">{waitingWhere}</p> : ''}
           <p>{term('agent')}が、このフォルダを信頼するか、などを聞いています。そのペインを開いて答えてください。確認は続けて出ることがあります。</p>
-          <p>答え終わると、hergy は <code>{launch.waiting.herdr}</code>{` に${term('bootstrap-prompt')}を送って続きを進めます。`}</p></div> : ''}</div>
+          <p>答え終わると、hergy は <code>{launch.waiting.agent}</code>{` に${term('bootstrap-prompt')}を送って続きを進めます。`}</p></div> : ''}</div>
       <div class="hq-acts" data-role="endacts">{launch.phase === 'done'
         ? <><p class="hq-ok">{`${verb}しました: ${who}${doneWhere ? `（${doneWhere}）` : ''}`}</p>
         <a class="hq-btn primary" href={`/activity?open=${encodeURIComponent(token(launch.team, launch.project))}`}>{`${term('activity')}で見る`}</a><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></>
@@ -459,7 +459,7 @@ function StopSheet({ team }: { team: string }): JSX.Element {
   // Closing panes can remove the row while this request still awaits name
   // release. Keep the submitted operation and its eventual refusal visible.
   const [running] = useState(() => runningTeam(team));
-  const terminal = running?.backend === 'rex' ? 'Rex' : 'herdr';
+
   const stop = async (): Promise<void> => {
     try {
       const request = { team } satisfies HQStopRequest;
@@ -481,7 +481,7 @@ function StopSheet({ team }: { team: string }): JSX.Element {
   }
   return <>
       <Head title={error ? "終了できませんでした" : term('down')} label={team} />
-      {!error ? <p class="hq-sub" role="status">ペインを閉じ、{terminal} から名前が消えるまで待っています。</p> : null}
+      {!error ? <p class="hq-sub" role="status">ペインを閉じ、Rex から名前が消えるまで待っています。</p> : null}
       <Err text={error} />
       {error ? <div class="hq-acts"><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></div> : null}
     </>;

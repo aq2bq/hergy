@@ -48,7 +48,7 @@ func (r Record) StartedInWorkspace() bool {
 	return r.Command == CommandUp && r.Workspace != "" && r.WorkspaceID != ""
 }
 
-// Workspace is one herdr workspace as a launch names it: the label a person
+// Workspace is one Rex workspace as a launch names it: the label a person
 // reads, and the id it had when the team was started there.
 type Workspace struct {
 	Label string

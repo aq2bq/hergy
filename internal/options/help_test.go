@@ -203,7 +203,7 @@ func TestHelpStopsTheParseWhereItStands(t *testing.T) {
 func TestSynopsis(t *testing.T) {
 	tests := map[Kind]string{
 		New:     "hergy new <definition> [-C <dir>]",
-		Up:      "hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--workspace <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
+		Up:      "hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
 		Refresh: "hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
 		Hire: "hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] " +
 			"[--timeout <ms>] [--dry] [--json] [-C <dir>]",

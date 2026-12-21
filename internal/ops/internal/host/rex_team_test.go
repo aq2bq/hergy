@@ -28,7 +28,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	session, _ := rexid.ParseSession("session:01a27827-3a32-7de2-8311-7bab3356b0bd")
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
-	gen, err := store.Reserve(team, runningstate.Launch{Backend: runningstate.Rex(), Definition: def, Project: project, TeamYAML: project,
+	gen, err := store.Reserve(team, runningstate.Launch{Definition: def, Project: project, TeamYAML: project,
 		Workspace: runningstate.Workspace{ID: session.String()}}, runningstate.Generation{})
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	readChoice := 0
-	d := &rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+	d := &Rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
 		if slices.Equal(args, []string{"api", "call", "-s", session.String(), "session.view"}) {
 			return []byte(`{"session_id":"` + session.String() + `","windows":[{"window_id":"` + window.String() + `","layers":[{"blocks":[{"block_id":"` + block.String() + `","label":"demo-lead"}]}]}]}`), nil
 		}
@@ -52,7 +52,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 		return nil, errors.New("unexpected Rex request")
 	}}
 	d.bind(team, gen, session, store)
-	selected := &rexTeam{driver: d}
+	selected := d
 	if _, err := selected.ChosenResume(unregistered); !terminal.Is(err, terminal.Gone) {
 		t.Fatalf("foreign label result: %v", err)
 	}

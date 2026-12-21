@@ -28,7 +28,7 @@ type ActivityDefinition = components['schemas']['TeamDocument'];
 
 export type CrewMember = {
   name: string;
-  herdr: string;
+  agent: string;
   state: string;
   at: number | null;
   doing: string;
@@ -36,7 +36,6 @@ export type CrewMember = {
 };
 type Worker = { name: string; state: string; doing: string; from: string };
 export type ActivityTeam = {
-  backend?: ActivityItem['backend'];
   name: string;
   project: string;
   projectName: string;
@@ -110,10 +109,10 @@ function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): Activ
   const defName = item.summary.definition || item.name;
   const def = (A && A.definitionOf(item.project, defName, item.place)) || null;
   const nodes: CrewMember[] = doc ? (doc.nodes || []).map((n) => ({
-    name: n.name, herdr: n.herdr || (item.name + '-' + n.name), state: nodeStates[n.state],
+    name: n.name, agent: n.agent || (item.name + '-' + n.name), state: nodeStates[n.state],
     at: n.at, doing: n.doing || '', question: n.question,
   })) : ((run && run.members) || []).map((m: HQMember) => ({
-    name: m.name, herdr: m.herdr || (item.name + '-' + m.name), state: m.state, at: null, doing: '',
+    name: m.name, agent: m.agent || (item.name + '-' + m.name), state: m.state, at: null, doing: '',
   }));
   const order = memberOrderOf(def, nodes);
   const byName = new Map(nodes.map((n) => [n.name, n] as const));
@@ -128,7 +127,7 @@ function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): Activ
   }));
   const state = teamStates[item.summary.state];
   return {
-    backend: item.backend, name: item.name, project: item.project, projectName: item.project_name || (A ? A.projectName(item.project) : ''),
+    name: item.name, project: item.project, projectName: item.project_name || (A ? A.projectName(item.project) : ''),
     workspace: (item.workspace && item.workspace.label) || (run && run.workspace && run.workspace.label) || '',
     definition: defName, place: item.place, state, since: item.summary.since || null, turn: item.summary.turn || null,
     crew, workers, turns: turnsOf(def),
@@ -151,7 +150,7 @@ async function readBoard(stop: AbortSignal): Promise<ActivityBoard> {
   if (A && A.readGroups) await A.readGroups();
   const answer = await read<ActivityList>('/api/activity', { signal: stop });
   const items = answer.items || [];
-  const note = answer.herdr || { ok: true, text: '' };
+  const note = answer.rex || { ok: true, text: '' };
   // The band's activity numbers come from the headquarters reading alone (r-ea17,
   // d-4d88): the same reading the list's 動き column uses, so the band and the
   // cards cannot count two ways (api.md 3.5).

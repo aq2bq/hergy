@@ -8,11 +8,10 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 )
 
-// workerNamesOf is the herdr names of one team's workers, by their tabs.
+// workerNamesOf is the Rex names of one team's workers, by their tabs.
 func workerNamesOf(tabs []team.Tab, teamName domainname.Seen) []domainname.Seen {
 	var out []domainname.Seen
 	for _, tab := range tabs {
@@ -32,7 +31,7 @@ func teamPaneDirs(tabs []team.Tab, name domainname.Seen) []domainplace.Seen {
 	workerTeam := name
 	var dirs []domainplace.Seen
 	for _, tab := range tabs {
-		if !protocol.NamesTeam(tab.Label.String(), name.String()) && !domainname.IsWorkerTab(tab.Label.Observation(), workerTeam) {
+		if tab.Label.String() != name.String() && !domainname.IsWorkerTab(tab.Label.Observation(), workerTeam) {
 			continue
 		}
 		dirs = append(dirs, tab.PaneDirs...)
@@ -67,9 +66,9 @@ func teamLeftovers(projectRoot domainplace.Project, teamName string) LeftoverOwn
 }
 
 // workerLeftovers reads the worker's hire time in the current run.
-func workerLeftovers(projectRoot domainplace.Project, teamName, herdrName string) LeftoverOwner {
-	since, known := workerHiredAt(projectRoot, teamName, herdrName)
-	return LeftoverOwner{Name: herdrName, Since: since, Known: known, Hired: true}
+func workerLeftovers(projectRoot domainplace.Project, teamName, agentName string) LeftoverOwner {
+	since, known := workerHiredAt(projectRoot, teamName, agentName)
+	return LeftoverOwner{Name: agentName, Since: since, Known: known, Hired: true}
 }
 
 // teamStartedAt is the beginning of this team's current run in this project.
@@ -84,13 +83,13 @@ func teamStartedAt(projectRoot domainplace.Project, teamName string) (time.Time,
 
 // workerHiredAt uses only this run's hire. An unregistered worker has no time;
 // the beginning of a team is not evidence that the worker was hired then.
-func workerHiredAt(projectRoot domainplace.Project, teamName, herdrName string) (time.Time, bool) {
+func workerHiredAt(projectRoot domainplace.Project, teamName, agentName string) (time.Time, bool) {
 	state, exists := projectTeamState(projectRoot, teamName)
 	if !exists {
 		return time.Time{}, false
 	}
 	for _, worker := range state.Workers() {
-		if worker.Name == herdrName {
+		if worker.Name == agentName {
 			return worker.Time, !worker.Time.IsZero()
 		}
 	}

@@ -6,7 +6,7 @@
 >
 > hergyは実験中のプロジェクトです。当面の間は利用方法が大きく変わる恐れがあります。互換性はまだ保証できません。
 
-hergyは[gy](https://github.com/aq2bq/gy)と[herdr](https://github.com/herdrdev/herdr)または[Rex](https://www.superlogical.com/rex)を使う、不確実性の高いものづくりをAIエージェントチームで乗り切るための小さなCLIです。
+hergyは[gy](https://github.com/aq2bq/gy)と[Rex](https://www.superlogical.com/rex)を使う、不確実性の高いものづくりをAIエージェントチームで乗り切るための小さなCLIです。
 
 hergy は、AI で楽してチームを組み、ものづくりをしたい人のための道具です。誰を、どのロールで、どのモデルで動かすかを YAML に書けば、そのチームを一度に立ち上げます。
 
@@ -26,7 +26,7 @@ go install github.com/aq2bq/hergy@latest
 npx skills add aq2bq/hergy
 ```
 
-[herdr](https://github.com/herdrdev/herdr) または [Rex](https://www.superlogical.com/rex) と、使うエージェント CLI（`claude`、`codex`、`opencode` など）も必要です。
+[Rex](https://www.superlogical.com/rex) と、使うエージェント CLI（`claude`、`codex`、`opencode` など）も必要です。
 
 ### hergy について伝える
 
@@ -44,7 +44,7 @@ hergy のチームを起動・片付けるとき、チーム定義を書くと�
 hergy new myteam
 ```
 
-herdr のシェルペインか Rex の端末で実行します。
+Rex の端末で実行します。
 
 ```sh
 hergy up myteam --dry

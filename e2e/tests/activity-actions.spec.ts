@@ -13,11 +13,11 @@ async function routeSheets(page: Page, project: string): Promise<void> {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === '/api/hq/running') {
       await route.fulfill({ json: {
-        herdr: { ok: true, text: '' },
+        rex: { ok: true, text: '' },
         teams: [{
           team: 'core', definition: 'core', place: 'project', project, project_name: 'fixture',
           workspace: { id: 'w1', label: 'main' }, tab: { id: 't1', label: 'core' },
-          members: [{ name: 'lead', herdr: 'core-lead', live: true, state: 'idle' }],
+          members: [{ name: 'lead', agent: 'core-lead', live: true, state: 'idle' }],
           workers: [], waiting: [], starting: false,
         }],
       } });
@@ -29,7 +29,7 @@ async function routeSheets(page: Page, project: string): Promise<void> {
     }
     if (pathname === '/api/apply') {
       await route.fulfill({ json: {
-        herdr: { ok: true, text: '' }, count: 1,
+        rex: { ok: true, text: '' }, count: 1,
         teams: [{
           team: 'core', definition: 'core', project, project_name: 'fixture',
           members: [{
@@ -70,7 +70,7 @@ test('the tile action opens the stop sheet for that team', async ({ page, app })
   await expect(ask).toBeVisible();
   await expect(ask.locator('h2')).toHaveText('チーム core を終了しますか');
   await expect(ask).toContainText('Close the panes of 5 members (lead, analyst, impl-a, impl-b, reviewer).');
-  await expect(ask).toContainText('The conversation does not stay. This cannot be taken back.');
+  await expect(ask).toContainText('This cannot be taken back.');
   await expect(ask.locator('.btn.danger.solid')).toHaveText('終了する');
 });
 

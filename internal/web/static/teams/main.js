@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-g3zv8hy0.js";
+} from "../chunk/nav-dm2fm9gz.js";
 import {
   S,
   R,
@@ -29,7 +29,7 @@ import {
   dropUndo,
   dangerAttrs,
   runDanger
-} from "../chunk/nav-kp3fmmnz.js";
+} from "../chunk/nav-fsq4mfg7.js";
 import {
   term,
   call2,
@@ -42,12 +42,12 @@ import {
   saved2,
   bases2,
   problemText2
-} from "../chunk/nav-g7wzjchb.js";
+} from "../chunk/nav-ahn2eq54.js";
 import {
   carryTo2,
   takeDraft2,
   setDirty2
-} from "../chunk/nav-5xr21k2h.js";
+} from "../chunk/nav-qj0k0qej.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -59,7 +59,7 @@ import {
   editTeam,
   restoreTeam,
   YamlTab2
-} from "../chunk/nav-0cq98njv.js";
+} from "../chunk/nav-1t890ydr.js";
 import {
   num,
   sizeGuideNotice,
@@ -76,7 +76,7 @@ import {
   Counts2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-k0gf8p27.js";
+} from "../chunk/nav-jm6ys35q.js";
 import {
   rowAddress,
   token2,
@@ -87,29 +87,29 @@ import {
   teamStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-vy0h9gj2.js";
+} from "../chunk/nav-rx4r7bvz.js";
 import {
   st,
   projectName2,
   runningFor,
   teamCount,
   openSheet
-} from "../chunk/nav-04scb8wg.js";
+} from "../chunk/nav-v2jg79w8.js";
 import {
   RunCell2
-} from "../chunk/nav-b3gdmrkk.js";
+} from "../chunk/nav-pkya2nd5.js";
 import {
   copyGroupOf,
   groupPlace,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-hqz0trhx.js";
+} from "../chunk/nav-mc7zz03c.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
 import {
   resource
-} from "../chunk/nav-qmmfey2v.js";
+} from "../chunk/nav-y8gg4ttb.js";
 
 // teams/selection-table.ts
 var SIDE_RULES = [
@@ -2872,7 +2872,7 @@ function memberMsgs(r, t, m) {
   if (t.members.filter((x) => x.name === m.name).length > 1)
     msgs.push(`この${term("team")}にもういます`);
   if (`${r.name.value}-${m.name}`.length > 32)
-    msgs.push(`${term("herdr-name")} ${r.name.value}-${m.name} が 32 文字を超えます`);
+    msgs.push(`${term("agent-name")} ${r.name.value}-${m.name} が 32 文字を超えます`);
   return msgs;
 }
 function SideAttr({ r }) {
@@ -3243,7 +3243,7 @@ function SideAttr({ r }) {
           /* @__PURE__ */ u("span", {
             class: "cv-sub",
             children: [
-              `${term("herdr-name")} `,
+              `${term("agent-name")} `,
               `${team}-${m.name}`
             ]
           })
@@ -3431,13 +3431,13 @@ function SideAttr({ r }) {
 // teams/canvas/prompt-origins.tsx
 var topologySections = [
   ["roster", "名簿"],
-  ["herdr", "連絡"],
+  ["contact", "連絡"],
   ["turns", turnRecipientLabel()],
   ["workers", `${term("worker")}の追加`]
 ];
 var labels = {
   roster: "名簿",
-  herdr: "連絡",
+  contact: "連絡",
   turns: term("turn"),
   workers: term("worker"),
   role_doc: `${term("role")}の${term("rule")}`,
@@ -3571,7 +3571,7 @@ function createPromptSource({ wait = 260 } = {}) {
   const pickedRun = (r) => r.run || runOf(dkey(r));
   const pickRun = (r, team) => setRun(dkey(r), team);
   function liveTeams(r) {
-    if (!st.running.value.herdr || !st.running.value.herdr.ok)
+    if (!st.running.value.rex || !st.running.value.rex.ok)
       return [];
     const project = r.project && r.project !== "global" ? r.project : CURRENT;
     return structuredClone(runningFor((r.parent || r).name.value, r.place.value, project));
@@ -3583,7 +3583,7 @@ function createPromptSource({ wait = 260 } = {}) {
     const picked = pickedRun(r);
     const revision = runningRevision(r);
     h(() => {
-      if (!picked || !st.running.value.herdr || !st.running.value.herdr.ok)
+      if (!picked || !st.running.value.rex || !st.running.value.rex.ok)
         return;
       if (!liveTeams(r).some((one) => one.team === picked))
         setRun(dkey(r), "");
@@ -4317,10 +4317,10 @@ function WorkerPromptSection({ r, w, i }) {
       }
     };
     const agreeAt = blocks.findIndex(({ seg, a, b }) => seg.kind === "template" && lines.slice(a, b).some((x) => x.startsWith("## 依頼")));
-    let herdrSeen = false;
+    let contactSeen = false;
     body = blocks.map(({ seg, a, b }, n) => {
-      if (seg.kind === "herdr") {
-        herdrSeen = true;
+      if (seg.kind === "contact") {
+        contactSeen = true;
         return /* @__PURE__ */ u("div", {
           class: "cv-fold cv-fixed",
           "data-a": a,
@@ -4377,7 +4377,7 @@ function WorkerPromptSection({ r, w, i }) {
             })
           ]
         });
-      else if (herdrSeen)
+      else if (contactSeen)
         label = /* @__PURE__ */ u("div", {
           class: "cv-pbl",
           children: [
@@ -4516,7 +4516,7 @@ function copyMember(r) {
     return;
   const name = copyName(r, t, m);
   if (!name) {
-    canvasToast(r, `${term("member")} ${m.name} の複製に使える名前がありません（${term("herdr-name")}が 32 文字を超えます）`, false);
+    canvasToast(r, `${term("member")} ${m.name} の複製に使える名前がありません（${term("agent-name")}が 32 文字を超えます）`, false);
     return;
   }
   const ops = [teamActions.addMember(name, m.role, m.profile)];
@@ -4890,7 +4890,7 @@ function nameMsgs(r, t, m, v) {
   if (nameTaken(t, m, v))
     msgs.push(`この${term("team")}にもういます`);
   if (`${r.name.value}-${v}`.length > 32)
-    msgs.push(`${term("herdr-name")} ${r.name.value}-${v} が 32 文字を超えます`);
+    msgs.push(`${term("agent-name")} ${r.name.value}-${v} が 32 文字を超えます`);
   return msgs;
 }
 var menuRow = () => canvasRows().find((x) => menuOf(x)) || null;

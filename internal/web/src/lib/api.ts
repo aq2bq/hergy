@@ -199,7 +199,7 @@ export const del = <K extends Kind>(kind: K, name: string, place: Place, hash: s
 export const applyList = (opts?: CallOptions): Promise<ApiAnswer<'listApply'>> => read('/api/apply', opts);
 // applyCount is GET /api/apply/count: the band's number alone.
 export const applyCount = (opts?: CallOptions): Promise<ApiAnswer<'countApply'>> => read('/api/apply/count', opts);
-// applyMembers is POST /api/apply: apply the named herdr members' drift. It
+// applyMembers is POST /api/apply: apply the named rex members' drift. It
 // answers 202 with the launch to watch (the progress and any startup question
 // are read at /api/hq/launches/{id}); a refusal comes back as a Refusal.
 export async function applyMembers(members: string[], opts?: CallOptions): Promise<ApiAccepted<'applyMembers'>> {

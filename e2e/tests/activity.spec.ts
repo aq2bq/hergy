@@ -48,10 +48,10 @@ async function awaitFor(page: Page, script: string, span: number): Promise<void>
   throw new Error(`never became true within ${span}ms: ${script}`);
 }
 
-// agentState writes herdr's agent list again with one agent in one state, its
+// agentState writes rex's agent list again with one agent in one state, its
 // change's seq moved up so the reading takes it as the newest.
 function agentState(cfg: string, name: string, state: string): void {
-  const at = path.join(cfg, 'activity', 'herdr', 'agents.json');
+  const at = path.join(cfg, 'activity', 'rex', 'agents.json');
   const doc = JSON.parse(readFileSync(at, 'utf8')) as {
     result: { agents: Record<string, unknown>[] };
   };

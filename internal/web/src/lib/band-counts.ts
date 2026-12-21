@@ -15,7 +15,7 @@ function setCount(screen: string, n: number): void {
 // setActivity writes the activity's two numbers (spec-activity 2.1): アクティビティ N
 // while this project has a team running, and 待ち N while a member waits for
 // a human or a permission, which is dropped at zero. counts is false while
-// herdr cannot be read or none is running, and then アクティビティ stands alone (2.7).
+// rex cannot be read or none is running, and then アクティビティ stands alone (2.7).
 // The screen calls this on every re-reading, so the band's two numbers are
 // the reading's own and not the page's first ones.
 function setActivity(running: number, waiting: number, counts: boolean): void {
@@ -50,7 +50,7 @@ function setActivity(running: number, waiting: number, counts: boolean): void {
 export function bandActivity() {
   const teams = st.running.value.teams || [];
   const waiting = teams.reduce((n, t) => n + (t.waiting || []).length, 0);
-  setActivity(teams.length, waiting, !!st.running.value.herdr.ok && teams.length > 0);
+  setActivity(teams.length, waiting, !!st.running.value.rex.ok && teams.length > 0);
 }
 
 // bandCounts writes the projects reading's totals into the band, so the four

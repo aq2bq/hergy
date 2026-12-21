@@ -118,7 +118,7 @@ test.describe('review 1-8: default project', () => {
     await expect(page).toHaveURL(/profiles$/);
   });
   test('approval boundaries never hide command lines or expose history', async ({ page, app }) => {
-    const file = path.join(app.work, 'herdr', 'screens', 'migrate-tester.txt');
+    const file = path.join(app.work, 'rex', 'screens', 'migrate-tester.txt');
     const cases = [
       'Bash command\nrm -rf /data && \\\n echo "bash command finished"\n1. Yes\n3. No',
       'Bash command\n# step 3. normalize\nrm -rf /data\n1. Yes\n3. No',
@@ -139,7 +139,7 @@ test.describe('review 1-8: default project', () => {
         await expect(question).toContainText('rm -rf /data');
         await expect(question).toContainText('3. No');
       } else {
-        await expect(question).toContainText('Open the pane in herdr to check it.');
+        await expect(question).toContainText('Open the pane in Rex to check it.');
       }
       const response = await page.request.get(`${app.base}/api/activity/migrate`);
       const body = await response.text();
@@ -148,13 +148,13 @@ test.describe('review 1-8: default project', () => {
     }
   });
   test('long terminal history is excluded and the command is initially visible', async ({ page, app }, testInfo) => {
-    const file = path.join(app.work, 'herdr', 'screens', 'migrate-tester.txt');
+    const file = path.join(app.work, 'rex', 'screens', 'migrate-tester.txt');
     writeFileSync(file, 'private old log\n'.repeat(40) + readFileSync(file, 'utf8'));
     await page.goto(`${app.base}/activity`); await ready(page);
     const question = page.locator('.hq-tile[data-team="migrate"] .hq-wait .hq-question');
     await expect(question).toContainText('0042_split_ledger.sql');
     await expect(question).not.toContainText('private old log');
-    const reply = page.locator('.hq-tile[data-team="migrate"] .hq-wait').getByRole('button', { name: 'herdr でペインへ移動' });
+    const reply = page.locator('.hq-tile[data-team="migrate"] .hq-wait').getByRole('button', { name: 'Rex でペインへ移動' });
     await expect.poll(async () => (await reply.boundingBox())?.width || 0).toBeLessThan(240);
     await expect.poll(() => question.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
     const response = await page.request.get(`${app.base}/api/activity/migrate`);

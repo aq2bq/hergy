@@ -77,7 +77,7 @@ func TestOfStates(t *testing.T) {
 			name: "waiting for an answer",
 			in: Input{
 				Graph:  twoWay,
-				Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "blocked", Seq: 7}, {Herdr: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 2}},
+				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "blocked", Seq: 7}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 2}},
 				Seen:   map[string]Watch{"demo-lead": ago(25 * time.Minute)},
 			},
 			state: WaitingAnswer, line: i18n.Tf("activity.line_stuck", "lead", durationText(25*time.Minute, false)),
@@ -89,7 +89,7 @@ func TestOfStates(t *testing.T) {
 			in: Input{
 				Watching: true, Turn: &Turn{Holder: "human", From: "lead"},
 				Graph:  twoWay,
-				Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 9}, {Herdr: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 3}},
+				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 9}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 3}},
 				Seen:   map[string]Watch{"demo-lead": ago(12 * time.Minute)},
 			},
 			state: WaitingTurn, line: i18n.Tf("activity.line_waiting_human", "lead", durationText(12*time.Minute, false)),
@@ -100,7 +100,7 @@ func TestOfStates(t *testing.T) {
 			name: "stalled",
 			in: Input{
 				Graph:  throughLead,
-				Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 3}, {Herdr: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 8}},
+				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 3}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 8}},
 				Seen:   map[string]Watch{"demo-spec": ago(4 * time.Minute)},
 			},
 			state: Stalled,
@@ -112,7 +112,7 @@ func TestOfStates(t *testing.T) {
 			name: "working",
 			in: Input{
 				Graph:  twoWay,
-				Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 5}, {Herdr: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1}},
+				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 5}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1}},
 				Seen:   map[string]Watch{"demo-lead": ago(time.Second)},
 			},
 			state: Working,
@@ -160,7 +160,7 @@ func TestOfLowerBound(t *testing.T) {
 	in := Input{
 		Watching: true, Turn: &Turn{Holder: "human", From: "lead"}, Team: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
-		Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
+		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Seen:   map[string]Watch{"demo-lead": watchedAgo(9 * time.Minute)},
 		Now:    now,
 	}
@@ -211,7 +211,7 @@ func TestOfUnknownLength(t *testing.T) {
 	got := Of(Input{
 		Watching: true, Turn: &Turn{Holder: "human", From: "lead"}, Team: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
-		Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
+		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Now:    now,
 	})
 	if got.State != WaitingTurn {
@@ -233,8 +233,8 @@ func TestOfUnknownLength(t *testing.T) {
 // agent that is gone is forgotten.
 func TestWatcher(t *testing.T) {
 	watcher := NewWatcher()
-	lead := Agent{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}
-	spec := Agent{Herdr: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1}
+	lead := Agent{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}
+	spec := Agent{Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1}
 
 	first := watcher.Observe([]Agent{lead, spec}, now)
 	if got, want := first["demo-lead"], (Watch{At: now, Lower: true}); got != want {
@@ -254,7 +254,7 @@ func TestWatcher(t *testing.T) {
 	// lead moved, spec went away, and a worker appeared.
 	moved := lead
 	moved.Seq = 9
-	worker := Agent{Herdr: fixtureSeen("demo-coder"), Status: "working", Seq: 1}
+	worker := Agent{Agent: fixtureSeen("demo-coder"), Status: "working", Seq: 1}
 	next := watcher.Observe([]Agent{moved, worker}, later)
 	if got, want := next["demo-lead"], (Watch{At: later}); got != want {
 		t.Errorf("a state that moved = %+v, want %+v (not a lower bound)", got, want)
@@ -282,9 +282,9 @@ func TestTeamHired(t *testing.T) {
 		Team:  fixtureSeen("demo"),
 		Graph: graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{
-			{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 1},
-			{Herdr: fixtureSeen("demo-zoe"), Status: "idle", Seq: 2},
-			{Herdr: fixtureSeen("demo-coder"), Status: "working", Seq: 3},
+			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 1},
+			{Agent: fixtureSeen("demo-zoe"), Status: "idle", Seq: 2},
+			{Agent: fixtureSeen("demo-coder"), Status: "working", Seq: 3},
 		},
 		Now: now,
 	})
@@ -294,7 +294,7 @@ func TestTeamHired(t *testing.T) {
 	if got.Hired[0].Name != "demo-coder" || got.Hired[1].Name != "demo-zoe" {
 		t.Errorf("Hired = %+v, want demo-coder then demo-zoe", got.Hired)
 	}
-	if got.Hired[0].Herdr.String() != "demo-coder" || got.Hired[0].State != Active || got.Hired[0].Human {
+	if got.Hired[0].Agent.String() != "demo-coder" || got.Hired[0].State != Active || got.Hired[0].Human {
 		t.Errorf("hired[0] = %+v, want the working agent by its herdr name", got.Hired[0])
 	}
 	for _, node := range got.Nodes {
@@ -312,8 +312,8 @@ func TestOfWorkerAgent(t *testing.T) {
 		Team:  fixtureSeen("demo"),
 		Graph: graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{
-			{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 1},
-			{Herdr: fixtureSeen("demo-coder"), Status: "working", Seq: 2},
+			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 1},
+			{Agent: fixtureSeen("demo-coder"), Status: "working", Seq: 2},
 		},
 		Now: now,
 	})
@@ -377,7 +377,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 			name: "waiting for an answer",
 			in: Input{
 				Graph:  twoWay,
-				Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "blocked", Seq: 2}},
+				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "blocked", Seq: 2}},
 				Seen:   map[string]Watch{"demo-lead": ago(25 * time.Minute)},
 			},
 			want: "lead has been stuck for 25 minutes",
@@ -387,7 +387,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 			in: Input{
 				Watching: true, Turn: &Turn{Holder: "human", From: "lead"},
 				Graph:  twoWay,
-				Agents: []Agent{{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 2}},
+				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 2}},
 				Seen:   map[string]Watch{"demo-lead": ago(12 * time.Minute)},
 			},
 			want: "lead has been waiting for the human for 12 minutes",
@@ -396,7 +396,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 			name: "stalled",
 			in: Input{
 				Graph:  throughLead,
-				Agents: []Agent{{Herdr: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 2}},
+				Agents: []Agent{{Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 2}},
 				Seen:   map[string]Watch{"demo-spec": ago(4 * time.Minute)},
 			},
 			want: "the team has been stuck for 4 minutes; the last turn was spec",
@@ -406,8 +406,8 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 			in: Input{
 				Graph: twoWay,
 				Agents: []Agent{
-					{Herdr: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 2},
-					{Herdr: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1},
+					{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 2},
+					{Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1},
 				},
 			},
 			want: "lead is working; spec is stopped",

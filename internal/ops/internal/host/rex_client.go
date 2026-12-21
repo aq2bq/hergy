@@ -23,12 +23,12 @@ func rexJSON[T any](ctx context.Context, run rexCommand, input any, args ...stri
 	return result, err
 }
 
-func (r *rex) api(method string, input map[string]any) error {
+func (r *Rex) api(method string, input map[string]any) error {
 	_, err := rexJSON[json.RawMessage](r.ctx, r.command(), input, "api", "call", "-s", r.session.String(), method, "-")
 	return err
 }
 
-func (r *rex) command() rexCommand {
+func (r *Rex) command() rexCommand {
 	if r.run == nil {
 		return rexcli.Run
 	}

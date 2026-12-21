@@ -169,7 +169,7 @@ turns:
 	if task.Text != "read the thing" || task.Origin.Kind != "hire" {
 		t.Errorf("the task segment reads %+v", task)
 	}
-	herdr := segmentOf(t, worker.Name, worker.Segments, "herdr")
+	herdr := segmentOf(t, worker.Name, worker.Segments, "contact")
 	if herdr.Origin.Kind != "hergy" {
 		t.Errorf("the contact segment reads %+v", herdr)
 	}
@@ -460,7 +460,7 @@ func TestPROMPT_SEGMENTS(t *testing.T) {
 	if task.Text != "read the thing" || task.Origin.Kind != "hire" {
 		t.Errorf("the task segment reads %+v", task)
 	}
-	if herdr := segmentOf(t, worker.Name, worker.Segments, "herdr"); herdr.Origin.Kind != "hergy" {
+	if herdr := segmentOf(t, worker.Name, worker.Segments, "contact"); herdr.Origin.Kind != "hergy" {
 		t.Errorf("the contact segment reads %+v", herdr)
 	}
 }

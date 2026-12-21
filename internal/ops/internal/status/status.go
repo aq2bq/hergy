@@ -1,5 +1,5 @@
 // Package status holds each member's or worker's live row and its wording.
-// Team judgement belongs to internal/activity. Nothing here reads Herdr;
+// Team judgement belongs to internal/activity. Nothing here reads Rex;
 // the caller fills the rows.
 package status
 
@@ -9,8 +9,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// Row is one member or worker of a team: the name herdr knows it by, the state
-// herdr reports for its agent, whether an agent is live under that name, and
+// Row is one member or worker of a team: the name Rex knows it by, the state
+// Rex reports for its agent, whether an agent is live under that name, and
 // whether the row is a hired worker. Live is false for a member that has no
 // agent, so the caller can print it as absent.
 //
@@ -20,7 +20,7 @@ import (
 // opencode) behind it.
 //
 // Screen and UnchangedMinutes are hergy's own reading of a working member, not
-// herdr's: Screen is the hash of the member's terminal (herdr agent read,
+// Rex's: Screen is the hash of the member's terminal (Rex agent read,
 // detection source), empty for a member with no live agent and for workers, and
 // UnchangedMinutes says how long that screen has stood while the member worked,
 // nil when it changed or hergy had not seen it before.

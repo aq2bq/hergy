@@ -1,5 +1,5 @@
 // Package launcher drives a boot, a reprompt, a refresh, a hire or a down
-// through the selected terminal and records how far it got.
+// through Rex and records how far it got.
 package launcher
 
 import (
@@ -19,7 +19,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/layout"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
@@ -35,8 +35,8 @@ type Launcher struct {
 	team    domainname.Seen
 	project domainplace.Project
 	timeout int
-	driver  terminal.Driver
-	boot    terminal.BootReads
+	driver  *host.Rex
+	boot    host.Start
 	out     io.Writer
 	// ctx stops a wait when the caller that asked for the operation goes away,
 	// as the headquarters does when the start is given up. A launcher without
@@ -45,7 +45,7 @@ type Launcher struct {
 	observe    func(Event)
 	workspace  string
 	wsLabel    string
-	beforeBoot func(workspace, label string) (terminal.Driver, error)
+	beforeBoot func(workspace, label string) (*host.Rex, error)
 	sessions   *sessionlog.Recorder
 	// noNext drops the "next: hergy reprompt --all" line a refresh prints after
 	// adding a member: apply is the caller that hands the lineup itself, so the
@@ -58,7 +58,6 @@ type Launcher struct {
 
 	// kill stops a process group. It is a field so a test can record the call
 	// instead of signalling a real process group.
-	kill func(pgid int) error
 	// The name-release wait has a test clock so ordering does not depend on sleeps.
 	now   func() time.Time
 	pause func(time.Duration)
@@ -83,14 +82,13 @@ type Launcher struct {
 
 // On builds a launcher over the members of one team: the team name, and the
 // members as starts. project is the absolute project path used by recovery commands.
-func On(starts []definition.Start, team domainname.Seen, project domainplace.Project, h terminal.Driver, timeoutMS int, out io.Writer) *Launcher {
+func On(starts []definition.Start, team domainname.Seen, project domainplace.Project, h *host.Rex, timeoutMS int, out io.Writer) *Launcher {
 	return &Launcher{
 		starts:   starts,
 		team:     team,
 		project:  project,
 		timeout:  timeoutMS,
 		driver:   h,
-		boot:     h,
 		out:      out,
 		now:      time.Now,
 		pause:    time.Sleep,
@@ -125,7 +123,7 @@ type Event struct {
 // Waiting is where a person answers a member's startup question.
 type Waiting struct {
 	Member    string
-	Herdr     string
+	Agent     string
 	Workspace string
 	Tab       string
 	Pane      string
@@ -162,18 +160,18 @@ func (l *Launcher) Observe(fn func(Event)) *Launcher {
 // creates it.
 func (l *Launcher) WorkspaceID() string { return l.workspace }
 
-// WorkspaceLabel is that workspace's label, when herdr could be read.
+// WorkspaceLabel is that workspace's label, when Rex could be read.
 func (l *Launcher) WorkspaceLabel() string { return l.wsLabel }
 
 // OnBoot requires the run's driver only after preflight is complete.
-func OnBoot(starts []definition.Start, team domainname.Seen, project domainplace.Project, reads terminal.BootReads, timeout int, out io.Writer) *Launcher {
+func OnBoot(starts []definition.Start, team domainname.Seen, project domainplace.Project, start host.Start, timeout int, out io.Writer) *Launcher {
 	l := On(starts, team, project, nil, timeout, out)
-	l.boot = reads
+	l.boot = start
 	return l
 }
 
 // BeforeBoot installs the reservation made after preflight and before placement.
-func (l *Launcher) BeforeBoot(fn func(workspace, label string) (terminal.Driver, error)) {
+func (l *Launcher) BeforeBoot(fn func(workspace, label string) (*host.Rex, error)) {
 	l.beforeBoot = fn
 }
 
@@ -184,12 +182,7 @@ func (l *Launcher) CreatedTeamTab() bool { return l.tabID() != "" }
 // the bootstrap prompts. up is the hergy up the person typed, printed as the way
 // on when a member's question stops the boot.
 func (l *Launcher) Boot(up string) error {
-	members := l.starts
-	workspace, err := l.preflight(members)
-	if err != nil {
-		return err
-	}
-	return l.BootIn(workspace, up)
+	return l.BootIn(l.boot.SessionID(), up)
 }
 
 // BootIn boots the team in one workspace, chosen by the caller: the headquarters
@@ -197,7 +190,7 @@ func (l *Launcher) Boot(up string) error {
 // in (d-73fc). The preflight's own workspace is not read here.
 func (l *Launcher) BootIn(workspace, up string) error {
 	members := l.starts
-	if err := l.preflightIn(workspace, members); err != nil {
+	if err := l.preflightIn(workspace, members, l.boot.PaneLabels); err != nil {
 		return err
 	}
 	l.workspace = workspace
@@ -252,14 +245,14 @@ func (l *Launcher) BootIn(workspace, up string) error {
 }
 
 // watcherRows is how many rows the watcher's strip asks for under the members:
-// the band's three lines and one spare (r-4e04, d-1a54ca); herdr gives no pane
+// the band's three lines and one spare (r-4e04, d-1a54ca); Rex gives no pane
 // fewer rows than its own smallest (6, measured 2026-11-09), and the strip
 // takes that. watcherRatio is the share the members keep when the tab's rows
 // cannot be read (d-5b60).
 const (
 	watcherRows  = 4
 	watcherRatio = 0.85
-	// settleStep and settleTries bound the wait for herdr's layout after the
+	// settleStep and settleTries bound the wait for Rex's layout after the
 	// split: the rows a pane reports right after it is cut change for a moment
 	// (measured 2026-11-09: 17, then 2), so they are read until two readings agree.
 	settleStep  = 100 * time.Millisecond
@@ -294,7 +287,7 @@ func (l *Launcher) startWatcher(root domainname.PaneID, first *definition.Start)
 }
 
 // trimStripAgain trims the strip once more after the members' panes are laid
-// out: herdr shares the tab out again at each cut (measured 2026-11-09: a
+// out: Rex shares the tab out again at each cut (measured 2026-11-09: a
 // 6-row strip stood at 24 rows once two more panes were made), so the last
 // word is said when the layout is whole. It says what the strip keeps.
 func (l *Launcher) trimStripAgain() {
@@ -307,9 +300,9 @@ func (l *Launcher) trimStripAgain() {
 }
 
 // trimStrip moves the boundary above the strip until the strip keeps
-// watcherRows, or herdr says it moves no more (its smallest pane), reading the
+// watcherRows, or Rex says it moves no more (its smallest pane), reading the
 // strip's rows once they settle. It answers the rows the strip keeps, or 0
-// when they could not be read; a herdr that cannot resize leaves the strip as
+// when they could not be read; a Rex that cannot resize leaves the strip as
 // the cut made it, and the watcher runs the same.
 func (l *Launcher) trimStrip(pane domainname.PaneID, tabRows int, rowsErr error) int {
 	if rowsErr != nil || tabRows <= 0 {
@@ -331,7 +324,7 @@ func (l *Launcher) trimStrip(pane domainname.PaneID, tabRows int, rowsErr error)
 }
 
 // settledRows reads a pane's rows until two readings agree, or the tries run
-// out; 0 when herdr cannot say.
+// out; 0 when Rex cannot say.
 func (l *Launcher) settledRows(pane domainname.PaneID) int {
 	last := -1
 	for range settleTries {
@@ -380,9 +373,6 @@ func (l *Launcher) teamTabLabel() string { return l.team.String() }
 // Reprompt re-submits the bootstrap prompt to idle agents, keeping each one's
 // conversation. It starts nothing.
 func (l *Launcher) Reprompt(members []definition.Start) error {
-	if err := l.driver.Verify(protocol.ModeReprompt); err != nil {
-		return err
-	}
 	// Resolve every selected name before sending anything; never prompt a working agent.
 	for _, member := range members {
 		l.stage(i18n.Tf("progress.stage.checking", member.Name.String()))
@@ -394,7 +384,7 @@ func (l *Launcher) Reprompt(members []definition.Start) error {
 			return err
 		}
 		if agent.PaneID == "" {
-			return i18n.Errorf("error.missing_pane_id", member.Name.String())
+			return i18n.Errorf("error.missing_rex_block", member.Name.String())
 		}
 		l.place(member.Name.String(), agent.PaneID)
 	}
@@ -429,7 +419,7 @@ func (l *Launcher) Reprompt(members []definition.Start) error {
 // Refresh is the launcher shared by apply and the standalone refresh command.
 // It restarts selected members and, for apply, gives a pane to a member the
 // definition has and hergy has none for. A member that is live has its process
-// group stopped, Herdr's name waited away, and the member started again in the
+// group stopped, Rex's name waited away, and the member started again in the
 // same pane; a member that is not live, but whose pane hergy named after it is
 // still there at its shell, is started again in that pane. A member with no pane
 // at all is added to the running team: hergy makes a pane for it in the team's tab
@@ -447,9 +437,6 @@ func (l *Launcher) Reprompt(members []definition.Start) error {
 // this launcher. A team that is not running has no tab to add a member to, and
 // this launcher starts no team: it refuses and names hergy up, as it always has.
 func (l *Launcher) Refresh(members []definition.Start, selfPane domainname.PaneID) error {
-	if err := l.driver.Verify(protocol.ModeRefresh); err != nil {
-		return err
-	}
 	targets, tab, err := l.checkTargets(members, selfPane)
 	if err != nil {
 		return err
@@ -499,7 +486,7 @@ func (l *Launcher) Refresh(members []definition.Start, selfPane domainname.PaneI
 
 // NewPanes names the members the definition has and hergy has no pane for.
 type NewPanes struct {
-	Members []domainname.HerdrName
+	Members []domainname.AgentName
 }
 
 // WithoutNextHint says the caller goes on with the members a refresh adds, so a
@@ -529,11 +516,8 @@ func (l *Launcher) RefreshDry(members []definition.Start, selfPane domainname.Pa
 
 // Status reads the live agents and tabs and reports one row per selected member
 // and per worker this team hired. It starts and stops nothing, so it runs
-// outside a herdr-managed pane too.
+// outside a Rex-managed pane too.
 func (l *Launcher) Status(members []definition.Start) ([]status.Row, error) {
-	if err := l.driver.Verify(protocol.ModeStatus); err != nil {
-		return nil, err
-	}
 	agents, err := l.driver.LiveAgents()
 	if err != nil {
 		return nil, err
@@ -588,9 +572,6 @@ func (l *Launcher) Status(members []definition.Start) ([]status.Row, error) {
 // Focus moves the focus to one member's pane, so a person can answer it there.
 // It changes nothing else.
 func (l *Launcher) Focus(member *definition.Start) error {
-	if err := l.driver.Verify(protocol.ModeFocus); err != nil {
-		return err
-	}
 	if err := l.driver.Focus(member.Name); err != nil {
 		return err
 	}
@@ -602,9 +583,6 @@ func (l *Launcher) Focus(member *definition.Start) error {
 // a member that is working or blocked is left alone, and the whole command
 // errors. text is the message to send, already carrying who it is from.
 func (l *Launcher) Nudge(member *definition.Start, text i18n.AgentText) error {
-	if err := l.driver.Verify(protocol.ModePrompt); err != nil {
-		return err
-	}
 	agent, err := l.driver.Lookup(member.Name)
 	if err != nil {
 		return err
@@ -633,9 +611,6 @@ func (l *Launcher) Nudge(member *definition.Start, text i18n.AgentText) error {
 // second esc does something else. A member that is still working after two escs
 // is StopNotStopped: the turn did not end.
 func (l *Launcher) Stop(member *definition.Start, selfPane domainname.PaneID) (stopped bool, err error) {
-	if err := l.driver.Verify(protocol.ModeStop); err != nil {
-		return false, err
-	}
 	agent, err := l.driver.Lookup(member.Name)
 	if err != nil {
 		return false, err
@@ -687,9 +662,9 @@ func (e StopNotStopped) Error() string {
 }
 
 // stoppedByNow watches the member's state after one esc, up to stopWatchFor, and
-// answers whether it is no longer working. An agent Herdr no longer knows is
+// answers whether it is no longer working. An agent Agent no longer knows is
 // stopped: its turn ended with the agent.
-func (l *Launcher) stoppedByNow(name domainname.HerdrName) (bool, error) {
+func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 	deadline := time.Now().Add(stopWatchFor)
 	for {
 		agent, err := l.driver.Lookup(name)
@@ -761,7 +736,7 @@ func (l *Launcher) checkTargets(members []definition.Start, selfPane domainname.
 			return nil, teamTab{}, err
 		}
 		if agent.PaneID == "" {
-			return nil, teamTab{}, i18n.Errorf("error.missing_pane_id", member.Name.String())
+			return nil, teamTab{}, i18n.Errorf("error.missing_rex_block", member.Name.String())
 		}
 		if selfPane != "" && agent.PaneID == selfPane {
 			return nil, teamTab{}, words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
@@ -810,7 +785,7 @@ func (l *Launcher) deadTarget(member *definition.Start, selfPane domainname.Pane
 }
 
 // teamTab finds the tab hergy made for this team, and the pane a first new pane
-// is split from: the first pane in the tab that herdr lists. A team whose tab is
+// is split from: the first pane in the tab that Rex lists. A team whose tab is
 // not there, or whose tab has no pane to split, is refused, and hergy up is named:
 // refresh starts no team, as before.
 func (l *Launcher) teamTab(member *definition.Start) (teamTab, error) {
@@ -819,7 +794,7 @@ func (l *Launcher) teamTab(member *definition.Start) (teamTab, error) {
 		return teamTab{}, err
 	}
 	for _, tab := range tabs {
-		if !protocol.NamesTeam(tab.Label.String(), l.team.String()) {
+		if tab.Label.String() != l.team.String() {
 			continue
 		}
 		panes, err := l.driver.Panes()
@@ -850,54 +825,14 @@ func (l *Launcher) addMember(member *definition.Start, from domainname.PaneID, d
 	return l.start(member, NextRefresh(), tabLabel)
 }
 
-// restart stops a live member's process group and waits for Herdr to drop the
-// name, then starts the member again in its pane. A member that was already not
-// live is only started.
+// restart replaces this run's block in place and bootstraps its replacement.
 func (l *Launcher) restart(target refreshTarget, next StartupNext) error {
-	member, pane := target.member, target.pane
-	if direct, ok := l.driver.(terminal.DirectRefresh); ok {
-		return l.restartDirect(direct, target, next)
-	}
-	if target.live {
-		// Check once more, right before stopping: time passed since the first
-		// check (with --all, the earlier members' restarts), and the member may
-		// have started working again. This is the same second look reprompt takes.
-		l.stage(i18n.Tf("progress.stage.rechecking", member.Name.String()))
-		agent, err := l.driver.Lookup(pane)
-		if err != nil {
-			return err
-		}
-		if err := agent.CheckLive(member.Name.String()); err != nil {
-			return err
-		}
-		l.stage(i18n.Tf("progress.stage.stopping", member.Name.String()))
-		if err := l.driver.Release(pane, member.Name); err != nil {
-			return err
-		}
-		l.stage(i18n.Tf("progress.stage.waiting", member.Name.String()))
-		if err := l.waitGone([]domainname.Seen{member.Name.Observation()}, func([]domainname.Seen) error {
-			return i18n.Errorf("error.agent_not_gone", member.Name.String(), l.timeout, member.Name.String())
-		}); err != nil {
-			return err
-		}
-	}
-	replacement, err := l.driver.Replacement(pane, member)
-	if err != nil {
-		return err
-	}
-	if replacement != pane {
-		l.placeCreated(member.Name.String(), replacement)
-	}
-	return l.start(member, next, "")
-}
-
-func (l *Launcher) restartDirect(d terminal.DirectRefresh, target refreshTarget, next StartupNext) error {
 	member, pane := target.member, target.pane
 	var failed func()
 	if l.sessions != nil {
 		failed = l.sessions.BeforeClose(l.driver, member.Name.Observation(), pane, member.From.String() != "")
 	}
-	replacement, err := d.ReplaceBlock(pane, member, target.live)
+	replacement, err := l.driver.ReplaceBlock(pane, member, target.live)
 	if err != nil {
 		if failed != nil {
 			failed()
@@ -908,7 +843,7 @@ func (l *Launcher) restartDirect(d terminal.DirectRefresh, target refreshTarget,
 	return l.start(member, next, "")
 }
 
-// waitGone waits until Herdr releases all names, with one deadline for the
+// waitGone waits until Agent releases all names, with one deadline for the
 // group. A disappeared name is not read again; only agent_not_found proves it
 // gone. Refresh, worker down and team down share this rule.
 func (l *Launcher) waitGone(names []domainname.Seen, timeoutError func([]domainname.Seen) error) error {
@@ -940,7 +875,7 @@ func (l *Launcher) waitGone(names []domainname.Seen, timeoutError func([]domainn
 
 // WithWaitClock supplies the clock used to await name release. Nil functions
 // retain the real clock. This also lets callers test stop results without time
-// passing or a running herdr.
+// passing or a running Rex.
 func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)) *Launcher {
 	if now != nil {
 		l.now = now
@@ -954,8 +889,8 @@ func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)
 // Hire starts one worker in a tab of its own, so the team layout stays as booted.
 func (l *Launcher) Hire(worker *definition.Start, task string) error {
 	l.progress = progress.Start([]string{worker.Name.String()})
-	workspace, err := l.preflight([]definition.Start{*worker})
-	if err != nil {
+	workspace := l.driver.SessionID()
+	if err := l.preflightIn(workspace, []definition.Start{*worker}, l.driver.PaneLabels); err != nil {
 		return err
 	}
 	label := domainname.RunningNames(domainname.TeamFromObservation(l.team)).WorkerTab(worker.Short.String())
@@ -1000,11 +935,6 @@ type downTarget struct {
 // dry, it prints what would close and closes nothing. It returns how many panes it
 // closed (or would close), so a caller can tell a no-op from real work.
 func (l *Launcher) Down(members []definition.Start, selfPane domainname.PaneID, dry bool) (int, error) {
-	if !dry {
-		if err := l.driver.Verify(protocol.ModeDown); err != nil {
-			return 0, err
-		}
-	}
 	agents, err := l.driver.LiveAgents()
 	if err != nil {
 		return 0, err
@@ -1056,11 +986,6 @@ func (l *Launcher) Down(members []definition.Start, selfPane domainname.PaneID, 
 // it. The members and the other workers are left alone (d-fa05). label is the
 // worker tab's label, "worker:<team>/<worker>".
 func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
-	if !dry {
-		if err := l.driver.Verify(protocol.ModeDownWorker); err != nil {
-			return 0, err
-		}
-	}
 	observed, ok := label.WorkerIn(l.team)
 	if !ok {
 		return 0, i18n.Errorf("error.worker_not_running", label)
@@ -1120,7 +1045,7 @@ func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID,
 }
 
 // workerPanesIn is the panes of one worker in its own tab: the pane whose label,
-// or whose live agent, is the worker's herdr name. others is how many panes in
+// or whose live agent, is the worker's agent name. others is how many panes in
 // the tab are not the worker's, which is what keeps the tab.
 func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []downTarget, others int, err error) {
 	agents, err := l.driver.LiveAgents()
@@ -1156,7 +1081,7 @@ func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []
 	return targets, others, nil
 }
 
-// closeWorkerTab closes the worker's tab when no other pane stands in it. Herdr
+// closeWorkerTab closes the worker's tab when no other pane stands in it. Agent
 // may close the tab with its last pane, so it is closed only when it is still
 // there.
 func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others int, dry bool) (bool, error) {
@@ -1211,11 +1136,6 @@ func hasTabID(tabs []terminal.Tab, id string) bool {
 // was made (and left no launch record to read the definition from) can still be
 // closed.
 func (l *Launcher) DownByName(names []domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
-	if !dry {
-		if err := l.driver.Verify(protocol.ModeDown); err != nil {
-			return 0, err
-		}
-	}
 	agents, err := l.driver.LiveAgents()
 	if err != nil {
 		return 0, err
@@ -1265,11 +1185,6 @@ func (l *Launcher) DownByName(names []domainname.Seen, selfPane domainname.PaneI
 // either: down puts it away by the names hergy gave, reading no definition
 // (d-da92).
 func (l *Launcher) DownStopped(teamName domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
-	if !dry {
-		if err := l.driver.Verify(protocol.ModeDown); err != nil {
-			return 0, err
-		}
-	}
 	named, err := l.namedTargets(teamName, nil)
 	if err != nil {
 		return 0, err
@@ -1277,7 +1192,7 @@ func (l *Launcher) DownStopped(teamName domainname.Seen, selfPane domainname.Pan
 	return l.closeTargets(named, selfPane, 0, dry)
 }
 
-// TeamDownTimeout means the other panes have been closed, but herdr still
+// TeamDownTimeout means the other panes have been closed, but Rex still
 // retains their names. CLI callers must finish the team's cleanup even though
 // the shutdown failed. Pane-close and name-reading errors do not have this type.
 type TeamDownTimeout struct{ message string }
@@ -1401,7 +1316,7 @@ func (l *Launcher) namedTargets(teamName domainname.Seen, agents []terminal.Agen
 	own := make(map[string]domainname.Seen, len(tabs))
 	workerTeam := teamName
 	for _, tab := range tabs {
-		if protocol.NamesTeam(tab.Label.String(), teamName.String()) || domainname.IsWorkerTab(tab.Label, workerTeam) {
+		if tab.Label.String() == teamName.String() || domainname.IsWorkerTab(tab.Label, workerTeam) {
 			own[tab.ID] = tab.Label
 		}
 	}
@@ -1534,8 +1449,8 @@ func (l *Launcher) ReportFailure(w io.Writer) {
 	}
 }
 
-// StartFailure is a start that stopped partway: the member herdr refused, the
-// members that had started before it, what hergy left in herdr, and herdr's own
+// StartFailure is a start that stopped partway: the member Rex refused, the
+// members that had started before it, what hergy left in Rex, and Rex's own
 // reason in words (d-5f02). A failure before any member is asked for has an
 // empty Member.
 type StartFailure struct {
@@ -1558,7 +1473,7 @@ func (l *Launcher) Failure(err error) StartFailure {
 		Started: append([]string(nil), l.started...),
 		Tab:     l.team.String(),
 		Panes:   len(l.progress.Panes),
-		Reason:  protocol.Message(err),
+		Reason:  err.Error(),
 	}
 	return failure
 }
@@ -1586,35 +1501,19 @@ func (l *Launcher) report() []string {
 	return l.progress.Report()
 }
 
-// preflight is everything that can be checked without changing Herdr; it also
-// returns the caller's workspace.
-func (l *Launcher) preflight(members []definition.Start) (string, error) {
-	workspace, err := l.boot.CurrentWorkspace()
-	if err != nil {
-		return "", err
-	}
-	if err := l.preflightIn(workspace, members); err != nil {
-		return "", err
-	}
-	return workspace, nil
-}
-
 // preflightIn is the checks every boot makes, in a workspace the caller chose:
-// the members' directories, the herdr commands, that no member's name is live,
+// the members' directories, the Rex commands, that no member's name is live,
 // and that the workspace is there.
-func (l *Launcher) preflightIn(workspace string, members []definition.Start) error {
+func (l *Launcher) preflightIn(workspace string, members []definition.Start, paneLabels func() ([]string, error)) error {
 	for i := range members {
 		if !isDir(members[i].Cwd) {
 			return words.Errorf("start.cwd-directory", i18n.English, members[i].Cwd)
 		}
 	}
-	if err := l.boot.Verify(protocol.ModeBoot); err != nil {
-		return err
-	}
 	if workspace == "" {
 		return i18n.Errorf("error.workspace_missing")
 	}
-	live, err := l.boot.LiveAgentNames()
+	live, err := paneLabels()
 	if err != nil {
 		return err
 	}
@@ -1691,9 +1590,9 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 		l.sessions.Starting(member, pane, requestedAt)
 		defer func() { l.sessions.Start(l.driver, member, pane, requestedAt, reason) }()
 	}
-	if err := l.driver.Begin(member, pane, l.timeout); err != nil {
+	if err := l.driver.Begin(pane, l.timeout); err != nil {
 		// A member that asks a human a question while it starts is waited on,
-		// not reported: herdr calls it not ready, and the person answers in the
+		// not reported: Rex calls it not ready, and the person answers in the
 		// pane (d-d589).
 		if !terminal.Is(err, terminal.StartupQuestion) {
 			return err
@@ -1718,7 +1617,7 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 func (l *Launcher) submit(member *definition.Start, target domainname.Target) error {
 	l.stage(i18n.Tf("progress.stage.submitting", member.Name.String()))
 	l.mark(member.Name.String(), i18n.T("progress.mark.prompt_requested"))
-	if err := l.driver.Bootstrap(target, i18n.AgentText(member.Prompt), l.now, l.sleeping); err != nil {
+	if err := l.driver.Bootstrap(target, i18n.AgentText(member.Prompt)); err != nil {
 		if terminal.Is(err, terminal.Unconfirmed) {
 			l.mark(member.Name.String(), i18n.T("progress.mark.bootstrap_undelivered"))
 			return &Undelivered{Name: member.Name.String(), Pane: l.paneOf(member.Name.String()), Recovery: repromptRetry(l.project.String(), l.team.String(), member.Name.String()), Cause: err}
@@ -1775,8 +1674,8 @@ func (l *Launcher) waitingAt(member *definition.Start, tabLabel, tabID string) {
 		TabID:     tabID,
 		Workspace: l.workspace,
 		Waiting: &Waiting{
-			Member: member.Name.String(), Herdr: member.Name.String(),
-			// The pane is named as a person reads it on the screen, not herdr's
+			Member: member.Name.String(), Agent: member.Name.String(),
+			// The pane is named as a person reads it on the screen, not Rex's
 			// pane id: the row the question stands on names the same place the
 			// activity screen does (r-5b96 audit 9).
 			Workspace: l.wsLabel, Tab: tabLabel, Pane: member.Name.String(),
@@ -1828,8 +1727,8 @@ func namesOf(members []definition.Start) []string {
 	return names
 }
 
-// lookup finds one member as a start: by its herdr name first, then by its short
-// name, so both the internal lookups (which use the herdr name) and the
+// lookup finds one member as a start: by its agent name first, then by its short
+// name, so both the internal lookups (which use the agent name) and the
 // command-line member names (the short member name) resolve.
 func (l *Launcher) lookup(name string) (*definition.Start, error) {
 	for i := range l.starts {

@@ -49,13 +49,13 @@ func (m PlannedMember) CanApply() bool {
 	}
 }
 
-// byHerdrOf is the judged members by the name herdr knows them by: the members
+// byAgentOf is the judged members by the name Rex knows them by: the members
 // an agent is live for.
-func byHerdrOf(judged activity.Team) map[string]activity.Node {
+func byAgentOf(judged activity.Team) map[string]activity.Node {
 	out := map[string]activity.Node{}
 	for _, node := range judged.Nodes {
-		if node.Herdr.String() != "" {
-			out[node.Herdr.String()] = node
+		if node.Agent.String() != "" {
+			out[node.Agent.String()] = node
 		}
 	}
 	return out
@@ -64,7 +64,7 @@ func byHerdrOf(judged activity.Team) map[string]activity.Node {
 // planTeam adds one running team's drift to the plan: the members whose prompt,
 // start or env differs, the members the definition has and no agent is live for,
 // and the members the definition no longer has.
-func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byHerdr map[string]activity.Node) {
+func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node) {
 	row := ApplyTeam{
 		Team: running.Name.String(), Definition: running.Definition,
 		Project: running.Project, ProjectName: running.ProjectName,
@@ -93,7 +93,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byHe
 	}
 	for i := range running.Built.Starts {
 		start := running.Built.Starts[i]
-		node, live := byHerdr[start.Name.String()]
+		node, live := byAgent[start.Name.String()]
 		if !live {
 			// The definition has the member and no agent of the team is live
 			// for it: hergy starts it (d-36ef).
@@ -154,17 +154,17 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byHe
 	// running state holds as this team's member is that; the others are hired
 	// workers, which a stop leaves alone too but which are outside the apply.
 	for _, hired := range judged.Hired {
-		if _, was := recorded[hired.Herdr.String()]; !was {
+		if _, was := recorded[hired.Agent.String()]; !was {
 			continue
 		}
-		short := domainname.ShortIn(hired.Herdr, running.Name.Observation()).String()
+		short := domainname.ShortIn(hired.Agent, running.Name.Observation()).String()
 		why := words.Errorf("apply.removed", i18n.English, short).Error()
-		one.Members[hired.Herdr.String()] = PlannedMember{
+		one.Members[hired.Agent.String()] = PlannedMember{
 			Team: running, State: hired.State.Slug(), Changed: true,
 			How: ApplyCannot, WhyNot: why, Rule: "apply.removed",
 		}
 		row.Members = append(row.Members, ApplyMember{
-			Name: hired.Herdr.String(), Short: short, State: hired.State.Slug(),
+			Name: hired.Agent.String(), Short: short, State: hired.State.Slug(),
 			How: ApplyCannot, Changes: []Change{}, CanApply: false,
 			WhyNot: why, Rule: "apply.removed",
 		})
@@ -329,7 +329,7 @@ func deliveryDocs(cat *catalog.Catalog, documents []definition.ReadDocument) []d
 }
 
 // sendable is whether a member may be handed a prompt now: a stopped member,
-// or one that handed the turn to the human, which is also stopped in herdr
+// or one that handed the turn to the human, which is also stopped in Rex
 // (r-a8fa, d-1c07). A working or blocked member is not.
 func sendable(state string) bool { return state == "idle" || state == "handed" }
 
@@ -342,14 +342,14 @@ type deliveryInput struct {
 
 // computeDelivery calculates drift without depending on a web DTO.
 func computeDelivery(in deliveryInput) DeliveryPlan {
-	one := DeliveryPlan{Apply: ApplyList{Teams: []ApplyTeam{}, Herdr: ReadNote{OK: true}}, Members: map[string]PlannedMember{}}
+	one := DeliveryPlan{Apply: ApplyList{Teams: []ApplyTeam{}, Rex: ReadNote{OK: true}}, Members: map[string]PlannedMember{}}
 	if in.Session.Err != nil {
-		one.Apply.Herdr = ReadNote{Text: in.Session.Err.Error()}
+		one.Apply.Rex = ReadNote{Text: in.Session.Err.Error()}
 		return one
 	}
 	for _, running := range readRunningTeamsIn(in.Views, in.Session, false) {
-		judged := judgeOf(running, in.Session, in.Now)
-		planTeam(&one, running, judged.Team, byHerdrOf(judged.Team))
+		judged := judgeOf(running, in.Session.forRun(running.state), in.Now)
+		planTeam(&one, running, judged.Team, byAgentOf(judged.Team))
 	}
 	return one
 }

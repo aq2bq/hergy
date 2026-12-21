@@ -13,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
@@ -74,26 +74,6 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 	}
 }
 
-func TestHerdrClaudeStopKeepsOriginalCommand(t *testing.T) {
-	port := &stopHookPort{}
-	if err := herdr.New(port).Start(stopHookMember(t), "pane", 5000); err != nil {
-		t.Fatal(err)
-	}
-	if got := readStopCommand(t, port.args); got != claudeStopCommand {
-		t.Fatalf("herdr Stop = %q, want %q", got, claudeStopCommand)
-	}
-}
-
-type stopHookPort struct {
-	herdr.Port
-	args []string
-}
-
-func (p *stopHookPort) JSON(args ...string) (map[string]any, error) {
-	p.args = args
-	return nil, nil
-}
-
 func stopHookMember(t *testing.T) *definition.Start {
 	t.Helper()
 	team, _ := name.ParseTeamName("demo")
@@ -126,7 +106,7 @@ func readStopCommand(t *testing.T, args []string) string {
 	return settings.Hooks.Stop[0].Hooks[0].Command
 }
 
-func rexClaudeFixture(t *testing.T, member *definition.Start, replacement bool) (*rex, runningstate.RexAttempt, *[][]string) {
+func rexClaudeFixture(t *testing.T, member *definition.Start, replacement bool) (*Rex, runningstate.RexAttempt, *[][]string) {
 	t.Helper()
 	store := runningstate.At(t.TempDir())
 	project, err := place.NewProject(member.Cwd)
@@ -139,14 +119,14 @@ func rexClaudeFixture(t *testing.T, member *definition.Start, replacement bool) 
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	first, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	second, _ := rexid.ParseBlock("block:01a27827-3a34-7c5c-b1d2-efc82d98023c")
-	gen, err := store.Reserve(team, runningstate.Launch{Backend: runningstate.Rex(), Definition: def, Project: project, TeamYAML: project,
+	gen, err := store.Reserve(team, runningstate.Launch{Definition: def, Project: project, TeamYAML: project,
 		Workspace: runningstate.Workspace{ID: session.String()}}, runningstate.Generation{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	viewBlock := first
 	var commands [][]string
-	driver := &rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+	driver := &Rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
 		switch {
 		case slices.Equal(args, []string{"api", "call", "-s", session.String(), "session.view"}):
 			return []byte(fmt.Sprintf(`{"session_id":%q,"windows":[{"window_id":%q,"layers":[{"blocks":[{"block_id":%q,"label":"demo-lead"}]}]}]}`, session.String(), window.String(), viewBlock.String())), nil

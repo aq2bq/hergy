@@ -46,7 +46,7 @@ export const memberSegments = [
   { kind: 'roster', text: '- core-builder（ロール builder）\n\n', origin: { kind: 'roster' } },
   { kind: 'role_doc', text: roleDoc + '\n\n', origin: { kind: 'role', name: 'lead', place: 'project', path: '.hergy/roles/lead.yaml' } },
   { kind: 'team_rules', text: '## チームのルール\n\n- TEAM-1 このチームの約束。\n\n', origin: { kind: 'team_rules', path: '.hergy/teams/core/agreement.yaml' } },
-  { kind: 'herdr', text: '## 連絡のしかた\n\nherdr で送る。\n', origin: { kind: 'hergy' } },
+  { kind: 'contact', text: '## 連絡のしかた\n\nRex で送る。\n', origin: { kind: 'hergy' } },
 ];
 
 // checkAnswer is the answer `/api/team/check` gives for the saved definition.

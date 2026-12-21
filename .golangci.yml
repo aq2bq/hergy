@@ -47,11 +47,10 @@ linters:
     depguard:
       rules:
         exec:
-          # 子プロセスを起動してよいのは、端末を呼ぶ herdrcli と rexcli、gy を呼ぶ gycli、
+          # 子プロセスを起動してよいのは、端末を呼ぶ rexcli、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ
           # （d-b28a 4、d-fb89、段 6）。
           files:
-            - "!**/internal/ops/internal/herdrcli/**"
             - "!**/internal/ops/internal/rexcli/**"
             - "!**/internal/gycli/**"
             - "!**/internal/browser/**"
@@ -59,7 +58,7 @@ linters:
             - "!**/tools/check/**"
           deny:
             - pkg: os/exec
-              desc: os/exec is for internal/ops/internal/herdrcli (herdr), internal/ops/internal/rexcli (Rex), internal/gycli (gy), internal/browser (the person's browser), internal/ops/internal/harness (the person's own Codex notify) and tools/check (the gates) only
+              desc: os/exec is for internal/ops/internal/rexcli (Rex), internal/gycli (gy), internal/browser (the person's browser), internal/ops/internal/harness (the person's own Codex notify) and tools/check (the gates) only
     # 複雑さは Ratchet。しきい値は導入時（2026-10-15）のテスト以外の最大値
     # （gocognit 33 の runLs、cyclop 25 の validate）。下げる向きにだけ動かしてよい。
     gocognit:
@@ -75,7 +74,7 @@ linters:
           - gocognit
           - cyclop
           - gosec
-      # テストは、偽の herdr を建てたり git init したりするために子プロセスを使う。
+      # テストは、端末の観測を模したり git init したりするために子プロセスを使う。
       - path: _test\.go
         linters:
           - depguard

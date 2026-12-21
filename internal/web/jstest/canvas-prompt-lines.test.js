@@ -30,7 +30,7 @@ test('member comparison retains full recorded text and rejects a stale response'
  click(panel.querySelector('.cv-prompt button'));await settle();
  click([...document.querySelectorAll('.prompt-comparison button')].find(x=>x.textContent==='再取得'));await settle();await settle();
  const sections=[...document.querySelectorAll('.cv-topology-section')];
- expect(sections.map(x=>x.dataset.kind)).toEqual(['roster','herdr','turns']);
+ expect(sections.map(x=>x.dataset.kind)).toEqual(['roster','contact','turns']);
  for(const section of sections) expect([...section.querySelectorAll('pre')].map(x=>x.textContent).join('')).toBe(memberSegments.filter(x=>x.kind===section.dataset.kind).map(x=>x.text).join(''));
  expect(panel.textContent).not.toContain('TEAM-1');
  click([...document.querySelectorAll('.prompt-tabs button')].find(x=>x.textContent==='渡した文'));await settle();

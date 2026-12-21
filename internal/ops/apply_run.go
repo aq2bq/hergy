@@ -21,17 +21,16 @@ import (
 
 // ApplyInput requests one complete apply under a named selection policy.
 type ApplyInput struct {
-	Now                           func() time.Time
-	Env                           Environment
-	Views                         []ProjectView
-	read                          func() session
-	Selection                     ApplySelectionInput
-	Timeout                       int
-	Dry, RequirePane, ManagedPane bool
-	Port                          Port
-	Observe                       func(Event)
-	Locks                         *OperationLocks
-	Accepted                      func(ApplySelection)
+	Now              func() time.Time
+	Env              Environment
+	Views            []ProjectView
+	read             func() session
+	Selection        ApplySelectionInput
+	Timeout          int
+	Dry, RequirePane bool
+	Observe          func(Event)
+	Locks            *OperationLocks
+	Accepted         func(ApplySelection)
 }
 
 // ApplyResult holds the common plan, selection, and partial-policy exit result.
@@ -54,7 +53,7 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	if in.read != nil {
 		read = in.read()
 	} else {
-		read = readSession(in.Port)
+		read = readSession(ctx)
 	}
 	views := in.Views
 	if views == nil {
@@ -65,8 +64,8 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 		now = in.Now
 	}
 	out.Plan = computeDelivery(deliveryInput{Views: views, Session: read, Now: now()})
-	if !out.Plan.Apply.Herdr.OK {
-		return out, refuse("unavailable", errors.New(out.Plan.Apply.Herdr.Text))
+	if !out.Plan.Apply.Rex.OK {
+		return out, refuse("unavailable", errors.New(out.Plan.Apply.Rex.Text))
 	}
 	selection, err := selectApply(out.Plan, in.Selection)
 	out.Selection = selection
@@ -80,7 +79,7 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	if in.Dry || len(selection.Selected) == 0 {
 		return out, nil
 	}
-	if in.RequirePane && (!in.ManagedPane || CurrentPane() == "") {
+	if in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	child, release, err := in.Locks.acquire(ctx, selection.Teams())
@@ -124,7 +123,7 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 	if err != nil {
 		return err
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Port, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return err
 	}

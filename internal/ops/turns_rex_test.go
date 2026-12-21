@@ -33,7 +33,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 	var want string
 	for _, signalFirst := range []bool{false, true} {
 		f := newTurnsFixture(t)
-		f.w.hookOnly = true
+		a := f.register(t)
 		registration := filepath.Join(t.TempDir(), "demo.json")
 		files, err := watchTurnFiles(registration, f.w.signals, f.w.tells)
 		if err != nil {
@@ -42,7 +42,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		t.Cleanup(func() { _ = files.Close() })
 		f.set("demo-lead", "working", 0)
 		f.w.tick()
-		f.tell(t, "lead", turns.Human)
+		f.tell(t, turns.Human)
 		waitTurnFile(t, files, f.w.tells)
 		f.w.tick()
 		stop := func() {
@@ -52,7 +52,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		if !signalFirst {
 			stop()
 		}
-		if err := turns.WriteSignal(f.w.signals, turns.Signal{Member: "lead", At: f.now, Text: "done", Source: "codex"}); err != nil {
+		if err := turns.WriteSignal(f.w.signals, turns.Signal{Member: "lead", At: f.now, Text: "done", Source: "codex", Generation: f.w.generation.String(), Attempt: a.ID, Block: a.BlockID}); err != nil {
 			t.Fatal(err)
 		}
 		waitTurnFile(t, files, f.w.signals)

@@ -15,7 +15,7 @@ import (
 // RexTurnFeed holds one connection's view and the observations for its
 // registered blocks. A reconnect always starts from an empty feed.
 type RexTurnFeed struct {
-	team     *rex
+	team     *Rex
 	control  *rexControl
 	view     rexView
 	attached uint64
@@ -39,16 +39,17 @@ type RexTurnSnapshot struct {
 	Agents []terminal.Agent
 }
 
-func (t *rexTeam) TurnFeed(ctx context.Context, endpoint string) (*RexTurnFeed, error) {
+// TurnFeed opens the event subscription for this session.
+func (r *Rex) TurnFeed(ctx context.Context, endpoint string) (*RexTurnFeed, error) {
 	control, err := openRexControl(ctx, endpoint)
 	if err != nil {
 		return nil, err
 	}
-	feed := &RexTurnFeed{team: t.driver, control: control, blocks: map[string]rexTurnBlock{}, dirty: map[string]uint64{}}
+	feed := &RexTurnFeed{team: r, control: control, blocks: map[string]rexTurnBlock{}, dirty: map[string]uint64{}}
 	var attached struct{ View rexView }
 	seq, err := control.call(ctx, "session.attach", feed.sessionInput(), &attached, feed.apply)
 	if err == nil {
-		err = attached.View.validate(t.driver.session)
+		err = attached.View.validate(r.session)
 	}
 	if err != nil {
 		feed.Close()

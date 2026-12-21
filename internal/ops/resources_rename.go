@@ -125,7 +125,7 @@ func (s ResourceScope) RenameDefinition(old SeenResource, next domainplace.Ref, 
 	names := domainname.DefinitionNames(renamed)
 	for _, m := range def.Graph.Members {
 		if _, err := names.MemberTarget(m.Name); err != nil {
-			return nil, &ResourceFailure{Field: "name", Text: i18n.Tf("error.herdr_name_pattern", names.Member(m.Name))}
+			return nil, &ResourceFailure{Field: "name", Text: i18n.Tf("error.agent_name_pattern", names.Member(m.Name))}
 		}
 	}
 	if err := moveDefinition(oldPath, newPath, in.Hash, text, edited); err != nil {

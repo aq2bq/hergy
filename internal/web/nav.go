@@ -32,9 +32,9 @@ type navData struct {
 	// many of their members are waiting for the human (spec-activity 2.1).
 	Activity int
 	Waiting  int
-	// Counts says whether the band may show the activity's two numbers: herdr
+	// Counts says whether the band may show the activity's two numbers: Rex
 	// was read, and there is at least one team running. With no team running the
-	// band is アクティビティ alone, and with a herdr that could not be read it writes no
+	// band is アクティビティ alone, and with a Rex that could not be read it writes no
 	// number either, rather than a zero it does not know (spec-activity 2.7).
 	Counts bool
 	Key    string
@@ -84,7 +84,7 @@ func (s *Server) navOf(current string) navData {
 		Roles:    roles + globalRoles,
 		Activity: list.Running,
 		Waiting:  list.Waiting,
-		Counts:   list.Herdr.OK && list.Running > 0,
+		Counts:   list.Rex.OK && list.Running > 0,
 		Key:      navKey(s.cat.Base().String()),
 	}
 	// The counts of a headquarters are the listed projects' and the global

@@ -24,7 +24,7 @@ export function layout(dataID, data) {
 // does not say otherwise: no project listed, herdr answering, nothing running.
 const band = {
   '/api/hq/projects': { mode: 'none', projects: [] },
-  '/api/hq/running': { herdr: { ok: true }, teams: [] },
+  '/api/hq/running': { rex: { ok: true }, teams: [] },
   '/api/hq/workspaces': { workspaces: [] },
 };
 

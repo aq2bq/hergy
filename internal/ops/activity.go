@@ -2,8 +2,6 @@ package ops
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -15,35 +13,16 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/herdr"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// The activity screen reads each registered team through its terminal.
-type herdrNow struct {
-	tabs       []team.Tab
-	agents     []protocol.Agent
-	agentsRead bool
-	// spaces are herdr's workspaces: a team's tab names the one it stands in,
-	// and the headquarters offers them to start a team in (d-73fc).
-	spaces []herdr.Workspace
-	seen   map[string]activity.Watch
-	err    error
-	runs   []team.Running
-	rex    map[string]session
-}
-
-// Reader is the shared reading behind a headquarters and activity screen. Herdr is read for each
+// Reader is the shared reading behind a headquarters and activity screen. Agent is read for each
 // request; the watcher remembers when each agent's state was first seen (6 A2).
 type Reader struct {
 	env Environment
-	// port is the serve's socket-backed Herdr port. Tests and CLI readers without
-	// one keep the command port.
-	port herdr.Port
 	// now is the clock: a test places the moments with it. A serve built without
 	// one reads the serve's own clock (serveClock).
 	now func() time.Time
@@ -62,10 +41,7 @@ type Reader struct {
 	envMu sync.Mutex
 	envs  map[domainplace.Project]Environment
 
-	watcherMu sync.Mutex
-	watcher   *activity.Watcher
-
-	// runs is the live reading the prompt owner shares (⑤ r-ba9b): one herdr
+	// runs is the live reading the prompt owner shares (⑤ r-ba9b): one Rex
 	// reading for two seconds, so a prompt and a check in the same moment do
 	// not read it twice.
 	runs runningHold
@@ -82,7 +58,7 @@ func newActivityRead(env Environment) *Reader {
 // project the same version-keyed reader, so a file is opened once and read
 // again only when it changed (d-e00b).
 func newActivityReadWith(env Environment, reader source.Reader) *Reader {
-	read := &Reader{env: env, reader: reader, watcher: activity.NewWatcherAt(activityStatePath()), envs: map[domainplace.Project]Environment{}}
+	read := &Reader{env: env, reader: reader, envs: map[domainplace.Project]Environment{}}
 	read.hq = newHQRead(read)
 	return read
 }
@@ -119,20 +95,6 @@ func (a *Reader) fileReader() source.Reader {
 	return a.reader
 }
 
-// activityStatePath is where the watcher keeps its memory (6 A2):
-// $XDG_STATE_HOME/hergy/activity.json, or the state directory under the home
-// directory when XDG_STATE_HOME is unset, beside the launch record.
-func activityStatePath() string {
-	if xdg := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(xdg) {
-		return filepath.Join(xdg, "hergy", "activity.json")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".local", "state", "hergy", "activity.json")
-}
-
 // clock is now, or the test's own clock.
 func (a *Reader) clock() time.Time {
 	if a.now == nil {
@@ -141,76 +103,19 @@ func (a *Reader) clock() time.Time {
 	return a.now()
 }
 
-// readHerdr uses the same terminal inventory as status. The socket-backed
-// port includes workspaces in its snapshot.
-func (a *Reader) readHerdr(now time.Time) herdrNow {
-	inventory := readSession(a.port)
-	read := herdrNow{tabs: inventory.Tabs, agents: inventory.Agents, agentsRead: inventory.AgentsRead,
-		spaces: inventory.Workspaces, err: inventory.Err}
-	if read.err != nil {
-		return read
+func (a *Reader) readActivity() session {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	if _, snapshot := a.port.(herdr.SnapshotReader); !snapshot {
-		read.spaces, _ = herdrTerminal(context.Background(), a.port).Workspaces()
-	}
-	a.watcherMu.Lock()
-	read.seen = a.watcher.Observe(watchedAgents(read.agents), now)
-	a.watcherMu.Unlock()
-	return read
+	return readSession(ctx)
 }
 
-// readActivity discovers the same runs as status and keeps a Rex team's
-// inventory separate from the herdr snapshot and from other Rex sessions.
-func (a *Reader) readActivity(now time.Time) herdrNow {
-	read := a.readHerdr(now)
-	ctx := context.Background()
-	runs, err := discoverTeamsWithHerdr(ctx, "", func() session { return sessionOf(read) })
-	read.runs = make([]team.Running, 0, len(runs))
-	read.rex = make(map[string]session)
-	for _, run := range runs {
-		if run.State.Launch().Backend == runningstate.Rex() {
-			inventory := runRead(ctx, run.State, a.port)
-			if inventory.Err != nil || len(inventory.Tabs) == 0 {
-				continue
-			}
-			inventory.Seen = make(map[string]activity.Watch, len(inventory.Agents))
-			for _, agent := range inventory.Agents {
-				if !agent.StatusAt.IsZero() {
-					inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}
-				}
-			}
-			read.rex[run.Team.String()] = inventory
-		}
-		read.runs = append(read.runs, run)
-	}
-	if len(read.runs) > 0 {
-		read.err = nil
-	} else if read.err != nil && err != nil {
-		read.err = err
-	}
-	return read
-}
-
-// watchedAgents is the live agents as the watcher reads them: the name herdr
-// knows each by, its state, and its state_change_seq. Every agent herdr reports
-// is taken, not only this project's teams' members, because the watcher remembers
-// one machine's agents by name (6 A2).
-func watchedAgents(agents []protocol.Agent) []activity.Agent {
-	out := make([]activity.Agent, 0, len(agents))
-	for _, agent := range agents {
-		if agent.Name.String() == "" {
-			continue
-		}
-		out = append(out, activity.Agent{Herdr: agent.Name, Status: agent.Status, Seq: agent.Seq})
-	}
-	return out
-}
-
-// teamsOf is the running teams of the projects this serve shows, in herdr's
-// order, with their definitions built, from one read of herdr. The projects are
+// teamsOf is the running teams of the projects this serve shows, in Rex's
+// order, with their definitions built, from one read of Rex. The projects are
 // the ones config.yaml lists; a serve whose config names none shows the project
 // it was started in, as it always has (d-73fc).
-func (a *Reader) teamsOf(read herdrNow) []runningTeam {
+func (a *Reader) teamsOf(read session) []runningTeam {
 	return readVisibleTeams(a.projectViews(), read, false)
 }
 
@@ -226,20 +131,20 @@ func (a *Reader) projectViews() []projectView {
 // their terminal inventories.
 func (a *Reader) List() ActivityList {
 	now := a.clock()
-	list := ActivityList{Items: []ActivityItem{}, Herdr: ActivityNote{OK: true}}
-	read := a.readActivity(now)
-	if read.err != nil {
-		// herdr is not there: the screen says so in herdr's own words and the
+	list := ActivityList{Items: []ActivityItem{}, Rex: ActivityNote{OK: true}}
+	read := a.readActivity()
+	if read.Err != nil {
+		// Rex is not there: the screen says so in Rex's own words and the
 		// band writes no number (2.7).
-		list.Herdr = ActivityNote{OK: false, Text: i18n.T("web.activity.herdr_unavailable")}
+		list.Rex = ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
 		return list
 	}
 	teams := a.teamsOf(read)
 	rows := make([]activityRow, 0, len(teams))
 	for _, one := range teams {
 		rows = append(rows, activityRow{
-			team:        judgeRead(one, read, now),
-			backend:     terminalBackend(one.state),
+			team: judgeRead(one, read, now),
+
 			definition:  one.Definition,
 			broken:      one.Broken,
 			project:     one.Project,
@@ -255,8 +160,8 @@ func (a *Reader) List() ActivityList {
 // activityRow is one row of the list: the judgement of one team and what the wire
 // needs beside it.
 type activityRow struct {
-	team        judgedTeam
-	backend     string
+	team judgedTeam
+
 	definition  string
 	broken      string
 	project     domainplace.Project
@@ -288,7 +193,7 @@ func orderedRows(rows []activityRow) ([]ActivityItem, int, int) {
 }
 
 // waitingMembers is how many of a team's members are waiting for the human: the
-// ones herdr reports blocked, and the member that handed the turn over (2.1).
+// ones Rex reports blocked, and the member that handed the turn over (2.1).
 // Workers are not members: a worker that is blocked is not counted.
 func waitingMembers(t activity.Team) int {
 	count := 0
@@ -307,8 +212,8 @@ func waitingMembers(t activity.Team) int {
 func itemOf(row activityRow) ActivityItem {
 	t := row.team.Team
 	item := ActivityItem{
-		Name:    t.Name.String(),
-		Backend: row.backend,
+		Name: t.Name.String(),
+
 		Summary: ActivitySummary{
 			Definition: row.definition,
 			State:      t.State.Term(),
@@ -381,7 +286,7 @@ func (a *Reader) StopTargets(name string) ([]string, int, bool) {
 	if a.hq == nil {
 		return nil, 0, false
 	}
-	read := a.readActivity(a.clock())
+	read := a.readActivity()
 	one, found := a.hq.findRunning(read, name)
 	if !found {
 		return nil, 0, false
@@ -397,9 +302,9 @@ func (a *Reader) StopTargets(name string) ([]string, int, bool) {
 // One reads one team's members, workers and current question.
 func (a *Reader) One(name string) (ActivityDoc, bool) {
 	now := a.clock()
-	read := a.readActivity(now)
-	if read.err != nil {
-		// A herdr that cannot be read cannot say which teams are running, so
+	read := a.readActivity()
+	if read.Err != nil {
+		// A Rex that cannot be read cannot say which teams are running, so
 		// there is no such team to open. The list is the answer that carries the
 		// sentence (2.7).
 		return ActivityDoc{}, false
@@ -417,7 +322,7 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 		return ActivityDoc{}, false
 	}
 
-	inventory := sessionOf(read).forRun(one.state)
+	inventory := read.forRun(one.state)
 	t := judgeOf(one, inventory, now).Team
 	// Keep the one line the waiting row already shows, without returning the
 	// pane's tail to the screen. The opened tile itself needs no pane content.
@@ -431,7 +336,7 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 			}
 		}
 	}
-	// A member waiting for an answer whose screen herdr cannot read, or whose
+	// A member waiting for an answer whose screen Rex cannot read, or whose
 	// screen holds no line, still has a question: the row says the answer is not
 	// on this screen rather than leaving the field empty (r-1db7 L5). The screen
 	// writes no sentence of its own (spec-activity 3).
@@ -440,8 +345,8 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 	}
 
 	// What each agent's terminal says it is doing, and which member added a
-	// worker: the title herdr strips for us (d-b4b9), and the hire lines of the
-	// launch record. The title stands as herdr gives it, whatever the state.
+	// worker: the title Rex strips for us (d-b4b9), and the hire lines of the
+	// launch record. The title stands as Rex gives it, whatever the state.
 	titles := map[string]string{}
 	for _, agent := range inventory.Agents {
 		if agent.Title != "" {
@@ -458,7 +363,7 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 		if node.State != activity.Blocked.Term() && node.State != activity.HandedOver.Term() {
 			continue
 		}
-		text, err := a.readMemberPane(one, node.Herdr)
+		text, err := a.readMemberPane(one, node.Agent)
 		if err != nil {
 			node.Question = i18n.T("web.activity.question_unread")
 			continue
@@ -555,16 +460,16 @@ func permissionQuestion(text string) string {
 	return result
 }
 
-// mainAgent is the herdr name of the member the line is about: the one the
-// judgement named last, as herdr knows it. Empty when the team has no such
+// mainAgent is the agent name of the member the line is about: the one the
+// judgement named last, as Rex knows it. Empty when the team has no such
 // member (a working team, or no live agent at all).
 func mainAgent(t activity.Team, agents []activity.Agent) domainname.Seen {
 	if t.Last == "" {
 		return domainname.Seen{}
 	}
 	for _, agent := range agents {
-		if agent.Node.String() == t.Last && agent.Herdr.String() != "" {
-			return agent.Herdr
+		if agent.Node.String() == t.Last && agent.Agent.String() != "" {
+			return agent.Agent
 		}
 	}
 	return domainname.Seen{}
@@ -576,9 +481,9 @@ func docNodes(t activity.Team, titles map[string]string) []ActivityNode {
 	out := make([]ActivityNode, 0, len(t.Nodes))
 	for _, node := range t.Nodes {
 		out = append(out, ActivityNode{
-			Name: node.Name, Herdr: node.Herdr, State: node.State.Term(), At: node.At,
+			Name: node.Name, Agent: node.Agent, State: node.State.Term(), At: node.At,
 			Lower: node.Lower,
-			Doing: titles[node.Herdr.String()],
+			Doing: titles[node.Agent.String()],
 		})
 	}
 	return out
@@ -590,13 +495,13 @@ func docHired(t activity.Team, teamName domainname.Seen, titles, from map[string
 	out := make([]ActivityNode, 0, len(t.Hired))
 	for _, hired := range t.Hired {
 		out = append(out, ActivityNode{
-			Name:  domainname.ShortIn(hired.Herdr, teamName).String(),
-			Herdr: hired.Herdr,
+			Name:  domainname.ShortIn(hired.Agent, teamName).String(),
+			Agent: hired.Agent,
 			State: hired.State.Term(),
 			At:    hired.At,
 			Lower: hired.Lower,
-			Doing: titles[hired.Herdr.String()],
-			From:  from[hired.Herdr.String()],
+			Doing: titles[hired.Agent.String()],
+			From:  from[hired.Agent.String()],
 		})
 	}
 	return out
@@ -615,14 +520,14 @@ func hireSources(state runningstate.State) map[string]string {
 
 // readMemberPane reads the waiting member through the terminal of its run.
 func (a *Reader) readMemberPane(one runningTeam, member domainname.Seen) (string, error) {
-	bound, err := terminalForRun(context.Background(), one.state, a.port)
+	bound, err := host.Open(context.Background(), one.state)
 	if err != nil {
 		return "", err
 	}
-	return bound.Driver().Read(member)
+	return bound.Read(member)
 }
 
 // FocusMember rechecks membership before moving focus; it never answers a prompt.
 func (a *Reader) FocusMember(teamName, member string) error {
-	return hqOperationError(Focus(context.Background(), FocusInput{MemberInput: MemberInput{Env: a.env, Member: member, Port: a.port}, Policy: FocusLive, TeamName: teamName, Views: a.projectViews()}))
+	return hqOperationError(Focus(context.Background(), FocusInput{MemberInput: MemberInput{Env: a.env, Member: member}, Policy: FocusLive, TeamName: teamName, Views: a.projectViews()}))
 }

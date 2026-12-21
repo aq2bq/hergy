@@ -8,11 +8,11 @@ import path from 'node:path';
 // without the page being read again (the headquarters' own ten-second reading).
 test.use({ reads: 'activity' });
 
-// endTeam takes one team out of the fake herdr's tabs and agents: the team the
+// endTeam takes one team out of the fake rex's tabs and agents: the team the
 // fixture names by this tab is no longer running.
 function endTeam(cfg: string, tab: string, label: string): void {
-  const tabs = path.join(cfg, 'activity', 'herdr', 'tabs.json');
-  const agents = path.join(cfg, 'activity', 'herdr', 'agents.json');
+  const tabs = path.join(cfg, 'activity', 'rex', 'tabs.json');
+  const agents = path.join(cfg, 'activity', 'rex', 'agents.json');
   const t = JSON.parse(readFileSync(tabs, 'utf8')) as { result: { tabs: { tab_id: string; label: string }[] } };
   t.result.tabs = t.result.tabs.filter((one) => one.tab_id !== tab);
   writeFileSync(tabs, JSON.stringify(t));

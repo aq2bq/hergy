@@ -47,6 +47,9 @@ func expandSegments(template i18n.AgentText, origin definition.PromptOrigin, sim
 			end := strings.IndexByte(string(rest), '}')
 			if end > 0 {
 				key := string(rest[:end])
+				if key == "herdr" {
+					key = "contact" // Earlier custom templates named this section after the terminal.
+				}
 				if build, ok := parts[key]; ok {
 					flush()
 					for _, part := range build() {
@@ -96,19 +99,19 @@ func Roster(lang string, members []RosterEntry, me string) i18n.AgentText {
 	return i18n.AgentText(strings.Join(lines, "\n"))
 }
 
-// HerdrMember is the contact guide: a member writes its result in its own pane
+// ContactMember is the contact guide: a member writes its result in its own pane
 // and stops, and hergy's watcher hands it on along the definition's turns
 // (r-bc26, ac-2d71). A member sends nothing itself. It also names the one way to
-// add a teammate, so a member does not start one with herdr directly and lose it
+// add a teammate, so a member does not start one with Rex directly and lose it
 // from hergy's roster.
-func HerdrMember(lang string) i18n.AgentText {
-	return i18n.Text(lang, "herdr.guide_member")
+func ContactMember(lang string) i18n.AgentText {
+	return i18n.Text(lang, "contact.guide_member")
 }
 
-// HerdrWorker is the same contact guide for a hired worker: its pane is handed
+// ContactWorker is the same contact guide for a hired worker: its pane is handed
 // to the member that hired it, and it adds no teammates of its own.
-func HerdrWorker() i18n.AgentText {
-	return i18n.Handed("herdr.guide_worker")
+func ContactWorker() i18n.AgentText {
+	return i18n.Handed("contact.guide_worker")
 }
 
 // WorkerPair is one purpose-to-profile pair a member may hire for.
@@ -134,7 +137,7 @@ func WorkersNote(lang, memberName string, workers []WorkerPair, command i18n.Age
 }
 
 // TurnPart is one node a member hands the turn to, as the member's prompt names
-// it: the herdr name it reaches the party by, and its role. Role is empty for
+// it: the agent name it reaches the party by, and its role. Role is empty for
 // the human, which has none.
 type TurnPart struct {
 	Name string

@@ -2,7 +2,7 @@ package deliver
 
 import domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-func fixtureMemberTarget(team, short string) domainname.HerdrName {
+func fixtureMemberTarget(team, short string) domainname.AgentName {
 	t, e := domainname.ParseTeamName(team)
 	if e != nil {
 		panic(e)

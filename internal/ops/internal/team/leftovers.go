@@ -2,7 +2,7 @@ package team
 
 import (
 	"os"
-	"os/exec" //nolint:depguard // the git commands are fixed and reading a worktree is not a herdr call (d-ddd2 D2)
+	"os/exec" //nolint:depguard // the git commands are fixed and reading a worktree is not a Rex call (d-ddd2 D2)
 	"path/filepath"
 	"sort"
 	"strconv"

@@ -46,7 +46,7 @@ const (
 	Missing          Reason = "missing_reference"
 	Outdated         Reason = "outdated_integration"
 	AgentGone        Reason = "agent_gone"
-	HerdrError       Reason = "herdr_error"
+	AgentReadError   Reason = "agent_read_error"
 	InvalidReference Reason = "invalid_reference"
 	Undelivered      Reason = "bootstrap_unreceived"
 	StartFailed      Reason = "start_failed"
@@ -68,7 +68,7 @@ type Record struct {
 	At              time.Time            `json:"at"`
 	RequestedAt     *time.Time           `json:"requested_at,omitempty"`
 	Name            string               `json:"name,omitempty"`
-	Herdr           string               `json:"herdr,omitempty"`
+	Agent           string               `json:"herdr,omitempty"`
 	Pane            domainname.PaneID    `json:"pane,omitempty"`
 	Worker          bool                 `json:"worker,omitempty"`
 	Kind            string               `json:"kind,omitempty"`

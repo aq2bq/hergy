@@ -76,7 +76,7 @@ type Options struct {
 	Team       Input  // an unresolved team word
 	Target     Input  // down: an unresolved team or worker word
 	Member     string // refresh/reprompt/focus/nudge/stop positional, and tell's target
-	// Members are the members apply acts on, by short member name or herdr
+	// Members are the members apply acts on, by short member name or Rex
 	// name; none means every member with drift.
 	Members []string
 	Body    string // nudge/tell positional: the message text
@@ -112,8 +112,8 @@ type Options struct {
 	// run it again from what the message says.
 	Argv []string
 
-	session, host, workspace string
-	seen                     map[string]bool
+	session, host string
+	seen          map[string]bool
 }
 
 const (
@@ -407,25 +407,19 @@ func (o *Options) RemoteUp() bool {
 func (o *Options) TimeoutSpecified() bool { return o.seen[flagTimeout.Name] }
 
 func (o *Options) selectUpDestination() error {
-	session, workspace, host := o.seen["session"], o.seen["workspace"], o.seen["host"]
-	switch {
-	case session && workspace:
-		return i18n.Errorf("up.destination.exclusive")
-	case host && !session:
+	session, host := o.seen["session"], o.seen["host"]
+	if host && !session {
 		return i18n.Errorf("up.destination.host_requires_session")
 	}
 	for _, option := range []struct{ name, value string }{
-		{"session", o.session}, {"workspace", o.workspace}, {"host", o.host},
+		{"session", o.session}, {"host", o.host},
 	} {
 		if o.seen[option.name] && strings.TrimSpace(option.value) == "" {
 			return i18n.Errorf("error.flag_needs_value", option.name)
 		}
 	}
-	switch {
-	case session:
+	if session {
 		o.Destination = domainplace.NewRexSession(o.session, o.host)
-	case workspace:
-		o.Destination = domainplace.NewHerdrWorkspace(strings.TrimSpace(o.workspace))
 	}
 	if o.Dry && o.RemoteUp() {
 		return i18n.Errorf("error.flag_not_allowed", "host", "up --dry")

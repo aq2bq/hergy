@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	"github.com/aq2bq/hergy/internal/definition"
@@ -17,7 +19,6 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/options"
@@ -107,12 +108,12 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 		if err := catalog.RoleNameProblem(node.Role); err != nil {
 			return nil, err
 		}
-		// herdr sees the member as "<team>-<member>"; the name is checked where
+		// Rex sees the member as "<team>-<member>"; the name is checked where
 		// the same name is written into the prompt, so the projection and the
 		// check refuse it in one place.
-		herdr, err := names.MemberTarget(node.Name)
+		agent, err := names.MemberTarget(node.Name)
 		if err != nil {
-			return nil, i18n.Errorf("error.herdr_name_pattern", names.Member(node.Name))
+			return nil, i18n.Errorf("error.agent_name_pattern", names.Member(node.Name))
 		}
 		built, err := prompt.Member(def, node, run)
 		if err != nil {
@@ -127,13 +128,13 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 			return nil, i18n.Errorf("error.no_profile", fmt.Sprintf("members[%d]", i), node.Profile)
 		}
 		starts = append(starts, definition.Start{
-			Name:      herdr,
+			Name:      agent,
 			Short:     node.Name.Short(),
 			Role:      node.Role,
 			Profile:   node.Profile,
 			Kind:      value.Kind,
 			Args:      value.Args,
-			Env:       profile.PaneEnv(value.Env, herdr.String()),
+			Env:       profile.PaneEnv(value.Env, agent.String()),
 			Cwd:       node.Cwd,
 			Prompt:    built.Text,
 			Segments:  built.Segments,
@@ -174,7 +175,7 @@ func workersOf(def *definition.Definition, member string) []definition.WorkerNod
 	return out
 }
 
-// Member finds one member as a start: by its herdr name first, then by its short
+// Member finds one member as a start: by its agent name first, then by its short
 // name.
 func (r *Resolved) Member(name string) (*definition.Start, error) {
 	for i := range r.Starts {
@@ -223,11 +224,11 @@ func (r *Resolved) ModelTeamName() domainname.TeamName {
 // reprompt, hire) and builds the team definition it was booted from. An empty
 // name picks the one running team, or stops and names the candidates.
 func resolveTeam(cat *catalog.Catalog, base domainplace.Project, opts *options.Options) (*Resolved, error) {
-	running, err := discoverTeams(context.Background(), nil, opts.Team.String())
+	running, err := discoverTeams(context.Background(), opts.Team.String())
 	if err != nil {
 		return nil, err
 	}
-	inferred := currentTeamHint(context.Background(), running, nil)
+	inferred := currentTeamHint(context.Background(), running)
 	names := make([]domainname.TeamRef, len(running))
 	for i, one := range running {
 		names[i] = one.Team
@@ -240,7 +241,7 @@ func resolveTeam(cat *catalog.Catalog, base domainplace.Project, opts *options.O
 	return buildRunning(cat, base, chosen)
 }
 
-// teamOfAgent is the running team an agent's herdr name belongs to, or "".
+// teamOfAgent is the running team an agent's agent name belongs to, or "".
 func teamOfAgent(running []team.Running, agentName domainname.Seen) domainname.Seen {
 	known := make([]domainname.Seen, len(running))
 	for i, one := range running {
@@ -253,7 +254,7 @@ func teamOfAgent(running []team.Running, agentName domainname.Seen) domainname.S
 	return teamName
 }
 
-// resolveTeamDry uses registered state without reading herdr. An explicit
+// resolveTeamDry uses registered state without reading Rex. An explicit
 // definition name with no registered run remains available for dry planning.
 func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, opts *options.Options) (*Resolved, error) {
 	recorded := recordedDefinitions(base)
@@ -282,7 +283,7 @@ func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, opts *option
 
 // recordedDefinitions is the newest launch of each team name this project has
 // had, from this machine's launch record: the team name and the team definition
-// it stood on. It reads the record, not herdr, which is what a --dry plan has to
+// it stood on. It reads the record, not Rex, which is what a --dry plan has to
 // stand on; a record from another project is not this plan's.
 func recordedDefinitions(base domainplace.Project) map[string]string {
 	out := map[string]string{}
@@ -297,7 +298,7 @@ func recordedDefinitions(base domainplace.Project) map[string]string {
 
 // dryTeamError is the sentence a --dry with no team name stops on: it names the
 // teams this project's launch record holds, so a person can pick one without
-// herdr.
+// Rex.
 func dryTeamError(recorded map[string]string) error {
 	if len(recorded) == 0 {
 		return i18n.Errorf("error.dry_team_needed")
@@ -391,17 +392,11 @@ func currentTeamStates() []runningstate.State {
 	return states
 }
 
-// herdrTabs reads the tab inventory, including retained panes.
-func herdrTabs() (tabs []team.Tab, agentsRead bool, err error) {
-	read := readSession(nil)
-	return read.Tabs, read.AgentsRead, read.Err
-}
-
-// teamTabs pairs herdr's tabs with the names of the live agents and of the named
+// teamTabs pairs Rex's tabs with the names of the live agents and of the named
 // panes in each, which is what tells hergy's own tabs apart: hergy names a
 // member's agent and pane "<team>-<member>". A pane that is there without its
 // agent still says the tab is the team's (d-da92).
-func teamTabs(tabs []protocol.Tab, agents []protocol.Agent, panes []protocol.Pane) []team.Tab {
+func teamTabs(tabs []terminal.Tab, agents []terminal.Agent, panes []terminal.Pane) []team.Tab {
 	inTab := map[string][]domainname.Seen{}
 	for _, agent := range agents {
 		if agent.Name.String() != "" && agent.TabID != "" {
@@ -425,6 +420,3 @@ func teamTabs(tabs []protocol.Tab, agents []protocol.Agent, panes []protocol.Pan
 	}
 	return out
 }
-
-// CurrentPane is the pane ID inherited from herdr.
-func CurrentPane() domainname.PaneID { return domainname.PaneID(os.Getenv("HERDR_PANE_ID")) }

@@ -1,6 +1,6 @@
 // Package activity judges how a team is doing: whether it waits for the human,
 // is stopped, or is working, and the one line a person reads (C5, 設計 5.2). It
-// reads nothing itself — no herdr, no gy, no file — the caller hands it what it
+// reads nothing itself — no Rex, no gy, no file — the caller hands it what it
 // read and it returns the judgement, so the judgement can be tested with
 // made-up input.
 package activity
@@ -40,7 +40,7 @@ type NodeState int
 const (
 	// Absent is a node no agent is live for.
 	Absent NodeState = iota
-	// Idle is an agent stopped (idle, done, or a state herdr does not know).
+	// Idle is an agent stopped (idle, done, or a state Rex does not know).
 	Idle
 	// Active is an agent working.
 	Active
@@ -51,16 +51,16 @@ const (
 	HandedOver
 )
 
-// Agent is one live agent of the team, as the caller read it from herdr.
+// Agent is one live agent of the team, as the caller read it from Rex.
 type Agent struct {
-	// Herdr is the name herdr knows the agent by: "<team>-<member>".
-	Herdr domainname.Seen
+	// Agent is the name Rex knows the agent by: "<team>-<member>".
+	Agent domainname.Seen
 	// Node is the graph node the agent is, by its name: a member's short name.
 	// Empty means the agent is no node of this graph (a hired worker).
 	Node domainname.Seen
-	// Status is herdr's agent_status: working, idle, blocked, done, or unknown.
+	// Status is Rex's agent_status: working, idle, blocked, done, or unknown.
 	Status string
-	// Seq is herdr's state_change_seq: the greater it is, the more recently the
+	// Seq is Rex's state_change_seq: the greater it is, the more recently the
 	// agent changed state.
 	Seq int
 }
@@ -92,9 +92,9 @@ type Input struct {
 	Graph *definition.Graph
 	// Agents are the live agents of the team. An agent whose Node is empty (a
 	// hired worker) counts for whether the team works or waits, and stands in
-	// the line by its herdr name.
+	// the line by its agent name.
 	Agents []Agent
-	// Seen is when each agent's current state was first seen, by herdr name.
+	// Seen is when each agent's current state was first seen, by agent name.
 	Seen map[string]Watch
 	// Now is when the judgement is made.
 	Now      time.Time
@@ -114,8 +114,8 @@ type Node struct {
 	// Human says the node hands the turn to the human.
 	Human bool
 	State NodeState
-	// Herdr is the live agent's name, empty when none.
-	Herdr domainname.Seen
+	// Agent is the live agent's name, empty when none.
+	Agent domainname.Seen
 	Seq   int
 	// At is when this state began, as the caller first saw it (6 A2), for the
 	// states the screen shows a moment for: a node that is stopped or waiting
@@ -146,8 +146,8 @@ type Team struct {
 	// Nodes is the graph's nodes: the ones waiting for the human first, then the
 	// working ones, then the stopped ones, then the ones with no agent.
 	Nodes []Node
-	// Hired is the live agents that are no node of the graph, by the herdr name
-	// herdr knows them by: the workers a member hired (3.2). The screen lists
+	// Hired is the live agents that are no node of the graph, by the agent name
+	// Rex knows them by: the workers a member hired (3.2). The screen lists
 	// each under the workers: node of the member that hired it.
 	Hired []Node
 }
@@ -176,7 +176,7 @@ func Of(in Input) Team {
 		team.State, team.Last = WaitingTurn, in.Turn.From
 		length := lasted{}
 		for _, l := range lives {
-			if l.name == in.Turn.From || domainname.ShortIn(l.herdr, in.Team).String() == in.Turn.From {
+			if l.name == in.Turn.From || domainname.ShortIn(l.agent, in.Team).String() == in.Turn.From {
 				length, team.At = since(in, l), l.at
 			}
 		}
@@ -212,7 +212,7 @@ func Of(in Input) Team {
 		// The node that handed the turn over is the one the human answers, so
 		// the figure shows it as waiting too.
 		for i := range lives {
-			if lives[i].state == Idle && (lives[i].name == team.Last || domainname.ShortIn(lives[i].herdr, in.Team).String() == team.Last) {
+			if lives[i].state == Idle && (lives[i].name == team.Last || domainname.ShortIn(lives[i].agent, in.Team).String() == team.Last) {
 				lives[i].state = HandedOver
 			}
 		}
@@ -223,7 +223,7 @@ func Of(in Input) Team {
 }
 
 // Watcher remembers when each agent's current state was first seen: the part of
-// 5.2 that has to be remembered between two reads, so a screen only reads herdr
+// 5.2 that has to be remembered between two reads, so a screen only reads Rex
 // and hands the agents over (N5). It holds nothing across a program's life
 // except what it was told — and the one file NewWatcherAt was given — and it
 // uses no goroutine: the caller calls Observe whenever it has read the agents
@@ -329,15 +329,15 @@ func (w *Watcher) Observe(agents []Agent, now time.Time) map[string]Watch {
 	out := make(map[string]Watch, len(agents))
 	changed := len(agents) != len(w.seen)
 	for _, agent := range agents {
-		seen, ok := w.seen[agent.Herdr.String()]
+		seen, ok := w.seen[agent.Agent.String()]
 		switch {
 		case ok && seen.seq == agent.Seq:
-			next[agent.Herdr.String()] = seen
-			out[agent.Herdr.String()] = seen.watch
+			next[agent.Agent.String()] = seen
+			out[agent.Agent.String()] = seen.watch
 		default:
 			watch := Watch{At: now, Lower: !w.began}
-			next[agent.Herdr.String()] = watcherEntry{seq: agent.Seq, watch: watch}
-			out[agent.Herdr.String()] = watch
+			next[agent.Agent.String()] = watcherEntry{seq: agent.Seq, watch: watch}
+			out[agent.Agent.String()] = watch
 			changed = true
 		}
 	}
@@ -382,8 +382,8 @@ func group(state State) int {
 
 // live is one agent of the team, with the node it is and its state.
 type live struct {
-	name  string // the node's name, or the herdr name when it is no node
-	herdr domainname.Seen
+	name  string // the node's name, or the agent name when it is no node
+	agent domainname.Seen
 	seq   int
 	state NodeState
 	human bool      // the node hands the turn to the human
@@ -413,16 +413,16 @@ func livesOf(in Input) []live {
 		}
 		l := live{name: member.String(), state: Absent, human: human}
 		if agent, ok := byNode[member.String()]; ok {
-			l.herdr, l.seq, l.state = agent.Herdr, agent.Seq, stateOf(agent.Status)
-			l.at, l.lower = atOf(l.state, in.Seen, agent.Herdr)
+			l.agent, l.seq, l.state = agent.Agent, agent.Seq, stateOf(agent.Status)
+			l.at, l.lower = atOf(l.state, in.Seen, agent.Agent)
 		}
 		lives = append(lives, l)
 	}
 	for _, agent := range others {
 		state := stateOf(agent.Status)
-		at, lower := atOf(state, in.Seen, agent.Herdr)
+		at, lower := atOf(state, in.Seen, agent.Agent)
 		lives = append(lives, live{
-			name: agent.Herdr.String(), herdr: agent.Herdr, seq: agent.Seq, state: state,
+			name: agent.Agent.String(), agent: agent.Agent, seq: agent.Seq, state: state,
 			hired: true, at: at, lower: lower,
 		})
 	}
@@ -433,15 +433,15 @@ func livesOf(in Input) []live {
 // for: a node that is stopped or waiting for the human. A working node and one
 // with no agent have no such moment (2.5), and a caller that handed no watch for
 // the agent knows none (6 A2).
-func atOf(state NodeState, seen map[string]Watch, herdr domainname.Seen) (time.Time, bool) {
+func atOf(state NodeState, seen map[string]Watch, agent domainname.Seen) (time.Time, bool) {
 	if state != Idle && state != Blocked {
 		return time.Time{}, false
 	}
-	watch := seen[herdr.String()]
+	watch := seen[agent.String()]
 	return watch.At, watch.Lower
 }
 
-// hiredOf is the live agents that are no node of the graph, by their herdr
+// hiredOf is the live agents that are no node of the graph, by their Rex
 // names: the workers a member hired, which the team screen lists under the
 // member that hired them (3.2). The order is the nodes' own (6 A3): waiting for
 // the human first, then working, then stopped, and the last one to stop first.
@@ -451,7 +451,7 @@ func hiredOf(lives []live) []Node {
 		if !l.hired {
 			continue
 		}
-		out = append(out, Node{Name: l.name, State: l.state, Herdr: l.herdr, Seq: l.seq, At: l.at, Lower: l.lower})
+		out = append(out, Node{Name: l.name, State: l.state, Agent: l.agent, Seq: l.seq, At: l.at, Lower: l.lower})
 	}
 	slices.SortStableFunc(out, stopOrder)
 	return out
@@ -471,7 +471,7 @@ func nodesOf(in Input, lives []live) []Node {
 	for _, member := range members {
 		l := state[member.String()]
 		nodes = append(nodes, Node{
-			Name: member.String(), Human: l.human, State: l.state, Herdr: l.herdr, Seq: l.seq, At: l.at, Lower: l.lower,
+			Name: member.String(), Human: l.human, State: l.state, Agent: l.agent, Seq: l.seq, At: l.at, Lower: l.lower,
 		})
 	}
 	slices.SortStableFunc(nodes, stopOrder)
@@ -530,7 +530,7 @@ func stateWord(state NodeState) string {
 	return i18n.T("activity.stopped")
 }
 
-// stateOf is what herdr's agent_status means for a node: the states hergy does
+// stateOf is what Rex's agent_status means for a node: the states hergy does
 // not know (done, unknown) are stopped.
 func stateOf(status string) NodeState {
 	switch status {
@@ -599,7 +599,7 @@ func (l lasted) words() string {
 // (the agent was already there). A caller that handed no watch for the agent
 // knows nothing about the length, and says nothing.
 func since(in Input, l live) lasted {
-	watch, ok := in.Seen[l.herdr.String()]
+	watch, ok := in.Seen[l.agent.String()]
 	if !ok {
 		return lasted{}
 	}

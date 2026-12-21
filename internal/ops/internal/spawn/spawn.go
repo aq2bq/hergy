@@ -17,7 +17,7 @@ import (
 // and names the purposes the member may hire for. The profile comes from that
 // entry, so a hire does not choose one (I12c). team is the team name the hiring
 // member runs under; starts are the team's members. name is the short worker
-// name; the herdr name is "<team>-<name>", like the team's own members. from
+// name; the agent name is "<team>-<name>", like the team's own members. from
 // names the hiring member; empty means the one member whose workers: name this
 // purpose (d-6f03).
 func Plan(team domainname.TeamName, starts []definition.Start, profiles map[string]profile.Profile, name, purpose, task, from string) (*definition.Start, error) {
@@ -25,9 +25,9 @@ func Plan(team domainname.TeamName, starts []definition.Start, profiles map[stri
 	if err != nil {
 		return nil, i18n.Errorf("error.worker_name_pattern")
 	}
-	herdrName, err := team.Worker(workerName)
+	agentName, err := team.Worker(workerName)
 	if err != nil {
-		return nil, i18n.Errorf("error.herdr_name_pattern", domainname.RunningNames(team.Ref()).Worker(name))
+		return nil, i18n.Errorf("error.agent_name_pattern", domainname.RunningNames(team.Ref()).Worker(name))
 	}
 	for i := range starts {
 		if starts[i].Short.String() == name || starts[i].Name.String() == name {
@@ -52,7 +52,7 @@ func Plan(team domainname.TeamName, starts []definition.Start, profiles map[stri
 
 	built, err := prompt.Worker(prompt.WorkerInput{
 		Team: team.String(), Lead: lead.Name.String(), LeadRole: lead.Role,
-		Purpose: purpose, Name: herdrName.String(), Task: task,
+		Purpose: purpose, Name: agentName.String(), Task: task,
 	})
 	if err != nil {
 		return nil, err
@@ -60,14 +60,14 @@ func Plan(team domainname.TeamName, starts []definition.Start, profiles map[stri
 
 	fromMember, _ := domainname.ParseMemberName(lead.Short.String())
 	worker := &definition.Start{
-		Name:     herdrName,
+		Name:     agentName,
 		Short:    workerName.Short(),
 		From:     fromMember,
 		Purpose:  purpose,
 		Role:     i18n.Tf("role.worker", purpose),
 		Kind:     profileValue.Kind,
 		Args:     profileValue.Args,
-		Env:      profile.PaneEnv(profileValue.Env, herdrName.String()),
+		Env:      profile.PaneEnv(profileValue.Env, agentName.String()),
 		Cwd:      lead.Cwd,
 		Prompt:   built.Text,
 		Segments: built.Segments,
@@ -85,7 +85,7 @@ func hiringMember(starts []definition.Start, purpose, from string) (*definition.
 	return defaultLead(starts, purpose)
 }
 
-// lookup finds one member as a start: by its herdr name first, then by its short
+// lookup finds one member as a start: by its agent name first, then by its short
 // name.
 func lookup(starts []definition.Start, name string) (*definition.Start, error) {
 	for i := range starts {

@@ -1,5 +1,5 @@
 // Package cheat projects command syntax and words' public facts for people and
-// agents. It reads no team settings and does not contact herdr.
+// agents. It reads no team settings and does not contact Rex.
 package cheat
 
 import (

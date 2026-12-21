@@ -95,11 +95,11 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   const pickedRun = (r: Rec): string => r.run || runOf(dkey(r));
   const pickRun = (r: Rec, team: string): void => setRun(dkey(r), team);
 
-  // liveTeams is the running teams of this definition, as herdr's last reading
+  // liveTeams is the running teams of this definition, as rex's last reading
   // named them. A reading that failed says nothing about the teams: it answers
   // none, and the pick is not cleared by it.
   function liveTeams(r: Rec): { team: string; project?: string; members?: { name: string; live?: boolean }[] }[] {
-  	if (!st.running.value.herdr || !st.running.value.herdr.ok) return [];
+	if (!st.running.value.rex || !st.running.value.rex.ok) return [];
   	const project = r.project && r.project !== 'global' ? r.project : CURRENT;
     return structuredClone(runningFor((r.parent || r).name.value, r.place.value, project));
   }
@@ -120,7 +120,7 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   	const picked = pickedRun(r);
   	const revision = runningRevision(r);
   	useEffect(() => {
-  		if (!picked || !st.running.value.herdr || !st.running.value.herdr.ok) return;
+		if (!picked || !st.running.value.rex || !st.running.value.rex.ok) return;
   		if (!liveTeams(r).some((one) => one.team === picked)) setRun(dkey(r), '');
   	}, [picked, revision]);
   }

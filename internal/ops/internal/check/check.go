@@ -220,7 +220,7 @@ func BreakLine(display func(string) string, path string, err error) string {
 
 // promptFindings is the break a member's prompt cannot be built from: a role
 // document that is not there (spec/32 D2), a template that drops a door (I4), a
-// rule id two documents of one member both hold, and a herdr name that is too
+// rule id two documents of one member both hold, and a agent name that is too
 // long. The definition reads, but no prompt can be handed out, so it stops, as
 // it always has. Every member that cannot be built is reported, so a screen
 // shows the whole list at once (N1). Each prompt is built through the catalog, so
@@ -333,7 +333,7 @@ func profileFindings(in Input, def *definition.Definition) []Finding {
 // field it is about.
 func memberPromptError(def *definition.Definition, node *definition.MemberNode, run prompt.Run, i int) (string, error) {
 	if _, err := run.Team.MemberTarget(node.Name); err != nil {
-		return fmt.Sprintf("members[%d].name", i), i18n.Errorf("error.herdr_name_pattern", run.Team.Member(node.Name))
+		return fmt.Sprintf("members[%d].name", i), i18n.Errorf("error.agent_name_pattern", run.Team.Member(node.Name))
 	}
 	if _, err := prompt.Member(def, node, run); err != nil {
 		return promptField(err, node, i), err

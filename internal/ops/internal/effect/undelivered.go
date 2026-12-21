@@ -13,7 +13,7 @@ import (
 // 設計 10.2, W9). launched is the record's hash of each member's prompt, by the
 // member's short name, and now is the definition as it reads at this moment; the
 // View's Run must carry the team's own name, because a prompt names each member
-// by its herdr name.
+// by its agent name.
 //
 // The record keeps no prompt text, only its hash, so no part of the prompt can
 // be named: a Change holds the member and its definition and no Parts, and the

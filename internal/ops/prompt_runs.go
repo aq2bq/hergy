@@ -17,11 +17,11 @@ import (
 // This file is the live half of the prompt reading (⑤ r-ba9b): which teams of
 // one definition run, and which recorded body one member received. The prompt's
 // text is not built here; the web owner (promptsFor) builds it. The two readers
-// share one reading of herdr, held for two seconds, so a check and a comparison
-// in the same moment do not read herdr twice.
+// share one reading of Rex, held for two seconds, so a check and a comparison
+// in the same moment do not read Rex twice.
 
 // runningHold keeps one headquarters reading for a moment (d-002b). The prompt
-// column and the check both ask while a person types, and herdr's reading can be
+// column and the check both ask while a person types, and Rex's reading can be
 // a command; two seconds keeps the two questions one read without letting a
 // start or a stop wait longer than the screens' own ten-second reading.
 type runningHold struct {
@@ -50,12 +50,12 @@ func (a *Reader) liveRunning() HQRunning {
 	return a.runs.within(a.clock(), a.hq.Running)
 }
 
-// PromptRuns is every team of one definition that runs, in herdr's order: the
+// PromptRuns is every team of one definition that runs, in Rex's order: the
 // same filter PromptHistory used when it chose a team itself.
 func (a *Reader) PromptRuns(project domainplace.Project, definition, place string) ([]PromptRun, error) {
 	live := a.liveRunning()
-	if !live.Herdr.OK {
-		return nil, fmt.Errorf("%s", live.Herdr.Text)
+	if !live.Rex.OK {
+		return nil, fmt.Errorf("%s", live.Rex.Text)
 	}
 	return promptRunsOf(live, project, definition, place), nil
 }
@@ -82,8 +82,8 @@ func promptRunsOf(live HQRunning, project domainplace.Project, definition, place
 func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member, running string) (PromptHistory, error) {
 	out := PromptHistory{Runs: []PromptRun{}, Status: "missing", Reason: i18n.T("web.prompt.no_record")}
 	live := a.liveRunning()
-	if !live.Herdr.OK {
-		return out, fmt.Errorf("%s", live.Herdr.Text)
+	if !live.Rex.OK {
+		return out, fmt.Errorf("%s", live.Rex.Text)
 	}
 	var team *HQRunningTeam
 	for i := range live.Teams {

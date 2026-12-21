@@ -19,7 +19,7 @@ const (
 	Role        Kind = "role"
 	Profile     Kind = "profile"
 	PurposeKind Kind = "purpose"
-	Herdr       Kind = "herdr"
+	Agent       Kind = "agent"
 )
 
 // Rule identifies a purpose error without embedding a translated sentence.
@@ -290,26 +290,26 @@ func (n *Purpose) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// HerdrName is a validated herdr name. Its zero value denotes no name.
-type HerdrName struct{ s string }
+// AgentName is a validated agent name. Its zero value denotes no name.
+type AgentName struct{ s string }
 
 // String returns the unchanged stored spelling.
-func (n HerdrName) String() string { return n.s }
+func (n AgentName) String() string { return n.s }
 
 // MarshalText preserves the string representation in saved records and JSON.
-func (n HerdrName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
+func (n AgentName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
 // UnmarshalText reads the stored spelling. An empty stored value denotes absence.
-func (n *HerdrName) UnmarshalText(text []byte) error {
+func (n *AgentName) UnmarshalText(text []byte) error {
 	s := string(text)
 	if s == "" {
-		*n = HerdrName{}
+		*n = AgentName{}
 		return nil
 	}
-	if err := plain(s, 32, Herdr); err != nil {
+	if err := plain(s, 32, Agent); err != nil {
 		return err
 	}
-	*n = HerdrName{s: s}
+	*n = AgentName{s: s}
 	return nil
 }
 
@@ -325,28 +325,28 @@ func purposeProblem(s string) error {
 	return nil
 }
 
-// Member constructs the herdr name of a member, checking the composed length.
-func (n TeamName) Member(member MemberName) (HerdrName, error) {
+// Member constructs the agent name of a member, checking the composed length.
+func (n TeamName) Member(member MemberName) (AgentName, error) {
 	return n.compose(member.s)
 }
 
-// Worker constructs the herdr name of a hired worker.
-func (n TeamName) Worker(worker WorkerName) (HerdrName, error) {
+// Worker constructs the agent name of a hired worker.
+func (n TeamName) Worker(worker WorkerName) (AgentName, error) {
 	return n.compose(worker.s)
 }
 
 // Watcher constructs the name of the team's turn watcher.
 func (n TeamName) Watcher() PaneName { return PaneName{s: targetSpelling(n.s, "turns")} }
 
-func (n TeamName) compose(short string) (HerdrName, error) {
+func (n TeamName) compose(short string) (AgentName, error) {
 	s := targetSpelling(n.s, short)
-	if err := plain(s, 32, Herdr); err != nil {
-		return HerdrName{}, err
+	if err := plain(s, 32, Agent); err != nil {
+		return AgentName{}, err
 	}
 	if n.s == "" || short == "" {
-		return HerdrName{}, &Problem{Kind: Herdr, Value: s, Max: 32}
+		return AgentName{}, &Problem{Kind: Agent, Value: s, Max: 32}
 	}
-	return HerdrName{s: s}, nil
+	return AgentName{s: s}, nil
 }
 
 // WorkerTab labels the separate tab of one hired worker.

@@ -1,7 +1,13 @@
 package ops
 
 import (
-	"os"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
+	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -9,7 +15,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -29,11 +34,68 @@ func openFigure(t *testing.T, name string) RunTopology {
 	return r
 }
 
+func seedTopologyRun(t *testing.T, name string) {
+	t.Helper()
+	env := serveEnv(t)
+	r, err := resolveStart(StartInput{Env: env, Definition: fixtureDefinitionName(), Name: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.generation, err = store.Begin(r.ModelTeamName(), launchFacts(env, r, runningstate.Workspace{ID: testRexSession}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := receiveRunningState(r, "up", r.Starts, nil, func(string) bool { return true }, func(string) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readTopologyTeam(t *testing.T, name string) *Resolved {
+	t.Helper()
+	env := serveEnv(t)
+	state := teamState(t, name)
+	r, err := buildRunning(env.Catalog(source.Disk{}), env.ProjectRoot, team.Running{Team: state.Name().Ref(), State: state})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func topologyDelivery(t *testing.T, names ...string) ApplyList {
+	t.Helper()
+	read := session{ByTeam: map[string]session{}}
+	for _, name := range names {
+		run := teamState(t, name)
+		read.Runs = append(read.Runs, team.Running{Team: run.Name().Ref(), Definition: run.Launch().Definition.String(), Project: run.Launch().Project, State: run})
+		tab := team.Tab{ID: "fixture", Label: run.Name().Observation(), WorkspaceID: testRexSession}
+		var agents []terminal.Agent
+		for _, member := range run.Members() {
+			agent := fixtureSeen(member.Name)
+			tab.Agents = append(tab.Agents, agent)
+			agents = append(agents, terminal.Agent{Name: agent, Status: "idle", TabID: tab.ID})
+		}
+		read.ByTeam[name] = session{Agents: agents, Tabs: []team.Tab{tab}, AgentsRead: true}
+	}
+	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}, nil), Session: read, Now: time.Now()}).Apply
+}
+
+func receiveTopology(t *testing.T, name string) {
+	t.Helper()
+	r := readTopologyTeam(t, name)
+	if err := receiveRunningState(r, "apply", r.Starts, nil, func(string) bool { return false }, func(string) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
-	mustRun(t, "up", "demo")
-	mustRun(t, "up", "demo", "--as", "second")
+	seedTopologyRun(t, "demo")
+	seedTopologyRun(t, "second")
 	original := openFigure(t, "demo")
 	other := openFigure(t, "second")
 	before := teamState(t, "demo").Members()
@@ -64,19 +126,29 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if _, bad := original.Save(original.Hash, edit, false); bad == nil || bad.Status != 409 {
 		t.Fatalf("stale edit: %v", bad)
 	}
-	plan := newActivityRead(serveEnv(t)).Apply()
+	plan := topologyDelivery(t, "demo", "second")
 	if len(plan.Teams) != 1 || plan.Teams[0].Team != "demo" || plan.Count != 1 || plan.Teams[0].Members[0].How != ApplyResend {
 		t.Fatalf("plan: %+v", plan)
 	}
-	mustRun(t, "apply", "a", "--team", "demo")
-	if got := newActivityRead(serveEnv(t)).Apply(); got.Count != 0 {
+	receiveTopology(t, "demo")
+	if got := topologyDelivery(t, "demo", "second"); got.Count != 0 {
 		t.Fatalf("after apply: %+v", got)
 	}
-	hire := []string{"hire", "reader", "--purpose", "review", "--task", "inspect", "--from", "a", "--team"}
-	if plan, err := runExpectingError(t, strings.NewReader(""), append(hire, "second", "--dry")...); err == nil {
-		t.Fatalf("sibling accepted temporary purpose: %s", plan)
+	workerFor := func(name string) (*definition.Start, *Resolved, error) {
+		r := readTopologyTeam(t, name)
+		worker, err := spawn.Plan(r.ModelTeamName(), r.Starts, r.Profiles, "reader", "review", "inspect", "a")
+		return worker, r, err
 	}
-	mustRun(t, append(hire, "demo")...)
+	if _, _, err := workerFor("second"); err == nil {
+		t.Fatal("sibling accepted temporary purpose")
+	}
+	worker, run, err := workerFor("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hireRunningState(run, *worker, nil); err != nil {
+		t.Fatal(err)
+	}
 	withWorker := openFigure(t, "demo")
 	if withWorker.Hash != saved.Hash {
 		t.Fatal("hire invalidated topology")
@@ -90,70 +162,19 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if bad != nil || reset.Modified || reset.Text != original.Text || len(teamState(t, "demo").Workers()) != 1 {
 		t.Fatalf("reset: %v", bad)
 	}
-	if plan, err := runExpectingError(t, strings.NewReader(""), append(hire, "demo", "--dry")...); err == nil {
-		t.Fatalf("removed permission survived reset: %s", plan)
+	if _, _, err := workerFor("demo"); err == nil {
+		t.Fatal("removed permission survived reset")
 	}
-	mustRun(t, "apply", "a", "--team", "demo")
-	if got := newActivityRead(serveEnv(t)).Apply(); got.Count != 0 {
+	receiveTopology(t, "demo")
+	if got := topologyDelivery(t, "demo", "second"); got.Count != 0 {
 		t.Fatalf("after reset: %+v", got)
-	}
-}
-
-func TestRunTopologyMemberTurnsAndReplacement(t *testing.T) {
-	f := newFixture(t)
-	receiptTeam(t, f)
-	mustRun(t, "up", "demo")
-	r := openFigure(t, "demo")
-	node := func(name string) definition.NodeID { return definition.NodeID{Kind: definition.KindMember, Name: name} }
-	edits := []definition.Op{definition.AddMember("helper", "lead", "claude-default"), definition.AddTurn(node("a"), node("helper")), definition.AddTurn(node("helper"), node("b"))}
-	if _, bad := r.Save(r.Hash, edits[:1], false); bad == nil {
-		t.Fatal("unreachable member was accepted")
-	}
-	if _, bad := r.Save(r.Hash, []definition.Op{definition.Description("other")}, false); bad == nil {
-		t.Fatal("description was editable")
-	}
-	saved, bad := r.Save(r.Hash, edits, false)
-	if bad != nil {
-		t.Fatal(bad)
-	}
-	if got := mustRun(t, "apply", "--dry"); !strings.Contains(got, "helper") {
-		t.Fatalf("missing new member: %s", got)
-	}
-	// The launcher needs an existing pane to split. The receipt fixture
-	// normally reports agents but no panes.
-	script := readFile(t, os.Getenv("HERGY_HERDR"))
-	f.herdr(t, strings.Replace(script, `"panes":[]`, `"panes":[{"pane_id":"p-demo-a","label":"demo-a","tab_id":"t1"}]`, 1))
-	mustRun(t, "apply", "helper")
-	if got := memberReceipts(teamState(t, "demo"))["demo-helper"]; !strings.Contains(got.Prompt, "demo-b") {
-		t.Fatalf("missing turn: %s", got.Prompt)
-	}
-	state := teamState(t, "demo")
-	store, err := runningstate.Open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = store.End(state.Name()); err != nil {
-		t.Fatal(err)
-	}
-	if _, bad = saved.Save(saved.Hash, nil, true); bad == nil || bad.Status != 409 {
-		t.Fatalf("closed: %v", bad)
-	}
-	if _, err = store.Begin(state.Name(), state.Launch()); err != nil {
-		t.Fatal(err)
-	}
-	next := openFigure(t, "demo")
-	if next.Modified || next.Hash == r.Hash || next.Text != r.Text {
-		t.Fatal("next run inherited the previous figure")
-	}
-	if _, bad = r.Save(r.Hash, edits, false); bad == nil || bad.Status != 409 {
-		t.Fatalf("replaced: %v", bad)
 	}
 }
 
 func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
-	mustRun(t, "up", "demo")
+	seedTopologyRun(t, "demo")
 	r := openFigure(t, "demo")
 	op := definition.AddWorker("a", "review", "claude-default")
 	if _, bad := r.Save(r.Hash, []definition.Op{op}, false); bad != nil {

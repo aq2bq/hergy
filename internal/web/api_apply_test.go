@@ -44,7 +44,7 @@ func TestApplyAPIAnswersTheCountAndTheDrift(t *testing.T) {
 				},
 			},
 		}},
-		Herdr: ActivityNote{OK: true},
+		Rex: ActivityNote{OK: true},
 	}}
 	server, err := New(f.catalog(), reading)
 	if err != nil {

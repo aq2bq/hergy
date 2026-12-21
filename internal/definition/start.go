@@ -14,8 +14,8 @@ import (
 // the definition is what they were built from (I1, I2). Building a Start is a
 // projection (prompt.Member), done where the run's facts are known.
 type Start struct {
-	// Name is the name herdr sees: "<team>-<member>".
-	Name domainname.HerdrName
+	// Name is the name Rex sees: "<team>-<member>".
+	Name domainname.AgentName
 	// Short is the short name team.yaml writes.
 	Short domainname.ShortName
 	// From is the short name of the member that hires this worker, for a worker
@@ -122,7 +122,7 @@ type PromptOrigin struct {
 // texts joined in order are the prompt, character for character.
 type PromptSegment struct {
 	// Kind is what the piece is: template, actor, role_doc, team_rules,
-	// roster, turns, workers, herdr or task.
+	// roster, turns, workers, Rex or task.
 	Kind   string       `json:"kind"`
 	Text   string       `json:"text"`
 	Origin PromptOrigin `json:"origin"`

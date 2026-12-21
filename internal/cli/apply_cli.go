@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/aq2bq/hergy/internal/ops"
 
@@ -22,7 +21,7 @@ import (
 func runApply(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
 	printed := false
 	result, err := ops.Apply(ctx, ops.ApplyInput{Env: env, Selection: ops.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: ops.ContinueAvailable},
-		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, ManagedPane: os.Getenv("HERDR_ENV") == "1", Observe: cliEvents(stdout, stderr, env),
+		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, Observe: cliEvents(stdout, stderr, env),
 		Accepted: func(selection ops.ApplySelection) { printBroken(stdout, selection.Broken); printed = true }})
 	if !printed {
 		printBroken(stdout, result.Selection.Broken)
@@ -110,7 +109,7 @@ func teamNotes(teams []ops.ApplyTeam) map[string][]string {
 func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMember, remaining []chosen, asJSON bool) error {
 	notes := teamNotes(plan.Apply.Teams)
 	if asJSON {
-		list := jsonApplyList{Herdr: jsonReadNote{OK: true}, Teams: []jsonApplyTeam{}}
+		list := jsonApplyList{Rex: jsonReadNote{OK: true}, Teams: []jsonApplyTeam{}}
 		byTeam := map[string]int{}
 		add := func(member plannedMember) {
 			index, ok := byTeam[member.Team.Name.String()]

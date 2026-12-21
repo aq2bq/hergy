@@ -16,7 +16,7 @@ test('the empty board appears only after the first empty answer', async () => {
   expect(state.empty.value).toBe(false);
   await settle();
   expect(document.querySelector('#list').textContent).toBe('');
-  answer.resolve({ items: [], herdr: { ok: true } });
+  answer.resolve({ items: [], rex: { ok: true } });
   await first;
   expect(state.empty.value).toBe(true);
   await settle();

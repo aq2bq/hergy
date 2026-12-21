@@ -1,9 +1,6 @@
 package cli
 
 import (
-	"errors"
-	"io/fs"
-	"os"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -25,15 +22,4 @@ func useJapanese(t *testing.T) {
 	if err := i18n.Use("ja"); err != nil {
 		t.Fatal(err)
 	}
-}
-func calls(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return ""
-		}
-		t.Fatal(err)
-	}
-	return string(data)
 }

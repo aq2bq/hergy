@@ -31,11 +31,11 @@ test('AC-7f11 the ownerless workers stand in the last column under a 持ち主�
       items: [
         { name: 'stray', project: '/work/alpha', project_name: 'alpha', summary: { definition: 'stray', state: 'working' } },
       ],
-      herdr: { ok: true, text: '' }, running: 1, waiting: 0,
+      rex: { ok: true, text: '' }, running: 1, waiting: 0,
     };
     if (url === '/api/activity/stray') return {
       doc: {
-        nodes: members.map((member) => ({ ...member, herdr: `stray-${member.name}`, at: null })),
+        nodes: members.map((member) => ({ ...member, agent: `stray-${member.name}`, at: null })),
         hired: workers,
         question: '',
       },

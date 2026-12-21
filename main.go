@@ -1,4 +1,4 @@
-// Command hergy starts and refreshes agent teams in Herdr, one level above the
+// Command hergy starts and refreshes agent teams in Rex, one level above the
 // pane: teams, roles and the turn.
 package main
 

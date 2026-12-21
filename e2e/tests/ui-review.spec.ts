@@ -45,7 +45,7 @@ test.describe('UI review: waiting and editing', () => {
     const denied = await page.request.post(app.base + '/api/activity/focus', { data: { team: 'migrate', member: 'migrate-tester' } });
     expect(denied.status()).toBe(403);
     const request = page.waitForRequest((r) => r.url().endsWith('/api/activity/focus') && r.method() === 'POST');
-    await waiting.getByRole('button', { name: 'herdr でペインへ移動' }).click();
+    await waiting.getByRole('button', { name: 'Rex でペインへ移動' }).click();
     const focused = await request;
     expect(focused.postDataJSON()).toEqual({ team: 'migrate', member: 'migrate-tester' });
     await page.screenshot({ path: testInfo.outputPath('activity.png'), fullPage: true });
@@ -75,7 +75,7 @@ test.describe('UI review: waiting and editing', () => {
     const trigger = page.locator('.hq-tile[data-team="core"] [data-hq="stop"]');
     await trigger.click();
     const sheet = page.getByRole('dialog');
-    await expect(sheet.getByText('The conversation does not stay. This cannot be taken back.')).toBeVisible();
+    await expect(sheet.getByText('This cannot be taken back.')).toBeVisible();
     const buttonRect = (await trigger.boundingBox())!;
     const sheetRect = (await sheet.boundingBox())!;
     expect(Math.abs(buttonRect.x - sheetRect.x)).toBeLessThan(610);

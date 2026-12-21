@@ -22,7 +22,7 @@ test('the search draws its list from its own state, and the arrows walk it', asy
   page();
   serve((method, url) => {
     if (url === '/api/hq/projects') return { mode: 'listed', current: { path: '/p/a', name: 'alpha' }, projects: [{ path: '/p/a', name: 'alpha', listed: true }] };
-    if (url === '/api/hq/running') return { herdr: { ok: true }, teams: [] };
+    if (url === '/api/hq/running') return { rex: { ok: true }, teams: [] };
     if (url === '/api/hq/workspaces') return { workspaces: [] };
     if (url === '/api/hq/teams') return { groups: [{ project: { path: '/p/a', name: 'alpha' }, list: { items: [team('core', '注文 API を作り直す'), team('docs', 'core の文書を書く')] } }] };
     if (url === '/api/hq/roles') return { groups: [{ project: { path: '/p/a', name: 'alpha' }, list: { items: [{

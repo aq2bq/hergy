@@ -192,7 +192,7 @@ func startsOf(def *definition.Definition, runName string, l layer, profiles map[
 		node := &def.Graph.Members[i]
 		herdr, nameErr := names.MemberTarget(node.Name)
 		if nameErr != nil {
-			return nil, i18n.Errorf("error.herdr_name_pattern", names.Member(node.Name))
+			return nil, i18n.Errorf("error.agent_name_pattern", names.Member(node.Name))
 		}
 		preview, failure := (ops.ResourceScope{Catalog: cat}).PreviewResourcePrompts(ops.ResourcePromptInput{Target: target, Catalog: cat, Definition: def, Member: node.Name.String(), Executable: "hergy"})
 		if failure != nil {
@@ -420,11 +420,11 @@ func parseWorkersTeam(t *testing.T, workers string) (*built, error) {
 		"turns:\n  - human -> lead\n  - lead -> human\n", "t", "", l, profiles)
 }
 
-// TestWorkerNoteNamesTheHerdrName: the member's "%{workers}" note says who a hired
+// TestWorkerNoteNamesTheAgentName: the member's "%{workers}" note says who a hired
 // worker reports back to. That name is the member's herdr name, the same name
 // the worker's own prompt uses, so it follows --as rather than the short name
 // written in team.yaml (only the embedded hire command takes the short name).
-func TestWorkerNoteNamesTheHerdrName(t *testing.T) {
+func TestWorkerNoteNamesTheAgentName(t *testing.T) {
 	l := newLayer(t, "")
 	profiles := map[string]profile.Profile{
 		"seeker": {Name: testProfileName("seeker"), Kind: "claude"},

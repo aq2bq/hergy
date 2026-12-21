@@ -4,7 +4,7 @@ import path from 'node:path';
 import { hergyBin } from '../scripts/fixture.mjs';
 import { test, expect } from './fixtures';
 import { ready } from './helpers';
-import { registerRunningTeam, receiveRunningPrompts } from './running-state';
+import { registerRunningTeam, receiveRunningPrompts, refreshFixtureAttempts } from './running-state';
 
 test.use({ reads: 'teams' });
 
@@ -21,13 +21,15 @@ test('edit, apply and reset the figure of just one running team', async ({ app, 
       name, agent: 'claude', agent_status: 'idle', pane_id: tab_id + 'p' + i, tab_id, workspace_id,
     }));
   });
-  const dir = path.join(app.work, 'herdr');
+  const dir = path.join(app.work, 'rex');
   mkdirSync(dir, { recursive: true });
   for (const [name, rows] of Object.entries({ agents, tabs })) {
     const file = path.join(dir, name + '.json');
     writeFileSync(file + '.tmp', JSON.stringify({ result: { [name]: rows } }));
     renameSync(file + '.tmp', file);
   }
+
+  refreshFixtureAttempts(app);
 
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(app.base + '/teams?open=core');

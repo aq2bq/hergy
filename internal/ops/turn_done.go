@@ -58,16 +58,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal) error {
 	sig.Generation, sig.Attempt = os.Getenv(harness.EnvRexGeneration), os.Getenv(harness.EnvRexAttempt)
 	signals := turns.SignalDir(dir, in.Team)
 	if sig.Generation == "" && sig.Attempt == "" {
-		if team, err := name.ParseTeamName(in.Team); err == nil {
-			state, err := readTurnRun(team)
-			if err != nil {
-				return err
-			}
-			if state.Launch().Backend == runningstate.Rex() {
-				return nil
-			}
-		}
-		return turns.WriteSignal(signals, sig)
+		return nil
 	}
 	block, err := rexid.ParseBlock(os.Getenv("REX_BLOCK"))
 	if err != nil {

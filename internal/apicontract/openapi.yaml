@@ -1142,7 +1142,7 @@ paths:
       summary: 動いているチーム
       responses:
         "200":
-          description: 動いているチームと herdr の状態
+          description: 動いているチームと Rex の状態
           content:
             application/json:
               schema:
@@ -1156,10 +1156,10 @@ paths:
   /api/hq/workspaces:
     get:
       operationId: listHQWorkspaces
-      summary: herdr のワークスペース
+      summary: Rex のワークスペース
       responses:
         "200":
-          description: herdr のワークスペース
+          description: Rex のワークスペース
           content:
             application/json:
               schema:
@@ -1251,7 +1251,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Refusal'
         "503":
-          description: 本部または herdr を読めない
+          description: 本部または Rex を読めない
           content:
             application/json:
               schema:
@@ -1351,7 +1351,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Refusal'
         "503":
-          description: 本部または herdr を読めない
+          description: 本部または Rex を読めない
           content:
             application/json:
               schema:
@@ -2230,7 +2230,7 @@ components:
       description: 動いているチームのアクティビティと数
       type: object
       additionalProperties: false
-      required: [items, running, waiting, herdr]
+      required: [items, running, waiting, rex]
       properties:
         items:
           type: array
@@ -2243,20 +2243,16 @@ components:
         waiting:
           type: integer
           description: 人間を待っているメンバーの数
-        herdr:
+        rex:
           allOf:
             - $ref: '#/components/schemas/ActivityNote'
-          description: herdr を読めたかと、読めない理由
+          description: Rex を読めたかと、読めない理由
     ActivityItem:
       description: アクティビティの一覧にあるチームの札 1 件
       type: object
       additionalProperties: false
       required: [name, summary, error, project, project_name, place, workspace]
       properties:
-        backend:
-          type: string
-          enum: [herdr, rex]
-          description: チームを起動した端末
         name:
           type: string
           description: チーム名
@@ -2396,7 +2392,7 @@ components:
       description: アクティビティの札にあるメンバーまたはワーカー
       type: object
       additionalProperties: false
-      required: [name, herdr, state, at, lower]
+      required: [name, agent, state, at, lower]
       properties:
         question:
           type: string
@@ -2405,9 +2401,9 @@ components:
         name:
           type: string
           description: メンバー名、またはワーカー名
-        herdr:
+        agent:
           type: string
-          description: メンバーまたはワーカーの herdr 名
+          description: メンバーまたはワーカーの エージェント名
         state:
           type: string
           enum: [waiting-for-permission, handed, working, idle, not-running]
@@ -2421,7 +2417,7 @@ components:
           type: boolean
         doing:
           type: string
-          description: herdr が示す作業名
+          description: Rex が示す作業名
         from:
           type: string
           description: このワーカーを雇ったメンバー名
@@ -2435,17 +2431,17 @@ components:
           type: array
           items:
             type: string
-          description: 反映するメンバーの herdr 名
+          description: 反映するメンバーの エージェント名
     ApplyList:
       description: 動いているチームの、保存した定義とのずれ
       type: object
       additionalProperties: false
-      required: [herdr, count, teams]
+      required: [rex, count, teams]
       properties:
-        herdr:
+        rex:
           allOf:
             - $ref: '#/components/schemas/ActivityNote'
-          description: herdr を読めたかと、読めない理由
+          description: Rex を読めたかと、読めない理由
         count:
           type: integer
           minimum: 0
@@ -2494,7 +2490,7 @@ components:
       properties:
         name:
           type: string
-          description: メンバーの herdr 名
+          description: メンバーの エージェント名
         short:
           type: string
           description: メンバー名
@@ -2800,12 +2796,12 @@ components:
       description: 本部が読む動いているチーム
       type: object
       additionalProperties: false
-      required: [herdr, teams]
+      required: [rex, teams]
       properties:
-        herdr:
+        rex:
           allOf:
             - $ref: '#/components/schemas/ActivityNote'
-          description: herdr を読めたかと、読めない理由
+          description: Rex を読めたかと、読めない理由
         teams:
           type: array
           items:
@@ -2817,10 +2813,6 @@ components:
       additionalProperties: false
       required: [team, definition, place, project, project_name, workspace, tab, starting, members, workers, waiting, not_up]
       properties:
-        backend:
-          type: string
-          enum: [herdr, rex]
-          description: チームを起動した端末
         team:
           type: string
           description: チーム名
@@ -2874,7 +2866,7 @@ components:
           type: string
           description: チーム定義を組み立てられない理由。組み立てられるときは省略
     HQWorkspace:
-      description: herdr のワークスペース
+      description: Rex のワークスペース
       type: object
       additionalProperties: false
       required: [id, label]
@@ -2887,7 +2879,7 @@ components:
           description: ワークスペース名
         focused:
           type: boolean
-          description: herdr で選択中か
+          description: Rex で選択中か
         team:
           type: string
           description: ワークスペースで動いているチーム名
@@ -2913,14 +2905,14 @@ components:
       description: 動いているチームのメンバー
       type: object
       additionalProperties: false
-      required: [name, herdr, live, state]
+      required: [name, agent, live, state]
       properties:
         name:
           type: string
           description: メンバー名
-        herdr:
+        agent:
           type: string
-          description: メンバーの herdr 名
+          description: メンバーの エージェント名
         live:
           type: boolean
           description: メンバーの agent が動いているか
@@ -2943,7 +2935,7 @@ components:
           type: boolean
           description: ワーカーの agent が動いているか
     HQWorkspaces:
-      description: herdr のワークスペース一覧
+      description: Rex のワークスペース一覧
       type: object
       additionalProperties: false
       required: [workspaces]
@@ -2952,7 +2944,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HQWorkspace'
-          description: herdr が読むワークスペース
+          description: Rex が読むワークスペース
     HQLaunchOptions:
       description: チーム定義を起動する欄の選択肢
       type: object
@@ -3048,7 +3040,7 @@ components:
           description: ワークスペース名
         focused:
           type: boolean
-          description: herdr で選択中か
+          description: Rex で選択中か
         team:
           type: string
           description: ワークスペースで動いているチーム名
@@ -3211,14 +3203,14 @@ components:
       description: 起動中に人間の答えを待っている質問
       type: object
       additionalProperties: false
-      required: [member, herdr, workspace, tab, pane, command]
+      required: [member, agent, workspace, tab, pane, command]
       properties:
         member:
           type: string
           description: 質問を出したメンバー名
-        herdr:
+        agent:
           type: string
-          description: 質問を出したメンバーの herdr 名
+          description: 質問を出したメンバーの エージェント名
         workspace:
           type: string
           description: 質問があるワークスペース名
@@ -3740,7 +3732,7 @@ components:
       properties:
         member:
           type: string
-          description: 影響を受けるメンバーの herdr 名
+          description: 影響を受けるメンバーの エージェント名
         part:
           type: string
           description: 変わる初期プロンプトのターンまたはワーカー
@@ -4365,7 +4357,7 @@ components:
           description: ワーカーを起動するメンバー名。空なら目的から決める。
         preview:
           type: boolean
-          description: 画面が hire の前に読むプレビュー。名前と依頼は仮の値なので、herdr 名の長さの検査をしない（r-933c）。
+          description: 画面が hire の前に読むプレビュー。名前と依頼は仮の値なので、エージェント名の長さの検査をしない（r-933c）。
         ops:
           type: array
           nullable: true

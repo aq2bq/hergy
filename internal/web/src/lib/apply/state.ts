@@ -30,7 +30,7 @@ export const count = signal<number>(0);
 export const all = signal<ApplyList | null>(null);
 
 // opened is whether the sheet is on show; answer is what it shows, and note the
-// one sentence the sheet has to say beside the acts (a refusal, or herdr not
+// one sentence the sheet has to say beside the acts (a refusal, or rex not
 // being readable).
 export const opened = signal<boolean>(false);
 export const answer = signal<ApplyList | null>(null);
@@ -40,7 +40,7 @@ export const sending = signal<boolean>(false);
 // scope is the team a screen narrowed the sheet to, or '' for every team.
 export const scope = signal<string>('');
 
-// chosen is the members a person picked, by herdr name. A pick goes out in the
+// chosen is the members a person picked, by rex name. A pick goes out in the
 // order the answer lists the members, not in the order they were clicked.
 export const chosen = signal<Set<string>>(new Set());
 
@@ -57,9 +57,9 @@ export const pickable = computed((): string[] => {
   return out;
 });
 
-// blocked is herdr saying it cannot read the running teams: the sheet says so
+// blocked is rex saying it cannot read the running teams: the sheet says so
 // and nothing can be sent.
-export const blocked = computed((): boolean => !!(answer.value && answer.value.herdr && answer.value.herdr.ok === false));
+export const blocked = computed((): boolean => !!(answer.value && answer.value.rex && answer.value.rex.ok === false));
 
 // picks is what the send would reach now, and applyLabel the button's words.
 export const picks = computed((): string[] => pickable.value.filter((name: string) => chosen.value.has(name)));
@@ -121,7 +121,7 @@ export async function openSheet(team?: string) {
     scope.value = team || '';
     answer.value = a;
     all.value = a;
-    note.value = a && a.herdr && a.herdr.ok === false ? a.herdr.text || '' : '';
+    note.value = a && a.rex && a.rex.ok === false ? a.rex.text || '' : '';
     chosen.value = new Set(pickable.value);
     opened.value = true;
   } catch (e) {

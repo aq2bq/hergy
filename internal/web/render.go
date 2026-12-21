@@ -35,7 +35,7 @@ func splitKinds() []string {
 
 // otherKinds is every kind the select offers: the kinds outside the four, and
 // the profile's own kind when it is outside them too, so a file that names a
-// kind herdr has added since still shows what it runs.
+// kind Rex has added since still shows what it runs.
 func otherKinds(current string) []string {
 	base := map[string]bool{"claude": true, "codex": true, "opencode": true, "gemini": true}
 	out := make([]string, 0, len(profile.Kinds()))

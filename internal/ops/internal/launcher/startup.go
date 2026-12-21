@@ -13,7 +13,7 @@ import (
 
 // An agent that asks a human a question while it starts — Claude Code asking
 // whether to trust this folder, and then whether to import a parent folder's
-// CLAUDE.md — is not a failure: it handed the turn to the person (d-d589). Herdr
+// CLAUDE.md — is not a failure: it handed the turn to the person (d-d589). Agent
 // refuses the start with agent_not_ready while the agent is blocked, and the
 // agent is live under its name. hergy then names the tab and the pane, waits
 // with no limit until the member takes input, and goes on with the bootstrap
@@ -46,7 +46,7 @@ func NextUp(team, up string) StartupNext {
 	}
 }
 
-// NextHire is how a hire goes on: its tab is closed in herdr, and the same hergy
+// NextHire is how a hire goes on: its tab is closed in Rex, and the same hergy
 // hire is run again. The hire names the worker, its purpose and its task, so the
 // line leaves the command to the person rather than writing it out again.
 func NextHire() StartupNext {
@@ -78,7 +78,7 @@ func NextRefresh() StartupNext {
 const startupWatchStep = 200 * time.Millisecond
 
 // startupSettleFor is how long a member that has stopped asking is read again
-// after. An agent that was told not to trust the folder answers by ending: herdr
+// after. An agent that was told not to trust the folder answers by ending: Rex
 // shows it idle for a moment while it exits, and forgets it right after, so a
 // single idle reading is not yet a member that takes input. One that is ready
 // stays idle through the settle.
@@ -87,12 +87,12 @@ const startupSettleFor = time.Second
 // awaitStartup says once what hergy is waiting on, then waits, with no limit,
 // until the member takes input: the person answers in that pane, and hergy goes
 // on. A second question in a row (the trust of a folder, then the import of a
-// parent's CLAUDE.md) prints nothing more. A member herdr no longer knows ended
+// parent's CLAUDE.md) prints nothing more. A member Rex no longer knows ended
 // after its question — it was told not to trust the folder, for example — and the
 // start failed: the error names the way on.
 //
 // tabLabel is the label hergy gave the member's tab; a refresh passes none,
-// because hergy makes no tab for it, and herdr's own label is read instead.
+// because hergy makes no tab for it, and Rex's own label is read instead.
 func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabLabel string) error {
 	name := member.Name.String()
 	command := next.Command(member)
@@ -109,7 +109,7 @@ func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabL
 	}
 	if tabLabel == "" && id != "" {
 		// A refresh starts a member in the tab it already runs in, so the label
-		// is herdr's.
+		// is Rex's.
 		if tabLabel, err = l.labelOfTab(id); err != nil {
 			return err
 		}
@@ -158,8 +158,8 @@ func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabL
 
 // settleStartup reads a member once more after it stopped asking, and answers
 // whether it takes input. A member that asks again answers false, and a member
-// herdr no longer knows answers agent_not_found: the caller reads that as an end.
-func (l *Launcher) settleStartup(name domainname.HerdrName) (bool, error) {
+// Rex no longer knows answers agent_not_found: the caller reads that as an end.
+func (l *Launcher) settleStartup(name domainname.AgentName) (bool, error) {
 	if err := l.sleeping(startupSettleFor); err != nil {
 		return false, err
 	}
@@ -170,7 +170,7 @@ func (l *Launcher) settleStartup(name domainname.HerdrName) (bool, error) {
 	return agent.Status == "idle" || agent.Status == "done", nil
 }
 
-// labelOfTab is herdr's label for one tab, or "" when herdr no longer lists it.
+// labelOfTab is Rex's label for one tab, or "" when Rex no longer lists it.
 func (l *Launcher) labelOfTab(id string) (string, error) {
 	tabs, err := l.driver.Tabs()
 	if err != nil {
@@ -185,7 +185,7 @@ func (l *Launcher) labelOfTab(id string) (string, error) {
 }
 
 // tabNamed is a tab as the lines name it: its label and its id, so a person can
-// find it in herdr either way. A tab whose label is not known is named by its id
+// find it in Rex either way. A tab whose label is not known is named by its id
 // alone.
 func tabNamed(label, id string) string {
 	if label == "" || id == "" {

@@ -9,12 +9,10 @@ import (
 
 // ReaderInput supplies one serve lifetime, its sources and clock.
 type ReaderInput struct {
-	UseSocket bool
-	Env       Environment
-	Source    source.Reader
-	Now       func() time.Time
-	Context   context.Context
-	Port      Port
+	Env     Environment
+	Source  source.Reader
+	Now     func() time.Time
+	Context context.Context
 }
 
 // NewReader builds the shared project, activity and operation reading.
@@ -26,9 +24,5 @@ func NewReader(in ReaderInput) *Reader {
 	r := newActivityReadWith(in.Env, reader)
 	r.now = in.Now
 	r.ctx = in.Context
-	r.port = in.Port
-	if r.port == nil && in.UseSocket {
-		r.port = serveHerdrPort()
-	}
 	return r
 }

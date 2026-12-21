@@ -27,8 +27,8 @@ const Profile = inner.Profile
 // PurposeKind identifies the domain case.
 const PurposeKind = inner.PurposeKind
 
-// Herdr identifies the domain case.
-const Herdr = inner.Herdr
+// Agent identifies the domain case.
+const Agent = inner.Agent
 
 // Rule is the shared domain value.
 type Rule = inner.Rule
@@ -90,8 +90,8 @@ type Purpose = inner.Purpose
 // ParsePurpose uses the domain constructor or derivation.
 func ParsePurpose(s string) (Purpose, error) { return inner.ParsePurpose(s) }
 
-// HerdrName is the shared domain value.
-type HerdrName = inner.HerdrName
+// AgentName is the shared domain value.
+type AgentName = inner.AgentName
 
 // ParseWorkerTab uses the domain constructor or derivation.
 func ParseWorkerTab(label string) (TeamName, WorkerName, bool) { return inner.ParseWorkerTab(label) }

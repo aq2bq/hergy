@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec" //nolint:depguard // gitRoot asks git for the project root; it is not a herdr call (d-ddd2 D2)
+	"os/exec" //nolint:depguard // gitRoot asks git for the project root; it is not a Rex call (d-ddd2 D2)
 	"path/filepath"
 	"strings"
 

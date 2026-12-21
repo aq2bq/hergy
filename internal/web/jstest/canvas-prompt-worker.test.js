@@ -13,7 +13,7 @@ test('a worker\'s prompt shows the slots its name and task stand in', async () =
   layout('teams-data', island());
   const workerSegments = [
     { kind: 'template', text: 'あなたは core-zz-worker-name-0 のワーカーです。\n依頼: zzTaskPlaceholder0\n', origin: { kind: 'hergy' } },
-    { kind: 'herdr', text: '## 連絡のしかた\n\nherdr で送る。\n', origin: { kind: 'hergy' } },
+    { kind: 'contact', text: '## 連絡のしかた\n\nRex で送る。\n', origin: { kind: 'hergy' } },
   ];
   const asked = serve((method, url, body) => {
     if (url.startsWith('/api/team/check') && body && body.part === 'worker') return { prompt: workerSegments };

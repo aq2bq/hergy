@@ -18,7 +18,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-func (w *turnWatcher) watchRex(ctx context.Context, bound host.RexTeam) error {
+func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
 	store, err := runningstate.Open()
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open f
 		if _, ok := errors.AsType[*turnFileError](err); ok {
 			return err
 		}
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", w.backendName(), err.Error()))
+		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 		w.band.failed(err.Error())
 		w.draw()
 		select {

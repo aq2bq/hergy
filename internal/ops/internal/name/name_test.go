@@ -115,7 +115,7 @@ func TestSavedStrings(t *testing.T) {
 	}{
 		{team, new(name.TeamName), "demo"},
 		{member, new(name.MemberName), "lead"},
-		{herdr, new(name.HerdrName), "demo-lead"},
+		{herdr, new(name.AgentName), "demo-lead"},
 		{purpose, new(name.Purpose), "two words"},
 		{name.DefinitionName{}, new(name.DefinitionName), ""},
 		{name.WorkerName{}, new(name.WorkerName), ""},

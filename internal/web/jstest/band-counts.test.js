@@ -14,11 +14,11 @@ test('the band reads the server counts for listed projects and the global layer'
 });
 test('the band derives activity and waiting from the latest HQ reading only', () => {
   mount();
-  st.running.value = {herdr: {ok: true}, teams: [{waiting: [{}, {}]}, {waiting: []}]};
+  st.running.value = {rex: {ok: true}, teams: [{waiting: [{}, {}]}, {waiting: []}]};
   bandActivity();
   expect(count('activity')).toBe('2');
   expect(document.querySelector('.wait').textContent).toBe('待ち 2');
-  st.running.value = {herdr: {ok: false}, teams: []};
+  st.running.value = {rex: {ok: false}, teams: []};
   bandActivity();
   expect(count('activity')).toBeUndefined();
   expect(document.querySelector('.wait')).toBeNull();

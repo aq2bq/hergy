@@ -9,11 +9,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/protocol"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// Undelivered names an initial prompt for which herdr did not observe receipt
+// Undelivered names an initial prompt for which Rex did not observe receipt
 // after the one retry. Only this error permits continuing with other members;
 // startup and other sending failures keep their existing stop behavior.
 type Undelivered struct {
@@ -24,7 +23,7 @@ type Undelivered struct {
 }
 
 func (e *Undelivered) Error() string {
-	return words.Errorf("prompt.missing-receipt", i18n.English, e.Name, e.Pane, protocol.Message(e.Cause), e.Recovery).Error()
+	return words.Errorf("prompt.missing-receipt", i18n.English, e.Name, e.Pane, e.Cause.Error(), e.Recovery).Error()
 }
 
 // RuleID is the shared rule for an initial prompt without a receipt.

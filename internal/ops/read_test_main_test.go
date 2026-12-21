@@ -55,12 +55,3 @@ func run(argv ...string) (string, string, int) {
 }
 
 type activityRead = Reader
-
-type statusJSONList struct {
-	Teams []struct {
-		Error      string                          `json:"error"`
-		Team       string                          `json:"team"`
-		Definition string                          `json:"definition"`
-		Members    []struct{ Name, Status string } `json:"members"`
-	} `json:"teams"`
-}

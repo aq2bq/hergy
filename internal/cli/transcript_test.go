@@ -8,9 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
-
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/ops"
 )
@@ -177,84 +174,6 @@ func TestTranscriptBoundsUnreadableLinesByTheirRuns(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestTranscriptNeedsTheRegisteredLivePaneAfterAFailedClose(t *testing.T) {
-	f := newFixture(t)
-	nativeTranscriptFixtures(t, f)
-	seedRunningTeam(t, f.proj, "demo", "demo")
-	generation := transcriptFixtureGeneration(t, f, "demo")
-	start := transcriptRecord(t, "demo", generation, "lead", "claude", claudeFixtureID, "%1", "started", false)
-	closing := transcriptRecord(t, "demo", generation, "lead", "claude", claudeFixtureID, "%1", "closing", false)
-	failed := transcriptRecord(t, "demo", generation, "lead", "claude", claudeFixtureID, "%1", "close_failed", false)
-	writeTranscriptLog(t, f, "demo", strings.Join([]string{start, closing, failed}, "\n"))
-	tabs := `{"tab_id":"t1","label":"demo","workspace_id":"w1"}`
-	agent := `{"name":"demo-lead","agent":"claude","pane_id":"PANE","tab_id":"t1"}`
-	f.runningHerdr(t, tabs, strings.ReplaceAll(agent, "PANE", "%2"))
-	out, _, code := run("transcript", "demo", "--json")
-	result := parseTranscriptResult(t, out)
-	if code != 2 || len(result.Rows) != 0 || len(result.Sessions) != 1 || result.Sessions[0].Reason != "unknown_end" {
-		t.Fatalf("another pane supplied the end: exit %d, %+v", code, result)
-	}
-
-	f.runningHerdr(t, tabs, strings.ReplaceAll(agent, "PANE", "%1"))
-	team, err := domainname.ParseTeamName("demo")
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := time.Date(2026, 1, 1, 0, 0, 3, 456_000_000, time.UTC)
-	live, err := ops.ReadTranscript(t.Context(), ops.TranscriptInput{Team: team, Now: func() time.Time { return at }})
-	if err != nil || live.Incomplete() || len(live.Rows) != 2 || live.Sessions[0].After != 1 {
-		t.Fatalf("live read did not use its current time: %+v, %v", live, err)
-	}
-}
-
-func TestTranscriptWithholdsTailDamageWhileItsRunIsLive(t *testing.T) {
-	f := newFixture(t)
-	nativeTranscriptFixtures(t, f)
-	writeTranscriptLog(t, f, "demo", strings.Join([]string{
-		transcriptRecord(t, "demo", "ours", "lead", "claude", claudeFixtureID, "%1", "started", false),
-		transcriptRecord(t, "demo", "ours", "lead", "claude", claudeFixtureID, "%1", "closing", false),
-	}, "\n"))
-	seedRunningTeam(t, f.proj, "other", "other")
-	generation := transcriptFixtureGeneration(t, f, "other")
-	older := strings.NewReplacer("2026-01-01", "2025-12-31")
-	writeTranscriptLog(t, f, "other", strings.Join([]string{
-		older.Replace(transcriptRecord(t, "other", generation, "builder", "codex", codexFixtureID, "%2", "started", false)),
-		older.Replace(transcriptRecord(t, "other", generation, "builder", "codex", codexFixtureID, "%2", "closing", false)),
-		"corrupt",
-	}, "\n"))
-	name, err := domainname.ParseTeamName("demo")
-	if err != nil {
-		t.Fatal(err)
-	}
-	input := ops.TranscriptInput{Team: name, Now: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }}
-	f.runningHerdr(t, `{"tab_id":"t2","label":"other","workspace_id":"w1"}`, "")
-	live, err := ops.ReadTranscript(t.Context(), input)
-	if err != nil || len(live.Rows) != 0 || len(live.Sessions) != 1 || live.Sessions[0].Reason != "overlap_unchecked" {
-		t.Fatalf("live run with a damaged tail: %+v, %v", live, err)
-	}
-
-	f.runningHerdr(t, "", "")
-	ended, err := ops.ReadTranscript(t.Context(), input)
-	if err != nil || ended.Incomplete() || len(ended.Rows) != 2 {
-		t.Fatalf("ended older run with a damaged tail: %+v, %v", ended, err)
-	}
-}
-
-func transcriptFixtureGeneration(t *testing.T, f *fixture, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(f.state, "hergy", "teams", name+".json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var state struct {
-		Generation string `json:"generation"`
-	}
-	if err := json.Unmarshal(raw, &state); err != nil {
-		t.Fatal(err)
-	}
-	return state.Generation
 }
 
 func nativeTranscriptFixtures(t *testing.T, f *fixture) {

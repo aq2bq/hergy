@@ -25,9 +25,6 @@ func RunRexOpenCode(stateDir, attempt string, args []string) (int, error) {
 }
 
 func forgetStoppedRex(state runningstate.State, member string) error {
-	if state.Launch().Backend != runningstate.Rex() {
-		return nil
-	}
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return err

@@ -17,7 +17,7 @@ import (
 // are the team's at run time, not the definition's.
 type Run struct {
 	// Team is the team name at run time: --as, else the definition name. It
-	// prefixes every member's herdr name.
+	// prefixes every member's agent name.
 	Team domainname.Naming
 	// Executable is the hergy binary, embedded in the hire command a member
 	// reads; empty means "hergy".
@@ -181,7 +181,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 	parts := map[string]func() []agentPart{
 		"actor": func() []agentPart {
 			// The name hergy writes into the pane's env as GY_ACTOR; the member's
-			// herdr name, which follows --as.
+			// agent name, which follows --as.
 			return oneSegment("actor", i18n.Textf(run.Lang, "prompt.actor", memberName), definition.PromptOrigin{Kind: "hergy"})
 		},
 		"role_doc": func() []agentPart {
@@ -233,8 +233,8 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 		"roster": func() []agentPart {
 			return oneSegment("roster", Roster(run.Lang, RosterOf(def, run.Team, run), memberName), teamOrigin)
 		},
-		"herdr": func() []agentPart {
-			return oneSegment("herdr", HerdrMember(run.Lang), definition.PromptOrigin{Kind: "hergy"})
+		"contact": func() []agentPart {
+			return oneSegment("contact", ContactMember(run.Lang), definition.PromptOrigin{Kind: "hergy"})
 		},
 		"turns": func() []agentPart {
 			return oneSegment("turns", TurnsNote(run.Lang, TurnsOf(def, node.Name.String(), run.Team)), teamOrigin)
@@ -244,7 +244,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 			if len(workers) == 0 {
 				return nil
 			}
-			// The worker reports back to this member: the note names the herdr
+			// The worker reports back to this member: the note names the Rex
 			// name, the same name the worker's own prompt names, so it follows
 			// --as (the hire command takes the short name).
 			return oneSegment("workers", WorkersNote(run.Lang, memberName, workers, hireCommand(run, node.Name.String())), teamOrigin)
@@ -282,7 +282,7 @@ func promptPlace(layer string) string {
 	return ""
 }
 
-// RosterOf is the team's members as the roster shows them: the herdr name each
+// RosterOf is the team's members as the roster shows them: the agent name each
 // one answers to, and the role it reads. It is the roster the prompt and the
 // figure are both made of.
 func RosterOf(def *definition.Definition, team domainname.Naming, runs ...Run) []RosterEntry {
@@ -367,7 +367,7 @@ func WorkersOf(def *definition.Definition, member string) []WorkerPair {
 // not a team definition name), so the hire finds the running team even when
 // --as named it, and the project's own definition wins by the one way a name is
 // looked up (段 3). The --from value is the hiring member's short name: the
-// command line takes the short name, and hergy adds the team name to the herdr
+// command line takes the short name, and hergy adds the team name to the Rex
 // name itself.
 func hireCommand(run Run, shortName string) i18n.AgentText {
 	executable := run.Executable

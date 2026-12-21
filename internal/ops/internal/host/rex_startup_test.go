@@ -13,7 +13,7 @@ func TestRexOpenCodeStartupWaitsForTheComposerModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	state, model := "idle", ""
-	r := rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+	r := Rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
 		switch args[0] {
 		case "capture":
 			return []byte("   ┃  Ask anything…\n   ┃" + model + "\n   ╹▀▀▀\n"), nil

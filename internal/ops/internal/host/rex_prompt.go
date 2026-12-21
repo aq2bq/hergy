@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -15,13 +14,18 @@ import (
 
 const rexPromptTimeoutMS = 5000
 
-func (r *rex) Prompt(target name.Target, text i18n.AgentText) error {
+// Prompt delivers a prompt to the target.
+func (r *Rex) Prompt(target name.Target, text i18n.AgentText) error {
 	return r.sendPrompt(target, text, rexPromptTimeoutMS, false)
 }
-func (r *rex) ConfirmPrompt(target name.Target, text i18n.AgentText) error {
+
+// ConfirmPrompt delivers a prompt and waits for its receipt.
+func (r *Rex) ConfirmPrompt(target name.Target, text i18n.AgentText) error {
 	return r.PromptWait(target, text, rexPromptTimeoutMS)
 }
-func (r *rex) Bootstrap(target name.Target, text i18n.AgentText, _ func() time.Time, _ func(time.Duration) error) error {
+
+// Bootstrap delivers the initial prompt and confirms its receipt.
+func (r *Rex) Bootstrap(target name.Target, text i18n.AgentText) error {
 	return r.ConfirmPrompt(target, text)
 }
 
@@ -87,11 +91,12 @@ rex.after(0, function()
 end)
 `
 
-func (r *rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) error {
+// PromptWait delivers a prompt with an explicit wait limit.
+func (r *Rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) error {
 	return r.sendPrompt(target, text, timeout, true)
 }
 
-func (r *rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, wait bool) error {
+func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, wait bool) error {
 	a, err := r.placement(target)
 	if err != nil {
 		return err

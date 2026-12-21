@@ -77,7 +77,6 @@ var specs = []Spec{
 			use(flagAs, words.Sentences("flag.as.up")),
 			use(flagSession, words.Sentences("flag.session.up")),
 			use(flagHost, words.Sentences("flag.host.up")),
-			use(flagWorkspace, words.Sentences("flag.workspace.up")),
 			use(flagResume, words.Sentences("flag.resume.up")),
 			use(flagResumeFrom, words.Sentences("flag.resume-from.up")),
 			use(flagFresh, words.Sentences("flag.fresh.up")),

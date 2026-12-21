@@ -46,11 +46,11 @@ const reason = '.hergy/teams/core/team.yaml: ロール名「進行管理」は�
 // running is the headquarters' reading: core is up, only its lead is live, and
 // the definition cannot be built, so no member is named as not up.
 const running = () => ({
-  herdr: { ok: true, text: '' },
+  rex: { ok: true, text: '' },
   teams: [{
     team: 'core', definition: 'core', place: 'project', project: '/work/alpha', project_name: 'alpha',
     workspace: { id: 'w1', label: '本体' }, tab: { id: 't1', label: 'core' },
-    members: [{ name: 'lead', herdr: 'core-lead', live: true, state: 'idle' }],
+    members: [{ name: 'lead', agent: 'core-lead', live: true, state: 'idle' }],
     not_up: [], workers: [], waiting: [], starting: false, error: reason,
   }],
 });

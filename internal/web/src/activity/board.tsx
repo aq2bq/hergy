@@ -12,35 +12,35 @@ import { Figure } from './figure.js';
 import { clockText, lengthText, sinceText } from './time.js';
 import { movePage } from '../lib/page-position.js';
 
-// A workspace herdr did not name is left out whole, so no separator stands
+// An unnamed session is left out whole, so no separator stands
 // without a word (r-5b96 audit 11).
-const whereText = (t: ActivityTeam, node: Pick<CrewMember, 'herdr' | 'name'> | null): string => [
+const whereText = (t: ActivityTeam, node: Pick<CrewMember, 'agent' | 'name'> | null): string => [
   t.workspace ? `${term('workspace')} ${t.workspace}` : '',
   `タブ ${t.name}`,
-  `ペイン ${(node && node.herdr) || t.name}`,
+  `ペイン ${(node && node.agent) || t.name}`,
 ].filter(Boolean).join(' · ');
 // A waiting member's question and the action to answer it live in its team card.
 function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
-  const terminal = t.backend === 'rex' ? 'Rex' : 'herdr';
+
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [moved, setMoved] = useState('');
   async function focus(m: CrewMember) {
     if (pending) return;
-    setPending(m.herdr); setError(''); setMoved('');
-    try { await call('POST', '/api/activity/focus', { team: t.name, member: m.herdr }); setMoved(m.herdr); }
-    catch (e) { setError(problemText(e, `${terminal} でペインへ移動できませんでした`)); }
+    setPending(m.agent); setError(''); setMoved('');
+    try { await call('POST', '/api/activity/focus', { team: t.name, member: m.agent }); setMoved(m.agent); }
+    catch (e) { setError(problemText(e, `Rex でペインへ移動できませんでした`)); }
     finally { setPending(''); }
   }
   const waiting = t.crew.filter((m) => m.state === 'blocked' || m.state === 'handed');
   if (!waiting.length) return null;
   return <div class="hq-waiting">{waiting.map((m) => {
     const q = m.question || t.question || (t.starting ? `${term('start')}の途中で、このフォルダを信頼するかを聞いています` : '');
-    return <div class="hq-wait" data-member={m.herdr} key={m.herdr}>
-      <code>{m.herdr || (t.name + '-' + m.name)}</code>
+    return <div class="hq-wait" data-member={m.agent} key={m.agent}>
+      <code>{m.agent || (t.name + '-' + m.name)}</code>
       <span class="hq-question">{q}</span>
       <span class="hq-where">{whereText(t, m)}</span>
-      <button type="button" class="hq-btn" disabled={!!pending} aria-busy={pending === m.herdr} onClick={() => focus(m)}>{pending === m.herdr ? '移動中…' : moved === m.herdr ? `${terminal} で移動しました` : `${terminal} でペインへ移動`}</button>
+      <button type="button" class="hq-btn" disabled={!!pending} aria-busy={pending === m.agent} onClick={() => focus(m)}>{pending === m.agent ? '移動中…' : moved === m.agent ? `Rex で移動しました` : `Rex でペインへ移動`}</button>
     </div>;
   })}{error ? <p role="alert" class="hq-err">{error}</p> : null}</div>;
 }

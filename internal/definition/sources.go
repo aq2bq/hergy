@@ -276,7 +276,7 @@ func parseMembers(raw rawTeam, in Input) ([]MemberNode, error) {
 	for i, rm := range raw.Members {
 		label := fmt.Sprintf("members[%d]", i)
 		// The team name is added to every member name automatically, so a
-		// literal %{team} is a leftover that would only make the herdr name
+		// literal %{team} is a leftover that would only make the agent name
 		// carry the team twice.
 		if strings.Contains(rm.Name, teamPlaceholder) {
 			return nil, field(label+".name", i18n.Errorf("error.name_team_placeholder", label))

@@ -7,11 +7,11 @@ import { serve, settle } from './page.js';
 test('the stop result lists the worktrees and stashes the team left in git', async () => {
   document.body.innerHTML = '<div class="wrap"><div class="bar"></div><div id="tabs"></div><div id="view"></div></div>';
   const running = {
-    herdr: { ok: true, text: '' },
+    rex: { ok: true, text: '' },
     teams: [{
       team: 'draft', definition: 'draft', place: 'global', project: '/work/atlas', project_name: 'atlas',
       workspace: { id: 'w1', label: '本体' }, tab: { id: 't1', label: 'draft' },
-      members: [{ name: 'lead', herdr: 'draft-lead', live: true, state: 'idle' }],
+      members: [{ name: 'lead', agent: 'draft-lead', live: true, state: 'idle' }],
       workers: [{ name: 'bench', tab: 'worker:draft/bench', live: true }],
       waiting: [], starting: false,
     }],

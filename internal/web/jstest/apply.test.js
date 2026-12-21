@@ -18,7 +18,7 @@ function layout() {
 const change = (kind, document, rule, text) => ({ kind, document, rule, text });
 // answer is the sheet's reading: core's four members, one of each way.
 const answer = () => ({
-  herdr: { ok: true },
+  rex: { ok: true },
   count: 4,
   teams: [{
     team: 'core', definition: 'core', project_name: '注文 API',
