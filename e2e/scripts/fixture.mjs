@@ -19,6 +19,7 @@ import {
   readFileSync,
   readdirSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -36,9 +37,15 @@ export const repo = path.resolve(here, '..', '..');
 // build.mjs), so its clock and zone can be placed (d-f978).
 export const hergyBin = process.env.HERGY_BIN || path.join(here, '..', '.bin', 'hergy');
 
-// The browser gate already provides Bun in the repository's tool directory.
-const pinnedBun = path.join(repo, '.bin', 'bun');
-export const fixtureBun = existsSync(pinnedBun) ? pinnedBun : 'bun';
+export const rexFixtureBin = path.join(here, '..', '.bin', 'rex-fixture');
+
+export function buildRexFixture() {
+  mkdirSync(path.dirname(rexFixtureBin), { recursive: true });
+  execFileSync('go', ['build', '-o', rexFixtureBin, './e2e/scripts/testdata/rex'], {
+    cwd: repo,
+    stdio: 'inherit',
+  });
+}
 
 // clockStart is the moment the run's screens are read at (r-f647): the serve
 // reads it as its own beginning (HERGY_E2E_NOW, d-f978), and the fixture's
@@ -111,9 +118,8 @@ export function lay(screen) {
   mkdirSync(path.join(work, 'rex'), { recursive: true });
   const rexs = path.join(cfg, 'bin');
   mkdirSync(rexs, { recursive: true });
-  writeFileSync(path.join(rexs, 'rex'), `#!/bin/sh
-exec "${fixtureBun}" "${path.join(here, 'rex-fixture.mjs')}" "$@"
-`, { mode: 0o755 });
+  if (!existsSync(rexFixtureBin)) buildRexFixture();
+  symlinkSync(rexFixtureBin, path.join(rexs, 'rex'));
   let gy = path.join(cfg, 'no-gy');
   if (screen === 'activity') {
     const at = new Date(clockStart);

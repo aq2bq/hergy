@@ -41,6 +41,7 @@ async function startServe(fixture: {
 }): Promise<{ url: string; child: ChildProcess }> {
   const child = spawn(hergyBin, ['serve', '--no-open', '--port', '0'], {
     cwd: fixture.proj,
+    detached: true,
     env: { ...process.env, ...fixture.env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -67,11 +68,20 @@ async function startServe(fixture: {
 
 // stopServe stops one serve and waits for it to go.
 async function stopServe(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null) return;
-  const gone = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-  child.kill('SIGTERM');
-  await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, 10_000))]);
-  if (child.exitCode === null) child.kill('SIGKILL');
+  if (child.exitCode === null && child.signalCode === null) {
+    const gone = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+    child.kill('SIGTERM');
+    await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await gone;
+  }
+  if (child.pid !== undefined) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
+  }
 }
 
 // listen starts listening to what the page writes in red, the way the Go walks

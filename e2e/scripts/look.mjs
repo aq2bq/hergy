@@ -22,7 +22,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lay, repo } from './fixture.mjs';
+import { buildRexFixture, lay, repo } from './fixture.mjs';
 
 const samples = ['activity', 'hq', 'nav', 'profiles', 'roles', 'teams'];
 
@@ -56,6 +56,7 @@ const lookBin = path.join(repo, 'e2e', '.bin', 'hergy-look');
 // build makes this command's serve from this tree, every time.
 function build() {
   mkdirSync(path.dirname(lookBin), { recursive: true });
+  buildRexFixture();
   execFileSync('go', ['build', '-tags', 'e2e', '-o', lookBin, '.'], { cwd: repo, stdio: 'inherit' });
 }
 

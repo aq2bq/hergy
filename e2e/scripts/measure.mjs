@@ -6,7 +6,7 @@
 import { chromium } from '@playwright/test';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
-import { fixtureBun } from './fixture.mjs';
+import { buildRexFixture, rexFixtureBin } from './fixture.mjs';
 import { registerFixture } from './rex-fixture.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
@@ -217,7 +217,7 @@ function createFixture() {
   const executable = path.join(bin, 'rex');
   writeDocument(executable, `#!/bin/sh
 sleep ${wait}
-exec "${fixtureBun}" "${path.join(here, 'rex-fixture.mjs')}" "$@"
+exec "${rexFixtureBin}" "$@"
 `);
   chmodSync(executable, 0o755);
   return { home, config, state, projectPaths, bin };
@@ -313,6 +313,7 @@ function printTable(title, rows) {
 async function main() {
   const fixture = createFixture();
   mkdirSync(buildDir, { recursive: true });
+  buildRexFixture();
   execFileSync('go', ['build', '-tags', 'e2e', '-o', hergyBin, '.'], { cwd: repo, stdio: 'inherit' });
   const base = await startServe(fixture);
   browser = await chromium.launch({ headless: true });
