@@ -318,7 +318,8 @@ async function main() {
   buildRexFixture();
   execFileSync('go', ['build', '-tags', 'e2e', '-o', hergyBin, '.'], { cwd: repo, stdio: 'inherit' });
   const base = await startServe(fixture);
-  browser = await chromium.launch({ headless: true, args: ["--disable-features=MacAppCodeSignClone"] });
+  const args = process.platform === 'darwin' ? ['--disable-features=MacAppCodeSignClone'] : [];
+  browser = await chromium.launch({ headless: true, args });
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
