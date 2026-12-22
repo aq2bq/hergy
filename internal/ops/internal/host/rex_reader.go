@@ -317,7 +317,7 @@ func (f *rexFeed) track(runs []runningstate.State) {
 		f.tracked[run.Name().String()] = run
 		for _, attempt := range run.RexAttempts() {
 			key := rexBlockKey{run.Launch().Workspace.ID, attempt.BlockID}
-			if block := f.blocks[key]; block != nil && block.err != nil {
+			if block := f.blocks[key]; block != nil && block.err != nil && (f.session.String() == "" || !closedRexBlock(block.err)) {
 				block.dirty |= rexBlockChanged
 			}
 		}

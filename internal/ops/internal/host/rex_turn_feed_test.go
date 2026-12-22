@@ -562,3 +562,30 @@ func TestRexCloseRechecksGenerationBeforeWriting(t *testing.T) {
 		t.Fatalf("close = %v", err)
 	}
 }
+
+func TestRexTurnsKeepSubscriptionWhenBlockClosesBeforeViewUpdates(t *testing.T) {
+	missing := `{"type":"response","id":"1","seq":0,"error":{"code":"not_found","message":"block closed"}}`
+	endpoint := feedSocket(t, []feedScript{
+		{"session.attach", []string{feedReply(0, `{"view":`+feedView(1, "demo")+`}`)}},
+		{terminalMethod + "process", []string{missing}},
+		{"session.view", []string{feedReply(0, feedView(1, "demo"))}},
+	})
+	feed, err := feedTeam(t).TurnFeed(t.Context(), endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer feed.Close()
+	got, next, err := feed.Current(t.Context())
+	if err != nil || len(got.Agents) != 0 {
+		t.Fatalf("closed block: agents=%+v, err=%v", got.Agents, err)
+	}
+	select {
+	case <-next:
+		t.Fatal("subscription closed before the layout event")
+	default:
+	}
+	got, _, err = feed.Current(t.Context())
+	if err != nil || len(got.Agents) != 0 {
+		t.Fatalf("next read: agents=%+v, err=%v", got.Agents, err)
+	}
+}

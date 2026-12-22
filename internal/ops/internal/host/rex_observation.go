@@ -323,7 +323,7 @@ func (f *rexFeed) members(run ObservedRun) rexMembers {
 			continue
 		}
 		agent, err := block.agent(attempt)
-		if terminal.Is(err, terminal.Gone) {
+		if terminal.Is(err, terminal.Gone) || (f.session.String() != "" && closedRexBlock(err)) {
 			continue
 		}
 		if err != nil {
@@ -340,4 +340,9 @@ func (f *rexFeed) members(run ObservedRun) rexMembers {
 func missingRexTarget(err error) bool {
 	var api *rexAPIError
 	return errors.As(err, &api) && (api.Code == "not_found" || api.Code == "session_not_found")
+}
+
+func closedRexBlock(err error) bool {
+	api, ok := errors.AsType[*rexAPIError](err)
+	return ok && api.Code == "not_found"
 }
