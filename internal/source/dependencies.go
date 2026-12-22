@@ -70,6 +70,24 @@ func (d *Dependencies) MarkdownIn(doc Doc) ([]Doc, error) {
 	return docs, err
 }
 
+// ReadDir records the native directory listing used to discover settings.
+func (d *Dependencies) ReadDir(path string) ([]os.DirEntry, error) {
+	d.record(Doc{Path: path}, true)
+	entries, err := os.ReadDir(path)
+	d.failed = d.failed || (err != nil && !errors.Is(err, fs.ErrNotExist))
+	return entries, err
+}
+
+// Stat records the target of a directory entry, including symlink targets.
+func (d *Dependencies) Stat(path string) (os.FileInfo, error) {
+	info, err := os.Stat(path)
+	if _, ok := d.files[path]; !ok {
+		d.files[path] = fileDependency{info: info}
+	}
+	d.failed = d.failed || (err != nil && !errors.Is(err, fs.ErrNotExist))
+	return info, err
+}
+
 type fileCheck struct {
 	info   os.FileInfo
 	err    error

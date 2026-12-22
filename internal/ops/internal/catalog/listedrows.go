@@ -20,8 +20,8 @@ import (
 // document (or, on the project's side, a name the list still shows without one:
 // a legacy .yaml, or a name only a member names), and a profile in a layer's
 // profiles.yaml — or, where the file cannot be read, the one row that stands
-// for the file. Both the list answers and the band's numbers are built from
-// listedRows, and a number is the number of rows: nothing else counts rows.
+// for the file. Lists and counts use the same rows. Only lists compare their place with the
+// other layer.
 // A team folder with files but no team.yaml remains an unreadable row, but is
 // not a definition or an unnamed command's candidate. Empty folders draw no row.
 //
@@ -167,7 +167,7 @@ func (c *Catalog) readableOf(row ListedRow) (bool, string) {
 
 func (c *Catalog) teamRows(layer string) []ListedRow {
 	dir := c.LayerDir(layer)
-	names := teamRowNames(dir)
+	names := c.teamRowNames(dir)
 	out := make([]ListedRow, 0, len(names))
 	for _, name := range names {
 		out = append(out, ListedRow{
@@ -180,20 +180,20 @@ func (c *Catalog) teamRows(layer string) []ListedRow {
 
 // teamRowNames reads child folders each time: their contents can change without
 // changing the parent teams/ directory's version.
-func teamRowNames(dir string) []string {
+func (c *Catalog) teamRowNames(dir string) []string {
 	root := filepath.Join(dir, "teams")
-	entries, err := os.ReadDir(root)
+	entries, err := c.readDir(root)
 	if err != nil {
 		return nil
 	}
 	var names []string
 	for _, entry := range entries {
 		path := filepath.Join(root, entry.Name())
-		info, err := os.Stat(path)
+		info, err := c.stat(path)
 		if err != nil || !info.IsDir() {
 			continue
 		}
-		files, err := os.ReadDir(path)
+		files, err := c.readDir(path)
 		// A folder that cannot be read stays a row with its own read error.
 		if len(files) > 0 || (err != nil && !errors.Is(err, os.ErrNotExist)) {
 			names = append(names, entry.Name())

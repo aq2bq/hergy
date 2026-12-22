@@ -161,6 +161,20 @@ func (c *Catalog) Track() (*Catalog, *source.Dependencies) {
 	return &out, deps
 }
 
+func (c *Catalog) readDir(path string) ([]os.DirEntry, error) {
+	if deps, ok := c.reader.(*source.Dependencies); ok {
+		return deps.ReadDir(path)
+	}
+	return os.ReadDir(path)
+}
+
+func (c *Catalog) stat(path string) (os.FileInfo, error) {
+	if deps, ok := c.reader.(*source.Dependencies); ok {
+		return deps.Stat(path)
+	}
+	return os.Stat(path)
+}
+
 // readThrough is the text an overlay carries for a path, if one does. A hidden
 // path carries none: it reads as absent (C5).
 func (c *Catalog) readThrough(path string) (string, bool) {
@@ -580,7 +594,42 @@ func (c *Catalog) candidateNames() []string {
 // that file does not change the teams/ directory's version, so the
 // flat-directory cache is not used here. ListedRows owns residual folders.
 func (c *Catalog) teamNames(dir string) []string {
-	return teamNames(dir)
+	if globPath(dir) {
+		matches, _ := filepath.Glob(filepath.Join(dir, "teams", "*", "team.yaml"))
+		names := make([]string, 0, len(matches))
+		for _, match := range matches {
+			names = append(names, filepath.Base(filepath.Dir(match)))
+		}
+		sort.Strings(names)
+		return names
+	}
+	root := filepath.Join(dir, "teams")
+	entries, _ := c.readDir(root)
+	var names []string
+	for _, entry := range entries {
+		path := filepath.Join(root, entry.Name())
+		if !entry.IsDir() {
+			if entry.Type()&os.ModeSymlink == 0 {
+				continue
+			}
+			info, err := c.stat(path)
+			if err != nil || !info.IsDir() {
+				continue
+			}
+		}
+		files, _ := c.readDir(path)
+		for _, file := range files {
+			if file.Name() == "team.yaml" {
+				names = append(names, entry.Name())
+				break
+			}
+		}
+	}
+	return names
+}
+
+func globPath(path string) bool {
+	return strings.ContainsAny(path, `*?[\`)
 }
 
 // dirNames is one directory's reading held under the directory's version. A
@@ -604,19 +653,6 @@ func (c *Catalog) dirNames(dir string, read func() []string) []string {
 	c.held.mu.Lock()
 	c.held.dirs[dir] = dirResult{mod: mod, size: size, names: append([]string(nil), names...)}
 	c.held.mu.Unlock()
-	return names
-}
-
-func teamNames(dir string) []string {
-	matches, err := filepath.Glob(filepath.Join(dir, "teams", "*", "team.yaml"))
-	if err != nil {
-		return nil
-	}
-	var names []string
-	for _, match := range matches {
-		names = append(names, filepath.Base(filepath.Dir(match)))
-	}
-	sort.Strings(names)
 	return names
 }
 

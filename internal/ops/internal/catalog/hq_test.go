@@ -179,3 +179,46 @@ func TestAProfilesFileThatCannotBeReadStandsAsOneRow(t *testing.T) {
 		t.Errorf("ReadableOf = %v, %q, want false and the reason", ok, why)
 	}
 }
+
+func TestCountsFollowVersions(t *testing.T) {
+	cat, memo := cacheCatalog(t)
+	local := cat.LayerDir(source.LayerLocal)
+	global := cat.LayerDir(source.LayerGlobal)
+	empty := filepath.Join(local, "teams", "empty")
+	if err := os.Mkdir(empty, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var counts Counts
+	read := func(defs, roles, profiles int) {
+		t.Helper()
+		d, r, p := counts.Read(cat, source.LayerLocal, make(source.FileChecks))
+		if d != defs || r != roles || p != profiles {
+			t.Fatalf("project counts = %d, %d, %d; want %d, %d, %d", d, r, p, defs, roles, profiles)
+		}
+	}
+	read(1, 1, 1)
+	memo.ResetStats()
+	read(1, 1, 1)
+	if opened, _, hits := memo.Stats(); opened+hits != 0 {
+		t.Fatalf("unchanged count read %d settings files", opened+hits)
+	}
+
+	// A residual folder becomes a team row without changing teams/ itself.
+	writeFile(t, filepath.Join(empty, "notes.md"), "still here")
+	read(2, 1, 1)
+	// A definition inside the same folder then contributes a named-only role.
+	writeFile(t, filepath.Join(empty, "team.yaml"), "members:\n  - role: helper\n")
+	read(2, 2, 1)
+	// A global role of the same name moves that named-only row out of the project.
+	writeFile(t, filepath.Join(global, "roles", "helper.md"), "# helper")
+	read(2, 1, 1)
+
+	path := filepath.Join(local, "profiles.yaml")
+	writeFile(t, path, "version: 1\nprofiles:\n  a:\n    kind: claude\n  b:\n    kind: claude\n")
+	read(2, 1, 2)
+	if err := os.RemoveAll(empty); err != nil {
+		t.Fatal(err)
+	}
+	read(1, 1, 2)
+}

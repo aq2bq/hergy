@@ -2,8 +2,10 @@ package catalog
 
 import (
 	"path/filepath"
+	"sync"
 
 	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/source"
 )
 
 // This file is what the headquarters (d-73fc) reads of one project's layer: how
@@ -15,7 +17,55 @@ import (
 // draw (listedrows.go owns the rule). A number is a number of rows, never a
 // separate count of files (r-ea17, d-4d88).
 func CountRows(c *Catalog, layer string) (definitions, roles, profiles int) {
-	return len(c.shownRows(KindTeam, layer)), len(c.shownRows(KindRole, layer)), len(c.shownRows(KindProfile, layer))
+	// The other layer's shadowing flags decorate lists and do not affect counts.
+	return c.countRows(KindTeam, layer), c.countRows(KindRole, layer), c.countRows(KindProfile, layer)
+}
+
+func (c *Catalog) countRows(kind, layer string) int {
+	n := 0
+	for _, row := range c.rowsOf(kind, layer) {
+		if c.rowShown(row) {
+			n++
+		}
+	}
+	return n
+}
+
+type countLayer struct {
+	global, local, layer string
+}
+
+type rowCounts struct {
+	defs, roles, profiles int
+	inputs                *source.Dependencies
+}
+
+// Counts holds the latest count for each layer read by headquarters.
+type Counts struct {
+	mu     sync.Mutex
+	layers map[countLayer]rowCounts
+}
+
+// Read reuses a count while the inputs that produced its rows have the same
+// versions. Checks are shared by the projects served in one request.
+func (counts *Counts) Read(c *Catalog, layer string, checks source.FileChecks) (int, int, int) {
+	if _, disk := c.reader.(*source.Memo); !disk || globPath(c.globalDir) || globPath(c.localDir) {
+		return CountRows(c, layer)
+	}
+	key := countLayer{global: c.globalDir, local: c.localDir, layer: layer}
+	counts.mu.Lock()
+	defer counts.mu.Unlock()
+	held := counts.layers[key]
+	if !held.inputs.Current(checks) {
+		tracked, inputs := c.Track()
+		held.defs, held.roles, held.profiles = CountRows(tracked, layer)
+		held.inputs = inputs
+		if counts.layers == nil {
+			counts.layers = make(map[countLayer]rowCounts)
+		}
+		counts.layers[key] = held
+	}
+	return held.defs, held.roles, held.profiles
 }
 
 // HoldsDefinition reports whether one layer holds a team definition of this name.

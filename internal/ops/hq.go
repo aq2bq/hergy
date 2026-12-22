@@ -32,6 +32,7 @@ import (
 type hqRead struct {
 	act     *Reader
 	history launchlog.Readings
+	counts  catalog.Counts
 	locks   *OperationLocks
 	// mu guards the starts: an HTTP request reads one while its goroutine
 	// writes it.
@@ -182,7 +183,8 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 	paths, present := projects.paths, projects.present
 	records := h.launchRecords()
 	facts := h.projectFacts(ctx, records, projects.views)
-	current, err := h.projectOf(h.act.env.ProjectRoot, true, "", facts)
+	checks := make(source.FileChecks)
+	current, err := h.projectOf(h.act.env.ProjectRoot, true, "", facts, checks)
 	if err != nil {
 		return HQProjects{}, err
 	}
@@ -198,7 +200,7 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 		Mode:     "current",
 		Current:  current,
 		Projects: []HQProject{},
-		Global:   h.globalCounts(),
+		Global:   h.globalCounts(checks),
 	}
 	if present {
 		out.Mode = "listed"
@@ -209,7 +211,7 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 		if path.Compare(current.Path) == domainplace.Same {
 			one.Listed, one.Source = true, "projects"
 		} else {
-			one, err = h.projectOf(path, true, "projects", facts)
+			one, err = h.projectOf(path, true, "projects", facts, checks)
 			if err != nil {
 				return HQProjects{}, err
 			}
@@ -223,7 +225,7 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 		if seen[one] || one.Compare(h.act.env.ProjectRoot) == domainplace.Same {
 			continue
 		}
-		candidate, err := h.projectOf(one, false, "launch", facts)
+		candidate, err := h.projectOf(one, false, "launch", facts, checks)
 		if err != nil {
 			continue
 		}
@@ -300,13 +302,13 @@ func screenPath(path string) error {
 }
 
 // projectOf is one project as the headquarters reads it.
-func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName string, facts projectFacts) (HQProject, error) {
+func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName string, facts projectFacts, checks source.FileChecks) (HQProject, error) {
 	env, err := h.act.envAt(path)
 	if err != nil {
 		return HQProject{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	cat := env.Catalog(h.act.fileReader())
-	defs, roles, profiles := ResourceCounts(cat, source.LayerLocal)
+	defs, roles, profiles := h.counts.Read(cat, source.LayerLocal, checks)
 	_, statErr := os.Stat(env.ProjectRoot.String())
 	_, hergyErr := os.Stat(env.LocalDir)
 	one := HQProject{
@@ -352,9 +354,9 @@ func nameProjectsOf(projects []HQProject) {
 }
 
 // globalCounts is the global layer's own counts.
-func (h *hqRead) globalCounts() HQGlobal {
+func (h *hqRead) globalCounts(checks source.FileChecks) HQGlobal {
 	cat := h.act.env.Catalog(h.act.fileReader())
-	defs, roles, profiles := ResourceCounts(cat, source.LayerGlobal)
+	defs, roles, profiles := h.counts.Read(cat, source.LayerGlobal, checks)
 	return HQGlobal{
 		Path: h.act.env.GlobalDir, Display: h.act.env.DisplayPath(h.act.env.GlobalDir),
 		Defs: defs, Roles: roles, Profiles: profiles,
