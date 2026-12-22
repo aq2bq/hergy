@@ -19,12 +19,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
+          cache-dependency-path: go.sum
 
       - name: go run ./tools/check nightly
         run: go run ./tools/check nightly
