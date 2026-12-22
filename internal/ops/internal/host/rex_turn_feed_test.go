@@ -13,6 +13,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
+	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/gorilla/websocket"
@@ -109,13 +110,13 @@ func runFeedScript(t *testing.T, conn *websocket.Conn, script []feedScript) {
 		return
 	}
 	for _, step := range script {
-		var req struct{ Method string }
+		var req struct{ ID, Method string }
 		if err := conn.ReadJSON(&req); err != nil || req.Method != step.method {
 			t.Errorf("want %s, got %+v, %v", step.method, req, err)
 			return
 		}
 		for _, frame := range step.frames {
-			if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
+			if err := conn.WriteMessage(websocket.TextMessage, []byte(strings.Replace(frame, `"id":"1"`, fmt.Sprintf(`"id":%q`, req.ID), 1))); err != nil {
 				t.Error(err)
 				return
 			}
@@ -156,7 +157,7 @@ func statusStep(seq int, state string, before ...string) feedScript {
 
 func assertFeedSnapshot(t *testing.T, feed *RexTurnFeed, tab, status string) {
 	t.Helper()
-	snapshot, err := feed.Read(t.Context())
+	snapshot, _, err := feed.Current(t.Context())
 	if err != nil || len(snapshot.Tabs) != 1 || snapshot.Tabs[0].Label.String() != tab || len(snapshot.Agents) != 1 || snapshot.Agents[0].Status != status {
 		t.Fatalf("snapshot = %+v, %v, want %s/%s", snapshot, err, tab, status)
 	}
@@ -215,4 +216,100 @@ func TestRexEndpointParsesEncodedUnixPath(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "/tmp/unknown rex socket") {
 		t.Fatalf("dial %q = %v", endpoint, err)
 	}
+}
+
+func attachAllStep(seq int, before ...string) feedScript {
+	return feedScript{"session.attach_all", append(before, feedReply(seq, fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"work"}]}`, feedSession)))}
+}
+
+func TestRexAllUsesOneObservationAndInvalidatesScreen(t *testing.T) {
+	endpoint := feedSocket(t, []feedScript{
+		attachAllStep(1, revisionEvent(1, 5), revisionEvent(2, 3)),
+		{"session.view", []string{feedReply(2, feedView(3, "demo"))}},
+		processStep(2), statusStep(2, "idle"),
+		{terminalMethod + "format", []string{blockStatusEvent(3), feedReply(2, `{"content":"old"}`)}},
+		statusStep(3, "blocked"),
+	})
+	t.Setenv("REX_SERVER", endpoint)
+	reader, err := OpenRex(t.Context(), feedTeam(t).store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	for range 2 {
+		got, err := reader.All(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := got.Layout().Runs()[0]
+		agents, err := got.Agents(run)
+		if err != nil || len(agents) != 1 || agents[0].Status != "idle" {
+			t.Fatalf("agents=%+v, %v", agents, err)
+		}
+	}
+	got, err := reader.All(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := got.Layout().Runs()[0]
+	target, ok := got.Target(run, observedname.Observe("demo-lead"))
+	if !ok {
+		t.Fatal("screen target missing")
+	}
+	if screen, err := reader.Screen(t.Context(), target); err == nil || screen != "" {
+		t.Fatalf("screen=%q, %v", screen, err)
+	}
+	got, err = reader.All(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents, err := got.Agents(got.Layout().Runs()[0])
+	if err != nil || len(agents) != 1 || agents[0].Status != "blocked" {
+		t.Fatalf("agents=%+v, %v", agents, err)
+	}
+}
+
+func TestRexRejectsMissingEventSequence(t *testing.T) {
+	endpoint := feedSocket(t, []feedScript{
+		attachAllStep(0, revisionEvent(2, 3)),
+	})
+	t.Setenv("REX_SERVER", endpoint)
+	if reader, err := OpenRex(t.Context(), feedTeam(t).store); err == nil {
+		reader.Close()
+		t.Fatal("accepted incomplete Rex events")
+	}
+}
+
+func TestRexCurrentIncludesNextChange(t *testing.T) {
+	endpoint := feedSocket(t, []feedScript{
+		{"session.attach", []string{feedReply(0, `{"view":`+feedView(1, "demo")+`}`)}},
+		processStep(0), statusStep(0, "idle"),
+		{terminalMethod + "format", []string{blockStatusEvent(1), feedReply(0, `{"content":"screen"}`)}},
+		statusStep(1, "done"),
+	})
+	team := feedTeam(t)
+	turns, err := team.TurnFeed(t.Context(), endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer turns.Close()
+	got, next, err := turns.Current(t.Context())
+	if err != nil || len(got.Agents) != 1 || got.Agents[0].Status != "idle" {
+		t.Fatalf("snapshot=%+v, %v", got, err)
+	}
+	s, err := turns.reader.All(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, ok := s.Target(s.Layout().Runs()[0], observedname.Observe("demo-lead"))
+	if !ok {
+		t.Fatal("screen target missing")
+	}
+	_, _ = turns.reader.Screen(t.Context(), target)
+	select {
+	case <-next:
+	default:
+		t.Fatal("change from previous observation was lost")
+	}
+	assertFeedSnapshot(t, turns, "demo", "done")
 }

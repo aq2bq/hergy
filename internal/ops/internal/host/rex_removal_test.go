@@ -19,7 +19,7 @@ func TestRexFeedRemovalDuringStatusRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer feed.Close()
-	got, err := feed.Read(t.Context())
+	got, _, err := feed.Current(t.Context())
 	if err != nil || len(got.Agents) != 1 {
 		t.Fatalf("agents=%d err=%v", len(got.Agents), err)
 	}

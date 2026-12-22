@@ -65,7 +65,7 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open f
 
 func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *host.RexTurnFeed) error {
 	for {
-		snapshot, err := feed.Read(ctx)
+		snapshot, next, err := feed.Current(ctx)
 		if err != nil {
 			return err
 		}
@@ -73,7 +73,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *ho
 			return teamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
 		w.tick()
-		if err := files.wait(ctx, feed, w.nextRestDeadline()); err != nil {
+		if err := files.wait(ctx, next, w.nextRestDeadline()); err != nil {
 			return err
 		}
 	}
@@ -140,7 +140,7 @@ func (f *turnFiles) changed(event fsnotify.Event) bool {
 	return false
 }
 
-func (f *turnFiles) wait(ctx context.Context, feed *host.RexTurnFeed, deadline time.Time) error {
+func (f *turnFiles) wait(ctx context.Context, next <-chan struct{}, deadline time.Time) error {
 	var due <-chan time.Time
 	if !deadline.IsZero() {
 		timer := time.NewTimer(time.Until(deadline))
@@ -153,13 +153,8 @@ func (f *turnFiles) wait(ctx context.Context, feed *host.RexTurnFeed, deadline t
 			return ctx.Err()
 		case <-due:
 			return nil
-		case frame, ok := <-feed.Events():
-			if !ok {
-				return io.EOF
-			}
-			if feed.Change(frame) {
-				return nil
-			}
+		case <-next:
+			return nil
 		case event, ok := <-f.Events:
 			if !ok {
 				return &turnFileError{io.EOF}

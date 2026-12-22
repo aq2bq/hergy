@@ -1,0 +1,284 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"io"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+)
+
+type RexReader struct {
+	store    runningstate.Store
+	requests chan rexReadRequest
+	overflow chan struct{}
+	cancel   context.CancelFunc
+	done     chan struct{}
+	failure  error
+}
+
+type rexReadRequest struct {
+	run    func(context.Context, *rexFeed) error
+	result chan error
+	ctx    context.Context
+}
+
+type rexReadSource struct {
+	endpoint string
+	session  rexid.Session
+	watch    bool
+}
+
+func WatchRex(ctx context.Context, store runningstate.Store) *RexReader {
+	r, _ := newRexReader(ctx, store, rexReadSource{watch: true})
+	return r
+}
+
+func OpenRex(ctx context.Context, store runningstate.Store) (*RexReader, error) {
+	r, ready := newRexReader(ctx, store, rexReadSource{})
+	if err := <-ready; err != nil {
+		r.Close()
+		return nil, err
+	}
+	return r, nil
+}
+
+func newRexReader(ctx context.Context, store runningstate.Store, source rexReadSource) (*RexReader, <-chan error) {
+	ctx, cancel := context.WithCancel(ctx)
+	r := &RexReader{store: store, requests: make(chan rexReadRequest, rexPendingLimit), overflow: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{})}
+	ready := make(chan error, 1)
+	go r.loop(ctx, source, ready)
+	return r, ready
+}
+
+func (r *RexReader) Close() {
+	r.cancel()
+	<-r.done
+}
+
+func (r *RexReader) loop(ctx context.Context, source rexReadSource, ready chan error) {
+	defer close(r.done)
+	for ctx.Err() == nil {
+		f, err := source.attach(ctx)
+		if err == nil && source.watch {
+			err = r.initialize(ctx, f)
+		}
+		if ready != nil {
+			ready <- err
+			ready = nil
+		}
+		if err == nil {
+			err = r.serve(ctx, f)
+		}
+		if f != nil {
+			f.control.close()
+			close(f.next)
+		}
+		if !source.watch {
+			r.failure = err
+			return
+		}
+		if source.watch && f != nil && f.failure != nil && ctx.Err() == nil {
+			// Drop work tied to the disconnected observation before subscribing again.
+			r.rejectPending(err)
+		}
+		if f == nil && !r.reconnect(ctx, err) {
+			break
+		}
+	}
+	if ready != nil {
+		ready <- ctx.Err()
+	}
+	r.failure = ctx.Err()
+}
+
+func (source *rexReadSource) attach(ctx context.Context) (*rexFeed, error) {
+	if source.endpoint == "" {
+		endpoint, err := RexTurnEndpoint(ctx)
+		if err != nil {
+			return nil, err
+		}
+		source.endpoint = endpoint
+	}
+	return attachRex(ctx, source.endpoint, source.session)
+}
+
+func (r *RexReader) initialize(ctx context.Context, f *rexFeed) error {
+	runs, err := r.store.List()
+	if err != nil {
+		return err
+	}
+	f.track(runs)
+	ctx, cancel := context.WithTimeout(ctx, rexRequestTimeout)
+	defer cancel()
+	return f.settle(ctx, runs)
+}
+
+func (r *RexReader) reconnect(ctx context.Context, err error) bool {
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer.C:
+			return true
+		case request := <-r.requests:
+			request.result <- err
+		case <-r.overflow:
+		}
+	}
+}
+
+func (r *RexReader) rejectPending(err error) {
+	for range len(r.requests) {
+		(<-r.requests).result <- err
+	}
+}
+
+func (r *RexReader) serve(ctx context.Context, f *rexFeed) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-f.control.done:
+			return io.EOF
+		case <-r.overflow:
+			return errors.New("Rex request queue overflow")
+		case frame := <-f.control.frames:
+			f.apply(frame)
+			if f.failure != nil {
+				return f.failure
+			}
+			if f.pending() {
+				wait, cancel := context.WithTimeout(ctx, rexRequestTimeout)
+				err := f.settle(wait, nil)
+				cancel()
+				if err != nil {
+					return err
+				}
+			}
+		case request := <-r.requests:
+			if request.ctx.Err() != nil {
+				request.result <- request.ctx.Err()
+				continue
+			}
+			if err := r.answer(ctx, f, request); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (r *RexReader) answer(ctx context.Context, f *rexFeed, request rexReadRequest) error {
+	wait, cancel := context.WithTimeout(ctx, rexRequestTimeout)
+	defer cancel()
+	err := f.drain()
+	if err == nil && f.pending() {
+		err = f.settle(wait, nil)
+	}
+	if err != nil {
+		request.result <- err
+		return err
+	}
+	err = request.run(wait, f)
+	request.result <- err
+	return f.failure
+}
+
+func (r *RexReader) ask(ctx context.Context, run func(context.Context, *rexFeed) error) error {
+	request := rexReadRequest{run: run, result: make(chan error, 1), ctx: ctx}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-r.done:
+		return r.failure
+	case r.requests <- request:
+	default:
+		select {
+		case r.overflow <- struct{}{}:
+		default:
+		}
+		return errors.New("Rex request queue overflow")
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-request.result:
+		return err
+	case <-r.done:
+		// Prefer the request's result when it caused the owner to exit.
+		select {
+		case err := <-request.result:
+			return err
+		default:
+			return r.failure
+		}
+	}
+}
+
+func rexRead[T any](ctx context.Context, r *RexReader, run func(context.Context, *rexFeed) (T, error)) (T, error) {
+	type result struct{ value T }
+	out := make(chan result, 1)
+	err := r.ask(ctx, func(ctx context.Context, f *rexFeed) error {
+		value, err := run(ctx, f)
+		out <- result{value}
+		return err
+	})
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return (<-out).value, nil
+}
+
+func (r *RexReader) Layout(ctx context.Context) (Layout, error) {
+	runs, err := r.store.List()
+	if err != nil {
+		return Layout{}, err
+	}
+	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) (Layout, error) {
+		if err := f.settle(ctx, runs); err != nil {
+			return Layout{}, err
+		}
+		return f.layout(runs), nil
+	})
+}
+
+func (r *RexReader) All(ctx context.Context) (Snapshot, error) {
+	runs, err := r.store.List()
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return r.observe(ctx, runs, true)
+}
+
+func (r *RexReader) Team(ctx context.Context, team name.TeamName) (Snapshot, error) {
+	run, found, err := r.store.Read(team)
+	if err != nil || !found {
+		return Snapshot{}, err
+	}
+	return r.observe(ctx, []runningstate.State{run}, false)
+}
+
+func (r *RexReader) observe(ctx context.Context, runs []runningstate.State, all bool) (Snapshot, error) {
+	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) (Snapshot, error) {
+		if all {
+			clear(f.tracked)
+		}
+		f.track(runs)
+		if err := f.settle(ctx, runs); err != nil {
+			return Snapshot{}, err
+		}
+		return f.snapshot(runs), nil
+	})
+}
+
+func (f *rexFeed) track(runs []runningstate.State) {
+	for _, run := range runs {
+		f.tracked[run.Name().String()] = run
+	}
+}

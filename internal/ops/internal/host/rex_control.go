@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
@@ -22,9 +23,9 @@ const (
 	rexRequestTimeout  = 10 * time.Second
 )
 
-// RexTurnEvent is a frame from the team's control connection. Only the feed
+// rexFrame is a frame from the team's control connection. Only the feed
 // interprets it, including events interleaved with replies to its reads.
-type RexTurnEvent struct {
+type rexFrame struct {
 	Type, ID string
 	Seq      uint64
 	Payload  json.RawMessage
@@ -37,9 +38,10 @@ func (e *rexAPIError) Error() string { return "rex: " + e.Code + ": " + e.Messag
 
 type rexControl struct {
 	conn   *websocket.Conn
-	frames chan RexTurnEvent
+	frames chan rexFrame
 	cancel context.CancelFunc
 	done   chan struct{}
+	id     uint64
 }
 
 // RexTurnEndpoint selects the endpoint used by the local Rex CLI.
@@ -72,7 +74,7 @@ func openRexControl(ctx context.Context, endpoint string) (*rexControl, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	control := &rexControl{conn: conn, frames: make(chan RexTurnEvent, 32), cancel: cancel, done: make(chan struct{})}
+	control := &rexControl{conn: conn, frames: make(chan rexFrame, 32), cancel: cancel, done: make(chan struct{})}
 	conn.SetReadLimit(1 << 20)
 	go control.receive(ctx)
 	if err := control.hello(ctx); err != nil {
@@ -87,7 +89,7 @@ func (c *rexControl) hello(ctx context.Context) error {
 	defer cancel()
 	hello := map[string]any{
 		"type": "hello", "api_revision": rexAPIRevision, "api_min_revision": rexAPIRevision,
-		"client": map[string]string{"kind": "cli", "name": "hergy turns"},
+		"client": map[string]string{"kind": "cli", "name": "hergy"},
 	}
 	if err := c.write(hello); err != nil {
 		return err
@@ -105,15 +107,18 @@ func (c *rexControl) hello(ctx context.Context) error {
 
 func (c *rexControl) receive(ctx context.Context) {
 	defer close(c.done)
+	defer func() { _ = c.conn.Close() }()
 	defer close(c.frames)
 	for {
-		var frame RexTurnEvent
+		var frame rexFrame
 		if err := c.conn.ReadJSON(&frame); err != nil {
 			return
 		}
 		select {
 		case c.frames <- frame:
 		case <-ctx.Done():
+			return
+		default:
 			return
 		}
 	}
@@ -133,10 +138,12 @@ func (c *rexControl) write(request any) error {
 }
 
 // The feed sends one request at a time. Events continue coming while it waits.
-func (c *rexControl) call(ctx context.Context, method string, input any, out any, apply func(RexTurnEvent)) (uint64, error) {
+func (c *rexControl) call(ctx context.Context, method string, input any, out any, apply func(rexFrame)) (uint64, error) {
 	ctx, cancel := context.WithTimeout(ctx, rexRequestTimeout)
 	defer cancel()
-	if err := c.write(map[string]any{"type": "request", "id": "1", "method": method, "payload": input}); err != nil {
+	c.id++
+	id := strconv.FormatUint(c.id, 10)
+	if err := c.write(map[string]any{"type": "request", "id": id, "method": method, "payload": input}); err != nil {
 		return 0, err
 	}
 	for {
@@ -151,7 +158,7 @@ func (c *rexControl) call(ctx context.Context, method string, input any, out any
 				apply(frame)
 				continue
 			}
-			if frame.Type != "response" || frame.ID != "1" {
+			if frame.Type != "response" || frame.ID != id {
 				return 0, fmt.Errorf("unexpected Rex frame type %q", frame.Type)
 			}
 			if frame.Error != nil {
