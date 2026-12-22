@@ -33,9 +33,7 @@ func topologyText(state runningstate.State, base string) (string, error) {
 	return definition.MergeTopology(change.Base, change.Edited, base)
 }
 
-// runningCatalog is shared by CLI resolution and the activity and apply readers.
-func runningCatalog(cat *catalog.Catalog, state runningstate.State) (*catalog.Catalog, error) {
-	cat = catalogOfRun(cat, state.Launch())
+func topologyCatalog(cat *catalog.Catalog, state runningstate.State) (*catalog.Catalog, error) {
 	if state.Topology().Edited == "" {
 		return cat, nil
 	}

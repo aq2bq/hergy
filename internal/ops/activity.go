@@ -41,6 +41,12 @@ type Reader struct {
 	envMu sync.Mutex
 	envs  map[domainplace.Project]Environment
 
+	projectsMu sync.Mutex
+	projects   *serveProjects
+
+	buildsMu sync.Mutex
+	builds   map[domainname.TeamName]serveBuild
+
 	rex    *host.RexReader
 	rexErr error
 }
@@ -113,22 +119,15 @@ func (a *Reader) readActivityAt(ctx context.Context) session {
 	if err != nil {
 		return session{Err: err}
 	}
-	return snapshotSession(got)
+	read := snapshotSession(got)
+	a.pruneBuilds(read)
+	return read
 }
 
-// teamsOf is the running teams of the projects this serve shows, in Rex's
-// order, with their definitions built, from one read of Rex. The projects are
-// the ones config.yaml lists; a serve whose config names none shows the project
-// it was started in, as it always has (d-73fc).
+// teamsOf builds the definitions of the visible running teams in registration
+// name order, from one Rex observation.
 func (a *Reader) teamsOf(read session) []runningTeam {
-	return readVisibleTeams(a.projectViews(), read, false)
-}
-
-// projectViews is the projects this serve reads, with their names, layers and
-// catalogs: the listed ones in the config's order, or the project serve was
-// started in when the config names none.
-func (a *Reader) projectViews() []projectView {
-	return projectViews(a.env, a.fileReader(), a.envAt)
+	return buildRunningTeams(a.projectViews(), read, a.buildReader(make(source.FileChecks)))
 }
 
 // List is GET /api/activity: the running teams of this project, in the order of

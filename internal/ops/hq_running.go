@@ -155,7 +155,7 @@ func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *HQ
 
 // projectNameIn is one project's name among the projects this serve shows.
 func (h *hqRead) projectNameIn(path domainplace.Project) string {
-	for _, view := range nameProjects(h.act.projectViews()) {
+	for _, view := range h.act.projectViews() {
 		if view.Path.Compare(path) == domainplace.Same {
 			return view.Name
 		}

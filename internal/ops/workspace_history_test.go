@@ -21,7 +21,7 @@ func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
 			}
 			h := newActivityRead(env).hq
 			t.Run("project", func(t *testing.T) {
-				got, found := h.projectFacts(t.Context(), h.launchRecords()).last[env.ProjectRoot]
+				got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]
 				if !found || got.WorkspaceID != hqProjectSession {
 					t.Fatalf("latest project launch = %+v found=%t; want workspace w1", got, found)
 				}
@@ -47,7 +47,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	log := launchlog.At(filepath.Join(f.state, "hergy", "launches"))
 	path := projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml"))
 	h := newActivityRead(env).hq
-	before := launchProjects(h.launchRecords())
+	before, _ := projectHistory(h.launchRecords())
 	for _, project := range []string{f.proj, t.TempDir()} {
 		// These old entries carry real launch identity fields. Skipping empty team
 		// or definition names is insufficient to keep them out of history.
@@ -55,10 +55,10 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := launchProjects(h.launchRecords()); !reflect.DeepEqual(got, before) {
+	if got, _ := projectHistory(h.launchRecords()); !reflect.DeepEqual(got, before) {
 		t.Fatalf("hire introduced a project: got=%v want=%v", got, before)
 	}
-	if got, found := h.projectFacts(t.Context(), h.launchRecords()).last[env.ProjectRoot]; !found || got.Team.String() != "core" {
+	if got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]; !found || got.Team.String() != "core" {
 		t.Fatalf("hire replaced project history: %+v %t", got, found)
 	}
 	if got := h.lastTeamsByWorkspace()["proj-dev"]; got != "core" {

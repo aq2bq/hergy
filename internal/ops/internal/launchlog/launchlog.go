@@ -15,6 +15,7 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/source"
 )
 
 const (
@@ -115,15 +116,24 @@ func (l Log) Append(rec Record) error {
 // A record that is not there yet is an empty list, not an error: nothing has
 // been launched on this machine.
 func (l Log) Read() ([]Record, error) {
-	text, err := os.ReadFile(filepath.Join(l.dir, logName))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+	text, err := l.read(source.Disk{})
 	if err != nil {
 		return nil, err
 	}
+	return parseRecords(text)
+}
+
+func (l Log) read(reader source.Reader) (string, error) {
+	text, err := reader.Read(source.Doc{Path: filepath.Join(l.dir, logName)})
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	return text, err
+}
+
+func parseRecords(text string) ([]Record, error) {
 	var out []Record
-	for i, line := range strings.Split(strings.TrimSuffix(string(text), "\n"), "\n") {
+	for i, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
 		if line == "" {
 			continue
 		}

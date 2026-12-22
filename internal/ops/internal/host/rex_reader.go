@@ -13,12 +13,13 @@ import (
 
 // RexReader owns the lifetime and request queue of a control subscription.
 type RexReader struct {
-	store    runningstate.Store
-	requests chan rexReadRequest
-	overflow chan struct{}
-	cancel   context.CancelFunc
-	done     chan struct{}
-	failure  error
+	store         runningstate.Store
+	registrations *runningstate.Registrations
+	requests      chan rexReadRequest
+	overflow      chan struct{}
+	cancel        context.CancelFunc
+	done          chan struct{}
+	failure       error
 }
 
 type rexReadRequest struct {
@@ -58,7 +59,7 @@ func OpenRex(ctx context.Context, store runningstate.Store) (*RexReader, error) 
 
 func newRexReader(ctx context.Context, store runningstate.Store, source rexReadSource) (*RexReader, <-chan error) {
 	ctx, cancel := context.WithCancel(ctx)
-	r := &RexReader{store: store, requests: make(chan rexReadRequest, rexPendingLimit), overflow: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{})}
+	r := &RexReader{store: store, registrations: store.Registrations(), requests: make(chan rexReadRequest, rexPendingLimit), overflow: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{})}
 	ready := make(chan error, 1)
 	go r.loop(ctx, source, ready)
 	return r, ready
@@ -116,7 +117,7 @@ func (source *rexReadSource) attach(ctx context.Context) (*rexFeed, error) {
 }
 
 func (r *RexReader) initialize(ctx context.Context, f *rexFeed) error {
-	runs, err := r.store.List()
+	runs, err := r.registrations.List()
 	if err != nil {
 		return err
 	}
@@ -256,7 +257,7 @@ func rexRead[T any](ctx context.Context, r *RexReader, run func(context.Context,
 
 // Layout reads registered placements and workspace order.
 func (r *RexReader) Layout(ctx context.Context) (Layout, error) {
-	return r.layout(ctx, r.store.List)
+	return r.layout(ctx, r.registrations.List)
 }
 
 // TeamLayout reads one registration and its placement.
@@ -279,7 +280,7 @@ func (r *RexReader) layout(ctx context.Context, read func() ([]runningstate.Stat
 
 // All reads the layout and member observations for all registered runs.
 func (r *RexReader) All(ctx context.Context) (Snapshot, error) {
-	return r.observe(ctx, r.store.List, true)
+	return r.observe(ctx, r.registrations.List, true)
 }
 
 // Team reads one registered run and its members.
@@ -288,7 +289,7 @@ func (r *RexReader) Team(ctx context.Context, team name.TeamName) (Snapshot, err
 }
 
 func (r *RexReader) teamRun(team name.TeamName) ([]runningstate.State, error) {
-	run, found, err := r.store.Read(team)
+	run, found, err := r.registrations.Read(team)
 	if err != nil || !found {
 		return nil, err
 	}

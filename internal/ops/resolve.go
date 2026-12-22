@@ -335,8 +335,12 @@ func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running team.Ru
 			return nil, i18n.Errorf("error.no_running_teams")
 		}
 	}
+	return buildFromRun(catalogOfRun(cat, state.Launch()), state)
+}
+
+func buildFromRun(cat *catalog.Catalog, state runningstate.State) (*Resolved, error) {
 	launch := state.Launch()
-	cat, err := runningCatalog(cat, state)
+	cat, err := topologyCatalog(cat, state)
 	if err != nil {
 		return nil, err
 	}

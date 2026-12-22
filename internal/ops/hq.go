@@ -30,8 +30,9 @@ import (
 
 // hqRead is one serve's headquarters reading.
 type hqRead struct {
-	act   *Reader
-	locks *OperationLocks
+	act     *Reader
+	history launchlog.Readings
+	locks   *OperationLocks
 	// mu guards the starts: an HTTP request reads one while its goroutine
 	// writes it.
 	mu sync.Mutex
@@ -149,11 +150,8 @@ func hqRefuse(status int, text string) *HQError {
 // lists any at all. A broken entry is the serve's failure, which runServe
 // refuses before it starts.
 func (h *hqRead) listedProjects() ([]domainplace.Project, bool, error) {
-	cfg, err := h.act.env.ReadConfigFile()
-	if err != nil {
-		return nil, false, err
-	}
-	return h.act.env.ProjectPaths(cfg)
+	projects := h.act.projectIndex()
+	return projects.paths, projects.present, projects.err
 }
 
 // isListedProject reports whether path is one of the projects config.yaml lists,
@@ -177,12 +175,13 @@ func (h *hqRead) allowedProjects() ([]domainplace.Project, error) {
 
 // Projects is GET /api/hq/projects.
 func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
-	paths, present, err := h.listedProjects()
-	if err != nil {
-		return HQProjects{}, hqRefuse(http.StatusInternalServerError, err.Error())
+	projects := h.act.projectIndex()
+	if projects.err != nil {
+		return HQProjects{}, hqRefuse(http.StatusInternalServerError, projects.err.Error())
 	}
+	paths, present := projects.paths, projects.present
 	records := h.launchRecords()
-	facts := h.projectFacts(ctx, records)
+	facts := h.projectFacts(ctx, records, projects.views)
 	current, err := h.projectOf(h.act.env.ProjectRoot, true, "", facts)
 	if err != nil {
 		return HQProjects{}, err
@@ -220,7 +219,7 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 	}
 	// The launch record's projects that are not listed are the candidates a
 	// person can list again (api.md 1).
-	for _, one := range launchProjects(records) {
+	for _, one := range facts.candidates {
 		if seen[one] || one.Compare(h.act.env.ProjectRoot) == domainplace.Same {
 			continue
 		}
@@ -363,48 +362,60 @@ func (h *hqRead) globalCounts() HQGlobal {
 }
 
 type projectFacts struct {
-	running map[domainplace.Project]int
-	last    map[domainplace.Project]launchlog.Record
+	candidates []domainplace.Project
+	running    map[domainplace.Project]int
+	last       map[domainplace.Project]launchlog.Record
 }
 
-func (h *hqRead) projectFacts(ctx context.Context, records []launchlog.Record) projectFacts {
-	facts := projectFacts{running: map[domainplace.Project]int{}, last: map[domainplace.Project]launchlog.Record{}}
-	views := h.act.projectViews()
+func (h *hqRead) projectFacts(ctx context.Context, records []launchlog.Record, views []ProjectView) projectFacts {
+	facts := projectFacts{running: map[domainplace.Project]int{}}
 	for _, run := range h.act.readLayout(ctx).Runs {
 		if view, ok := projectOf(run, views); ok {
 			facts.running[view.Path]++
 		}
 	}
-	for _, record := range records {
-		if record.StartedInWorkspace() {
-			facts.last[record.Project.Project()] = record
-		}
-	}
+	facts.candidates, facts.last = projectHistory(records)
+
 	return facts
 }
 
 // launchRecords is this machine's launch record, oldest first.
 func (h *hqRead) launchRecords() []launchlog.Record {
-	records, err := readLaunchRecords()
+	log, err := launchlog.Open()
+	if err != nil {
+		return nil
+	}
+	records, err := h.history.Read(log, h.act.fileReader())
 	if err != nil {
 		return nil
 	}
 	return records
 }
 
-// launchProjects is every project the launch record names, newest first.
-func launchProjects(records []launchlog.Record) []domainplace.Project {
-	seen := map[domainplace.Project]bool{}
-	var out []domainplace.Project
+// projectHistory collects project candidates and their latest workspace launch.
+func projectHistory(records []launchlog.Record) ([]domainplace.Project, map[domainplace.Project]launchlog.Record) {
+	paths := make(map[domainplace.Seen]domainplace.Project)
+	seen := make(map[domainplace.Project]bool)
+	last := make(map[domainplace.Project]launchlog.Record)
+	var candidates []domainplace.Project
 	for _, record := range slices.Backward(records) {
-		project := record.Project.Project()
-		if project.IsZero() || seen[project] {
+		project, ok := paths[record.Project]
+		if !ok {
+			project = record.Project.Project()
+			paths[record.Project] = project
+		}
+		if project.IsZero() {
 			continue
 		}
-		seen[project] = true
-		out = append(out, project)
+		if !seen[project] {
+			seen[project] = true
+			candidates = append(candidates, project)
+		}
+		if _, ok := last[project]; !ok && record.StartedInWorkspace() {
+			last[project] = record
+		}
 	}
-	return out
+	return candidates, last
 }
 
 // hqError is an error that is already a refusal, with its status.

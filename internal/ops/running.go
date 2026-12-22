@@ -93,6 +93,22 @@ type ProjectView struct {
 // readRunningTeamsIn keeps the runs whose registered projects are visible.
 // Agent supplies tab existence; state supplies each run's provenance.
 func readRunningTeamsIn(views []ProjectView, read session, _ bool) []RunningTeam {
+	return buildRunningTeams(views, read, buildTeam)
+}
+
+type teamBuild func(*catalog.Catalog, team.Running) (*catalog.Catalog, *Resolved, error)
+
+func buildTeam(cat *catalog.Catalog, entry team.Running) (*catalog.Catalog, *Resolved, error) {
+	if entry.State.Name().String() == "" {
+		built, err := buildRunning(cat, cat.Base(), entry)
+		return cat, built, err
+	}
+	cat = catalogOfRun(cat, entry.State.Launch())
+	built, err := buildFromRun(cat, entry.State)
+	return cat, built, err
+}
+
+func buildRunningTeams(views []ProjectView, read session, build teamBuild) []RunningTeam {
 	running := read.Runs
 	out := make([]RunningTeam, 0, len(running))
 	for _, entry := range running {
@@ -100,17 +116,18 @@ func readRunningTeamsIn(views []ProjectView, read session, _ bool) []RunningTeam
 		if !ok {
 			continue
 		}
+		launch := entry.State.Launch()
 		one := RunningTeam{
 			Name: entry.Team.Observation(), Definition: entry.Definition, state: entry.State,
-			Project: view.Path, ProjectName: view.Name, Catalog: catalogOfRun(view.Cat, entry.State.Launch()),
-			Place: entry.State.Launch().Layer.At(view.Path),
+			Project: view.Path, ProjectName: view.Name, Place: launch.Layer.At(view.Path),
 		}
 		if tab, found := teamTab(read.forRun(entry.State).Tabs, entry.Team.Observation()); found {
 			one.TabID = tab.ID
-			one.WorkspaceID = entry.State.Launch().Workspace.ID
-			one.WorkspaceLabel = entry.State.Launch().Workspace.Label
+			one.WorkspaceID = launch.Workspace.ID
+			one.WorkspaceLabel = launch.Workspace.Label
 		}
-		r, err := buildRunningIn(one.Catalog, view.Env.ProjectRoot, entry, entry.State.Launch().Layer.String())
+		cat, r, err := build(view.Cat, entry)
+		one.Catalog = cat
 		if err != nil {
 			// A definition that does not read is not this reading's failure: the
 			// row says why in the definition's own words (2.2), as hergy status

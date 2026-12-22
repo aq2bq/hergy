@@ -153,6 +153,14 @@ func (c *Catalog) Without(path string) *Catalog {
 // the text the screen is editing.
 func (c *Catalog) Reader() source.Reader { return c.reader }
 
+// Track returns a reading of this catalog that records the build's dependencies.
+func (c *Catalog) Track() (*Catalog, *source.Dependencies) {
+	out := *c
+	deps := source.Track(c.reader)
+	out.reader = deps
+	return &out, deps
+}
+
 // readThrough is the text an overlay carries for a path, if one does. A hidden
 // path carries none: it reads as absent (C5).
 func (c *Catalog) readThrough(path string) (string, bool) {

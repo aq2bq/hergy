@@ -1,6 +1,7 @@
 package source
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -8,19 +9,9 @@ import (
 	"sync"
 )
 
-// Memo reads documents from disk and keeps what it read, under the version of
-// the file it read: its size and the moment it was last written. A request asks
-// for the same file twice, or the next request asks for it again, and the file is
-// not opened unless its version moved. A file that changed is read again on the
-// next answer: nothing is held for a time (d-e00b). A file whose permissions,
-// owner or directory changed can stop reading without moving its version, so a
-// held copy is answered only after the file opens once more; a file that no
-// longer opens is answered with its error, and the copy is dropped (d-e00b, the
-// same rule for a change no timestamp shows).
-//
-// A Memo is safe for concurrent use: hergy serve answers several requests at
-// once. One Memo is one file system's reading; a serve builds one and hands it
-// to every project's catalog, so a shared profiles.yaml is read once.
+// Memo keeps a document's text under the identity and version of its opened file.
+// Each read opens the current path so a removed or unreadable file cannot return
+// its old text. One Memo is safe for every project's concurrent readers.
 type Memo struct {
 	mu    sync.Mutex
 	files map[string]memoFile
@@ -31,10 +22,8 @@ type Memo struct {
 }
 
 type memoFile struct {
-	size  int64
-	mod   int64
-	text  string
-	exist bool
+	info os.FileInfo
+	text string
 }
 
 type memoDir struct {
@@ -47,60 +36,34 @@ func NewMemo() *Memo {
 	return &Memo{files: map[string]memoFile{}, dirs: map[string]memoDir{}}
 }
 
-// version is one file's version: its size and modification time. A file that
-// is not there is told apart from one that is.
-func version(path string) (size, mod int64, exist bool) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return 0, 0, false
-	}
-	return info.Size(), info.ModTime().UnixNano(), true
-}
-
-// Read returns a document's text, from the held copy when the file's version is
-// the one it was read at.
+// Read returns this version's text, checking the opened file's identity.
 func (m *Memo) Read(d Doc) (string, error) {
-	size, mod, exist := version(d.Path)
-	m.mu.Lock()
-	cached, ok := m.files[d.Path]
-	if ok && cached.exist == exist && cached.size == size && cached.mod == mod {
-		m.mu.Unlock()
-		if !exist {
-			return "", &os.PathError{Op: "open", Path: d.Path, Err: os.ErrNotExist}
-		}
-		// The version did not move, but the file may have stopped opening: a
-		// permission or owner change moves neither size nor time. Open it once
-		// (and close it) before the held text answers.
-		held, err := os.Open(d.Path)
-		if err != nil {
-			m.mu.Lock()
-			delete(m.files, d.Path)
-			m.mu.Unlock()
-			return "", err
-		}
-		_ = held.Close()
+	file, err := os.Open(d.Path)
+	if err != nil {
 		m.mu.Lock()
-		m.hits++
+		delete(m.files, d.Path)
 		m.mu.Unlock()
-		return cached.text, nil
+		return "", err
 	}
-	m.mu.Unlock()
-	if !exist {
-		return "", &os.PathError{Op: "open", Path: d.Path, Err: os.ErrNotExist}
-	}
-	// The reading happens outside the lock: two requests may open the same file
-	// at once, and both write the same answer.
-	m.mu.Lock()
-	m.reads++
-	m.mu.Unlock()
-	b, err := os.ReadFile(d.Path)
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
 	if err != nil {
 		return "", err
 	}
 	m.mu.Lock()
-	m.files[d.Path] = memoFile{size: size, mod: mod, text: string(b), exist: true}
-	m.mu.Unlock()
-	return string(b), nil
+	defer m.mu.Unlock()
+	if cached, ok := m.files[d.Path]; ok && SameVersion(info, cached.info) {
+		m.hits++
+		return cached.text, nil
+	}
+	m.reads++
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return "", err
+	}
+	text := string(data)
+	m.files[d.Path] = memoFile{info: info, text: text}
+	return text, nil
 }
 
 // IsFile reports whether the document names a regular file, asking the disk

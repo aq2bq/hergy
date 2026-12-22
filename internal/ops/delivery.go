@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"slices"
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -64,7 +65,7 @@ func byAgentOf(judged activity.Team) map[string]activity.Node {
 // planTeam adds one running team's drift to the plan: the members whose prompt,
 // start or env differs, the members the definition has and no agent is live for,
 // and the members the definition no longer has.
-func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node) {
+func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, compare func(RunningTeam) deliveryDrift) {
 	row := ApplyTeam{
 		Team: running.Name.String(), Definition: running.Definition,
 		Project: running.Project, ProjectName: running.ProjectName,
@@ -81,7 +82,8 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		}
 		return
 	}
-	recorded := memberReceipts(running.state)
+	comparison := compare(running)
+	recorded := comparison.receipts
 	oldRecord := false
 	noted := map[string]bool{}
 	addNote := func(text string) {
@@ -110,7 +112,8 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		if hasRecord && !fingerprinted(record) {
 			oldRecord = true
 		}
-		drift := readMemberDrift(running.Catalog, running, start, record, hasRecord)
+		drift := comparison.members[start.Name.String()]
+		drift.Changes = slices.Clone(drift.Changes)
 		state := node.State.Slug()
 		planned := PlannedMember{
 			Team: running, Start: start, State: state,
@@ -173,6 +176,23 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		one.Apply.Teams = append(one.Apply.Teams, row)
 		one.Apply.Count += len(row.Members)
 	}
+}
+
+type deliveryDrift struct {
+	receipts map[string]runningstate.Receipt
+	members  map[string]memberDrift
+}
+
+// compareDelivery reads the received and current settings without consulting live status.
+func compareDelivery(running RunningTeam, cat *catalog.Catalog) deliveryDrift {
+	receipts := memberReceipts(running.state)
+	out := deliveryDrift{receipts: receipts, members: make(map[string]memberDrift, len(receipts))}
+	for _, start := range running.Built.Starts {
+		if receipt, ok := receipts[start.Name.String()]; ok {
+			out.members[start.Name.String()] = readMemberDrift(cat, running, start, receipt, true)
+		}
+	}
+	return out
 }
 
 // workerNotes is the team's own note: a worker entry's profile changed since the
@@ -337,6 +357,8 @@ func sendable(state string) bool { return state == "idle" || state == "handed" }
 type deliveryInput struct {
 	Views   []ProjectView
 	Session session
+	build   teamBuild
+	compare func(RunningTeam) deliveryDrift
 	Now     time.Time
 }
 
@@ -347,9 +369,17 @@ func computeDelivery(in deliveryInput) DeliveryPlan {
 		one.Apply.Rex = ReadNote{Text: in.Session.Err.Error()}
 		return one
 	}
-	for _, running := range readRunningTeamsIn(in.Views, in.Session, false) {
+	build := in.build
+	if build == nil {
+		build = buildTeam
+	}
+	compare := in.compare
+	if compare == nil {
+		compare = func(running RunningTeam) deliveryDrift { return compareDelivery(running, running.Catalog) }
+	}
+	for _, running := range buildRunningTeams(in.Views, in.Session, build) {
 		judged := judgeOf(running, in.Session.forRun(running.state), in.Now)
-		planTeam(&one, running, judged.Team, byAgentOf(judged.Team))
+		planTeam(&one, running, judged.Team, byAgentOf(judged.Team), compare)
 	}
 	return one
 }

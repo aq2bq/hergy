@@ -15,6 +15,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/source"
 )
 
 // Store writes one file per team. There is no log replay or backfill.
@@ -92,6 +93,10 @@ func (s Store) Publish(team domainname.TeamName, generation Generation) error {
 
 // Read returns this run, or false when it is absent. A malformed file is an error.
 func (s Store) Read(name domainname.TeamName) (State, bool, error) {
+	return s.read(name, State{})
+}
+
+func (s Store) read(name domainname.TeamName, cached State) (State, bool, error) {
 	if _, err := domainname.ParseTeamName(name.String()); err != nil {
 		return State{}, false, err
 	}
@@ -107,6 +112,9 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 	if err != nil {
 		return State{}, false, err
 	}
+	if source.SameVersion(info, cached.file) {
+		return cached, true, nil
+	}
 	raw, err := io.ReadAll(file)
 	if err != nil {
 		return State{}, false, err
@@ -118,16 +126,9 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 	if data.Team != name.String() {
 		return State{}, false, fmt.Errorf("%s: team name does not match", s.Path(name))
 	}
-	if _, err := domainname.ParseDefinitionName(data.Definition); err != nil {
+	launch, err := readLaunch(data)
+	if err != nil {
 		return State{}, false, err
-	}
-	for _, path := range []string{data.Project, data.TeamYAML} {
-		if !filepath.IsAbs(path) {
-			return State{}, false, fmt.Errorf("%s: expected absolute path", path)
-		}
-		if _, err := domainplace.NewProject(path); err != nil {
-			return State{}, false, err
-		}
 	}
 	if data.Backend != "rex" {
 		return State{}, false, nil
@@ -138,17 +139,45 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 	if err := validateRexAttempts(data); err != nil {
 		return State{}, false, err
 	}
-	return State{data: data, file: info}, true, nil
+	return State{data: data, file: info, launch: launch}, true, nil
+}
+
+func readLaunch(data snapshot) (Launch, error) {
+	def, err := domainname.ParseDefinitionName(data.Definition)
+	if err != nil {
+		return Launch{}, err
+	}
+	project, err := launchPath(data.Project)
+	if err != nil {
+		return Launch{}, err
+	}
+	path, err := launchPath(data.TeamYAML)
+	if err != nil {
+		return Launch{}, err
+	}
+	return Launch{Definition: def, Project: project, Layer: data.Layer, TeamYAML: path,
+		Workspace: data.Workspace, StartedAt: data.StartedAt, Executable: data.Executable, Lang: data.Lang, Workers: data.WorkerDefinitions}, nil
+}
+
+func launchPath(path string) (domainplace.Project, error) {
+	if !filepath.IsAbs(path) {
+		return domainplace.Project{}, fmt.Errorf("%s: expected absolute path", path)
+	}
+	return domainplace.NewProject(path)
 }
 
 // SameFile reports whether the observation still names the published registration.
 func (s Store) SameFile(state State) bool {
 	current, err := os.Stat(s.Path(state.Name()))
-	return err == nil && state.file != nil && os.SameFile(current, state.file)
+	return err == nil && source.SameVersion(current, state.file)
 }
 
 // List reads current teams in filename order. Lock files are in a subdirectory.
 func (s Store) List() ([]State, error) {
+	return s.list(s.Read)
+}
+
+func (s Store) list(read func(domainname.TeamName) (State, bool, error)) ([]State, error) {
 	entries, err := os.ReadDir(s.dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -165,7 +194,7 @@ func (s Store) List() ([]State, error) {
 		if err != nil {
 			return nil, err
 		}
-		state, exists, err := s.Read(name)
+		state, exists, err := read(name)
 		if err != nil {
 			return nil, err
 		}
