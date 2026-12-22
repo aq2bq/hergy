@@ -22,7 +22,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildRexFixture, lay, repo } from './fixture.mjs';
+import { startRexFixture, stopRexFixture, buildRexFixture, lay, repo } from './fixture.mjs';
 
 const samples = ['activity', 'hq', 'nav', 'profiles', 'roles', 'teams'];
 
@@ -78,11 +78,13 @@ build();
 // fixture is this run's own work directory: the sample laid out, and the
 // settings the serve reads.
 const fixture = lay(main.sample);
+const rex = await startRexFixture(fixture.env);
 let child = null;
 let stopping = false;
 
 async function clean() {
   if (child && child.exitCode === null) child.kill('SIGTERM');
+  await stopRexFixture(rex);
 
   rmSync(fixture.root, { recursive: true, force: true });
 }

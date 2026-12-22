@@ -3,14 +3,21 @@
 package runningstate
 
 import (
+	"os"
+	"slices"
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/source"
 )
 
 // State is an immutable reading. Its slices are never shared with callers.
-type State struct{ data snapshot }
+type State struct {
+	data   snapshot
+	file   os.FileInfo
+	launch Launch
+}
 
 // Generation identifies one Begin. Only the state boundary can construct it.
 type Generation struct{ value string }
@@ -99,6 +106,9 @@ type snapshot struct {
 	Workers           []Worker              `json:"workers"`
 }
 
+// SameReading reports whether two values came from the same registration version.
+func (s State) SameReading(other State) bool { return source.SameVersion(s.file, other.file) }
+
 // Name is the checked team name identifying this run.
 func (s State) Name() domainname.TeamName {
 	name, _ := domainname.ParseTeamName(s.data.Team)
@@ -107,12 +117,9 @@ func (s State) Name() domainname.TeamName {
 
 // Launch returns the immutable startup facts and a detached worker definition.
 func (s State) Launch() Launch {
-	def, _ := domainname.ParseDefinitionName(s.data.Definition)
-	project, _ := domainplace.NewProject(s.data.Project)
-	path, _ := domainplace.NewProject(s.data.TeamYAML)
-	return Launch{Definition: def, Project: project, Layer: s.data.Layer, TeamYAML: path,
-		Workspace: s.data.Workspace, StartedAt: s.data.StartedAt, Executable: s.data.Executable, Lang: s.data.Lang,
-		Workers: append([]WorkerDefinition(nil), s.data.WorkerDefinitions...)}
+	launch := s.launch
+	launch.Workers = slices.Clone(launch.Workers)
+	return launch
 }
 
 // Members returns detached copies of the latest confirmed receipts.

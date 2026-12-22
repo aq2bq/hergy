@@ -1,18 +1,18 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/url"
-	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/gorilla/websocket"
 )
 
@@ -22,13 +22,13 @@ const (
 	rexRequestTimeout  = 10 * time.Second
 )
 
-// RexTurnEvent is a frame from the team's control connection. Only the feed
-// interprets it, including events interleaved with replies to its reads.
-type RexTurnEvent struct {
+type rexFrame struct {
 	Type, ID string
 	Seq      uint64
 	Payload  json.RawMessage
 	Error    *rexAPIError
+	event    rexEvent
+	early    []rexEvent
 }
 
 type rexAPIError struct{ Code, Message string }
@@ -36,20 +36,16 @@ type rexAPIError struct{ Code, Message string }
 func (e *rexAPIError) Error() string { return "rex: " + e.Code + ": " + e.Message }
 
 type rexControl struct {
-	conn   *websocket.Conn
-	frames chan RexTurnEvent
-	cancel context.CancelFunc
-	done   chan struct{}
+	conn    *websocket.Conn
+	frames  chan rexFrame
+	cancel  context.CancelFunc
+	done    chan struct{}
+	id      uint64
+	readErr error
 }
 
 // RexTurnEndpoint selects the endpoint used by the local Rex CLI.
-func RexTurnEndpoint(ctx context.Context) (string, error) {
-	if endpoint := os.Getenv("REX_SERVER"); endpoint != "" {
-		return endpoint, nil
-	}
-	status, err := rexJSON[struct{ Endpoint string }](ctx, rexcli.Run, nil, "server", "status", "--json")
-	return status.Endpoint, err
-}
+func RexTurnEndpoint(ctx context.Context) (string, error) { return rexcmd.Endpoint(ctx) }
 
 func openRexControl(ctx context.Context, endpoint string) (*rexControl, error) {
 	socket, err := url.Parse(endpoint)
@@ -72,7 +68,7 @@ func openRexControl(ctx context.Context, endpoint string) (*rexControl, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	control := &rexControl{conn: conn, frames: make(chan RexTurnEvent, 32), cancel: cancel, done: make(chan struct{})}
+	control := &rexControl{conn: conn, frames: make(chan rexFrame, 32), cancel: cancel, done: make(chan struct{})}
 	conn.SetReadLimit(1 << 20)
 	go control.receive(ctx)
 	if err := control.hello(ctx); err != nil {
@@ -87,7 +83,7 @@ func (c *rexControl) hello(ctx context.Context) error {
 	defer cancel()
 	hello := map[string]any{
 		"type": "hello", "api_revision": rexAPIRevision, "api_min_revision": rexAPIRevision,
-		"client": map[string]string{"kind": "cli", "name": "hergy turns"},
+		"client": map[string]string{"kind": "cli", "name": "hergy"},
 	}
 	if err := c.write(hello); err != nil {
 		return err
@@ -105,16 +101,67 @@ func (c *rexControl) hello(ctx context.Context) error {
 
 func (c *rexControl) receive(ctx context.Context) {
 	defer close(c.done)
+	defer func() { _ = c.conn.Close() }()
 	defer close(c.frames)
+	c.readErr = c.read(ctx)
+}
+
+func (c *rexControl) receiveError() error {
+	<-c.done
+	return c.readErr
+}
+
+func (c *rexControl) read(ctx context.Context) error {
+	var buffer bytes.Buffer
+	var frame rexFrame
+	var body rexEventBody
+	var sequence rexEventSequence
 	for {
-		var frame RexTurnEvent
-		if err := c.conn.ReadJSON(&frame); err != nil {
-			return
+		_, reader, err := c.conn.NextReader()
+		if err != nil {
+			return err
+		}
+		buffer.Reset()
+		if _, err := buffer.ReadFrom(reader); err != nil {
+			return err
+		}
+		frame = rexFrame{Payload: frame.Payload[:0]}
+		if err := json.Unmarshal(buffer.Bytes(), &frame); err != nil {
+			return err
+		}
+		message := frame
+		switch frame.Type {
+		case "event":
+			body = rexEventBody{}
+			if err := json.Unmarshal(frame.Payload, &body); err != nil {
+				return err
+			}
+			event := body.event(frame.Seq)
+			send, err := sequence.observe(event)
+			if err != nil {
+				return err
+			}
+			if !send {
+				continue
+			}
+			message = rexFrame{Type: "event", event: event}
+		case "response":
+			if !sequence.active {
+				message.early, err = sequence.attach(frame.Seq)
+				if err != nil {
+					return err
+				}
+			}
+			frame.Payload = nil // the owner now holds the response bytes
+		default:
+			frame.Payload = nil
 		}
 		select {
-		case c.frames <- frame:
+		case c.frames <- message:
 		case <-ctx.Done():
-			return
+			return ctx.Err()
+		default:
+			return errors.New("Rex receive queue overflow")
 		}
 	}
 }
@@ -133,31 +180,39 @@ func (c *rexControl) write(request any) error {
 }
 
 // The feed sends one request at a time. Events continue coming while it waits.
-func (c *rexControl) call(ctx context.Context, method string, input any, out any, apply func(RexTurnEvent)) (uint64, error) {
+func (c *rexControl) call(ctx context.Context, method string, input any, out any, apply func(rexEvent)) (rexFrame, error) {
 	ctx, cancel := context.WithTimeout(ctx, rexRequestTimeout)
 	defer cancel()
-	if err := c.write(map[string]any{"type": "request", "id": "1", "method": method, "payload": input}); err != nil {
-		return 0, err
+	c.id++
+	id := strconv.FormatUint(c.id, 10)
+	if err := c.write(map[string]any{"type": "request", "id": id, "method": method, "payload": input}); err != nil {
+		return rexFrame{}, err
 	}
 	for {
 		select {
 		case <-ctx.Done():
-			return 0, ctx.Err()
+			return rexFrame{}, ctx.Err()
 		case frame, ok := <-c.frames:
 			if !ok {
-				return 0, io.EOF
+				return rexFrame{}, c.receiveError()
 			}
 			if frame.Type == "event" {
-				apply(frame)
+				if apply == nil {
+					return rexFrame{}, fmt.Errorf("unexpected Rex frame type %q", frame.Type)
+				}
+				apply(frame.event)
 				continue
 			}
-			if frame.Type != "response" || frame.ID != "1" {
-				return 0, fmt.Errorf("unexpected Rex frame type %q", frame.Type)
+			if frame.Type != "response" || frame.ID != id {
+				return rexFrame{}, fmt.Errorf("unexpected Rex frame type %q", frame.Type)
+			}
+			if err := ctx.Err(); err != nil {
+				return rexFrame{}, err
 			}
 			if frame.Error != nil {
-				return frame.Seq, frame.Error
+				return frame, frame.Error
 			}
-			return frame.Seq, json.Unmarshal(frame.Payload, out)
+			return frame, json.Unmarshal(frame.Payload, out)
 		}
 	}
 }

@@ -224,11 +224,12 @@ func (r *Resolved) ModelTeamName() domainname.TeamName {
 // reprompt, hire) and builds the team definition it was booted from. An empty
 // name picks the one running team, or stops and names the candidates.
 func resolveTeam(cat *catalog.Catalog, base domainplace.Project, opts *options.Options) (*Resolved, error) {
-	running, err := discoverTeams(context.Background(), opts.Team.String())
-	if err != nil {
-		return nil, err
+	read := discoverSession(context.Background(), opts.Team.String())
+	if read.Err != nil {
+		return nil, read.Err
 	}
-	inferred := currentTeamHint(context.Background(), running)
+	running := read.Runs
+	inferred := currentTeamHint(read)
 	names := make([]domainname.TeamRef, len(running))
 	for i, one := range running {
 		names[i] = one.Team
@@ -334,8 +335,12 @@ func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running team.Ru
 			return nil, i18n.Errorf("error.no_running_teams")
 		}
 	}
+	return buildFromRun(catalogOfRun(cat, state.Launch()), state)
+}
+
+func buildFromRun(cat *catalog.Catalog, state runningstate.State) (*Resolved, error) {
 	launch := state.Launch()
-	cat, err := runningCatalog(cat, state)
+	cat, err := topologyCatalog(cat, state)
 	if err != nil {
 		return nil, err
 	}

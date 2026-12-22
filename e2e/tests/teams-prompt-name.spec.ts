@@ -1,3 +1,4 @@
+import { writeFixtureFile } from '../scripts/fixture.mjs';
 import { registerRunningTeam, refreshFixtureAttempts } from './running-state';
 import { test, expect } from './fixtures';
 import { ready } from './helpers';
@@ -34,8 +35,8 @@ test('a team running under another name builds both texts with that name', async
   }) + '\n');
   const rex = path.join(app.work, 'rex');
   mkdirSync(rex, { recursive: true });
-  writeFileSync(path.join(rex, 'tabs.json'), JSON.stringify({ result: { tabs: [{ tab_id: 't1', label: alias, workspace_id: 'w1' }] } }));
-  writeFileSync(path.join(rex, 'agents.json'), JSON.stringify({ result: { agents: members.map((m: { name: string }, i: number) => ({
+  writeFixtureFile(path.join(rex, 'tabs.json'), JSON.stringify({ result: { tabs: [{ tab_id: 't1', label: alias, workspace_id: 'w1' }] } }));
+  writeFixtureFile(path.join(rex, 'agents.json'), JSON.stringify({ result: { agents: members.map((m: { name: string }, i: number) => ({
     name: m.name, agent: 'claude', agent_status: 'idle', pane_id: `p${i + 1}`, tab_id: 't1', workspace_id: 'w1',
   })) } }));
   refreshFixtureAttempts(app);

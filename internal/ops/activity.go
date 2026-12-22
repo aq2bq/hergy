@@ -41,10 +41,14 @@ type Reader struct {
 	envMu sync.Mutex
 	envs  map[domainplace.Project]Environment
 
-	// runs is the live reading the prompt owner shares (⑤ r-ba9b): one Rex
-	// reading for two seconds, so a prompt and a check in the same moment do
-	// not read it twice.
-	runs runningHold
+	projectsMu sync.Mutex
+	projects   *serveProjects
+
+	buildsMu sync.Mutex
+	builds   map[domainname.TeamName]serveBuild
+
+	rex    *host.RexReader
+	rexErr error
 }
 
 // newActivityRead is the reading behind one hergy serve. The watcher's memory is
@@ -103,36 +107,36 @@ func (a *Reader) clock() time.Time {
 	return a.now()
 }
 
-func (a *Reader) readActivity() session {
-	ctx := a.ctx
-	if ctx == nil {
-		ctx = context.Background()
+func (a *Reader) readActivity() session { return a.readActivityAt(a.context()) }
+
+func (a *Reader) readActivityAt(ctx context.Context) session {
+	r, release, err := a.rexReader(ctx)
+	if err != nil {
+		return session{Err: err}
 	}
-	return readSession(ctx)
+	defer release()
+	got, err := r.All(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	read := snapshotSession(got)
+	a.pruneBuilds(read)
+	return read
 }
 
-// teamsOf is the running teams of the projects this serve shows, in Rex's
-// order, with their definitions built, from one read of Rex. The projects are
-// the ones config.yaml lists; a serve whose config names none shows the project
-// it was started in, as it always has (d-73fc).
+// teamsOf builds the definitions of the visible running teams in registration
+// name order, from one Rex observation.
 func (a *Reader) teamsOf(read session) []runningTeam {
-	return readVisibleTeams(a.projectViews(), read, false)
-}
-
-// projectViews is the projects this serve reads, with their names, layers and
-// catalogs: the listed ones in the config's order, or the project serve was
-// started in when the config names none.
-func (a *Reader) projectViews() []projectView {
-	return projectViews(a.env, a.fileReader(), a.envAt)
+	return buildRunningTeams(a.projectViews(), read, a.buildReader(make(source.FileChecks)))
 }
 
 // List is GET /api/activity: the running teams of this project, in the order of
 // activity.Sort, and the band's two numbers. It uses the registered runs and
 // their terminal inventories.
-func (a *Reader) List() ActivityList {
+func (a *Reader) List(ctx context.Context) ActivityList {
 	now := a.clock()
 	list := ActivityList{Items: []ActivityItem{}, Rex: ActivityNote{OK: true}}
-	read := a.readActivity()
+	read := a.readActivityAt(ctx)
 	if read.Err != nil {
 		// Rex is not there: the screen says so in Rex's own words and the
 		// band writes no number (2.7).
@@ -300,36 +304,50 @@ func (a *Reader) StopTargets(name string) ([]string, int, bool) {
 }
 
 // One reads one team's members, workers and current question.
-func (a *Reader) One(name string) (ActivityDoc, bool) {
-	now := a.clock()
-	read := a.readActivity()
-	if read.Err != nil {
-		// A Rex that cannot be read cannot say which teams are running, so
-		// there is no such team to open. The list is the answer that carries the
-		// sentence (2.7).
+func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
+	key, err := domainname.ParseTeamName(name)
+	if err != nil {
 		return ActivityDoc{}, false
 	}
+	reader, release, err := a.rexReader(ctx)
+	if err != nil {
+		return ActivityDoc{}, false
+	}
+	defer release()
+	snapshot, err := reader.Team(ctx, key)
+	if err != nil {
+		return ActivityDoc{}, false
+	}
+	read := snapshotSession(snapshot)
 	teams := a.teamsOf(read)
-	var one runningTeam
-	found := false
-	for _, cand := range teams {
-		if cand.Name.String() == name {
-			one, found = cand, true
-			break
-		}
-	}
-	if !found {
+	if len(teams) == 0 {
 		return ActivityDoc{}, false
 	}
-
+	one := teams[0]
 	inventory := read.forRun(one.state)
+	panes := make(map[domainname.Seen]struct {
+		text string
+		err  error
+	})
+	pane := func(member domainname.Seen) (string, error) {
+		if got, ok := panes[member]; ok {
+			return got.text, got.err
+		}
+		text, err := reader.Screen(ctx, inventory.targets[member.String()])
+		panes[member] = struct {
+			text string
+			err  error
+		}{text, err}
+		return text, err
+	}
+	now := a.clock()
 	t := judgeOf(one, inventory, now).Team
 	// Keep the one line the waiting row already shows, without returning the
 	// pane's tail to the screen. The opened tile itself needs no pane content.
 	main := mainAgent(t, agentsOf(inventory, one.Name))
 	question := ""
 	if main.String() != "" && (t.State == activity.WaitingAnswer || t.State == activity.WaitingTurn) {
-		if text, err := a.readMemberPane(one, main); err == nil {
+		if text, err := pane(main); err == nil {
 			question = askingLine(text)
 			if t.State == activity.WaitingAnswer {
 				question = permissionQuestion(text)
@@ -363,7 +381,7 @@ func (a *Reader) One(name string) (ActivityDoc, bool) {
 		if node.State != activity.Blocked.Term() && node.State != activity.HandedOver.Term() {
 			continue
 		}
-		text, err := a.readMemberPane(one, node.Agent)
+		text, err := pane(node.Agent)
 		if err != nil {
 			node.Question = i18n.T("web.activity.question_unread")
 			continue
@@ -516,15 +534,6 @@ func hireSources(state runningstate.State) map[string]string {
 		}
 	}
 	return out
-}
-
-// readMemberPane reads the waiting member through the terminal of its run.
-func (a *Reader) readMemberPane(one runningTeam, member domainname.Seen) (string, error) {
-	bound, err := host.Open(context.Background(), one.state)
-	if err != nil {
-		return "", err
-	}
-	return bound.Read(member)
 }
 
 // FocusMember rechecks membership before moving focus; it never answers a prompt.

@@ -247,10 +247,11 @@ func newLocationNameAvailable(ctx context.Context, in StartInput, r *Resolved) e
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.
 func chooseWorkspace(ctx context.Context, env Environment, destination domainplace.StartDestination) (terminal.Workspace, error) {
-	spaces, err := host.Sessions(ctx)
-	if err != nil {
-		return terminal.Workspace{}, refuse("unavailable", err)
+	read := discoverSession(ctx, "")
+	if read.Err != nil {
+		return terminal.Workspace{}, refuse("unavailable", read.Err)
 	}
+	spaces := read.Workspaces
 	if newSession, ok := destination.(domainplace.RexSession); ok {
 		label := newSession.Label()
 		for _, space := range spaces {
@@ -269,11 +270,7 @@ func chooseWorkspace(ctx context.Context, env Environment, destination domainpla
 		if space.ID != string(id) {
 			continue
 		}
-		runs, err := discoverTeams(ctx, "")
-		if err != nil {
-			return terminal.Workspace{}, refuse("unavailable", err)
-		}
-		for _, run := range runs {
+		for _, run := range read.Runs {
 			if run.State.Launch().Workspace.ID == space.ID {
 				return terminal.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_busy", space.Label, run.Team))
 			}

@@ -8,12 +8,15 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
@@ -44,34 +47,36 @@ type StatusInput struct {
 
 // Status reads live teams, rows and turn state and updates screen observations.
 func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
+	reader, err := openRex(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	read := observeSession(ctx, reader, in.Team.String())
+	if read.Err != nil {
+		return nil, read.Err
+	}
 	if in.Team.String() != "" {
-		r, err := resolveMember(in.MemberInput, false)
+		r, err := resolveObservedMember(in.MemberInput, read)
 		if err != nil {
-			if runs, _ := discoverTeams(ctx, in.Team.String()); len(runs) > 0 {
+			if len(read.Runs) > 0 {
 				return nil, errors.New(err.Error() + "\n" + i18n.Tf("status.can_down", in.Team.String()))
 			}
 			return nil, err
 		}
-		state, err := r.runState()
-		if err != nil {
-			return nil, err
-		}
+		state := read.ByTeam[r.Team.Name.String()].state
 		one := RunningTeam{Name: r.Team.Name.Observation(), Definition: r.Team.Definition.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
-		result, err := statusTeam(ctx, in, one, runRead(ctx, state))
+		result, err := statusTeam(ctx, in, one, read.forRun(state), reader)
 		if err != nil {
 			return nil, err
 		}
 		return []TeamStatus{result}, nil
 	}
-	runs, err := discoverTeams(ctx, "")
-	if err != nil {
-		return nil, err
-	}
-	running := readRunningTeams(in.Env, session{Runs: runs})
+	running := readRunningTeams(in.Env, read)
 	out := make([]TeamStatus, 0, len(running))
 	var unavailable []error
 	for _, one := range running {
-		result, err := statusTeam(ctx, in, one, runRead(ctx, one.state))
+		result, err := statusTeam(ctx, in, one, read.forRun(one.state), reader)
 		if err != nil {
 			unavailable = append(unavailable, err)
 			continue
@@ -84,19 +89,21 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	return out, nil
 }
 
-func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session) (TeamStatus, error) {
+func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader) (TeamStatus, error) {
 	out := TeamStatus{Team: one}
 	if one.Built == nil {
 		return out, nil
 	}
-	l, err := operationLauncher(ctx, one.Built, in.Timeout, in.Observe)
-	if err != nil {
-		return out, err
+	if read.Err != nil {
+		return out, read.Err
 	}
-	rows, err := l.Status(one.Built.Starts)
-	if err != nil {
-		return out, err
+	tabs := make([]terminal.Tab, 0, len(read.Tabs))
+	for _, tab := range read.Tabs {
+		tabs = append(tabs, terminal.Tab{Label: tab.Label, ID: tab.ID, WorkspaceID: tab.WorkspaceID})
 	}
+	rows := launcher.Status(one.Name, one.Built.Starts, read.Agents, tabs, func(member domainname.Seen) (string, error) {
+		return reader.Screen(ctx, read.targets[member.String()])
+	})
 	markStatusScreens(rows, in.Now)
 	for _, row := range rows {
 		out.Rows = append(out.Rows, StatusRow(row))

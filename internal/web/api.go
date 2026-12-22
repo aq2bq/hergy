@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -347,7 +348,7 @@ type apiKind interface {
 }
 
 // apiKindOf is the kind a path names, if a screen has one for it.
-func (s *Server) apiKindOf(name string) (apiKind, bool) {
+func (s *Server) apiKindOf(ctx context.Context, name string) (apiKind, bool) {
 	switch name {
 	case apiProfileKind:
 		return apiProfile{s: s}, true
@@ -356,7 +357,7 @@ func (s *Server) apiKindOf(name string) (apiKind, bool) {
 	case apiTeamKind:
 		return apiTeam{s: s}, true
 	case apiActivityKind:
-		return apiActivity{s: s}, true
+		return apiActivity{s: s, ctx: ctx}, true
 	}
 	return nil, false
 }
@@ -376,7 +377,7 @@ func (s *Server) apiList(w http.ResponseWriter, r *http.Request) {
 		apiAnswer(w, nil, refusal)
 		return
 	}
-	kind, ok := scoped.apiKindOf(r.PathValue("kind"))
+	kind, ok := scoped.apiKindOf(r.Context(), r.PathValue("kind"))
 	if !ok {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
 		return
@@ -392,7 +393,7 @@ func (s *Server) apiGet(w http.ResponseWriter, r *http.Request) {
 		apiAnswer(w, nil, refusal)
 		return
 	}
-	kind, ok := scoped.apiKindOf(r.PathValue("kind"))
+	kind, ok := scoped.apiKindOf(r.Context(), r.PathValue("kind"))
 	if !ok {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
 		return
@@ -417,7 +418,7 @@ func (s *Server) apiCheck(w http.ResponseWriter, r *http.Request) {
 		apiAnswer(w, nil, refusal)
 		return
 	}
-	kind, ok := scoped.apiKindOf(r.PathValue("kind"))
+	kind, ok := scoped.apiKindOf(r.Context(), r.PathValue("kind"))
 	if !ok {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
 		return
@@ -437,7 +438,7 @@ func (s *Server) apiSave(w http.ResponseWriter, r *http.Request) {
 		apiAnswer(w, nil, refusal)
 		return
 	}
-	kind, ok := scoped.apiKindOf(r.PathValue("kind"))
+	kind, ok := scoped.apiKindOf(r.Context(), r.PathValue("kind"))
 	if !ok {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
 		return
@@ -457,7 +458,7 @@ func (s *Server) apiDelete(w http.ResponseWriter, r *http.Request) {
 		apiAnswer(w, nil, refusal)
 		return
 	}
-	kind, ok := scoped.apiKindOf(r.PathValue("kind"))
+	kind, ok := scoped.apiKindOf(r.Context(), r.PathValue("kind"))
 	if !ok {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
 		return

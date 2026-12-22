@@ -517,11 +517,7 @@ func (l *Launcher) RefreshDry(members []definition.Start, selfPane domainname.Pa
 // Status reads the live agents and tabs and reports one row per selected member
 // and per worker this team hired. It starts and stops nothing, so it runs
 // outside a Rex-managed pane too.
-func (l *Launcher) Status(members []definition.Start) ([]status.Row, error) {
-	agents, err := l.driver.LiveAgents()
-	if err != nil {
-		return nil, err
-	}
+func Status(team domainname.Seen, members []definition.Start, agents []terminal.Agent, tabs []terminal.Tab, read func(domainname.Seen) (string, error)) []status.Row {
 	states := make(map[string]terminal.Agent, len(agents))
 	for _, agent := range agents {
 		if agent.Name.String() == "" {
@@ -549,24 +545,20 @@ func (l *Launcher) Status(members []definition.Start) ([]status.Row, error) {
 		// stall. A screen that cannot be read leaves the hash empty, and the row
 		// is reported without the mark rather than failing the whole command.
 		if live {
-			if screen, err := l.driver.Read(member.Name); err == nil {
+			if screen, err := read(member.Name.Observation()); err == nil {
 				row.Screen = screenlog.Hash(screen)
 			}
 		}
 		rows = append(rows, row)
 	}
-	workers, err := l.workerAgents(agents)
-	if err != nil {
-		return nil, err
-	}
-	for _, worker := range workers {
+	for _, worker := range workerAgents(team, agents, tabs) {
 		agent := states[worker.Name.String()]
 		rows = append(rows, status.Row{
 			Name: worker.Name.String(), State: agent.Status, Live: true, Worker: true,
 			Title: agent.Title, PaneID: agent.PaneID, Kind: agent.Kind,
 		})
 	}
-	return rows, nil
+	return rows
 }
 
 // Focus moves the focus to one member's pane, so a person can answer it there.
@@ -1268,22 +1260,25 @@ func (l *Launcher) workerAgents(agents []terminal.Agent) ([]terminal.Agent, erro
 	if err != nil {
 		return nil, err
 	}
+	return workerAgents(l.team, agents, tabs), nil
+}
+
+func workerAgents(team domainname.Seen, agents []terminal.Agent, tabs []terminal.Tab) []terminal.Agent {
 	labels := make(map[string]domainname.Seen, len(tabs))
 	for _, tab := range tabs {
 		labels[tab.ID] = tab.Label
 	}
-	workerTeam := l.team
 	var out []terminal.Agent
 	for _, agent := range agents {
 		if agent.Name.String() == "" || agent.PaneID == "" || agent.TabID == "" {
 			continue
 		}
-		if !domainname.IsWorkerTab(labels[agent.TabID], workerTeam) {
+		if !domainname.IsWorkerTab(labels[agent.TabID], team) {
 			continue
 		}
 		out = append(out, agent)
 	}
-	return out, nil
+	return out
 }
 
 // workerTargets finds the panes of the workers this team hired that have a live

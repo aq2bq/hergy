@@ -2,6 +2,10 @@ package ops
 
 import (
 	"context"
+	"errors"
+	"slices"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -20,43 +24,115 @@ type session struct {
 	Workspaces []terminal.Workspace
 	AgentsRead bool
 	Err        error
+	targets    map[string]host.ScreenTarget
+	panes      []terminal.Pane
+	state      runningstate.State
 }
 
 func (s session) forRun(run runningstate.State) session { return s.ByTeam[run.Name().String()] }
 
 func readSession(ctx context.Context) session {
-	spaces, err := host.Sessions(ctx)
+	return readNamedSession(ctx, "")
+}
+
+func readNamedSession(ctx context.Context, wanted string) session {
+	reader, err := openRex(ctx)
 	if err != nil {
 		return session{Err: err}
 	}
-	runs, err := discoverTeams(ctx, "")
-	if err != nil {
-		return session{Workspaces: spaces, Err: err}
+	defer reader.Close()
+	return observeSession(ctx, reader, wanted)
+}
+
+func observeSession(ctx context.Context, reader *host.RexReader, wanted string) session {
+	var snapshot host.Snapshot
+	var err error
+	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
+		snapshot, err = reader.Team(ctx, explicit)
+	} else {
+		snapshot, err = reader.All(ctx)
 	}
-	read := session{Workspaces: spaces, ByTeam: make(map[string]session, len(runs))}
-	for _, run := range runs {
-		inventory := runRead(ctx, run.State)
-		if inventory.Err != nil || len(inventory.Tabs) == 0 {
+	if err != nil {
+		return session{Err: err}
+	}
+	return snapshotSession(snapshot)
+}
+
+func discoverSession(ctx context.Context, wanted string) session {
+	reader, err := openRex(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	defer reader.Close()
+	var layout host.Layout
+	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
+		layout, err = reader.TeamLayout(ctx, explicit)
+	} else {
+		layout, err = reader.Layout(ctx)
+	}
+	if err != nil {
+		return session{Err: err}
+	}
+	return layoutSession(layout)
+}
+
+func layoutSession(layout host.Layout) session {
+	read := session{Workspaces: layout.Workspaces(), ByTeam: make(map[string]session)}
+	for _, run := range layout.Runs() {
+		state := run.State()
+		if err := run.Err(); err != nil {
+			read.ByTeam[state.Name().String()] = session{Err: err, state: state}
+			read.Err = errors.Join(read.Err, err)
 			continue
 		}
-		inventory.Seen = make(map[string]activity.Watch, len(inventory.Agents))
-		for _, agent := range inventory.Agents {
-			if !agent.StatusAt.IsZero() {
-				inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}
-			}
-		}
-		read.ByTeam[run.Team.String()] = inventory
-		read.Runs = append(read.Runs, run)
+		tabs := teamTabs(run.Tabs(), nil, run.Panes())
+		read.Runs = append(read.Runs, team.RunningTeams(tabs, []runningstate.State{state})...)
+		read.ByTeam[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
+	}
+	if len(read.Runs) > 0 {
+		read.Err = nil
 	}
 	return read
 }
 
-func readInventory(h *host.Rex) session {
-	tabs, err := h.Tabs()
+func snapshotSession(snapshot host.Snapshot) session {
+	read := layoutSession(snapshot.Layout())
+	for _, run := range snapshot.Layout().Runs() {
+		state := run.State()
+		agents, err := snapshot.Agents(run)
+		inventory := session{Tabs: teamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
+			Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]host.ScreenTarget)}
+		for _, agent := range agents {
+			if !agent.StatusAt.IsZero() {
+				inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}
+			}
+			if target, ok := snapshot.Target(run, agent.Name); ok {
+				inventory.targets[agent.Name.String()] = target
+			}
+		}
+		read.ByTeam[state.Name().String()] = inventory
+	}
+	var unread error
+	read.Runs = slices.DeleteFunc(read.Runs, func(run team.Running) bool {
+		err := read.forRun(run.State).Err
+		unread = errors.Join(unread, err)
+		return err != nil
+	})
+	if len(read.Runs) == 0 {
+		read.Err = errors.Join(read.Err, unread)
+	}
+	return read
+}
+
+func (r *Reader) readLayout(ctx context.Context) session {
+	reader, release, err := r.rexReader(ctx)
 	if err != nil {
 		return session{Err: err}
 	}
-	panes, _ := h.Panes()
-	agents, agentErr := h.LiveAgents()
-	return session{Tabs: teamTabs(tabs, agents, panes), Agents: agents, AgentsRead: agentErr == nil}
+	defer release()
+	layout, err := reader.Layout(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	return layoutSession(layout)
 }

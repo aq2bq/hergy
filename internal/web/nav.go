@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 
@@ -73,7 +74,7 @@ func hqNavOf(projects HQProjects) *navHQ {
 // navOf gathers the band for one screen. The pages that carry the band take it
 // from here, so they cannot count the same thing differently.
 func (s *Server) navOf(current string) navData {
-	list := s.activity().List()
+	list := s.activity().List(context.Background())
 	teams, roles, profiles := ops.ResourceCounts(s.cat, source.LayerLocal)
 	globalTeams, globalRoles, globalProfiles := ops.ResourceCounts(s.cat, source.LayerGlobal)
 	nav := navData{
@@ -92,7 +93,7 @@ func (s *Server) navOf(current string) navData {
 	// cannot be made leaves the one project's own numbers: the screens say what
 	// they could not read, and the band does not make up a total.
 	if s.hq != nil {
-		if projects, err := s.hq.Projects(); err == nil {
+		if projects, err := s.hq.Projects(context.Background()); err == nil {
 			nav.HQ = hqNavOf(projects)
 			if projects.Mode == "listed" {
 				// The projects reading already counted each project's own names and

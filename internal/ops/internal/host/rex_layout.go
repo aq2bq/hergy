@@ -14,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
@@ -158,18 +159,13 @@ func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 	if err != nil {
 		return a, err
 	}
-	args := []string{"run", "-s", r.session.String(), "-c", cwd, "--label", a.Label, "--keep-open", "--focus=false", "--shell=none", "--json"}
-	if anchor != "" {
-		if direction == "down" {
-			direction = "below"
-		}
-		if direction == "up" {
-			direction = "above"
-		}
-		args = append(args, "-b", anchor, "--split", direction, "--ratio", strconv.FormatFloat(share, 'f', 0, 64))
+	if direction == "down" {
+		direction = "below"
 	}
-	args = append(args, "--", "/bin/sh", "-c", readRexEnv, "hergy-rex", file)
-	args = append(args, command...)
+	if direction == "up" {
+		direction = "above"
+	}
+	program := append([]string{"/bin/sh", "-c", readRexEnv, "hergy-rex", file}, command...)
 	placedOK := false
 	defer func() {
 		if !placedOK {
@@ -190,7 +186,7 @@ func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 			}
 		}()
 	}
-	raw, err := r.command()(r.ctx, nil, args...)
+	raw, err := r.runPane(cwd, a.Label, anchor, direction, share, program)
 	if err != nil {
 		return a, err
 	}
@@ -269,7 +265,7 @@ func (r *Rex) Resize(pane name.PaneID, direction string, move float64) (bool, er
 	if err != nil {
 		return false, err
 	}
-	view, err := readRexView(r.ctx, r.command(), r.session)
+	view, err := r.readView(r.session)
 	if err != nil {
 		return false, err
 	}
@@ -360,14 +356,26 @@ func (r *Rex) closeAttempt(a runningstate.RexAttempt) error {
 
 // ClosePane closes a Rex pane.
 func (r *Rex) ClosePane(pane name.PaneID) error {
-	a, err := r.placement(pane)
-	if terminal.Is(err, terminal.Gone) {
-		return nil
+	checked := false
+	err := r.store.WithGeneration(r.team, r.generation, func(state runningstate.State) error {
+		checked = true
+		view, err := r.readView(r.session)
+		if err != nil {
+			return err
+		}
+		a, err := rexPlacement(view, state, pane)
+		if terminal.Is(err, terminal.Gone) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return r.closeAttempt(a)
+	})
+	if err == nil && !checked {
+		return runningstate.ErrRunChanged
 	}
-	if err != nil {
-		return err
-	}
-	return r.closeAttempt(a)
+	return err
 }
 
 // CloseTab closes a Rex tab.
@@ -436,4 +444,15 @@ func (r *Rex) rollbackReplacement(next, old runningstate.RexAttempt) error {
 		return err
 	}
 	return r.store.RestoreRexAttempt(r.team, r.generation, next, old)
+}
+
+func (r *Rex) runPane(cwd, label, anchor, direction string, share float64, program []string) ([]byte, error) {
+	if r.run == nil {
+		return rexcmd.RunPane(r.ctx, r.session.String(), cwd, label, anchor, direction, share, program)
+	}
+	args := []string{"run", "-s", r.session.String(), "-c", cwd, "--label", label, "--keep-open", "--focus=false", "--shell=none", "--json"}
+	if anchor != "" {
+		args = append(args, "-b", anchor, "--split", direction, "--ratio", strconv.FormatFloat(share, 'f', 0, 64))
+	}
+	return r.run(r.ctx, nil, append(append(args, "--"), program...)...)
 }

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -27,11 +28,11 @@ import (
 
 // HQ is how the headquarters reads and acts.
 type HQ interface {
-	Projects() (HQProjects, error)
+	Projects(context.Context) (HQProjects, error)
 	AddProject(path string, at int) (HQProjects, error)
 	RemoveProject(path string) (HQProjects, int, error)
-	Running() HQRunning
-	Workspaces() HQWorkspaces
+	Running(context.Context) HQRunning
+	Workspaces(context.Context) HQWorkspaces
 	LaunchOptions(project domainplace.Input, definition, place string) (HQLaunchOptions, error)
 	StartLaunch(in HQLaunchIn) (HQLaunch, error)
 	LaunchState(id string) (HQLaunch, bool)
@@ -464,7 +465,7 @@ func (s *Server) hqScreenIsland(kindNames ...string) *hqScreenIsland {
 	if s.hq == nil {
 		return nil
 	}
-	projects, err := s.hq.Projects()
+	projects, err := s.hq.Projects(context.Background())
 	if err != nil {
 		return &hqScreenIsland{Error: hqRefusal(err).Text}
 	}
@@ -495,7 +496,7 @@ func (s *Server) hqScreenIsland(kindNames ...string) *hqScreenIsland {
 // hqProjectGroups is GET /api/hq/{kind}: every listed project's own names, then
 // the global layer's once.
 func (s *Server) hqProjectGroups(kindName string) (HQGroups, *apiErr) {
-	projects, err := s.hq.Projects()
+	projects, err := s.hq.Projects(context.Background())
 	if err != nil {
 		return HQGroups{}, hqRefusal(err)
 	}
@@ -571,7 +572,7 @@ func (s *Server) hqKindGroup(kindName string, project HQProject) (HQGroup, *apiE
 	if refusal != nil {
 		return HQGroup{}, refusal
 	}
-	kind, ok := scoped.apiKindOf(kindName)
+	kind, ok := scoped.apiKindOf(context.Background(), kindName)
 	if !ok {
 		return HQGroup{}, refuse(http.StatusNotFound, t("web.error.not_found"))
 	}
@@ -595,7 +596,7 @@ func (s *Server) hqGlobalGroup(kindName string, projects HQProjects) (HQGroup, *
 	}
 	scoped := *s
 	scoped.cat = global
-	kind, ok := scoped.apiKindOf(kindName)
+	kind, ok := scoped.apiKindOf(context.Background(), kindName)
 	if !ok {
 		return HQGroup{}, refuse(http.StatusNotFound, t("web.error.not_found"))
 	}
@@ -620,11 +621,11 @@ func overrideNames(global apiList, owners map[string][]string) map[string][]stri
 }
 
 // hqProjects is GET /api/hq/projects: the projects and the global layer.
-func (s *Server) hqProjects(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) hqProjects(w http.ResponseWriter, r *http.Request) {
 	if !s.hqOrFail(w) {
 		return
 	}
-	projects, err := s.hq.Projects()
+	projects, err := s.hq.Projects(r.Context())
 	answerHQ(w, projects, err)
 }
 
@@ -676,19 +677,19 @@ func (s *Server) hqGroups(kindName string) http.HandlerFunc {
 }
 
 // hqRunning is GET /api/hq/running.
-func (s *Server) hqRunning(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) hqRunning(w http.ResponseWriter, r *http.Request) {
 	if !s.hqOrFail(w) {
 		return
 	}
-	writeJSON(w, http.StatusOK, s.hq.Running())
+	writeJSON(w, http.StatusOK, s.hq.Running(r.Context()))
 }
 
 // hqWorkspaces is GET /api/hq/workspaces.
-func (s *Server) hqWorkspaces(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) hqWorkspaces(w http.ResponseWriter, r *http.Request) {
 	if !s.hqOrFail(w) {
 		return
 	}
-	writeJSON(w, http.StatusOK, s.hq.Workspaces())
+	writeJSON(w, http.StatusOK, s.hq.Workspaces(r.Context()))
 }
 
 // hqLaunchOptions is GET /api/hq/launch/options.

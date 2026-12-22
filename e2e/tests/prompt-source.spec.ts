@@ -1,3 +1,4 @@
+import { writeFixtureFile } from '../scripts/fixture.mjs';
 import { registerRunningTeam, receiveRunningPrompts, refreshFixtureAttempts } from './running-state';
 // ⑤ r-ba9b / ac-c7ee / ac-1f12: the prompt's table. What a member or a worker is
 // handed is read by one owner, follows the definition's unsaved edits and the
@@ -57,8 +58,8 @@ function setLive(app: App, teams: string[]): void {
   writeFileSync(path.join(dir, 'log.jsonl'), lines.join('\n') + (lines.length ? '\n' : ''));
   const rex = path.join(app.work, 'rex');
   mkdirSync(rex, { recursive: true });
-  writeFileSync(path.join(rex, 'tabs.json'), JSON.stringify({ result: { tabs } }));
-  writeFileSync(path.join(rex, 'agents.json'), JSON.stringify({ result: { agents } }));
+  writeFixtureFile(path.join(rex, 'tabs.json'), JSON.stringify({ result: { tabs } }));
+  writeFixtureFile(path.join(rex, 'agents.json'), JSON.stringify({ result: { agents } }));
   refreshFixtureAttempts(app);
 }
 

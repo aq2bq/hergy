@@ -175,27 +175,34 @@ func (c *Catalog) rolePlace(layer, name string) string {
 	return filepath.Join(c.LayerDir(layer), "roles", name+".md")
 }
 
-// roleNames lists the role documents under one layer, by role name: the .yaml
-// hergy reads, and a .md still left as Markdown, which the screen shows as a row
-// that says so (spec-roles 1.2.10).
-// roleNames is one layer's role names, under the version of its roles/
-// directory (d-e00b).
+// roleNames lists the role documents and legacy names under one layer.
 func (c *Catalog) roleNames(dir string) []string {
-	return c.dirNames(filepath.Join(dir, "roles"), func() []string { return roleNames(dir) })
-}
-
-func roleNames(dir string) []string {
-	var names []string
-	for _, ext := range []string{"yaml", "md"} {
-		matches, err := filepath.Glob(filepath.Join(dir, "roles", "*."+ext))
-		if err != nil {
-			continue
+	root := filepath.Join(dir, "roles")
+	read := func() []string {
+		var names []string
+		if globPath(dir) {
+			for _, ext := range []string{".yaml", ".md"} {
+				matches, _ := filepath.Glob(filepath.Join(root, "*"+ext))
+				for _, match := range matches {
+					names = append(names, strings.TrimSuffix(filepath.Base(match), ext))
+				}
+			}
+			return names
 		}
-		for _, match := range matches {
-			names = append(names, strings.TrimSuffix(filepath.Base(match), "."+ext))
+		entries, _ := c.readDir(root)
+		for _, entry := range entries {
+			name := entry.Name()
+			ext := filepath.Ext(name)
+			if ext == ".yaml" || ext == ".md" {
+				names = append(names, strings.TrimSuffix(name, ext))
+			}
 		}
+		return names
 	}
-	return names
+	if _, tracked := c.reader.(*source.Dependencies); tracked {
+		return read()
+	}
+	return c.dirNames(root, read)
 }
 
 // sortRoles turns the rows built by name into a list: the project's documents by

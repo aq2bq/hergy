@@ -193,7 +193,7 @@ func (s *Server) routes(static fs.FS) http.Handler {
 	// definitions. A 302, not a 301: which of the two it is
 	// changes as teams come and go.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		if s.activity().List().Running > 0 {
+		if s.activity().List(r.Context()).Running > 0 {
 			http.Redirect(w, r, "/activity", http.StatusFound)
 			return
 		}

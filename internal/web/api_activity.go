@@ -1,6 +1,9 @@
 package web
 
-import "net/http"
+import (
+	"context"
+	"net/http"
+)
 
 // The activity kind (spec-activity 3, r-8a67): the running teams, read from
 // Rex and the launch record. It is the one kind of the boundary that is read
@@ -16,17 +19,20 @@ import "net/http"
 const apiActivityKind = "activity"
 
 // apiActivity is the activity kind.
-type apiActivity struct{ s *Server }
+type apiActivity struct {
+	s   *Server
+	ctx context.Context
+}
 
 // List is GET /api/activity: the running teams and the band's numbers.
 func (a apiActivity) List() (any, *apiErr) {
-	return a.s.activity().List(), nil
+	return a.s.activity().List(a.ctx), nil
 }
 
 // Get is GET /api/activity/{team}: one team's opened part. A team that is not
 // running is not there (404).
 func (a apiActivity) Get(name, _ string) (any, *apiErr) {
-	doc, ok := a.s.activity().One(name)
+	doc, ok := a.s.activity().One(a.ctx, name)
 	if !ok {
 		return nil, refuse(http.StatusNotFound, t("web.error.not_found"))
 	}

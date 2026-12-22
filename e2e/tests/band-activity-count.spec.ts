@@ -1,6 +1,7 @@
+import { writeFixtureFile } from '../scripts/fixture.mjs';
 import { test, expect } from './fixtures';
 import { ready } from './helpers';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 // r-ea17, ac-9b66: the band's アクティビティ and 待ち are the activity screen's
@@ -15,10 +16,10 @@ function endTeam(cfg: string, tab: string, label: string): void {
   const agents = path.join(cfg, 'activity', 'rex', 'agents.json');
   const t = JSON.parse(readFileSync(tabs, 'utf8')) as { result: { tabs: { tab_id: string; label: string }[] } };
   t.result.tabs = t.result.tabs.filter((one) => one.tab_id !== tab);
-  writeFileSync(tabs, JSON.stringify(t));
+  writeFixtureFile(tabs, JSON.stringify(t));
   const a = JSON.parse(readFileSync(agents, 'utf8')) as { result: { agents: { tab_id: string }[] } };
   a.result.agents = a.result.agents.filter((one) => one.tab_id !== tab);
-  writeFileSync(agents, JSON.stringify(a));
+  writeFixtureFile(agents, JSON.stringify(a));
   if (!label) throw new Error('no label');
 }
 

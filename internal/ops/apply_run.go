@@ -57,7 +57,7 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	}
 	views := in.Views
 	if views == nil {
-		views = projectViews(in.Env, source.Disk{}, nil)
+		views = projectViews(in.Env, source.Disk{})
 	}
 	now := time.Now
 	if in.Now != nil {
@@ -193,29 +193,27 @@ func applyRemainingError(selection ApplySelection, dry bool) error {
 }
 
 // projectViews reads the projects exposed by this environment.
-func projectViews(env Environment, reader source.Reader, resolve func(domainplace.Project) (Environment, error)) []ProjectView {
-	makeView := func(env Environment) ProjectView {
-		return ProjectView{Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()), Env: env, Cat: env.Catalog(reader)}
-	}
+func projectViews(env Environment, reader source.Reader) []ProjectView {
 	cfg, err := env.ReadConfigFile()
 	if err != nil {
-		return []ProjectView{makeView(env)}
+		return []ProjectView{projectViewOf(env, reader)}
 	}
 	paths, present, err := env.ProjectPaths(cfg)
 	if err != nil || !present {
-		return []ProjectView{makeView(env)}
+		return []ProjectView{projectViewOf(env, reader)}
 	}
-	var views []ProjectView
+	return projectViewsAt(paths, reader, env.AtProject)
+}
+
+func projectViewOf(env Environment, reader source.Reader) ProjectView {
+	return ProjectView{Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()), Env: env, Cat: env.Catalog(reader)}
+}
+
+func projectViewsAt(paths []domainplace.Project, reader source.Reader, resolve func(domainplace.Project) (Environment, error)) []ProjectView {
+	views := make([]ProjectView, 0, len(paths))
 	for _, path := range paths {
-		var one Environment
-		var err error
-		if resolve != nil {
-			one, err = resolve(path)
-		} else {
-			one, err = env.AtProject(path)
-		}
-		if err == nil {
-			views = append(views, makeView(one))
+		if env, err := resolve(path); err == nil {
+			views = append(views, projectViewOf(env, reader))
 		}
 	}
 	return nameProjects(views)

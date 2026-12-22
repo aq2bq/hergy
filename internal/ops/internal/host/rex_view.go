@@ -1,15 +1,14 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
@@ -34,9 +33,9 @@ type rexWindow struct {
 	}
 }
 
-func readRexView(ctx context.Context, run rexCommand, id rexid.Session) (rexView, error) {
-	view, err := rexJSON[rexView](ctx, run, nil, "api", "call", "-s", id.String(), "session.view")
-	if err != nil {
+func (r *Rex) readView(id rexid.Session) (rexView, error) {
+	var view rexView
+	if err := r.call("session.view", rexSessionInput(id.String()), &view); err != nil {
 		return rexView{}, err
 	}
 	return view, view.validate(id)
@@ -104,47 +103,8 @@ func rexTabs(view rexView, run runningstate.State) []terminal.Tab {
 	return tabs
 }
 
-// RexTabs reads one session and returns only registered windows in that session.
-func RexTabs(ctx context.Context, states []runningstate.State) ([]terminal.Tab, error) {
-	if len(states) == 0 {
-		return nil, nil
-	}
-	id, err := rexid.ParseSession(states[0].Launch().Workspace.ID)
-	if err != nil {
-		return nil, err
-	}
-	view, err := readRexViewForDiscovery(ctx, rexcli.Run, id)
-	if err != nil {
-		return nil, err
-	}
-	var tabs []terminal.Tab
-	for _, state := range states {
-		if state.Launch().Workspace.ID != id.String() {
-			return nil, ErrUnbound
-		}
-		tabs = append(tabs, rexTabs(view, state)...)
-	}
-	return tabs, nil
-}
-
-// A failed boot can leave a registration after its session was closed.
-// A successful inventory can establish that the recorded session is gone.
-func readRexViewForDiscovery(ctx context.Context, run rexCommand, id rexid.Session) (rexView, error) {
-	view, err := readRexView(ctx, run, id)
-	if err == nil {
-		return view, nil
-	}
-	sessions, listErr := rexSessions(ctx, func(ctx context.Context, args ...string) ([]byte, error) {
-		return run(ctx, nil, args...)
-	})
-	if listErr == nil && !slices.ContainsFunc(sessions, func(s rexSessionInfo) bool { return s.ID == id.String() }) {
-		return rexView{Session: id.String()}, nil
-	}
-	return rexView{}, err
-}
-
 func (r *Rex) observation() (rexView, runningstate.State, error) {
-	view, err := readRexView(r.ctx, r.command(), r.session)
+	view, err := r.readView(r.session)
 	if err != nil {
 		return rexView{}, runningstate.State{}, err
 	}
@@ -185,7 +145,7 @@ func (s Start) PaneLabels() ([]string, error) { return s.driver.PaneLabels() }
 
 // PaneLabels reads current pane labels in the session.
 func (r *Rex) PaneLabels() ([]string, error) {
-	view, err := readRexView(r.ctx, r.command(), r.session)
+	view, err := r.readView(r.session)
 	if err != nil {
 		return nil, err
 	}
@@ -237,6 +197,10 @@ func (r *Rex) placement(target name.Target) (runningstate.RexAttempt, error) {
 	if err != nil {
 		return runningstate.RexAttempt{}, err
 	}
+	return rexPlacement(view, run, target)
+}
+
+func rexPlacement(view rexView, run runningstate.State, target name.Target) (runningstate.RexAttempt, error) {
 	for _, a := range run.RexAttempts() {
 		if a.Label != target.String() && a.BlockID != target.String() {
 			continue
@@ -285,25 +249,13 @@ func rexAgent(a runningstate.RexAttempt) terminal.Agent {
 }
 
 func (r *Rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
-	block, err := rexid.ParseBlock(a.BlockID)
-	if err != nil {
-		return terminal.Agent{}, err
-	}
-	p, err := r.process(block)
-	if err != nil {
-		return terminal.Agent{}, err
-	}
-	if p.LastExit != nil || a.Kind == "" {
-		return terminal.Agent{}, gone(name.PaneID(a.BlockID))
-	}
-	reports, err := r.statuses(block)
-	if err != nil {
-		return terminal.Agent{}, err
-	}
-	status := matchRexStatus(p, reports, a.Kind)
-	result := rexAgent(a)
-	result.Status, result.Title, result.StatusAt = status.State, status.Title, status.Updated
-	return result, nil
+	return rexFromControl(r, func(call func(string, any, any) error) (terminal.Agent, error) {
+		block := rexBlock{attempt: a, dirty: rexBlockChanged}
+		block.read(func(method string, out any) error {
+			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": a.BlockID, "args": struct{}{}}, out)
+		})
+		return block.agent(a)
+	})
 }
 
 type rexProcessIdentity struct {
@@ -327,7 +279,9 @@ type rexStatus struct {
 }
 
 func rexBlockRead[T any](r *Rex, block rexid.Block, method string) (T, error) {
-	return rexJSON[T](r.ctx, r.command(), nil, "block", "call", "-s", r.session.String(), "-b", block.String(), method)
+	var result T
+	err := r.call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": block.String(), "args": struct{}{}}, &result)
+	return result, err
 }
 
 func (r *Rex) process(block rexid.Block) (rexProcess, error) {
@@ -380,8 +334,11 @@ func (r *Rex) blockFor(target name.Target) (rexid.Block, error) {
 }
 
 func (r *Rex) capture(block rexid.Block) (string, error) {
-	out, err := r.command()(r.ctx, nil, "capture", "-s", r.session.String(), "-b", block.String(), "--trim", "--unwrap")
-	return string(out), err
+	return rexFromControl(r, func(call func(string, any, any) error) (string, error) {
+		return formatRex(func(method string, args, out any) error {
+			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": block.String(), "args": args}, out)
+		}, func() bool { return true })
+	})
 }
 
 func (r *Rex) Read(target name.Target) (string, error) {
@@ -417,8 +374,7 @@ func (r *Rex) Interrupt(target name.Target) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.command()(r.ctx, nil, "send-key", "-s", r.session.String(), "-b", block.String(), "escape")
-	return err
+	return rexcmd.Escape(r.ctx, r.session.String(), block.String())
 }
 
 var errRexLayout = errors.New("rex placement changed")

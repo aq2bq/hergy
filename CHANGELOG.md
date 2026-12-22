@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Activity and headquarters load faster, and the web UI, CLI reads, and team watchers read live state without repeatedly launching the Rex command.
+
 ## 0.13.0 - 2026-12-21
 
 ### Removed

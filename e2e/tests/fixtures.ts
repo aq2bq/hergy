@@ -17,7 +17,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { hergyBin, lay, zone } from '../scripts/fixture.mjs';
+import { hergyBin, lay, startRexFixture, stopRexFixture, zone } from '../scripts/fixture.mjs';
 
 // Screen is the screen a walk reads: the fixture each one stands on.
 export type Screen = 'nav' | 'profiles' | 'roles' | 'teams' | 'activity' | 'hq';
@@ -162,7 +162,9 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
   app: async ({ reads, page }, use) => {
     const fixture = lay(reads);
     let child: ChildProcess | undefined;
+    let rex: ChildProcess | undefined;
     try {
+      rex = await startRexFixture(fixture.env);
       const served = await startServe(fixture);
       child = served.child;
       const said = await listen(page);
@@ -179,6 +181,7 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
       expect(said, 'the screens wrote to the console').toEqual([]);
     } finally {
       if (child) await stopServe(child);
+      if (rex) await stopRexFixture(rex);
       rmSync(fixture.root, { recursive: true, force: true });
     }
   },

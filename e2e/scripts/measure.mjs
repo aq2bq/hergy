@@ -6,7 +6,7 @@
 import { chromium } from '@playwright/test';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
-import { buildRexFixture, rexFixtureBin } from './fixture.mjs';
+import { buildRexFixture, rexFixtureBin, startRexFixture, stopRexFixture } from './fixture.mjs';
 import { registerFixture } from './rex-fixture.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
@@ -38,6 +38,7 @@ const root = mkdtempSync(path.join(os.tmpdir(), 'hergy-perf-'));
 const buildDir = path.join(repo, 'e2e', '.bin');
 const hergyBin = path.join(buildDir, 'hergy-measure');
 let serve;
+let rex;
 let browser;
 
 function yamlString(value) {
@@ -224,6 +225,8 @@ exec "${rexFixtureBin}" "$@"
 }
 
 async function startServe(fixture) {
+  const rexEnv = { REX_FIXTURE: root, REX_SERVER: `unix://${root}/rex.sock` };
+  rex = await startRexFixture(rexEnv);
   serve = spawn(hergyBin, ['serve', '--no-open', '--port', '0'], {
     cwd: fixture.projectPaths.alpha,
     env: {
@@ -235,8 +238,7 @@ async function startServe(fixture) {
 
       REX_BLOCK: '',
       REX_BIN_DIR: fixture.bin,
-      REX_FIXTURE: root,
-      REX_SERVER: `unix://${root}/unavailable.sock`,
+      ...rexEnv,
       HERGY_GY: path.join(root, 'no-gy'),
 
 
@@ -316,7 +318,8 @@ async function main() {
   buildRexFixture();
   execFileSync('go', ['build', '-tags', 'e2e', '-o', hergyBin, '.'], { cwd: repo, stdio: 'inherit' });
   const base = await startServe(fixture);
-  browser = await chromium.launch({ headless: true });
+  const args = process.platform === 'darwin' ? ['--disable-features=MacAppCodeSignClone'] : [];
+  browser = await chromium.launch({ headless: true, args });
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -382,5 +385,6 @@ try {
 } finally {
   if (browser) await browser.close();
   await stopServe();
+  if (rex) await stopRexFixture(rex);
   rmSync(root, { recursive: true, force: true });
 }

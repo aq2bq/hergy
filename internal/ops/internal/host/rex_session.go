@@ -9,125 +9,79 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
-// RexSessionRequest is a command to run in the first block of a new session.
-type RexSessionRequest struct {
-	Label, Server, Dir string
-	Command, Env       []string
-	Output             func(string, bool)
-}
+// RexSessionRequest specifies the command and its initial session.
+type RexSessionRequest = rexcmd.SessionRequest
 
-// RexSessionResult carries the terminal output and the command's own status.
-type RexSessionResult struct {
-	ExitCode int
-	Warning  error
-}
+// RexSessionResult reports the command’s exit status and any cleanup warning.
+type RexSessionResult = rexcmd.SessionResult
 
-// ErrRexSessionTaken reports a matching label on the selected Rex server.
-var ErrRexSessionTaken = errors.New("rex session label taken")
-
-// StartRexSession creates a session on the selected server and waits for the
-// command in its initial block. A failed start closes the session it created.
-func StartRexSession(ctx context.Context, req RexSessionRequest, preflight func() error) (RexSessionResult, error) {
-	return startRexSession(ctx, rexcli.Run, req, preflight)
-}
-
-func startRexSession(ctx context.Context, run rexCommand, req RexSessionRequest, preflight func() error) (RexSessionResult, error) {
-	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
-		return RexSessionResult{}, i18n.Errorf("error.flag_needs_value", "session")
-	}
-	var server []string
-	if req.Server != "" {
-		server = []string{"-S", req.Server}
-	}
-	call := func(ctx context.Context, args ...string) ([]byte, error) {
-		return run(ctx, nil, slices.Concat(server, args)...)
-	}
-	list, err := rexSessions(ctx, call)
-	if err != nil {
-		return RexSessionResult{}, err
-	}
-	for _, session := range list {
-		if session.Label == req.Label {
-			return RexSessionResult{}, ErrRexSessionTaken
-		}
-	}
-	if preflight != nil {
-		if err := preflight(); err != nil {
-			return RexSessionResult{}, err
-		}
-	}
-	if err := ctx.Err(); err != nil {
-		return RexSessionResult{}, err
-	}
-
-	// Once creation starts, obtain its IDs even if the caller interrupts, so
-	// only the session created by this request can be closed.
-	settle := context.WithoutCancel(ctx)
-	id, block, err := createRexSession(settle, call, req)
-	if err != nil {
-		if id.String() != "" {
-			_, closeErr := call(settle, "kill", id.String())
-			err = errors.Join(err, closeErr)
-		}
-		return RexSessionResult{}, err
-	}
-	return waitRexSession(ctx, call, id, block, req.Output)
-}
-
-type rexCall func(context.Context, ...string) ([]byte, error)
+// ErrRexSessionTaken reports a duplicate label on the selected server.
+var ErrRexSessionTaken = rexcmd.ErrSessionTaken
 
 type rexSessionInfo struct {
 	ID    string `json:"session_id"`
 	Label string
 }
 
-func rexSessions(ctx context.Context, call rexCall) ([]rexSessionInfo, error) {
-	raw, err := call(ctx, "ls", "--json")
+// StartRexSession starts a command and waits for it to finish.
+func StartRexSession(ctx context.Context, req RexSessionRequest, preflight func() error) (RexSessionResult, error) {
+	if req.Server != "" {
+		return rexcmd.StartRemote(ctx, req, preflight)
+	}
+	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
+		return RexSessionResult{}, i18n.Errorf("error.flag_needs_value", "session")
+	}
+	if err := availableSession(ctx, req.Label, preflight); err != nil {
+		return RexSessionResult{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return RexSessionResult{}, err
+	}
+	settle := context.WithoutCancel(ctx)
+	id, block, err := createLocalSession(settle, req)
 	if err != nil {
-		return nil, err
-	}
-	var list struct {
-		Sessions []rexSessionInfo
-	}
-	if err := json.Unmarshal(raw, &list); err != nil {
-		return nil, err
-	}
-	if list.Sessions == nil {
-		return nil, ErrUnbound
-	}
-	return list.Sessions, nil
-}
-
-// Sessions lists the local Rex server's sessions.
-func Sessions(ctx context.Context) ([]terminal.Workspace, error) {
-	list, err := rexSessions(ctx, func(ctx context.Context, args ...string) ([]byte, error) {
-		return rexcli.Run(ctx, nil, args...)
-	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]terminal.Workspace, 0, len(list))
-	for _, item := range list {
-		if _, err := rexid.ParseSession(item.ID); err != nil {
-			return nil, err
+		if id.String() != "" {
+			err = errors.Join(err, rexcmd.Destroy(settle, id.String()))
 		}
-		out = append(out, terminal.Workspace{ID: item.ID, Label: item.Label})
+		return RexSessionResult{}, err
 	}
-	return out, nil
+	return finishLocalSession(ctx, id, block, req.Output)
 }
 
-// CreateSession opens a local Rex session for an HQ launch.
+func availableSession(ctx context.Context, label string, preflight func() error) error {
+	var result rexSessionList
+	if err := rexQuery(ctx, "session.list", struct{}{}, &result); err != nil {
+		return err
+	}
+	spaces, err := result.workspaces()
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(spaces, func(space terminal.Workspace) bool { return space.Label == label }) {
+		return ErrRexSessionTaken
+	}
+	if preflight != nil {
+		return preflight()
+	}
+	return nil
+}
+
+// CreateSession opens a local session for an HQ launch.
 func CreateSession(ctx context.Context, label, dir string) (terminal.Workspace, error) {
 	if label == "" || strings.HasPrefix(label, "-") {
 		return terminal.Workspace{}, i18n.Errorf("error.flag_needs_value", "session")
 	}
-	result, err := rexJSON[rexSessionInfo](ctx, rexcli.Run, nil, "new", label, "--cwd", dir, "--json")
+	data, err := rexcmd.NewSession(ctx, label, dir)
 	if err != nil {
+		return terminal.Workspace{}, err
+	}
+	var result rexSessionInfo
+	if err := json.Unmarshal(data, &result); err != nil {
 		return terminal.Workspace{}, err
 	}
 	if _, err := rexid.ParseSession(result.ID); err != nil {
@@ -136,18 +90,8 @@ func CreateSession(ctx context.Context, label, dir string) (terminal.Workspace, 
 	return terminal.Workspace{ID: result.ID, Label: label}, nil
 }
 
-func createRexSession(ctx context.Context, call rexCall, req RexSessionRequest) (rexid.Session, rexid.Block, error) {
-	args := []string{"new", req.Label, "--keep-open", "--json"}
-	if req.Server != "" {
-		args = append(args, "--interactive")
-	}
-	if req.Dir != "" {
-		args = append(args, "--cwd", req.Dir)
-	}
-	for _, value := range req.Env {
-		args = append(args, "--env", value)
-	}
-	raw, err := call(ctx, slices.Concat(args, []string{"--"}, req.Command)...)
+func createLocalSession(ctx context.Context, req RexSessionRequest) (rexid.Session, rexid.Block, error) {
+	raw, err := rexcmd.NewCommandSession(ctx, req)
 	if err != nil {
 		return rexid.Session{}, rexid.Block{}, err
 	}
@@ -171,47 +115,72 @@ func createRexSession(ctx context.Context, call rexCall, req RexSessionRequest) 
 	return id, block, err
 }
 
-func waitRexSession(ctx context.Context, call rexCall, id rexid.Session, block rexid.Block, output func(string, bool)) (RexSessionResult, error) {
-	raw, waitErr := call(ctx, "wait", "--json", "-s", id.String(), block.String())
-	var exit struct {
-		Code *int `json:"exit_code"`
-	}
-	// Rex returns the command's nonzero exit status as its own. The JSON
-	// payload distinguishes that exit from Rex's usage and connection errors.
-	code := 0
-	if err := json.Unmarshal(raw, &exit); err != nil || exit.Code == nil {
-		if waitErr == nil {
-			waitErr = errors.Join(ErrUnbound, err)
-		}
-	} else {
-		code, waitErr = *exit.Code, ctx.Err()
-	}
+func finishLocalSession(ctx context.Context, id rexid.Session, block rexid.Block, output func(string, bool)) (RexSessionResult, error) {
+	code, waitErr := waitLocalSession(ctx, id, block)
 	settle := context.WithoutCancel(ctx)
-	screen, captureErr := call(settle, "capture", "-s", id.String(), "-b", block.String(), "--trim", "--unwrap")
+	driver := Rex{ctx: settle, session: id}
+	screen, captureErr := driver.capture(block)
 	failed := waitErr != nil || code != 0
 	if output != nil {
 		if failed {
-			output(rexSessionTail(screen), true)
-		} else {
-			output(string(screen), false)
+			screen = localSessionTail(screen)
 		}
+		output(screen, failed)
 	}
 	if failed {
-		_, closeErr := call(settle, "kill", id.String())
-		return RexSessionResult{ExitCode: code}, errors.Join(waitErr, captureErr, closeErr)
+		return RexSessionResult{ExitCode: code}, errors.Join(waitErr, captureErr, rexcmd.Destroy(settle, id.String()))
 	}
-	_, closeErr := call(settle, "block", "close", "-s", id.String(), block.String())
-	return RexSessionResult{Warning: errors.Join(captureErr, closeErr)}, nil
+	return RexSessionResult{Warning: errors.Join(captureErr, rexcmd.CloseBlock(settle, id.String(), block.String()))}, nil
 }
 
-func rexSessionTail(output []byte) string {
+func waitLocalSession(ctx context.Context, id rexid.Session, block rexid.Block) (int, error) {
+	endpoint, err := rexcmd.Endpoint(ctx)
+	if err != nil {
+		return 0, err
+	}
+	f, err := attachRex(ctx, endpoint, id)
+	if err != nil {
+		return 0, err
+	}
+	defer f.control.close()
+	key := rexBlockKey{id.String(), block.String()}
+	watched := &rexBlock{}
+	f.blocks[key] = watched
+	for {
+		watched.dirty = 0
+		var process rexProcess
+		if err := f.blockCall(ctx, key, "process", struct{}{}, &process); err != nil {
+			return 0, err
+		}
+		if process.LastExit != nil {
+			return process.LastExit.Code, nil
+		}
+		for watched.dirty&rexProcessChanged == 0 {
+			select {
+			case <-ctx.Done():
+				return 0, ctx.Err()
+			case frame, ok := <-f.control.frames:
+				if !ok {
+					return 0, ErrUnbound
+				}
+				f.accept(frame)
+				if f.failure != nil {
+					return 0, f.failure
+				}
+			}
+		}
+	}
+}
+
+func localSessionTail(screen string) string {
 	const lines = 30
+	output := []byte(screen)
 	start := len(bytes.TrimRight(output, "\n"))
 	for range lines {
 		start = bytes.LastIndexByte(output[:start], '\n')
 		if start < 0 {
-			return string(output)
+			return screen
 		}
 	}
-	return string(output[start+1:])
+	return screen[start+1:]
 }

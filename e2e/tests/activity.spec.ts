@@ -1,3 +1,4 @@
+import { writeFixtureFile } from '../scripts/fixture.mjs';
 // ACTIVITY-P4 — walked in a browser (spec-activity 2, spec 6 章, d-8a45). Only
 // what the browser alone can see is compared here (d-3e43): the ten-second
 // re-reading leaving the person's pick, scroll and address where they were. Who
@@ -10,7 +11,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import path from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { read, readTo, wait } from './helpers';
 
 test.use({ reads: 'activity' });
@@ -63,7 +64,7 @@ function agentState(cfg: string, name: string, state: string): void {
     found = true;
   }
   if (!found) throw new Error(`the fixture has no agent ${name}`);
-  writeFileSync(at, JSON.stringify(doc));
+  writeFixtureFile(at, JSON.stringify(doc));
 }
 
 test('ACTIVITY-T1 an unwatched tile leaves out old turn details', async ({ page, app }) => {

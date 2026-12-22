@@ -51,6 +51,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 		}
 		return nil, errors.New("unexpected Rex request")
 	}}
+	d.query = queryFromCommands(d.run)
 	d.bind(team, gen, session, store)
 	selected := d
 	if _, err := selected.ChosenResume(unregistered); !terminal.Is(err, terminal.Gone) {

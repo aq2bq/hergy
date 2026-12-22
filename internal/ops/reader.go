@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -24,5 +26,46 @@ func NewReader(in ReaderInput) *Reader {
 	r := newActivityReadWith(in.Env, reader)
 	r.now = in.Now
 	r.ctx = in.Context
+	if store, err := runningstate.Open(); err == nil {
+		r.rex = host.WatchRex(r.context(), store)
+	} else {
+		r.rexErr = err
+	}
 	return r
+}
+
+// Close releases the serve subscription.
+func (r *Reader) Close() {
+	if r.rex != nil {
+		r.rex.Close()
+	}
+}
+
+func (r *Reader) context() context.Context {
+	if r.ctx != nil {
+		return r.ctx
+	}
+	return context.Background()
+}
+
+func openRex(ctx context.Context) (*host.RexReader, error) {
+	store, err := runningstate.Open()
+	if err != nil {
+		return nil, err
+	}
+	return host.OpenRex(ctx, store)
+}
+
+func (r *Reader) rexReader(ctx context.Context) (*host.RexReader, func(), error) {
+	if r.rexErr != nil {
+		return nil, nil, r.rexErr
+	}
+	if r.rex != nil {
+		return r.rex, func() {}, nil
+	}
+	read, err := openRex(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return read, read.Close, nil
 }

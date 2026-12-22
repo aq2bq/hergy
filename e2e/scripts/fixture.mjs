@@ -18,11 +18,12 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { registerFixture } from './rex-fixture.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -45,6 +46,32 @@ export function buildRexFixture() {
     cwd: repo,
     stdio: 'inherit',
   });
+}
+
+export function writeFixtureFile(file, contents) {
+  const temporary = file + '.tmp';
+  writeFileSync(temporary, contents);
+  renameSync(temporary, file);
+}
+
+export async function startRexFixture(env) {
+  const child = spawn(rexFixtureBin, ['fixture-control'], {
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  await new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code) => reject(new Error(`Rex fixture stopped before listening (${code})`)));
+    child.stdout.once('data', resolve);
+  });
+  return child;
+}
+
+export async function stopRexFixture(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const done = new Promise((resolve) => child.once('exit', resolve));
+  child.kill();
+  await done;
 }
 
 // clockStart is the moment the run's screens are read at (r-f647): the serve
@@ -132,7 +159,7 @@ export function lay(screen) {
     const teams = path.join(state, 'hergy', 'teams');
     for (const entry of readdirSync(teams)) {
       const file = path.join(teams, entry);
-      writeFileSync(file, JSON.stringify(registerFixture(JSON.parse(readFileSync(file, 'utf8')), work)));
+      writeFixtureFile(file, JSON.stringify(registerFixture(JSON.parse(readFileSync(file, 'utf8')), work)));
     }
   }
 
@@ -146,7 +173,7 @@ export function lay(screen) {
     HOME: home,
     REX_BLOCK: '',
     REX_BIN_DIR: rexs,
-    REX_SERVER: `unix://${root}/unavailable.sock`,
+    REX_SERVER: `unix://${root}/rex.sock`,
     REX_FIXTURE: work,
     HERGY_GY: gy,
     TZ: zone,

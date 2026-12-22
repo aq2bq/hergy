@@ -80,7 +80,7 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 		}
 		read.ByTeam[name] = session{Agents: agents, Tabs: []team.Tab{tab}, AgentsRead: true}
 	}
-	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}, nil), Session: read, Now: time.Now()}).Apply
+	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}), Session: read, Now: time.Now()}).Apply
 }
 
 func receiveTopology(t *testing.T, name string) {

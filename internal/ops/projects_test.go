@@ -22,7 +22,7 @@ func TestAddedProjectIsOneServeReads(t *testing.T) {
 	writeFile(t, filepath.Join(f.cfg, "hergy", "config.yaml"), "version: 1\nprojects:\n  - "+other+"\n")
 	env := serveEnv(t)
 	reads := func() bool {
-		for _, view := range projectViews(env, source.Disk{}, nil) {
+		for _, view := range projectViews(env, source.Disk{}) {
 			if view.Path.Compare(env.ProjectRoot) == domainplace.Same {
 				return true
 			}

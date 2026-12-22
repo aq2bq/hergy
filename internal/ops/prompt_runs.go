@@ -1,8 +1,8 @@
 package ops
 
 import (
+	"context"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -14,46 +14,10 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 )
 
-// This file is the live half of the prompt reading (⑤ r-ba9b): which teams of
-// one definition run, and which recorded body one member received. The prompt's
-// text is not built here; the web owner (promptsFor) builds it. The two readers
-// share one reading of Rex, held for two seconds, so a check and a comparison
-// in the same moment do not read Rex twice.
-
-// runningHold keeps one headquarters reading for a moment (d-002b). The prompt
-// column and the check both ask while a person types, and Rex's reading can be
-// a command; two seconds keeps the two questions one read without letting a
-// start or a stop wait longer than the screens' own ten-second reading.
-type runningHold struct {
-	mu    sync.Mutex
-	at    time.Time
-	has   bool
-	value HQRunning
-}
-
-const runningHoldFor = 2 * time.Second
-
-// within is the reading held for runningHoldFor, or a fresh one.
-func (h *runningHold) within(now time.Time, read func() HQRunning) HQRunning {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.has && now.Sub(h.at) < runningHoldFor {
-		return h.value
-	}
-	h.value, h.at, h.has = read(), now, true
-	return h.value
-}
-
-// liveRunning is the running teams the prompt reader shares with the activity
-// screen's reading, held for runningHoldFor.
-func (a *Reader) liveRunning() HQRunning {
-	return a.runs.within(a.clock(), a.hq.Running)
-}
-
 // PromptRuns is every team of one definition that runs, in Rex's order: the
 // same filter PromptHistory used when it chose a team itself.
 func (a *Reader) PromptRuns(project domainplace.Project, definition, place string) ([]PromptRun, error) {
-	live := a.liveRunning()
+	live := a.Running(context.Background())
 	if !live.Rex.OK {
 		return nil, fmt.Errorf("%s", live.Rex.Text)
 	}
@@ -81,7 +45,7 @@ func promptRunsOf(live HQRunning, project domainplace.Project, definition, place
 // record and says whether the member is live.
 func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member, running string) (PromptHistory, error) {
 	out := PromptHistory{Runs: []PromptRun{}, Status: "missing", Reason: i18n.T("web.prompt.no_record")}
-	live := a.liveRunning()
+	live := a.Running(context.Background())
 	if !live.Rex.OK {
 		return out, fmt.Errorf("%s", live.Rex.Text)
 	}

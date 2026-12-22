@@ -55,6 +55,7 @@ func runServe(ctx context.Context, env ops.Environment, opts *options.Options, s
 	memo := source.NewMemo()
 	cat := env.Catalog(memo)
 	read := ops.NewReader(ops.ReaderInput{Env: env, Source: memo, Context: ctx, Now: serveClock})
+	defer read.Close()
 	server, err := web.New(cat, web.FromOps(read))
 	if err != nil {
 		return err

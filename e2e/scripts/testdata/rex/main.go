@@ -132,7 +132,10 @@ func openFixture(root string) fixture {
 func (f fixture) save() {
 	data, err := json.Marshal(f.data)
 	check(err)
-	path := filepath.Join(f.dir, "created.json")
+	writeFixture(filepath.Join(f.dir, "created.json"),data)
+}
+
+func writeFixture(path string,data []byte){
 	temp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
 	check(os.WriteFile(temp, data, 0o600))
 	check(os.Rename(temp, path))
@@ -231,15 +234,15 @@ func (f *fixture) api(flags []string, current string) {
 	send(object{})
 }
 
-func blockRead(flags []string, member agent) {
+func blockResult(flags []string, member agent) object {
 	app := or(member.Kind, "codex")
 	owner := object{"pid": 31, "name": app}
 	switch {
 	case slices.Contains(flags, "process"):
 		if member.Label == "" {
-			send(object{"last_exit": object{"exit_code": 0}})
+			return object{"last_exit": object{"exit_code": 0}}
 		} else {
-			send(object{"foreground": owner})
+			return object{"foreground": owner}
 		}
 	case slices.Contains(flags, "program_status"):
 		records := []object{}
@@ -250,22 +253,20 @@ func blockRead(flags []string, member agent) {
 			at := or(member.At, or(os.Getenv("HERGY_E2E_NOW"), "2026-10-21T00:30:00+09:00"))
 			records = append(records, object{"app": app, "owner": owner, "state": or(member.State, "idle"), "title": member.Title, "updated_at": at})
 		}
-		send(object{"records": records})
+		return object{"records": records}
 	default:
-		send(object{})
+		return object{}
 	}
 }
 
-func (f fixture) capture(member agent) bool {
+func (f fixture) screen(member agent) []byte {
 	for _, path := range []string{filepath.Join(f.dir, member.Label+".shown"), filepath.Join(f.dir, "screens", member.Label+".txt")} {
 		data, err := os.ReadFile(path)
 		if err == nil {
-			_, err = os.Stdout.Write(data)
-			check(err)
-			return true
+			return data
 		}
 	}
-	return false
+	return nil
 }
 
 func main() {
@@ -282,6 +283,8 @@ func main() {
 	f := openFixture(root)
 	member := f.findAgent(block)
 	switch flags[0] {
+	case "fixture-control":
+		serveControl(root, os.Getenv("REX_SERVER"))
 	case "ls":
 		send(object{"sessions": f.sessions})
 	case "new":
@@ -294,15 +297,18 @@ func main() {
 	case "api":
 		f.api(flags, current)
 	case "block":
-		blockRead(flags, member)
+		send(blockResult(flags, member))
 	case "do":
 		text := value(body(), "text")
 		if member.Label != "" && text != "" {
-			check(os.WriteFile(filepath.Join(f.dir, member.Label+".shown"), []byte(text), 0o600))
+			writeFixture(filepath.Join(f.dir,member.Label+".shown"),[]byte(text))
 		}
 		fmt.Println("hergy:submitted\nhergy:received")
 	case "capture":
-		if member.Label == "" || !f.capture(member) {
+		if screen := f.screen(member); member.Label != "" && screen != nil {
+			_, err := os.Stdout.Write(screen)
+			check(err)
+		} else {
 			os.Exit(1)
 		}
 	default:
