@@ -22,19 +22,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
+          cache-dependency-path: go.sum
 
       # The browser walks' tools are fetched by the gate itself (bun, into .bin/;
       # Playwright's chromium, into e2e/.bin/browsers). The caches keep that from
       # happening on every run: the dependency, bun's install cache and the
       # browser, all in the repository's own ignored places (d-d3fe).
       - name: Cache the gates' tools, the e2e dependency and the browser
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             .bin
@@ -56,19 +57,20 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
+          cache-dependency-path: go.sum
 
       # The browser walks' tools are fetched by the gate itself (bun, into .bin/;
       # Playwright's chromium, into e2e/.bin/browsers). The caches keep that from
       # happening on every run: the dependency, bun's install cache and the
       # browser, all in the repository's own ignored places (d-d3fe).
       - name: Cache the gates' tools, the e2e dependency and the browser
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             .bin
@@ -89,7 +91,7 @@ jobs:
       # than the walks leaves no such directory, and that is not an error here.
       - name: Keep the walks' failures
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: e2e-test-results-${{ matrix.shard }}
           path: e2e/test-results
