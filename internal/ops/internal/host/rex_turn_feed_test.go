@@ -192,7 +192,7 @@ func TestRexFeedReconnectReadsChangesMissedWhileAway(t *testing.T) {
 	}, []feedScript{
 		{"session.attach", []string{feedReply(0, `{"view":`+feedView(5, "renamed")+`}`)}},
 		processStep(0), statusStep(0, "working", blockStatusEvent(1)),
-		processStep(1), statusStep(1, "done"),
+		statusStep(1, "done"),
 	})
 	team := feedTeam(t)
 	feed, err := team.TurnFeed(t.Context(), endpoint)

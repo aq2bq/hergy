@@ -21,13 +21,21 @@ type RexTurnFeed struct {
 	attached uint64
 	revision uint64
 	blocks   map[string]rexTurnBlock
-	dirty    map[string]uint64
+	dirty    map[string]rexBlockChange
 	failure  error
 	reading  string
 }
 
+type rexBlockChange uint8
+
+const (
+	rexStatusChanged rexBlockChange = 1 << iota
+	rexProcessChanged
+)
+
 type rexTurnBlock struct {
 	attempt string
+	process rexProcess
 	alive   bool
 	status  rexStatus
 }
@@ -45,7 +53,7 @@ func (r *Rex) TurnFeed(ctx context.Context, endpoint string) (*RexTurnFeed, erro
 	if err != nil {
 		return nil, err
 	}
-	feed := &RexTurnFeed{team: r, control: control, blocks: map[string]rexTurnBlock{}, dirty: map[string]uint64{}}
+	feed := &RexTurnFeed{team: r, control: control, blocks: map[string]rexTurnBlock{}, dirty: map[string]rexBlockChange{}}
 	var attached struct{ View rexView }
 	seq, err := control.call(ctx, "session.attach", feed.sessionInput(), &attached, feed.apply)
 	if err == nil {
@@ -114,11 +122,11 @@ func (f *RexTurnFeed) apply(frame RexTurnEvent) {
 	case "session_view_changed":
 		f.revision = max(f.revision, change.Payload.Revision)
 	case "block_event":
-		f.invalidateBlock(change.Payload.BlockID, change.Payload.Creator, change.Payload.Name, frame.Seq)
+		f.invalidateBlock(change.Payload.BlockID, change.Payload.Creator, change.Payload.Name)
 	}
 }
 
-func (f *RexTurnFeed) invalidateBlock(block, creator, event string, seq uint64) {
+func (f *RexTurnFeed) invalidateBlock(block, creator, event string) {
 	if _, registered := f.blocks[block]; !registered && f.reading != block {
 		return
 	}
@@ -126,8 +134,10 @@ func (f *RexTurnFeed) invalidateBlock(block, creator, event string, seq uint64) 
 		return
 	}
 	switch event {
-	case "process_changed", "program_status_changed", "child_exited":
-		f.dirty[block] = max(f.dirty[block], seq)
+	case "process_changed", "child_exited":
+		f.dirty[block] |= rexProcessChanged | rexStatusChanged
+	case "program_status_changed", "program_status_removed":
+		f.dirty[block] |= rexStatusChanged
 	}
 }
 
@@ -222,25 +232,30 @@ func (f *RexTurnFeed) refreshBlock(ctx context.Context, attempt runningstate.Rex
 	}
 	f.reading = attempt.BlockID
 	defer func() { f.reading = "" }()
-	block := rexTurnBlock{attempt: attempt.ID}
-	var process rexProcess
+	delete(f.dirty, attempt.BlockID)
+	block := old
 	input := map[string]any{"session_id": f.team.session.String(), "block_id": attempt.BlockID, "args": struct{}{}}
-	seq, err := f.control.call(ctx, "com.superlogical.terminal.process", input, &process, f.apply)
+	var err error
+	if !seen || old.attempt != attempt.ID || dirty&rexProcessChanged != 0 {
+		block = rexTurnBlock{attempt: attempt.ID}
+		_, err = f.control.call(ctx, "com.superlogical.terminal.process", input, &block.process, f.apply)
+	}
 	var reports struct{ Records []rexStatus }
-	if err == nil && process.LastExit == nil {
+	if err == nil && block.process.LastExit == nil {
+		// A report event received during process is covered by the following read.
+		// Leave process invalidations and events received during status pending.
+		if rest := f.dirty[attempt.BlockID] &^ rexStatusChanged; rest != 0 {
+			f.dirty[attempt.BlockID] = rest
+		} else {
+			delete(f.dirty, attempt.BlockID)
+		}
 		_, err = f.control.call(ctx, "com.superlogical.terminal.program_status", input, &reports, f.apply)
 	}
 	var methodErr *rexAPIError
-	if errors.As(err, &methodErr) && methodErr.Code == "not_found" {
-		// The view's block was closed while its process or status was read.
-		process = rexProcess{}
-	} else if err != nil {
+	if err != nil && (!errors.As(err, &methodErr) || methodErr.Code != "not_found") {
 		return rexTurnBlock{}, err
 	}
-	if f.dirty[attempt.BlockID] <= max(seq, dirty) {
-		delete(f.dirty, attempt.BlockID)
-	}
-	block.alive = err == nil && process.LastExit == nil
-	block.status = matchRexStatus(process, reports.Records, attempt.Kind)
+	block.alive = err == nil && block.process.LastExit == nil
+	block.status = matchRexStatus(block.process, reports.Records, attempt.Kind)
 	return block, nil
 }
