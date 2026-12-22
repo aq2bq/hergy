@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -114,8 +115,11 @@ func runFeedScript(t *testing.T, conn *websocket.Conn, script []feedScript) {
 
 func replyToFeedScript(conn *websocket.Conn, script []feedScript) error {
 	var hello struct{ Type string }
-	if err := conn.ReadJSON(&hello); err != nil || hello.Type != "hello" {
-		return fmt.Errorf("hello = %+v, %v", hello, err)
+	if err := conn.ReadJSON(&hello); err != nil {
+		return err
+	}
+	if hello.Type != "hello" {
+		return fmt.Errorf("hello = %+v", hello)
 	}
 	if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"welcome"}`)); err != nil {
 		return err
@@ -126,8 +130,11 @@ func replyToFeedScript(conn *websocket.Conn, script []feedScript) error {
 func replyToFeedSteps(conn *websocket.Conn, script []feedScript) error {
 	for _, step := range script {
 		var req struct{ ID, Method string }
-		if err := conn.ReadJSON(&req); err != nil || req.Method != step.method {
-			return fmt.Errorf("want %s, got %+v, %v", step.method, req, err)
+		if err := conn.ReadJSON(&req); err != nil {
+			return fmt.Errorf("want %s: %w", step.method, err)
+		}
+		if req.Method != step.method {
+			return fmt.Errorf("want %s, got %+v", step.method, req)
 		}
 		for _, frame := range step.frames {
 			if err := conn.WriteMessage(websocket.TextMessage, []byte(strings.Replace(frame, `"id":"1"`, fmt.Sprintf(`"id":%q`, req.ID), 1))); err != nil {
@@ -516,14 +523,16 @@ func TestRexCanceledReadDoesNotConsumeAnotherRead(t *testing.T) {
 		got, err := reader.All(ctx)
 		if err == nil {
 			agents, readErr := got.Agents(got.Layout().Runs()[0])
-			if readErr != nil || len(agents) != 1 || agents[0].Status != "done" {
-				err = fmt.Errorf("agents = %+v, %v", agents, readErr)
+			if readErr != nil {
+				err = readErr
+			} else if len(agents) != 1 || agents[0].Status != "done" {
+				err = fmt.Errorf("agents = %+v", agents)
 			}
 		}
 		active <- err
 	}()
 	stop()
-	if err := <-canceled; err != context.Canceled {
+	if err := <-canceled; !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled read = %v", err)
 	}
 	close(resume)
@@ -549,7 +558,7 @@ func TestRexCloseRechecksGenerationBeforeWriting(t *testing.T) {
 	if _, err := r.store.Begin(r.team, state.Launch()); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.ClosePane(name.PaneID(feedBlock)); err != runningstate.ErrRunChanged {
+	if err := r.ClosePane(name.PaneID(feedBlock)); !errors.Is(err, runningstate.ErrRunChanged) {
 		t.Fatalf("close = %v", err)
 	}
 }

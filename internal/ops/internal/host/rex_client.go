@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 type rexCommand func(context.Context, []byte, ...string) ([]byte, error)
@@ -29,14 +30,13 @@ func rexFromControl[T any](r *Rex, read func(func(string, any, any) error) (T, e
 	if err != nil {
 		return empty, err
 	}
-	control, err := openRexControl(r.ctx, endpoint)
+	feed, err := attachRex(r.ctx, endpoint, rexid.Session{})
 	if err != nil {
 		return empty, err
 	}
-	defer control.close()
+	defer feed.control.close()
 	return read(func(method string, input, out any) error {
-		_, err := control.call(r.ctx, method, input, out, func(rexFrame) {})
-		return err
+		return feed.call(r.ctx, method, input, out)
 	})
 }
 

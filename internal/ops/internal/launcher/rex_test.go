@@ -52,6 +52,9 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	}
 
 	teststate.RexSocket(t, func(request teststate.RexRequest) string {
+		if request.Method == "session.attach_all" {
+			return `{"sessions":[{"session_id":"` + launchSession + `","label":"launch-fixture"}]}`
+		}
 		args := request.Args()
 		if len(args) == 0 {
 			return ""
