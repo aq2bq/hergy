@@ -163,7 +163,7 @@ func waitLocalSession(ctx context.Context, id rexid.Session, block rexid.Block) 
 				if !ok {
 					return 0, ErrUnbound
 				}
-				f.apply(frame)
+				f.accept(frame)
 				if f.failure != nil {
 					return 0, f.failure
 				}

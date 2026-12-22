@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
@@ -20,7 +19,6 @@ const (
 type rexFeed struct {
 	control    *rexControl
 	session    rexid.Session
-	seq        uint64
 	failure    error
 	next       chan struct{}
 	listDirty  bool
@@ -98,14 +96,7 @@ func (f *rexFeed) attach(ctx context.Context) error {
 	if id := f.session.String(); id != "" {
 		method, input, result = "session.attach", rexSessionInput(id), &one
 	}
-	var early []rexFrame
-	floor, err := f.control.call(ctx, method, input, result, func(frame rexFrame) {
-		if len(early) == rexPendingLimit {
-			f.failure = errors.New("Rex subscription overflow")
-			return
-		}
-		early = append(early, frame)
-	})
+	reply, err := f.control.call(ctx, method, input, result, nil)
 	if err != nil {
 		return err
 	}
@@ -121,65 +112,52 @@ func (f *rexFeed) attach(ctx context.Context) error {
 			return err
 		}
 	}
-	f.seq = floor
-	for _, frame := range early {
-		if frame.Seq > floor {
-			f.apply(frame)
-		}
+	for _, event := range reply.early {
+		f.apply(event)
 	}
 	return f.failure
 }
 
-type rexEventBody struct {
-	Type    string
-	Payload struct {
-		SessionID string `json:"session_id"`
-		Event     struct {
-			Type    string
-			Payload struct {
-				Revision uint64
-				BlockID  string `json:"block_id"`
-				Creator  string `json:"creator_name"`
-				Name     string
-			}
-		}
+func (f *rexFeed) accept(frame rexFrame) {
+	if frame.Type != "event" {
+		f.failure = fmt.Errorf("unexpected Rex frame type %q", frame.Type)
+		return
 	}
+	f.apply(frame.event)
 }
 
-func (f *rexFeed) apply(frame rexFrame) {
+func (f *rexFeed) apply(event rexEvent) {
 	if f.failure != nil {
 		return
 	}
-	if frame.Type != "event" || frame.Seq != f.seq+1 {
-		f.failure = fmt.Errorf("Rex event sequence: expected %d, received %d", f.seq+1, frame.Seq)
+	id := event.session
+	switch event.kind {
+	case rexIgnored:
 		return
-	}
-	f.seq = frame.Seq
-	var event rexEventBody
-	if err := json.Unmarshal(frame.Payload, &event); err != nil {
-		f.failure = err
-		return
-	}
-	id := event.Payload.SessionID
-	switch event.Type {
-	case "event_dropped":
-		f.failure = errors.New("Rex event: " + event.Type)
-	case "session_destroyed":
+	case rexDropped:
+		f.failure = errors.New("Rex event: event_dropped")
+	case rexSessionDestroyed:
 		if f.session.String() == id {
-			f.failure = errors.New("Rex event: " + event.Type)
+			f.failure = errors.New("Rex event: session_destroyed")
 			return
 		}
 		delete(f.views, id)
 		f.forSessionBlocks(id, func(key rexBlockKey, _ *rexBlock) { delete(f.blocks, key) })
 		f.listDirty = true
 		f.signal()
-	case "session_created", "session_moved", "session_label_changed":
+	case rexSessionsChanged:
 		if f.session.String() == "" {
 			f.listDirty = true
 			f.signal()
 		}
-	case "session_event":
-		f.sessionEvent(id, event)
+	case rexViewChanged:
+		f.invalidateView(id, event.revision)
+	case rexTerminalChanged:
+		if block := f.blocks[rexBlockKey{id, event.block}]; block != nil {
+			block.dirty |= event.change
+			f.bump(block)
+			f.signal()
+		}
 	}
 }
 
@@ -191,31 +169,11 @@ func (f *rexFeed) forSessionBlocks(id string, fn func(rexBlockKey, *rexBlock)) {
 	}
 }
 
-func (f *rexFeed) sessionEvent(id string, event rexEventBody) {
-	change := event.Payload.Event
-	p := change.Payload
-	switch change.Type {
-	case "session_view_changed":
-		view := f.views[id]
-		if view != nil && p.Revision > max(view.view.Revision, view.revision) {
-			view.revision = p.Revision
-			f.forSessionBlocks(id, func(_ rexBlockKey, block *rexBlock) { f.bump(block) })
-			f.signal()
-		}
-	case "block_event":
-		block := f.blocks[rexBlockKey{id, p.BlockID}]
-		if block == nil || p.Creator != "com.superlogical.terminal" {
-			return
-		}
-		switch p.Name {
-		case "process_changed", "child_exited":
-			block.dirty |= rexBlockChanged
-		case "program_status_changed", "program_status_removed":
-			block.dirty |= rexStatusChanged
-		default:
-			return
-		}
-		f.bump(block)
+func (f *rexFeed) invalidateView(session string, revision uint64) {
+	view := f.views[session]
+	if view != nil && revision > max(view.view.Revision, view.revision) {
+		view.revision = revision
+		f.forSessionBlocks(session, func(_ rexBlockKey, block *rexBlock) { f.bump(block) })
 		f.signal()
 	}
 }
@@ -232,11 +190,11 @@ func (f *rexFeed) bump(block *rexBlock) {
 
 func (f *rexFeed) drain() error {
 	for range len(f.control.frames) {
-		f.apply(<-f.control.frames)
+		f.accept(<-f.control.frames)
 	}
 	select {
 	case <-f.control.done:
-		f.failure = io.EOF
+		f.failure = f.control.readErr
 		return f.failure
 	default:
 		return f.failure

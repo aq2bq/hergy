@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -155,14 +154,14 @@ func (r *RexReader) serve(ctx context.Context, f *rexFeed) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-f.control.done:
-			return io.EOF
+			return f.control.receiveError()
 		case <-r.overflow:
 			return errors.New("Rex request queue overflow")
 		case frame, ok := <-f.control.frames:
 			if !ok {
-				return io.EOF
+				return f.control.receiveError()
 			}
-			f.apply(frame)
+			f.accept(frame)
 			if f.failure != nil {
 				return f.failure
 			}
