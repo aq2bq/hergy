@@ -83,7 +83,7 @@ func formatRex(call func(string, any, any) error, current func() bool) (string, 
 		return "", errRexLayout
 	}
 	if first.ID == nil {
-		return first.Content, nil
+		return captureLineEnding(first.Content), nil
 	}
 	var text strings.Builder
 	text.WriteString(first.Content)
@@ -103,7 +103,15 @@ func formatRex(call func(string, any, any) error, current func() bool) (string, 
 		}
 		text.WriteString(chunk.Data)
 		if chunk.EOF {
-			return text.String(), nil
+			return captureLineEnding(text.String()), nil
 		}
 	}
+}
+
+// The legacy rex capture command ensures a final newline in its stdout.
+func captureLineEnding(text string) string {
+	if strings.HasSuffix(text, "\n") {
+		return text
+	}
+	return text + "\n"
 }
