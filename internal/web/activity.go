@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 )
@@ -16,10 +17,10 @@ import (
 type Activity interface {
 	// List is GET /api/activity: the running teams, in the order of
 	// activity.Sort, and the band's two numbers.
-	List() ActivityList
+	List(ctx context.Context) ActivityList
 	// One is GET /api/activity/{team}: one team's opened part. ok is false for
 	// a team that is not running, which the handler answers as a 404.
-	One(name string) (ActivityDoc, bool)
+	One(ctx context.Context, name string) (ActivityDoc, bool)
 	// StopTargets is what stopping one team closes, as the stop itself closes it:
 	// the member names and the number of worker panes (r-ccf8, ac-ddb6). ok is
 	// false for a team that is not running.
@@ -32,11 +33,11 @@ type Activity interface {
 // a Rex that reports no team.
 type noActivity struct{}
 
-func (noActivity) List() ActivityList {
+func (noActivity) List(ctx context.Context) ActivityList {
 	return ActivityList{Items: []ActivityItem{}, Rex: ActivityNote{OK: true}}
 }
 
-func (noActivity) One(string) (ActivityDoc, bool) { return ActivityDoc{}, false }
+func (noActivity) One(context.Context, string) (ActivityDoc, bool) { return ActivityDoc{}, false }
 
 func (noActivity) StopTargets(string) ([]string, int, bool) { return nil, 0, false }
 

@@ -1,15 +1,18 @@
 package ops
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 type deliveryPlan = DeliveryPlan
 type plannedMember = PlannedMember
 
 // Apply reads the drift and available operations.
-func (a *Reader) Apply() ApplyList { return a.plan(a.clock()).Apply }
+func (a *Reader) Apply(ctx context.Context) ApplyList { return a.plan(ctx, a.clock()).Apply }
 
 // ApplyCount reads the number of members with drift.
-func (a *Reader) ApplyCount() int { return a.Apply().Count }
-func (a *Reader) plan(now time.Time) deliveryPlan {
-	return computeDelivery(deliveryInput{Views: a.projectViews(), Session: a.readActivity(), Now: now})
+func (a *Reader) ApplyCount(ctx context.Context) int { return a.Apply(ctx).Count }
+func (a *Reader) plan(ctx context.Context, now time.Time) deliveryPlan {
+	return computeDelivery(deliveryInput{Views: a.projectViews(), Session: a.readActivityAt(ctx), Now: now})
 }

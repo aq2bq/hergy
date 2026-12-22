@@ -47,6 +47,30 @@ func hqRexFixture(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	testRexSocket(t, func(request testRexRequest) string {
+		switch request.Method {
+		case "session.attach_all", "session.list":
+			return fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"proj-dev"},{"session_id":%q,"label":"ledger-dev"},{"session_id":%q,"label":"scratch"}]}`, hqProjectSession, hqLedgerSession, hqScratchSession)
+		case "session.view":
+			label := ""
+			switch request.Payload.Session {
+			case hqScratchSession:
+				label = "core"
+			case hqLedgerSession:
+				label = "ledger"
+			}
+			return fmt.Sprintf(`{"session_id":%q,"windows":[{"window_id":%q,"label":%q,"layers":[{"blocks":[{"block_id":%q,"label":%q}]}]}]}`, request.Payload.Session, windowID, label, testRexBlock, label+"-lead")
+		case "com.superlogical.terminal.process":
+			return `{"foreground":{"pid":31,"name":"claude"}}`
+		case "com.superlogical.terminal.program_status":
+			status := "idle"
+			if request.Payload.Session == hqScratchSession {
+				status = "blocked"
+			}
+			return fmt.Sprintf(`{"records":[{"app":"claude-code","state":%q,"owner":{"pid":31,"name":"claude"}}]}`, status)
+		}
+		return ""
+	})
 	script := fmt.Sprintf(`#!/bin/sh
 shift 2
 case "$*" in
@@ -116,7 +140,7 @@ func TestProjectsReadsTheListedProjectsAndTheGlobalLayer(t *testing.T) {
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 
-	projects, err := read.Projects()
+	projects, err := read.Projects(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,8 +169,8 @@ func TestActivityAndRunningAgreeAboutTheListedProjects(t *testing.T) {
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 
-	list := read.List()
-	running := read.Running()
+	list := read.List(t.Context())
+	running := read.Running(t.Context())
 	if len(list.Items) != 2 || len(running.Teams) != 2 {
 		t.Fatalf("activity has %d rows, running has %d teams", len(list.Items), len(running.Teams))
 	}
@@ -479,7 +503,7 @@ func TestRunningNamesTheMembersNoAgentIsLiveFor(t *testing.T) {
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 
-	core := teamNamed(read.Running(), "core")
+	core := teamNamed(read.Running(t.Context()), "core")
 	if len(core.Members) != 2 {
 		t.Fatalf("core's members = %+v, want the definition's two", core.Members)
 	}
@@ -502,7 +526,7 @@ func TestAProjectListedByASubdirectoryIsTheRepository(t *testing.T) {
 	writeFile(t, filepath.Join(f.cfg, "hergy", "config.yaml"), "version: 1\nprojects:\n  - "+sub+"\n")
 	read := newActivityRead(serveEnv(t))
 
-	projects, err := read.Projects()
+	projects, err := read.Projects(t.Context())
 	if err != nil {
 		t.Fatalf("Projects: %v", err)
 	}

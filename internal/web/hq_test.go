@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -30,20 +31,20 @@ type fakeHQ struct {
 	running HQRunning
 }
 
-func (f fakeHQ) Projects() (HQProjects, error) { return f.projects, nil }
+func (f fakeHQ) Projects(ctx context.Context) (HQProjects, error) { return f.projects, nil }
 func (f fakeHQ) AddProject(path string, _ int) (HQProjects, error) {
 	next := f.projects
 	next.Projects = append(next.Projects, HQProject{Path: projectPath(path), Listed: true})
 	return next, nil
 }
 func (f fakeHQ) RemoveProject(string) (HQProjects, int, error) { return f.projects, 0, nil }
-func (f fakeHQ) Running() HQRunning {
+func (f fakeHQ) Running(ctx context.Context) HQRunning {
 	if f.running.Teams != nil {
 		return f.running
 	}
 	return HQRunning{Rex: ActivityNote{OK: true}}
 }
-func (f fakeHQ) Workspaces() HQWorkspaces { return HQWorkspaces{} }
+func (f fakeHQ) Workspaces(ctx context.Context) HQWorkspaces { return HQWorkspaces{} }
 func (f fakeHQ) LaunchOptions(domainplace.Input, string, string) (HQLaunchOptions, error) {
 	return HQLaunchOptions{}, nil
 }
@@ -252,11 +253,13 @@ type removalHQ struct {
 
 func (r *removalHQ) RemoveProject(path string) (HQProjects, int, error) {
 	r.path = path
-	projects, err := r.Projects()
+	projects, err := r.Projects(context.Background())
 	return projects, 0, err
 }
 
-func (r *removalHQ) AddProject(string, int) (HQProjects, error) { return r.Projects() }
+func (r *removalHQ) AddProject(string, int) (HQProjects, error) {
+	return r.Projects(context.Background())
+}
 
 // TestHQRemoveProjectReadsPath: DELETE /api/hq/projects carries the directory in// ?path=, as api.md writes it, and answers the project list (r-b7e1).
 func TestHQRemoveProjectReadsPath(t *testing.T) {

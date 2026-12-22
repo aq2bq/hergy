@@ -25,7 +25,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 	f := newActivityFixture(t)
 	log := activityRex(t, f)
 	r := f.reader(t)
-	list := r.List()
+	list := r.List(t.Context())
 	find := func(team string) int {
 		return slices.IndexFunc(list.Items, func(item ActivityItem) bool { return item.Name == team })
 	}
@@ -38,7 +38,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 		item.Summary.Turn == nil || item.Summary.Turn.Holder != turns.Human {
 		t.Fatalf("wrong Rex activity: %+v", item)
 	}
-	doc, ok := r.One("rex-core")
+	doc, ok := r.One(t.Context(), "rex-core")
 	if !ok || !slices.ContainsFunc(doc.Nodes, func(node ActivityNode) bool { return node.Agent.String() == "rex-core-lead" }) {
 		t.Fatalf("Rex members: %+v, %t", doc, ok)
 	}
@@ -99,6 +99,21 @@ func activityRex(t *testing.T, f *activityFixture) string {
 	log := filepath.Join(bin, "focus.json")
 	t.Setenv("REX_BIN_DIR", bin)
 	t.Setenv("REX_TEST_FOCUS_LOG", log)
+	testRexSocket(t, func(request testRexRequest) string {
+		switch request.Method {
+		case "session.attach_all", "session.list":
+			return fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"Rex"}]}`, testRexSession)
+		case "session.view":
+			return fmt.Sprintf(`{"session_id":%q,"windows":[{"window_id":%q,"label":"rex-core","layers":[{"blocks":[{"block_id":%q,"label":"rex-core-lead"},{"block_id":%q,"label":"rex-core-turns"}]}]}]}`, testRexSession, windowID, testRexBlock, watchID)
+		case "com.superlogical.terminal.process":
+			return `{"foreground":{"pid":31,"name":"claude"}}`
+		case "com.superlogical.terminal.program_status":
+			return `{"records":[{"app":"claude-code","state":"idle","owner":{"pid":31,"name":"claude"}}]}`
+		case "com.superlogical.terminal.format":
+			return `{"content":"OK\n"}`
+		}
+		return ""
+	})
 	script := fmt.Sprintf(`#!/bin/sh
 shift 2
 case "$*" in
@@ -121,4 +136,41 @@ esac
 		t.Fatal(err)
 	}
 	return log
+}
+
+func TestServeReadsDoNotStartRex(t *testing.T) {
+	f := newActivityFixture(t)
+	_ = activityRex(t, f)
+	bin := os.Getenv("REX_BIN_DIR")
+	log := filepath.Join(bin, "processes.log")
+	t.Setenv("REX_TEST_PROCESS_LOG", log)
+	if err := os.Rename(filepath.Join(bin, "rex"), filepath.Join(bin, "rex-fixture")); err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+printf '%s\n' "$*" >> "$REX_TEST_PROCESS_LOG"
+exec "${0%/*}/rex-fixture" "$@"
+`
+	if err := os.WriteFile(filepath.Join(bin, "rex"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := f.reader(t)
+	if got := r.List(t.Context()); !got.Rex.OK || got.Running != 1 {
+		t.Fatalf("activity = %+v", got)
+	}
+	if _, ok := r.One(t.Context(), "rex-core"); !ok {
+		t.Fatal("missing activity detail")
+	}
+	r.Running(t.Context())
+	r.Workspaces(t.Context())
+	_, _ = r.Projects(t.Context())
+	r.ApplyCount(t.Context())
+	r.Apply(t.Context())
+	data, err := os.ReadFile(log)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if len(data) != 0 {
+		t.Fatalf("reading serve started Rex (%d calls), first: %s", strings.Count(string(data), "\n"), strings.SplitN(string(data), "\n", 2)[0])
+	}
 }

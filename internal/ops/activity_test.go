@@ -93,8 +93,8 @@ func (f *activityFixture) reader(t *testing.T) *activityRead {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := newActivityRead(env)
-	read.now = func() time.Time { return activityNow }
+	read := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: func() time.Time { return activityNow }})
+	t.Cleanup(read.Close)
 	return read
 }
 

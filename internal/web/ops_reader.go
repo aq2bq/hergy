@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -14,23 +15,23 @@ func FromOps(read *ops.Reader) ReadAdapter { return &opsReader{read: read} }
 
 type opsReader struct{ read *ops.Reader }
 
-func (r *opsReader) List() ActivityList { return dtoActivityList(r.read.List()) }
-func (r *opsReader) One(name string) (ActivityDoc, bool) {
-	v, ok := r.read.One(name)
+func (r *opsReader) List(ctx context.Context) ActivityList { return dtoActivityList(r.read.List(ctx)) }
+func (r *opsReader) One(ctx context.Context, name string) (ActivityDoc, bool) {
+	v, ok := r.read.One(ctx, name)
 	return dtoActivityDoc(v), ok
 }
 func (r *opsReader) StopTargets(name string) ([]string, int, bool) { return r.read.StopTargets(name) }
 func (r *opsReader) FocusMember(team, member string) error {
 	return dtoReadError(r.read.FocusMember(team, member))
 }
-func (r *opsReader) Apply() ApplyList { return ApplyDTO(r.read.Apply()) }
-func (r *opsReader) ApplyCount() int  { return r.read.ApplyCount() }
+func (r *opsReader) Apply(ctx context.Context) ApplyList { return ApplyDTO(r.read.Apply(ctx)) }
+func (r *opsReader) ApplyCount(ctx context.Context) int  { return r.read.ApplyCount(ctx) }
 func (r *opsReader) ApplyMembers(names []string) (HQLaunch, error) {
 	v, e := r.read.ApplyMembers(names)
 	return dtoHQLaunch(v), dtoReadError(e)
 }
-func (r *opsReader) Projects() (HQProjects, error) {
-	v, e := r.read.Projects()
+func (r *opsReader) Projects(ctx context.Context) (HQProjects, error) {
+	v, e := r.read.Projects(ctx)
 	return dtoHQProjects(v), dtoReadError(e)
 }
 func (r *opsReader) AddProject(path string, at int) (HQProjects, error) {
@@ -41,8 +42,10 @@ func (r *opsReader) RemoveProject(path string) (HQProjects, int, error) {
 	v, i, e := r.read.RemoveProject(path)
 	return dtoHQProjects(v), i, dtoReadError(e)
 }
-func (r *opsReader) Running() HQRunning       { return dtoHQRunning(r.read.Running()) }
-func (r *opsReader) Workspaces() HQWorkspaces { return dtoHQWorkspaces(r.read.Workspaces()) }
+func (r *opsReader) Running(ctx context.Context) HQRunning { return dtoHQRunning(r.read.Running(ctx)) }
+func (r *opsReader) Workspaces(ctx context.Context) HQWorkspaces {
+	return dtoHQWorkspaces(r.read.Workspaces(ctx))
+}
 func (r *opsReader) LaunchOptions(project domainplace.Input, definition, place string) (HQLaunchOptions, error) {
 	v, e := r.read.LaunchOptions(project, definition, place)
 	return dtoHQLaunchOptions(v), dtoReadError(e)

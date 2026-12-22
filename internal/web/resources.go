@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -26,7 +27,7 @@ func (s *Server) resources() ops.ResourceScope {
 		if s.hq == nil {
 			return []*catalog.Catalog{s.cat}, nil
 		}
-		projects, err := s.hq.Projects()
+		projects, err := s.hq.Projects(context.Background())
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -125,7 +126,7 @@ func (s *Server) dangerLossTeam(place, name string) ([]string, *apiErr) {
 		shown = append(shown, s.cat.Display(path))
 	}
 	lines := []string{tf("danger.team_files", strings.Join(shown, ", "))}
-	for _, item := range s.activity().List().Items {
+	for _, item := range s.activity().List(context.Background()).Items {
 		if item.Summary.Definition == name {
 			lines = append(lines, tf("danger.team_running", item.Name))
 		}
@@ -144,7 +145,7 @@ func (s *Server) dangerLossTeam(place, name string) ([]string, *apiErr) {
 // panes close, the workspace that stays, and the words of the confirmation
 // (r-ccf8). It reads the same activity answer the stop closes from.
 func (s *Server) dangerLossActivity(team string) ([]string, *apiErr) {
-	list := s.activity().List()
+	list := s.activity().List(context.Background())
 	var item *ActivityItem
 	for i := range list.Items {
 		if list.Items[i].Name == team {

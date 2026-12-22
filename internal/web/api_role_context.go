@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -101,7 +102,7 @@ func (s *Server) roleContext(name string, cat *catalog.Catalog, project domainpl
 		out.Errors = append(out.Errors, t("web.role_context.usage_failed"))
 		return out
 	}
-	projects, err := s.hq.Projects()
+	projects, err := s.hq.Projects(context.Background())
 	if err != nil {
 		out.Errors = append(out.Errors, err.Error())
 		return out

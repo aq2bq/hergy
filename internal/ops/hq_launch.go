@@ -120,7 +120,7 @@ func (h *hqRead) projectChoices(definitionName string) []HQLaunchProject {
 // shownProjects is the projects the headquarters shows: the listed ones, or the
 // project serve started in when the config names none.
 func (h *hqRead) shownProjects() []HQProject {
-	projects, err := h.Projects()
+	projects, err := h.Projects(h.act.context())
 	if err != nil {
 		return nil
 	}

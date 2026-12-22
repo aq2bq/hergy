@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -31,9 +32,9 @@ const (
 type Applier interface {
 	// Apply is the drift of every running team, by member, and the count the
 	// band shows.
-	Apply() ApplyList
+	Apply(context.Context) ApplyList
 	// ApplyCount is the band's number alone.
-	ApplyCount() int
+	ApplyCount(context.Context) int
 	// ApplyMembers applies the drift to the named members, by agent name, and
 	// answers the start whose progress the sheet reads.
 	ApplyMembers(members []string) (HQLaunch, error)
@@ -114,19 +115,19 @@ func emptyApply() ApplyList {
 }
 
 // apiApplyList answers GET /api/apply.
-func (s *Server) apiApplyList(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) apiApplyList(w http.ResponseWriter, r *http.Request) {
 	answer := emptyApply()
 	if s.apply != nil {
-		answer = s.apply.Apply()
+		answer = s.apply.Apply(r.Context())
 	}
 	writeJSON(w, http.StatusOK, answer)
 }
 
 // apiApplyCount answers GET /api/apply/count: the band's light number.
-func (s *Server) apiApplyCount(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) apiApplyCount(w http.ResponseWriter, r *http.Request) {
 	count := 0
 	if s.apply != nil {
-		count = s.apply.ApplyCount()
+		count = s.apply.ApplyCount(r.Context())
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Count int `json:"count"`

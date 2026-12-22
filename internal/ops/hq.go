@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -61,7 +62,7 @@ func newHQRead(act *Reader) *hqRead {
 }
 
 // Projects reads the listed projects and their current state.
-func (a *Reader) Projects() (HQProjects, error) { return a.hq.Projects() }
+func (a *Reader) Projects(ctx context.Context) (HQProjects, error) { return a.hq.Projects(ctx) }
 
 // AddProject lists a project and returns the updated reading.
 func (a *Reader) AddProject(path string, at int) (HQProjects, error) {
@@ -74,10 +75,10 @@ func (a *Reader) RemoveProject(path string) (HQProjects, int, error) {
 }
 
 // Running reads all visible running teams.
-func (a *Reader) Running() HQRunning { return a.hq.Running() }
+func (a *Reader) Running(ctx context.Context) HQRunning { return a.hq.Running(ctx) }
 
 // Workspaces reads current workspace occupancy.
-func (a *Reader) Workspaces() HQWorkspaces { return a.hq.Workspaces() }
+func (a *Reader) Workspaces(ctx context.Context) HQWorkspaces { return a.hq.Workspaces(ctx) }
 
 // LaunchOptions reads the choices for starting a definition.
 func (a *Reader) LaunchOptions(project domainplace.Input, definition, place string) (HQLaunchOptions, error) {
@@ -175,12 +176,14 @@ func (h *hqRead) allowedProjects() ([]domainplace.Project, error) {
 }
 
 // Projects is GET /api/hq/projects.
-func (h *hqRead) Projects() (HQProjects, error) {
+func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 	paths, present, err := h.listedProjects()
 	if err != nil {
 		return HQProjects{}, hqRefuse(http.StatusInternalServerError, err.Error())
 	}
-	current, err := h.projectOf(h.act.env.ProjectRoot, true, "")
+	records := h.launchRecords()
+	facts := h.projectFacts(ctx, records)
+	current, err := h.projectOf(h.act.env.ProjectRoot, true, "", facts)
 	if err != nil {
 		return HQProjects{}, err
 	}
@@ -201,10 +204,9 @@ func (h *hqRead) Projects() (HQProjects, error) {
 	if present {
 		out.Mode = "listed"
 	}
-	records := h.launchRecords()
 	seen := map[domainplace.Project]bool{}
 	for _, path := range paths {
-		one, err := h.projectOf(path, true, "projects")
+		one, err := h.projectOf(path, true, "projects", facts)
 		if err != nil {
 			return HQProjects{}, err
 		}
@@ -218,7 +220,7 @@ func (h *hqRead) Projects() (HQProjects, error) {
 		if seen[one] || one.Compare(h.act.env.ProjectRoot) == domainplace.Same {
 			continue
 		}
-		candidate, err := h.projectOf(one, false, "launch")
+		candidate, err := h.projectOf(one, false, "launch", facts)
 		if err != nil {
 			continue
 		}
@@ -245,7 +247,7 @@ func (h *hqRead) AddProject(path string, at int) (HQProjects, error) {
 	if err != nil {
 		return HQProjects{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
-	return h.Projects()
+	return h.Projects(h.act.context())
 }
 
 // takeRemoved gives back the lines a removal took at this position, once.
@@ -276,7 +278,7 @@ func (h *hqRead) RemoveProject(path string) (HQProjects, int, error) {
 	}
 	h.removed[path] = removedProject{at: at, lines: block}
 	h.mu.Unlock()
-	projects, err := h.Projects()
+	projects, err := h.Projects(h.act.context())
 	return projects, at, err
 }
 
@@ -295,7 +297,7 @@ func screenPath(path string) error {
 }
 
 // projectOf is one project as the headquarters reads it.
-func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName string) (HQProject, error) {
+func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName string, facts projectFacts) (HQProject, error) {
 	env, err := h.act.envAt(path)
 	if err != nil {
 		return HQProject{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
@@ -311,8 +313,8 @@ func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName str
 		Defs: defs, Roles: roles, Profiles: profiles,
 		Source: sourceName,
 	}
-	one.Running = h.runningIn(env.ProjectRoot)
-	if record, ok := h.latestProjectLaunch(env.ProjectRoot); ok {
+	one.Running = facts.running[env.ProjectRoot]
+	if record, ok := facts.last[env.ProjectRoot]; ok {
 		one.LastLaunch = record.Time
 		one.LastWorkspace = &HQWorkspace{ID: record.WorkspaceID, Label: record.Workspace}
 	}
@@ -356,19 +358,25 @@ func (h *hqRead) globalCounts() HQGlobal {
 	}
 }
 
-// runningIn is how many running teams belong to one project.
-func (h *hqRead) runningIn(path domainplace.Project) int {
-	read := h.act.readActivity()
-	if read.Err != nil {
-		return 0
-	}
-	count := 0
-	for _, one := range h.act.teamsOf(read) {
-		if one.Project.Compare(path) == domainplace.Same {
-			count++
+type projectFacts struct {
+	running map[domainplace.Project]int
+	last    map[domainplace.Project]launchlog.Record
+}
+
+func (h *hqRead) projectFacts(ctx context.Context, records []launchlog.Record) projectFacts {
+	facts := projectFacts{running: map[domainplace.Project]int{}, last: map[domainplace.Project]launchlog.Record{}}
+	views := h.act.projectViews()
+	for _, run := range h.act.readLayout(ctx).Runs {
+		if view, ok := projectOf(run, views); ok {
+			facts.running[view.Path]++
 		}
 	}
-	return count
+	for _, record := range records {
+		if record.StartedInWorkspace() {
+			facts.last[record.Project.Project()] = record
+		}
+	}
+	return facts
 }
 
 // launchRecords is this machine's launch record, oldest first.
@@ -393,17 +401,6 @@ func launchProjects(records []launchlog.Record) []domainplace.Project {
 		out = append(out, project)
 	}
 	return out
-}
-
-// latestProjectLaunch is the newest workspace-bearing up of one project.
-func (h *hqRead) latestProjectLaunch(path domainplace.Project) (launchlog.Record, bool) {
-	records := h.launchRecords()
-	for _, record := range slices.Backward(records) {
-		if record.StartedInWorkspace() && record.Project.Project().Compare(path) == domainplace.Same {
-			return record, true
-		}
-	}
-	return launchlog.Record{}, false
 }
 
 // hqError is an error that is already a refusal, with its status.

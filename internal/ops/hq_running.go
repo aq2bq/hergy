@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"path/filepath"
 	"time"
 
@@ -19,9 +20,9 @@ import (
 // screen and the headquarters cannot disagree about a team (lead's addition 1).
 
 // Running is GET /api/hq/running.
-func (h *hqRead) Running() HQRunning {
+func (h *hqRead) Running(ctx context.Context) HQRunning {
 	now := h.act.clock()
-	read := h.act.readActivity()
+	read := h.act.readActivityAt(ctx)
 	out := HQRunning{Rex: ActivityNote{OK: true}, Teams: []HQRunningTeam{}}
 	if read.Err != nil {
 		out.Rex = ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
@@ -87,15 +88,18 @@ func protocolWorkerTab(teamName, worker domainname.Seen) string {
 
 // Workspaces is GET /api/hq/workspaces: Rex's workspaces, the team in each, and
 // the team that last ran there.
-func (h *hqRead) Workspaces() HQWorkspaces {
-	read := h.act.readActivity()
+func (h *hqRead) Workspaces(ctx context.Context) HQWorkspaces {
+	read := h.act.readLayout(ctx)
 	out := HQWorkspaces{Workspaces: []HQWorkspace{}}
 	if read.Err != nil {
 		return out
 	}
 	teams := map[string]runningTeam{}
-	for _, one := range h.act.teamsOf(read) {
-		teams[one.WorkspaceID] = one
+	views := h.act.projectViews()
+	for _, one := range read.Runs {
+		if project, ok := projectOf(one, views); ok {
+			teams[one.State.Launch().Workspace.ID] = RunningTeam{Name: one.Team.Observation(), Project: project.Path}
+		}
 	}
 	last := h.lastTeamsByWorkspace()
 	for _, space := range read.Workspaces {

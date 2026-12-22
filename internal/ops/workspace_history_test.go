@@ -21,7 +21,7 @@ func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
 			}
 			h := newActivityRead(env).hq
 			t.Run("project", func(t *testing.T) {
-				got, found := h.latestProjectLaunch(env.ProjectRoot)
+				got, found := h.projectFacts(t.Context(), h.launchRecords()).last[env.ProjectRoot]
 				if !found || got.WorkspaceID != hqProjectSession {
 					t.Fatalf("latest project launch = %+v found=%t; want workspace w1", got, found)
 				}
@@ -58,7 +58,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	if got := launchProjects(h.launchRecords()); !reflect.DeepEqual(got, before) {
 		t.Fatalf("hire introduced a project: got=%v want=%v", got, before)
 	}
-	if got, found := h.latestProjectLaunch(env.ProjectRoot); !found || got.Team.String() != "core" {
+	if got, found := h.projectFacts(t.Context(), h.launchRecords()).last[env.ProjectRoot]; !found || got.Team.String() != "core" {
 		t.Fatalf("hire replaced project history: %+v %t", got, found)
 	}
 	if got := h.lastTeamsByWorkspace()["proj-dev"]; got != "core" {
