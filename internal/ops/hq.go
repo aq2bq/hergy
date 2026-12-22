@@ -206,11 +206,15 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 	}
 	seen := map[domainplace.Project]bool{}
 	for _, path := range paths {
-		one, err := h.projectOf(path, true, "projects", facts)
-		if err != nil {
-			return HQProjects{}, err
+		one := current
+		if path.Compare(current.Path) == domainplace.Same {
+			one.Listed, one.Source = true, "projects"
+		} else {
+			one, err = h.projectOf(path, true, "projects", facts)
+			if err != nil {
+				return HQProjects{}, err
+			}
 		}
-		one.Current = path.Compare(h.act.env.ProjectRoot) == domainplace.Same
 		seen[one.Path] = true
 		out.Projects = append(out.Projects, one)
 	}

@@ -42,21 +42,24 @@ func resolveMember(in MemberInput, dryRead bool) (*Resolved, error) {
 	if dryRead {
 		return resolveTeamDry(cat, in.Env.ProjectRoot, &options.Options{Team: in.Team})
 	}
-	running, err := discoverTeams(context.Background(), in.Team.String())
-	if err != nil {
-		return nil, err
+	read := discoverSession(context.Background(), in.Team.String())
+	return resolveObservedMember(in, read)
+}
+
+func resolveObservedMember(in MemberInput, read session) (*Resolved, error) {
+	if read.Err != nil {
+		return nil, read.Err
 	}
-	names := make([]domainname.TeamRef, len(running))
-	for i, one := range running {
+	names := make([]domainname.TeamRef, len(read.Runs))
+	for i, one := range read.Runs {
 		names[i] = one.Team
 	}
-	inferred := currentTeamHint(context.Background(), running)
-	selected, err := in.Team.ResolveTeam(names, inferred)
+	selected, err := in.Team.ResolveTeam(names, currentTeamHint(read))
 	if err != nil {
 		return nil, err
 	}
-	one, _ := team.FindRunning(running, selected.String())
-	return buildRunning(cat, in.Env.ProjectRoot, one)
+	one, _ := team.FindRunning(read.Runs, selected.String())
+	return buildRunning(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, one)
 }
 
 func memberPlan(in MemberInput, mode string, dryRead bool) (*Plan, error) {
@@ -335,13 +338,13 @@ func senderName(ctx context.Context, r *Resolved, pane domainname.PaneID) domain
 }
 
 func focusLive(ctx context.Context, in FocusInput) error {
-	runs, err := discoverTeams(ctx, in.TeamName)
-	if err != nil {
+	read := readNamedSession(ctx, in.TeamName)
+	if read.Err != nil {
 		return refuse("unavailable", errors.New(i18n.T("web.activity.rex_unavailable")))
 	}
-	run, found := team.FindRunning(runs, in.TeamName)
+	run, found := team.FindRunning(read.Runs, in.TeamName)
 	if found {
-		inventory := runRead(ctx, run.State)
+		inventory := read.forRun(run.State)
 		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []team.Running{run}}, false) {
 			for _, node := range judgeOf(one, inventory, time.Now()).Nodes {
 				if node.Agent.String() != in.Member || node.State.Slug() == "absent" {

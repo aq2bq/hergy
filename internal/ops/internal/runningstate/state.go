@@ -3,6 +3,7 @@
 package runningstate
 
 import (
+	"os"
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -10,7 +11,10 @@ import (
 )
 
 // State is an immutable reading. Its slices are never shared with callers.
-type State struct{ data snapshot }
+type State struct {
+	data snapshot
+	file os.FileInfo
+}
 
 // Generation identifies one Begin. Only the state boundary can construct it.
 type Generation struct{ value string }

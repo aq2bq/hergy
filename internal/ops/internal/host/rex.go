@@ -24,6 +24,7 @@ type Rex struct {
 	session    rexid.Session
 	store      runningstate.Store
 	run        rexCommand
+	query      func(context.Context, string, any, any) error
 }
 
 func (r *Rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session, store runningstate.Store) {
@@ -46,7 +47,8 @@ func (r *Rex) resolveCallerSession() (string, error) {
 		}
 	}
 	req := map[string]any{"kinds": []string{"session"}, "queries": []string{r.caller.String()}}
-	res, err := rexJSON[resolution](r.ctx, r.command(), req, "api", "call", "target.resolve", "-")
+	var res resolution
+	err := r.call("target.resolve", req, &res)
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +70,7 @@ func (s Start) Workspace(raw string) (terminal.Workspace, error) {
 	if err != nil || id != r.session {
 		return terminal.Workspace{}, ErrUnbound
 	}
-	v, err := readRexView(r.ctx, r.command(), id)
+	v, err := r.readView(id)
 	return terminal.Workspace{ID: id.String(), Label: v.Label}, err
 }
 

@@ -12,7 +12,6 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
@@ -389,10 +388,9 @@ func transcriptLocations() transcript.Locations {
 // transcriptLive only supplies an end for a still registered run and the
 // exact live pane named for the attempt.
 type transcriptLive struct {
-	ctx    context.Context
-	at     time.Time
-	states map[domainname.TeamName]runningstate.State
-	read   *session
+	ctx  context.Context
+	at   time.Time
+	read *session
 }
 
 func (l *transcriptLive) end(name domainname.TeamName, attempt sessionlog.Attempt) time.Time {
@@ -403,16 +401,6 @@ func (l *transcriptLive) end(name domainname.TeamName, attempt sessionlog.Attemp
 }
 
 func (l *transcriptLive) current(name domainname.TeamName, generation string) *session {
-	if l.states == nil {
-		l.states = make(map[domainname.TeamName]runningstate.State)
-		for _, state := range currentTeamStates() {
-			l.states[state.Name()] = state
-		}
-	}
-	state, ok := l.states[name]
-	if !ok || state.Generation().String() != generation {
-		return nil
-	}
 	if l.read == nil {
 		read := readSession(l.ctx)
 		l.read = &read
@@ -420,7 +408,10 @@ func (l *transcriptLive) current(name domainname.TeamName, generation string) *s
 	if l.read.Err != nil {
 		return nil
 	}
-	read := l.read.forRun(state)
+	read, ok := l.read.ByTeam[name.String()]
+	if !ok || read.state.Generation().String() != generation {
+		return nil
+	}
 	return &read
 }
 

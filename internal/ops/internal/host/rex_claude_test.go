@@ -147,6 +147,7 @@ func rexClaudeFixture(t *testing.T, member *definition.Start, replacement bool) 
 			return nil, nil
 		}
 	}}
+	driver.query = queryFromCommands(driver.run)
 	driver.bind(team, gen, session, store)
 	var old runningstate.RexAttempt
 	if replacement {

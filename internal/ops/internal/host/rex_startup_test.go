@@ -28,6 +28,7 @@ func TestRexOpenCodeStartupWaitsForTheComposerModel(t *testing.T) {
 		t.Fatalf("unexpected Rex request: %q", args)
 		return nil, nil
 	}}
+	r.query = queryFromCommands(r.run)
 	check := func(want string) {
 		t.Helper()
 		got, err := r.readiness(block, "opencode")

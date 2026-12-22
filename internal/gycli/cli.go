@@ -1,7 +1,7 @@
 // Package gycli runs the gy binary. It is the only place that starts a gy
 // process, so a fake gy can be substituted with HERGY_GY, and the activity's
 // questions come from gy's own output rather than from hergy holding a ledger
-// (I17, 設計 5.3). It sits beside rexcli: both are the top layer, reached from
+// (I17, 設計 5.3). It sits beside rexcmd: both are the top layer, reached from
 // the app only.
 package gycli
 

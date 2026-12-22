@@ -128,9 +128,9 @@ type fakeActivity struct {
 	docs map[string]ActivityDoc
 }
 
-func (f fakeActivity) List(ctx context.Context) ActivityList { return f.list }
+func (f fakeActivity) List(_ context.Context) ActivityList { return f.list }
 
-func (f fakeActivity) One(ctx context.Context, name string) (ActivityDoc, bool) {
+func (f fakeActivity) One(_ context.Context, name string) (ActivityDoc, bool) {
 	doc, ok := f.docs[name]
 	return doc, ok
 }

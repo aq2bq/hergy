@@ -12,29 +12,44 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
+// Layout records workspace and window placement for one read.
 type Layout struct {
 	spaces []terminal.Workspace
 	runs   []ObservedRun
 }
 
+// Workspaces returns the sessions in Rex order.
 func (l Layout) Workspaces() []terminal.Workspace { return slices.Clone(l.spaces) }
-func (l Layout) Runs() []ObservedRun              { return slices.Clone(l.runs) }
 
+// Runs returns the registered runs with their placements.
+func (l Layout) Runs() []ObservedRun { return slices.Clone(l.runs) }
+
+// ObservedRun ties one registration to the panes Rex placed for it.
 type ObservedRun struct {
-	state runningstate.State
-	tabs  []terminal.Tab
-	panes []terminal.Pane
-	err   error
+	state       runningstate.State
+	observation *byte
+	tabs        []terminal.Tab
+	panes       []terminal.Pane
+	err         error
 }
 
+// State returns the recorded run used to match this placement.
 func (o ObservedRun) State() runningstate.State { return o.state }
-func (o ObservedRun) Tabs() []terminal.Tab      { return slices.Clone(o.tabs) }
-func (o ObservedRun) Panes() []terminal.Pane    { return slices.Clone(o.panes) }
-func (o ObservedRun) Err() error                { return o.err }
 
+// Tabs returns windows that hold the run’s panes.
+func (o ObservedRun) Tabs() []terminal.Tab { return slices.Clone(o.tabs) }
+
+// Panes returns the run’s placed panes.
+func (o ObservedRun) Panes() []terminal.Pane { return slices.Clone(o.panes) }
+
+// Err reports a failed placement read for the run.
+func (o ObservedRun) Err() error { return o.err }
+
+// Snapshot adds member state to one layout observation.
 type Snapshot struct {
-	layout  Layout
-	members map[runningstate.Generation]rexMembers
+	observation *byte
+	layout      Layout
+	members     map[runningstate.Generation]rexMembers
 }
 
 type rexMembers struct {
@@ -43,42 +58,38 @@ type rexMembers struct {
 	err     error
 }
 
+// Layout returns the placement from this snapshot.
 func (s Snapshot) Layout() Layout { return s.layout }
 
+// Agents returns member state for a run in this snapshot.
 func (s Snapshot) Agents(run ObservedRun) ([]terminal.Agent, error) {
 	members, ok := s.members[run.state.Generation()]
-	if !ok {
+	if !ok || run.observation != s.observation {
 		return nil, ErrUnbound
 	}
 	return slices.Clone(members.agents), members.err
 }
 
+// Target identifies a live member whose screen can be read.
 func (s Snapshot) Target(run ObservedRun, member name.Seen) (ScreenTarget, bool) {
+	if run.observation != s.observation {
+		return ScreenTarget{}, false
+	}
 	target, ok := s.members[run.state.Generation()].targets[member.String()]
 	return target, ok
 }
 
 func (f *rexFeed) updateLayout(ctx context.Context, runs []runningstate.State, retry bool) error {
 	if f.listDirty {
-		f.listDirty = false
-		var list rexSessionList
-		if err := f.call(ctx, "session.list", struct{}{}, &list); err != nil {
+		if err := f.refreshSessions(ctx); err != nil {
 			return err
 		}
-		spaces, err := list.workspaces()
-		if err != nil {
-			return err
-		}
-		f.workspaces = spaces
 	}
 	for _, run := range runs {
-		id := run.Launch().Workspace.ID
-		if !f.hasSession(id) {
-			continue
-		}
-		if f.views[id] == nil {
-			f.views[id] = &rexSessionView{}
-		}
+		f.watchView(run)
+	}
+	for _, run := range f.tracked {
+		f.watchView(run)
 	}
 	for id, view := range f.views {
 		if !f.hasSession(id) {
@@ -93,6 +104,28 @@ func (f *rexFeed) updateLayout(ctx context.Context, runs []runningstate.State, r
 	return nil
 }
 
+func (f *rexFeed) refreshSessions(ctx context.Context) error {
+	f.listDirty = false
+	var list rexSessionList
+	if err := f.call(ctx, "session.list", struct{}{}, &list); err != nil {
+		return err
+	}
+	spaces, err := list.workspaces()
+	if err != nil {
+		f.failure = err
+		return err
+	}
+	f.workspaces = spaces
+	return nil
+}
+
+func (f *rexFeed) watchView(run runningstate.State) {
+	id := run.Launch().Workspace.ID
+	if f.views[id] == nil && f.hasSession(id) {
+		f.views[id] = &rexSessionView{}
+	}
+}
+
 func (f *rexFeed) hasSession(id string) bool {
 	return slices.ContainsFunc(f.workspaces, func(space terminal.Workspace) bool { return space.ID == id })
 }
@@ -101,20 +134,31 @@ func (f *rexFeed) updateView(ctx context.Context, id string, current *rexSession
 	if current.err != nil && !retry && current.revision == 0 {
 		return nil
 	}
-	if current.err == nil && current.view.Session != "" && current.revision <= current.view.Revision {
+	if !current.verify && current.err == nil && current.view.Session != "" && current.revision <= current.view.Revision {
 		return nil
 	}
+	wanted := max(current.revision, current.view.Revision)
 	current.revision = 0
+	current.verify = false
 	var view rexView
 	err := f.call(ctx, "session.view", rexSessionInput(id), &view)
 	if f.failure != nil {
 		return f.failure
 	}
+	if missingRexTarget(err) && f.session.String() == "" {
+		if err := f.refreshSessions(ctx); err != nil {
+			return err
+		}
+		if !f.hasSession(id) {
+			delete(f.views, id)
+			return nil
+		}
+	}
 	if err == nil {
 		session, _ := rexid.ParseSession(id)
 		err = view.validate(session)
 	}
-	if err == nil && view.Revision < current.view.Revision {
+	if err == nil && view.Revision < wanted {
 		err = errRexLayout
 	}
 	current.err = err
@@ -154,32 +198,52 @@ func (f *rexFeed) reconcileBlocks() {
 }
 
 func (f *rexFeed) updateBlock(ctx context.Context, key rexBlockKey, block *rexBlock) error {
-	change := block.dirty
-	block.dirty = 0
-	if change&rexProcessChanged != 0 {
-		block.process = rexProcess{}
-		block.err = f.blockCall(ctx, key, "process", struct{}{}, &block.process)
-	}
-	if block.err == nil && block.process.LastExit == nil {
-		block.dirty &^= rexStatusChanged
-		var reports struct{ Records []rexStatus }
-		block.err = f.blockCall(ctx, key, "program_status", struct{}{}, &reports)
-		block.status = matchRexStatus(block.process, reports.Records, block.attempt.Kind)
+	wasMissing := missingRexTarget(block.err)
+	block.read(func(method string, out any) error {
+		return f.blockCall(ctx, key, method, struct{}{}, out)
+	})
+	if !wasMissing && missingRexTarget(block.err) {
+		if view := f.views[key.session]; view != nil {
+			view.verify = true
+			f.bump(block)
+		}
 	}
 	return f.failure
 }
 
+func (block *rexBlock) read(call func(string, any) error) {
+	change := block.dirty
+	block.dirty = 0
+	if change&rexProcessChanged != 0 {
+		block.process = rexProcess{}
+		block.err = call("process", &block.process)
+	}
+	if block.err != nil || block.process.LastExit != nil {
+		return
+	}
+	block.dirty &^= rexStatusChanged
+	var reports struct{ Records []rexStatus }
+	block.err = call("program_status", &reports)
+	block.status = matchRexStatus(block.process, reports.Records, block.attempt.Kind)
+}
+
+func (block *rexBlock) agent(attempt runningstate.RexAttempt) (terminal.Agent, error) {
+	if block.err != nil {
+		return terminal.Agent{}, block.err
+	}
+	if attempt.Kind == "" || block.process.LastExit != nil {
+		return terminal.Agent{}, gone(name.PaneID(attempt.BlockID))
+	}
+	agent := rexAgent(attempt)
+	agent.Status, agent.Title, agent.StatusAt = block.status.State, block.status.Title, block.status.Updated
+	return agent, nil
+}
+
 func (f *rexFeed) settle(ctx context.Context, runs []runningstate.State) error {
 	retry := runs != nil
-	if retry {
-		for _, block := range f.blocks {
-			if block.err != nil {
-				block.dirty |= rexBlockChanged
-			}
-		}
-	}
 	for {
 		if err := ctx.Err(); err != nil {
+			f.failure = err
 			return err
 		}
 		if err := f.drain(); err != nil {
@@ -211,7 +275,7 @@ func (f *rexFeed) pending() bool {
 		return true
 	}
 	for _, view := range f.views {
-		if view.revision > view.view.Revision {
+		if view.verify || view.revision > view.view.Revision {
 			return true
 		}
 	}
@@ -240,9 +304,12 @@ func (f *rexFeed) layout(runs []runningstate.State) Layout {
 
 func (f *rexFeed) snapshot(runs []runningstate.State) Snapshot {
 	layout := f.layout(runs)
-	out := Snapshot{layout: layout, members: make(map[runningstate.Generation]rexMembers)}
-	for _, run := range layout.runs {
-		out.members[run.state.Generation()] = f.members(run)
+	observation := new(byte)
+	out := Snapshot{layout: layout, observation: observation, members: make(map[runningstate.Generation]rexMembers)}
+	for i := range layout.runs {
+		run := &layout.runs[i]
+		run.observation = observation
+		out.members[run.state.Generation()] = f.members(*run)
 	}
 	return out
 }
@@ -255,21 +322,22 @@ func (f *rexFeed) members(run ObservedRun) rexMembers {
 		if block == nil || block.attempt.ID != attempt.ID || block.run.Generation() != run.state.Generation() {
 			continue
 		}
-		if block.err != nil {
-			var api *rexAPIError
-			if !errors.As(block.err, &api) || api.Code != "not_found" {
-				result.err = block.err
-			}
+		agent, err := block.agent(attempt)
+		if terminal.Is(err, terminal.Gone) {
 			continue
 		}
-		if block.process.LastExit != nil {
+		if err != nil {
+			result.err = err
 			continue
 		}
-		agent := rexAgent(attempt)
-		agent.Status, agent.Title, agent.StatusAt = block.status.State, block.status.Title, block.status.Updated
 		result.agents = append(result.agents, agent)
 		result.targets[attempt.Label] = ScreenTarget{connection: f.control, key: key, version: block.version, run: run.state, attempt: attempt}
 	}
 	slices.SortFunc(result.agents, func(a, b terminal.Agent) int { return strings.Compare(a.Name.String(), b.Name.String()) })
 	return result
+}
+
+func missingRexTarget(err error) bool {
+	var api *rexAPIError
+	return errors.As(err, &api) && (api.Code == "not_found" || api.Code == "session_not_found")
 }

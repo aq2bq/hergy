@@ -34,6 +34,7 @@ type rexFeed struct {
 type rexSessionView struct {
 	view     rexView
 	revision uint64
+	verify   bool
 	err      error
 }
 
@@ -235,7 +236,8 @@ func (f *rexFeed) drain() error {
 	}
 	select {
 	case <-f.control.done:
-		return io.EOF
+		f.failure = io.EOF
+		return f.failure
 	default:
 		return f.failure
 	}

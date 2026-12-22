@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
@@ -109,8 +111,12 @@ func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, w
 	if err != nil {
 		return err
 	}
-	out, err := r.command()(r.ctx, args, "do", "-s", r.session.String(), "-b", a.BlockID, "--args", "-",
-		"--for", strconv.Itoa(timeout)+"ms", "--fail-fast", "-e", rexPrompt)
+	if r.run != nil {
+		out, err := r.run(r.ctx, args, "do", "-s", r.session.String(), "-b", a.BlockID, "--args", "-",
+			"--for", strconv.Itoa(timeout)+"ms", "--fail-fast", "-e", rexPrompt)
+		return rexReceipt(out, err)
+	}
+	out, err := rexcmd.Submit(r.ctx, args, r.session.String(), a.BlockID, timeout, rexPrompt)
 	return rexReceipt(out, err)
 }
 

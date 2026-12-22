@@ -31,20 +31,20 @@ type fakeHQ struct {
 	running HQRunning
 }
 
-func (f fakeHQ) Projects(ctx context.Context) (HQProjects, error) { return f.projects, nil }
+func (f fakeHQ) Projects(_ context.Context) (HQProjects, error) { return f.projects, nil }
 func (f fakeHQ) AddProject(path string, _ int) (HQProjects, error) {
 	next := f.projects
 	next.Projects = append(next.Projects, HQProject{Path: projectPath(path), Listed: true})
 	return next, nil
 }
 func (f fakeHQ) RemoveProject(string) (HQProjects, int, error) { return f.projects, 0, nil }
-func (f fakeHQ) Running(ctx context.Context) HQRunning {
+func (f fakeHQ) Running(_ context.Context) HQRunning {
 	if f.running.Teams != nil {
 		return f.running
 	}
 	return HQRunning{Rex: ActivityNote{OK: true}}
 }
-func (f fakeHQ) Workspaces(ctx context.Context) HQWorkspaces { return HQWorkspaces{} }
+func (f fakeHQ) Workspaces(_ context.Context) HQWorkspaces { return HQWorkspaces{} }
 func (f fakeHQ) LaunchOptions(domainplace.Input, string, string) (HQLaunchOptions, error) {
 	return HQLaunchOptions{}, nil
 }

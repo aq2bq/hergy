@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -94,10 +95,19 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 	if _, err := domainname.ParseTeamName(name.String()); err != nil {
 		return State{}, false, err
 	}
-	raw, err := os.ReadFile(s.Path(name))
+	file, err := os.Open(s.Path(name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return State{}, false, nil
 	}
+	if err != nil {
+		return State{}, false, err
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return State{}, false, err
+	}
+	raw, err := io.ReadAll(file)
 	if err != nil {
 		return State{}, false, err
 	}
@@ -128,7 +138,13 @@ func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 	if err := validateRexAttempts(data); err != nil {
 		return State{}, false, err
 	}
-	return State{data: data}, true, nil
+	return State{data: data, file: info}, true, nil
+}
+
+// SameFile reports whether the observation still names the published registration.
+func (s Store) SameFile(state State) bool {
+	current, err := os.Stat(s.Path(state.Name()))
+	return err == nil && state.file != nil && os.SameFile(current, state.file)
 }
 
 // List reads current teams in filename order. Lock files are in a subdirectory.

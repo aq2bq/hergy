@@ -4,33 +4,63 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 )
 
 type rexCommand func(context.Context, []byte, ...string) ([]byte, error)
 
-func rexJSON[T any](ctx context.Context, run rexCommand, input any, args ...string) (T, error) {
-	var result T
-	body, err := json.Marshal(input)
-	if err != nil {
-		return result, err
-	}
-	raw, err := run(ctx, body, args...)
-	if err != nil {
-		return result, err
-	}
-	err = json.Unmarshal(raw, &result)
-	return result, err
-}
-
-func (r *Rex) api(method string, input map[string]any) error {
-	_, err := rexJSON[json.RawMessage](r.ctx, r.command(), input, "api", "call", "-s", r.session.String(), method, "-")
+func (r *Rex) call(method string, input, out any) error {
+	_, err := rexFromControl(r, func(call func(string, any, any) error) (struct{}, error) {
+		return struct{}{}, call(method, input, out)
+	})
 	return err
 }
 
-func (r *Rex) command() rexCommand {
-	if r.run == nil {
-		return rexcli.Run
+func rexQuery(ctx context.Context, method string, input, out any) error {
+	return (&Rex{ctx: ctx}).call(method, input, out)
+}
+
+func rexFromControl[T any](r *Rex, read func(func(string, any, any) error) (T, error)) (T, error) {
+	if r.query != nil {
+		return read(func(method string, input, out any) error { return r.query(r.ctx, method, input, out) })
 	}
-	return r.run
+	var empty T
+	endpoint, err := rexcmd.Endpoint(r.ctx)
+	if err != nil {
+		return empty, err
+	}
+	control, err := openRexControl(r.ctx, endpoint)
+	if err != nil {
+		return empty, err
+	}
+	defer control.close()
+	return read(func(method string, input, out any) error {
+		_, err := control.call(r.ctx, method, input, out, func(rexFrame) {})
+		return err
+	})
+}
+
+func (r *Rex) api(method string, input map[string]any) error {
+	if r.run != nil {
+		body, err := json.Marshal(input)
+		if err != nil {
+			return err
+		}
+		_, err = r.run(r.ctx, body, "api", "call", "-s", r.session.String(), method, "-")
+		return err
+	}
+	id := r.session.String()
+	block, _ := input["block_id"].(string)
+	switch method {
+	case "session.focus_block":
+		return rexcmd.Focus(r.ctx, id, block)
+	case "block.close":
+		return rexcmd.CloseBlock(r.ctx, id, block)
+	case "session.set_window_label":
+		return rexcmd.NameWindow(r.ctx, id, input["window_id"].(string), input["label"].(string))
+	case "session.resize_pane":
+		return rexcmd.Resize(r.ctx, id, input["direction"].(string), input["before_block_id"].(string), input["after_block_id"].(string), input["ratio"].(float64))
+	default:
+		return ErrUnbound
+	}
 }

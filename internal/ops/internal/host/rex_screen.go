@@ -7,6 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 )
 
+// ScreenTarget binds a requested screen to the connection and block observation.
 type ScreenTarget struct {
 	connection *rexControl
 	key        rexBlockKey
@@ -15,6 +16,7 @@ type ScreenTarget struct {
 	attempt    runningstate.RexAttempt
 }
 
+// Screen returns a complete terminal body for the current target.
 func (r *RexReader) Screen(ctx context.Context, target ScreenTarget) (string, error) {
 	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) (string, error) {
 		if !f.matchesScreen(target) {
@@ -24,20 +26,33 @@ func (r *RexReader) Screen(ctx context.Context, target ScreenTarget) (string, er
 		if err != nil {
 			return "", err
 		}
-		state, found, err := r.store.Read(target.run.Name())
-		if err != nil {
+		if err := r.checkScreenRun(target); err != nil {
 			return "", err
 		}
-		if !found || state.Generation() != target.run.Generation() {
-			return "", runningstate.ErrRunChanged
+		if !f.matchesScreen(target) {
+			return "", errRexLayout
 		}
-		for _, a := range state.RexAttempts() {
-			if a.ID == target.attempt.ID && a.WindowID == target.attempt.WindowID && a.BlockID == target.key.block && a.Label == target.attempt.Label {
-				return text, nil
-			}
-		}
-		return "", errRexLayout
+		return text, nil
 	})
+}
+
+func (r *RexReader) checkScreenRun(target ScreenTarget) error {
+	if r.store.SameFile(target.run) {
+		return nil
+	}
+	state, found, err := r.store.Read(target.run.Name())
+	if err != nil {
+		return err
+	}
+	if !found || state.Generation() != target.run.Generation() {
+		return runningstate.ErrRunChanged
+	}
+	for _, a := range state.RexAttempts() {
+		if a.ID == target.attempt.ID && a.WindowID == target.attempt.WindowID && a.BlockID == target.key.block && a.Label == target.attempt.Label {
+			return nil
+		}
+	}
+	return errRexLayout
 }
 
 func (f *rexFeed) matchesScreen(target ScreenTarget) bool {
@@ -49,16 +64,22 @@ func (f *rexFeed) matchesScreen(target ScreenTarget) bool {
 }
 
 func (f *rexFeed) screen(ctx context.Context, target ScreenTarget) (string, error) {
+	return formatRex(func(method string, args, out any) error {
+		return f.blockCall(ctx, target.key, method, args, out)
+	}, func() bool { return f.matchesScreen(target) })
+}
+
+func formatRex(call func(string, any, any) error, current func() bool) (string, error) {
 	const maxBytes = 960 * 1024
 	var first struct {
 		Content string
 		ID      *uint64
 	}
-	err := f.blockCall(ctx, target.key, "format", map[string]any{"format": "text", "trim": true, "unwrap": true, "max_bytes": maxBytes}, &first)
+	err := call("format", map[string]any{"format": "text", "trim": true, "unwrap": true, "max_bytes": maxBytes}, &first)
 	if err != nil {
 		return "", err
 	}
-	if !f.matchesScreen(target) {
+	if !current() {
 		return "", errRexLayout
 	}
 	if first.ID == nil {
@@ -73,11 +94,11 @@ func (f *rexFeed) screen(ctx context.Context, target ScreenTarget) (string, erro
 			ID   uint64
 			EOF  bool
 		}
-		err := f.blockCall(ctx, target.key, "blob_read", map[string]any{"id": id, "offset": text.Len(), "max_bytes": maxBytes}, &chunk)
+		err := call("blob_read", map[string]any{"id": id, "offset": text.Len(), "max_bytes": maxBytes}, &chunk)
 		if err != nil {
 			return "", err
 		}
-		if !f.matchesScreen(target) || chunk.ID != id || (chunk.Data == "" && !chunk.EOF) {
+		if !current() || chunk.ID != id || (chunk.Data == "" && !chunk.EOF) {
 			return "", errRexLayout
 		}
 		text.WriteString(chunk.Data)

@@ -1,4 +1,4 @@
-package ops
+package teststate
 
 import (
 	"encoding/json"
@@ -6,12 +6,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
 
-type testRexRequest struct {
+// RexRequest contains the control values used by the socket fixture.
+type RexRequest struct {
 	ID      string
 	Method  string
 	Payload struct {
@@ -20,7 +23,8 @@ type testRexRequest struct {
 	}
 }
 
-func testRexSocket(t *testing.T, reply func(testRexRequest) string) {
+// RexSocket serves predetermined Rex responses for a test.
+func RexSocket(t *testing.T, reply func(RexRequest) string) {
 	t.Helper()
 	dir, err := os.MkdirTemp("/tmp", "hergy-ops-rex-")
 	if err != nil {
@@ -33,7 +37,7 @@ func testRexSocket(t *testing.T, reply func(testRexRequest) string) {
 		t.Fatal(err)
 	}
 	t.Setenv("REX_SERVER", "unix://"+path)
-	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		up := websocket.Upgrader{Subprotocols: []string{"rex.control.v1"}}
 		conn, err := up.Upgrade(w, r, nil)
 		if err != nil {
@@ -45,7 +49,7 @@ func testRexSocket(t *testing.T, reply func(testRexRequest) string) {
 			return
 		}
 		for {
-			var request testRexRequest
+			var request RexRequest
 			if conn.ReadJSON(&request) != nil {
 				return
 			}
@@ -63,4 +67,27 @@ func testRexSocket(t *testing.T, reply func(testRexRequest) string) {
 	done := make(chan struct{})
 	go func() { defer close(done); _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close(); <-done })
+}
+
+// Args adapts a control read to the legacy launcher fixture’s scripted response.
+func (r RexRequest) Args() []string {
+	session, block := r.Payload.Session, r.Payload.Block
+	if r.Method == "session.view" {
+		return []string{"api", "call", "-s", session, r.Method}
+	}
+	if terminal, ok := strings.CutPrefix(r.Method, "com.superlogical.terminal."); ok {
+		if terminal == "format" {
+			return []string{"capture", "-s", session, "-b", block, "--trim", "--unwrap"}
+		}
+		return []string{"block", "call", "-s", session, "-b", block, terminal}
+	}
+	return nil
+}
+
+// Result encodes the scripted response as a control payload.
+func (r RexRequest) Result(data []byte) string {
+	if r.Method == "com.superlogical.terminal.format" {
+		data, _ = json.Marshal(map[string]string{"content": string(data)})
+	}
+	return string(data)
 }

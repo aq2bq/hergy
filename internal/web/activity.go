@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 )
@@ -33,7 +34,7 @@ type Activity interface {
 // a Rex that reports no team.
 type noActivity struct{}
 
-func (noActivity) List(ctx context.Context) ActivityList {
+func (noActivity) List(_ context.Context) ActivityList {
 	return ActivityList{Items: []ActivityItem{}, Rex: ActivityNote{OK: true}}
 }
 

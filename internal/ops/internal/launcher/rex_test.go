@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/ops/teststate"
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -47,6 +50,18 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	if err := os.WriteFile(filepath.Join(root, "rex"), []byte(rexLaunchScript), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
+	teststate.RexSocket(t, func(request teststate.RexRequest) string {
+		args := request.Args()
+		if len(args) == 0 {
+			return ""
+		}
+		out, err := exec.Command(filepath.Join(root, "rex"), append([]string{"--autostart=false", "--color=never"}, args...)...).Output()
+		if err != nil {
+			return ""
+		}
+		return request.Result(out)
+	})
 
 	team, _ := name.NewTeamName("demo")
 	project, err := place.NewProject(root)

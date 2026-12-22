@@ -1,12 +1,10 @@
-package host
+package rexcmd
 
 import (
 	"context"
 	"errors"
 	"slices"
 	"testing"
-
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 const (
@@ -16,7 +14,7 @@ const (
 
 func TestNewRexSessionUsesSelectedServerAndReturnsChildFailure(t *testing.T) {
 	ctx := t.Context()
-	req := RexSessionRequest{Label: "test", Server: "lab", Dir: "/remote/project with spaces", Command: []string{"hergy", "up", "demo", "--as", "work", "--resume", "--timeout", "5000"}}
+	req := SessionRequest{Label: "test", Server: "lab", Dir: "/remote/project with spaces", Command: []string{"hergy", "up", "demo", "--as", "work", "--resume", "--timeout", "5000"}}
 	steps := []struct {
 		args []string
 		out  string
@@ -63,11 +61,11 @@ func TestNewRexSessionRejectsDuplicateBeforeCreation(t *testing.T) {
 		}
 		return []byte(`{"sessions":[{"label":"test"}]}`), nil
 	}
-	_, err := startRexSession(t.Context(), run, RexSessionRequest{Label: "test"}, func() error {
+	_, err := startRexSession(t.Context(), run, SessionRequest{Label: "test"}, func() error {
 		t.Fatal("local preflight ran for a duplicate label")
 		return nil
 	})
-	if !errors.Is(err, ErrRexSessionTaken) || calls != 1 {
+	if !errors.Is(err, ErrSessionTaken) || calls != 1 {
 		t.Fatalf("duplicate = %v, calls = %d", err, calls)
 	}
 }
@@ -80,42 +78,8 @@ func TestNewRexSessionChecksLocalTeamBeforeCreation(t *testing.T) {
 		}
 		return []byte(`{"sessions":[]}`), nil
 	}
-	_, err := startRexSession(t.Context(), run, RexSessionRequest{Label: "test"}, func() error { return want })
+	_, err := startRexSession(t.Context(), run, SessionRequest{Label: "test"}, func() error { return want })
 	if !errors.Is(err, want) {
 		t.Fatalf("preflight failure: %v", err)
-	}
-}
-
-func TestRexDiscoveryDistinguishesRemovedSessionFromUnreadableSession(t *testing.T) {
-	id, err := rexid.ParseSession(newSessionID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	viewErr := errors.New("session view failed")
-	for _, tc := range []struct {
-		name, list string
-		want       error
-	}{
-		{"removed after launch failure", `{"sessions":[]}`, nil},
-		{"still exists", `{"sessions":[{"session_id":"` + newSessionID + `","label":"test"}]}`, viewErr},
-		{"inventory unreadable", `{}`, viewErr},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			run := func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
-				switch {
-				case slices.Equal(args, []string{"api", "call", "-s", newSessionID, "session.view"}):
-					return nil, viewErr
-				case slices.Equal(args, []string{"ls", "--json"}):
-					return []byte(tc.list), nil
-				default:
-					t.Fatalf("unexpected Rex call: %q", args)
-					return nil, nil
-				}
-			}
-			view, err := readRexViewForDiscovery(t.Context(), run, id)
-			if !errors.Is(err, tc.want) || err == nil && view.Session != newSessionID {
-				t.Fatalf("view = %+v, error = %v, want %v", view, err, tc.want)
-			}
-		})
 	}
 }

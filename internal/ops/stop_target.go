@@ -84,28 +84,34 @@ func (s StopTarget) IsWorker() bool { return s.worker != nil }
 // tab left by a start that stopped before a member ran.
 func ResolveStop(input options.Input) (StopTarget, error) {
 	ctx := context.Background()
-	if wanted, err := domainname.ParseTeamName(input.String()); err == nil {
-		state, exists := currentTeamState(wanted)
-		if exists {
-			read := runRead(ctx, state)
-			if read.Err != nil {
-				return StopTarget{}, read.Err
-			}
-			launch := state.Launch()
-			one := team.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
-			return teamStopTarget(one, read.Tabs), nil
-		}
-	}
-	running, err := discoverTeams(ctx, "")
+	reader, err := openRex(ctx)
 	if err != nil {
 		return StopTarget{}, err
 	}
+	defer reader.Close()
+	read := observeSession(ctx, reader, input.String())
+	if read.Err != nil {
+		return StopTarget{}, read.Err
+	}
+	if inventory, ok := read.ByTeam[input.String()]; ok {
+		if inventory.Err != nil {
+			return StopTarget{}, inventory.Err
+		}
+		state := inventory.state
+		launch := state.Launch()
+		one := team.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
+		return teamStopTarget(one, inventory.Tabs), nil
+	}
+	if _, explicit := domainname.ParseTeamName(input.String()); explicit == nil {
+		read = observeSession(ctx, reader, "")
+		if read.Err != nil {
+			return StopTarget{}, read.Err
+		}
+	}
+	running := read.Runs
 	var tabs []team.Tab
 	for _, one := range running {
-		read := runRead(ctx, one.State)
-		if read.Err == nil {
-			tabs = append(tabs, read.Tabs...)
-		}
+		tabs = append(tabs, read.forRun(one.State).Tabs...)
 	}
 	chosen, worker, err := pickDown(running, tabs, input)
 	if err == nil {

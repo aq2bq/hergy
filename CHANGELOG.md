@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Activity and headquarters update from one Rex connection, eliminating repeated Rex command launches while the screens are open.
+
 ## 0.13.0 - 2026-12-21
 
 ### Removed

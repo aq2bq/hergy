@@ -8,12 +8,11 @@ import (
 	"io"
 	"net"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/rexcli"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/gorilla/websocket"
 )
 
@@ -23,8 +22,6 @@ const (
 	rexRequestTimeout  = 10 * time.Second
 )
 
-// rexFrame is a frame from the team's control connection. Only the feed
-// interprets it, including events interleaved with replies to its reads.
 type rexFrame struct {
 	Type, ID string
 	Seq      uint64
@@ -45,13 +42,7 @@ type rexControl struct {
 }
 
 // RexTurnEndpoint selects the endpoint used by the local Rex CLI.
-func RexTurnEndpoint(ctx context.Context) (string, error) {
-	if endpoint := os.Getenv("REX_SERVER"); endpoint != "" {
-		return endpoint, nil
-	}
-	status, err := rexJSON[struct{ Endpoint string }](ctx, rexcli.Run, nil, "server", "status", "--json")
-	return status.Endpoint, err
-}
+func RexTurnEndpoint(ctx context.Context) (string, error) { return rexcmd.Endpoint(ctx) }
 
 func openRexControl(ctx context.Context, endpoint string) (*rexControl, error) {
 	socket, err := url.Parse(endpoint)
@@ -160,6 +151,9 @@ func (c *rexControl) call(ctx context.Context, method string, input any, out any
 			}
 			if frame.Type != "response" || frame.ID != id {
 				return 0, fmt.Errorf("unexpected Rex frame type %q", frame.Type)
+			}
+			if err := ctx.Err(); err != nil {
+				return 0, err
 			}
 			if frame.Error != nil {
 				return frame.Seq, frame.Error

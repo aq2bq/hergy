@@ -34,6 +34,7 @@ func NewReader(in ReaderInput) *Reader {
 	return r
 }
 
+// Close releases the serve subscription.
 func (r *Reader) Close() {
 	if r.rex != nil {
 		r.rex.Close()

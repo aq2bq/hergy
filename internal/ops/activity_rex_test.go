@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/ops/teststate"
+
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -99,7 +101,7 @@ func activityRex(t *testing.T, f *activityFixture) string {
 	log := filepath.Join(bin, "focus.json")
 	t.Setenv("REX_BIN_DIR", bin)
 	t.Setenv("REX_TEST_FOCUS_LOG", log)
-	testRexSocket(t, func(request testRexRequest) string {
+	teststate.RexSocket(t, func(request teststate.RexRequest) string {
 		switch request.Method {
 		case "session.attach_all", "session.list":
 			return fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"Rex"}]}`, testRexSession)
@@ -161,11 +163,19 @@ exec "${0%/*}/rex-fixture" "$@"
 	if _, ok := r.One(t.Context(), "rex-core"); !ok {
 		t.Fatal("missing activity detail")
 	}
-	r.Running(t.Context())
-	r.Workspaces(t.Context())
-	_, _ = r.Projects(t.Context())
-	r.ApplyCount(t.Context())
-	r.Apply(t.Context())
+	if got := r.Running(t.Context()); !got.Rex.OK || len(got.Teams) != 1 {
+		t.Fatalf("running = %+v", got)
+	}
+	if got := r.Workspaces(t.Context()); len(got.Workspaces) != 1 || got.Workspaces[0].Team != "rex-core" {
+		t.Fatalf("workspaces = %+v", got)
+	}
+	if got, err := r.Projects(t.Context()); err != nil || got.Current.Running != 1 {
+		t.Fatalf("projects = %+v, %v", got, err)
+	}
+	count := r.ApplyCount(t.Context())
+	if got := r.Apply(t.Context()); !got.Rex.OK || got.Count != count {
+		t.Fatalf("apply = %+v, count=%d", got, count)
+	}
 	data, err := os.ReadFile(log)
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)

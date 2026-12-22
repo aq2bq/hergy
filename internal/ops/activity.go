@@ -104,11 +104,11 @@ func (a *Reader) clock() time.Time {
 func (a *Reader) readActivity() session { return a.readActivityAt(a.context()) }
 
 func (a *Reader) readActivityAt(ctx context.Context) session {
-	r, close, err := a.rexReader(ctx)
+	r, release, err := a.rexReader(ctx)
 	if err != nil {
 		return session{Err: err}
 	}
-	defer close()
+	defer release()
 	got, err := r.All(ctx)
 	if err != nil {
 		return session{Err: err}
@@ -310,11 +310,11 @@ func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
 	if err != nil {
 		return ActivityDoc{}, false
 	}
-	reader, close, err := a.rexReader(ctx)
+	reader, release, err := a.rexReader(ctx)
 	if err != nil {
 		return ActivityDoc{}, false
 	}
-	defer close()
+	defer release()
 	snapshot, err := reader.Team(ctx, key)
 	if err != nil {
 		return ActivityDoc{}, false

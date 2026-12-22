@@ -64,6 +64,16 @@ type feedScript struct {
 
 func feedSocket(t *testing.T, scripts ...[]feedScript) string {
 	t.Helper()
+	requests := make(chan []feedScript, len(scripts))
+	for _, script := range scripts {
+		requests <- script
+	}
+	close(requests)
+	return serveFeedSocket(t, func(conn *websocket.Conn) { runFeedScript(t, conn, <-requests) })
+}
+
+func serveFeedSocket(t *testing.T, handle func(*websocket.Conn)) string {
+	t.Helper()
 	dir, err := os.MkdirTemp("/tmp", "hergy-feed-")
 	if err != nil {
 		t.Fatal(err)
@@ -74,11 +84,6 @@ func feedSocket(t *testing.T, scripts ...[]feedScript) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requests := make(chan []feedScript, len(scripts))
-	for _, script := range scripts {
-		requests <- script
-	}
-	close(requests)
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := websocket.Upgrader{Subprotocols: []string{rexControlProtocol}}
 		conn, err := u.Upgrade(w, r, nil)
@@ -87,7 +92,7 @@ func feedSocket(t *testing.T, scripts ...[]feedScript) string {
 			return
 		}
 		defer func() { _ = conn.Close() }()
-		runFeedScript(t, conn, <-requests)
+		handle(conn)
 	})}
 	done := make(chan struct{})
 	go func() {
@@ -100,30 +105,41 @@ func feedSocket(t *testing.T, scripts ...[]feedScript) string {
 
 func runFeedScript(t *testing.T, conn *websocket.Conn, script []feedScript) {
 	t.Helper()
-	var hello struct{ Type string }
-	if err := conn.ReadJSON(&hello); err != nil || hello.Type != "hello" {
-		t.Errorf("hello = %+v, %v", hello, err)
-		return
-	}
-	if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"welcome"}`)); err != nil {
+	if err := replyToFeedScript(conn, script); err != nil {
 		t.Error(err)
 		return
 	}
+	expectFeedClose(t, conn)
+}
+
+func replyToFeedScript(conn *websocket.Conn, script []feedScript) error {
+	var hello struct{ Type string }
+	if err := conn.ReadJSON(&hello); err != nil || hello.Type != "hello" {
+		return fmt.Errorf("hello = %+v, %v", hello, err)
+	}
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"welcome"}`)); err != nil {
+		return err
+	}
+	return replyToFeedSteps(conn, script)
+}
+
+func replyToFeedSteps(conn *websocket.Conn, script []feedScript) error {
 	for _, step := range script {
 		var req struct{ ID, Method string }
 		if err := conn.ReadJSON(&req); err != nil || req.Method != step.method {
-			t.Errorf("want %s, got %+v, %v", step.method, req, err)
-			return
+			return fmt.Errorf("want %s, got %+v, %v", step.method, req, err)
 		}
 		for _, frame := range step.frames {
 			if err := conn.WriteMessage(websocket.TextMessage, []byte(strings.Replace(frame, `"id":"1"`, fmt.Sprintf(`"id":%q`, req.ID), 1))); err != nil {
-				t.Error(err)
-				return
+				return err
 			}
 		}
 	}
-	// Leave the connection up until the test sends a closing frame, or close
-	// explicitly when the script calls for a disconnect.
+	return nil
+}
+
+func expectFeedClose(t *testing.T, conn *websocket.Conn) {
+	t.Helper()
 	var extra json.RawMessage
 	if err := conn.ReadJSON(&extra); err == nil {
 		t.Errorf("unexpected Rex request %s", extra)
@@ -312,4 +328,228 @@ func TestRexCurrentIncludesNextChange(t *testing.T) {
 		t.Fatal("change from previous observation was lost")
 	}
 	assertFeedSnapshot(t, turns, "demo", "done")
+}
+
+func TestWatchRexReattachesAfterServerClosesLaggingConnection(t *testing.T) {
+	first := []feedScript{attachAllStep(0), {"session.view", []string{feedReply(0, feedView(1, "demo"))}}, processStep(0), statusStep(0, "blocked")}
+	second := []feedScript{attachAllStep(0), {"session.view", []string{feedReply(0, feedView(1, "demo"))}}, processStep(0), statusStep(0, "idle")}
+	disconnect := make(chan struct{})
+	reconnected := make(chan struct{})
+	connections := make(chan []feedScript, 2)
+	connections <- first
+	connections <- second
+	close(connections)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	endpoint := serveFeedSocket(t, func(conn *websocket.Conn) {
+		script, ok := <-connections
+		if !ok {
+			t.Error("extra connection")
+			return
+		}
+		if err := replyToFeedScript(conn, script); err != nil {
+			t.Error(err)
+			return
+		}
+		if script[3].frames[0] == first[3].frames[0] {
+			select {
+			case <-ctx.Done():
+			case <-disconnect:
+				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "8 MiB lag"))
+			}
+			return
+		}
+		close(reconnected)
+		expectFeedClose(t, conn)
+	})
+	reader, ready := newRexReader(ctx, feedTeam(t).store, rexReadSource{endpoint: endpoint, watch: true})
+	defer func() { cancel(); reader.Close() }()
+	if err := <-ready; err != nil {
+		t.Fatal(err)
+	}
+	initial, err := reader.All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, ok := initial.Target(initial.Layout().Runs()[0], observedname.Observe("demo-lead"))
+	if !ok {
+		t.Fatal("initial target missing")
+	}
+	close(disconnect)
+	select {
+	case <-reconnected:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	fresh, err := reader.All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents, err := fresh.Agents(fresh.Layout().Runs()[0])
+	if err != nil || len(agents) != 1 || agents[0].Status != "idle" {
+		t.Fatalf("fresh agents = %+v, %v", agents, err)
+	}
+	if _, err := reader.Screen(ctx, old); err == nil {
+		t.Fatal("accepted a screen target from the old connection")
+	}
+}
+
+func TestRexControlRejectsOldReplyID(t *testing.T) {
+	endpoint := feedSocket(t, []feedScript{
+		attachAllStep(0),
+		{"session.view", []string{`{"type":"response","id": "1","seq":0,"payload":{}}`}},
+	})
+	t.Setenv("REX_SERVER", endpoint)
+	r, err := OpenRex(t.Context(), feedTeam(t).store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if _, err := r.All(t.Context()); err == nil || !strings.Contains(err.Error(), "unexpected Rex frame") {
+		t.Fatalf("old reply got error %v", err)
+	}
+}
+
+func TestRexRefreshesChangedReportsBeforeAnyNewRead(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), rexRequestTimeout)
+	defer cancel()
+	change := make(chan struct{})
+	refreshed := make(chan struct{})
+	endpoint := serveFeedSocket(t, func(conn *websocket.Conn) {
+		initial := []feedScript{attachAllStep(0), {"session.view", []string{feedReply(0, feedView(1, "demo"))}}, processStep(0), statusStep(0, "idle")}
+		if err := replyToFeedScript(conn, initial); err != nil {
+			t.Error(err)
+			return
+		}
+		select {
+		case <-change:
+		case <-ctx.Done():
+			return
+		}
+		title := strings.Replace(blockStatusEvent(1), "program_status_changed", "title_changed", 1)
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(title)); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(blockStatusEvent(2))); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := replyToFeedSteps(conn, []feedScript{statusStep(2, "done")}); err != nil {
+			t.Error(err)
+			return
+		}
+		close(refreshed)
+		expectFeedClose(t, conn)
+	})
+	t.Setenv("REX_SERVER", endpoint)
+	reader, err := OpenRex(ctx, feedTeam(t).store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if _, err := reader.All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	close(change)
+	select {
+	case <-refreshed:
+	case <-ctx.Done():
+		t.Fatal("Rex waited for another read before refreshing the report")
+	}
+	got, err := reader.All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents, err := got.Agents(got.Layout().Runs()[0])
+	if err != nil || len(agents) != 1 || agents[0].Status != "done" {
+		t.Fatalf("agents = %+v, %v", agents, err)
+	}
+}
+
+func TestRexCanceledReadDoesNotConsumeAnotherRead(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), rexRequestTimeout)
+	defer cancel()
+	pending := make(chan struct{})
+	resume := make(chan struct{})
+	endpoint := serveFeedSocket(t, func(conn *websocket.Conn) {
+		initial := []feedScript{attachAllStep(0), {"session.view", []string{feedReply(0, feedView(1, "demo"))}}, processStep(0)}
+		if err := replyToFeedScript(conn, initial); err != nil {
+			t.Error(err)
+			return
+		}
+		var req struct{ ID, Method string }
+		if err := conn.ReadJSON(&req); err != nil || req.Method != terminalMethod+"program_status" {
+			t.Errorf("status request = %+v, %v", req, err)
+			return
+		}
+		close(pending)
+		select {
+		case <-resume:
+		case <-ctx.Done():
+			return
+		}
+		text := strings.Replace(statusStep(0, "done").frames[0], `"id":"1"`, fmt.Sprintf(`"id":%q`, req.ID), 1)
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(text)); err != nil {
+			t.Error(err)
+			return
+		}
+		expectFeedClose(t, conn)
+	})
+	t.Setenv("REX_SERVER", endpoint)
+	reader, err := OpenRex(ctx, feedTeam(t).store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	call, stop := context.WithCancel(ctx)
+	defer stop()
+	canceled := make(chan error, 1)
+	go func() { _, err := reader.All(call); canceled <- err }()
+	select {
+	case <-pending:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	active := make(chan error, 1)
+	go func() {
+		got, err := reader.All(ctx)
+		if err == nil {
+			agents, readErr := got.Agents(got.Layout().Runs()[0])
+			if readErr != nil || len(agents) != 1 || agents[0].Status != "done" {
+				err = fmt.Errorf("agents = %+v, %v", agents, readErr)
+			}
+		}
+		active <- err
+	}()
+	stop()
+	if err := <-canceled; err != context.Canceled {
+		t.Fatalf("canceled read = %v", err)
+	}
+	close(resume)
+	if err := <-active; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRexCloseRechecksGenerationBeforeWriting(t *testing.T) {
+	r := feedTeam(t)
+	state, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.query = func(context.Context, string, any, any) error {
+		t.Fatal("stale selection queried the replacement run")
+		return nil
+	}
+	r.run = func(context.Context, []byte, ...string) ([]byte, error) {
+		t.Fatal("stale selection wrote to Rex")
+		return nil, nil
+	}
+	if _, err := r.store.Begin(r.team, state.Launch()); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ClosePane(name.PaneID(feedBlock)); err != runningstate.ErrRunChanged {
+		t.Fatalf("close = %v", err)
+	}
 }

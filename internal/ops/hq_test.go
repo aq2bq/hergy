@@ -47,7 +47,7 @@ func hqRexFixture(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	testRexSocket(t, func(request testRexRequest) string {
+	teststate.RexSocket(t, func(request teststate.RexRequest) string {
 		switch request.Method {
 		case "session.attach_all", "session.list":
 			return fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"proj-dev"},{"session_id":%q,"label":"ledger-dev"},{"session_id":%q,"label":"scratch"}]}`, hqProjectSession, hqLedgerSession, hqScratchSession)

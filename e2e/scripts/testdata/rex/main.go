@@ -132,7 +132,10 @@ func openFixture(root string) fixture {
 func (f fixture) save() {
 	data, err := json.Marshal(f.data)
 	check(err)
-	path := filepath.Join(f.dir, "created.json")
+	writeFixture(filepath.Join(f.dir, "created.json"),data)
+}
+
+func writeFixture(path string,data []byte){
 	temp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
 	check(os.WriteFile(temp, data, 0o600))
 	check(os.Rename(temp, path))
@@ -298,7 +301,7 @@ func main() {
 	case "do":
 		text := value(body(), "text")
 		if member.Label != "" && text != "" {
-			check(os.WriteFile(filepath.Join(f.dir, member.Label+".shown"), []byte(text), 0o600))
+			writeFixture(filepath.Join(f.dir,member.Label+".shown"),[]byte(text))
 		}
 		fmt.Println("hergy:submitted\nhergy:received")
 	case "capture":

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"slices"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -31,7 +33,7 @@ type TellResult struct {
 // Tell resolves both parties, sends once and records the handoff for the
 // watcher. Its existing turn rules apply equally to members and hired workers.
 func Tell(ctx context.Context, in TellInput) (TellResult, error) {
-	r, err := resolveMember(in.MemberInput, in.Dry)
+	r, read, err := resolveTell(ctx, in)
 	if err != nil {
 		return TellResult{}, err
 	}
@@ -42,7 +44,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			return TellResult{}, err
 		}
 	}
-	parties := tellParties(r, in)
+	parties := tellParties(r, read)
 	out := TellResult{Human: turns.IsHuman(in.Member)}
 	if !out.Human && in.Body == "" {
 		return out, i18n.Errorf("error.tell_needs_body")
@@ -52,16 +54,15 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if err != nil {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
-	} else if !in.Dry && CurrentPane() != "" {
-		if agent, e := driver.Lookup(CurrentPane()); e == nil {
-			for _, party := range parties {
-				if party == agent.Name {
-					out.From = party
-					break
-				}
+	} else if pane := CurrentPane(); !in.Dry && pane != "" {
+		for _, agent := range read.Agents {
+			if agent.PaneID == pane && slices.Contains(parties, agent.Name) {
+				out.From = agent.Name
+				break
 			}
 		}
 	}
+
 	if out.Human {
 		if in.Dry {
 			emit(in.Observe, Event{Text: i18n.T("send.dry_human")})
@@ -111,22 +112,27 @@ func findTellParty(team domainname.Seen, parties []domainname.Seen, raw string) 
 	return domainname.Seen{}, i18n.Errorf("error.tell_target_unknown", raw)
 }
 
+func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) {
+	if in.Dry {
+		r, err := resolveMember(in.MemberInput, true)
+		return r, session{}, err
+	}
+	read := readNamedSession(ctx, in.Team.String())
+	r, err := resolveObservedMember(in.MemberInput, read)
+	if err != nil {
+		return nil, session{}, err
+	}
+	return r, read.ByTeam[r.Team.Name.String()], nil
+}
+
 // tellParties includes a worker only when current state, worker tab and live
 // agent agree. A similarly prefixed foreign pane does not become a sender.
-func tellParties(r *Resolved, in TellInput) []domainname.Seen {
+func tellParties(r *Resolved, read session) []domainname.Seen {
 	parties := make([]domainname.Seen, 0, len(r.Starts))
 	for _, s := range r.Starts {
 		parties = append(parties, s.Name.Observation())
 	}
-	if in.Dry {
-		return parties
-	}
-	state, exists := currentTeamState(r.ModelTeamName())
-	if !exists || (r.generation.String() != "" && state.Generation() != r.generation) {
-		return parties
-	}
-	read := runRead(context.Background(), state)
-	if read.Err != nil {
+	if read.Err != nil || read.state.Generation() != r.generation {
 		return parties
 	}
 	live := map[domainname.Seen]bool{}
@@ -140,7 +146,7 @@ func tellParties(r *Resolved, in TellInput) []domainname.Seen {
 		}
 	}
 	seen := map[domainname.Seen]bool{}
-	for _, hired := range state.Workers() {
+	for _, hired := range read.state.Workers() {
 		worker := observedname.Observe(hired.Name)
 		if live[worker] && tabs[observedname.Observe(hired.Tab)] && !seen[worker] {
 			parties = append(parties, worker)

@@ -66,8 +66,8 @@ func readRunningTeams(env Environment, read session) []RunningTeam {
 	view := ProjectView{Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()), Env: env, Cat: cat}
 	views := []ProjectView{view}
 	seen := map[domainplace.Project]bool{env.ProjectRoot: true}
-	for _, state := range currentTeamStates() {
-		project := state.Launch().Project
+	for _, run := range read.Runs {
+		project := run.Project
 		if seen[project] {
 			continue
 		}

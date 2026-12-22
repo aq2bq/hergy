@@ -11,6 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
+// RexReader owns the lifetime and request queue of a control subscription.
 type RexReader struct {
 	store    runningstate.Store
 	requests chan rexReadRequest
@@ -32,11 +33,20 @@ type rexReadSource struct {
 	watch    bool
 }
 
+// WatchRex maintains an observation for the lifetime of serve and reconnects after a loss.
 func WatchRex(ctx context.Context, store runningstate.Store) *RexReader {
-	r, _ := newRexReader(ctx, store, rexReadSource{watch: true})
+	r, ready := newRexReader(ctx, store, rexReadSource{watch: true})
+	timer := time.NewTimer(500 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-ready:
+	case <-timer.C:
+	}
 	return r
 }
 
+// OpenRex observes Rex for one operation.
 func OpenRex(ctx context.Context, store runningstate.Store) (*RexReader, error) {
 	r, ready := newRexReader(ctx, store, rexReadSource{})
 	if err := <-ready; err != nil {
@@ -54,6 +64,7 @@ func newRexReader(ctx context.Context, store runningstate.Store, source rexReadS
 	return r, ready
 }
 
+// Close waits for the subscription and its receiver to stop.
 func (r *RexReader) Close() {
 	r.cancel()
 	<-r.done
@@ -66,6 +77,7 @@ func (r *RexReader) loop(ctx context.Context, source rexReadSource, ready chan e
 		if err == nil && source.watch {
 			err = r.initialize(ctx, f)
 		}
+		unavailable := err != nil
 		if ready != nil {
 			ready <- err
 			ready = nil
@@ -81,11 +93,8 @@ func (r *RexReader) loop(ctx context.Context, source rexReadSource, ready chan e
 			r.failure = err
 			return
 		}
-		if source.watch && f != nil && f.failure != nil && ctx.Err() == nil {
-			// Drop work tied to the disconnected observation before subscribing again.
-			r.rejectPending(err)
-		}
-		if f == nil && !r.reconnect(ctx, err) {
+		r.rejectPending(err)
+		if unavailable && !r.reconnect(ctx, err) {
 			break
 		}
 	}
@@ -148,7 +157,10 @@ func (r *RexReader) serve(ctx context.Context, f *rexFeed) error {
 			return io.EOF
 		case <-r.overflow:
 			return errors.New("Rex request queue overflow")
-		case frame := <-f.control.frames:
+		case frame, ok := <-f.control.frames:
+			if !ok {
+				return io.EOF
+			}
 			f.apply(frame)
 			if f.failure != nil {
 				return f.failure
@@ -185,8 +197,15 @@ func (r *RexReader) answer(ctx context.Context, f *rexFeed, request rexReadReque
 		return err
 	}
 	err = request.run(wait, f)
-	request.result <- err
-	return f.failure
+	select {
+	case <-r.overflow:
+		err := errors.New("Rex request queue overflow")
+		request.result <- err
+		return err
+	default:
+		request.result <- err
+		return f.failure
+	}
 }
 
 func (r *RexReader) ask(ctx context.Context, run func(context.Context, *rexFeed) error) error {
@@ -235,12 +254,22 @@ func rexRead[T any](ctx context.Context, r *RexReader, run func(context.Context,
 	return (<-out).value, nil
 }
 
+// Layout reads registered placements and workspace order.
 func (r *RexReader) Layout(ctx context.Context) (Layout, error) {
-	runs, err := r.store.List()
-	if err != nil {
-		return Layout{}, err
-	}
+	return r.layout(ctx, r.store.List)
+}
+
+// TeamLayout reads one registration and its placement.
+func (r *RexReader) TeamLayout(ctx context.Context, team name.TeamName) (Layout, error) {
+	return r.layout(ctx, func() ([]runningstate.State, error) { return r.teamRun(team) })
+}
+
+func (r *RexReader) layout(ctx context.Context, read func() ([]runningstate.State, error)) (Layout, error) {
 	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) (Layout, error) {
+		runs, err := read()
+		if err != nil {
+			return Layout{}, err
+		}
 		if err := f.settle(ctx, runs); err != nil {
 			return Layout{}, err
 		}
@@ -248,24 +277,30 @@ func (r *RexReader) Layout(ctx context.Context) (Layout, error) {
 	})
 }
 
+// All reads the layout and member observations for all registered runs.
 func (r *RexReader) All(ctx context.Context) (Snapshot, error) {
-	runs, err := r.store.List()
-	if err != nil {
-		return Snapshot{}, err
-	}
-	return r.observe(ctx, runs, true)
+	return r.observe(ctx, r.store.List, true)
 }
 
+// Team reads one registered run and its members.
 func (r *RexReader) Team(ctx context.Context, team name.TeamName) (Snapshot, error) {
+	return r.observe(ctx, func() ([]runningstate.State, error) { return r.teamRun(team) }, false)
+}
+
+func (r *RexReader) teamRun(team name.TeamName) ([]runningstate.State, error) {
 	run, found, err := r.store.Read(team)
 	if err != nil || !found {
-		return Snapshot{}, err
+		return nil, err
 	}
-	return r.observe(ctx, []runningstate.State{run}, false)
+	return []runningstate.State{run}, nil
 }
 
-func (r *RexReader) observe(ctx context.Context, runs []runningstate.State, all bool) (Snapshot, error) {
+func (r *RexReader) observe(ctx context.Context, read func() ([]runningstate.State, error), all bool) (Snapshot, error) {
 	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) (Snapshot, error) {
+		runs, err := read()
+		if err != nil {
+			return Snapshot{}, err
+		}
 		if all {
 			clear(f.tracked)
 		}
@@ -280,5 +315,11 @@ func (r *RexReader) observe(ctx context.Context, runs []runningstate.State, all 
 func (f *rexFeed) track(runs []runningstate.State) {
 	for _, run := range runs {
 		f.tracked[run.Name().String()] = run
+		for _, attempt := range run.RexAttempts() {
+			key := rexBlockKey{run.Launch().Workspace.ID, attempt.BlockID}
+			if block := f.blocks[key]; block != nil && block.err != nil {
+				block.dirty |= rexBlockChanged
+			}
+		}
 	}
 }
