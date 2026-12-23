@@ -126,3 +126,45 @@ func TestRecoveryRecordsLiveMemberWithoutStatusAsNeedsPerson(t *testing.T) {
 		t.Fatalf("live member produced request %v and phase %+v", req, phase)
 	}
 }
+
+func TestRecoveryWaitsForContinuousRestAndQuietTerminal(t *testing.T) {
+	start := time.Unix(1000, 0)
+	o := Observation{Member: "demo-lead", Attempt: "one", Presence: Live, On: Resting,
+		PID: 11, LastInput: start.Add(-QuietTerminal)}
+	var r Record
+	step := func(at time.Time) *Request { return r.Step("generation", "new", at, []Observation{o}) }
+	r.Step("generation", "old", start, []Observation{o})
+	if req := step(start); req != nil {
+		t.Fatal("first resting observation triggered restart")
+	}
+	o.On = Draft
+	if req := step(start.Add(10 * time.Second)); req != nil || r.Members[o.Member].On != Draft {
+		t.Fatalf("draft result = %+v, record = %+v", req, r.Members[o.Member])
+	}
+	o.On = Resting
+	o.LastInput = start.Add(18 * time.Second)
+	step(start.Add(19 * time.Second))
+	if req := step(start.Add(19*time.Second + RestingGrace)); req != nil || r.Members[o.Member].On != RecentInput {
+		t.Fatalf("recent input result = %+v, record = %+v", req, r.Members[o.Member])
+	}
+	if req := step(o.LastInput.Add(QuietTerminal)); req == nil {
+		t.Fatal("quiet and resting terminal did not qualify")
+	}
+}
+
+func TestRecoveryDoesNotCarryTheRestTimerToAnotherProcess(t *testing.T) {
+	start := time.Unix(1000, 0)
+	o := Observation{Member: "demo-lead", Attempt: "one", Presence: Live, On: Resting,
+		PID: 11, LastInput: start.Add(-QuietTerminal)}
+	var r Record
+	r.Step("generation", "old", start, []Observation{o})
+	r.Step("generation", "new", start, []Observation{o})
+	o.PID = 12
+	if req := r.Step("generation", "new", start.Add(RestingGrace), []Observation{o}); req != nil {
+		t.Fatal("replacement process inherited a resting observation")
+	}
+	o.LastInput = time.Time{}
+	if req := r.Step("generation", "new", start.Add(2*RestingGrace), []Observation{o}); req != nil {
+		t.Fatal("terminal with unknown atime qualified")
+	}
+}

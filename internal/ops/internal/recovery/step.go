@@ -4,10 +4,12 @@ package recovery
 import "time"
 
 const (
-	EndGrace    = 10 * time.Second
-	ShellGrace  = 30 * time.Second
-	ReportGrace = time.Minute
-	MaxTries    = 5
+	EndGrace      = 10 * time.Second
+	ShellGrace    = 30 * time.Second
+	ReportGrace   = time.Minute
+	MaxTries      = 5
+	RestingGrace  = 20 * time.Second
+	QuietTerminal = 2 * time.Minute
 )
 
 type Kind string
@@ -31,6 +33,7 @@ const (
 	Turn              Reason = "turn"
 	Question          Reason = "question"
 	Unknown           Reason = "unknown"
+	RecentInput       Reason = "recent-input"
 	NoObservation     Reason = "no-observation"
 	MissingSession    Reason = "missing-session"
 	NoSession         Reason = "no-session"
@@ -39,6 +42,8 @@ const (
 
 type Phase struct {
 	Kind         Kind      `json:"phase"`
+	RestingSince time.Time `json:"resting_since,omitzero"`
+	PID          int       `json:"pid,omitempty"`
 	Since        time.Time `json:"since,omitzero"`
 	Try          int       `json:"try,omitempty"`
 	On           Reason    `json:"reason,omitempty"`
@@ -93,12 +98,14 @@ const (
 )
 
 type Observation struct {
-	Member   string
-	Attempt  string
-	Presence Presence
-	Busy     bool
-	Status   string
-	On       Reason
+	Member    string
+	Attempt   string
+	Presence  Presence
+	Busy      bool
+	LastInput time.Time
+	PID       int
+	Status    string
+	On        Reason
 }
 
 // Request is eligible to run only while the phase that produced it still holds.
@@ -143,13 +150,21 @@ func (r *Record) Step(generation, instance string, now time.Time, observed []Obs
 }
 
 func eligible(p Phase, o Observation, now time.Time) bool {
-	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && o.Attempt != "" && !o.Busy &&
-		!now.Before(p.Since.Add(ShellGrace))
+	if o.Attempt == "" || o.Busy {
+		return false
+	}
+	if o.Presence == Live {
+		return p.Kind == Waiting && p.On == Resting && !p.RestingSince.IsZero() &&
+			!now.Before(p.RestingSince.Add(RestingGrace)) &&
+			(p.Try == 0 || !now.Before(p.Since.Add(ShellGrace)))
+	}
+	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && !now.Before(p.Since.Add(ShellGrace))
 }
 
 func (r *Record) Begin(req Request, now time.Time) bool {
 	current := r.Members[req.Member]
-	if current.Kind != Checking || current.Since != req.phase.Since || current.Try != req.phase.Try {
+	if current.Kind != req.phase.Kind || current.Since != req.phase.Since || current.Try != req.phase.Try ||
+		current.RestingSince != req.phase.RestingSince || current.PID != req.phase.PID || current.On != req.phase.On {
 		return false
 	}
 	for _, phase := range r.Members {
@@ -233,14 +248,39 @@ func advanceChecking(p Phase, o Observation, now time.Time) Phase {
 	case Shell, Exited:
 		return Phase{Kind: Checking, Since: p.Since, Try: p.Try}
 	case Live:
-		if p.Kind == Checking && now.Before(p.Since.Add(ReportGrace)) {
-			return p
-		}
-		return Phase{Kind: NeedsPerson, Since: p.Since, On: Unknown, Try: p.Try}
+		return advanceLive(p, o, now)
 	default:
 		if !now.Before(p.Since.Add(ReportGrace)) {
 			return Phase{Kind: NeedsPerson, Since: p.Since, On: NoObservation, Try: p.Try}
 		}
 		return p
 	}
+}
+
+func advanceLive(p Phase, o Observation, now time.Time) Phase {
+	if o.On == NoClassifier {
+		if now.Before(p.Since.Add(ReportGrace)) {
+			return p
+		}
+		return Phase{Kind: NeedsPerson, Since: p.Since, On: Unknown, Try: p.Try}
+	}
+	if o.On == Unknown && !now.Before(p.Since.Add(ReportGrace)) {
+		return Phase{Kind: NeedsPerson, Since: p.Since, On: Unknown, Try: p.Try}
+	}
+	p.Kind, p.On = Waiting, o.On
+	if o.On != Resting {
+		p.RestingSince, p.PID = time.Time{}, o.PID
+		return p
+	}
+	if o.PID != p.PID || p.RestingSince.IsZero() {
+		p.RestingSince, p.PID = now, o.PID
+	}
+	if !TerminalQuiet(o.LastInput, now) {
+		p.On = RecentInput
+	}
+	return p
+}
+
+func TerminalQuiet(last, now time.Time) bool {
+	return !last.IsZero() && !now.Before(last.Add(QuietTerminal))
 }
