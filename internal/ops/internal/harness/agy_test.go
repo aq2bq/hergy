@@ -114,6 +114,7 @@ func TestAgyResumeRequiresTheMembersExactConversationFile(t *testing.T) {
 }
 
 func TestAgyResumeReportUsesDirectArgvAndTheLaunchOwnersCredential(t *testing.T) {
+	t.Setenv(EnvRexResumeToken, "")
 	dir := t.TempDir()
 	const pid = 42
 	record := rexCredential{Token: strings.Repeat("x", 32), Cwd: "/fixture", PID: pid, Args: []string{"--add-dir", "/workspace", "--model", "fixture"}}

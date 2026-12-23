@@ -47,6 +47,7 @@ func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
 }
 
 func TestRexCodexCredentialAndOSC(t *testing.T) {
+	t.Setenv(EnvRexResumeToken, "")
 	dir := t.TempDir()
 	attempt := "test-attempt"
 	now := time.Unix(123, 0)

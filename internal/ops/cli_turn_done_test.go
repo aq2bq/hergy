@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
@@ -66,6 +67,7 @@ func TestTurnDoneCallsThePersonsCodexNotifyAfterwards(t *testing.T) {
 
 func turnDoneAttempt(t *testing.T, member, kind string) {
 	t.Helper()
+	t.Setenv(harness.EnvRexResumeToken, "")
 	store, err := runningstate.Open()
 	if err != nil {
 		t.Fatal(err)
