@@ -19,13 +19,24 @@ const (
 )
 
 var agy = Driver{
-	app: "antigravity", doneReply: readAgyReply,
+	app: "antigravity", doneReply: readAgyReply, ready: agyReady,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{
 		wire: wireAgy, match: matchAgyHook, decode: decodeAgyHook, after: afterAgyTurn,
 		response: "{\"decision\":\"stop\"}\n",
 	},
+}
+
+func agyReady(state string, capture func() (string, error)) (string, error) {
+	if state != "blocked" {
+		return state, nil
+	}
+	screen, err := capture()
+	if err == nil && strings.Contains(screen, "Signing in...") {
+		return "", nil
+	}
+	return state, nil
 }
 
 func wireAgy(_ *definition.Start, _ string, _ Here) definition.Signal {

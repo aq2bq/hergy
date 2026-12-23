@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 func TestRexAgyFailedStartDiscardsTheAttemptAndItsFiles(t *testing.T) {
@@ -66,6 +67,39 @@ func TestRexAgyFailedStartDiscardsTheAttemptAndItsFiles(t *testing.T) {
 			cur, kept := state.RexAttempt(a.Label)
 			if kept {
 				t.Fatalf("unexpected reservation after start: %+v", cur)
+			}
+		})
+	}
+}
+
+func TestRexAgyStartupDistinguishesSigningInFromATrustQuestion(t *testing.T) {
+	block, err := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ screen, want string }{
+		{"Welcome to the Antigravity CLI.\nSigning in...", ""},
+		{"Trust this folder?", "blocked"},
+	} {
+		t.Run(tc.screen, func(t *testing.T) {
+			r := Rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+				switch args[0] {
+				case "capture":
+					return []byte(tc.screen), nil
+				case "block":
+					switch args[len(args)-1] {
+					case "process":
+						return []byte(`{"foreground":{"pid":42,"name":"agy"}}`), nil
+					case "program_status":
+						return []byte(`{"records":[{"state":"blocked","app":"antigravity","owner":{"pid":42,"name":"agy"}}]}`), nil
+					}
+				}
+				t.Fatalf("unexpected Rex request: %q", args)
+				return nil, nil
+			}}
+			r.query = queryFromCommands(r.run)
+			if got, err := r.readiness(block, "agy"); err != nil || got != tc.want {
+				t.Fatalf("readiness = %q, %v; want %q", got, err, tc.want)
 			}
 		})
 	}
