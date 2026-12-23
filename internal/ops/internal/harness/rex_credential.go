@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -41,10 +42,11 @@ func execRexMember(kind, stateDir, attempt string, args, resumeArgs []string) er
 }
 
 type rexCredential struct {
-	Token string
-	Cwd   string
-	PID   int
-	Args  []string
+	Token      string
+	Cwd        string
+	PID        int
+	Args       []string
+	ReportedID string `json:",omitempty"`
 }
 
 func credentialDir(stateDir string) string {
@@ -70,6 +72,26 @@ func openPrivateRexDir(dir string) (*os.Root, error) {
 	return os.OpenRoot(dir)
 }
 
+// Lock the directory so replacing a credential file does not change the lock
+// held by concurrent reports or by the attempt's cleanup.
+func lockCredentialRoot(stateDir string) (*os.Root, func(), error) {
+	root, err := openCredentialRoot(stateDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	dir, err := root.Open(".")
+	if err != nil {
+		_ = root.Close()
+		return nil, nil, err
+	}
+	closeRoot := func() { _ = dir.Close(); _ = root.Close() }
+	if err := unix.Flock(int(dir.Fd()), unix.LOCK_EX); err != nil {
+		closeRoot()
+		return nil, nil, err
+	}
+	return root, closeRoot, nil
+}
+
 func saveRexCredential(stateDir, attempt string, record rexCredential) error {
 	dir := credentialDir(stateDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -80,7 +102,10 @@ func saveRexCredential(stateDir, attempt string, record rexCredential) error {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	name := credentialName(attempt)
+	return writeCredential(root, credentialName(attempt), record)
+}
+
+func writeCredential(root *os.Root, name string, record rexCredential) error {
 	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -92,19 +117,31 @@ func saveRexCredential(stateDir, attempt string, record rexCredential) error {
 	return err
 }
 
+func replaceCredential(root *os.Root, name string, record rexCredential) error {
+	temp := name + "." + rand.Text()
+	if err := writeCredential(root, temp, record); err != nil {
+		return err
+	}
+	if err := root.Rename(temp, name); err != nil {
+		_ = root.Remove(temp)
+		return err
+	}
+	return nil
+}
+
 // ForgetRexCredential removes the closed invocation's credential.
 func ForgetRexCredential(stateDir, attempt string) error {
 	if attempt == "" {
 		return nil
 	}
-	root, err := openCredentialRoot(stateDir)
+	root, unlock, err := lockCredentialRoot(stateDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	defer func() { _ = root.Close() }()
+	defer unlock()
 	err = root.Remove(credentialName(attempt))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -112,22 +149,51 @@ func ForgetRexCredential(stateDir, attempt string) error {
 	return err
 }
 
-func writeRexResumeFrame(frame []byte) {
+func writeRexResumeFrame(frame []byte) bool {
 	tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = tty.Close() }()
+	n, err := tty.Write(frame)
+	return err == nil && n == len(frame)
+}
+
+// reportExecResume reports each conversation once on the process holding the
+// credential. Rex provides a fresh terminal credential when it restores it.
+func reportExecResume(stateDir, attempt string, prefix []string, id string, pid int, at time.Time, send func([]byte) bool) {
+	if attempt == "" || id == "" {
+		return
+	}
+	root, unlock, err := lockCredentialRoot(stateDir)
 	if err != nil {
 		return
 	}
-	defer func() { _ = tty.Close() }()
-	_, _ = tty.Write(frame)
-}
-
-func reportExecResume(stateDir, attempt string, command []string, id string, pid int, at time.Time, send func([]byte)) {
-	record, err := readRexCredential(stateDir, attempt)
-	if err != nil || record.PID != pid || record.Token == "" || id == "" {
+	defer unlock()
+	name := credentialName(attempt)
+	record, err := readRexCredential(root, name)
+	if err != nil {
 		return
 	}
-	args := slices.Concat(command, record.Args)
-	send(rexResumeFrame(args, record.Cwd, record.Token, pid, at))
+	if !refreshRexCredential(root, name, &record, pid) || record.Token == "" || record.ReportedID == id {
+		return
+	}
+	if send(rexResumeFrame(slices.Concat(prefix, []string{id}, record.Args), record.Cwd, record.Token, pid, at)) {
+		record.ReportedID = id
+		_ = replaceCredential(root, name, record)
+	}
+}
+
+func refreshRexCredential(root *os.Root, name string, record *rexCredential, pid int) bool {
+	if record.PID == pid {
+		return true
+	}
+	token := os.Getenv(EnvRexResumeToken)
+	if token == "" {
+		return false
+	}
+	record.PID, record.Token, record.ReportedID = pid, token, ""
+	return replaceCredential(root, name, *record) == nil
 }
 
 func rexResumeFrame(args []string, directory, token string, pid int, at time.Time) []byte {
@@ -141,13 +207,8 @@ func rexResumeFrame(args []string, directory, token string, pid int, at time.Tim
 	return fmt.Appendf(nil, "\x1b]7577;%s:mac=%x\x1b\\", fields, mac)
 }
 
-func readRexCredential(stateDir, attempt string) (rexCredential, error) {
-	root, err := openCredentialRoot(stateDir)
-	if err != nil {
-		return rexCredential{}, err
-	}
-	defer func() { _ = root.Close() }()
-	file, err := root.Open(credentialName(attempt))
+func readRexCredential(root *os.Root, name string) (rexCredential, error) {
+	file, err := root.Open(name)
 	if err != nil {
 		return rexCredential{}, err
 	}

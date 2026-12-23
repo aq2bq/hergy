@@ -295,7 +295,7 @@ func RunRexOpenCode(bin, stateDir, attempt string, args []string) (int, error) {
 		return 1, fs.ErrInvalid
 	}
 	report := func(id string) {
-		reportRexOpenCode(bin, stateDir, attempt, id, cwd, token, os.Getpid(), time.Now(), writeRexResumeFrame)
+		reportRexOpenCode(bin, stateDir, attempt, id, cwd, token, os.Getpid(), time.Now(), func(frame []byte) { writeRexResumeFrame(frame) })
 	}
 	if current != "" {
 		report(current)

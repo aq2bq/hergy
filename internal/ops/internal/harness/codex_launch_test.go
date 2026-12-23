@@ -68,7 +68,7 @@ func TestRexCodexCredentialAndOSC(t *testing.T) {
 		}
 	}
 	var frame []byte
-	reportRexCodexResume(dir, attempt, "conversation", 42, now, func(data []byte) { frame = data })
+	reportRexCodexResume(dir, attempt, "conversation", 42, now, func(data []byte) bool { frame = data; return true })
 	decoded := strings.TrimSuffix(strings.TrimPrefix(string(frame), "\x1b]7577;"), "\x1b\\")
 	fields, mac, ok := strings.Cut(decoded, ":mac=")
 	wantMAC := sha256.Sum256([]byte(fields + ":" + record.Token))
@@ -88,16 +88,16 @@ func TestRexCodexCredentialAndOSC(t *testing.T) {
 		cwd != base64.StdEncoding.EncodeToString([]byte(record.Cwd)) {
 		t.Fatal("incorrect resume command or directory")
 	}
-	reportRexCodexResume(dir, attempt, "conversation", 43, now, func([]byte) { t.Error("different process reported") })
+	reportRexCodexResume(dir, attempt, "conversation", 43, now, func([]byte) bool { t.Error("different process reported"); return false })
 	if err := os.Chmod(credentialDir(dir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	reportRexCodexResume(dir, attempt, "conversation", 42, now, func([]byte) { t.Error("read a credential outside a private directory") })
+	reportRexCodexResume(dir, attempt, "conversation", 42, now, func([]byte) bool { t.Error("read a credential outside a private directory"); return false })
 	if err := os.Chmod(credentialDir(dir), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := ForgetRexCredential(dir, attempt); err != nil {
 		t.Fatal(err)
 	}
-	reportRexCodexResume(dir, attempt, "conversation", 42, now, func([]byte) { t.Error("closed invocation reported") })
+	reportRexCodexResume(dir, attempt, "conversation", 42, now, func([]byte) bool { t.Error("closed invocation reported"); return false })
 }

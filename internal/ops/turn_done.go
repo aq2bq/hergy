@@ -82,7 +82,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal, id string) (
 	if err != nil {
 		return saved, err
 	}
-	changed, err := store.ObserveRexTurn(team, sig.Generation, label, sig.Attempt, sig.Source, block, id)
+	_, err = store.ObserveRexTurn(team, sig.Generation, label, sig.Attempt, sig.Source, block, id)
 	if errors.Is(err, runningstate.ErrRunChanged) {
 		return saved, nil
 	}
@@ -92,6 +92,6 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal, id string) (
 	if err := turns.WriteSignal(turns.SignalDir(dir, in.Team), sig); err != nil {
 		return saved, err
 	}
-	saved.Changed = changed
+	saved.Recorded = true
 	return saved, nil
 }

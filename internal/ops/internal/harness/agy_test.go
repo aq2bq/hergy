@@ -123,7 +123,7 @@ func TestAgyResumeReportUsesDirectArgvAndTheLaunchOwnersCredential(t *testing.T)
 	}
 	notice := SavedTurn{StateDir: dir, Attempt: attempt, SessionID: agyFixtureID, At: time.Unix(123, 0)}
 	var frame string
-	reportAgyTurn(notice, pid, func(raw []byte) { frame = string(raw) })
+	reportAgyTurn(notice, pid, func(raw []byte) bool { frame = string(raw); return true })
 	_, fields, _ := strings.Cut(frame, ":argv=")
 	rawArgs, _, _ := strings.Cut(fields, ":cwd=")
 	var args []string
@@ -138,5 +138,44 @@ func TestAgyResumeReportUsesDirectArgvAndTheLaunchOwnersCredential(t *testing.T)
 	if !slices.Equal(args, want) || strings.Contains(frame, record.Token) {
 		t.Fatalf("resume argv = %q, want %q", args, want)
 	}
-	reportAgyTurn(notice, pid+1, func([]byte) { t.Error("a different process reported") })
+	reportAgyTurn(notice, pid+1, func([]byte) bool { t.Error("a different process reported"); return false })
+}
+
+func TestAgyReportsResumeOnceAfterRexRestoresTheProcess(t *testing.T) {
+	dir := t.TempDir()
+	const attempt = "restore-attempt"
+	const firstPID, resumedPID = 42, 73
+	record := rexCredential{Token: strings.Repeat("x", 32), Cwd: "/fixture", PID: firstPID,
+		Args: []string{"--add-dir", "/fixture/workspace", "--model", "fixture"}}
+	if err := saveRexCredential(dir, attempt, record); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvRexResumeToken, "")
+	now := time.Unix(123, 0)
+	turn := SavedTurn{StateDir: dir, Attempt: attempt, SessionID: agyFixtureID, At: now, Recorded: true}
+	var frames [][]byte
+	send := func(frame []byte) bool { frames = append(frames, frame); return true }
+
+	reportAgyTurn(turn, firstPID, send)
+	if len(frames) != 1 || !strings.Contains(string(frames[0]), "pid=42:") {
+		t.Fatalf("first process reports = %d; want one", len(frames))
+	}
+	turn.At = now.Add(time.Second)
+	reportAgyTurn(turn, resumedPID, send)
+	if len(frames) != 1 {
+		t.Fatalf("restored process without a credential reported")
+	}
+
+	replacement := strings.Repeat("y", 32)
+	t.Setenv(EnvRexResumeToken, replacement)
+	reportAgyTurn(turn, resumedPID, send)
+	want := rexResumeFrame(append([]string{"agy", "--conversation", agyFixtureID}, record.Args...), record.Cwd, replacement, resumedPID, turn.At)
+	if len(frames) != 2 || string(frames[1]) != string(want) {
+		t.Fatalf("restored process reports = %d; want one new report using the restored PID and credential", len(frames))
+	}
+	turn.At = now.Add(2 * time.Second)
+	reportAgyTurn(turn, resumedPID, send)
+	if len(frames) != 2 {
+		t.Fatalf("next turn reported the same restored invocation again")
+	}
 }

@@ -146,8 +146,8 @@ func decodeCodexHook(_ context.Context, fields hookFields) (string, string, erro
 }
 
 func afterCodexTurn(saved SavedTurn) {
-	if saved.Changed {
-		ReportRexCodexResume(saved.StateDir, saved.Attempt, saved.SessionID, os.Getppid(), saved.At)
+	if saved.Recorded {
+		reportRexCodexResume(saved.StateDir, saved.Attempt, saved.SessionID, os.Getppid(), saved.At, writeRexResumeFrame)
 	}
 	NotifyThen(os.Getenv(EnvNotifyThen), saved.Argument)
 }
@@ -236,12 +236,6 @@ func codexResumeFlags(args []string) []string {
 	return args
 }
 
-// ReportRexCodexResume is best effort. The existing turn notification and
-// session record stand even if the terminal cannot accept a resume report.
-func ReportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time) {
-	reportRexCodexResume(stateDir, attempt, id, pid, at, writeRexResumeFrame)
-}
-
-func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, send func([]byte)) {
-	reportExecResume(stateDir, attempt, []string{"codex", "resume", id}, id, pid, at, send)
+func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, send func([]byte) bool) {
+	reportExecResume(stateDir, attempt, []string{"codex", "resume"}, id, pid, at, send)
 }

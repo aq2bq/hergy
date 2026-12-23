@@ -103,10 +103,10 @@ func DecodeTurn(ctx context.Context, arg string, stdin []byte) (Notice, error) {
 }
 
 // SavedTurn carries the resulting association and the original argument for
-// post-save hooks. Changed is false for outdated or unregistered invocations.
+// post-save hooks. Recorded is false for outdated or unregistered invocations.
 type SavedTurn struct {
 	StateDir, Attempt, SessionID, Argument string
-	Changed                                bool
+	Recorded                               bool
 	At                                     time.Time
 }
 

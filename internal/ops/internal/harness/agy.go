@@ -134,13 +134,13 @@ func decodeAgyHook(ctx context.Context, fields hookFields) (string, string, erro
 }
 
 func afterAgyTurn(saved SavedTurn) {
-	if saved.Changed {
+	if saved.Recorded {
 		reportAgyTurn(saved, os.Getppid(), writeRexResumeFrame)
 	}
 }
 
-func reportAgyTurn(saved SavedTurn, pid int, send func([]byte)) {
-	args := []string{"agy", agyConversation, saved.SessionID}
+func reportAgyTurn(saved SavedTurn, pid int, send func([]byte) bool) {
+	args := []string{"agy", agyConversation}
 	reportExecResume(saved.StateDir, saved.Attempt, args, saved.SessionID, pid, saved.At, send)
 }
 
