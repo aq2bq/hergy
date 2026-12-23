@@ -18,6 +18,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -80,6 +81,16 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	defer func() { _ = logFile.Close() }()
 	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turns.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
 	w.generation = run.Generation()
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	w.recovery = &turnRecovery{resolved: r, driver: bound, store: store,
+		path: recovery.Path(dir, w.team.String()), checks: map[string]recoveryCheck{}}
+	if err := recovery.Load(w.recovery.path, &w.recovery.record); err != nil {
+		return err
+	}
+	defer w.recovery.unlock()
 	w.screen = &screen{out: stdout}
 	if in.Width != nil {
 		w.band.width = in.Width
@@ -154,6 +165,7 @@ type turnWatcher struct {
 	out        io.Writer
 	read       func() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
+	recovery   *turnRecovery
 	hirers     map[string]string
 	clock      func() time.Time
 	state      *turns.State

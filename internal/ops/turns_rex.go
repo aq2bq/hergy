@@ -65,15 +65,22 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open f
 
 func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *host.RexTurnFeed) error {
 	for {
-		snapshot, next, err := feed.Current(ctx)
+		snapshot, next, err := feed.CurrentWithRecovery(ctx)
 		if err != nil {
 			return err
 		}
 		w.read = func() ([]team.Tab, []terminal.Agent, bool, error) {
 			return teamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
+		deadline := time.Time{}
+		if w.recovery != nil {
+			if err := w.recovery.step(ctx, snapshot, w.clock(), w.sessions); err != nil {
+				fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
+			}
+			deadline = w.recovery.next
+		}
 		w.tick()
-		if err := files.wait(ctx, next, w.nextTurnDeadline()); err != nil {
+		if err := files.wait(ctx, next, earlierDeadline(w.nextTurnDeadline(), deadline)); err != nil {
 			return err
 		}
 	}

@@ -51,6 +51,36 @@ type Record struct {
 	Generation string           `json:"generation"`
 	Instance   string           `json:"instance_id"`
 	Members    map[string]Phase `json:"members"`
+	Restarts   []Restart        `json:"restarts,omitempty"`
+}
+
+type Restart struct {
+	Member  string    `json:"member"`
+	Session string    `json:"session"`
+	At      time.Time `json:"at"`
+	Try     int       `json:"try"`
+}
+
+func (r *Record) RecordRestart(member, session string) {
+	p := r.Members[member]
+	p.Session = session
+	r.Members[member] = p
+	r.Restarts = append(r.Restarts, Restart{Member: member, Session: session, At: p.Since, Try: p.Try})
+}
+
+func (r *Record) NeedsHelp(req Request, reason Reason, session string, alternatives []string) {
+	p := r.Members[req.Member]
+	p.Kind, p.On, p.Session, p.Alternatives = NeedsPerson, reason, session, alternatives
+	r.Members[req.Member] = p
+}
+
+func (r Record) RestartInProgress() bool {
+	for _, p := range r.Members {
+		if p.Kind == Restarting {
+			return true
+		}
+	}
+	return false
 }
 
 type Presence uint8
@@ -66,6 +96,7 @@ type Observation struct {
 	Member   string
 	Attempt  string
 	Presence Presence
+	Busy     bool
 	Status   string
 	On       Reason
 }
@@ -112,7 +143,7 @@ func (r *Record) Step(generation, instance string, now time.Time, observed []Obs
 }
 
 func eligible(p Phase, o Observation, now time.Time) bool {
-	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && o.Attempt != "" &&
+	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && o.Attempt != "" && !o.Busy &&
 		!now.Before(p.Since.Add(ShellGrace))
 }
 

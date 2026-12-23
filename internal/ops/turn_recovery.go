@@ -1,0 +1,262 @@
+package ops
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
+)
+
+type recoveryCheck struct {
+	pane  host.RecoveryPane
+	since time.Time
+}
+
+type turnRecovery struct {
+	resolved *Resolved
+	driver   *host.Rex
+	store    runningstate.Store
+	path     string
+	record   recovery.Record
+	lock     *os.File
+	checks   map[string]recoveryCheck
+	next     time.Time
+}
+
+func (r *turnRecovery) unlock() {
+	if r.lock != nil {
+		_ = r.lock.Close()
+		r.lock = nil
+	}
+}
+
+func (r *turnRecovery) save(run runningstate.State) error {
+	return r.store.WithGeneration(run.Name(), run.Generation(), func(runningstate.State) error {
+		return recovery.Save(r.path, r.record)
+	})
+}
+
+func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now time.Time, recorder *sessionlog.Recorder) error {
+	if s.Instance == "" {
+		return nil
+	}
+	before := r.record
+	before.Members = maps.Clone(before.Members)
+	if before.Instance != s.Instance {
+		clear(r.checks)
+	}
+	r.checkShells(s, now)
+	req := r.record.Step(s.Run.Generation().String(), s.Instance, now, s.Recovery)
+	if !r.record.RestartInProgress() {
+		r.unlock()
+	}
+	r.next = recoveryDeadline(r.record, s.Recovery, now)
+	if !reflect.DeepEqual(before, r.record) {
+		if err := r.save(s.Run); err != nil {
+			return err
+		}
+	}
+	if req == nil {
+		return nil
+	}
+	return r.restart(ctx, s.Run, *req, now, recorder)
+}
+
+func recoveryDeadline(record recovery.Record, observed []recovery.Observation, now time.Time) time.Time {
+	var next time.Time
+	for _, o := range observed {
+		p := record.Members[o.Member]
+		var deadline time.Time
+		switch p.Kind {
+		case recovery.Settled:
+			if !p.Since.IsZero() {
+				deadline = p.Since.Add(recovery.EndGrace)
+			}
+		case recovery.Checking:
+			grace := recovery.ReportGrace
+			if o.Presence == recovery.Shell || o.Presence == recovery.Exited {
+				grace = recovery.ShellGrace
+			}
+			deadline = p.Since.Add(grace)
+		case recovery.Restarting:
+			deadline = p.Since.Add(recovery.ReportGrace)
+		}
+		if !deadline.IsZero() {
+			if !now.Before(deadline) {
+				deadline = now.Add(time.Second)
+			}
+			next = earlierDeadline(next, deadline)
+		}
+	}
+	return next
+}
+
+func earlierDeadline(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+	return a
+}
+
+func (r *turnRecovery) restart(ctx context.Context, run runningstate.State, req recovery.Request, now time.Time, recorder *sessionlog.Recorder) error {
+	a, ok := run.RexAttempt(req.Member)
+	if !ok || a.ID != req.Attempt {
+		return nil
+	}
+	observed, err := r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
+	if err != nil {
+		return err
+	}
+	if !r.canReplace(req.Member, observed, now) {
+		return nil
+	}
+	lock, err := recovery.TryLock(filepath.Dir(r.path))
+	if err != nil || lock == nil {
+		return err
+	}
+	r.lock = lock
+	if err := r.startLocked(ctx, run, req, a, observed, now, recorder); err != nil || !r.record.RestartInProgress() {
+		r.unlock()
+		return err
+	}
+	return nil
+}
+
+func (r *turnRecovery) checkShells(s host.RexTurnSnapshot, now time.Time) {
+	for i := range s.Recovery {
+		o := &s.Recovery[i]
+		p := r.record.Members[o.Member]
+		if o.Presence != recovery.Shell {
+			delete(r.checks, o.Member)
+			continue
+		}
+		if p.Kind != recovery.Checking || now.Before(p.Since.Add(recovery.ShellGrace)) {
+			o.Busy = true
+			continue
+		}
+		attempt, _ := s.Run.RexAttempt(o.Member)
+		seen, err := r.driver.ReadRecoveryPane(name.PaneID(attempt.BlockID))
+		o.Busy = err != nil || !r.canReplace(o.Member, seen, now)
+	}
+}
+
+func (r *turnRecovery) canReplace(member string, observed host.RecoveryPane, now time.Time) bool {
+	if observed.Presence == recovery.Exited {
+		return true
+	}
+	if observed.Presence != recovery.Shell {
+		delete(r.checks, member)
+		return false
+	}
+	last := r.checks[member]
+	if observed != last.pane {
+		r.checks[member] = recoveryCheck{pane: observed, since: now}
+		return false
+	}
+	return observed.QuietSince(last.pane, last.since, now)
+}
+
+func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, req recovery.Request, a runningstate.RexAttempt, observed host.RecoveryPane, now time.Time, recorder *sessionlog.Recorder) error {
+	start, ok := r.startFor(run, a.Label)
+	if !ok || start.Kind != a.Kind {
+		r.record.NeedsHelp(req, recovery.NoSession, "", nil)
+		return r.save(run)
+	}
+	id, err := r.driver.RecoverySession(a)
+	if err != nil {
+		return err
+	}
+	resume, ok := harness.Lookup(start.Kind).Resume()
+	if !ok || id == "" {
+		r.record.NeedsHelp(req, recovery.NoSession, id, nil)
+		return r.save(run)
+	}
+	found, err := resume.Find(ctx, start, []string{id})
+	if err != nil {
+		return err
+	}
+	if !found[id] {
+		r.record.NeedsHelp(req, recovery.MissingSession, id, r.alternatives(ctx, run, start, resume, id))
+		return r.save(run)
+	}
+	start.Resume = &definition.Resume{Args: resume.Args(id), SessionKind: "id", SessionValue: id}
+	if !r.record.Begin(req, now) {
+		return nil
+	}
+	r.record.RecordRestart(req.Member, id)
+	if err := r.save(run); err != nil {
+		r.record.Retry(req.Member, now)
+		return err
+	}
+	pane, err := r.driver.ReplaceRecoveryPane(observed, &start, true)
+	if err != nil {
+		r.record.Retry(req.Member, now)
+		return errors.Join(err, r.save(run))
+	}
+	delete(r.checks, req.Member)
+	if recorder != nil {
+		recorder.Start(r.driver, &start, pane, now, "")
+	}
+	return nil
+}
+
+func (r *turnRecovery) startFor(run runningstate.State, member string) (definition.Start, bool) {
+	for _, start := range r.resolved.Starts {
+		if start.Name.String() == member {
+			return start, true
+		}
+	}
+	for _, worker := range run.Workers() {
+		if worker.Name == member {
+			short := name.ShortIn(observedname.Observe(member), run.Name().Observation()).String()
+			start, err := spawn.Plan(run.Name(), r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
+			if err != nil {
+				return definition.Start{}, false
+			}
+			wireStart(start, run.Name().String())
+			return *start, true
+		}
+	}
+	return definition.Start{}, false
+}
+
+func (r *turnRecovery) alternatives(ctx context.Context, run runningstate.State, start definition.Start, resume harness.Resume, id string) []string {
+	log, err := openSessionLog()
+	if err != nil {
+		return nil
+	}
+	history, err := log.ResumeSessions(run.Name(), r.resolved.Project)
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, choice := range history.Previous[start.Name.String()] {
+		if choice.Agent == start.Kind && choice.Value != id {
+			ids = append(ids, choice.Value)
+		}
+	}
+	found, err := resume.Find(ctx, start, ids)
+	if err != nil {
+		return nil
+	}
+	var result []string
+	for _, option := range ids {
+		if found[option] {
+			result = append(result, option)
+		}
+	}
+	return result
+}

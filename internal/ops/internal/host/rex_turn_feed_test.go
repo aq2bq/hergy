@@ -694,3 +694,23 @@ func TestRexReceiveQueueStillClosesOnUsefulOverflow(t *testing.T) {
 		t.Fatalf("saturated receive queue closed with %v", err)
 	}
 }
+
+func TestTurnRecoveryReusesTheConnectionAndCachedProcess(t *testing.T) {
+	endpoint := feedSocket(t, []feedScript{
+		{"session.attach", []string{feedReply(0, `{"view":`+feedView(1, "demo")+`}`)}},
+		{"server.status", []string{feedReply(0, `{"instance_id":"example-instance"}`)}},
+		processStep(0), statusStep(0, "done"),
+	})
+	feed, err := feedTeam(t).TurnFeed(t.Context(), endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer feed.Close()
+	for range 2 {
+		s, _, err := feed.CurrentWithRecovery(t.Context())
+		if err != nil || s.Instance != "example-instance" || len(s.Recovery) != 1 ||
+			s.Recovery[0].Member != "demo-lead" || s.Recovery[0].Status != "done" {
+			t.Fatalf("snapshot = %+v, %v", s, err)
+		}
+	}
+}
