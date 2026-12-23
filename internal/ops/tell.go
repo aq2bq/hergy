@@ -80,17 +80,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		emit(in.Observe, Event{Text: i18n.T("send.told_human")})
 		return out, nil
 	}
-	out.To, err = findTellParty(r.Team.Name.Observation(), parties, in.Member)
-	if err != nil && driver != nil {
-		for _, hired := range read.state.Workers() {
-			worker := observedname.Observe(hired.Name)
-			if _, workerErr := findTellParty(r.Team.Name.Observation(), []domainname.Seen{worker}, in.Member); workerErr == nil &&
-				recoveringRecipient(r, driver, worker) {
-				out.To, err = worker, nil
-				break
-			}
-		}
-	}
+	out.To, err = findTellRecipient(r, read, driver, parties, in.Member)
 	if err != nil {
 		return out, err
 	}
@@ -100,7 +90,28 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		return out, nil
 	}
 	emit(in.Observe, Event{Text: pluginNote()})
-	err = recordTeamTell(r, func() error {
+	err = sendTell(r, driver, &out, in, text)
+
+	return out, err
+}
+
+func findTellRecipient(r *Resolved, read session, driver *host.Rex, parties []domainname.Seen, raw string) (domainname.Seen, error) {
+	party, err := findTellParty(r.Team.Name.Observation(), parties, raw)
+	if err == nil || driver == nil {
+		return party, err
+	}
+	for _, hired := range read.state.Workers() {
+		worker := observedname.Observe(hired.Name)
+		_, workerErr := findTellParty(r.Team.Name.Observation(), []domainname.Seen{worker}, raw)
+		if workerErr == nil && recoveringRecipient(r, driver, worker) {
+			return worker, nil
+		}
+	}
+	return party, err
+}
+
+func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text i18n.AgentText) error {
+	return recordTeamTell(r, func() error {
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
 			if (terminal.Is(err, terminal.NoStatus) || terminal.Is(err, terminal.Gone)) && recoveringRecipient(r, driver, out.To) {
@@ -108,6 +119,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 					return err
 				}
 				out.Queued = true
+				emit(in.Observe, Event{Text: i18n.Tf("send.recovery_held", out.To.String()) + "\n"})
 				return nil
 			}
 			return err
@@ -115,7 +127,6 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
 		return recordTell(r.Team.Name.Observation(), out.From, short, "", in.Now)
 	})
-	return out, err
 }
 
 func findTellParty(team domainname.Seen, parties []domainname.Seen, raw string) (domainname.Seen, error) {

@@ -3,6 +3,7 @@ package recovery
 
 import "time"
 
+// Recovery grace periods and the maximum number of attempts.
 const (
 	EndGrace    = 10 * time.Second
 	ShellGrace  = 30 * time.Second
@@ -10,8 +11,10 @@ const (
 	MaxTries    = 5
 )
 
+// Kind describes a member's recovery phase.
 type Kind string
 
+// Recovery phases.
 const (
 	Settled     Kind = "settled"
 	Ended       Kind = "ended"
@@ -21,8 +24,10 @@ const (
 	NeedsPerson Kind = "needs-person"
 )
 
+// Reason identifies what keeps a member from settling.
 type Reason string
 
+// Waiting and failure reasons.
 const (
 	NoClassifier      Reason = ""
 	Resting           Reason = "resting"
@@ -37,6 +42,7 @@ const (
 	AttemptsExhausted Reason = "attempts-exhausted"
 )
 
+// Phase records one member's current recovery state.
 type Phase struct {
 	Kind         Kind      `json:"phase"`
 	Since        time.Time `json:"since,omitzero"`
@@ -47,13 +53,16 @@ type Phase struct {
 	Alternatives []string  `json:"alternatives,omitempty"`
 }
 
+// Record holds one team's observations for the current run generation.
 type Record struct {
 	Generation string           `json:"generation"`
 	Instance   string           `json:"instance_id"`
+	Since      time.Time        `json:"since,omitzero"`
 	Members    map[string]Phase `json:"members"`
 	Restarts   []Restart        `json:"restarts,omitempty"`
 }
 
+// Restart records which conversation a replacement attempted to resume.
 type Restart struct {
 	Member  string    `json:"member"`
 	Session string    `json:"session"`
@@ -61,6 +70,7 @@ type Restart struct {
 	Try     int       `json:"try"`
 }
 
+// RecordRestart saves the session and time of a claimed replacement.
 func (r *Record) RecordRestart(member, session string) {
 	p := r.Members[member]
 	p.Session = session
@@ -68,12 +78,14 @@ func (r *Record) RecordRestart(member, session string) {
 	r.Restarts = append(r.Restarts, Restart{Member: member, Session: session, At: p.Since, Try: p.Try})
 }
 
+// NeedsHelp records a recovery problem that requires a person.
 func (r *Record) NeedsHelp(req Request, reason Reason, session string, alternatives []string) {
 	p := r.Members[req.Member]
 	p.Kind, p.On, p.Session, p.Alternatives = NeedsPerson, reason, session, alternatives
 	r.Members[req.Member] = p
 }
 
+// RestartInProgress reports whether a replacement still awaits status.
 func (r Record) RestartInProgress() bool {
 	for _, p := range r.Members {
 		if p.Kind == Restarting {
@@ -83,8 +95,10 @@ func (r Record) RestartInProgress() bool {
 	return false
 }
 
+// Presence describes the process seen in a registered pane.
 type Presence uint8
 
+// Process observations.
 const (
 	Unavailable Presence = iota
 	Exited
@@ -92,6 +106,7 @@ const (
 	Live
 )
 
+// Observation supplies the process and status reported for one member.
 type Observation struct {
 	Member   string
 	Attempt  string
@@ -118,6 +133,9 @@ func (r *Record) Step(generation, instance string, now time.Time, observed []Obs
 		*r = Record{Generation: generation, Instance: instance, Members: make(map[string]Phase)}
 	}
 	replaced := r.Instance != instance
+	if replaced {
+		r.Since = now
+	}
 	r.Instance = instance
 	var next *Request
 	active := false
@@ -147,6 +165,7 @@ func eligible(p Phase, o Observation, now time.Time) bool {
 		!now.Before(p.Since.Add(ShellGrace))
 }
 
+// Begin claims a request after the watcher has acquired the restart lock.
 func (r *Record) Begin(req Request, now time.Time) bool {
 	current := r.Members[req.Member]
 	if current.Kind != Checking || current.Since != req.phase.Since || current.Try != req.phase.Try {

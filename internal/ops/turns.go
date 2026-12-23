@@ -85,7 +85,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err != nil {
 		return err
 	}
-	w.recovery = &turnRecovery{resolved: r, driver: bound, store: store,
+	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: bound, store: store,
 		path: recovery.Path(dir, w.team.String()), checks: map[string]recoveryCheck{},
 		lookupResume: func(kind string) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
 	if err := recovery.Load(w.recovery.path, &w.recovery.record); err != nil {

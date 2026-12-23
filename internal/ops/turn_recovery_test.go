@@ -136,7 +136,7 @@ func TestRecoveryDoesNotReadThePaneWhileAnotherWatcherOwnsTheLock(t *testing.T) 
 	if err != nil || lock == nil {
 		t.Fatalf("fixture lock = %v, %v", lock, err)
 	}
-	defer lock.Close()
+	defer func() { _ = lock.Close() }()
 	if err := r.step(t.Context(), s, now, nil); err != nil || d.reads != 0 || d.starts != 0 {
 		t.Fatalf("blocked watcher read %d or launched %d, %v", d.reads, d.starts, err)
 	}

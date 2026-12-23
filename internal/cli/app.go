@@ -1018,11 +1018,12 @@ func printStatusTeams(stdout io.Writer, rows []ops.TeamStatus, asJSON bool) erro
 // how long a working member's screen has stood (absent when hergy has not seen
 // it before, or it changed).
 type statusRowJSON struct {
-	Name             string `json:"name"`
-	State            string `json:"state"`
-	UnchangedMinutes *int   `json:"unchanged_minutes,omitempty"`
-	Live             bool   `json:"live"`
-	Worker           bool   `json:"worker,omitempty"`
+	Name             string              `json:"name"`
+	State            string              `json:"state"`
+	UnchangedMinutes *int                `json:"unchanged_minutes,omitempty"`
+	Live             bool                `json:"live"`
+	Worker           bool                `json:"worker,omitempty"`
+	Recovery         *ops.MemberRecovery `json:"recovery,omitempty"`
 }
 
 func statusJSONRows(rows []ops.StatusRow) []statusRowJSON {
@@ -1033,7 +1034,8 @@ func statusJSONRows(rows []ops.StatusRow) []statusRowJSON {
 			state = i18n.T("status.not_live")
 		}
 		out = append(out, statusRowJSON{
-			Name: row.Name, State: state, UnchangedMinutes: row.UnchangedMinutes,
+			Recovery: row.Recovery,
+			Name:     row.Name, State: state, UnchangedMinutes: row.UnchangedMinutes,
 			Live: row.Live, Worker: row.Worker,
 		})
 	}

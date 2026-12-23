@@ -1,0 +1,50 @@
+package ops
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+)
+
+func TestRecoveryPhaseText(t *testing.T) {
+	inJapanese(t)
+	for _, tc := range []struct {
+		phase recovery.Phase
+		want  string
+	}{
+		{recovery.Phase{Kind: recovery.Checking}, "recovering after the Rex restart (messages are held)"},
+		{recovery.Phase{Kind: recovery.Restarting, Try: 2}, "restarting (2/5) (messages are held)"},
+		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.MissingSession, Session: "old", Alternatives: []string{"available"}},
+			"not recovered: conversation old is not in storage; found: available (messages are held)"},
+		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.NoSession}, "not recovered: no conversation is recorded (messages are held)"},
+		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.AttemptsExhausted}, "not recovered: no status after 5 restarts (messages are held)"},
+		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.Unknown}, "not recovered: hergy cannot tell whether it is idle (messages are held)"},
+		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.NoObservation}, "not recovered: hergy cannot read the pane (messages are held)"},
+		{recovery.Phase{Kind: recovery.Settled}, ""},
+		{recovery.Phase{Kind: recovery.Ended}, ""},
+	} {
+		if got := recoveryPhaseText(tc.phase); got != tc.want {
+			t.Errorf("%+v = %q, want %q", tc.phase, got, tc.want)
+		}
+	}
+}
+
+func TestRecoveryLogsOnlyReportedChanges(t *testing.T) {
+	var out bytes.Buffer
+	at := time.Unix(1000, 0)
+	initial := recovery.Record{Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled}}}
+	r := turnRecovery{out: &out, record: recovery.Record{Since: at, Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking, Since: at}}}}
+	r.logChanges(initial, at)
+	seen := r.record
+	r.logChanges(seen, at.Add(time.Second))
+	r.record.Members = map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled}}
+	r.logChanges(seen, at.Add(40*time.Second))
+	got := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(got) != 2 || got[0] != "recovery: demo-lead: recovering after the Rex restart (messages are held)" ||
+		got[1] != "recovery: demo-lead is back (40s)" {
+		t.Fatalf("lines = %q", got)
+	}
+}

@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"os/exec"
 	"path"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
@@ -89,7 +89,7 @@ func (r *Rex) recoveryShell(block rexid.Block, before rexProcess) (bool, error) 
 	if !before.shellCandidate() {
 		return false, nil
 	}
-	processes, err := exec.CommandContext(r.ctx, "ps", "-ax", "-o", "pid=,ppid=").Output()
+	processes, err := rexcmd.LocalProcessParents(r.ctx)
 	if err != nil {
 		return false, err
 	}
@@ -109,11 +109,12 @@ type RecoveryPane struct {
 	pid      int
 }
 
-const ShellQuiet = 10 * time.Second
+const shellQuiet = 10 * time.Second
 
+// QuietSince requires the same shell, screen and tty access through the quiet interval.
 func (p RecoveryPane) QuietSince(previous RecoveryPane, since, now time.Time) bool {
-	return p.Presence == recovery.Shell && p == previous && !now.Before(since.Add(ShellQuiet)) &&
-		p.atime != 0 && p.atime <= now.Add(-ShellQuiet).UnixNano()
+	return p.Presence == recovery.Shell && p == previous && !now.Before(since.Add(shellQuiet)) &&
+		p.atime != 0 && p.atime <= now.Add(-shellQuiet).UnixNano()
 }
 
 // ReadRecoveryPane reads a registered block while its member is in recovery.
@@ -157,11 +158,10 @@ func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 }
 
 func (r *Rex) ttyAccess(pid int) (int64, error) {
-	result, err := exec.CommandContext(r.ctx, "ps", "-o", "tty=", "-p", strconv.Itoa(pid)).Output()
+	tty, err := rexcmd.LocalTTY(r.ctx, pid)
 	if err != nil {
 		return 0, err
 	}
-	tty := strings.TrimSpace(string(result))
 	if len(tty) > 1 && tty[0] == 's' {
 		if _, err := strconv.Atoi(tty[1:]); err == nil {
 			tty = "tty" + tty
@@ -205,6 +205,7 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 	return a.SessionID, nil
 }
 
+// ErrRecoveryChanged reports that the last check did not match the observed pane.
 var ErrRecoveryChanged = errors.New("recovery pane changed")
 
 // ReplaceRecoveryPane resumes the selected session and closes the old block.
