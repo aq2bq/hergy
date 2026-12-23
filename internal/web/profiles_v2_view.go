@@ -40,15 +40,14 @@ type p2Data struct {
 	HashShared   string      `json:"hashShared"`
 	PathProject  string      `json:"pathProject"`
 	PathShared   string      `json:"pathShared"`
-
-	Kinds      []p2Kind  `json:"kinds"`
-	Query      string    `json:"query"`
-	KindFilter string    `json:"kindFilter"`
-	Rows       []p2Row   `json:"rows"`
-	Empty      bool      `json:"empty"`
-	NoMatch    bool      `json:"noMatch"`
-	Assign     *p2Assign `json:"assign,omitempty"`
-	Files      []p2Yed   `json:"files,omitempty"`
+	Kinds        []p2Kind    `json:"kinds"`
+	Query        string      `json:"query"`
+	KindFilter   string      `json:"kindFilter"`
+	Rows         []p2Row     `json:"rows"`
+	Empty        bool        `json:"empty"`
+	NoMatch      bool        `json:"noMatch"`
+	Assign       *p2Assign   `json:"assign,omitempty"`
+	Files        []p2Yed     `json:"files,omitempty"`
 }
 
 // p2Kind is one chip of the profile tab's toolbar.
