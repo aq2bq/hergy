@@ -1,0 +1,209 @@
+// Package recovery decides when a Rex run needs repair from its observations.
+package recovery
+
+import "time"
+
+const (
+	EndGrace    = 10 * time.Second
+	ShellGrace  = 30 * time.Second
+	ReportGrace = time.Minute
+	MaxTries    = 5
+)
+
+type Kind string
+
+const (
+	Settled     Kind = "settled"
+	Ended       Kind = "ended"
+	Checking    Kind = "checking"
+	Waiting     Kind = "waiting"
+	Restarting  Kind = "restarting"
+	NeedsPerson Kind = "needs-person"
+)
+
+type Reason string
+
+const (
+	NoClassifier      Reason = ""
+	Resting           Reason = "resting"
+	Draft             Reason = "draft"
+	Background        Reason = "background-task"
+	Turn              Reason = "turn"
+	Question          Reason = "question"
+	Unknown           Reason = "unknown"
+	NoObservation     Reason = "no-observation"
+	MissingSession    Reason = "missing-session"
+	NoSession         Reason = "no-session"
+	AttemptsExhausted Reason = "attempts-exhausted"
+)
+
+type Phase struct {
+	Kind         Kind      `json:"phase"`
+	Since        time.Time `json:"since,omitzero"`
+	Try          int       `json:"try,omitempty"`
+	On           Reason    `json:"reason,omitempty"`
+	Previous     string    `json:"previous_attempt,omitempty"`
+	Session      string    `json:"session,omitempty"`
+	Alternatives []string  `json:"alternatives,omitempty"`
+}
+
+type Record struct {
+	Generation string           `json:"generation"`
+	Instance   string           `json:"instance_id"`
+	Members    map[string]Phase `json:"members"`
+}
+
+type Presence uint8
+
+const (
+	Unavailable Presence = iota
+	Exited
+	Shell
+	Live
+)
+
+type Observation struct {
+	Member   string
+	Attempt  string
+	Presence Presence
+	Status   string
+	On       Reason
+}
+
+// Request is eligible to run only while the phase that produced it still holds.
+type Request struct {
+	Member  string
+	Attempt string
+	phase   Phase
+}
+
+// Step updates the observed phases and offers at most one restart. Begin
+// claims that request only once the caller has obtained the machine lock.
+func (r *Record) Step(generation, instance string, now time.Time, observed []Observation) *Request {
+	if generation == "" || instance == "" {
+		return nil
+	}
+	if r.Generation != generation || r.Instance == "" {
+		*r = Record{Generation: generation, Instance: instance, Members: make(map[string]Phase)}
+	}
+	replaced := r.Instance != instance
+	r.Instance = instance
+	var next *Request
+	active := false
+	for _, member := range observed {
+		phase := r.Members[member.Member]
+		if phase.Kind == "" {
+			phase = Phase{Kind: Settled}
+		}
+		if replaced && phase.Kind != Ended {
+			phase = Phase{Kind: Checking, Since: now}
+		}
+		phase = advance(phase, member, now)
+		r.Members[member.Member] = phase
+		active = active || phase.Kind == Restarting
+		if next == nil && eligible(phase, member, now) {
+			next = &Request{Member: member.Member, Attempt: member.Attempt, phase: phase}
+		}
+	}
+	if active {
+		return nil
+	}
+	return next
+}
+
+func eligible(p Phase, o Observation, now time.Time) bool {
+	return p.Kind == Checking && o.Presence == Shell && o.Attempt != "" &&
+		!now.Before(p.Since.Add(ShellGrace))
+}
+
+func (r *Record) Begin(req Request, now time.Time) bool {
+	current := r.Members[req.Member]
+	if current.Kind != Checking || current.Since != req.phase.Since || current.Try != req.phase.Try {
+		return false
+	}
+	for _, phase := range r.Members {
+		if phase.Kind == Restarting {
+			return false
+		}
+	}
+	r.Members[req.Member] = Phase{Kind: Restarting, Try: current.Try + 1, Since: now, Previous: req.Attempt}
+	return true
+}
+
+// Retry records a failed start without waiting out its report deadline.
+func (r *Record) Retry(member string, now time.Time) {
+	if p := r.Members[member]; p.Kind == Restarting {
+		r.Members[member] = retry(p, now)
+	}
+}
+
+func retry(p Phase, now time.Time) Phase {
+	if p.Try >= MaxTries {
+		return Phase{Kind: NeedsPerson, On: AttemptsExhausted, Try: p.Try}
+	}
+	next := now.Add(time.Minute << (p.Try - 1))
+	return Phase{Kind: Checking, Since: next.Add(-ShellGrace), Try: p.Try}
+}
+
+func ready(o Observation) bool {
+	return o.Status == "idle" || o.Status == "done" || o.Status == "working"
+}
+
+func advance(p Phase, o Observation, now time.Time) Phase {
+	if p.Kind == Restarting {
+		if ready(o) && o.Attempt != p.Previous {
+			return Phase{Kind: Settled}
+		}
+		if now.Before(p.Since.Add(ReportGrace)) {
+			return p
+		}
+		return retry(p, now)
+	}
+	if ready(o) {
+		return Phase{Kind: Settled}
+	}
+	switch p.Kind {
+	case Settled, Ended:
+		return advanceSettled(p, o, now)
+	case Checking, Waiting:
+		return advanceChecking(p, o, now)
+	default:
+		return p
+	}
+}
+
+func advanceSettled(p Phase, o Observation, now time.Time) Phase {
+	if p.Kind == Ended {
+		return p
+	}
+	if o.Presence != Exited {
+		return Phase{Kind: Settled}
+	}
+	if p.Since.IsZero() {
+		p.Since = now
+	}
+	if !now.Before(p.Since.Add(EndGrace)) {
+		return Phase{Kind: Ended}
+	}
+	return p
+}
+
+func advanceChecking(p Phase, o Observation, now time.Time) Phase {
+	if o.Status == "blocked" {
+		return Phase{Kind: Waiting, Since: p.Since, On: Question, Try: p.Try}
+	}
+	switch o.Presence {
+	case Shell:
+		return Phase{Kind: Checking, Since: p.Since, Try: p.Try}
+	case Live:
+		if p.Kind == Checking && now.Before(p.Since.Add(ReportGrace)) {
+			return p
+		}
+		return Phase{Kind: Waiting, Since: p.Since, On: o.On, Try: p.Try}
+	default:
+		if !now.Before(p.Since.Add(ReportGrace)) {
+			return Phase{Kind: NeedsPerson, On: NoObservation, Try: p.Try}
+		}
+		return p
+	}
+}
