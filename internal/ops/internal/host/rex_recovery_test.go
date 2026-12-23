@@ -134,3 +134,16 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 		t.Fatalf("attempt = %+v, %v", attempt, err)
 	}
 }
+
+func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
+	const bin = "/tmp/harness/hergy"
+	watcher := rexProcess{Foreground: rexProcessIdentity{PID: 10, Name: "hergy", Path: bin}}
+	shell := rexProcess{Foreground: rexProcessIdentity{PID: 11, Name: "zsh", Path: "/bin/zsh"}}
+	if !watcher.isWatcher(bin) || shell.isWatcher(bin) || (rexProcess{}).isWatcher(bin) {
+		t.Fatal("watcher presence did not follow the live foreground process")
+	}
+	watcher.Foreground.Path = "/tmp/unrelated/hergy"
+	if watcher.isWatcher(bin) {
+		t.Fatal("accepted a different executable with the same name")
+	}
+}

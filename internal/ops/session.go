@@ -23,6 +23,7 @@ type session struct {
 	Agents     []terminal.Agent
 	Workspaces []terminal.Workspace
 	AgentsRead bool
+	watching   bool
 	Err        error
 	targets    map[string]host.ScreenTarget
 	panes      []terminal.Pane
@@ -101,7 +102,7 @@ func snapshotSession(snapshot host.Snapshot) session {
 		state := run.State()
 		agents, err := snapshot.Agents(run)
 		inventory := session{Tabs: teamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
-			Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]host.ScreenTarget)}
+			watching: run.Watching(), Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]host.ScreenTarget)}
 		for _, agent := range agents {
 			if !agent.StatusAt.IsZero() {
 				inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}

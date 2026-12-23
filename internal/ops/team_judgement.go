@@ -1,12 +1,9 @@
 package ops
 
 import (
-	"slices"
-
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
@@ -16,10 +13,7 @@ type judgedTeam struct {
 	turn *turns.State
 }
 
-func readTeamTurn(name domainname.Seen, tabs []team.Tab) (*turns.State, bool) {
-	watching := slices.ContainsFunc(tabs, func(tab team.Tab) bool {
-		return slices.ContainsFunc(tab.Panes, func(pane domainname.Seen) bool { return pane.String() == name.Watcher().String() })
-	})
+func readTeamTurn(name domainname.Seen, watching bool) (*turns.State, bool) {
 	if !watching {
 		return nil, false
 	}

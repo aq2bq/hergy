@@ -954,7 +954,7 @@ func runStatus(env ops.Environment, opts *options.Options, stdout io.Writer) err
 		one := rows[0]
 		r := one.Team.Built
 		if opts.JSON {
-			return writeStatusJSON(stdout, statusJSONTeam{Team: one.Team.Name.String(), Definition: one.Team.Definition, Members: statusJSONRows(one.Rows)})
+			return writeStatusJSON(stdout, statusJSONTeam{Team: one.Team.Name.String(), Definition: one.Team.Definition, Watching: one.Watching, Members: statusJSONRows(one.Rows)})
 		}
 		printHeader(stdout, r, env, true)
 		for _, row := range one.Rows {
@@ -984,10 +984,10 @@ func printStatusTeams(stdout io.Writer, rows []ops.TeamStatus, asJSON bool) erro
 		entry := one.Team
 		if asJSON {
 			if entry.Built == nil {
-				teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken})
+				teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Watching: one.Watching})
 				continue
 			}
-			teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Members: statusJSONRows(one.Rows)})
+			teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows)})
 			continue
 		}
 		if i > 0 {
@@ -1047,6 +1047,7 @@ type statusJSONTeam struct {
 	Definition string          `json:"definition,omitempty"`
 	Error      string          `json:"error,omitempty"`
 	Members    []statusRowJSON `json:"members"`
+	Watching   bool            `json:"watching"`
 }
 
 // statusJSONList is status --json with no team name: every running team.

@@ -289,6 +289,17 @@ type rexProcess struct {
 	} `json:"last_exit"`
 }
 
+func (p rexProcess) isWatcher(bin string) bool {
+	fg := p.Foreground
+	if p.LastExit != nil || fg.PID <= 0 {
+		return false
+	}
+	if bin == "" || bin == "hergy" {
+		return fg.Name == "hergy" && path.Base(fg.Path) == "hergy"
+	}
+	return fg.Path == bin || fg.Argv0 == bin
+}
+
 type rexStatus struct {
 	State, App, Title string
 	Updated           time.Time `json:"updated_at"`

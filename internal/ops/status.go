@@ -37,6 +37,7 @@ type TeamStatus struct {
 	Judgement        string
 	Turn             []StatusField
 	NoWatcher        string
+	Watching         bool
 }
 
 // StatusInput gives status the same unresolved team selection and an injectable clock.
@@ -90,7 +91,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 }
 
 func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader) (TeamStatus, error) {
-	out := TeamStatus{Team: one}
+	out := TeamStatus{Team: one, Watching: read.watching}
 	if one.Built == nil {
 		return out, nil
 	}
@@ -109,7 +110,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 		out.Rows = append(out.Rows, StatusRow(row))
 	}
 	out.Members, out.Workers = status.Counts(rows)
-	turn, watching := readTeamTurn(one.Name, read.Tabs)
+	turn, watching := readTeamTurn(one.Name, read.watching)
 	input := activity.Input{Team: one.Name, Turn: turnInput(turn), Watching: watching, Now: operationTime(in.Now)}
 	for _, row := range rows {
 		if row.Live {

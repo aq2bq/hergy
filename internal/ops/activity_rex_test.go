@@ -108,6 +108,9 @@ func activityRex(t *testing.T, f *activityFixture) string {
 		case "session.view":
 			return fmt.Sprintf(`{"session_id":%q,"windows":[{"window_id":%q,"label":"rex-core","layers":[{"blocks":[{"block_id":%q,"label":"rex-core-lead"},{"block_id":%q,"label":"rex-core-turns"}]}]}]}`, testRexSession, windowID, testRexBlock, watchID)
 		case "com.superlogical.terminal.process":
+			if request.Payload.Block == watchID {
+				return `{"foreground":{"pid":32,"name":"hergy","path":"/usr/local/bin/hergy"}}`
+			}
 			return `{"foreground":{"pid":31,"name":"claude"}}`
 		case "com.superlogical.terminal.program_status":
 			return `{"records":[{"app":"claude-code","state":"idle","owner":{"pid":31,"name":"claude"}}]}`
