@@ -1,7 +1,9 @@
 package harness
 
 import (
+	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 	"io/fs"
@@ -9,11 +11,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
 )
 
-var openCode = Driver{transcript: readOpenCodeTranscript, ready: openCodeReady, resume: nativeResume{"--session", findOpenCodeSessions}}
+var openCode = Driver{hook: Hook{wire: opencode, decode: decodeOpenCodeHook}, transcript: readOpenCodeTranscript, ready: openCodeReady, resume: nativeResume{"--session", findOpenCodeSessions}}
 
 // OpenCode draws this row once the composer can submit the bootstrap. A narrow
 // terminal may display only the model.
@@ -79,4 +83,109 @@ func readOpenCodeTranscript(ctx context.Context, id string) (transcript.Records,
 		data = filepath.Join(home, ".local", "share")
 	}
 	return transcript.ReadOpenCode(ctx, filepath.Join(data, "opencode", "opencode.db"), id)
+}
+
+func opencode(start *definition.Start, team string, here Here) definition.Signal {
+	if !slices.Contains(start.Args, "--standalone") {
+		return definition.Signal{Skipped: SkippedStandalone}
+	}
+	content, ok := withPlugin(start.Env[EnvConfigContent], PluginDir(here.StateDir))
+	if !ok {
+		return definition.Signal{Skipped: SkippedEnv}
+	}
+	return definition.Signal{Wired: true, Env: map[string]string{
+		EnvConfigContent: content,
+		EnvBin:           here.Bin,
+		EnvTeam:          team,
+		EnvMember:        start.Short.String(),
+	}}
+}
+
+// withPlugin is the profile's OPENCODE_CONFIG_CONTENT (empty: none) with
+// hergy's plugin directory added to its "plugins"; false when the profile's is
+// not a JSON object hergy can add to.
+func withPlugin(content, dir string) (string, bool) {
+	config := map[string]any{}
+	if strings.TrimSpace(content) != "" {
+		if err := json.Unmarshal([]byte(content), &config); err != nil || config == nil {
+			return "", false
+		}
+	}
+	var plugins []any
+	switch have := config["plugins"].(type) {
+	case nil:
+	case []any:
+		plugins = have
+	default:
+		return "", false
+	}
+	if !slices.Contains(plugins, any(dir)) {
+		plugins = append(plugins, dir)
+	}
+	config["plugins"] = plugins
+	return jsonText(config), true
+}
+
+//go:embed plugin.js
+var plugin []byte
+
+// pluginPackage names the plugin directory as a package, which is how opencode
+// loads a local directory named in "plugins".
+const pluginPackage = `{"name":"hergy-turns","version":"1.0.0","type":"module","main":"index.js"}` + "\n"
+
+// PluginDir is the directory hergy's opencode plugin lives in, named in a
+// wired member's OPENCODE_CONFIG_CONTENT: <stateDir>/opencode/hergy-turns.
+func PluginDir(stateDir string) string {
+	return filepath.Join(stateDir, "opencode", "hergy-turns")
+}
+
+// WritePlugin puts hergy's opencode plugin in PluginDir, as this hergy has it:
+// index.js and its package.json. A file is written again whenever its text
+// differs, so a newer hergy's plugin replaces an older one's and an unchanged
+// one is left alone.
+func WritePlugin(stateDir string) error {
+	dir := PluginDir(stateDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for name, text := range map[string][]byte{"index.js": plugin, "package.json": []byte(pluginPackage)} {
+		if err := writeIfChanged(filepath.Join(dir, name), text); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeIfChanged(path string, text []byte) error {
+	if have, err := os.ReadFile(path); err == nil && bytes.Equal(have, text) {
+		return nil
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".hergy-*")
+	if err != nil {
+		return err
+	}
+	if _, err := tmp.Write(text); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+var openCodeID = regexp.MustCompile(`^ses_[a-zA-Z0-9_-]{1,124}$`)
+
+func decodeOpenCodeHook(_ context.Context, fields hookFields) (string, string, error) {
+	id := fields.text("session_id")
+	if !openCodeID.MatchString(id) {
+		id = ""
+	}
+	return fields.text("last_assistant_message"), id, nil
 }

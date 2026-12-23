@@ -14,7 +14,8 @@ import (
 
 func here(t *testing.T) Here {
 	t.Helper()
-	return Here{Bin: "/opt/hergy bin/hergy", StateDir: filepath.Join(t.TempDir(), "state"), CodexHome: t.TempDir()}
+	t.Setenv("CODEX_HOME", t.TempDir())
+	return Here{Bin: "/opt/hergy bin/hergy", StateDir: filepath.Join(t.TempDir(), "state")}
 }
 
 // TestWireClaudePassesAStopHookAndLeavesAProfileWithSettingsAlone
@@ -45,7 +46,7 @@ func TestWireClaudePassesAStopHook(t *testing.T) {
 // config.toml is handed to turn-done to call afterwards, not replaced (d-a70c).
 func TestWireCodexPassesNotifyAndKeepsThePersons(t *testing.T) {
 	h := here(t)
-	if err := os.WriteFile(filepath.Join(h.CodexHome, "config.toml"), []byte("model = \"x\"\nnotify = [\"/Apps/Notify.app/notify\", \"turn-ended\"]\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(CodexHome(), "config.toml"), []byte("model = \"x\"\nnotify = [\"/Apps/Notify.app/notify\", \"turn-ended\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s := &definition.Start{Short: fixtureShortName("dev"), Kind: "codex", Args: []string{"-m", "gpt"}}
@@ -61,7 +62,8 @@ func TestWireCodexPassesNotifyAndKeepsThePersons(t *testing.T) {
 	}
 	// No config.toml, or no notify in it: nothing to chain.
 	bare := &definition.Start{Short: fixtureShortName("dev"), Kind: "codex"}
-	Wire(bare, "demo", Here{Bin: "hergy", CodexHome: t.TempDir()})
+	t.Setenv("CODEX_HOME", t.TempDir())
+	Wire(bare, "demo", Here{Bin: "hergy"})
 	if !bare.Signal.Wired || len(bare.Signal.Env) != 0 {
 		t.Errorf("without a notify: %+v, want wired with no env", bare.Signal)
 	}
@@ -153,7 +155,7 @@ func TestPayloadReadsEachHarness(t *testing.T) {
 		{"", `{"source":"opencode","last_assistant_message":"ok"}`, "ok", "opencode"},
 	}
 	for _, c := range cases {
-		text, from, err := Payload(c.arg, []byte(c.stdin))
+		text, from, err := decodeTestPayload(t, c.arg, []byte(c.stdin))
 		if err != nil || text != c.wantText || from != c.wantFrom {
 			t.Errorf("Payload(%q, %q) = %q, %q, %v", c.arg, c.stdin, text, from, err)
 		}
@@ -164,17 +166,23 @@ func TestPayloadReadsEachHarness(t *testing.T) {
 		`{"type":"agent-turn-complete","thread-id":"t2","input-messages":["Generate a concise, single-line task title of at most 36 characters.\n\nUser prompt:\nreply pong"],"last-assistant-message":"{\"title\":\"Reply pong\"}"}`,
 		`{"type":"agent-turn-complete","thread-id":"t2","input-messages":["x"],"last-assistant-message":"{\"title\":\"開発タスクを実装する\"}"}`,
 	} {
-		if _, from, err := Payload(title, nil); !errors.Is(err, ErrNotATurn) || from != "codex" {
+		if _, from, err := decodeTestPayload(t, title, nil); !errors.Is(err, ErrNotATurn) || from != "codex" {
 			t.Errorf("the title turn %s = %q, %v; want ErrNotATurn", title, from, err)
 		}
 	}
-	if text, _, err := Payload(`{"type":"agent-turn-complete","input-messages":["x"],"last-assistant-message":"{\"title\":\"a\"}\nmore"}`, nil); err != nil || text == "" {
+	if text, _, err := decodeTestPayload(t, `{"type":"agent-turn-complete","input-messages":["x"],"last-assistant-message":"{\"title\":\"a\"}\nmore"}`, nil); err != nil || text == "" {
 		t.Errorf("a reply that only starts like a title object was dropped: %q, %v", text, err)
 	}
-	if _, _, err := Payload("", []byte("  \n")); !errors.Is(err, ErrNoPayload) {
+	if _, _, err := decodeTestPayload(t, "", []byte("  \n")); !errors.Is(err, ErrNoPayload) {
 		t.Errorf("empty: %v, want ErrNoPayload", err)
 	}
-	if _, _, err := Payload("not json", nil); err == nil {
+	if _, _, err := decodeTestPayload(t, "not json", nil); err == nil {
 		t.Error("bad JSON accepted")
 	}
+}
+
+func decodeTestPayload(t *testing.T, arg string, raw []byte) (string, string, error) {
+	t.Helper()
+	notice, err := DecodeTurn(t.Context(), arg, raw)
+	return notice.Text, notice.Source, err
 }

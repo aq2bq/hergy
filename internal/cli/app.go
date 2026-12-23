@@ -232,7 +232,7 @@ func dispatch(ctx context.Context, env ops.Environment, opts *options.Options, s
 	case options.Turns:
 		return runTurns(ctx, env, opts, stdout)
 	case options.TurnDone:
-		return runTurnDone(opts, os.Stdin)
+		return runTurnDone(ctx, opts, os.Stdin, stdout)
 	default:
 		return i18n.Errorf("error.unhandled_command")
 	}

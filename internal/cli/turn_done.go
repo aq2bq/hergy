@@ -1,13 +1,14 @@
 package cli
 
 import (
+	"context"
 	"io"
 
 	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/options"
 )
 
-func runTurnDone(opts *options.Options, stdin io.Reader) error {
+func runTurnDone(ctx context.Context, opts *options.Options, stdin io.Reader, stdout io.Writer) error {
 	var raw []byte
 	if opts.Body == "" {
 		var err error
@@ -16,5 +17,5 @@ func runTurnDone(opts *options.Options, stdin io.Reader) error {
 			return err
 		}
 	}
-	return ops.TurnDone(ops.TurnDoneInput{Team: opts.Team.String(), Member: opts.Member, Payload: opts.Body, Raw: raw})
+	return ops.TurnDone(ops.TurnDoneInput{Team: opts.Team.String(), Member: opts.Member, Payload: opts.Body, Raw: raw, Context: ctx, Stdout: stdout})
 }

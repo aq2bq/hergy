@@ -2,6 +2,7 @@ package harness
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
+	hook       Hook
 	transcript Transcript
 	resume     Resume
 	kind       string
