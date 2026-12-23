@@ -15,8 +15,8 @@ type Invocation struct {
 	Env                       map[string]string
 }
 
-// Program is the command to start. Discard releases files prepared for a
-// program that could not have started.
+// Program is the command to start. Discard releases the prepared files when
+// placement fails.
 type Program struct {
 	Command []string
 	Discard func() error

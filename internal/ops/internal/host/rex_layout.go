@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -64,11 +63,9 @@ func (r *Rex) startRex(member *definition.Start, anchor, window, direction strin
 	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, program, env)
 }
 
-var errRexPlacementUnknown = errors.New("Rex pane creation could not be confirmed")
-
 func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, program harness.Program, env map[string]string) (runningstate.RexAttempt, error) {
 	placed, err := r.runBlock(a, anchor, window, direction, share, cwd, program, env)
-	if err != nil && placed.BlockID == "" && !errors.Is(err, errRexPlacementUnknown) {
+	if err != nil && placed.BlockID == "" {
 		return placed, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, old))
 	}
 	return placed, err
@@ -137,9 +134,9 @@ shift
 exec "$@"`
 
 func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, plan harness.Program, env map[string]string) (runningstate.RexAttempt, error) {
-	retain := false
+	placedOK := false
 	defer func() {
-		if !retain && plan.Discard != nil {
+		if !placedOK && plan.Discard != nil {
 			_ = plan.Discard()
 		}
 	}()
@@ -151,7 +148,7 @@ func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 		return a, err
 	}
 	defer func() {
-		if !retain {
+		if !placedOK {
 			_ = os.Remove(file)
 		}
 	}()
@@ -164,18 +161,13 @@ func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 	program := append([]string{"/bin/sh", "-c", readRexEnv, "hergy-rex", file}, plan.Command...)
 	raw, err := r.runPane(cwd, a.Label, anchor, direction, share, program)
 	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			retain = true
-			return a, errors.Join(errRexPlacementUnknown, err)
-		}
 		return a, err
 	}
-	// The pane may already be using its files if the reply cannot be read.
-	retain = true
 	windowID, blockID, err := readPlacement(raw, window)
 	if err != nil {
-		return a, errors.Join(errRexPlacementUnknown, err)
+		return a, err
 	}
+	placedOK = true
 	a.BlockID, a.WindowID = blockID.String(), windowID.String()
 	err = r.store.PlaceRexAttempt(r.team, r.generation, a, windowID, blockID)
 	if err != nil {
@@ -419,9 +411,6 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	// Split the old leaf, then close it so the new leaf inherits the same space.
 	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, program, env)
 	if err != nil {
-		if errors.Is(err, errRexPlacementUnknown) {
-			return "", err
-		}
 		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
 	if err := r.closeAttempt(previous); err != nil {
