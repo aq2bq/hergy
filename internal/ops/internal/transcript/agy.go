@@ -89,3 +89,23 @@ func scanAgy(ctx context.Context, brain, id string, visit func(agyLine, bool) bo
 		return visit(row, err == nil), nil
 	})
 }
+
+// LastAgyReply reads the last planner response following the last user input.
+// An unreadable line can hide a newer input, so it invalidates the reply until
+// another input is seen.
+func LastAgyReply(ctx context.Context, brain, id string) (string, error) {
+	var reply string
+	var hasInput bool
+	err := scanAgy(ctx, brain, id, func(row agyLine, valid bool) bool {
+		switch {
+		case !valid:
+			hasInput, reply = false, ""
+		case row.Type == "USER_INPUT":
+			hasInput, reply = true, ""
+		case row.Type == "PLANNER_RESPONSE" && hasInput:
+			reply = row.Content
+		}
+		return valid
+	})
+	return reply, err
+}

@@ -163,3 +163,27 @@ func readRexCredential(stateDir, attempt string) (rexCredential, error) {
 	err = json.NewDecoder(io.LimitReader(file, 128*1024)).Decode(&record)
 	return record, err
 }
+
+func makeRexAttemptDir(dir string) error {
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+		return err
+	}
+	root, err := openPrivateRexDir(filepath.Dir(dir))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	return root.Mkdir(filepath.Base(dir), 0o700)
+}
+
+func forgetRexAttemptDir(dir string) error {
+	root, err := openPrivateRexDir(filepath.Dir(dir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	return root.RemoveAll(filepath.Base(dir))
+}

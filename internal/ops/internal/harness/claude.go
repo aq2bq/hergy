@@ -3,17 +3,21 @@ package harness
 import (
 	"context"
 	"encoding/json"
-	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
-	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
-var claudeDriver = Driver{plan: planClaude, hook: Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook}, transcript: readClaudeTranscript, app: "claude-code", ready: claudeReady, resume: nativeResume{"--resume", findClaudeSessions}}
+var claudeDriver = Driver{
+	app: "claude-code", ready: claudeReady, plan: planClaude,
+	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
+	transcript: readClaudeTranscript, resume: nativeResume{"--resume", findClaudeSessions},
+}
 
 func claudeReady(state string, capture func() (string, error)) (string, error) {
 	if state != "" {

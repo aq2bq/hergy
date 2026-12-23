@@ -12,7 +12,10 @@ import (
 )
 
 func memberStorage(start definition.Start, variable, fallback, subdir string) (string, error) {
-	value := effectiveValue(start, variable)
+	var value string
+	if variable != "" {
+		value = effectiveValue(start, variable)
+	}
 	if value == "" {
 		home := effectiveValue(start, "HOME")
 		if home == "" {

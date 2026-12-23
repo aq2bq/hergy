@@ -3,19 +3,27 @@ package harness
 import (
 	"context"
 	"encoding/json"
-	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
-var codexDriver = Driver{plan: planCodex, forget: ForgetRexCredential, entry: launchEntry{legacy: RexCodexLauncher, run: runRexCodex}, hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn}, transcript: readCodexTranscript, resume: nativeResume{"resume", findCodexSessions}}
+var codexDriver = Driver{
+	plan: planCodex, forget: ForgetRexCredential, entry: launchEntry{legacy: RexCodexLauncher, run: runRexCodex},
+	transcript: readCodexTranscript, resume: nativeResume{"resume", findCodexSessions},
+	hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn},
+}
+
+const EnvNotifyThen = "HERGY_NOTIFY_THEN"
 
 func findCodexSessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
 	dir, err := memberStorage(start, "CODEX_HOME", ".codex", "sessions")
@@ -150,4 +158,89 @@ func planCodex(in Invocation) (Program, error) {
 		return directProgram(in), nil
 	}
 	return Program{Command: RexCodexProgram(launcherExecutable(), dir, in.Generation, in.Attempt, in.Member)}, nil
+}
+
+const codexUpdateSetting = "check_for_update_on_startup"
+
+func codexDefaults(cwd string, profile []string) []string {
+	var directory, update bool
+	for i, arg := range profile {
+		if arg == "--" {
+			break
+		}
+		directory = directory || arg == "-C" || arg == "--cd" ||
+			strings.HasPrefix(arg, "-C") || strings.HasPrefix(arg, "--cd=")
+		key, _, ok := strings.Cut(codexConfigArg(profile, i), "=")
+		update = update || (ok && strings.Trim(strings.TrimSpace(key), `"'`) == codexUpdateSetting)
+	}
+	var args []string
+	if !directory && cwd != "" {
+		args = append(args, "-C", cwd)
+	}
+	if !update {
+		args = append(args, "-c", codexUpdateSetting+"=false")
+	}
+	return args
+}
+
+func codexConfigArg(args []string, i int) string {
+	arg := args[i]
+	if arg == "-c" || arg == "--config" {
+		if i+1 < len(args) {
+			return args[i+1]
+		}
+		return ""
+	}
+	if value, ok := strings.CutPrefix(arg, "--config="); ok {
+		return value
+	}
+	if value, ok := strings.CutPrefix(arg, "-c"); ok {
+		return strings.TrimPrefix(value, "=")
+	}
+	return ""
+}
+
+// RexCodexLauncher is the internal process entry point before Codex takes the PTY.
+const RexCodexLauncher = "__rex-codex"
+
+// RexCodexProgram wraps the member's Codex command. The notify retains its
+// run identity even when Rex restores the program into a new environment.
+func RexCodexProgram(bin, stateDir, generation, attempt string, start *definition.Start) []string {
+	member := *start
+	member.Signal.Args = slices.Clone(start.Signal.Args)
+	for i, arg := range member.Signal.Args {
+		if notify, ok := strings.CutPrefix(arg, "notify="); ok {
+			var hook []string
+			if json.Unmarshal([]byte(notify), &hook) == nil && len(hook) > 0 {
+				env := rexTurnEnv(stateDir, generation, attempt)
+				member.Signal.Args[i] = "notify=" + jsonText(append(env, hook...))
+			}
+		}
+	}
+	return slices.Concat([]string{bin, RexCodexLauncher, stateDir, attempt}, member.StartArgs())
+}
+
+func runRexCodex(_ string, stateDir, attempt string, args []string) (int, error) {
+	err := execRexMember("codex", stateDir, attempt, args, codexResumeFlags(args))
+	if err != nil {
+		return 1, err
+	}
+	return 0, nil
+}
+
+func codexResumeFlags(args []string) []string {
+	if len(args) >= 2 && args[0] == "resume" {
+		return args[2:]
+	}
+	return args
+}
+
+// ReportRexCodexResume is best effort. The existing turn notification and
+// session record stand even if the terminal cannot accept a resume report.
+func ReportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time) {
+	reportRexCodexResume(stateDir, attempt, id, pid, at, writeRexResumeFrame)
+}
+
+func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, send func([]byte)) {
+	reportExecResume(stateDir, attempt, []string{"codex", "resume", id}, id, pid, at, send)
 }
