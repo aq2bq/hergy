@@ -36,6 +36,8 @@ type Records struct {
 	Events      []Event
 	Malformed   int
 	NoTimestamp int
+	// Precision is one tick of a truncated timestamp. Zero means exact.
+	Precision time.Duration
 }
 
 // Errors distinguish unsupported references and unreadable storage formats.

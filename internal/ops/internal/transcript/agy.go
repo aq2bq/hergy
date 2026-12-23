@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type agyLine struct {
@@ -22,7 +23,7 @@ type agyLine struct {
 
 // ReadAgy reads the native JSONL transcript of exactly one conversation.
 func ReadAgy(ctx context.Context, brain, id string) (Records, error) {
-	var records Records
+	records := Records{Precision: time.Second}
 	err := scanAgy(ctx, brain, id, func(row agyLine, valid bool) bool {
 		if !valid {
 			records.Malformed++

@@ -31,12 +31,28 @@ func NewWindow(start, end time.Time) (Window, error) {
 
 // Overlaps reports whether an event could belong to both windows.
 func (w Window) Overlaps(other Window) bool {
-	return !w.end.Before(other.start) && !other.end.Before(w.start)
+	return w.OverlapsAtPrecision(other, 0)
 }
 
-// Contains reports whether a timestamp belongs to this inclusive window.
-func (w Window) Contains(at time.Time) bool {
-	return !at.IsZero() && !at.Before(w.start) && !at.After(w.end)
+// OverlapsAtPrecision reports whether a truncated timestamp could belong to
+// both windows, even if the windows themselves are disjoint.
+func (w Window) OverlapsAtPrecision(other Window, precision time.Duration) bool {
+	return !w.end.Truncate(precision).Before(other.start.Truncate(precision)) &&
+		!other.end.Truncate(precision).Before(w.start.Truncate(precision))
+}
+
+// Contains reports whether the timestamp's possible interval intersects this
+// inclusive window.
+func (w Window) Contains(at time.Time, precision time.Duration) bool {
+	return !at.IsZero() && !w.before(at, precision) && !at.After(w.end)
+}
+
+func (w Window) before(at time.Time, precision time.Duration) bool {
+	if precision > 0 {
+		// The next tick is outside the interval represented by at.
+		return !at.Add(precision).After(w.start)
+	}
+	return at.Before(w.start)
 }
 
 // Excluded counts readable events outside a session's window.
@@ -45,16 +61,16 @@ type Excluded struct {
 	After  int
 }
 
-// Limit retains the events with a timestamp inside the window, together with
-// the reader's counts of records that could not be interpreted.
+// Limit retains events that could have occurred within the window, together
+// with the reader's counts of records that could not be interpreted.
 func (w Window) Limit(records Records) (Records, Excluded) {
-	limited := Records{Malformed: records.Malformed, NoTimestamp: records.NoTimestamp}
+	limited := Records{Malformed: records.Malformed, NoTimestamp: records.NoTimestamp, Precision: records.Precision}
 	var excluded Excluded
 	for _, event := range records.Events {
 		switch {
 		case event.At.IsZero():
 			limited.NoTimestamp++
-		case event.At.Before(w.start):
+		case w.before(event.At, records.Precision):
 			excluded.Before++
 		case event.At.After(w.end):
 			excluded.After++
