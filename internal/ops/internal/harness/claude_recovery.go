@@ -2,8 +2,6 @@ package harness
 
 import (
 	"context"
-	"github.com/aq2bq/hergy/internal/definition"
-	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -11,7 +9,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
 var claudeCSI = regexp.MustCompile(`\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]`)

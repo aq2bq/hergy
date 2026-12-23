@@ -23,6 +23,10 @@ func TestRecoveryPhaseText(t *testing.T) {
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.AttemptsExhausted}, "not recovered: no status after 5 restarts (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.Unknown}, "not recovered: hergy cannot tell whether it is idle (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.NoObservation}, "not recovered: hergy cannot read the pane (messages are held)"},
+		{recovery.Phase{Kind: recovery.Waiting, On: recovery.Draft}, "waiting to restart: unsent text in the prompt (messages are held)"},
+		{recovery.Phase{Kind: recovery.Waiting, On: recovery.Background}, "waiting to restart: a background task is running (messages are held)"},
+		{recovery.Phase{Kind: recovery.Waiting, On: recovery.Turn}, "waiting to restart: a turn is running (messages are held)"},
+		{recovery.Phase{Kind: recovery.Waiting, On: recovery.RecentInput}, "waiting to restart: the pane was used less than 2 minutes ago (messages are held)"},
 		{recovery.Phase{Kind: recovery.Settled}, ""},
 		{recovery.Phase{Kind: recovery.Ended}, ""},
 	} {

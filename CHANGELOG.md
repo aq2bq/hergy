@@ -6,6 +6,7 @@
 
 - Resume members whose Rex panes were left at a shell or exited, and hold messages while they recover.
 - Show recovery progress and whether the turn watcher is running in `hergy status`.
+- Resume an unresponsive Claude Code conversation after its pane has been idle for two minutes.
 
 ## 0.14.0 - 2026-12-23
 

@@ -22,6 +22,13 @@ var recoveryFailureText = map[recovery.Reason]string{
 	recovery.NoObservation:     "status.recovery_unreadable",
 }
 
+var recoveryWaitingText = map[recovery.Reason]string{
+	recovery.Draft:       "status.recovery_waiting_draft",
+	recovery.Background:  "status.recovery_waiting_background",
+	recovery.Turn:        "status.recovery_waiting_turn",
+	recovery.RecentInput: "status.recovery_waiting_input",
+}
+
 func recoveryPhaseText(p recovery.Phase) string {
 	var text string
 	switch p.Kind {
@@ -35,7 +42,11 @@ func recoveryPhaseText(p recovery.Phase) string {
 		if p.On == recovery.Question {
 			return words.TermWaitingForPermission.Text(i18n.English)
 		}
-		text = i18n.T("status.recovery_checking")
+		key := recoveryWaitingText[p.On]
+		if key == "" {
+			key = "status.recovery_checking"
+		}
+		text = i18n.T(key)
 	case recovery.NeedsPerson:
 		if p.On == recovery.MissingSession {
 			text = i18n.Tf("status.recovery_missing_session", p.Session, strings.Join(p.Alternatives, ", "))

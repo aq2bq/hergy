@@ -1,12 +1,12 @@
 package harness
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 )
 
