@@ -323,21 +323,9 @@ func (r *turnRecovery) alternatives(ctx context.Context, run runningstate.State,
 	if err != nil {
 		return nil
 	}
-	var ids []string
-	for _, choice := range history.Previous[start.Name.String()] {
-		if choice.Agent == start.Kind && choice.Value != id {
-			ids = append(ids, choice.Value)
-		}
-	}
-	found, err := resume.Find(ctx, start, ids)
+	alternatives, _, err := findResumeAlternatives(ctx, start, resume, history.Previous[start.Name.String()], id, false)
 	if err != nil {
 		return nil
 	}
-	var result []string
-	for _, option := range ids {
-		if found[option] {
-			result = append(result, option)
-		}
-	}
-	return result
+	return alternatives
 }
