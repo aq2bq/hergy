@@ -114,3 +114,28 @@ func TestAgyStatusAndPromptUseAntigravity(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRexStatusMatchesArgv0AfterTheExecutableIsRenamed(t *testing.T) {
+	var proc rexProcess
+	if err := json.Unmarshal([]byte(`{"foreground":{"pid":42,"name":"agy.1797998886847425000.old","argv0":"/fixture/bin/agy"}}`), &proc); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(100, 0)
+	for _, tc := range []struct {
+		name        string
+		pid         int
+		owner, want string
+	}{
+		{"renamed executable", 42, "agy", "idle"},
+		{"reported process name", 42, "agy.1797998886847425000.old", "idle"},
+		{"different PID", 43, "agy", ""},
+		{"different name", 42, "other", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			report := rexStatus{State: "idle", App: "antigravity", Updated: at, Owner: rexProcessIdentity{PID: tc.pid, Name: tc.owner}}
+			if got := matchRexStatus(proc, []rexStatus{report}, "agy").State; got != tc.want {
+				t.Fatalf("matched status = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

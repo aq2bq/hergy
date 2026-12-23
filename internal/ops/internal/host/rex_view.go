@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"time"
 
@@ -260,9 +261,17 @@ func (r *Rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
 }
 
 type rexProcessIdentity struct {
-	PID  int
-	Name string
-	Cwd  string
+	PID   int
+	Name  string
+	Argv0 string
+	Cwd   string
+}
+
+// owns identifies the process that filed a status report, even if an update
+// has renamed its executable since it started.
+func (foreground rexProcessIdentity) owns(owner rexProcessIdentity) bool {
+	return foreground.PID != 0 && owner.PID == foreground.PID &&
+		(owner.Name == foreground.Name || (foreground.Argv0 != "" && owner.Name == path.Base(foreground.Argv0)))
 }
 
 type rexProcess struct {
@@ -298,7 +307,7 @@ func matchRexStatus(proc rexProcess, statuses []rexStatus, kind string) rexStatu
 	var best rexStatus
 	app := harness.Lookup(kind).App()
 	for _, status := range statuses {
-		if proc.Foreground.PID == 0 || status.Owner.PID != proc.Foreground.PID || status.Owner.Name != proc.Foreground.Name || status.App != app {
+		if !proc.Foreground.owns(status.Owner) || status.App != app {
 			continue
 		}
 		if rank(status.State) > rank(best.State) || (rank(status.State) == rank(best.State) && status.Updated.After(best.Updated)) {
