@@ -18,6 +18,7 @@ import (
 
 type rexView struct {
 	Session  string `json:"session_id"`
+	Active   string `json:"active_window_id"`
 	Revision uint64
 	Label    string
 	Windows  []rexWindow
@@ -25,6 +26,7 @@ type rexView struct {
 
 type rexWindow struct {
 	ID     string `json:"window_id"`
+	Focus  string `json:"focused_block_id"`
 	Label  string
 	Layers []struct {
 		Layout rexNode
@@ -33,6 +35,10 @@ type rexWindow struct {
 			Label string
 		}
 	}
+}
+
+func (v rexView) focuses(block string) bool {
+	return slices.ContainsFunc(v.Windows, func(w rexWindow) bool { return w.ID == v.Active && w.Focus == block })
 }
 
 func (r *Rex) readView(id rexid.Session) (rexView, error) {
@@ -364,7 +370,11 @@ func (r *Rex) Vacant(pane name.PaneID) (bool, error) {
 		return false, err
 	}
 	p, err := r.process(block)
-	return p.LastExit != nil && p.Foreground.PID == 0 && p.Child.PID == 0, err
+	return p.exited(), err
+}
+
+func (p rexProcess) exited() bool {
+	return p.LastExit != nil && p.Foreground.PID == 0 && p.Child.PID == 0
 }
 
 // Focus focuses the target pane.

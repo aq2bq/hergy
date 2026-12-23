@@ -400,6 +400,10 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	if err := r.validateReplace(pane, member.Name, live); err != nil {
 		return "", err
 	}
+	return r.replaceBlock(previous, member, false, nil)
+}
+
+func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *definition.Start, focus bool, check func() error) (name.PaneID, error) {
 	a, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
 	if err != nil {
 		return "", err
@@ -408,12 +412,29 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	if err != nil {
 		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
+	if check != nil {
+		if err := check(); err != nil {
+			if program.Discard != nil {
+				_ = program.Discard()
+			}
+			return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
+		}
+		a.SessionID = member.Resume.SessionValue
+	}
 	// Split the old leaf, then close it so the new leaf inherits the same space.
 	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, program, env)
 	if err != nil {
 		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
+	if focus {
+		if err := r.api("session.focus_block", map[string]any{"block_id": next.BlockID}); err != nil {
+			return "", errors.Join(err, r.rollbackReplacement(next, previous))
+		}
+	}
 	if err := r.closeAttempt(previous); err != nil {
+		if focus {
+			err = errors.Join(err, r.api("session.focus_block", map[string]any{"block_id": previous.BlockID}))
+		}
 		return "", errors.Join(err, r.rollbackReplacement(next, previous))
 	}
 	return name.PaneID(next.BlockID), nil

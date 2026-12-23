@@ -105,6 +105,9 @@ func (s Store) PlaceRexAttempt(team name.TeamName, gen Generation, a RexAttempt,
 		if current.SeenBlockID != "" && current.SeenBlockID != current.BlockID {
 			current.SeenBlockID, current.SessionID = "", ""
 		}
+		if current.SessionID == "" {
+			current.SessionID = a.SessionID
+		}
 		data.RexAttempts[a.Label] = current
 		return nil
 	})
