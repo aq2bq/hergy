@@ -47,7 +47,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 		}
 		if slices.Equal(args, []string{"block", "call", "-s", session.String(), "-b", block.String(), "program_resume_records"}) {
 			readChoice++
-			return []byte(`{"records":[{"chosen":true,"trusted":true,"env":["secret=value"]}]}`), nil
+			return []byte(`{"records":[{"chosen":true,"trusted":true,"command":["/bin/codex","resume","01a27827-3a33-7c5c-b1d2-efc82d98023c"],"env":["secret=value"]}]}`), nil
 		}
 		return nil, errors.New("unexpected Rex request")
 	}}
@@ -58,7 +58,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 		t.Fatalf("foreign label result: %v", err)
 	}
 	got, err := selected.ChosenResume(member)
-	if err != nil || got != (ResumeChoice{Chosen: true, Trusted: true}) || readChoice != 1 {
+	if err != nil || got != (ResumeChoice{Chosen: true, Trusted: true, Session: "01a27827-3a33-7c5c-b1d2-efc82d98023c"}) || readChoice != 1 {
 		t.Fatalf("choice = %+v, %v, calls = %d", got, err, readChoice)
 	}
 }

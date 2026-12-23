@@ -264,6 +264,7 @@ type rexProcessIdentity struct {
 	PID   int
 	Name  string
 	Argv0 string
+	Path  string
 	Cwd   string
 }
 
