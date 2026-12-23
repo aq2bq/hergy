@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Build hergy and verify it on a dedicated local Rex server."""
+
+import argparse
+import contextlib
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import shlex
+import signal
+import subprocess as sp
+import sys
+import uuid
+
+sys.dont_write_bytecode = True
+
+from checks import check, recovery_graces
+from probe import HERE, Probe, same_endpoint, wait, write_json
+from team import MEMBERS, Team
+
+
+def git(source, *args):
+    return sp.check_output(["git", "-C", str(source), *args], text=True).strip()
+
+
+def name_arg(value):
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,22}", value) or value == "evidence":
+        raise argparse.ArgumentTypeError("use 1 to 23 lowercase letters, digits, and hyphens")
+    return value
+
+
+def main_checkout():
+    return Path(git(HERE, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
+
+
+@contextlib.contextmanager
+def lock(path):
+    with path.open("a") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        yield
+
+
+def witness(nonce):
+    binary = shutil.which("hergy")
+    values = {"pid": os.getpid(), "hergy": binary, "version": sp.check_output([binary, "--version"], text=True).strip(),
+              "endpoint": os.environ.get("REX_SERVER"), "home": os.environ.get("HOME"),
+              "cwd": str(Path.cwd()), "block": os.environ.get("REX_BLOCK"),
+              "session": os.environ.get("REX_SESSION"),
+              "clean": "GY_ACTOR" not in os.environ}
+    print(f"REXLAB {nonce} " + json.dumps(values), flush=True)
+    while True:
+        signal.pause()
+
+
+def launch_witness(lab):
+    nonce = uuid.uuid4().hex
+    argv = [sys.executable, str(HERE / "lab.py"), "_witness", nonce]
+    session, block = lab.launch(f"rexlab-{lab.root.name}-doctor", argv)
+    lab.meta.update(witness_session=session, witness_origin="new block", witness_nonce=nonce)
+    lab.save()
+    wait(12, lambda: witness_report(lab, (session, block)), "no environment report in the lab block")
+
+
+def witness_pane(lab):
+    sid = lab.meta["witness_session"]
+    blocks = lab.session_blocks(sid)
+    if len(blocks) != 1:
+        raise RuntimeError("doctor session does not have exactly one block")
+    return sid, blocks[0]["block_id"]
+
+
+def witness_report(lab, pane):
+    prefix = f"REXLAB {lab.meta['witness_nonce']} "
+    capture = lab.screen(pane)
+    line = next((line for line in capture.splitlines() if line.startswith(prefix)), None)
+    if line:
+        return json.loads(line.removeprefix(prefix))
+    return None
+
+
+def doctor(lab):
+    status = lab.server_status()
+    pane = witness_pane(lab)
+    env = witness_report(lab, pane)
+    if not env:
+        raise RuntimeError("doctor block has no current environment report")
+    fg = lab.record(pane, "process").get("foreground") or {}
+    version = sp.check_output([lab.binary, "--version"], text=True).strip()
+    cfg = lab.rex("config", "check", str(lab.config), "--json", save=True)
+    parsed = json.loads(cfg.stdout)
+    rule = next((item["rule"] for item in parsed.get("resume_rules", [])
+                 if item["name"] == "hergy-turns"), {})
+    watcher_command = [str(lab.binary), "turns", {"match": "name"}, "-C", str(lab.proj), "--lang", "en"]
+    checks = {
+        "endpoint": same_endpoint(env.get("endpoint") or "", lab.endpoint) and
+                    same_endpoint(status.get("endpoint", ""), lab.endpoint),
+        "binary": env["hergy"] == str(lab.binary) and env["version"] == version == lab.meta["version"],
+        "language_and_rules": rule.get("command") == watcher_command and rule.get("detect") is True
+                              and rule.get("dir") == str(lab.proj),
+        "home": env["home"] == lab.meta["home"] == os.environ.get("HOME"),
+        "dedicated_block": env["block"] == pane[1] and env["cwd"] == str(lab.proj) and env["clean"]
+                           and env["pid"] == fg.get("pid"),
+    }
+    answers = {"checks": checks, "environment": env, "server": status,
+               "witness_origin": lab.meta["witness_origin"]}
+    lab.evidence("doctor", answers)
+    failed = [key for key, passed in checks.items() if not passed]
+    if failed:
+        raise RuntimeError(f"doctor failed: {', '.join(failed)}")
+    return answers
+
+
+def begin(lab, source, team):
+    if lab.meta:
+        if source is not None and Path(lab.meta["source"]) != source:
+            raise RuntimeError("an existing lab uses its original source build")
+        if team in lab.meta["teams"] or len(lab.meta["teams"]) >= 2:
+            raise RuntimeError("choose a new team name; a lab holds at most two teams")
+    else:
+        source = source or HERE.parent.parent
+        commit = git(source, "rev-parse", "HEAD")
+        lab.evidence_dir("up", commit)
+        with lock(lab.root.parent / ".capacity.lock"):
+            labs = [path for path in lab.root.parent.iterdir() if (path / "lab.json").is_file()]
+            if len(labs) >= 2:
+                raise RuntimeError("at most two labs can run side by side")
+            lab.prepare(source, commit)
+            lab.meta["source_recovery"] = (source / "internal/ops/turn_recovery.go").is_file()
+            lab.meta["recovery_graces_seconds"] = recovery_graces(source)
+            lab.save()
+            lab.evidence("recovery-graces", lab.meta["recovery_graces_seconds"])
+        lab.start()
+        launch_witness(lab)
+    doctor(lab)
+    lab.meta["teams"].append(team)
+    lab.save()
+    sessions = Team(lab, team).up()
+    return {"lab": lab.root.name, "commit": lab.meta["commit"], "version": lab.meta["version"],
+            "server_pid": lab.meta["pid"], "endpoint": lab.endpoint, "team": team,
+            "sessions": sessions, "evidence": str(lab.log)}
+
+
+def restart_server(lab, no_resume):
+    teams = [Team(lab, name) for name in lab.meta["teams"]]
+    before = {team.name: team.instance() for team in teams} if lab.meta["source_recovery"] else {}
+    old_pid = lab.meta["pid"]
+    lab.stop()
+    lab.write_config(no_resume)
+    lab.start()
+
+    def restored_shell():
+        pane = witness_pane(lab)
+        process = lab.record(pane, "process")
+        fg = process.get("foreground") or {}
+        if (fg.get("name") in ("zsh", "bash", "sh", "fish", "dash") and
+                (process.get("child") or {}).get("pid") == fg.get("pid") and fg.get("cwd") == str(lab.proj)):
+            return pane, fg
+        return None
+
+    pane, shell = wait(20, restored_shell, "the doctor block did not restore to a lab shell")
+    lab.evidence("witness-restored-shell", shell)
+    nonce = uuid.uuid4().hex
+    lab.send(pane, shlex.join([sys.executable, str(HERE / "lab.py"), "_witness", nonce]))
+    lab.meta.update(witness_origin="restored login shell", witness_nonce=nonce)
+    wait(12, lambda: witness_report(lab, pane), "no environment report from the restored login shell")
+    lab.save()
+    report = doctor(lab)
+    restored = {team.name: team.instance(different=before[team.name]) for team in teams if team.name in before}
+    result = {"old_pid": old_pid, "new_pid": lab.meta["pid"], "no_resume": no_resume,
+              "prior_instances": before, "instances": restored, "doctor": report}
+    lab.evidence("server-restarted", result)
+    return result
+
+
+def execute_in_pane(root, output, argv):
+    lab = Probe(Path(root))
+    lab.guard()
+    if not os.environ.get("REX_BLOCK", "").startswith("block:") or Path.cwd() != lab.proj:
+        raise RuntimeError("run did not start in a dedicated lab block")
+    path = Path(output)
+    evidence = lab.root.parent / "evidence"
+    if path.parent.parent != evidence:
+        raise RuntimeError("run output is outside the evidence directory")
+    out = sp.run(argv, text=True, capture_output=True)
+    write_json(path, {"exit_code": out.returncode if out.returncode >= 0 else 128 - out.returncode,
+                      "stdout": out.stdout, "stderr": out.stderr})
+
+
+def parse():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lab", type=name_arg, default="test", help="lab directory name (default: test)")
+    cmds = parser.add_subparsers(dest="action", required=True)
+    up = cmds.add_parser("up", help="build and start the team's real Rex environment")
+    up.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree to build")
+    up.add_argument("--team", type=name_arg, default="probe")
+    cmds.add_parser("doctor", help="check the dedicated server and its execution environment")
+    tell = cmds.add_parser("tell", help="send and verify a message, reply, and completed turn")
+    tell.add_argument("member", choices=MEMBERS)
+    tell.add_argument("text")
+    tell.add_argument("--team", type=name_arg)
+    status = cmds.add_parser("status", help="read member, process, conversation, and recovery status")
+    status.add_argument("--team", type=name_arg)
+    cmds.add_parser("down", help="stop lab processes and keep evidence")
+    run = cmds.add_parser("run", help="run a command in a dedicated team block")
+    run.add_argument("--team", type=name_arg)
+    run.add_argument("command", nargs=argparse.REMAINDER)
+    server = cmds.add_parser("restart-server", help="restart the dedicated Rex server")
+    server.add_argument("--no-resume", default="", metavar="CLAUDE,CODEX")
+    turns = cmds.add_parser("restart-turns", help="replace the team's turn watcher")
+    turns.add_argument("--team", type=name_arg)
+    checks = cmds.add_parser("check", help="run one recovery experiment and record its verdict")
+    checks.add_argument("mode", choices=("normal", "two-teams"))
+    return parser.parse_args()
+
+
+def main():
+    args = parse()
+    base = main_checkout() / ".local/rexlab"
+    base.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root = base / args.lab
+    if root.is_symlink():
+        raise RuntimeError("lab directory cannot be a symlink")
+    with lock(base / f".{args.lab}.lock"):
+        lab = Probe(root)
+        if lab.meta:
+            command = "check-" + args.mode if args.action == "check" else args.action
+            lab.evidence_dir(command, lab.meta["commit"])
+        elif args.action != "up":
+            raise RuntimeError("lab does not exist; run up first")
+        try:
+            if args.action == "up":
+                result = begin(lab, args.source, args.team)
+            elif args.action == "doctor":
+                result = doctor(lab)
+            elif args.action == "down":
+                lab.cleanup()
+                result = {"lab": args.lab, "remaining_processes": 0, "evidence": str(lab.log)}
+            elif args.action == "restart-server":
+                no_resume = args.no_resume.split(",") if args.no_resume else []
+                if not set(no_resume) <= set(MEMBERS):
+                    raise RuntimeError("no-resume accepts claude and codex")
+                result = restart_server(lab, no_resume)
+            elif args.action == "check":
+                return check(lab, args.mode, restart_server)
+            else:
+                team = args.team or lab.meta["teams"][0]
+                if team not in lab.meta["teams"]:
+                    raise RuntimeError(f"team is outside the lab: {team}")
+                chosen = Team(lab, team)
+                if args.action == "status":
+                    result = chosen.status()
+                elif args.action == "tell":
+                    result = chosen.tell(args.member, args.text)
+                elif args.action == "restart-turns":
+                    result = chosen.restart_turns()
+                else:
+                    argv = args.command[1:] if args.command[:1] == ["--"] else args.command
+                    result = chosen.run(argv)
+                    sys.stdout.write(result["stdout"])
+                    sys.stderr.write(result["stderr"])
+                    return result["exit_code"]
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        except Exception as err:
+            lab.evidence("error", str(err))
+            raise
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:2] == ["_witness"]:
+            witness(sys.argv[2])
+        elif sys.argv[1:2] == ["_run"]:
+            execute_in_pane(sys.argv[2], sys.argv[3], sys.argv[4:])
+        else:
+            sys.exit(main())
+    except (OSError, RuntimeError, ValueError, KeyError, sp.SubprocessError) as err:
+        sys.exit(f"rexlab: {err}")
