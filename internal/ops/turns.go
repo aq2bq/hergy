@@ -86,7 +86,8 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	w.recovery = &turnRecovery{resolved: r, driver: bound, store: store,
-		path: recovery.Path(dir, w.team.String()), checks: map[string]recoveryCheck{}}
+		path: recovery.Path(dir, w.team.String()), checks: map[string]recoveryCheck{},
+		lookupResume: func(kind string) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
 	if err := recovery.Load(w.recovery.path, &w.recovery.record); err != nil {
 		return err
 	}
@@ -481,7 +482,8 @@ func (w *turnWatcher) deliver(action turns.Action, route string) {
 		fmt.Fprint(w.out, i18n.Tf("turns.delivered", action.From, action.To, strings.Count(string(text), "\n")+1, route))
 		return
 	}
-	if terminal.Is(err, terminal.NotReady) || terminal.Is(err, terminal.Gone) {
+	if terminal.Is(err, terminal.NotReady) ||
+		terminal.Is(err, terminal.Gone) && target != nil && w.recovering(target.String()) {
 		w.state.Requeue(action)
 		return
 	}
@@ -490,6 +492,14 @@ func (w *turnWatcher) deliver(action turns.Action, route string) {
 	}
 	w.state.Undelivered(w.clock())
 	fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", action.From, action.To, err.Error()))
+}
+
+func (w *turnWatcher) recovering(member string) bool {
+	if w.recovery == nil {
+		return false
+	}
+	record := w.recovery.record
+	return record.Pending(w.generation.String(), record.Instance, member)
 }
 
 // target uses a witnessed recipient first. Only a model member or worker can
