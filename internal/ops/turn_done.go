@@ -1,7 +1,9 @@
 package ops
 
 import (
+	"context"
 	"errors"
+	"io"
 	"os"
 	"time"
 
@@ -14,22 +16,25 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
-// TurnDoneInput carries hergy turn-done <team> <member> [payload]: the harness says a turn ended
-// (r-378e). The payload is Codex's one JSON argument or, for Claude Code's Stop
-// hook and the opencode plugin, stdin. The signal goes to the team's signal
-// directory for hergy turns to take on its next tick. A Codex member's own
-// notify, which hergy's replaced for that process, is called afterwards with
-// the same argument (d-a70c).
 // TurnDoneInput carries the harness payload and its observed turn identity.
 type TurnDoneInput struct {
 	Team, Member, Payload string
 	Raw                   []byte
+	Stdout                io.Writer
+	Context               context.Context
 	Now                   func() time.Time
 }
 
 // TurnDone records a harness signal and preserves the user's notify hook.
 func TurnDone(in TurnDoneInput) error {
-	text, source, err := harness.Payload(in.Payload, in.Raw)
+	ctx := in.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	notice, err := harness.DecodeTurn(ctx, in.Payload, in.Raw)
+	if notice.Response != "" && in.Stdout != nil {
+		defer func() { _, _ = io.WriteString(in.Stdout, notice.Response) }()
+	}
 	if errors.Is(err, harness.ErrNotATurn) {
 		return nil // the harness's own side turn (a title): nothing to hand on
 	}
@@ -44,53 +49,49 @@ func TurnDone(in TurnDoneInput) error {
 	if err != nil {
 		return err
 	}
-	sig := turns.Signal{Member: in.Member, At: now(), Text: text, Source: source}
-	if err := saveTurnSignal(dir, in, sig); err != nil {
+	sig := turns.Signal{Member: in.Member, At: now(), Text: notice.Text, Source: notice.Source}
+	saved, err := saveTurnSignal(dir, in, sig, notice.SessionID)
+	if err != nil {
 		return err
 	}
-	if source == "codex" {
-		harness.NotifyThen(os.Getenv(harness.EnvNotifyThen), in.Payload)
-	}
+	notice.AfterTurn(saved)
 	return nil
 }
 
-func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal) error {
+func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal, id string) (harness.SavedTurn, error) {
 	sig.Generation, sig.Attempt = os.Getenv(harness.EnvRexGeneration), os.Getenv(harness.EnvRexAttempt)
-	signals := turns.SignalDir(dir, in.Team)
+	saved := harness.SavedTurn{StateDir: dir, Attempt: sig.Attempt, SessionID: id, Argument: in.Payload, At: sig.At}
 	if sig.Generation == "" && sig.Attempt == "" {
-		return nil
+		return saved, nil
 	}
 	block, err := rexid.ParseBlock(os.Getenv("REX_BLOCK"))
 	if err != nil {
-		return err
+		return saved, err
 	}
 	sig.Block = block.String()
 	team, err := name.ParseTeamName(in.Team)
 	if err != nil {
-		return err
+		return saved, err
 	}
 	short, err := name.ParseMemberName(in.Member)
 	if err != nil {
-		return err
+		return saved, err
 	}
 	label := name.RunningNames(team.Ref()).Member(short)
 	store, err := runningstate.Open()
 	if err != nil {
-		return err
+		return saved, err
 	}
-	id := harness.NativeSessionID(sig.Source, in.Payload, in.Raw)
-	changed, err := store.ObserveRexTurn(team, sig.Generation, label, sig.Attempt, sig.Source, block, id)
+	_, err = store.ObserveRexTurn(team, sig.Generation, label, sig.Attempt, sig.Source, block, id)
 	if errors.Is(err, runningstate.ErrRunChanged) {
-		return nil
+		return saved, nil
 	}
 	if err != nil {
-		return err
+		return saved, err
 	}
-	if err := turns.WriteSignal(signals, sig); err != nil {
-		return err
+	if err := turns.WriteSignal(turns.SignalDir(dir, in.Team), sig); err != nil {
+		return saved, err
 	}
-	if changed && sig.Source == "codex" {
-		harness.ReportRexCodexResume(dir, sig.Attempt, id, os.Getppid(), sig.At)
-	}
-	return nil
+	saved.Recorded = true
+	return saved, nil
 }

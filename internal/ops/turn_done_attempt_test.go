@@ -7,6 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
@@ -15,6 +16,7 @@ import (
 const codexTitleNotify = `{"type":"agent-turn-complete","thread-id":"99999999-2222-3333-4444-555555555555","input-messages":["Generate a concise, single-line task title for the task"],"last-assistant-message":"test title"}`
 
 func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
+	t.Setenv(harness.EnvRexResumeToken, "")
 	f := newTurnsFixture(t)
 	store, err := runningstate.Open()
 	if err != nil {

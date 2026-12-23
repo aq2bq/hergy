@@ -3,10 +3,12 @@ package host
 import (
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -259,9 +261,17 @@ func (r *Rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
 }
 
 type rexProcessIdentity struct {
-	PID  int
-	Name string
-	Cwd  string
+	PID   int
+	Name  string
+	Argv0 string
+	Cwd   string
+}
+
+// owns identifies the process that filed a status report, even if an update
+// has renamed its executable since it started.
+func (foreground rexProcessIdentity) owns(owner rexProcessIdentity) bool {
+	return foreground.PID != 0 && owner.PID == foreground.PID &&
+		(owner.Name == foreground.Name || (foreground.Argv0 != "" && owner.Name == path.Base(foreground.Argv0)))
 }
 
 type rexProcess struct {
@@ -295,12 +305,9 @@ func (r *Rex) statuses(block rexid.Block) ([]rexStatus, error) {
 
 func matchRexStatus(proc rexProcess, statuses []rexStatus, kind string) rexStatus {
 	var best rexStatus
-	app := kind
-	if kind == "claude" {
-		app = "claude-code"
-	}
+	app := harness.Lookup(kind).App()
 	for _, status := range statuses {
-		if proc.Foreground.PID == 0 || status.Owner.PID != proc.Foreground.PID || status.Owner.Name != proc.Foreground.Name || status.App != app {
+		if !proc.Foreground.owns(status.Owner) || status.App != app {
 			continue
 		}
 		if rank(status.State) > rank(best.State) || (rank(status.State) == rank(best.State) && status.Updated.After(best.Updated)) {

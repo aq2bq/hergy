@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Use Antigravity CLI (`agy`) for team members and workers, with turn handoffs, conversation resume, and transcripts.
+
 ## 0.13.1 - 2026-12-23
 
 ### Fixed

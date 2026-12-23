@@ -16,6 +16,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
@@ -234,6 +235,7 @@ func (w *turnWatcher) tick() {
 	actions := turns.Step(w.state, turns.Input{
 		Team: domainname.RunningNames(w.team.Ref()), Graph: w.graph, Before: w.prev, Now: now, At: w.clock(),
 		Tells: tells, Signals: signals, HookOnly: true,
+		ReportedReply: func(name string) string { return w.reportedReply(name, agents) },
 	})
 	w.prev = now
 	for _, action := range actions {
@@ -332,9 +334,36 @@ func (w *turnWatcher) observe(live []terminal.Agent) []turns.Agent {
 	for _, agent := range live {
 		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
 		w.names[short] = agent.Name
-		out = append(out, turns.Agent{Name: short, Hirer: w.hirers[short], Status: agent.Status, Seq: agent.Seq})
+		_, completes := harness.Lookup(agent.Kind).DoneReply()
+		out = append(out, turns.Agent{
+			Name: short, Hirer: w.hirers[short], Status: agent.Status, Seq: agent.Seq,
+			DoneCloses: completes, StatusAt: agent.StatusAt,
+		})
 	}
 	return out
+}
+
+func (w *turnWatcher) reportedReply(name string, agents []terminal.Agent) string {
+	for _, agent := range agents {
+		if agent.Name != w.names[name] {
+			continue
+		}
+		read, ok := harness.Lookup(agent.Kind).DoneReply()
+		if !ok {
+			return ""
+		}
+		_, kind, ref, id := agent.Session.Parts()
+		if (kind != agent.Kind || ref != "id" || id == "") && w.sessions != nil {
+			_, worker := w.hirers[name]
+			id = w.sessions.ResumeID(agent, worker)
+		}
+		reply, err := read(context.Background(), id)
+		if err == nil {
+			return reply
+		}
+		return ""
+	}
+	return ""
 }
 
 func (w *turnWatcher) act(action turns.Action) {

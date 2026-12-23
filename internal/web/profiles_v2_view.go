@@ -40,7 +40,6 @@ type p2Data struct {
 	HashShared   string      `json:"hashShared"`
 	PathProject  string      `json:"pathProject"`
 	PathShared   string      `json:"pathShared"`
-	OtherKinds   string      `json:"otherKinds"`
 	Kinds        []p2Kind    `json:"kinds"`
 	Query        string      `json:"query"`
 	KindFilter   string      `json:"kindFilter"`
@@ -389,38 +388,6 @@ func p2People(defs []p2Def) int {
 // p2Users is how many people name one profile.
 func p2Users(chips map[string][]p2UserChip, name string) []p2UserChip {
 	return chips[name]
-}
-
-// p2KindClass is the colour class a kind carries, empty for a kind outside the
-// four the stylesheet colours.
-func p2KindClass(kind string) string {
-	switch kind {
-	case "claude", "codex", "opencode", "gemini":
-		return "k-" + kind
-	default:
-		return ""
-	}
-}
-
-// p2KindOrder is where a kind stands in the order the toolbar shows: claude,
-// codex, opencode, gemini, then the rest in profile.Kinds()'s order.
-func p2KindOrder(kind string) int {
-	switch kind {
-	case "claude":
-		return 0
-	case "codex":
-		return 1
-	case "opencode":
-		return 2
-	case "gemini":
-		return 3
-	}
-	for i, k := range profile.Kinds() {
-		if k == kind {
-			return 4 + i
-		}
-	}
-	return 4 + len(profile.Kinds())
 }
 
 // p2Counts is the number of errors and warnings of a list of problems.

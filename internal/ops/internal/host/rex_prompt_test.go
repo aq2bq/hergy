@@ -1,12 +1,16 @@
 package host
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 func TestRexReceiptRetainsAWorkingTransitionAfterDone(t *testing.T) {
@@ -60,5 +64,78 @@ func TestRexReceiptClassifiesRefusalBeforeSubmission(t *testing.T) {
 		if !terminal.Is(err, terminal.NotReady) || strings.Contains(err.Error(), "rex do:") {
 			t.Errorf("%s: expected a terminal refusal, got %v", marker, err)
 		}
+	}
+}
+
+func TestAgyStatusAndPromptUseAntigravity(t *testing.T) {
+	member := stopHookMember(t)
+	member.Kind = "agy"
+	r, _, _ := rexClaudeFixture(t, member, false)
+	a, err := r.startRex(member, "", "", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseRun := r.run
+	r.run = func(ctx context.Context, in []byte, args ...string) ([]byte, error) {
+		switch args[0] {
+		case "block":
+			switch args[len(args)-1] {
+			case "process":
+				return []byte(`{"foreground":{"pid":42,"name":"agy"}}`), nil
+			case "program_status":
+				return []byte(`{"records":[
+					{"state":"blocked","app":"antigravity","owner":{"pid":7,"name":"agy"}},
+					{"state":"blocked","app":"other","owner":{"pid":42,"name":"agy"}},
+					{"state":"idle","app":"antigravity","owner":{"pid":42,"name":"agy"}}
+				]}`), nil
+			}
+		case "do":
+			var input struct{ App string }
+			if err := json.Unmarshal(in, &input); err != nil {
+				t.Fatal(err)
+			}
+			if input.App != "antigravity" {
+				t.Errorf("prompt app = %q, want antigravity", input.App)
+			}
+			return []byte("hergy:received"), nil
+		}
+		return baseRun(ctx, in, args...)
+	}
+	r.query = queryFromCommands(r.run)
+	block := name.PaneID(a.BlockID)
+	parsed, err := rexid.ParseBlock(a.BlockID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.readiness(parsed, "agy"); err != nil || got != "idle" {
+		t.Errorf("readiness = %q, %v, want idle", got, err)
+	}
+	if err := r.ConfirmPrompt(block, "hello"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRexStatusMatchesArgv0AfterTheExecutableIsRenamed(t *testing.T) {
+	var proc rexProcess
+	if err := json.Unmarshal([]byte(`{"foreground":{"pid":42,"name":"agy.1797998886847425000.old","argv0":"/fixture/bin/agy"}}`), &proc); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(100, 0)
+	for _, tc := range []struct {
+		name        string
+		pid         int
+		owner, want string
+	}{
+		{"renamed executable", 42, "agy", "idle"},
+		{"reported process name", 42, "agy.1797998886847425000.old", "idle"},
+		{"different PID", 43, "agy", ""},
+		{"different name", 42, "other", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			report := rexStatus{State: "idle", App: "antigravity", Updated: at, Owner: rexProcessIdentity{PID: tc.pid, Name: tc.owner}}
+			if got := matchRexStatus(proc, []rexStatus{report}, "agy").State; got != tc.want {
+				t.Fatalf("matched status = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

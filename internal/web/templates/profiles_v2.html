@@ -29,7 +29,7 @@
       <a class="tab {{if eq .Tab "yaml"}}on{{end}}" href="/profiles/yaml" role="tab" aria-controls="view" aria-selected="{{if eq .Tab "yaml"}}true{{else}}false{{end}}" tabindex="{{if eq .Tab "yaml"}}0{{else}}-1{{end}}"{{if eq .Tab "yaml"}} aria-current="page"{{end}}>YAML</a>
     </nav>
   </header>
-  <main role="tabpanel" id="view" data-tab="{{.Tab}}" data-token="{{.Token}}" data-hash-project="{{.HashProject}}" data-hash-shared="{{.HashShared}}" data-path-project="{{.PathProject}}" data-path-shared="{{.PathShared}}" data-other-kinds="{{.OtherKinds}}">
+  <main role="tabpanel" id="view" data-tab="{{.Tab}}" data-token="{{.Token}}" data-hash-project="{{.HashProject}}" data-hash-shared="{{.HashShared}}" data-path-project="{{.PathProject}}" data-path-shared="{{.PathShared}}">
   {{if eq .Tab "assign"}}{{template "p2_body_assign" .}}{{else if eq .Tab "yaml"}}{{template "p2_body_yaml" .}}{{else}}{{template "p2_body_profiles" .}}{{end}}
   </main>
 </div>

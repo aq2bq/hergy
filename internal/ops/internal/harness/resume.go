@@ -1,22 +1,30 @@
 package harness
 
-var resumeArgument = map[string]string{
-	"claude":   "--resume",
-	"codex":    "resume",
-	"opencode": "--session",
+import (
+	"context"
+
+	"github.com/aq2bq/hergy/internal/definition"
+)
+
+// Resume binds the native storage check to the arguments that open a session.
+type Resume interface {
+	Find(context.Context, definition.Start, []string) (map[string]bool, error)
+	Args(string) []string
 }
 
-// SupportsResume reports whether kind accepts a native session selector.
-func SupportsResume(kind string) bool {
-	_, supported := resumeArgument[kind]
-	return supported
+type nativeResume struct {
+	option string
+	find   func(context.Context, definition.Start, []string) (map[string]bool, error)
 }
 
-// ResumeArgs returns the arguments to prepend for a native session, or nil
-// if kind does not support resume.
-func ResumeArgs(kind, id string) []string {
-	if arg, supported := resumeArgument[kind]; supported {
-		return []string{arg, id}
+func (r nativeResume) Find(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
+	if len(ids) == 0 {
+		return nil, nil
 	}
-	return nil
+	return r.find(ctx, start, ids)
 }
+
+func (r nativeResume) Args(id string) []string { return []string{r.option, id} }
+
+// Resume reports whether the driver can find and resume native sessions.
+func (d Driver) Resume() (Resume, bool) { return d.resume, d.resume != nil }

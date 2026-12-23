@@ -89,7 +89,7 @@ func TestRexOpenCodeEnvironmentIsPrivateAndForgetRemovesIt(t *testing.T) {
 	if strings.Contains(string(raw), EnvRexResumeToken) || strings.Contains(string(raw), "fictional-token") {
 		t.Fatal("OpenCode saved the terminal credential")
 	}
-	if err := ForgetRexAttempt(dir, "opencode", attempt); err != nil {
+	if err := Lookup("opencode").Forget(dir, attempt); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {

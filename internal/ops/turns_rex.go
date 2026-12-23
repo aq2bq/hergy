@@ -73,18 +73,24 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *ho
 			return teamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
 		w.tick()
-		if err := files.wait(ctx, next, w.nextRestDeadline()); err != nil {
+		if err := files.wait(ctx, next, w.nextTurnDeadline()); err != nil {
 			return err
 		}
 	}
 }
 
-// Step can reconsider a rested turn after OpenGrace even when Rex and the
-// notes stay quiet. This timer uses the cached observation.
-func (w *turnWatcher) nextRestDeadline() time.Time {
+// The cached observations can reach either grace deadline while Rex and the
+// notes stay quiet.
+func (w *turnWatcher) nextTurnDeadline() time.Time {
 	var first time.Time
 	for _, rest := range w.state.Rested {
 		at := rest.At.Add(turns.OpenGrace)
+		if first.IsZero() || at.Before(first) {
+			first = at
+		}
+	}
+	for _, stop := range w.state.Waiting {
+		at := stop.At.Add(turns.SignalGrace)
 		if first.IsZero() || at.Before(first) {
 			first = at
 		}

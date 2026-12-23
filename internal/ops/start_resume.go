@@ -107,8 +107,9 @@ func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume
 
 func chooseResume(start definition.Start, previous map[string]sessionlog.SessionID) resumeChoice {
 	ref, recorded := previous[start.Name.String()]
+	_, supported := harness.Lookup(start.Kind).Resume()
 	switch {
-	case !harness.SupportsResume(start.Kind):
+	case !supported:
 		return agentKindDoesNotResume
 	case !recorded:
 		return resumeBlocked{reason: string(noMemberRecord)}
@@ -125,7 +126,7 @@ func overrideResume(start definition.Start, override options.ResumeOverride) res
 	if override.ID == "" {
 		return explicitFresh{}
 	}
-	if !harness.SupportsResume(start.Kind) {
+	if _, ok := harness.Lookup(start.Kind).Resume(); !ok {
 		return agentKindDoesNotResume
 	}
 	return resumeSession{Agent: start.Kind, Kind: "id", Value: override.ID}
@@ -148,7 +149,11 @@ func checkResumeChoice(ctx context.Context, in StartInput, start definition.Star
 			ids = append(ids, id.Value)
 		}
 	}
-	found, err := harness.CheckNativeSessions(ctx, start, ids)
+	resume, ok := harness.Lookup(start.Kind).Resume()
+	if !ok {
+		return result
+	}
+	found, err := resume.Find(ctx, start, ids)
 	if resumes {
 		if found[selected.Value] {
 			return result
@@ -188,8 +193,9 @@ func prepareResume(ctx context.Context, in StartInput, plan *Plan) error {
 	for i, member := range members {
 		switch choice := member.choice.(type) {
 		case resumeSession:
+			resume, _ := harness.Lookup(choice.Agent).Resume() // Only supported kinds produce a resumeSession.
 			plan.Members[i].Resume = &definition.Resume{
-				Args:         harness.ResumeArgs(choice.Agent, choice.Value),
+				Args:         resume.Args(choice.Value),
 				SessionKind:  choice.Kind,
 				SessionValue: choice.Value,
 			}

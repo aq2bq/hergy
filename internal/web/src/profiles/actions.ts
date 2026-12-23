@@ -4,7 +4,7 @@
 // onInput からここの関数を直接呼ぶ。だから同じ押し込みが 2 回走ることも、部品が
 // 自分の DOM を書き換えることもない（webui-preact-design 5 章 1）。
 import {
-  filterKind, query, placeGroups, pathFor, labelOf, classOf, BASE_KINDS, assignKind,
+  filterKind, query, placeGroups, pathFor, labelOf, classOf, assignKind,
   addRow, duplicateRow, copyPanel, discardPanel, deletePanel, savePanel, checkPanel,
   changeDraft, renamePanel, panelByKey, toggleRow, closeRow, closeAllConfirm, askFocus, syncURL,
   syncAssignURL, saveTeam, tellDirty,
@@ -199,4 +199,4 @@ export function initPanel(key: string): void {
   checkPanel(key);
 }
 
-export { closeAllConfirm, pathFor, labelOf, classOf, BASE_KINDS };
+export { closeAllConfirm, pathFor, labelOf, classOf };

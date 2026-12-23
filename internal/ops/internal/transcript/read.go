@@ -7,9 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -38,13 +36,8 @@ type Records struct {
 	Events      []Event
 	Malformed   int
 	NoTimestamp int
-}
-
-// Locations are the roots of the three native stores.
-type Locations struct {
-	Claude   string
-	Codex    string
-	OpenCode string
+	// Precision is one tick of a truncated timestamp. Zero means exact.
+	Precision time.Duration
 }
 
 // Errors distinguish unsupported references and unreadable storage formats.
@@ -55,37 +48,8 @@ var (
 
 var uuid = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
-// Read reads only the native session with this exact identifier.
-func (l Locations) Read(ctx context.Context, agent, kind, id string) (Records, error) {
-	if kind != "id" || id == "" {
-		return Records{}, ErrUnsupported
-	}
-	switch agent {
-	case "claude":
-		if l.Claude == "" {
-			return Records{}, fs.ErrNotExist
-		}
-		if !uuid.MatchString(id) {
-			return Records{}, ErrUnsupported
-		}
-		return readClaude(ctx, filepath.Join(l.Claude, "projects"), id)
-	case "codex":
-		if l.Codex == "" {
-			return Records{}, fs.ErrNotExist
-		}
-		if !uuid.MatchString(id) {
-			return Records{}, ErrUnsupported
-		}
-		return readCodex(ctx, l.Codex, id)
-	case "opencode":
-		if l.OpenCode == "" {
-			return Records{}, fs.ErrNotExist
-		}
-		return readOpenCode(ctx, l.OpenCode, id)
-	default:
-		return Records{}, ErrUnsupported
-	}
-}
+// IsUUID checks a native identifier before it can be used as a file name.
+func IsUUID(id string) bool { return uuid.MatchString(id) }
 
 func (r *Records) event(at time.Time, kind Kind, body string, ok bool) {
 	switch {
@@ -138,7 +102,11 @@ func readLines(ctx context.Context, path string, read func([]byte) (bool, error)
 		return err
 	}
 	defer func() { _ = file.Close() }()
-	input := bufio.NewReader(file)
+	return scanLines(ctx, file, read)
+}
+
+func scanLines(ctx context.Context, source io.Reader, read func([]byte) (bool, error)) error {
+	input := bufio.NewReader(source)
 	recognized := false
 	for ctx.Err() == nil {
 		line, err := input.ReadBytes('\n')

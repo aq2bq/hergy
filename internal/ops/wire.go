@@ -15,7 +15,7 @@ func wireStart(start *definition.Start, teamName string) {
 	if err != nil {
 		dir = ""
 	}
-	harness.Wire(start, teamName, harness.Here{Bin: executable(), StateDir: dir, CodexHome: harness.CodexHome()})
+	harness.Wire(start, teamName, harness.Here{Bin: executable(), StateDir: dir})
 }
 
 // pluginNote writes hergy's opencode plugin into the state directory, so a

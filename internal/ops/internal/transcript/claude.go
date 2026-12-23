@@ -10,6 +10,20 @@ import (
 	"time"
 )
 
+// ReadClaude reads a session from its native Claude store.
+func ReadClaude(ctx context.Context, root, id string) (Records, error) {
+	if id == "" {
+		return Records{}, ErrUnsupported
+	}
+	if root == "" {
+		return Records{}, fs.ErrNotExist
+	}
+	if !IsUUID(id) {
+		return Records{}, ErrUnsupported
+	}
+	return readClaude(ctx, filepath.Join(root, "projects"), id)
+}
+
 func readClaude(ctx context.Context, projects, id string) (Records, error) {
 	dirs, err := os.ReadDir(projects)
 	if err != nil {

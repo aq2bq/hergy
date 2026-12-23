@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
@@ -66,6 +67,7 @@ func TestTurnDoneCallsThePersonsCodexNotifyAfterwards(t *testing.T) {
 
 func turnDoneAttempt(t *testing.T, member, kind string) {
 	t.Helper()
+	t.Setenv(harness.EnvRexResumeToken, "")
 	store, err := runningstate.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -88,4 +90,82 @@ func turnDoneAttempt(t *testing.T, member, kind string) {
 	t.Setenv("HERGY_REX_GENERATION", gen.String())
 	t.Setenv("HERGY_REX_ATTEMPT", a.ID)
 	t.Setenv("REX_BLOCK", block.String())
+}
+
+func TestAgyStopOnlySavesTheRootTurnAndNeverReusesAnEarlierReply(t *testing.T) {
+	f := newFixture(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	turnDoneAttempt(t, "lead", "agy")
+	const id = "11111111-2222-3333-4444-555555555555"
+	const child = "22222222-2222-3333-4444-555555555555"
+	log := filepath.Join(home, ".gemini", "antigravity-cli", "brain", id, ".system_generated", "logs", "transcript_full.jsonl")
+	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const before = "{\"type\":\"USER_INPUT\",\"content\":\"old question\"}\n{\"type\":\"PLANNER_RESPONSE\",\"content\":\"old reply\"}\n"
+	const input = "{\"type\":\"USER_INPUT\",\"content\":\"latest question\"}\n"
+	const after = "{\"type\":\"PLANNER_RESPONSE\",\"content\":\"partial\"}\n{\"type\":\"PLANNER_RESPONSE\",\"content\":\"latest reply\"}\n"
+	write := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(log, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(before + input + after)
+	hook := func(conversation, suffix string) {
+		t.Helper()
+		raw := `{"hookEventName":"Stop","conversationId":"` + conversation + `","rootConversationId":"` + id + `","transcriptPath":"/unrelated/file",` + suffix + "}"
+		got := runWithStdin(t, strings.NewReader(raw), "turn-done", "demo", "lead")
+		if got != "{\"decision\":\"stop\"}\n" {
+			t.Fatalf("Stop output = %q", got)
+		}
+	}
+	signals := func() []turns.Signal {
+		t.Helper()
+		out, err := turns.TakeSignals(turns.SignalDir(filepath.Join(f.state, "hergy"), "demo"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	session := func() string {
+		t.Helper()
+		store, err := runningstate.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		run, _, err := store.Read(fixtureDemoTeam())
+		if err != nil {
+			t.Fatal(err)
+		}
+		attempt, _ := run.RexAttempt("demo-lead")
+		return attempt.SessionID
+	}
+
+	hook(child, `"fullyIdle":true`)
+	hook(id, `"fullyIdle":false`)
+	hook(id, `"fullyIdle":true,"terminationReason":"USER_CANCELED"`)
+	if got := signals(); len(got) != 0 || session() != "" {
+		t.Fatalf("ignored Stop saved %v, session %q", got, session())
+	}
+
+	hook(id, `"fullyIdle":true`)
+	if got := signals(); len(got) != 1 || got[0].Text != "latest reply" || got[0].Source != "agy" || session() != id {
+		t.Fatalf("root Stop saved %v, session %q", got, session())
+	}
+	hook(child, `"fullyIdle":true`)
+	if got := signals(); len(got) != 0 || session() != id {
+		t.Fatalf("child Stop changed %v, session %q", got, session())
+	}
+
+	hook(id, `"fullyIdle":true,"error":"failed"`)
+	if got := signals(); len(got) != 1 || got[0].Text != "" {
+		t.Fatalf("failed Stop reused a reply: %v", got)
+	}
+	write(before + input)
+	hook(id, `"fullyIdle":true`)
+	if got := signals(); len(got) != 1 || got[0].Text != "" {
+		t.Fatalf("Stop without a final reply reused an old turn: %v", got)
+	}
 }

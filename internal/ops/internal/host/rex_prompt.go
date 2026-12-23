@@ -10,6 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -36,11 +37,17 @@ local block = rex.args.block
 local awaiting = false
 local owner
 local since
+local function sameProcess(report)
+  if not report or not owner or not owner.pid or owner.pid == 0 or report.pid ~= owner.pid then
+    return false
+  end
+  local executable = type(owner.argv0) == "string" and owner.argv0:match("([^/]+)/*$")
+  return report.name == owner.name or (executable and report.name == executable)
+end
 rex.on("terminal.program_status_changed", function(ctx, ev)
   if not awaiting or ctx.block_id ~= block or ev.reason ~= "report" then return end
   local state = ev.record
-  if state and state.state == "working" and state.owner
-      and state.owner.pid == owner.pid and state.owner.name == owner.name
+  if state and state.state == "working" and sameProcess(state.owner)
       and state.updated_at > since then
     print("hergy:received")
     rex.stop(0)
@@ -65,7 +72,7 @@ rex.after(0, function()
   local status = read("program_status")
   local working = false
   for _, record in ipairs(status.records) do
-    if record.owner and record.owner.pid == owner.pid and record.owner.name == owner.name
+    if sameProcess(record.owner)
         and record.effective_app == rex.args.app then
       if record.state == "blocked" then return refuse("hergy:blocked") end
       if record.state == "error" then return refuse("hergy:not-ready") end
@@ -103,10 +110,7 @@ func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, w
 	if err != nil {
 		return err
 	}
-	app := a.Kind
-	if app == "claude" {
-		app = "claude-code"
-	}
+	app := harness.Lookup(a.Kind).App()
 	args, err := json.Marshal(map[string]any{"block": a.BlockID, "app": app, "text": string(text), "wait": wait})
 	if err != nil {
 		return err

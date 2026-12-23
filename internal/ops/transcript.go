@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -106,7 +104,7 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 	if err != nil {
 		return result, err
 	}
-	result.read(ctx, transcriptLocations(), selected, competitors)
+	result.read(ctx, selected, competitors)
 	slices.SortStableFunc(result.Rows, func(a, b TranscriptRow) int { return a.Time.Compare(b.Time) })
 	return result, ctx.Err()
 }
@@ -273,25 +271,25 @@ func transcriptRunWindow(name domainname.TeamName, archive sessionlog.ArchivedRu
 	return &window
 }
 
-func (c transcriptCandidate) conflictReason(others transcriptCompetition) string {
+func (c transcriptCandidate) conflictReason(others transcriptCompetition, precision time.Duration) string {
 	uncertain := false
 	for _, other := range others.candidates {
 		if c.ref != other.ref || c.sameOwner(other) {
 			continue
 		}
-		if other.reason == "" && c.window.Overlaps(other.window) {
+		if other.reason == "" && c.window.OverlapsAtPrecision(other.window, precision) {
 			return "overlap"
 		}
 		// An incomplete range is harmless only where its recorded endpoint
 		// already rules out concurrent use.
-		if other.reason != "" && (other.start.IsZero() || !other.start.After(c.end)) &&
-			(other.end.IsZero() || other.end.Before(other.start) || !other.end.Before(c.start)) {
+		if other.reason != "" && (other.start.IsZero() || !other.start.Truncate(precision).After(c.end.Truncate(precision))) &&
+			(other.end.IsZero() || other.end.Before(other.start) || !other.end.Truncate(precision).Before(c.start.Truncate(precision))) {
 			uncertain = true
 		}
 	}
 	for _, damage := range others.damage {
 		if damage.ref == c.ref || (damage.ref == (sessionlog.SessionID{}) &&
-			(damage.window == nil || damage.window.Overlaps(c.window))) {
+			(damage.window == nil || damage.window.OverlapsAtPrecision(c.window, precision))) {
 			uncertain = true
 		}
 	}
@@ -305,16 +303,16 @@ func (c transcriptCandidate) sameOwner(other transcriptCandidate) bool {
 	return c.team == other.team && c.generation == other.generation && c.agent == other.agent && c.worker == other.worker
 }
 
-func (r *TranscriptResult) read(ctx context.Context, locations transcript.Locations, selected []transcriptCandidate, competitors transcriptCompetition) {
+func (r *TranscriptResult) read(ctx context.Context, selected []transcriptCandidate, competitors transcriptCompetition) {
 	read := make(map[sessionlog.SessionID]transcriptRead)
 	for _, candidate := range selected {
 		note := TranscriptSession{Session: len(r.Sessions) + 1, Name: candidate.name, Worker: candidate.worker,
 			Agent: candidate.ref.Agent, ID: candidate.ref.Value, Reason: candidate.reason}
 		if note.Reason == "" {
-			note.Reason = candidate.conflictReason(competitors)
+			note.Reason = candidate.conflictReason(competitors, 0)
 		}
 		if note.Reason == "" {
-			note = r.readCandidate(ctx, locations, read, candidate, note)
+			note = r.readCandidate(ctx, read, candidate, note, competitors)
 		}
 		r.Sessions = append(r.Sessions, note)
 	}
@@ -326,11 +324,11 @@ type transcriptRead struct {
 	windows []transcript.Window
 }
 
-func (r *TranscriptResult) readCandidate(ctx context.Context, locations transcript.Locations, cache map[sessionlog.SessionID]transcriptRead, candidate transcriptCandidate, note TranscriptSession) TranscriptSession {
+func (r *TranscriptResult) readCandidate(ctx context.Context, cache map[sessionlog.SessionID]transcriptRead, candidate transcriptCandidate, note TranscriptSession, competitors transcriptCompetition) TranscriptSession {
 	ref := candidate.ref
 	read, ok := cache[ref]
 	if !ok {
-		read.records, read.err = locations.Read(ctx, ref.Agent, ref.Kind, ref.Value)
+		read.records, read.err = harness.ReadTranscript(ctx, ref.Agent, ref.Kind, ref.Value)
 		cache[ref] = read
 	}
 	note.Malformed, note.NoTimestamp = read.records.Malformed, read.records.NoTimestamp
@@ -338,11 +336,17 @@ func (r *TranscriptResult) readCandidate(ctx context.Context, locations transcri
 		note.Reason = transcriptReadFailure(read.err)
 		return note
 	}
+	if read.records.Precision > 0 {
+		if reason := candidate.conflictReason(competitors, read.records.Precision); reason != "" {
+			note.Reason = reason
+			return note
+		}
+	}
 	limited, excluded := candidate.window.Limit(read.records)
 	note.Before, note.After = excluded.Before, excluded.After
 	note.Malformed, note.NoTimestamp = limited.Malformed, limited.NoTimestamp
 	for _, event := range limited.Events {
-		if slices.ContainsFunc(read.windows, func(w transcript.Window) bool { return w.Contains(event.At) }) {
+		if slices.ContainsFunc(read.windows, func(w transcript.Window) bool { return w.Contains(event.At, read.records.Precision) }) {
 			continue
 		}
 		r.Rows = append(r.Rows, TranscriptRow{Time: event.At, Name: note.Name, Kind: event.Kind, Body: event.Body, Session: note.Session})
@@ -363,26 +367,6 @@ func transcriptReadFailure(err error) string {
 	default:
 		return "read_error"
 	}
-}
-
-func transcriptLocations() transcript.Locations {
-	home, _ := os.UserHomeDir()
-	claude := os.Getenv("CLAUDE_CONFIG_DIR")
-	if claude == "" && home != "" {
-		claude = filepath.Join(home, ".claude")
-	}
-	data := os.Getenv("XDG_DATA_HOME")
-	if !filepath.IsAbs(data) {
-		data = ""
-		if home != "" {
-			data = filepath.Join(home, ".local", "share")
-		}
-	}
-	locations := transcript.Locations{Claude: claude, Codex: harness.CodexHome()}
-	if data != "" {
-		locations.OpenCode = filepath.Join(data, "opencode", "opencode.db")
-	}
-	return locations
 }
 
 // transcriptLive only supplies an end for a still registered run and the

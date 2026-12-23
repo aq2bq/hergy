@@ -13,7 +13,7 @@ import { ConflictNotice } from '../lib/conflict.js';
 import { movePage } from '../lib/page-position.js';
 import {
   rows, chips, shownRows, filterKind, query, groupName, GROUPS, placeGroups,
-  panelFlags, saveBlocked, rowUnsaved, classOf, otherKinds, BASE_KINDS,
+  panelFlags, saveBlocked, rowUnsaved, classOf, otherKinds, QUICK_KINDS, DEFAULT_KIND,
   focusAsk, panelByKey, HQ, canCopy, files,
   pressOverwrite, pressRevertConflict, pressUndoConflict,
 } from './state.js';
@@ -106,7 +106,7 @@ export function Row({ row }: { row: Row }) {
   const kind = row.isNew && first ? first.draft.kind : row.kind;
   const kindClass = row.isNew && first ? classOf(first.draft.kind) : row.kindClass;
   return (
-    <div class={'row' + (row.open ? ' open' : '') + (rowUnsaved(row) ? ' unsaved' : '')} data-key={row.key} data-name={row.name} data-group={row.group || ''} data-kind={row.isNew ? 'claude' : kind}>
+    <div class={'row' + (row.open ? ' open' : '') + (rowUnsaved(row) ? ' unsaved' : '')} data-key={row.key} data-name={row.name} data-group={row.group || ''} data-kind={row.isNew ? DEFAULT_KIND : kind}>
       <div class="sum" role="group" data-act="toggle" onClick={() => pressToggle(row.key)}>
         <button type="button" class="chev disclosure" ref={sum} aria-label={`${name || `新しい${term('profile')}`} を開閉する`} aria-expanded={row.open} onClick={(e) => { e.stopPropagation(); pressToggle(row.key); }}></button>
         <span class="c-name">
@@ -221,7 +221,7 @@ function Panel({ panel }: { panel: PanelState }) {
       </div></div>
       <div class="field"><label>{term('kind')}</label><div>
         <div class={'seg' + (changed.kind ? ' changed' : '') + (bad.kind ? ' bad' : '')} data-f="kind">
-          {BASE_KINDS.map((k) => <button class={panel.draft.kind === k ? 'on' : ''} data-act="set-kind" data-k={k} aria-pressed={panel.draft.kind === k ? 'true' : 'false'} onClick={() => pressSetKind(panel.key, k)}><i class={'sw ' + classOf(k)}></i>{k}</button>)}
+          {QUICK_KINDS.map((k) => <button class={panel.draft.kind === k ? 'on' : ''} data-act="set-kind" data-k={k} aria-pressed={panel.draft.kind === k ? 'true' : 'false'} onClick={() => pressSetKind(panel.key, k)}><i class={'sw ' + classOf(k)}></i>{k}</button>)}
           {kindSelect(panel)}
         </div>
         <ul class="vm" data-for="kind">{problemsOf(panel, 'kind')}</ul>
@@ -294,10 +294,10 @@ function counts(panel: PanelState) {
 }
 
 function kindSelect(panel: PanelState) {
-  const rest = otherKinds().filter((k) => !BASE_KINDS.includes(k));
+  const rest = otherKinds();
   const kind = panel.draft.kind;
-  if (kind && !BASE_KINDS.includes(kind) && !rest.includes(kind)) rest.push(kind);
-  const chosen = BASE_KINDS.includes(kind) ? '' : kind;
+  if (kind && !QUICK_KINDS.includes(kind) && !rest.includes(kind)) rest.push(kind);
+  const chosen = QUICK_KINDS.includes(kind) ? '' : kind;
   return (
     <span class="sel">
       <select data-f="kind-other" aria-label={`ほかの ${term('kind')}`} value={chosen} onChange={(e: Event) => pressKindOther(panel.key, inputValue(e))}>
