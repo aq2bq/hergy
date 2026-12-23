@@ -195,13 +195,14 @@ func retry(p Phase, now time.Time) Phase {
 	return Phase{Kind: Checking, Since: next.Add(-ShellGrace), Try: p.Try}
 }
 
-func ready(o Observation) bool {
-	return o.Status == "idle" || o.Status == "done" || o.Status == "working"
+// Ready reports whether Rex sees a member available in its own conversation.
+func Ready(status string) bool {
+	return status == "idle" || status == "done" || status == "working"
 }
 
 func advance(p Phase, o Observation, now time.Time) Phase {
 	if p.Kind == Restarting {
-		if ready(o) && o.Attempt != p.Previous {
+		if Ready(o.Status) && o.Attempt != p.Previous {
 			return Phase{Kind: Settled}
 		}
 		if now.Before(p.Since.Add(ReportGrace)) {
@@ -209,7 +210,7 @@ func advance(p Phase, o Observation, now time.Time) Phase {
 		}
 		return retry(p, now)
 	}
-	if ready(o) {
+	if Ready(o.Status) {
 		return Phase{Kind: Settled}
 	}
 	switch p.Kind {

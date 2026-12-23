@@ -47,7 +47,8 @@ var localeMessages = map[string]Text{
 
 	"status.recovery_checking":        english("recovering after the Rex restart"),
 	"status.recovery_restarting":      english("restarting (%d/%d)"),
-	"status.recovery_missing_session": english("not recovered: conversation %s is not in storage; found: %s"),
+	"status.recovery_missing_session": english("not recovered: conversation %s is not in storage"),
+	"status.recovery_alternatives":    english("; found: %s"),
 	"status.recovery_no_session":      english("not recovered: no conversation is recorded"),
 	"status.recovery_exhausted":       english("not recovered: no {{status}} after 5 restarts"),
 	"status.recovery_unknown":         english("not recovered: hergy cannot tell whether it is {{idle}}"),
