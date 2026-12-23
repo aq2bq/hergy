@@ -83,3 +83,46 @@ func TestPreviouslyEndedMemberStaysEnded(t *testing.T) {
 		t.Fatal("ended member became a recovery target")
 	}
 }
+
+func TestRecoveryPicksUpLateObservation(t *testing.T) {
+	start := time.Unix(1000, 0)
+	member := Observation{Member: "demo-lead", Attempt: "old", Presence: Unavailable}
+	var rec Record
+	rec.Step("generation", "first", start, []Observation{member})
+	rec.Step("generation", "second", start, []Observation{member})
+	late := start.Add(2 * ReportGrace)
+	rec.Step("generation", "second", late, []Observation{member})
+	if phase := rec.Members[member.Member]; phase.Kind != NeedsPerson || phase.On != NoObservation {
+		t.Fatalf("missing observation: %+v", phase)
+	}
+	member.Presence = Shell
+	if req := rec.Step("generation", "second", late.Add(time.Second), []Observation{member}); req == nil {
+		t.Fatal("returning shell was not picked up")
+	}
+}
+
+func TestRecoveryRestartsMemberExitedAfterInstanceChanged(t *testing.T) {
+	start := time.Unix(1000, 0)
+	member := Observation{Member: "demo-lead", Attempt: "old", Presence: Live, Status: "idle"}
+	var rec Record
+	rec.Step("generation", "first", start, []Observation{member})
+	member.Presence, member.Status = Exited, ""
+	if req := rec.Step("generation", "second", start.Add(time.Second), []Observation{member}); req != nil {
+		t.Fatal("started before grace")
+	}
+	if req := rec.Step("generation", "second", start.Add(time.Second+ShellGrace), []Observation{member}); req == nil {
+		t.Fatal("member exited after server restart was not picked up")
+	}
+}
+
+func TestRecoveryRecordsLiveMemberWithoutStatusAsNeedsPerson(t *testing.T) {
+	start := time.Unix(1000, 0)
+	member := Observation{Member: "demo-lead", Attempt: "old", Presence: Live}
+	var rec Record
+	rec.Step("generation", "first", start, []Observation{member})
+	rec.Step("generation", "second", start, []Observation{member})
+	req := rec.Step("generation", "second", start.Add(ReportGrace), []Observation{member})
+	if phase := rec.Members[member.Member]; req != nil || phase.Kind != NeedsPerson || phase.On != Unknown {
+		t.Fatalf("live member produced request %v and phase %+v", req, phase)
+	}
+}

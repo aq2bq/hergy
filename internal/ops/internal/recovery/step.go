@@ -112,7 +112,7 @@ func (r *Record) Step(generation, instance string, now time.Time, observed []Obs
 }
 
 func eligible(p Phase, o Observation, now time.Time) bool {
-	return p.Kind == Checking && o.Presence == Shell && o.Attempt != "" &&
+	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && o.Attempt != "" &&
 		!now.Before(p.Since.Add(ShellGrace))
 }
 
@@ -167,6 +167,12 @@ func advance(p Phase, o Observation, now time.Time) Phase {
 		return advanceSettled(p, o, now)
 	case Checking, Waiting:
 		return advanceChecking(p, o, now)
+	case NeedsPerson:
+		if p.On == NoObservation && o.Presence != Unavailable {
+			p.Kind = Checking
+			return advanceChecking(p, o, now)
+		}
+		return p
 	default:
 		return p
 	}
@@ -193,16 +199,16 @@ func advanceChecking(p Phase, o Observation, now time.Time) Phase {
 		return Phase{Kind: Waiting, Since: p.Since, On: Question, Try: p.Try}
 	}
 	switch o.Presence {
-	case Shell:
+	case Shell, Exited:
 		return Phase{Kind: Checking, Since: p.Since, Try: p.Try}
 	case Live:
 		if p.Kind == Checking && now.Before(p.Since.Add(ReportGrace)) {
 			return p
 		}
-		return Phase{Kind: Waiting, Since: p.Since, On: o.On, Try: p.Try}
+		return Phase{Kind: NeedsPerson, Since: p.Since, On: Unknown, Try: p.Try}
 	default:
 		if !now.Before(p.Since.Add(ReportGrace)) {
-			return Phase{Kind: NeedsPerson, On: NoObservation, Try: p.Try}
+			return Phase{Kind: NeedsPerson, Since: p.Since, On: NoObservation, Try: p.Try}
 		}
 		return p
 	}
