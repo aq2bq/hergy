@@ -109,6 +109,11 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err := w.load(); err != nil {
 		return err
 	}
+	lock, err := turns.HoldWatcher(dir, w.team)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Close() }()
 	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, "Rex", w.state.Holder))
 	if len(wired) > 0 {
 		slices.Sort(wired)

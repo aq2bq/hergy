@@ -59,7 +59,52 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 	}
 }
 
+func TestSnapshotSessionUsesTheWatcherLock(t *testing.T) {
+	f := newActivityFixture(t)
+	activityRexWithWatcher(t, f, false)
+	team, err := name.ParseTeamName("rex-core")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := openRex(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	snapshot, err := reader.Team(t.Context(), team)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := snapshot.Layout().Runs()
+	if len(runs) != 1 || runs[0].Watching() {
+		t.Fatalf("wanted one team without a watcher on the registered block, got %+v", runs)
+	}
+	if snapshotSession(snapshot).ByTeam[team.String()].watching {
+		t.Error("team without a watcher was reported as watched")
+	}
+	dir := filepath.Join(f.state, "hergy")
+	watcher, err := turns.HoldWatcher(dir, team)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = watcher.Close() })
+	if !snapshotSession(snapshot).ByTeam[team.String()].watching {
+		t.Error("team with a watcher outside the registered block was reported as unwatched")
+	}
+	if err := watcher.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if snapshotSession(snapshot).ByTeam[team.String()].watching {
+		t.Error("team was still reported as watched after the watcher exited")
+	}
+}
+
 func activityRex(t *testing.T, f *activityFixture) string {
+	t.Helper()
+	return activityRexWithWatcher(t, f, true)
+}
+
+func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) string {
 	t.Helper()
 	store, err := runningstate.Open()
 	if err != nil {
@@ -109,7 +154,10 @@ func activityRex(t *testing.T, f *activityFixture) string {
 			return fmt.Sprintf(`{"session_id":%q,"windows":[{"window_id":%q,"label":"rex-core","layers":[{"blocks":[{"block_id":%q,"label":"rex-core-lead"},{"block_id":%q,"label":"rex-core-turns"}]}]}]}`, testRexSession, windowID, testRexBlock, watchID)
 		case "com.superlogical.terminal.process":
 			if request.Payload.Block == watchID {
-				return `{"foreground":{"pid":32,"name":"hergy","path":"/usr/local/bin/hergy"}}`
+				if watching {
+					return `{"foreground":{"pid":32,"name":"hergy","path":"/usr/local/bin/hergy"}}`
+				}
+				return `{"foreground":{"pid":32,"name":"zsh","path":"/bin/zsh"}}`
 			}
 			return `{"foreground":{"pid":31,"name":"claude"}}`
 		case "com.superlogical.terminal.program_status":
