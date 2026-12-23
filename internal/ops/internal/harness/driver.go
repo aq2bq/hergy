@@ -1,19 +1,23 @@
 package harness
 
-import "context"
+import (
+	"context"
+	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+)
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
-	doneReply  DoneReply
-	plan       func(Invocation) (Program, error)
-	forget     func(string, string) error
-	entry      launchEntry
-	hook       Hook
-	transcript Transcript
-	resume     Resume
-	kind       string
-	app        string
-	ready      func(string, func() (string, error)) (string, error)
+	doneReply      DoneReply
+	plan           func(Invocation) (Program, error)
+	forget         func(string, string) error
+	entry          launchEntry
+	hook           Hook
+	transcript     Transcript
+	resume         Resume
+	kind           string
+	app            string
+	recoveryScreen func(string, bool) recovery.Reason
+	ready          func(string, func() (string, error)) (string, error)
 }
 
 var drivers = map[string]Driver{
@@ -51,3 +55,12 @@ type DoneReply func(context.Context, string) (string, error)
 
 // DoneReply reports whether Rex's done status can stand in for a missing hook.
 func (d Driver) DoneReply() (DoneReply, bool) { return d.doneReply, d.doneReply != nil }
+
+// RecoveryState interprets the harness input area and activity from a VT capture.
+// hadTurn reports whether the transcript has messages from this process.
+func (d Driver) RecoveryState(screen string, hadTurn bool) recovery.Reason {
+	if d.recoveryScreen == nil {
+		return recovery.Unknown
+	}
+	return d.recoveryScreen(screen, hadTurn)
+}
