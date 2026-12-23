@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
@@ -18,6 +19,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
 
 type recoveryCheck struct {
@@ -25,15 +27,23 @@ type recoveryCheck struct {
 	since time.Time
 }
 
+type recoveryDriver interface {
+	terminal.Sessions
+	ReadRecoveryPane(name.PaneID) (host.RecoveryPane, error)
+	RecoverySession(runningstate.RexAttempt) (string, error)
+	ReplaceRecoveryPane(host.RecoveryPane, *definition.Start, bool) (name.PaneID, error)
+}
+
 type turnRecovery struct {
-	resolved *Resolved
-	driver   *host.Rex
-	store    runningstate.Store
-	path     string
-	record   recovery.Record
-	lock     *os.File
-	checks   map[string]recoveryCheck
-	next     time.Time
+	resolved     *Resolved
+	driver       recoveryDriver
+	lookupResume func(string) (harness.Resume, bool)
+	store        runningstate.Store
+	path         string
+	record       recovery.Record
+	lock         *os.File
+	checks       map[string]recoveryCheck
+	next         time.Time
 }
 
 func (r *turnRecovery) unlock() {
@@ -58,12 +68,11 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	if before.Instance != s.Instance {
 		clear(r.checks)
 	}
-	r.checkShells(s, now)
 	req := r.record.Step(s.Run.Generation().String(), s.Instance, now, s.Recovery)
 	if !r.record.RestartInProgress() {
 		r.unlock()
 	}
-	r.next = recoveryDeadline(r.record, s.Recovery, now)
+	defer func() { r.next = recoveryDeadline(r.record, s.Recovery, now) }()
 	if !reflect.DeepEqual(before, r.record) {
 		if err := r.save(s.Run); err != nil {
 			return err
@@ -72,7 +81,7 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	if req == nil {
 		return nil
 	}
-	return r.restart(ctx, s.Run, *req, now, recorder)
+	return r.restart(ctx, s, req, now, recorder)
 }
 
 func recoveryDeadline(record recovery.Record, observed []recovery.Observation, now time.Time) time.Time {
@@ -111,46 +120,47 @@ func earlierDeadline(a, b time.Time) time.Time {
 	return a
 }
 
-func (r *turnRecovery) restart(ctx context.Context, run runningstate.State, req recovery.Request, now time.Time, recorder *sessionlog.Recorder) error {
-	a, ok := run.RexAttempt(req.Member)
-	if !ok || a.ID != req.Attempt {
-		return nil
-	}
-	observed, err := r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
-	if err != nil {
-		return err
-	}
-	if !r.canReplace(req.Member, observed, now) {
-		return nil
-	}
+func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder) error {
 	lock, err := recovery.TryLock(filepath.Dir(r.path))
 	if err != nil || lock == nil {
 		return err
 	}
 	r.lock = lock
-	if err := r.startLocked(ctx, run, req, a, observed, now, recorder); err != nil || !r.record.RestartInProgress() {
-		r.unlock()
-		return err
+	defer func() {
+		if !r.record.RestartInProgress() {
+			r.unlock()
+		}
+	}()
+	observations := slices.Clone(s.Recovery)
+	for req != nil {
+		a, ok := s.Run.RexAttempt(req.Member)
+		if !ok || a.ID != req.Attempt {
+			return nil
+		}
+		observed, err := r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
+		if err != nil {
+			if r.record.Begin(*req, now) {
+				return r.preparationFailed(s.Run, req.Member, now, err)
+			}
+			return err
+		}
+		if r.canReplace(req.Member, observed, now) {
+			return r.startLocked(ctx, s.Run, *req, a, observed, now, recorder)
+		}
+		for i := range observations {
+			if observations[i].Member == req.Member {
+				observations[i].Busy = true
+				break
+			}
+		}
+		req = r.record.Step(s.Run.Generation().String(), s.Instance, now, observations)
 	}
 	return nil
 }
 
-func (r *turnRecovery) checkShells(s host.RexTurnSnapshot, now time.Time) {
-	for i := range s.Recovery {
-		o := &s.Recovery[i]
-		p := r.record.Members[o.Member]
-		if o.Presence != recovery.Shell {
-			delete(r.checks, o.Member)
-			continue
-		}
-		if p.Kind != recovery.Checking || now.Before(p.Since.Add(recovery.ShellGrace)) {
-			o.Busy = true
-			continue
-		}
-		attempt, _ := s.Run.RexAttempt(o.Member)
-		seen, err := r.driver.ReadRecoveryPane(name.PaneID(attempt.BlockID))
-		o.Busy = err != nil || !r.canReplace(o.Member, seen, now)
-	}
+func (r *turnRecovery) preparationFailed(run runningstate.State, member string, now time.Time, err error) error {
+	r.record.Retry(member, now)
+	return errors.Join(err, r.save(run))
 }
 
 func (r *turnRecovery) canReplace(member string, observed host.RecoveryPane, now time.Time) bool {
@@ -175,36 +185,37 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 		r.record.NeedsHelp(req, recovery.NoSession, "", nil)
 		return r.save(run)
 	}
+	if !r.record.Begin(req, now) {
+		return nil
+	}
+	if err := r.save(run); err != nil {
+		return r.preparationFailed(run, req.Member, now, err)
+	}
 	id, err := r.driver.RecoverySession(a)
 	if err != nil {
-		return err
+		return r.preparationFailed(run, req.Member, now, err)
 	}
-	resume, ok := harness.Lookup(start.Kind).Resume()
+	resume, ok := r.lookupResume(start.Kind)
 	if !ok || id == "" {
 		r.record.NeedsHelp(req, recovery.NoSession, id, nil)
 		return r.save(run)
 	}
 	found, err := resume.Find(ctx, start, []string{id})
 	if err != nil {
-		return err
+		return r.preparationFailed(run, req.Member, now, err)
 	}
 	if !found[id] {
 		r.record.NeedsHelp(req, recovery.MissingSession, id, r.alternatives(ctx, run, start, resume, id))
 		return r.save(run)
 	}
 	start.Resume = &definition.Resume{Args: resume.Args(id), SessionKind: "id", SessionValue: id}
-	if !r.record.Begin(req, now) {
-		return nil
-	}
 	r.record.RecordRestart(req.Member, id)
 	if err := r.save(run); err != nil {
-		r.record.Retry(req.Member, now)
-		return err
+		return r.preparationFailed(run, req.Member, now, err)
 	}
 	pane, err := r.driver.ReplaceRecoveryPane(observed, &start, true)
 	if err != nil {
-		r.record.Retry(req.Member, now)
-		return errors.Join(err, r.save(run))
+		return r.preparationFailed(run, req.Member, now, err)
 	}
 	delete(r.checks, req.Member)
 	if recorder != nil {
