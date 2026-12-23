@@ -1,8 +1,13 @@
 package harness
 
-import "strings"
+import (
+	"context"
+	"strings"
 
-var claudeDriver = Driver{app: "claude-code", ready: claudeReady}
+	"github.com/aq2bq/hergy/internal/definition"
+)
+
+var claudeDriver = Driver{app: "claude-code", ready: claudeReady, resume: nativeResume{"--resume", findClaudeSessions}}
 
 func claudeReady(state string, capture func() (string, error)) (string, error) {
 	if state != "" {
@@ -17,4 +22,12 @@ func claudeReady(state string, capture func() (string, error)) (string, error) {
 		return "blocked", nil
 	}
 	return "", nil
+}
+
+func findClaudeSessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
+	dir, err := memberStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
+	if err != nil {
+		return nil, err
+	}
+	return searchNativeFiles(ctx, dir, ids, 1, func(filename, id string) bool { return filename == id+".jsonl" })
 }

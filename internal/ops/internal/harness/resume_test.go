@@ -16,7 +16,11 @@ func TestResumeArgs(t *testing.T) {
 		{"unknown", nil},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
-			if got := ResumeArgs(tc.kind, "native-id"); !slices.Equal(got, tc.want) {
+			var got []string
+			if resume, ok := Lookup(tc.kind).Resume(); ok {
+				got = resume.Args("native-id")
+			}
+			if !slices.Equal(got, tc.want) {
 				t.Fatalf("ResumeArgs = %v; want %v", got, tc.want)
 			}
 		})

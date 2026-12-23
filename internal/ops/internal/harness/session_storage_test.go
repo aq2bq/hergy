@@ -32,7 +32,11 @@ func TestNativeResumeStorage(t *testing.T) {
 		{Kind: "codex", Env: map[string]string{"CODEX_HOME": home}},
 		{Kind: "claude", Env: map[string]string{"CLAUDE_CONFIG_DIR": home}},
 	} {
-		got, err := CheckNativeSessions(t.Context(), start, []string{"live", "archived"})
+		resume, ok := Lookup(start.Kind).Resume()
+		if !ok {
+			t.Fatalf("%s has no resume driver", start.Kind)
+		}
+		got, err := resume.Find(t.Context(), start, []string{"live", "archived"})
 		if err != nil || !got["live"] || got["archived"] {
 			t.Fatalf("%s storage = %v, %v", start.Kind, got, err)
 		}
@@ -41,7 +45,7 @@ func TestNativeResumeStorage(t *testing.T) {
 
 func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
 	start := definition.Start{Kind: "opencode", Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
-	got, err := checkNativeSessions(t.Context(), start, []string{"ses_current", "ses_other"}, func(_ context.Context, s definition.Start, args []string) ([]byte, error) {
+	got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s definition.Start, args []string) ([]byte, error) {
 		if !slices.Equal(args[:3], []string{"session", "list", "--format"}) || s.Cwd != start.Cwd || s.Env["OPENCODE_DB"] != "/test/db" {
 			t.Fatalf("incorrect listing: %v, %s", args, s.Cwd)
 		}
@@ -51,7 +55,7 @@ func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
 		t.Fatalf("opencode storage = %v, %v", got, err)
 	}
 	want := errors.New("unreadable")
-	_, err = checkNativeSessions(t.Context(), start, []string{"ses_current"}, func(context.Context, definition.Start, []string) ([]byte, error) {
+	_, err = readOpenCodeSessionList(t.Context(), start, func(context.Context, definition.Start, []string) ([]byte, error) {
 		return nil, want
 	})
 	if !errors.Is(err, want) {
