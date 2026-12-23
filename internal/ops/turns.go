@@ -18,6 +18,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -80,6 +81,17 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	defer func() { _ = logFile.Close() }()
 	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turns.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
 	w.generation = run.Generation()
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: bound, store: store,
+		path: recovery.Path(dir, w.team.String()), checks: map[string]recoveryCheck{},
+		lookupResume: func(kind string) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
+	if err := recovery.Load(w.recovery.path, &w.recovery.record); err != nil {
+		return err
+	}
+	defer w.recovery.unlock()
 	w.screen = &screen{out: stdout}
 	if in.Width != nil {
 		w.band.width = in.Width
@@ -97,6 +109,11 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err := w.load(); err != nil {
 		return err
 	}
+	lock, err := turns.HoldWatcher(dir, w.team)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Close() }()
 	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, "Rex", w.state.Holder))
 	if len(wired) > 0 {
 		slices.Sort(wired)
@@ -154,6 +171,7 @@ type turnWatcher struct {
 	out        io.Writer
 	read       func() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
+	recovery   *turnRecovery
 	hirers     map[string]string
 	clock      func() time.Time
 	state      *turns.State
@@ -469,8 +487,24 @@ func (w *turnWatcher) deliver(action turns.Action, route string) {
 		fmt.Fprint(w.out, i18n.Tf("turns.delivered", action.From, action.To, strings.Count(string(text), "\n")+1, route))
 		return
 	}
+	if terminal.Is(err, terminal.NotReady) ||
+		terminal.Is(err, terminal.Gone) && target != nil && w.recovering(target.String()) {
+		w.state.Requeue(action)
+		return
+	}
+	if terminal.Is(err, terminal.Unconfirmed) {
+		fmt.Fprintln(w.out, text)
+	}
 	w.state.Undelivered(w.clock())
 	fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", action.From, action.To, err.Error()))
+}
+
+func (w *turnWatcher) recovering(member string) bool {
+	if w.recovery == nil {
+		return false
+	}
+	record := w.recovery.record
+	return record.Pending(w.generation.String(), record.Instance, member)
 }
 
 // target uses a witnessed recipient first. Only a model member or worker can
@@ -496,6 +530,17 @@ func (w *turnWatcher) target(short string) (domainname.Target, error) {
 // handoffText is the message a recipient gets: one member's text, or everything
 // the box held, each part naming who wrote it and where the whole pane is.
 func (w *turnWatcher) handoffText(msgs []turns.Message) i18n.AgentText {
+	if slices.ContainsFunc(msgs, func(m turns.Message) bool { return m.Direct }) {
+		parts := make([]string, 0, len(msgs))
+		for _, m := range msgs {
+			if m.Direct {
+				parts = append(parts, m.Text)
+			} else {
+				parts = append(parts, string(w.handoffText([]turns.Message{m})))
+			}
+		}
+		return i18n.AgentText(strings.Join(parts, "\n\n"))
+	}
 	if len(msgs) == 1 {
 		m := msgs[0]
 		return i18n.Handedf("turns.handoff", m.From, m.From, lastLines(m.Text, handoffLines), "")

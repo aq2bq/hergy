@@ -24,6 +24,7 @@ type Rex struct {
 	store      runningstate.Store
 	run        rexCommand
 	query      func(context.Context, string, any, any) error
+	liveTurns  map[string]liveTurnHistory
 }
 
 func (r *Rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session, store runningstate.Store) {

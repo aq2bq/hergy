@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
@@ -64,6 +65,7 @@ func (s Start) Begin(store runningstate.Store, team name.TeamName, facts running
 // ResumeChoice excludes the command and environment, which can contain secrets.
 type ResumeChoice struct {
 	Chosen, Trusted bool
+	Session         string
 }
 
 // ChosenResume reads the resume record for this run's member.
@@ -79,13 +81,17 @@ func (r *Rex) ChosenResume(member name.AgentName) (ResumeChoice, error) {
 	if err != nil {
 		return ResumeChoice{}, err
 	}
-	result, err := rexBlockRead[struct{ Records []ResumeChoice }](r, block, "program_resume_records")
+	type record struct {
+		Chosen, Trusted bool
+		Command         []string
+	}
+	result, err := rexBlockRead[struct{ Records []record }](r, block, "program_resume_records")
 	if err != nil {
 		return ResumeChoice{}, err
 	}
 	for _, record := range result.Records {
 		if record.Chosen {
-			return record, nil
+			return ResumeChoice{Chosen: true, Trusted: record.Trusted, Session: harness.Lookup(a.Kind).ReportedSession(record.Command)}, nil
 		}
 	}
 	return ResumeChoice{}, nil

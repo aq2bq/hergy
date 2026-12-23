@@ -30,6 +30,7 @@ type ObservedRun struct {
 	observation *byte
 	tabs        []terminal.Tab
 	panes       []terminal.Pane
+	watching    bool
 	err         error
 }
 
@@ -41,6 +42,9 @@ func (o ObservedRun) Tabs() []terminal.Tab { return slices.Clone(o.tabs) }
 
 // Panes returns the run’s placed panes.
 func (o ObservedRun) Panes() []terminal.Pane { return slices.Clone(o.panes) }
+
+// Watching reports a live watcher process on the observed run's watcher block.
+func (o ObservedRun) Watching() bool { return o.watching }
 
 // Err reports a failed placement read for the run.
 func (o ObservedRun) Err() error { return o.err }
@@ -177,7 +181,7 @@ func (f *rexFeed) reconcileBlocks() {
 			continue
 		}
 		for _, attempt := range state.RexAttempts() {
-			if attempt.Kind == "" || !view.view.owns(attempt) {
+			if !view.view.owns(attempt) {
 				continue
 			}
 			key := rexBlockKey{id, attempt.BlockID}
@@ -218,7 +222,7 @@ func (block *rexBlock) read(call func(string, any) error) {
 		block.process = rexProcess{}
 		block.err = call("process", &block.process)
 	}
-	if block.err != nil || block.process.LastExit != nil {
+	if block.err != nil || block.process.LastExit != nil || block.attempt.Kind == "" {
 		return
 	}
 	block.dirty &^= rexStatusChanged
@@ -295,6 +299,10 @@ func (f *rexFeed) layout(runs []runningstate.State) Layout {
 			run.err = view.err
 			if view.err == nil {
 				run.tabs, run.panes = rexTabs(view.view, state), rexPanes(view.view, state)
+				if attempt, ok := state.RexAttempt(state.Name().Observation().Watcher().String()); ok && attempt.Kind == "" {
+					block := f.blocks[rexBlockKey{view.view.Session, attempt.BlockID}]
+					run.watching = block != nil && block.err == nil && block.process.isWatcher(state.Launch().Executable)
+				}
 			}
 		}
 		out.runs = append(out.runs, run)

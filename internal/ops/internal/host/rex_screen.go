@@ -70,12 +70,16 @@ func (f *rexFeed) screen(ctx context.Context, target ScreenTarget) (string, erro
 }
 
 func formatRex(call func(string, any, any) error, current func() bool) (string, error) {
+	return formatRexAs(call, current, "text")
+}
+
+func formatRexAs(call func(string, any, any) error, current func() bool, format string) (string, error) {
 	const maxBytes = 960 * 1024
 	var first struct {
 		Content string
 		ID      *uint64
 	}
-	err := call("format", map[string]any{"format": "text", "trim": true, "unwrap": true, "max_bytes": maxBytes}, &first)
+	err := call("format", map[string]any{"format": format, "trim": true, "unwrap": format == "text", "max_bytes": maxBytes}, &first)
 	if err != nil {
 		return "", err
 	}

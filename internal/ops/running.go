@@ -185,7 +185,7 @@ func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
 		// hergy gave them, rather than showing nothing at all (2.2).
 		graph = nil
 	}
-	turn, watching := readTeamTurn(one.Name, read.Tabs)
+	turn, watching := readTeamTurn(one.Name, read.watching)
 	return judgedTeam{Team: activity.Of(activity.Input{
 		Team:   one.Name,
 		Graph:  graph,

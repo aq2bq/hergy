@@ -17,16 +17,18 @@ const (
 )
 
 type rexFeed struct {
-	control    *rexControl
-	session    rexid.Session
-	failure    error
-	next       chan struct{}
-	listDirty  bool
-	workspaces []terminal.Workspace
-	views      map[string]*rexSessionView
-	blocks     map[rexBlockKey]*rexBlock
-	version    uint64
-	tracked    map[string]runningstate.State
+	control      *rexControl
+	instance     string
+	instanceRead bool
+	session      rexid.Session
+	failure      error
+	next         chan struct{}
+	listDirty    bool
+	workspaces   []terminal.Workspace
+	views        map[string]*rexSessionView
+	blocks       map[rexBlockKey]*rexBlock
+	version      uint64
+	tracked      map[string]runningstate.State
 }
 
 type rexSessionView struct {

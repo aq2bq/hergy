@@ -140,22 +140,13 @@ func checkResumeChoice(ctx context.Context, in StartInput, start definition.Star
 		return result
 	}
 
-	var ids []string
-	if resumes {
-		ids = append(ids, selected.Value)
-	}
-	for _, id := range prior {
-		if id.Agent == start.Kind && !slices.Contains(ids, id.Value) {
-			ids = append(ids, id.Value)
-		}
-	}
 	resume, ok := harness.Lookup(start.Kind).Resume()
 	if !ok {
 		return result
 	}
-	found, err := resume.Find(ctx, start, ids)
+	alternatives, selectedFound, err := findResumeAlternatives(ctx, start, resume, prior, selected.Value, resumes)
 	if resumes {
-		if found[selected.Value] {
+		if selectedFound {
 			return result
 		}
 		reason := "up.resume.not_in_storage"
@@ -164,12 +155,32 @@ func checkResumeChoice(ctx context.Context, in StartInput, start definition.Star
 		}
 		result.choice = resumeBlocked{reason: reason, id: selected.Value}
 	}
-	for _, id := range ids {
-		if id != selected.Value && found[id] {
-			result.Alternatives = append(result.Alternatives, resumeAlternative(in, start.Short.String(), id))
-		}
+	for _, id := range alternatives {
+		result.Alternatives = append(result.Alternatives, resumeAlternative(in, start.Short.String(), id))
 	}
 	return result
+}
+
+// findResumeAlternatives keeps the first occurrence in newest-first history.
+// The selected session can be checked in the same storage lookup.
+func findResumeAlternatives(ctx context.Context, start definition.Start, resume harness.Resume, prior []sessionlog.SessionID, selected string, checkSelected bool) ([]string, bool, error) {
+	var ids []string
+	if checkSelected {
+		ids = append(ids, selected)
+	}
+	for _, id := range prior {
+		if id.Agent == start.Kind && id.Value != selected && !slices.Contains(ids, id.Value) {
+			ids = append(ids, id.Value)
+		}
+	}
+	found, err := resume.Find(ctx, start, ids)
+	var alternatives []string
+	for _, id := range ids {
+		if id != selected && found[id] {
+			alternatives = append(alternatives, id)
+		}
+	}
+	return alternatives, found[selected], err
 }
 
 func resumeAlternative(in StartInput, member, id string) string {

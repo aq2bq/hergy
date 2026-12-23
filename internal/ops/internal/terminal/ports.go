@@ -39,6 +39,7 @@ const (
 	StartupQuestion
 	Unconfirmed
 	NotReady // input was refused before submission
+	NoStatus // the intended process had no status before submission
 )
 
 func (e *Failure) Error() string { return e.Cause.Error() }
@@ -47,5 +48,5 @@ func (e *Failure) Unwrap() error { return e.Cause }
 // Is reports whether the driver classified an error as kind.
 func Is(err error, kind FailureKind) bool {
 	f, ok := errors.AsType[*Failure](err)
-	return ok && f.Kind == kind
+	return ok && (f.Kind == kind || kind == NotReady && f.Kind == NoStatus)
 }

@@ -1,0 +1,339 @@
+// Package recovery decides when a Rex run needs repair from its observations.
+package recovery
+
+import "time"
+
+// Recovery grace periods and the maximum number of attempts.
+const (
+	EndGrace      = 10 * time.Second
+	ShellGrace    = 30 * time.Second
+	ReportGrace   = time.Minute
+	MaxTries      = 5
+	RestingGrace  = 20 * time.Second
+	QuietTerminal = 2 * time.Minute
+)
+
+// Kind describes a member's recovery phase.
+type Kind string
+
+// Recovery phases.
+const (
+	Settled     Kind = "settled"
+	Ended       Kind = "ended"
+	Checking    Kind = "checking"
+	Waiting     Kind = "waiting"
+	Restarting  Kind = "restarting"
+	NeedsPerson Kind = "needs-person"
+)
+
+// Reason identifies what keeps a member from settling.
+type Reason string
+
+// Waiting and failure reasons.
+const (
+	NoClassifier      Reason = ""
+	Resting           Reason = "resting"
+	Draft             Reason = "draft"
+	Background        Reason = "background-task"
+	Turn              Reason = "turn"
+	Question          Reason = "question"
+	Unknown           Reason = "unknown"
+	RecentInput       Reason = "recent-input"
+	NoObservation     Reason = "no-observation"
+	MissingSession    Reason = "missing-session"
+	NoSession         Reason = "no-session"
+	AttemptsExhausted Reason = "attempts-exhausted"
+)
+
+// Phase records one member's current recovery state.
+type Phase struct {
+	Kind         Kind      `json:"phase"`
+	RestingSince time.Time `json:"resting_since,omitzero"`
+	UnclearSince time.Time `json:"unclear_since,omitzero"`
+	PID          int       `json:"pid,omitempty"`
+	Since        time.Time `json:"since,omitzero"`
+	Try          int       `json:"try,omitempty"`
+	On           Reason    `json:"reason,omitempty"`
+	Previous     string    `json:"previous_attempt,omitempty"`
+	Session      string    `json:"session,omitempty"`
+	Alternatives []string  `json:"alternatives,omitempty"`
+}
+
+// ObservesLive reports whether another screen observation can advance the phase.
+func (p Phase) ObservesLive() bool {
+	return p.Kind == Checking || p.Kind == Waiting ||
+		p.Kind == NeedsPerson && (p.On == Unknown || p.On == NoObservation)
+}
+
+// Record holds one team's observations for the current run generation.
+type Record struct {
+	Generation string           `json:"generation"`
+	Instance   string           `json:"instance_id"`
+	Since      time.Time        `json:"since,omitzero"`
+	Members    map[string]Phase `json:"members"`
+	Restarts   []Restart        `json:"restarts,omitempty"`
+}
+
+// Restart records which conversation a replacement attempted to resume.
+type Restart struct {
+	Member  string    `json:"member"`
+	Session string    `json:"session"`
+	At      time.Time `json:"at"`
+	Try     int       `json:"try"`
+}
+
+// RecordRestart saves the session and time of a claimed replacement.
+func (r *Record) RecordRestart(member, session string) {
+	p := r.Members[member]
+	p.Session = session
+	r.Members[member] = p
+	r.Restarts = append(r.Restarts, Restart{Member: member, Session: session, At: p.Since, Try: p.Try})
+}
+
+// CancelRestart puts a live member back under observation when its final check changes.
+func (r *Record) CancelRestart(req Request) {
+	p := req.phase
+	p.RestingSince, p.PID, p.On = time.Time{}, 0, RecentInput
+	r.Members[req.Member] = p
+	if n := len(r.Restarts); n > 0 && r.Restarts[n-1].Member == req.Member {
+		r.Restarts = r.Restarts[:n-1]
+	}
+}
+
+// NeedsHelp records a recovery problem that requires a person.
+func (r *Record) NeedsHelp(req Request, reason Reason, session string, alternatives []string) {
+	p := r.Members[req.Member]
+	p.Kind, p.On, p.Session, p.Alternatives = NeedsPerson, reason, session, alternatives
+	r.Members[req.Member] = p
+}
+
+// RestartInProgress reports whether a replacement still awaits status.
+func (r Record) RestartInProgress() bool {
+	for _, p := range r.Members {
+		if p.Kind == Restarting {
+			return true
+		}
+	}
+	return false
+}
+
+// Presence describes the process seen in a registered pane.
+type Presence uint8
+
+// Process observations.
+const (
+	Unavailable Presence = iota
+	Exited
+	Shell
+	Live
+)
+
+// Observation supplies the process and status reported for one member.
+type Observation struct {
+	Member    string
+	Attempt   string
+	Presence  Presence
+	Busy      bool
+	LastInput time.Time
+	PID       int
+	Status    string
+	On        Reason
+}
+
+// Request is eligible to run only while the phase that produced it still holds.
+type Request struct {
+	Member  string
+	Attempt string
+	phase   Phase
+}
+
+// Step updates the observed phases and offers at most one restart. Begin
+// claims that request only once the caller has obtained the machine lock.
+func (r *Record) Step(generation, instance string, now time.Time, observed []Observation) *Request {
+	if generation == "" || instance == "" {
+		return nil
+	}
+	if r.Generation != generation || r.Instance == "" {
+		*r = Record{Generation: generation, Instance: instance, Members: make(map[string]Phase)}
+	}
+	replaced := r.Instance != instance
+	if replaced {
+		r.Since = now
+	}
+	r.Instance = instance
+	var next *Request
+	active := false
+	for _, member := range observed {
+		phase := r.Members[member.Member]
+		if phase.Kind == "" {
+			phase = Phase{Kind: Settled}
+		}
+		if replaced && phase.Kind != Ended {
+			phase = Phase{Kind: Checking, Since: now}
+		}
+		phase = advance(phase, member, now)
+		r.Members[member.Member] = phase
+		active = active || phase.Kind == Restarting
+		if next == nil && eligible(phase, member, now) {
+			next = &Request{Member: member.Member, Attempt: member.Attempt, phase: phase}
+		}
+	}
+	if active {
+		return nil
+	}
+	return next
+}
+
+func eligible(p Phase, o Observation, now time.Time) bool {
+	if o.Attempt == "" || o.Busy {
+		return false
+	}
+	if o.Presence == Live {
+		return p.Kind == Waiting && p.On == Resting && !p.RestingSince.IsZero() &&
+			!now.Before(p.RestingSince.Add(RestingGrace)) &&
+			(p.Try == 0 || !now.Before(p.Since.Add(ShellGrace)))
+	}
+	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && !now.Before(p.Since.Add(ShellGrace))
+}
+
+// Begin claims a request after the watcher has acquired the restart lock.
+func (r *Record) Begin(req Request, now time.Time) bool {
+	current := r.Members[req.Member]
+	if current.Kind != req.phase.Kind || current.Since != req.phase.Since || current.Try != req.phase.Try ||
+		current.RestingSince != req.phase.RestingSince || current.PID != req.phase.PID || current.On != req.phase.On {
+		return false
+	}
+	for _, phase := range r.Members {
+		if phase.Kind == Restarting {
+			return false
+		}
+	}
+	r.Members[req.Member] = Phase{Kind: Restarting, Try: current.Try + 1, Since: now, Previous: req.Attempt}
+	return true
+}
+
+// Retry records a failed start without waiting out its report deadline.
+func (r *Record) Retry(member string, now time.Time) {
+	if p := r.Members[member]; p.Kind == Restarting {
+		r.Members[member] = retry(p, now)
+	}
+}
+
+func retry(p Phase, now time.Time) Phase {
+	if p.Try >= MaxTries {
+		return Phase{Kind: NeedsPerson, On: AttemptsExhausted, Try: p.Try}
+	}
+	next := now.Add(time.Minute << (p.Try - 1))
+	return Phase{Kind: Checking, Since: next.Add(-ShellGrace), Try: p.Try}
+}
+
+// Ready reports whether Rex sees a member available in its own conversation.
+func Ready(status string) bool {
+	return status == "idle" || status == "done" || status == "working"
+}
+
+func advance(p Phase, o Observation, now time.Time) Phase {
+	if p.Kind == Restarting {
+		if Ready(o.Status) && o.Attempt != p.Previous {
+			return Phase{Kind: Settled}
+		}
+		if now.Before(p.Since.Add(ReportGrace)) {
+			return p
+		}
+		return retry(p, now)
+	}
+	if Ready(o.Status) {
+		return Phase{Kind: Settled}
+	}
+	switch p.Kind {
+	case Settled, Ended:
+		return advanceSettled(p, o, now)
+	case Checking, Waiting:
+		return advanceChecking(p, o, now)
+	case NeedsPerson:
+		if o.Presence == Live && o.On != NoClassifier && p.ObservesLive() {
+			return advanceChecking(p, o, now)
+		}
+		if p.On == NoObservation && o.Presence != Unavailable {
+			p.Kind = Checking
+			return advanceChecking(p, o, now)
+		}
+		return p
+	default:
+		return p
+	}
+}
+
+func advanceSettled(p Phase, o Observation, now time.Time) Phase {
+	if p.Kind == Ended {
+		return p
+	}
+	if o.Presence != Exited {
+		return Phase{Kind: Settled}
+	}
+	if p.Since.IsZero() {
+		p.Since = now
+	}
+	if !now.Before(p.Since.Add(EndGrace)) {
+		return Phase{Kind: Ended}
+	}
+	return p
+}
+
+func advanceChecking(p Phase, o Observation, now time.Time) Phase {
+	if o.Status == "blocked" {
+		return Phase{Kind: Waiting, Since: p.Since, On: Question, Try: p.Try}
+	}
+	switch o.Presence {
+	case Shell, Exited:
+		return Phase{Kind: Checking, Since: p.Since, Try: p.Try}
+	case Live:
+		return advanceLive(p, o, now)
+	default:
+		if !now.Before(p.Since.Add(ReportGrace)) {
+			return Phase{Kind: NeedsPerson, Since: p.Since, On: NoObservation, Try: p.Try}
+		}
+		p.UnclearSince = time.Time{}
+		return p
+	}
+}
+
+func advanceLive(p Phase, o Observation, now time.Time) Phase {
+	if o.On == NoClassifier {
+		if now.Before(p.Since.Add(ReportGrace)) {
+			return p
+		}
+		return Phase{Kind: NeedsPerson, Since: p.Since, On: Unknown, Try: p.Try}
+	}
+	if o.On == Unknown || o.On == NoObservation {
+		return advanceUnclear(p, o, now)
+	}
+	p.Kind, p.On, p.UnclearSince = Waiting, o.On, time.Time{}
+	if o.On != Resting {
+		p.RestingSince, p.PID = time.Time{}, o.PID
+		return p
+	}
+	if o.PID != p.PID || p.RestingSince.IsZero() {
+		p.RestingSince, p.PID = now, o.PID
+	}
+	if !TerminalQuiet(o.LastInput, now) {
+		p.On = RecentInput
+	}
+	return p
+}
+
+func advanceUnclear(p Phase, o Observation, now time.Time) Phase {
+	if p.On != o.On || p.PID != o.PID || p.UnclearSince.IsZero() {
+		p.UnclearSince = now
+	}
+	p.Kind, p.On, p.PID, p.RestingSince = Waiting, o.On, o.PID, time.Time{}
+	if !now.Before(p.UnclearSince.Add(ReportGrace)) {
+		p.Kind = NeedsPerson
+	}
+	return p
+}
+
+// TerminalQuiet reports whether the last known tty access is old enough for replacement.
+func TerminalQuiet(last, now time.Time) bool {
+	return !last.IsZero() && !now.Before(last.Add(QuietTerminal))
+}

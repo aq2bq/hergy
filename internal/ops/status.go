@@ -21,10 +21,29 @@ import (
 )
 
 // StatusRow is one member or worker observed by the status operation.
-type StatusRow status.Row
+type StatusRow struct {
+	status.Row
+	Recovery     *MemberRecovery
+	recoveryText string
+}
+
+// MemberRecovery is the machine-readable recovery observation for a status row.
+type MemberRecovery struct {
+	Phase     string `json:"phase"`
+	Reason    string `json:"reason,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+}
 
 // Text returns the shared status wording for this read row.
-func (r StatusRow) Text() string { return status.Row(r).Text() }
+func (r StatusRow) Text() string {
+	if r.recoveryText != "" {
+		if r.Worker {
+			return r.recoveryText + i18n.T("status.worker_suffix")
+		}
+		return r.recoveryText
+	}
+	return r.Row.Text()
+}
 
 // StatusField is an already-resolved turn label and value.
 type StatusField struct{ Label, Value string }
@@ -37,6 +56,7 @@ type TeamStatus struct {
 	Judgement        string
 	Turn             []StatusField
 	NoWatcher        string
+	Watching         bool
 }
 
 // StatusInput gives status the same unresolved team selection and an injectable clock.
@@ -90,7 +110,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 }
 
 func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader) (TeamStatus, error) {
-	out := TeamStatus{Team: one}
+	out := TeamStatus{Team: one, Watching: read.watching}
 	if one.Built == nil {
 		return out, nil
 	}
@@ -105,11 +125,12 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 		return reader.Screen(ctx, read.targets[member.String()])
 	})
 	markStatusScreens(rows, in.Now)
+	record := readStatusRecovery(read.state)
 	for _, row := range rows {
-		out.Rows = append(out.Rows, StatusRow(row))
+		out.Rows = append(out.Rows, withStatusRecovery(row, record, read.state))
 	}
 	out.Members, out.Workers = status.Counts(rows)
-	turn, watching := readTeamTurn(one.Name, read.Tabs)
+	turn, watching := readTeamTurn(one.Name, read.watching)
 	input := activity.Input{Team: one.Name, Turn: turnInput(turn), Watching: watching, Now: operationTime(in.Now)}
 	for _, row := range rows {
 		if row.Live {
