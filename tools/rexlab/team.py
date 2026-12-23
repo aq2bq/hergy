@@ -1,0 +1,272 @@
+"""Run real hergy teams and check their saved conversations."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import sys
+
+from probe import ACCOUNT, HERE, read, rows, wait
+
+
+MEMBERS = ("claude", "codex")
+MODELS = {"claude": "claude-haiku-5-5", "codex": "gpt-6-luna"}
+READY = "REXLAB_READY"
+
+
+def text_of(content):
+    if isinstance(content, str):
+        return content
+    return "\n".join(part["text"] for part in (content or [])
+                     if isinstance(part, dict) and part.get("type") in ("text", "input_text", "output_text")
+                     and isinstance(part.get("text"), str))
+
+
+def session_messages(path, member):
+    messages = []
+    for line in rows(path):
+        if member == "claude" and line.get("type") in ("user", "assistant"):
+            if line.get("isMeta") or line.get("isSidechain"):
+                continue
+            messages.append((line["type"], text_of(line.get("message", {}).get("content"))))
+        if member == "codex" and line.get("type") == "response_item":
+            item = line.get("payload", {})
+            if item.get("type") == "message" and item.get("role") in ("user", "assistant"):
+                messages.append((item["role"], text_of(item.get("content"))))
+    return [(role, text) for role, text in messages if text]
+
+
+class Team:
+    def __init__(self, lab, name):
+        self.lab = lab
+        self.name = name
+        self.registered = lab.state / f"teams/{name}.json"
+        self.recovered = lab.state / f"recovery/{name}.json"
+        self.turns_log = lab.state / f"turns/{name}.log"
+
+    def attempt(self, member):
+        return read(self.registered).get("rex_attempts", {}).get(f"{self.name}-{member}", {})
+
+    def target(self, member):
+        state = read(self.registered)
+        sid = state.get("workspace", {}).get("id", "")
+        bid = state.get("rex_attempts", {}).get(f"{self.name}-{member}", {}).get("block_id", "")
+        return (sid, bid) if sid.startswith("session:") and bid.startswith("block:") else None
+
+    def require_target(self, member):
+        target = self.target(member)
+        if target is None:
+            raise RuntimeError(f"{self.name}/{member}: no current Rex block in hergy state")
+        return target
+
+    def screen(self, member):
+        return self.lab.screen(self.require_target(member))
+
+    def record(self, member, method):
+        return self.lab.record(self.require_target(member), method)
+
+    def session(self, member):
+        value = wait(30, lambda: self.attempt(member).get("session_id"),
+                     f"{self.name}/{member}: no recorded session")
+        if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", value):
+            raise RuntimeError(f"{self.name}/{member}: unexpected session identifier")
+        return value
+
+    def instance(self, different=None):
+        def stored():
+            value = read(self.recovered).get("instance_id")
+            return value if value and value != different else None
+
+        return wait(30, stored, f"{self.name}: watcher did not record the Rex instance")
+
+    def watcher_log(self):
+        try:
+            return self.turns_log.read_text()
+        except FileNotFoundError:
+            return ""
+
+    def configure(self):
+        data = self.lab.proj / ".hergy"
+        (data / "roles").mkdir(parents=True, exist_ok=True)
+        (data / "roles/member.md").write_text(
+            f"# Lab member\nFor your first turn, reply with {READY} only. "
+            "For subsequent turns, follow the prompt. Do not use tools for lab messages.\n"
+        )
+        profiles = {
+            "claude": {"kind": "claude",
+                       "args": ["--model", MODELS["claude"], "--no-chrome", "--strict-mcp-config"]},
+            "codex": {"kind": "codex", "args": [
+                "--model", MODELS["codex"], "--no-daemon",
+                "-c", "tui.notifications=false", "-c", "check_for_update_on_startup=false",
+                "-c", "mcp_servers={}",
+                "-c", "projects={" + json.dumps(str(self.lab.proj)) + '={trust_level="trusted"}}',
+            ]},
+        }
+        notify = [sys.executable, str(HERE / "hook.py"), str(self.lab.root), self.name, "codex"]
+        profiles["codex"]["args"].extend(["-c", "notify=" + json.dumps(notify)])
+        directory = data / "teams" / self.name
+        directory.mkdir(parents=True)
+        # Profile names are shared by the project. Each team's Codex notify is separate.
+        project_profiles = data / "profiles.yaml"
+        catalog = read(project_profiles) or {"version": 1, "profiles": {}}
+        for member, profile in profiles.items():
+            catalog["profiles"][f"{self.name}-{member}"] = profile
+        project_profiles.write_text(json.dumps(catalog))
+        (directory / "team.yaml").write_text(json.dumps({
+            "version": 1, "description": "Dedicated Rex lab team",
+            "members": [{"name": member, "role": "member", "profile": f"{self.name}-{member}"} for member in MEMBERS],
+            "turns": [edge for member in MEMBERS for edge in (f"human -> {member}", f"{member} -> human")],
+        }))
+
+    def prepared(self, member):
+        target = self.target(member)
+        if not target:
+            return
+        status = self.lab.record(target, "program_status").get("records", [])
+        if any(row.get("state") in ("idle", "done", "working") for row in status):
+            return
+        screen = self.lab.screen(target)
+        body = "\n".join(screen.splitlines()[-22:])
+        if re.search(r"(?im)^\s*(?:✘\s*)?(?:not logged in|authentication failed|sign in to continue)|oauth error", body):
+            raise RuntimeError(f"{member} needs authentication in the normal agent environment:\n{ACCOUNT.sub('[account]', body)}")
+        if member == "claude" and "Allow external CLAUDE.md file imports?" in body:
+            if re.search(r"❯\s*(?:\d+\.\s*)?No\b", body):
+                self.lab.key(target, "enter")
+            else:
+                raise RuntimeError(f"cannot identify the safe import choice:\n{ACCOUNT.sub('[account]', body)}")
+        elif member == "claude" and "Trust this folder?" in body and "Yes, I trust this folder" in body:
+            self.accept(target, rf"❯\s*(?:\d+\.\s*)?Yes, I trust this folder", body)
+        elif member == "codex" and re.search(r"trust (?:the contents of|this) (?:directory|folder|project)", body, re.I):
+            self.accept(target, r"(?im)[›❯]\s*(?:\d+\.\s*)?(?:yes|trust)\b", body)
+        elif re.search(r"(?:Would you like to proceed\?|Enable Chrome|Select an authentication method|"
+                       r"model is no longer available|is no longer available\s*\n.*Codex)", body, re.I | re.S):
+            raise RuntimeError(f"unexpected {member} prompt:\n{ACCOUNT.sub('[account]', body)}")
+
+    def accept(self, target, selected, body):
+        if not re.search(selected, body):
+            self.lab.key(target, "down")
+            wait(2, lambda: re.search(selected, self.lab.screen(target)),
+                 lambda: f"could not select known trust choice:\n{ACCOUNT.sub('[account]', self.lab.screen(target))}")
+        self.lab.key(target, "enter")
+
+    def up(self):
+        self.configure()
+        control = self.lab.launch(f"rexlab-{self.name}-up", self.command("up", self.name, "--timeout", "40000"))
+
+        def started():
+            for member in MEMBERS:
+                self.prepared(member)
+            return self.lab.record(control, "process").get("last_exit")
+
+        try:
+            rc = wait(78, started, "hergy up did not finish")
+            output = self.lab.screen(control)
+            self.lab.evidence("team-up", {"team": self.name, "exit": rc, "output": output})
+            if rc["exit_code"] != 0:
+                raise RuntimeError(f"hergy up exited {rc['exit_code']}:\n{ACCOUNT.sub('[account]', output)}")
+            sessions = {}
+            for member in MEMBERS:
+                sessions[member] = self.session(member)
+                archive = self.archive(member, sessions[member])
+                wait(45, lambda: any(role == "assistant" and READY in text
+                                     for role, text in session_messages(archive, member)),
+                     lambda: f"{member} did not reply to the bootstrap:\n{ACCOUNT.sub('[account]', self.screen(member))}")
+                wait(25, lambda: self.status_ready(member), f"{member} is not ready after the bootstrap")
+            watcher = wait(15, self.watcher, "turn watcher did not come up")
+            baseline = self.instance() if self.lab.meta["source_recovery"] else self.lab.server_status().get("instance_id")
+            if not baseline:
+                raise RuntimeError("Rex did not report its initial instance")
+            self.lab.evidence("baseline", {"team": self.name, "sessions": sessions, "watcher": watcher,
+                                           "instance": baseline,
+                                           "instance_source": "watcher" if self.lab.meta["source_recovery"] else "server"})
+            return sessions
+        finally:
+            self.lab.evidence("up-controller", self.lab.screen(control))
+            sid, block = control
+            self.lab.rex("block", "close", "-s", sid, block, save=True)
+
+    def command(self, *args):
+        return [str(self.lab.binary), *args, "-C", str(self.lab.proj), "--lang", "en"]
+
+    def hergy(self, *args):
+        self.lab.guard()
+        out = sp.run(self.command(*args), env=self.lab.env(), cwd=self.lab.proj, text=True,
+                     capture_output=True, timeout=35)
+        self.lab.evidence("hergy", {"args": args, "rc": out.returncode, "out": out.stdout, "err": out.stderr})
+        if out.returncode:
+            raise RuntimeError(f"hergy {args[0]} exited {out.returncode}: {out.stderr.strip()}")
+        return out.stdout
+
+    def watcher(self):
+        target = self.target("turns")
+        if target:
+            fg = self.lab.record(target, "process").get("foreground") or {}
+            if fg.get("path") == str(self.lab.binary) or fg.get("argv0") == str(self.lab.binary):
+                return fg
+        return None
+
+    def status_ready(self, member):
+        return any(row["state"] in ("idle", "done") for row in self.record(member, "program_status").get("records", []))
+
+    def status(self):
+        details = {}
+        for member in MEMBERS:
+            target = self.require_target(member)
+            details[member] = {"block": target[1], "session": self.session(member),
+                               "process": self.lab.record(target, "process"),
+                               "program_status": self.lab.record(target, "program_status").get("records", [])}
+        snapshot = {"team": self.name, "members": details, "watcher": self.watcher(),
+                    "recovery": read(self.recovered), "status": json.loads(self.hergy("status", self.name, "--json"))}
+        self.lab.evidence("status", snapshot)
+        return snapshot
+
+    def archive(self, member, session):
+        env = self.lab.env()
+        home = Path(env["HOME"])
+        if member == "claude":
+            store = Path(env.get("CLAUDE_CONFIG_DIR") or home / ".claude") / "projects"
+            slug = re.sub(r"[^a-zA-Z0-9]", "-", str(self.lab.proj))
+            candidates = lambda: [store / slug / f"{session}.jsonl"]
+        else:
+            store = Path(env.get("CODEX_HOME") or home / ".codex") / "sessions"
+            candidates = lambda: store.glob(f"????/??/??/rollout-*-{session}.jsonl")
+
+        def find():
+            return next((path for path in candidates()
+                         if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(store.resolve())), None)
+
+        return wait(30, find, f"{member}'s recorded session has no native transcript")
+
+    def tell(self, member, text):
+        archive = self.archive(member, self.session(member))
+        before = len(session_messages(archive, member))
+        log_at = len(self.watcher_log())
+        receipt = self.hergy("tell", member, text, "--team", self.name)
+        return self.await_tell(member, text, archive, before, log_at, receipt)
+
+    def await_tell(self, member, text, archive, before, log_at, receipt):
+        delivered = "From the human: " + text
+
+        def conversation():
+            messages = session_messages(archive, member)[before:]
+            matches = [i for i, item in enumerate(messages) if item == ("user", delivered)]
+            if len(matches) > 1:
+                raise RuntimeError(f"{member}: delivered tell appeared {len(matches)} times")
+            if not matches:
+                return None
+            answer = next((body for role, body in messages[matches[0] + 1:] if role == "assistant"), None)
+            return answer if answer and self.status_ready(member) else None
+
+        answer = wait(65, conversation, lambda: f"{member}: tell or reply missing:\n{ACCOUNT.sub('[account]', self.screen(member))}")
+
+        def ended():
+            return next((line for line in self.watcher_log()[log_at:].splitlines()
+                         if re.search(rf"\b{re.escape(member)} (?:-> the human:|answered the human and stopped)", line)), None)
+
+        turn = wait(22, ended, lambda: f"{member}: watcher did not record the turn ending:\n{self.watcher_log()[log_at:]}")
+        conversation()
+        result = {"team": self.name, "member": member, "delivered": delivered, "count": 1,
+                  "reply": answer, "watcher_turn": turn, "receipt": receipt.strip()}
+        self.lab.evidence("tell", result)
+        return result
