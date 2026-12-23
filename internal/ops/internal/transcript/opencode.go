@@ -13,6 +13,17 @@ import (
 	_ "modernc.org/sqlite" // The driver opens the native store read-only without cgo.
 )
 
+// ReadOpenCode reads a session from its native OpenCode store.
+func ReadOpenCode(ctx context.Context, path, id string) (Records, error) {
+	if id == "" {
+		return Records{}, ErrUnsupported
+	}
+	if path == "" {
+		return Records{}, fs.ErrNotExist
+	}
+	return readOpenCode(ctx, path, id)
+}
+
 func readOpenCode(ctx context.Context, path, id string) (Records, error) {
 	if _, err := os.Stat(path); err != nil {
 		return Records{}, err

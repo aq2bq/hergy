@@ -26,16 +26,15 @@ func TestClaudeReadsOnlyOwnedConversationBlocks(t *testing.T) {
 corrupt
 `, "ID", fixtureID))
 	put(t, filepath.Join(root, "projects", "other", "unrelated.jsonl"), `unrelated, malformed`)
-	r, err := (Locations{Claude: root}).Read(t.Context(), "claude", "id", fixtureID)
+	r, err := ReadClaude(t.Context(), root, fixtureID)
 	assertRecords(t, r, err, []Kind{Received, ToolCall, ToolResult, Sent}, []string{"question", `Read {"path":"fixture.txt"}`, "contents", "answer"}, 2, 1)
 }
 
 func TestCodexRequiresEmbeddedSessionIdentityAndCanonicalEvents(t *testing.T) {
 	root := t.TempDir()
-	loc := Locations{Codex: root}
 	path := filepath.Join(root, "archived_sessions", "rollout-fixture-"+fixtureID+".jsonl")
 	put(t, path, `{"type":"session_meta","payload":{"id":"different"}}`)
-	if _, err := loc.Read(t.Context(), "codex", "id", fixtureID); !errors.Is(err, ErrFormat) {
+	if _, err := ReadCodex(t.Context(), root, fixtureID); !errors.Is(err, ErrFormat) {
 		t.Fatalf("accepted a different session: %v", err)
 	}
 	put(t, path, strings.ReplaceAll(`
@@ -49,7 +48,7 @@ func TestCodexRequiresEmbeddedSessionIdentityAndCanonicalEvents(t *testing.T) {
 {"type":"response_item","timestamp":"bad time","payload":{"type":"function_call","name":"read","arguments":"{}"}}
 {"type":"response_item","timestamp":"2026-01-01T00:00:07Z","payload":{"type":"message","role":"assistant","content":[{"type":"output_text"}]}}
 `, "ID", fixtureID))
-	r, err := loc.Read(t.Context(), "codex", "id", fixtureID)
+	r, err := ReadCodex(t.Context(), root, fixtureID)
 	assertRecords(t, r, err, []Kind{Received, ToolCall, ToolResult, Sent}, []string{"question", "edit change fixture", "changed", "answer"}, 1, 1)
 }
 
@@ -78,13 +77,12 @@ func TestOpenCodeUsesToolTimesAndExactSQLSession(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	loc := Locations{OpenCode: path}
-	r, err := loc.Read(t.Context(), "opencode", "id", "ses_fixture")
+	r, err := ReadOpenCode(t.Context(), path, "ses_fixture")
 	assertRecords(t, r, err, []Kind{ToolCall, ToolResult, Sent}, []string{`read {"file":"fixture.txt"}`, "contents", "answer"}, 1, 1)
 	if r.Events[0].At.UnixMilli() != 1700000000123 || r.Events[1].At.UnixMilli() != 1700000000456 {
 		t.Fatalf("tool times were replaced by creation time: %+v", r.Events)
 	}
-	if _, err := loc.Read(t.Context(), "opencode", "id", "' OR 1=1 --"); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := ReadOpenCode(t.Context(), path, "' OR 1=1 --"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("missing session: %v", err)
 	}
 }

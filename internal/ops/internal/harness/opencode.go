@@ -3,14 +3,17 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 	"io/fs"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 
 	"github.com/aq2bq/hergy/internal/definition"
 )
 
-var openCode = Driver{ready: openCodeReady, resume: nativeResume{"--session", findOpenCodeSessions}}
+var openCode = Driver{transcript: readOpenCodeTranscript, ready: openCodeReady, resume: nativeResume{"--session", findOpenCodeSessions}}
 
 // OpenCode draws this row once the composer can submit the bootstrap. A narrow
 // terminal may display only the model.
@@ -64,4 +67,16 @@ func openCodeList(ctx context.Context, start definition.Start, args []string) ([
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}
 	return cmd.Output()
+}
+
+func readOpenCodeTranscript(ctx context.Context, id string) (transcript.Records, error) {
+	data := os.Getenv("XDG_DATA_HOME")
+	if !filepath.IsAbs(data) {
+		home, _ := os.UserHomeDir()
+		if home == "" {
+			return transcript.Records{}, fs.ErrNotExist
+		}
+		data = filepath.Join(home, ".local", "share")
+	}
+	return transcript.ReadOpenCode(ctx, filepath.Join(data, "opencode", "opencode.db"), id)
 }

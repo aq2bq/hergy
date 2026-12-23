@@ -12,7 +12,7 @@ import (
 
 func TestOpenCodeV2ReadsItsSessionAndOrdersParts(t *testing.T) {
 	loc, _ := openCodeV2Fixture(t)
-	got, err := loc.Read(t.Context(), "opencode", "id", "fresh")
+	got, err := ReadOpenCode(t.Context(), loc, "fresh")
 	assertRecords(t, got, err,
 		[]Kind{Received, ToolCall, ToolResult, Sent},
 		[]string{`"quoted question"`, `read {"path":"fixture.txt"}`, "line 1\nline 2", "answer"}, 2, 1)
@@ -28,7 +28,7 @@ func TestOpenCodeV2ReadsItsSessionAndOrdersParts(t *testing.T) {
 
 func TestOpenCodeV2PrefersMigratedRecordsAndFallsBackByID(t *testing.T) {
 	loc, db := openCodeV2Fixture(t)
-	got, err := loc.Read(t.Context(), "opencode", "id", "migrated")
+	got, err := ReadOpenCode(t.Context(), loc, "migrated")
 	assertRecords(t, got, err,
 		[]Kind{Received, ToolCall, ToolResult, Sent},
 		[]string{"migrated question", `read {"filePath":"fixture.txt"}`, "file missing", "migrated answer"}, 0, 0)
@@ -36,20 +36,20 @@ func TestOpenCodeV2PrefersMigratedRecordsAndFallsBackByID(t *testing.T) {
 		t.Fatalf("inline text did not use its message's time: %v", got.Events[3].At)
 	}
 
-	got, err = loc.Read(t.Context(), "opencode", "id", "legacy-only")
+	got, err = ReadOpenCode(t.Context(), loc, "legacy-only")
 	assertRecords(t, got, err, []Kind{Received}, []string{"legacy question"}, 0, 0)
-	if _, err := loc.Read(t.Context(), "opencode", "id", "missing"); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := ReadOpenCode(t.Context(), loc, "missing"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("missing session = %v", err)
 	}
 	if _, err := db.ExecContext(t.Context(), "DROP TABLE session_part"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loc.Read(t.Context(), "opencode", "id", "migrated"); !errors.Is(err, ErrFormat) {
+	if _, err := ReadOpenCode(t.Context(), loc, "migrated"); !errors.Is(err, ErrFormat) {
 		t.Fatalf("unreadable V2 session fell back to its old copy: %v", err)
 	}
 }
 
-func openCodeV2Fixture(t *testing.T) (Locations, *sql.DB) {
+func openCodeV2Fixture(t *testing.T) (string, *sql.DB) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fixture.db")
 	db, err := sql.Open("sqlite", path)
@@ -93,5 +93,5 @@ INSERT INTO part VALUES
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Locations{OpenCode: path}, db
+	return path, db
 }

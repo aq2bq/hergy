@@ -10,6 +10,20 @@ import (
 	"time"
 )
 
+// ReadCodex reads a session from its native Codex store.
+func ReadCodex(ctx context.Context, root, id string) (Records, error) {
+	if id == "" {
+		return Records{}, ErrUnsupported
+	}
+	if root == "" {
+		return Records{}, fs.ErrNotExist
+	}
+	if !IsUUID(id) {
+		return Records{}, ErrUnsupported
+	}
+	return readCodex(ctx, root, id)
+}
+
 func readCodex(ctx context.Context, root, id string) (Records, error) {
 	path, err := codexPath(ctx, root, id)
 	if err != nil {

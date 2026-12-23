@@ -2,10 +2,11 @@ package harness
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
-	resume Resume
-	kind   string
-	app    string
-	ready  func(string, func() (string, error)) (string, error)
+	transcript Transcript
+	resume     Resume
+	kind       string
+	app        string
+	ready      func(string, func() (string, error)) (string, error)
 }
 
 var drivers = map[string]Driver{

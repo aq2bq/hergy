@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -106,7 +104,7 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 	if err != nil {
 		return result, err
 	}
-	result.read(ctx, transcriptLocations(), selected, competitors)
+	result.read(ctx, selected, competitors)
 	slices.SortStableFunc(result.Rows, func(a, b TranscriptRow) int { return a.Time.Compare(b.Time) })
 	return result, ctx.Err()
 }
@@ -305,7 +303,7 @@ func (c transcriptCandidate) sameOwner(other transcriptCandidate) bool {
 	return c.team == other.team && c.generation == other.generation && c.agent == other.agent && c.worker == other.worker
 }
 
-func (r *TranscriptResult) read(ctx context.Context, locations transcript.Locations, selected []transcriptCandidate, competitors transcriptCompetition) {
+func (r *TranscriptResult) read(ctx context.Context, selected []transcriptCandidate, competitors transcriptCompetition) {
 	read := make(map[sessionlog.SessionID]transcriptRead)
 	for _, candidate := range selected {
 		note := TranscriptSession{Session: len(r.Sessions) + 1, Name: candidate.name, Worker: candidate.worker,
@@ -314,7 +312,7 @@ func (r *TranscriptResult) read(ctx context.Context, locations transcript.Locati
 			note.Reason = candidate.conflictReason(competitors)
 		}
 		if note.Reason == "" {
-			note = r.readCandidate(ctx, locations, read, candidate, note)
+			note = r.readCandidate(ctx, read, candidate, note)
 		}
 		r.Sessions = append(r.Sessions, note)
 	}
@@ -326,11 +324,11 @@ type transcriptRead struct {
 	windows []transcript.Window
 }
 
-func (r *TranscriptResult) readCandidate(ctx context.Context, locations transcript.Locations, cache map[sessionlog.SessionID]transcriptRead, candidate transcriptCandidate, note TranscriptSession) TranscriptSession {
+func (r *TranscriptResult) readCandidate(ctx context.Context, cache map[sessionlog.SessionID]transcriptRead, candidate transcriptCandidate, note TranscriptSession) TranscriptSession {
 	ref := candidate.ref
 	read, ok := cache[ref]
 	if !ok {
-		read.records, read.err = locations.Read(ctx, ref.Agent, ref.Kind, ref.Value)
+		read.records, read.err = harness.ReadTranscript(ctx, ref.Agent, ref.Kind, ref.Value)
 		cache[ref] = read
 	}
 	note.Malformed, note.NoTimestamp = read.records.Malformed, read.records.NoTimestamp
@@ -363,26 +361,6 @@ func transcriptReadFailure(err error) string {
 	default:
 		return "read_error"
 	}
-}
-
-func transcriptLocations() transcript.Locations {
-	home, _ := os.UserHomeDir()
-	claude := os.Getenv("CLAUDE_CONFIG_DIR")
-	if claude == "" && home != "" {
-		claude = filepath.Join(home, ".claude")
-	}
-	data := os.Getenv("XDG_DATA_HOME")
-	if !filepath.IsAbs(data) {
-		data = ""
-		if home != "" {
-			data = filepath.Join(home, ".local", "share")
-		}
-	}
-	locations := transcript.Locations{Claude: claude, Codex: harness.CodexHome()}
-	if data != "" {
-		locations.OpenCode = filepath.Join(data, "opencode", "opencode.db")
-	}
-	return locations
 }
 
 // transcriptLive only supplies an end for a still registered run and the

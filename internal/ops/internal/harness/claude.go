@@ -2,12 +2,15 @@ package harness
 
 import (
 	"context"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
 )
 
-var claudeDriver = Driver{app: "claude-code", ready: claudeReady, resume: nativeResume{"--resume", findClaudeSessions}}
+var claudeDriver = Driver{transcript: readClaudeTranscript, app: "claude-code", ready: claudeReady, resume: nativeResume{"--resume", findClaudeSessions}}
 
 func claudeReady(state string, capture func() (string, error)) (string, error) {
 	if state != "" {
@@ -30,4 +33,13 @@ func findClaudeSessions(ctx context.Context, start definition.Start, ids []strin
 		return nil, err
 	}
 	return searchNativeFiles(ctx, dir, ids, 1, func(filename, id string) bool { return filename == id+".jsonl" })
+}
+
+func readClaudeTranscript(ctx context.Context, id string) (transcript.Records, error) {
+	home, _ := os.UserHomeDir()
+	root := os.Getenv("CLAUDE_CONFIG_DIR")
+	if root == "" && home != "" {
+		root = filepath.Join(home, ".claude")
+	}
+	return transcript.ReadClaude(ctx, root, id)
 }
