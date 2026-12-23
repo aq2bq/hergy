@@ -19,7 +19,7 @@ const (
 )
 
 var agy = Driver{
-	app:  "antigravity",
+	app: "antigravity", doneReply: readAgyReply,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{
@@ -126,8 +126,7 @@ func decodeAgyHook(ctx context.Context, fields hookFields) (string, string, erro
 	if fields.text("error") != "" {
 		return "", id, nil
 	}
-	home, _ := os.UserHomeDir()
-	reply, err := transcript.LastAgyReply(ctx, agyBrain(home), id)
+	reply, err := readAgyReply(ctx, id)
 	if err != nil {
 		return "", id, nil
 	}
@@ -150,6 +149,11 @@ func agyBrain(home string) string {
 		return ""
 	}
 	return filepath.Join(home, ".gemini", "antigravity-cli", "brain")
+}
+
+func readAgyReply(ctx context.Context, id string) (string, error) {
+	home, _ := os.UserHomeDir()
+	return transcript.LastAgyReply(ctx, agyBrain(home), id)
 }
 
 func readAgyTranscript(ctx context.Context, id string) (transcript.Records, error) {

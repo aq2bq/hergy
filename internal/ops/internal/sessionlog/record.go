@@ -92,6 +92,18 @@ func (r Recorder) BeforeClose(h terminal.Sessions, name domainname.Seen, pane do
 	}
 }
 
+// ResumeID returns the session requested for this exact live pane.
+func (r Recorder) ResumeID(agent terminal.Agent, worker bool) string {
+	record, found := r.find(r.Run(), agent.Name, agent.PaneID, worker)
+	if !found || !record.matchesAgent(agent) {
+		return ""
+	}
+	if ref := record.ResumeReference; ref != nil && ref.Kind == "id" && ref.Agent == agent.Kind {
+		return ref.Value
+	}
+	return ""
+}
+
 func (r Recorder) find(run Run, name domainname.Seen, pane domainname.PaneID, worker bool) (Record, bool) {
 	records, err := r.Log.Read(run.Team)
 	if err != nil {

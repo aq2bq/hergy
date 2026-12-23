@@ -61,6 +61,11 @@ func newTurnsFixture(t *testing.T) *turnsFixture {
 
 func (f *turnsFixture) register(t *testing.T) runningstate.RexAttempt {
 	t.Helper()
+	return f.registerKind(t, "codex")
+}
+
+func (f *turnsFixture) registerKind(t *testing.T, kind string) runningstate.RexAttempt {
+	t.Helper()
 	store, err := runningstate.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +77,7 @@ func (f *turnsFixture) register(t *testing.T) runningstate.RexAttempt {
 		t.Fatal(err)
 	}
 	f.w.generation = gen
-	a, err := store.NewRexAttempt(f.w.team, gen, "demo-lead", "codex")
+	a, err := store.NewRexAttempt(f.w.team, gen, "demo-lead", kind)
 	if err != nil {
 		t.Fatal(err)
 	}

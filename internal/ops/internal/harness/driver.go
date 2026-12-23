@@ -1,7 +1,10 @@
 package harness
 
+import "context"
+
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
+	doneReply  DoneReply
 	plan       func(Invocation) (Program, error)
 	forget     func(string, string) error
 	entry      launchEntry
@@ -42,3 +45,9 @@ func (d Driver) Ready(state string, capture func() (string, error)) (string, err
 	}
 	return state, nil
 }
+
+// DoneReply reads the final reply when a driver's done report can end a turn.
+type DoneReply func(context.Context, string) (string, error)
+
+// DoneReply reports whether Rex's done status can stand in for a missing hook.
+func (d Driver) DoneReply() (DoneReply, bool) { return d.doneReply, d.doneReply != nil }

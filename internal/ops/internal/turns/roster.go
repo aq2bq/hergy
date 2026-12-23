@@ -18,6 +18,7 @@ func (st *State) ForgetAbsent(roster func(string) bool, at time.Time) bool {
 	retainParties(st.Rested, keep, &changed)
 	retainParties(st.Pending, keep, &changed)
 	retainParties(st.Handed, keep, &changed)
+	retainParties(st.HandedReports, keep, &changed)
 	retainParties(st.Waiting, keep, &changed)
 	retainParties(st.Signaled, keep, &changed)
 	for name, told := range st.Told {

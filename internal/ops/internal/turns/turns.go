@@ -87,6 +87,8 @@ type State struct {
 	// Handed is, per member, the seq of the stop hergy last acted on: one act
 	// per stop (d-b4b5).
 	Handed map[string]int `json:"handed,omitempty"`
+	// HandedReports is the done timestamp last acted on for a Rex member.
+	HandedReports map[string]time.Time `json:"handed_reports,omitempty"`
 	// Waiting is, per wired member, the stop herdr saw whose signal has not
 	// come yet: it is read from the pane once SignalGrace has passed (d-5f1a).
 	Waiting map[string]Stop `json:"waiting,omitempty"`
@@ -130,8 +132,9 @@ const OpenGrace = 10 * time.Second
 
 // Stop is one stop as herdr saw it: its seq and when the watcher saw it.
 type Stop struct {
-	Seq int       `json:"seq"`
-	At  time.Time `json:"at"`
+	Seq        int       `json:"seq"`
+	At         time.Time `json:"at"`
+	ReportedAt time.Time `json:"reported_at,omitzero"`
 }
 
 // Message is one thing a party wrote for another: who wrote it, when it
@@ -169,6 +172,9 @@ type Agent struct {
 	Status string
 	// Seq is herdr's state_change_seq.
 	Seq int
+	// DoneCloses lets a newer done report finish this agent's turn after a grace.
+	DoneCloses bool
+	StatusAt   time.Time
 }
 
 // Input is one observation: the agents as they were at the last step and as
@@ -184,12 +190,14 @@ type Input struct {
 	// Wrote is what the named agent wrote in its pane during the turn that just
 	// ended; hergy turns reads the pane. Nil reads as nothing written.
 	Wrote func(name string) string
+	// ReportedReply reads the native reply to a turn whose done report was accepted.
+	ReportedReply func(name string) string
 	// Tells is what hergy tell recorded since the last step, oldest first.
 	Tells []Tell
 	// Signals is what the harnesses said since the last step, oldest first.
 	Signals []Signal
 	// HookOnly means stopped states are observations for display and delivery
-	// readiness. They neither close a turn nor identify a duplicate signal.
+	// readiness unless the harness supports completing a turn from done.
 	HookOnly bool
 	// Wired says whether a member's harness was given a signal to send, so its
 	// stop waits for the signal (SignalGrace) instead of reading the pane. Nil
@@ -349,10 +357,8 @@ func Step(st *State, in Input) []Action {
 	var out []Action
 	out = append(out, st.told(in)...)
 	out = append(out, st.signaled(in, now)...)
-	if !in.HookOnly {
-		out = append(out, st.seenStopped(in, before, now)...)
-		out = append(out, st.waitedEnough(in, now)...)
-	}
+	out = append(out, st.seenStopped(in, before, now)...)
+	out = append(out, st.waitedEnough(in, now)...)
 	out = append(out, st.started(in, before, askedBefore)...)
 	out = append(out, st.lateOpeners(in, now)...)
 	out = append(out, st.emptyBox(in)...)
@@ -413,19 +419,12 @@ func (st *State) signaled(in Input, now map[string]Agent) []Action {
 		if !live {
 			a = Agent{Name: sig.Member}
 		}
-		if !in.HookOnly && live && stopped(a) && st.Handed[a.Name] == a.Seq {
+		if st.duplicateSignal(in, a, live, sig) {
 			out = append(out, Action{Kind: Dropped, From: a.Name, Source: sig.Source})
 			continue
 		}
 		delete(st.Waiting, a.Name)
-		if !in.HookOnly {
-			if live && stopped(a) {
-				st.Handed[a.Name] = a.Seq
-				delete(st.Signaled, a.Name)
-			} else {
-				st.Signaled[a.Name] = in.At
-			}
-		}
+		st.markSignal(in, a, live)
 		out = append(out, st.ended(in, a, now, sig.Text, RouteSignal, sig.Source)...)
 		if live && !stopped(a) {
 			// herdr still says working: a queued message may have started the
@@ -437,6 +436,75 @@ func (st *State) signaled(in Input, now map[string]Agent) []Action {
 	return out
 }
 
+func (st *State) duplicateSignal(in Input, a Agent, live bool, sig Signal) bool {
+	if !in.HookOnly {
+		return live && stopped(a) && st.Handed[a.Name] == a.Seq
+	}
+	if !a.DoneCloses {
+		return false
+	}
+	handed := st.HandedReports[a.Name]
+	return !handed.IsZero() && (a.reportedDone().Equal(handed) || !sig.At.After(handed))
+}
+
+func (st *State) markSignal(in Input, a Agent, live bool) {
+	if in.HookOnly && !a.DoneCloses {
+		return
+	}
+	if live && in.stopEligible(a) {
+		st.markHanded(a)
+		delete(st.Signaled, a.Name)
+	} else {
+		st.Signaled[a.Name] = in.At
+	}
+}
+
+func (a Agent) reportedDone() time.Time {
+	if a.DoneCloses && a.Status == "done" {
+		return a.StatusAt
+	}
+	return time.Time{}
+}
+
+func (in Input) stopEligible(a Agent) bool {
+	if in.HookOnly {
+		return !a.reportedDone().IsZero()
+	}
+	return stopped(a)
+}
+
+func (st *State) markHanded(a Agent) {
+	if reported := a.reportedDone(); !reported.IsZero() {
+		if st.HandedReports == nil {
+			st.HandedReports = map[string]time.Time{}
+		}
+		st.HandedReports[a.Name] = reported
+		return
+	}
+	st.Handed[a.Name] = a.Seq
+}
+
+func (st *State) stopHanded(a Agent) bool {
+	if reported := a.reportedDone(); !reported.IsZero() {
+		return !reported.After(st.HandedReports[a.Name])
+	}
+	return st.Handed[a.Name] == a.Seq
+}
+
+func (st *State) sawWorking(in Input, was, now Agent) bool {
+	if !in.HookOnly {
+		return was.Status == working
+	}
+	if !now.StatusAt.After(was.StatusAt) {
+		return false
+	}
+	if was.Status == working {
+		return true
+	}
+	started := st.Started[now.Name]
+	return was.Status == blocked && !started.IsZero() && now.StatusAt.After(started)
+}
+
 // seenStopped acts on the turns herdr saw end (working, then stopped) from the
 // pane; a wired member's stop is left to wait for its signal, and a stop a
 // signal ended within SignalGrace is that turn's, already acted on (d-5f1a).
@@ -444,24 +512,24 @@ func (st *State) seenStopped(in Input, before, now map[string]Agent) []Action {
 	var out []Action
 	for _, a := range in.Now {
 		was, seen := before[a.Name]
-		if !seen || was.Status != working || !stopped(a) {
+		if !seen || !in.stopEligible(a) || !st.sawWorking(in, was, a) {
 			continue
 		}
-		if st.Handed[a.Name] == a.Seq {
+		if st.stopHanded(a) {
 			continue // one act per stop
 		}
 		if since, ok := st.Signaled[a.Name]; ok {
 			delete(st.Signaled, a.Name)
 			if in.At.Sub(since) <= SignalGrace {
-				st.Handed[a.Name] = a.Seq
+				st.markHanded(a)
 				continue
 			}
 		}
-		if in.Wired != nil && in.Wired(a.Name) {
-			st.Waiting[a.Name] = Stop{Seq: a.Seq, At: in.At}
+		if in.HookOnly || (in.Wired != nil && in.Wired(a.Name)) {
+			st.Waiting[a.Name] = Stop{Seq: a.Seq, At: in.At, ReportedAt: a.reportedDone()}
 			continue
 		}
-		st.Handed[a.Name] = a.Seq
+		st.markHanded(a)
 		out = append(out, st.ended(in, a, now, in.wrote(a.Name), RouteHerdr, "")...)
 	}
 	return out
@@ -474,7 +542,7 @@ func (st *State) waitedEnough(in Input, now map[string]Agent) []Action {
 	for _, name := range slices.Sorted(maps.Keys(st.Waiting)) {
 		w := st.Waiting[name]
 		a, live := now[name]
-		if !live || a.Seq != w.Seq || !stopped(a) {
+		if !live || a.Seq != w.Seq || !in.stopEligible(a) || !w.ReportedAt.Equal(a.reportedDone()) {
 			delete(st.Waiting, name)
 			continue
 		}
@@ -482,10 +550,20 @@ func (st *State) waitedEnough(in Input, now map[string]Agent) []Action {
 			continue
 		}
 		delete(st.Waiting, name)
-		st.Handed[name] = a.Seq
-		out = append(out, st.ended(in, a, now, in.wrote(name), RouteLate, "")...)
+		st.markHanded(a)
+		out = append(out, st.ended(in, a, now, in.replyAfterGrace(a), RouteLate, "")...)
 	}
 	return out
+}
+
+func (in Input) replyAfterGrace(a Agent) string {
+	if !in.HookOnly {
+		return in.wrote(a.Name)
+	}
+	if in.ReportedReply != nil {
+		return in.ReportedReply(a.Name)
+	}
+	return ""
 }
 
 // started notes each turn herdr saw begin. One a tell, a delivery or a
@@ -518,7 +596,7 @@ func (st *State) emptyBox(in Input) []Action {
 		if !stopped(a) || len(st.Pending[a.Name]) == 0 {
 			continue
 		}
-		if _, asked := st.Asked[a.Name]; asked {
+		if _, asked := st.Asked[a.Name]; asked || !st.Waiting[a.Name].ReportedAt.IsZero() {
 			continue
 		}
 		msgs := st.Pending[a.Name]
