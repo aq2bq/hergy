@@ -30,6 +30,7 @@ type recoveryCheck struct {
 type recoveryDriver interface {
 	terminal.Sessions
 	ReadRecoveryPane(name.PaneID) (host.RecoveryPane, error)
+	ReadLiveRecoveryPane(name.PaneID, definition.Start, string) (host.RecoveryPane, error)
 	RecoverySession(runningstate.RexAttempt) (string, error)
 	ReplaceRecoveryPane(host.RecoveryPane, *definition.Start, bool) (name.PaneID, error)
 }
@@ -68,6 +69,8 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	if before.Instance != s.Instance {
 		clear(r.checks)
 	}
+	s.Recovery = slices.Clone(s.Recovery)
+	live := r.observeLive(s)
 	req := r.record.Step(s.Run.Generation().String(), s.Instance, now, s.Recovery)
 	if !r.record.RestartInProgress() {
 		r.unlock()
@@ -81,7 +84,7 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	if req == nil {
 		return nil
 	}
-	return r.restart(ctx, s, req, now, recorder)
+	return r.restart(ctx, s, req, now, recorder, live)
 }
 
 func recoveryDeadline(record recovery.Record, observed []recovery.Observation, now time.Time) time.Time {
@@ -100,6 +103,13 @@ func recoveryDeadline(record recovery.Record, observed []recovery.Observation, n
 				grace = recovery.ShellGrace
 			}
 			deadline = p.Since.Add(grace)
+			if o.Presence == recovery.Live && o.Status == "" {
+				deadline = earlierDeadline(deadline, now.Add(time.Second))
+			}
+		case recovery.Waiting:
+			if o.Presence == recovery.Live && o.Status == "" {
+				deadline = now.Add(time.Second)
+			}
 		case recovery.Restarting:
 			deadline = p.Since.Add(recovery.ReportGrace)
 		}
@@ -120,7 +130,49 @@ func earlierDeadline(a, b time.Time) time.Time {
 	return a
 }
 
-func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder) error {
+func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]host.RecoveryPane {
+	if r.record.Instance == "" || r.record.Generation != s.Run.Generation().String() {
+		return nil
+	}
+	var seen map[string]host.RecoveryPane
+	for i := range s.Recovery {
+		o := &s.Recovery[i]
+		if o.Presence != recovery.Live || o.Status != "" {
+			continue
+		}
+		phase := r.record.Members[o.Member]
+		if r.record.Instance == s.Instance && phase.Kind != recovery.Checking && phase.Kind != recovery.Waiting {
+			continue
+		}
+		a, found := s.Run.RexAttempt(o.Member)
+		if !found || a.Kind != "claude" {
+			continue
+		}
+		o.On = recovery.Unknown
+		start, found := r.startFor(s.Run, o.Member)
+		if !found || start.Kind != a.Kind {
+			continue
+		}
+		session, err := r.driver.RecoverySession(a)
+		if err != nil || session == "" {
+			continue
+		}
+		pane, err := r.driver.ReadLiveRecoveryPane(name.PaneID(a.BlockID), start, session)
+		if err != nil {
+			continue
+		}
+		o.On, o.PID, o.LastInput = pane.LiveObservation()
+		if o.On == recovery.Resting {
+			if seen == nil {
+				seen = make(map[string]host.RecoveryPane)
+			}
+			seen[o.Member] = pane
+		}
+	}
+	return seen
+}
+
+func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder, live map[string]host.RecoveryPane) error {
 	lock, err := recovery.TryLock(filepath.Dir(r.path))
 	if err != nil || lock == nil {
 		return err
@@ -137,7 +189,11 @@ func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req 
 		if !ok || a.ID != req.Attempt {
 			return nil
 		}
-		observed, err := r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
+		observed, ready := live[req.Member]
+		if ready {
+			return r.startLocked(ctx, s.Run, *req, a, observed, now, recorder)
+		}
+		observed, err = r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
 		if err != nil {
 			if r.record.Begin(*req, now) {
 				return r.preparationFailed(s.Run, req.Member, now, err)
@@ -214,6 +270,10 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 		return r.preparationFailed(run, req.Member, now, err)
 	}
 	pane, err := r.driver.ReplaceRecoveryPane(observed, &start, true)
+	if errors.Is(err, host.ErrRecoveryChanged) && observed.Presence == recovery.Live {
+		r.record.CancelRestart(req)
+		return r.save(run)
+	}
 	if err != nil {
 		return r.preparationFailed(run, req.Member, now, err)
 	}

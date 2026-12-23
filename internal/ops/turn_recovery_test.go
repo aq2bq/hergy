@@ -29,6 +29,9 @@ func (d *recoveryIO) ReadRecoveryPane(name.PaneID) (host.RecoveryPane, error) {
 	d.reads++
 	return host.RecoveryPane{Presence: recovery.Exited}, d.readErr
 }
+func (d *recoveryIO) ReadLiveRecoveryPane(name.PaneID, definition.Start, string) (host.RecoveryPane, error) {
+	return host.RecoveryPane{}, d.readErr
+}
 func (d *recoveryIO) RecoverySession(runningstate.RexAttempt) (string, error) {
 	return "saved-session", d.sessionErr
 }

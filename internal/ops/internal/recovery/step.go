@@ -73,6 +73,16 @@ func (r *Record) RecordRestart(member, session string) {
 	r.Restarts = append(r.Restarts, Restart{Member: member, Session: session, At: p.Since, Try: p.Try})
 }
 
+// CancelRestart puts a live member back under observation when its final check changes.
+func (r *Record) CancelRestart(req Request) {
+	p := req.phase
+	p.RestingSince, p.PID, p.On = time.Time{}, 0, RecentInput
+	r.Members[req.Member] = p
+	if n := len(r.Restarts); n > 0 && r.Restarts[n-1].Member == req.Member {
+		r.Restarts = r.Restarts[:n-1]
+	}
+}
+
 func (r *Record) NeedsHelp(req Request, reason Reason, session string, alternatives []string) {
 	p := r.Members[req.Member]
 	p.Kind, p.On, p.Session, p.Alternatives = NeedsPerson, reason, session, alternatives

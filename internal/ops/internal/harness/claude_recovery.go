@@ -1,8 +1,14 @@
 package harness
 
 import (
+	"context"
+	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
@@ -126,4 +132,20 @@ func claudeSGR(code string, dim, reverse bool) (bool, bool) {
 		}
 	}
 	return dim, reverse
+}
+
+// ClaudeTurnSince checks the native message timestamps for this launch.
+func ClaudeTurnSince(ctx context.Context, start definition.Start, session string, started time.Time) (bool, error) {
+	projects, err := memberStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
+	if err != nil {
+		return false, err
+	}
+	rows, err := transcript.ReadClaude(ctx, filepath.Dir(projects), session)
+	if err != nil {
+		return false, err
+	}
+	if rows.NoTimestamp != 0 || rows.Malformed != 0 {
+		return true, nil
+	}
+	return slices.ContainsFunc(rows.Events, func(e transcript.Event) bool { return !e.At.Before(started) }), nil
 }
