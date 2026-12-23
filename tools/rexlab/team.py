@@ -4,10 +4,11 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess as sp
 import sys
+import uuid
+import subprocess as sp
 
-from probe import ACCOUNT, HERE, read, rows, wait
+from probe import ACCOUNT, HERE, process_identity, read, rows, wait
 
 
 MEMBERS = ("claude", "codex")
@@ -103,11 +104,9 @@ class Team:
                 "-c", "projects={" + json.dumps(str(self.lab.proj)) + '={trust_level="trusted"}}',
             ]},
         }
-        notify = [sys.executable, str(HERE / "hook.py"), str(self.lab.root), self.name, "codex"]
-        profiles["codex"]["args"].extend(["-c", "notify=" + json.dumps(notify)])
         directory = data / "teams" / self.name
         directory.mkdir(parents=True)
-        # Profile names are shared by the project. Each team's Codex notify is separate.
+        # Profile names are shared by the project.
         project_profiles = data / "profiles.yaml"
         catalog = read(project_profiles) or {"version": 1, "profiles": {}}
         for member, profile in profiles.items():
@@ -140,6 +139,7 @@ class Team:
         elif member == "codex" and re.search(r"trust (?:the contents of|this) (?:directory|folder|project)", body, re.I):
             self.accept(target, r"(?im)[›❯]\s*(?:\d+\.\s*)?(?:yes|trust)\b", body)
         elif re.search(r"(?:Would you like to proceed\?|Enable Chrome|Select an authentication method|"
+                       r"enter/esc continue|enter to confirm|"
                        r"model is no longer available|is no longer available\s*\n.*Codex)", body, re.I | re.S):
             raise RuntimeError(f"unexpected {member} prompt:\n{ACCOUNT.sub('[account]', body)}")
 
@@ -164,6 +164,10 @@ class Team:
             output = self.lab.screen(control)
             self.lab.evidence("team-up", {"team": self.name, "exit": rc, "output": output})
             if rc["exit_code"] != 0:
+                panes = {member: self.screen(member) for member in MEMBERS if self.target(member)}
+                self.lab.evidence("failed-start-screens", panes)
+                for member, capture in panes.items():
+                    output += f"\n{member} terminal:\n" + "\n".join(capture.splitlines()[-24:])
                 raise RuntimeError(f"hergy up exited {rc['exit_code']}:\n{ACCOUNT.sub('[account]', output)}")
             sessions = {}
             for member in MEMBERS:
@@ -183,8 +187,7 @@ class Team:
             return sessions
         finally:
             self.lab.evidence("up-controller", self.lab.screen(control))
-            sid, block = control
-            self.lab.rex("block", "close", "-s", sid, block, save=True)
+            self.lab.close(control)
 
     def command(self, *args):
         return [str(self.lab.binary), *args, "-C", str(self.lab.proj), "--lang", "en"]
@@ -198,13 +201,61 @@ class Team:
             raise RuntimeError(f"hergy {args[0]} exited {out.returncode}: {out.stderr.strip()}")
         return out.stdout
 
-    def watcher(self):
-        target = self.target("turns")
-        if target:
+    def watcher_block(self):
+        sid = self.require_target(MEMBERS[0])[0]
+        candidates = [block["block_id"] for block in self.lab.session_blocks(sid)
+                      if block.get("label") == f"{self.name}-turns"]
+        for bid in candidates:
+            target = sid, bid
             fg = self.lab.record(target, "process").get("foreground") or {}
             if fg.get("path") == str(self.lab.binary) or fg.get("argv0") == str(self.lab.binary):
-                return fg
+                return target, fg
         return None
+
+    def watcher(self):
+        observed = self.watcher_block()
+        return observed[1] if observed else None
+
+    def restart_turns(self):
+        prior = self.watcher_block()
+        if prior is None:
+            raise RuntimeError(f"{self.name}: no running watcher to restart")
+        block, old = prior
+        pid = old["pid"]
+        started = process_identity(pid)
+        if started is None:
+            raise RuntimeError("watcher exited before restart")
+        log_at = len(self.watcher_log())
+        self.lab.close(block)
+        wait(15, lambda: process_identity(pid) != started, "the old watcher did not exit")
+        next_block = self.lab.run_block(block[0], f"{self.name}-turns", self.command("turns", self.name))
+        def ready():
+            found = self.watcher_block()
+            if found and found[0] == next_block and "Watching team " in self.watcher_log()[log_at:]:
+                return found[1]
+            return None
+
+        new = wait(20, ready, lambda: f"the new watcher did not start:\n{self.lab.screen(next_block)}")
+        result = {"team": self.name, "old_pid": pid, "new_pid": new["pid"],
+                  "log": self.watcher_log()[log_at:]}
+        if self.lab.meta["source_recovery"]:
+            result["instance"] = self.instance()
+        self.lab.evidence("watcher-restarted", result)
+        return result
+
+    def run(self, argv):
+        if not argv:
+            raise RuntimeError("run requires a command after --")
+        path = self.lab.log / ("run-" + uuid.uuid4().hex + ".json")
+        runner = [sys.executable, str(HERE / "lab.py"), "_run", str(self.lab.root), str(path), *argv]
+        target = self.lab.run_block(self.require_target(MEMBERS[0])[0], f"{self.name}-command", runner)
+        try:
+            result = wait(90, lambda: read(path),
+                          lambda: f"the lab command did not report an exit:\n{self.lab.screen(target)}")
+            self.lab.evidence("run", {"block": target[1], "argv": argv, **result})
+            return result
+        finally:
+            self.lab.close(target)
 
     def status_ready(self, member):
         return any(row["state"] in ("idle", "done") for row in self.record(member, "program_status").get("records", []))
@@ -238,12 +289,15 @@ class Team:
 
         return wait(30, find, f"{member}'s recorded session has no native transcript")
 
-    def tell(self, member, text):
+    def queue_tell(self, member, text):
         archive = self.archive(member, self.session(member))
         before = len(session_messages(archive, member))
         log_at = len(self.watcher_log())
         receipt = self.hergy("tell", member, text, "--team", self.name)
-        return self.await_tell(member, text, archive, before, log_at, receipt)
+        return member, text, archive, before, log_at, receipt
+
+    def tell(self, member, text):
+        return self.await_tell(*self.queue_tell(member, text))
 
     def await_tell(self, member, text, archive, before, log_at, receipt):
         delivered = "From the human: " + text
@@ -265,7 +319,8 @@ class Team:
                          if re.search(rf"\b{re.escape(member)} (?:-> the human:|answered the human and stopped)", line)), None)
 
         turn = wait(22, ended, lambda: f"{member}: watcher did not record the turn ending:\n{self.watcher_log()[log_at:]}")
-        conversation()
+        if not conversation():
+            raise RuntimeError(f"{member}: reply was no longer visible at turn completion")
         result = {"team": self.name, "member": member, "delivered": delivered, "count": 1,
                   "reply": answer, "watcher_turn": turn, "receipt": receipt.strip()}
         self.lab.evidence("tell", result)

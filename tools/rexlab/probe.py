@@ -193,6 +193,7 @@ class Probe:
             'rex.set("resume.trust.codex.flags.--model", { "keep", values = 1 })',
             'rex.set("resume.trust.codex.flags.-c", { "keep", values = 1 })',
             'rex.set("resume.trust.codex.flags.--config", { "keep", values = 1 })',
+            'rex.set("resume.trust.codex.flags.-C", { "keep", values = 1 })',
             'rex.set("resume.trust.hergy-turns", {',
             f'  command = {{ {binary}, "turns", rex.match.name, "-C", {project}, "--lang", "en" }},',
             f'  dir = {project},',
@@ -273,7 +274,7 @@ class Probe:
 
     def server_status(self):
         result = json.loads(self.rex("server", "status", "--json").stdout)
-        if not same_endpoint(result.get("endpoint", ""), self.endpoint):
+        if result.get("pid") != self.meta["pid"] or not same_endpoint(result.get("endpoint", ""), self.endpoint):
             raise RuntimeError("Rex replied for a different endpoint")
         return result
 
@@ -282,6 +283,17 @@ class Probe:
                        "--json", "--", *argv, save=True)
         data = json.loads(out.stdout)
         return data["session_id"], data["initial_windows"][0]["block_ids"][0]
+
+    def run_block(self, sid, label, argv):
+        out = self.rex("run", "-s", sid, "-c", str(self.proj), "--label", label, "--keep-open",
+                       "--focus=false", "--shell=none", "--json", "--", *argv, save=True)
+        data = json.loads(out.stdout)
+        return sid, data["block_ids"][0]
+
+    def session_blocks(self, sid):
+        view = json.loads(self.rex("api", "call", "-s", sid, "session.view").stdout)
+        return [block for window in view.get("windows", []) for layer in window.get("layers", [])
+                for block in layer.get("blocks", [])]
 
     def record(self, target, method):
         sid, bid = target
@@ -298,37 +310,77 @@ class Probe:
         sid, bid = target
         self.rex("send-key", "-s", sid, "-b", bid, key, save=True)
 
+    def send(self, target, text):
+        sid, bid = target
+        for kind, payload in (
+            ("paste", {"text": text}),
+            ("key", {"key": "enter", "action": "press"}),
+            ("key", {"key": "enter", "action": "release"}),
+        ):
+            body = {"session_id": sid, "block_id": bid, "event": {"type": kind, "payload": payload}}
+            self.rex("api", "call", "-s", sid, "block.event", json.dumps(body), save=True)
+
+    def close(self, target):
+        sid, bid = target
+        self.rex("block", "close", "-s", sid, bid, save=True)
+
     def sessions(self):
         out = self.rex("list", "--json")
         return json.loads(out.stdout)["sessions"]
 
+    def processes(self):
+        rows = sp.check_output(["ps", "-ax", "-o", "pid=,ppid=,comm="], text=True)
+        processes = {}
+        for line in rows.splitlines():
+            fields = line.split(maxsplit=2)
+            if len(fields) == 3:
+                pid, parent, name = fields
+                processes[int(pid)] = int(parent), Path(name).name
+        return processes
+
+    def descendants(self, processes):
+        if not self.server_alive():
+            return {}
+        root = self.meta["pid"]
+        owned = {root}
+        while True:
+            children = {pid for pid, (parent, _) in processes.items() if parent in owned}
+            if children <= owned:
+                return {pid: started for pid in owned - {root}
+                        if (started := process_identity(pid)) is not None}
+            owned.update(children)
+
     def fixture_processes(self):
         if not self.proj.is_dir():
             return {}
-        pids = {int(line[1:]) for line in lsof("-a", "-d", "cwd", "+d", str(self.proj), "-Fpn")
+        pids = {int(line[1:]) for line in lsof("-a", "-d", "cwd", "+D", str(self.proj), "-Fpn")
                 if line.startswith("p")}
-        return {pid: started for pid in pids if (started := process_identity(pid))}
+        processes = self.processes()
+        return {pid: processes[pid][1] for pid in pids if pid in processes}
 
     def cleanup(self):
-        before = self.fixture_processes()
-        if os.getpid() in before or os.getppid() in before:
-            raise RuntimeError("run down from outside the lab project")
+        processes = self.processes()
+        owned = self.descendants(processes)
         if self.owns_socket():
             for row in self.sessions():
                 self.rex("kill", row["session_id"], save=True)
         self.stop()
-        for pid, started in before.items():
+        for pid, started in owned.items():
             if process_identity(pid) == started and cwd_matches(pid, self.proj):
                 try:
                     os.kill(pid, signal.SIGTERM)
                 except ProcessLookupError:
                     pass
-        wait(15, lambda: not self.fixture_processes(), "lab processes still have the project open")
+        wait(15, lambda: not any(process_identity(pid) == started for pid, started in owned.items()),
+             "recorded Rex descendants are still running")
+        remaining = self.fixture_processes()
+        self.evidence("cleanup", {"server_pid": self.meta["pid"], "observed_descendants": sorted(owned),
+                                  "remaining": remaining, "socket_exists": self.sock.exists()})
+        if remaining:
+            detail = ", ".join(f"{pid} ({name})" for pid, name in sorted(remaining.items()))
+            raise RuntimeError(f"processes outside this lab's ownership are still in the project: {detail}")
         if self.sock.exists():
             raise RuntimeError("lab socket still exists")
-        if self.log is not None and self.meta.get("evidence"):
-            self.evidence("cleanup", {"server_pid": self.meta["pid"], "observed": sorted(before),
-                                      "remaining": [], "socket_exists": False})
         shutil.rmtree(self.root)
 
 
