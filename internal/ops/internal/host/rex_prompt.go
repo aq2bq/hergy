@@ -82,7 +82,7 @@ rex.after(0, function()
       end
     end
   end
-  if not working and not since then return refuse("hergy:not-ready") end
+  if not working and not since then return refuse("hergy:no-status") end
   local function input(ty, payload)
     local _, failure = rex.call("block.event", {session_id = rex.session_id, block_id = block,
       event = {type = ty, payload = payload}})
@@ -134,6 +134,8 @@ func rexReceipt(out []byte, err error) error {
 			submitted = true
 		case "hergy:blocked":
 			return &terminal.Failure{Kind: terminal.NotReady, Cause: errors.New(words.TermWaitingForPermission.Text(i18n.English))}
+		case "hergy:no-status":
+			return &terminal.Failure{Kind: terminal.NoStatus, Cause: i18n.Errorf("launcher.prompt_unseen")}
 		case "hergy:not-ready":
 			return &terminal.Failure{Kind: terminal.NotReady, Cause: i18n.Errorf("launcher.prompt_unseen")}
 		}

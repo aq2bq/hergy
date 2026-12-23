@@ -140,9 +140,10 @@ type Stop struct {
 // Message is one thing a party wrote for another: who wrote it, when it
 // stopped, and the text it wrote in its pane during that turn.
 type Message struct {
-	From string    `json:"from"`
-	At   time.Time `json:"at"`
-	Text string    `json:"text"`
+	From   string    `json:"from"`
+	At     time.Time `json:"at"`
+	Text   string    `json:"text"`
+	Direct bool      `json:"direct,omitempty"`
 }
 
 // Handoff is one member's hergy tell as the state keeps it: when, and to whom
@@ -159,6 +160,7 @@ type Tell struct {
 	From string    `json:"from"`
 	To   string    `json:"to"`
 	At   time.Time `json:"at"`
+	Body string    `json:"body,omitempty"`
 }
 
 // Agent is one live agent of the team, as hergy turns read it from herdr.
@@ -262,6 +264,7 @@ type Action struct {
 	// the harness that spoke for RouteSignal. The box emptying into a member and
 	// a tell have neither.
 	Route, Source string
+	opening       Opening
 }
 
 // Why the human came to hold the turn.
@@ -400,7 +403,9 @@ func (st *State) told(in Input) []Action {
 		} else {
 			st.Told[from] = Handoff{At: tell.At, To: tell.To}
 		}
-		if tell.To != Human {
+		if tell.Body != "" && tell.To != Human {
+			st.Pending[tell.To] = append(st.Pending[tell.To], Message{From: from, At: tell.At, Text: tell.Body, Direct: true})
+		} else if tell.To != Human {
 			st.Opened[tell.To] = append(st.Opened[tell.To], Opening{By: from, At: tell.At})
 			st.hold(tell.To, from, tell.At)
 		}
@@ -603,9 +608,18 @@ func (st *State) emptyBox(in Input) []Action {
 		delete(st.Pending, a.Name)
 		from := msgs[len(msgs)-1].From
 		st.open(a.Name, from, in.At)
-		out = append(out, Action{Kind: Deliver, To: a.Name, From: from, Messages: msgs})
+		out = append(out, Action{Kind: Deliver, To: a.Name, From: from, Messages: msgs, opening: Opening{By: from, At: in.At}})
 	}
 	return out
+}
+
+// Requeue restores a delivery that was refused before any input.
+func (st *State) Requeue(action Action) {
+	st.Pending[action.To] = append(append([]Message(nil), action.Messages...), st.Pending[action.To]...)
+	openings := st.Opened[action.To]
+	if i := slices.Index(openings, action.opening); i >= 0 {
+		st.Opened[action.To] = slices.Delete(openings, i, i+1)
+	}
 }
 
 // stopped requires an observation that the agent can accept input.
@@ -691,7 +705,7 @@ func (st *State) answered(in Input, a Agent, now map[string]Agent, ask Question,
 	msgs := append(append([]Message(nil), st.Pending[to]...), msg)
 	delete(st.Pending, to)
 	st.open(to, a.Name, in.At)
-	return []Action{{Kind: Deliver, To: to, From: a.Name, Messages: msgs}}
+	return []Action{{Kind: Deliver, To: to, From: a.Name, Messages: msgs, opening: Opening{By: a.Name, At: in.At}}}
 }
 
 // takeOpeners is who opened the turn that just ended, by member: the openings

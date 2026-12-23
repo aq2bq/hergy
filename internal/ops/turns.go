@@ -481,6 +481,13 @@ func (w *turnWatcher) deliver(action turns.Action, route string) {
 		fmt.Fprint(w.out, i18n.Tf("turns.delivered", action.From, action.To, strings.Count(string(text), "\n")+1, route))
 		return
 	}
+	if terminal.Is(err, terminal.NotReady) || terminal.Is(err, terminal.Gone) {
+		w.state.Requeue(action)
+		return
+	}
+	if terminal.Is(err, terminal.Unconfirmed) {
+		fmt.Fprintln(w.out, text)
+	}
 	w.state.Undelivered(w.clock())
 	fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", action.From, action.To, err.Error()))
 }
@@ -508,6 +515,17 @@ func (w *turnWatcher) target(short string) (domainname.Target, error) {
 // handoffText is the message a recipient gets: one member's text, or everything
 // the box held, each part naming who wrote it and where the whole pane is.
 func (w *turnWatcher) handoffText(msgs []turns.Message) i18n.AgentText {
+	if slices.ContainsFunc(msgs, func(m turns.Message) bool { return m.Direct }) {
+		parts := make([]string, 0, len(msgs))
+		for _, m := range msgs {
+			if m.Direct {
+				parts = append(parts, m.Text)
+			} else {
+				parts = append(parts, string(w.handoffText([]turns.Message{m})))
+			}
+		}
+		return i18n.AgentText(strings.Join(parts, "\n\n"))
+	}
 	if len(msgs) == 1 {
 		m := msgs[0]
 		return i18n.Handedf("turns.handoff", m.From, m.From, lastLines(m.Text, handoffLines), "")

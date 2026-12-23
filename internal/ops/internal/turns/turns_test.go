@@ -524,3 +524,28 @@ func TestIsHumanReadsTheAnswerWords(t *testing.T) {
 		}
 	}
 }
+
+func TestQueuedTellWaitsForItsRecipient(t *testing.T) {
+	at := time.Unix(1000, 0)
+	var state State
+	tell := Tell{From: "lead", To: "builder", At: at, Body: "body sent while recovering"}
+	actions := Step(&state, Input{At: at, Tells: []Tell{tell}})
+	if len(actions) != 1 || len(state.Pending["builder"]) != 1 || len(state.Opened["builder"]) != 0 {
+		t.Fatalf("queued turn = %+v, actions = %+v", state, actions)
+	}
+	in := Input{At: at.Add(time.Second), Now: []Agent{{Name: "builder", Status: "idle"}}}
+	actions = Step(&state, in)
+	if len(actions) != 1 || actions[0].Kind != Deliver || actions[0].Messages[0].Text != tell.Body {
+		t.Fatalf("ready actions = %+v", actions)
+	}
+	state.Requeue(actions[0])
+	if len(state.Opened["builder"]) != 0 || len(state.Pending["builder"]) != 1 {
+		t.Fatalf("requeued turn = %+v", state)
+	}
+	if got := Step(&state, in); len(got) != 1 || got[0].Kind != Deliver {
+		t.Fatalf("retry actions = %+v", got)
+	}
+	if got := Step(&state, in); len(got) != 0 {
+		t.Fatalf("duplicate delivery = %+v", got)
+	}
+}
