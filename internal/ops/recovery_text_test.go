@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/status"
 )
 
 func TestRecoveryPhaseText(t *testing.T) {
@@ -19,6 +21,8 @@ func TestRecoveryPhaseText(t *testing.T) {
 		{recovery.Phase{Kind: recovery.Restarting, Try: 2}, "restarting (2/5) (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.MissingSession, Session: "old", Alternatives: []string{"available"}},
 			"not recovered: conversation old is not in storage; found: available (messages are held)"},
+		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.MissingSession, Session: "old"},
+			"not recovered: conversation old is not in storage (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.NoSession}, "not recovered: no conversation is recorded (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.AttemptsExhausted}, "not recovered: no status after 5 restarts (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.Unknown}, "not recovered: hergy cannot tell whether it is idle (messages are held)"},
@@ -50,5 +54,23 @@ func TestRecoveryLogsOnlyReportedChanges(t *testing.T) {
 	if len(got) != 2 || got[0] != "recovery: demo-lead: recovering after the Rex restart (messages are held)" ||
 		got[1] != "recovery: demo-lead is back (40s)" {
 		t.Fatalf("lines = %q", got)
+	}
+}
+
+func TestStatusUsesReadyObservationEvenWithARecordedRecoveryPhase(t *testing.T) {
+	const member = "demo-lead"
+	record := recovery.Record{Members: map[string]recovery.Phase{member: {Kind: recovery.Checking}}}
+	for _, state := range []string{"idle", "done", "working"} {
+		t.Run(state, func(t *testing.T) {
+			input := status.Row{Name: member, Live: true, State: state}
+			row := withStatusRecovery(input, record, runningstate.State{})
+			if row.Recovery != nil || row.Text() != input.Text() {
+				t.Fatalf("stale recovery status for %s: %+v", state, row)
+			}
+		})
+	}
+	row := withStatusRecovery(status.Row{Name: member, Live: true}, record, runningstate.State{})
+	if row.Recovery == nil || row.Recovery.Phase != "checking" || row.Text() != "recovering after the Rex restart (messages are held)" {
+		t.Fatalf("missing recovery status for a pane without status: %+v", row)
 	}
 }

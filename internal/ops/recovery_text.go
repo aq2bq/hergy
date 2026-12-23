@@ -49,7 +49,10 @@ func recoveryPhaseText(p recovery.Phase) string {
 		text = i18n.T(key)
 	case recovery.NeedsPerson:
 		if p.On == recovery.MissingSession {
-			text = i18n.Tf("status.recovery_missing_session", p.Session, strings.Join(p.Alternatives, ", "))
+			text = i18n.Tf("status.recovery_missing_session", p.Session)
+			if len(p.Alternatives) > 0 {
+				text += i18n.Tf("status.recovery_alternatives", strings.Join(p.Alternatives, ", "))
+			}
 		} else if key := recoveryFailureText[p.On]; key != "" {
 			text = i18n.T(key)
 		}
@@ -74,6 +77,9 @@ func readStatusRecovery(run runningstate.State) recovery.Record {
 
 func withStatusRecovery(row status.Row, record recovery.Record, run runningstate.State) StatusRow {
 	result := StatusRow{Row: row}
+	if recovery.Ready(row.State) {
+		return result
+	}
 	p := record.Members[row.Name]
 	if text := recoveryPhaseText(p); text != "" {
 		session := p.Session
