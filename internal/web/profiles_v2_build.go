@@ -37,7 +37,7 @@ func p2KindChips(project, shared p2File) []p2Kind {
 	}
 	out := []p2Kind{{Count: total}}
 	for _, kind := range p2KindList(kinds) {
-		out = append(out, p2Kind{Name: kind, Count: kinds[kind], KindClass: p2KindClass(kind)})
+		out = append(out, p2Kind{Name: kind, Count: kinds[kind], KindClass: profile.KindClass(kind)})
 	}
 	return out
 }
@@ -45,16 +45,10 @@ func p2KindChips(project, shared p2File) []p2Kind {
 // p2KindList is every kind that has a profile, in the toolbar's order.
 func p2KindList(counts map[string]int) []string {
 	var out []string
-	for _, kind := range []string{"claude", "codex", "opencode", "gemini"} {
-		if counts[kind] > 0 {
-			out = append(out, kind)
+	for _, choice := range profile.KindChoices() {
+		if counts[choice.Name] > 0 {
+			out = append(out, choice.Name)
 		}
-	}
-	for _, kind := range profile.Kinds() {
-		if counts[kind] == 0 || p2KindClass(kind) != "" {
-			continue
-		}
-		out = append(out, kind)
 	}
 	return out
 }
@@ -79,7 +73,7 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 	if !hasProject {
 		effective = sharedEntry
 	}
-	row := p2Row{Name: name, Kind: effective.Kind, KindClass: p2KindClass(effective.Kind), Open: open}
+	row := p2Row{Name: name, Kind: effective.Kind, KindClass: profile.KindClass(effective.Kind), Open: open}
 	if hasProject {
 		row.Places = append(row.Places, p2Place{Label: p2Label(p2Project), State: "on"})
 	}
@@ -163,7 +157,7 @@ func p2PanelOf(file string, entry profile.Entry, users, renameUsers int, hash, p
 		OtherLabel:  p2Label(p2Other(file)),
 		Name:        entry.Name,
 		Kind:        entry.Kind,
-		KindClass:   p2KindClass(entry.Kind),
+		KindClass:   profile.KindClass(entry.Kind),
 		Args:        entry.Args,
 		Env:         entry.Env,
 		ArgsJSON:    p2JSON(entry.Args),
@@ -257,7 +251,7 @@ func (s *Server) p2AssignData(data p2Data, project, shared p2File, defs []p2Def,
 	}
 	kindHi := q.Get("kind")
 	for _, kind := range p2KindList(counts) {
-		bar := p2KindBar{Name: kind, Count: counts[kind], Grow: fmt.Sprintf("g%d", clamp(counts[kind], 1, 20)), KindClass: p2KindClass(kind)}
+		bar := p2KindBar{Name: kind, Count: counts[kind], Grow: fmt.Sprintf("g%d", clamp(counts[kind], 1, 20)), KindClass: profile.KindClass(kind)}
 		bar.On = kindHi != "" && kind == kindHi
 		bar.Dim = kindHi != "" && !bar.On
 		view.Kinds = append(view.Kinds, bar)
@@ -305,7 +299,7 @@ func (s *Server) p2Team(def p2Def, project, shared p2File) p2Team {
 func p2FillRow(row *p2ARow, label string, options []p2Option, kinds map[string]string) {
 	row.Options = p2GroupOptions(options)
 	if kind, ok := kinds[row.Profile]; ok {
-		row.KindOf, row.KindCls = kind, p2KindClass(kind)
+		row.KindOf, row.KindCls = kind, profile.KindClass(kind)
 		return
 	}
 	row.Missing = true
@@ -358,7 +352,7 @@ func p2GroupOptions(options []p2Option) []p2OptionGroup {
 		}
 	}
 	for i := 1; i < len(kinds); i++ {
-		for j := i; j > 0 && p2KindOrder(kinds[j]) < p2KindOrder(kinds[j-1]); j-- {
+		for j := i; j > 0 && profile.KindOrder(kinds[j]) < profile.KindOrder(kinds[j-1]); j-- {
 			kinds[j], kinds[j-1] = kinds[j-1], kinds[j]
 		}
 	}

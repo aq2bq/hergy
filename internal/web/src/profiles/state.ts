@@ -63,9 +63,11 @@ export const ISLAND: Island = (() => {
 })();
 
 export const TAB = view.dataset.tab || '';
-export const BASE_KINDS = ['claude', 'codex', 'opencode', 'gemini'];
-export const otherKinds = (): string[] => stringList(view.dataset.otherKinds);
-export const classOf = (kind: string): string => (BASE_KINDS.includes(kind) ? 'k-' + kind : '');
+const kindChoices = ISLAND.kindChoices || [];
+export const DEFAULT_KIND = kindChoices[0]?.name || '';
+export const QUICK_KINDS = kindChoices.filter((choice) => choice.quick).map((choice) => choice.name);
+export const otherKinds = (): string[] => kindChoices.filter((choice) => !choice.quick).map((choice) => choice.name);
+export const classOf = (kind: string): string => (QUICK_KINDS.includes(kind) ? 'k-' + kind : '');
 // PLACES are the two layers a document can stand in, in the order the screen
 // draws them.
 export const PLACES: readonly Place[] = ['project', 'global'];
@@ -183,7 +185,7 @@ function panelOf(p: ProfilePanel, group: string | undefined, rowKey: string, ret
   const identity = identityOf(p.file, group, p.saved ? p.savedName : undefined);
   const editing = retained || editProfile(identity, {
     saved: p.saved && identity.name ? { name: identity.name, kind: p.savedKind, args: stringList(p.savedArgs), env: envList(p.savedEnv) } : null,
-    draft: { name: p.name || '', kind: p.kind || 'claude', args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
+    draft: { name: p.name || '', kind: p.kind || DEFAULT_KIND, args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
     hash: p.hash || fileBases.hash(identity), readable: !p.problem, savedLine: p.savedLine,
   });
   return {
@@ -350,12 +352,12 @@ export function addRow(file: Place, group: string | undefined): Row {
   const g = group || (file === 'global' ? 'global' : '');
   const panel = panelOf({
     file, label: labelOf(file), otherLabel: labelOf(otherOf(file)), path: pathFor(file, g),
-    saved: false, name: '', kind: 'claude', args: ['--model', ''], env: [], argsJSON: '[]', envJSON: '[]',
+    saved: false, name: '', kind: DEFAULT_KIND, args: ['--model', ''], env: [], argsJSON: '[]', envJSON: '[]',
     savedName: '', savedKind: '', savedArgs: '[]', savedEnv: '[]', hash: '', users: 0, rename_targets: 0, err: 0, warn: 0,
     other: otherOf(file), savedLine: false, problem: '',
   }, g, key);
   const row: Row = {
-    key, name: '', group: g, kind: 'claude', kindClass: classOf('claude'), args: '', env: [], more: 0,
+    key, name: '', group: g, kind: DEFAULT_KIND, kindClass: classOf(DEFAULT_KIND), args: '', env: [], more: 0,
     mark: '',
     users: 0, roles: '', err: 0, warn: 0, chips: [], places: [], isNew: true, open: true, panels: [panel],
   };
@@ -579,12 +581,12 @@ export const shownRows = computed(() => rows.value.filter((row) => {
 }));
 
 // chips are the toolbar's filters: すべて and every kind the list holds, in the
-// toolbar's order (render.go's splitKinds, then the other kinds).
+// toolbar's order from the page's kind choices.
 export const chips = computed(() => {
   const counts: Record<string, number> = {};
   rows.value.forEach((row) => { counts[row.kind] = (counts[row.kind] || 0) + 1; });
   const out: { name: string; count: number; kindClass: string }[] = [{ name: '', count: rows.value.length, kindClass: '' }];
-  [...BASE_KINDS, ...otherKinds().filter((k) => !BASE_KINDS.includes(k))].forEach((kind) => {
+  kindChoices.map((choice) => choice.name).forEach((kind) => {
     if (counts[kind]) out.push({ name: kind, count: counts[kind], kindClass: classOf(kind) });
   });
   Object.keys(counts).filter((k) => !out.some((c) => c.name === k)).sort().forEach((kind) => {

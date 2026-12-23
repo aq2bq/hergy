@@ -98,9 +98,11 @@ var ISLAND = (() => {
   }
 })();
 var TAB = view.dataset.tab || "";
-var BASE_KINDS = ["claude", "codex", "opencode", "gemini"];
-var otherKinds = () => stringList(view.dataset.otherKinds);
-var classOf = (kind) => BASE_KINDS.includes(kind) ? "k-" + kind : "";
+var kindChoices = ISLAND.kindChoices || [];
+var DEFAULT_KIND = kindChoices[0]?.name || "";
+var QUICK_KINDS = kindChoices.filter((choice) => choice.quick).map((choice) => choice.name);
+var otherKinds = () => kindChoices.filter((choice) => !choice.quick).map((choice) => choice.name);
+var classOf = (kind) => QUICK_KINDS.includes(kind) ? "k-" + kind : "";
 var PLACES = ["project", "global"];
 var placeOf = (file) => file === "global" ? "global" : "project";
 var labelOf = (file) => file === "global" ? term("global") : term("project");
@@ -191,7 +193,7 @@ function panelOf(p, group, rowKey, retained) {
   const identity = identityOf(p.file, group, p.saved ? p.savedName : undefined);
   const editing = retained || editProfile(identity, {
     saved: p.saved && identity.name ? { name: identity.name, kind: p.savedKind, args: stringList(p.savedArgs), env: envList(p.savedEnv) } : null,
-    draft: { name: p.name || "", kind: p.kind || "claude", args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
+    draft: { name: p.name || "", kind: p.kind || DEFAULT_KIND, args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
     hash: p.hash || fileBases.hash(identity),
     readable: !p.problem,
     savedLine: p.savedLine
@@ -350,7 +352,7 @@ function addRow(file, group) {
     path: pathFor(file, g),
     saved: false,
     name: "",
-    kind: "claude",
+    kind: DEFAULT_KIND,
     args: ["--model", ""],
     env: [],
     argsJSON: "[]",
@@ -372,8 +374,8 @@ function addRow(file, group) {
     key,
     name: "",
     group: g,
-    kind: "claude",
-    kindClass: classOf("claude"),
+    kind: DEFAULT_KIND,
+    kindClass: classOf(DEFAULT_KIND),
     args: "",
     env: [],
     more: 0,
@@ -660,7 +662,7 @@ var chips = O(() => {
     counts[row.kind] = (counts[row.kind] || 0) + 1;
   });
   const out = [{ name: "", count: rows.value.length, kindClass: "" }];
-  [...BASE_KINDS, ...otherKinds().filter((k) => !BASE_KINDS.includes(k))].forEach((kind) => {
+  kindChoices.map((choice) => choice.name).forEach((kind) => {
     if (counts[kind])
       out.push({ name: kind, count: counts[kind], kindClass: classOf(kind) });
   });
@@ -1157,7 +1159,7 @@ function Row({ row }) {
     "data-key": row.key,
     "data-name": row.name,
     "data-group": row.group || "",
-    "data-kind": row.isNew ? "claude" : kind,
+    "data-kind": row.isNew ? DEFAULT_KIND : kind,
     children: [
       /* @__PURE__ */ u("div", {
         class: "sum",
@@ -1515,7 +1517,7 @@ function Panel({ panel }) {
                 class: "seg" + (changed.kind ? " changed" : "") + (bad.kind ? " bad" : ""),
                 "data-f": "kind",
                 children: [
-                  BASE_KINDS.map((k) => /* @__PURE__ */ u("button", {
+                  QUICK_KINDS.map((k) => /* @__PURE__ */ u("button", {
                     class: panel.draft.kind === k ? "on" : "",
                     "data-act": "set-kind",
                     "data-k": k,
@@ -1727,11 +1729,11 @@ function counts(panel) {
   }) : ""];
 }
 function kindSelect(panel) {
-  const rest = otherKinds().filter((k) => !BASE_KINDS.includes(k));
+  const rest = otherKinds();
   const kind = panel.draft.kind;
-  if (kind && !BASE_KINDS.includes(kind) && !rest.includes(kind))
+  if (kind && !QUICK_KINDS.includes(kind) && !rest.includes(kind))
     rest.push(kind);
-  const chosen = BASE_KINDS.includes(kind) ? "" : kind;
+  const chosen = QUICK_KINDS.includes(kind) ? "" : kind;
   return /* @__PURE__ */ u("span", {
     class: "sel",
     children: /* @__PURE__ */ u("select", {

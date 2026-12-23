@@ -67,7 +67,7 @@ export type IslandHQ = {
   error?: string;
 };
 
-export type Island = { profile?: ProfileList; assign?: IslandAssign; hq?: IslandHQ };
+export type Island = { kindChoices?: Schemas['ProfileKindChoice'][]; profile?: ProfileList; assign?: IslandAssign; hq?: IslandHQ };
 
 // ---- the screen's own state --------------------------------------------
 // One profile's panel: what the file holds (saved), the draft the fields edit,

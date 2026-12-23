@@ -951,6 +951,10 @@ export interface components {
             /** @description 環境変数の値 */
             value: string;
         };
+        ProfileKindChoice: {
+            name: string;
+            quick: boolean;
+        };
         /** @description プロファイルの一覧の 1 行が読む値（spec-boundary 5）。 */
         ProfileSummary: {
             /** @description 起動するエージェントの種類 */

@@ -24,8 +24,9 @@ import (
 // list in the boundary's shape, and, on the 割り当て tab, the assignment cards
 // (the team kind stays in the shape that tab reads).
 type p2Island struct {
-	Profile apiList   `json:"profile"`
-	Assign  *p2Assign `json:"assign,omitempty"`
+	KindChoices []profile.KindChoice `json:"kindChoices"`
+	Profile     apiList              `json:"profile"`
+	Assign      *p2Assign            `json:"assign,omitempty"`
 	// HQ is the headquarters lists (d-73fc): the projects' groups of profiles.
 	HQ *hqScreenIsland `json:"hq,omitempty"`
 }
@@ -41,7 +42,7 @@ func (s *Server) p2Page(w http.ResponseWriter, r *http.Request, tab string) {
 	}
 	s = scoped
 	data := s.p2Data(tab, r.URL.Query())
-	island := p2Island{Profile: s.p2List(), HQ: s.hqScreenIsland(apiProfileKind)}
+	island := p2Island{KindChoices: profile.KindChoices(), Profile: s.p2List(), HQ: s.hqScreenIsland(apiProfileKind)}
 	if tab == "assign" {
 		island.Assign = data.Assign
 	}
@@ -77,7 +78,6 @@ func (s *Server) p2Data(tab string, q url.Values) p2Data {
 		HashProject: project.hash, HashShared: shared.hash,
 		PathProject: s.cat.Display(s.cat.ProjectProfileFile()),
 		PathShared:  s.cat.Display(s.cat.SharedProfileFile()),
-		OtherKinds:  p2JSON(otherKinds("")),
 	}
 	switch tab {
 	case "assign":

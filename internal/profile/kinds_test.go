@@ -10,12 +10,13 @@ import (
 // once, every one a name a profile may hold, and the one hergy's own starter
 // profile names among them (C12).
 func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
-	kinds := Kinds()
+	kinds := KindChoices()
 	if len(kinds) == 0 {
 		t.Fatal("no kinds are offered")
 	}
 	seen := map[string]bool{}
-	for _, kind := range kinds {
+	for _, choice := range kinds {
+		kind := choice.Name
 		if seen[kind] {
 			t.Errorf("%q is offered twice", kind)
 		}
@@ -32,12 +33,12 @@ func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
 // TestKindsHandsOutACopy: a caller that sorts or edits the list it is given does
 // not change what the next caller offers.
 func TestKindsHandsOutACopy(t *testing.T) {
-	first := Kinds()
+	first := KindChoices()
 	if len(first) == 0 {
 		t.Fatal("no kinds are offered")
 	}
-	first[0] = "changed"
-	if Kinds()[0] == "changed" {
+	first[0].Name = "changed"
+	if KindChoices()[0].Name == "changed" {
 		t.Error("Kinds hands out the list itself")
 	}
 }
