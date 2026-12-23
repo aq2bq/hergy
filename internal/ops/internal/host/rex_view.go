@@ -37,8 +37,8 @@ type rexWindow struct {
 	}
 }
 
-func (v rexView) focuses(block string) bool {
-	return slices.ContainsFunc(v.Windows, func(w rexWindow) bool { return w.ID == v.Active && w.Focus == block })
+func (view rexView) focuses(block string) bool {
+	return slices.ContainsFunc(view.Windows, func(w rexWindow) bool { return w.ID == view.Active && w.Focus == block })
 }
 
 func (r *Rex) readView(id rexid.Session) (rexView, error) {

@@ -10,7 +10,7 @@ func TestRecoveryLockAcrossWatchers(t *testing.T) {
 	if err != nil || first == nil {
 		t.Fatalf("first watcher: %v, %v", first, err)
 	}
-	defer first.Close()
+	defer func() { _ = first.Close() }()
 	if second, err := TryLock(dir); err != nil || second != nil {
 		t.Fatalf("second watcher acquired an occupied lock: %v, %v", second, err)
 	}
@@ -21,5 +21,5 @@ func TestRecoveryLockAcrossWatchers(t *testing.T) {
 	if err != nil || second == nil {
 		t.Fatalf("second watcher after release: %v, %v", second, err)
 	}
-	defer second.Close()
+	defer func() { _ = second.Close() }()
 }

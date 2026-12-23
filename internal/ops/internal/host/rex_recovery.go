@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"os/exec"
 	"path"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
@@ -89,7 +89,7 @@ func (r *Rex) recoveryShell(block rexid.Block, before rexProcess) (bool, error) 
 	if !before.shellCandidate() {
 		return false, nil
 	}
-	processes, err := exec.CommandContext(r.ctx, "ps", "-ax", "-o", "pid=,ppid=").Output()
+	processes, err := rexcmd.LocalProcessParents(r.ctx)
 	if err != nil {
 		return false, err
 	}
@@ -110,11 +110,12 @@ type RecoveryPane struct {
 	state    recovery.Reason
 }
 
-const ShellQuiet = 10 * time.Second
+const shellQuiet = 10 * time.Second
 
+// QuietSince requires the same shell, screen and tty access through the quiet interval.
 func (p RecoveryPane) QuietSince(previous RecoveryPane, since, now time.Time) bool {
-	return p.Presence == recovery.Shell && p == previous && !now.Before(since.Add(ShellQuiet)) &&
-		p.atime != 0 && p.atime <= now.Add(-ShellQuiet).UnixNano()
+	return p.Presence == recovery.Shell && p == previous && !now.Before(since.Add(shellQuiet)) &&
+		p.atime != 0 && p.atime <= now.Add(-shellQuiet).UnixNano()
 }
 
 // ReadRecoveryPane reads a registered block while its member is in recovery.
@@ -157,6 +158,7 @@ func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 	return p, err
 }
 
+// LiveObservation returns the classified screen state and the tty time for its process.
 func (p RecoveryPane) LiveObservation() (recovery.Reason, int, time.Time) {
 	var atime time.Time
 	if p.atime != 0 {
@@ -202,7 +204,7 @@ func (r *Rex) readLiveRecoveryPane(block rexid.Block, start definition.Start, se
 	if p.state != recovery.Resting && p.state != recovery.Turn && p.state != recovery.Background {
 		return p, nil
 	}
-	started, err := r.processStarted(p.pid)
+	started, err := rexcmd.LocalProcessStarted(r.ctx, p.pid)
 	if err != nil {
 		return p, err
 	}
@@ -215,22 +217,11 @@ func (r *Rex) readLiveRecoveryPane(block rexid.Block, start definition.Start, se
 	return p, err
 }
 
-func (r *Rex) processStarted(pid int) (time.Time, error) {
-	cmd := exec.CommandContext(r.ctx, "ps", "-o", "lstart=", "-p", strconv.Itoa(pid))
-	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
-	out, err := cmd.Output()
-	if err != nil {
-		return time.Time{}, err
-	}
-	return time.ParseInLocation("Mon Jan _2 15:04:05 2006", strings.TrimSpace(string(out)), time.Local)
-}
-
 func (r *Rex) ttyAccess(pid int) (int64, error) {
-	result, err := exec.CommandContext(r.ctx, "ps", "-o", "tty=", "-p", strconv.Itoa(pid)).Output()
+	tty, err := rexcmd.LocalTTY(r.ctx, pid)
 	if err != nil {
 		return 0, err
 	}
-	tty := strings.TrimSpace(string(result))
 	if len(tty) > 1 && tty[0] == 's' {
 		if _, err := strconv.Atoi(tty[1:]); err == nil {
 			tty = "tty" + tty
@@ -274,6 +265,7 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 	return a.SessionID, nil
 }
 
+// ErrRecoveryChanged reports that the last check did not match the observed pane.
 var ErrRecoveryChanged = errors.New("recovery pane changed")
 
 // ReplaceRecoveryPane resumes the selected session and closes the old block.

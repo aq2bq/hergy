@@ -3,6 +3,8 @@ package ops
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
@@ -37,6 +40,7 @@ type recoveryDriver interface {
 
 type turnRecovery struct {
 	resolved     *Resolved
+	out          io.Writer
 	driver       recoveryDriver
 	lookupResume func(string) (harness.Resume, bool)
 	store        runningstate.Store
@@ -66,6 +70,7 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	}
 	before := r.record
 	before.Members = maps.Clone(before.Members)
+	defer r.logChanges(before, now)
 	if before.Instance != s.Instance {
 		clear(r.checks)
 	}
@@ -93,6 +98,7 @@ func recoveryDeadline(record recovery.Record, observed []recovery.Observation, n
 		p := record.Members[o.Member]
 		var deadline time.Time
 		switch p.Kind {
+		case recovery.Ended, recovery.NeedsPerson:
 		case recovery.Settled:
 			if !p.Since.IsZero() {
 				deadline = p.Since.Add(recovery.EndGrace)
@@ -276,6 +282,9 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 	}
 	if err != nil {
 		return r.preparationFailed(run, req.Member, now, err)
+	}
+	if r.out != nil {
+		fmt.Fprint(r.out, i18n.Tf("turns.recovery_restarted", req.Member, id, r.record.Members[req.Member].Try, recovery.MaxTries))
 	}
 	delete(r.checks, req.Member)
 	if recorder != nil {

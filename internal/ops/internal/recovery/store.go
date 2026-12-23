@@ -12,6 +12,7 @@ func Path(dir, team string) string {
 	return filepath.Join(dir, "recovery", team+".json")
 }
 
+// Load reads a whole recovery record or initializes an empty one.
 func Load(path string, record *Record) error {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -25,6 +26,7 @@ func Load(path string, record *Record) error {
 	return json.Unmarshal(raw, record)
 }
 
+// Save publishes a complete recovery record through an atomic rename.
 func Save(path string, record Record) error {
 	raw, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
@@ -46,6 +48,7 @@ func Save(path string, record Record) error {
 	return os.Rename(file.Name(), path)
 }
 
+// Clear removes the record when the team stops.
 func Clear(dir, team string) error {
 	err := os.Remove(Path(dir, team))
 	if errors.Is(err, os.ErrNotExist) {
@@ -54,6 +57,7 @@ func Clear(dir, team string) error {
 	return err
 }
 
+// Pending reports whether a recipient from this generation is still recovering.
 func (r Record) Pending(generation, instance, member string) bool {
 	if generation != r.Generation || r.Instance == "" || instance == "" {
 		return false
