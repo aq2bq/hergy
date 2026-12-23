@@ -23,6 +23,7 @@ var codexDriver = Driver{
 	hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn},
 }
 
+// EnvNotifyThen carries the original Codex notify command to turn-done.
 const EnvNotifyThen = "HERGY_NOTIFY_THEN"
 
 func findCodexSessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
