@@ -3,6 +3,9 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -49,7 +52,7 @@ func TestRexRecoveryShell(t *testing.T) {
 
 func TestRecoveryShellMustStayUnchangedBeforeReplacement(t *testing.T) {
 	start := time.Unix(1000, 0)
-	shell := RecoveryPane{Presence: recovery.Shell, screen: "prompt", atime: start.UnixNano(), pid: 10}
+	shell := RecoveryPane{Presence: recovery.Shell, screen: "prompt", LastInput: start, PID: 10}
 	if shell.QuietSince(shell, start, start.Add(9*time.Second)) {
 		t.Fatal("accepted a shell before the quiet interval")
 	}
@@ -57,10 +60,10 @@ func TestRecoveryShellMustStayUnchangedBeforeReplacement(t *testing.T) {
 		t.Fatal("unchanged shell was not accepted")
 	}
 	for _, changed := range []RecoveryPane{
-		{Presence: recovery.Shell, screen: "typed draft", atime: shell.atime, pid: shell.pid},
-		{Presence: recovery.Shell, screen: shell.screen, atime: shell.atime + 1, pid: shell.pid},
-		{Presence: recovery.Shell, screen: shell.screen, atime: shell.atime, pid: shell.pid + 1},
-		{Presence: recovery.Live, screen: shell.screen, atime: shell.atime, pid: shell.pid},
+		{Presence: recovery.Shell, screen: "typed draft", LastInput: shell.LastInput, PID: shell.PID},
+		{Presence: recovery.Shell, screen: shell.screen, LastInput: shell.LastInput.Add(time.Nanosecond), PID: shell.PID},
+		{Presence: recovery.Shell, screen: shell.screen, LastInput: shell.LastInput, PID: shell.PID + 1},
+		{Presence: recovery.Live, screen: shell.screen, LastInput: shell.LastInput, PID: shell.PID},
 	} {
 		if changed.QuietSince(shell, start, start.Add(10*time.Second)) {
 			t.Fatalf("accepted a changed observation: %+v", changed)
@@ -132,6 +135,42 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 	if attempt, _ := state.RexAttempt(old.Label); err != nil || attempt.ID == old.ID ||
 		attempt.BlockID != newPane.String() || attempt.SessionID != session {
 		t.Fatalf("attempt = %+v, %v", attempt, err)
+	}
+}
+
+func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	member := stopHookMember(t)
+	const session = "8e6ce030-e02e-404c-bc53-dcea3def54e7"
+	member.Resume = &definition.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
+	r, old, commands := rexClaudeFixture(t, member, true)
+	block, _ := rexid.ParseBlock(old.BlockID)
+	p := RecoveryPane{Presence: recovery.Live, block: block, State: recovery.Resting, PID: 42,
+		LastInput: time.Unix(1000, 0)}
+	// The process read at the final check now reports exit. This fixture
+	// would record a run or fail on an unexpected Rex command.
+	if got, err := r.ReplaceRecoveryPane(p, member, true); got != "" || !errors.Is(err, ErrRecoveryChanged) || len(*commands) != 0 {
+		t.Fatalf("changed pane was replaced: %v, %v, commands=%v", got, err, *commands)
+	}
+	state, _, err := r.store.Read(r.team)
+	if attempt, ok := state.RexAttempt(old.Label); err != nil || !ok || attempt.ID != old.ID || attempt.BlockID != old.BlockID {
+		t.Fatalf("original attempt was not restored: %+v, %v", attempt, err)
+	}
+}
+
+func TestLiveRecoveryMatchesPhysicalProjectDirectory(t *testing.T) {
+	target, other := t.TempDir(), t.TempDir()
+	link := filepath.Join(other, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		path string
+		want bool
+	}{{link, true}, {other, false}} {
+		if got, err := sameRecoveryDirectory(target, tc.path); got != tc.want || err != nil {
+			t.Fatalf("same project for %q = %v, %v, want %v", tc.path, got, err, tc.want)
+		}
 	}
 }
 

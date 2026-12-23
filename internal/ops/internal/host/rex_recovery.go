@@ -2,6 +2,7 @@ package host
 
 import (
 	"errors"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -102,12 +103,13 @@ func (r *Rex) recoveryShell(block rexid.Block, before rexProcess) (bool, error) 
 
 // RecoveryPane records the facts that must still hold when the pane is replaced.
 type RecoveryPane struct {
-	Presence recovery.Presence
-	block    rexid.Block
-	screen   string
-	atime    int64
-	pid      int
-	state    recovery.Reason
+	Presence  recovery.Presence
+	State     recovery.Reason
+	PID       int
+	LastInput time.Time
+	block     rexid.Block
+	screen    string
+	started   time.Time
 }
 
 const shellQuiet = 10 * time.Second
@@ -115,7 +117,7 @@ const shellQuiet = 10 * time.Second
 // QuietSince requires the same shell, screen and tty access through the quiet interval.
 func (p RecoveryPane) QuietSince(previous RecoveryPane, since, now time.Time) bool {
 	return p.Presence == recovery.Shell && p == previous && !now.Before(since.Add(shellQuiet)) &&
-		p.atime != 0 && p.atime <= now.Add(-shellQuiet).UnixNano()
+		!p.LastInput.IsZero() && !p.LastInput.After(now.Add(-shellQuiet))
 }
 
 // ReadRecoveryPane reads a registered block while its member is in recovery.
@@ -129,7 +131,7 @@ func (r *Rex) ReadRecoveryPane(pane name.PaneID) (RecoveryPane, error) {
 
 func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 	proc, err := r.process(block)
-	p := RecoveryPane{block: block, pid: proc.Foreground.PID}
+	p := RecoveryPane{block: block, PID: proc.Foreground.PID}
 	if err != nil {
 		return p, err
 	}
@@ -142,7 +144,7 @@ func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 		return p, err
 	}
 	if !shell {
-		if p.pid != 0 {
+		if p.PID != 0 {
 			p.Presence = recovery.Live
 		}
 		return p, nil
@@ -151,23 +153,14 @@ func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 	if err != nil {
 		return p, err
 	}
-	p.atime, err = r.ttyAccess(p.pid)
+	p.LastInput, err = r.ttyAccess(p.PID)
 	if err == nil {
 		p.Presence = recovery.Shell
 	}
 	return p, err
 }
 
-// LiveObservation returns the classified screen state and the tty time for its process.
-func (p RecoveryPane) LiveObservation() (recovery.Reason, int, time.Time) {
-	var atime time.Time
-	if p.atime != 0 {
-		atime = time.Unix(0, p.atime)
-	}
-	return p.state, p.pid, atime
-}
-
-// ReadLiveRecoveryPane checks the live Claude and its own tty and transcript.
+// ReadLiveRecoveryPane checks the live agent and its own tty and transcript.
 func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start definition.Start, session string) (RecoveryPane, error) {
 	block, err := r.blockFor(pane)
 	if err != nil {
@@ -177,50 +170,104 @@ func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start definition.Start, ses
 }
 
 func (r *Rex) readLiveRecoveryPane(block rexid.Block, start definition.Start, session string) (RecoveryPane, error) {
-	p := RecoveryPane{block: block, state: recovery.Unknown}
+	p := RecoveryPane{block: block, State: recovery.Unknown}
 	process, err := r.process(block)
 	if err != nil {
 		return p, err
 	}
 	fg := process.Foreground
-	if start.Kind != "claude" || process.LastExit != nil || fg.PID == 0 || fg.Name != "claude" || fg.Cwd != start.Cwd {
+	driver := harness.Lookup(start.Kind).LiveRecovery()
+	if process.LastExit != nil || fg.PID <= 0 || !driver.MatchesProcess(fg.Name) {
 		return p, nil
 	}
-	p.Presence, p.pid = recovery.Live, fg.PID
+	p.Presence, p.PID = recovery.Live, fg.PID
+	if same, err := sameRecoveryDirectory(fg.Cwd, start.Cwd); err != nil || !same {
+		return p, err
+	}
 	reports, err := r.statuses(block)
 	if err != nil || len(reports) != 0 {
 		return p, err
 	}
-	vt, err := rexFromControl(r, func(call func(string, any, any) error) (string, error) {
+	vt, err := r.captureLiveRecovery(block)
+	if err != nil {
+		return p, err
+	}
+	p.State = driver.ScreenState(vt, true)
+	switch p.State {
+	case recovery.Resting, recovery.Turn, recovery.Background:
+	case recovery.Unknown:
+		if driver.ScreenState(vt, false) != recovery.Resting {
+			return p, nil
+		}
+	default:
+		return p, nil
+	}
+	p.started, err = rexcmd.LocalProcessStarted(r.ctx, p.PID)
+	if err != nil {
+		return p, err
+	}
+	hadTurn, err := r.liveHadTurn(p, start, session, driver)
+	if err != nil {
+		return p, err
+	}
+	if !hadTurn {
+		p.State = driver.ScreenState(vt, false)
+	}
+	if p.State == recovery.Resting {
+		p.LastInput, err = r.ttyAccess(p.PID)
+	}
+	return p, err
+}
+
+func (r *Rex) captureLiveRecovery(block rexid.Block) (string, error) {
+	return rexFromControl(r, func(call func(string, any, any) error) (string, error) {
 		return formatRexAs(func(method string, args, out any) error {
 			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": block.String(), "args": args}, out)
 		}, func() bool { return true }, "vt")
 	})
-	if err != nil {
-		return p, err
-	}
-	driver := harness.Lookup(start.Kind)
-	p.state = driver.RecoveryState(vt, true)
-	if p.state != recovery.Resting && p.state != recovery.Turn && p.state != recovery.Background {
-		return p, nil
-	}
-	started, err := rexcmd.LocalProcessStarted(r.ctx, p.pid)
-	if err != nil {
-		return p, err
-	}
-	hadTurn, err := harness.ClaudeTurnSince(r.ctx, start, session, started)
-	if err != nil {
-		return p, err
-	}
-	p.state = driver.RecoveryState(vt, hadTurn)
-	p.atime, err = r.ttyAccess(p.pid)
-	return p, err
 }
 
-func (r *Rex) ttyAccess(pid int) (int64, error) {
+// Keep programs launched in another project out of this team's recovery.
+func sameRecoveryDirectory(observed, configured string) (bool, error) {
+	if observed == configured {
+		return true, nil
+	}
+	actual, err := os.Stat(observed)
+	if err != nil {
+		return false, err
+	}
+	expected, err := os.Stat(configured)
+	return err == nil && os.SameFile(actual, expected), err
+}
+
+type liveTurnHistory struct {
+	block   rexid.Block
+	pid     int
+	started time.Time
+	session string
+	kind    string
+	turns   harness.TurnHistory
+}
+
+func (r *Rex) liveHadTurn(p RecoveryPane, start definition.Start, session string, driver harness.LiveRecovery) (bool, error) {
+	key := start.Name.String()
+	entry := r.liveTurns[key]
+	if entry.block != p.block || entry.pid != p.PID || entry.started != p.started ||
+		entry.session != session || entry.kind != start.Kind {
+		entry = liveTurnHistory{block: p.block, pid: p.PID, started: p.started, session: session, kind: start.Kind,
+			turns: driver.History(start, session, p.started)}
+		if r.liveTurns == nil {
+			r.liveTurns = make(map[string]liveTurnHistory)
+		}
+		r.liveTurns[key] = entry
+	}
+	return entry.turns.HadTurn(r.ctx)
+}
+
+func (r *Rex) ttyAccess(pid int) (time.Time, error) {
 	tty, err := rexcmd.LocalTTY(r.ctx, pid)
 	if err != nil {
-		return 0, err
+		return time.Time{}, err
 	}
 	if len(tty) > 1 && tty[0] == 's' {
 		if _, err := strconv.Atoi(tty[1:]); err == nil {
@@ -228,16 +275,16 @@ func (r *Rex) ttyAccess(pid int) (int64, error) {
 		}
 	}
 	if tty == "" || tty == "??" || tty == "?" || path.Clean(tty) != tty || strings.HasPrefix(tty, "/") || strings.HasPrefix(tty, ".") {
-		return 0, errRexLayout
+		return time.Time{}, errRexLayout
 	}
 	var stat unix.Stat_t
 	if err := unix.Stat(path.Join("/dev", tty), &stat); err != nil {
-		return 0, err
+		return time.Time{}, err
 	}
 	if stat.Mode&unix.S_IFMT != unix.S_IFCHR {
-		return 0, errRexLayout
+		return time.Time{}, errRexLayout
 	}
-	return stat.Atim.Nano(), nil
+	return time.Unix(0, stat.Atim.Nano()), nil
 }
 
 // RecoverySession selects the session Rex chose, or the run's last recorded session.
@@ -287,8 +334,7 @@ func (r *Rex) ReplaceRecoveryPane(p RecoveryPane, member *definition.Start, inhe
 			if err != nil {
 				return err
 			}
-			_, _, last := after.LiveObservation()
-			if after != p || after.state != recovery.Resting || !recovery.TerminalQuiet(last, time.Now()) {
+			if after != p || after.State != recovery.Resting || !recovery.TerminalQuiet(after.LastInput, time.Now()) {
 				return ErrRecoveryChanged
 			}
 			return nil

@@ -2,7 +2,7 @@ package harness
 
 import (
 	"context"
-	"path/filepath"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -28,6 +28,8 @@ func claudeScreenState(screen string, hadTurn bool) recovery.Reason {
 	if start < 0 {
 		return recovery.Unknown
 	}
+	_, field, _ := strings.Cut(strings.Join(lines[start:end], "\n"), "❯")
+	state := claudeDraft(field)
 	if hadTurn {
 		footer := claudeCSI.ReplaceAllString(strings.Join(lines[end+1:], "\n"), "")
 		if strings.Contains(footer, "↓ to manage") {
@@ -36,9 +38,26 @@ func claudeScreenState(screen string, hadTurn bool) recovery.Reason {
 		if strings.Contains(footer, "esc to interrupt") {
 			return recovery.Turn
 		}
+		width := strings.Count(claudeCSI.ReplaceAllString(lines[end], ""), "─")
+		if state == recovery.Resting && !claudeFullFooter(footer, width) {
+			return recovery.Unknown
+		}
 	}
-	_, field, _ := strings.Cut(strings.Join(lines[start:end], "\n"), "❯")
-	return claudeDraft(field)
+	return state
+}
+
+func claudeFullFooter(footer string, width int) bool {
+	// At 40 columns Claude can truncate an active-task hint. The complete
+	// turn and task hints were observed at 60 columns and above.
+	if width < 60 || strings.TrimSpace(footer) == "" {
+		return false
+	}
+	for line := range strings.SplitSeq(footer, "\n") {
+		if strings.HasSuffix(strings.TrimSpace(line), "…") {
+			return false
+		}
+	}
+	return true
 }
 
 // claudeInputBounds locates the last framed input field, after the transcript.
@@ -134,18 +153,56 @@ func claudeSGR(code string, dim, reverse bool) (bool, bool) {
 	return dim, reverse
 }
 
-// ClaudeTurnSince checks the native message timestamps for this launch.
-func ClaudeTurnSince(ctx context.Context, start definition.Start, session string, started time.Time) (bool, error) {
-	projects, err := memberStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
-	if err != nil {
-		return false, err
-	}
-	rows, err := transcript.ReadClaude(ctx, filepath.Dir(projects), session)
-	if err != nil {
-		return false, err
-	}
-	if rows.NoTimestamp != 0 || rows.Malformed != 0 {
+type claudeTurnHistory struct {
+	start   definition.Start
+	session string
+	started time.Time
+	path    string
+	last    os.FileInfo
+	hadTurn bool
+}
+
+func claudeHistory(start definition.Start, session string, started time.Time) TurnHistory {
+	return &claudeTurnHistory{start: start, session: session, started: started}
+}
+
+func (h *claudeTurnHistory) HadTurn(ctx context.Context) (bool, error) {
+	if h.hadTurn {
 		return true, nil
 	}
-	return slices.ContainsFunc(rows.Events, func(e transcript.Event) bool { return !e.At.Before(started) }), nil
+	info, err := h.stat(ctx)
+	if err != nil {
+		h.path, h.last = "", nil
+		return false, err
+	}
+	if h.last != nil && os.SameFile(h.last, info) &&
+		info.Size() == h.last.Size() && info.ModTime().Equal(h.last.ModTime()) {
+		return false, nil
+	}
+	rows, err := transcript.ReadClaudeFile(ctx, h.path, h.session)
+	if err != nil {
+		return false, err
+	}
+	h.last = info
+	h.hadTurn = rows.NoTimestamp != 0 || rows.Malformed != 0 ||
+		slices.ContainsFunc(rows.Events, func(e transcript.Event) bool { return !e.At.Before(h.started) })
+	return h.hadTurn, nil
+}
+
+func (h *claudeTurnHistory) stat(ctx context.Context) (os.FileInfo, error) {
+	if h.path == "" {
+		projects, err := memberStorage(h.start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
+		if err != nil {
+			return nil, err
+		}
+		h.path, err = transcript.FindClaudeFile(ctx, projects, h.session)
+		if err != nil {
+			return nil, err
+		}
+	}
+	info, err := os.Lstat(h.path)
+	if err == nil && !info.Mode().IsRegular() {
+		err = transcript.ErrFormat
+	}
+	return info, err
 }

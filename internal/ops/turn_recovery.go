@@ -98,7 +98,7 @@ func recoveryDeadline(record recovery.Record, observed []recovery.Observation, n
 		p := record.Members[o.Member]
 		var deadline time.Time
 		switch p.Kind {
-		case recovery.Ended, recovery.NeedsPerson:
+		case recovery.Ended:
 		case recovery.Settled:
 			if !p.Since.IsZero() {
 				deadline = p.Since.Add(recovery.EndGrace)
@@ -112,8 +112,8 @@ func recoveryDeadline(record recovery.Record, observed []recovery.Observation, n
 			if o.Presence == recovery.Live && o.Status == "" {
 				deadline = earlierDeadline(deadline, now.Add(time.Second))
 			}
-		case recovery.Waiting:
-			if o.Presence == recovery.Live && o.Status == "" {
+		case recovery.Waiting, recovery.NeedsPerson:
+			if o.Presence == recovery.Live && o.Status == "" && o.On != recovery.NoClassifier && p.ObservesLive() {
 				deadline = now.Add(time.Second)
 			}
 		case recovery.Restarting:
@@ -147,14 +147,14 @@ func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]host.Recov
 			continue
 		}
 		phase := r.record.Members[o.Member]
-		if r.record.Instance == s.Instance && phase.Kind != recovery.Checking && phase.Kind != recovery.Waiting {
+		if r.record.Instance == s.Instance && !phase.ObservesLive() {
 			continue
 		}
 		a, found := s.Run.RexAttempt(o.Member)
-		if !found || a.Kind != "claude" {
+		if !found || !harness.Lookup(a.Kind).LiveRecovery().Supported() {
 			continue
 		}
-		o.On = recovery.Unknown
+		o.On = recovery.NoObservation
 		start, found := r.startFor(s.Run, o.Member)
 		if !found || start.Kind != a.Kind {
 			continue
@@ -164,10 +164,11 @@ func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]host.Recov
 			continue
 		}
 		pane, err := r.driver.ReadLiveRecoveryPane(name.PaneID(a.BlockID), start, session)
+		o.PID = pane.PID
 		if err != nil {
 			continue
 		}
-		o.On, o.PID, o.LastInput = pane.LiveObservation()
+		o.On, o.LastInput = pane.State, pane.LastInput
 		if o.On == recovery.Resting {
 			if seen == nil {
 				seen = make(map[string]host.RecoveryPane)

@@ -14,7 +14,8 @@ import (
 )
 
 var claudeDriver = Driver{
-	app: "claude-code", ready: claudeReady, plan: planClaude, recoveryScreen: claudeScreenState,
+	app: "claude-code", ready: claudeReady, plan: planClaude,
+	recovery:   LiveRecovery{process: "claude", screen: claudeScreenState, history: claudeHistory},
 	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
 	transcript: readClaudeTranscript, resume: nativeResume{"--resume", findClaudeSessions},
 }

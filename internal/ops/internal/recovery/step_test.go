@@ -168,3 +168,47 @@ func TestRecoveryDoesNotCarryTheRestTimerToAnotherProcess(t *testing.T) {
 		t.Fatal("terminal with unknown atime qualified")
 	}
 }
+
+func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
+	for _, unclear := range []Reason{Unknown, NoObservation} {
+		t.Run(string(unclear), func(t *testing.T) {
+			start := time.Unix(1000, 0)
+			o := Observation{Member: "demo-lead", Attempt: "old", Presence: Live, PID: 11,
+				On: Draft, LastInput: start.Add(-QuietTerminal)}
+			var r Record
+			r.Step("generation", "old", start, []Observation{o})
+			step := func(after time.Duration) Phase {
+				if req := r.Step("generation", "new", start.Add(after), []Observation{o}); req != nil {
+					t.Fatalf("unexpected restart at %s", after)
+				}
+				return r.Members[o.Member]
+			}
+			step(0)
+			o.On = unclear
+			if p := step(91 * time.Second); p.Kind != Waiting || p.On != unclear {
+				t.Fatalf("first unclear screen: %+v", p)
+			}
+			o.On = Resting
+			if p := step(92 * time.Second); p.Kind != Waiting || p.On != Resting {
+				t.Fatalf("readable screen after one unclear observation: %+v", p)
+			}
+			o.On = unclear
+			step(93 * time.Second)
+			if p := step(93*time.Second + ReportGrace - time.Second); p.Kind != Waiting {
+				t.Fatalf("gave up before a full grace period: %+v", p)
+			}
+			if p := step(93*time.Second + ReportGrace); p.Kind != NeedsPerson || p.On != unclear {
+				t.Fatalf("persistently unclear screen: %+v", p)
+			}
+			o.On = Resting
+			readable := 94*time.Second + ReportGrace
+			if p := step(readable); p.Kind != Waiting || p.On != Resting {
+				t.Fatalf("readable screen after giving up: %+v", p)
+			}
+			step(readable + RestingGrace - time.Second)
+			if req := r.Step("generation", "new", start.Add(readable+RestingGrace), []Observation{o}); req == nil {
+				t.Fatal("did not resume normal waiting and restart")
+			}
+		})
+	}
+}

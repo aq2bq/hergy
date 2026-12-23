@@ -2,23 +2,25 @@ package harness
 
 import (
 	"context"
+	"time"
 
+	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 )
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
-	doneReply      DoneReply
-	plan           func(Invocation) (Program, error)
-	forget         func(string, string) error
-	entry          launchEntry
-	hook           Hook
-	transcript     Transcript
-	resume         Resume
-	kind           string
-	app            string
-	recoveryScreen func(string, bool) recovery.Reason
-	ready          func(string, func() (string, error)) (string, error)
+	doneReply  DoneReply
+	plan       func(Invocation) (Program, error)
+	forget     func(string, string) error
+	entry      launchEntry
+	hook       Hook
+	transcript Transcript
+	resume     Resume
+	kind       string
+	app        string
+	recovery   LiveRecovery
+	ready      func(string, func() (string, error)) (string, error)
 }
 
 var drivers = map[string]Driver{
@@ -57,11 +59,33 @@ type DoneReply func(context.Context, string) (string, error)
 // DoneReply reports whether Rex's done status can stand in for a missing hook.
 func (d Driver) DoneReply() (DoneReply, bool) { return d.doneReply, d.doneReply != nil }
 
-// RecoveryState interprets the harness input area and activity from a VT capture.
-// hadTurn reports whether the transcript has messages from this process.
-func (d Driver) RecoveryState(screen string, hadTurn bool) recovery.Reason {
-	if d.recoveryScreen == nil {
-		return recovery.Unknown
-	}
-	return d.recoveryScreen(screen, hadTurn)
+// LiveRecovery returns the harness-specific way to inspect a running process.
+func (d Driver) LiveRecovery() LiveRecovery { return d.recovery }
+
+// LiveRecovery describes the live process and the observations its harness supports.
+type LiveRecovery struct {
+	process string
+	screen  func(string, bool) recovery.Reason
+	history func(definition.Start, string, time.Time) TurnHistory
+}
+
+// Supported reports whether this harness can be recovered from a live pane.
+func (l LiveRecovery) Supported() bool { return l.screen != nil }
+
+// MatchesProcess reports whether the foreground is this harness.
+func (l LiveRecovery) MatchesProcess(name string) bool { return l.Supported() && name == l.process }
+
+// ScreenState interprets the input area and activity from a VT capture.
+func (l LiveRecovery) ScreenState(screen string, hadTurn bool) recovery.Reason {
+	return l.screen(screen, hadTurn)
+}
+
+// TurnHistory observes whether a turn has occurred since this process started.
+type TurnHistory interface {
+	HadTurn(context.Context) (bool, error)
+}
+
+// History starts observing turns for one live process and its conversation.
+func (l LiveRecovery) History(start definition.Start, session string, started time.Time) TurnHistory {
+	return l.history(start, session, started)
 }

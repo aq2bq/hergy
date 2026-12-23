@@ -49,6 +49,7 @@ const (
 type Phase struct {
 	Kind         Kind      `json:"phase"`
 	RestingSince time.Time `json:"resting_since,omitzero"`
+	UnclearSince time.Time `json:"unclear_since,omitzero"`
 	PID          int       `json:"pid,omitempty"`
 	Since        time.Time `json:"since,omitzero"`
 	Try          int       `json:"try,omitempty"`
@@ -56,6 +57,12 @@ type Phase struct {
 	Previous     string    `json:"previous_attempt,omitempty"`
 	Session      string    `json:"session,omitempty"`
 	Alternatives []string  `json:"alternatives,omitempty"`
+}
+
+// ObservesLive reports whether another screen observation can advance the phase.
+func (p Phase) ObservesLive() bool {
+	return p.Kind == Checking || p.Kind == Waiting ||
+		p.Kind == NeedsPerson && (p.On == Unknown || p.On == NoObservation)
 }
 
 // Record holds one team's observations for the current run generation.
@@ -244,6 +251,9 @@ func advance(p Phase, o Observation, now time.Time) Phase {
 	case Checking, Waiting:
 		return advanceChecking(p, o, now)
 	case NeedsPerson:
+		if o.Presence == Live && o.On != NoClassifier && p.ObservesLive() {
+			return advanceChecking(p, o, now)
+		}
 		if p.On == NoObservation && o.Presence != Unavailable {
 			p.Kind = Checking
 			return advanceChecking(p, o, now)
@@ -283,6 +293,7 @@ func advanceChecking(p Phase, o Observation, now time.Time) Phase {
 		if !now.Before(p.Since.Add(ReportGrace)) {
 			return Phase{Kind: NeedsPerson, Since: p.Since, On: NoObservation, Try: p.Try}
 		}
+		p.UnclearSince = time.Time{}
 		return p
 	}
 }
@@ -294,10 +305,10 @@ func advanceLive(p Phase, o Observation, now time.Time) Phase {
 		}
 		return Phase{Kind: NeedsPerson, Since: p.Since, On: Unknown, Try: p.Try}
 	}
-	if o.On == Unknown && !now.Before(p.Since.Add(ReportGrace)) {
-		return Phase{Kind: NeedsPerson, Since: p.Since, On: Unknown, Try: p.Try}
+	if o.On == Unknown || o.On == NoObservation {
+		return advanceUnclear(p, o, now)
 	}
-	p.Kind, p.On = Waiting, o.On
+	p.Kind, p.On, p.UnclearSince = Waiting, o.On, time.Time{}
 	if o.On != Resting {
 		p.RestingSince, p.PID = time.Time{}, o.PID
 		return p
@@ -307,6 +318,17 @@ func advanceLive(p Phase, o Observation, now time.Time) Phase {
 	}
 	if !TerminalQuiet(o.LastInput, now) {
 		p.On = RecentInput
+	}
+	return p
+}
+
+func advanceUnclear(p Phase, o Observation, now time.Time) Phase {
+	if p.On != o.On || p.PID != o.PID || p.UnclearSince.IsZero() {
+		p.UnclearSince = now
+	}
+	p.Kind, p.On, p.PID, p.RestingSince = Waiting, o.On, o.PID, time.Time{}
+	if !now.Before(p.UnclearSince.Add(ReportGrace)) {
+		p.Kind = NeedsPerson
 	}
 	return p
 }

@@ -21,18 +21,26 @@ func ReadClaude(ctx context.Context, root, id string) (Records, error) {
 	if !IsUUID(id) {
 		return Records{}, ErrUnsupported
 	}
-	return readClaude(ctx, filepath.Join(root, "projects"), id)
-}
-
-func readClaude(ctx context.Context, projects, id string) (Records, error) {
-	dirs, err := os.ReadDir(projects)
+	path, err := FindClaudeFile(ctx, filepath.Join(root, "projects"), id)
 	if err != nil {
 		return Records{}, err
+	}
+	return ReadClaudeFile(ctx, path, id)
+}
+
+// FindClaudeFile selects the unique native file for a session.
+func FindClaudeFile(ctx context.Context, projects, id string) (string, error) {
+	if !IsUUID(id) {
+		return "", ErrUnsupported
+	}
+	dirs, err := os.ReadDir(projects)
+	if err != nil {
+		return "", err
 	}
 	var path string
 	for _, dir := range dirs {
 		if err := ctx.Err(); err != nil {
-			return Records{}, err
+			return "", err
 		}
 		if !dir.IsDir() {
 			continue
@@ -43,19 +51,24 @@ func readClaude(ctx context.Context, projects, id string) (Records, error) {
 		case errors.Is(err, fs.ErrNotExist):
 			continue
 		case err != nil:
-			return Records{}, err
+			return "", err
 		case !info.Mode().IsRegular():
 			continue
 		case path != "":
-			return Records{}, ErrFormat
+			return "", ErrFormat
 		}
 		path = candidate
 	}
 	if path == "" {
-		return Records{}, fs.ErrNotExist
+		return "", fs.ErrNotExist
 	}
+	return path, nil
+}
+
+// ReadClaudeFile reads a native transcript path resolved by FindClaudeFile.
+func ReadClaudeFile(ctx context.Context, path, id string) (Records, error) {
 	var records Records
-	err = readLines(ctx, path, func(raw []byte) (bool, error) { return readClaudeLine(&records, id, raw), nil })
+	err := readLines(ctx, path, func(raw []byte) (bool, error) { return readClaudeLine(&records, id, raw), nil })
 	return records, err
 }
 
