@@ -30,7 +30,7 @@ func TestAgyLaunchPreparesPrivateWorkspaceForEachAttempt(t *testing.T) {
 	const attempt = "fixture-attempt"
 	dir := filepath.Join(state, "hergy")
 	workspace := filepath.Join(agyAttemptDir(dir, attempt), "workspace")
-	wantArgs := []string{rexHarnessLauncher, "agy", dir, attempt, "--conversation", agyFixtureID,
+	wantArgs := []string{"__rex-agy", dir, attempt, "--conversation", agyFixtureID,
 		"--add-dir", workspace, "--model", "fixture"}
 	member.Resume = &definition.Resume{Args: []string{"--conversation", agyFixtureID}}
 	env := map[string]string{EnvRexResumeToken: "profile-placeholder"}

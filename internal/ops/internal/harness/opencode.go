@@ -27,7 +27,7 @@ import (
 
 var openCode = Driver{
 	ready: openCodeReady, plan: planOpenCode, forget: ForgetRexOpenCode,
-	entry:      launchEntry{legacy: RexOpenCodeLauncher, run: RunRexOpenCode},
+	entry:      launchEntry{name: RexOpenCodeLauncher, run: RunRexOpenCode},
 	hook:       Hook{wire: opencode, decode: decodeOpenCodeHook},
 	transcript: readOpenCodeTranscript, resume: nativeResume{"--session", findOpenCodeSessions},
 }

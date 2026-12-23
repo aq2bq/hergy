@@ -13,11 +13,14 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
-const agyConversation = "--conversation"
+const (
+	agyConversation = "--conversation"
+	rexAgyLauncher  = "__rex-agy"
+)
 
 var agy = Driver{
 	app:  "antigravity",
-	plan: planAgy, forget: forgetAgy, entry: launchEntry{run: runRexAgy},
+	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{
 		wire: wireAgy, match: matchAgyHook, decode: decodeAgyHook, after: afterAgyTurn,
@@ -77,7 +80,7 @@ func planAgy(in Invocation) (Program, error) {
 	if err != nil {
 		return Program{}, err
 	}
-	args := []string{bin, rexHarnessLauncher, in.Member.Kind, stateDir, in.Attempt}
+	args := []string{bin, rexAgyLauncher, stateDir, in.Attempt}
 	if in.Member.Resume != nil {
 		args = append(args, in.Member.Resume.Args...)
 	}

@@ -1,7 +1,6 @@
 package harness
 
 import (
-	"errors"
 	"os"
 	"slices"
 
@@ -51,31 +50,18 @@ func launcherExecutable() string {
 }
 
 type launchEntry struct {
-	legacy string
-	run    func(bin, stateDir, attempt string, args []string) (int, error)
+	name string
+	run  func(bin, stateDir, attempt string, args []string) (int, error)
 }
-
-const rexHarnessLauncher = "__rex-harness"
 
 // RunInternal handles launch entries, including commands in older Rex records.
 func RunInternal(bin string, argv []string) (handled bool, exit int, err error) {
 	if len(argv) == 0 {
 		return false, 0, nil
 	}
-	if argv[0] == rexHarnessLauncher {
-		if len(argv) < 4 {
-			return true, 1, nil
-		}
-		entry := Lookup(argv[1]).entry
-		if entry.run == nil {
-			return true, 1, errors.New("unknown harness launcher")
-		}
-		code, err := entry.run(bin, argv[2], argv[3], argv[4:])
-		return true, code, err
-	}
 	for _, driver := range drivers {
 		entry := driver.entry
-		if entry.legacy != "" && argv[0] == entry.legacy {
+		if entry.name != "" && argv[0] == entry.name {
 			if len(argv) < 3 {
 				return true, 1, nil
 			}
