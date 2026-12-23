@@ -5,6 +5,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 	"io/fs"
 	"os"
@@ -17,7 +18,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 )
 
-var openCode = Driver{hook: Hook{wire: opencode, decode: decodeOpenCodeHook}, transcript: readOpenCodeTranscript, ready: openCodeReady, resume: nativeResume{"--session", findOpenCodeSessions}}
+var openCode = Driver{plan: planOpenCode, forget: ForgetRexOpenCode, entry: launchEntry{legacy: RexOpenCodeLauncher, run: RunRexOpenCode}, hook: Hook{wire: opencode, decode: decodeOpenCodeHook}, transcript: readOpenCodeTranscript, ready: openCodeReady, resume: nativeResume{"--session", findOpenCodeSessions}}
 
 // OpenCode draws this row once the composer can submit the bootstrap. A narrow
 // terminal may display only the model.
@@ -188,4 +189,18 @@ func decodeOpenCodeHook(_ context.Context, fields hookFields) (string, string, e
 		id = ""
 	}
 	return fields.text("last_assistant_message"), id, nil
+}
+
+func planOpenCode(in Invocation) (Program, error) {
+	dir, err := screenlog.DefaultDir()
+	if err != nil {
+		return Program{}, err
+	}
+	if err := PrepareRexOpenCode(dir, in.Attempt); err != nil {
+		return Program{}, err
+	}
+	return Program{
+		Command: RexOpenCodeProgram(launcherExecutable(), dir, in.Attempt, in.Member, in.Env),
+		Discard: func() error { return ForgetRexOpenCode(dir, in.Attempt) },
+	}, nil
 }

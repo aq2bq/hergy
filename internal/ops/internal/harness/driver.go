@@ -2,6 +2,9 @@ package harness
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
+	plan       func(Invocation) (Program, error)
+	forget     func(string, string) error
+	entry      launchEntry
 	hook       Hook
 	transcript Transcript
 	resume     Resume

@@ -2,6 +2,8 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
+	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 	"os"
 	"path/filepath"
@@ -11,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 )
 
-var claudeDriver = Driver{hook: Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook}, transcript: readClaudeTranscript, app: "claude-code", ready: claudeReady, resume: nativeResume{"--resume", findClaudeSessions}}
+var claudeDriver = Driver{plan: planClaude, hook: Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook}, transcript: readClaudeTranscript, app: "claude-code", ready: claudeReady, resume: nativeResume{"--resume", findClaudeSessions}}
 
 func claudeReady(state string, capture func() (string, error)) (string, error) {
 	if state != "" {
@@ -82,4 +84,34 @@ func decodeClaudeHook(_ context.Context, fields hookFields) (string, string, err
 		id = ""
 	}
 	return fields.text("last_assistant_message"), id, nil
+}
+
+// rexClaudeArgs embeds the run identity in hergy's generated Stop command.
+func rexClaudeArgs(start *definition.Start, stateDir, generation, attempt string) []string {
+	if !start.Signal.Wired || len(start.Signal.Args) != 2 {
+		return start.StartArgs()
+	}
+	var settings claudeSettings
+	if err := json.Unmarshal([]byte(start.Signal.Args[1]), &settings); err != nil {
+		return start.StartArgs()
+	}
+	stop := settings.Hooks["Stop"]
+	if len(stop) != 1 || len(stop[0].Hooks) != 1 {
+		return start.StartArgs()
+	}
+	hook := &stop[0].Hooks[0]
+	hook.Command = shellWords(rexTurnEnv(stateDir, generation, attempt)...) + " " + hook.Command
+	member := *start
+	member.Signal.Args = slices.Clone(start.Signal.Args)
+	member.Signal.Args[1] = jsonText(settings)
+	return member.StartArgs()
+}
+
+func planClaude(in Invocation) (Program, error) {
+	dir, err := screenlog.DefaultDir()
+	if err != nil {
+		return directProgram(in), nil
+	}
+	args := rexClaudeArgs(in.Member, dir, in.Generation, in.Attempt)
+	return Program{Command: append([]string{in.Member.Kind}, args...)}, nil
 }

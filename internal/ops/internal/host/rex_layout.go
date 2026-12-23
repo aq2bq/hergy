@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,46 +57,30 @@ func (r *Rex) startRex(member *definition.Start, anchor, window, direction strin
 	if err != nil {
 		return a, err
 	}
-	env := frameEnv(member.PaneEnv())
-	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
-	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, r.rexMemberProgram(member, a, env), env)
+	program, env, err := r.planMember(member, a)
+	if err != nil {
+		return a, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, runningstate.RexAttempt{}))
+	}
+	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, program, env)
 }
 
-func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
-	placed, err := r.runBlock(a, anchor, window, direction, share, cwd, command, env)
-	if err != nil && placed.BlockID == "" {
+var errRexPlacementUnknown = errors.New("Rex pane creation could not be confirmed")
+
+func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, program harness.Program, env map[string]string) (runningstate.RexAttempt, error) {
+	placed, err := r.runBlock(a, anchor, window, direction, share, cwd, program, env)
+	if err != nil && placed.BlockID == "" && !errors.Is(err, errRexPlacementUnknown) {
 		return placed, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, old))
 	}
 	return placed, err
 }
 
-func rexProgram(member *definition.Start) []string {
-	return slices.Concat([]string{member.Kind}, member.StartArgs())
-}
-
-func (r *Rex) rexMemberProgram(member *definition.Start, a runningstate.RexAttempt, env map[string]string) []string {
-	switch member.Kind {
-	case "codex":
-		delete(env, harness.EnvRexResumeToken)
-	case "claude", "opencode":
-	default:
-		return rexProgram(member)
-	}
-	dir, err := screenlog.DefaultDir()
-	if err != nil {
-		return rexProgram(member)
-	}
-	if member.Kind == "claude" {
-		return append([]string{member.Kind}, harness.RexClaudeArgs(member, dir, r.generation.String(), a.ID)...)
-	}
-	bin, err := os.Executable()
-	if err != nil {
-		bin = "hergy"
-	}
-	if member.Kind == "opencode" {
-		return harness.RexOpenCodeProgram(bin, dir, a.ID, member, env)
-	}
-	return harness.RexCodexProgram(bin, dir, r.generation.String(), a.ID, member)
+func (r *Rex) planMember(member *definition.Start, a runningstate.RexAttempt) (harness.Program, map[string]string, error) {
+	env := frameEnv(member.PaneEnv())
+	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
+	program, err := harness.Lookup(member.Kind).Plan(harness.Invocation{
+		Member: member, Team: r.team.String(), Generation: r.generation.String(), Attempt: a.ID, Env: env,
+	})
+	return program, env, err
 }
 
 // Only a path to a single-use environment file is saved with a Rex block.
@@ -151,73 +136,74 @@ set +a
 shift
 exec "$@"`
 
-func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, command []string, env map[string]string) (runningstate.RexAttempt, error) {
-	if len(command) == 0 {
+func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, plan harness.Program, env map[string]string) (runningstate.RexAttempt, error) {
+	retain := false
+	defer func() {
+		if !retain && plan.Discard != nil {
+			_ = plan.Discard()
+		}
+	}()
+	if len(plan.Command) == 0 {
 		return a, errors.New("rex program is empty")
 	}
 	file, err := rexEnvFile(env)
 	if err != nil {
 		return a, err
 	}
+	defer func() {
+		if !retain {
+			_ = os.Remove(file)
+		}
+	}()
 	if direction == "down" {
 		direction = "below"
 	}
 	if direction == "up" {
 		direction = "above"
 	}
-	program := append([]string{"/bin/sh", "-c", readRexEnv, "hergy-rex", file}, command...)
-	placedOK := false
-	defer func() {
-		if !placedOK {
-			_ = os.Remove(file)
-		}
-	}()
-	if a.Kind == "opencode" {
-		dir, err := screenlog.DefaultDir()
-		if err != nil {
-			return a, err
-		}
-		if err := harness.PrepareRexOpenCode(dir, a.ID); err != nil {
-			return a, err
-		}
-		defer func() {
-			if !placedOK {
-				_ = harness.ForgetRexOpenCode(dir, a.ID)
-			}
-		}()
-	}
+	program := append([]string{"/bin/sh", "-c", readRexEnv, "hergy-rex", file}, plan.Command...)
 	raw, err := r.runPane(cwd, a.Label, anchor, direction, share, program)
 	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			retain = true
+			return a, errors.Join(errRexPlacementUnknown, err)
+		}
 		return a, err
 	}
-	var placed struct {
-		Window string   `json:"window_id"`
-		Blocks []string `json:"block_ids"`
-	}
-	if err := json.Unmarshal(raw, &placed); err != nil {
-		return a, err
-	}
-	if len(placed.Blocks) != 1 {
-		return a, errRexLayout
-	}
-	blockID, err := rexid.ParseBlock(placed.Blocks[0])
+	// The pane may already be using its files if the reply cannot be read.
+	retain = true
+	windowID, blockID, err := readPlacement(raw, window)
 	if err != nil {
-		return a, err
+		return a, errors.Join(errRexPlacementUnknown, err)
 	}
-	if placed.Window != "" {
-		window = placed.Window
-	}
-	windowID, err := rexid.ParseWindow(window)
-	if err != nil {
-		return a, err
-	}
-	placedOK = true
 	a.BlockID, a.WindowID = blockID.String(), windowID.String()
 	err = r.store.PlaceRexAttempt(r.team, r.generation, a, windowID, blockID)
 	if err != nil {
 		_ = r.closeAttempt(a)
 	}
 	return a, err
+}
+
+func readPlacement(raw []byte, window string) (rexid.Window, rexid.Block, error) {
+	var placed struct {
+		Window string   `json:"window_id"`
+		Blocks []string `json:"block_ids"`
+	}
+	if err := json.Unmarshal(raw, &placed); err != nil {
+		return rexid.Window{}, rexid.Block{}, err
+	}
+	if len(placed.Blocks) != 1 {
+		return rexid.Window{}, rexid.Block{}, errRexLayout
+	}
+	blockID, err := rexid.ParseBlock(placed.Blocks[0])
+	if err != nil {
+		return rexid.Window{}, rexid.Block{}, err
+	}
+	if placed.Window != "" {
+		window = placed.Window
+	}
+	windowID, err := rexid.ParseWindow(window)
+	return windowID, blockID, err
 }
 
 // Rename sets the Rex pane label.
@@ -242,7 +228,7 @@ func (r *Rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed f
 	if err != nil {
 		return err
 	}
-	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, strip.Command, frameEnv(strip.Env))
+	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, harness.Program{Command: strip.Command}, frameEnv(strip.Env))
 	if a.BlockID != "" {
 		placed(name.PaneID(a.BlockID))
 	}
@@ -337,7 +323,7 @@ func forgetRexAttempt(a runningstate.RexAttempt) error {
 	if err != nil {
 		return err
 	}
-	return harness.ForgetRexAttempt(dir, a.Kind, a.ID)
+	return harness.Lookup(a.Kind).Forget(dir, a.ID)
 }
 
 func (r *Rex) closeAttempt(a runningstate.RexAttempt) error {
@@ -426,11 +412,16 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	if err != nil {
 		return "", err
 	}
-	env := frameEnv(member.PaneEnv())
-	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
-	// Split the old leaf, then close it so the new leaf inherits the same space.
-	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, r.rexMemberProgram(member, a, env), env)
+	program, env, err := r.planMember(member, a)
 	if err != nil {
+		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
+	}
+	// Split the old leaf, then close it so the new leaf inherits the same space.
+	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, program, env)
+	if err != nil {
+		if errors.Is(err, errRexPlacementUnknown) {
+			return "", err
+		}
 		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
 	if err := r.closeAttempt(previous); err != nil {

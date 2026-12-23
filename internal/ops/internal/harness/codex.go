@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"io"
 	"os"
 	"os/exec"
@@ -14,7 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
-var codexDriver = Driver{hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn}, transcript: readCodexTranscript, resume: nativeResume{"resume", findCodexSessions}}
+var codexDriver = Driver{plan: planCodex, forget: ForgetRexCredential, entry: launchEntry{legacy: RexCodexLauncher, run: runRexCodex}, hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn}, transcript: readCodexTranscript, resume: nativeResume{"resume", findCodexSessions}}
 
 func findCodexSessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
 	dir, err := memberStorage(start, "CODEX_HOME", ".codex", "sessions")
@@ -140,4 +141,13 @@ func afterCodexTurn(saved SavedTurn) {
 		ReportRexCodexResume(saved.StateDir, saved.Attempt, saved.SessionID, os.Getppid(), saved.At)
 	}
 	NotifyThen(os.Getenv(EnvNotifyThen), saved.Argument)
+}
+
+func planCodex(in Invocation) (Program, error) {
+	delete(in.Env, EnvRexResumeToken)
+	dir, err := screenlog.DefaultDir()
+	if err != nil {
+		return directProgram(in), nil
+	}
+	return Program{Command: RexCodexProgram(launcherExecutable(), dir, in.Generation, in.Attempt, in.Member)}, nil
 }
