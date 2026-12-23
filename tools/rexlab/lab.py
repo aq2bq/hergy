@@ -17,7 +17,7 @@ import uuid
 
 sys.dont_write_bytecode = True
 
-from checks import check
+from checks import check, recovery_graces
 from probe import HERE, Probe, same_endpoint, wait, write_json
 from team import MEMBERS, Team
 
@@ -129,7 +129,9 @@ def begin(lab, source, team):
                 raise RuntimeError("at most two labs can run side by side")
             lab.prepare(source, commit)
             lab.meta["source_recovery"] = (source / "internal/ops/turn_recovery.go").is_file()
+            lab.meta["recovery_graces_seconds"] = recovery_graces(source)
             lab.save()
+            lab.evidence("recovery-graces", lab.meta["recovery_graces_seconds"])
         lab.start()
         launch_witness(lab)
     doctor(lab)

@@ -1,66 +1,153 @@
 """Collect verdicts for the recovery checks on a dedicated Rex lab."""
 
 import json
+import posixpath
+import re
+import stat
 import subprocess as sp
 import time
 import uuid
+from pathlib import Path
 
 from probe import read, wait
 from team import MEMBERS, Team
 
 
-QUIET_SECONDS = 75
+GRACES = ("QuietTerminal", "RestingGrace", "ShellGrace")
+SECONDS_PER_UNIT = {"Second": 1, "Minute": 60, "Hour": 3600}
+LIVE_MARGIN = 40
+EXIT_MARGIN = 45
 
 
 class CheckFailed(RuntimeError):
     """The required experiment ran and observed a product behavior outside its limits."""
 
 
-def quiet_snapshot(team, instance):
+def recovery_graces(source):
+    try:
+        text = (source / "internal/ops/internal/recovery/step.go").read_text()
+    except (OSError, UnicodeError):
+        return None
+    durations = {}
+    for name in GRACES:
+        matches = re.findall(
+            rf"(?m)^\s*(?:const[ \t]+)?{name}[ \t]*=[ \t]*(?:([0-9]+)[ \t]*\*[ \t]*)?"
+            r"time\.(Second|Minute|Hour)[ \t]*(?://[^\n]*)?$", text,
+        )
+        if len(matches) != 1:
+            return None
+        count, unit = matches[0]
+        durations[name] = int(count or "1") * SECONDS_PER_UNIT[unit]
+    return durations
+
+
+def quiet_snapshot(team):
     processes = {member: team.record(member, "process") for member in MEMBERS}
     if not all(processes.values()):
         raise RuntimeError("could not observe both member processes")
+
+    def current_record():
+        record = read(team.recovered)
+        return record if record.get("instance_id") and record.get("generation") else None
+
+    record = wait(30, current_record, f"{team.name}: missing watcher recovery record")
+    phases = {member: record.get("members", {}).get(f"{team.name}-{member}", {}).get("phase") for member in MEMBERS}
+    if not all(phases.values()):
+        raise RuntimeError("could not observe both member recovery phases")
     return {
-        "instance": instance,
-        "restarts": read(team.recovered).get("restarts", []),
+        "instance": record["instance_id"],
+        "generation": record["generation"],
+        "since": record.get("since"),
+        "restarts": record.get("restarts", []),
         "restart_log": [line for line in team.watcher_log().splitlines() if " restarted in conversation " in line],
         "pids": {member: (process.get("foreground") or {}).get("pid") for member, process in processes.items()},
+        "phases": phases,
     }
 
 
-def confirm_quiet(team, label, baseline):
+def verify_quiet(team, label, baseline, seen):
+    changed = {key: {"before": value, "after": seen[key]} for key, value in baseline.items()
+               if key != "phases" and seen[key] != value}
+    active = {member: phase for member, phase in seen["phases"].items() if phase not in ("settled", "ended")}
+    if changed or active:
+        team.lab.evidence("normal-changed", {"stage": label, "changed": changed, "unexpected_phases": active,
+                                             "before": baseline, "after": seen})
+        details = []
+        if changed:
+            details.append("changed " + ", ".join(changed))
+        if active:
+            details.append("unexpected phases " + ", ".join(f"{m}={p}" for m, p in active.items()))
+        raise CheckFailed(f"{label}: " + ". ".join(details))
+
+
+def tty_atimes(pids):
+    if not all(pids.values()):
+        raise RuntimeError("cannot read tty access times without both member PIDs")
+    output = sp.check_output(
+        ["/bin/ps", "-p", ",".join(map(str, pids.values())), "-o", "pid=,tty="], text=True,
+    )
+    ttys = dict(line.split() for line in output.splitlines() if line.strip())
+    atimes = {}
+    for member, pid in pids.items():
+        tty = ttys.get(str(pid), "")
+        if re.fullmatch(r"s[0-9]+", tty):
+            tty = "tty" + tty
+        if not tty or tty in ("?", "??") or posixpath.normpath(tty) != tty or tty.startswith(("/", ".")):
+            raise RuntimeError(f"{member}: no usable tty for PID {pid}")
+        device = (Path("/dev") / tty).stat()
+        if not stat.S_ISCHR(device.st_mode) or not device.st_atime_ns:
+            raise RuntimeError(f"{member}: tty has no usable last access time")
+        atimes[member] = device.st_atime_ns
+    return atimes
+
+
+def confirm_quiet(team, label, baseline, seconds, from_tty=False):
     start = time.monotonic()
     polls = 0
+    latest_atimes = {}
 
     def same():
-        nonlocal polls
-        seen = quiet_snapshot(team, team.instance())
+        nonlocal polls, latest_atimes
+        seen = quiet_snapshot(team)
         polls += 1
-        if seen != baseline:
-            team.lab.evidence("normal-changed", {"stage": label, "before": baseline, "after": seen})
-            raise CheckFailed(f"{label}: a PID, instance, restart record, or log entry changed")
-        return time.monotonic() - start >= QUIET_SECONDS
+        verify_quiet(team, label, baseline, seen)
+        if not from_tty:
+            return time.monotonic() - start >= seconds
+        atimes = tty_atimes(seen["pids"])
+        if atimes != latest_atimes:
+            latest_atimes = atimes
+            team.lab.evidence("normal-tty-atime", {"stage": label, "atime_ns": atimes})
+        return time.time_ns() >= max(atimes.values()) + seconds * 1_000_000_000
 
-    wait(QUIET_SECONDS + 8, same, f"{label}: observations did not cover the full quiet window")
+    # Allow one more observation window for tty activity, with a finite limit.
+    limit = seconds * (2 if from_tty else 1) + 8
+    failure = (f"{label}: the ttys did not stay quiet for {seconds} seconds"
+               if from_tty else f"{label}: observations did not cover the full quiet window")
+    wait(limit, same, failure)
     team.lab.evidence("normal-quiet", {"stage": label, "seconds": time.monotonic() - start,
+                                     "required_seconds": seconds, "tty_atime_ns": latest_atimes,
                                      "polls": polls, "snapshot": baseline})
 
 
 def normal(lab):
     if len(lab.meta["teams"]) != 1:
         raise RuntimeError("check normal requires one running lab team")
+    durations = lab.meta.get("recovery_graces_seconds")
+    if not durations or not all(name in durations for name in GRACES):
+        raise RuntimeError("recovery durations could not be read from the source at up")
     team = Team(lab, lab.meta["teams"][0])
-    initial = quiet_snapshot(team, team.instance())
+    initial = quiet_snapshot(team)
     if not all(initial["pids"].values()) or initial["restarts"]:
         raise RuntimeError("check normal needs a fresh team with both harnesses running")
+    verify_quiet(team, "before watcher restart", initial, initial)
     team.restart_turns()
-    confirm_quiet(team, "watcher restart", initial)
+    live_seconds = durations["QuietTerminal"] + durations["RestingGrace"] + LIVE_MARGIN
+    confirm_quiet(team, "watcher restart", initial, live_seconds, from_tty=True)
     records = dict(initial["pids"])
     for member in MEMBERS:
         lab.send(team.require_target(member), "/exit")
 
         def exited():
-            nonlocal records
             process = team.record(member, "process")
             current = (process.get("foreground") or {}).get("pid")
             if process.get("last_exit") or (process.get("foreground") or {}).get("name") in ("zsh", "bash", "sh"):
@@ -70,7 +157,7 @@ def normal(lab):
             return False
 
         wait(25, exited, f"{member}: /exit did not leave an exited or shell-only pane")
-    confirm_quiet(team, "member exits", {**initial, "pids": records})
+    confirm_quiet(team, "member exits", {**initial, "pids": records}, durations["ShellGrace"] + EXIT_MARGIN)
 
 
 def recovery_snapshot(teams):
