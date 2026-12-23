@@ -10,6 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -103,10 +104,7 @@ func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, w
 	if err != nil {
 		return err
 	}
-	app := a.Kind
-	if app == "claude" {
-		app = "claude-code"
-	}
+	app := harness.Lookup(a.Kind).App()
 	args, err := json.Marshal(map[string]any{"block": a.BlockID, "app": app, "text": string(text), "wait": wait})
 	if err != nil {
 		return err

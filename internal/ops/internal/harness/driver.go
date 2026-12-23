@@ -1,0 +1,38 @@
+package harness
+
+// Driver owns how one kind starts and reports its state in Rex.
+type Driver struct {
+	kind  string
+	app   string
+	ready func(string, func() (string, error)) (string, error)
+}
+
+var drivers = map[string]Driver{
+	"claude":   claudeDriver,
+	"codex":    {},
+	"opencode": openCode,
+	"agy":      agy,
+}
+
+// Lookup returns the driver for kind, including the defaults for other kinds.
+func Lookup(kind string) Driver {
+	driver := drivers[kind]
+	driver.kind = kind
+	return driver
+}
+
+// App is the name the harness reports to Rex.
+func (d Driver) App() string {
+	if d.app != "" {
+		return d.app
+	}
+	return d.kind
+}
+
+// Ready interprets the matching Rex state, reading the screen only if needed.
+func (d Driver) Ready(state string, capture func() (string, error)) (string, error) {
+	if d.ready != nil {
+		return d.ready(state, capture)
+	}
+	return state, nil
+}

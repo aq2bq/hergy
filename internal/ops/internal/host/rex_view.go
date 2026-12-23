@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -295,10 +296,7 @@ func (r *Rex) statuses(block rexid.Block) ([]rexStatus, error) {
 
 func matchRexStatus(proc rexProcess, statuses []rexStatus, kind string) rexStatus {
 	var best rexStatus
-	app := kind
-	if kind == "claude" {
-		app = "claude-code"
-	}
+	app := harness.Lookup(kind).App()
 	for _, status := range statuses {
 		if proc.Foreground.PID == 0 || status.Owner.PID != proc.Foreground.PID || status.Owner.Name != proc.Foreground.Name || status.App != app {
 			continue
