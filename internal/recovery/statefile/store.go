@@ -57,10 +57,10 @@ type model struct {
 type savedPhase struct {
 	ProcessStarted time.Time `json:"process_started,omitzero"`
 	phaseFields
-	Agent          agentRef         `json:"registered_invocation,omitzero"`
-	AwaitingReport agentRef         `json:"awaiting_report,omitzero"`
-	ReportsMissed  *int             `json:"attempts_without_report,omitempty"`
-	Outcome        recovery.Outcome `json:"outcome,omitempty"`
+	Agent          agentRef `json:"registered_invocation,omitzero"`
+	AwaitingReport agentRef `json:"awaiting_report,omitzero"`
+	ReportsMissed  *int     `json:"attempts_without_report,omitempty"`
+	Outcome        string   `json:"outcome,omitempty"`
 }
 
 type agentRef struct {
@@ -141,7 +141,7 @@ func readModel(raw []byte) (recovery.Record, error) {
 		phase := member.restore()
 		phase.Agent = member.Agent.restore()
 		phase.AwaitingReport = member.AwaitingReport.restore()
-		phase.Outcome = member.Outcome
+		phase.Outcome = readOutcome(member.Outcome)
 		phase.ProcessStarted = member.ProcessStarted
 		if member.ReportsMissed != nil {
 			phase.KnowsReportsMissed, phase.ReportsMissed = true, *member.ReportsMissed
@@ -208,7 +208,7 @@ func Save(path string, record recovery.Record) error {
 		fields := projectPhase(phase)
 		out.Members[label] = fields
 		member := savedPhase{phaseFields: fields, ProcessStarted: phase.ProcessStarted, Agent: savedAgent(phase.Agent),
-			AwaitingReport: savedAgent(phase.AwaitingReport), Outcome: phase.Outcome}
+			AwaitingReport: savedAgent(phase.AwaitingReport), Outcome: saveOutcome(phase.Outcome)}
 		if phase.KnowsReportsMissed {
 			member.ReportsMissed = &phase.ReportsMissed
 		}

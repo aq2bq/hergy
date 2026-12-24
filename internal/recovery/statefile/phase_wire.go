@@ -103,3 +103,29 @@ func readPhaseReason(value string) recovery.Reason {
 		return recovery.Reason(value)
 	}
 }
+
+func saveOutcome(value recovery.Outcome) string {
+	switch value {
+	case recovery.Restored:
+		return "restored"
+	case recovery.Recovered:
+		return "recovered"
+	case "":
+		return ""
+	default:
+		return string(value)
+	}
+}
+
+func readOutcome(value string) recovery.Outcome {
+	switch value {
+	case "restored":
+		return recovery.Restored
+	case "recovered":
+		return recovery.Recovered
+	case "":
+		return ""
+	default:
+		return recovery.Outcome(value)
+	}
+}
