@@ -13,8 +13,10 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
@@ -23,15 +25,15 @@ const codexTitleNotify = `{"type":"agent-turn-complete","thread-id":"99999999-22
 func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	t.Setenv(harness.EnvRexResumeToken, "")
 	f := newTurnsFixture(t)
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
 	project := projectPath(t.TempDir())
 	team := fixtureDemoTeam()
 	definition, _ := name.ParseDefinitionName("demo")
-	gen, err := store.Reserve(team, runningstate.Launch{Definition: definition, Project: project, TeamYAML: project,
-		Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "")
+	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: definition, Project: project, TeamYAML: project,
+		Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +170,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			tc.configure(t, codexHome)
 			notify(current)
 
-			store, err := runningstate.Open()
+			store, err := staffingfile.Open()
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -10,8 +10,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/recovery"
 )
 
@@ -170,7 +172,7 @@ func TestRecoverySessionKeepsSelectionUntilThatInvocationReports(t *testing.T) {
 	}
 	original := prior.RexAttempts()[0]
 	window, _ := rexid.ParseWindow(feedWindow)
-	placeReplacement := func(previous runningstate.RexAttempt, block rexid.Block, resume string) runningstate.RexAttempt {
+	placeReplacement := func(previous staffingfile.RexAttempt, block rexid.Block, resume string) staffingfile.RexAttempt {
 		t.Helper()
 		next, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, previous.Kind)
 		if err != nil {
@@ -280,7 +282,7 @@ func approveTestReplacement(t *testing.T, r *Rex, pane recovery.PaneObservation,
 	}
 }
 
-func recoverySessionForAttempt(t *testing.T, r *Rex, attempt runningstate.RexAttempt) (string, error) {
+func recoverySessionForAttempt(t *testing.T, r *Rex, attempt staffingfile.RexAttempt) (string, error) {
 	t.Helper()
 	run, err := r.current()
 	if err != nil {

@@ -9,13 +9,15 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
 func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
-	store := runningstate.At(t.TempDir())
+	store := staffingfile.At(t.TempDir())
 	project, err := place.NewProject(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -29,8 +31,8 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	session, _ := rexid.ParseSession("session:01a27827-3a32-7de2-8311-7bab3356b0bd")
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
-	gen, err := store.Reserve(team, runningstate.Launch{Definition: def, Project: project, TeamYAML: project,
-		Workspace: runningstate.Workspace{ID: session.String()}}, "")
+	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: def, Project: project, TeamYAML: project,
+		Workspace: staffingfile.Workspace{ID: session.String()}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +57,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	d.query = queryFromCommands(d.run)
 	d.bind(team, gen, session, store)
 	selected := d
-	if _, err := selected.ChosenResume(unregistered); !terminal.Is(err, terminal.Gone) {
+	if _, err := selected.ChosenResume(unregistered); !staffingrex.Is(err, staffingrex.Gone) {
 		t.Fatalf("foreign label result: %v", err)
 	}
 	got, err := selected.ChosenResume(member)

@@ -10,7 +10,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // This file is the running teams and the workspaces as the headquarters reads
@@ -117,7 +117,7 @@ func (h *hqRead) visibleWorkspaceTeams(read session) map[string]RunningTeam {
 
 // workspaceOf is one workspace with the team in it and the team that last ran
 // there.
-func (h *hqRead) workspaceOf(space terminal.Workspace, running RunningTeam, last string) HQWorkspace {
+func (h *hqRead) workspaceOf(space staffingrex.Workspace, running RunningTeam, last string) HQWorkspace {
 	one := HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastTeam: last}
 	if running.Name.String() != "" {
 		one.Team = running.Name.String()

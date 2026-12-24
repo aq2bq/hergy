@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestRexOpenCodeStartsTheLauncher(t *testing.T) {
@@ -27,7 +27,7 @@ func TestRexOpenCodeStartsTheLauncher(t *testing.T) {
 			member.Args = []string{"--standalone"}
 			harness.Wire(member, "demo", harness.Here{Bin: "/usr/bin/hergy", StateDir: filepath.Join(stateHome, "hergy")})
 			driver, old, commands := rexClaudeFixture(t, member, replace)
-			var attempt runningstate.RexAttempt
+			var attempt staffingfile.RexAttempt
 			var err error
 			if replace {
 				var pane name.PaneID

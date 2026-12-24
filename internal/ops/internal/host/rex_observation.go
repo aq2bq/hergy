@@ -6,43 +6,48 @@ import (
 	"slices"
 	"strings"
 
+	staffing "github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // Layout records workspace and window placement for one read.
 type Layout struct {
-	spaces []terminal.Workspace
+	spaces []staffingrex.Workspace
 	runs   []ObservedRun
 }
 
 // Workspaces returns the sessions in Rex order.
-func (l Layout) Workspaces() []terminal.Workspace { return slices.Clone(l.spaces) }
+func (l Layout) Workspaces() []staffingrex.Workspace { return slices.Clone(l.spaces) }
 
 // Runs returns the registered runs with their placements.
 func (l Layout) Runs() []ObservedRun { return slices.Clone(l.runs) }
 
 // ObservedRun ties one registration to the panes Rex placed for it.
 type ObservedRun struct {
-	state       runningstate.State
+	state       staffingfile.Reading
 	observation *byte
-	tabs        []terminal.Tab
-	panes       []terminal.Pane
+	tabs        []staffingrex.Tab
+	panes       []staffingrex.Pane
 	watching    bool
 	err         error
 }
 
 // State returns the recorded run used to match this placement.
-func (o ObservedRun) State() runningstate.State { return o.state }
+func (o ObservedRun) State() staffingfile.Reading { return o.state }
 
 // Tabs returns windows that hold the run’s panes.
-func (o ObservedRun) Tabs() []terminal.Tab { return slices.Clone(o.tabs) }
+func (o ObservedRun) Tabs() []staffingrex.Tab { return slices.Clone(o.tabs) }
 
 // Panes returns the run’s placed panes.
-func (o ObservedRun) Panes() []terminal.Pane { return slices.Clone(o.panes) }
+func (o ObservedRun) Panes() []staffingrex.Pane { return slices.Clone(o.panes) }
 
 // Watching reports a live watcher process on the observed run's watcher block.
 func (o ObservedRun) Watching() bool { return o.watching }
@@ -54,11 +59,11 @@ func (o ObservedRun) Err() error { return o.err }
 type Snapshot struct {
 	observation *byte
 	layout      Layout
-	members     map[runningstate.Generation]rexMembers
+	members     map[staffing.LaunchRef]rexMembers
 }
 
 type rexMembers struct {
-	agents  []terminal.Agent
+	agents  []staffingrex.Agent
 	targets map[string]ScreenTarget
 	err     error
 }
@@ -67,7 +72,7 @@ type rexMembers struct {
 func (s Snapshot) Layout() Layout { return s.layout }
 
 // Agents returns member state for a run in this snapshot.
-func (s Snapshot) Agents(run ObservedRun) ([]terminal.Agent, error) {
+func (s Snapshot) Agents(run ObservedRun) ([]staffingrex.Agent, error) {
 	members, ok := s.members[run.state.Generation()]
 	if !ok || run.observation != s.observation {
 		return nil, ErrUnbound
@@ -84,7 +89,7 @@ func (s Snapshot) Target(run ObservedRun, member name.Seen) (ScreenTarget, bool)
 	return target, ok
 }
 
-func (f *rexFeed) updateLayout(ctx context.Context, runs []runningstate.State, retry bool) error {
+func (f *rexFeed) updateLayout(ctx context.Context, runs []staffingfile.Reading, retry bool) error {
 	if f.listDirty {
 		if err := f.refreshSessions(ctx); err != nil {
 			return err
@@ -124,7 +129,7 @@ func (f *rexFeed) refreshSessions(ctx context.Context) error {
 	return nil
 }
 
-func (f *rexFeed) watchView(run runningstate.State) {
+func (f *rexFeed) watchView(run staffingfile.Reading) {
 	id := run.Launch().Workspace.ID
 	if f.views[id] == nil && f.hasSession(id) {
 		f.views[id] = &rexSessionView{}
@@ -132,7 +137,7 @@ func (f *rexFeed) watchView(run runningstate.State) {
 }
 
 func (f *rexFeed) hasSession(id string) bool {
-	return slices.ContainsFunc(f.workspaces, func(space terminal.Workspace) bool { return space.ID == id })
+	return slices.ContainsFunc(f.workspaces, func(space staffingrex.Workspace) bool { return space.ID == id })
 }
 
 func (f *rexFeed) updateView(ctx context.Context, id string, current *rexSessionView, retry bool) error {
@@ -232,19 +237,19 @@ func (block *rexBlock) read(call func(string, any) error) {
 	block.status = matchRexStatus(block.process, reports, block.attempt.Kind)
 }
 
-func (block *rexBlock) agent(attempt runningstate.RexAttempt) (terminal.Agent, error) {
+func (block *rexBlock) agent(attempt staffingfile.RexAttempt) (staffingrex.Agent, error) {
 	if block.err != nil {
-		return terminal.Agent{}, block.err
+		return staffingrex.Agent{}, block.err
 	}
 	if attempt.Kind.IsZero() || block.process.LastExit != nil {
-		return terminal.Agent{}, gone(name.PaneID(attempt.BlockID))
+		return staffingrex.Agent{}, gone(name.PaneID(attempt.BlockID))
 	}
 	agent := rexAgent(attempt)
 	agent.Status, agent.Title, agent.StatusAt = block.status.State, block.status.Title, block.status.Updated
 	return agent, nil
 }
 
-func (f *rexFeed) settle(ctx context.Context, runs []runningstate.State) error {
+func (f *rexFeed) settle(ctx context.Context, runs []staffingfile.Reading) error {
 	retry := runs != nil
 	for {
 		if err := ctx.Err(); err != nil {
@@ -292,7 +297,7 @@ func (f *rexFeed) pending() bool {
 	return false
 }
 
-func (f *rexFeed) layout(runs []runningstate.State) Layout {
+func (f *rexFeed) layout(runs []staffingfile.Reading) Layout {
 	out := Layout{spaces: slices.Clone(f.workspaces)}
 	for _, state := range runs {
 		run := ObservedRun{state: state}
@@ -311,10 +316,10 @@ func (f *rexFeed) layout(runs []runningstate.State) Layout {
 	return out
 }
 
-func (f *rexFeed) snapshot(runs []runningstate.State) Snapshot {
+func (f *rexFeed) snapshot(runs []staffingfile.Reading) Snapshot {
 	layout := f.layout(runs)
 	observation := new(byte)
-	out := Snapshot{layout: layout, observation: observation, members: make(map[runningstate.Generation]rexMembers)}
+	out := Snapshot{layout: layout, observation: observation, members: make(map[staffing.LaunchRef]rexMembers)}
 	for i := range layout.runs {
 		run := &layout.runs[i]
 		run.observation = observation
@@ -332,7 +337,7 @@ func (f *rexFeed) members(run ObservedRun) rexMembers {
 			continue
 		}
 		agent, err := block.agent(attempt)
-		if terminal.Is(err, terminal.Gone) || (f.session.String() != "" && closedRexBlock(err)) {
+		if staffingrex.Is(err, staffingrex.Gone) || (f.session.String() != "" && closedRexBlock(err)) {
 			continue
 		}
 		if err != nil {
@@ -342,7 +347,7 @@ func (f *rexFeed) members(run ObservedRun) rexMembers {
 		result.agents = append(result.agents, agent)
 		result.targets[attempt.Label] = ScreenTarget{connection: f.control, key: key, version: block.version, run: run.state, attempt: attempt}
 	}
-	slices.SortFunc(result.agents, func(a, b terminal.Agent) int { return strings.Compare(a.Name.String(), b.Name.String()) })
+	slices.SortFunc(result.agents, func(a, b staffingrex.Agent) int { return strings.Compare(a.Name.String(), b.Name.String()) })
 	return result
 }
 

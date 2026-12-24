@@ -20,10 +20,13 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	target "github.com/aq2bq/hergy/internal/selection"
@@ -85,7 +88,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	defer func() { _ = logFile.Close() }()
 	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
 	w.generation = run.Generation()
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
@@ -181,10 +184,10 @@ type turnWatcher struct {
 	team       domainname.TeamName
 	graph      *settings.Graph
 	terminal   turnPrompter
-	generation runningstate.Generation
+	generation staffing.LaunchRef
 	path       string
 	out        io.Writer
-	read       func() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error)
+	read       func() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
 	recovery   *turnRecovery
 	hirers     map[string]string
@@ -313,11 +316,11 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
-	take := func(current runningstate.State) error {
+func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
+	take := func(current staffingfile.Reading) error {
 		currentLaunch := current.Staffing()
 		if currentLaunch == nil {
-			return runningstate.ErrRunChanged
+			return staffingfile.ErrRunChanged
 		}
 		var err error
 		changed, err = w.prepareTurnModel(currentLaunch, agents, at)
@@ -346,7 +349,7 @@ func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (launch 
 		}
 		return nil
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err == nil {
 		err = store.WithGeneration(w.team, w.generation, take)
 	}
@@ -375,7 +378,7 @@ func signalForLaunch(launch *staffing.Launch, sig turnfile.Signal) (staffing.Acc
 	}
 }
 
-func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error) {
+func (w *turnWatcher) readTick() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error) {
 	read := func() ([]sessionlog.LiveAgent, bool) {
 		tabs, agents, agentsRead, err = w.read()
 		if err != nil || !agentsRead {
@@ -403,7 +406,7 @@ func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agen
 	return
 }
 
-func (w *turnWatcher) reportedReply(name string, agents []terminal.Agent) string {
+func (w *turnWatcher) reportedReply(name string, agents []staffingrex.Agent) string {
 	for _, agent := range agents {
 		if agent.Name != w.names[name] {
 			continue

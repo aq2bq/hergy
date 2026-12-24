@@ -14,8 +14,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
@@ -107,7 +109,7 @@ func activityRex(t *testing.T, f *activityFixture) string {
 
 func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) string {
 	t.Helper()
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,10 +120,10 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 		watchID  = "block:01a27827-3a33-7c5c-b1d2-efc82d98023d"
 	)
 	window, _ := rexid.ParseWindow(windowID)
-	gen, err := store.Reserve(team, runningstate.Launch{
+	gen, err := store.Reserve(team, staffingfile.LaunchInputs{
 		Definition: definition, Project: projectPath(f.proj),
 		TeamYAML:  projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml")),
-		Workspace: runningstate.Workspace{ID: testRexSession, Label: "Rex"},
+		Workspace: staffingfile.Workspace{ID: testRexSession, Label: "Rex"},
 	}, "")
 	if err != nil {
 		t.Fatal(err)

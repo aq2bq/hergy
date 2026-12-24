@@ -6,15 +6,17 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // RexReader owns the lifetime and request queue of a control subscription.
 type RexReader struct {
-	store         runningstate.Store
-	registrations *runningstate.Registrations
+	store         staffingfile.Store
+	registrations *staffingfile.Registrations
 	requests      chan rexReadRequest
 	overflow      chan struct{}
 	cancel        context.CancelFunc
@@ -35,7 +37,7 @@ type rexReadSource struct {
 }
 
 // WatchRex maintains an observation for the lifetime of serve and reconnects after a loss.
-func WatchRex(ctx context.Context, store runningstate.Store) *RexReader {
+func WatchRex(ctx context.Context, store staffingfile.Store) *RexReader {
 	r, ready := newRexReader(ctx, store, rexReadSource{watch: true})
 	timer := time.NewTimer(500 * time.Millisecond)
 	defer timer.Stop()
@@ -48,7 +50,7 @@ func WatchRex(ctx context.Context, store runningstate.Store) *RexReader {
 }
 
 // OpenRex observes Rex for one operation.
-func OpenRex(ctx context.Context, store runningstate.Store) (*RexReader, error) {
+func OpenRex(ctx context.Context, store staffingfile.Store) (*RexReader, error) {
 	r, ready := newRexReader(ctx, store, rexReadSource{})
 	if err := <-ready; err != nil {
 		r.Close()
@@ -57,7 +59,7 @@ func OpenRex(ctx context.Context, store runningstate.Store) (*RexReader, error) 
 	return r, nil
 }
 
-func newRexReader(ctx context.Context, store runningstate.Store, source rexReadSource) (*RexReader, <-chan error) {
+func newRexReader(ctx context.Context, store staffingfile.Store, source rexReadSource) (*RexReader, <-chan error) {
 	ctx, cancel := context.WithCancel(ctx)
 	r := &RexReader{store: store, registrations: store.Registrations(), requests: make(chan rexReadRequest, rexPendingLimit), overflow: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{})}
 	ready := make(chan error, 1)
@@ -262,10 +264,10 @@ func (r *RexReader) Layout(ctx context.Context) (Layout, error) {
 
 // TeamLayout reads one registration and its placement.
 func (r *RexReader) TeamLayout(ctx context.Context, team name.TeamName) (Layout, error) {
-	return r.layout(ctx, func() ([]runningstate.State, error) { return r.teamRun(team) })
+	return r.layout(ctx, func() ([]staffingfile.Reading, error) { return r.teamRun(team) })
 }
 
-func (r *RexReader) layout(ctx context.Context, read func() ([]runningstate.State, error)) (Layout, error) {
+func (r *RexReader) layout(ctx context.Context, read func() ([]staffingfile.Reading, error)) (Layout, error) {
 	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) (Layout, error) {
 		runs, err := read()
 		if err != nil {
@@ -285,18 +287,18 @@ func (r *RexReader) All(ctx context.Context) (Snapshot, error) {
 
 // Team reads one registered run and its members.
 func (r *RexReader) Team(ctx context.Context, team name.TeamName) (Snapshot, error) {
-	return r.observe(ctx, func() ([]runningstate.State, error) { return r.teamRun(team) }, false)
+	return r.observe(ctx, func() ([]staffingfile.Reading, error) { return r.teamRun(team) }, false)
 }
 
-func (r *RexReader) teamRun(team name.TeamName) ([]runningstate.State, error) {
+func (r *RexReader) teamRun(team name.TeamName) ([]staffingfile.Reading, error) {
 	run, found, err := r.registrations.Read(team)
 	if err != nil || !found {
 		return nil, err
 	}
-	return []runningstate.State{run}, nil
+	return []staffingfile.Reading{run}, nil
 }
 
-func (r *RexReader) observe(ctx context.Context, read func() ([]runningstate.State, error), all bool) (Snapshot, error) {
+func (r *RexReader) observe(ctx context.Context, read func() ([]staffingfile.Reading, error), all bool) (Snapshot, error) {
 	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) (Snapshot, error) {
 		runs, err := read()
 		if err != nil {
@@ -313,7 +315,7 @@ func (r *RexReader) observe(ctx context.Context, read func() ([]runningstate.Sta
 	})
 }
 
-func (f *rexFeed) track(runs []runningstate.State) {
+func (f *rexFeed) track(runs []staffingfile.Reading) {
 	for _, run := range runs {
 		f.tracked[run.Name().String()] = run
 		for _, attempt := range run.RexAttempts() {

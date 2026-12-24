@@ -5,8 +5,9 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
 // PlaceRex records a block placement for an existing fixture run.
@@ -26,7 +27,7 @@ func PlaceRex(team, label string, kind agentkind.Kind, windowID, blockID string)
 	if err != nil {
 		return err
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}

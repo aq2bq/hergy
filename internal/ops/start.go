@@ -15,7 +15,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/check"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -109,7 +110,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		return plan, err
 	}
 	var start host.Start
-	var workspace terminal.Workspace
+	var workspace staffingrex.Workspace
 	if in.Destination == nil {
 		start, err = terminalForUp(ctx, in)
 		if err != nil {
@@ -270,22 +271,22 @@ func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) er
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.
-func chooseWorkspace(ctx context.Context, env Environment, destination domainplace.StartDestination) (terminal.Workspace, error) {
+func chooseWorkspace(ctx context.Context, env Environment, destination domainplace.StartDestination) (staffingrex.Workspace, error) {
 	read := discoverSession(ctx, "")
 	if read.Err != nil {
-		return terminal.Workspace{}, refuse("unavailable", read.Err)
+		return staffingrex.Workspace{}, refuse("unavailable", read.Err)
 	}
 	spaces := read.Workspaces
 	if newSession, ok := destination.(domainplace.RexSession); ok {
 		label := newSession.Label()
 		for _, space := range spaces {
 			if space.Label == label {
-				return terminal.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_taken", label))
+				return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_taken", label))
 			}
 		}
 		space, err := host.CreateSession(ctx, label, env.ProjectRoot.String())
 		if err != nil {
-			return terminal.Workspace{}, refuse("unavailable", err)
+			return staffingrex.Workspace{}, refuse("unavailable", err)
 		}
 		return space, nil
 	}
@@ -296,12 +297,12 @@ func chooseWorkspace(ctx context.Context, env Environment, destination domainpla
 		}
 		for _, run := range read.Runs {
 			if run.State.Launch().Workspace.ID == space.ID {
-				return terminal.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_busy", space.Label, run.Team))
+				return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_busy", space.Label, run.Team))
 			}
 		}
 		return space, nil
 	}
-	return terminal.Workspace{}, refuse("invalid", i18n.Errorf("web.hq.workspace_missing", id))
+	return staffingrex.Workspace{}, refuse("invalid", i18n.Errorf("web.hq.workspace_missing", id))
 }
 
 // startCommand is the recovery command shared by startup progress and errors.
@@ -329,4 +330,4 @@ func watcherRule(bin string) rexrules.Rule {
 }
 
 // WorkspaceInfo is the selected workspace as an operation result.
-type WorkspaceInfo terminal.Workspace
+type WorkspaceInfo staffingrex.Workspace

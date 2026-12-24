@@ -6,18 +6,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestLastPromptReceiptIsPerMemberAndExactTarget(t *testing.T) {
 	f := newFixture(t)
 	seedRunningTeam(t, f.proj, "demo", "core")
-	store, _ := runningstate.Open()
+	store, _ := staffingfile.Open()
 	state := teamState(t, "demo")
-	if err := store.Receive(state.Name(), state.Generation(), []runningstate.Receipt{{Name: "demo-lead", Short: "lead", Prompt: "old-lead"}, {Name: "demo-builder", Short: "builder", Prompt: "old-builder"}}); err != nil {
+	if err := store.Receive(state.Name(), state.Generation(), []staffingfile.Receipt{{Name: "demo-lead", Short: "lead", Prompt: "old-lead"}, {Name: "demo-builder", Short: "builder", Prompt: "old-builder"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Resend(state.Name(), state.Generation(), []runningstate.Receipt{{Name: "demo-lead", Short: "lead", Prompt: "new-lead"}}); err != nil {
+	if err := store.Resend(state.Name(), state.Generation(), []staffingfile.Receipt{{Name: "demo-lead", Short: "lead", Prompt: "new-lead"}}); err != nil {
 		t.Fatal(err)
 	}
 	state = teamState(t, "demo")
@@ -56,10 +56,10 @@ func TestPromptHistoryReadsLiveMembersOnly(t *testing.T) {
 }
 func TestPromptHistoryExactBodyAndReadFailures(t *testing.T) {
 	_, env, _ := hqFixture(t)
-	store, _ := runningstate.Open()
+	store, _ := staffingfile.Open()
 	state := teamState(t, "core")
 	body := "recorded\r\n\t  \nno final newline"
-	if err := store.Receive(state.Name(), state.Generation(), []runningstate.Receipt{{Name: "core-lead", Short: "lead", Prompt: body, Command: "refresh", Time: activityNow}}); err != nil {
+	if err := store.Receive(state.Name(), state.Generation(), []staffingfile.Receipt{{Name: "core-lead", Short: "lead", Prompt: body, Command: "refresh", Time: activityNow}}); err != nil {
 		t.Fatal(err)
 	}
 	read := newActivityRead(env)

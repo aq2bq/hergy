@@ -13,7 +13,8 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
@@ -157,17 +158,17 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 // applyTeamState checks the planned generation before resolving or touching the
 // replacement's members. Building from this reading keeps the execution and its
 // eventual receipt writes on that generation.
-func applyTeamState(planned RunningTeam) (runningstate.State, error) {
-	store, err := runningstate.Open()
+func applyTeamState(planned RunningTeam) (staffingfile.Reading, error) {
+	store, err := staffingfile.Open()
 	if err != nil {
-		return runningstate.State{}, err
+		return staffingfile.Reading{}, err
 	}
 	state, exists, err := store.Read(planned.state.Name())
 	if err != nil {
-		return runningstate.State{}, err
+		return staffingfile.Reading{}, err
 	}
 	if !exists || state.Generation() != planned.state.Generation() || state.Topology() != planned.state.Topology() {
-		return runningstate.State{}, refuse("conflict", words.Errorf("apply.run-changed", i18n.English, planned.Name.String()))
+		return staffingfile.Reading{}, refuse("conflict", words.Errorf("apply.run-changed", i18n.English, planned.Name.String()))
 	}
 	return state, nil
 }

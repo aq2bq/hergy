@@ -13,7 +13,8 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
@@ -271,7 +272,7 @@ func TestRexHireWarnsWhenCurrentStateCannotBeSaved(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +358,7 @@ func TestRexTeamCommandsResolveWithoutLaunchHistory(t *testing.T) {
 	} {
 		mustRun(t, argv...)
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

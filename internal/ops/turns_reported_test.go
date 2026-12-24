@@ -11,7 +11,8 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -26,13 +27,13 @@ func (p *reportedTurnPrompt) PromptWait(domainname.Target, i18n.AgentText, int) 
 
 func (p *reportedTurnPrompt) ConfirmPrompt(domainname.Target, i18n.AgentText) error { return nil }
 
-type reportedTurnSession struct{ agent terminal.Agent }
+type reportedTurnSession struct{ agent staffingrex.Agent }
 
-func (s reportedTurnSession) Lookup(domainname.Target) (terminal.Agent, error) {
+func (s reportedTurnSession) Lookup(domainname.Target) (staffingrex.Agent, error) {
 	return s.agent, nil
 }
 
-func (s reportedTurnSession) RetainedSession(domainname.Target) (terminal.Agent, error) {
+func (s reportedTurnSession) RetainedSession(domainname.Target) (staffingrex.Agent, error) {
 	return s.agent, nil
 }
 
@@ -89,7 +90,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 						Resume: &staffing.Resume{SessionKind: "id", SessionValue: id}}
 					f.w.sessions.Start(reportedTurnSession{f.agents[0]}, start, f.agents[0].PaneID, f.now, "")
 				} else {
-					f.agents[0].Session = terminal.ObserveSession("rex-turn-done", tc.kind, "id", id)
+					f.agents[0].Session = staffingrex.ObserveSession("rex-turn-done", tc.kind, "id", id)
 				}
 			}
 			signal := func() {

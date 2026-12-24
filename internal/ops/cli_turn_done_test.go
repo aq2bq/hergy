@@ -9,7 +9,8 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	// becomes one signal in the team's signal directory, with the turn's last
@@ -89,13 +90,13 @@ func assertCodexNotify(t *testing.T, called, payload string) {
 func turnDoneAttempt(t *testing.T, member, kind string) {
 	t.Helper()
 	t.Setenv(harness.EnvRexResumeToken, "")
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
 	team := fixtureDemoTeam()
 	project := projectPath(t.TempDir())
-	gen, err := store.Begin(team, runningstate.Launch{Project: project, TeamYAML: project, Definition: fixtureDefinitionName(), Workspace: runningstate.Workspace{ID: testRexSession}})
+	gen, err := store.Begin(team, staffingfile.LaunchInputs{Project: project, TeamYAML: project, Definition: fixtureDefinitionName(), Workspace: staffingfile.Workspace{ID: testRexSession}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +153,7 @@ func TestAgyStopOnlySavesTheRootTurnAndNeverReusesAnEarlierReply(t *testing.T) {
 	}
 	session := func() string {
 		t.Helper()
-		store, err := runningstate.Open()
+		store, err := staffingfile.Open()
 		if err != nil {
 			t.Fatal(err)
 		}

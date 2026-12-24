@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
 func TestRexOpenCodeStartupWaitsForTheComposerModel(t *testing.T) {

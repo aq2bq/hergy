@@ -17,8 +17,10 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/gorilla/websocket"
 	"go.uber.org/goleak"
@@ -34,7 +36,7 @@ const (
 
 func feedTeam(t *testing.T) *Rex {
 	t.Helper()
-	store := runningstate.At(t.TempDir())
+	store := staffingfile.At(t.TempDir())
 	project, err := place.NewProject(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -44,8 +46,8 @@ func feedTeam(t *testing.T) *Rex {
 	session, _ := rexid.ParseSession(feedSession)
 	window, _ := rexid.ParseWindow(feedWindow)
 	block, _ := rexid.ParseBlock(feedBlock)
-	gen, err := store.Begin(team, runningstate.Launch{Definition: def, Project: project, TeamYAML: project,
-		Workspace: runningstate.Workspace{ID: feedSession}})
+	gen, err := store.Begin(team, staffingfile.LaunchInputs{Definition: def, Project: project, TeamYAML: project,
+		Workspace: staffingfile.Workspace{ID: feedSession}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -561,14 +563,14 @@ func TestRexCloseRechecksGenerationBeforeWriting(t *testing.T) {
 	if _, err := r.store.Begin(r.team, state.Launch()); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.ClosePane(name.PaneID(feedBlock)); !errors.Is(err, runningstate.ErrRunChanged) {
+	if err := r.ClosePane(name.PaneID(feedBlock)); !errors.Is(err, staffingfile.ErrRunChanged) {
 		t.Fatalf("close = %v", err)
 	}
 }
 
 func TestRexWorkerDownTabRejectsAnOldHireBeforeClosingPanes(t *testing.T) {
 	r := feedTeam(t)
-	hire := runningstate.Worker{Name: "demo-worker", Time: time.Unix(100, 0)}
+	hire := staffingfile.Worker{Name: "demo-worker", Time: time.Unix(100, 0)}
 	if err := r.store.Hire(r.team, r.generation, hire); err != nil {
 		t.Fatal(err)
 	}
@@ -588,10 +590,10 @@ func TestRexWorkerDownTabRejectsAnOldHireBeforeClosingPanes(t *testing.T) {
 		t.Fatal("an old down plan accessed Rex")
 		return nil
 	}
-	if err := r.CloseWorkerDownTab(feedWindow, plan); !errors.Is(err, runningstate.ErrRunChanged) {
+	if err := r.CloseWorkerDownTab(feedWindow, plan); !errors.Is(err, staffingfile.ErrRunChanged) {
 		t.Fatalf("close worker tab = %v", err)
 	}
-	if err := r.CloseWorkerDownPane(name.PaneID(feedBlock), plan); !errors.Is(err, runningstate.ErrRunChanged) {
+	if err := r.CloseWorkerDownPane(name.PaneID(feedBlock), plan); !errors.Is(err, staffingfile.ErrRunChanged) {
 		t.Fatalf("close worker pane = %v", err)
 	}
 }

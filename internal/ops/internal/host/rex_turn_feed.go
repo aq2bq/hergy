@@ -5,8 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient"
@@ -21,11 +23,11 @@ type RexTurnFeed struct {
 
 // RexTurnSnapshot supplies the watcher’s placements and live members from one observation.
 type RexTurnSnapshot struct {
-	Tabs     []terminal.Tab
-	Panes    []terminal.Pane
-	Agents   []terminal.Agent
+	Tabs     []staffingrex.Tab
+	Panes    []staffingrex.Pane
+	Agents   []staffingrex.Agent
 	Instance string
-	Run      runningstate.State
+	Run      staffingfile.Reading
 	Recovery []recovery.Observation
 }
 
@@ -72,7 +74,7 @@ func (f *RexTurnFeed) current(ctx context.Context, recoverable bool) (RexTurnSna
 		if err != nil {
 			return observation{}, err
 		}
-		runs := []runningstate.State{state}
+		runs := []staffingfile.Reading{state}
 		feed.track(runs)
 		if err := feed.settle(ctx, runs); err != nil {
 			return observation{}, err
@@ -91,7 +93,7 @@ func (f *RexTurnFeed) current(ctx context.Context, recoverable bool) (RexTurnSna
 }
 
 // recoveryObservations reuses the process reads already made by the turn feed.
-func (f *rexFeed) recoveryObservations(run runningstate.State) []recovery.Observation {
+func (f *rexFeed) recoveryObservations(run staffingfile.Reading) []recovery.Observation {
 	var result []recovery.Observation
 	launch := run.Staffing()
 	for _, a := range run.RexAttempts() {

@@ -8,7 +8,8 @@ import (
 	"github.com/aq2bq/hergy/internal/agentcli"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	"github.com/aq2bq/hergy/internal/turntaking/rexadapter"
@@ -17,7 +18,7 @@ import (
 
 // turnRegistrations combines Staffing's saved registrations and the watcher
 // roster. Rex-only members are observable before their registration is saved.
-func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []terminal.Agent) []turntaking.Participation {
+func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []staffingrex.Agent) []turntaking.Participation {
 	names := map[string]string{}
 	hirers := map[string]string{}
 	for _, m := range w.graph.Members {
@@ -51,7 +52,7 @@ func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []terminal
 	return roster
 }
 
-func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, live []terminal.Agent, at time.Time) (bool, error) {
+func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, live []staffingrex.Agent, at time.Time) (bool, error) {
 	roster := w.turnRegistrations(launch, live)
 	if w.model != nil && w.model.Launch() == launch.Ref() {
 		return w.model.SetRoster(roster, at), nil
@@ -85,7 +86,7 @@ func (w *turnWatcher) applyTurnEdges() bool {
 	return w.model.SetDefinedEdges(defined)
 }
 
-func (w *turnWatcher) modelPanes(live []terminal.Agent) []turntaking.PaneReading {
+func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneReading {
 	var readings []turntaking.PaneReading
 	for _, agent := range live {
 		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()

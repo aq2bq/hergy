@@ -14,14 +14,15 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -37,7 +38,7 @@ type ResolvedTeam team.Team
 // from.
 // ResolvedTeam is a definition and the identity under which it runs.
 type Resolved struct {
-	generation   runningstate.Generation
+	generation   staffing.LaunchRef
 	Project      domainplace.Project
 	Team         ResolvedTeam
 	Starts       []staffing.MemberStart
@@ -301,7 +302,7 @@ func buildRunning(cat *catalog.Catalog, base domainplace.Project, running team.R
 func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running team.Running, _ string) (*Resolved, error) {
 	state := running.State
 	if state.Name().String() == "" {
-		store, err := runningstate.Open()
+		store, err := staffingfile.Open()
 		if err != nil {
 			return nil, err
 		}
@@ -321,7 +322,7 @@ func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running team.Ru
 	return buildFromRun(catalogOfRun(cat, state.Launch()), state)
 }
 
-func buildFromRun(cat *catalog.Catalog, state runningstate.State) (*Resolved, error) {
+func buildFromRun(cat *catalog.Catalog, state staffingfile.Reading) (*Resolved, error) {
 	launch := state.Launch()
 	cat, err := topologyCatalog(cat, state)
 	if err != nil {
@@ -343,7 +344,7 @@ func buildFromRun(cat *catalog.Catalog, state runningstate.State) (*Resolved, er
 
 // catalogOfRun preserves the caller's reader but selects the registered
 // project's sources and the saved definition's layer directory.
-func catalogOfRun(cat *catalog.Catalog, launch runningstate.Launch) *catalog.Catalog {
+func catalogOfRun(cat *catalog.Catalog, launch staffingfile.LaunchInputs) *catalog.Catalog {
 	if launch.Project.Compare(cat.Base()) == domainplace.Same && cat.TeamPath(launch.Definition.String(), launch.Layer.String()).Compare(launch.TeamYAML) == domainplace.Same {
 		return cat
 	}
@@ -368,8 +369,8 @@ func catalogOfRun(cat *catalog.Catalog, launch runningstate.Launch) *catalog.Cat
 
 // currentTeamStates reads this machine's active run registrations. History is
 // not a fallback when state is missing or unavailable.
-func currentTeamStates() []runningstate.State {
-	store, err := runningstate.Open()
+func currentTeamStates() []staffingfile.Reading {
+	store, err := staffingfile.Open()
 	if err != nil {
 		return nil
 	}
@@ -384,7 +385,7 @@ func currentTeamStates() []runningstate.State {
 // panes in each, which is what tells hergy's own tabs apart: hergy names a
 // member's agent and pane "<team>-<member>". A pane that is there without its
 // agent still says the tab is the team's (d-da92).
-func teamTabs(tabs []terminal.Tab, agents []terminal.Agent, panes []terminal.Pane) []team.Tab {
+func teamTabs(tabs []staffingrex.Tab, agents []staffingrex.Agent, panes []staffingrex.Pane) []team.Tab {
 	inTab := map[string][]domainname.Seen{}
 	for _, agent := range agents {
 		if agent.Name.String() != "" && agent.TabID != "" {

@@ -9,17 +9,17 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // Receipt is a confirmed body supplied explicitly by a test.
-type Receipt = runningstate.Receipt
+type Receipt = staffingfile.Receipt
 
 // Doc is the rule text a test says its member received.
-type Doc = runningstate.Doc
+type Doc = staffingfile.Doc
 
 // WorkerDefinition is one startup worker profile supplied by a test.
-type WorkerDefinition = runningstate.WorkerDefinition
+type WorkerDefinition = staffingfile.WorkerDefinition
 
 // Team describes one run independently of its live Rex fixture.
 type Team struct {
@@ -62,7 +62,7 @@ func Write(in Team) error {
 	if in.StartedAt.IsZero() {
 		in.StartedAt = time.Unix(1, 0).UTC()
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
@@ -72,8 +72,8 @@ func Write(in Team) error {
 	if in.Lang == "" {
 		in.Lang = "en"
 	}
-	generation, err := store.Begin(name, runningstate.Launch{Definition: def, Project: project, Layer: domainplace.Selection(in.Layer), TeamYAML: path,
-		Workspace: runningstate.Workspace{ID: sessionID(in.WorkspaceID), Label: in.WorkspaceLabel}, StartedAt: in.StartedAt, Executable: in.Executable, Lang: in.Lang, Workers: in.WorkerDefinitions})
+	generation, err := store.Begin(name, staffingfile.LaunchInputs{Definition: def, Project: project, Layer: domainplace.Selection(in.Layer), TeamYAML: path,
+		Workspace: staffingfile.Workspace{ID: sessionID(in.WorkspaceID), Label: in.WorkspaceLabel}, StartedAt: in.StartedAt, Executable: in.Executable, Lang: in.Lang, Workers: in.WorkerDefinitions})
 	if err != nil {
 		return err
 	}

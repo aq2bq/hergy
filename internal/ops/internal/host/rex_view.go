@@ -11,9 +11,9 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -42,46 +42,46 @@ func (r *Rex) readView(id rexid.Session) (rexView, error) {
 	return view, view.validate(id)
 }
 
-func (r *Rex) current() (runningstate.State, error) {
+func (r *Rex) current() (statefile.Reading, error) {
 	run, exists, err := r.store.Read(r.team)
 	if err != nil {
-		return runningstate.State{}, err
+		return statefile.Reading{}, err
 	}
 	if !exists || run.Generation() != r.generation {
-		return runningstate.State{}, runningstate.ErrRunChanged
+		return statefile.Reading{}, statefile.ErrRunChanged
 	}
 	return run, nil
 }
 
-func (view rexView) owns(a runningstate.RexAttempt) bool {
+func (view rexView) owns(a statefile.RexAttempt) bool {
 	return rexadapter.HasInvocation(rexclient.SessionView(view), statefile.ToAttempt(a))
 }
 
-func rexTabs(view rexView, run runningstate.State) []terminal.Tab {
+func rexTabs(view rexView, run statefile.Reading) []rexadapter.Tab {
 	windows := make(map[string]bool)
 	for _, invocation := range rexadapter.VisibleInvocations(rexclient.SessionView(view), run.Staffing().Invocations()) {
 		windows[invocation.Window] = true
 	}
-	var tabs []terminal.Tab
+	var tabs []rexadapter.Tab
 	for _, window := range view.Windows {
 		if windows[window.ID] {
-			tabs = append(tabs, terminal.Tab{ID: window.ID, Label: observedname.Observe(window.Label), WorkspaceID: view.Session})
+			tabs = append(tabs, rexadapter.Tab{ID: window.ID, Label: observedname.Observe(window.Label), WorkspaceID: view.Session})
 		}
 	}
 	return tabs
 }
 
-func (r *Rex) observation() (rexView, runningstate.State, error) {
+func (r *Rex) observation() (rexView, statefile.Reading, error) {
 	view, err := r.readView(r.session)
 	if err != nil {
-		return rexView{}, runningstate.State{}, err
+		return rexView{}, statefile.Reading{}, err
 	}
 	run, err := r.current()
 	return view, run, err
 }
 
 // Tabs reads visible Rex tabs in the session.
-func (r *Rex) Tabs() ([]terminal.Tab, error) {
+func (r *Rex) Tabs() ([]rexadapter.Tab, error) {
 	view, state, err := r.observation()
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (r *Rex) Tabs() ([]terminal.Tab, error) {
 }
 
 // Panes reads visible Rex panes in the session.
-func (r *Rex) Panes() ([]terminal.Pane, error) {
+func (r *Rex) Panes() ([]rexadapter.Pane, error) {
 	view, state, err := r.observation()
 	if err != nil {
 		return nil, err
@@ -98,15 +98,15 @@ func (r *Rex) Panes() ([]terminal.Pane, error) {
 	return visiblePanes(view, state.OwnedRexPanes()), nil
 }
 
-func rexPanes(view rexView, state runningstate.State) []terminal.Pane {
+func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {
 	return visiblePanes(view, state.RexAttempts())
 }
 
-func visiblePanes(view rexView, attempts []runningstate.RexAttempt) []terminal.Pane {
-	var panes []terminal.Pane
+func visiblePanes(view rexView, attempts []statefile.RexAttempt) []rexadapter.Pane {
+	var panes []rexadapter.Pane
 	for _, a := range attempts {
 		if view.owns(a) {
-			panes = append(panes, terminal.Pane{ID: name.PaneID(a.BlockID), Label: observedname.Observe(a.Label), TabID: a.WindowID})
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(a.BlockID), Label: observedname.Observe(a.Label), TabID: a.WindowID})
 		}
 	}
 	return panes
@@ -133,18 +133,18 @@ func (r *Rex) PaneLabels() ([]string, error) {
 }
 
 // LiveAgents reads the active managed agents in the session.
-func (r *Rex) LiveAgents() ([]terminal.Agent, error) {
+func (r *Rex) LiveAgents() ([]rexadapter.Agent, error) {
 	view, run, err := r.observation()
 	if err != nil {
 		return nil, err
 	}
-	var agents []terminal.Agent
+	var agents []rexadapter.Agent
 	for _, a := range run.RexAttempts() {
 		if a.Kind.IsZero() || !view.owns(a) {
 			continue
 		}
 		agent, err := r.agent(a)
-		if terminal.Is(err, terminal.Gone) {
+		if rexadapter.Is(err, rexadapter.Gone) {
 			continue
 		}
 		if err != nil {
@@ -152,7 +152,7 @@ func (r *Rex) LiveAgents() ([]terminal.Agent, error) {
 		}
 		agents = append(agents, agent)
 	}
-	slices.SortFunc(agents, func(a, b terminal.Agent) int {
+	slices.SortFunc(agents, func(a, b rexadapter.Agent) int {
 		if a.Name.String() < b.Name.String() {
 			return -1
 		}
@@ -164,60 +164,60 @@ func (r *Rex) LiveAgents() ([]terminal.Agent, error) {
 	return agents, nil
 }
 
-func (r *Rex) placement(target name.Target) (runningstate.RexAttempt, error) {
+func (r *Rex) placement(target name.Target) (statefile.RexAttempt, error) {
 	view, run, err := r.observation()
 	if err != nil {
-		return runningstate.RexAttempt{}, err
+		return statefile.RexAttempt{}, err
 	}
 	return rexPlacement(view, run, target)
 }
 
-func rexPlacement(view rexView, run runningstate.State, target name.Target) (runningstate.RexAttempt, error) {
+func rexPlacement(view rexView, run statefile.Reading, target name.Target) (statefile.RexAttempt, error) {
 	invocation, found := rexadapter.FindPlacement(rexclient.SessionView(view), run.Staffing(), target.String())
 	if !found {
-		return runningstate.RexAttempt{}, gone(target)
+		return statefile.RexAttempt{}, gone(target)
 	}
 	return statefile.FromAttempt(invocation), nil
 }
 
 func gone(target name.Target) error {
-	return &terminal.Failure{Kind: terminal.Gone, Cause: fmt.Errorf("rex target %s has no matching block or process", target.String())}
+	return &rexadapter.Failure{Kind: rexadapter.Gone, Cause: fmt.Errorf("rex target %s has no matching block or process", target.String())}
 }
 
 // FindPane finds the pane for a managed target. An absent pane has an empty ID.
 func (r *Rex) FindPane(target name.Target) (name.PaneID, error) {
-	a, _, err := terminal.Optional(r.placement(target))
+	a, _, err := rexadapter.Optional(r.placement(target))
 	return name.PaneID(a.BlockID), err
 }
 
 // Lookup reads the current agent in the target pane.
-func (r *Rex) Lookup(target name.Target) (terminal.Agent, error) {
+func (r *Rex) Lookup(target name.Target) (rexadapter.Agent, error) {
 	a, err := r.placement(target)
 	if err != nil {
-		return terminal.Agent{}, err
+		return rexadapter.Agent{}, err
 	}
 	return r.agent(a)
 }
 
 // RetainedSession reads the agent session remembered for the target.
-func (r *Rex) RetainedSession(target name.Target) (terminal.Agent, error) {
+func (r *Rex) RetainedSession(target name.Target) (rexadapter.Agent, error) {
 	a, err := r.placement(target)
 	if err != nil {
-		return terminal.Agent{}, err
+		return rexadapter.Agent{}, err
 	}
 	return rexAgent(a), nil
 }
 
-func rexAgent(a runningstate.RexAttempt) terminal.Agent {
-	result := terminal.Agent{Name: observedname.Observe(a.Label), Kind: a.Kind, PaneID: name.PaneID(a.BlockID), TabID: a.WindowID}
+func rexAgent(a statefile.RexAttempt) rexadapter.Agent {
+	result := rexadapter.Agent{Name: observedname.Observe(a.Label), Kind: a.Kind, PaneID: name.PaneID(a.BlockID), TabID: a.WindowID}
 	if a.SeenBlockID == a.BlockID && a.SessionID != "" {
-		result.Session = terminal.ObserveSession("rex-turn-done", a.Kind.String(), "id", a.SessionID)
+		result.Session = rexadapter.ObserveSession("rex-turn-done", a.Kind.String(), "id", a.SessionID)
 	}
 	return result
 }
 
-func (r *Rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
-	return rexFromControl(r, func(call func(string, any, any) error) (terminal.Agent, error) {
+func (r *Rex) agent(a statefile.RexAttempt) (rexadapter.Agent, error) {
+	return rexFromControl(r, func(call func(string, any, any) error) (rexadapter.Agent, error) {
 		block := rexBlock{attempt: a, dirty: rexclient.BlockChanged}
 		block.read(func(method string, out any) error {
 			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": a.BlockID, "args": struct{}{}}, out)

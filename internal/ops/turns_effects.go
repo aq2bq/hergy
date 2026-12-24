@@ -8,7 +8,8 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -148,12 +149,12 @@ func (w *turnWatcher) promptBatch(batch turntaking.BoxDelivery, text i18n.AgentT
 		fmt.Fprint(w.out, i18n.Tf("turns.delivered", from, to, strings.Count(string(text), "\n")+1, route))
 		return
 	}
-	if terminal.Is(err, terminal.NotReady) ||
-		terminal.Is(err, terminal.Gone) && target != nil && w.recovering(target.String()) {
+	if staffingrex.Is(err, staffingrex.NotReady) ||
+		staffingrex.Is(err, staffingrex.Gone) && target != nil && w.recovering(target.String()) {
 		w.model.RequeueDelivery(batch)
 		return
 	}
-	if terminal.Is(err, terminal.Unconfirmed) {
+	if staffingrex.Is(err, staffingrex.Unconfirmed) {
 		fmt.Fprintln(w.out, text)
 	}
 	w.model.DeliveryFailed(batch, w.clock())

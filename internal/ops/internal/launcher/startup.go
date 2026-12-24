@@ -9,7 +9,8 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/progress"
 )
 
@@ -100,7 +101,7 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, 
 	command := next.Command(member)
 	agent, err := l.driver.Lookup(member.Name)
 	if err != nil {
-		if terminal.Is(err, terminal.Gone) {
+		if staffingrex.Is(err, staffingrex.Gone) {
 			return l.endedStartup(member, command)
 		}
 		return err
@@ -128,7 +129,7 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, 
 	fmt.Fprint(l.out, i18n.Tf("launcher.startup_blocked", name, tab, l.paneOf(name), member.Kind.String()))
 	for {
 		switch {
-		case err != nil && terminal.Is(err, terminal.Gone):
+		case err != nil && staffingrex.Is(err, staffingrex.Gone):
 			return l.endedStartup(member, command)
 		case err != nil:
 			return err
@@ -138,7 +139,7 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, 
 			// with the question is gone.
 			ready, settleErr := l.settleStartup(member.Name)
 			switch {
-			case settleErr != nil && terminal.Is(settleErr, terminal.Gone):
+			case settleErr != nil && staffingrex.Is(settleErr, staffingrex.Gone):
 				return l.endedStartup(member, command)
 			case settleErr != nil:
 				return settleErr

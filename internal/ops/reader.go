@@ -6,7 +6,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -28,7 +29,7 @@ func NewReader(in ReaderInput) *Reader {
 	r := newActivityReadWith(in.Env, reader, in.Launches)
 	r.now = in.Now
 	r.ctx = in.Context
-	if store, err := runningstate.Open(); err == nil {
+	if store, err := staffingfile.Open(); err == nil {
 		r.rex = host.WatchRex(r.context(), store)
 	} else {
 		r.rexErr = err
@@ -51,7 +52,7 @@ func (r *Reader) context() context.Context {
 }
 
 func openRex(ctx context.Context) (*host.RexReader, error) {
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return nil, err
 	}

@@ -12,7 +12,8 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/startrequest"
@@ -72,7 +73,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 				t.Fatal(err)
 			}
 			broken.Team = absent.Ref()
-			broken.State = runningstate.State{}
+			broken.State = staffingfile.Reading{}
 			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: broken}, RequirePane: true})
 			if err == nil || out.Plan.Reason == nil || out.PluginNote != "" {
 				t.Fatalf("broken-team down = %+v, %v", out, err)

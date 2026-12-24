@@ -11,9 +11,10 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/screenlog"
 )
@@ -48,7 +49,7 @@ func (r *Rex) SplitMember(from name.PaneID, direction string, member *staffing.M
 	return name.PaneID(a.BlockID), err
 }
 
-func (r *Rex) startRex(member *staffing.MemberStart, anchor, window, direction string, share float64) (runningstate.RexAttempt, error) {
+func (r *Rex) startRex(member *staffing.MemberStart, anchor, window, direction string, share float64) (staffingfile.RexAttempt, error) {
 	var resume staffing.ConversationSelection
 	if member.Resume != nil {
 		resume.Ref = staffing.ConversationRef(member.Resume.SessionValue)
@@ -59,12 +60,12 @@ func (r *Rex) startRex(member *staffing.MemberStart, anchor, window, direction s
 	}
 	program, env, err := r.planMember(member, a)
 	if err != nil {
-		return a, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, runningstate.RexAttempt{}))
+		return a, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, staffingfile.RexAttempt{}))
 	}
-	return r.placeBlock(a, runningstate.RexAttempt{}, anchor, window, direction, share, member.Cwd, program, env)
+	return r.placeBlock(a, staffingfile.RexAttempt{}, anchor, window, direction, share, member.Cwd, program, env)
 }
 
-func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, program harness.Program, env map[string]string) (runningstate.RexAttempt, error) {
+func (r *Rex) placeBlock(a, old staffingfile.RexAttempt, anchor, window, direction string, share float64, cwd string, program harness.Program, env map[string]string) (staffingfile.RexAttempt, error) {
 	placed, err := r.runBlock(a, anchor, window, direction, share, cwd, program, env)
 	if err != nil && placed.BlockID == "" {
 		return placed, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, old))
@@ -72,7 +73,7 @@ func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, directi
 	return placed, err
 }
 
-func (r *Rex) planMember(member *staffing.MemberStart, a runningstate.RexAttempt) (harness.Program, map[string]string, error) {
+func (r *Rex) planMember(member *staffing.MemberStart, a staffingfile.RexAttempt) (harness.Program, map[string]string, error) {
 	env := rexadapter.PlacementEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
 	program, err := harness.Lookup(member.Kind).Plan(harness.Invocation{
@@ -81,7 +82,7 @@ func (r *Rex) planMember(member *staffing.MemberStart, a runningstate.RexAttempt
 	return program, env, err
 }
 
-func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, plan harness.Program, env map[string]string) (runningstate.RexAttempt, error) {
+func (r *Rex) runBlock(a staffingfile.RexAttempt, anchor, window, direction string, share float64, cwd string, plan harness.Program, env map[string]string) (staffingfile.RexAttempt, error) {
 	start := rexclient.BlockStart{Cwd: cwd, Label: a.Label, Anchor: anchor, Window: window, Direction: direction, Share: share}
 	windowID, blockID, err := rexclient.StartBlock(start, plan.Command, env, r.runPane)
 	if err != nil {
@@ -114,7 +115,7 @@ func (r *Rex) Rename(pane name.PaneID, label name.PaneLabel) error {
 }
 
 // StartWatcher opens a split for the turn watcher.
-func (r *Rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed func(name.PaneID)) error {
+func (r *Rex) StartWatcher(root name.PaneID, strip rexadapter.WatchStrip, placed func(name.PaneID)) error {
 	anchor, err := r.placement(root)
 	if err != nil {
 		return err
@@ -123,7 +124,7 @@ func (r *Rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed f
 	if err != nil {
 		return err
 	}
-	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, harness.Program{Command: strip.Command}, rexadapter.PlacementEnv(strip.Env))
+	a, err = r.placeBlock(a, staffingfile.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, harness.Program{Command: strip.Command}, rexadapter.PlacementEnv(strip.Env))
 	if a.BlockID != "" {
 		placed(name.PaneID(a.BlockID))
 	}
@@ -175,7 +176,7 @@ func (r *Rex) closeBlock(block rexid.Block) error {
 	return r.api("block.close", map[string]any{"block_id": block.String()})
 }
 
-func forgetRexAttempt(a runningstate.RexAttempt) error {
+func forgetRexAttempt(a staffingfile.RexAttempt) error {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return err
@@ -183,7 +184,7 @@ func forgetRexAttempt(a runningstate.RexAttempt) error {
 	return harness.Lookup(a.Kind).Forget(dir, a.ID)
 }
 
-func (r *Rex) closeAttempt(a runningstate.RexAttempt) error {
+func (r *Rex) closeAttempt(a staffingfile.RexAttempt) error {
 	block, err := rexid.ParseBlock(a.BlockID)
 	if err != nil {
 		return err
@@ -200,7 +201,7 @@ func (r *Rex) closeAttempt(a runningstate.RexAttempt) error {
 // ClosePane closes a Rex pane.
 func (r *Rex) ClosePane(pane name.PaneID) error {
 	checked := false
-	err := r.store.WithGeneration(r.team, r.generation, func(state runningstate.State) error {
+	err := r.store.WithGeneration(r.team, r.generation, func(state staffingfile.Reading) error {
 		checked = true
 		view, err := r.readView(r.session)
 		if err != nil {
@@ -214,7 +215,7 @@ func (r *Rex) ClosePane(pane name.PaneID) error {
 		return nil
 	})
 	if err == nil && !checked {
-		return runningstate.ErrRunChanged
+		return staffingfile.ErrRunChanged
 	}
 	return err
 }
@@ -222,7 +223,7 @@ func (r *Rex) ClosePane(pane name.PaneID) error {
 // CloseWorkerDownPane rechecks the saved hire under the same lock used to close
 // its pane. A stale down must not follow a rehire or a replacement.
 func (r *Rex) CloseWorkerDownPane(pane name.PaneID, plan staffing.Down) error {
-	return r.closeWorkerDown(plan, func(a runningstate.RexAttempt) bool { return a.BlockID == pane.String() })
+	return r.closeWorkerDown(plan, func(a staffingfile.RexAttempt) bool { return a.BlockID == pane.String() })
 }
 
 // CloseWorkerDownTab applies the original pane list even if the tab gained a
@@ -232,12 +233,12 @@ func (r *Rex) CloseWorkerDownTab(tab string, plan staffing.Down) error {
 	if err != nil {
 		return err
 	}
-	return r.closeWorkerDown(plan, func(a runningstate.RexAttempt) bool { return a.WindowID == window.String() })
+	return r.closeWorkerDown(plan, func(a staffingfile.RexAttempt) bool { return a.WindowID == window.String() })
 }
 
-func (r *Rex) closeWorkerDown(plan staffing.Down, match func(runningstate.RexAttempt) bool) error {
+func (r *Rex) closeWorkerDown(plan staffing.Down, match func(staffingfile.RexAttempt) bool) error {
 	confirmed := false
-	err := r.store.WithGeneration(r.team, r.generation, func(state runningstate.State) error {
+	err := r.store.WithGeneration(r.team, r.generation, func(state staffingfile.Reading) error {
 		if !state.OwnsWorkerDown(plan) {
 			return staffing.ErrRunChanged
 		}
@@ -306,14 +307,14 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *staffing.MemberStart, live 
 	if err := r.validateReplace(pane, member.Name, live); err != nil {
 		return "", err
 	}
-	pane, _, err = r.replaceBlock(previous, member, false, func() (runningstate.RexAttempt, error) {
+	pane, _, err = r.replaceBlock(previous, member, false, func() (staffingfile.RexAttempt, error) {
 		return r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
 	}, nil)
 	return pane, err
 }
 
-func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *staffing.MemberStart, focus bool,
-	reserve func() (runningstate.RexAttempt, error), check func() error) (name.PaneID, staffing.ReplacementResult, error) {
+func (r *Rex) replaceBlock(previous staffingfile.RexAttempt, member *staffing.MemberStart, focus bool,
+	reserve func() (staffingfile.RexAttempt, error), check func() error) (name.PaneID, staffing.ReplacementResult, error) {
 	a, err := reserve()
 	if err != nil {
 		return "", staffing.ReplacementResult{}, err
@@ -353,7 +354,7 @@ func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *staffing.Me
 	return name.PaneID(next.BlockID), result, err
 }
 
-func (r *Rex) rollbackReplacement(next, old runningstate.RexAttempt) (staffing.ReplacementResult, error) {
+func (r *Rex) rollbackReplacement(next, old staffingfile.RexAttempt) (staffing.ReplacementResult, error) {
 	if err := r.closeAttempt(next); err != nil {
 		result, recordErr := r.store.ReplacementClosed(r.team, r.generation, next, false)
 		return result, errors.Join(err, recordErr)

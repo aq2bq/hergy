@@ -5,7 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
@@ -18,7 +19,7 @@ func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestRunningTeamsRejectsSameLabelFromAnotherRexSession(t *testing.T) {
 	if err := teststate.Write(teststate.Team{Name: "demo", Definition: "demo", Project: t.TempDir(), WorkspaceID: session}); err != nil {
 		t.Fatal(err)
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

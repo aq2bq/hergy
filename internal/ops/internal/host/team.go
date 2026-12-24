@@ -6,8 +6,10 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -50,7 +52,7 @@ func (s Start) SessionID() string { return s.driver.SessionID() }
 func (r *Rex) SessionID() string { return r.session.String() }
 
 // Begin reserves the team and returns Rex bound to that generation.
-func (s Start) Begin(store runningstate.Store, team name.TeamName, facts runningstate.Launch, previous runningstate.Generation) (*Rex, runningstate.Generation, error) {
+func (s Start) Begin(store staffingfile.Store, team name.TeamName, facts staffingfile.LaunchInputs, previous staffing.LaunchRef) (*Rex, staffing.LaunchRef, error) {
 	if s.driver == nil || s.driver.session.String() != facts.Workspace.ID {
 		return nil, "", ErrUnbound
 	}
@@ -102,7 +104,7 @@ func (r *Rex) ChosenResume(member name.AgentName) (ResumeChoice, error) {
 var ErrUnbound = errors.New("terminal: missing launch identity")
 
 // Open binds operations to the session in a run registration.
-func Open(ctx context.Context, state runningstate.State) (*Rex, error) {
+func Open(ctx context.Context, state staffingfile.Reading) (*Rex, error) {
 	return OpenLaunch(ctx, state.Staffing())
 }
 
@@ -115,7 +117,7 @@ func OpenLaunch(ctx context.Context, launch *staffing.Launch) (*Rex, error) {
 	if err != nil {
 		return nil, err
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return nil, err
 	}

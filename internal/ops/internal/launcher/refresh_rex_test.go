@@ -7,7 +7,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
@@ -137,10 +138,10 @@ func TestRexNudgeAndStopRefuseOwnOrUnavailableTargets(t *testing.T) {
 	f.boot(t)
 	lead := &f.starts[0]
 	missing := f.member("missing")
-	if err := f.Nudge(&missing, "continue"); !terminal.Is(err, terminal.Gone) {
+	if err := f.Nudge(&missing, "continue"); !staffingrex.Is(err, staffingrex.Gone) {
 		t.Fatalf("nudge missing = %v", err)
 	}
-	if stopped, err := f.Stop(&missing, ""); stopped || !terminal.Is(err, terminal.Gone) {
+	if stopped, err := f.Stop(&missing, ""); stopped || !staffingrex.Is(err, staffingrex.Gone) {
 		t.Fatalf("stop missing = %v, %v", stopped, err)
 	}
 	if stopped, err := f.Stop(lead, f.paneOf(lead.Name.String())); stopped || err == nil {

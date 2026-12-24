@@ -17,16 +17,18 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
 type recoveryDriver interface {
-	terminal.Sessions
+	staffingrex.Sessions
 	ReadRecoveryPane(name.PaneID) (recovery.PaneObservation, error)
 	ReadLiveRecoveryPane(name.PaneID, staffing.MemberStart, string) (recovery.PaneObservation, error)
 	RecoverySession(staffing.AgentRef) (staffing.ConversationRef, error)
@@ -39,11 +41,11 @@ type turnRecovery struct {
 	out          io.Writer
 	driver       recoveryDriver
 	lookupResume func(agentkind.Kind) (harness.Resume, bool)
-	store        runningstate.Store
+	store        staffingfile.Store
 	watch        *recoveryfile.Watch
 }
 
-func (r *turnRecovery) save(run runningstate.State) error {
+func (r *turnRecovery) save(run staffingfile.Reading) error {
 	return r.saveGeneration(run.Name(), run.Generation())
 }
 
@@ -55,7 +57,7 @@ func (r *turnRecovery) interrupted(team name.TeamName, generation staffing.Launc
 }
 
 func (r *turnRecovery) saveGeneration(team name.TeamName, generation staffing.LaunchRef) error {
-	return r.store.WithGeneration(team, generation, func(runningstate.State) error {
+	return r.store.WithGeneration(team, generation, func(staffingfile.Reading) error {
 		return r.watch.Save()
 	})
 }
@@ -161,12 +163,12 @@ func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req 
 	return nil
 }
 
-func (r *turnRecovery) preparationFailed(run runningstate.State, member string, now time.Time, err error) error {
+func (r *turnRecovery) preparationFailed(run staffingfile.Reading, member string, now time.Time, err error) error {
 	r.watch.Record.Retry(member, now)
 	return errors.Join(err, r.save(run))
 }
 
-func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, req recovery.Request, a staffing.Agent, observed recovery.PaneObservation, now time.Time, recorder *sessionlog.Recorder) error {
+func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading, req recovery.Request, a staffing.Agent, observed recovery.PaneObservation, now time.Time, recorder *sessionlog.Recorder) error {
 	start, ok := r.startFor(run.Name(), run.Staffing(), a.Ref.Member.Name)
 	if !ok || start.Kind != a.Kind {
 		r.watch.Record.PrepareConversation(req, false, staffing.ConversationCheck{}, nil)
@@ -252,7 +254,7 @@ func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, mem
 	return staffing.MemberStart{}, false
 }
 
-func (r *turnRecovery) alternatives(ctx context.Context, run runningstate.State, start staffing.MemberStart, resume harness.Resume, id string) []string {
+func (r *turnRecovery) alternatives(ctx context.Context, run staffingfile.Reading, start staffing.MemberStart, resume harness.Resume, id string) []string {
 	log, err := openSessionLog()
 	if err != nil {
 		return nil

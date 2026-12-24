@@ -9,8 +9,10 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
@@ -57,7 +59,7 @@ func availableSession(ctx context.Context, label string, preflight func() error)
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(spaces, func(space terminal.Workspace) bool { return space.Label == label }) {
+	if slices.ContainsFunc(spaces, func(space staffingrex.Workspace) bool { return space.Label == label }) {
 		return ErrRexSessionTaken
 	}
 	if preflight != nil {
@@ -67,22 +69,22 @@ func availableSession(ctx context.Context, label string, preflight func() error)
 }
 
 // CreateSession opens a local session for an HQ launch.
-func CreateSession(ctx context.Context, label, dir string) (terminal.Workspace, error) {
+func CreateSession(ctx context.Context, label, dir string) (staffingrex.Workspace, error) {
 	if label == "" || strings.HasPrefix(label, "-") {
-		return terminal.Workspace{}, i18n.Errorf("error.flag_needs_value", "session")
+		return staffingrex.Workspace{}, i18n.Errorf("error.flag_needs_value", "session")
 	}
 	data, err := rexclient.NewSession(ctx, label, dir)
 	if err != nil {
-		return terminal.Workspace{}, err
+		return staffingrex.Workspace{}, err
 	}
 	var result rexclient.SessionInfo
 	if err := json.Unmarshal(data, &result); err != nil {
-		return terminal.Workspace{}, err
+		return staffingrex.Workspace{}, err
 	}
 	if _, err := rexid.ParseSession(result.ID); err != nil {
-		return terminal.Workspace{}, err
+		return staffingrex.Workspace{}, err
 	}
-	return terminal.Workspace{ID: result.ID, Label: label}, nil
+	return staffingrex.Workspace{ID: result.ID, Label: label}, nil
 }
 
 func createLocalSession(ctx context.Context, req RexSessionRequest) (rexid.Session, rexid.Block, error) {

@@ -5,13 +5,13 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // Running is a registered run with an exactly matching Rex window. State
 // supplies the definition and project even while the tab is still empty.
 type Running struct {
-	State      runningstate.State
+	State      staffingfile.Reading
 	Team       domainname.TeamRef
 	Definition string
 	TabID      string
@@ -35,8 +35,8 @@ type Tab struct {
 
 // RunningTeams intersects registered run state with exact tab labels. A new
 // tab belongs to its run even before a pane is named or an agent starts.
-func RunningTeams(tabs []Tab, states []runningstate.State) []Running {
-	byName := make(map[string]runningstate.State, len(states))
+func RunningTeams(tabs []Tab, states []staffingfile.Reading) []Running {
+	byName := make(map[string]staffingfile.Reading, len(states))
 	for _, state := range states {
 		byName[state.Name().String()] = state
 	}

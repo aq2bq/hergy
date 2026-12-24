@@ -6,7 +6,8 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
@@ -16,7 +17,7 @@ import (
 
 // RexResumeStatuses observes the registered live member and watcher blocks.
 // Both rule checks run inside the argv reader, so the values never leave it.
-func (r *RexReader) RexResumeStatuses(ctx context.Context, state runningstate.State, watchers []turnfile.WatcherPane, rules, owned []rexrules.Rule) ([]rexadapter.ResumeStatus, error) {
+func (r *RexReader) RexResumeStatuses(ctx context.Context, state staffingfile.Reading, watchers []turnfile.WatcherPane, rules, owned []rexrules.Rule) ([]rexadapter.ResumeStatus, error) {
 	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) ([]rexadapter.ResumeStatus, error) {
 		var checks []rexadapter.ResumeStatus
 		for _, attempt := range state.RexAttempts() {
@@ -36,7 +37,7 @@ func (r *RexReader) RexResumeStatuses(ctx context.Context, state runningstate.St
 	})
 }
 
-func (f *rexFeed) resumeStatus(ctx context.Context, state runningstate.State, attempt runningstate.RexAttempt, rules, owned []rexrules.Rule) (rexadapter.ResumeStatus, bool) {
+func (f *rexFeed) resumeStatus(ctx context.Context, state staffingfile.Reading, attempt staffingfile.RexAttempt, rules, owned []rexrules.Rule) (rexadapter.ResumeStatus, bool) {
 	key := rexBlockKey{state.Launch().Workspace.ID, attempt.BlockID}
 	block := f.blocks[key]
 	if block == nil || block.attempt.ID != attempt.ID || block.run.Generation() != state.Generation() || block.err != nil {
@@ -53,7 +54,7 @@ func (f *rexFeed) resumeStatus(ctx context.Context, state runningstate.State, at
 	return read, true
 }
 
-func (f *rexFeed) externalWatcherStatus(ctx context.Context, state runningstate.State, watcher turnfile.WatcherPane, rules, owned []rexrules.Rule) (rexadapter.ResumeStatus, bool) {
+func (f *rexFeed) externalWatcherStatus(ctx context.Context, state staffingfile.Reading, watcher turnfile.WatcherPane, rules, owned []rexrules.Rule) (rexadapter.ResumeStatus, bool) {
 	session, err := rexBlockSession(watcher.Block, func(method string, args, out any) error {
 		return f.call(ctx, method, args, out)
 	})

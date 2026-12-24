@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
@@ -75,13 +76,13 @@ func TestStatusUsesReadyObservationEvenWithARecordedRecoveryPhase(t *testing.T) 
 	for _, state := range []string{"idle", "done", "working"} {
 		t.Run(state, func(t *testing.T) {
 			input := status.Row{Name: member, Live: true, State: state}
-			row := withStatusRecovery(input, record, runningstate.State{})
+			row := withStatusRecovery(input, record, staffingfile.Reading{})
 			if row.Recovery != nil || row.Text() != input.Text() {
 				t.Fatalf("stale recovery status for %s: %+v", state, row)
 			}
 		})
 	}
-	row := withStatusRecovery(status.Row{Name: member, Live: true}, record, runningstate.State{})
+	row := withStatusRecovery(status.Row{Name: member, Live: true}, record, staffingfile.Reading{})
 	if row.Recovery == nil || row.Recovery.Phase != "checking" || row.Text() != "recovering after the Rex restart (messages are held)" {
 		t.Fatalf("missing recovery status for a pane without status: %+v", row)
 	}

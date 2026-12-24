@@ -8,8 +8,10 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -50,14 +52,14 @@ func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, w
 	return rexReceipt(out, err)
 }
 
-func (r *Rex) recordBootstrap(a runningstate.RexAttempt, err error) {
+func (r *Rex) recordBootstrap(a staffingfile.RexAttempt, err error) {
 	var result staffing.ReceiptResult
 	switch {
 	case err == nil:
 		result = staffing.ReceiptConfirmed
-	case terminal.Is(err, terminal.Unconfirmed):
+	case staffingrex.Is(err, staffingrex.Unconfirmed):
 		result = staffing.ReceiptUnconfirmed
-	case terminal.Is(err, terminal.NotReady):
+	case staffingrex.Is(err, staffingrex.NotReady):
 		result = staffing.ReceiptRefused
 	default:
 		return
@@ -72,11 +74,11 @@ func rexReceipt(out []byte, err error) error {
 	case rexclient.PromptReceived:
 		return nil
 	case rexclient.PromptBlocked:
-		return &terminal.Failure{Kind: terminal.NotReady, Cause: errors.New(words.TermWaitingForPermission.Text(i18n.English))}
+		return &staffingrex.Failure{Kind: staffingrex.NotReady, Cause: errors.New(words.TermWaitingForPermission.Text(i18n.English))}
 	case rexclient.PromptWithoutStatus:
-		return &terminal.Failure{Kind: terminal.NoStatus, Cause: i18n.Errorf("launcher.prompt_unseen")}
+		return &staffingrex.Failure{Kind: staffingrex.NoStatus, Cause: i18n.Errorf("launcher.prompt_unseen")}
 	case rexclient.PromptNotReady:
-		return &terminal.Failure{Kind: terminal.NotReady, Cause: i18n.Errorf("launcher.prompt_unseen")}
+		return &staffingrex.Failure{Kind: staffingrex.NotReady, Cause: i18n.Errorf("launcher.prompt_unseen")}
 	case rexclient.NoPromptReport:
 		if err != nil {
 			return err
@@ -86,5 +88,5 @@ func rexReceipt(out []byte, err error) error {
 	if err == nil {
 		err = errors.New("rex input did not produce a new working status")
 	}
-	return &terminal.Failure{Kind: terminal.Unconfirmed, Cause: err}
+	return &staffingrex.Failure{Kind: staffingrex.Unconfirmed, Cause: err}
 }

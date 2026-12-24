@@ -18,7 +18,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
@@ -153,7 +154,7 @@ func TestApplyRejectsAPlanFromBeforeTheTeamWasStartedAgain(t *testing.T) {
 	receiptTeam(t, f)
 	seedTopologyRun(t, "demo")
 	before := teamState(t, "demo")
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +349,7 @@ func TestRexRepromptKeepsTheGenerationItResolved(t *testing.T) {
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
 	before := teamState(t, "demo")
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -370,7 +371,7 @@ func TestRexRepromptKeepsTheGenerationItResolved(t *testing.T) {
 	}
 	_, err = Reprompt(t.Context(), in)
 	replacement := teamState(t, "demo")
-	if !changed || !errors.Is(err, runningstate.ErrRunChanged) || replacement.Generation() == before.Generation() ||
+	if !changed || !errors.Is(err, staffingfile.ErrRunChanged) || replacement.Generation() == before.Generation() ||
 		len(replacement.Members()) != 0 || readFile(t, trace) != original {
 		t.Fatalf("stale reprompt changed replacement: saw change=%t, err=%v, members=%d", changed, err, len(replacement.Members()))
 	}
@@ -474,7 +475,7 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 		t.Fatal("added member's receipt omitted its turn to demo-b")
 	}
 	state := teamState(t, "demo")
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

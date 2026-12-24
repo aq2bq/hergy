@@ -23,7 +23,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/layout"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 	"github.com/aq2bq/hergy/internal/words"
@@ -271,7 +271,7 @@ func WatcherPane(team domainname.Seen) domainname.PaneName { return team.Watcher
 // and what the cut left over is moved back up to the members (stripMove).
 func (l *Launcher) startWatcher(root domainname.PaneID, first *staffing.MemberStart) error {
 	tabRows, rowsErr := l.driver.PaneRows(root)
-	strip := terminal.WatchStrip{Name: WatcherPane(l.team), Command: l.watcher, Cwd: first.Cwd, Env: first.Env, Share: membersShare(tabRows, rowsErr)}
+	strip := rexadapter.WatchStrip{Name: WatcherPane(l.team), Command: l.watcher, Cwd: first.Cwd, Env: first.Env, Share: membersShare(tabRows, rowsErr)}
 	var pane domainname.PaneID
 	err := l.driver.StartWatcher(root, strip, func(id domainname.PaneID) {
 		pane = id
@@ -634,7 +634,7 @@ func (e StopNotStopped) Error() string {
 func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 	deadline := l.now().Add(stopWatchFor)
 	for {
-		agent, found, err := terminal.Optional(l.driver.Lookup(name))
+		agent, found, err := rexadapter.Optional(l.driver.Lookup(name))
 		if err != nil {
 			return false, err
 		}
@@ -684,7 +684,7 @@ func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainn
 	for i := range members {
 		member := &members[i]
 		l.stage(i18n.Tf("progress.stage.checking", member.Name.String()))
-		agent, found, err := terminal.Optional(l.driver.Lookup(member.Name))
+		agent, found, err := rexadapter.Optional(l.driver.Lookup(member.Name))
 		if err != nil {
 			return nil, teamTab{}, err
 		}
@@ -824,7 +824,7 @@ func (l *Launcher) waitGone(names []domainname.Seen, timeoutError func([]domainn
 	for len(remaining) > 0 {
 		next := remaining[:0]
 		for _, name := range remaining {
-			_, found, err := terminal.Optional(l.driver.Lookup(name))
+			_, found, err := rexadapter.Optional(l.driver.Lookup(name))
 			if err != nil {
 				return err
 			}
@@ -1028,7 +1028,7 @@ func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID,
 	return closed, nil
 }
 
-func (l *Launcher) workerDownPanes(tab terminal.Tab, tabVisible bool, name domainname.Seen, plan staffing.Down) ([]downTarget, int, error) {
+func (l *Launcher) workerDownPanes(tab rexadapter.Tab, tabVisible bool, name domainname.Seen, plan staffing.Down) ([]downTarget, int, error) {
 	if !plan.Valid() {
 		return l.workerPanesIn(tab.ID, name)
 	}
@@ -1090,7 +1090,7 @@ func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []
 // closeWorkerTab closes the worker's tab when no other pane stands in it. Agent
 // may close the tab with its last pane, so it is closed only when it is still
 // there.
-func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others int, dry bool, plan staffing.Down) (bool, error) {
+func (l *Launcher) closeWorkerTab(tab rexadapter.Tab, name domainname.Seen, others int, dry bool, plan staffing.Down) (bool, error) {
 	if others > 0 {
 		return false, nil
 	}
@@ -1117,17 +1117,17 @@ func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others
 }
 
 // tabOf finds one tab by the label it carries.
-func tabOf(tabs []terminal.Tab, label domainname.Seen) (terminal.Tab, bool) {
+func tabOf(tabs []rexadapter.Tab, label domainname.Seen) (rexadapter.Tab, bool) {
 	for _, tab := range tabs {
 		if tab.Label == label {
 			return tab, true
 		}
 	}
-	return terminal.Tab{}, false
+	return rexadapter.Tab{}, false
 }
 
 // hasTabID reports whether a tab is still there after the panes in it closed.
-func hasTabID(tabs []terminal.Tab, id string) bool {
+func hasTabID(tabs []rexadapter.Tab, id string) bool {
 	for _, tab := range tabs {
 		if tab.ID == id {
 			return true
@@ -1273,7 +1273,7 @@ func (l *Launcher) closeTargets(targets []downTarget, selfPane domainname.PaneID
 
 // workerAgents lists the live agents in this team's own worker tabs: a tab whose
 // label starts with "worker:<team>/". It leaves another team's workers alone.
-func (l *Launcher) workerAgents(agents []terminal.Agent) ([]terminal.Agent, error) {
+func (l *Launcher) workerAgents(agents []rexadapter.Agent) ([]rexadapter.Agent, error) {
 	tabs, err := l.driver.Tabs()
 	if err != nil {
 		return nil, err
@@ -1285,7 +1285,7 @@ func (l *Launcher) workerAgents(agents []terminal.Agent) ([]terminal.Agent, erro
 // agent: a live agent in a tab labelled "worker:<team>/". Tabs are never closed as
 // a unit; only the worker's own pane is. A worker whose agent ended is found by
 // the name on its pane, as the members are (d-da92).
-func (l *Launcher) workerTargets(agents []terminal.Agent) ([]downTarget, error) {
+func (l *Launcher) workerTargets(agents []rexadapter.Agent) ([]downTarget, error) {
 	workers, err := l.workerAgents(agents)
 	if err != nil {
 		return nil, err
@@ -1303,7 +1303,7 @@ func (l *Launcher) workerTargets(agents []terminal.Agent) ([]downTarget, error) 
 // need not be running: a member that never started, and one whose agent ended, are
 // still hergy's panes to close. A pane with no such name is a person's own and is
 // not here (d-da92). agents is what the caller already read; nil reads them.
-func (l *Launcher) namedTargets(teamName domainname.Seen, agents []terminal.Agent) ([]downTarget, error) {
+func (l *Launcher) namedTargets(teamName domainname.Seen, agents []rexadapter.Agent) ([]downTarget, error) {
 	tabs, err := l.driver.Tabs()
 	if err != nil {
 		return nil, err
@@ -1429,7 +1429,7 @@ func (l *Launcher) closeAgentPane(target downTarget) error {
 
 // panesOf maps each live agent name to its pane. The first pane wins, so a
 // duplicate name never leads to the same pane being closed twice.
-func panesOf(agents []terminal.Agent) map[string]domainname.PaneID {
+func panesOf(agents []rexadapter.Agent) map[string]domainname.PaneID {
 	panes := make(map[string]domainname.PaneID, len(agents))
 	for _, agent := range agents {
 		if agent.Name.String() == "" || agent.PaneID == "" {
@@ -1594,7 +1594,7 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 		// A member that asks a human a question while it starts is waited on,
 		// not reported: Rex calls it not ready, and the person answers in the
 		// pane (d-d589).
-		if !terminal.Is(err, terminal.StartupQuestion) {
+		if !rexadapter.Is(err, rexadapter.StartupQuestion) {
 			return err
 		}
 		reason = sessionlog.Undelivered
@@ -1622,7 +1622,7 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 		deliver = l.driver.Bootstrap
 	}
 	if err := deliver(target, i18n.AgentText(member.Prompt)); err != nil {
-		if terminal.Is(err, terminal.Unconfirmed) {
+		if rexadapter.Is(err, rexadapter.Unconfirmed) {
 			l.mark(member.Name.String(), progress.PromptUndelivered)
 			return &Undelivered{Name: member.Name.String(), Pane: l.paneOf(member.Name.String()), Recovery: repromptRetry(l.project.String(), l.team.String(), member.Name.String()), Cause: err}
 		}

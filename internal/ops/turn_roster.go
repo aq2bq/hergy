@@ -3,13 +3,14 @@ package ops
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/settings"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func turnRoster(graph *settings.Graph, run runningstate.State) func(string) bool {
+func turnRoster(graph *settings.Graph, run staffingfile.Reading) func(string) bool {
 	names := map[string]bool{}
 	if graph != nil {
 		for _, member := range graph.Members {
@@ -22,10 +23,10 @@ func turnRoster(graph *settings.Graph, run runningstate.State) func(string) bool
 	return func(name string) bool { return names[name] }
 }
 
-func readTurnRun(name domainname.TeamName) (runningstate.State, error) {
-	store, err := runningstate.Open()
+func readTurnRun(name domainname.TeamName) (staffingfile.Reading, error) {
+	store, err := staffingfile.Open()
 	if err != nil {
-		return runningstate.State{}, err
+		return staffingfile.Reading{}, err
 	}
 	run, _, err := store.Read(name)
 	return run, err

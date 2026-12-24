@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
@@ -98,7 +99,7 @@ func checkEmptyTeamStop(t *testing.T, withHistory bool) {
 			t.Errorf("turn file %s after screen stop: stat returned %v, want not exist", path, err)
 		}
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

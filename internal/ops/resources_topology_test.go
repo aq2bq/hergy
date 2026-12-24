@@ -9,10 +9,11 @@ import (
 
 	"github.com/aq2bq/hergy/internal/startrequest"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"path/filepath"
 	"reflect"
@@ -47,11 +48,11 @@ func seedTopologyRun(t *testing.T, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.generation, err = store.Begin(r.ModelTeamName(), launchFacts(env, r, runningstate.Workspace{ID: testRexSession}, nil))
+	r.generation, err = store.Begin(r.ModelTeamName(), launchFacts(env, r, staffingfile.Workspace{ID: testRexSession}, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,11 +79,11 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 		run := teamState(t, name)
 		read.Runs = append(read.Runs, team.Running{Team: run.Name().Ref(), Definition: run.Launch().Definition.String(), Project: run.Launch().Project, State: run})
 		tab := team.Tab{ID: "fixture", Label: run.Name().Observation(), WorkspaceID: testRexSession}
-		var agents []terminal.Agent
+		var agents []staffingrex.Agent
 		for _, member := range run.Members() {
 			agent := fixtureSeen(member.Name)
 			tab.Agents = append(tab.Agents, agent)
-			agents = append(agents, terminal.Agent{Name: agent, Status: "idle", TabID: tab.ID})
+			agents = append(agents, staffingrex.Agent{Name: agent, Status: "idle", TabID: tab.ID})
 		}
 		read.ByTeam[name] = session{Agents: agents, Tabs: []team.Tab{tab}, AgentsRead: true}
 	}

@@ -17,8 +17,10 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
@@ -76,11 +78,11 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 	result, err := launch.ReplacementClosed(agent.Ref, d.cleanupErr == nil)
 	return "replacement", result, errors.Join(err, d.cleanupErr)
 }
-func (d *recoveryIO) Lookup(name.Target) (terminal.Agent, error) {
-	return terminal.Agent{}, nil
+func (d *recoveryIO) Lookup(name.Target) (staffingrex.Agent, error) {
+	return staffingrex.Agent{}, nil
 }
-func (d *recoveryIO) RetainedSession(name.Target) (terminal.Agent, error) {
-	return terminal.Agent{}, nil
+func (d *recoveryIO) RetainedSession(name.Target) (staffingrex.Agent, error) {
+	return staffingrex.Agent{}, nil
 }
 func (d *recoveryIO) Args(id string) []string { return []string{"--resume", id} }
 func (d *recoveryIO) Find(_ context.Context, _ staffing.MemberStart, ids []string) (map[string]bool, error) {
@@ -94,7 +96,7 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, host.RexTurnSnap
 	t.Helper()
 	f := newTurnsFixture(t)
 	a := f.registerKind(t, "claude")
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +391,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 	for _, repairing := range []bool{false, true} {
 		f := newTurnsFixture(t)
 		f.register(t)
-		f.w.terminal = refusedDelivery{&terminal.Failure{Kind: terminal.Gone, Cause: errors.New("departed service")}}
+		f.w.terminal = refusedDelivery{&staffingrex.Failure{Kind: staffingrex.Gone, Cause: errors.New("departed service")}}
 		if repairing {
 			f.w.recovery = &turnRecovery{watch: &recoveryfile.Watch{Record: recovery.Record{Generation: f.w.generation, Instance: "instance",
 				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking}}}}}

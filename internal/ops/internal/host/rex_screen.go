@@ -3,7 +3,8 @@ package host
 import (
 	"context"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
@@ -12,8 +13,8 @@ type ScreenTarget struct {
 	connection *rexclient.Control
 	key        rexBlockKey
 	version    uint64
-	run        runningstate.State
-	attempt    runningstate.RexAttempt
+	run        staffingfile.Reading
+	attempt    staffingfile.RexAttempt
 }
 
 // Screen returns a complete terminal body for the current target.
@@ -45,7 +46,7 @@ func (r *RexReader) checkScreenRun(target ScreenTarget) error {
 		return err
 	}
 	if !found || state.Generation() != target.run.Generation() {
-		return runningstate.ErrRunChanged
+		return staffingfile.ErrRunChanged
 	}
 	for _, a := range state.RexAttempts() {
 		if a.ID == target.attempt.ID && a.WindowID == target.attempt.WindowID && a.BlockID == target.key.block && a.Label == target.attempt.Label {

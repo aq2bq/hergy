@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestHelpersRequireExplicitAbsoluteStateHome(t *testing.T) {
@@ -46,7 +46,7 @@ func TestExplicitStateHomeKeepsTeamAndWorkerAwayFromHome(t *testing.T) {
 	if err := Hire("demo", Worker{Name: "demo-worker", From: "lead"}); err != nil {
 		t.Fatal(err)
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

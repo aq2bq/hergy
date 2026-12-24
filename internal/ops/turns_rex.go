@@ -11,14 +11,16 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/fsnotify/fsnotify"
 )
 
 func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
@@ -45,7 +47,7 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open f
 			err = w.runRexFeed(ctx, files, feed)
 			feed.Close()
 		}
-		if ctx.Err() != nil || errors.Is(err, runningstate.ErrRunChanged) {
+		if ctx.Err() != nil || errors.Is(err, staffingfile.ErrRunChanged) {
 			return nil
 		}
 		if _, ok := errors.AsType[*turnFileError](err); ok {
@@ -71,7 +73,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *ho
 		if err != nil {
 			return err
 		}
-		w.read = func() ([]team.Tab, []terminal.Agent, bool, error) {
+		w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
 			return teamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
 		deadline := time.Time{}

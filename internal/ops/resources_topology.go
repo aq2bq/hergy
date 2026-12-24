@@ -7,7 +7,8 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
@@ -21,11 +22,11 @@ type RunTopology struct {
 	Modified   bool
 	Problem    string
 	scope      ResourceScope
-	state      runningstate.State
+	state      staffingfile.Reading
 	base       string
 }
 
-func topologyText(state runningstate.State, base string) (string, error) {
+func topologyText(state staffingfile.Reading, base string) (string, error) {
 	change := state.Topology()
 	if change.Edited == "" {
 		return base, nil
@@ -33,7 +34,7 @@ func topologyText(state runningstate.State, base string) (string, error) {
 	return definitionyaml.MergeTopology(change.Base, change.Edited, base)
 }
 
-func topologyCatalog(cat *catalog.Catalog, state runningstate.State) (*catalog.Catalog, error) {
+func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog.Catalog, error) {
 	if state.Topology().Edited == "" {
 		return cat, nil
 	}
@@ -64,7 +65,7 @@ func (s ResourceScope) OpenTopology(ref domainplace.Ref, team string, runs []Pro
 	}) {
 		return out, missing
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return out, &ResourceFailure{Internal: true, Text: err.Error()}
 	}
@@ -123,7 +124,7 @@ func (r RunTopology) Save(hash string, ops []definitionyaml.Op, reset bool) (Run
 	launch := r.state.Launch()
 	name, layer := launch.Definition.String(), launch.Layer.Layer()
 	var def *definitionyaml.File
-	var saved runningstate.State
+	var saved staffingfile.Reading
 	_, bad := saveResource(hash, false, resourceDefinition{
 		read: func() (ResourceFile, *ResourceFailure) { return r.ResourceFile, nil },
 		edit: func(before ResourceFile) (string, *ResourceFailure) {
@@ -148,11 +149,11 @@ func (r RunTopology) Save(hash string, ops []definitionyaml.Op, reset bool) (Run
 			return r.validate(cat, def, before, text)
 		},
 		write: func(_ ResourceFile, text string) *ResourceFailure {
-			store, err := runningstate.Open()
+			store, err := staffingfile.Open()
 			if err == nil {
 				saved, err = store.SaveTopology(r.state, hash, text)
 			}
-			if errors.Is(err, runningstate.ErrTopologyChanged) {
+			if errors.Is(err, staffingfile.ErrTopologyChanged) {
 				return topologyChanged()
 			}
 			if err != nil {

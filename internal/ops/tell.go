@@ -11,8 +11,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
@@ -126,7 +126,7 @@ func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text
 	return recordTeamTell(r, func() error {
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
-			if (terminal.Is(err, terminal.NoStatus) || terminal.Is(err, terminal.Gone)) && recoveringRecipient(r, driver, out.To) {
+			if (rexadapter.Is(err, rexadapter.NoStatus) || rexadapter.Is(err, rexadapter.Gone)) && recoveringRecipient(r, driver, out.To) {
 				if err := recordTell(r.Team.Name.Observation(), *out, short, string(text), in.Now); err != nil {
 					return err
 				}
@@ -231,17 +231,17 @@ func recoveringRecipient(r *Resolved, driver *host.Rex, member domainname.Seen) 
 
 // Keep the Rex watcher from taking a fast hook before the tell is recorded.
 func recordTeamTell(r *Resolved, send func() error) error {
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
 	applied := false
-	err = store.WithGeneration(r.ModelTeamName(), r.generation, func(runningstate.State) error {
+	err = store.WithGeneration(r.ModelTeamName(), r.generation, func(staffingfile.Reading) error {
 		applied = true
 		return send()
 	})
 	if err == nil && !applied {
-		return runningstate.ErrRunChanged
+		return staffingfile.ErrRunChanged
 	}
 	return err
 }

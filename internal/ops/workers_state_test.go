@@ -6,7 +6,8 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
@@ -18,7 +19,7 @@ func TestWorkerMetadataDoesNotTrustUnreadableState(t *testing.T) {
 	if err := teststate.Write(teststate.Team{Name: "demo", Definition: "demo", Project: project.String()}); err != nil {
 		t.Fatal(err)
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

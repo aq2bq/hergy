@@ -13,7 +13,8 @@ import (
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
@@ -113,7 +114,7 @@ func applyWithNewMember(t *testing.T, confirmed bool) {
 		leadReceipt.Env != leadBefore.Env || testDemoRexBlockID(t, "demo-lead") != leadBlock {
 		t.Fatal("apply did not resend to the existing lead in the original pane")
 	}
-	wantEnv := runningstate.EnvFingerprint(map[string]string{"MODE": "new-pane", "GY_ACTOR": "demo-builder"})
+	wantEnv := staffingfile.EnvFingerprint(map[string]string{"MODE": "new-pane", "GY_ACTOR": "demo-builder"})
 	if confirmed && (builderReceipt.Command != launchlog.CommandApply || builderReceipt.Env != wantEnv) {
 		t.Fatalf("new member receipt: command = %q, env = %q, want env %q", builderReceipt.Command, builderReceipt.Env, wantEnv)
 	}

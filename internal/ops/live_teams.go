@@ -5,9 +5,10 @@ import (
 	"slices"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 func discoverTeams(ctx context.Context, wanted string) ([]team.Running, error) {
@@ -15,17 +16,17 @@ func discoverTeams(ctx context.Context, wanted string) ([]team.Running, error) {
 	return read.Runs, read.Err
 }
 
-func (r *Resolved) runState() (runningstate.State, error) {
-	store, err := runningstate.Open()
+func (r *Resolved) runState() (staffingfile.Reading, error) {
+	store, err := staffingfile.Open()
 	if err != nil {
-		return runningstate.State{}, err
+		return staffingfile.Reading{}, err
 	}
 	state, exists, err := store.Read(r.ModelTeamName())
 	if err != nil {
 		return state, err
 	}
 	if !exists || state.Generation() != r.generation {
-		return state, runningstate.ErrRunChanged
+		return state, staffingfile.ErrRunChanged
 	}
 	return state, nil
 }
@@ -36,7 +37,7 @@ func currentTeamHint(read session) name.Seen {
 		return name.Seen{}
 	}
 	for _, run := range read.Runs {
-		if slices.ContainsFunc(read.forRun(run.State).panes, func(p terminal.Pane) bool { return p.ID == pane }) {
+		if slices.ContainsFunc(read.forRun(run.State).panes, func(p staffingrex.Pane) bool { return p.ID == pane }) {
 			return run.Team.Observation()
 		}
 	}

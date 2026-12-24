@@ -17,7 +17,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/options"
@@ -66,9 +67,9 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	var early struct {
 		Team, Definition, Project string
 		TeamYAML                  string `json:"team_yaml"`
-		Workspace                 runningstate.Workspace
+		Workspace                 staffingfile.Workspace
 		StartedAt                 time.Time `json:"started_at"`
-		Members                   []runningstate.Receipt
+		Members                   []staffingfile.Receipt
 	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "registration-at-run.json"))), &early); err != nil {
 		t.Fatal(err)
@@ -355,7 +356,7 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 			if err != nil || len(history) != map[bool]int{false: 0, true: 1}[outcome.recorded] {
 				t.Fatalf("dry and failed launch history: %+v, %v", history, err)
 			}
-			store, err := runningstate.Open()
+			store, err := staffingfile.Open()
 			if err != nil {
 				t.Fatal(err)
 			}

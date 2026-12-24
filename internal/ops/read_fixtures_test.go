@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -126,9 +126,9 @@ func initLocales(t *testing.T) {
 	}
 }
 
-func teamState(t *testing.T, name string) runningstate.State {
+func teamState(t *testing.T, name string) staffingfile.Reading {
 	t.Helper()
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,9 +4,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -38,7 +40,7 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 func TestWatcherKeepsLiveWorkerBeforeRecordingHire(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	f.w.read = func() ([]team.Tab, []terminal.Agent, bool, error) {
+	f.w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
 		return []team.Tab{{ID: "tw", Label: fixtureSeen("worker:demo/worker"), Agents: fixtureSeenList([]string{"demo-worker"})}}, f.agents, true, nil
 	}
 	f.set("demo-worker", "working", 1)
@@ -66,7 +68,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 	if len(f.w.display().Waits) != 1 {
 		t.Fatal("worker's opening missing before stop")
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +93,7 @@ func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
 	f.w.legacy = &turns.State{Team: "demo", Holder: turns.Human, Opened: map[string][]turns.Opening{"old": {{By: "lead", At: f.now}}}}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

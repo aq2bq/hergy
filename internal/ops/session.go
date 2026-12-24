@@ -9,10 +9,13 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
+
 	"github.com/aq2bq/hergy/internal/screenlog"
 )
 
@@ -22,17 +25,17 @@ type session struct {
 	ByTeam     map[string]session
 	Seen       map[string]activity.Watch
 	Tabs       []team.Tab
-	Agents     []terminal.Agent
-	Workspaces []terminal.Workspace
+	Agents     []staffingrex.Agent
+	Workspaces []staffingrex.Workspace
 	AgentsRead bool
 	watching   bool
 	Err        error
 	targets    map[string]host.ScreenTarget
-	panes      []terminal.Pane
-	state      runningstate.State
+	panes      []staffingrex.Pane
+	state      staffingfile.Reading
 }
 
-func (s session) forRun(run runningstate.State) session { return s.ByTeam[run.Name().String()] }
+func (s session) forRun(run staffingfile.Reading) session { return s.ByTeam[run.Name().String()] }
 
 func readSession(ctx context.Context) session {
 	return readNamedSession(ctx, "")
@@ -89,7 +92,7 @@ func layoutSession(layout host.Layout) session {
 			continue
 		}
 		tabs := teamTabs(run.Tabs(), nil, run.Panes())
-		read.Runs = append(read.Runs, team.RunningTeams(tabs, []runningstate.State{state})...)
+		read.Runs = append(read.Runs, team.RunningTeams(tabs, []staffingfile.Reading{state})...)
 		read.ByTeam[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
 	}
 	if len(read.Runs) > 0 {
@@ -104,7 +107,7 @@ func snapshotSession(snapshot host.Snapshot) session {
 	for _, run := range snapshot.Layout().Runs() {
 		state := run.State()
 		agents, err := snapshot.Agents(run)
-		watching := run.Watching() || dirErr == nil && turns.Watching(stateDir, state.Name())
+		watching := run.Watching() || dirErr == nil && turnfile.Watching(stateDir, state.Name())
 		inventory := session{Tabs: teamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
 			watching: watching, Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]host.ScreenTarget)}
 		for _, agent := range agents {

@@ -16,7 +16,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/deliver"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -176,7 +177,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 }
 
 type deliveryDrift struct {
-	receipts map[string]runningstate.Receipt
+	receipts map[string]staffingfile.Receipt
 	members  map[string]memberDrift
 }
 
@@ -195,11 +196,11 @@ func compareDelivery(running RunningTeam, cat *catalog.Catalog) deliveryDrift {
 // workerNotes is the team's own note: a worker entry's profile changed since the
 // launch, so the next worker hired from it gets the new engine, while the workers
 // already hired keep theirs (d-36ef). A run with no worker entries says nothing.
-func workerNotes(workers []runningstate.WorkerDefinition, r *Resolved) []string {
+func workerNotes(workers []staffingfile.WorkerDefinition, r *Resolved) []string {
 	if len(workers) == 0 {
 		return nil
 	}
-	before := map[string]runningstate.WorkerDefinition{}
+	before := map[string]staffingfile.WorkerDefinition{}
 	for _, worker := range workers {
 		before[worker.From+"/"+worker.Purpose] = worker
 	}
@@ -214,8 +215,8 @@ func workerNotes(workers []runningstate.WorkerDefinition, r *Resolved) []string 
 			continue
 		}
 		if was.Profile == worker.Profile &&
-			was.Start == runningstate.StartFingerprint(p.Kind, p.Args) &&
-			was.Env == runningstate.EnvFingerprint(p.Env) {
+			was.Start == staffingfile.StartFingerprint(p.Kind, p.Args) &&
+			was.Env == staffingfile.EnvFingerprint(p.Env) {
 			continue
 		}
 		out = append(out, i18n.Tf("apply.note_worker", worker.Purpose))
@@ -263,15 +264,15 @@ func (d memberDrift) RefusalRule() words.RuleID {
 
 // memberDrift reads one live member's drift: the prompt comparison, and the
 // fingerprints the running state keeps of the start and the env.
-func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded runningstate.Receipt, hasRecord bool) memberDrift {
+func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffingfile.Receipt, hasRecord bool) memberDrift {
 	var drift memberDrift
 	drift.prompt, drift.Changes = memberChanges(cat, running, start, recorded, hasRecord)
 	if hasRecord {
 		if recorded.Start != "" {
-			drift.Start = recorded.Start != runningstate.StartFingerprint(start.Kind.String(), start.Args)
+			drift.Start = recorded.Start != staffingfile.StartFingerprint(start.Kind.String(), start.Args)
 		}
 		if recorded.Env != "" {
-			drift.env = recorded.Env != runningstate.EnvFingerprint(start.Env)
+			drift.env = recorded.Env != staffingfile.EnvFingerprint(start.Env)
 		}
 	}
 	if drift.Start {
@@ -284,7 +285,7 @@ func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.M
 }
 
 // fingerprinted says this receipt identifies how the member's process started.
-func fingerprinted(receipt runningstate.Receipt) bool {
+func fingerprinted(receipt staffingfile.Receipt) bool {
 	return receipt.Start != "" && receipt.Env != ""
 }
 
@@ -293,7 +294,7 @@ func fingerprinted(receipt runningstate.Receipt) bool {
 // documents come from the running state; the current prompt is built with the
 // facts recorded at that receipt, so the comparison is about the definition, not
 // about which hergy or project is reading it now.
-func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded runningstate.Receipt, hasRecord bool) (bool, []Change) {
+func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffingfile.Receipt, hasRecord bool) (bool, []Change) {
 	if !hasRecord {
 		return false, nil
 	}

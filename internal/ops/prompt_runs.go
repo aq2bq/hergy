@@ -10,7 +10,8 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
@@ -73,7 +74,7 @@ func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member,
 		out.Reason = i18n.T("web.prompt.member_not_running")
 		return out, nil
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return out, err
 	}

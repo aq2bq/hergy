@@ -16,8 +16,9 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
 const claudeStopCommand = "'/opt/hergy bin/hergy' 'turn-done' 'demo' 'lead'"
@@ -34,7 +35,7 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 				harness.Wire(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
 			}
 			driver, old, commands := rexClaudeFixture(t, member, method == "ReplaceBlock")
-			var current runningstate.RexAttempt
+			var current staffingfile.RexAttempt
 			if method == "ReplaceBlock" {
 				pane, err := driver.ReplaceBlock(name.PaneID(old.BlockID), member, false)
 				if err != nil {
@@ -108,9 +109,9 @@ func readStopCommand(t *testing.T, args []string) string {
 	return settings.Hooks.Stop[0].Hooks[0].Command
 }
 
-func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bool) (*Rex, runningstate.RexAttempt, *[][]string) {
+func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bool) (*Rex, staffingfile.RexAttempt, *[][]string) {
 	t.Helper()
-	store := runningstate.At(t.TempDir())
+	store := staffingfile.At(t.TempDir())
 	project, err := place.NewProject(member.Cwd)
 	if err != nil {
 		t.Fatal(err)
@@ -121,8 +122,8 @@ func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bo
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	first, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	second, _ := rexid.ParseBlock("block:01a27827-3a34-7c5c-b1d2-efc82d98023c")
-	gen, err := store.Reserve(team, runningstate.Launch{Definition: def, Project: project, TeamYAML: project,
-		Workspace: runningstate.Workspace{ID: session.String()}}, "")
+	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: def, Project: project, TeamYAML: project,
+		Workspace: staffingfile.Workspace{ID: session.String()}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +152,7 @@ func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bo
 	}}
 	driver.query = queryFromCommands(driver.run)
 	driver.bind(team, gen, session, store)
-	var old runningstate.RexAttempt
+	var old staffingfile.RexAttempt
 	if replacement {
 		old, err = store.NewRexAttempt(team, gen, member.Name.String(), agentkind.FromProfile("claude"))
 		if err != nil {

@@ -17,7 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+
 	"github.com/aq2bq/hergy/internal/screenlog"
 )
 
@@ -66,7 +66,7 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 	builder.Role = "builder"
 	observed := func(label string) name.Seen { return f.member(label).Name.Observation() }
 	teamLabel := f.team.Observation()
-	agents := []terminal.Agent{
+	agents := []rexadapter.Agent{
 		{Name: observed("helper"), PaneID: "worker-pane", TabID: "worker-tab", Kind: agentkind.FromProfile("codex"), Status: "working"},
 		{Name: observed("lead"), PaneID: "member-pane", TabID: "team-tab", Kind: agentkind.FromProfile("opencode"), Status: "done"},
 		{Name: observed("lead"), PaneID: "duplicate-pane", TabID: "team-tab", Kind: agentkind.FromProfile("claude")},
@@ -75,7 +75,7 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 		{Name: observed("no-tab"), PaneID: "pane"},
 		{PaneID: "nameless", TabID: "worker-tab"},
 	}
-	tabs := []terminal.Tab{
+	tabs := []rexadapter.Tab{
 		{ID: "team-tab", Label: teamLabel},
 		{ID: "worker-tab", Label: observedname.Observe("worker:demo/helper")},
 		{ID: "other-tab", Label: observedname.Observe("worker:demo-other/worker")},

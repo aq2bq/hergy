@@ -10,11 +10,14 @@ import (
 	"testing"
 	"time"
 
+	staffing "github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	v017 "github.com/aq2bq/hergy/internal/ops/internal/runningstate/internal/v017"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
@@ -30,8 +33,8 @@ func TestLegacyRegistrationGolden(t *testing.T) {
 	requireWire(t, store.PlaceRexAttempt(name, gen, attempt, window, block))
 	_, err = store.ObserveRexTurn(name, gen.String(), "demo-lead", attempt.ID, "codex", block, "conversation")
 	requireWire(t, err)
-	requireWire(t, store.Receive(name, gen, []Receipt{{Name: "demo-lead", Short: "lead",
-		Prompt: "prompt", Command: "up", Time: at, Docs: []Doc{{Path: "role.md", Layer: "local", Text: "role"}},
+	requireWire(t, store.Receive(name, gen, []statefile.Receipt{{Name: "demo-lead", Short: "lead",
+		Prompt: "prompt", Command: "up", Time: at, Docs: []statefile.Doc{{Path: "role.md", Layer: "local", Text: "role"}},
 		Start: "start", Env: "env", Executable: "/bin/hergy", Lang: "en"}}))
 	requireWire(t, store.Hire(name, gen, legacyWorker(at)))
 
@@ -58,7 +61,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 		mainName := testName(t)
 		mainStore := v017.At(t.TempDir())
 		mixedDir := t.TempDir()
-		mixedStore, mixedOld := At(mixedDir), v017.At(mixedDir)
+		mixedStore, mixedOld := statefile.At(mixedDir), v017.At(mixedDir)
 		previousLaunch := v017.Launch{
 			Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
 			Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt, Executable: input.Executable, Lang: input.Lang,
@@ -95,7 +98,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 	}
 }
 
-func legacyRegistration(t *testing.T, launch Launch) (Store, domainname.TeamName, Generation, time.Time) {
+func legacyRegistration(t *testing.T, launch statefile.LaunchInputs) (statefile.Store, domainname.TeamName, staffing.LaunchRef, time.Time) {
 	t.Helper()
 	store := statefile.AtWithIDs(t.TempDir(), func() string { return "generation" }, cryptorand.Text)
 	name := testName(t)
@@ -111,15 +114,15 @@ func requireWire(t *testing.T, err error) {
 	}
 }
 
-func legacyWorker(at time.Time) Worker {
-	return Worker{Name: "demo-helper", From: "lead", Purpose: "research", Tab: "worker:demo/helper", Time: at}
+func legacyWorker(at time.Time) statefile.Worker {
+	return statefile.Worker{Name: "demo-helper", From: "lead", Purpose: "research", Tab: "worker:demo/helper", Time: at}
 }
 
-func legacyReceipt(at time.Time, body string) []Receipt {
-	return []Receipt{{Name: "demo-lead", Short: "lead", Prompt: body, Time: at, Start: "start", Env: "env"}}
+func legacyReceipt(at time.Time, body string) []statefile.Receipt {
+	return []statefile.Receipt{{Name: "demo-lead", Short: "lead", Prompt: body, Time: at, Start: "start", Env: "env"}}
 }
 
-func applyWireStep(store Store, name domainname.TeamName, gen Generation, step int, at time.Time) error {
+func applyWireStep(store statefile.Store, name domainname.TeamName, gen staffing.LaunchRef, step int, at time.Time) error {
 	switch step {
 	case 0:
 		return store.Hire(name, gen, legacyWorker(at))
@@ -273,7 +276,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	old.BlockID, old.WindowID = oldBlock.String(), window.String()
 
 	dir := t.TempDir()
-	mixed, oldWriter := At(dir), v017.At(dir)
+	mixed, oldWriter := statefile.At(dir), v017.At(dir)
 	base, err := os.ReadFile(against.Path(name))
 	requireWire(t, err)
 	requireWire(t, os.WriteFile(mixed.Path(name), base, 0o600))
@@ -281,7 +284,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	next, err := against.ReplaceRexAttempt(name, gen, old, kind)
 	requireWire(t, err)
 	mixed = statefile.AtWithIDs(dir, cryptorand.Text, func() string { return next.ID })
-	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, RexAttempt(old), kind)
+	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, statefile.RexAttempt(old), kind)
 	requireWire(t, err)
 	requireWire(t, against.PlaceRexAttempt(name, gen, next, window, newBlock))
 	requireWire(t, mixed.PlaceRexAttempt(name, mixedGen, mixedNext, window, newBlock))
@@ -298,7 +301,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	next.BlockID, next.WindowID = newBlock.String(), window.String()
 	mixedNext.BlockID, mixedNext.WindowID = next.BlockID, next.WindowID
 	requireWire(t, against.RestoreRexAttempt(name, gen, next, old))
-	requireWire(t, mixed.RestoreRexAttempt(name, mixedGen, mixedNext, RexAttempt(old)))
+	requireWire(t, mixed.RestoreRexAttempt(name, mixedGen, mixedNext, statefile.RexAttempt(old)))
 	if got, want := readLegacyKeys(t, mixed.Path(name)), readLegacyKeys(t, against.Path(name)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("mixed-writer rollback: got %+v, want %+v", got, want)
 	}
@@ -309,7 +312,7 @@ func TestLegacyWriterCanReadAndRetireAStaffingRegistration(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	legacy, err := v017.Open()
 	requireWire(t, err)
-	newStore, err := Open()
+	newStore, err := statefile.Open()
 	requireWire(t, err)
 	name := testName(t)
 
@@ -365,7 +368,7 @@ func TestLegacyWriterCanReadAndRetireAStaffingRegistration(t *testing.T) {
 	}
 }
 
-func testLaunch(t *testing.T) Launch {
+func testLaunch(t *testing.T) statefile.LaunchInputs {
 	t.Helper()
 	def, _ := domainname.ParseDefinitionName("definition")
 	root, err := domainplace.NewProject(t.TempDir())
@@ -376,9 +379,9 @@ func testLaunch(t *testing.T) Launch {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Launch{Definition: def, Project: root, Layer: "local", TeamYAML: path, Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
+	return statefile.LaunchInputs{Definition: def, Project: root, Layer: "local", TeamYAML: path, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
 		StartedAt: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), Executable: "/bin/hergy", Lang: "en",
-		Workers: []WorkerDefinition{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
+		Workers: []statefile.WorkerDefinition{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
 }
 
 func testName(t *testing.T) domainname.TeamName {
@@ -390,7 +393,7 @@ func testName(t *testing.T) domainname.TeamName {
 	return name
 }
 
-func requireState(t *testing.T, store Store, name domainname.TeamName) State {
+func requireState(t *testing.T, store statefile.Store, name domainname.TeamName) statefile.Reading {
 	t.Helper()
 	state, exists, err := store.Read(name)
 	if err != nil || !exists {

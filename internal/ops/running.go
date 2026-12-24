@@ -8,7 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/check"
@@ -17,7 +17,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -27,7 +28,7 @@ import (
 // that cannot be built could not be, in the words hergy status writes; the team
 // is still listed then, so one such team does not hide the rest.
 type RunningTeam struct {
-	state runningstate.State
+	state staffingfile.Reading
 	// Name is the team's name: the label on its tab in Rex.
 	Name domainname.Seen
 	// Definition is the team definition named in the saved run state. It differs from Name for a team booted with --as.
@@ -209,7 +210,7 @@ func agentsOf(read session, name domainname.Seen) []activity.Agent {
 // workers the team hired (labelled "worker:<team>/<name>", spec-activity 1). The
 // tab is what says whose agent it is: a team named "core" beside a team named
 // "core-hotfix" would otherwise take the other's members for its own.
-func teamAgents(tabs []team.Tab, agents []terminal.Agent, name domainname.Seen) []terminal.Agent {
+func teamAgents(tabs []team.Tab, agents []staffingrex.Agent, name domainname.Seen) []staffingrex.Agent {
 	wanted := map[string]bool{}
 	for _, agent := range team.MemberAgents(tabs, name) {
 		wanted[agent.String()] = true
@@ -223,7 +224,7 @@ func teamAgents(tabs []team.Tab, agents []terminal.Agent, name domainname.Seen) 
 			wanted[agent.String()] = true
 		}
 	}
-	out := make([]terminal.Agent, 0, len(wanted))
+	out := make([]staffingrex.Agent, 0, len(wanted))
 	for _, agent := range agents {
 		if agent.Name.String() != "" && wanted[agent.Name.String()] {
 			out = append(out, agent)

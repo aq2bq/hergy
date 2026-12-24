@@ -8,8 +8,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient"
@@ -114,7 +116,7 @@ func (r *Rex) ReplaceRecoveryPane(p recovery.PaneObservation, member *staffing.M
 		return "", staffing.ReplacementResult{}, errRexLayout
 	}
 	var approval recovery.ReplacementApproval
-	return r.replaceBlock(old, member, inheritFocus && view.focuses(old.BlockID), func() (runningstate.RexAttempt, error) {
+	return r.replaceBlock(old, member, inheritFocus && view.focuses(old.BlockID), func() (staffingfile.RexAttempt, error) {
 		return r.store.ReplaceAttempt(r.team, r.generation, old, member.Kind,
 			func(launch *staffing.Launch, current staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) error {
 				approval = authorize(current, request)

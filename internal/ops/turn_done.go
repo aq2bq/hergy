@@ -10,8 +10,10 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -92,7 +94,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 		return saved, staffing.DiscardSignal, err
 	}
 	label := name.RunningNames(team.Ref()).Member(short)
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return saved, staffing.DiscardSignal, err
 	}
@@ -101,7 +103,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 		Pane: staffing.PaneRef(sig.Block), At: sig.At, Text: sig.Text, Source: sig.Source, Conversation: conversation,
 	}
 	disposition, err := store.RecordTurnDone(team, signal)
-	if errors.Is(err, runningstate.ErrRunChanged) {
+	if errors.Is(err, staffingfile.ErrRunChanged) {
 		return saved, staffing.DiscardSignal, nil
 	}
 	if err != nil {

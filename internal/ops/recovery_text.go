@@ -6,7 +6,8 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
@@ -65,7 +66,7 @@ func recoveryPhaseText(p recovery.Phase) string {
 	return text + i18n.T("status.recovery_held_suffix")
 }
 
-func readStatusRecovery(run runningstate.State) recovery.Record {
+func readStatusRecovery(run staffingfile.Reading) recovery.Record {
 	var record recovery.Record
 	dir, err := screenlog.DefaultDir()
 	if err == nil {
@@ -77,7 +78,7 @@ func readStatusRecovery(run runningstate.State) recovery.Record {
 	return record
 }
 
-func withStatusRecovery(row status.Row, record recovery.Record, run runningstate.State) StatusRow {
+func withStatusRecovery(row status.Row, record recovery.Record, run staffingfile.Reading) StatusRow {
 	result := StatusRow{Row: row}
 	if p, ok := record.StatusFor(row.Name, row.State); ok {
 		session := p.Session

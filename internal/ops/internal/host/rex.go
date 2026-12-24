@@ -7,12 +7,17 @@ import (
 	"fmt"
 	"time"
 
+	staffing "github.com/aq2bq/hergy/internal/staffing"
+
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 )
 
@@ -21,15 +26,15 @@ type Rex struct {
 	ctx        context.Context
 	caller     rexid.Block
 	team       name.TeamName
-	generation runningstate.Generation
+	generation staffing.LaunchRef
 	session    rexid.Session
-	store      runningstate.Store
+	store      staffingfile.Store
 	run        rexCommand
 	query      func(context.Context, string, any, any) error
 	liveTurns  rexadapter.LiveReader
 }
 
-func (r *Rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session, store runningstate.Store) {
+func (r *Rex) bind(team name.TeamName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {
 	r.team, r.generation, r.session, r.store = team, gen, session, store
 }
 
@@ -68,14 +73,14 @@ func rexBlockSession(block rexid.Block, call func(string, any, any) error) (rexi
 }
 
 // Workspace resolves a Rex session by ID.
-func (s Start) Workspace(raw string) (terminal.Workspace, error) {
+func (s Start) Workspace(raw string) (staffingrex.Workspace, error) {
 	r := s.driver
 	id, err := rexid.ParseSession(raw)
 	if err != nil || id != r.session {
-		return terminal.Workspace{}, ErrUnbound
+		return staffingrex.Workspace{}, ErrUnbound
 	}
 	v, err := r.readView(id)
-	return terminal.Workspace{ID: id.String(), Label: v.Label}, err
+	return staffingrex.Workspace{ID: id.String(), Label: v.Label}, err
 }
 
 // Begin waits for the pane to report an agent owner.
@@ -103,7 +108,7 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 		case "idle", "done":
 			return nil
 		case "blocked":
-			return &terminal.Failure{Kind: terminal.StartupQuestion, Cause: errors.New("blocked during startup")}
+			return &staffingrex.Failure{Kind: staffingrex.StartupQuestion, Cause: errors.New("blocked during startup")}
 		}
 		select {
 		case <-ctx.Done():

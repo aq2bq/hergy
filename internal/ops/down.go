@@ -17,9 +17,11 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
+
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/source"
@@ -303,7 +305,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 		downEvent(in, DownEvent{Failure: err})
 	}
 	if err == nil && !in.Dry {
-		store, stateErr := runningstate.Open()
+		store, stateErr := staffingfile.Open()
 		if stateErr == nil {
 			name, nameErr := domainname.ParseTeamName(worker.Team.String())
 			if nameErr == nil {
@@ -329,7 +331,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 }
 
 func confirmWorkerDown(team domainname.TeamName, plan staffing.Down) error {
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
@@ -338,7 +340,7 @@ func confirmWorkerDown(team domainname.TeamName, plan staffing.Down) error {
 		return err
 	}
 	if !exists || !current.OwnsWorkerDown(plan) {
-		return runningstate.ErrRunChanged
+		return staffingfile.ErrRunChanged
 	}
 	return nil
 }
@@ -348,7 +350,7 @@ func clearTurn(teamName string) error {
 	if err != nil {
 		return err
 	}
-	return errors.Join(turns.Clear(dir, teamName), recoveryfile.Clear(dir, teamName))
+	return errors.Join(turnfile.Clear(dir, teamName), recoveryfile.Clear(dir, teamName))
 }
 
 func closedOf(panes []launcher.ClosedPane) DownClosed {
@@ -396,7 +398,7 @@ func (w *downText) Write(text []byte) (int, error) {
 func (w *downText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
 
 func finishDownRun(launch *staffing.Launch, teamName string) error {
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}

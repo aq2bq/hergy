@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 func TestRexPanesUseTheLaunchEndpoint(t *testing.T) {
@@ -69,7 +69,7 @@ func TestRexPanesUseTheLaunchEndpoint(t *testing.T) {
 					case "replacement":
 						_, err = driver.ReplaceBlock(name.PaneID(root.BlockID), member, false)
 					case "watcher":
-						strip := terminal.WatchStrip{
+						strip := staffingrex.WatchStrip{
 							Name: driver.team.Observation().Watcher(), Command: []string{"hergy", "turns", "demo"},
 							Cwd: member.Cwd, Env: member.Env,
 						}

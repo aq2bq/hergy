@@ -4,7 +4,8 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/deliver"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -20,7 +21,7 @@ import (
 // read, is sent as it is.
 func promptsToResend(cat *catalog.Catalog, project domainplace.Project, r *Resolved, members []staffing.MemberStart) []staffing.MemberStart {
 	out := append([]staffing.MemberStart(nil), members...)
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		return out
 	}

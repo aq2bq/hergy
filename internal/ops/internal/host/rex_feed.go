@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
@@ -24,11 +26,11 @@ type rexFeed struct {
 	failure      error
 	next         chan struct{}
 	listDirty    bool
-	workspaces   []terminal.Workspace
+	workspaces   []staffingrex.Workspace
 	views        map[string]*rexSessionView
 	blocks       map[rexBlockKey]*rexBlock
 	version      uint64
-	tracked      map[string]runningstate.State
+	tracked      map[string]staffingfile.Reading
 }
 
 type rexSessionView struct {
@@ -40,8 +42,8 @@ type rexSessionView struct {
 
 type rexBlockKey struct{ session, block string }
 type rexBlock struct {
-	run     runningstate.State
-	attempt runningstate.RexAttempt
+	run     staffingfile.Reading
+	attempt staffingfile.RexAttempt
 	process rexProcess
 	status  rexStatus
 	dirty   rexclient.BlockChange
@@ -49,14 +51,14 @@ type rexBlock struct {
 	err     error
 }
 
-func sessionWorkspaces(result rexclient.SessionList) ([]terminal.Workspace, error) {
+func sessionWorkspaces(result rexclient.SessionList) ([]staffingrex.Workspace, error) {
 	sessions, err := result.Sessions()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]terminal.Workspace, 0, len(sessions))
+	out := make([]staffingrex.Workspace, 0, len(sessions))
 	for _, item := range sessions {
-		out = append(out, terminal.Workspace{ID: item.ID, Label: item.Label})
+		out = append(out, staffingrex.Workspace{ID: item.ID, Label: item.Label})
 	}
 	return out, nil
 }
@@ -66,7 +68,7 @@ func attachRex(ctx context.Context, endpoint string, session rexid.Session) (*re
 	if err != nil {
 		return nil, err
 	}
-	f := &rexFeed{control: control, session: session, next: make(chan struct{}), views: map[string]*rexSessionView{}, blocks: map[rexBlockKey]*rexBlock{}, tracked: map[string]runningstate.State{}}
+	f := &rexFeed{control: control, session: session, next: make(chan struct{}), views: map[string]*rexSessionView{}, blocks: map[rexBlockKey]*rexBlock{}, tracked: map[string]staffingfile.Reading{}}
 	if err := f.attach(ctx); err != nil {
 		control.Close()
 		return nil, err
@@ -90,7 +92,7 @@ func (f *rexFeed) attach(ctx context.Context) error {
 			return err
 		}
 		f.views[id] = &rexSessionView{view: one.View}
-		f.workspaces = []terminal.Workspace{{ID: id, Label: one.View.Label}}
+		f.workspaces = []staffingrex.Workspace{{ID: id, Label: one.View.Label}}
 	} else {
 		f.workspaces, err = sessionWorkspaces(all)
 		if err != nil {

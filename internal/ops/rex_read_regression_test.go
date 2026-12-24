@@ -13,7 +13,8 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
@@ -173,7 +174,7 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 		if _, ok := workerHiredAt(projectPath(t.TempDir()), "demo", "demo-helper"); ok {
 			t.Fatal("another project borrowed the hire time")
 		}
-		store, err := runningstate.Open()
+		store, err := staffingfile.Open()
 		if err != nil {
 			t.Fatal(err)
 		}

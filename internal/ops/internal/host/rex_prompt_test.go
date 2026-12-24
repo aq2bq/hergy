@@ -10,8 +10,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+
 	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
@@ -22,10 +24,10 @@ func TestRexReceiptRetainsAWorkingTransitionAfterDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	ambiguous := errors.New("disconnected after input")
-	if err := rexReceipt([]byte("hergy:submitted\n"), ambiguous); !terminal.Is(err, terminal.Unconfirmed) {
+	if err := rexReceipt([]byte("hergy:submitted\n"), ambiguous); !staffingrex.Is(err, staffingrex.Unconfirmed) {
 		t.Fatalf("input after disconnect must remain unconfirmed: %v", err)
 	}
-	if err := rexReceipt(nil, ambiguous); !errors.Is(err, ambiguous) || terminal.Is(err, terminal.Unconfirmed) {
+	if err := rexReceipt(nil, ambiguous); !errors.Is(err, ambiguous) || staffingrex.Is(err, staffingrex.Unconfirmed) {
 		t.Fatalf("lost the pre-input failure: %v", err)
 	}
 	_, err := rexclient.SubmitPrompt(t.Context(), rexclient.PromptInput{},
@@ -71,7 +73,7 @@ func TestRexReceiptClassifiesRefusalBeforeSubmission(t *testing.T) {
 	raw := errors.New("rex do: listening: 1 handler; exit status 3")
 	for _, marker := range []string{"hergy:blocked", "hergy:not-ready"} {
 		err := rexReceipt([]byte(marker+"\n"), raw)
-		if !terminal.Is(err, terminal.NotReady) || strings.Contains(err.Error(), "rex do:") {
+		if !staffingrex.Is(err, staffingrex.NotReady) || strings.Contains(err.Error(), "rex do:") {
 			t.Errorf("%s: expected a terminal refusal, got %v", marker, err)
 		}
 	}

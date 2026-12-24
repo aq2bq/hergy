@@ -20,7 +20,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
@@ -50,7 +51,7 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := runningstate.Open()
+	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +69,8 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 		Report: func(err error) { t.Error(err) },
 	})
 	f.BeforeBoot(func(id, label string) (*host.Rex, error) {
-		facts := runningstate.Launch{Definition: definitionName, Project: project, TeamYAML: project,
-			Workspace: runningstate.Workspace{ID: id, Label: label}}
+		facts := staffingfile.LaunchInputs{Definition: definitionName, Project: project, TeamYAML: project,
+			Workspace: staffingfile.Workspace{ID: id, Label: label}}
 		bound, generation, err := start.Begin(store, team, facts, "")
 		run.Generation = generation
 		return bound, err
