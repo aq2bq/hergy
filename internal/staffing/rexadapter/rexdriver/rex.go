@@ -50,25 +50,67 @@ func (r *Rex) resolveCallerSession() (string, error) {
 }
 
 func rexBlockSession(block rexid.Block, call func(string, any, any) error) (rexid.Session, error) {
+	location, found, err := resolveBlockTarget(block, "session", call)
+	if err == nil && !found {
+		err = ErrUnbound
+	}
+	return location.Session, err
+}
+
+// LocatePane resolves a registered block ID across the entire Rex server.
+// It reports absence only when Rex returns not_found for the full ID.
+func (r *Rex) LocatePane(pane staffing.PaneRef) (staffingrex.PaneLocation, bool, error) {
+	return locatePane(pane, r.call)
+}
+
+func locatePane(pane staffing.PaneRef, call func(string, any, any) error) (staffingrex.PaneLocation, bool, error) {
+	block, err := rexid.ParseBlock(string(pane))
+	if err != nil {
+		return staffingrex.PaneLocation{}, false, err
+	}
+	return resolveBlockTarget(block, "block", call)
+}
+
+func resolveBlockTarget(block rexid.Block, kind string, call func(string, any, any) error) (staffingrex.PaneLocation, bool, error) {
 	if block.String() == "" {
-		return rexid.Session{}, ErrUnbound
+		return staffingrex.PaneLocation{}, false, ErrUnbound
 	}
 	var res struct {
 		Results []struct {
 			Status string
 			Target struct {
 				Session string `json:"session_id"`
+				Window  string `json:"window_id"`
 			}
 		}
 	}
-	req := map[string]any{"kinds": []string{"session"}, "queries": []string{block.String()}}
+	req := map[string]any{"kinds": []string{kind}, "queries": []string{block.String()}}
 	if err := call("target.resolve", req, &res); err != nil {
-		return rexid.Session{}, err
+		return staffingrex.PaneLocation{}, false, err
 	}
-	if len(res.Results) != 1 || res.Results[0].Status != "resolved" {
-		return rexid.Session{}, ErrUnbound
+	if len(res.Results) != 1 {
+		return staffingrex.PaneLocation{}, false, fmt.Errorf("rex target.resolve returned %d results for %s", len(res.Results), block)
 	}
-	return rexid.ParseSession(res.Results[0].Target.Session)
+	result := res.Results[0]
+	switch result.Status {
+	case "not_found":
+		return staffingrex.PaneLocation{}, false, nil
+	case "resolved":
+	default:
+		return staffingrex.PaneLocation{}, false, fmt.Errorf("rex target.resolve returned status %q for %s", result.Status, block)
+	}
+	session, err := rexid.ParseSession(result.Target.Session)
+	if err != nil {
+		return staffingrex.PaneLocation{}, false, err
+	}
+	location := staffingrex.PaneLocation{Session: session}
+	if result.Target.Window != "" {
+		location.Window, err = rexid.ParseWindow(result.Target.Window)
+		if err != nil {
+			return staffingrex.PaneLocation{}, false, err
+		}
+	}
+	return location, true, nil
 }
 
 // Workspace resolves a Rex session by ID.

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -31,6 +32,13 @@ type Pane struct {
 	Label domainname.Seen
 	TabID string
 	Cwd   domainplace.Seen
+}
+
+// PaneLocation is a block's current Rex session and window. A detached block
+// belongs to a session without a window.
+type PaneLocation struct {
+	Session rexid.Session
+	Window  rexid.Window
 }
 
 // Agent is a live observation. An unknown status does not imply absence.
