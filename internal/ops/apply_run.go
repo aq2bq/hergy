@@ -31,7 +31,7 @@ type ApplyInput struct {
 	Timeout          int
 	Dry, RequirePane bool
 	Observe          func(Event)
-	Locks            *OperationLocks
+	Locks            *staffing.OperationLocks
 	Accepted         func(ApplySelection)
 }
 
@@ -84,9 +84,9 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	if in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
-	child, release, err := in.Locks.acquire(ctx, selection.Teams())
+	child, release, err := in.Locks.Acquire(ctx, selection.Teams())
 	if err != nil {
-		return out, err
+		return out, operationRefusal(err)
 	}
 	defer release()
 	ctx = child

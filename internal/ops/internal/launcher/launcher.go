@@ -844,6 +844,21 @@ func (l *Launcher) waitGone(names []domainname.Seen, timeoutError func([]domainn
 	return nil
 }
 
+// WithDownClock supplies a clock for down's wait for names to become available.
+func (l *Launcher) WithDownClock(now func() time.Time, pause func(time.Duration)) *Launcher {
+	if pause == nil {
+		pause = func(step time.Duration) {
+			timer := time.NewTimer(step)
+			defer timer.Stop()
+			select {
+			case <-l.ctx.Done():
+			case <-timer.C:
+			}
+		}
+	}
+	return l.WithWaitClock(now, pause)
+}
+
 // WithWaitClock supplies the clock for name-release and turn-stop waits.
 // Nil functions retain the real clock and wait.
 func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)) *Launcher {

@@ -39,7 +39,7 @@ func refuse(kind string, err error) error { return &Refusal{Kind: kind, Err: err
 // StartInput is a team start, shared by CLI and screens.
 type StartInput struct {
 	startrequest.Request
-	Locks            *OperationLocks
+	Locks            *staffing.OperationLocks
 	Env              Environment
 	Place            domainplace.Selection
 	RemoteDir, Lang  string
@@ -100,9 +100,9 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		return nil, err
 	}
 	plan.Resolved, plan.Members = r, r.Starts
-	child, releaseOperation, err := in.Locks.acquire(ctx, []string{r.Team.Name.String()})
+	child, releaseOperation, err := in.Locks.Acquire(ctx, []string{r.Team.Name.String()})
 	if err != nil {
-		return nil, err
+		return nil, operationRefusal(err)
 	}
 	defer releaseOperation()
 	ctx = child

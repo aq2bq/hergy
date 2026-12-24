@@ -17,6 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
@@ -34,7 +35,7 @@ type hqRead struct {
 	act      *Reader
 	history  launchlog.Readings
 	counts   catalog.Counts
-	locks    *OperationLocks
+	locks    *staffing.OperationLocks
 	launches *hqprogress.Store
 	mu       sync.Mutex
 	// removed holds the lines a project's removal took, by path, so 取り消す puts
@@ -47,7 +48,7 @@ type hqRead struct {
 
 // newHQRead builds the headquarters reading on one activity reading.
 func newHQRead(act *Reader, launches *hqprogress.Store) *hqRead {
-	return &hqRead{act: act, locks: &OperationLocks{}, launches: launches}
+	return &hqRead{act: act, locks: &staffing.OperationLocks{}, launches: launches}
 }
 
 // Projects reads the listed projects and their current state.

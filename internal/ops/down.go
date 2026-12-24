@@ -33,7 +33,7 @@ import (
 // and cancellation adapter; the CLI requires a managed pane. PlanOnly and Dry
 // pass through the same resolution and leftover reading as execution.
 type DownInput struct {
-	Locks           *OperationLocks
+	Locks           *staffing.OperationLocks
 	Env             Environment
 	Target          DownTarget
 	Layer           string
@@ -160,7 +160,6 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 		}
 		return out, closeErr
 	}
-	closeErr = stopFailure(closeErr)
 	out.Started, out.OperationErr = true, closeErr
 	if ctx.Err() != nil {
 		return out, context.Canceled
@@ -247,7 +246,7 @@ func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, text io.Wri
 		return nil, err
 	}
 	l := launcher.On(r.Starts, plan.Team.Team.Observation(), plan.Project, bound, in.Timeout, text)
-	l.WithContext(ctx).WithWaitClock(in.Now, stopPause(ctx, in.Pause))
+	l.WithContext(ctx).WithDownClock(in.Now, in.Pause)
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
 			return sessionlog.Run{Team: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}

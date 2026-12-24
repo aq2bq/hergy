@@ -1,10 +1,8 @@
-package ops
+package staffing
 
 import (
 	"context"
 	"sync"
-
-	"github.com/aq2bq/hergy/internal/i18n"
 )
 
 // OperationLocks reserves all teams of a screen operation atomically.
@@ -15,7 +13,13 @@ type OperationLocks struct {
 }
 type teamOperation struct{ cancel context.CancelFunc }
 
-func (l *OperationLocks) acquire(ctx context.Context, names []string) (context.Context, func(), error) {
+// OperationBusy identifies the team already reserved by another operation.
+type OperationBusy struct{ Team string }
+
+func (e *OperationBusy) Error() string { return "team already has an operation: " + e.Team }
+
+// Acquire reserves the selected teams until the returned release function runs.
+func (l *OperationLocks) Acquire(ctx context.Context, names []string) (context.Context, func(), error) {
 	if l == nil {
 		return ctx, func() {}, nil
 	}
@@ -26,7 +30,7 @@ func (l *OperationLocks) acquire(ctx context.Context, names []string) (context.C
 	}
 	for _, name := range names {
 		if l.teams[name] != nil {
-			return nil, nil, refuse("conflict", i18n.Errorf("apply.refused_busy", name))
+			return nil, nil, &OperationBusy{Team: name}
 		}
 	}
 	child, cancel := context.WithCancel(ctx)
