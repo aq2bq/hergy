@@ -14,8 +14,8 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
@@ -203,7 +203,7 @@ func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, mem
 		return staffing.MemberStart{}, false
 	}
 	short := name.ShortIn(name.Observe(member), team.Observation()).String()
-	start, err := spawn.Plan(team, r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
+	start, err := launcher.PrepareHire(team, r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
 	if err != nil {
 		return staffing.MemberStart{}, false
 	}

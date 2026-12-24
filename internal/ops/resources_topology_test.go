@@ -10,12 +10,12 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/startrequest"
 )
@@ -138,7 +138,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	}
 	workerFor := func(name string) (*staffing.MemberStart, *Resolved, error) {
 		r := readTopologyTeam(t, name)
-		worker, err := spawn.Plan(r.ModelTeamName(), r.Starts, r.Profiles, "reader", "review", "inspect", "a")
+		worker, err := launcher.PrepareHire(r.ModelTeamName(), r.Starts, r.Profiles, "reader", "review", "inspect", "a")
 		return worker, r, err
 	}
 	if _, _, err := workerFor("second"); err == nil {

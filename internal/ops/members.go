@@ -16,10 +16,9 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -190,7 +189,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 	if err != nil {
 		return out, err
 	}
-	worker, err := spawn.Plan(r.ModelTeamName(), r.Starts, r.Profiles, in.Name, in.Purpose, in.Task, in.From)
+	worker, err := launcher.PrepareHire(r.ModelTeamName(), r.Starts, r.Profiles, in.Name, in.Purpose, in.Task, in.From)
 	if err != nil {
 		return out, err
 	}

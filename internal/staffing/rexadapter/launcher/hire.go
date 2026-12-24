@@ -1,5 +1,4 @@
-// Package spawn plans one worker a member hands a task to (hergy hire).
-package spawn
+package launcher
 
 import (
 	"strings"
@@ -15,7 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// Plan returns the worker for one hire, or stops it. A member may hire only for
+// PrepareHire returns the worker start or the reason Staffing refused the hire. A member may hire only for
 // a purpose its workers: names (I6): a purpose outside that entry stops the hire
 // and names the purposes the member may hire for. The profile comes from that
 // entry, so a hire does not choose one (I12c). team is the team name the hiring
@@ -23,7 +22,7 @@ import (
 // name; the agent name is "<team>-<name>", like the team's own members. from
 // names the hiring member; empty means the one member whose workers: name this
 // purpose (d-6f03).
-func Plan(team domainname.TeamName, starts []staffing.MemberStart, profiles map[string]settings.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
+func PrepareHire(team domainname.TeamName, starts []staffing.MemberStart, profiles map[string]settings.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
 	selection := staffing.PlanHire(team, starts, name, purpose, from)
 	if err := hireRefusal(selection, team, starts, name, purpose, from); err != nil {
 		return nil, err
