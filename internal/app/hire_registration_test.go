@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -61,12 +62,7 @@ func TestRexHireRegistrationAtPlacementAndAfterFailure(t *testing.T) {
 			}
 			status, statusErr, statusCode := run("status", "demo")
 			hireErr := err
-			leader, err := unix.Getsid(0)
-			if err != nil || leader <= 0 {
-				t.Fatalf("test session leader = %d, %v", leader, err)
-			}
-			writeFile(t, filepath.Join(root, teststate.LaunchCaller+".process"), `{"child":{"pid":`+strconv.Itoa(leader)+`}}`)
-			t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+			setHireRexCaller(t, root)
 			down, downErr, downCode := run("down", "helper")
 			t.Logf("hire: %v\nstatus (%d):\n%s%s\ndown (%d):\n%s%s", hireErr, statusCode, status, statusErr, downCode, down, downErr)
 			if statusCode != 0 || strings.Contains(status, "demo-helper:") != tc.placed || (downCode == 0) != tc.placed {
@@ -77,4 +73,49 @@ func TestRexHireRegistrationAtPlacementAndAfterFailure(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRexHireRefusesBeforeOpeningPaneWhenRegistrationCannotBeSaved(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to read-only directories")
+	}
+	f := newFixture(t)
+	receiptTeam(t, f)
+	root := teststate.RexLaunch(t)
+	startRexTestTeam(t, serveEnv(t), "demo")
+	setHireRexCaller(t, root)
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	point := store.Path(teamState(t, "demo").Name())
+	before := readFile(t, point)
+	dir := filepath.Dir(point)
+	if err := os.Chmod(dir, 0500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Error(err)
+		}
+	})
+	out, stderr, code := run("hire", "helper", "--purpose", "research", "--task", "Read the outline.", "--from", "a", "--team", "demo")
+	t.Logf("hire (%d):\n%s%s", code, out, stderr)
+	if code != 1 || !strings.Contains(stderr, "error: open ") || !strings.Contains(stderr, ".team-") ||
+		!strings.Contains(stderr, "permission denied") || strings.Contains(out, "hired:") {
+		t.Fatalf("hire write failure = %d, stdout %q, stderr %q", code, out, stderr)
+	}
+	if strings.Contains(readFile(t, filepath.Join(root, "calls")), "run demo-helper ") || readFile(t, point) != before {
+		t.Fatal("failed write opened a worker pane or changed the registration")
+	}
+}
+
+func setHireRexCaller(t *testing.T, root string) {
+	t.Helper()
+	leader, err := unix.Getsid(0)
+	if err != nil || leader <= 0 {
+		t.Fatalf("test session leader = %d, %v", leader, err)
+	}
+	writeFile(t, filepath.Join(root, teststate.LaunchCaller+".process"), `{"child":{"pid":`+strconv.Itoa(leader)+`}}`)
+	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
 }
