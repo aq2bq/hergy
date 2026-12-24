@@ -184,6 +184,7 @@ linters:
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ
           # （d-b28a 4、d-fb89、段 6）。
           files:
+            - "!**/*_test.go"
             - "!**/internal/rexclient/command.go"
             - "!**/internal/rexclient/local_processes.go"
             - "!**/internal/gycli/**"
@@ -208,7 +209,3 @@ linters:
           - gocognit
           - cyclop
           - gosec
-      # テストは、端末の観測を模したり git init したりするために子プロセスを使う。
-      - path: _test\.go
-        linters:
-          - depguard
