@@ -20,8 +20,8 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	target "github.com/aq2bq/hergy/internal/selection"
-	"github.com/aq2bq/hergy/internal/settings"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -169,8 +169,14 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 		if got := hireSources(current)["demo-helper"]; got != from {
 			t.Fatalf("current worker's hirer = %q, want %q", got, from)
 		}
-		watcher := turnWatcher{team: team, graph: &settings.Graph{}}
-		roster := watcher.turnRegistrations(current.Staffing(), nil)
+		store, err := staffingfile.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.NewRexAttempt(team, current.Generation(), "demo-helper", agentkind.FromProfile("codex")); err != nil {
+			t.Fatal(err)
+		}
+		roster := teamState(t, "demo").Staffing().Participations()
 		if !slices.ContainsFunc(roster, func(row staffing.Participation) bool {
 			return row.Label == "helper" && row.Member.Hire.At.Equal(hired)
 		}) {
@@ -184,10 +190,6 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 		}
 		if _, ok := staffingfile.WorkerHiredAt(projectPath(t.TempDir()), "demo", "demo-helper"); ok {
 			t.Fatal("another project borrowed the hire time")
-		}
-		store, err := staffingfile.Open()
-		if err != nil {
-			t.Fatal(err)
 		}
 		if err := store.End(team); err != nil {
 			t.Fatal(err)

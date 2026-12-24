@@ -76,7 +76,7 @@ func TestRexApplyRestoresDeliveryAndKeepsPreviousConversationHistory(t *testing.
 	}
 	checkHistory()
 
-	if _, err := f.w.prepareTurnModel(run.Staffing(), nil, f.now); err != nil {
+	if _, err := f.w.prepareTurnModel(run.Staffing(), f.now); err != nil {
 		t.Fatal(err)
 	}
 	const body = "Keep this delivery through the new invocation."
@@ -104,7 +104,7 @@ func TestRexApplyRestoresDeliveryAndKeepsPreviousConversationHistory(t *testing.
 		fresh.Conversation.Active() != "" || fresh.Conversation.RexRecorded() != "" {
 		t.Fatalf("new invocation = %+v, old = %+v", fresh, old)
 	}
-	if _, err := f.w.prepareTurnModel(current.Staffing(), nil, f.now); err != nil {
+	if _, err := f.w.prepareTurnModel(current.Staffing(), f.now); err != nil {
 		t.Fatal(err)
 	}
 	if lead != team.NamedMember("lead") || lead.Agent().Ref() != fresh.Ref || len(lead.Box()) != 1 || len(team.Record().Handoffs) != 1 {

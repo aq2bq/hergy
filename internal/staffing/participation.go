@@ -7,8 +7,8 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
-// Participation couples launch identities with the member's displayed label.
-// An observation without a registered invocation carries no invocation ID.
+// Participation couples a registered member identity with its displayed label.
+// Agent is empty until the member has a placed invocation.
 type Participation struct {
 	Label  string
 	Member MemberRef
@@ -16,35 +16,26 @@ type Participation struct {
 	Hirer  MemberRef
 }
 
-// Participations combines the configured members, the launch's hires and
-// observed panes. A member visible in Rex can precede its saved registration.
-func (l *Launch) Participations(configured []name.MemberName, observed []PaneObservation) []Participation {
+// Participations lists the launch's registered starts in label order. A hire
+// gives the worker its member identity and connects it to a registered hirer.
+func (l *Launch) Participations() []Participation {
 	team := l.Name()
-	names := map[string]string{}
-	hirers := map[string]string{}
-	for _, member := range configured {
-		names[member.String()] = name.RunningNames(team.Ref()).Member(member)
-	}
-	for _, worker := range l.registration.Hires {
-		short := name.ShortIn(name.Observe(worker.Name), team.Observation()).String()
-		names[short], hirers[short] = worker.Name, worker.From
-	}
-	panes := map[string]PaneRef{}
-	for _, observation := range observed {
-		short := name.ShortIn(name.Observe(observation.Label), team.Observation()).String()
-		names[short] = observation.Label
-		panes[short] = observation.Pane
-	}
-	var participations []Participation
-	for short, label := range names {
-		member := l.Member(label)
-		ref := AgentRef{Member: member, Pane: panes[short]}
-		if registered, ok := l.Agent(label); ok {
-			ref = registered.Ref
+	naming := name.RunningNames(team.Ref())
+	participations := make([]Participation, 0, len(l.registration.Invocations))
+	for label, invocation := range l.registration.Invocations {
+		ref := l.Member(label)
+		row := Participation{Label: naming.Short(label), Member: ref}
+		if invocation.Pane != "" {
+			row.Agent = AgentRef{Member: ref, ID: invocation.ID, Pane: invocation.Pane}
 		}
-		row := Participation{Label: short, Member: member, Agent: ref}
-		if full := names[hirers[short]]; full != "" {
-			row.Hirer = l.Member(full)
+		if worker, hired := l.HiredWorker(label); hired {
+			hirer, err := name.ParseMemberName(worker.From)
+			if err == nil {
+				full := naming.Member(hirer)
+				if _, started := l.registration.Invocations[full]; started {
+					row.Hirer = l.Member(full)
+				}
+			}
 		}
 		participations = append(participations, row)
 	}

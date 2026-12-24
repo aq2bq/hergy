@@ -13,34 +13,44 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []staffingrex.Agent) []staffing.Participation {
-	configured := make([]domainname.MemberName, 0, len(w.graph.Members))
-	for _, member := range w.graph.Members {
-		configured = append(configured, member.Name)
-	}
-	observed := make([]staffing.PaneObservation, 0, len(live))
-	for _, agent := range live {
-		observed = append(observed, staffingrex.ObservedPane(agent.Name.String(), agent.PaneID.String()))
-	}
-	return launch.Participations(configured, observed)
+func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, at time.Time) (bool, error) {
+	return w.watch.Prepare(launch.Ref(), w.team.String(), launch.Participations(), at)
 }
 
-func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, live []staffingrex.Agent, at time.Time) (bool, error) {
-	return w.watch.Prepare(launch.Ref(), w.team.String(), w.turnRegistrations(launch, live), at)
-}
-
-func (w *turnWatcher) applyTurnEdges() bool {
-	for _, member := range w.watch.Team().Members() {
+func (w *turnWatcher) applyTurnEdges(launch *staffing.Launch) bool {
+	team := w.watch.Team()
+	definitionMembers := make(map[string]*turntaking.Member)
+	for _, member := range team.Members() {
 		member.SetAnswerName(member.Ref().Name)
+		if _, hired := launch.HiredWorker(member.Ref().Name); !hired {
+			definitionMembers[member.Name] = member
+		}
 	}
+
 	var defined []turntaking.Edge
-	for _, edge := range w.graph.DefinedEdges {
-		from, to := w.watch.Team().NamedMember(edge.From.Name), w.watch.Team().NamedMember(edge.To.Name)
+	add := func(from, to *turntaking.Member) {
 		if from != nil && to != nil {
 			defined = append(defined, turntaking.Edge{From: from.Party(), To: to.Party()})
 		}
 	}
-	return w.watch.Team().SetDefinedEdges(defined)
+	known := make(map[staffing.MemberRef]bool)
+	for _, receipt := range launch.ReceivedPrompts() {
+		member := team.Member(launch.Member(receipt.Name))
+		if member == nil || definitionMembers[member.Name] != member || receipt.TurnDestinations == nil {
+			continue
+		}
+		known[member.Ref()] = true
+		for _, destination := range receipt.TurnDestinations {
+			add(member, definitionMembers[destination])
+		}
+	}
+	for _, edge := range w.graph.DefinedEdges {
+		from := definitionMembers[edge.From.Name]
+		if from != nil && !known[from.Ref()] {
+			add(from, definitionMembers[edge.To.Name])
+		}
+	}
+	return team.SetDefinedEdges(defined)
 }
 
 func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneReading {

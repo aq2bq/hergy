@@ -52,12 +52,25 @@ func TestStageAfterPaneLossRequiresAbsenceOfTheExactInvocation(t *testing.T) {
 			if err != nil || request.Member != prior.Member || request.Resume.Ref != "" {
 				t.Fatalf("start request = %+v, %v", request, err)
 			}
+			if err := launch.Cancel(request, Invocation{}); err != nil {
+				t.Fatal(err)
+			}
+			if retained, ok := launch.Invocation(label); !ok || retained != old {
+				t.Fatalf("canceled apply dropped the previous participation: %+v", retained)
+			}
+			request, err = launch.StageAfterPaneLoss(prior, read, "retry", kind)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if err := launch.Place(request, "window", "fresh-pane", ""); err != nil {
 				t.Fatal(err)
 			}
 			agent, ok := launch.Agent(label)
-			if !ok || agent.Ref.Member != prior.Member || agent.Ref.ID != "fresh" || agent.Ref.Pane != "fresh-pane" || agent.Conversation.Active() != "" {
+			if !ok || agent.Ref.Member != prior.Member || agent.Ref.ID != "retry" || agent.Ref.Pane != "fresh-pane" || agent.Conversation.Active() != "" {
 				t.Fatalf("fresh agent = %+v", agent)
+			}
+			if len(launch.Registration().Replacements) != 0 {
+				t.Fatal("successful apply left the already absent pane registered for cleanup")
 			}
 		})
 	}

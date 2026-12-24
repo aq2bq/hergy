@@ -66,10 +66,10 @@ func newTurnsFixture(t *testing.T) *turnsFixture {
 
 func (f *turnsFixture) register(t *testing.T) staffingfile.RexAttempt {
 	t.Helper()
-	return f.registerKind(t, "codex")
+	return f.registerKind(t, "codex", true)
 }
 
-func (f *turnsFixture) registerKind(t *testing.T, kind string) staffingfile.RexAttempt {
+func (f *turnsFixture) registerKind(t *testing.T, kind string, placeBuilder bool) staffingfile.RexAttempt {
 	t.Helper()
 	store, err := staffingfile.Open()
 	if err != nil {
@@ -92,6 +92,17 @@ func (f *turnsFixture) registerKind(t *testing.T, kind string) staffingfile.RexA
 		t.Fatal(err)
 	}
 	a.BlockID = block.String()
+	builder, err := store.NewRexAttempt(f.w.team, gen, "demo-builder", agentkind.FromProfile("codex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !placeBuilder {
+		return a
+	}
+	builderPane, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023d")
+	if err := store.PlaceRexAttempt(f.w.team, gen, builder, window, builderPane); err != nil {
+		t.Fatal(err)
+	}
 	return a
 }
 

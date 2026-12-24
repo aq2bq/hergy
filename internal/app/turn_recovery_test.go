@@ -97,7 +97,7 @@ func (d *recoveryIO) Find(_ context.Context, _ harness.SessionEnvironment, ids [
 func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation, time.Time) {
 	t.Helper()
 	f := newTurnsFixture(t)
-	a := f.registerKind(t, "claude")
+	a := f.registerKind(t, "claude", true)
 	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -400,7 +400,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		}
 		run := teamState(t, "demo")
 		f.set("demo-lead", "idle", 1)
-		if _, err := f.w.prepareTurnModel(run.Staffing(), f.agents, f.now); err != nil {
+		if _, err := f.w.prepareTurnModel(run.Staffing(), f.now); err != nil {
 			t.Fatal(err)
 		}
 		member := f.w.watch.Team().NamedMember("lead")

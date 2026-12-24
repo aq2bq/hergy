@@ -35,3 +35,25 @@ func TestTeamDownCompletionFollowsInvocationAndPane(t *testing.T) {
 		})
 	}
 }
+
+func TestTeamDownCompletionFollowsTheWatcherPane(t *testing.T) {
+	watcher := WatcherPlacement{Ref: "first-watcher", Pane: "watcher-pane", Label: "demo-turns", Window: "first-window"}
+	launch := Restore(Registration{Ref: "launch", Watcher: watcher})
+	plan := launch.PlanDown()
+	placements := plan.Placements()
+	if len(placements) != 1 || placements[0] != (OwnedPane{
+		Pane: watcher.Pane, Label: watcher.Label, Window: watcher.Window, Watcher: watcher.Ref,
+	}) {
+		t.Fatalf("owned watcher pane = %+v", placements)
+	}
+	now := time.Unix(100, 0)
+	finished, wait := plan.CheckClosed(nil, now, now)
+	if wait != 0 || !launch.CanFinishDown(finished) {
+		t.Fatal("the launch did not accept its own completed observation")
+	}
+
+	watcher.Ref = "next-watcher"
+	if Restore(Registration{Ref: launch.Ref(), Watcher: watcher}).CanFinishDown(finished) {
+		t.Fatal("a close result for the first watcher was accepted for its successor")
+	}
+}

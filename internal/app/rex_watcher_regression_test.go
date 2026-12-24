@@ -58,7 +58,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	}
 	f.w.terminal = driver
 	f.w.generation = run.Generation()
-	if _, err := f.w.prepareTurnModel(run.Staffing(), nil, f.now); err != nil {
+	if _, err := f.w.prepareTurnModel(run.Staffing(), f.now); err != nil {
 		t.Fatal(err)
 	}
 	member := f.w.watch.Team().NamedMember("lead")
@@ -133,7 +133,7 @@ func TestWatcherSendsOnlyTheTailOfAHandoffReplyToRex(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.w.terminal, f.w.generation = driver, run.Generation()
-	if _, err := f.w.prepareTurnModel(run.Staffing(), nil, f.now); err != nil {
+	if _, err := f.w.prepareTurnModel(run.Staffing(), f.now); err != nil {
 		t.Fatal(err)
 	}
 	team := f.w.watch.Team()

@@ -15,6 +15,8 @@
 - Explain how to clear a starting launch's reservation with `hergy down` when a second `hergy up` tries to use its name.
 
 - Let `hergy apply` start a member in a new pane when Rex confirms the registered pane is gone. The member keeps its pending messages and conversation history, and the new agent starts a fresh conversation.
+- Keep definition changes out of the watcher's participant list until the member's start is registered. Members removed from the definition stay in the launch until down.
+- Use the edges from the last confirmed prompt for new handoff questions, even if the watcher stays running through an apply. Questions already asked keep their candidates.
 - Change the exit code of `hergy tell` from 0 to 1 when the recipient has exited and recovery has given up, so the sender knows the message was not held.
 - Show “messages are held” in status and watcher logs only while recovery can still deliver them.
 

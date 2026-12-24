@@ -368,6 +368,8 @@ const (
 	ReplacingPane ReplacementStage = iota + 1
 	CleanupPending
 	Replaced
+	// StartingAfterPaneLoss retains the registration until apply places its new pane.
+	StartingAfterPaneLoss
 )
 
 // Replacement records the old invocation and the request replacing it.
@@ -481,6 +483,7 @@ func (l *Launch) StageAfterPaneLoss(previous AgentRef, observed PaneClose, id In
 	if _, current := l.CurrentAgent(previous); !current {
 		return StartRequest{}, ErrRunChanged
 	}
+	l.rememberReplacement(label, id, StartingAfterPaneLoss)
 	return l.stageRequest(label, id, kind, ConversationSelection{}), nil
 }
 
@@ -494,12 +497,16 @@ func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previ
 		if l.registration.Replacements[label].Request != "" {
 			return StartRequest{}, ErrRunChanged
 		}
-		if l.registration.Replacements == nil {
-			l.registration.Replacements = make(map[string]Replacement)
-		}
-		l.registration.Replacements[label] = Replacement{Previous: current, Request: id, Stage: ReplacingPane}
+		l.rememberReplacement(label, id, ReplacingPane)
 	}
 	return l.stageRequest(label, id, kind, resume), nil
+}
+
+func (l *Launch) rememberReplacement(label string, id InvocationID, stage ReplacementStage) {
+	if l.registration.Replacements == nil {
+		l.registration.Replacements = make(map[string]Replacement)
+	}
+	l.registration.Replacements[label] = Replacement{Previous: l.registration.Invocations[label], Request: id, Stage: stage}
 }
 
 func (l *Launch) stageRequest(label string, id InvocationID, kind agentkind.Kind, resume ConversationSelection) StartRequest {
@@ -528,6 +535,9 @@ func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resume
 		current.Conversation.ResumeHint = resumeHint
 	}
 	l.registration.Invocations[label] = current
+	if exchange := l.registration.Replacements[label]; pane != "" && exchange.Request == request.ID && exchange.Stage == StartingAfterPaneLoss {
+		delete(l.registration.Replacements, label)
+	}
 	return nil
 }
 
@@ -539,7 +549,10 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 		return ErrRunChanged
 	}
 	if saved, ok := l.registration.Replacements[label]; ok {
-		if saved.Request != request.ID || saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
+		if saved.Request != request.ID {
+			return ErrRunChanged
+		}
+		if saved.Stage != StartingAfterPaneLoss && (saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane) {
 			return ErrRunChanged
 		}
 		previous = saved.Previous

@@ -3,15 +3,16 @@ package statefile
 import "github.com/aq2bq/hergy/internal/staffing"
 
 const (
-	startupComplete    = "complete"
-	startupPartial     = "partial"
-	startupCancelled   = "cancelled"
-	receiptConfirmed   = "confirmed"
-	receiptUnconfirmed = "unconfirmed"
-	receiptRefused     = "refused"
-	replacingPane      = 1
-	cleanupPending     = 2
-	replaced           = 3
+	startupComplete       = "complete"
+	startupPartial        = "partial"
+	startupCancelled      = "cancelled"
+	receiptConfirmed      = "confirmed"
+	receiptUnconfirmed    = "unconfirmed"
+	receiptRefused        = "refused"
+	replacingPane         = 1
+	cleanupPending        = 2
+	replaced              = 3
+	startingAfterPaneLoss = 4
 )
 
 func saveStartupResult(result staffing.StartupResult) string {
@@ -75,6 +76,8 @@ func saveReplacementStage(stage staffing.ReplacementStage) uint8 {
 		return cleanupPending
 	case staffing.Replaced:
 		return replaced
+	case staffing.StartingAfterPaneLoss:
+		return startingAfterPaneLoss
 	default:
 		return uint8(stage)
 	}
@@ -88,6 +91,8 @@ func readReplacementStage(saved uint8) staffing.ReplacementStage {
 		return staffing.CleanupPending
 	case replaced:
 		return staffing.Replaced
+	case startingAfterPaneLoss:
+		return staffing.StartingAfterPaneLoss
 	default:
 		return staffing.ReplacementStage(saved)
 	}

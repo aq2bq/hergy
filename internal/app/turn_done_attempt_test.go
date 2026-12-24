@@ -77,13 +77,13 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	}
 	f.w.signals = turnfile.SignalDir(dir, "demo")
 	f.w.generation = gen
-	if _, _, signals, _, _ := f.w.turnInputs(nil, f.now); len(signals) != 0 {
+	if _, _, signals, _, _ := f.w.turnInputs(f.now); len(signals) != 0 {
 		t.Fatalf("unplaced attempt delivered: %+v", signals)
 	}
 	if err := store.PlaceRexAttempt(team, gen, a, window, block); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, signals, _, _ := f.w.turnInputs(nil, f.now); len(signals) != 1 {
+	if _, _, signals, _, _ := f.w.turnInputs(f.now); len(signals) != 1 {
 		t.Fatalf("placed attempt lost signal: %+v", signals)
 	}
 	a.BlockID = block.String()

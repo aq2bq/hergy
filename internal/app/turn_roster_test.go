@@ -8,7 +8,9 @@ import (
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
@@ -36,7 +38,7 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	}
 }
 
-func TestWatcherKeepsLiveWorkerBeforeRecordingHire(t *testing.T) {
+func TestWatcherIgnoresAnObservedWorkerWithoutARegisteredStart(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
 	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
@@ -45,21 +47,25 @@ func TestWatcherKeepsLiveWorkerBeforeRecordingHire(t *testing.T) {
 	f.set("demo-worker", "working", 1)
 	f.tell(t, "worker")
 	f.w.tick()
-	f.w.tick()
-	if f.w.display().Holder != "worker" || !reflect.DeepEqual(f.w.display().Waits, []string{"lead → worker"}) {
-		t.Fatalf("live worker's tell was lost: %+v", f.w.display())
-	}
-	f.agents = nil
-	f.w.tick()
-	if f.w.display().Holder != "human" || len(f.w.display().Waits) != 0 {
-		t.Fatalf("departed worker survived: %+v", f.w.display())
+	if f.w.watch.Team().NamedMember("worker") != nil || f.w.display().Holder != "human" || len(f.w.display().Waits) != 0 {
+		t.Fatalf("observation admitted an unregistered worker: %+v", f.w.display())
 	}
 }
 
 func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	if err := teststate.Hire("demo", teststate.Worker{Name: "demo-worker", From: "lead"}); err != nil {
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := store.StageHire(f.w.team, f.w.generation, staffing.Hire{Name: "demo-worker", From: "lead", Time: f.now}, agentkind.FromProfile("codex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
+	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023e")
+	if err := store.PlaceRexAttempt(f.w.team, f.w.generation, a, window, block); err != nil {
 		t.Fatal(err)
 	}
 	f.tell(t, "worker")
@@ -67,15 +73,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 	if len(f.w.display().Waits) != 1 {
 		t.Fatal("worker's opening missing before stop")
 	}
-	store, err := staffingfile.Open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	run, _, err := store.Read(fixtureDemoTeam())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RemoveWorker(fixtureDemoTeam(), run.Generation(), "demo-worker"); err != nil {
+	if err := store.RemoveWorker(f.w.team, f.w.generation, "demo-worker"); err != nil {
 		t.Fatal(err)
 	}
 	f.w.tick()
@@ -110,5 +108,50 @@ func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	tells, err := turnfile.TakeTells(f.w.tells)
 	if err != nil || len(tells) != 1 || tells[0].To != "builder" {
 		t.Fatalf("unreadable run lost the tell: %v, %v", tells, err)
+	}
+}
+
+func TestWatcherCanFollowARetriedStartAfterCancellation(t *testing.T) {
+	f := newTurnsFixture(t)
+	f.register(t)
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const label = "demo-reviewer"
+	stage := func() staffingfile.RexAttempt {
+		t.Helper()
+		attempt, err := store.NewRexAttempt(f.w.team, f.w.generation, label, agentkind.FromProfile("codex"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return attempt
+	}
+
+	a := stage()
+	f.w.tick()
+	team := f.w.watch.Team()
+	pending := team.NamedMember("reviewer")
+	if pending == nil || pending.Agent() != nil {
+		t.Fatalf("pending participation = %+v", pending)
+	}
+	if err := store.CancelRexAttempt(f.w.team, f.w.generation, a, staffingfile.RexAttempt{}); err != nil {
+		t.Fatal(err)
+	}
+	f.w.tick()
+	if team.NamedMember("reviewer") != nil {
+		t.Fatal("canceled start was still participating")
+	}
+
+	retry := stage()
+	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
+	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023f")
+	if err := store.PlaceRexAttempt(f.w.team, f.w.generation, retry, window, block); err != nil {
+		t.Fatal(err)
+	}
+	f.w.tick()
+	placed := team.NamedMember("reviewer")
+	if placed == nil || placed.Agent() == nil || placed.Agent().Ref().ID != staffing.InvocationID(retry.ID) {
+		t.Fatalf("the canceled start excluded the later placement: %+v", placed)
 	}
 }

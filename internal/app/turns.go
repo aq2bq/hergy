@@ -206,7 +206,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		return
 	}
 	at := w.clock()
-	launch, tells, signals, changed, ready := w.turnInputs(agents, at)
+	launch, tells, signals, changed, ready := w.turnInputs(at)
 	if !ready {
 		return
 	}
@@ -215,7 +215,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		label := domainname.Observe(invocation.Label)
 		names[domainname.ShortIn(label, w.team.Observation()).String()] = label
 	}
-	changed = w.applyTurnEdges() || changed
+	changed = w.applyTurnEdges(launch) || changed
 	tickStart := w.watch.Team().LogLength()
 	behavior := w.effects(names)
 	var panes []staffing.PaneObservation
@@ -251,14 +251,14 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
+func (w *turnWatcher) turnInputs(at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
 	take := func(current staffingfile.Reading) error {
 		currentLaunch := current.Staffing()
 		if currentLaunch == nil {
 			return staffingfile.ErrRunChanged
 		}
 		var err error
-		changed, err = w.prepareTurnModel(currentLaunch, agents, at)
+		changed, err = w.prepareTurnModel(currentLaunch, at)
 		if err != nil {
 			return err
 		}
