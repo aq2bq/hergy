@@ -93,14 +93,20 @@ func (r Recorder) BeforeClose(h rexadapter.Sessions, name domainname.Seen, pane 
 	}
 }
 
-// ResumeID returns the session requested for this exact live pane.
-func (r Recorder) ResumeID(agent rexadapter.Agent, worker bool) string {
+// ReplyConversation reads the ID for the live agent's reply. When Rex has not
+// reported an ID of the right kind, the selected conversation on this exact
+// pane is the available evidence.
+func (r *Recorder) ReplyConversation(agent rexadapter.Agent, worker bool) staffing.ConversationRef {
+	_, kind, ref, id := agent.Session.Parts()
+	if r == nil || kind == agent.Kind.String() && ref == "id" && id != "" {
+		return staffing.ConversationRef(id)
+	}
 	record, found := r.find(r.Run(), agent.Name, agent.PaneID, worker)
 	if !found || !record.matchesAgent(agent) {
 		return ""
 	}
 	if ref := record.ResumeReference; ref != nil && ref.Kind == "id" && ref.Agent == agent.Kind.String() {
-		return ref.Value
+		return staffing.ConversationRef(ref.Value)
 	}
 	return ""
 }

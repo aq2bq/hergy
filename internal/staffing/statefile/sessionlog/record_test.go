@@ -143,3 +143,41 @@ func TestReadObservationWithoutRequestedTime(t *testing.T) {
 		t.Fatalf("could not read older record: %+v, %v", rows, err)
 	}
 }
+
+func TestReplyConversationUsesTheLiveIDOrTheSamePanesResume(t *testing.T) {
+	team, _ := domainname.ParseTeamName("fixture")
+	run := Run{Team: team, Generation: "launch"}
+	recorder := Recorder{
+		Log: At(t.TempDir()), Run: func() Run { return run },
+		Now: time.Now, Report: func(err error) { t.Fatal(err) },
+	}
+	const label = "fixture-recipient"
+	recorder.save(run, Record{
+		Phase: Started, Agent: label, Pane: "pane-1", Kind: "agy", Worker: true,
+		ResumeReference: &SessionID{Agent: "agy", Kind: "id", Value: "selected"},
+	})
+	agent := rexadapter.Agent{Name: domainname.Observe(label), PaneID: "pane-1", Kind: agentkind.FromProfile("agy")}
+	for _, tc := range []struct {
+		name      string
+		kind, ref string
+		id        string
+		worker    bool
+		pane      domainname.PaneID
+		want      staffing.ConversationRef
+	}{
+		{"current report", "agy", "id", "reported", true, "pane-1", "reported"},
+		{"other kind", "codex", "id", "other", true, "pane-1", "selected"},
+		{"title", "agy", "title", "window", true, "pane-1", "selected"},
+		{"empty id", "agy", "id", "", true, "pane-1", "selected"},
+		{"different pane", "agy", "title", "window", true, "pane-2", ""},
+		{"different participation", "agy", "title", "window", false, "pane-1", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			agent.PaneID = tc.pane
+			agent.Session = rexadapter.ObserveSession("rex", tc.kind, tc.ref, tc.id)
+			if got := recorder.ReplyConversation(agent, tc.worker); got != tc.want {
+				t.Fatalf("reply conversation = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

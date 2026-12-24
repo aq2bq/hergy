@@ -328,11 +328,8 @@ func (w *turnWatcher) reportedReply(target domainname.Seen, worker bool, agents 
 		if !ok {
 			return ""
 		}
-		_, kind, ref, id := agent.Session.Parts()
-		if (kind != agent.Kind.String() || ref != "id" || id == "") && w.sessions != nil {
-			id = w.sessions.ResumeID(agent, worker)
-		}
-		reply, err := read(context.Background(), id)
+		conversation := w.sessions.ReplyConversation(agent, worker)
+		reply, err := read(context.Background(), string(conversation))
 		if err == nil {
 			return reply
 		}
@@ -349,22 +346,8 @@ func (w *turnWatcher) recovering(member string) bool {
 	return record.Pending(staffing.LaunchRef(w.generation.String()), record.Instance, member)
 }
 
-// target uses a witnessed recipient first. Only a model member or worker can
-// be constructed when no observation remains. An invalid orphan in an old turn
-// record follows the same absent-recipient path without asking Rex (decision 5).
+// target supplies the configured candidate alongside Rex's witnessed names.
 func (w *turnWatcher) target(names map[string]domainname.Seen, short string) (domainname.Target, error) {
-	if seen := names[short]; seen.String() != "" {
-		return seen, nil
-	}
-	if member, ok := w.graph.Member(short); ok {
-		if target, err := w.team.Member(member.Name); err == nil {
-			return target, nil
-		}
-	}
-	if worker, err := domainname.ParseWorkerName(short); err == nil {
-		if target, err := w.team.Worker(worker); err == nil {
-			return target, nil
-		}
-	}
-	return nil, i18n.Errorf("error.no_member", short)
+	member, _ := w.graph.Member(short)
+	return turnrex.Target(w.team, names[short], member.Name, short)
 }

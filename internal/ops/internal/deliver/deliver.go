@@ -68,12 +68,12 @@ type Note struct {
 // worker, roster, role, template or prompt. Document, Rule, Turn and Worker are
 // the ids a screen may link to; Text is the sentence a person reads.
 type Change struct {
-	Kind     string `json:"kind"`
-	Document string `json:"document,omitempty"`
-	Turn     string `json:"turn,omitempty"`
-	Worker   string `json:"worker,omitempty"`
-	Text     string `json:"text"`
-	Diff     string `json:"diff,omitempty"`
+	Kind     staffing.ChangeKind `json:"kind"`
+	Document string              `json:"document,omitempty"`
+	Turn     string              `json:"turn,omitempty"`
+	Worker   string              `json:"worker,omitempty"`
+	Text     string              `json:"text"`
+	Diff     string              `json:"diff,omitempty"`
 	// Handed is Text in the handed language: the line the member reads in the
 	// preamble of the prompt it is handed again. Text is what a person reads.
 	Handed i18n.AgentText `json:"-"`
@@ -112,15 +112,15 @@ func Compare(team domainname.TeamName, lang, oldPrompt string, oldDocs map[strin
 		case "workers":
 			out = append(out, workerChanges(current, segment.Text, oldPrompt)...)
 		case "roster":
-			out = append(out, Change{Kind: "roster", Text: i18n.T("delivery.roster_changed"), Handed: i18n.Handed("delivery.roster_changed")})
+			out = append(out, Change{Kind: staffing.RosterChanged, Text: i18n.T("delivery.roster_changed"), Handed: i18n.Handed("delivery.roster_changed")})
 		case "template":
-			out = append(out, Change{Kind: "template", Text: i18n.T("delivery.template_changed"), Handed: i18n.Handed("delivery.template_changed")})
+			out = append(out, Change{Kind: staffing.TemplateChanged, Text: i18n.T("delivery.template_changed"), Handed: i18n.Handed("delivery.template_changed")})
 		default:
-			out = append(out, Change{Kind: "prompt", Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")})
+			out = append(out, Change{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")})
 		}
 	}
 	if len(out) == 0 {
-		out = append(out, Change{Kind: "prompt", Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")})
+		out = append(out, Change{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")})
 	}
 	return dedupe(out)
 }
@@ -143,14 +143,14 @@ func turnChanges(team domainname.Naming, current staffing.MemberStart, segment, 
 	for _, to := range now {
 		if !containsLine(old, to) {
 			pair := turnPair(current.Short.String(), to)
-			out = append(out, Change{Kind: "turn", Turn: pair,
+			out = append(out, Change{Kind: staffing.TurnChanged, Turn: pair,
 				Text: i18n.Tf("delivery.turn_added", pair), Handed: i18n.Handedf("delivery.turn_added", pair)})
 		}
 	}
 	for _, to := range old {
 		if !containsLine(now, to) {
 			pair := turnPair(current.Short.String(), to)
-			out = append(out, Change{Kind: "turn", Turn: pair,
+			out = append(out, Change{Kind: staffing.TurnChanged, Turn: pair,
 				Text: i18n.Tf("delivery.turn_removed", pair), Handed: i18n.Handedf("delivery.turn_removed", pair)})
 		}
 	}
@@ -276,17 +276,17 @@ func workerChanges(current staffing.MemberStart, segment, oldPrompt string) []Ch
 		}
 		purpose := nowPurposes[i]
 		if before, ok := was[purpose]; ok && before != current.Workers[i].Profile {
-			out = append(out, Change{Kind: "worker_profile", Worker: purpose,
+			out = append(out, Change{Kind: staffing.WorkerProfileChanged, Worker: purpose,
 				Text: i18n.Tf("delivery.worker_profile_changed", purpose), Handed: i18n.Handedf("delivery.worker_profile_changed", purpose)})
 			continue
 		}
-		out = append(out, Change{Kind: "worker", Worker: purpose,
+		out = append(out, Change{Kind: staffing.WorkerChanged, Worker: purpose,
 			Text: i18n.Tf("delivery.worker_added", purpose), Handed: i18n.Handedf("delivery.worker_added", purpose)})
 	}
 	for _, pair := range workerPairs(old) {
 		purpose, _, _ := strings.Cut(pair, " → ")
 		if !containsLine(nowPurposes, purpose) {
-			out = append(out, Change{Kind: "worker", Worker: purpose,
+			out = append(out, Change{Kind: staffing.WorkerChanged, Worker: purpose,
 				Text: i18n.Tf("delivery.worker_removed", purpose), Handed: i18n.Handedf("delivery.worker_removed", purpose)})
 		}
 	}
@@ -383,7 +383,7 @@ func documentChanges(old map[string]string, docs []Doc) []Change {
 				seen[legacy] = true
 				converted, err := migrate.Convert(raw, legacy)
 				if err != nil {
-					out = append(out, Change{Kind: "document", Document: doc.Display, Text: i18n.Tf("delivery.document_unreadable", displayOf(doc)), Handed: i18n.Handedf("delivery.document_unreadable", displayOf(doc))})
+					out = append(out, Change{Kind: staffing.DocumentChanged, Document: doc.Display, Text: i18n.Tf("delivery.document_unreadable", displayOf(doc)), Handed: i18n.Handedf("delivery.document_unreadable", displayOf(doc))})
 					continue
 				}
 				before = converted.Text
@@ -391,7 +391,7 @@ func documentChanges(old map[string]string, docs []Doc) []Change {
 		}
 		seen[key] = true
 		if before != doc.Text {
-			out = append(out, Change{Kind: "document", Document: doc.Display, Text: i18n.Tf("delivery.document_changed", displayOf(doc)), Handed: i18n.Handedf("delivery.document_changed", displayOf(doc)), Diff: textDiff(before, doc.Text)})
+			out = append(out, Change{Kind: staffing.DocumentChanged, Document: doc.Display, Text: i18n.Tf("delivery.document_changed", displayOf(doc)), Handed: i18n.Handedf("delivery.document_changed", displayOf(doc)), Diff: textDiff(before, doc.Text)})
 		}
 	}
 	keys := make([]string, 0, len(old))
@@ -413,12 +413,12 @@ func documentChanges(old map[string]string, docs []Doc) []Change {
 			display = strings.TrimSuffix(path, ".yaml") + ".md"
 			converted, err := migrate.Convert(before, path)
 			if err != nil {
-				out = append(out, Change{Kind: "document", Document: display, Text: i18n.Tf("delivery.document_unreadable", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_unreadable", filepath.Base(display))})
+				out = append(out, Change{Kind: staffing.DocumentChanged, Document: display, Text: i18n.Tf("delivery.document_unreadable", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_unreadable", filepath.Base(display))})
 				continue
 			}
 			before = converted.Text
 		}
-		out = append(out, Change{Kind: "document", Document: display, Text: i18n.Tf("delivery.document_changed", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_changed", filepath.Base(display)), Diff: textDiff(before, "")})
+		out = append(out, Change{Kind: staffing.DocumentChanged, Document: display, Text: i18n.Tf("delivery.document_changed", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_changed", filepath.Base(display)), Diff: textDiff(before, "")})
 	}
 	return out
 }
