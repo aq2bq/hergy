@@ -11,23 +11,24 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
 	"github.com/aq2bq/hergy/internal/source"
 )
 
 // promptPlan reads the --dry --json plan's members: the prompt and the pieces
 // hergy built it from.
 func promptPlan(t *testing.T, out string) []struct {
-	Name     string                     `json:"name"`
-	Prompt   string                     `json:"prompt"`
-	Segments []definition.PromptSegment `json:"segments"`
+	Name     string               `json:"name"`
+	Prompt   string               `json:"prompt"`
+	Segments []prompttext.Segment `json:"segments"`
 } {
 	t.Helper()
 	var plan struct {
 		Members []struct {
-			Name     string                     `json:"name"`
-			Prompt   string                     `json:"prompt"`
-			Segments []definition.PromptSegment `json:"segments"`
+			Name     string               `json:"name"`
+			Prompt   string               `json:"prompt"`
+			Segments []prompttext.Segment `json:"segments"`
 		} `json:"members"`
 	}
 	if err := json.Unmarshal([]byte(out), &plan); err != nil {
@@ -37,7 +38,7 @@ func promptPlan(t *testing.T, out string) []struct {
 }
 
 // origin finds one segment of a kind, and fails when it is not there.
-func segmentOf(t *testing.T, member string, segments []definition.PromptSegment, kind string) definition.PromptSegment {
+func segmentOf(t *testing.T, member string, segments []prompttext.Segment, kind string) prompttext.Segment {
 	t.Helper()
 	for _, segment := range segments {
 		if segment.Kind == kind {
@@ -45,7 +46,7 @@ func segmentOf(t *testing.T, member string, segments []definition.PromptSegment,
 		}
 	}
 	t.Fatalf("%s has no %s segment: %+v", member, kind, segments)
-	return definition.PromptSegment{}
+	return prompttext.Segment{}
 }
 
 // TestUpDrySegmentsJoinThePrompt: a member's prompt is the texts of its segments
@@ -184,14 +185,14 @@ const (
 
 // canvasCheck is one /api/team/check answer as this test reads it.
 type canvasCheck struct {
-	Prompt   []definition.PromptSegment `json:"prompt"`
+	Prompt   []prompttext.Segment `json:"prompt"`
 	Problems []struct {
 		Text string `json:"text"`
 	} `json:"problems"`
 }
 
 // canvasJoin puts segments back together in order.
-func canvasJoin(segments []definition.PromptSegment) string {
+func canvasJoin(segments []prompttext.Segment) string {
 	var out strings.Builder
 	for _, segment := range segments {
 		out.WriteString(segment.Text)
@@ -250,7 +251,7 @@ func canvasAsk(t *testing.T, base, token string, payload map[string]any) canvasC
 
 // canvasCompare asks the comparison owner for one member's text, the way the
 // prompt column reads it (⑤ r-ba9b).
-func canvasCompare(t *testing.T, base, token string, payload map[string]any) ([]definition.PromptSegment, bool) {
+func canvasCompare(t *testing.T, base, token string, payload map[string]any) ([]prompttext.Segment, bool) {
 	t.Helper()
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -272,7 +273,7 @@ func canvasCompare(t *testing.T, base, token string, payload map[string]any) ([]
 		t.Fatalf("the comparison answers %d: %s", resp.StatusCode, body)
 	}
 	var answer struct {
-		Segments []definition.PromptSegment `json:"segments"`
+		Segments []prompttext.Segment `json:"segments"`
 		Problems []struct {
 			Sev  string `json:"sev"`
 			Text string `json:"text"`
@@ -429,7 +430,7 @@ func TestPROMPT_SEGMENTS(t *testing.T) {
 	}
 	var writer struct {
 		found    bool
-		segments []definition.PromptSegment
+		segments []prompttext.Segment
 		prompt   string
 	}
 	for _, member := range promptPlan(t, mustRun(t, "up", "docs", "--dry", "--json")) {

@@ -4,12 +4,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -26,7 +30,7 @@ type ResourcePromptNames struct {
 // ResourcePromptText is the shared resource model.
 type ResourcePromptText struct {
 	Name, Text string
-	Segments   []definition.PromptSegment
+	Segments   []prompttext.Segment
 	Role       source.Doc
 	HasRole    bool
 	Read       []source.Doc
@@ -46,7 +50,7 @@ type ResourcePrompts struct {
 	WorkerErr error
 	Project   domainplace.Project
 	Cat       *catalog.Catalog
-	Def       *definition.Definition
+	Def       *definitionyaml.File
 	DefErr    error
 	Errors    map[string]error
 }
@@ -56,14 +60,14 @@ type ResourcePromptInput struct {
 	Run                                string
 	Target                             ResourceTarget
 	Hash                               string
-	Ops                                []definition.Op
+	Ops                                []definitionyaml.Op
 	Draft                              *DefinitionDraft
 	Pick, Member, Executable, Language string
 	WithRuns                           bool
 	Runs                               func(domainplace.Project, string, string) ([]PromptRun, error)
 	AtProject                          func(domainplace.Project) (*catalog.Catalog, error)
 	Catalog                            *catalog.Catalog
-	Definition                         *definition.Definition
+	Definition                         *definitionyaml.File
 	Worker                             *ResourceWorkerPrompt
 }
 
@@ -194,7 +198,7 @@ func SelectResourcePromptName(definition string, runs []PromptRun, picked string
 	}
 	return out
 }
-func resourceHiringMember(def *definition.Definition, purpose, from string) (*definition.MemberNode, error) {
+func resourceHiringMember(def *definitionyaml.File, purpose, from string) (*settings.MemberNode, error) {
 	if def == nil || def.Graph == nil {
 		return nil, i18n.Errorf("error.no_member", from)
 	}
@@ -250,7 +254,7 @@ func resourcePromptOverlay(cat *catalog.Catalog, in ResourcePromptInput, n strin
 			return nil, &ResourceFailure{Text: err.Error()}
 		}
 		for _, op := range in.Ops {
-			edited, err := definition.EditYAML([]byte(text), cat.Display(path), op)
+			edited, err := definitionyaml.EditYAML([]byte(text), cat.Display(path), op)
 			if err != nil {
 				return nil, &ResourceFailure{Text: err.Error()}
 			}

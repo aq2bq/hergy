@@ -3,7 +3,8 @@ package ops
 import (
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -12,7 +13,7 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func turnRoster(graph *definition.Graph, run runningstate.State, live ...turns.Agent) func(string) bool {
+func turnRoster(graph *settings.Graph, run runningstate.State, live ...turns.Agent) func(string) bool {
 	names := map[string]bool{}
 	if graph != nil {
 		for _, member := range graph.Members {

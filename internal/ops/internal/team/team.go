@@ -15,9 +15,9 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/settings/config"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -233,7 +233,7 @@ func (e Env) TeamDir(name, layer string) string {
 // runs under is its own (--as, else the definition's).
 type Team struct {
 	Name       domainname.TeamRef
-	Definition *definition.Definition
+	Definition *definitionyaml.File
 }
 
 // Config is the Settings value read from the global configuration file.

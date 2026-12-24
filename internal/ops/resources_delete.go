@@ -7,7 +7,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 // ResourceDelete versions both definition documents independently.
@@ -25,7 +25,7 @@ func (s ResourceScope) DeleteResource(target ResourceTarget, in ResourceDelete) 
 		if before.Hash != in.Hash {
 			return &ResourceFailure{Text: "changed", Path: before.Path, Conflict: true}
 		}
-		edited, err := profile.EditYAML([]byte(before.Text), s.Catalog.Display(before.Path), profile.Remove(name))
+		edited, err := profileyaml.EditYAML([]byte(before.Text), s.Catalog.Display(before.Path), profileyaml.Remove(name))
 		if err != nil {
 			return &ResourceFailure{Text: err.Error()}
 		}
@@ -84,7 +84,7 @@ func (s ResourceScope) ResourceLoss(target ResourceTarget) (ResourceLoss, *Resou
 	}
 	if kind == domainplace.Profile {
 		_, _, n := target.values()
-		entries, _ := profile.ReadAll(file.Text, s.Catalog.Display(file.Path))
+		entries, _ := profileyaml.ReadAll(file.Text, s.Catalog.Display(file.Path))
 		for _, e := range entries {
 			if e.Name == n {
 				out.Found = true

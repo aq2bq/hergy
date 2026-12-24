@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 )
 
 // TestTeamEffectTakesATurnAway: one more op that takes a turn away moves one
@@ -18,7 +18,7 @@ func TestTeamEffectTakesATurnAway(t *testing.T) {
 	f.role("lead", "      - id: PAAF\n        text: 実装は spec に渡す（lead → spec）。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 
-	got := TeamEffect(teamInput(f), definition.RemoveTurn(memberNode("lead"), memberNode("spec")))
+	got := TeamEffect(teamInput(f), definitionyaml.RemoveTurn(memberNode("lead"), memberNode("spec")))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of lead", got.Lines)
 	}
@@ -51,7 +51,7 @@ func TestTeamEffectChangesAWorkersPurpose(t *testing.T) {
 		"turns:\n  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := TeamEffect(teamInput(f), definition.WorkerPurpose("lead", "実装", "実装する"))
+	got := TeamEffect(teamInput(f), definitionyaml.WorkerPurpose("lead", "実装", "実装する"))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of lead", got.Lines)
 	}
@@ -80,7 +80,7 @@ func TestTeamEffectShowsTheLineAStoppingChangeTakesAway(t *testing.T) {
 	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := TeamEffect(teamInput(f), definition.RemoveTurn(memberNode("spec"), humanNode()))
+	got := TeamEffect(teamInput(f), definitionyaml.RemoveTurn(memberNode("spec"), humanNode()))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of spec", got.Lines)
 	}

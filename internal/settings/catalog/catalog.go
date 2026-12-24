@@ -18,11 +18,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -77,7 +79,7 @@ type dirResult struct {
 }
 
 type defResult struct {
-	def *definition.Definition
+	def *definitionyaml.File
 	err error
 }
 
@@ -366,7 +368,7 @@ func (c *Catalog) Definitions() []Listing {
 // reads by name alone (Read). A definition whose turns cannot hold does not read
 // (I12a, I12b): it stops here, the way a file that does not read does.
 // DefinitionForEffect is the one reading that takes such a definition.
-func (c *Catalog) Definition(name, layer string) (*definition.Definition, error) {
+func (c *Catalog) Definition(name, layer string) (*definitionyaml.File, error) {
 	return c.definition(name, layer, readStops)
 }
 
@@ -377,7 +379,7 @@ func (c *Catalog) Definition(name, layer string) (*definition.Definition, error)
 // views of a change through this, so a card shows the line a change takes away
 // even when the change itself is what stops the definition. Every command, and
 // every other reading of a definition, goes through Definition, which refuses.
-func (c *Catalog) DefinitionForEffect(name, layer string) (*definition.Definition, error) {
+func (c *Catalog) DefinitionForEffect(name, layer string) (*definitionyaml.File, error) {
 	return c.definition(name, layer, readForEffect)
 }
 
@@ -392,14 +394,14 @@ const (
 	readForEffect
 )
 
-func (c *Catalog) definition(name, layer string, mode readMode) (*definition.Definition, error) {
+func (c *Catalog) definition(name, layer string, mode readMode) (*definitionyaml.File, error) {
 	if name == "" {
 		return c.defaultDefinition(layer, mode)
 	}
 	return c.definitionIn(name, layer, mode)
 }
 
-func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definition.Definition, error) {
+func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionyaml.File, error) {
 	local := c.TeamYAML(name, source.LayerLocal)
 	global := c.TeamYAML(name, source.LayerGlobal)
 	hasLocal := c.hasFile(local)
@@ -432,7 +434,7 @@ func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definition.D
 
 // defaultDefinition is what a missing name does: the single local definition, or
 // a list of candidates to choose from.
-func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definition.Definition, error) {
+func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionyaml.File, error) {
 	switch layer {
 	case source.LayerGlobal:
 		names := c.teamNames(c.globalDir)
@@ -457,7 +459,7 @@ func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definition.De
 // reading is held under a hash of everything it stands on — the team.yaml, the
 // two profiles files, and whether the team's agreement is there — so the next
 // request with the same inputs parses nothing (d-e00b).
-func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*definition.Definition, error) {
+func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*definitionyaml.File, error) {
 	text, err := c.readText(path)
 	if err != nil {
 		return nil, &ReadError{Path: path, Err: err}
@@ -498,14 +500,14 @@ func (c *Catalog) definitionKey(name, path, layer string, mode readMode, text st
 }
 
 // parseDefinition reads one team.yaml with the profiles its layer reads.
-func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text string) (*definition.Definition, error) {
+func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text string) (*definitionyaml.File, error) {
 	// profiles.yaml must read before a definition does, so a team file is not
 	// read against names a broken profiles file hides. The names a definition
 	// writes are the check's business, not the reading's (spec-teams 1.9).
 	if _, _, err := c.Profiles(); err != nil {
 		return nil, err
 	}
-	def, err := definition.Read(definition.Input{
+	def, err := definitionyaml.Read(definitionyaml.Input{
 		YAML:         string(text),
 		Name:         name,
 		Layer:        layer,
@@ -515,7 +517,7 @@ func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text 
 		Reader:       c.reader,
 	})
 	if err != nil {
-		var gerr *definition.GraphError
+		var gerr *definitionyaml.GraphError
 		if mode == readForEffect && def != nil && errors.As(err, &gerr) {
 			// The turns cannot hold, so every command stops on the sentence
 			// (I12a, I12b). The definition is handed back all the same, because
@@ -673,8 +675,8 @@ func (c *Catalog) SharedProfileFile() string {
 // Profiles reads the profiles a team definition names: the global layer's
 // profiles.yaml, with the local layer's laid over them (K1). The files read are
 // returned local first. Either may be absent.
-func (c *Catalog) Profiles() (map[string]profile.Profile, string, error) {
-	profiles := map[string]profile.Profile{}
+func (c *Catalog) Profiles() (map[string]settings.Profile, string, error) {
+	profiles := map[string]settings.Profile{}
 	var paths []string
 	for _, dir := range []string{c.globalDir, c.localDir} {
 		path := filepath.Join(dir, "profiles.yaml")
@@ -689,7 +691,7 @@ func (c *Catalog) Profiles() (map[string]profile.Profile, string, error) {
 		// one that does not read names the place a person fixes, not the
 		// machine's path (X1). Each profile keeps the file's own path: hergy
 		// reads and writes the file it found.
-		more, err := profile.ParseProfiles(text, c.Display(path))
+		more, err := profileyaml.ParseProfiles(text, c.Display(path))
 		if err != nil {
 			return nil, "", err
 		}
@@ -726,16 +728,16 @@ func (c *Catalog) fileText(path string) (text string, ok bool, err error) {
 // LayerProfiles is one layer's own profiles.yaml, read alone: what the layer
 // holds, rather than what a team definition sees of both. A copy into the global
 // layer asks it so the names only the project holds can be named (r-7e4a).
-func (c *Catalog) LayerProfiles(layer string) (map[string]profile.Profile, error) {
+func (c *Catalog) LayerProfiles(layer string) (map[string]settings.Profile, error) {
 	path := filepath.Join(c.LayerDir(layer), "profiles.yaml")
 	text, ok, err := c.fileText(path)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return map[string]profile.Profile{}, nil
+		return map[string]settings.Profile{}, nil
 	}
-	out, err := profile.ParseProfiles(text, c.Display(path))
+	out, err := profileyaml.ParseProfiles(text, c.Display(path))
 	if err != nil {
 		return nil, err
 	}
@@ -759,10 +761,10 @@ func (c *Catalog) LayerRole(layer, name string) (source.Doc, bool) {
 }
 
 // Profile returns the named profile, and whether a team definition sees it.
-func (c *Catalog) Profile(name string) (profile.Profile, bool) {
+func (c *Catalog) Profile(name string) (settings.Profile, bool) {
 	profiles, _, err := c.Profiles()
 	if err != nil {
-		return profile.Profile{}, false
+		return settings.Profile{}, false
 	}
 	p, ok := profiles[name]
 	return p, ok

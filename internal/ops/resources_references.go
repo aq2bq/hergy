@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -51,7 +51,7 @@ func (s ResourceScope) prepareResourceReferences(old SeenResource, next domainpl
 		for _, op := range ref.Ops {
 			// The parser records who refers to the name; only the destination changes.
 			op = resourceReferenceDestination(op, next.Name())
-			data, err := definition.EditYAML([]byte(edited), ref.Catalog.Display(ref.Path), op)
+			data, err := definitionyaml.EditYAML([]byte(edited), ref.Catalog.Display(ref.Path), op)
 			if err != nil {
 				failures = append(failures, ref.Path+": "+err.Error())
 				break
@@ -91,8 +91,8 @@ func referenceWriteFailure(err error, refs []resourceRewrite, done int, target s
 	return &ResourceFailure{Text: words.Errorf("resources.references-write", i18n.English, strings.Join(completed, "\n"), strings.Join(pending, "\n"), fmt.Sprint(err)).Error(), Path: target, Internal: true, Conflict: errors.Is(err, resourcewrite.ErrChanged)}
 }
 
-func resourceReferenceDestination(op definition.Op, n string) definition.Op {
-	if op.Kind == definition.OpSetMemberRole {
+func resourceReferenceDestination(op definitionyaml.Op, n string) definitionyaml.Op {
+	if op.Kind == definitionyaml.OpSetMemberRole {
 		op.Role = n
 	} else {
 		op.Profile = n

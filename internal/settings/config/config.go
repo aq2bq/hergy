@@ -7,8 +7,8 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/projectinput"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -35,12 +35,12 @@ type Config struct {
 // team.yaml: the version must be present and 1, and any unknown key is an error
 // with a reason.
 func ReadConfig(text, path string) (Config, error) {
-	if _, err := profile.ReadVersion(text, "config.yaml", path); err != nil {
+	if _, err := profileyaml.ReadVersion(text, "config.yaml", path); err != nil {
 		return Config{}, err
 	}
 	var raw rawConfig
-	if err := profile.StrictDecode(text, &raw); err != nil {
-		return Config{}, fmt.Errorf("%s: %s", path, profile.CleanError(err))
+	if err := profileyaml.StrictDecode(text, &raw); err != nil {
+		return Config{}, fmt.Errorf("%s: %s", path, profileyaml.CleanError(err))
 	}
 	cfg := Config{Lang: raw.Lang, Projects: raw.Projects}
 	cfg.HasProjects = namesProjects(text)

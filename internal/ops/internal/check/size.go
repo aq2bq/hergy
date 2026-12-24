@@ -3,10 +3,12 @@ package check
 import (
 	"regexp"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 )
 
 // The size of one guide, counted the way d-81c1 and d-00a9 decide: only the
@@ -45,7 +47,7 @@ func templateChars(template string) int {
 // draws into the prompt, plus the words of the templates a person wrote (the
 // team's prompt: and each member's prompt:). A template the team did not write
 // is hergy's own, and does not count.
-func teamSizeChars(cat *catalog.Catalog, def *definition.Definition) int {
+func teamSizeChars(cat *catalog.Catalog, def *definitionyaml.File) int {
 	chars := 0
 	if def.HasAgreement {
 		if text, err := cat.Reader().Read(def.Agreement); err == nil {
@@ -66,14 +68,14 @@ func teamSizeChars(cat *catalog.Catalog, def *definition.Definition) int {
 // number beside the provisional limit (hergy validate). It counts what
 // teamSizeChars does: the prompt part of the team's own rules and the words of
 // the templates the team wrote (d-00a9).
-func TeamSizeChars(cat *catalog.Catalog, def *definition.Definition) int {
+func TeamSizeChars(cat *catalog.Catalog, def *definitionyaml.File) int {
 	return teamSizeChars(cat, def)
 }
 
 // teamSizeFinding is the warning a team definition over the provisional limit
 // gets, or nil. It belongs to the definition's own check, so the row, the panel
 // and the YAML head count it with the rest of that definition's findings.
-func teamSizeFinding(cat *catalog.Catalog, def *definition.Definition) []Finding {
+func teamSizeFinding(cat *catalog.Catalog, def *definitionyaml.File) []Finding {
 	chars := teamSizeChars(cat, def)
 	if chars <= TeamCharLimit {
 		return nil
@@ -87,11 +89,11 @@ func teamSizeFinding(cat *catalog.Catalog, def *definition.Definition) []Finding
 // roleSizeProblems is the warning a role document over the provisional limit
 // gets. It belongs to the role definition's own check, so the role row and
 // panel count it and no team is named.
-func roleSizeProblems(chars int) []RoleProblem {
+func roleSizeProblems(chars int) []settings.Problem {
 	if chars <= RoleCharLimit {
 		return nil
 	}
-	return []RoleProblem{{
+	return []settings.Problem{{
 		Sev:   "warn",
 		Field: "size",
 		Text:  i18n.Tf("size.role_chars", i18n.Number(chars), i18n.Number(RoleCharLimit)),

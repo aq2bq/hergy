@@ -5,8 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/profile"
 )
 
 // HumanTurn is a turn a screen adds or takes away where the near end is the
@@ -126,7 +127,7 @@ func HireLines(before, after View) []string {
 
 // sameProfile reports whether two readings of one profile start a pane the same
 // way: the kind, the args and the env are what a launch reads.
-func sameProfile(a, b profile.Profile) bool {
+func sameProfile(a, b settings.Profile) bool {
 	return a.Kind == b.Kind && slices.Equal(a.Args, b.Args) && maps.Equal(a.Env, b.Env)
 }
 

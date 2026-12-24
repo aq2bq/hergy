@@ -3,8 +3,8 @@ package catalog
 import (
 	"errors"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -13,7 +13,7 @@ import (
 type ResourceReference struct {
 	Catalog *Catalog
 	Path    string
-	Ops     []definition.Op
+	Ops     []definitionyaml.Op
 }
 
 // ResourceReferences visits every physical definition that can read a role
@@ -80,7 +80,7 @@ func (c *Catalog) resourceReferencesAt(layer string, kind domainplace.Kind, name
 	return out, failures
 }
 
-func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string) ([]definition.Op, error) {
+func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string) ([]definitionyaml.Op, error) {
 	if _, ok, why := c.FileState(path); !ok {
 		return nil, errors.New(why)
 	}
@@ -88,5 +88,5 @@ func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string
 	if err != nil {
 		return nil, err
 	}
-	return definition.ReferenceEdits(text, kind, name)
+	return definitionyaml.ReferenceEdits(text, kind, name)
 }

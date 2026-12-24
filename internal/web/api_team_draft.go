@@ -5,7 +5,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops"
 
 	"github.com/aq2bq/hergy/internal/check"
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -20,8 +20,8 @@ import (
 // the text the row stands on. The lines are the text a save would write, comments
 // and all; the screen draws them and marks nothing of its own.
 type apiTeamPreview struct {
-	Lines []definition.YAMLLine `json:"lines"`
-	Diff  check.RoleDiff        `json:"diff"`
+	Lines []definitionyaml.YAMLLine `json:"lines"`
+	Diff  check.RoleDiff            `json:"diff"`
 }
 
 // t2DraftRow is a definition that is not there yet, as the server reads it: the
@@ -43,7 +43,7 @@ func (s *Server) t2DraftRowOf(in apiIn) (t2DraftRow, *apiErr) {
 }
 
 // t2LineTexts is the text of a preview's lines, for a diff by line.
-func t2LineTexts(lines []definition.YAMLLine) []string {
+func t2LineTexts(lines []definitionyaml.YAMLLine) []string {
 	out := make([]string, len(lines))
 	for i, line := range lines {
 		out[i] = line.Text
@@ -93,7 +93,7 @@ func (k apiTeam) checkDraft(in apiIn) (any, *apiErr) {
 	if result.Carry != nil {
 		carry = &apiCheckCarry{Roles: result.Carry.Roles, Profiles: result.Carry.Profiles}
 	}
-	return apiCheck{Problems: problems, Doc: s.t2DocWithAgree(result.Definition, s.t2AgreeOfText(in.Name, row.Layer, row.Agree)), Draft: &apiCheckDraft{Name: in.Name, Place: in.Place.String(), Starter: row.Starter, Path: result.Display, Hash: source.Hash(""), Writes: result.Writes, HasRoles: result.HasRoles, HasProfiles: result.HasProfiles, Carry: carry}, Preview: apiTeamPreview{Lines: definition.YAMLLines(result.Draft), Diff: check.LineDiff(t2LineTexts(definition.YAMLLines(row.Team)), t2LineTexts(definition.YAMLLines(result.Draft)))}}, nil
+	return apiCheck{Problems: problems, Doc: s.t2DocWithAgree(result.Definition, s.t2AgreeOfText(in.Name, row.Layer, row.Agree)), Draft: &apiCheckDraft{Name: in.Name, Place: in.Place.String(), Starter: row.Starter, Path: result.Display, Hash: source.Hash(""), Writes: result.Writes, HasRoles: result.HasRoles, HasProfiles: result.HasProfiles, Carry: carry}, Preview: apiTeamPreview{Lines: definitionyaml.YAMLLines(result.Draft), Diff: check.LineDiff(t2LineTexts(definitionyaml.YAMLLines(row.Team)), t2LineTexts(definitionyaml.YAMLLines(result.Draft)))}}, nil
 }
 
 // checkDraftAgreement answers what is wrong with the rules of a definition that

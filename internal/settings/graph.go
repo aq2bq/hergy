@@ -125,23 +125,12 @@ func (g *Graph) ReachesHuman() bool {
 func (g *Graph) Check() []Problem {
 	var problems []Problem
 	seen := map[Edge]bool{}
+	known := func(id NodeID) bool {
+		_, ok := g.nodes[id]
+		return ok
+	}
 	for _, edge := range g.Edges {
-		if _, ok := g.nodes[edge.From]; !ok {
-			problems = append(problems, Problem{
-				Sev:   Error,
-				Field: "turns",
-				Key:   "error.graph_edge_from",
-				Args:  []any{edge.String(), edge.From.String()},
-			})
-		}
-		if _, ok := g.nodes[edge.To]; !ok {
-			problems = append(problems, Problem{
-				Sev:   Error,
-				Field: "turns",
-				Key:   "error.graph_edge_to",
-				Args:  []any{edge.String(), edge.To.String()},
-			})
-		}
+		problems = append(problems, edge.EndpointProblems(known)...)
 		if edge.From == edge.To {
 			problems = append(problems, Problem{Sev: Error, Field: "turns", Key: "error.graph_self_loop", Args: []any{edge.String()}})
 		}

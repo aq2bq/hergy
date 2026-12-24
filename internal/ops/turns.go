@@ -11,11 +11,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -176,7 +177,7 @@ func hirersIn(state runningstate.State) (map[string]string, map[string]domainnam
 // and the terminal operations for actions.
 type turnWatcher struct {
 	team       domainname.TeamName
-	graph      *definition.Graph
+	graph      *settings.Graph
 	terminal   turnPrompter
 	generation runningstate.Generation
 	path       string
@@ -198,7 +199,7 @@ type turnWatcher struct {
 	screen *screen
 }
 
-func newTurnWatcher(teamName domainname.TeamName, graph *definition.Graph, h turnPrompter, path string, out io.Writer) *turnWatcher {
+func newTurnWatcher(teamName domainname.TeamName, graph *settings.Graph, h turnPrompter, path string, out io.Writer) *turnWatcher {
 	return &turnWatcher{
 		team: teamName, graph: graph, terminal: h, path: path, out: out,
 		hirers: map[string]string{}, clock: time.Now,

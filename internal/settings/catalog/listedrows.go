@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -252,10 +254,10 @@ func (c *Catalog) profileRows(layer string) []ListedRow {
 	if !ok {
 		return nil
 	}
-	entries, problems := profile.ReadAll(text, c.Display(path))
+	entries, problems := profileyaml.ReadAll(text, c.Display(path))
 	if len(entries) == 0 {
 		for _, problem := range problems {
-			if problem.Sev == profile.Err {
+			if problem.Sev == settings.Error {
 				return []ListedRow{{Kind: KindProfile, Name: filepath.Base(path), Place: place, Path: path, Problem: problem.Text}}
 			}
 		}

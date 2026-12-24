@@ -7,10 +7,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	"github.com/aq2bq/hergy/internal/ops"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 // This file builds the three tabs' parts out of one reading (profiles_v2_view.go).
@@ -74,8 +76,8 @@ func p2KindList(counts map[string]int) []string {
 
 // p2Effective is every name with the entry that is in effect: the project's own
 // when it has one, the shared one otherwise.
-func p2Entries(project, shared p2File) []profile.Entry {
-	out := append([]profile.Entry{}, project.entries...)
+func p2Entries(project, shared p2File) []profileyaml.Entry {
+	out := append([]profileyaml.Entry{}, project.entries...)
 	for _, entry := range shared.entries {
 		if _, ok := p2Find(project, entry.Name); !ok {
 			out = append(out, entry)
@@ -113,7 +115,7 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 	}
 	users := p2Users(chips, name)
 	row.Users, row.Roles, row.Chips = len(users), p2Roles(users), users
-	var problems []profile.Problem
+	var problems []settings.Problem
 	if hasProject {
 		problems = append(problems, projectEntry.Problems...)
 	}
@@ -129,7 +131,7 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 
 // p2Panels is one row's open panels: the project's file on the left, the shared
 // one on the right, either of them alone when only one holds the profile.
-func p2Panels(projectEntry profile.Entry, hasProject bool, sharedEntry profile.Entry, hasShared bool, users, projectReaders, sharedReaders int, project, shared p2File) []p2Panel {
+func p2Panels(projectEntry profileyaml.Entry, hasProject bool, sharedEntry profileyaml.Entry, hasShared bool, users, projectReaders, sharedReaders int, project, shared p2File) []p2Panel {
 	var out []p2Panel
 	if hasProject {
 		shown := users
@@ -168,8 +170,12 @@ func p2Readers(users []p2UserChip, hasProject bool) (project, shared int) {
 // p2PanelOf is one file's panel. shadowed says the project's file hides this one;
 // users is the number of people shown on the panel, which only a file that is
 // the only one holding the name shows.
-func p2PanelOf(file string, entry profile.Entry, users, renameUsers int, hash, path string) p2Panel {
+func p2PanelOf(file string, entry profileyaml.Entry, users, renameUsers int, hash, path string) p2Panel {
 	errs, warns := p2Counts(entry.Problems)
+	var env []p2EnvJSON
+	if entry.Env != nil {
+		env = p2EnvPairs(entry.Env)
+	}
 	return p2Panel{
 		File: file, Label: p2Label(file), Path: path, Saved: true,
 		Other:       p2Other(file),
@@ -178,7 +184,7 @@ func p2PanelOf(file string, entry profile.Entry, users, renameUsers int, hash, p
 		Kind:        entry.Kind,
 		KindClass:   p2KindClass(entry.Kind),
 		Args:        entry.Args,
-		Env:         entry.Env,
+		Env:         env,
 		ArgsJSON:    p2JSON(entry.Args),
 		EnvJSON:     p2JSON(p2EnvPairs(entry.Env)),
 		SavedName:   entry.Name,
@@ -217,11 +223,11 @@ func (s *Server) p2Yed(file p2File) p2Yed {
 	if missing {
 		text = "version: 1\n"
 	}
-	_, problems := profile.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profileyaml.ReadAll(text, s.cat.Display(file.path))
 	if file.problem != "" {
 		// The file is there but cannot be read: say why, and do not let an empty
 		// text stand for it (d-0bf1).
-		problems = append(problems, profile.Problem{Sev: profile.Err, Line: 1, Text: file.problem})
+		problems = append(problems, settings.Problem{Sev: settings.Error, Line: 1, Text: file.problem})
 	}
 	out := p2Yed{
 		File: file.file, Label: file.label, Path: s.cat.Display(file.path),
@@ -230,7 +236,7 @@ func (s *Server) p2Yed(file p2File) p2Yed {
 	out.Err, out.Warn = p2Counts(problems)
 	marks := map[int]string{}
 	for _, problem := range problems {
-		if marks[problem.Line] != profile.Err.Word() {
+		if marks[problem.Line] != settings.Error.Word() {
 			marks[problem.Line] = problem.Sev.Word()
 		}
 	}
@@ -341,7 +347,7 @@ type p2Option struct {
 func p2Resolved(def p2Def, project, shared p2File) ([]p2Option, map[string]string) {
 	var out []p2Option
 	kinds := map[string]string{}
-	add := func(entry profile.Entry) {
+	add := func(entry profileyaml.Entry) {
 		if _, ok := kinds[entry.Name]; ok {
 			return
 		}

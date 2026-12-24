@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -119,7 +119,7 @@ func (s *Server) teamDoc(name, layer string) func(text string) any {
 // draft in: the name, the kind, the arguments and the environment.
 func profileDoc(name, display string) func(text string) any {
 	return func(text string) any {
-		entries, _ := profile.ReadAll(text, display)
+		entries, _ := profileyaml.ReadAll(text, display)
 		entry, ok := p2FindEntry(entries, name)
 		if !ok {
 			return nil

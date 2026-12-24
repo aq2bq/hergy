@@ -51,3 +51,18 @@ func LedgerWrites() []string { return slices.Clone(ledgerWrites) }
 
 // Allows reports whether the rule permits this member to make its write.
 func (r Ledger) Allows(member string) bool { return slices.Contains(r.Members, member) }
+
+// LedgerPartyProblem checks that a writer named by a ledger rule is a member.
+func LedgerPartyProblem(members []MemberNode, workers []WorkerSlot, name string) string {
+	for _, member := range members {
+		if name == member.Name.String() {
+			return ""
+		}
+	}
+	for _, worker := range workers {
+		if name == worker.ID().Name || name == worker.Purpose.String() {
+			return "error.ledger_worker_name"
+		}
+	}
+	return "error.ledger_no_member"
+}

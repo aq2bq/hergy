@@ -99,3 +99,32 @@ type Edge struct {
 	From NodeID
 	To   NodeID
 }
+
+// EndpointProblems reports missing ends in source-to-destination order.
+func (e Edge) EndpointProblems(known func(NodeID) bool) []Problem {
+	var problems []Problem
+	if !known(e.From) {
+		problems = append(problems, Problem{
+			Sev: Error, Field: "turns", Key: "error.graph_edge_from",
+			Args: []any{e.String(), e.From.String()},
+		})
+	}
+	if !known(e.To) {
+		problems = append(problems, Problem{
+			Sev: Error, Field: "turns", Key: "error.graph_edge_to",
+			Args: []any{e.String(), e.To.String()},
+		})
+	}
+	return problems
+}
+
+// RenameMember returns the edge with any references to that member renamed.
+func (e Edge) RenameMember(old, next string) Edge {
+	if e.From == memberID(old) {
+		e.From = memberID(next)
+	}
+	if e.To == memberID(old) {
+		e.To = memberID(next)
+	}
+	return e
+}

@@ -22,11 +22,11 @@ func (s Severity) Word() string {
 // supply the message to translate via Key and Args, or use already rendered
 // Text when reporting a decoder error.
 type Problem struct {
-	Sev        Severity `json:"sev"`
-	Field      string   `json:"field"`
-	Definition string   `json:"definition"`
-	Line       int      `json:"line"`
-	Text       string   `json:"text"`
-	Key        string   `json:"-"`
-	Args       []any    `json:"-"`
+	Sev        Severity
+	Field      string
+	Definition string
+	Line       int
+	Text       string
+	Key        string
+	Args       []any
 }

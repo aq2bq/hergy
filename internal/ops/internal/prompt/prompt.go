@@ -6,7 +6,10 @@ package prompt
 import (
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -21,7 +24,7 @@ func WorkerTemplate() i18n.AgentText { return i18n.Handed("prompt.worker") }
 type agentPart struct {
 	kind   string
 	text   i18n.AgentText
-	origin definition.PromptOrigin
+	origin prompttext.Origin
 }
 
 // expandSegments says where each piece came from. A
@@ -29,14 +32,14 @@ type agentPart struct {
 // is written into the template's own text; the text between placeholders is a
 // template segment. Joining every segment's Text in order gives the prompt
 // character for character (r-4cf9).
-func expandSegments(template i18n.AgentText, origin definition.PromptOrigin, simple map[string]i18n.AgentText, parts map[string]func() []agentPart) (string, []definition.PromptSegment, error) {
+func expandSegments(template i18n.AgentText, origin prompttext.Origin, simple map[string]i18n.AgentText, parts map[string]func() []agentPart) (string, []prompttext.Segment, error) {
 	var literal strings.Builder
-	var segments []definition.PromptSegment
+	var segments []prompttext.Segment
 	flush := func() {
 		if literal.Len() == 0 {
 			return
 		}
-		segments = append(segments, definition.PromptSegment{
+		segments = append(segments, prompttext.Segment{
 			Kind: "template", Text: literal.String(), Origin: origin,
 		})
 		literal.Reset()
@@ -53,7 +56,7 @@ func expandSegments(template i18n.AgentText, origin definition.PromptOrigin, sim
 				if build, ok := parts[key]; ok {
 					flush()
 					for _, part := range build() {
-						segments = append(segments, definition.PromptSegment{Kind: part.kind, Text: string(part.text), Origin: part.origin})
+						segments = append(segments, prompttext.Segment{Kind: part.kind, Text: string(part.text), Origin: part.origin})
 					}
 					i += 2 + end + 1
 					continue
@@ -118,7 +121,7 @@ func ContactWorker() i18n.AgentText {
 // never enforced: a hire outside it only prints a note. It lists the pairs of
 // purpose and profile the member may hire for. `command` is the hire command
 // line shown to the member, with the placeholders it should fill in.
-func WorkersNote(lang, memberName string, workers []definition.WorkerNode, command i18n.AgentText) i18n.AgentText {
+func WorkersNote(lang, memberName string, workers []settings.WorkerSlot, command i18n.AgentText) i18n.AgentText {
 	allowed := make([]string, 0, len(workers))
 	for _, worker := range workers {
 		allowed = append(allowed, string(i18n.Textf(lang, "workers.allowed_item", worker.Purpose.String(), worker.Profile)))

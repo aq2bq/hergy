@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -38,7 +40,7 @@ func TestRoleWarnsAboutItsOwnSize(t *testing.T) {
 	if report.Markdown.Chars <= RoleCharLimit {
 		t.Fatalf("chars = %d, want over the limit %d", report.Markdown.Chars, RoleCharLimit)
 	}
-	want := RoleProblem{
+	want := settings.Problem{
 		Sev: "warn", Line: 0,
 		Field: "size",
 		Text:  i18n.Tf("size.role_chars", i18n.Number(report.Markdown.Chars), i18n.Number(RoleCharLimit)),

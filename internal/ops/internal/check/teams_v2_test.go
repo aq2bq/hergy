@@ -7,10 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -77,7 +79,7 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 
 	// One turn away: impl-b's own line changes, and SAAA, which writes the
 	// turn, warns.
-	got := TeamEffect(in, definition.RemoveTurn(memberNode("impl-b"), memberNode("reviewer")))
+	got := TeamEffect(in, definitionyaml.RemoveTurn(memberNode("impl-b"), memberNode("reviewer")))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of impl-b", got.Lines)
 	}
@@ -111,12 +113,12 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 	// The last turn a member hands out: analyst keeps no turn, so the line that
 	// goes and the sentence that stops the definition both stand in the answer
 	// (the earlier two turns are the ops already applied).
-	ops := []definition.Op{
-		definition.RemoveTurn(memberNode("analyst"), memberNode("lead")),
-		definition.RemoveTurn(memberNode("analyst"), memberNode("impl-a")),
+	ops := []definitionyaml.Op{
+		definitionyaml.RemoveTurn(memberNode("analyst"), memberNode("lead")),
+		definitionyaml.RemoveTurn(memberNode("analyst"), memberNode("impl-a")),
 	}
 	last := TeamEffect(TeamInput{Catalog: cat, Name: "core", Layer: source.LayerLocal, Ops: ops},
-		definition.RemoveTurn(memberNode("analyst"), memberNode("impl-b")))
+		definitionyaml.RemoveTurn(memberNode("analyst"), memberNode("impl-b")))
 	if len(last.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of analyst", last.Lines)
 	}
@@ -174,7 +176,7 @@ func TestTEAMS_M4_ThePreviewIsThePromptsAgreementPart(t *testing.T) {
 	// The prompt of a member of core carries the preview's lines verbatim. core's
 	// lead reads the shared agreement and the team's own; the team's own is the
 	// part compared here.
-	var lead *definition.MemberNode
+	var lead *settings.MemberNode
 	for i := range def.Graph.Members {
 		if def.Graph.Members[i].Name.String() == "lead" {
 			lead = &def.Graph.Members[i]

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -28,7 +28,7 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	draft := func(name string) ResourceDraftInput {
 		return ResourceDraftInput{Place: at, Name: name, New: true, StarterRoles: true, StarterProfile: true}
 	}
-	rewrite := []definition.Op{definition.MemberProfile("lead", "nowhere")}
+	rewrite := []definitionyaml.Op{definitionyaml.MemberProfile("lead", "nowhere")}
 
 	// 1. The rewritten member stops the check and the save, and both say which
 	// member and which field.

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -91,7 +91,7 @@ func (c *Catalog) HoldsProfile(name, layer string) bool {
 		if err != nil || !ok {
 			return false
 		}
-		parsed, err := profile.ParseProfiles(text, one.dir)
+		parsed, err := profileyaml.ParseProfiles(text, one.dir)
 		if err != nil {
 			return false
 		}

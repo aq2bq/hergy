@@ -1,11 +1,12 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/check"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -15,9 +16,9 @@ type ResourceInspection struct {
 	Place                domainplace.Place
 	Name, Original, Text string
 	WholeText            bool
-	Ops                  []definition.Op
-	Effect               *definition.Op
-	Profile              *profile.Draft
+	Ops                  []definitionyaml.Op
+	Effect               *definitionyaml.Op
+	Profile              *settings.ProfileDraft
 	Part                 ResourcePart
 }
 
@@ -25,9 +26,9 @@ type ResourceInspection struct {
 type ResourceChecked struct {
 	Team                 check.TeamReport
 	Document             check.DocReport
-	Profiles             []profile.Problem
+	Profiles             []settings.Problem
 	Effect               *check.EffectReport
-	Definition           *definition.Definition
+	Definition           *definitionyaml.File
 	Before, Edited, Path string
 	Size, Limit          int
 	Catalog              *catalog.Catalog
@@ -44,13 +45,13 @@ func (s ResourceScope) CheckResource(in ResourceInspection) (ResourceChecked, *R
 		if in.Place.IsGlobal() {
 			path = s.Catalog.SharedProfileFile()
 		}
-		var problems []profile.Problem
+		var problems []settings.Problem
 		if in.Profile != nil {
 			text, _ := s.Catalog.Reader().Read(source.Doc{Path: path})
-			entries, _ := profile.ReadAll(text, s.Catalog.Display(path))
-			problems = profile.CheckDraft(*in.Profile, entries, in.Original)
+			entries, _ := profileyaml.ReadAll(text, s.Catalog.Display(path))
+			problems = profileyaml.CheckDraft(*in.Profile, entries, in.Original)
 		} else {
-			_, problems = profile.ReadAll(in.Text, s.Catalog.Display(path))
+			_, problems = profileyaml.ReadAll(in.Text, s.Catalog.Display(path))
 		}
 		return ResourceChecked{Profiles: problems, Path: path}, nil
 	case domainplace.Definition:
@@ -66,7 +67,7 @@ func (s ResourceScope) checkDefinition(in ResourceInspection) (ResourceChecked, 
 		return out, &ResourceFailure{Text: readErr.Error()}
 	}
 	out.Before = text
-	edited, err := definition.ApplyEdits(text, s.Catalog.Display(path), in.Ops)
+	edited, err := definitionyaml.ApplyEdits(text, s.Catalog.Display(path), in.Ops)
 	if err != nil {
 		return out, &ResourceFailure{Text: err.Error()}
 	}

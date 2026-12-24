@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -17,6 +16,7 @@ import (
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -105,7 +105,7 @@ func (s ResourceScope) t2DraftWrites(row ResourceDraft, in ResourceDraftInput, n
 	return out
 }
 
-func (s ResourceScope) t2StarterFindings(row ResourceDraft, cat *catalog.Catalog, def *definition.Definition, findings []check.Finding) []check.Finding {
+func (s ResourceScope) t2StarterFindings(row ResourceDraft, cat *catalog.Catalog, def *definitionyaml.File, findings []check.Finding) []check.Finding {
 	roles := t2RoleNames(cat)
 	profiles := t2ProfileNames(cat)
 	out := make([]check.Finding, 0, len(findings))
@@ -175,7 +175,7 @@ func t2ChooseProfile(member string, profiles []string) string {
 	return i18n.Tf("error.profile_to_choose", member, strings.Join(profiles, i18n.T("list.separator")))
 }
 
-func t2MemberAt(def *definition.Definition, field string) *definition.MemberNode {
+func t2MemberAt(def *definitionyaml.File, field string) *settings.MemberNode {
 	if def == nil || def.Graph == nil {
 		return nil
 	}
@@ -205,7 +205,7 @@ func t2IsCopyToGlobal(in ResourceDraftInput, row ResourceDraft) bool {
 	return in.Base != nil && row.Layer == source.LayerGlobal && in.Base.Place.Layer() == source.LayerLocal
 }
 
-func (s ResourceScope) t2CarryOf(in ResourceDraftInput, row ResourceDraft, def *definition.Definition) *t2Carry {
+func (s ResourceScope) t2CarryOf(in ResourceDraftInput, row ResourceDraft, def *definitionyaml.File) *t2Carry {
 	if !t2IsCopyToGlobal(in, row) {
 		return nil
 	}
@@ -286,7 +286,7 @@ func (s ResourceScope) carryIn(in ResourceDraftInput) *newteam.Carry {
 	}
 }
 
-func (s ResourceScope) carryFindings(carry *t2Carry, chosen t2Chosen, def *definition.Definition, findings []check.Finding) []check.Finding {
+func (s ResourceScope) carryFindings(carry *t2Carry, chosen t2Chosen, def *definitionyaml.File, findings []check.Finding) []check.Finding {
 	if carry == nil || def == nil || def.Graph == nil {
 		return findings
 	}
@@ -327,7 +327,7 @@ type ResourceDraftChecked struct {
 	Row                   ResourceDraft
 	Findings              []check.Finding
 	NameProblems          []settings.Problem
-	Definition            *definition.Definition
+	Definition            *definitionyaml.File
 	Draft, Display        string
 	Writes                []string
 	HasRoles, HasProfiles bool
@@ -338,7 +338,7 @@ type ResourceDraftChecked struct {
 type ResourceCopyCandidates struct{ Roles, Profiles []string }
 
 // CheckDefinitionDraft inspects the folder and its chosen dependencies together.
-func (s ResourceScope) CheckDefinitionDraft(in ResourceDraftInput, ops []definition.Op) (ResourceDraftChecked, *ResourceFailure) {
+func (s ResourceScope) CheckDefinitionDraft(in ResourceDraftInput, ops []definitionyaml.Op) (ResourceDraftChecked, *ResourceFailure) {
 	row, bad := s.ReadResourceDraft(in)
 	if bad != nil {
 		return ResourceDraftChecked{}, bad
@@ -346,7 +346,7 @@ func (s ResourceScope) CheckDefinitionDraft(in ResourceDraftInput, ops []definit
 	return s.checkDefinitionDraft(in, row, ops)
 }
 
-func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceDraft, ops []definition.Op) (ResourceDraftChecked, *ResourceFailure) {
+func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceDraft, ops []definitionyaml.Op) (ResourceDraftChecked, *ResourceFailure) {
 	name := in.Name
 	if name == "" {
 		name = "t2draft"
@@ -360,7 +360,7 @@ func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceD
 	cat := base.With(path, row.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), row.Agree)
 	report := check.Team(check.TeamInput{Catalog: cat, Name: name, Layer: row.Layer, Ops: ops})
 	def, _ := cat.Definition(name, row.Layer)
-	draft, err := definition.ApplyEdits(row.Team, display, ops)
+	draft, err := definitionyaml.ApplyEdits(row.Team, display, ops)
 	if err != nil {
 		return ResourceDraftChecked{}, &ResourceFailure{Text: err.Error()}
 	}
@@ -386,7 +386,7 @@ func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceD
 }
 
 // SaveDefinitionDraft saves the checked destination through the folder sequence.
-func (s ResourceScope) SaveDefinitionDraft(ref domainplace.Ref, in ResourceDraftInput, ops []definition.Op, agreement *string) (ResourceSaved, *ResourceFailure) {
+func (s ResourceScope) SaveDefinitionDraft(ref domainplace.Ref, in ResourceDraftInput, ops []definitionyaml.Op, agreement *string) (ResourceSaved, *ResourceFailure) {
 	if ref.Place() != in.Place || ref.Name() != in.Name {
 		return ResourceSaved{}, &ResourceFailure{Text: "draft and destination identify different resources"}
 	}

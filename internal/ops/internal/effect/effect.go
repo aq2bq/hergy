@@ -9,11 +9,12 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -78,8 +79,8 @@ type Change struct {
 // built with (prompt.Run). Of compares two views of the same definition, before
 // and after an edit.
 type View struct {
-	Def      *definition.Definition
-	Profiles map[string]profile.Profile
+	Def      *definitionyaml.File
+	Profiles map[string]settings.Profile
 	Run      prompt.Run
 }
 
@@ -161,7 +162,7 @@ func promptPartsOnly(parts []PartChange) []PartChange {
 // of a document writes the same path, and the member's prompt moves all the same
 // (段 4). A prompt that does not build (a document is missing) still compares the
 // role, so a role change is not lost.
-func documentParts(before, after View, bb *prompt.Built, bErr error, ab *prompt.Built, aErr error, bm, am definition.MemberNode) []PartChange {
+func documentParts(before, after View, bb *prompt.Built, bErr error, ab *prompt.Built, aErr error, bm, am settings.MemberNode) []PartChange {
 	var parts []PartChange
 	if bErr == nil && aErr == nil {
 		if bb.HasRole != ab.HasRole || bb.Role != ab.Role || !sameDocText(before.Run.Reader, bb.Role, after.Run.Reader, ab.Role) {
@@ -221,7 +222,7 @@ func sameDocs(before, after []source.Doc) bool { return slices.Equal(before, aft
 // profileParts is the parts that come from the profile a member names: how it is
 // started (kind and args) and the environment its pane is made with. A profile
 // that is not there on both sides is not compared.
-func profileParts(before, after View, bm, am definition.MemberNode) []PartChange {
+func profileParts(before, after View, bm, am settings.MemberNode) []PartChange {
 	bp, bok := before.Profiles[bm.Profile]
 	ap, aok := after.Profiles[am.Profile]
 	if !bok || !aok {
@@ -274,7 +275,7 @@ func hasTurnParty(list []prompt.TurnPart, name string) bool {
 
 // diffWorkers is the workers a member may hire that left or came in, named by
 // purpose, and the purposes whose profile moved (the worker itself stayed).
-func diffWorkers(before, after []definition.WorkerNode) *PartChange {
+func diffWorkers(before, after []settings.WorkerSlot) *PartChange {
 	removed := workersGone(before, after)
 	added := workersGone(after, before)
 	var changed []Named
@@ -290,7 +291,7 @@ func diffWorkers(before, after []definition.WorkerNode) *PartChange {
 	return &PartChange{Part: Workers, Removed: removed, Added: added, Changed: changed}
 }
 
-func workersGone(from, other []definition.WorkerNode) []Named {
+func workersGone(from, other []settings.WorkerSlot) []Named {
 	var out []Named
 	for _, worker := range from {
 		if _, ok := workerByPurpose(other, worker.Purpose.String()); !ok {
@@ -303,11 +304,11 @@ func workersGone(from, other []definition.WorkerNode) []Named {
 // workerByPurpose is the worker a member hires for one purpose. A worker's
 // identity is the member that hires it and the purpose (I12c), so the purpose is
 // what one member's list is keyed by.
-func workerByPurpose(list []definition.WorkerNode, purpose string) (definition.WorkerNode, bool) {
+func workerByPurpose(list []settings.WorkerSlot, purpose string) (settings.WorkerSlot, bool) {
 	for _, worker := range list {
 		if worker.Purpose.String() == purpose {
 			return worker, true
 		}
 	}
-	return definition.WorkerNode{}, false
+	return settings.WorkerSlot{}, false
 }

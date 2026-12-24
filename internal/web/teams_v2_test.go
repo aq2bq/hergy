@@ -10,8 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
 	"github.com/aq2bq/hergy/internal/check"
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/source"
@@ -32,10 +33,10 @@ type t2TestProblem struct {
 
 // t2TestCheck is one check answer.
 type t2TestCheck struct {
-	Problems []t2TestProblem            `json:"problems"`
-	Size     int                        `json:"size"`
-	Limit    int                        `json:"limit"`
-	Prompt   []definition.PromptSegment `json:"prompt"`
+	Problems []t2TestProblem      `json:"problems"`
+	Size     int                  `json:"size"`
+	Limit    int                  `json:"limit"`
+	Prompt   []prompttext.Segment `json:"prompt"`
 	Preview  struct {
 		Lines []struct {
 			Text string `json:"text"`
@@ -107,10 +108,10 @@ type t2TestItem struct {
 		Doc  struct {
 			Description string `json:"description"`
 			Members     []struct {
-				Name     string                     `json:"name"`
-				Role     string                     `json:"role"`
-				Profile  string                     `json:"profile"`
-				Segments []definition.PromptSegment `json:"segments"`
+				Name     string               `json:"name"`
+				Role     string               `json:"role"`
+				Profile  string               `json:"profile"`
+				Segments []prompttext.Segment `json:"segments"`
 			} `json:"members"`
 			Workers []any `json:"workers"`
 			Turns   []struct {
@@ -429,7 +430,7 @@ func TestTEAMS_PromptSegmentsThroughTheAPI(t *testing.T) {
 		t.Fatalf("the comparison answers %d: %s", resp.StatusCode, body)
 	}
 	var added struct {
-		Segments []definition.PromptSegment `json:"segments"`
+		Segments []prompttext.Segment `json:"segments"`
 	}
 	if err := json.Unmarshal([]byte(body), &added); err != nil {
 		t.Fatalf("the comparison does not read: %v\n%s", err, body)

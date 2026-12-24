@@ -4,13 +4,14 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/source"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/deliver"
@@ -331,7 +332,7 @@ func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.Mem
 }
 
 // deliveryDocs projects the captured rule contents for comparison and display.
-func deliveryDocs(cat *catalog.Catalog, documents []definition.ReadDocument) []deliver.Doc {
+func deliveryDocs(cat *catalog.Catalog, documents []source.ReadDocument) []deliver.Doc {
 	var out []deliver.Doc
 	for _, doc := range documents {
 		out = append(out, deliver.Doc{Path: doc.Doc.Path, Display: cat.Display(doc.Doc.Path), Text: doc.Text})

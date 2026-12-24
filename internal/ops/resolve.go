@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -16,15 +18,14 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/profile"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -40,7 +41,7 @@ type Resolved struct {
 	Project      domainplace.Project
 	Team         ResolvedTeam
 	Starts       []staffing.MemberStart
-	Profiles     map[string]profile.Profile
+	Profiles     map[string]settings.Profile
 	ProfilesYAML string
 }
 
@@ -61,7 +62,7 @@ func ReadDefinition(cat *catalog.Catalog, base domainplace.Project, name, runNam
 // BuildResolved builds the running members of one definition under a team name.
 // The prompt reads the rule files from disk: a screen's check reads its edited
 // text through its own catalog, not through this.
-func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definition.Definition, runName string) (*Resolved, error) {
+func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definitionyaml.File, runName string) (*Resolved, error) {
 	profiles, profilesYAML, err := cat.Profiles()
 	if err != nil {
 		return nil, err
@@ -94,7 +95,7 @@ func executable() string {
 // startsOf builds the running members: the frame of each member, the engine its
 // profile names, and the prompt hergy hands it (a projection of the definition
 // and the catalog).
-func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, base domainplace.Project, profiles map[string]profile.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
+func startsOf(cat *catalog.Catalog, def *definitionyaml.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
 	d, _ := domainname.ParseDefinitionName(runName)
 	names := domainname.DefinitionNames(d)
 	if model, err := d.Team(); err == nil {
@@ -132,7 +133,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 			Profile:   node.Profile,
 			Kind:      agentkind.FromProfile(value.Kind),
 			Args:      value.Args,
-			Env:       profile.PaneEnv(value.Env, agent.String()),
+			Env:       staffing.PaneEnv(value.Env, agent.String()),
 			Cwd:       node.Cwd,
 			Prompt:    built.Text,
 			Segments:  built.Segments,
@@ -149,7 +150,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 }
 
 // turnsOf projects definition destinations to the short names used by Staffing.
-func turnsOf(def *definition.Definition, member string) []string {
+func turnsOf(def *definitionyaml.File, member string) []string {
 	var out []string
 	for _, to := range def.Graph.DefinedDestinations(member) {
 		out = append(out, to.String())

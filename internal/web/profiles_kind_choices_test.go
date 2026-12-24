@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/ops"
-	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
@@ -24,7 +24,7 @@ func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
 		}
 		seen[kind] = true
 		text := fmt.Sprintf("version: 1\nprofiles:\n  sample:\n    kind: %q\n", kind)
-		if _, err := profile.ParseProfiles(text, "profiles.yaml"); err != nil {
+		if _, err := profileyaml.ParseProfiles(text, "profiles.yaml"); err != nil {
 			t.Errorf("%q is not a name a profile may hold: %v", kind, err)
 		}
 	}
@@ -57,7 +57,7 @@ func TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt(t *testing.T) {
 			}
 			settings := fmt.Sprintf("version: 1\nprofiles:\n  coder:\n    kind: %q\n    args: [--sample]\n    env: {MODE: sample}\n  planner:\n    kind: %q\n", kind, kind)
 			f.write(t, "profiles.yaml", settings)
-			if _, problems := profile.ReadAll(settings, "profiles.yaml"); len(problems) != 0 {
+			if _, problems := profileyaml.ReadAll(settings, "profiles.yaml"); len(problems) != 0 {
 				t.Fatalf("profile check = %+v", problems)
 			}
 			cat := f.catalog()

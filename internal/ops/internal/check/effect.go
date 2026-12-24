@@ -3,11 +3,11 @@ package check
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/effect"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -38,13 +38,13 @@ type EffectReport struct {
 // change that stops the definition still shows the line it takes away. Only a
 // view that does not read at all — a file that does not parse, an op that does
 // not apply — leaves the lines empty.
-func TeamEffect(in TeamInput, op definition.Op) EffectReport {
+func TeamEffect(in TeamInput, op definitionyaml.Op) EffectReport {
 	cat := in.Catalog
 	if cat == nil {
 		return EffectReport{}
 	}
 	afterIn := in
-	afterIn.Ops = append(append([]definition.Op(nil), in.Ops...), op)
+	afterIn.Ops = append(append([]definitionyaml.Op(nil), in.Ops...), op)
 	report := EffectReport{Problems: addedProblems(Team(in), Team(afterIn))}
 
 	before, err := teamView(cat, in)
@@ -71,7 +71,7 @@ func teamView(cat *catalog.Catalog, in TeamInput) (effect.View, error) {
 	if err != nil {
 		return effect.View{}, err
 	}
-	text, err = definition.ApplyEdits(text, cat.Display(path), in.Ops)
+	text, err = definitionyaml.ApplyEdits(text, cat.Display(path), in.Ops)
 	if err != nil {
 		return effect.View{}, err
 	}

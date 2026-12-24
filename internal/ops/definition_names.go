@@ -1,13 +1,13 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 )
 
 // RecordedTeamNames reads every team name this definition has been run under.
-func RecordedTeamNames(def *definition.Definition) []domainname.Naming {
+func RecordedTeamNames(def *definitionyaml.File) []domainname.Naming {
 	names := []domainname.Naming{domainname.DefinitionNames(def.Name)}
 	seen := map[string]bool{def.Name.String(): true}
 	records, err := readLaunchRecords()

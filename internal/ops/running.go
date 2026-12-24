@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -14,7 +16,6 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
@@ -174,7 +175,7 @@ func brokenTeamLine(env Environment, err error) string {
 
 // judgeOf derives the live state of one team from a snapshot.
 func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
-	var graph *definition.Graph
+	var graph *settings.Graph
 	agents := agentsOf(read, one.Name)
 	if one.Built != nil {
 		graph = one.Built.Team.Definition.Graph

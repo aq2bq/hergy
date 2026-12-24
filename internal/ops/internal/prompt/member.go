@@ -4,13 +4,15 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -117,7 +119,7 @@ type Built struct {
 	// Segments is the prompt cut into the pieces it was built from, in the
 	// order they stand in Text: joining their texts gives Text exactly
 	// (r-4cf9).
-	Segments []definition.PromptSegment
+	Segments []prompttext.Segment
 	// Role is the role document the prompt read, with HasRole saying whether
 	// there was one.
 	Role    source.Doc
@@ -126,7 +128,7 @@ type Built struct {
 	// order they appear: the agreement every team of the layer shares, then the
 	// team's own.
 	Read      []source.Doc
-	Documents []definition.ReadDocument
+	Documents []source.ReadDocument
 }
 
 // Member builds the bootstrap prompt of one member of a definition (this is the
@@ -140,14 +142,14 @@ type Built struct {
 // member's), the actor line, the role document, the team's rules, the roster,
 // the turns, the workers and the contact guide. Joining the segments' texts
 // gives Text exactly.
-func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*Built, error) {
+func Member(def *definitionyaml.File, node *settings.MemberNode, run Run) (*Built, error) {
 	template, origin := node.SelectTemplate(def.Prompt, string(MemberTemplate(run.Lang)))
-	templateOrigin := definition.PromptOrigin{Kind: "hergy"}
+	templateOrigin := prompttext.Origin{Kind: "hergy"}
 	switch origin {
 	case settings.MemberTemplate:
-		templateOrigin = definition.PromptOrigin{Kind: "member", Name: node.Name.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
+		templateOrigin = prompttext.Origin{Kind: "member", Name: node.Name.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
 	case settings.TeamTemplate:
-		templateOrigin = definition.PromptOrigin{Kind: "team", Name: run.Team.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
+		templateOrigin = prompttext.Origin{Kind: "team", Name: run.Team.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
 	case settings.DefaultTemplate:
 	}
 	if err := checkTemplate(run, def, node, template, origin); err != nil {
@@ -157,7 +159,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 	var buildErr error
 	var roleDoc *source.Doc
 	var read []source.Doc
-	var documents []definition.ReadDocument
+	var documents []source.ReadDocument
 
 	readDoc := func(doc source.Doc, what Where) (string, bool) {
 		document, err := run.Reader.Read(doc)
@@ -167,12 +169,12 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 			}
 			return "", false
 		}
-		documents = append(documents, definition.ReadDocument{Doc: doc, Text: document})
+		documents = append(documents, source.ReadDocument{Doc: doc, Text: document})
 		return document, true
 	}
 
 	memberName := run.Team.Member(node.Name)
-	teamOrigin := definition.PromptOrigin{Kind: "team", Name: run.Team.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
+	teamOrigin := prompttext.Origin{Kind: "team", Name: run.Team.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
 	simple := map[string]i18n.AgentText{
 		"team": i18n.AgentText(run.Team.String()),
 		"role": i18n.AgentText(node.Role),
@@ -182,7 +184,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 		"actor": func() []agentPart {
 			// The name hergy writes into the pane's env as GY_ACTOR; the member's
 			// agent name, which follows --as.
-			return oneSegment("actor", i18n.Textf(run.Lang, "prompt.actor", memberName), definition.PromptOrigin{Kind: "hergy"})
+			return oneSegment("actor", i18n.Textf(run.Lang, "prompt.actor", memberName), prompttext.Origin{Kind: "hergy"})
 		},
 		"role_doc": func() []agentPart {
 			if buildErr != nil {
@@ -201,7 +203,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 			}
 			return []agentPart{{
 				kind: "role_doc", text: i18n.AgentText(text),
-				origin: definition.PromptOrigin{Kind: "role", Name: node.Role, Path: run.shown(doc.Path), Place: promptPlace(doc.Layer)},
+				origin: prompttext.Origin{Kind: "role", Name: node.Role, Path: run.shown(doc.Path), Place: promptPlace(doc.Layer)},
 			}}
 		},
 		"docs": func() []agentPart {
@@ -225,7 +227,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 				}
 				out = append(out, agentPart{
 					kind: "team_rules", text: i18n.AgentText(prefix + text),
-					origin: definition.PromptOrigin{Kind: "team_rules", Name: def.Name.String(), Path: run.shown(doc.Path), Place: promptPlace(doc.Layer)},
+					origin: prompttext.Origin{Kind: "team_rules", Name: def.Name.String(), Path: run.shown(doc.Path), Place: promptPlace(doc.Layer)},
 				})
 			}
 			return out
@@ -234,7 +236,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 			return oneSegment("roster", Roster(run.Lang, RosterOf(def, run.Team, run), memberName), teamOrigin)
 		},
 		"contact": func() []agentPart {
-			return oneSegment("contact", ContactMember(run.Lang), definition.PromptOrigin{Kind: "hergy"})
+			return oneSegment("contact", ContactMember(run.Lang), prompttext.Origin{Kind: "hergy"})
 		},
 		"turns": func() []agentPart {
 			return oneSegment("turns", TurnsNote(run.Lang, TurnsOf(def, node.Name.String(), run.Team)), teamOrigin)
@@ -266,7 +268,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 }
 
 // oneSegment is one piece with text, or none when the piece is empty.
-func oneSegment(kind string, text i18n.AgentText, origin definition.PromptOrigin) []agentPart {
+func oneSegment(kind string, text i18n.AgentText, origin prompttext.Origin) []agentPart {
 	if text == "" {
 		return nil
 	}
@@ -285,7 +287,7 @@ func promptPlace(layer string) string {
 // RosterOf is the team's members as the roster shows them: the agent name each
 // one answers to, and the role it reads. It is the roster the prompt and the
 // figure are both made of.
-func RosterOf(def *definition.Definition, team domainname.Naming, runs ...Run) []RosterEntry {
+func RosterOf(def *definitionyaml.File, team domainname.Naming, runs ...Run) []RosterEntry {
 	out := make([]RosterEntry, len(def.Graph.Members))
 	for i, member := range def.Graph.Members {
 		title := member.Role
@@ -305,19 +307,19 @@ func RosterOf(def *definition.Definition, team domainname.Naming, runs ...Run) [
 // (I13): the human, or another member with the role it reads. The order is the
 // order turns: writes them. It is the projection a member's prompt and the
 // "保存すると" line are both made from.
-func TurnsOf(def *definition.Definition, member string, team domainname.Naming) []TurnPart {
+func TurnsOf(def *definitionyaml.File, member string, team domainname.Naming) []TurnPart {
 	var out []TurnPart
 	for _, to := range def.Graph.DefinedDestinations(member) {
 		switch to.Kind {
-		case definition.KindHuman:
+		case settings.KindHuman:
 			out = append(out, TurnPart{})
-		case definition.KindMember:
+		case settings.KindMember:
 			node, _ := def.Graph.Node(to)
-			peer, ok := node.(definition.MemberNode)
+			peer, ok := node.(settings.MemberNode)
 			if ok {
 				out = append(out, TurnPart{Name: team.Member(peer.Name), Role: peer.Role})
 			}
-		case definition.KindWorker:
+		case settings.KindWorker:
 			// Worker slots appear in the workers section of the prompt.
 		}
 	}
@@ -353,7 +355,7 @@ func shellQuote(s string) string {
 // own prompt still has to leave the two doors in (I4). The sentence names the
 // team.yaml it read and, when the template is a member's own, the member, so a
 // person knows which file to open (spec/32 D2).
-func checkTemplate(run Run, def *definition.Definition, node *definition.MemberNode, template string, origin settings.TemplateSource) error {
+func checkTemplate(run Run, def *definitionyaml.File, node *settings.MemberNode, template string, origin settings.TemplateSource) error {
 	old := source.Doc{Path: filepath.Join(filepath.Dir(def.TeamYAML.String()), "agreement.yaml")}
 	if run.Reader.IsFile(old) {
 		return i18n.Errorf("error.legacy_prose", run.shown(old.Path))
@@ -383,7 +385,7 @@ func checkTemplate(run Run, def *definition.Definition, node *definition.MemberN
 // document: the team's own agreement (段 4). It may be missing, and a definition
 // that wrote none has none. The agreement every team of a layer used to share is
 // not read any more (d-31ad).
-func documentsOf(def *definition.Definition, _ Run) []source.Doc {
+func documentsOf(def *definitionyaml.File, _ Run) []source.Doc {
 	if def.HasAgreement {
 		return []source.Doc{def.Agreement}
 	}
@@ -393,7 +395,7 @@ func documentsOf(def *definition.Definition, _ Run) []source.Doc {
 // memberRole is one member's role document, from the catalog: the one way a name
 // is looked up (K1). It is an error when there is none, and missingRole says
 // which kind of missing it is.
-func memberRole(node *definition.MemberNode, run Run) (source.Doc, error) {
+func memberRole(node *settings.MemberNode, run Run) (source.Doc, error) {
 	if run.Sources != nil {
 		if doc, ok := run.Sources.Role(node.Role); ok {
 			return doc, nil
@@ -406,7 +408,7 @@ func memberRole(node *definition.MemberNode, run Run) (source.Doc, error) {
 // at all. A document that is nowhere names every place it was looked for, in the
 // one order a name is looked up (K1), so a person moving the file over sees the
 // whole list (spec/32 D2).
-func missingRole(node *definition.MemberNode, run Run) error {
+func missingRole(node *settings.MemberNode, run Run) error {
 	if run.Sources != nil {
 		if doc, ok := run.Sources.LegacyRole(node.Role); ok {
 			return i18n.Errorf("error.role_markdown", node.Role, run.shown(doc.Path))

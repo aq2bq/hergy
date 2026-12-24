@@ -7,7 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings"
+
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"go.yaml.in/yaml/v3"
 )
@@ -78,30 +80,30 @@ type p2UserChip struct {
 // p2Panel is one file's panel of an expanded row: the values a save would write
 // and the values the file holds now.
 type p2Panel struct {
-	File        string            `json:"file"`
-	Label       string            `json:"label"`
-	Path        string            `json:"path"`
-	Saved       bool              `json:"saved"`
-	Other       string            `json:"other"`
-	OtherLabel  string            `json:"otherLabel"`
-	Name        string            `json:"name"`
-	Kind        string            `json:"kind"`
-	KindClass   string            `json:"kindClass"`
-	Args        []string          `json:"args"`
-	Env         []profile.EnvPair `json:"env"`
-	ArgsJSON    string            `json:"argsJSON"`
-	EnvJSON     string            `json:"envJSON"`
-	SavedName   string            `json:"savedName"`
-	SavedKind   string            `json:"savedKind"`
-	SavedArgs   string            `json:"savedArgs"`
-	SavedEnv    string            `json:"savedEnv"`
-	Hash        string            `json:"hash"`
-	Users       int               `json:"users"`
-	RenameUsers int               `json:"rename_targets"`
-	Problems    []profile.Problem `json:"-"`
-	Err         int               `json:"err"`
-	Warn        int               `json:"warn"`
-	SavedLine   bool              `json:"savedLine"`
+	File        string             `json:"file"`
+	Label       string             `json:"label"`
+	Path        string             `json:"path"`
+	Saved       bool               `json:"saved"`
+	Other       string             `json:"other"`
+	OtherLabel  string             `json:"otherLabel"`
+	Name        string             `json:"name"`
+	Kind        string             `json:"kind"`
+	KindClass   string             `json:"kindClass"`
+	Args        []string           `json:"args"`
+	Env         []p2EnvJSON        `json:"env"`
+	ArgsJSON    string             `json:"argsJSON"`
+	EnvJSON     string             `json:"envJSON"`
+	SavedName   string             `json:"savedName"`
+	SavedKind   string             `json:"savedKind"`
+	SavedArgs   string             `json:"savedArgs"`
+	SavedEnv    string             `json:"savedEnv"`
+	Hash        string             `json:"hash"`
+	Users       int                `json:"users"`
+	RenameUsers int                `json:"rename_targets"`
+	Problems    []settings.Problem `json:"-"`
+	Err         int                `json:"err"`
+	Warn        int                `json:"warn"`
+	SavedLine   bool               `json:"savedLine"`
 }
 
 // p2Row is one profile of the list.
@@ -219,8 +221,8 @@ type p2File struct {
 	problem  string
 	text     string
 	hash     string
-	entries  []profile.Entry
-	problems []profile.Problem
+	entries  []profileyaml.Entry
+	problems []settings.Problem
 }
 
 // p2Member and p2Worker are one person of a team definition that names a
@@ -282,7 +284,7 @@ func (s *Server) p2ReadFile(file, path string) p2File {
 	out.ok = true
 	out.text = text
 	out.hash = source.Hash(text)
-	out.entries, out.problems = profile.ReadAll(text, out.display)
+	out.entries, out.problems = profileyaml.ReadAll(text, out.display)
 	return out
 }
 
@@ -366,13 +368,13 @@ func p2Chips(defs []p2Def) map[string][]p2UserChip {
 }
 
 // p2Find is one name's entry in one file, and whether the file holds it.
-func p2Find(file p2File, name string) (profile.Entry, bool) {
+func p2Find(file p2File, name string) (profileyaml.Entry, bool) {
 	for _, entry := range file.entries {
 		if entry.Name == name {
 			return entry, true
 		}
 	}
-	return profile.Entry{}, false
+	return profileyaml.Entry{}, false
 }
 
 // p2People is how many members and workers every definition has, the number the
@@ -391,9 +393,9 @@ func p2Users(chips map[string][]p2UserChip, name string) []p2UserChip {
 }
 
 // p2Counts is the number of errors and warnings of a list of problems.
-func p2Counts(problems []profile.Problem) (errs, warns int) {
+func p2Counts(problems []settings.Problem) (errs, warns int) {
 	for _, problem := range problems {
-		if problem.Sev == profile.Err {
+		if problem.Sev == settings.Error {
 			errs++
 		} else {
 			warns++
@@ -419,7 +421,7 @@ type p2EnvJSON struct {
 
 // p2EnvPairs is env as the data attributes carry it, the order the file wrote
 // kept.
-func p2EnvPairs(env []profile.EnvPair) []p2EnvJSON {
+func p2EnvPairs(env []settings.EnvPair) []p2EnvJSON {
 	out := make([]p2EnvJSON, 0, len(env))
 	for _, pair := range env {
 		out = append(out, p2EnvJSON{Key: pair.Key, Value: pair.Value})
@@ -443,8 +445,8 @@ func p2Roles(chips []p2UserChip) string {
 }
 
 // p2Sorted is a list of problems in the line order the YAML tab reads.
-func p2Sorted(problems []profile.Problem) []profile.Problem {
+func p2Sorted(problems []settings.Problem) []settings.Problem {
 	out := slices.Clone(problems)
-	slices.SortStableFunc(out, func(a, b profile.Problem) int { return a.Line - b.Line })
+	slices.SortStableFunc(out, func(a, b settings.Problem) int { return a.Line - b.Line })
 	return out
 }

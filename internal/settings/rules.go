@@ -1,5 +1,10 @@
 package settings
 
+import (
+	"strings"
+	"time"
+)
+
 // RuleDocument is the legacy YAML form of an agreement or a role document.
 type RuleDocument struct {
 	Version  int
@@ -80,4 +85,35 @@ func (d *RuleDocument) ExcludedCount() int {
 		}
 	}
 	return n
+}
+
+// SetHeadingLevel sets an explicit heading level or returns the rule it violates.
+func (s *RuleSection) SetHeadingLevel(level int) string {
+	switch {
+	case s.Heading == "":
+		return "error.rules_level_without_heading"
+	case level < 2 || level > 4:
+		return "error.rules_level_range"
+	default:
+		s.Level = level
+		return ""
+	}
+}
+
+// HasText reports whether the rule contains text beyond whitespace.
+func (r Rule) HasText() bool { return strings.TrimSpace(r.Text) != "" }
+
+// SetOffSince checks the date of exclusion and records it for an excluded rule.
+func (r *Rule) SetOffSince(value string) bool {
+	const layout = "2006-01-02"
+	date, err := time.Parse(layout, value)
+	if err != nil || date.Format(layout) != value {
+		return false
+	}
+	if r.Included() {
+		r.OffSince = ""
+	} else {
+		r.OffSince = value
+	}
+	return true
 }
