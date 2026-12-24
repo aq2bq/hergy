@@ -144,21 +144,35 @@ func (w *turnWatcher) promptBatch(batch turntaking.BoxDelivery, text i18n.AgentT
 	if err == nil {
 		err = w.terminal.ConfirmPrompt(target, text)
 	}
-	if err == nil {
-		w.model.DeliveryReceived(batch)
+	observed := deliveryObservation(err)
+	recovering := observed == turntaking.InputRecipientGone && target != nil && w.recovering(target.String())
+	switch w.model.ObserveDelivery(batch, observed, recovering, w.clock()) {
+	case turntaking.Delivered:
 		fmt.Fprint(w.out, i18n.Tf("turns.delivered", from, to, strings.Count(string(text), "\n")+1, route))
-		return
+	case turntaking.Undelivered:
+		if observed == turntaking.InputUnconfirmed {
+			fmt.Fprintln(w.out, text)
+		}
+		fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", from, to, err.Error()))
+	case turntaking.Boxed, turntaking.Submitted, turntaking.MessageRemoved:
 	}
-	if staffingrex.Is(err, staffingrex.NotReady) ||
-		staffingrex.Is(err, staffingrex.Gone) && target != nil && w.recovering(target.String()) {
-		w.model.RequeueDelivery(batch)
-		return
+}
+
+func deliveryObservation(err error) turntaking.DeliveryObservation {
+	switch {
+	case err == nil:
+		return turntaking.InputConfirmed
+	case staffingrex.Is(err, staffingrex.NoStatus):
+		return turntaking.InputWithoutStatus
+	case staffingrex.Is(err, staffingrex.NotReady):
+		return turntaking.InputNotReady
+	case staffingrex.Is(err, staffingrex.Gone):
+		return turntaking.InputRecipientGone
+	case staffingrex.Is(err, staffingrex.Unconfirmed):
+		return turntaking.InputUnconfirmed
+	default:
+		return turntaking.InputFailed
 	}
-	if staffingrex.Is(err, staffingrex.Unconfirmed) {
-		fmt.Fprintln(w.out, text)
-	}
-	w.model.DeliveryFailed(batch, w.clock())
-	fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", from, to, err.Error()))
 }
 
 // handoffText describes each reply; a tell already has its own message text.

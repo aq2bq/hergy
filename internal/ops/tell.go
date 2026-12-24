@@ -11,13 +11,12 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
@@ -126,7 +125,7 @@ func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text
 	return recordTeamTell(r, func() error {
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
-			if (rexadapter.Is(err, rexadapter.NoStatus) || rexadapter.Is(err, rexadapter.Gone)) && recoveringRecipient(r, driver, out.To) {
+			if deliveryObservation(err).HoldsTellDuringRecovery() && recoveringRecipient(r, driver, out.To) {
 				if err := recordTell(r.Team.Name.Observation(), *out, short, string(text), in.Now); err != nil {
 					return err
 				}
