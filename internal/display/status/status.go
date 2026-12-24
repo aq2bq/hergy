@@ -65,6 +65,8 @@ func FromObservedRows(observed []rexadapter.StatusRow, read func(domainname.Seen
 // word that state carries ("working" that has stood for a while, "blocked" that
 // is waiting for permission), "not running" when no agent is live, and the
 // worker mark on a hired worker.
+//
+//hergy:observation-projection Renders a Rex state as a status label.
 func (r Row) Text() string {
 	state := r.State
 	report := rexclient.ParseStatus(r.State)

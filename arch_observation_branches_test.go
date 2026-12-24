@@ -18,6 +18,7 @@ import (
 )
 
 const observationDirective = "//hergy:observation "
+const observationProjectionDirective = "//hergy:observation-projection "
 
 type observationType struct {
 	owner string // import path of the declaring domain
@@ -25,6 +26,7 @@ type observationType struct {
 }
 
 var rexStatusObservation = observationType{internalImportPrefix + "rexclient", "Status"}
+var activityStateObservation = observationType{internalImportPrefix + "activity", "NodeState"}
 
 type observationPackage struct {
 	Dir, ImportPath, Export string
@@ -162,6 +164,10 @@ func checkObservationBranches(t *testing.T, code *architectureCode) {
 	if len(hints[rexStatusObservation]) == 0 {
 		t.Fatal("rexclient.Status is missing its observation guidance")
 	}
+	hints[activityStateObservation] = []string{
+		"internal/turntaking.ActivityJudgement.Responses for selecting members that need an answer",
+		"internal/turntaking.JudgeActivity for activity state and member choice",
+	}
 	for _, pkg := range code.packages {
 		for _, file := range pkg.files {
 			checkObservationFile(t, code.positions, pkg.path, file, pkg.info, hints, redefinitions)
@@ -264,6 +270,7 @@ func observationFunctionExists(pkg *types.Package, name string) bool {
 }
 
 func checkObservationFile(t *testing.T, positions *token.FileSet, path string, file *ast.File, info types.Info, hints map[observationType][]string, redefinitions map[*types.TypeName]types.Type) {
+	converted := observationAssignments(file, info, hints, redefinitions)
 	ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
 		var expressions []ast.Expr
 		switch node := node.(type) {
@@ -282,7 +289,7 @@ func checkObservationFile(t *testing.T, positions *token.FileSet, path string, f
 		}
 		var previous observationType
 		for _, expr := range expressions {
-			key := observationExpression(expr, info, hints, redefinitions)
+			key := observationExpression(expr, info, hints, redefinitions, converted)
 			if key == previous || len(hints[key]) == 0 || allowsObservationBranch(path, key, parents) {
 				continue
 			}
@@ -299,35 +306,55 @@ func checkObservationFile(t *testing.T, positions *token.FileSet, path string, f
 }
 
 func allowsObservationBranch(path string, key observationType, parents []ast.Node) bool {
-	if key != rexStatusObservation {
-		return key.owner == path || observationProjection(path)
-	}
-	short := strings.TrimPrefix(path, internalImportPrefix)
-	category, _, _ := strings.Cut(short, "/")
-	if category == "display" || short == "agentcli" || short == "staffing/rexadapter/rexdriver" {
+	if key != rexStatusObservation && key.owner == path {
 		return true
 	}
 	for _, parent := range parents {
 		decl, ok := parent.(*ast.FuncDecl)
-		if !ok || decl.Recv != nil {
+		if !ok {
 			continue
 		}
-		switch short {
-		case "staffing/rexadapter":
-			return decl.Name.Name == "MemberReadiness"
-		case "turntaking/rexadapter":
-			return decl.Name.Name == "readiness"
-		case "recovery/rexadapter":
-			return decl.Name.Name == "ReadinessReport"
-		case "activity":
-			return decl.Name.Name == "stateOf" // Projects live activity for the figure and list.
+		if observationProjection(path) && markedObservationProjection(decl) {
+			return true
+		}
+		if key == rexStatusObservation && decl.Recv == nil {
+			return rexStatusConversion(strings.TrimPrefix(path, internalImportPrefix), decl.Name.Name)
 		}
 		break
 	}
 	return false
 }
 
-func observationExpression(expr ast.Expr, info types.Info, hints map[observationType][]string, redefinitions map[*types.TypeName]types.Type) observationType {
+func markedObservationProjection(decl *ast.FuncDecl) bool {
+	if decl.Doc == nil {
+		return false
+	}
+	for _, comment := range decl.Doc.List {
+		if reason, ok := strings.CutPrefix(comment.Text, observationProjectionDirective); ok && strings.TrimSpace(reason) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func rexStatusConversion(pkg, function string) bool {
+	switch pkg {
+	case "agentcli":
+		return function == "agyReady" || function == "claudeReady" || function == "openCodeReady"
+	case "staffing/rexadapter/rexdriver":
+		return function == "statusReport"
+	case "staffing/rexadapter":
+		return function == "MemberReadiness"
+	case "turntaking/rexadapter":
+		return function == "readiness"
+	case "recovery/rexadapter":
+		return function == "ReadinessReport"
+	default:
+		return false
+	}
+}
+
+func observationExpression(expr ast.Expr, info types.Info, hints map[observationType][]string, redefinitions map[*types.TypeName]types.Type, converted map[types.Object]observationType) observationType {
 	for value := info.Types[expr]; value.IsValue(); value = info.Types[expr] {
 		for typ := value.Type; typ != nil; {
 			named, ok := types.Unalias(typ).(*types.Named)
@@ -342,6 +369,9 @@ func observationExpression(expr ast.Expr, info types.Info, hints map[observation
 				}
 			}
 			typ = redefinitions[obj]
+		}
+		if key := projectedActivityState(ast.Unparen(expr), info, converted); len(hints[key]) != 0 {
+			return key
 		}
 		// Converting a reading to int for an array index still uses the reading.
 		call, ok := ast.Unparen(expr).(*ast.CallExpr)

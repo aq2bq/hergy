@@ -15,13 +15,13 @@ func TestObservationPolicyForAdapterAndProjectionFunctions(t *testing.T) {
 		allowed        bool
 	}{
 		{path: "display/status", function: "RowText", projection: true, allowed: true},
-		{path: "display/status", function: "chooseMember", allowed: true},
+		{path: "display/status", function: "chooseMember"},
 		{path: "recovery/statefile", function: "savePresence", projection: true, allowed: true},
-		{path: "recovery/statefile", function: "approveReplacement", allowed: true},
+		{path: "recovery/statefile", function: "approveReplacement"},
 		{path: "staffing/rexadapter/rexdriver", function: "statusReport", allowed: true},
-		{path: "staffing/rexadapter/rexdriver", function: "chooseMember", allowed: true},
+		{path: "staffing/rexadapter/rexdriver", function: "chooseMember"},
 		{path: "agentcli", function: "claudeReady", allowed: true},
-		{path: "agentcli", function: "chooseMember", allowed: true},
+		{path: "agentcli", function: "chooseMember"},
 		{path: "app", function: "chooseMember"},
 	} {
 		t.Run(test.path+"/"+test.function, func(t *testing.T) {
@@ -70,7 +70,8 @@ func choose(value NodeState) bool {
 	}
 	key := observationType{path, "NodeState"}
 	hints := map[observationType][]string{key: {"Turn-taking"}}
-	want := map[string]observationType{"direct": key, "inline": {}, "copied": {}}
+	converted := observationAssignments(file, *info, hints, nil)
+	want := map[string]observationType{"direct": key, "inline": key, "copied": key}
 	for node := range ast.Preorder(file) {
 		assign, ok := node.(*ast.AssignStmt)
 		if !ok {
@@ -82,7 +83,7 @@ func choose(value NodeState) bool {
 			continue
 		}
 		operand := assign.Rhs[0].(*ast.BinaryExpr).X
-		if got := observationExpression(operand, *info, hints, nil); got != expected {
+		if got := observationExpression(operand, *info, hints, nil, converted); got != expected {
 			t.Errorf("%s operand observation = %+v, want %+v", left.Name, got, expected)
 		}
 		delete(want, left.Name)
