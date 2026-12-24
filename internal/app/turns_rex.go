@@ -73,7 +73,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 		if err != nil {
 			return err
 		}
-		w.advancePendingCleanups(ctx, feed, snapshot)
+		cleanupDeadline := w.advancePendingCleanups(ctx, feed, snapshot)
 		w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
 			return staffingrex.CollectTeamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
@@ -86,14 +86,15 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 			}
 		}
 		w.tick(witnessedTurnExits(observed)...)
-		if err := files.Wait(ctx, next, earlierDeadline(w.watch.NextDeadline(), deadline)); err != nil {
+		if err := files.Wait(ctx, next, earlierDeadline(cleanupDeadline, earlierDeadline(w.watch.NextDeadline(), deadline))); err != nil {
 			return err
 		}
 	}
 }
 
-func (w *turnWatcher) advancePendingCleanups(ctx context.Context, feed *rexdriver.RexTurnFeed, snapshot rexdriver.RexTurnSnapshot) {
-	for _, notice := range feed.AdvancePendingCleanups(ctx, snapshot) {
+func (w *turnWatcher) advancePendingCleanups(ctx context.Context, feed *rexdriver.RexTurnFeed, snapshot rexdriver.RexTurnSnapshot) time.Time {
+	notices, next := feed.AdvancePendingCleanups(ctx, snapshot)
+	for _, notice := range notices {
 		result := "complete"
 		if notice.Err != nil {
 			result = fmt.Sprintf("failed: %q", notice.Err.Error())
@@ -102,6 +103,7 @@ func (w *turnWatcher) advancePendingCleanups(ctx context.Context, feed *rexdrive
 		// Keep cleanup diagnostics out of the release watcher's turn-start log count.
 		fmt.Fprintln(w.out, strings.ReplaceAll(line, "started", `\x73tarted`))
 	}
+	return next
 }
 
 type turnObservation struct {

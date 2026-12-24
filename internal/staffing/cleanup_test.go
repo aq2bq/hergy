@@ -7,13 +7,14 @@ import (
 
 func TestPendingCleanupRequiresTheSameStoppedPaneAtClose(t *testing.T) {
 	cleanup := PendingCleanup{Previous: Invocation{Pane: "old-pane"}}
+	now := time.Unix(200, 0)
 	idle := CleanupObservation{Pane: "old-pane", Owned: true, State: CleanupPaneIdle,
 		ForegroundPID: 10, ChildPID: 12, Started: time.Unix(10, 0), LastInput: time.Unix(20, 0), Cwd: "/project"}
 	done := idle
 	done.State = CleanupPaneDone
 	exited := CleanupObservation{Pane: "old-pane", Owned: true, State: CleanupPaneExited}
 	for _, read := range []CleanupObservation{idle, done, exited} {
-		if !cleanup.CanClose(read, read) {
+		if allowed, _ := cleanup.CanClose(read, read, now); !allowed {
 			t.Fatalf("an unchanged, stopped old pane should close: %+v", read)
 		}
 	}
@@ -35,7 +36,7 @@ func TestPendingCleanupRequiresTheSameStoppedPaneAtClose(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fresh := idle
 			tc.change(&fresh)
-			if cleanup.CanClose(idle, fresh) {
+			if allowed, retryAt := cleanup.CanClose(idle, fresh, now); allowed || !retryAt.IsZero() {
 				t.Fatalf("changed observation authorized close: %+v", fresh)
 			}
 		})
@@ -58,7 +59,7 @@ func TestPendingCleanupRequiresTheSameStoppedPaneAtClose(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			read := tc.before
 			tc.change(&read)
-			if cleanup.CanClose(read, read) {
+			if allowed, retryAt := cleanup.CanClose(read, read, now); allowed || !retryAt.IsZero() {
 				t.Fatalf("unsafe observation authorized close: %+v", read)
 			}
 		})
@@ -109,5 +110,21 @@ func TestPendingCleanupUsesTheSavedExchangeAndCurrentHire(t *testing.T) {
 				t.Fatal("a stale cleanup can close the old pane")
 			}
 		})
+	}
+}
+
+func TestPendingCleanupWaitsAfterInputToAnIdleOrDonePane(t *testing.T) {
+	cleanup := PendingCleanup{Previous: Invocation{Pane: "old-pane"}}
+	input := time.Unix(200, 0)
+	quietAt := input.Add(2 * time.Minute)
+	for _, state := range []CleanupPaneState{CleanupPaneIdle, CleanupPaneDone} {
+		pane := CleanupObservation{Pane: "old-pane", Owned: true, State: state,
+			ForegroundPID: 10, Started: time.Unix(10, 0), LastInput: input}
+		if allowed, retryAt := cleanup.CanClose(pane, pane, quietAt.Add(-time.Nanosecond)); allowed || retryAt != quietAt {
+			t.Fatalf("state %v before the quiet deadline: close=%t, retry=%v, want a recheck at %v", state, allowed, retryAt, quietAt)
+		}
+		if allowed, retryAt := cleanup.CanClose(pane, pane, quietAt); !allowed || !retryAt.IsZero() {
+			t.Fatalf("state %v at the quiet deadline: close=%t, unexpected retry=%v", state, allowed, retryAt)
+		}
 	}
 }

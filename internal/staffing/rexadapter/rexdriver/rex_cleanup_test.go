@@ -83,7 +83,10 @@ func TestCleanupRereadsTheOldPaneBeforeClosing(t *testing.T) {
 				}
 				return nil, nil
 			}
-			result := r.AdvancePendingCleanups(t.Context(), observed)
+			result, retryAt := r.AdvancePendingCleanups(t.Context(), observed)
+			if !retryAt.IsZero() {
+				t.Fatalf("exit observation scheduled a quiet-input recheck at %v", retryAt)
+			}
 			got, err := r.current()
 			if err != nil {
 				t.Fatal(err)
