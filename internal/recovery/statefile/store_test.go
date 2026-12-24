@@ -84,6 +84,32 @@ func TestRecoveryLegacyFileKeepsReleaseKeys(t *testing.T) {
 			t.Errorf("%s = %s, want %s", key, got[key], value)
 		}
 	}
+	var model struct {
+		Members  map[string]map[string]json.RawMessage
+		Restarts []map[string]json.RawMessage
+	}
+	if err := json.Unmarshal(got["recovery_model"], &model); err != nil {
+		t.Fatal(err)
+	}
+	if session := model.Members["demo-lead"]["session"]; string(session) != `"conversation"` {
+		t.Errorf("model phase session = %s, want conversation", session)
+	}
+	if len(model.Restarts) != 1 || string(model.Restarts[0]["session"]) != `"conversation"` {
+		t.Errorf("model restarts = %s, want one restart with session conversation", got["recovery_model"])
+	}
+
+	for _, input := range [][]byte{[]byte(legacy), raw} {
+		loaded, err := Read(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := loaded.Members["demo-lead"].Session; got != "conversation" {
+			t.Errorf("restored phase session = %q, want conversation", got)
+		}
+		if len(loaded.Restarts) != 1 || loaded.Restarts[0].Session != "conversation" {
+			t.Errorf("restored restarts = %+v, want one restart with session conversation", loaded.Restarts)
+		}
+	}
 }
 
 func TestRecoveryStateReadsEitherModelOrLegacy(t *testing.T) {
