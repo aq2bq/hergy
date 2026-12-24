@@ -34,7 +34,7 @@ func (h *hqRead) Running(ctx context.Context) HQRunning {
 }
 
 // runningOf is one running team as the headquarters names it.
-func (h *hqRead) runningOf(one runningTeam, read session, now time.Time) HQRunningTeam {
+func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) HQRunningTeam {
 	judged := judgeRead(one, read, now)
 	teamName := one.Name
 	out := HQRunningTeam{
@@ -93,7 +93,7 @@ func (h *hqRead) Workspaces(ctx context.Context) HQWorkspaces {
 	if read.Err != nil {
 		return out
 	}
-	teams := map[string]runningTeam{}
+	teams := map[string]RunningTeam{}
 	views := h.act.projectViews()
 	for _, one := range read.Runs {
 		if project, ok := projectOf(one, views); ok {
@@ -109,7 +109,7 @@ func (h *hqRead) Workspaces(ctx context.Context) HQWorkspaces {
 
 // workspaceOf is one workspace with the team in it and the team that last ran
 // there.
-func (h *hqRead) workspaceOf(space terminal.Workspace, running runningTeam, last string) HQWorkspace {
+func (h *hqRead) workspaceOf(space terminal.Workspace, running RunningTeam, last string) HQWorkspace {
 	one := HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastTeam: last}
 	if running.Name.String() != "" {
 		one.Team = running.Name.String()

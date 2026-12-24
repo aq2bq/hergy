@@ -6,7 +6,6 @@ import (
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -26,7 +25,7 @@ func readTeamTurn(name domainname.Seen, watching bool) (*turntaking.DisplayReadi
 	if err != nil {
 		return nil, watching
 	}
-	st, _ := turnfile.ReadDisplay(turns.Path(dir, name.String()))
+	st, _ := turnfile.ReadDisplay(turnfile.Path(dir, name.String()))
 	return st, watching
 }
 
