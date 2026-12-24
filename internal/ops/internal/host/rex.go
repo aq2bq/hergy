@@ -35,10 +35,19 @@ func (r *Rex) resolveCallerSession() (string, error) {
 	if r.session.String() != "" {
 		return r.session.String(), nil
 	}
-	if r.caller.String() == "" {
-		return "", ErrUnbound
+	id, err := rexBlockSession(r.caller, r.call)
+	if err != nil {
+		return "", err
 	}
-	type resolution struct {
+	r.session = id
+	return id.String(), nil
+}
+
+func rexBlockSession(block rexid.Block, call func(string, any, any) error) (rexid.Session, error) {
+	if block.String() == "" {
+		return rexid.Session{}, ErrUnbound
+	}
+	var res struct {
 		Results []struct {
 			Status string
 			Target struct {
@@ -46,21 +55,14 @@ func (r *Rex) resolveCallerSession() (string, error) {
 			}
 		}
 	}
-	req := map[string]any{"kinds": []string{"session"}, "queries": []string{r.caller.String()}}
-	var res resolution
-	err := r.call("target.resolve", req, &res)
-	if err != nil {
-		return "", err
+	req := map[string]any{"kinds": []string{"session"}, "queries": []string{block.String()}}
+	if err := call("target.resolve", req, &res); err != nil {
+		return rexid.Session{}, err
 	}
 	if len(res.Results) != 1 || res.Results[0].Status != "resolved" {
-		return "", ErrUnbound
+		return rexid.Session{}, ErrUnbound
 	}
-	id, err := rexid.ParseSession(res.Results[0].Target.Session)
-	if err != nil {
-		return "", err
-	}
-	r.session = id
-	return id.String(), nil
+	return rexid.ParseSession(res.Results[0].Target.Session)
 }
 
 // Workspace resolves a Rex session by ID.

@@ -11,6 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
 // RexResumeStatus carries the two independent resume checks for a live pane.
@@ -23,11 +24,17 @@ type RexResumeStatus struct {
 
 // RexResumeStatuses observes the registered live member and watcher blocks.
 // Both rule checks run inside the argv reader, so the values never leave it.
-func (r *RexReader) RexResumeStatuses(ctx context.Context, state runningstate.State, rules, owned []rexrules.Rule) ([]RexResumeStatus, error) {
+func (r *RexReader) RexResumeStatuses(ctx context.Context, state runningstate.State, watchers []turns.WatcherPane, rules, owned []rexrules.Rule) ([]RexResumeStatus, error) {
 	return rexRead(ctx, r, func(ctx context.Context, f *rexFeed) ([]RexResumeStatus, error) {
 		var checks []RexResumeStatus
 		for _, attempt := range state.RexAttempts() {
 			read, ok := f.resumeStatus(ctx, state, attempt, rules, owned)
+			if ok {
+				checks = append(checks, read)
+			}
+		}
+		for _, watcher := range watchers {
+			read, ok := f.externalWatcherStatus(ctx, state, watcher, rules, owned)
 			if ok {
 				checks = append(checks, read)
 			}
@@ -47,13 +54,45 @@ func (f *rexFeed) resumeStatus(ctx context.Context, state runningstate.State, at
 	if process.PID <= 0 {
 		return RexResumeStatus{}, false
 	}
-	read := RexResumeStatus{Label: attempt.Label}
+	read := resumeFileStatus(attempt, process, rules, owned)
+	read.Label = attempt.Label
+	read.Server = f.resumeReason(ctx, key)
+	return read, true
+}
+
+func (f *rexFeed) externalWatcherStatus(ctx context.Context, state runningstate.State, watcher turns.WatcherPane, rules, owned []rexrules.Rule) (RexResumeStatus, bool) {
+	session, err := rexBlockSession(watcher.Block, func(method string, args, out any) error {
+		return f.call(ctx, method, args, out)
+	})
+	if err != nil {
+		return RexResumeStatus{}, false
+	}
+	key := rexBlockKey{session: session.String(), block: watcher.Block.String()}
+	var observed rexProcess
+	if err := f.blockCall(ctx, key, "process", struct{}{}, &observed); err != nil ||
+		observed.Foreground.PID != watcher.PID || !observed.isWatcher("") {
+		return RexResumeStatus{}, false
+	}
+	attempt := runningstate.RexAttempt{Label: state.Name().Observation().Watcher().String()}
+	read := resumeFileStatus(attempt, observed.Foreground, rules, owned)
+	if read.Label == "" {
+		return RexResumeStatus{}, false
+	}
+	read.Server = f.resumeReason(ctx, key)
+	return read, true
+}
+
+func resumeFileStatus(attempt runningstate.RexAttempt, process rexProcessIdentity, rules, owned []rexrules.Rule) RexResumeStatus {
+	var read RexResumeStatus
 	read.File, _ = rexcmd.CheckLocalArgs(process.PID, func(argv []string) rexrules.Mismatch {
+		if attempt.Kind == "" && (len(argv) < 2 || argv[1] != "turns") {
+			return rexrules.Mismatch{}
+		}
+		read.Label = attempt.Label
 		read.Managed = checkPlacedResume(attempt, owned, argv, process).Fits()
 		return checkPlacedResume(attempt, rules, argv, process)
 	})
-	read.Server = f.resumeReason(ctx, key)
-	return read, true
+	return read
 }
 
 func resumeProcess(p rexProcess, kind, bin string) rexProcessIdentity {

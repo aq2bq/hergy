@@ -2,6 +2,7 @@ package ops
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func TestRexResumeWarningReasons(t *testing.T) {
 		{name: "server refused otherwise matching file", server: "program_differs", want: "program_differs"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			assessment := rexResumeAssessment{install: tc.state, invalid: tc.invalid}
+			assessment := rexResumeAssessment{install: tc.state, incomplete: tc.invalid}
 			warning, present := assessment.warning("sample-codex", tc.check, tc.managed, tc.server)
 			if present != (tc.want != "") || warning.Reason != tc.want || warning.Member != "sample-codex" {
 				t.Fatalf("got %+v / %t, want %q", warning, present, tc.want)
@@ -67,5 +68,44 @@ func TestRexResumeWarningUsesTheFileEvenForManuallyManagedRules(t *testing.T) {
 	if err != nil || !present || !strings.Contains(string(rendered), "--not-allowed") ||
 		strings.Contains(string(rendered), secret) || strings.Contains(warning.Text(), secret) {
 		t.Fatalf("unexpected warning projection: %+v, %v", warning, err)
+	}
+}
+
+func TestRexResumeWarnsWhenAConfigErrorOmitsTheCodexRule(t *testing.T) {
+	dir := t.TempDir()
+	path, err := json.Marshal(filepath.Join(dir, "init.lua"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := rexrules.ReadConfig([]byte(`{
+		"path": ` + string(path) + `,
+		"settings_incomplete": false,
+		"diagnostics": [{"severity":"error","source":"init.lua:1",
+			"message":"setting resume.trust.codex.flags.-z: unknown flag action nonsense"}],
+		"resume_rules": [{"name":"claude","rule":{"command":["claude","--resume",{"match":"uuid"}]}}]
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	here := harness.Here{Bin: "/fixture/hergy", StateDir: dir}
+	assessment := assessRexResumeFile(t.Context(), config, here)
+	member := &definition.Start{Kind: "codex", Args: []string{"--model", "fixture"}}
+	file, managed := harness.Lookup("codex").ForecastRexResume(here, member, assessment.rules, assessment.owned)
+	warning, present := assessment.warning("sample-codex", file, managed, "")
+	if !present || warning.Reason != rexrules.NoRule {
+		t.Fatalf("without the Codex rule, got %+v / %t; want no_rule", warning, present)
+	}
+}
+
+func TestRexResumeInstallHintFollowsTheReasonAndFlags(t *testing.T) {
+	for _, reason := range []rexrules.Reason{"rules_missing", "rules_outdated", "rules_unloaded", "rules_broken"} {
+		text := (RexResumeWarning{Member: "sample-codex", Reason: reason, Flags: []string{"--model"}}).Text()
+		if !strings.HasSuffix(text, ", --model; run hergy install rex)") {
+			t.Fatalf("%s warning does not end with the install hint: %q", reason, text)
+		}
+	}
+	text := (RexResumeWarning{Member: "sample-codex", Reason: rexrules.NoRule}).Text()
+	if strings.Contains(text, "hergy install rex") {
+		t.Fatalf("missing arbitrary rule was advertised as repairable: %q", text)
 	}
 }

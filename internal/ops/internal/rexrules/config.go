@@ -43,6 +43,9 @@ func ReadConfig(raw []byte) (Config, error) {
 	return Config{Path: reply.Path, incomplete: reply.Incomplete, diagnostics: reply.Diagnostics, rules: reply.Rules}, err
 }
 
+// Incomplete reports whether Rex failed to finish loading its settings.
+func (f Config) Incomplete() bool { return f.incomplete }
+
 // Invalid reports a load error or an error diagnostic in the configuration.
 func (f Config) Invalid() bool { return f.incomplete || len(f.errors()) != 0 }
 

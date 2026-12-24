@@ -15,7 +15,8 @@ const (
 // label. It uses the same Text templates and vocabulary as the rule catalog.
 var localeMessages = map[string]Text{
 	"rex.resume.warning":                  english("%s will not resume after Rex restarts (%s)"),
-	"rex.resume.warning_flags":            english("%s will not resume after Rex restarts (%s, %s)"),
+	"rex.resume.install_hint":             english("%s; run hergy install rex"),
+	"rex.resume.reason_flags":             english("%s, %s"),
 	"rex.resume.reason.no_rule":           english("no matching Rex rule"),
 	"rex.resume.reason.flag_not_listed":   english("flag missing from the Rex rule"),
 	"rex.resume.reason.flag_value":        english("flag value does not fit the Rex rule"),

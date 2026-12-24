@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
+	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
 // RexResumeWarning explains why Rex may not restore one member or the watcher.
@@ -28,18 +29,21 @@ func (w RexResumeWarning) Text() string {
 		reason = i18n.T("rex.resume.reason." + reason)
 	}
 	if len(w.Flags) > 0 {
-		return i18n.Tf("rex.resume.warning_flags", w.Member, reason, strings.Join(w.Flags, ", "))
+		reason = i18n.Tf("rex.resume.reason_flags", reason, strings.Join(w.Flags, ", "))
+	}
+	if slices.Contains([]rexrules.Reason{"rules_missing", "rules_outdated", "rules_unloaded", "rules_broken"}, w.Reason) {
+		reason = i18n.Tf("rex.resume.install_hint", reason)
 	}
 	return i18n.Tf("rex.resume.warning", w.Member, reason)
 }
 
 type rexResumeAssessment struct {
-	here      harness.Here
-	rules     []rexrules.Rule
-	owned     []rexrules.Rule
-	install   rexrules.InstallState
-	invalid   bool
-	available bool
+	here       harness.Here
+	rules      []rexrules.Rule
+	owned      []rexrules.Rule
+	install    rexrules.InstallState
+	incomplete bool
+	available  bool
 }
 
 func readRexResumeAssessment(ctx context.Context) rexResumeAssessment {
@@ -51,8 +55,12 @@ func readRexResumeAssessment(ctx context.Context) rexResumeAssessment {
 	if err != nil {
 		return rexResumeAssessment{}
 	}
+	return assessRexResumeFile(ctx, file, here)
+}
+
+func assessRexResumeFile(ctx context.Context, file rexrules.Config, here harness.Here) rexResumeAssessment {
 	managed := managedRexRuleSet(here)
-	assessment := rexResumeAssessment{here: here, rules: file.EffectiveRules(), invalid: file.Invalid(), available: true,
+	assessment := rexResumeAssessment{here: here, rules: file.EffectiveRules(), incomplete: file.Incomplete(), available: true,
 		install: rexInstaller().InspectChecked(ctx, file, rexrules.Lua(managed))}
 	assessment.owned = slices.DeleteFunc(managed, func(rule rexrules.Rule) bool {
 		return rule.BuiltIn && (!rule.Extend || !file.HasRule(rule.Name))
@@ -63,7 +71,7 @@ func readRexResumeAssessment(ctx context.Context) rexResumeAssessment {
 func (a rexResumeAssessment) warning(member string, file rexrules.Mismatch, managed bool, server rexrules.Reason) (RexResumeWarning, bool) {
 	reason, flags := file.Reason, file.Flags
 	switch {
-	case a.invalid:
+	case a.incomplete:
 		reason, flags = "config_incomplete", nil
 	case file.Uncertain || reason == "":
 		reason, flags = server, nil
@@ -88,7 +96,8 @@ func (a rexResumeAssessment) running(ctx context.Context, read session, reader *
 	if !a.available {
 		return nil
 	}
-	observations, err := reader.RexResumeStatuses(ctx, read.state, a.rules, a.owned)
+	watchers := turns.WatcherPanes(a.here.StateDir, read.state.Name())
+	observations, err := reader.RexResumeStatuses(ctx, read.state, watchers, a.rules, a.owned)
 	if err != nil {
 		return nil
 	}
