@@ -13,6 +13,14 @@ from probe import read, wait
 from team import MEMBERS, Team
 
 
+RECOVERY_GRACE_PATHS = (
+    "internal/recovery/recovery.go",
+    "internal/ops/internal/recovery/step.go",
+)
+RECOVERY_RECORD_PATHS = (
+    "internal/recovery/statefile/store.go",
+    "internal/ops/internal/recovery/store.go",
+)
 GRACES = ("QuietTerminal", "RestingGrace", "ShellGrace")
 SECONDS_PER_UNIT = {"Second": 1, "Minute": 60, "Hour": 3600}
 LIVE_MARGIN = 40
@@ -23,9 +31,17 @@ class CheckFailed(RuntimeError):
     """The required experiment ran and observed a product behavior outside its limits."""
 
 
+def source_records_recovery(source):
+    # Look for the persisted record that the lab reads. The watcher can move independently.
+    return any((source / path).is_file() for path in RECOVERY_RECORD_PATHS)
+
+
 def recovery_graces(source, names=GRACES):
+    path = next((source / path for path in RECOVERY_GRACE_PATHS if (source / path).is_file()), None)
+    if path is None:
+        return None
     try:
-        text = (source / "internal/ops/internal/recovery/step.go").read_text()
+        text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return None
     durations = {}

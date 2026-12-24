@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -66,6 +67,18 @@ func TestSelectGatesRefusesAnUnknownName(t *testing.T) {
 	}
 }
 
+func TestCIGatesIncludeRexlab(t *testing.T) {
+	selected, err := selectGates([]string{"-e2e"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(selected, func(g gate) bool {
+		return g.name == "rexlab" && g.rule == Hard
+	}) {
+		t.Fatal("selectGates(-e2e) must include rexlab as a hard gate")
+	}
+}
+
 func TestGatesForPicksWhatAChangeCanFail(t *testing.T) {
 	names := func(paths ...string) string {
 		var out []string
@@ -83,6 +96,12 @@ func TestGatesForPicksWhatAChangeCanFail(t *testing.T) {
 		{[]string{"internal/cli/serve.go"}, "fmt tidy fix lint arch test e2e coverage deadcode"},
 		{[]string{"internal/cli/serve_test.go"}, "fmt fix lint arch test coverage deadcode"},
 		{[]string{"tools/check/diff.go"}, "words fmt fix lint arch test coverage deadcode"},
+		{[]string{"tools/rexlab/test_recovery_source.py"}, "rexlab test"},
+		{[]string{"internal/recovery/statefile/store.go"}, "fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
+		{[]string{"internal/ops/internal/recovery/step.go"}, "words fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
+		{[]string{"internal/ops/turn_recovery.go"}, "words fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
+		{[]string{"internal/ops/turns_rex.go"}, "words fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
+		{[]string{"internal/ops/install.go"}, "words fmt tidy fix lint arch test e2e coverage deadcode"},
 		{[]string{"internal/web/src/roles/main.tsx"}, "words webbuild types unit test e2e"},
 		{[]string{"internal/web/static/app.js"}, "webbuild test e2e"},
 		{[]string{"internal/web/static/app.css"}, "test e2e"},
