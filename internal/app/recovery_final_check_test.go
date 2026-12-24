@@ -203,7 +203,6 @@ func recoveryTestTTY(t *testing.T) (pid int, device string) {
 	default:
 		t.Skip("private test tty needs Darwin or Linux script")
 	}
-	//nolint:gosec // G204: fixed per-platform arguments to the system script utility.
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, "/usr/bin/script", args...)
