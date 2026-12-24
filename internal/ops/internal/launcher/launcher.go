@@ -24,10 +24,8 @@ import (
 	"github.com/aq2bq/hergy/internal/layout"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
-	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/progress"
-	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -536,23 +534,6 @@ func (l *Launcher) RefreshDry(members []staffing.MemberStart, selfPane domainnam
 		}
 	}
 	return plan, nil
-}
-
-// Status projects the observed Staffing roster into status rows.
-func Status(team domainname.Seen, members []staffing.MemberStart, agents []terminal.Agent, tabs []terminal.Tab, read func(domainname.Seen) (string, error)) []status.Row {
-	roster := rexadapter.ObserveRoster(team, members, agents, tabs)
-	rows := make([]status.Row, 0, len(roster))
-	for _, member := range roster {
-		row := status.Row{Name: member.Name.String(), Role: member.Role, Kind: member.Kind.String(),
-			State: member.Agent.Status, Live: member.Live, Worker: member.Worker, Title: member.Agent.Title, PaneID: member.Agent.PaneID}
-		if member.Live && !member.Worker {
-			if screen, err := read(member.Name); err == nil {
-				row.Screen = screenlog.Hash(screen)
-			}
-		}
-		rows = append(rows, row)
-	}
-	return rows
 }
 
 // Focus moves the focus to one member's pane, so a person can answer it there.

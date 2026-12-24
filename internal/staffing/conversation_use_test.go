@@ -56,3 +56,22 @@ func TestConversationConflictDistinguishesUnboundedHistory(t *testing.T) {
 		t.Fatalf("damaged reference to this conversation: %s", got)
 	}
 }
+
+func TestWindowOverlapIncludesATouchingBoundary(t *testing.T) {
+	at := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	left := ConversationUse{
+		Key: ConversationKey{Value: "conversation"}, Owner: ConversationOwnerInference{Generation: "first"},
+		Start: at, End: at.Add(time.Second), Complete: true,
+	}
+	right := ConversationUse{
+		Key: left.Key, Owner: ConversationOwnerInference{Generation: "second"},
+		Start: left.End, End: at.Add(2 * time.Second), Complete: true,
+	}
+	if reason := ConversationConflict(left, []ConversationUse{right}, nil, 0); reason != ConversationOverlap {
+		t.Fatalf("touching boundary: %s", reason)
+	}
+	right.Start = right.Start.Add(time.Millisecond)
+	if reason := ConversationConflict(left, []ConversationUse{right}, nil, 0); reason != "" {
+		t.Fatalf("separate windows: %s", reason)
+	}
+}
