@@ -1,4 +1,4 @@
-package rexcmd
+package rexclient
 
 import (
 	"encoding/binary"

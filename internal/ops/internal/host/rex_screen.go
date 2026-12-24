@@ -2,14 +2,14 @@ package host
 
 import (
 	"context"
-	"strings"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // ScreenTarget binds a requested screen to the connection and block observation.
 type ScreenTarget struct {
-	connection *rexControl
+	connection *rexclient.Control
 	key        rexBlockKey
 	version    uint64
 	run        runningstate.State
@@ -64,58 +64,12 @@ func (f *rexFeed) matchesScreen(target ScreenTarget) bool {
 }
 
 func (f *rexFeed) screen(ctx context.Context, target ScreenTarget) (string, error) {
-	return formatRex(func(method string, args, out any) error {
+	return rexclient.Format(func(method string, args, out any) error {
 		return f.blockCall(ctx, target.key, method, args, out)
 	}, func() bool { return f.matchesScreen(target) })
 }
 
-func formatRex(call func(string, any, any) error, current func() bool) (string, error) {
-	return formatRexAs(call, current, "text")
-}
-
+// formatRexAs preserves the Recovery call site until it moves to its adapter.
 func formatRexAs(call func(string, any, any) error, current func() bool, format string) (string, error) {
-	const maxBytes = 960 * 1024
-	var first struct {
-		Content string
-		ID      *uint64
-	}
-	err := call("format", map[string]any{"format": format, "trim": true, "unwrap": format == "text", "max_bytes": maxBytes}, &first)
-	if err != nil {
-		return "", err
-	}
-	if !current() {
-		return "", errRexLayout
-	}
-	if first.ID == nil {
-		return captureLineEnding(first.Content), nil
-	}
-	var text strings.Builder
-	text.WriteString(first.Content)
-	id := *first.ID
-	for {
-		var chunk struct {
-			Data string
-			ID   uint64
-			EOF  bool
-		}
-		err := call("blob_read", map[string]any{"id": id, "offset": text.Len(), "max_bytes": maxBytes}, &chunk)
-		if err != nil {
-			return "", err
-		}
-		if !current() || chunk.ID != id || (chunk.Data == "" && !chunk.EOF) {
-			return "", errRexLayout
-		}
-		text.WriteString(chunk.Data)
-		if chunk.EOF {
-			return captureLineEnding(text.String()), nil
-		}
-	}
-}
-
-// The legacy rex capture command ensures a final newline in its stdout.
-func captureLineEnding(text string) string {
-	if strings.HasSuffix(text, "\n") {
-		return text
-	}
-	return text + "\n"
+	return rexclient.FormatAs(call, current, format)
 }

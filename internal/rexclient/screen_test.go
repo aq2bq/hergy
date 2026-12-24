@@ -1,4 +1,4 @@
-package host
+package rexclient
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 
 func TestRexScreenUsesByteOffsetsAndCaptureLineEnding(t *testing.T) {
 	var methods []string
-	screen, err := formatRex(func(method string, args, out any) error {
+	screen, err := Format(func(method string, args, out any) error {
 		methods = append(methods, method)
 		input, ok := args.(map[string]any)
 		if !ok || input["max_bytes"] != 960*1024 {
@@ -37,7 +37,7 @@ func TestRexScreenUsesByteOffsetsAndCaptureLineEnding(t *testing.T) {
 func TestRexScreenDiscardsChunksWhenBlockChanges(t *testing.T) {
 	current := true
 	calls := 0
-	screen, err := formatRex(func(method string, _ any, out any) error {
+	screen, err := Format(func(method string, _ any, out any) error {
 		calls++
 		switch method {
 		case "format":
@@ -50,7 +50,7 @@ func TestRexScreenDiscardsChunksWhenBlockChanges(t *testing.T) {
 			return nil
 		}
 	}, func() bool { return current })
-	if screen != "" || err != errRexLayout || calls != 2 {
+	if screen != "" || err != ErrScreenChanged || calls != 2 {
 		t.Fatalf("screen=%q err=%v calls=%d", screen, err, calls)
 	}
 }

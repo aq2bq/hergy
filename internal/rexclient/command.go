@@ -1,5 +1,4 @@
-// Package rexcmd runs the Rex CLI without exposing subprocesses to the terminal model.
-package rexcmd
+package rexclient
 
 import (
 	"bytes"

@@ -1,4 +1,4 @@
-package rexcmd
+package rexclient
 
 import (
 	"bytes"
@@ -8,8 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
 // SessionRequest is a command to run in the first block of a new session.
@@ -40,7 +39,7 @@ var errSession = errors.New("rex session is not bound")
 
 func startRexSession(ctx context.Context, run rexCommand, req SessionRequest, preflight func() error) (SessionResult, error) {
 	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
-		return SessionResult{}, i18n.Errorf("error.flag_needs_value", "session")
+		return SessionResult{}, errSession
 	}
 	var server []string
 	if req.Server != "" {
@@ -83,18 +82,19 @@ func startRexSession(ctx context.Context, run rexCommand, req SessionRequest, pr
 
 type rexCall func(context.Context, ...string) ([]byte, error)
 
-type rexSessionInfo struct {
+// SessionInfo identifies one session reported by Rex.
+type SessionInfo struct {
 	ID    string `json:"session_id"`
 	Label string
 }
 
-func rexSessions(ctx context.Context, call rexCall) ([]rexSessionInfo, error) {
+func rexSessions(ctx context.Context, call rexCall) ([]SessionInfo, error) {
 	raw, err := call(ctx, "ls", "--json")
 	if err != nil {
 		return nil, err
 	}
 	var list struct {
-		Sessions []rexSessionInfo
+		Sessions []SessionInfo
 	}
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, err
@@ -195,4 +195,23 @@ func NewCommandSession(ctx context.Context, req SessionRequest) ([]byte, error) 
 		args = append(args, "--env", env)
 	}
 	return run(ctx, nil, slices.Concat(args, []string{"--"}, req.Command)...)
+}
+
+// SessionList is the session.attach_all or session.list reply.
+type SessionList struct {
+	Raw json.RawMessage `json:"sessions"`
+}
+
+// Sessions decodes the attached sessions and validates their server identifiers.
+func (s SessionList) Sessions() ([]SessionInfo, error) {
+	var sessions []SessionInfo
+	if err := json.Unmarshal(s.Raw, &sessions); err != nil {
+		return nil, err
+	}
+	for _, item := range sessions {
+		if _, err := rexid.ParseSession(item.ID); err != nil {
+			return nil, err
+		}
+	}
+	return sessions, nil
 }

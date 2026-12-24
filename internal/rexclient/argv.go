@@ -1,21 +1,20 @@
-package rexcmd
+package rexclient
 
 import (
 	"bytes"
 	"errors"
-
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
 
-// CheckLocalArgs allows the rule check to consume exact argv words without
+// CheckLocalArgs supplies exact argv words to a check without
 // putting them in a process observation or returning them to the caller.
-func CheckLocalArgs(pid int, check func([]string) rexrules.Mismatch) (rexrules.Mismatch, error) {
+func CheckLocalArgs[T any](pid int, check func([]string) T) (T, error) {
+	var zero T
 	if pid <= 0 {
-		return rexrules.Mismatch{}, errProcessArgs
+		return zero, errProcessArgs
 	}
 	raw, err := processArgv(pid)
 	if err != nil {
-		return rexrules.Mismatch{}, errProcessArgs
+		return zero, errProcessArgs
 	}
 	return check(raw), nil
 }

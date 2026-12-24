@@ -1,49 +1,12 @@
-// Package rexid holds complete identifiers returned by the Rex server.
+// Package rexid forwards the Rex identifier types during the boundary split.
 package rexid
 
-import (
-	"fmt"
-	"regexp"
-	"strings"
-)
+import "github.com/aq2bq/hergy/internal/rexclient/rexid"
 
-// Session identifies one Rex session.
-type Session struct{ value string }
+type Session = rexid.Session
+type Window = rexid.Window
+type Block = rexid.Block
 
-// Window identifies one Rex window.
-type Window struct{ value string }
-
-// Block identifies one Rex terminal block.
-type Block struct{ value string }
-
-func (id Session) String() string { return id.value }
-func (id Window) String() string  { return id.value }
-func (id Block) String() string   { return id.value }
-
-// ParseSession checks the kind and the full ID.
-func ParseSession(raw string) (Session, error) {
-	value, err := parse("session", raw)
-	return Session{value}, err
-}
-
-// ParseWindow checks the kind and the full ID.
-func ParseWindow(raw string) (Window, error) {
-	value, err := parse("window", raw)
-	return Window{value}, err
-}
-
-// ParseBlock checks the kind and the full ID.
-func ParseBlock(raw string) (Block, error) {
-	value, err := parse("block", raw)
-	return Block{value}, err
-}
-
-var uuid = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-
-func parse(kind, raw string) (string, error) {
-	id, ok := strings.CutPrefix(raw, kind+":")
-	if !ok || !uuid.MatchString(id) {
-		return "", fmt.Errorf("invalid Rex %s ID %q", kind, raw)
-	}
-	return raw, nil
-}
+func ParseSession(raw string) (Session, error) { return rexid.ParseSession(raw) }
+func ParseWindow(raw string) (Window, error)   { return rexid.ParseWindow(raw) }
+func ParseBlock(raw string) (Block, error)     { return rexid.ParseBlock(raw) }

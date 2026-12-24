@@ -3,11 +3,10 @@
 package runningstate
 
 import (
-	"os"
 	"path/filepath"
-	"syscall"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 // The lock inode survives End and Begin. Locking the JSON inode would lose the
@@ -16,17 +15,10 @@ func (s Store) locked(name domainname.TeamName, change func() error) error {
 	if _, err := domainname.ParseTeamName(name.String()); err != nil {
 		return err
 	}
-	dir := filepath.Join(s.dir, ".locks")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	file, err := os.OpenFile(filepath.Join(dir, name.String()), os.O_CREATE|os.O_RDWR, 0o600)
+	file, err := statefile.Lock(filepath.Join(s.dir, ".locks", name.String()))
 	if err != nil {
 		return err
 	}
 	defer func() { _ = file.Close() }()
-	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
 	return change()
 }

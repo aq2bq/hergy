@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 type rexCommand func(context.Context, []byte, ...string) ([]byte, error)
@@ -26,7 +26,7 @@ func rexFromControl[T any](r *Rex, read func(func(string, any, any) error) (T, e
 		return read(func(method string, input, out any) error { return r.query(r.ctx, method, input, out) })
 	}
 	var empty T
-	endpoint, err := rexcmd.Endpoint(r.ctx)
+	endpoint, err := rexclient.Endpoint(r.ctx)
 	if err != nil {
 		return empty, err
 	}
@@ -34,7 +34,7 @@ func rexFromControl[T any](r *Rex, read func(func(string, any, any) error) (T, e
 	if err != nil {
 		return empty, err
 	}
-	defer feed.control.close()
+	defer feed.control.Close()
 	return read(func(method string, input, out any) error {
 		return feed.call(r.ctx, method, input, out)
 	})
@@ -53,13 +53,13 @@ func (r *Rex) api(method string, input map[string]any) error {
 	block, _ := input["block_id"].(string)
 	switch method {
 	case "session.focus_block":
-		return rexcmd.Focus(r.ctx, id, block)
+		return rexclient.Focus(r.ctx, id, block)
 	case "block.close":
-		return rexcmd.CloseBlock(r.ctx, id, block)
+		return rexclient.CloseBlock(r.ctx, id, block)
 	case "session.set_window_label":
-		return rexcmd.NameWindow(r.ctx, id, input["window_id"].(string), input["label"].(string))
+		return rexclient.NameWindow(r.ctx, id, input["window_id"].(string), input["label"].(string))
 	case "session.resize_pane":
-		return rexcmd.Resize(r.ctx, id, input["direction"].(string), input["before_block_id"].(string), input["after_block_id"].(string), input["ratio"].(float64))
+		return rexclient.Resize(r.ctx, id, input["direction"].(string), input["before_block_id"].(string), input["after_block_id"].(string), input["ratio"].(float64))
 	default:
 		return ErrUnbound
 	}

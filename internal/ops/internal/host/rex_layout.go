@@ -10,17 +10,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
-	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // OpenTab opens a tab and returns its first pane.
@@ -255,7 +254,7 @@ func (r *Rex) Resize(pane name.PaneID, direction string, move float64) (bool, er
 			continue
 		}
 		for _, layer := range w.Layers {
-			split := layer.Layout.border(a.BlockID, direction)
+			split := layer.Layout.Border(a.BlockID, direction)
 			if split == nil {
 				continue
 			}
@@ -264,49 +263,11 @@ func (r *Rex) Resize(pane name.PaneID, direction string, move float64) (bool, er
 				return false, nil
 			}
 			err := r.api("session.resize_pane", map[string]any{
-				"direction": split.Direction, "before_block_id": split.Before.first(), "after_block_id": split.After.first(), "ratio": ratio})
+				"direction": split.Direction, "before_block_id": split.Before.First(), "after_block_id": split.After.First(), "ratio": ratio})
 			return err == nil, err
 		}
 	}
 	return false, nil
-}
-
-type rexNode struct {
-	Block string `json:"block_id"`
-	Split *rexSplit
-}
-type rexSplit struct {
-	Direction     string
-	Ratio         float64
-	Before, After *rexNode
-}
-
-func (n *rexNode) first() string {
-	if n == nil {
-		return ""
-	}
-	if n.Split == nil {
-		return n.Block
-	}
-	return n.Split.Before.first()
-}
-func (n *rexNode) contains(block string) bool {
-	return n != nil && (n.Block == block || (n.Split != nil && (n.Split.Before.contains(block) || n.Split.After.contains(block))))
-}
-func (n *rexNode) border(block, direction string) *rexSplit {
-	if n == nil || n.Split == nil || !n.contains(block) {
-		return nil
-	}
-	if split := n.Split.Before.border(block, direction); split != nil {
-		return split
-	}
-	if split := n.Split.After.border(block, direction); split != nil {
-		return split
-	}
-	if direction == "down" && n.Split.Direction == "vertical" && n.Split.Before.contains(block) {
-		return n.Split
-	}
-	return nil
 }
 
 func (r *Rex) closeBlock(block rexid.Block) error {
@@ -501,7 +462,7 @@ func (r *Rex) rollbackReplacement(next, old runningstate.RexAttempt) (staffing.R
 
 func (r *Rex) runPane(cwd, label, anchor, direction string, share float64, program []string) ([]byte, error) {
 	if r.run == nil {
-		return rexcmd.RunPane(r.ctx, r.session.String(), cwd, label, anchor, direction, share, program)
+		return rexclient.RunPane(r.ctx, r.session.String(), cwd, label, anchor, direction, share, program)
 	}
 	args := []string{"run", "-s", r.session.String(), "-c", cwd, "--label", label, "--keep-open", "--focus=false", "--shell=none", "--json"}
 	if anchor != "" {

@@ -9,32 +9,27 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // RexSessionRequest specifies the command and its initial session.
-type RexSessionRequest = rexcmd.SessionRequest
+type RexSessionRequest = rexclient.SessionRequest
 
 // RexSessionResult reports the command’s exit status and any cleanup warning.
-type RexSessionResult = rexcmd.SessionResult
+type RexSessionResult = rexclient.SessionResult
 
 // ErrRexSessionTaken reports a duplicate label on the selected server.
-var ErrRexSessionTaken = rexcmd.ErrSessionTaken
-
-type rexSessionInfo struct {
-	ID    string `json:"session_id"`
-	Label string
-}
+var ErrRexSessionTaken = rexclient.ErrSessionTaken
 
 // StartRexSession starts a command and waits for it to finish.
 func StartRexSession(ctx context.Context, req RexSessionRequest, preflight func() error) (RexSessionResult, error) {
-	if req.Server != "" {
-		return rexcmd.StartRemote(ctx, req, preflight)
-	}
 	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
 		return RexSessionResult{}, i18n.Errorf("error.flag_needs_value", "session")
+	}
+	if req.Server != "" {
+		return rexclient.StartRemote(ctx, req, preflight)
 	}
 	if err := availableSession(ctx, req.Label, preflight); err != nil {
 		return RexSessionResult{}, err
@@ -46,7 +41,7 @@ func StartRexSession(ctx context.Context, req RexSessionRequest, preflight func(
 	id, block, err := createLocalSession(settle, req)
 	if err != nil {
 		if id.String() != "" {
-			err = errors.Join(err, rexcmd.Destroy(settle, id.String()))
+			err = errors.Join(err, rexclient.Destroy(settle, id.String()))
 		}
 		return RexSessionResult{}, err
 	}
@@ -54,11 +49,11 @@ func StartRexSession(ctx context.Context, req RexSessionRequest, preflight func(
 }
 
 func availableSession(ctx context.Context, label string, preflight func() error) error {
-	var result rexSessionList
+	var result rexclient.SessionList
 	if err := rexQuery(ctx, "session.list", struct{}{}, &result); err != nil {
 		return err
 	}
-	spaces, err := result.workspaces()
+	spaces, err := sessionWorkspaces(result)
 	if err != nil {
 		return err
 	}
@@ -76,11 +71,11 @@ func CreateSession(ctx context.Context, label, dir string) (terminal.Workspace, 
 	if label == "" || strings.HasPrefix(label, "-") {
 		return terminal.Workspace{}, i18n.Errorf("error.flag_needs_value", "session")
 	}
-	data, err := rexcmd.NewSession(ctx, label, dir)
+	data, err := rexclient.NewSession(ctx, label, dir)
 	if err != nil {
 		return terminal.Workspace{}, err
 	}
-	var result rexSessionInfo
+	var result rexclient.SessionInfo
 	if err := json.Unmarshal(data, &result); err != nil {
 		return terminal.Workspace{}, err
 	}
@@ -91,7 +86,7 @@ func CreateSession(ctx context.Context, label, dir string) (terminal.Workspace, 
 }
 
 func createLocalSession(ctx context.Context, req RexSessionRequest) (rexid.Session, rexid.Block, error) {
-	raw, err := rexcmd.NewCommandSession(ctx, req)
+	raw, err := rexclient.NewCommandSession(ctx, req)
 	if err != nil {
 		return rexid.Session{}, rexid.Block{}, err
 	}
@@ -128,13 +123,13 @@ func finishLocalSession(ctx context.Context, id rexid.Session, block rexid.Block
 		output(screen, failed)
 	}
 	if failed {
-		return RexSessionResult{ExitCode: code}, errors.Join(waitErr, captureErr, rexcmd.Destroy(settle, id.String()))
+		return RexSessionResult{ExitCode: code}, errors.Join(waitErr, captureErr, rexclient.Destroy(settle, id.String()))
 	}
-	return RexSessionResult{Warning: errors.Join(captureErr, rexcmd.CloseBlock(settle, id.String(), block.String()))}, nil
+	return RexSessionResult{Warning: errors.Join(captureErr, rexclient.CloseBlock(settle, id.String(), block.String()))}, nil
 }
 
 func waitLocalSession(ctx context.Context, id rexid.Session, block rexid.Block) (int, error) {
-	endpoint, err := rexcmd.Endpoint(ctx)
+	endpoint, err := rexclient.Endpoint(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -142,7 +137,7 @@ func waitLocalSession(ctx context.Context, id rexid.Session, block rexid.Block) 
 	if err != nil {
 		return 0, err
 	}
-	defer f.control.close()
+	defer f.control.Close()
 	key := rexBlockKey{id.String(), block.String()}
 	watched := &rexBlock{}
 	f.blocks[key] = watched
@@ -155,11 +150,11 @@ func waitLocalSession(ctx context.Context, id rexid.Session, block rexid.Block) 
 		if process.LastExit != nil {
 			return process.LastExit.Code, nil
 		}
-		for watched.dirty&rexProcessChanged == 0 {
+		for watched.dirty&rexclient.ProcessChanged == 0 {
 			select {
 			case <-ctx.Done():
 				return 0, ctx.Err()
-			case frame, ok := <-f.control.frames:
+			case frame, ok := <-f.control.Frames():
 				if !ok {
 					return 0, ErrUnbound
 				}

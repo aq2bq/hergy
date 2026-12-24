@@ -19,6 +19,7 @@ import (
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/gorilla/websocket"
 	"go.uber.org/goleak"
 )
@@ -88,7 +89,7 @@ func serveFeedSocket(t *testing.T, handle func(*websocket.Conn)) string {
 		t.Fatal(err)
 	}
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u := websocket.Upgrader{Subprotocols: []string{rexControlProtocol}}
+		u := websocket.Upgrader{Subprotocols: []string{"rex.control.v1"}}
 		conn, err := u.Upgrade(w, r, nil)
 		if err != nil {
 			t.Error(err)
@@ -237,7 +238,7 @@ func TestRexFeedReconnectReadsChangesMissedWhileAway(t *testing.T) {
 
 func TestRexEndpointParsesEncodedUnixPath(t *testing.T) {
 	endpoint := "unix:///tmp/unknown%20rex%20socket"
-	_, err := openRexControl(context.Background(), endpoint)
+	_, err := rexclient.OpenControl(context.Background(), endpoint)
 	if err == nil || !strings.Contains(err.Error(), "/tmp/unknown rex socket") {
 		t.Fatalf("dial %q = %v", endpoint, err)
 	}
@@ -647,83 +648,6 @@ func TestRexAttachIgnoresUnneededEventsBeforeReply(t *testing.T) {
 	agents, err := got.Agents(got.Layout().Runs()[0])
 	if err != nil || len(agents) != 1 || agents[0].Status != "idle" {
 		t.Fatalf("agents=%+v, err=%v", agents, err)
-	}
-}
-
-func TestRexReceiveChecksIgnoredEventNumbersWithoutQueueing(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		skip int
-	}{
-		{name: "continuous"},
-		{name: "gap in ignored events", skip: 42},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			const end = 100
-			attach := attachAllStep(0)
-			last := end
-			if tc.skip != 0 {
-				last = tc.skip + 1
-			}
-			for seq := 1; seq <= last; seq++ {
-				if seq != tc.skip {
-					attach.frames = append(attach.frames, ignoredRexEvent(seq))
-				}
-			}
-			if tc.skip == 0 {
-				attach.frames = append(attach.frames, revisionEvent(end+1, 3))
-			}
-			endpoint := feedSocket(t, []feedScript{attach})
-			f, err := attachRex(t.Context(), endpoint, rexid.Session{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.control.close()
-			message, ok := <-f.control.frames
-			if tc.skip != 0 {
-				if ok || !strings.Contains(f.control.receiveError().Error(), "expected 42, received 43") {
-					t.Fatalf("ignored event gap did not close the connection: %+v, %t", message, ok)
-				}
-			} else if !ok || message.event.kind != rexViewChanged || message.event.seq != end+1 {
-				t.Fatalf("owner received %+v, %t instead of the view change", message, ok)
-			}
-		})
-	}
-}
-
-func ignoredRexEvent(seq int) string {
-	switch seq % 4 {
-	case 0:
-		return strings.Replace(blockStatusEvent(seq), "program_status_changed", "title_changed", 1)
-	case 1:
-		return strings.Replace(blockStatusEvent(seq), "program_status_changed", "pwd_changed", 1)
-	case 2:
-		return strings.Replace(blockStatusEvent(seq), "program_status_changed", "size_changed", 1)
-	default:
-		return fmt.Sprintf(`{"type":"event","seq":%d,"payload":{"type":"client_joined","payload":{}}}`, seq)
-	}
-}
-
-func TestRexReceiveQueueStillClosesOnUsefulOverflow(t *testing.T) {
-	endpoint := serveFeedSocket(t, func(conn *websocket.Conn) {
-		if err := replyToFeedScript(conn, []feedScript{attachAllStep(0)}); err != nil {
-			t.Error(err)
-			return
-		}
-		for seq := 1; seq <= 64; seq++ {
-			if err := conn.WriteMessage(websocket.TextMessage, []byte(revisionEvent(seq, seq))); err != nil {
-				return
-			}
-		}
-		expectFeedClose(t, conn)
-	})
-	f, err := attachRex(t.Context(), endpoint, rexid.Session{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.control.close()
-	if err := f.control.receiveError(); err == nil || !strings.Contains(err.Error(), "receive queue overflow") {
-		t.Fatalf("saturated receive queue closed with %v", err)
 	}
 }
 

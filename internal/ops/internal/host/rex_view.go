@@ -10,32 +10,22 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
-	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
-type rexView struct {
-	Session  string `json:"session_id"`
-	Active   string `json:"active_window_id"`
-	Revision uint64
-	Label    string
-	Windows  []rexWindow
-}
+type rexView rexclient.SessionView
+type rexWindow = rexclient.WindowView
 
-type rexWindow struct {
-	ID     string `json:"window_id"`
-	Focus  string `json:"focused_block_id"`
-	Label  string
-	Layers []struct {
-		Layout rexNode
-		Blocks []struct {
-			ID    string `json:"block_id"`
-			Label string
-		}
+func (view rexView) validate(id rexid.Session) error {
+	err := rexclient.SessionView(view).Validate(id)
+	if errors.Is(err, rexclient.ErrViewSession) {
+		return ErrUnbound
 	}
+	return err
 }
 
 func (view rexView) focuses(block string) bool {
@@ -48,25 +38,6 @@ func (r *Rex) readView(id rexid.Session) (rexView, error) {
 		return rexView{}, err
 	}
 	return view, view.validate(id)
-}
-
-func (view rexView) validate(id rexid.Session) error {
-	if view.Session != id.String() {
-		return ErrUnbound
-	}
-	for _, window := range view.Windows {
-		if _, err := rexid.ParseWindow(window.ID); err != nil {
-			return err
-		}
-		for _, layer := range window.Layers {
-			for _, block := range layer.Blocks {
-				if _, err := rexid.ParseBlock(block.ID); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return nil
 }
 
 func (r *Rex) current() (runningstate.State, error) {
@@ -263,7 +234,7 @@ func rexAgent(a runningstate.RexAttempt) terminal.Agent {
 
 func (r *Rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
 	return rexFromControl(r, func(call func(string, any, any) error) (terminal.Agent, error) {
-		block := rexBlock{attempt: a, dirty: rexBlockChanged}
+		block := rexBlock{attempt: a, dirty: rexclient.BlockChanged}
 		block.read(func(method string, out any) error {
 			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": a.BlockID, "args": struct{}{}}, out)
 		})
@@ -362,7 +333,7 @@ func (r *Rex) blockFor(target name.Target) (rexid.Block, error) {
 
 func (r *Rex) capture(block rexid.Block) (string, error) {
 	return rexFromControl(r, func(call func(string, any, any) error) (string, error) {
-		return formatRex(func(method string, args, out any) error {
+		return rexclient.Format(func(method string, args, out any) error {
 			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": block.String(), "args": args}, out)
 		}, func() bool { return true })
 	})
@@ -405,7 +376,7 @@ func (r *Rex) Interrupt(target name.Target) error {
 	if err != nil {
 		return err
 	}
-	return rexcmd.Escape(r.ctx, r.session.String(), block.String())
+	return rexclient.Escape(r.ctx, r.session.String(), block.String())
 }
 
-var errRexLayout = errors.New("rex placement changed")
+var errRexLayout = rexclient.ErrScreenChanged

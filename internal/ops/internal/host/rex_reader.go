@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -86,7 +87,7 @@ func (r *RexReader) loop(ctx context.Context, source rexReadSource, ready chan e
 			err = r.serve(ctx, f)
 		}
 		if f != nil {
-			f.control.close()
+			f.control.Close()
 			close(f.next)
 		}
 		if !source.watch {
@@ -153,13 +154,13 @@ func (r *RexReader) serve(ctx context.Context, f *rexFeed) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-f.control.done:
-			return f.control.receiveError()
+		case <-f.control.Done():
+			return f.control.ReceiveError()
 		case <-r.overflow:
 			return errors.New("Rex request queue overflow")
-		case frame, ok := <-f.control.frames:
+		case frame, ok := <-f.control.Frames():
 			if !ok {
-				return f.control.receiveError()
+				return f.control.ReceiveError()
 			}
 			f.accept(frame)
 			if f.failure != nil {
@@ -318,7 +319,7 @@ func (f *rexFeed) track(runs []runningstate.State) {
 		for _, attempt := range run.RexAttempts() {
 			key := rexBlockKey{run.Launch().Workspace.ID, attempt.BlockID}
 			if block := f.blocks[key]; block != nil && block.err != nil && (f.session.String() == "" || !closedRexBlock(block.err)) {
-				block.dirty |= rexBlockChanged
+				block.dirty |= rexclient.BlockChanged
 			}
 		}
 	}

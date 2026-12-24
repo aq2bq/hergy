@@ -2,13 +2,13 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 )
 
 type rexFeed struct {
-	control      *rexControl
+	control      *rexclient.Control
 	instance     string
 	instanceRead bool
 	session      rexid.Session
@@ -39,66 +39,49 @@ type rexSessionView struct {
 }
 
 type rexBlockKey struct{ session, block string }
-type rexBlockChange uint8
-
-const (
-	rexStatusChanged rexBlockChange = 1 << iota
-	rexProcessChanged
-	rexBlockChanged = rexProcessChanged | rexStatusChanged
-)
-
 type rexBlock struct {
 	run     runningstate.State
 	attempt runningstate.RexAttempt
 	process rexProcess
 	status  rexStatus
-	dirty   rexBlockChange
+	dirty   rexclient.BlockChange
 	version uint64
 	err     error
 }
 
-type rexSessionList struct {
-	Sessions json.RawMessage
-}
-
-func (s rexSessionList) workspaces() ([]terminal.Workspace, error) {
-	var sessions []rexSessionInfo
-	if err := json.Unmarshal(s.Sessions, &sessions); err != nil {
+func sessionWorkspaces(result rexclient.SessionList) ([]terminal.Workspace, error) {
+	sessions, err := result.Sessions()
+	if err != nil {
 		return nil, err
 	}
 	out := make([]terminal.Workspace, 0, len(sessions))
 	for _, item := range sessions {
-		if _, err := rexid.ParseSession(item.ID); err != nil {
-			return nil, err
-		}
 		out = append(out, terminal.Workspace{ID: item.ID, Label: item.Label})
 	}
 	return out, nil
 }
 
 func attachRex(ctx context.Context, endpoint string, session rexid.Session) (*rexFeed, error) {
-	control, err := openRexControl(ctx, endpoint)
+	control, err := rexclient.OpenControl(ctx, endpoint)
 	if err != nil {
 		return nil, err
 	}
 	f := &rexFeed{control: control, session: session, next: make(chan struct{}), views: map[string]*rexSessionView{}, blocks: map[rexBlockKey]*rexBlock{}, tracked: map[string]runningstate.State{}}
 	if err := f.attach(ctx); err != nil {
-		control.close()
+		control.Close()
 		return nil, err
 	}
 	return f, nil
 }
 
 func (f *rexFeed) attach(ctx context.Context) error {
-	method := "session.attach_all"
-	input := map[string]string{"event_scope": "all"}
-	var all rexSessionList
+	var all rexclient.SessionList
 	var one struct{ View rexView }
 	var result any = &all
 	if id := f.session.String(); id != "" {
-		method, input, result = "session.attach", rexSessionInput(id), &one
+		result = &one
 	}
-	reply, err := f.control.call(ctx, method, input, result, nil)
+	early, err := f.control.Attach(ctx, f.session.String(), result)
 	if err != nil {
 		return err
 	}
@@ -109,36 +92,34 @@ func (f *rexFeed) attach(ctx context.Context) error {
 		f.views[id] = &rexSessionView{view: one.View}
 		f.workspaces = []terminal.Workspace{{ID: id, Label: one.View.Label}}
 	} else {
-		f.workspaces, err = all.workspaces()
+		f.workspaces, err = sessionWorkspaces(all)
 		if err != nil {
 			return err
 		}
 	}
-	for _, event := range reply.early {
+	for _, event := range early {
 		f.apply(event)
 	}
 	return f.failure
 }
 
-func (f *rexFeed) accept(frame rexFrame) {
+func (f *rexFeed) accept(frame rexclient.Frame) {
 	if frame.Type != "event" {
 		f.failure = fmt.Errorf("unexpected Rex frame type %q", frame.Type)
 		return
 	}
-	f.apply(frame.event)
+	f.apply(frame.Event)
 }
 
-func (f *rexFeed) apply(event rexEvent) {
+func (f *rexFeed) apply(event rexclient.Event) {
 	if f.failure != nil {
 		return
 	}
-	id := event.session
-	switch event.kind {
-	case rexIgnored:
-		return
-	case rexDropped:
+	id := event.Session
+	switch event.Kind {
+	case rexclient.EventDropped:
 		f.failure = errors.New("Rex event: event_dropped")
-	case rexSessionDestroyed:
+	case rexclient.SessionDestroyed:
 		if f.session.String() == id {
 			f.failure = errors.New("Rex event: session_destroyed")
 			return
@@ -147,16 +128,16 @@ func (f *rexFeed) apply(event rexEvent) {
 		f.forSessionBlocks(id, func(key rexBlockKey, _ *rexBlock) { delete(f.blocks, key) })
 		f.listDirty = true
 		f.signal()
-	case rexSessionsChanged:
+	case rexclient.SessionsChanged:
 		if f.session.String() == "" {
 			f.listDirty = true
 			f.signal()
 		}
-	case rexViewChanged:
-		f.invalidateView(id, event.revision)
-	case rexTerminalChanged:
-		if block := f.blocks[rexBlockKey{id, event.block}]; block != nil {
-			block.dirty |= event.change
+	case rexclient.ViewChanged:
+		f.invalidateView(id, event.Revision)
+	case rexclient.TerminalChanged:
+		if block := f.blocks[rexBlockKey{id, event.Block}]; block != nil {
+			block.dirty |= event.Change
 			f.bump(block)
 			f.signal()
 		}
@@ -191,12 +172,12 @@ func (f *rexFeed) bump(block *rexBlock) {
 }
 
 func (f *rexFeed) drain() error {
-	for range len(f.control.frames) {
-		f.accept(<-f.control.frames)
+	for range len(f.control.Frames()) {
+		f.accept(<-f.control.Frames())
 	}
 	select {
-	case <-f.control.done:
-		f.failure = f.control.readErr
+	case <-f.control.Done():
+		f.failure = f.control.ReceiveError()
 		return f.failure
 	default:
 		return f.failure
@@ -204,8 +185,8 @@ func (f *rexFeed) drain() error {
 }
 
 func (f *rexFeed) call(ctx context.Context, method string, input, out any) error {
-	_, err := f.control.call(ctx, method, input, out, f.apply)
-	var api *rexAPIError
+	_, err := f.control.Call(ctx, method, input, out, f.apply)
+	var api *rexclient.APIError
 	if err != nil && !errors.As(err, &api) {
 		f.failure = err
 	}

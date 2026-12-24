@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"slices"
 	"strings"
 
@@ -110,11 +111,11 @@ func (f *rexFeed) updateLayout(ctx context.Context, runs []runningstate.State, r
 
 func (f *rexFeed) refreshSessions(ctx context.Context) error {
 	f.listDirty = false
-	var list rexSessionList
+	var list rexclient.SessionList
 	if err := f.call(ctx, "session.list", struct{}{}, &list); err != nil {
 		return err
 	}
-	spaces, err := list.workspaces()
+	spaces, err := sessionWorkspaces(list)
 	if err != nil {
 		f.failure = err
 		return err
@@ -188,7 +189,7 @@ func (f *rexFeed) reconcileBlocks() {
 			owned[key] = true
 			old := f.blocks[key]
 			if old == nil || old.attempt.ID != attempt.ID || old.run.Generation() != state.Generation() {
-				block := &rexBlock{run: state, attempt: attempt, dirty: rexBlockChanged}
+				block := &rexBlock{run: state, attempt: attempt, dirty: rexclient.BlockChanged}
 				f.bump(block)
 				f.blocks[key] = block
 			}
@@ -218,14 +219,14 @@ func (f *rexFeed) updateBlock(ctx context.Context, key rexBlockKey, block *rexBl
 func (block *rexBlock) read(call func(string, any) error) {
 	change := block.dirty
 	block.dirty = 0
-	if change&rexProcessChanged != 0 {
+	if change&rexclient.ProcessChanged != 0 {
 		block.process = rexProcess{}
 		block.err = call("process", &block.process)
 	}
 	if block.err != nil || block.process.LastExit != nil || block.attempt.Kind.IsZero() {
 		return
 	}
-	block.dirty &^= rexStatusChanged
+	block.dirty &^= rexclient.StatusChanged
 	var reports struct{ Records []rexStatus }
 	block.err = call("program_status", &reports)
 	block.status = matchRexStatus(block.process, reports.Records, block.attempt.Kind)
@@ -346,11 +347,11 @@ func (f *rexFeed) members(run ObservedRun) rexMembers {
 }
 
 func missingRexTarget(err error) bool {
-	var api *rexAPIError
+	var api *rexclient.APIError
 	return errors.As(err, &api) && (api.Code == "not_found" || api.Code == "session_not_found")
 }
 
 func closedRexBlock(err error) bool {
-	api, ok := errors.AsType[*rexAPIError](err)
+	api, ok := errors.AsType[*rexclient.APIError](err)
 	return ok && api.Code == "not_found"
 }
