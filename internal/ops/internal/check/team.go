@@ -117,8 +117,8 @@ func teamGraph(draft, saved *definition.Definition) TeamGraph {
 // teamTurnPairs is one definition's turns: the ends as the short names a settings
 // file writes ("human" for the human), which is what a screen draws them by.
 func teamTurnPairs(def *definition.Definition) [][2]string {
-	out := make([][2]string, 0, len(def.Graph.Turns))
-	for _, edge := range def.Graph.Turns {
+	out := make([][2]string, 0, len(def.Graph.DefinedEdges))
+	for _, edge := range def.Graph.DefinedEdges {
 		out = append(out, [2]string{edge.From.String(), edge.To.String()})
 	}
 	return out
@@ -132,6 +132,6 @@ func teamCounts(def *definition.Definition) TeamCounts {
 	return TeamCounts{
 		Members: len(def.Graph.Members),
 		Workers: len(def.Graph.Workers),
-		Turns:   len(def.Graph.Turns),
+		Turns:   len(def.Graph.DefinedEdges),
 	}
 }

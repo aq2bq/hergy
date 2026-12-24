@@ -9,6 +9,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -39,14 +40,8 @@ type RoleInput struct {
 	Original string
 }
 
-// RoleProblem is a document finding, optionally tied to a field, line or team.
-type RoleProblem struct {
-	Sev        string `json:"sev"`
-	Field      string `json:"field"`
-	Definition string `json:"definition"`
-	Line       int    `json:"line"`
-	Text       string `json:"text"`
-}
+// RoleProblem is a Settings problem in a role or agreement document.
+type RoleProblem = settings.Problem
 
 // ProseLine is a physical line of the raw document.
 type ProseLine struct {

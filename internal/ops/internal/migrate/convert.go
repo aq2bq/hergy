@@ -19,5 +19,5 @@ func Convert(text, path string) (prose.Document, error) {
 			doc.Sections[s].Rules[r].ID = ""
 		}
 	}
-	return prose.Document{Text: doc.Markdown()}, nil
+	return prose.Document{Text: rules.Markdown(doc)}, nil
 }

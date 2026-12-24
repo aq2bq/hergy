@@ -12,6 +12,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/projectinput"
+	"github.com/aq2bq/hergy/internal/settings/config"
 	"github.com/aq2bq/hergy/internal/yamledit"
 	"go.yaml.in/yaml/v3"
 )
@@ -275,33 +276,10 @@ func EditProjects(text []byte, display string, edit projectEdit) ([]byte, error)
 		return nil, err
 	}
 	out := src.Bytes()
-	if err := sameProjectList(out, want, display); err != nil {
+	if err := config.VerifyProjectEdit(out, want, display); err != nil {
 		return nil, err
 	}
 	return out, nil
-}
-
-// sameProjectList reads the written file back and compares its projects: list
-// with the one the edit meant. A line edit that put a value on the wrong line is
-// hergy's own fault, and the sentence says so before the file is written.
-func sameProjectList(after []byte, want []string, display string) error {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(after, &doc); err != nil {
-		return i18n.Errorf("error.edit_yaml", display, err)
-	}
-	var raw rawConfig
-	if err := doc.Decode(&raw); err != nil {
-		return i18n.Errorf("error.edit_yaml", display, err)
-	}
-	if len(raw.Projects) != len(want) {
-		return i18n.Errorf("error.edit_shape", display, "projects")
-	}
-	for i := range want {
-		if raw.Projects[i] != want[i] {
-			return i18n.Errorf("error.edit_shape", display, "projects")
-		}
-	}
-	return nil
 }
 
 // RemoveProjectBlock is RemoveProject with the lines it took: the entry and the

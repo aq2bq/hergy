@@ -53,7 +53,7 @@ type Definition struct {
 	Ledger []Ledger
 }
 
-// Aliases keep existing YAML clients on the same Settings topology types.
+// Graph and its node types are the Settings topology used by the YAML reader.
 type (
 	Graph      = settings.Graph
 	MemberNode = settings.MemberNode
@@ -66,6 +66,7 @@ type (
 	Problem    = settings.Problem
 )
 
+// The node kinds used in a team definition.
 const (
 	KindHuman  = settings.KindHuman
 	KindMember = settings.KindMember

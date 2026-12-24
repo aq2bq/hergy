@@ -552,10 +552,10 @@ func TestTurnsReadsTheGraph(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"human -> lead", "lead -> impl", "impl -> human"}
-	if len(got.def.Graph.Turns) != len(want) {
-		t.Fatalf("turns = %v, want %v", got.def.Graph.Turns, want)
+	if len(got.def.Graph.DefinedEdges) != len(want) {
+		t.Fatalf("turns = %v, want %v", got.def.Graph.DefinedEdges, want)
 	}
-	for i, edge := range got.def.Graph.Turns {
+	for i, edge := range got.def.Graph.DefinedEdges {
 		if got := edge.String(); got != want[i] {
 			t.Errorf("turns[%d] = %q, want %q", i, got, want[i])
 		}

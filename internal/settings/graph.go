@@ -11,11 +11,11 @@ type Graph struct {
 	Human   Human
 	Members []MemberNode
 	Workers []WorkerSlot
-	// Turns is the edges a settings file writes in turns:, in the order it
+	// DefinedEdges holds the edges a settings file writes in turns:, in the order it
 	// writes them. A worker's two edges are not here: workers: makes them
 	// (I12c).
-	Turns []Edge
-	// Edges is every turn: Turns, then the two edges of each worker.
+	DefinedEdges []Edge
+	// Edges includes the defined edges and the two edges of each worker slot.
 	Edges []Edge
 	// nodes is the identity of every node, for the edges' ends and for the
 	// checks; it is built once, here.
@@ -28,12 +28,12 @@ type Graph struct {
 // it (I12c).
 func NewGraph(members []MemberNode, workers []WorkerSlot, turns []Edge) *Graph {
 	g := &Graph{
-		Human:   Human{},
-		Members: members,
-		Workers: workers,
-		Turns:   turns,
-		Edges:   append([]Edge(nil), turns...),
-		nodes:   map[NodeID]Node{},
+		Human:        Human{},
+		Members:      members,
+		Workers:      workers,
+		DefinedEdges: turns,
+		Edges:        append([]Edge(nil), turns...),
+		nodes:        map[NodeID]Node{},
 	}
 	g.nodes[g.Human.ID()] = g.Human
 	for _, member := range members {
@@ -84,12 +84,12 @@ func (g *Graph) Out(id NodeID) []Edge {
 	return out
 }
 
-// TurnsFrom returns a member's declared destinations in file order.
+// DefinedDestinations returns the destinations of a member's defined edges in file order.
 // The edges implied by worker slots belong to WorkersFor.
-func (g *Graph) TurnsFrom(member string) []NodeID {
+func (g *Graph) DefinedDestinations(member string) []NodeID {
 	from := memberID(member)
 	var out []NodeID
-	for _, edge := range g.Turns {
+	for _, edge := range g.DefinedEdges {
 		if edge.From == from && (edge.To.Kind == KindMember || edge.To.Kind == KindHuman) {
 			out = append(out, edge.To)
 		}
@@ -118,17 +118,6 @@ func (g *Graph) ReachesHuman() bool {
 	return false
 }
 
-// Problem is one thing the graph says that cannot be: where it is, and the
-// message to show, which comes from the locale (the key and its arguments).
-type Problem struct {
-	// Field is the team.yaml field the sentence belongs beside: the key a screen
-	// places it by, in the one form check.Finding.Field writes (N2). A problem
-	// about a node names the node, and one about a line of turns: names turns:.
-	Field string
-	Key   string // the locale key of the message
-	Args  []any
-}
-
 // Check is what the graph itself cannot hold: an edge whose end is not a node,
 // an edge to itself, one edge written twice, a worker whose hiring member is not
 // one, and the turn invariants I12a (every node hands the turn on) and I12b (at
@@ -139,6 +128,7 @@ func (g *Graph) Check() []Problem {
 	for _, edge := range g.Edges {
 		if _, ok := g.nodes[edge.From]; !ok {
 			problems = append(problems, Problem{
+				Sev:   Error,
 				Field: "turns",
 				Key:   "error.graph_edge_from",
 				Args:  []any{edge.String(), edge.From.String()},
@@ -146,16 +136,17 @@ func (g *Graph) Check() []Problem {
 		}
 		if _, ok := g.nodes[edge.To]; !ok {
 			problems = append(problems, Problem{
+				Sev:   Error,
 				Field: "turns",
 				Key:   "error.graph_edge_to",
 				Args:  []any{edge.String(), edge.To.String()},
 			})
 		}
 		if edge.From == edge.To {
-			problems = append(problems, Problem{Field: "turns", Key: "error.graph_self_loop", Args: []any{edge.String()}})
+			problems = append(problems, Problem{Sev: Error, Field: "turns", Key: "error.graph_self_loop", Args: []any{edge.String()}})
 		}
 		if seen[edge] {
-			problems = append(problems, Problem{Field: "turns", Key: "error.graph_edge_twice", Args: []any{edge.String()}})
+			problems = append(problems, Problem{Sev: Error, Field: "turns", Key: "error.graph_edge_twice", Args: []any{edge.String()}})
 			continue
 		}
 		seen[edge] = true
@@ -163,6 +154,7 @@ func (g *Graph) Check() []Problem {
 	for i, worker := range g.Workers {
 		if _, ok := g.nodes[memberID(worker.From)]; !ok {
 			problems = append(problems, Problem{
+				Sev:   Error,
 				Field: fmt.Sprintf("workers[%d].from", i),
 				Key:   "error.graph_worker_from",
 				Args:  []any{worker.From},
@@ -172,6 +164,7 @@ func (g *Graph) Check() []Problem {
 	turnProblems := g.noTurnProblems()
 	if !g.ReachesHuman() {
 		turnProblems = append(turnProblems, Problem{
+			Sev:   Error,
 			Field: "node:human", Key: "error.graph_no_turn_reaches_human",
 			Args: []any{g.exampleTarget(g.Human.ID())},
 		})
@@ -203,12 +196,14 @@ func (g *Graph) cutOffProblems() []Problem {
 		}
 		if !fromHuman[id] {
 			problems = append(problems, Problem{
+				Sev:   Error,
 				Field: "node:" + id.String(), Key: "error.graph_member_unreached",
 				Args: []any{id.String(), id.String(), g.exampleReached(fromHuman, id), id.String()},
 			})
 		}
 		if !g.reachableFrom(id)[g.Human.ID()] {
 			problems = append(problems, Problem{
+				Sev:   Error,
 				Field: "node:" + id.String(), Key: "error.graph_member_no_way_back",
 				Args: []any{id.String(), id.String(), id.String(), g.exampleReturning(id)},
 			})
@@ -291,7 +286,7 @@ func (g *Graph) noTurnProblems() []Problem {
 		case KindWorker:
 			// A worker always has its edge back to the member that hired it.
 		}
-		problems = append(problems, Problem{Field: "node:" + id.String(), Key: kind.noTurnKey, Args: args})
+		problems = append(problems, Problem{Sev: Error, Field: "node:" + id.String(), Key: kind.noTurnKey, Args: args})
 	}
 	return problems
 }

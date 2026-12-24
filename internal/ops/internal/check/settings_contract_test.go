@@ -64,7 +64,7 @@ func TestDefinitionDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 		t.Fatalf("draft = %+v, want only the first edit applied", got.Graph)
 	}
 	def, err := f.cat.Definition("demo", source.LayerLocal)
-	if err != nil || len(def.Graph.Turns) != 4 {
+	if err != nil || len(def.Graph.DefinedEdges) != 4 {
 		t.Fatalf("saved definition = %+v, err = %v", def, err)
 	}
 }

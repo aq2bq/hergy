@@ -2,60 +2,25 @@ package definition
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 )
 
-// Ledger is one rule a team definition writes in ledger:: a write, and the
-// members allowed to make it. It is the shape hergy can check now; another
-// shape (a chain, an order) would be a new field beside it (spec-ledger, 足さないもの).
-type Ledger struct {
-	// Write is the name of a gy write, as the first two words of its why: "req
-	// approve", "question close", or "question to human" for a question whose
-	// decider is no member of the team.
-	Write string
-	// Members are the member names allowed to make the write, in the order the
-	// line writes them. A worker's name cannot be here: a worker takes no rules.
-	Members []string
-}
+// Ledger is a Settings rule about a write to the ledger.
+type Ledger = settings.Ledger
 
-// ledgerWrites is the writes ledger: may name. The first ten are gy's own write
-// names (the first two words of the why a write carries); questionToHuman is
-// opening a question whose decider is no member of the team (spec-ledger).
-var ledgerWrites = []string{
-	"req add",
-	"req approve",
-	"req done",
-	"req revise",
-	"criterion satisfy",
-	"need add",
-	"need close",
-	"decide",
-	QuestionAdd,
-	"question close",
-	QuestionToHuman,
-}
-
-// The two writes a question needs, told apart by its decider: QuestionAdd is a
-// question whose decider is a member of the team, and QuestionToHuman is one
-// whose decider is nobody in the team (the human, or outside it). A definition's
-// ledger: may name either.
+// The ledger write names for a question inside or outside the team.
 const (
-	QuestionAdd     = "question add"
-	QuestionToHuman = "question to human"
+	QuestionAdd     = settings.QuestionAdd
+	QuestionToHuman = settings.QuestionToHuman
 )
-
-// ledgerWriteKnown reports whether a name is one ledger: may write.
-func ledgerWriteKnown(name string) bool {
-	return slices.Contains(ledgerWrites, name)
-}
 
 // ledgerWords is the writes of ledger: as one comma-joined list, for the
 // sentence that refuses an unknown one.
 func ledgerWords() string {
-	return strings.Join(ledgerWrites, i18n.T("list.separator"))
+	return strings.Join(settings.LedgerWrites(), i18n.T("list.separator"))
 }
 
 // parseLedger reads the ledger: lines, each "- <write> by <member>[, <member>...]",
@@ -88,7 +53,7 @@ func parseLedgerLine(line, label string, members []MemberNode, workers []WorkerN
 		return Ledger{}, i18n.Errorf("error.ledger_shape", label, strings.TrimSpace(line))
 	}
 	write = strings.TrimSpace(write)
-	if !ledgerWriteKnown(write) {
+	if !settings.AllowsLedgerWrite(write) {
 		return Ledger{}, i18n.Errorf("error.ledger_write_unknown", label, strings.TrimSpace(line), ledgerWords())
 	}
 	names := ledgerNames(rest)

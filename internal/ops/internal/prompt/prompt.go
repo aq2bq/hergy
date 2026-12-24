@@ -114,20 +114,14 @@ func ContactWorker() i18n.AgentText {
 	return i18n.Handed("contact.guide_worker")
 }
 
-// WorkerPair is one purpose-to-profile pair a member may hire for.
-type WorkerPair struct {
-	Purpose string
-	Profile string
-}
-
 // WorkersNote states what a member may hire. It is written into the prompt and
 // never enforced: a hire outside it only prints a note. It lists the pairs of
 // purpose and profile the member may hire for. `command` is the hire command
 // line shown to the member, with the placeholders it should fill in.
-func WorkersNote(lang, memberName string, workers []WorkerPair, command i18n.AgentText) i18n.AgentText {
+func WorkersNote(lang, memberName string, workers []definition.WorkerNode, command i18n.AgentText) i18n.AgentText {
 	allowed := make([]string, 0, len(workers))
 	for _, worker := range workers {
-		allowed = append(allowed, string(i18n.Textf(lang, "workers.allowed_item", worker.Purpose, worker.Profile)))
+		allowed = append(allowed, string(i18n.Textf(lang, "workers.allowed_item", worker.Purpose.String(), worker.Profile)))
 	}
 	separator := i18n.Text(lang, "list.separator")
 	return i18n.Textf(lang, "workers.note",

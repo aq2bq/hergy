@@ -248,7 +248,7 @@ func r2Problems(problems []check.RoleProblem, _ bool) []apiProblem {
 			at = "name"
 		}
 		out = append(out, apiProblem{
-			Sev: problem.Sev, At: at, Field: problem.Field, Text: problem.Text, Line: problem.Line,
+			Sev: problem.Sev.Word(), At: at, Field: problem.Field, Text: problem.Text, Line: problem.Line,
 			Definition: problem.Definition,
 		})
 	}

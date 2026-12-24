@@ -41,8 +41,8 @@ type MDLine struct {
 // per physical line, with a blank line between blocks, exactly the layout
 // Markdown writes. Markdown is built from Lines, so the preview a screen draws
 // and the prompt a member is handed cannot drift apart.
-func (d *Document) Lines() []MDLine {
-	blocks := d.mdBlocks()
+func Lines(d *Document) []MDLine {
+	blocks := mdBlocks(d)
 	var out []MDLine
 	for i, block := range blocks {
 		if i > 0 {
@@ -58,9 +58,9 @@ func (d *Document) Lines() []MDLine {
 // PartExcluded line ("<id> <first line of the body>"). Lines() and Markdown()
 // are not changed: an excluded rule is in no prompt and in no line count
 // (spec-teams C1, spec-roles A1).
-func (d *Document) PreviewLines() []MDLine {
+func PreviewLines(d *Document) []MDLine {
 	var out []MDLine
-	for i, block := range d.mdPreviewBlocks() {
+	for i, block := range mdPreviewBlocks(d) {
 		if i > 0 {
 			out = append(out, MDLine{Part: PartBlank, Section: -1, Rule: -1})
 		}
@@ -73,59 +73,55 @@ func (d *Document) PreviewLines() []MDLine {
 // written order, and the report shapes, with the revision, the note, the origin,
 // the report and the tests left out. The wording of the report heading is in the
 // locales.
-func (d *Document) Markdown() string {
-	blocks := d.mdBlocks()
-	if len(blocks) == 0 {
+func Markdown(d *Document) string {
+	lines := Lines(d)
+	if len(lines) == 0 {
 		return ""
 	}
-	texts := make([]string, len(blocks))
-	for i, block := range blocks {
-		texts[i] = blockText(block)
-	}
-	return strings.Join(texts, "\n\n") + "\n"
+	return blockText(lines) + "\n"
 }
 
 // mdBlocks is the document as the blocks it is made of: the title, each
 // section's heading, intro and rules, and the reports block. A block is one run
 // of lines joined with Markdown's blank line between blocks.
-func (d *Document) mdBlocks() [][]MDLine {
+func mdBlocks(d *Document) [][]MDLine {
 	var out [][]MDLine
 	if d.Title != "" {
 		out = append(out, []MDLine{{Text: "# " + d.Title, Part: PartTitle, Section: -1, Rule: -1}})
 	}
 	for i, section := range d.Sections {
-		out = append(out, section.mdBlocks(i)...)
+		out = append(out, sectionBlocks(section, i)...)
 	}
 	return out
 }
 
 // mdPreviewBlocks is mdBlocks with the rules the file keeps out of the prompt
 // still in their place, so a screen can draw them (spec-teams C1).
-func (d *Document) mdPreviewBlocks() [][]MDLine {
+func mdPreviewBlocks(d *Document) [][]MDLine {
 	var out [][]MDLine
 	if d.Title != "" {
 		out = append(out, []MDLine{{Text: "# " + d.Title, Part: PartTitle, Section: -1, Rule: -1}})
 	}
 	for i, section := range d.Sections {
-		out = append(out, section.mdPreviewBlocks(i)...)
+		out = append(out, sectionPreviewBlocks(section, i)...)
 	}
 	return out
 }
 
-// mdBlocks is one section as its blocks: the heading, the intro and the rules
+// sectionBlocks returns one section as its blocks: the heading, the intro and the rules
 // as one list.
-func (s Section) mdBlocks(index int) [][]MDLine {
+func sectionBlocks(s Section, index int) [][]MDLine {
 	var out [][]MDLine
 	if s.Heading != "" {
 		out = append(out, []MDLine{{
-			Text: strings.Repeat("#", s.level()) + " " + s.Heading,
+			Text: strings.Repeat("#", sectionLevel(s)) + " " + s.Heading,
 			Part: PartHeading, Section: index, Rule: -1,
 		}})
 	}
 	if intro := strings.TrimSpace(s.Intro); intro != "" {
 		out = append(out, textLines(intro, PartIntro, index, -1))
 	}
-	for _, block := range s.ruleBlocks(index) {
+	for _, block := range ruleBlocks(s, index) {
 		// A rules block that holds nothing but empty lines is left out, the way
 		// Markdown has always left it out.
 		if blockText(block) != "" {
@@ -135,14 +131,14 @@ func (s Section) mdBlocks(index int) [][]MDLine {
 	return out
 }
 
-// mdPreviewBlocks is mdBlocks with the rules the file keeps out of the prompt
-// still in their place: an excluded rule is one PartExcluded line, so a screen
+// sectionPreviewBlocks keeps the rules the file leaves out of the prompt
+// in their place: an excluded rule is one PartExcluded line, so a screen
 // draws it where the rule stands (spec-teams C1).
-func (s Section) mdPreviewBlocks(index int) [][]MDLine {
+func sectionPreviewBlocks(s Section, index int) [][]MDLine {
 	var out [][]MDLine
 	if s.Heading != "" {
 		out = append(out, []MDLine{{
-			Text: strings.Repeat("#", s.level()) + " " + s.Heading,
+			Text: strings.Repeat("#", sectionLevel(s)) + " " + s.Heading,
 			Part: PartHeading, Section: index, Rule: -1,
 		}})
 	}
@@ -178,7 +174,7 @@ func excludedLine(rule Rule, section, index int) MDLine {
 	return MDLine{Text: text, Part: PartExcluded, Section: section, Rule: index}
 }
 
-func (s Section) level() int {
+func sectionLevel(s Section) int {
 	if s.Level == 0 {
 		return defaultLevel
 	}
@@ -190,7 +186,7 @@ func (s Section) level() int {
 // lines of a multi-line body stay inside their item. A rule the file keeps out
 // of the prompt (in_prompt: false) has no line here; its place in the section is
 // kept, so a line that does stand here points at the rule it is (C6).
-func (s Section) ruleBlocks(index int) [][]MDLine {
+func ruleBlocks(s Section, index int) [][]MDLine {
 	var lines []MDLine
 	for i, rule := range s.Rules {
 		if !rule.Included() {

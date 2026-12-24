@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -46,87 +47,12 @@ var (
 	oldRuleKeys = []string{"why", "send_why", "origin", "report", "tests"}
 )
 
-// Document is one rule file.
-type Document struct {
-	Version  int
-	Title    string
-	Revision *int // written for a person; never sent
-	Sections []Section
-	Path     string // where it was read from, for errors and provenance
-}
-
-// Section is one heading with the rules under it. A section with no heading
-// continues the one before it.
-type Section struct {
-	Heading string
-	Level   int // 0 means the default level, 2
-	Intro   string
-	Rules   []Rule
-}
-
-// Rule is one rule of a document: its id and body, whether it goes into a
-// member's prompt (in_prompt, nil meaning yes), the day it was switched off,
-// and a human memo that is never sent (d-85dc).
-type Rule struct {
-	ID   string
-	Text string
-	// InPrompt is whether the rule goes into a member's prompt: nil means true,
-	// a file that writes in_prompt: false keeps the rule in the document and
-	// out of the prompt (d-f187).
-	InPrompt *bool
-	// OffSince is the day the rule was switched off, YYYY-MM-DD. It is only
-	// meaningful while InPrompt is false; a file that says in_prompt: true and
-	// still carries one is read as if it had none, and hergy drops it when it
-	// next writes the rule (d-9f30).
-	OffSince string
-	// Note is the human memo: why the rule was written and what was seen. It is
-	// never sent to a member.
-	Note string
-}
-
-// Included reports whether a rule goes into a member's prompt. A file that
-// leaves in_prompt unsaid hands the rule over.
-func (r Rule) Included() bool { return r.InPrompt == nil || *r.InPrompt }
-
-// Rules is every rule of the document, in the written order.
-func (d *Document) Rules() []Rule {
-	var out []Rule
-	for _, section := range d.Sections {
-		out = append(out, section.Rules...)
-	}
-	return out
-}
-
-// IncludedRules is every rule of the document that goes into a member's prompt,
-// in the written order. A rule the file keeps out of the prompt (in_prompt:
-// false) is a rule of the document still: it keeps its id, its memo and its
-// off day, and another rule's text may refer to it; it is only kept out of what
-// a member is handed.
-func (d *Document) IncludedRules() []Rule {
-	var out []Rule
-	for _, section := range d.Sections {
-		for _, rule := range section.Rules {
-			if rule.Included() {
-				out = append(out, rule)
-			}
-		}
-	}
-	return out
-}
-
-// ExcludedCount is how many rules of the document a file keeps out of a
-// member's prompt.
-func (d *Document) ExcludedCount() int {
-	n := 0
-	for _, section := range d.Sections {
-		for _, rule := range section.Rules {
-			if !rule.Included() {
-				n++
-			}
-		}
-	}
-	return n
-}
+// Document and its sections and rules are decoded from legacy YAML.
+type (
+	Document = settings.RuleDocument
+	Section  = settings.RuleSection
+	Rule     = settings.Rule
+)
 
 // Parse reads one rule file. path is where the text came from, and it is what
 // an error names. It returns the document when the file holds no error, and the

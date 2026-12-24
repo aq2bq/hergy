@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -17,42 +18,21 @@ import (
 // far as it reads. The command line reads its first problem from here too, so a
 // screen and hergy validate say the same sentence (spec-roles 6 C2).
 
-// The two severities a Problem carries, as the screen and a JSON answer write
-// them (the words the profiles screen uses too): an error stops the file from
-// reading, a warning does not. A rule file's own shape gives errors and, for a
-// style: line a file still writes, one warning; a warning is also added by the
-// checks that span documents (CheckAll) and by the model-name check
-// (ModelWords).
+// The severities reported by the legacy rule reader.
 const (
-	// SevError is a problem that stops the file from reading.
-	SevError = "err"
-	// SevWarning is a problem the file reads through.
-	SevWarning = "warn"
+	SevError   = settings.Error
+	SevWarning = settings.Warning
 )
 
-// Problem is one thing wrong with a rule file. Field is where it stands, empty
-// for the file as a whole: the keys title and revision, a section's
-// sections[i].heading / .level / .intro / .style, a rule's id / text / why /
-// send_why / in_prompt / report / tests, its origin.i / origin.i.date /
-// origin.i.refs.j. Section and
-// Rule are the rule's place, or -1 when the problem is not about one rule. Line
-// is the YAML line the problem stands on, or 0 when it stands on none. The err
-// is the value Parse returns for the file's first problem.
+// Problem locates a Settings problem within a legacy rule document and keeps
+// the decoder error that Parse returns.
 type Problem struct {
-	Sev     string
+	settings.Problem
 	Path    string
 	Section int
 	Rule    int
-	Field   string
-	Line    int
-	Text    string
 	err     error
-	// ruleID is the rule a problem that spans documents is about, when Section
-	// and Rule alone do not say it: a name that stands twice, or a rule whose
-	// report or derived ref is not there. A screen checking one document uses it
-	// to place the problem on that document's rule (check.Role). It is not part
-	// of the exported shape because a person never reads the id twice.
-	ruleID string
+	ruleID  string
 }
 
 // RuleID is the rule a problem that spans documents is about, or "" when the
@@ -65,8 +45,8 @@ func (p Problem) RuleID() string { return p.ruleID }
 // newProblem is one problem, with the error Parse returns for it kept whole.
 func newProblem(path string, section, rule int, field string, line int, err error) Problem {
 	return Problem{
-		Sev: SevError, Path: path, Section: section, Rule: rule,
-		Field: field, Line: line, Text: err.Error(), err: err,
+		Problem: settings.Problem{Sev: SevError, Field: field, Line: line, Text: err.Error()},
+		Path:    path, Section: section, Rule: rule, err: err,
 	}
 }
 
@@ -74,8 +54,8 @@ func newProblem(path string, section, rule int, field string, line int, err erro
 // and no error to stop the file with.
 func newWarning(path string, section, rule int, field string, line int, err error) Problem {
 	return Problem{
-		Sev: SevWarning, Path: path, Section: section, Rule: rule,
-		Field: field, Line: line, Text: err.Error(),
+		Problem: settings.Problem{Sev: SevWarning, Field: field, Line: line, Text: err.Error()},
+		Path:    path, Section: section, Rule: rule,
 	}
 }
 

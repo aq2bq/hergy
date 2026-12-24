@@ -85,14 +85,14 @@ sections:
         text: two
         in_prompt: false
 `)
-	if got, want := doc.Markdown(), "# T\n\n## H\n\nI\n\n- **R1** one\n"; got != want {
+	if got, want := Markdown(doc), "# T\n\n## H\n\nI\n\n- **R1** one\n"; got != want {
 		t.Errorf("Markdown = %q, want %q", got, want)
 	}
 	if len(doc.IncludedRules()) != 1 || doc.ExcludedCount() != 1 {
 		t.Errorf("included/excluded = %d/%d", len(doc.IncludedRules()), doc.ExcludedCount())
 	}
 	excluded := 0
-	for _, line := range doc.PreviewLines() {
+	for _, line := range PreviewLines(doc) {
 		if line.Part == PartExcluded {
 			excluded++
 		}

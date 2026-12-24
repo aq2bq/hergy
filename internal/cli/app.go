@@ -31,6 +31,7 @@ import (
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/config"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/version"
 )
@@ -499,7 +500,7 @@ func runValidate(env ops.Environment, stdout io.Writer) error {
 	}
 
 	if path := filepath.Join(env.GlobalDir, "config.yaml"); isFile(path) {
-		report(path, validateConfig(path))
+		report(path, config.Validate(path))
 	}
 	for _, dir := range []string{env.GlobalDir, env.LocalDir} {
 		if path := filepath.Join(dir, "profiles.yaml"); isFile(path) {
@@ -756,28 +757,6 @@ func printSize(w io.Writer, teams []teamSize, roles []roleSize) {
 		line(i18n.Tf("validate.size_role", role.name, i18n.Number(role.chars), i18n.Number(check.RoleCharLimit)))
 	}
 	line(i18n.T("validate.size_note"))
-}
-
-// validateConfig reads the global config.yaml the way up does, and holds its
-// lang to the same check every other command applies when it picks a language.
-func validateConfig(path string) error {
-	text, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	cfg, err := ops.ReadConfiguration(string(text), path)
-	if err != nil {
-		return err
-	}
-	if _, err := i18n.Resolve("", cfg.Lang); err != nil {
-		return err
-	}
-	env, err := ops.NewEnvironment()
-	if err != nil {
-		return err
-	}
-	_, _, err = env.ProjectPaths(cfg)
-	return err
 }
 
 // validateTeam builds one team from one layer the way up does.
@@ -1280,9 +1259,9 @@ func printPlanJSON(w io.Writer, dry *ops.Plan, timeout int) error {
 	if len(dry.RexResumeWarnings) != 0 {
 		plan["rex_resume_warnings"] = dry.RexResumeWarnings
 	}
-	if def := dry.Resolved.Team.Definition; def != nil && len(def.Graph.Turns) > 0 {
-		turns := make([]string, len(def.Graph.Turns))
-		for i, turn := range def.Graph.Turns {
+	if def := dry.Resolved.Team.Definition; def != nil && len(def.Graph.DefinedEdges) > 0 {
+		turns := make([]string, len(def.Graph.DefinedEdges))
+		for i, turn := range def.Graph.DefinedEdges {
 			turns[i] = turn.String()
 		}
 		plan["turns"] = turns

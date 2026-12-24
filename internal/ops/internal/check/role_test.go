@@ -1,6 +1,7 @@
 package check
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -42,7 +43,7 @@ func TestRoleWarnsAboutItsOwnSize(t *testing.T) {
 		Field: "size",
 		Text:  i18n.Tf("size.role_chars", i18n.Number(report.Markdown.Chars), i18n.Number(RoleCharLimit)),
 	}
-	if len(report.Problems) != 1 || report.Problems[0] != want {
+	if len(report.Problems) != 1 || !reflect.DeepEqual(report.Problems[0], want) {
 		t.Errorf("problems = %+v, want the one size warning %+v", report.Problems, want)
 	}
 	if report.Limit != RoleCharLimit {
@@ -76,7 +77,7 @@ func TestRoleAnswerDoesNotChangeWithTheTeamsThatUseIt(t *testing.T) {
 		t.Fatalf("problems with a team = %+v, alone = %+v", a.Problems, b.Problems)
 	}
 	for i := range a.Problems {
-		if a.Problems[i] != b.Problems[i] {
+		if !reflect.DeepEqual(a.Problems[i], b.Problems[i]) {
 			t.Errorf("problem %d with a team = %+v, alone = %+v", i, a.Problems[i], b.Problems[i])
 		}
 	}

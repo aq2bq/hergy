@@ -23,9 +23,6 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 )
 
-// kindPattern is the shape of a profile's kind: the agent hergy starts.
-var kindPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
-
 // envPattern is the shape of one environment variable's name.
 var envPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
@@ -112,7 +109,7 @@ func parseProfiles(text, path string) (map[string]Profile, error) {
 }
 
 func kindOf(value, label string) (string, error) {
-	if value == "" || !kindPattern.MatchString(value) {
+	if !settings.ValidAgentKind(value) {
 		return "", i18n.Errorf("error.not_plain_kind", label)
 	}
 	return value, nil

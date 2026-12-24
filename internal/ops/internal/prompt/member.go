@@ -10,6 +10,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -140,17 +141,16 @@ type Built struct {
 // the turns, the workers and the contact guide. Joining the segments' texts
 // gives Text exactly.
 func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*Built, error) {
-	template := MemberTemplate(run.Lang)
+	template, origin := node.SelectTemplate(def.Prompt, string(MemberTemplate(run.Lang)))
 	templateOrigin := definition.PromptOrigin{Kind: "hergy"}
-	switch {
-	case node.HasPrompt:
-		template = i18n.AgentText(node.Prompt)
+	switch origin {
+	case settings.MemberTemplate:
 		templateOrigin = definition.PromptOrigin{Kind: "member", Name: node.Name.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
-	case def.Prompt != "":
-		template = i18n.AgentText(def.Prompt)
+	case settings.TeamTemplate:
 		templateOrigin = definition.PromptOrigin{Kind: "team", Name: run.Team.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
+	case settings.DefaultTemplate:
 	}
-	if err := checkTemplate(run, def, node, string(template)); err != nil {
+	if err := checkTemplate(run, def, node, template, origin); err != nil {
 		return nil, err
 	}
 
@@ -240,7 +240,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 			return oneSegment("turns", TurnsNote(run.Lang, TurnsOf(def, node.Name.String(), run.Team)), teamOrigin)
 		},
 		"workers": func() []agentPart {
-			workers := WorkersOf(def, node.Name.String())
+			workers := def.Graph.WorkersFor(node.Name.String())
 			if len(workers) == 0 {
 				return nil
 			}
@@ -250,7 +250,7 @@ func Member(def *definition.Definition, node *definition.MemberNode, run Run) (*
 			return oneSegment("workers", WorkersNote(run.Lang, memberName, workers, hireCommand(run, node.Name.String())), teamOrigin)
 		},
 	}
-	text, segments, err := expandSegments(template, templateOrigin, simple, parts)
+	text, segments, err := expandSegments(i18n.AgentText(template), templateOrigin, simple, parts)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func RosterOf(def *definition.Definition, team domainname.Naming, runs ...Run) [
 // "保存すると" line are both made from.
 func TurnsOf(def *definition.Definition, member string, team domainname.Naming) []TurnPart {
 	var out []TurnPart
-	for _, to := range def.Graph.TurnsFrom(member) {
+	for _, to := range def.Graph.DefinedDestinations(member) {
 		switch to.Kind {
 		case definition.KindHuman:
 			out = append(out, TurnPart{})
@@ -317,26 +317,12 @@ func TurnsOf(def *definition.Definition, member string, team domainname.Naming) 
 			if ok {
 				out = append(out, TurnPart{Name: team.Member(peer.Name), Role: peer.Role})
 			}
+		case definition.KindWorker:
+			// Worker slots appear in the workers section of the prompt.
 		}
 	}
 	return out
 }
-
-// WorkersOf is what a member may hire, from the graph's edges out of it (I12c).
-func WorkersOf(def *definition.Definition, member string) []WorkerPair {
-	var out []WorkerPair
-	for _, slot := range def.Graph.WorkersFor(member) {
-		out = append(out, WorkerPair{Purpose: slot.Purpose.String(), Profile: slot.Profile})
-	}
-	return out
-}
-
-// readRuleFile reads one rule file and renders it to the Markdown a member's
-// prompt carries. The document is parsed under the path a person reads it by
-// (Run.shown), not the machine's own: the sentences about the documents one
-// member reads — a rule id two of them hold, a rule derived from one that is not
-// there — name the files the way hergy prints a path everywhere else (C2, X1),
-// so the same sentence reads the same on a screen and in hergy validate.
 
 // hireCommand is embedded in a member's prompt. It names the exact team and
 // project, so a hire works even when the member runs outside the project.
@@ -367,7 +353,7 @@ func shellQuote(s string) string {
 // own prompt still has to leave the two doors in (I4). The sentence names the
 // team.yaml it read and, when the template is a member's own, the member, so a
 // person knows which file to open (spec/32 D2).
-func checkTemplate(run Run, def *definition.Definition, node *definition.MemberNode, template string) error {
+func checkTemplate(run Run, def *definition.Definition, node *definition.MemberNode, template string, origin settings.TemplateSource) error {
 	old := source.Doc{Path: filepath.Join(filepath.Dir(def.TeamYAML.String()), "agreement.yaml")}
 	if run.Reader.IsFile(old) {
 		return i18n.Errorf("error.legacy_prose", run.shown(old.Path))
@@ -378,17 +364,17 @@ func checkTemplate(run Run, def *definition.Definition, node *definition.MemberN
 		}
 	}
 
-	where := i18n.T("prompt.template_default")
-	switch {
-	case node.HasPrompt:
-		where = i18n.Tf("prompt.template_member", node.Name.String())
-	case def.Prompt != "":
-		where = i18n.T("prompt.template_team")
-	}
-	for _, part := range []string{"role_doc", "docs"} {
-		if !strings.Contains(template, "%{"+part+"}") {
-			return withWhere(WhereTemplate, i18n.Errorf("error.prompt_missing_part", run.shown(def.TeamYAML.String()), where, part))
+	if part := settings.MissingTemplatePart(template); part != "" {
+		var where string
+		switch origin {
+		case settings.DefaultTemplate:
+			where = i18n.T("prompt.template_default")
+		case settings.MemberTemplate:
+			where = i18n.Tf("prompt.template_member", node.Name.String())
+		case settings.TeamTemplate:
+			where = i18n.T("prompt.template_team")
 		}
+		return withWhere(WhereTemplate, i18n.Errorf("error.prompt_missing_part", run.shown(def.TeamYAML.String()), where, part))
 	}
 	return nil
 }

@@ -17,10 +17,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
-	"github.com/aq2bq/hergy/internal/profile"
-	"github.com/aq2bq/hergy/internal/projectinput"
+	"github.com/aq2bq/hergy/internal/settings/config"
 	"github.com/aq2bq/hergy/internal/source"
-	"go.yaml.in/yaml/v3"
 )
 
 // Env is where teams and profiles live for this invocation.
@@ -238,60 +236,11 @@ type Team struct {
 	Definition *definition.Definition
 }
 
-type rawConfig struct {
-	Version  *int     `yaml:"version"`
-	Lang     string   `yaml:"lang"`
-	Projects []string `yaml:"projects"`
-}
+// Config is the Settings value read from the global configuration file.
+type Config = config.Config
 
-// Config is the global config.yaml as hergy reads it: the language the screens
-// and the prompts speak, and the projects the headquarters lists (d-73fc).
-type Config struct {
-	Lang string
-	// Projects are the paths as the file writes them: absolute, or starting at
-	// ~. Use ProjectPaths to read the directories they name.
-	Projects []string
-	// HasProjects says the file names projects: at all. A file without it is
-	// the single-project serve hergy has always had; an empty list is a
-	// headquarters with nothing listed.
-	HasProjects bool
-}
-
-// ReadConfig reads the global config.yaml. It is held to the same strictness as
-// team.yaml: the version must be present and 1, and any unknown key is an error
-// with a reason.
-func ReadConfig(text, path string) (Config, error) {
-	if _, err := profile.ReadVersion(text, "config.yaml", path); err != nil {
-		return Config{}, err
-	}
-	var raw rawConfig
-	if err := profile.StrictDecode(text, &raw); err != nil {
-		return Config{}, fmt.Errorf("%s: %s", path, profile.CleanError(err))
-	}
-	cfg := Config{Lang: raw.Lang, Projects: raw.Projects}
-	cfg.HasProjects = namesProjects(text)
-	return cfg, nil
-}
-
-// namesProjects reports whether the file writes a projects: key, whether or not
-// the list under it has an item. The struct alone cannot tell "no key" from
-// "the empty list", and the two mean different things (d-73fc).
-func namesProjects(text string) bool {
-	var doc yaml.Node
-	if err := yaml.Unmarshal([]byte(text), &doc); err != nil || len(doc.Content) == 0 {
-		return false
-	}
-	root := doc.Content[0]
-	if root.Kind != yaml.MappingNode {
-		return false
-	}
-	for i := 0; i+1 < len(root.Content); i += 2 {
-		if root.Content[i].Value == "projects" {
-			return true
-		}
-	}
-	return false
-}
+// ReadConfig reads the global configuration using Settings' decoder.
+func ReadConfig(text, path string) (Config, error) { return config.ReadConfig(text, path) }
 
 // ParseConfig reads the global config.yaml and returns the language it names, or
 // "" when it names none.
@@ -321,29 +270,9 @@ func (e Env) ReadConfigFile() (Config, error) {
 	return ReadConfig(string(text), e.Display(path))
 }
 
-// ProjectPaths reads the projects: list as the directories it names: each path
-// expanded (~ is the home directory), made absolute, and resolved through any
-// symbolic links, in the order the file writes them, with duplicates kept once.
-// present says the file names projects: at all (Config.HasProjects).
-//
-// A relative path is a broken setting rather than a path guessed at: it names no
-// directory hergy can know, and the sentence says which entry and where the file
-// is. An entry that cannot be read as a path stops the whole list, so a broken
-// setting is never half served.
-func (e Env) ProjectPaths(cfg Config) (paths []domainplace.Project, present bool, err error) {
-	seen := map[domainplace.Project]bool{}
-	for _, raw := range cfg.Projects {
-		path, err := projectinput.Read(domainplace.Input(raw))
-		if err != nil {
-			return nil, cfg.HasProjects, err
-		}
-		if seen[path] {
-			continue
-		}
-		seen[path] = true
-		paths = append(paths, path)
-	}
-	return paths, cfg.HasProjects, nil
+// ProjectPaths resolves the project entries named in the global configuration.
+func (e Env) ProjectPaths(cfg Config) ([]domainplace.Project, bool, error) {
+	return cfg.ProjectPaths()
 }
 
 // GlobalYAML is the global config.yaml hergy new writes when the file is

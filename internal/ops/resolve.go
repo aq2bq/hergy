@@ -151,7 +151,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 // turnsOf projects definition destinations to the short names used by Staffing.
 func turnsOf(def *definition.Definition, member string) []string {
 	var out []string
-	for _, to := range def.Graph.TurnsFrom(member) {
+	for _, to := range def.Graph.DefinedDestinations(member) {
 		out = append(out, to.String())
 	}
 	return out

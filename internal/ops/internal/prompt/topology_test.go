@@ -29,7 +29,7 @@ func TestPromptProjectsDefinitionTurnsAndWorkerSlotsInOrder(t *testing.T) {
 	if got, want := TurnsOf(def, "lead", domainname.DefinitionNames(name)), []TurnPart{{Name: "demo-peer", Role: "builder"}, {}}; !slices.Equal(got, want) {
 		t.Errorf("turns = %v, want %v", got, want)
 	}
-	if got, want := WorkersOf(def, "lead"), []WorkerPair{{Purpose: "review", Profile: "quick"}, {Purpose: "plan", Profile: "steady"}}; !slices.Equal(got, want) {
+	if got, want := def.Graph.WorkersFor("lead"), []definition.WorkerNode{slots[0], slots[2]}; !slices.Equal(got, want) {
 		t.Errorf("worker slots = %v, want %v", got, want)
 	}
 }

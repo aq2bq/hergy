@@ -2,7 +2,6 @@ package check
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -59,7 +58,7 @@ func LedgerFindings(def *definition.Definition, teams []domainname.Naming, write
 			}
 		}
 		for i, rule := range def.Ledger {
-			if rule.Write != name || slices.Contains(rule.Members, member) {
+			if rule.Write != name || rule.Allows(member) {
 				continue
 			}
 			out = append(out, Finding{

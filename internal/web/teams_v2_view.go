@@ -90,8 +90,8 @@ func t2TurnsOf(def *definition.Definition) []t2Turn {
 	if def == nil || def.Graph == nil {
 		return nil
 	}
-	out := make([]t2Turn, 0, len(def.Graph.Turns))
-	for _, edge := range def.Graph.Turns {
+	out := make([]t2Turn, 0, len(def.Graph.DefinedEdges))
+	for _, edge := range def.Graph.DefinedEdges {
 		out = append(out, t2Turn{From: edge.From.String(), To: edge.To.String()})
 	}
 	return out

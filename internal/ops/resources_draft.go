@@ -15,12 +15,10 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/check"
 	"github.com/aq2bq/hergy/internal/ops/internal/newteam"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
-
-// ResourceProblem identifies a draft field's check result.
-type ResourceProblem struct{ Sev, At, Field, Text string }
 
 // ResourceDraft keeps the starter/copy basis separate from saved resources.
 type ResourceDraft struct {
@@ -61,17 +59,17 @@ func (s ResourceScope) resourceGlobalCatalog() *catalog.Catalog {
 	}
 	return s.Catalog
 }
-func (s ResourceScope) t2NameProblems(in ResourceDraftInput) []ResourceProblem {
+func (s ResourceScope) t2NameProblems(in ResourceDraftInput) []settings.Problem {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		return []ResourceProblem{{Sev: "err", At: "name", Field: "name", Text: i18n.T("error.team_name_needed")}}
+		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.T("error.team_name_needed")}}
 	}
 	if _, err := domainname.NewDefinitionName(name); err != nil {
-		return []ResourceProblem{{Sev: "err", At: "name", Field: "name", Text: i18n.Tf("error.new_name_pattern", name)}}
+		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.Tf("error.new_name_pattern", name)}}
 	}
 	dir := filepath.Join(s.Catalog.LayerDir(in.Place.Layer()), "teams", name)
 	if _, err := os.Stat(dir); err == nil {
-		return []ResourceProblem{{Sev: "err", At: "name", Field: "name", Text: i18n.Tf("error.new_exists", name, s.Catalog.Display(dir))}}
+		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.Tf("error.new_exists", name, s.Catalog.Display(dir))}}
 	}
 	return nil
 }
@@ -328,7 +326,7 @@ func (s ResourceScope) carryFindings(carry *t2Carry, chosen t2Chosen, def *defin
 type ResourceDraftChecked struct {
 	Row                   ResourceDraft
 	Findings              []check.Finding
-	NameProblems          []ResourceProblem
+	NameProblems          []settings.Problem
 	Definition            *definition.Definition
 	Draft, Display        string
 	Writes                []string

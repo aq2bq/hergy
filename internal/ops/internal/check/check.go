@@ -18,6 +18,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -179,12 +180,7 @@ func breakFindings(in Input, err error) []Finding {
 	if gerr, ok := errors.AsType[*definition.GraphError](err); ok {
 		out := make([]Finding, 0, len(gerr.Problems))
 		for _, problem := range gerr.Problems {
-			out = append(out, Finding{
-				Field: problem.Field,
-				Text:  BreakLine(in.Catalog.Display, gerr.Path, i18n.Errorf(problem.Key, problem.Args...)),
-				Kind:  KindGraph,
-				Stops: true,
-			})
+			out = append(out, problemFinding(in.Catalog, gerr.Path, KindGraph, problem))
 		}
 		return out
 	}
@@ -194,6 +190,16 @@ func breakFindings(in Input, err error) []Finding {
 		Kind:  KindRead,
 		Stops: true,
 	}}
+}
+
+// problemFinding projects a Settings problem into the team check's report.
+func problemFinding(cat *catalog.Catalog, path string, kind Kind, problem settings.Problem) Finding {
+	return Finding{
+		Field: problem.Field,
+		Text:  BreakLine(cat.Display, path, i18n.Errorf(problem.Key, problem.Args...)),
+		Kind:  kind,
+		Stops: problem.Sev == settings.Error,
+	}
 }
 
 // breakPath is the file a break is about: the one the reading stopped on, or the
@@ -301,12 +307,7 @@ func profileFindings(in Input, def *definition.Definition) []Finding {
 	}
 	var out []Finding
 	for _, problem := range def.Graph.ProfileProblems(profiles) {
-		out = append(out, Finding{
-			Field: problem.Field,
-			Text:  BreakLine(in.Catalog.Display, def.TeamYAML.String(), i18n.Errorf(problem.Key, problem.Args...)),
-			Kind:  KindRead,
-			Stops: true,
-		})
+		out = append(out, problemFinding(in.Catalog, def.TeamYAML.String(), KindRead, problem))
 	}
 	return out
 }

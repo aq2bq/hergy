@@ -32,8 +32,8 @@ func TestNewGraphMakesTheWorkerEdges(t *testing.T) {
 	if !reflect.DeepEqual(g.Edges, want) {
 		t.Errorf("edges = %v, want %v", g.Edges, want)
 	}
-	if !reflect.DeepEqual(g.Turns, turns) {
-		t.Errorf("turns = %v, want %v", g.Turns, turns)
+	if !reflect.DeepEqual(g.DefinedEdges, turns) {
+		t.Errorf("turns = %v, want %v", g.DefinedEdges, turns)
 	}
 	if out := g.Out(memberID("lead")); len(out) != 2 || out[1].To != workerID("lead", "調査") {
 		t.Errorf("Out(lead) = %v", out)

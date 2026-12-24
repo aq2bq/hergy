@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"regexp"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
@@ -23,6 +24,7 @@ func (g *Graph) MemberProfile(index int, profiles map[string]Profile) (Profile, 
 	}
 	label := fmt.Sprintf("members[%d]", index)
 	return Profile{}, &Problem{
+		Sev:   Error,
 		Field: label + ".profile",
 		Key:   "error.no_profile",
 		Args:  []any{label, name},
@@ -41,6 +43,7 @@ func (g *Graph) ProfileProblems(profiles map[string]Profile) []Problem {
 		if _, ok := profiles[worker.Profile]; !ok {
 			label := fmt.Sprintf("workers[%d]", i)
 			out = append(out, Problem{
+				Sev:   Error,
 				Field: label,
 				Key:   "error.workers_no_profile",
 				Args:  []any{label, worker.Profile},
@@ -49,3 +52,8 @@ func (g *Graph) ProfileProblems(profiles map[string]Profile) []Problem {
 	}
 	return out
 }
+
+var agentKind = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+
+// ValidAgentKind reports whether a kind can appear in a profile.
+func ValidAgentKind(kind string) bool { return agentKind.MatchString(kind) }

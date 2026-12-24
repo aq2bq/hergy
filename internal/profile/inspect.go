@@ -8,6 +8,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -16,34 +17,17 @@ import (
 // line reads its first problem from here too, so a screen and `hergy validate`
 // say the same sentence (r-c683).
 
-// Severity is how hard one problem is: an error stops the file from reading, a
-// warning does not.
-type Severity int
+// Severity is shared with the other Settings checks.
+type Severity = settings.Severity
 
+// Problem is the Settings diagnostic for a profile.
+type Problem = settings.Problem
+
+// The severities produced by profile checks.
 const (
-	// Err is a problem that stops the file from reading.
-	Err Severity = iota
-	// Warn is a problem the file reads through.
-	Warn
+	Err  = settings.Error
+	Warn = settings.Warning
 )
-
-// Word is the severity as a screen and a JSON answer write it.
-func (s Severity) Word() string {
-	if s == Warn {
-		return "warn"
-	}
-	return "err"
-}
-
-// Problem is one thing wrong with a profiles.yaml. Field is where it stands in
-// the profile (name, kind, args.<i>, env.<i>.key, env.<i>.value), empty for the
-// file as a whole. Line is the YAML line it is on, 1-based.
-type Problem struct {
-	Sev   Severity
-	Field string
-	Line  int
-	Text  string
-}
 
 // EnvPair is one environment variable as the file writes it: the order of the
 // file is kept, so a screen shows the pairs in the order a person wrote them.
@@ -199,7 +183,7 @@ func readEntry(name string, key, value *yaml.Node, path string) (Entry, []Proble
 // readKind is a kind a profile can run, or "" when the file wrote none hergy
 // can read.
 func readKind(node *yaml.Node) string {
-	if node.Kind != yaml.ScalarNode || node.Tag != "!!str" || !kindPattern.MatchString(node.Value) {
+	if node.Kind != yaml.ScalarNode || node.Tag != "!!str" || !settings.ValidAgentKind(node.Value) {
 		return ""
 	}
 	return node.Value
@@ -282,7 +266,7 @@ func CheckDraft(draft Draft, saved []Entry, original string) []Problem {
 	if draft.Kind != "" && draft.Name == draft.Kind {
 		add(Warn, "name", i18n.Tf("validate.profile_named_after_kind", draft.Name))
 	}
-	if draft.Kind == "" || !kindPattern.MatchString(draft.Kind) {
+	if !settings.ValidAgentKind(draft.Kind) {
 		add(Err, "kind", i18n.Tf("error.not_plain_kind", label+".kind"))
 	}
 	for i, arg := range draft.Args {

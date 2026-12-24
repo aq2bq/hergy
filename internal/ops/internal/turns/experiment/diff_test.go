@@ -339,7 +339,7 @@ func (f *fixture) newEngine() engine {
 
 func (f *fixture) edges(team *tt.Team) {
 	var defined []tt.Edge
-	for _, edge := range f.graph.Turns {
+	for _, edge := range f.graph.DefinedEdges {
 		from, to := team.Member(f.refs[edge.From.Name].Member), team.Member(f.refs[edge.To.Name].Member)
 		if from != nil && to != nil {
 			defined = append(defined, tt.Edge{From: from.Party(), To: to.Party()})
