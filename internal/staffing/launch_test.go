@@ -77,3 +77,22 @@ func TestHireRefSurvivesReadingAndChangesWithHireTime(t *testing.T) {
 		t.Fatal("missing time treated as a known hire")
 	}
 }
+
+func TestWorkerDownPlanCannotFollowSameNameAfterRehire(t *testing.T) {
+	old := Hire{Name: "demo-help", Time: time.Unix(0, 10)}
+	l := Restore(Registration{Ref: "run", Hires: []Hire{old}})
+	plan, ok := l.PlanWorkerDown(old.Name)
+	if !ok || !l.OwnsWorkerDown(plan) {
+		t.Fatal("current hire did not resolve")
+	}
+	l.RemoveHire(old.Name)
+	newHire := old
+	newHire.Time = newHire.Time.Add(time.Nanosecond)
+	l.Hire(newHire)
+	if err := l.FinishWorkerDown(plan); !errors.Is(err, ErrRunChanged) {
+		t.Fatalf("old down removed the later hire: %v", err)
+	}
+	if got := l.Registration().Hires; len(got) != 1 || got[0].Ref() != newHire.Ref() {
+		t.Fatal(got)
+	}
+}

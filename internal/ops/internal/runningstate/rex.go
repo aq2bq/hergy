@@ -147,3 +147,16 @@ func validateRexAttempts(data snapshot) error {
 	}
 	return nil
 }
+
+// OwnedRexPanes adds panes awaiting cleanup to the registration's placements.
+func (s State) OwnedRexPanes() []RexAttempt {
+	if s.model == nil {
+		return nil
+	}
+	owned := s.model.OwnedInvocations()
+	out := make([]RexAttempt, 0, len(owned))
+	for _, a := range owned {
+		out = append(out, statefile.FromAttempt(a))
+	}
+	return out
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -1002,6 +1003,16 @@ func (l *Launcher) Down(members []staffing.MemberStart, selfPane domainname.Pane
 // it. The members and the other workers are left alone (d-fa05). label is the
 // worker tab's label, "worker:<team>/<worker>".
 func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
+	return l.downWorker(label, selfPane, dry, staffing.Down{})
+}
+
+// DownWorkerPlanned uses the saved hire's pane list even when its tab is no
+// longer visible. Legacy observed workers still use DownWorker.
+func (l *Launcher) DownWorkerPlanned(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (int, error) {
+	return l.downWorker(label, selfPane, dry, plan)
+}
+
+func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (int, error) {
 	observed, ok := label.WorkerIn(l.team)
 	if !ok {
 		return 0, i18n.Errorf("error.worker_not_running", label)
@@ -1012,10 +1023,10 @@ func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID,
 		return 0, err
 	}
 	tab, found := tabOf(tabs, label)
-	if !found {
+	if !found && !plan.Valid() {
 		return 0, i18n.Errorf("error.worker_not_running", name)
 	}
-	targets, others, err := l.workerPanesIn(tab.ID, name)
+	targets, others, err := l.workerDownPanes(tab, found, name, plan)
 	if err != nil {
 		return 0, err
 	}
@@ -1041,9 +1052,12 @@ func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID,
 		}
 		closed++
 	}
-	tabClosed, err := l.closeWorkerTab(tab, name, others, dry)
-	if err != nil {
-		return closed, err
+	var tabClosed bool
+	if found {
+		tabClosed, err = l.closeWorkerTab(tab, name, others, dry)
+		if err != nil {
+			return closed, err
+		}
 	}
 	if closed == 0 && !tabClosed {
 		fmt.Fprint(l.out, i18n.Tf("down.skipped", name))
@@ -1058,6 +1072,28 @@ func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID,
 		fmt.Fprint(l.out, i18n.Tf("down.done", closed, 0))
 	}
 	return closed, nil
+}
+
+func (l *Launcher) workerDownPanes(tab terminal.Tab, tabVisible bool, name domainname.Seen, plan staffing.Down) ([]downTarget, int, error) {
+	if !plan.Valid() {
+		return l.workerPanesIn(tab.ID, name)
+	}
+	panes, err := l.driver.Panes()
+	if err != nil {
+		return nil, 0, err
+	}
+	owned := plan.Panes()
+	var targets []downTarget
+	others := 0
+	for _, pane := range panes {
+		switch {
+		case slices.Contains(owned, staffing.PaneRef(pane.ID)):
+			targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true})
+		case tabVisible && pane.TabID == tab.ID:
+			others++
+		}
+	}
+	return targets, others, nil
 }
 
 // workerPanesIn is the panes of one worker in its own tab: the pane whose label,

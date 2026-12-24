@@ -121,3 +121,14 @@ func (s State) AcceptTurnDone(signal staffing.TurnDoneSignal) (staffing.Accepted
 func (s State) ResolveTellOrigin(pane staffing.PaneRef, observed []staffing.PaneObservation) (staffing.AcceptedTellOrigin, bool) {
 	return s.model.ResolveTellOrigin(pane, observed)
 }
+
+func (s State) PlanWorkerDown(label string) (staffing.Down, bool) {
+	if s.model == nil {
+		return staffing.Down{}, false
+	}
+	return s.model.PlanWorkerDown(label)
+}
+
+func (s State) OwnsWorkerDown(plan staffing.Down) bool {
+	return s.model != nil && s.model.OwnsWorkerDown(plan)
+}

@@ -136,12 +136,16 @@ func (r *Rex) Panes() ([]terminal.Pane, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rexPanes(view, state), nil
+	return visiblePanes(view, state.OwnedRexPanes()), nil
 }
 
 func rexPanes(view rexView, state runningstate.State) []terminal.Pane {
+	return visiblePanes(view, state.RexAttempts())
+}
+
+func visiblePanes(view rexView, attempts []runningstate.RexAttempt) []terminal.Pane {
 	var panes []terminal.Pane
-	for _, a := range state.RexAttempts() {
+	for _, a := range attempts {
 		if view.owns(a) {
 			panes = append(panes, terminal.Pane{ID: name.PaneID(a.BlockID), Label: observedname.Observe(a.Label), TabID: a.WindowID})
 		}

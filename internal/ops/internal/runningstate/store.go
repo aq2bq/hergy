@@ -324,3 +324,8 @@ func (s Store) IfUnregistered(team domainname.TeamName, apply func() error) erro
 		return apply()
 	})
 }
+
+// FinishWorkerDown removes only the hire selected by the down plan.
+func (s Store) FinishWorkerDown(name domainname.TeamName, gen Generation, plan staffing.Down) error {
+	return s.mutateRex(name, gen, func(l *staffing.Launch) error { return l.FinishWorkerDown(plan) })
+}

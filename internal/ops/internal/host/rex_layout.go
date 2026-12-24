@@ -339,14 +339,12 @@ func (r *Rex) ClosePane(pane name.PaneID) error {
 		if err != nil {
 			return err
 		}
-		a, err := rexPlacement(view, state, pane)
-		if terminal.Is(err, terminal.Gone) {
-			return nil
+		for _, owned := range state.OwnedRexPanes() {
+			if owned.BlockID == pane.String() && view.owns(owned) {
+				return r.closeAttempt(owned)
+			}
 		}
-		if err != nil {
-			return err
-		}
-		return r.closeAttempt(a)
+		return nil
 	})
 	if err == nil && !checked {
 		return runningstate.ErrRunChanged

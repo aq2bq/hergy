@@ -2,10 +2,14 @@ package ops
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // downWorker is one worker hergy down closes on its own: the team it belongs to,
@@ -16,6 +20,7 @@ type downWorker struct {
 	Short domainname.Seen
 	Agent domainname.Seen
 	Label domainname.Seen
+	Plan  staffing.Down
 }
 
 // runningWorkersOf is every worker of the running teams, read from the tabs hergy
@@ -26,10 +31,26 @@ func runningWorkersOf(tabs []team.Tab, running []team.Running) []downWorker {
 	for _, one := range running {
 		live[one.Team.String()] = true
 	}
+	registered := make(map[domainname.Seen]bool)
 	var out []downWorker
+	for _, run := range running {
+		name := run.Team.Observation()
+		for _, worker := range run.State.Workers() {
+			label := observedname.Observe(worker.Tab)
+			short, ok := label.WorkerIn(name)
+			if !ok || short.Agent().String() != worker.Name {
+				continue
+			}
+			plan, ok := run.State.PlanWorkerDown(worker.Name)
+			if ok {
+				out = append(out, downWorker{Team: name, Agent: short.Agent(), Short: short.Short(), Label: label, Plan: plan})
+				registered[short.Agent()] = true
+			}
+		}
+	}
 	for _, tab := range tabs {
 		worker, ok := tab.Label.WorkerTab()
-		if !ok || !live[worker.Team().String()] {
+		if !ok || !live[worker.Team().String()] || registered[worker.Agent()] {
 			continue
 		}
 		out = append(out, downWorker{
@@ -49,7 +70,8 @@ func pickDown(running []team.Running, tabs []team.Tab, input target.Input) (team
 		teams[i] = one.Team.Observation()
 	}
 	var workers []target.Worker
-	for _, worker := range runningWorkersOf(tabs, running) {
+	owned := runningWorkersOf(tabs, running)
+	for _, worker := range owned {
 		workers = append(workers, target.Worker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
 	}
 	choice, err := input.ResolveDown(teams, workers)
@@ -62,15 +84,20 @@ func pickDown(running []team.Running, tabs []team.Tab, input target.Input) (team
 		return one, nil, nil
 	case target.DownWorker:
 		worker := chosen.Worker
-		return team.Running{}, &downWorker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label}, nil
+		for _, candidate := range owned {
+			if candidate.Team == worker.Team && candidate.Agent == worker.Agent {
+				return team.Running{}, &candidate, nil
+			}
+		}
+		panic("unreachable worker choice")
 	default:
 		panic("unreachable down choice")
 	}
 }
 
-// StopTarget is the resolved team or worker. Only the resolver can construct
+// DownTarget is the resolved team or worker. Only the resolver can construct
 // one, so execution cannot replace its observed identity with an unchecked name.
-type StopTarget struct {
+type DownTarget struct {
 	team    team.Running
 	worker  *downWorker
 	tabs    []team.Tab
@@ -78,31 +105,31 @@ type StopTarget struct {
 }
 
 // IsWorker reports which of the two stop operations accepts this target.
-func (s StopTarget) IsWorker() bool { return s.worker != nil }
+func (s DownTarget) IsWorker() bool { return s.worker != nil }
 
-// ResolveStop resolves the CLI word against one reading of Rex, including a
+// ResolveDown resolves the CLI word against one reading of Rex, including a
 // tab left by a start that stopped before a member ran.
-func ResolveStop(input target.Input) (StopTarget, error) {
+func ResolveDown(input target.Input) (DownTarget, error) {
 	ctx := context.Background()
 	reader, err := openRex(ctx)
 	if err != nil {
-		return StopTarget{}, err
+		return DownTarget{}, err
 	}
 	defer reader.Close()
 	read := observeSession(ctx, reader, input.String())
 	if read.Err != nil {
-		return StopTarget{}, read.Err
+		return DownTarget{}, read.Err
 	}
-	if target, found, err := registeredTeamStop(read, input.String()); found {
+	if target, found, err := registeredTeamDown(read, input.String()); found {
 		return target, err
 	}
 	if _, explicit := domainname.ParseTeamName(input.String()); explicit == nil {
 		read = observeSession(ctx, reader, "")
 		if read.Err != nil {
-			return StopTarget{}, read.Err
+			return DownTarget{}, read.Err
 		}
 	}
-	running := read.Runs
+	running := downRuns(read)
 	var tabs []team.Tab
 	for _, one := range running {
 		tabs = append(tabs, read.forRun(one.State).Tabs...)
@@ -111,28 +138,46 @@ func ResolveStop(input target.Input) (StopTarget, error) {
 	if err == nil {
 		if worker != nil {
 			owner, _ := team.FindRunning(running, worker.Team.String())
-			return StopTarget{team: owner, worker: worker, tabs: tabs}, nil
+			return DownTarget{team: owner, worker: worker, tabs: tabs}, nil
 		}
-		return teamStopTarget(chosen, tabs), nil
+		return teamDownTarget(chosen, tabs), nil
 	}
-	return StopTarget{}, err
+	return DownTarget{}, err
 }
 
-// registeredTeamStop resolves a named run even when it has no Rex window.
-func registeredTeamStop(read session, name string) (StopTarget, bool, error) {
+// downRuns includes registrations whose tab is absent from the observation.
+func downRuns(read session) []team.Running {
+	runs := slices.Clone(read.Runs)
+	for _, name := range slices.Sorted(maps.Keys(read.ByTeam)) {
+		if _, ok := team.FindRunning(runs, name); ok {
+			continue
+		}
+		inventory := read.ByTeam[name]
+		if inventory.Err != nil || inventory.state.Generation().String() == "" {
+			continue
+		}
+		launch := inventory.state.Launch()
+		runs = append(runs, team.Running{State: inventory.state, Team: inventory.state.Name().Ref(),
+			Definition: launch.Definition.String(), Project: launch.Project})
+	}
+	return runs
+}
+
+// registeredTeamDown resolves a named run even when it has no Rex window.
+func registeredTeamDown(read session, name string) (DownTarget, bool, error) {
 	inventory, found := read.ByTeam[name]
 	if !found || inventory.Err != nil {
-		return StopTarget{}, found, inventory.Err
+		return DownTarget{}, found, inventory.Err
 	}
 	state := inventory.state
 	launch := state.Launch()
 	one := team.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
-	return teamStopTarget(one, inventory.Tabs), true, nil
+	return teamDownTarget(one, inventory.Tabs), true, nil
 }
 
-// teamStopTarget chooses the stopped-pane route when no member agent remains.
-func teamStopTarget(one team.Running, tabs []team.Tab) StopTarget {
-	return StopTarget{team: one, tabs: tabs, stopped: !hasLiveAgent(tabs, one.Team.Observation()) && len(team.MemberPanes(tabs, one.Team.Observation())) > 0}
+// teamDownTarget chooses the stopped-pane route when no member agent remains.
+func teamDownTarget(one team.Running, tabs []team.Tab) DownTarget {
+	return DownTarget{team: one, tabs: tabs, stopped: !hasLiveAgent(tabs, one.Team.Observation()) && len(team.MemberPanes(tabs, one.Team.Observation())) > 0}
 }
 
 func hasLiveAgent(tabs []team.Tab, name domainname.Seen) bool {

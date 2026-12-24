@@ -59,7 +59,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 		}},
 		{"down stopped team", func(t *testing.T) {
-			out, err := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: chosen, stopped: true}, RequirePane: true})
+			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen, stopped: true}, RequirePane: true})
 			if err == nil || !out.Plan.Stopped || out.PluginNote != "" {
 				t.Fatalf("stopped-team down = %+v, %v", out, err)
 			}
@@ -72,19 +72,19 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 			broken.Team = absent.Ref()
 			broken.State = runningstate.State{}
-			out, err := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: broken}, RequirePane: true})
+			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: broken}, RequirePane: true})
 			if err == nil || out.Plan.Reason == nil || out.PluginNote != "" {
 				t.Fatalf("broken-team down = %+v, %v", out, err)
 			}
 		}},
 		{"down live team", func(t *testing.T) {
-			out, _ := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: chosen}, Dry: true})
+			out, _ := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen}, Dry: true})
 			if out.Plan.Stopped || out.Plan.Reason != nil || out.Plan.Built == nil || out.PluginNote != "" {
 				t.Fatalf("live-team down = %+v", out)
 			}
 		}},
 		{"down worker", func(t *testing.T) {
-			out, err := StopWorker(t.Context(), StopInput{Env: env, RequirePane: true, Target: StopTarget{
+			out, err := DownWorker(t.Context(), DownInput{Env: env, RequirePane: true, Target: DownTarget{
 				team: chosen, worker: &downWorker{Team: chosen.Team.Observation()},
 			}})
 			if err == nil || out.Plan.Worker == nil || out.PluginNote != "" {
