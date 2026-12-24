@@ -6,6 +6,7 @@
 //	go run ./tools/check diff        the gates a change can fail here, picked from what differs from the upstream
 //	go run ./tools/check e2e tests/profiles.spec.ts   only those browser walks
 //	go run ./tools/check nightly     the daily run: mutation testing and fuzzing
+//	go run ./tools/check turns-compatibility    all saved Turn-taking compatibility seeds
 //	go run ./tools/check -h          the gates, each with its rule
 //
 // The tools it needs are pinned here and installed into .bin/ at the module
@@ -85,11 +86,15 @@ func run(args []string) error {
 	if r.e2eSpecs != nil && (len(args) != 1 || args[0] != "e2e") {
 		return errors.New("a spec path goes with the e2e gate alone (go run ./tools/check e2e tests/<name>.spec.ts)")
 	}
-	if len(args) == 1 && args[0] == "nightly" {
-		return r.nightly()
-	}
-	if len(args) == 1 && args[0] == "diff" {
-		return r.diff()
+	if len(args) == 1 {
+		switch args[0] {
+		case "nightly":
+			return r.nightly()
+		case "turns-compatibility":
+			return r.turnsCompatibility()
+		case "diff":
+			return r.diff()
+		}
 	}
 	selected, err := selectGates(args)
 	if err != nil {
@@ -199,6 +204,7 @@ func usage() string {
 	b.WriteString("                                 test runs over the changed packages with go test's cache; webbuild and apitypes write their files\n")
 	b.WriteString("go run ./tools/check e2e tests/<name>.spec.ts ...   only those browser walks\n")
 	b.WriteString("go run ./tools/check nightly      the daily run: gremlins mutation testing and go test -fuzz (tools/check/nightly.yml)\n")
+	b.WriteString("go run ./tools/check turns-compatibility  all saved Turn-taking compatibility seeds, with -race\n")
 	b.WriteString("go run ./tools/check webbuild -write  write internal/web/static's scripts again from internal/web/src\n")
 	b.WriteString("go run ./tools/check apitypes -write  write internal/apicontract/api-types.d.ts again from openapi.yaml\n")
 	b.WriteString("\nGates:\n")
@@ -263,6 +269,12 @@ func (r *runner) testGate() error {
 		return r.exec("go", append([]string{"test"}, r.testPackages...)...)
 	}
 	return r.exec("go", "test", "-race", "-count=1", "./...")
+}
+
+// turnsCompatibility runs the full set scheduled by the nightly workflow.
+func (r *runner) turnsCompatibility() error {
+	return r.execIn(r.root, append(os.Environ(), "HERGY_NIGHTLY=1"),
+		"go", "test", "-race", "-count=1", "-v", "-run", "^TestTurnsEqualityWithoutSection9$", "./internal/turntaking/statefile")
 }
 
 func (r *runner) vulnGate() error {
