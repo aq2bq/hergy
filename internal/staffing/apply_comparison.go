@@ -37,17 +37,17 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 	switch {
 	case err != nil:
 		out.promptChanged = true
-		out.changes = []DeliveryChange{{Kind: PromptChanged, message: "delivery.prompt_changed"}}
+		out.changes = []DeliveryChange{{Kind: PromptChanged, Detail: PromptTextChanged}}
 	case prompt != nil && receipt.Prompt != prompt.Member.Prompt:
 		out.promptChanged = true
 		out.changes = comparePrompt(l.Name(), receipt, prompt.Member, prompt.Documents, readLegacy)
 	}
 	out.start, out.env = receipt.ChangedStart(current.Start, current.Env)
 	if out.start {
-		out.changes = append(out.changes, DeliveryChange{Kind: StartChanged, message: "apply.start_changed"})
+		out.changes = append(out.changes, DeliveryChange{Kind: StartChanged, Detail: StartCommandChanged})
 	}
 	if out.env {
-		out.changes = append(out.changes, DeliveryChange{Kind: EnvironmentChanged, message: "apply.env_changed"})
+		out.changes = append(out.changes, DeliveryChange{Kind: EnvironmentChanged, Detail: PaneEnvironmentChanged})
 	}
 	return out
 }

@@ -25,7 +25,7 @@ func RenderDeliveryChanges(changes []staffing.DeliveryChange, handed bool) []Del
 	}
 	out := make([]DeliveryChange, len(changes))
 	for i, change := range changes {
-		key, args := change.Message()
+		key, args := deliveryMessage(change)
 		out[i] = DeliveryChange{Kind: change.Kind, Document: change.Document, Turn: change.Turn,
 			Worker: change.Worker, Diff: change.Diff}
 		if len(args) == 0 {
@@ -41,6 +41,39 @@ func RenderDeliveryChanges(changes []staffing.DeliveryChange, handed bool) []Del
 		}
 	}
 	return out
+}
+
+func deliveryMessage(change staffing.DeliveryChange) (string, []any) {
+	switch change.Detail {
+	case staffing.MissingPrompt:
+		return "delivery.no_record", nil
+	case staffing.PromptTextChanged:
+		return "delivery.prompt_changed", nil
+	case staffing.PromptRosterChanged:
+		return "delivery.roster_changed", nil
+	case staffing.PromptTemplateChanged:
+		return "delivery.template_changed", nil
+	case staffing.TurnAdded:
+		return "delivery.turn_added", []any{change.Turn}
+	case staffing.TurnRemoved:
+		return "delivery.turn_removed", []any{change.Turn}
+	case staffing.WorkerProfileReplaced:
+		return "delivery.worker_profile_changed", []any{change.Worker}
+	case staffing.WorkerAdded:
+		return "delivery.worker_added", []any{change.Worker}
+	case staffing.WorkerRemoved:
+		return "delivery.worker_removed", []any{change.Worker}
+	case staffing.RuleTextChanged:
+		return "delivery.document_changed", []any{change.DocumentName}
+	case staffing.RuleTextUnreadable:
+		return "delivery.document_unreadable", []any{change.DocumentName}
+	case staffing.StartCommandChanged:
+		return "apply.start_changed", nil
+	case staffing.PaneEnvironmentChanged:
+		return "apply.env_changed", nil
+	default:
+		return "", nil
+	}
 }
 
 // ApplyWorkerNote describes the launch-scoped effect of a worker profile change.

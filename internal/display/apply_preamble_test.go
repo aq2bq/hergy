@@ -12,9 +12,7 @@ import (
 // reason, each change, and the words that make the text the new bootstrap prompt
 // without restarting the work. A send with no change gets no preamble.
 func TestPreambleSaysWhatChangedAndWhatToDo(t *testing.T) {
-	if err := i18n.Init(); err != nil {
-		t.Fatal(err)
-	}
+	useApplyJapanese(t)
 	if got := Preamble(nil); got != "" {
 		t.Errorf("a send with no change is headed with %q, want nothing", got)
 	}

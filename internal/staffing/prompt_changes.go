@@ -9,28 +9,40 @@ import (
 	"unicode/utf8"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 )
 
-// DeliveryChange identifies a changed item and the message that describes it.
-type DeliveryChange struct {
-	Kind     ChangeKind
-	Document string
-	Turn     string
-	Worker   string
-	Diff     string
-	message  string
-	arg      string
-}
+// ChangeDetail distinguishes differences that share an Apply change kind.
+type ChangeDetail uint8
 
-// Message supplies the localization key and arguments for a change.
-func (c DeliveryChange) Message() (string, []any) {
-	switch c.Kind {
-	case DocumentChanged, TurnChanged, WorkerChanged, WorkerProfileChanged:
-		return c.message, []any{c.arg}
-	default:
-		return c.message, nil
-	}
+// Change details describe the changed part of the prompt or process.
+const (
+	NoChangeDetail ChangeDetail = iota
+	MissingPrompt
+	PromptTextChanged
+	PromptRosterChanged
+	PromptTemplateChanged
+	TurnAdded
+	TurnRemoved
+	WorkerProfileReplaced
+	WorkerAdded
+	WorkerRemoved
+	RuleTextChanged
+	RuleTextUnreadable
+	StartCommandChanged
+	PaneEnvironmentChanged
+	ChangeDetailCount
+)
+
+// DeliveryChange records what differs from the member's receipt.
+type DeliveryChange struct {
+	Kind         ChangeKind
+	Detail       ChangeDetail
+	Document     string
+	DocumentName string
+	Turn         string
+	Worker       string
+	Diff         string
 }
 
 // PromptDocument is one rule document as the comparison reads it. Path is the file's own
@@ -50,7 +62,7 @@ type ReadLegacyRule func(text, path string) (string, error)
 func comparePrompt(team domainname.TeamName, received Receipt, current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
 	oldPrompt := received.Prompt
 	if oldPrompt == "" {
-		return []DeliveryChange{{Kind: NoPromptReceipt, message: "delivery.no_record"}}
+		return []DeliveryChange{{Kind: NoPromptReceipt, Detail: MissingPrompt}}
 	}
 	if oldPrompt == current.Prompt {
 		return nil
@@ -68,22 +80,18 @@ func comparePrompt(team domainname.TeamName, received Receipt, current MemberSta
 		case "workers":
 			out = append(out, workerChanges(current, segment.Text, oldPrompt)...)
 		case "roster":
-			out = append(out, DeliveryChange{Kind: RosterChanged, message: "delivery.roster_changed"})
+			out = append(out, DeliveryChange{Kind: RosterChanged, Detail: PromptRosterChanged})
 		case "template":
-			out = append(out, DeliveryChange{Kind: TemplateChanged, message: "delivery.template_changed"})
+			out = append(out, DeliveryChange{Kind: TemplateChanged, Detail: PromptTemplateChanged})
 		default:
-			out = append(out, DeliveryChange{Kind: PromptChanged, message: "delivery.prompt_changed"})
+			out = append(out, DeliveryChange{Kind: PromptChanged, Detail: PromptTextChanged})
 		}
 	}
 	if len(out) == 0 {
-		out = append(out, DeliveryChange{Kind: PromptChanged, message: "delivery.prompt_changed"})
+		out = append(out, DeliveryChange{Kind: PromptChanged, Detail: PromptTextChanged})
 	}
 	return dedupe(out)
 }
-
-// displayOf is the document as a summary names it: its base name, so the
-// sentence stays short while the DeliveryChange keeps the whole path.
-func displayOf(doc PromptDocument) string { return filepath.Base(doc.Path) }
 
 // turnChanges compares the turns a member hands to, by their endpoints. The
 // current endpoints come from the definition (short member names and human);
@@ -97,14 +105,14 @@ func turnChanges(team domainname.Naming, current MemberStart, segment, oldPrompt
 		if !containsLine(old, to) {
 			pair := turnPair(current.Short.String(), to)
 			out = append(out, DeliveryChange{Kind: TurnChanged, Turn: pair,
-				message: "delivery.turn_added", arg: pair})
+				Detail: TurnAdded})
 		}
 	}
 	for _, to := range old {
 		if !containsLine(now, to) {
 			pair := turnPair(current.Short.String(), to)
 			out = append(out, DeliveryChange{Kind: TurnChanged, Turn: pair,
-				message: "delivery.turn_removed", arg: pair})
+				Detail: TurnRemoved})
 		}
 	}
 	return out
@@ -161,7 +169,7 @@ type turnItem struct {
 
 // turnItemOf is the turns note's item shape in one language.
 func turnItemOf(lang string) turnItem {
-	member := string(i18n.Text(lang, "turns.member_item"))
+	member := string(prompt.TurnMemberItem(lang))
 	_, afterName, _ := strings.Cut(member, "%s")
 	marker, afterRole, _ := strings.Cut(afterName, "%s")
 	return turnItem{marker: marker, suffix: afterRole}
@@ -230,17 +238,17 @@ func workerChanges(current MemberStart, segment, oldPrompt string) []DeliveryCha
 		purpose := nowPurposes[i]
 		if before, ok := was[purpose]; ok && before != current.Workers[i].Profile {
 			out = append(out, DeliveryChange{Kind: WorkerProfileChanged, Worker: purpose,
-				message: "delivery.worker_profile_changed", arg: purpose})
+				Detail: WorkerProfileReplaced})
 			continue
 		}
 		out = append(out, DeliveryChange{Kind: WorkerChanged, Worker: purpose,
-			message: "delivery.worker_added", arg: purpose})
+			Detail: WorkerAdded})
 	}
 	for _, pair := range workerPairs(old) {
 		purpose, _, _ := strings.Cut(pair, " → ")
 		if !containsLine(nowPurposes, purpose) {
 			out = append(out, DeliveryChange{Kind: WorkerChanged, Worker: purpose,
-				message: "delivery.worker_removed", arg: purpose})
+				Detail: WorkerRemoved})
 		}
 	}
 	return out
@@ -336,7 +344,7 @@ func documentChanges(old map[string]string, docs []PromptDocument, readLegacy Re
 				seen[legacy] = true
 				converted, err := readLegacy(raw, legacy)
 				if err != nil {
-					out = append(out, DeliveryChange{Kind: DocumentChanged, Document: doc.Display, message: "delivery.document_unreadable", arg: displayOf(doc)})
+					out = append(out, DeliveryChange{Kind: DocumentChanged, Document: doc.Display, Detail: RuleTextUnreadable, DocumentName: filepath.Base(doc.Path)})
 					continue
 				}
 				before = converted
@@ -344,7 +352,7 @@ func documentChanges(old map[string]string, docs []PromptDocument, readLegacy Re
 		}
 		seen[key] = true
 		if before != doc.Text {
-			out = append(out, DeliveryChange{Kind: DocumentChanged, Document: doc.Display, message: "delivery.document_changed", arg: displayOf(doc), Diff: textDiff(before, doc.Text)})
+			out = append(out, DeliveryChange{Kind: DocumentChanged, Document: doc.Display, Detail: RuleTextChanged, DocumentName: filepath.Base(doc.Path), Diff: textDiff(before, doc.Text)})
 		}
 	}
 	keys := make([]string, 0, len(old))
@@ -366,12 +374,12 @@ func documentChanges(old map[string]string, docs []PromptDocument, readLegacy Re
 			display = strings.TrimSuffix(path, ".yaml") + ".md"
 			converted, err := readLegacy(before, path)
 			if err != nil {
-				out = append(out, DeliveryChange{Kind: DocumentChanged, Document: display, message: "delivery.document_unreadable", arg: filepath.Base(display)})
+				out = append(out, DeliveryChange{Kind: DocumentChanged, Document: display, Detail: RuleTextUnreadable, DocumentName: filepath.Base(display)})
 				continue
 			}
 			before = converted
 		}
-		out = append(out, DeliveryChange{Kind: DocumentChanged, Document: display, message: "delivery.document_changed", arg: filepath.Base(display), Diff: textDiff(before, "")})
+		out = append(out, DeliveryChange{Kind: DocumentChanged, Document: display, Detail: RuleTextChanged, DocumentName: filepath.Base(display), Diff: textDiff(before, "")})
 	}
 	return out
 }

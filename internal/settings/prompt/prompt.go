@@ -4,6 +4,7 @@
 package prompt
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
@@ -16,6 +17,9 @@ import (
 // MemberTemplate is the default bootstrap prompt for a team member, in one
 // language; empty is the language in use.
 func MemberTemplate(lang string) i18n.AgentText { return i18n.Text(lang, "prompt.member") }
+
+// TurnMemberItem returns the pattern used for a member's bullet in the turns note.
+func TurnMemberItem(lang string) i18n.AgentText { return i18n.Text(lang, "turns.member_item") }
 
 // WorkerTemplate is the bootstrap prompt for a hired worker.
 func WorkerTemplate() i18n.AgentText { return i18n.Handed("prompt.worker") }
@@ -154,7 +158,7 @@ func TurnsNote(lang string, turns []TurnPart) i18n.AgentText {
 			lines = append(lines, string(i18n.Text(lang, "turns.human_item")))
 			continue
 		}
-		lines = append(lines, string(i18n.Textf(lang, "turns.member_item", turn.Name, turn.Role)))
+		lines = append(lines, fmt.Sprintf(string(TurnMemberItem(lang)), turn.Name, turn.Role))
 	}
 	return i18n.Textf(lang, "turns.note", strings.Join(lines, "\n"))
 }

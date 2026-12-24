@@ -49,8 +49,8 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 		}
 	}
 	for _, change := range changes {
-		if deliverySentence(change) == "" {
-			t.Errorf("change %+v has no sentence", change)
+		if change.Detail == NoChangeDetail {
+			t.Errorf("change %+v has no change detail", change)
 		}
 	}
 }
@@ -111,8 +111,8 @@ func TestAChangedWorkerProfileIsNotAnAddedWorker(t *testing.T) {
 	if len(changes) != 1 || changes[0].Kind != WorkerProfileChanged {
 		t.Fatalf("changes = %+v, want one worker_profile change", changes)
 	}
-	if !strings.Contains(deliverySentence(changes[0]), "校正") {
-		t.Errorf("the text = %q, want the purpose named", deliverySentence(changes[0]))
+	if changes[0].Detail != WorkerProfileReplaced || changes[0].Worker != "校正" {
+		t.Errorf("profile change = %+v, want the purpose named", changes[0])
 	}
 }
 
@@ -121,16 +121,17 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 	const path = "/roles/builder.md"
 	legacy := "version: 1\nsections:\n  - rules:\n      - id: ABCD\n        text: Before.\n"
 	cases := []struct {
-		name          string
-		old           map[string]string
-		docs          []PromptDocument
-		diff, message string
+		name   string
+		old    map[string]string
+		docs   []PromptDocument
+		diff   string
+		detail ChangeDetail
 	}{
-		{"empty", map[string]string{path: "Before.\n"}, []PromptDocument{{Path: path, Display: path}}, "- Before.", ""},
-		{"deleted", map[string]string{path: "Before.\n"}, nil, "- Before.", ""},
-		{"legacy", map[string]string{"/roles/builder.yaml": legacy}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "- - Before.", ""},
-		{"unreadable", map[string]string{"/roles/builder.yaml": "["}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "", i18n.Tf("delivery.document_unreadable", "builder.md")},
-		{"unreadable removed", map[string]string{"/roles/builder.yaml": "["}, nil, "", i18n.Tf("delivery.document_unreadable", "builder.md")},
+		{"empty", map[string]string{path: "Before.\n"}, []PromptDocument{{Path: path, Display: path}}, "- Before.", RuleTextChanged},
+		{"deleted", map[string]string{path: "Before.\n"}, nil, "- Before.", RuleTextChanged},
+		{"legacy", map[string]string{"/roles/builder.yaml": legacy}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "- - Before.", RuleTextChanged},
+		{"unreadable", map[string]string{"/roles/builder.yaml": "["}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "", RuleTextUnreadable},
+		{"unreadable removed", map[string]string{"/roles/builder.yaml": "["}, nil, "", RuleTextUnreadable},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -143,8 +144,8 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 			if tc.diff != "" && !strings.Contains(got[0].Diff, tc.diff) {
 				t.Fatalf("diff: %+v", got)
 			}
-			if tc.message != "" && deliverySentence(got[0]) != tc.message {
-				t.Fatalf("message: %+v", got)
+			if got[0].Detail != tc.detail || got[0].DocumentName != "builder.md" {
+				t.Fatalf("change detail: %+v", got)
 			}
 			if !slices.Equal(received.Docs, before) {
 				t.Fatal("receipt documents rewritten")
@@ -186,14 +187,6 @@ func useDeliveryJapanese(t *testing.T) {
 	if err := i18n.Use("ja"); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func deliverySentence(change DeliveryChange) string {
-	key, args := change.Message()
-	if len(args) == 0 {
-		return i18n.T(key)
-	}
-	return i18n.Tf(key, args...)
 }
 
 func testPurpose(s string) domainname.Purpose {
