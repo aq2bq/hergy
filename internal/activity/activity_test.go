@@ -87,7 +87,7 @@ func TestOfStates(t *testing.T) {
 		{
 			name: "waiting for the human's turn",
 			in: Input{
-				Watching: true, Turn: &Turn{Holder: "human", From: "lead"},
+				Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}),
 				Graph:  twoWay,
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 9}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 3}},
 				Seen:   map[string]Watch{"demo-lead": ago(12 * time.Minute)},
@@ -158,7 +158,7 @@ func TestOfStates(t *testing.T) {
 // stopped for hours (5.2). The node waiting for the human comes first.
 func TestOfLowerBound(t *testing.T) {
 	in := Input{
-		Watching: true, Turn: &Turn{Holder: "human", From: "lead"}, Team: fixtureSeen("demo"),
+		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Team: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Seen:   map[string]Watch{"demo-lead": watchedAgo(9 * time.Minute)},
@@ -209,7 +209,7 @@ func TestOfNoAgents(t *testing.T) {
 // second. There is no lower bound either, because nothing was watched.
 func TestOfUnknownLength(t *testing.T) {
 	got := Of(Input{
-		Watching: true, Turn: &Turn{Holder: "human", From: "lead"}, Team: fixtureSeen("demo"),
+		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Team: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Now:    now,
@@ -385,7 +385,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 		{
 			name: "waiting for the human's turn",
 			in: Input{
-				Watching: true, Turn: &Turn{Holder: "human", From: "lead"},
+				Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}),
 				Graph:  twoWay,
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 2}},
 				Seen:   map[string]Watch{"demo-lead": ago(12 * time.Minute)},

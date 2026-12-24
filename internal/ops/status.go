@@ -15,8 +15,8 @@ import (
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // StatusRow is one member or worker observed by the status operation.
@@ -136,7 +136,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	out.Members, out.Workers = status.Counts(rows)
 	out.RexResumeWarnings = assessment.running(ctx, read, reader)
 	turn, watching := readTeamTurn(one.Name, read.watching)
-	input := activity.Input{Team: one.Name, Turn: turnInput(turn), Watching: watching, Now: operationTime(in.Now)}
+	input := activity.Input{Team: one.Name, Turn: turn, Watching: watching, Now: operationTime(in.Now)}
 	for _, row := range rows {
 		if row.Live {
 			input.Agents = append(input.Agents, activity.Agent{Agent: observedname.Observe(row.Name), Status: row.State})
@@ -180,20 +180,20 @@ func markStatusScreens(rows []status.Row, now func() time.Time) {
 	}
 	_ = log.Write(next)
 }
-func turnStatus(name domainname.Seen, st *turns.State, watching bool) ([]StatusField, string) {
+func turnStatus(name domainname.Seen, st *turntaking.DisplayReading, watching bool) ([]StatusField, string) {
 	var fields []StatusField
-	if turn, ok := meaningOfTurn(st); ok {
+	if turn, ok := st.Meaning(); ok {
 		var text string
 		switch turn.Kind {
-		case turnHeldByHuman:
-			text = i18n.Tf("status.turn_human", turn.From, turn.reasonText())
-		case turnHeldByAskedAgent:
+		case turntaking.OutsideHolding:
+			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(turn.Why))
+		case turntaking.AskedMemberHolding:
 			text = i18n.Tf("status.turn_holder_asked", turn.Holder, turn.From)
 		default:
 			text = i18n.Tf("status.turn_holder", turn.Holder, turn.From)
 		}
 		fields = append(fields, StatusField{Label: i18n.T("status.turn"), Value: text})
-		if waits := turn.waitsText(); waits != "" {
+		if waits := turnWaitsText(turn.Waits); waits != "" {
 			fields = append(fields, StatusField{Label: i18n.T("status.turn_waits"), Value: waits})
 		}
 	}

@@ -9,15 +9,16 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // judgedTeam keeps the badge and turn line on the same reading of the file.
 type judgedTeam struct {
 	activity.Team
-	turn *turns.State
+	turn *turntaking.DisplayReading
 }
 
-func readTeamTurn(name domainname.Seen, watching bool) (*turns.State, bool) {
+func readTeamTurn(name domainname.Seen, watching bool) (*turntaking.DisplayReading, bool) {
 	if !watching {
 		return nil, false
 	}
@@ -25,40 +26,18 @@ func readTeamTurn(name domainname.Seen, watching bool) (*turns.State, bool) {
 	if err != nil {
 		return nil, watching
 	}
-	st, _ := turns.Lookup(turns.Path(dir, name.String()))
+	st, _ := turnfile.ReadDisplay(turns.Path(dir, name.String()))
 	return st, watching
 }
 
-func turnInput(st *turns.State) *activity.Turn {
-	if st == nil {
-		return nil
-	}
-	return &activity.Turn{Holder: st.Holder, From: st.From, Since: st.Since}
-}
-
-const (
-	turnHeldByAskedAgent = turntaking.AskedMemberHolding
-	turnHeldByHuman      = turntaking.OutsideHolding
-)
-
-type turnMeaning struct{ turntaking.Meaning }
-
-func meaningOfTurn(st *turns.State) (turnMeaning, bool) {
-	if st == nil {
-		return turnMeaning{}, false
-	}
-	view, ok := st.Meaning()
-	return turnMeaning{view}, ok
-}
-
-// reasonText is the explanation Activity and Status append when the human holds the turn.
-func (turn turnMeaning) reasonText() string {
-	if turn.Why == "" {
+// turnReasonText is the explanation Activity and Status append when the human holds the turn.
+func turnReasonText(reason string) string {
+	if reason == "" {
 		return ""
 	}
-	return i18n.T("status.turn_why_" + turn.Why)
+	return i18n.T("status.turn_why_" + reason)
 }
 
-func (turn turnMeaning) waitsText() string {
-	return strings.Join(turn.Waits, i18n.T("list.separator"))
+func turnWaitsText(waits []string) string {
+	return strings.Join(waits, i18n.T("list.separator"))
 }
