@@ -1,9 +1,11 @@
 package teststate
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -21,25 +23,113 @@ func RexLaunch(t *testing.T) string {
 	t.Setenv("REX_SERVER", "unix://"+filepath.Join(root, "unused.sock"))
 	t.Setenv("REX_BLOCK", "")
 	t.Setenv("LAUNCH_REX_FIXTURE", root)
+	//nolint:gosec // The fake Rex CLI must be executable inside the temporary fixture directory.
 	if err := os.WriteFile(filepath.Join(root, "rex"), []byte(rexLaunchScript), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	RexSocket(t, func(request RexRequest) string {
-		if request.Method == "session.attach_all" {
-			return `{"sessions":[{"session_id":"` + LaunchSession + `","label":"launch-fixture"}]}`
-		}
-		args := request.Args()
-		if len(args) == 0 {
-			return ""
-		}
-		out, err := exec.Command(filepath.Join(root, "rex"), append([]string{"--autostart=false", "--color=never"}, args...)...).Output()
-		if err != nil {
-			return ""
-		}
-		return request.Result(out)
-	})
+	RexSocket(t, func(request RexRequest) string { return launchReply(root, request) })
 	return root
+}
+
+func launchReply(root string, request RexRequest) string {
+	switch request.Method {
+	case "session.attach_all":
+		return `{"sessions":[{"session_id":"` + LaunchSession + `","label":"launch-fixture"}]}`
+	case "session.view":
+		if launchFile(root, "fail-view") != "" {
+			return ""
+		}
+		return launchView(root)
+	}
+	fields := strings.Fields(launchFile(root, request.Payload.Block))
+	if len(fields) != 2 {
+		return ""
+	}
+	label := fields[0]
+	switch request.Method {
+	case "com.superlogical.terminal.process":
+		if reply := launchFile(root, "process-"+label); reply != "" {
+			return reply
+		}
+		return `{"foreground":{"pid":31,"name":"claude"}}`
+	case "com.superlogical.terminal.program_status":
+		state := launchFile(root, "status-"+label)
+		if state == "" {
+			state = launchFile(root, "status")
+		}
+		if state == "" {
+			state = "idle"
+		}
+		return fmt.Sprintf(`{"records":[{"app":"claude-code","state":%q,"owner":{"pid":31,"name":"claude"}}]}`, state)
+	case "com.superlogical.terminal.size":
+		if reply := launchFile(root, "rows-"+label); reply != "" {
+			if reply == "unavailable" {
+				return ""
+			}
+			return reply
+		}
+		if label == "demo-turns" {
+			return `{"rows":4}`
+		}
+		return `{"rows":24}`
+	default:
+		return ""
+	}
+}
+
+func launchFile(root, file string) string {
+	data, err := os.ReadFile(filepath.Join(root, file))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+func launchView(root string) string {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return ""
+	}
+	type block struct {
+		ID    string `json:"block_id"`
+		Label string `json:"label"`
+	}
+	type layer struct {
+		Blocks []block `json:"blocks"`
+	}
+	type window struct {
+		ID     string  `json:"window_id"`
+		Label  string  `json:"label"`
+		Layers []layer `json:"layers"`
+	}
+	var windows []window
+	blocks := make(map[string][]block)
+	for _, entry := range entries {
+		file := entry.Name()
+		switch {
+		case strings.HasPrefix(file, "window:"):
+			if label := launchFile(root, file); label != "" {
+				windows = append(windows, window{ID: file, Label: label})
+			}
+		case strings.HasPrefix(file, "block:"):
+			if fields := strings.Fields(launchFile(root, file)); len(fields) == 2 {
+				blocks[fields[1]] = append(blocks[fields[1]], block{ID: file, Label: fields[0]})
+			}
+		}
+	}
+	for i := range windows {
+		windows[i].Layers = []layer{{Blocks: blocks[windows[i].ID]}}
+	}
+	data, err := json.Marshal(struct {
+		Session string   `json:"session_id"`
+		Label   string   `json:"label"`
+		Windows []window `json:"windows"`
+	}{Session: LaunchSession, Label: "launch-fixture", Windows: windows})
+	if err != nil {
+		return ""
+	}
+	return string(data)
 }
 
 const rexLaunchScript = `#!/bin/sh
@@ -50,16 +140,20 @@ command=$1
 case "$command" in
 run)
   shift
-  label=; anchor=
+  label=; anchor=; ratio=
   while [ "$1" != -- ]; do
     case "$1" in
     --label) label=$2; shift ;;
     -b) anchor=$2; shift ;;
+    --ratio) ratio=$2; shift ;;
     esac
     shift
   done
   while [ "$1" != hergy-rex ]; do shift; done
   rm -f -- "$2"
+  printf 'run %s %s\n' "$label" "$anchor" >> calls
+  [ ! -f "fail-run-$label" ] || exit 6
+  printf '%s\n' "$ratio" > "ratio-$label"
   if [ -n "$anchor" ]; then
     read -r old window < "$anchor"
   elif [ "$label" = demo-helper ]; then
@@ -75,37 +169,19 @@ run)
   ;;
 api)
   case "$*" in
-  *session.view)
-    printf '{"session_id":"` + LaunchSession + `","label":"launch-fixture","windows":['
-    comma=
-    for window in window:*; do
-      [ -f "$window" ] || continue
-      read -r label < "$window"
-      [ -n "$label" ] || continue
-      printf '%s{"window_id":"%s","label":"%s","layers":[{"blocks":[' "$comma" "$window" "$label"
-      comma=,
-      sep=
-      for block in block:*; do
-        [ -f "$block" ] || continue
-        read -r title owner < "$block"
-        [ "$owner" = "$window" ] || continue
-        printf '%s{"block_id":"%s","label":"%s"}' "$sep" "$block" "$title"
-        sep=,
-      done
-      printf ']}]}'
-    done
-    printf ']}\n'
-    ;;
   *session.set_window_label*)
     input=$(cat)
     window=$(printf '%s\n' "$input" | sed 's/.*"window_id":"\([^"]*\)".*/\1/')
     label=$(printf '%s\n' "$input" | sed 's/.*"label":"\([^"]*\)".*/\1/')
+    [ ! -f fail-window-label ] || exit 6
     printf '%s\n' "$label" > "$window"
     printf '{}\n'
     ;;
   *block.close*)
     block=$(sed 's/.*"block_id":"\([^"]*\)".*/\1/')
     printf 'close %s\n' "$block" >> calls
+    [ ! -f "fail-close-$block" ] || exit 6
+    if [ -f "retain-$block" ]; then printf '{}\n'; exit 0; fi
     read -r label window < "$block"
     rm -- "$block"
     for candidate in block:*; do
@@ -116,31 +192,28 @@ api)
     [ "${owner:-}" = "$window" ] || rm -- "$window"
     printf '{}\n'
     ;;
-  *) printf '{}\n' ;;
-  esac
-  ;;
-block)
-  block=$6
-  read -r title window < "$block"
-  case "$7" in
-  process) printf '{"foreground":{"pid":31,"name":"claude"}}\n' ;;
-  program_status)
-    state=idle; [ ! -f status ] || read -r state < status
-    printf '{"records":[{"app":"claude-code","state":"%s","owner":{"pid":31,"name":"claude"}}]}\n' "$state"
+  *session.focus_block*)
+    cat >/dev/null
+    printf 'focus\n' >> calls
+    [ ! -f fail-focus ] || exit 6
+    printf '{}\n'
     ;;
-  size) if [ "$title" = demo-turns ]; then printf '{"rows":4}\n'; else printf '{"rows":24}\n'; fi ;;
-  *) exit 2 ;;
+  *) printf '{}\n' ;;
   esac
   ;;
 do)
   cat >/dev/null
-  printf 'prompt\n' >> calls
+  read -r label window < "$5"
+  printf 'prompt %s\n' "$label" >> calls
+  if [ -f "fail-prompt-$label" ]; then printf 'hergy:blocked\n'; exit 3; fi
   printf 'hergy:submitted\n'
-  if [ -f receipt ]; then exit 1; fi
+  if [ -f receipt ] || [ -f "no-receipt-$label" ]; then exit 1; fi
   printf 'hergy:received\n'
   ;;
 send-key)
-  printf 'idle\n' > status
+  printf 'interrupt %s\n' "$5" >> calls
+  [ ! -f fail-interrupt ] || exit 6
+  if [ -f exit-on-interrupt ]; then rm -- "$5"; else printf 'idle\n' > status; fi
   ;;
 *) exit 2 ;;
 esac

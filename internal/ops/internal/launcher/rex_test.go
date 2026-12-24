@@ -59,7 +59,7 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	f.Observe(func(e Event) { f.events = append(f.events, e) })
 	now := time.Unix(10, 0)
 	f.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) { now = now.Add(wait) })
-	definitionName, _ := name.ParseDefinitionName("demo")
+	definitionName, _ := name.ParseDefinitionName("template")
 	run := sessionlog.Run{Team: team, Project: project}
 	f.WithSessions(&sessionlog.Recorder{
 		Log: f.log, Run: func() sessionlog.Run { return run }, Now: f.now,
@@ -95,6 +95,22 @@ func (f *rexLaunch) trace(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func (f *rexLaunch) boot(t *testing.T) {
+	t.Helper()
+	if err := f.Boot("hergy up demo"); err != nil {
+		t.Fatal(err)
+	}
+	f.out.Reset()
+	f.set(t, "calls", "")
+}
+
+func (f *rexLaunch) remove(t *testing.T, file string) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(f.root, file)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
