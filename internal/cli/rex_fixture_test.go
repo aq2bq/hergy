@@ -47,7 +47,7 @@ func placeCLIWindows(t *testing.T, root string, windows ...cliRexWindow) {
 			if block.State == "exited" {
 				writeFile(t, filepath.Join(root, block.ID+".process"), `{"last_exit":{"exit_code":0}}`)
 			} else if block.State != "" {
-				writeFile(t, filepath.Join(root, block.ID+".status"), block.State+"\n")
+				writeFile(t, filepath.Join(root, block.ID+".status"), teststate.LaunchStatus(block.State))
 			}
 		}
 	}

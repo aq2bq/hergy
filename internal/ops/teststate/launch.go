@@ -2,6 +2,7 @@ package teststate
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,9 +13,19 @@ import (
 // LaunchSession is the session returned by RexLaunch.
 const LaunchSession = "session:01a27827-3a32-7de2-8311-7bab3356b0ef"
 
+// SecondLaunchSession is the fixture's other workspace.
+const SecondLaunchSession = "session:01a27827-3a32-7de2-8311-7bab3356b0ff"
+
+// LaunchCaller is a synthetic block outside the managed team windows.
+const LaunchCaller = "block:11111111-1111-7111-8111-111111111111"
+
+const launchSessions = `{"sessions":[{"session_id":"` + LaunchSession + `","label":"launch-fixture"},{"session_id":"` + SecondLaunchSession + `","label":"second-fixture"}]}`
+
 // RexLaunch provides a fake Rex CLI and socket for launch and teardown tests.
 // Window and block files model placement. A block can override the default
 // status through <block>.status and supply a process reply through <block>.process.
+// <block>.screen supplies captured text. start-status.<label> supplies the initial
+// status reply for each newly placed block of the label.
 // fail-run, fail-start, fail-close and keep-block select targets, one per line;
 // "*" selects every target. The calls and splits files record operations.
 func RexLaunch(t *testing.T) string {
@@ -54,19 +65,43 @@ type launchWindow struct {
 func launchReply(root string, request RexRequest) string {
 	switch request.Method {
 	case "session.attach_all", "session.list":
-		return `{"sessions":[{"session_id":"` + LaunchSession + `","label":"launch-fixture"}]}`
+		return launchSessions
 	case "target.resolve":
-		return `{"results":[{"status":"resolved","target":{"session_id":"` + LaunchSession + `"}}]}`
+		if len(request.Payload.Queries) != 1 {
+			return ""
+		}
+		block := request.Payload.Queries[0]
+		if !strings.HasPrefix(block, "block:") || filepath.Base(block) != block {
+			return ""
+		}
+		_, window, _ := strings.Cut(launchFile(filepath.Join(root, block)), " ")
+		session := launchWindowSession(root, window)
+		return fmt.Sprintf(`{"results":[{"status":"resolved","target":{"session_id":%q}}]}`, session)
 	case "session.view":
 		if _, err := os.Stat(filepath.Join(root, "fail-view")); err == nil {
 			return ""
 		}
-		return launchView(root)
+		return launchView(root, request.Payload.Session)
 	}
 	return launchBlockReply(root, request)
 }
 
-func launchView(root string) string {
+func launchWindowSession(root, window string) string {
+	if session := launchFile(filepath.Join(root, "session."+window)); session != "" {
+		return session
+	}
+	return LaunchSession
+}
+
+func launchView(root, session string) string {
+	label := "launch-fixture"
+	switch session {
+	case LaunchSession:
+	case SecondLaunchSession:
+		label = "second-fixture"
+	default:
+		return ""
+	}
 	windowPaths, _ := filepath.Glob(filepath.Join(root, "window:*"))
 	blockPaths, _ := filepath.Glob(filepath.Join(root, "block:*"))
 	blocks := make(map[string][]launchBlock)
@@ -83,13 +118,13 @@ func launchView(root string) string {
 	}
 	windows := make([]launchWindow, 0, len(windowPaths))
 	for _, path := range windowPaths {
-		id, label := filepath.Base(path), launchFile(path)
-		if label != "" {
-			windows = append(windows, launchWindow{ID: id, Label: label, Layers: []launchLayer{{Blocks: blocks[id]}}})
+		id, windowLabel := filepath.Base(path), launchFile(path)
+		if windowLabel != "" && launchWindowSession(root, id) == session {
+			windows = append(windows, launchWindow{ID: id, Label: windowLabel, Layers: []launchLayer{{Blocks: blocks[id]}}})
 		}
 	}
 	encoded, _ := json.Marshal(windows)
-	return fmt.Sprintf(`{"session_id":%q,"label":"launch-fixture","windows":%s}`, LaunchSession, encoded)
+	return fmt.Sprintf(`{"session_id":%q,"label":%q,"windows":%s}`, session, label, encoded)
 }
 
 func launchBlockReply(root string, request RexRequest) string {
@@ -107,18 +142,18 @@ func launchBlockReply(root string, request RexRequest) string {
 	if !found {
 		return ""
 	}
-	state := launchFile(path + ".status")
-	if state == "" {
-		state = launchFile(filepath.Join(root, "status"))
-	}
-	if state == "" {
-		state = "idle"
-	}
 	switch request.Method {
 	case "com.superlogical.terminal.process":
 		return `{"foreground":{"pid":31,"name":"claude"}}`
 	case "com.superlogical.terminal.program_status":
-		return fmt.Sprintf(`{"records":[{"app":"claude-code","state":%q,"updated_at":"2026-01-01T00:00:00Z","owner":{"pid":31,"name":"claude"}}]}`, state)
+		if reply := launchFile(path + ".status"); reply != "" {
+			return reply
+		}
+		state := launchFile(filepath.Join(root, "status"))
+		if state == "" {
+			state = "idle"
+		}
+		return LaunchStatus(state)
 	case "com.superlogical.terminal.size":
 		if rows := launchFile(filepath.Join(root, "rows-"+label)); rows != "" {
 			if rows == "unavailable" {
@@ -131,9 +166,21 @@ func launchBlockReply(root string, request RexRequest) string {
 		}
 		return `{"rows":24}`
 	case "com.superlogical.terminal.format":
-		text, err := os.ReadFile(filepath.Join(root, "screen"))
-		if os.IsNotExist(err) {
-			text = []byte("fixture screen")
+		text, err := os.ReadFile(path + ".screen")
+		if err == nil {
+			if err := traceLaunchCapture(root, label); err != nil {
+				return ""
+			}
+		} else {
+			if !os.IsNotExist(err) {
+				return ""
+			}
+			text, err = os.ReadFile(filepath.Join(root, "screen"))
+			if os.IsNotExist(err) {
+				text = []byte("fixture screen")
+			} else if err != nil {
+				return ""
+			}
 		}
 		encoded, _ := json.Marshal(string(text))
 		return `{"content":` + string(encoded) + `}`
@@ -141,6 +188,20 @@ func launchBlockReply(root string, request RexRequest) string {
 		return `{"records":[]}`
 	}
 	return ""
+}
+
+// LaunchStatus encodes a simple program status reply for a fixture block.
+func LaunchStatus(state string) string {
+	return fmt.Sprintf(`{"records":[{"app":"claude-code","state":%q,"updated_at":"2026-01-01T00:00:00Z","owner":{"pid":31,"name":"claude"}}]}`, state)
+}
+
+func traceLaunchCapture(root, label string) error {
+	log, err := os.OpenFile(filepath.Join(root, "calls"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(log, "capture", label)
+	return errors.Join(err, log.Close())
 }
 
 func launchFile(path string) string {
@@ -165,20 +226,24 @@ config)
   printf '{}\n'
   ;;
 ls)
-  printf '{"sessions":[{"session_id":"` + LaunchSession + `","label":"launch-fixture"}]}\n'
+  printf '%s\n' '` + launchSessions + `'
   ;;
 run)
   shift
-  label=; anchor=; split=; ratio=
+  label=; anchor=; split=; ratio=; session=
   while [ "$1" != -- ]; do
     case "$1" in
     --label) label=$2; shift ;;
     -b) anchor=$2; shift ;;
+    -s) session=$2; shift ;;
     --split) split=$2; shift ;;
     --ratio) ratio=$2; shift ;;
     esac
     shift
   done
+  if [ -n "${HERGY_TEST_REGISTRATION_PROBE:-}" ] && [ ! -f registration-at-run.json ]; then
+    cp "$HERGY_TEST_REGISTRATION_PROBE" registration-at-run.json
+  fi
   while [ "$1" != hergy-rex ]; do shift; done
   if [ -f "$2" ]; then
     sed -n "s/^GY_ACTOR='\([^']*\)'$/\1/p" "$2" >> actors
@@ -192,13 +257,19 @@ run)
     window=$(printf 'window:01a27827-3a5c-74e5-a45d-%012d' "$seq")
   fi
   printf 'run %s %s %s\n' "$label" "$window" "$anchor" >> calls
-  if matches_target fail-run "$label"; then exit 6; fi
+  if matches_target fail-run "$label"; then
+    printf 'refused start\n' >&2
+    exit 6
+  fi
   printf '%s\n' "$seq" > seq
   if [ -n "$anchor" ]; then
     printf '%s %s %s\n' "$label" "$split" "$ratio" >> splits
+  else
+    printf '%s\n' "$session" > "session.$window"
   fi
   block=$(printf 'block:01a27827-3a5c-74e5-a45d-%012d' "$seq")
   printf '%s %s\n' "$label" "$window" > "$block"
+  if [ -f "start-status.$label" ]; then cp "start-status.$label" "$block.status"; fi
   if matches_target fail-start "$label"; then
     printf '{"last_exit":{"exit_code":7}}\n' > "$block.process"
   fi
@@ -234,7 +305,7 @@ api)
       read -r title owner < "$candidate"
       [ "$owner" != "$window" ] || break
     done
-    [ "${owner:-}" = "$window" ] || rm -- "$window"
+    [ "${owner:-}" = "$window" ] || rm -f -- "$window" "session.$window"
     printf '{}\n'
     ;;
   *session.focus_block*)

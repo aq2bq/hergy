@@ -8,6 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
 const exitedRexProcess = `{"last_exit":{"exit_code":0}}`
@@ -31,7 +32,7 @@ func TestRexRefreshChecksEveryMemberBeforeReplacingAny(t *testing.T) {
 				f.set(t, f.paneOf("demo-builder").String()+".process", tc.process)
 			}
 			if tc.status != "" {
-				f.set(t, f.paneOf("demo-builder").String()+".status", tc.status)
+				f.set(t, f.paneOf("demo-builder").String()+".status", teststate.LaunchStatus(tc.status))
 			}
 			var self name.PaneID
 			if tc.self {
@@ -54,7 +55,7 @@ func TestRexRefreshRechecksTheLiveMemberBeforeReplacing(t *testing.T) {
 	f.boot(t)
 	f.Observe(func(event Event) {
 		if event.Member == "demo-builder" && event.Pane != "" {
-			f.set(t, f.paneOf("demo-lead").String()+".status", "working")
+			f.set(t, f.paneOf("demo-lead").String()+".status", teststate.LaunchStatus("working"))
 		}
 	})
 	err := f.Refresh(f.starts, "")
@@ -123,7 +124,7 @@ func TestRexRepromptStopsIfMemberStartsWorkingAfterPreflight(t *testing.T) {
 	f.boot(t)
 	f.Observe(func(event Event) {
 		if event.Member == "demo-builder" && event.Pane != "" {
-			f.set(t, f.paneOf("demo-lead").String()+".status", "working")
+			f.set(t, f.paneOf("demo-lead").String()+".status", teststate.LaunchStatus("working"))
 		}
 	})
 	if err := f.Reprompt(f.starts); err == nil || strings.TrimSpace(f.trace(t)) != "" {
