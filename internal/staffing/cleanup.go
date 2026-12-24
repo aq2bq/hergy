@@ -57,6 +57,7 @@ func (l *Launch) OwnsPendingCleanup(cleanup PendingCleanup) bool {
 // CleanupPaneState describes whether an old pane has stopped.
 type CleanupPaneState uint8
 
+// A stopped pane can report idle, done, or an exit with no live process.
 const (
 	CleanupPaneUnconfirmed CleanupPaneState = iota
 	CleanupPaneIdle

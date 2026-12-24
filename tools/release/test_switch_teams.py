@@ -100,6 +100,8 @@ class TurnLogStartTest(unittest.TestCase):
             "18:07:35 recovery: worker-1 restarted in conversation c (1/5)",
             "18:07:36 the human started started's turn",
             "18:07:37 member started a command",
+            "18:07:38 staffing: pane cleanup for \"demo-lead\" (\"block:old\") failed: \"close failed\"",
+            "18:07:39 staffing: pane cleanup for \"demo-lead\" (\"block:old\") complete",
         ]
         self.assertEqual(
             [line for line in lines if TURN_STARTED.fullmatch(line)],

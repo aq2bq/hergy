@@ -47,7 +47,7 @@ func TestNewRexSessionXDGEnvironment(t *testing.T) {
 			// launching a child or creating any state on disk.
 			record := filepath.Join(t.TempDir(), "session-args")
 			t.Setenv("TEST_REX_SESSION_ARGS", record)
-			if err := os.WriteFile(filepath.Join(os.Getenv("REX_BIN_DIR"), "rex"), []byte("#!/bin/sh\n[ \"$3\" = new ] || exit 2\nprintf '%s\\n' \"$@\" > \"$TEST_REX_SESSION_ARGS\"\nexit 1\n"), 0o700); err != nil { //nolint:gosec // The Rex fixture runs this private executable.
+			if err := os.WriteFile(filepath.Join(os.Getenv("REX_BIN_DIR"), "rex"), []byte("#!/bin/sh\n[ \"$3\" = new ] || exit 2\nprintf '%s\\n' \"$@\" > \"$TEST_REX_SESSION_ARGS\"\nexit 1\n"), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			rexfixture.RexSocket(t, func(req rexfixture.RexRequest) string {
