@@ -78,23 +78,23 @@ func TestPromptComparisonInvalidDraftAndRoute(t *testing.T) {
 
 type promptReaderFixture struct {
 	Activity
-	history PromptHistory
-	runs    []PromptRun
+	history display.PromptHistory
+	runs    []display.PromptRun
 	runsErr error
 }
 
-func (f promptReaderFixture) PromptRuns(_ domainplace.Project, _, _ string) ([]PromptRun, error) {
+func (f promptReaderFixture) PromptRuns(_ domainplace.Project, _, _ string) ([]display.PromptRun, error) {
 	return f.runs, f.runsErr
 }
-func (f promptReaderFixture) PromptHistory(_ domainplace.Project, _, _, _, _ string) (PromptHistory, error) {
+func (f promptReaderFixture) PromptHistory(_ domainplace.Project, _, _, _, _ string) (display.PromptHistory, error) {
 	return f.history, nil
 }
 func TestPromptComparisonPreservesHistoryForInvalidDraft(t *testing.T) {
 	f := newFixture(t)
 	s := f.server(t)
 	s.act = promptReaderFixture{
-		runs:    []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath("")}},
-		history: PromptHistory{Status: "recorded", Recorded: &RecordedPrompt{Text: "old\r\n \t", Command: "up", Time: "2026-11-04T00:00:00Z"}},
+		runs:    []display.PromptRun{{Team: fixtureTeam("demo"), Project: projectPath("")}},
+		history: display.PromptHistory{Status: "recorded", Recorded: &display.RecordedPrompt{Text: "old\r\n \t", Command: "up", Time: "2026-11-04T00:00:00Z"}},
 	}
 	text := readFile(t, f.teamYAML())
 	text = strings.ReplaceAll(text, "role: lead", "role: absent")
@@ -119,8 +119,8 @@ func TestPromptComparisonSegmentsUseRunningAlias(t *testing.T) {
 	f := newFixture(t)
 	s := f.server(t)
 	s.act = promptReaderFixture{
-		runs:    []PromptRun{{Team: fixtureTeam("sample-run"), Project: projectPath("")}},
-		history: PromptHistory{Status: "missing"},
+		runs:    []display.PromptRun{{Team: fixtureTeam("sample-run"), Project: projectPath("")}},
+		history: display.PromptHistory{Status: "missing"},
 	}
 	out, failure := s.comparePrompt(promptComparisonIn{apiIn: apiIn{Name: "demo", Place: "project", Hash: source.Hash(readFile(t, f.teamYAML())), Doc: json.RawMessage(`{"ops":[]}`)}, Member: "lead"})
 	if failure != nil || out.Current == nil {
@@ -143,7 +143,7 @@ func TestPromptsForChoosesTheName(t *testing.T) {
 	base := promptComparisonIn{apiIn: apiIn{Name: "demo", Place: "project", Hash: source.Hash(text), Doc: json.RawMessage(`{"ops":[]}`)}, Member: "lead"}
 	cases := []struct {
 		name    string
-		runs    []PromptRun
+		runs    []display.PromptRun
 		runsErr error
 		picked  string
 		team    string
@@ -151,11 +151,11 @@ func TestPromptsForChoosesTheName(t *testing.T) {
 		status  string
 	}{
 		{"none running", nil, nil, "", "demo", "definition", "none"},
-		{"one running", []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}}, nil, "", "demo", "run", "single"},
-		{"one alias", []PromptRun{{Team: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "", "demo-hotfix", "run", "single"},
-		{"two unchosen", []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}, {Team: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "", "demo", "definition", "choose"},
-		{"two chosen", []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}, {Team: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "demo-hotfix", "demo-hotfix", "run", "picked"},
-		{"pick stopped", []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}}, nil, "demo-old", "demo", "definition", "choose"},
+		{"one running", []display.PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}}, nil, "", "demo", "run", "single"},
+		{"one alias", []display.PromptRun{{Team: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "", "demo-hotfix", "run", "single"},
+		{"two unchosen", []display.PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}, {Team: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "", "demo", "definition", "choose"},
+		{"two chosen", []display.PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}, {Team: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "demo-hotfix", "demo-hotfix", "run", "picked"},
+		{"pick stopped", []display.PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}}, nil, "demo-old", "demo", "definition", "choose"},
 		{"unreadable", nil, errors.New("herdr is not there"), "", "demo", "definition", "error"},
 	}
 	for _, tc := range cases {
@@ -219,7 +219,7 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 				def.Graph.Members[i].Role = leadRole
 			}
 		}
-		run := PromptRun{Team: fixtureTeam(team)}
+		run := display.PromptRun{Team: fixtureTeam(team)}
 		built, failure := app.PreviewResourcePrompts(resource.Scope{Catalog: cat}, app.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]display.PromptRun, error) {
 			return []display.PromptRun{{Team: run.Team}}, nil
 		}, Worker: &app.ResourceWorkerPrompt{Name: "helper", From: "lead", Purpose: purpose, Task: "作る", Preview: true}})
@@ -231,12 +231,12 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 	const plain = `{"name":"helper","purpose":"試作","task":"作る","from":"lead","preview":true}`
 	cases := []struct {
 		name string
-		runs []PromptRun
+		runs []display.PromptRun
 		team string
 	}{
 		{"no running team", nil, "demo"},
-		{"one running team", []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath("")}}, "demo"},
-		{"an alias", []PromptRun{{Team: fixtureTeam("demo-hotfix"), Project: projectPath("")}}, "demo-hotfix"},
+		{"one running team", []display.PromptRun{{Team: fixtureTeam("demo"), Project: projectPath("")}}, "demo"},
+		{"an alias", []display.PromptRun{{Team: fixtureTeam("demo-hotfix"), Project: projectPath("")}}, "demo-hotfix"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -304,8 +304,8 @@ func TestPromptComparisonResponseJSON(t *testing.T) {
 		{
 			name: "recorded",
 			reader: promptReaderFixture{
-				runs: []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}},
-				history: PromptHistory{Status: "recorded", Recorded: &RecordedPrompt{
+				runs: []display.PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}},
+				history: display.PromptHistory{Status: "recorded", Recorded: &display.RecordedPrompt{
 					Text: "old\r\n \t<&", Command: "up", Time: "2026-11-04T00:00:00Z",
 				}},
 			},

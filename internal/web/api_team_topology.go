@@ -2,7 +2,6 @@ package web
 
 import (
 	"github.com/aq2bq/hergy/internal/app"
-	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
@@ -20,16 +19,8 @@ func (k apiTeam) topology(name, at, run string) (app.RunTopology, *apiErr) {
 	if err != nil {
 		return empty, refuse(503, err.Error())
 	}
-	topology, failure := app.OpenTopology(k.s.resources(), ref, run, modelRuns(runs))
+	topology, failure := app.OpenTopology(k.s.resources(), ref, run, runs)
 	return topology, k.s.resourceFailure(failure, nil, false)
-}
-
-func modelRuns(runs []PromptRun) []display.PromptRun {
-	out := make([]display.PromptRun, 0, len(runs))
-	for _, run := range runs {
-		out = append(out, display.PromptRun{Team: run.Team, Project: run.Project})
-	}
-	return out
 }
 
 func (k apiTeam) getTopology(name, at, run string) (any, *apiErr) {

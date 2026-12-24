@@ -378,36 +378,3 @@ func dtoActivityNode(in display.ActivityNode) ActivityNode {
 	out.From = in.From
 	return out
 }
-func dtoPromptRun(in display.PromptRun) PromptRun {
-	out := PromptRun{}
-	out.Team = in.Team
-	out.Project = in.Project
-	return out
-}
-func dtoRecordedPrompt(in display.RecordedPrompt) RecordedPrompt {
-	out := RecordedPrompt{}
-	out.Text = in.Text
-	out.Command = in.Command
-	out.Time = in.Time
-	return out
-}
-func dtoPromptHistory(in display.PromptHistory) PromptHistory {
-	out := PromptHistory{}
-	if in.Runs != nil {
-		out.Runs = make([]PromptRun, len(in.Runs))
-		for i, v := range in.Runs {
-			out.Runs[i] = dtoPromptRun(v)
-		}
-	}
-	if in.Selected != nil {
-		v := dtoPromptRun(*in.Selected)
-		out.Selected = &v
-	}
-	out.Status = in.Status
-	out.Reason = in.Reason
-	if in.Recorded != nil {
-		v := dtoRecordedPrompt(*in.Recorded)
-		out.Recorded = &v
-	}
-	return out
-}

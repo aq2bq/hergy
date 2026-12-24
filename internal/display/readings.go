@@ -335,24 +335,24 @@ type ActivityNode struct {
 
 // PromptRun identifies a live instance and its execution project.
 type PromptRun struct {
-	Team    domainname.TeamRef
-	Project domainplace.Project
+	Team    domainname.TeamRef  `json:"team"`
+	Project domainplace.Project `json:"project"`
 }
 
 // RecordedPrompt is the exact blob body, without a sending preamble.
 type RecordedPrompt struct {
-	Text    string
-	Command string
-	Time    string
+	Text    string `json:"text"`
+	Command string `json:"command"`
+	Time    string `json:"time"`
 }
 
 // PromptHistory distinguishes absent, unreadable and recorded histories.
 type PromptHistory struct {
-	Runs     []PromptRun
-	Selected *PromptRun
-	Status   string
-	Reason   string
-	Recorded *RecordedPrompt
+	Runs     []PromptRun     `json:"runs"`
+	Selected *PromptRun      `json:"selected"`
+	Status   string          `json:"status"`
+	Reason   string          `json:"reason"`
+	Recorded *RecordedPrompt `json:"recorded"`
 }
 
 func (e *HQError) Error() string { return e.Text }

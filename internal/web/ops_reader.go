@@ -87,20 +87,13 @@ func (r *opsReader) GlobalCatalog() *catalog.Catalog { return r.read.GlobalCatal
 func (r *opsReader) CheckDefinitionRename(path domainplace.Project) error {
 	return dtoReadError(r.read.CheckDefinitionRename(path))
 }
-func (r *opsReader) PromptRuns(project domainplace.Project, definition, place string) ([]PromptRun, error) {
+func (r *opsReader) PromptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
 	v, e := r.read.PromptRuns(project, definition, place)
-	var out []PromptRun
-	if v != nil {
-		out = make([]PromptRun, len(v))
-		for i, x := range v {
-			out[i] = dtoPromptRun(x)
-		}
-	}
-	return out, dtoReadError(e)
+	return v, dtoReadError(e)
 }
-func (r *opsReader) PromptHistory(project domainplace.Project, definition, place, member, running string) (PromptHistory, error) {
+func (r *opsReader) PromptHistory(project domainplace.Project, definition, place, member, running string) (display.PromptHistory, error) {
 	v, e := r.read.PromptHistory(project, definition, place, member, running)
-	return dtoPromptHistory(v), dtoReadError(e)
+	return v, dtoReadError(e)
 }
 func dtoReadError(err error) error {
 	if err == nil {
