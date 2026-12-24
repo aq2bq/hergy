@@ -176,6 +176,29 @@ func TestRexDownRegistrationAfterReleaseOutcomes(t *testing.T) {
 	}
 }
 
+func TestRexResumeRefusesARegisteredExitedTeamWithAVisibleTab(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "demo")
+	window := cliWindow(1, "demo", cliBlock(1, "demo-lead", "exited"))
+	registerCLIRun(t, f.proj, "demo", "demo", window)
+	placeCLIWindows(t, root, window)
+	cliRexCaller(t, root)
+
+	claude := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	writeFile(t, filepath.Join(claude, "projects", "fixture", claudeFixtureID+".jsonl"), "")
+	previous := strings.Join([]string{
+		cliResumeRecord(t, f.proj, "lead", "claude", claudeFixtureID),
+		cliResumeRecord(t, f.proj, "builder", "claude", claudeFixtureID),
+	}, "\n")
+	writeTranscriptLog(t, f, "demo", strings.ReplaceAll(previous, "alias", "demo"))
+	_, stderr, code := run("up", "demo", "--resume")
+	if code != 1 || !strings.Contains(stderr, "a team named demo is already running") {
+		t.Fatalf("resume exit %d, stderr %q", code, stderr)
+	}
+	onlyCLIRexReads(t, root)
+}
+
 func cliTurnFiles(t *testing.T, f *fixture) []string {
 	t.Helper()
 	dir := filepath.Join(f.state, "hergy", "turns")
