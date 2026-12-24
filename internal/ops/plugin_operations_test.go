@@ -88,7 +88,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 		}},
 		{"down worker", func(t *testing.T) {
 			out, err := DownWorker(t.Context(), DownInput{Env: env, RequirePane: true, Target: DownTarget{
-				team: chosen, worker: &downWorker{Team: chosen.Team.Observation()},
+				team: chosen, worker: &staffingrex.DownWorker{Team: chosen.Team.Observation()},
 			}})
 			if err == nil || out.Plan.Worker == nil || out.PluginNote != "" {
 				t.Fatalf("worker down = %+v, %v", out, err)
