@@ -47,7 +47,12 @@ type Hire struct {
 	Time                     time.Time
 }
 
-func (h Hire) Ref() HireRef { return HireRef{Name: h.Name, At: h.Time.UTC()} }
+func (h Hire) Ref() HireRef {
+	if h.Name == "" || h.Time.IsZero() {
+		return HireRef{}
+	}
+	return HireRef{Name: h.Name, At: h.Time.UTC()}
+}
 
 type RuleText struct {
 	Path, Layer, Text string

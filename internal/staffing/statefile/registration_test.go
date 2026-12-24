@@ -3,6 +3,7 @@ package statefile
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -23,7 +24,7 @@ func TestReadUsesOnlyTheAuthoritativeStaffingField(t *testing.T) {
 }
 
 func TestStaffingFactsRoundTripAcrossAnOldWriter(t *testing.T) {
-	l := ImportLegacy(LegacyRegistration{Backend: "rex", Generation: "launch", Team: "demo", Workers: []Worker{{Name: "demo-worker"}}})
+	l := ImportLegacy(LegacyRegistration{Backend: "rex", Generation: "launch", Team: "demo", Workers: []Worker{{Name: "demo-worker", Time: time.Unix(123, 456)}, {Name: "unknown-worker"}}})
 	worker := l.Member("demo-worker")
 	newFile, err := json.Marshal(FromLaunch(l))
 	if err != nil {
@@ -38,7 +39,7 @@ func TestStaffingFactsRoundTripAcrossAnOldWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored, active, err := Read(rewritten)
-	if err != nil || !active || restored.Member("demo-worker") != worker || worker.Launch != staffing.LaunchRef("launch") {
+	if err != nil || !active || restored.Member("demo-worker") != worker || worker.Launch != staffing.LaunchRef("launch") || worker.Hire == (staffing.HireRef{}) || restored.Member("unknown-worker").Hire != (staffing.HireRef{}) {
 		t.Fatalf("old writer changed the worker reference: %v %v", active, err)
 	}
 }
