@@ -1052,23 +1052,22 @@ func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool)
 			return 0, staffing.LaunchDown{}, err
 		}
 		observed.Live = downAgentPlacements(agents)
-		observed.WorkerTabs, err = l.downTabLabels()
-		if err != nil {
-			return 0, staffing.LaunchDown{}, err
-		}
 	}
 	observed.PaneTabs, err = l.downTabLabels()
 	if err != nil {
 		return 0, staffing.LaunchDown{}, err
 	}
-	_, panes, err := l.driver.DownInventory()
+	owned, panes, err := l.driver.DownInventory()
 	if err != nil {
 		return 0, staffing.LaunchDown{}, err
 	}
+	observed.Hires = make(map[staffing.PaneRef]staffing.HireRef)
 	for _, pane := range panes {
-		observed.Visible = append(observed.Visible, staffing.DownPlacement{
-			Name: pane.Label, Pane: staffing.PaneRef(pane.ID), Tab: pane.TabID,
-		})
+		ref := staffing.PaneRef(pane.ID)
+		observed.Visible = append(observed.Visible, staffing.DownPlacement{Name: pane.Label, Pane: ref, Tab: pane.TabID})
+		if hire, ok := owned.HireForPane(ref); ok {
+			observed.Hires[ref] = hire
+		}
 	}
 	if len(panes) != 0 && agents == nil {
 		agents, err = l.driver.LiveAgents()

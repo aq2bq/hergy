@@ -124,14 +124,13 @@ func TestLaunchObservationsOnlyApplyToThePlacedInvocation(t *testing.T) {
 	}
 }
 
-func TestUpMayReplaceOnlyAfterTheRegisteredTabIsObservedAbsent(t *testing.T) {
-	launch := Restore(Registration{Team: "demo", Place: LaunchPlace{Workspace: Workspace{ID: "workspace"}}})
-	if !launch.MatchesTab("workspace", "demo") || launch.MatchesTab("other", "demo") || launch.MatchesTab("workspace", "other") {
-		t.Fatal("registered workspace and tab label must both match")
-	}
-	for _, observed := range []LaunchTabObservation{LaunchTabVisible, LaunchTabUnreadable, LaunchTabAbsent} {
-		if got := CanUpWithTeamName(observed); got != (observed == LaunchTabAbsent) {
-			t.Errorf("up with tab observation %v = %t", observed, got)
+func TestUpMayReplaceOnlyPublishedLaunchesWithNoVisiblePane(t *testing.T) {
+	for _, reserved := range []bool{false, true} {
+		launch := Restore(Registration{Ref: "run", Team: "demo", Reserved: reserved})
+		for _, observed := range []LaunchPaneObservation{LaunchPanesVisible, LaunchPanesUnreadable, LaunchPanesAbsent} {
+			if got := launch.CanUpWithTeamName(observed); got != (!reserved && observed == LaunchPanesAbsent) {
+				t.Errorf("up with reserved=%t and pane observation %v = %t", reserved, observed, got)
+			}
 		}
 	}
 }

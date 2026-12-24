@@ -1,15 +1,17 @@
 package rexadapter
 
 import (
+	"slices"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// Running is a registered run with an exactly matching Rex window. State
-// supplies the definition and project even while the tab is still empty.
+// Running is a registered launch observed through one or more owned panes.
 type Running struct {
 	State      staffingfile.Reading
 	Team       domainname.TeamRef
@@ -18,28 +20,20 @@ type Running struct {
 	Project    domainplace.Project
 }
 
-// RunningTeams intersects registered run state with exact tab labels. A new
-// tab belongs to its run even before a pane is named or an agent starts.
-func RunningTeams(tabs []TeamTab, states []staffingfile.Reading) []Running {
-	byName := make(map[string]staffingfile.Reading, len(states))
-	for _, state := range states {
-		byName[state.Name().String()] = state
+// RunningLaunch projects a launch when an owned block is visible.
+func RunningLaunch(state staffingfile.Reading, panes []Pane) (Running, bool) {
+	if state.Generation() == "" {
+		return Running{}, false
 	}
-	seen := map[string]bool{}
-	var out []Running
-	for _, tab := range tabs {
-		state, exists := byName[tab.Label.String()]
-		if !exists || seen[tab.Label.String()] {
-			continue
+	owned := state.Staffing().PlanDown().Panes()
+	for _, pane := range panes {
+		if slices.Contains(owned, staffing.PaneRef(pane.ID)) {
+			run := RegisteredRun(state)
+			run.TabID = pane.TabID
+			return run, true
 		}
-		launch := state.Staffing()
-		if !launch.MatchesTab(tab.WorkspaceID, tab.Label.String()) {
-			continue
-		}
-		seen[tab.Label.String()] = true
-		out = append(out, Running{Team: state.Name().Ref(), Definition: launch.Definition(), Project: state.Launch().Project, TabID: tab.ID, State: state})
 	}
-	return out
+	return Running{}, false
 }
 
 // MemberAgents finds live members in the tab whose label exactly names the run.

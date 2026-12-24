@@ -77,6 +77,10 @@ func memberPlan(in MemberInput, mode string, dryRead bool) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	return selectMemberPlan(in, r, mode)
+}
+
+func selectMemberPlan(in MemberInput, r *Resolved, mode string) (*Plan, error) {
 	member := in.Member
 	if in.All {
 		member = ""
@@ -97,12 +101,25 @@ func requireMemberPane(in MemberInput) error {
 
 // Refresh restarts existing members, preserving the no-new-pane rule.
 func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
-	plan, err := memberPlan(in, "restart", false)
+	if err := sharedAgreementStops(in.Env.Catalog(source.Disk{})); err != nil {
+		return MemberResult{}, err
+	}
+	read := readLocatedSession(ctx, in.Team.String())
+	r, err := resolveObservedMember(in, read)
+	if err != nil {
+		return MemberResult{}, err
+	}
+	plan, err := selectMemberPlan(in, r, "restart")
 	out := MemberResult{Plan: plan}
 	if err != nil {
 		return out, err
 	}
-	r := plan.Resolved
+	inventory := read.ByTeam[r.Team.Name.String()]
+	for _, member := range plan.Members {
+		if err := inventory.refuseMovedPane(member.Name.String()); err != nil {
+			return out, err
+		}
+	}
 	probe, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err

@@ -65,7 +65,6 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 	lead.Role = "planner"
 	builder.Role = "builder"
 	observed := func(label string) name.Seen { return f.member(label).Name.Observation() }
-	teamLabel := f.team.Observation()
 	agents := []rexadapter.Agent{
 		{Name: observed("helper"), PaneID: "worker-pane", TabID: "worker-tab", Kind: agentkind.FromProfile("codex"), Status: "working"},
 		{Name: observed("lead"), PaneID: "member-pane", TabID: "team-tab", Kind: agentkind.FromProfile("opencode"), Status: "done"},
@@ -75,13 +74,16 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 		{Name: observed("no-tab"), PaneID: "pane"},
 		{PaneID: "nameless", TabID: "worker-tab"},
 	}
-	tabs := []rexadapter.Tab{
-		{ID: "team-tab", Label: teamLabel},
-		{ID: "worker-tab", Label: name.Observe("worker:demo/helper")},
-		{ID: "other-tab", Label: name.Observe("worker:demo-other/worker")},
-	}
+	launch := staffing.Restore(staffing.Registration{
+		Ref: "run", Team: f.team.String(),
+		Hires: []staffing.Hire{{Name: "demo-helper"}},
+		Invocations: map[string]staffing.Invocation{
+			"demo-lead":   {ID: "lead", Label: "demo-lead", Kind: agents[1].Kind, Pane: "member-pane"},
+			"demo-helper": {ID: "worker", Label: "demo-helper", Kind: agents[0].Kind, Pane: "worker-pane"},
+		},
+	})
 	var reads []string
-	roster := rexadapter.ObserveStatusRows(teamLabel, []staffing.MemberStart{lead, builder}, agents, tabs)
+	roster := rexadapter.ObserveStatusRows(launch, []staffing.MemberStart{lead, builder}, agents)
 	rows := status.FromObservedRows(roster, func(member name.Seen) (string, error) {
 		reads = append(reads, member.String())
 		return "plan drawn", nil

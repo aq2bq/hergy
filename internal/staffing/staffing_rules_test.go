@@ -45,8 +45,8 @@ func TestPlanTeamDownOrdersVisiblePanesAndHoldsTheCaller(t *testing.T) {
 			{worker, "worker", "worker"},
 			{builder, "old-builder", "team"},
 		},
-		WorkerTabs: map[string]name.Seen{"worker": name.Observe("worker:demo/worker")},
-		PaneTabs:   map[string]name.Seen{"team": team, "worker": name.Observe("worker:demo/worker"), "renamed": name.Observe("renamed")},
+		Hires:    map[PaneRef]HireRef{"worker": {Name: worker.String(), At: time.Unix(1, 0)}},
+		PaneTabs: map[string]name.Seen{"team": team, "worker": name.Observe("worker:demo/worker"), "renamed": name.Observe("renamed")},
 	}
 	plan := PlanTeamDown(team, []name.Seen{builder, lead, lost}, observed, "worker")
 	want := []PlannedPaneClose{

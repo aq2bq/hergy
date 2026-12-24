@@ -62,12 +62,6 @@ func (l *Launch) Topology() Topology {
 	return *l.registration.Topology
 }
 
-// MatchesTab checks whether the observed workspace and tab name agree with the
-// launch registration, even when the tab has no placed members yet.
-func (l *Launch) MatchesTab(workspaceID, label string) bool {
-	return l.Location().Workspace.ID == workspaceID && l.Team() == label
-}
-
 // HoldsApplyPlan checks the generation and topology used to plan an apply.
 func (l *Launch) HoldsApplyPlan(planned *Launch) bool {
 	return planned != nil && l.Ref() == planned.Ref() && l.Topology() == planned.Topology()

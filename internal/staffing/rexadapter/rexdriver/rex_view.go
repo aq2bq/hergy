@@ -1,6 +1,7 @@
 package rexdriver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path"
@@ -246,6 +247,31 @@ func (r *Rex) agent(a statefile.RexAttempt) (rexadapter.Agent, error) {
 			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": a.BlockID, "args": struct{}{}}, out)
 		})
 		return block.agent(a)
+	})
+}
+
+// LocatedAgentReading retains the same process and readiness information read
+// for a local agent, with the caller supplying its actual Rex location.
+type LocatedAgentReading struct {
+	Agent   rexadapter.Agent
+	Process rexclient.Process
+}
+
+// ReadLocatedAgent observes a block in the session that currently holds it.
+func (r *RexReader) ReadLocatedAgent(ctx context.Context, placement staffing.Invocation, location rexadapter.PaneLocation) (LocatedAgentReading, error) {
+	return rexRead(ctx, r, func(ctx context.Context, feed *rexFeed) (LocatedAgentReading, error) {
+		placement.Window = location.Window.String()
+		attempt := statefile.FromAttempt(placement)
+		key := rexBlockKey{location.Session.String(), attempt.BlockID}
+		block := rexBlock{attempt: attempt, dirty: rexclient.BlockChanged}
+		block.read(func(method string, out any) error {
+			return feed.blockCall(ctx, key, method, struct{}{}, out)
+		})
+		agent, err := block.agent(attempt)
+		if rexadapter.Is(err, rexadapter.Gone) {
+			err = nil
+		}
+		return LocatedAgentReading{Agent: agent, Process: rexclient.Process(block.process)}, err
 	})
 }
 

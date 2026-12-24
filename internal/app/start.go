@@ -24,6 +24,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -256,21 +257,44 @@ func startName(in StartInput) (string, error) {
 }
 
 func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) error {
-	runs, err := discoverTeams(ctx, r.Team.Name.String())
-	observation := staffing.LaunchTabAbsent
-	switch {
-	case err != nil:
-		observation = staffing.LaunchTabUnreadable
-	case len(runs) != 0:
-		observation = staffing.LaunchTabVisible
-	}
-	if staffing.CanUpWithTeamName(observation) {
-		return nil
-	}
+	store, err := staffingfile.Open()
 	if err != nil {
 		return refuse("unavailable", err)
 	}
+	saved, _, err := store.Read(r.ModelTeamName())
+	if err != nil {
+		return refuse("unavailable", err)
+	}
+	return checkRegisteredStartName(ctx, in, r, saved.Staffing())
+}
+
+func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, launch *staffing.Launch) error {
+	if launch == nil {
+		return nil
+	}
+	if launch.Reserved() {
+		return reservedStartName(r)
+	}
+	driver, err := rexdriver.OpenLaunch(ctx, launch)
+	if err != nil {
+		return refuse("unavailable", err)
+	}
+	_, panes, err := driver.LaunchPaneLocations()
+	if err != nil {
+		return refuse("unavailable", err)
+	}
+	observation := staffing.LaunchPanesAbsent
+	if len(panes) != 0 {
+		observation = staffing.LaunchPanesVisible
+	}
+	if launch.CanUpWithTeamName(observation) {
+		return nil
+	}
 	return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
+}
+
+func reservedStartName(r *Resolved) error {
+	return &Refusal{Kind: "conflict", At: "name", Err: i18n.Errorf("up.name_reserved", r.Team.Name.String(), r.Team.Name.String())}
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.

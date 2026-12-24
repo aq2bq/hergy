@@ -65,6 +65,14 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
 	} else if pane := CurrentPane(); !in.Dry && pane != "" {
+		for _, invocation := range read.state.Staffing().Invocations() {
+			if invocation.Pane == staffing.PaneRef(pane) {
+				if err := read.refuseMovedPane(invocation.Label); err != nil {
+					return out, err
+				}
+				break
+			}
+		}
 		observed := make([]staffing.PaneObservation, 0, len(read.Agents))
 		for _, agent := range read.Agents {
 			if slices.Contains(parties, agent.Name) {
@@ -97,6 +105,9 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	}
 	out.To, err = findTellRecipient(r, read, driver, parties, in.Member)
 	if err != nil {
+		return out, err
+	}
+	if err := read.refuseMovedPane(out.To.String()); err != nil {
 		return out, err
 	}
 	text := sendText(out.From.String(), i18n.AgentText(in.Body))
@@ -164,7 +175,7 @@ func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) 
 		r, err := resolveMember(in.MemberInput, true)
 		return r, session{}, err
 	}
-	read := readNamedSession(ctx, in.Team.String())
+	read := readLocatedSession(ctx, in.Team.String())
 	r, err := resolveObservedMember(in.MemberInput, read)
 	if err != nil {
 		return nil, session{}, err
@@ -172,8 +183,8 @@ func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) 
 	return r, read.ByTeam[r.Team.Name.String()], nil
 }
 
-// tellParties includes a worker only when current state, worker tab and live
-// agent agree. A similarly prefixed foreign pane does not become a sender.
+// tellParties selects configured members and registered workers. A moved
+// worker stays selectable so tell can explain how to return its pane.
 func tellParties(r *Resolved, read session) []domainname.Seen {
 	parties := make([]domainname.Seen, 0, len(r.Starts))
 	for _, s := range r.Starts {
@@ -182,11 +193,14 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 	if read.Err != nil || read.state.Generation() != r.generation {
 		return parties
 	}
-	tabs := make([]domainname.Seen, 0, len(read.Tabs))
-	for _, tab := range read.Tabs {
-		tabs = append(tabs, tab.Label)
+	launch := read.state.Staffing()
+	parties = append(parties, rexadapter.TellWorkers(launch, read.Agents)...)
+	for _, hire := range launch.Hires() {
+		if _, moved := read.movedPane(hire.Name); moved {
+			parties = append(parties, domainname.Observe(hire.Name))
+		}
 	}
-	return append(parties, rexadapter.TellWorkers(read.state.Staffing(), read.Agents, tabs)...)
+	return parties
 }
 
 func recordTell(teamName domainname.Seen, sender TellResult, to, body string, now func() time.Time) error {

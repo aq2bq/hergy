@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -75,13 +76,17 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
-		if previous.Generation().String() != "" {
-			if err := checkStartNameAvailable(ctx, in, r); err != nil {
-				return nil, err
-			}
+		if err := checkRegisteredStartName(ctx, in, r, previous.Staffing()); err != nil {
+			return nil, err
 		}
 		facts := launchFacts(in.Env, r, staffingfile.Workspace{ID: id, Label: label}, in.Now)
 		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation())
+		if errors.Is(err, staffingfile.ErrReserved) {
+			current, _, readErr := store.ReadLaunch(r.ModelTeamName())
+			if readErr == nil && current.Reserved() {
+				return nil, reservedStartName(r)
+			}
+		}
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}

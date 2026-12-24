@@ -952,6 +952,9 @@ func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) erro
 			field(stdout, row.Label, row.Value)
 		}
 		fmt.Fprint(stdout, one.NoWatcher)
+		if one.MoveHint != "" {
+			fmt.Fprintln(stdout, one.MoveHint)
+		}
 		printRexResumeWarnings(stdout, one.RexResumeWarnings)
 		if one.Judgement != "" {
 			fmt.Fprintln(stdout, one.Judgement)
@@ -993,6 +996,9 @@ func printStatusTeams(stdout io.Writer, rows []app.TeamStatus, asJSON bool) erro
 		}
 		indentField(stdout, 1, label("members"), strconv.Itoa(one.Members))
 		indentField(stdout, 1, label("workers"), strconv.Itoa(one.Workers))
+		if one.MoveHint != "" {
+			fmt.Fprintf(stdout, "  %s\n", one.MoveHint)
+		}
 		printRexResumeWarnings(stdout, one.RexResumeWarnings)
 		if one.Judgement != "" {
 			fmt.Fprintf(stdout, "  %s\n", one.Judgement)
@@ -1014,6 +1020,7 @@ type statusRowJSON struct {
 	Live             bool                `json:"live"`
 	Worker           bool                `json:"worker,omitempty"`
 	Recovery         *app.MemberRecovery `json:"recovery,omitempty"`
+	Session          *app.StatusSession  `json:"session,omitempty"`
 }
 
 func statusJSONRows(rows []app.StatusRow) []statusRowJSON {
@@ -1024,8 +1031,8 @@ func statusJSONRows(rows []app.StatusRow) []statusRowJSON {
 			state = i18n.T("status.not_live")
 		}
 		out = append(out, statusRowJSON{
-			Recovery: row.Recovery,
-			Name:     row.Name, State: state, UnchangedMinutes: row.UnchangedMinutes,
+			Recovery: row.Recovery, Session: row.Session,
+			Name: row.Name, State: state, UnchangedMinutes: row.UnchangedMinutes,
 			Live: row.Live, Worker: row.Worker,
 		})
 	}

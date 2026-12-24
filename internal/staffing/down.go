@@ -12,6 +12,7 @@ type Down struct {
 	launch     LaunchRef
 	worker     MemberRef
 	placements []Invocation
+	hires      map[PaneRef]HireRef
 }
 
 // Valid reports whether the plan was issued for a launch.
@@ -32,12 +33,22 @@ func (d Down) Panes() []PaneRef {
 // Placements returns the recorded invocations whose panes the plan covers.
 func (d Down) Placements() []Invocation { return slices.Clone(d.placements) }
 
+// HireForPane reports the registered hire that owns the pane.
+func (d Down) HireForPane(pane PaneRef) (HireRef, bool) {
+	hire, ok := d.hires[pane]
+	return hire, ok
+}
+
 // PlanDown captures every pane the launch owns.
 func (l *Launch) PlanDown() Down {
-	d := Down{launch: l.Ref()}
+	d := Down{launch: l.Ref(), hires: make(map[PaneRef]HireRef)}
 	for _, a := range l.OwnedInvocations() {
-		if a.Pane != "" {
-			d.placements = append(d.placements, a)
+		if a.Pane == "" {
+			continue
+		}
+		d.placements = append(d.placements, a)
+		if hire, ok := l.HiredWorker(a.Label); ok {
+			d.hires[a.Pane] = hire.Ref()
 		}
 	}
 	return d

@@ -7,47 +7,52 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
+func TestRunningLaunchRequiresAnOwnedPane(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	project := t.TempDir()
 	const session = "session:01a27827-3a32-7de2-8311-7bab3356b0b3"
-	for _, name := range []string{"fresh", "stopped"} {
-		if err := beginObservedRun(name, project, session, "recorded label"); err != nil {
-			t.Fatal(err)
-		}
+	if err := beginObservedRun("fresh", project, session, "recorded label"); err != nil {
+		t.Fatal(err)
 	}
 	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
-	states, err := store.List()
+	name, _ := domainname.ParseTeamName("fresh")
+	state, found, err := store.Read(name)
+	if err != nil || !found {
+		t.Fatalf("registration = %t, %v", found, err)
+	}
+	attempt, err := store.NewRexAttempt(name, state.Generation(), "fresh-lead", agentkind.FromProfile("codex"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	elsewhere, err := domainplace.NewProject(filepath.Join(project, "elsewhere"))
+	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
+	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
+	if err := store.PlaceRexAttempt(name, state.Generation(), attempt, window, block); err != nil {
+		t.Fatal(err)
+	}
+	state, _, err = store.Read(name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tabs := []TeamTab{
-		{ID: "new", WorkspaceID: session, Label: fixtureSeen("fresh"), PaneDirs: []domainplace.Seen{elsewhere.Seen()}}, // no pane names or agents
-		{ID: "legacy", Label: fixtureSeen("team:fresh@wrong")},
-		{ID: "unregistered", Label: fixtureSeen("old"), Agents: fixtureSeenList([]string{"old-lead"}), Panes: fixtureSeenList([]string{"old-lead"})},
-		{ID: "duplicate", Label: fixtureSeen("fresh")},
+	foreign := Pane{ID: "foreign", Label: fixtureSeen("fresh-lead"), TabID: window.String()}
+	if _, ok := RunningLaunch(state, []Pane{foreign}); ok {
+		t.Fatal("same label supplied launch identity")
 	}
-	projectRoot, err := domainplace.NewProject(project)
-	if err != nil {
-		t.Fatal(err)
+	moved := Pane{ID: domainname.PaneID(block.String()), Label: fixtureSeen("renamed"), TabID: "different"}
+	if got, ok := RunningLaunch(state, []Pane{moved}); !ok || got.Team.String() != "fresh" ||
+		got.Definition != "definition" || got.TabID != moved.TabID || got.State.Launch().Workspace.ID != session {
+		t.Fatalf("running = %+v, %t", got, ok)
 	}
-	got := RunningTeams(tabs, states)
-	if len(got) != 1 || got[0].Team.String() != "fresh" || got[0].Definition != "definition" || got[0].Project.String() != projectRoot.String() || got[0].State.Launch().Workspace.ID != session {
-		t.Fatalf("running=%+v", got)
-	}
-	if got := RunningTeams(tabs, nil); len(got) != 0 {
-		t.Fatalf("inferred teams without state: %+v", got)
+	if _, ok := RunningLaunch(staffingfile.Reading{}, []Pane{moved}); ok {
+		t.Fatal("inferred team without state")
 	}
 }
 
@@ -69,31 +74,6 @@ func TestMemberAgentsAndPanesRemainAvailableForCleanup(t *testing.T) {
 	}
 	if got := MemberPanes(tabs, fixtureSeen("demo")); !reflect.DeepEqual(fixtureSpellings(got), []string{"demo-lead"}) {
 		t.Fatal(got)
-	}
-}
-
-func TestRunningTeamsRejectsSameLabelFromAnotherRexSession(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	const session = "session:01a27827-3a32-7de2-8311-7bab3356b0b3"
-	if err := beginObservedRun("demo", t.TempDir(), session, ""); err != nil {
-		t.Fatal(err)
-	}
-	store, err := staffingfile.Open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	states, err := store.List()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tab := TeamTab{ID: "one", Label: fixtureSeen("demo"), WorkspaceID: "session:01a27827-3a32-7de2-8311-7bab3356b0b4"}
-	if got := RunningTeams([]TeamTab{tab}, states); len(got) != 0 {
-		t.Fatalf("found registered run in another session: %+v", got)
-	}
-	tab.WorkspaceID = session
-	if got := RunningTeams([]TeamTab{tab}, states); len(got) != 1 || got[0].Team.String() != "demo" {
-		t.Fatalf("did not match registration in its own session: %+v", got)
 	}
 }
 

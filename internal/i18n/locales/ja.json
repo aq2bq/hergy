@@ -60,5 +60,9 @@
   "up.resume.start_fresh": "新しく起動する（%s）",
   "up.resume.storage_unavailable": "保存先を確かめられなかった",
   "workers.allowed_item": "%s → %s",
-  "workers.note": "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: %s\n追加のしかた: `%s`\nワーカーは別のタブで起動し、エージェント名は <チーム名>-<ワーカー名> になる。終わると、あなた（%s）に報告してくる。ワーカー名は、名簿と重ならない英小文字にする。\n"
+  "workers.note": "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: %s\n追加のしかた: `%s`\nワーカーは別のタブで起動し、エージェント名は <チーム名>-<ワーカー名> になる。終わると、あなた（%s）に報告してくる。ワーカー名は、名簿と重ならない英小文字にする。\n",
+  "up.name_reserved": "チーム名 %q は起動中の launch が確保しています。再試行する前に `hergy down %s` でその launch を終えてください。",
+  "rex.return_window": "%s から tab を戻すには `rex window move %s -s %s --to %s` を実行してください",
+  "rex.pane_moved": "%s の pane は別の Rex セッションにあります。%s",
+  "status.pane_session": "（Rex セッション: %s）"
 }

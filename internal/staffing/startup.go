@@ -18,18 +18,25 @@ func (l *Launch) RecordStartup(result StartupResult) {
 	l.registration.Startup = result
 }
 
-// LaunchTabObservation is the result of looking for a registered launch's tab.
-type LaunchTabObservation uint8
+// LaunchPaneObservation records whether Rex shows a pane owned by the launch.
+type LaunchPaneObservation uint8
 
-// An unreadable inventory cannot establish that a name is free.
+// An unreadable inventory cannot establish that a launch has ended.
 const (
-	LaunchTabUnreadable LaunchTabObservation = iota
-	LaunchTabAbsent
-	LaunchTabVisible
+	LaunchPanesUnreadable LaunchPaneObservation = iota
+	LaunchPanesAbsent
+	LaunchPanesVisible
 )
 
-// CanUpWithTeamName lets up replace the registration after observing the tab absent.
-func CanUpWithTeamName(tab LaunchTabObservation) bool { return tab == LaunchTabAbsent }
+// Reserved reports that up has reserved the team name and has yet to publish
+// the launch.
+func (l *Launch) Reserved() bool { return l != nil && l.registration.Reserved }
+
+// CanUpWithTeamName permits replacing a published launch after all its panes
+// have been observed absent. A starting launch keeps its reservation.
+func (l *Launch) CanUpWithTeamName(panes LaunchPaneObservation) bool {
+	return !l.Reserved() && panes == LaunchPanesAbsent
+}
 
 // ConflictingStartNames returns requested names already in use, in request order.
 func ConflictingStartNames(members []MemberStart, occupied []string) []string {

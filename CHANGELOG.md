@@ -4,6 +4,14 @@
 
 ### Fixed
 
+- Keep status, tell, refresh, and the watcher associated with a registered pane after its label changes.
+- Use the current tab when a member pane moves within the same Rex session.
+- Keep a launch selectable after its Rex tab is renamed.
+- Refuse a duplicate `hergy up` after both the tab and its member panes have been renamed.
+- Keep a hired worker visible as a worker after its pane is moved into the team's tab.
+- Report each member's current state and session after a tab moves to another Rex session. A moved pane still reserves the team name, and `hergy down` closes it in its current session. Tell and refresh explain how to move the window back.
+- Explain how to clear a starting launch's reservation with `hergy down` when a second `hergy up` tries to use its name.
+
 - Let `hergy apply` start a member in a new pane when Rex confirms the registered pane is gone. The member keeps its pending messages and conversation history, and the new agent starts a fresh conversation.
 - Change the exit code of `hergy tell` from 0 to 1 when the recipient has exited and recovery has given up, so the sender knows the message was not held.
 - Show “messages are held” in status and watcher logs only while recovery can still deliver them.
