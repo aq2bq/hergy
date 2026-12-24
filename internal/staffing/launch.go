@@ -314,6 +314,25 @@ func (l *Launch) Agent(name string) (Agent, bool) {
 	return Agent{AgentRef{l.Member(name), i.ID, i.Pane}, i.Kind, i.Conversation}, true
 }
 
+// CurrentAgent resolves a reference against the current launch and placement.
+func (l *Launch) CurrentAgent(ref AgentRef) (Agent, bool) {
+	agent, ok := l.Agent(ref.Member.Name)
+	if !ok || agent.Ref != ref {
+		return Agent{}, false
+	}
+	return agent, true
+}
+
+// HiredWorker reads the hire recorded for the given label.
+func (l *Launch) HiredWorker(label string) (Hire, bool) {
+	for _, hire := range l.registration.Hires {
+		if hire.Name == label {
+			return hire, true
+		}
+	}
+	return Hire{}, false
+}
+
 // AgentAt matches a terminal observation to the currently placed invocation.
 func (l *Launch) AgentAt(label string, id InvocationID, pane PaneRef) (Agent, bool) {
 	current, ok := l.Agent(label)

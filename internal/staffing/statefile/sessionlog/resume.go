@@ -6,6 +6,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // ResumeHistory carries the latest run's selection and recorded alternatives.
@@ -102,4 +103,13 @@ func latestSessions(records []Record, latest string) map[string]SessionID {
 
 func validResumeRef(ref *SessionID, kind string) bool {
 	return ref != nil && ref.Agent == kind && ref.Kind != "" && ref.Value != ""
+}
+
+// ConversationKeys projects saved native references to Staffing's choices.
+func ConversationKeys(saved []SessionID) []staffing.ConversationKey {
+	keys := make([]staffing.ConversationKey, len(saved))
+	for i, id := range saved {
+		keys[i] = staffing.ConversationKey(id)
+	}
+	return keys
 }

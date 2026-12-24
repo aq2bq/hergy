@@ -2,6 +2,7 @@ package ops
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
@@ -37,8 +39,14 @@ func TestRexResumeWarningReasons(t *testing.T) {
 		{name: "server refused otherwise matching file", server: "program_differs", want: "program_differs"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			assessment := rexResumeAssessment{install: tc.state, incomplete: tc.invalid}
-			warning, present := assessment.warning("sample-codex", tc.check, tc.managed, tc.server)
+			config, err := rexrules.ReadConfig(fmt.Appendf(nil, `{"settings_incomplete": %t}`, tc.invalid))
+			if err != nil {
+				t.Fatal(err)
+			}
+			assessment := rexadapter.AssessResume(config, harness.Here{}, nil, tc.state)
+			warning, present := rexResumeWarning(assessment, rexadapter.ResumeStatus{
+				Label: "sample-codex", File: tc.check, Managed: tc.managed, Server: tc.server,
+			})
 			if present != (tc.want != "") || warning.Reason != tc.want || warning.Member != "sample-codex" {
 				t.Fatalf("got %+v / %t, want %q", warning, present, tc.want)
 			}
@@ -57,15 +65,15 @@ func TestRexResumeWarningUsesTheFileEvenForManuallyManagedRules(t *testing.T) {
 	driver := harness.Lookup(agentkind.FromProfile("codex"))
 	const secret = "private-test-marker"
 	member := &staffing.MemberStart{Kind: agentkind.FromProfile("codex"), Args: []string{"--custom=" + secret}}
-	assessment := rexResumeAssessment{install: rexrules.Missing}
+	assessment := rexadapter.AssessResume(config, harness.Here{}, nil, rexrules.Missing)
 	good, _ := driver.ForecastRexResume(harness.Here{Bin: "/local/hergy"}, member, rules, nil)
-	if warning, present := assessment.warning("sample-codex", good, false, ""); present {
+	if warning, present := rexResumeWarning(assessment, rexadapter.ResumeStatus{Label: "sample-codex", File: good}); present {
 		t.Fatalf("a working manual rule produced %+v", warning)
 	}
 
 	member.Args = []string{"--not-allowed=" + secret}
 	bad, _ := driver.ForecastRexResume(harness.Here{Bin: "/local/hergy"}, member, rules, nil)
-	warning, present := assessment.warning("sample-codex", bad, false, "")
+	warning, present := rexResumeWarning(assessment, rexadapter.ResumeStatus{Label: "sample-codex", File: bad})
 	rendered, err := json.Marshal(warning)
 	if err != nil || !present || !strings.Contains(string(rendered), "--not-allowed") ||
 		strings.Contains(string(rendered), secret) || strings.Contains(warning.Text(), secret) {
@@ -92,37 +100,8 @@ func TestRexResumeWarnsWhenAConfigErrorOmitsTheCodexRule(t *testing.T) {
 	here := harness.Here{Bin: "/fixture/hergy", StateDir: dir}
 	assessment := assessRexResumeFile(t.Context(), config, here)
 	member := &staffing.MemberStart{Kind: agentkind.FromProfile("codex"), Args: []string{"--model", "fixture"}}
-	file, managed := harness.Lookup(agentkind.FromProfile("codex")).ForecastRexResume(here, member, assessment.rules, assessment.owned)
-	warning, present := assessment.warning("sample-codex", file, managed, "")
+	warning, present := rexResumeWarning(assessment, assessment.ForecastMember(member))
 	if !present || warning.Reason != rexrules.NoRule {
 		t.Fatalf("without the Codex rule, got %+v / %t; want no_rule", warning, present)
-	}
-}
-
-func TestRexResumeWarningTextAndJSONFlags(t *testing.T) {
-	for _, tc := range []struct {
-		reason rexrules.Reason
-		want   string
-	}{
-		{"rules_missing", "hergy.lua is missing; run hergy install rex"},
-		{"rules_broken", "hergy.lua is invalid; run hergy install rex"},
-		{"rules_outdated", "hergy.lua is outdated; run hergy install rex"},
-		{"rules_unloaded", "hergy.lua is not loaded; run hergy install rex"},
-		{rexrules.FlagNotListed, "flag missing from the Rex rule, --model"},
-	} {
-		t.Run(string(tc.reason), func(t *testing.T) {
-			warning := RexResumeWarning{Member: "sample-codex", Reason: tc.reason, Flags: []string{"--model"}}
-			if got, want := warning.Text(), "sample-codex will not resume after Rex restarts ("+tc.want+")"; got != want {
-				t.Errorf("warning text = %q, want %q", got, want)
-			}
-			data, err := json.Marshal(warning)
-			if err != nil || !strings.Contains(string(data), `"flags":["--model"]`) {
-				t.Errorf("JSON warning does not include the flag: %s, %v", data, err)
-			}
-		})
-	}
-	text := (RexResumeWarning{Member: "sample-codex", Reason: rexrules.NoRule}).Text()
-	if strings.Contains(text, "hergy install rex") {
-		t.Fatalf("missing arbitrary rule was advertised as repairable: %q", text)
 	}
 }

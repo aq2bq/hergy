@@ -1,6 +1,10 @@
 package recovery
 
-import "time"
+import (
+	"iter"
+	"slices"
+	"time"
+)
 
 // NextReview is the next time a watcher can advance any observed phase.
 func (record Record) NextReview(observed []Observation, now time.Time) time.Time {
@@ -45,4 +49,21 @@ func earlierDeadline(a, b time.Time) time.Time {
 		return b
 	}
 	return a
+}
+
+// ReviewRequests offers the initial request and the next candidate whenever
+// the caller continues after a fresh pane read rules out the current request.
+func (record *Record) ReviewRequests(initial *Request, observed []Observation, now time.Time) iter.Seq[*Request] {
+	return func(yield func(*Request) bool) {
+		remaining := slices.Clone(observed)
+		for req := initial; req != nil && yield(req); {
+			for i := range remaining {
+				if remaining[i].Member() == req.Member() {
+					remaining[i].Busy = true
+					break
+				}
+			}
+			req = record.Step(record.Generation, record.Instance, now, remaining)
+		}
+	}
 }
