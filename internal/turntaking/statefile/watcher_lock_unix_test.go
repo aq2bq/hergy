@@ -4,6 +4,7 @@ package statefile
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -36,7 +37,7 @@ func TestWatcherLockTracksAllWatchers(t *testing.T) {
 	}
 	canShare := func() {
 		t.Helper()
-		f, err := os.OpenFile(watcherLockPath(dir, team), os.O_RDWR, 0)
+		f, err := os.OpenFile(filepath.Join(dir, "turns", "demo.watcher.lock"), os.O_RDWR, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

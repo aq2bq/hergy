@@ -36,7 +36,12 @@ func TestWatcherPanesUsesOnlyLiveMarkersWithoutReplacingOtherWatchers(t *testing
 	t.Cleanup(secondClose)
 
 	pid := os.Getpid()
-	stalePath := filepath.Join(watcherPaneDir(dir, team), strconv.Itoa(pid)+"."+stale.String())
+	dirOnDisk := filepath.Join(dir, "turns", "demo.watcher-panes")
+	marker := filepath.Join(dirOnDisk, strconv.Itoa(pid)+"."+first.String())
+	if info, err := os.Stat(marker); err != nil || info.Size() != 0 {
+		t.Fatalf("empty watcher marker at %s: %+v, %v", marker, info, err)
+	}
+	stalePath := filepath.Join(dirOnDisk, strconv.Itoa(pid)+"."+stale.String())
 	if err := os.WriteFile(stalePath, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
