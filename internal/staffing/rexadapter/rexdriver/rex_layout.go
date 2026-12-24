@@ -12,12 +12,14 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/i18n"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/statefile"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
 // OpenTab opens a tab and returns its first pane.
@@ -31,9 +33,10 @@ func (r *Rex) OpenTab(workspace, label string, member *staffing.MemberStart, hir
 		a, err = r.startRex(member, "", "", "", 0)
 	} else {
 		a, err = r.store.StageHire(r.team, r.generation, *hire, member.Kind)
-		if err == nil {
-			a, err = r.startStagedRex(a, member, "", "", "", 0)
+		if err != nil {
+			return "", words.Errorf("hire.state-unavailable", i18n.English, err)
 		}
+		a, err = r.startStagedRex(a, member, "", "", "", 0)
 	}
 	if a.WindowID != "" {
 		onTab(a.WindowID)

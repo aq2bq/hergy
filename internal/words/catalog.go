@@ -1,5 +1,7 @@
 package words
 
+const registrationWriteFailure = "cannot save the running {{team}} state: %v"
+
 var labels = map[string]Text{
 	"install.summary":             english("List or install integration settings"),
 	"install.argument.desc":       english("Install Rex resume rules"),
@@ -89,7 +91,8 @@ var rules = []Rule{
 	{ID: "apply.env-changed", Statement: english("%s's environment changed, so hergy cannot {{apply}} it. [[env.fixed]]"), ErrorKey: "apply.refused_env", Slots: []TermID{"member"}},
 	{ID: "apply.state", Statement: english("%s is {{working}} or {{waiting-for-permission}}, so hergy cannot {{apply}} it now"), ErrorKey: "apply.refused_state", Slots: []TermID{"member"}},
 	{ID: "apply.removed", Statement: english("%s is no longer in the {{topology}}. Stop the {{team}} and {{start}} it again to {{apply}} this (hergy down, then hergy up)"), ErrorKey: "apply.refused_removed", Slots: []TermID{"member"}},
-	{ID: "up.state-unavailable", Statement: english("cannot save the running {{team}} state: %v; make the state directory writable, then run hergy up again")},
+	{ID: "up.state-unavailable", Statement: english(registrationWriteFailure + "; make the state directory writable, then run hergy up again")},
+	{ID: "hire.state-unavailable", Statement: english(registrationWriteFailure)},
 	{ID: "up.name-taken", Statement: english("a {{team}} named %s is already running; {{start}} it under another name"), ErrorKey: "error.team_name_taken", Slots: []TermID{"team-name"}},
 	{ID: "hire.purpose-outside", Statement: english("%[1]s cannot hire for \"%[2]s\"; it may hire for: %[3]s (team.yaml workers:). Pass one of those {{purpose}}s"), ErrorKey: "error.hire_purpose_outside", Slots: []TermID{"member", "purpose", "purpose"}},
 	{ID: "hire.purpose-nobody", Statement: english("no {{member}} may hire a {{worker}} for \"%s\"; who may hire for what: %s. Pass one of those {{purpose}}s"), ErrorKey: "error.hire_purpose_nobody", Slots: []TermID{"purpose", "member"}},

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -101,11 +102,22 @@ func TestRexHireRefusesBeforeOpeningPaneWhenRegistrationCannotBeSaved(t *testing
 	})
 	out, stderr, code := run("hire", "helper", "--purpose", "research", "--task", "Read the outline.", "--from", "a", "--team", "demo")
 	t.Logf("hire (%d):\n%s%s", code, out, stderr)
-	if code != 1 || !strings.Contains(stderr, "error: open ") || !strings.Contains(stderr, ".team-") ||
-		!strings.Contains(stderr, "permission denied") || strings.Contains(out, "hired:") {
+	writeError := "cannot save the running team state: open " + filepath.Join(dir, ".team-") + "<id>: permission denied"
+	temporaryID := regexp.MustCompile(`\.team-[0-9]+`)
+	if code != 1 || !strings.Contains(temporaryID.ReplaceAllString(stderr, ".team-<id>"), "error: "+writeError+"\n") ||
+		strings.Contains(out, "hired:") {
 		t.Fatalf("hire write failure = %d, stdout %q, stderr %q", code, out, stderr)
 	}
-	if strings.Contains(readFile(t, filepath.Join(root, "calls")), "run demo-helper ") || readFile(t, point) != before {
+	up, upErr, upCode := run("up", "demo", "--as", "unsaved")
+	t.Logf("up (%d):\n%s%s", upCode, up, upErr)
+	if upCode != 1 || !strings.Contains(temporaryID.ReplaceAllString(upErr, ".team-<id>"), "error: The start failed: "+writeError+";") {
+		t.Fatalf("up write failure = %d, stdout %q, stderr %q", upCode, up, upErr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "unsaved.json")); !os.IsNotExist(err) {
+		t.Fatalf("up registration after failed write: %v", err)
+	}
+	if trace := readFile(t, filepath.Join(root, "calls")); strings.Contains(trace, "run demo-helper ") ||
+		strings.Contains(trace, "run unsaved-") || readFile(t, point) != before {
 		t.Fatal("failed write opened a worker pane or changed the registration")
 	}
 }
