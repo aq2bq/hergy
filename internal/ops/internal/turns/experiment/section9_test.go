@@ -2,6 +2,7 @@ package experiment
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 
 	s "github.com/aq2bq/hergy/internal/staffing"
@@ -111,6 +112,19 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 		}, func(_ *fixture, m engine) bool {
 			return m.hook != nil && m.hook.Kind == tt.TurnAsked && m.hook.Turn.Reply() == "new reply"
 		}},
+		{22, []event{
+			atSecond(1, "working", "lead", "", ""),
+			atSecond(2, "internal-thread turn-done", "lead", "", "internal middle of turn"),
+			atSecond(3, "idle", "lead", "", ""),
+			atSecond(4, "turn-done", "lead", "", "first reply"),
+			atSecond(5, "tell", "lead", "dev", "next request"),
+			atSecond(6, "working", "lead", "", ""),
+			atSecond(7, "internal-thread turn-done", "lead", "", "internal during next turn"),
+		}, func(f *fixture, m engine) bool {
+			current := m.next.Member(f.refs["lead"].Member).Agent().CurrentTurn()
+			h := m.next.Handoffs()
+			return current != nil && current.End() == nil && len(h) == 1 && h[0].Turn() == current && h[0].State() == tt.Awaiting
+		}},
 	}
 	counts := make(map[int]int)
 	covered := make(map[int]bool)
@@ -129,6 +143,17 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 				}
 				if c.number == 21 && e.Kind == "done" && !crossTurnReport21(c.events[:i], e) {
 					t.Fatal("expected the §9-21 sequence to be excluded from the equality lane")
+				}
+				if e.Kind == "internal-thread turn-done" {
+					if step.disposition != s.InternalThreadSignal || step.signal.Valid() {
+						t.Fatalf("Staffing admitted an internal-thread hook: %s", e)
+					}
+					before := model.next.Checkpoint()
+					f.apply(&model, e, step)
+					if !reflect.DeepEqual(before, model.next.Checkpoint()) {
+						t.Fatalf("internal-thread hook changed the model: %s", e)
+					}
+					continue
 				}
 				f.apply(&model, e, step)
 				if step.signal.Valid() {

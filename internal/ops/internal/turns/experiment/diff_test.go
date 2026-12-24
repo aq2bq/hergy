@@ -261,6 +261,7 @@ type tick struct {
 	before, now []legacy.Agent
 	origin      s.AcceptedTellOrigin
 	signal      s.AcceptedTurnDone
+	disposition s.SignalDisposition
 }
 
 func (f *fixture) advance(t *testing.T, e event) tick {
@@ -303,8 +304,12 @@ func (f *fixture) advance(t *testing.T, e event) tick {
 			}
 			f.readings[e.Member] = a
 		}
-	case "turn-done", "delayed turn-done", "written-late turn-done", "answer":
-		step.signal, _ = f.launch.AcceptTurnDone(s.TurnDoneSignal{Launch: f.launch.Ref(), Label: e.Member, ID: ref.ID, Pane: ref.Pane, At: e.WrittenAt, Source: harness(e.Member), Text: e.Text})
+	case "turn-done", "delayed turn-done", "written-late turn-done", "answer", "internal-thread turn-done":
+		report := s.TurnDoneSignal{Launch: f.launch.Ref(), Label: e.Member, ID: ref.ID, Pane: ref.Pane, At: e.WrittenAt, Source: harness(e.Member), Text: e.Text}
+		if e.Kind == "internal-thread turn-done" {
+			report.Conversation = s.CheckConversation("internal", s.ConversationMissing)
+		}
+		step.signal, step.disposition = f.launch.AcceptTurnDone(report)
 	}
 	step.before, step.now = before, f.snapshot()
 	return step
