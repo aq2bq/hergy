@@ -15,6 +15,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -275,13 +276,13 @@ func livesOf(in Input) []live {
 		}
 		l := live{name: member.String(), state: Absent, human: human}
 		if agent, ok := byNode[member.String()]; ok {
-			l.agent, l.seq, l.state = agent.Agent, agent.Seq, stateOf(agent.Status)
+			l.agent, l.seq, l.state = agent.Agent, agent.Seq, stateOf(rexclient.ParseStatus(agent.Status))
 			l.at, l.lower = atOf(l.state, in.Seen, agent.Agent)
 		}
 		lives = append(lives, l)
 	}
 	for _, agent := range others {
-		state := stateOf(agent.Status)
+		state := stateOf(rexclient.ParseStatus(agent.Status))
 		at, lower := atOf(state, in.Seen, agent.Agent)
 		lives = append(lives, live{
 			name: agent.Agent.String(), agent: agent.Agent, seq: agent.Seq, state: state,
@@ -393,13 +394,14 @@ func stateWord(state NodeState) string {
 	return i18n.T("activity.stopped")
 }
 
-// stateOf is what Rex's agent_status means for a node: the states hergy does
-// not know (done, unknown) are stopped.
-func stateOf(status string) NodeState {
+// stateOf projects the Rex report to the Activity node state. A live agent
+// without a working or permission observation appears stopped, including a
+// done, error, absent, or unrecognized report.
+func stateOf(status rexclient.Status) NodeState {
 	switch status {
-	case "working":
+	case rexclient.StatusWorking:
 		return Active
-	case "blocked":
+	case rexclient.StatusBlocked:
 		return Blocked
 	default:
 		return Idle

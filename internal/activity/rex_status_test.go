@@ -1,6 +1,10 @@
 package activity
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/rexclient"
+)
 
 func TestRexStatusKeepsActivityNodeState(t *testing.T) {
 	for _, tc := range []struct {
@@ -15,7 +19,7 @@ func TestRexStatusKeepsActivityNodeState(t *testing.T) {
 		{"", Idle},
 		{"future-status", Idle},
 	} {
-		if got := stateOf(tc.raw); got != tc.want {
+		if got := stateOf(rexclient.ParseStatus(tc.raw)); got != tc.want {
 			t.Errorf("node state from %q = %v, want %v", tc.raw, got, tc.want)
 		}
 	}
