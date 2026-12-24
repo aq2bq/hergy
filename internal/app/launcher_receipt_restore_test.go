@@ -34,7 +34,7 @@ func TestRexHireOnlyOffersRehireForAnUnconfirmedBootstrap(t *testing.T) {
 			}
 			err := f.Hire(&worker, "review 'the plan'", f.now)
 			member := worker.Name.String()
-			if f.Received(member) != tc.confirmed || f.Started(member) != tc.confirmed || (err == nil) != tc.confirmed {
+			if f.Received(member) != tc.confirmed || (err == nil) != tc.confirmed {
 				t.Fatalf("hire = %v, trace = %s", err, f.trace(t))
 			}
 			missing, ok := errors.AsType[*launch.Undelivered](err)
@@ -56,7 +56,7 @@ func TestRexRepromptOmitsSuccessSummaryWhenNobodyReceived(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	f.set(t, "receipt", "unconfirmed")
-	if err := f.Reprompt(f.starts); !launch.IsUndelivered(err) ||
+	if err := f.Reprompt(f.starts, nil); !launch.IsUndelivered(err) ||
 		strings.Contains(f.out.String(), "reprompted:") ||
 		!strings.Contains(f.trace(t), "prompt demo-builder") {
 		t.Fatalf("reprompt = %v, output = %s, trace = %s", err, &f.out, f.trace(t))

@@ -1,34 +1,113 @@
 package staffing
 
-import "testing"
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+)
 
-func TestRecordPromptResultChangesRegistrationOnlyForBootstrap(t *testing.T) {
+func TestRecordPromptResultChangesRegistrationOnlyForBootstrapOrConfirmedResend(t *testing.T) {
 	launch := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{"lead": {ID: "first", Pane: "pane"}}})
-	if changed, err := launch.RecordPromptResult("lead", "first", "pane", PromptBootstrap, ReceiptUnconfirmed); err != nil || !changed {
-		t.Fatalf("unconfirmed bootstrap changed registration = %t, err = %v", changed, err)
+	agent, _ := launch.Agent("lead")
+	at := time.Unix(10, 0)
+	input := PromptInput{Agent: agent.Ref, Operation: PromptInitial, Body: "first", Start: "argv", Env: "env"}
+	if changed, err := launch.RecordPromptResult(input, ReceiptUnconfirmed, at); err != nil || !changed {
+		t.Fatalf("unconfirmed initial prompt changed registration = %t, err = %v", changed, err)
 	}
-	for _, result := range []ReceiptResult{ReceiptConfirmed, ReceiptRefused, ReceiptUnconfirmed} {
-		if changed, err := launch.RecordPromptResult("lead", "first", "pane", PromptResend, result); err != nil || changed {
+	if got := launch.ReceivedPrompts(); len(got) != 0 {
+		t.Fatalf("unconfirmed initial prompt saved a body: %+v", got)
+	}
+	input.Operation, input.Body = PromptResend, "resend"
+	input.Docs = []RuleText{{Path: "role.md", Text: "role"}}
+	input.TurnDestinations = []string{"builder", "human"}
+	if changed, err := launch.RecordPromptResult(input, ReceiptConfirmed, at); err != nil || !changed {
+		t.Fatalf("confirmed resend changed registration = %t, err = %v", changed, err)
+	}
+	for _, result := range []ReceiptResult{ReceiptRefused, ReceiptUnconfirmed} {
+		rejected := input
+		rejected.Body = "not delivered"
+		if changed, err := launch.RecordPromptResult(rejected, result, at.Add(time.Second)); err != nil || changed {
 			t.Errorf("resend %s changed registration = %t, err = %v", result, changed, err)
 		}
 	}
-	agent, _ := launch.Agent("lead")
-	got := launch.Registration().Bootstrap
+	got := launch.Registration()
 	want := PromptOutcome{Agent: agent.Ref, Result: ReceiptUnconfirmed}
-	if len(got) != 1 || got[0] != want {
-		t.Fatalf("bootstrap history = %+v, want [%+v]", got, want)
+	if len(got.Bootstrap) != 1 || got.Bootstrap[0] != want {
+		t.Fatalf("bootstrap history = %+v, want [%+v]", got.Bootstrap, want)
+	}
+	if len(got.Received) != 1 {
+		t.Fatalf("receipts = %+v", got.Received)
+	}
+	receipt := got.Received[0]
+	if receipt.Input.Agent != agent.Ref || receipt.Input.Body != input.Body ||
+		!slices.Equal(receipt.Input.Docs, input.Docs) || !slices.Equal(receipt.Input.TurnDestinations, input.TurnDestinations) ||
+		receipt.Input.Start != "" || receipt.Input.Env != "" || receipt.Time != at {
+		t.Fatalf("confirmed resend = %+v", receipt)
 	}
 }
 
 func TestRecordPromptResultRejectsPendingAndUnknownKind(t *testing.T) {
 	launch := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{"lead": {ID: "first", Pane: "pane"}}})
-	if changed, err := launch.RecordPromptResult("lead", "first", "pane", PromptBootstrap, ReceiptPending); err == nil || changed {
+	agent, _ := launch.Agent("lead")
+	input := PromptInput{Agent: agent.Ref, Operation: PromptInitial}
+	if changed, err := launch.RecordPromptResult(input, ReceiptPending, time.Time{}); err == nil || changed {
 		t.Errorf("pending result = %t, %v", changed, err)
 	}
-	if changed, err := launch.RecordPromptResult("lead", "first", "pane", 0, ReceiptConfirmed); err == nil || changed {
+	input.Operation = 0
+	if changed, err := launch.RecordPromptResult(input, ReceiptConfirmed, time.Time{}); err == nil || changed {
 		t.Errorf("unknown prompt kind = %t, %v", changed, err)
 	}
 	if got := launch.Registration().Bootstrap; len(got) != 0 {
 		t.Fatalf("invalid reports changed bootstrap history: %+v", got)
+	}
+}
+
+func TestRecordPromptResultUsesTheRegisteredInvocationAndHire(t *testing.T) {
+	launch := Restore(Registration{Ref: "run", Hires: []Hire{{Name: "worker"}}, Invocations: map[string]Invocation{
+		"lead": {ID: "replacement", Pane: "lead-pane"}, "worker": {ID: "hired", Pane: "worker-pane"},
+	}})
+	lead, _ := launch.Agent("lead")
+	worker, _ := launch.Agent("worker")
+	stale := lead.Ref
+	stale.ID = "original"
+	at := time.Unix(20, 0)
+	if changed, err := launch.RecordPromptResult(PromptInput{Agent: stale, Operation: PromptInitial}, ReceiptConfirmed, at); !errors.Is(err, ErrRunChanged) || changed {
+		t.Fatalf("stale report changed registration = %t, err = %v", changed, err)
+	}
+	for _, agent := range []Agent{lead, worker} {
+		input := PromptInput{Agent: agent.Ref, Operation: PromptInitial, Body: "prompt", Start: "argv", Env: "env"}
+		if changed, err := launch.RecordPromptResult(input, ReceiptConfirmed, at); err != nil || !changed {
+			t.Fatalf("%s changed registration = %t, err = %v", agent.Ref.Member.Name, changed, err)
+		}
+	}
+	reg := launch.Registration()
+	if !slices.Equal(reg.Bootstrap, []PromptOutcome{{lead.Ref, ReceiptConfirmed}, {worker.Ref, ReceiptConfirmed}}) {
+		t.Fatalf("bootstrap = %+v", reg.Bootstrap)
+	}
+	if got := reg.Received; len(got) != 1 || got[0].Input.Agent != lead.Ref || got[0].Input.Body != "prompt" ||
+		got[0].Input.Start != "argv" || got[0].Input.Env != "env" || got[0].Time != at {
+		t.Fatalf("receipts = %+v", got)
+	}
+}
+
+func TestReceiptTurnDestinationsAreDetachedFromTheLaunch(t *testing.T) {
+	launch := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{"lead": {ID: "first", Pane: "pane"}}})
+	lead, _ := launch.Agent("lead")
+	edges := []string{"builder", "human"}
+	docs := []RuleText{{Path: "role.md", Text: "role"}}
+	input := PromptInput{Agent: lead.Ref, Operation: PromptInitial, TurnDestinations: edges, Docs: docs}
+	if _, err := launch.RecordPromptResult(input, ReceiptConfirmed, time.Unix(10, 0)); err != nil {
+		t.Fatal(err)
+	}
+	edges[0], docs[0].Text = "unexpected", "updated"
+	saved := launch.ReceivedPrompts()
+	saved[0].Input.TurnDestinations[1] = "unexpected"
+	snapshot := launch.Registration()
+	snapshot.Received[0].Input.TurnDestinations[0] = "unexpected"
+	snapshot.Received[0].Input.Docs[0].Text = "unexpected"
+	got := launch.ReceivedPrompts()[0].Input
+	if !slices.Equal(got.TurnDestinations, []string{"builder", "human"}) || got.Docs[0].Text != "role" {
+		t.Fatalf("receipt shared mutable input: %+v", got)
 	}
 }

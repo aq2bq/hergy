@@ -155,9 +155,12 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout, eventWriter{in.Observe}).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
 	l.Observe(func(e launcher.Event) { emit(in.Observe, Event{Progress: progressOf(e)}) })
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
+	var warnings recordingWarnings
+	defer warnings.emit(in.Observe)
+	configurePromptRecording(l, launchlog.CommandUp, in.Now, &warnings)
 	finishState := prepareRunningState(ctx, l, start, in, r, workspace)
 	startupResult := staffing.StartupPartial
-	defer func() { finishState(startupResult) }()
+	defer func() { warnings.stateFailed(finishState(startupResult)) }()
 
 	transform := func(err error) error {
 		if launcher.IsUndelivered(err) {
@@ -188,8 +191,7 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		if label == "" {
 			label = l.WorkspaceLabel()
 		}
-		note := recordReceivedLaunch(in.Env, r, launchlog.CommandUp, r.Starts, l, launchlog.Workspace{Label: label, ID: l.WorkspaceID()}, in.Now)
-		warning(in.Observe, note)
+		warnings.launchFailed(recordReceivedLaunch(in.Env, r, launchlog.CommandUp, r.Starts, l, launchlog.Workspace{Label: label, ID: l.WorkspaceID()}))
 		warning(in.Observe, unlistedProjectNote(in.Env))
 	}
 	return err

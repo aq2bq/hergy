@@ -152,9 +152,12 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
+	var warnings recordingWarnings
+	defer warnings.emit(in.Observe)
+	configurePromptRecording(l, launchlog.CommandRefresh, in.Now, &warnings)
 	err = execute(ctx, l, in.Observe, nil, func() error { return l.Refresh(plan.Members, CurrentPane()) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
-		warning(in.Observe, recordReceivedLaunch(in.Env, r, launchlog.CommandRefresh, plan.Members, l, launchlog.Workspace{}, in.Now))
+		warnings.launchFailed(recordReceivedLaunch(in.Env, r, launchlog.CommandRefresh, plan.Members, l, launchlog.Workspace{}))
 	}
 	return out, err
 }
@@ -183,10 +186,13 @@ func Reprompt(ctx context.Context, in MemberInput) (MemberResult, error) {
 	if err != nil {
 		return out, err
 	}
-	sent := promptsToResend(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, r, plan.Members)
-	err = execute(ctx, l, in.Observe, nil, func() error { return l.Reprompt(sent) })
+	var warnings recordingWarnings
+	defer warnings.emit(in.Observe)
+	configurePromptRecording(l, launchlog.CommandReprompt, in.Now, &warnings)
+	preambles := resendPreambles(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, r, plan.Members)
+	err = execute(ctx, l, in.Observe, nil, func() error { return l.Reprompt(plan.Members, preambles) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
-		warning(in.Observe, recordReceivedLaunch(in.Env, r, launchlog.CommandReprompt, plan.Members, l, launchlog.Workspace{}, in.Now))
+		warnings.launchFailed(recordReceivedLaunch(in.Env, r, launchlog.CommandReprompt, plan.Members, l, launchlog.Workspace{}))
 	}
 	return out, err
 }
@@ -228,6 +234,9 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
+	var warnings recordingWarnings
+	defer warnings.emit(in.Observe)
+	configurePromptRecording(l, "hire", in.Now, &warnings)
 	err = execute(ctx, l, in.Observe, nil, func() error {
 		return l.Hire(worker, in.Task, func() time.Time { return operationTime(in.Now) })
 	})

@@ -7,7 +7,7 @@ import (
 )
 
 func TestApplySelectionPoliciesDeduplicateAndRetainPartialRemainder(t *testing.T) {
-	launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Name: "demo-b"}}})
+	launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Input: staffing.PromptInput{Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: "demo-b"}}}}}})
 	start := launch.CompareApply(staffing.ApplySettings{Name: "demo-a"}, nil, nil)
 	plan := DeliveryPlan{Apply: ApplyList{Teams: []ApplyTeam{{Team: "demo", Members: []ApplyMember{{Name: "demo-a", Short: "a"}, {Name: "demo-b", Short: "b"}}}}}, Members: map[string]PlannedMember{
 		"demo-a": {Plan: launch.PlanApply("demo-a", start, false, staffing.MemberUnobserved)}, "demo-b": {Plan: launch.PlanApply("demo-b", staffing.ApplyComparison{}, true, staffing.MemberStopped), WhyNot: "working"},

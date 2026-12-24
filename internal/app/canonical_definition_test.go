@@ -48,7 +48,7 @@ func TestCanonicalDefinitionPathKeepsOldRecordsAndNormalizesNewOnes(t *testing.T
 	if _, found, err := log.Latest(projectPath(canonical)); err != nil || !found {
 		t.Fatalf("old alias record not found: %t %v", found, err)
 	}
-	if warning := recordLaunchIn(env, r, launchlog.CommandUp, launchlog.Workspace{}); warning != "" {
+	if warning := recordLaunchIn(env, r, launchlog.CommandUp, launchlog.Workspace{}); warning != nil {
 		t.Fatal(warning)
 	}
 	after, err := os.ReadFile(filepath.Join(log.Dir(), "log.jsonl"))

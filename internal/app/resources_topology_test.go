@@ -12,6 +12,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/resource"
@@ -54,9 +55,31 @@ func seedTopologyRun(t *testing.T, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := receiveRunningState(r, "up", r.Starts, nil, func(string) bool { return true }, func(string) bool { return true }); err != nil {
+	if err := seedTopologyReceipts(r, "up", false); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func seedTopologyReceipts(r *Resolved, command string, resend bool) error {
+	store, err := staffingfile.Open()
+	if err != nil {
+		return err
+	}
+	receipts := make([]staffingfile.Receipt, 0, len(r.Starts))
+	for _, member := range r.Starts {
+		receipt := staffingfile.Receipt{Name: member.Name.String(), Short: member.Short.String(), Prompt: member.Prompt,
+			Command: command, Time: time.Now(), Executable: executable(), Lang: i18n.HandedLanguage(),
+			Start: staffingfile.StartFingerprint(member.Kind.String(), member.Args), Env: staffingfile.EnvFingerprint(member.Env),
+			TurnDestinations: append([]string{}, member.Turns...)}
+		for _, doc := range member.Documents {
+			receipt.Docs = append(receipt.Docs, staffingfile.Doc{Path: doc.Doc.Path, Layer: doc.Doc.Layer, Text: doc.Text})
+		}
+		receipts = append(receipts, receipt)
+	}
+	if resend {
+		return store.Resend(r.ModelTeamName(), r.generation, receipts)
+	}
+	return store.Receive(r.ModelTeamName(), r.generation, receipts)
 }
 
 func placeTopologyPanes(t *testing.T, name string, firstBlock int) {
@@ -118,7 +141,7 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 func receiveTopology(t *testing.T, name string) {
 	t.Helper()
 	r := readTopologyTeam(t, name)
-	if err := receiveRunningState(r, "apply", r.Starts, nil, func(string) bool { return false }, func(string) bool { return false }); err != nil {
+	if err := seedTopologyReceipts(r, "apply", true); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -250,7 +273,7 @@ func TestApplyNamedRunDoesNotSelectItsSibling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Name: full.String(), Prompt: "before"}}})
+		launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Input: staffing.PromptInput{Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: full.String()}}, Body: "before"}}}})
 		comparison := launch.CompareApply(staffing.ApplySettings{Name: full.String()}, func(_, _ string) (*staffing.RebuiltPrompt, error) {
 			return &staffing.RebuiltPrompt{Member: staffing.MemberStart{Prompt: "after"}}, nil
 		}, nil)

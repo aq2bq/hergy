@@ -2,12 +2,12 @@ package statefile_test
 
 import (
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
-	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -32,14 +32,28 @@ func TestConfirmedReceiptTurnDestinationsSurviveMixedWriters(t *testing.T) {
 		return staffing.MemberStart{Name: target, Short: member.Short(), Prompt: "A template with no turns segment.", Turns: turns}
 	}
 	starts := []staffing.MemberStart{start("lead", "builder", "human", "reviewer"), start("builder")}
-	confirmation := statefile.Confirmation{Command: "up", Now: func() time.Time { return input.StartedAt },
-		Started: func(string) bool { return true }, CreatedPane: func(string) bool { return true }}
-	requireWire(t, statefile.SaveConfirmedPrompts(team, gen, starts, confirmation))
+	window, err := rexid.ParseWindow(legacyWindow)
+	requireWire(t, err)
+	block, err := rexid.ParseBlock(legacyBlock)
+	requireWire(t, err)
+	for _, start := range starts {
+		attempt, err := store.NewRexAttempt(team, gen, start.Name.String(), agentkind.FromProfile("codex"))
+		requireWire(t, err)
+		requireWire(t, store.PlaceRexAttempt(team, gen, attempt, window, block))
+		agent, ok := requireState(t, store, team).Staffing().Agent(start.Name.String())
+		if !ok {
+			t.Fatal("prompt has no placed agent")
+		}
+		prompt := staffing.PromptInput{Agent: agent.Ref, Operation: staffing.PromptInitial, Body: start.Prompt,
+			Short: start.Short.String(), Command: "up", Start: "args", Env: "env", Executable: "/bin/hergy", Lang: "en",
+			TurnDestinations: append([]string{}, start.Turns...)}
+		requireWire(t, store.RecordPromptResult(team, prompt, staffing.ReceiptConfirmed, input.StartedAt))
+	}
 	check := func(wantLead, wantBuilder []string) {
 		t.Helper()
 		receipts := requireState(t, store, team).Staffing().ReceivedPrompts()
-		if len(receipts) != 2 || receipts[0].Name != "demo-lead" || !reflect.DeepEqual(receipts[0].TurnDestinations, wantLead) ||
-			receipts[1].Name != "demo-builder" || !reflect.DeepEqual(receipts[1].TurnDestinations, wantBuilder) {
+		if len(receipts) != 2 || receipts[0].Input.Agent.Member.Name != "demo-lead" || !reflect.DeepEqual(receipts[0].Input.TurnDestinations, wantLead) ||
+			receipts[1].Input.Agent.Member.Name != "demo-builder" || !reflect.DeepEqual(receipts[1].Input.TurnDestinations, wantBuilder) {
 			t.Fatalf("receipts after round trip = %+v", receipts)
 		}
 	}
@@ -70,23 +84,12 @@ func TestConfirmedReceiptTurnDestinationsSurviveMixedWriters(t *testing.T) {
 	requireWire(t, old.Publish(team, previous.Generation()))
 	check(nil, nil)
 
-	confirmation.Started = func(string) bool { return false }
-	starts[0].Turns = []string{}
-	requireWire(t, statefile.SaveConfirmedPrompts(team, gen, starts[:1], confirmation))
-	check([]string{}, nil)
-}
-
-func TestReceiptTurnDestinationsAreDetachedFromTheLaunch(t *testing.T) {
-	edges := []string{"builder", "human"}
-	launch := staffing.Restore(staffing.Registration{})
-	launch.Receive([]staffing.Receipt{{Name: "demo-lead", TurnDestinations: edges}}, staffing.ReceivedInNewPane)
-	edges[0] = "unexpected"
-	saved := launch.ReceivedPrompts()
-	saved[0].TurnDestinations[1] = "unexpected"
-	snapshot := launch.Registration()
-	snapshot.Received[0].TurnDestinations[0] = "unexpected"
-	got := launch.ReceivedPrompts()[0].TurnDestinations
-	if !slices.Equal(got, []string{"builder", "human"}) {
-		t.Fatalf("receipt shared mutable destinations: %v", got)
+	agent, ok := requireState(t, store, team).Staffing().Agent(starts[0].Name.String())
+	if !ok {
+		t.Fatal("old write-back lost the placed agent")
 	}
+	resend := staffing.PromptInput{Agent: agent.Ref, Operation: staffing.PromptResend, Body: starts[0].Prompt,
+		Short: starts[0].Short.String(), Command: "reprompt", TurnDestinations: []string{}}
+	requireWire(t, store.RecordPromptResult(team, resend, staffing.ReceiptConfirmed, input.StartedAt))
+	check([]string{}, nil)
 }

@@ -33,9 +33,15 @@ func TestLegacyRegistrationGolden(t *testing.T) {
 	requireWire(t, store.PlaceRexAttempt(name, gen, attempt, window, block))
 	_, err = store.ObserveRexTurn(name, gen.String(), "demo-lead", attempt.ID, "codex", block, "conversation")
 	requireWire(t, err)
-	requireWire(t, store.Receive(name, gen, []statefile.Receipt{{Name: "demo-lead", Short: "lead",
-		Prompt: "prompt", Command: "up", Time: at, Docs: []statefile.Doc{{Path: "role.md", Layer: "local", Text: "role"}},
-		Start: "start", Env: "env", Executable: "/bin/hergy", Lang: "en"}}))
+	agent, ok := requireState(t, store, name).Staffing().Agent("demo-lead")
+	if !ok {
+		t.Fatal("the placed member is missing")
+	}
+	requireWire(t, store.RecordPromptResult(name, staffing.PromptInput{
+		Agent: agent.Ref, Operation: staffing.PromptInitial, Short: "lead", Body: "prompt", Command: "up",
+		Docs:  []staffing.RuleText{{Path: "role.md", Layer: "local", Text: "role"}},
+		Start: "start", Env: "env", Executable: "/bin/hergy", Lang: "en",
+	}, staffing.ReceiptConfirmed, at))
 	requireWire(t, store.Hire(name, gen, legacyWorker(at)))
 
 	got := readLegacyKeys(t, store.Path(name))
@@ -84,10 +90,15 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 			step := random.Intn(9)
 			when := input.StartedAt.Add(time.Duration(i+1) * time.Nanosecond)
 			requireWire(t, applyLegacyWireStep(mainStore, mainName, mainGen, step, when))
-			if random.Intn(2) == 0 {
+			if random.Intn(2) == 0 || step == 2 {
 				requireWire(t, applyLegacyWireStep(mixedOld, mainName, mainGen, step, when))
 			} else {
 				requireWire(t, applyWireStep(mixedStore, mainName, mixedGen, step, when))
+			}
+			if step == 2 {
+				if got := requireState(t, mixedStore, mainName).Members(); len(got) != 1 || got[0].Prompt != "refresh" {
+					t.Fatalf("legacy restart receipt was lost: %+v", got)
+				}
 			}
 			got := readLegacyKeys(t, mixedStore.Path(mainName))
 			want := readLegacyKeys(t, mainStore.Path(mainName))
@@ -128,8 +139,6 @@ func applyWireStep(store statefile.Store, name domainname.TeamName, gen staffing
 		return store.Hire(name, gen, legacyWorker(at))
 	case 1:
 		return store.RemoveWorker(name, gen, "demo-helper")
-	case 2:
-		return store.Restart(name, gen, legacyReceipt(at, "refresh"))
 	case 3:
 		return store.Resend(name, gen, legacyReceipt(at, "reprompt"))
 	}

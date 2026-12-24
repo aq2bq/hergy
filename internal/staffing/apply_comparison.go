@@ -33,12 +33,12 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 		return out
 	}
 	out.oldRecord = !receipt.KnowsStart()
-	prompt, err := rebuild(receipt.Executable, receipt.Lang)
+	prompt, err := rebuild(receipt.Input.Executable, receipt.Input.Lang)
 	switch {
 	case err != nil:
 		out.promptChanged = true
 		out.changes = []DeliveryChange{{Kind: PromptChanged, Detail: PromptTextChanged}}
-	case prompt != nil && receipt.Prompt != prompt.Member.Prompt:
+	case prompt != nil && receipt.Input.Body != prompt.Member.Prompt:
 		out.promptChanged = true
 		out.changes = comparePrompt(l.Name(), receipt, prompt.Member, prompt.Documents, readLegacy)
 	}
@@ -85,7 +85,7 @@ func (l *Launch) CompareReceivedPrompt(current MemberStart, docs []PromptDocumen
 func (l *Launch) applyReceipt(name string) (Receipt, bool) {
 	if l != nil {
 		for _, receipt := range slices.Backward(l.registration.Received) {
-			if receipt.Name == name {
+			if receipt.Input.Agent.Member.Name == name {
 				return receipt, true
 			}
 		}

@@ -50,7 +50,7 @@ func TestRexApplyPlansNewMembersInTheExistingTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.Equal(waits, []time.Duration{200 * time.Millisecond, time.Second}) ||
-		f.paneOf("demo-lead") != oldLead || !f.Received(added.Name.String()) || !f.CreatedPane(added.Name.String()) ||
+		f.paneOf("demo-lead") != oldLead || !f.Received(added.Name.String()) || f.paneOf(added.Name.String()) == "" ||
 		strings.Contains(f.out.String(), "hergy reprompt") || strings.Contains(f.out.String(), "next:") {
 		t.Fatalf("refresh add output = %s, trace = %s", &f.out, f.trace(t))
 	}
@@ -88,7 +88,7 @@ func TestRexRefreshRefusesNewMemberWithoutCreatingPane(t *testing.T) {
 	f.boot(t)
 	added := f.member("newcomer")
 	err := f.Refresh([]staffing.MemberStart{added}, "")
-	if err == nil || f.CreatedPane(added.Name.String()) || strings.TrimSpace(f.trace(t)) != "" {
+	if err == nil || f.paneOf(added.Name.String()) != "" || strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("refresh of unplaced member = %v, calls = %s", err, f.trace(t))
 	}
 }

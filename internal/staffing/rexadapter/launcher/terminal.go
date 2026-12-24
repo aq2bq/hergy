@@ -1,6 +1,8 @@
 package launcher
 
 import (
+	"time"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -38,7 +40,7 @@ type Terminal interface {
 
 	Focus(name.Target) error
 	Prompt(name.Target, i18n.AgentText) error
-	SubmitMemberPrompt(name.Target, i18n.AgentText, staffing.PromptKind) (staffing.ReceiptResult, error)
+	SubmitMemberPrompt(name.Target, staffing.PromptInput, i18n.AgentText, func() time.Time) (rexadapter.PromptSubmission, error)
 	ClosePane(name.PaneID) error
 	CloseTab(string) error
 	CloseWorkerDownPane(name.PaneID, staffing.Down) error

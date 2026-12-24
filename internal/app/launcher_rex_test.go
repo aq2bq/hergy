@@ -226,13 +226,13 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.set(t, "status", "working")
-	if err := f.Reprompt(f.starts); err == nil {
+	if err := f.Reprompt(f.starts, nil); err == nil {
 		t.Fatal("reprompt accepted a working member")
 	}
 	if stopped, err := f.Stop(lead, ""); err != nil || !stopped {
 		t.Fatalf("stop = %v, %v", stopped, err)
 	}
-	if err := f.Reprompt(f.starts); err != nil {
+	if err := f.Reprompt(f.starts, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Refresh(f.starts[:1], ""); err != nil {

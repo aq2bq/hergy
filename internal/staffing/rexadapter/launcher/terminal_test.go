@@ -36,8 +36,8 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 	if err := l.start(&start, NextUp(team.String(), "hergy up demo"), team.String()); err != nil {
 		t.Fatal(err)
 	}
-	if driver.prompt != i18n.AgentText(start.Prompt) || !l.Received(member.String()) || !l.Started(member.String()) {
-		t.Fatalf("prompt = %q, received = %t, started = %t", driver.prompt, l.Received(member.String()), l.Started(member.String()))
+	if driver.prompt != i18n.AgentText(start.Prompt) || !l.Received(member.String()) {
+		t.Fatalf("prompt = %q, received = %t", driver.prompt, l.Received(member.String()))
 	}
 	if !slices.Equal(waits, []time.Duration{200 * time.Millisecond, time.Second}) {
 		t.Fatalf("waits = %v", waits)
@@ -63,7 +63,7 @@ func (r *questionTerminal) Lookup(name.Target) (rexadapter.Agent, error) {
 	return agent, nil
 }
 
-func (r *questionTerminal) SubmitMemberPrompt(_ name.Target, prompt i18n.AgentText, _ staffing.PromptKind) (staffing.ReceiptResult, error) {
-	r.prompt = prompt
-	return staffing.ReceiptConfirmed, nil
+func (r *questionTerminal) SubmitMemberPrompt(_ name.Target, input staffing.PromptInput, preamble i18n.AgentText, _ func() time.Time) (rexadapter.PromptSubmission, error) {
+	r.prompt = preamble + i18n.AgentText(input.Body)
+	return rexadapter.PromptSubmission{Result: staffing.ReceiptConfirmed}, nil
 }

@@ -93,7 +93,10 @@ func TestApplyBatchesPreserveSelectionAndPrioritizePlacements(t *testing.T) {
 }
 
 func TestApplyRosterSeparatesMissingPanesAndMissingReports(t *testing.T) {
-	launch := Restore(Registration{Received: []Receipt{{Name: "old"}, {Name: "old-absent"}}})
+	launch := Restore(Registration{Received: []Receipt{
+		{Input: PromptInput{Agent: AgentRef{Member: MemberRef{Name: "old"}}}},
+		{Input: PromptInput{Agent: AgentRef{Member: MemberRef{Name: "old-absent"}}}},
+	}})
 	defined := map[string]ApplyComparison{
 		"absent": {defined: true},
 		"live":   {defined: true, promptChanged: true},

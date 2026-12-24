@@ -26,7 +26,10 @@ func TestStoreWritesOnlyChangedPromptRegistrations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.RecordPromptResult(team, launch.Ref(), attempt, staffing.PromptBootstrap, staffing.ReceiptUnconfirmed); err != nil {
+	agent, _ := launch.Agent(attempt.Label)
+	input := staffing.PromptInput{Agent: agent.Ref, Operation: staffing.PromptInitial, Body: "prompt"}
+	at := testLaunch(t).StartedAt
+	if err := store.RecordPromptResult(team, input, staffing.ReceiptUnconfirmed, at); err != nil {
 		t.Fatal(err)
 	}
 	afterBootstrap, err := os.Stat(path)
@@ -37,7 +40,8 @@ func TestStoreWritesOnlyChangedPromptRegistrations(t *testing.T) {
 		t.Fatal("recording a bootstrap outcome did not replace the registration")
 	}
 
-	if err := store.RecordPromptResult(team, launch.Ref(), attempt, staffing.PromptResend, staffing.ReceiptConfirmed); err != nil {
+	input.Operation = staffing.PromptResend
+	if err := store.RecordPromptResult(team, input, staffing.ReceiptRefused, at); err != nil {
 		t.Fatal(err)
 	}
 	afterResend, err := os.Stat(path)
@@ -47,8 +51,21 @@ func TestStoreWritesOnlyChangedPromptRegistrations(t *testing.T) {
 	if !os.SameFile(afterBootstrap, afterResend) {
 		t.Fatal("recording a resend replaced an unchanged registration")
 	}
-	outcomes := requireState(t, store, team).Staffing().Registration().Bootstrap
-	agent, _ := launch.Agent(attempt.Label)
+	if err := store.RecordPromptResult(team, input, staffing.ReceiptConfirmed, at); err != nil {
+		t.Fatal(err)
+	}
+	confirmed, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(confirmed, afterResend) {
+		t.Fatal("confirmed resend did not replace the registration")
+	}
+	registration := requireState(t, store, team).Staffing().Registration()
+	if got := registration.Received; len(got) != 1 || got[0].Input.Body != input.Body || !got[0].Time.Equal(at) {
+		t.Fatalf("saved resend = %+v", got)
+	}
+	outcomes := registration.Bootstrap
 	if want := (staffing.PromptOutcome{Agent: agent.Ref, Result: staffing.ReceiptUnconfirmed}); len(outcomes) != 1 || outcomes[0] != want {
 		t.Fatalf("saved bootstrap outcomes = %+v, want [%+v]", outcomes, want)
 	}

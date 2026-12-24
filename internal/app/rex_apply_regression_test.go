@@ -422,7 +422,9 @@ func TestRexRepromptKeepsTheGenerationItResolved(t *testing.T) {
 func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
-	seedTopologyRun(t, "demo")
+	teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
 	resolved := readTopologyTeam(t, "demo")
 	start, err := resolved.Member("a")
 	if err != nil {
@@ -431,12 +433,17 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
 	original := readFile(t, role)
 	writeFile(t, role, "- Written after the prompt was built.\n")
-	unchanged := func(string) bool { return false }
-	if err := receiveRunningState(resolved, launchlog.CommandReprompt, []staffing.MemberStart{*start}, fixedOpsTime, unchanged, unchanged); err != nil {
+	l, err := operationLauncher(t.Context(), resolved, 2000, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
+	var warnings recordingWarnings
+	configurePromptRecording(l, launchlog.CommandReprompt, fixedOpsTime, &warnings)
+	if err := l.Reprompt([]staffing.MemberStart{*start}, nil); err != nil || warnings.state != nil {
+		t.Fatalf("resend = %v, save = %v", err, warnings.state)
+	}
 	receipt := teamState(t, "demo").ReceiptsByName()["demo-a"]
-	if staffingfile.ToReceipt(receipt).DocumentTexts()[role] != original || strings.Contains(receipt.Prompt, "Written after the prompt was built") {
+	if receipt.Command != launchlog.CommandReprompt || staffingfile.ToReceipt(receipt).DocumentTexts()[role] != original || strings.Contains(receipt.Prompt, "Written after the prompt was built") {
 		t.Fatal("receipt recorded rules written after the prompt was built")
 	}
 }
@@ -557,11 +564,9 @@ func TestRexDeliveryDoesNotIncludeAnotherMembersDocumentInTheDiff(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	resent := promptsToResend(cat, env.ProjectRoot, current, current.Starts)
-	for i, member := range resent {
-		if member.Short.String() == "lead" && member.Prompt != current.Starts[i].Prompt {
-			t.Fatal("reprompt added the builder's document diff to the lead prompt")
-		}
+	preambles := resendPreambles(cat, env.ProjectRoot, current, current.Starts)
+	if preambles["demo-lead"] != "" {
+		t.Fatal("reprompt added the builder's document diff to the lead prompt")
 	}
 }
 

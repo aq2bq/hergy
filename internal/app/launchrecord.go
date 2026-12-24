@@ -7,41 +7,33 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
-// recordReceivedLaunch passes confirmed prompt results and the launch location
-// to their respective Staffing stores.
-func recordReceivedLaunch(env environment.Env, r *Resolved, command string, members []staffing.MemberStart, l *launcher.Launcher, workspace launchlog.Workspace, now func() time.Time) string {
-	var received []staffing.MemberStart
+// recordReceivedLaunch records launch history when the operation met its
+// existing receipt threshold.
+func recordReceivedLaunch(env environment.Env, r *Resolved, command string, members []staffing.MemberStart, l *launcher.Launcher, workspace launchlog.Workspace) error {
+	count := 0
 	for _, member := range members {
 		if l.Received(member.Name.String()) {
-			received = append(received, member)
+			count++
 		}
 	}
-	if !launchlog.RecordsOperation(command, len(received)) {
-		return ""
+	if !launchlog.RecordsOperation(command, count) {
+		return nil
 	}
-	stateNote := runningStateWarning(receiveRunningState(r, command, received, now, l.Started, l.CreatedPane))
-	if note := recordLaunchIn(env, r, command, workspace); note != "" {
-		return note
-	}
-	return stateNote
+	return recordLaunchIn(env, r, command, workspace)
 }
 
 // recordLaunchIn writes one launch, naming the workspace its tab was made in
 // (d-73fc). A launch that makes no tab passes the zero workspace.
-func recordLaunchIn(env environment.Env, r *Resolved, command string, workspace launchlog.Workspace) string {
+func recordLaunchIn(env environment.Env, r *Resolved, command string, workspace launchlog.Workspace) error {
 	log, err := launchlog.Open()
 	if err == nil {
 		err = writeLaunch(log, env, r, command, workspace)
 	}
-	if err != nil {
-		return i18n.Tf("launch.not_recorded", err)
-	}
-	return ""
+	return err
 }
 
 // writeLaunch appends only launch identity and workspace history. Receipt

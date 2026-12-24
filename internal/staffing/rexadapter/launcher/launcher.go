@@ -46,6 +46,7 @@ type Launcher struct {
 	wsLabel    string
 	beforeBoot func(workspace, label string) (Terminal, error)
 	sessions   *sessionlog.Recorder
+	prompt     PromptRecording
 	// noNext drops the "next: hergy reprompt --all" line a refresh prints after
 	// adding a member: apply is the caller that hands the lineup itself, so the
 	// command line it suggests would be wrong (d-36ef).
@@ -63,6 +64,7 @@ type Launcher struct {
 
 	mu       sync.Mutex
 	progress *progress.Progress
+	receipts map[string]staffing.ReceiptResult
 	// waiting is the line an interrupt prints while hergy waits on a member's
 	// question at startup, and empty when no wait is on.
 	waiting string
@@ -71,7 +73,6 @@ type Launcher struct {
 	// says both (d-5f02).
 	failedMember string
 	started      []string
-	created      []string
 	// strip is the watcher's pane and tabRows the tab's rows when the strip was
 	// cut, for trimStripAgain; empty when the rows could not be read.
 	closedPanes []ClosedPane
@@ -92,6 +93,7 @@ func On(starts []staffing.MemberStart, team domainname.Seen, project domainplace
 		now:      time.Now,
 		pause:    time.Sleep,
 		progress: progress.Start(namesOf(starts)),
+		receipts: make(map[string]staffing.ReceiptResult),
 	}
 }
 
@@ -371,7 +373,7 @@ func (l *Launcher) teamTabLabel() string { return l.team.String() }
 
 // Reprompt re-submits the bootstrap prompt to idle agents, keeping each one's
 // conversation. It starts nothing.
-func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
+func (l *Launcher) Reprompt(members []staffing.MemberStart, preambles map[string]i18n.AgentText) error {
 	// Resolve every selected name before sending anything; never prompt a working agent.
 	for _, member := range members {
 		l.stage(i18n.Tf("progress.stage.checking", member.Name.String()))
@@ -400,7 +402,7 @@ func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
 		if err := agent.Check(member.Name.String(), member.Kind); err != nil {
 			return err
 		}
-		if err := l.submit(member, pane, staffing.PromptResend); err != nil {
+		if err := l.submit(member, pane, staffing.PromptResend, preambles[member.Name.String()]); err != nil {
 			if !IsUndelivered(err) {
 				return err
 			}
@@ -699,7 +701,7 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 	if err != nil {
 		return err
 	}
-	l.placeCreated(member.Name.String(), pane)
+	l.place(member.Name.String(), pane)
 	if err := l.namePane(member.Name.String()); err != nil {
 		return err
 	}
@@ -726,7 +728,7 @@ func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next 
 		}
 		return err
 	}
-	l.placeCreated(member.Name.String(), replacement)
+	l.place(member.Name.String(), replacement)
 	return l.start(member, next, "")
 }
 
@@ -1285,7 +1287,7 @@ func (l *Launcher) createTab(workspace string, first *staffing.MemberStart, labe
 	if err != nil {
 		return "", err
 	}
-	l.placeCreated(first.Name.String(), root)
+	l.place(first.Name.String(), root)
 	l.notify(Event{CreatedTab: label, Workspace: l.workspace})
 	return root, nil
 }
@@ -1310,7 +1312,7 @@ func (l *Launcher) splitPane(source domainname.PaneID, member *staffing.MemberSt
 	if err != nil {
 		return err
 	}
-	l.placeCreated(member.Name.String(), pane)
+	l.place(member.Name.String(), pane)
 	return nil
 }
 
@@ -1352,7 +1354,7 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 	}
 	reason = sessionlog.Undelivered
 	l.mark(member.Name.String(), progress.Ready)
-	if err := l.submit(member, member.Name, staffing.PromptBootstrap); err != nil {
+	if err := l.submit(member, member.Name, staffing.PromptInitial, ""); err != nil {
 		return err
 	}
 	reason = sessionlog.NoReason
@@ -1362,13 +1364,20 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 	return nil
 }
 
-func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, kind staffing.PromptKind) error {
+func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, operation staffing.PromptOperation, preamble i18n.AgentText) error {
 	label := member.Name.String()
 	l.stage(i18n.Tf("progress.stage.submitting", label))
-	l.markPromptReceipt(label, kind, staffing.ReceiptPending)
-	result, err := l.driver.SubmitMemberPrompt(target, i18n.AgentText(member.Prompt), kind)
-	l.markPromptReceipt(label, kind, result)
-	if result == staffing.ReceiptUnconfirmed {
+	l.promptProgress(label, operation, staffing.ReceiptPending)
+	clock := l.prompt.Now
+	if clock == nil {
+		clock = l.now
+	}
+	submission, err := l.driver.SubmitMemberPrompt(target, l.prompt.inputOf(member, operation), preamble, clock)
+	if submission.SaveErr != nil && l.prompt.SaveFailed != nil {
+		l.prompt.SaveFailed(submission.SaveErr)
+	}
+	l.promptProgress(label, operation, submission.Result)
+	if submission.Result == staffing.ReceiptUnconfirmed {
 		return &Undelivered{Name: label, Pane: l.paneOf(label), Recovery: repromptRetry(l.project.String(), l.team.String(), label), Cause: err}
 	}
 	if err != nil {
@@ -1378,12 +1387,15 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 	return nil
 }
 
-func (l *Launcher) markPromptReceipt(label string, kind staffing.PromptKind, result staffing.ReceiptResult) {
+func (l *Launcher) promptProgress(label string, operation staffing.PromptOperation, result staffing.ReceiptResult) {
+	l.mu.Lock()
+	l.receipts[label] = result
+	l.mu.Unlock()
 	switch result {
 	case staffing.ReceiptPending:
 		l.mark(label, progress.PromptRequested)
 	case staffing.ReceiptConfirmed:
-		if kind == staffing.PromptBootstrap {
+		if operation == staffing.PromptInitial {
 			l.mark(label, progress.StartupPromptReceived)
 		} else {
 			l.mark(label, progress.PromptResent)
@@ -1407,13 +1419,6 @@ func (l *Launcher) mark(name string, state progress.MemberState) {
 	l.progress.Mark(name, state)
 	l.mu.Unlock()
 	l.notify(Event{Member: name, State: state, Workspace: l.workspace})
-}
-
-func (l *Launcher) placeCreated(name string, pane domainname.PaneID) {
-	l.mu.Lock()
-	l.created = append(l.created, name)
-	l.mu.Unlock()
-	l.place(name, pane)
 }
 
 func (l *Launcher) place(name string, pane domainname.PaneID) {

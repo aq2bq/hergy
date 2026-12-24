@@ -33,7 +33,7 @@ func TestApplySituationKeepsRosterAndConversationDecisionsTogether(t *testing.T)
 }
 
 func TestZeroApplyComparisonCannotInventAnApplyAction(t *testing.T) {
-	launch := Restore(Registration{Received: []Receipt{{Name: "demo-removed"}}})
+	launch := Restore(Registration{Received: []Receipt{{Input: PromptInput{Agent: AgentRef{Member: MemberRef{Name: "demo-removed"}}}}}})
 	for _, tc := range []struct {
 		name    string
 		live    bool
@@ -55,8 +55,8 @@ func TestZeroApplyComparisonCannotInventAnApplyAction(t *testing.T) {
 func TestLaunchPlansFromItsLatestReceiptAndCurrentObservation(t *testing.T) {
 	const member = "demo-lead"
 	launch := Restore(Registration{Received: []Receipt{
-		{Name: member, Prompt: "earlier", Start: "wrong"},
-		{Name: member, Prompt: "old", Start: "before", Executable: "hergy", Lang: "ja"},
+		{Input: PromptInput{Agent: AgentRef{Member: MemberRef{Name: member}}, Body: "earlier", Start: "wrong"}},
+		{Input: PromptInput{Agent: AgentRef{Member: MemberRef{Name: member}}, Body: "old", Start: "before", Executable: "hergy", Lang: "ja"}},
 	}})
 	current := launch.CompareApply(ApplySettings{Name: member, Start: "after", Env: "unused"},
 		func(command, language string) (*RebuiltPrompt, error) {
@@ -87,7 +87,7 @@ func TestLaunchPlansFromItsLatestReceiptAndCurrentObservation(t *testing.T) {
 func TestLaunchApplyWithoutReceiptHasNoDrift(t *testing.T) {
 	const member = "demo-lead"
 	launch := Restore(Registration{Received: []Receipt{
-		{Name: "demo-builder", Prompt: "other prompt", Start: "other start", Env: "other env"},
+		{Input: PromptInput{Agent: AgentRef{Member: MemberRef{Name: "demo-builder"}}, Body: "other prompt", Start: "other start", Env: "other env"}},
 	}})
 	current := launch.CompareApply(ApplySettings{Name: member, Start: "current start", Env: "current env"},
 		func(_, _ string) (*RebuiltPrompt, error) {

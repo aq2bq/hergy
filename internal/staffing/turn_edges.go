@@ -28,12 +28,13 @@ func (l *Launch) TurnEdges(fallback []settings.Edge) []TurnEdge {
 	}
 	known := make(map[MemberRef]bool)
 	for _, receipt := range l.registration.Received {
-		member := members[naming.Short(receipt.Name)]
-		if member.Name != receipt.Name || member.Name == "" || receipt.TurnDestinations == nil {
+		label := receipt.Input.Agent.Member.Name
+		member := members[naming.Short(label)]
+		if member.Name != label || label == "" || receipt.Input.TurnDestinations == nil {
 			continue
 		}
 		known[member] = true
-		for _, destination := range receipt.TurnDestinations {
+		for _, destination := range receipt.Input.TurnDestinations {
 			add(member, members[destination])
 		}
 	}

@@ -98,9 +98,11 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	if in.Accepted != nil {
 		in.Accepted(selection)
 	}
+	var warnings recordingWarnings
+	defer warnings.emit(in.Observe)
 	var missing []error
 	for _, batch := range selection.batches() {
-		err := applyGroup(ctx, in, selection, batch)
+		err := applyGroup(ctx, in, selection, batch, &warnings)
 		if err == nil {
 			continue
 		}
@@ -116,7 +118,7 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	}
 	return out, nil
 }
-func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, batch staffing.ApplyBatch) error {
+func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, batch staffing.ApplyBatch, warnings *recordingWarnings) error {
 	group := selection.membersAt(batch.Members)
 	state, err := applyTeamState(group[0].Team)
 	if err != nil {
@@ -135,6 +137,7 @@ func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, ba
 	if err != nil {
 		return err
 	}
+	configurePromptRecording(l, launchlog.CommandApply, in.Now, warnings)
 	l.WithoutNextHint()
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	run := func() error { return applyChanges(l, r, env, selection, batch) }
@@ -149,7 +152,7 @@ func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, ba
 			emit(in.Observe, Event{Applied: &Applied{Member: member}})
 		}
 	}
-	warning(in.Observe, recordReceivedLaunch(env, r, launchlog.CommandApply, all, l, launchlog.Workspace{}, in.Now))
+	warnings.launchFailed(recordReceivedLaunch(env, r, launchlog.CommandApply, all, l, launchlog.Workspace{}))
 	return err
 }
 
@@ -243,7 +246,7 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, select
 		}
 		var err error
 		if phase.Resend {
-			err = l.Reprompt(promptsToResend(cat, env.ProjectRoot, r, members))
+			err = l.Reprompt(members, resendPreambles(cat, env.ProjectRoot, r, members))
 		} else {
 			err = l.ApplyPlacements(members, CurrentPane())
 		}

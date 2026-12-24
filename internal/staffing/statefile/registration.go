@@ -330,20 +330,22 @@ func ToAttempt(a RexAttempt) staffing.Invocation { return fromAttempt(a) }
 
 // FromReceipt projects a confirmed prompt in the original file shape.
 func FromReceipt(r staffing.Receipt) Receipt {
+	input := r.Input
 	return Receipt{
-		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,
-		Docs: convert(r.Docs, func(d staffing.RuleText) Doc { return Doc(d) }), Start: r.Start, Env: r.Env,
-		Executable: r.Executable, Lang: r.Lang,
+		Name: input.Agent.Member.Name, Short: input.Short, Prompt: input.Body, Command: input.Command, Time: r.Time,
+		Docs: convert(input.Docs, func(d staffing.RuleText) Doc { return Doc(d) }), Start: input.Start, Env: input.Env,
+		Executable: input.Executable, Lang: input.Lang,
 	}
 }
 
 // ToReceipt rebuilds a confirmed prompt from its original file shape.
 func ToReceipt(r Receipt) staffing.Receipt {
-	return staffing.Receipt{
-		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,
+	return staffing.Receipt{Time: r.Time, Input: staffing.PromptInput{
+		Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: r.Name}},
+		Short: r.Short, Body: r.Prompt, Command: r.Command,
 		Docs: convert(r.Docs, func(d Doc) staffing.RuleText { return staffing.RuleText(d) }), Start: r.Start, Env: r.Env,
 		Executable: r.Executable, Lang: r.Lang, TurnDestinations: r.TurnDestinations,
-	}
+	}}
 }
 
 func convert[From, To any](original []From, f func(From) To) []To {

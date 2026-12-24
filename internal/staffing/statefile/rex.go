@@ -2,6 +2,7 @@ package statefile
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -217,12 +218,18 @@ func (s Store) ReplacementClosed(team name.TeamName, gen staffing.LaunchRef, r R
 	return result, nil
 }
 
-// RecordPromptResult passes a terminal report to the matching launch. Resends
-// do not write bootstrap history. Their confirmed bodies still use Resend.
-func (s Store) RecordPromptResult(team name.TeamName, gen staffing.LaunchRef, a RexAttempt, kind staffing.PromptKind, result staffing.ReceiptResult) error {
-	return s.WithGeneration(team, gen, func(state Reading) error {
+// RecordPromptResult saves the prompt history and confirmed receipt together.
+func (s Store) RecordPromptResult(team name.TeamName, input staffing.PromptInput, result staffing.ReceiptResult, at time.Time) error {
+	return s.locked(team, func() error {
+		state, exists, err := s.Read(team)
+		if err != nil {
+			return err
+		}
+		if !exists || state.Generation() != input.Agent.Member.Launch {
+			return ErrRunChanged
+		}
 		l := state.model
-		changed, err := l.RecordPromptResult(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID), kind, result)
+		changed, err := l.RecordPromptResult(input, result, at)
 		if err != nil || !changed {
 			return err
 		}

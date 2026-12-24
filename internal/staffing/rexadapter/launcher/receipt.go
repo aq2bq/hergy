@@ -2,15 +2,13 @@ package launcher
 
 import (
 	"errors"
-	"slices"
 	"strings"
-
-	"github.com/aq2bq/hergy/internal/staffing"
+	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/staffing/progress"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -38,27 +36,38 @@ func IsUndelivered(err error) bool {
 	return ok
 }
 
-// Received reads the existing progress record; it is also how apply avoids
-// recording or claiming success for a member whose prompt did not arrive.
+// PromptRecording supplies the operation's prompt metadata and local save reporting.
+type PromptRecording struct {
+	Command, Executable, Lang string
+	Now                       func() time.Time
+	SaveFailed                func(error)
+}
+
+// WithPromptRecording attaches the metadata that accompanies each submission.
+func (l *Launcher) WithPromptRecording(recording PromptRecording) {
+	l.prompt = recording
+}
+
+func (r PromptRecording) inputOf(member *staffing.MemberStart, operation staffing.PromptOperation) staffing.PromptInput {
+	input := staffing.PromptInput{
+		Short: member.Short.String(), Body: member.Prompt, TurnDestinations: append([]string{}, member.Turns...),
+		Command: r.Command, Executable: r.Executable, Lang: r.Lang, Operation: operation,
+	}
+	if operation == staffing.PromptInitial {
+		input.Start = staffingfile.StartFingerprint(member.Kind.String(), member.Args)
+		input.Env = staffingfile.EnvFingerprint(member.Env)
+	}
+	for _, doc := range member.Documents {
+		input.Docs = append(input.Docs, staffing.RuleText{Path: doc.Doc.Path, Layer: doc.Doc.Layer, Text: doc.Text})
+	}
+	return input
+}
+
+// Received reports the terminal outcome for this operation's submission.
 func (l *Launcher) Received(name string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	state := l.progress.States[name]
-	return state == progress.StartupPromptReceived || state == progress.PromptResent
-}
-
-// Started reports that this operation started the member and received its prompt.
-func (l *Launcher) Started(name string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Contains(l.started, name)
-}
-
-// CreatedPane reports that this operation created the member's pane.
-func (l *Launcher) CreatedPane(name string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Contains(l.created, name)
+	return l.receipts[name] == staffing.ReceiptConfirmed
 }
 
 // hireRetry reconstructs the original task and effective hiring member, rather
