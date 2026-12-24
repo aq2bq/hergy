@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings/defdiff"
+
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -25,7 +27,7 @@ type HumanTurn struct {
 //
 // The roster is every member's line when it moves, so when it moves for all of
 // them one line says so instead of one line per member (T1).
-func Preview(changes []Change) []string {
+func Preview(changes []defdiff.Change) []string {
 	return PreviewOf(changes, nil)
 }
 
@@ -38,11 +40,11 @@ func Preview(changes []Change) []string {
 // definition's name stands before the member ("hergy-dev の lead …"), so the same
 // sentence twice says which team's member it is about (spec/41 R1). One
 // definition's change is said the way it always was.
-func PreviewOf(changes []Change, human *HumanTurn) []string {
+func PreviewOf(changes []defdiff.Change, human *HumanTurn) []string {
 	named := definitionsIn(changes) > 1
 	allRoster := len(changes) > 1 && !named
 	for _, change := range changes {
-		if !hasPart(change.Parts, Roster) {
+		if !hasPart(change.Parts, defdiff.Roster) {
 			allRoster = false
 		}
 	}
@@ -54,7 +56,7 @@ func PreviewOf(changes []Change, human *HumanTurn) []string {
 			member = i18n.Tf("effect.member_of_definition", change.Definition, change.Member)
 		}
 		for _, part := range change.Parts {
-			if part.Part == Roster && allRoster {
+			if part.Part == defdiff.Roster && allRoster {
 				if !rosterSaid {
 					lines = append(lines, i18n.T("effect.preview.roster_all"))
 					rosterSaid = true
@@ -77,7 +79,7 @@ func PreviewOf(changes []Change, human *HumanTurn) []string {
 }
 
 // definitionsIn is how many definitions the changes name.
-func definitionsIn(changes []Change) int {
+func definitionsIn(changes []defdiff.Change) int {
 	seen := map[string]bool{}
 	for _, change := range changes {
 		if change.Definition != "" {
@@ -100,7 +102,7 @@ func humanTurnLine(human HumanTurn) string {
 // such a worker starts with the new kind, args or env (spec/41 T4). A profile a
 // member names says nothing here: its change already reaches that member's
 // prompt.
-func HireLines(before, after View) []string {
+func HireLines(before, after defdiff.View) []string {
 	if before.Def == nil || after.Def == nil {
 		return nil
 	}
@@ -132,7 +134,7 @@ func sameProfile(a, b settings.Profile) bool {
 }
 
 // hasPart is whether a member's parts hold a part.
-func hasPart(parts []PartChange, part Part) bool {
+func hasPart(parts []defdiff.PartChange, part defdiff.Part) bool {
 	for _, p := range parts {
 		if p.Part == part {
 			return true
@@ -144,9 +146,9 @@ func hasPart(parts []PartChange, part Part) bool {
 // previewPart is the lines one part of one member's prompt gets. A part that
 // names things (the turns, the workers) gets one line each, so a line names one
 // party or one worker.
-func previewPart(member string, part PartChange) []string {
+func previewPart(member string, part defdiff.PartChange) []string {
 	switch part.Part {
-	case Turns:
+	case defdiff.Turns:
 		var out []string
 		for _, n := range part.Removed {
 			out = append(out, turnLine(member, n, true))
@@ -155,7 +157,7 @@ func previewPart(member string, part PartChange) []string {
 			out = append(out, turnLine(member, n, false))
 		}
 		return out
-	case Workers:
+	case defdiff.Workers:
 		var out []string
 		for _, n := range part.Removed {
 			out = append(out, i18n.Tf("effect.preview.worker_removed", member, n.Name))
@@ -167,15 +169,15 @@ func previewPart(member string, part PartChange) []string {
 			out = append(out, i18n.Tf("effect.preview.worker_profile", member, n.Name))
 		}
 		return out
-	case Roster:
+	case defdiff.Roster:
 		return []string{i18n.Tf("effect.preview.roster", member)}
-	case RoleDocument:
+	case defdiff.RoleDocument:
 		return []string{i18n.Tf("effect.preview.role_document", member)}
-	case Agreements:
+	case defdiff.Agreements:
 		return []string{i18n.Tf("effect.preview.agreements", member)}
-	case Launch:
+	case defdiff.Launch:
 		return []string{i18n.Tf("effect.preview.launch", member)}
-	case Env:
+	case defdiff.Env:
 		return []string{i18n.Tf("effect.preview.env", member)}
 	default:
 		return nil
@@ -185,7 +187,7 @@ func previewPart(member string, part PartChange) []string {
 // turnLine is one turn's line. A party the prompt names with a role (a member)
 // gets its role in brackets; the human, which has none, gets the human's own
 // name.
-func turnLine(member string, n Named, removed bool) string {
+func turnLine(member string, n defdiff.Named, removed bool) string {
 	if n.Role == "" {
 		if removed {
 			return i18n.Tf("effect.preview.turns_removed_human", member)
@@ -228,7 +230,7 @@ type TeamCommands struct {
 // one entry per running team (I16). A change is used only for the team whose
 // definition it belongs to: a change to another definition's team.yaml is not
 // this team's to take up. A team with nothing to take up holds no commands.
-func Commands(changes []Change, running []Running) []TeamCommands {
+func Commands(changes []defdiff.Change, running []Running) []TeamCommands {
 	if len(running) == 0 {
 		return nil
 	}
@@ -240,8 +242,8 @@ func Commands(changes []Change, running []Running) []TeamCommands {
 }
 
 // changesOfDefinition is the changes that belong to one definition.
-func changesOfDefinition(changes []Change, definition string) []Change {
-	var out []Change
+func changesOfDefinition(changes []defdiff.Change, definition string) []defdiff.Change {
+	var out []defdiff.Change
 	for _, change := range changes {
 		if change.Definition == definition {
 			out = append(out, change)
@@ -253,7 +255,7 @@ func changesOfDefinition(changes []Change, definition string) []Change {
 // Handover is what to do so a running team takes a change up, one line per
 // running team (design 3.0 の表). No running team gives the one line that says
 // the next hergy up uses the change. The lines are made from Commands.
-func Handover(changes []Change, running []Running) []string {
+func Handover(changes []defdiff.Change, running []Running) []string {
 	if len(running) == 0 {
 		return []string{i18n.T("effect.handover.none_running")}
 	}
@@ -304,7 +306,7 @@ func afterTheOther(previous, next Command) bool {
 // the refresh comes first (T3). An env change is a down and up (env reaches a
 // pane only when the pane is made), which starts everyone afresh, so nothing
 // else is put beside it.
-func teamCommands(changes []Change, team Running) []Command {
+func teamCommands(changes []defdiff.Change, team Running) []Command {
 	var (
 		all        bool
 		allMembers []string
@@ -323,14 +325,14 @@ func teamCommands(changes []Change, team Running) []Command {
 		}
 		for _, part := range change.Parts {
 			switch part.Part {
-			case Launch:
+			case defdiff.Launch:
 				refreshed = appendUnique(refreshed, change.Member)
-			case Env:
+			case defdiff.Env:
 				env = true
-			case Roster, RoleDocument, Agreements:
+			case defdiff.Roster, defdiff.RoleDocument, defdiff.Agreements:
 				all = true
 				allMembers = appendUnique(allMembers, change.Member)
-			case Turns, Workers:
+			case defdiff.Turns, defdiff.Workers:
 				members = appendUnique(members, change.Member)
 			}
 		}

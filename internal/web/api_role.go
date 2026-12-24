@@ -4,14 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/ops"
-
-	"github.com/aq2bq/hergy/internal/catalog"
-	"github.com/aq2bq/hergy/internal/check"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/check"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -63,7 +61,7 @@ func (s *Server) r2ListOf(reading r2Reading, layers []string) apiList {
 	for _, layer := range layers {
 		place := domainplace.Selection(layer).API()
 		marks := map[string]catalog.ListedRow{}
-		for _, one := range ops.ListResourceRows(s.cat, catalog.KindRole, layer) {
+		for _, one := range catalog.ListRows(s.cat, catalog.KindRole, layer) {
 			marks[one.Name] = one
 		}
 		for _, row := range rows {
@@ -179,7 +177,7 @@ func (k apiRole) Get(name, place string) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	file, failure := s.resources().ReadResource(ops.ExistingResource(target), ops.ResourceMain)
+	file, failure := s.resources().ReadResource(resource.ExistingTarget(target), resource.Main)
 	if failure != nil || !file.Exists {
 		return nil, refuse(404, t("web.error.not_found"))
 	}
@@ -199,7 +197,7 @@ func (k apiRole) Get(name, place string) (any, *apiErr) {
 // YAML a person is typing. The answer is the report as the boundary reads it.
 func (k apiRole) Check(in apiIn) (any, *apiErr) {
 	if len(in.Doc) == 0 {
-		result, _ := k.s.resources().CheckResource(ops.ResourceInspection{Kind: domainplace.Role, Place: in.Place.At(k.s.cat.Base()), Name: in.Name, Text: in.Text})
+		result, _ := k.s.resources().CheckResource(resource.Inspection{Kind: domainplace.Role, Place: in.Place.At(k.s.cat.Base()), Name: in.Name, Text: in.Text})
 		report := result.Document
 		return r2CheckAnswer(report, true), nil
 	}
@@ -211,7 +209,7 @@ func (k apiRole) Check(in apiIn) (any, *apiErr) {
 	if original == doc.Name {
 		original = ""
 	}
-	result, _ := k.s.resources().CheckResource(ops.ResourceInspection{Kind: domainplace.Role, Place: in.Place.At(k.s.cat.Base()), Name: doc.Name, Text: doc.Text, Original: original})
+	result, _ := k.s.resources().CheckResource(resource.Inspection{Kind: domainplace.Role, Place: in.Place.At(k.s.cat.Base()), Name: doc.Name, Text: doc.Text, Original: original})
 	return r2CheckAnswer(result.Document, false), nil
 }
 
@@ -283,7 +281,7 @@ func (k apiRole) saveDoc(in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	edit := ops.ResourceEdit{Text: doc.Text, Hash: in.Hash, MissingHash: true, RenameUsers: in.RenameUsers, Create: in.Original == ""}
+	edit := resource.Edit{Text: doc.Text, Hash: in.Hash, MissingHash: true, RenameUsers: in.RenameUsers, Create: in.Original == ""}
 	if in.Original != "" {
 		old, bad := s.resourceSeen(domainplace.Role, in.Place.String(), in.Original)
 		if bad != nil {
@@ -292,8 +290,8 @@ func (k apiRole) saveDoc(in apiIn) (any, *apiErr) {
 		edit.Original = &old
 	}
 
-	var saved ops.ResourceSaved
-	var failure *ops.ResourceFailure
+	var saved resource.Saved
+	var failure *resource.Failure
 	switch {
 	case edit.Original != nil && edit.Original.Name() != ref.Name():
 		saved, failure = s.resources().RenameResource(*edit.Original, ref, edit)
@@ -317,7 +315,7 @@ func (k apiRole) saveYAML(in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	saved, failure := s.resources().SaveResource(ref, ops.ResourceEdit{Text: in.Text, Hash: in.Hash})
+	saved, failure := s.resources().SaveResource(ref, resource.Edit{Text: in.Text, Hash: in.Hash})
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
@@ -340,7 +338,7 @@ func (k apiRole) Delete(name string, in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	if failure := k.s.resources().DeleteResource(ops.ExistingResource(target), ops.ResourceDelete{Hash: in.Hash}); failure != nil {
+	if failure := k.s.resources().DeleteResource(resource.ExistingTarget(target), resource.Delete{Hash: in.Hash}); failure != nil {
 		return nil, k.s.resourceFailure(failure, nil, true)
 	}
 	return k.List()

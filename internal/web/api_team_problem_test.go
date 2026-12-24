@@ -3,7 +3,7 @@ package web
 import (
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/check"
+	"github.com/aq2bq/hergy/internal/settings/check"
 )
 
 // TestFigureProblemsNameThePlaceAndTheField: a figure finding says where it

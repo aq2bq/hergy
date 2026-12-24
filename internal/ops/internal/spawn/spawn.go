@@ -11,7 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/words"
 )
 

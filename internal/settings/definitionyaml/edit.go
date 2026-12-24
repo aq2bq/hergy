@@ -4,146 +4,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/yamledit"
 	"go.yaml.in/yaml/v3"
 )
 
-// OpKind is which one edit an Op is.
-type OpKind int
-
-const (
-	// OpSetDescription writes team.yaml's description.
-	OpSetDescription OpKind = iota
-	// OpSetMemberRole changes one member's role.
-	OpSetMemberRole
-	// OpSetMemberProfile changes one member's profile.
-	OpSetMemberProfile
-	// OpAddTurn appends one turns: line.
-	OpAddTurn
-	// OpRemoveTurn removes one turns: line.
-	OpRemoveTurn
-	// OpAddWorker appends one workers: entry.
-	OpAddWorker
-	// OpRemoveWorker removes one workers: entry.
-	OpRemoveWorker
-	// OpSetWorkerProfile changes one worker's profile.
-	OpSetWorkerProfile
-	// OpSetWorkerPurpose changes one worker's purpose.
-	OpSetWorkerPurpose
-	// OpAddMember appends one members: entry.
-	OpAddMember
-	// OpRemoveMember removes one member, with its turns and workers.
-	OpRemoveMember
-	// OpRenameMember changes one member's name, and every turn and worker that
-	// names it.
-	OpRenameMember
-	// OpMoveWorker moves one worker to another member, keeping its place in the
-	// workers: list.
-	OpMoveWorker
-)
-
-// Op is one edit to team.yaml: one place, one change. Build it with the
-// constructors below, which name the fields each kind reads.
-//
-// An Op that names a member, a turn or a worker the file does not hold is an
-// error rather than a silent no-op, so a screen that acts on a stale row is
-// told rather than writing nothing (I12).
-type Op struct {
-	Kind        OpKind
-	Description string        // OpSetDescription
-	Member      string        // OpSetMemberRole, OpSetMemberProfile
-	Role        string        // OpSetMemberRole
-	Profile     string        // OpSetMemberProfile, OpAddWorker, OpSetWorkerProfile
-	Turn        settings.Edge // OpAddTurn, OpRemoveTurn
-	From        string        // OpAddWorker, OpRemoveWorker, OpSetWorkerProfile, OpSetWorkerPurpose
-	Purpose     string        // OpAddWorker, OpRemoveWorker, OpSetWorkerProfile, OpSetWorkerPurpose (the worker's identity)
-	// NewPurpose is the purpose an OpSetWorkerPurpose writes in place of the
-	// worker's own.
-	NewPurpose string // OpSetWorkerPurpose
-	// NewMember is the name an OpRenameMember writes in place of the member's
-	// old name.
-	NewMember string // OpRenameMember
-	// To is the member an OpMoveWorker moves the worker to.
-	To string // OpMoveWorker
-}
-
-// Description is the op that writes team.yaml's description.
-func Description(text string) Op { return Op{Kind: OpSetDescription, Description: text} }
-
-// MemberRole is the op that changes one member's role.
-func MemberRole(member, role string) Op {
-	return Op{Kind: OpSetMemberRole, Member: member, Role: role}
-}
-
-// MemberProfile is the op that changes one member's profile.
-func MemberProfile(member, profile string) Op {
-	return Op{Kind: OpSetMemberProfile, Member: member, Profile: profile}
-}
-
-// AddTurn is the op that appends one turns: line.
-func AddTurn(from, to settings.NodeID) Op {
-	return Op{Kind: OpAddTurn, Turn: settings.Edge{From: from, To: to}}
-}
-
-// RemoveTurn is the op that removes one turns: line.
-func RemoveTurn(from, to settings.NodeID) Op {
-	return Op{Kind: OpRemoveTurn, Turn: settings.Edge{From: from, To: to}}
-}
-
-// AddWorker is the op that appends one workers: entry.
-func AddWorker(from, purpose, profile string) Op {
-	return Op{Kind: OpAddWorker, From: from, Purpose: purpose, Profile: profile}
-}
-
-// RemoveWorker is the op that removes one workers: entry.
-func RemoveWorker(from, purpose string) Op {
-	return Op{Kind: OpRemoveWorker, From: from, Purpose: purpose}
-}
-
-// WorkerProfile is the op that changes one worker's profile.
-func WorkerProfile(from, purpose, profile string) Op {
-	return Op{Kind: OpSetWorkerProfile, From: from, Purpose: purpose, Profile: profile}
-}
-
-// WorkerPurpose is the op that changes one worker's purpose.
-func WorkerPurpose(from, old, next string) Op {
-	return Op{Kind: OpSetWorkerPurpose, From: from, Purpose: old, NewPurpose: next}
-}
-
-// AddMember is the op that appends one member. The three fields are required;
-// the name is the short name, and the agent name (<team>-<name>) is checked
-// where the file is written, from the team.yaml's own directory. A role that no
-// role document holds is allowed: the team definition's check reports it
-// (d-a575).
-func AddMember(name, role, profile string) Op {
-	return Op{Kind: OpAddMember, Member: strings.TrimSpace(name), Role: strings.TrimSpace(role), Profile: strings.TrimSpace(profile)}
-}
-
-// RemoveMember is the op that removes one member, its turns in both directions
-// and the workers it hires.
-func RemoveMember(name string) Op {
-	return Op{Kind: OpRemoveMember, Member: strings.TrimSpace(name)}
-}
-
-// RenameMember is the op that changes one member's name. Every turn and every
-// worker that names the old name is rewritten.
-func RenameMember(old, next string) Op {
-	return Op{Kind: OpRenameMember, Member: strings.TrimSpace(old), NewMember: strings.TrimSpace(next)}
-}
-
-// MoveWorker is the op that moves one worker to another member. The worker keeps
-// its place in the workers: list; it is not removed and added.
-func MoveWorker(from, purpose, to string) Op {
-	return Op{Kind: OpMoveWorker, From: strings.TrimSpace(from), Purpose: strings.TrimSpace(purpose), To: strings.TrimSpace(to)}
-}
-
 // ApplyEdits applies operations in order. On failure it returns the draft
 // after the last successful operation and the first error.
-func ApplyEdits(text, path string, ops []Op) (string, error) {
+func ApplyEdits(text, path string, ops []settings.DefinitionEdit) (string, error) {
 	for _, op := range ops {
 		edited, err := EditYAML([]byte(text), path, op)
 		if err != nil {
@@ -173,7 +43,7 @@ func ApplyEdits(text, path string, ops []Op) (string, error) {
 //
 // It does not check the definition: whether the result still reads is another
 // gate's to stop (C2), and a screen checks before it writes rather than after.
-func EditYAML(text []byte, path string, op Op) ([]byte, error) {
+func EditYAML(text []byte, path string, op settings.DefinitionEdit) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(text, &doc); err != nil {
 		return nil, i18n.Errorf("error.edit_yaml", path, err)
@@ -186,7 +56,7 @@ func EditYAML(text []byte, path string, op Op) ([]byte, error) {
 		return nil, i18n.Errorf("error.edit_shape", path, key)
 	}
 
-	if op.Kind == OpRemoveMember {
+	if op.Kind == settings.OpRemoveMember {
 		return removeMemberEdit(text, path, op.Member)
 	}
 
@@ -222,34 +92,34 @@ func teamSaveBug() yamledit.Bug {
 
 // applyTree is the edit a reader means, on the tree: the value the written
 // lines have to read back as. It is the tree edit C3 was first written with.
-func applyTree(root *yaml.Node, op Op) error {
+func applyTree(root *yaml.Node, op settings.DefinitionEdit) error {
 	switch op.Kind {
-	case OpSetDescription:
+	case settings.OpSetDescription:
 		putKey(root, "description", op.Description)
 		return nil
-	case OpSetMemberRole:
+	case settings.OpSetMemberRole:
 		return editMember(root, op.Member, "role", op.Role)
-	case OpSetMemberProfile:
+	case settings.OpSetMemberProfile:
 		return editMember(root, op.Member, "profile", op.Profile)
-	case OpAddTurn:
-		return addTurn(root, op.Turn)
-	case OpRemoveTurn:
-		return removeTurn(root, op.Turn)
-	case OpAddWorker:
+	case settings.OpAddEdge:
+		return addTurn(root, op.Edge)
+	case settings.OpRemoveEdge:
+		return removeTurn(root, op.Edge)
+	case settings.OpAddWorker:
 		return addWorker(root, op.From, op.Purpose, op.Profile)
-	case OpRemoveWorker:
+	case settings.OpRemoveWorker:
 		return removeWorker(root, op.From, op.Purpose)
-	case OpSetWorkerProfile:
+	case settings.OpSetWorkerProfile:
 		return setWorkerProfile(root, op.From, op.Purpose, op.Profile)
-	case OpSetWorkerPurpose:
+	case settings.OpSetWorkerPurpose:
 		return setWorkerPurpose(root, op.From, op.Purpose, op.NewPurpose)
-	case OpAddMember:
+	case settings.OpAddMember:
 		return addMember(root, op.Member, op.Role, op.Profile)
-	case OpRenameMember:
+	case settings.OpRenameMember:
 		return renameMember(root, op.Member, op.NewMember)
-	case OpMoveWorker:
+	case settings.OpMoveWorker:
 		return moveWorker(root, op.From, op.Purpose, op.To)
-	case OpRemoveMember:
+	case settings.OpRemoveMember:
 		return removeMemberItem(root, op.Member)
 	default:
 		return i18n.Errorf("error.edit_unknown_op")
@@ -258,33 +128,33 @@ func applyTree(root *yaml.Node, op Op) error {
 
 // applyLines is the edit on the file's own lines: one place, and every other
 // line left as it was.
-func applyLines(src *yamledit.Source, root *yaml.Node, op Op, path string) error {
+func applyLines(src *yamledit.Source, root *yaml.Node, op settings.DefinitionEdit, path string) error {
 	switch op.Kind {
-	case OpSetDescription:
+	case settings.OpSetDescription:
 		return setDescriptionLines(src, root, op.Description)
-	case OpSetMemberRole:
+	case settings.OpSetMemberRole:
 		return setMemberLines(src, root, op.Member, "role", op.Role)
-	case OpSetMemberProfile:
+	case settings.OpSetMemberProfile:
 		return setMemberLines(src, root, op.Member, "profile", op.Profile)
-	case OpAddTurn:
-		return addTurnLines(src, root, op.Turn)
-	case OpRemoveTurn:
-		return removeTurnLines(src, root, op.Turn)
-	case OpAddWorker:
+	case settings.OpAddEdge:
+		return addTurnLines(src, root, op.Edge)
+	case settings.OpRemoveEdge:
+		return removeTurnLines(src, root, op.Edge)
+	case settings.OpAddWorker:
 		return addWorkerLines(src, root, op.From, op.Purpose, op.Profile)
-	case OpRemoveWorker:
+	case settings.OpRemoveWorker:
 		return removeWorkerLines(src, root, op.From, op.Purpose)
-	case OpSetWorkerProfile:
+	case settings.OpSetWorkerProfile:
 		return setWorkerProfileLines(src, root, op.From, op.Purpose, op.Profile)
-	case OpSetWorkerPurpose:
+	case settings.OpSetWorkerPurpose:
 		return setWorkerPurposeLines(src, root, op.From, op.Purpose, op.NewPurpose)
-	case OpAddMember:
+	case settings.OpAddMember:
 		return addMemberLines(src, root, op.Member, op.Role, op.Profile, path)
-	case OpRenameMember:
+	case settings.OpRenameMember:
 		return renameMemberLines(src, root, op.Member, op.NewMember, path)
-	case OpMoveWorker:
+	case settings.OpMoveWorker:
 		return moveWorkerLines(src, root, op.From, op.Purpose, op.To)
-	case OpRemoveMember:
+	case settings.OpRemoveMember:
 		return removeMemberItemLines(src, root, op.Member)
 	default:
 		return i18n.Errorf("error.edit_unknown_op")
@@ -973,7 +843,7 @@ func removeMemberEdit(text []byte, path, member string) ([]byte, error) {
 	out := text
 	for _, edge := range edges {
 		if edge.From.Kind == settings.KindMember && edge.From.Name == member || edge.To.Kind == settings.KindMember && edge.To.Name == member {
-			next, err := EditYAML(out, path, RemoveTurn(edge.From, edge.To))
+			next, err := EditYAML(out, path, settings.RemoveEdge(edge.From, edge.To))
 			if err != nil {
 				return nil, err
 			}
@@ -984,7 +854,7 @@ func removeMemberEdit(text []byte, path, member string) ([]byte, error) {
 		if worker[0] != member {
 			continue
 		}
-		next, err := EditYAML(out, path, RemoveWorker(worker[0], worker[1]))
+		next, err := EditYAML(out, path, settings.RemoveWorker(worker[0], worker[1]))
 		if err != nil {
 			return nil, err
 		}
@@ -1061,7 +931,7 @@ func workersOf(root *yaml.Node) [][2]string {
 	return out
 }
 
-// addMember is the tree form of OpAddMember.
+// addMember is the tree form of settings.OpAddMember.
 func addMember(root *yaml.Node, name, role, profileName string) error {
 	if name == "" || role == "" || profileName == "" {
 		return i18n.Errorf("error.edit_member_required")
@@ -1083,7 +953,7 @@ func memberEntry(name, role, profileName string) *yaml.Node {
 	}}
 }
 
-// renameMember is the tree form of OpRenameMember.
+// renameMember is the tree form of settings.OpRenameMember.
 func renameMember(root *yaml.Node, old, next string) error {
 	item, ok := findMember(root, old)
 	if !ok {
@@ -1126,7 +996,7 @@ func renameMember(root *yaml.Node, old, next string) error {
 	return nil
 }
 
-// moveWorker is the tree form of OpMoveWorker.
+// moveWorker is the tree form of settings.OpMoveWorker.
 func moveWorker(root *yaml.Node, from, purpose, to string) error {
 	seq := yamledit.MappingValue(root, "workers")
 	if seq == nil || seq.Kind != yaml.SequenceNode {

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // templates and static are embedded: hergy serve is one binary, and the pages it

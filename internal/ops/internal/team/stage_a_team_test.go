@@ -2,14 +2,13 @@ package team
 
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 )
 
 func fixtureRunningTeam(s string) domainname.TeamRef {
 	return domainname.TeamFromObservation(fixtureSeen(s))
 }
 
-func fixtureSeen(s string) domainname.Seen { return observedname.Observe(s) }
+func fixtureSeen(s string) domainname.Seen { return domainname.Observe(s) }
 func fixtureSeenList(ss []string) []domainname.Seen {
 	out := make([]domainname.Seen, len(ss))
 	for i, s := range ss {

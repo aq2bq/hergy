@@ -1,19 +1,14 @@
 package ops
 
 import (
-	"path/filepath"
-	"strings"
-
-	"github.com/aq2bq/hergy/internal/settings/prompttext"
-
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -50,7 +45,7 @@ type ResourcePrompts struct {
 	WorkerErr error
 	Project   domainplace.Project
 	Cat       *catalog.Catalog
-	Def       *definitionyaml.File
+	Def       *definitionfile.File
 	DefErr    error
 	Errors    map[string]error
 }
@@ -58,23 +53,23 @@ type ResourcePrompts struct {
 // ResourcePromptInput is the shared resource model.
 type ResourcePromptInput struct {
 	Run                                string
-	Target                             ResourceTarget
+	Target                             resource.Target
 	Hash                               string
-	Ops                                []definitionyaml.Op
-	Draft                              *DefinitionDraft
+	Ops                                []settings.DefinitionEdit
+	Draft                              *resource.DefinitionDraft
 	Pick, Member, Executable, Language string
 	WithRuns                           bool
 	Runs                               func(domainplace.Project, string, string) ([]PromptRun, error)
 	AtProject                          func(domainplace.Project) (*catalog.Catalog, error)
 	Catalog                            *catalog.Catalog
-	Definition                         *definitionyaml.File
+	Definition                         *definitionfile.File
 	Worker                             *ResourceWorkerPrompt
 }
 
 // PreviewResourcePrompts chooses the run name and reads the complete draft once.
 // All entry points receive complete texts; prompt builders remain private.
-func (s ResourceScope) PreviewResourcePrompts(in ResourcePromptInput) (*ResourcePrompts, *ResourceFailure) {
-	_, at, n := in.Target.values()
+func PreviewResourcePrompts(s resource.Scope, in ResourcePromptInput) (*ResourcePrompts, *resource.Failure) {
+	_, at, n := in.Target.Values()
 	cat := s.Catalog
 	project := cat.Base()
 	if in.Catalog != nil {
@@ -83,11 +78,11 @@ func (s ResourceScope) PreviewResourcePrompts(in ResourcePromptInput) (*Resource
 	}
 	out := &ResourcePrompts{Names: in.promptNames(project, n, at.API()), Errors: map[string]error{}}
 	if in.Run != "" {
-		ref, err := NewResourceRef(domainplace.Definition, at, n)
+		ref, err := resource.NewRef(domainplace.Definition, at, n)
 		if err != nil {
-			return nil, &ResourceFailure{Text: err.Error()}
+			return nil, &resource.Failure{Text: err.Error()}
 		}
-		topology, failure := s.OpenTopology(ref, in.Run, out.Names.Runs)
+		topology, failure := OpenTopology(s, ref, in.Run, out.Names.Runs)
 		if failure != nil {
 			return nil, failure
 		}
@@ -97,19 +92,23 @@ func (s ResourceScope) PreviewResourcePrompts(in ResourcePromptInput) (*Resource
 		cat = topology.scope.Catalog
 		in.Hash = source.Hash(topology.Text)
 	}
-	if in.Catalog == nil && out.Names.Selected != nil && out.Names.Selected.Project.Compare(project) != domainplace.Same && (!out.Names.Selected.Project.IsZero() || !project.IsZero()) {
-		if in.AtProject != nil {
-			next, err := in.AtProject(out.Names.Selected.Project)
-			if err != nil {
-				return nil, &ResourceFailure{Text: err.Error()}
-			}
-			cat = next
-			project = cat.Base()
+	if in.Catalog == nil && in.AtProject != nil && out.Names.Selected != nil &&
+		out.Names.Selected.Project.Compare(project) != domainplace.Same &&
+		(!out.Names.Selected.Project.IsZero() || !project.IsZero()) {
+		next, err := in.AtProject(out.Names.Selected.Project)
+		if err != nil {
+			return nil, &resource.Failure{Text: err.Error()}
 		}
+		cat = next
+		project = cat.Base()
 	}
-	overlay, bad := resourcePromptOverlay(cat, in, n, at)
-	if bad != nil {
-		return nil, bad
+	overlay := cat
+	if in.Catalog == nil {
+		edited, bad := resource.PromptOverlay(cat, n, at, in.Hash, in.Draft, in.Ops)
+		if bad != nil {
+			return nil, bad
+		}
+		overlay = edited
 	}
 	out.Project, out.Cat = project, cat
 	out.Def = in.Definition
@@ -120,13 +119,9 @@ func (s ResourceScope) PreviewResourcePrompts(in ResourcePromptInput) (*Resource
 		return out, nil
 	}
 	if in.Worker != nil {
-		lead, err := resourceHiringMember(out.Def, in.Worker.Purpose, in.Worker.From)
-		if err != nil {
-			out.WorkerErr = err
-			return out, nil
-		}
+		worker := in.Worker
 		names := out.Names.Naming
-		built, err := prompt.Worker(prompt.WorkerInput{Team: names.String(), Lead: names.Member(lead.Name), LeadRole: lead.Role, Purpose: in.Worker.Purpose, Name: names.Worker(in.Worker.Name), Task: in.Worker.Task})
+		built, err := prompt.WorkerPreview(out.Def, names, worker.From, worker.Purpose, worker.Name, worker.Task)
 		if err != nil {
 			out.WorkerErr = err
 			return out, nil
@@ -197,70 +192,4 @@ func SelectResourcePromptName(definition string, runs []PromptRun, picked string
 		out.Status = "choose"
 	}
 	return out
-}
-func resourceHiringMember(def *definitionyaml.File, purpose, from string) (*settings.MemberNode, error) {
-	if def == nil || def.Graph == nil {
-		return nil, i18n.Errorf("error.no_member", from)
-	}
-	if from != "" {
-		for i := range def.Graph.Members {
-			m := &def.Graph.Members[i]
-			if m.Name.String() == from || domainname.DefinitionNames(def.Name).Member(m.Name) == from {
-				return m, nil
-			}
-		}
-		return nil, i18n.Errorf("error.no_member", from)
-	}
-	var names []string
-	for _, m := range def.Graph.Members {
-		for _, w := range def.Graph.Workers {
-			if w.From == m.Name.String() && w.Purpose.String() == purpose {
-				names = append(names, m.Name.String())
-				break
-			}
-		}
-	}
-	if len(names) == 0 {
-		return nil, i18n.Errorf("error.worker_prompt_none", purpose)
-	}
-	if len(names) == 1 {
-		for i := range def.Graph.Members {
-			if def.Graph.Members[i].Name.String() == names[0] {
-				return &def.Graph.Members[i], nil
-			}
-		}
-	}
-	return nil, i18n.Errorf("error.from_required_many", strings.Join(names, i18n.T("list.separator")))
-}
-
-func resourcePromptOverlay(cat *catalog.Catalog, in ResourcePromptInput, n string, at domainplace.Place) (*catalog.Catalog, *ResourceFailure) {
-	overlay := cat
-	if in.Catalog == nil {
-		path := cat.TeamYAML(n, at.Layer())
-		if in.Draft != nil {
-			overlay = cat.With(path, in.Draft.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), in.Draft.Agreement)
-		} else {
-			text, err := cat.Reader().Read(source.Doc{Path: path})
-			if err != nil {
-				return nil, &ResourceFailure{Text: err.Error()}
-			}
-			if in.Hash != source.Hash(text) {
-				return nil, &ResourceFailure{Status: 409, Text: i18n.T("web.prompt.definition_changed")}
-			}
-			overlay = cat.With(path, text)
-		}
-		text, err := overlay.Reader().Read(source.Doc{Path: path})
-		if err != nil {
-			return nil, &ResourceFailure{Text: err.Error()}
-		}
-		for _, op := range in.Ops {
-			edited, err := definitionyaml.EditYAML([]byte(text), cat.Display(path), op)
-			if err != nil {
-				return nil, &ResourceFailure{Text: err.Error()}
-			}
-			text = string(edited)
-		}
-		overlay = overlay.With(path, text)
-	}
-	return overlay, nil
 }

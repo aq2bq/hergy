@@ -15,7 +15,6 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
@@ -241,7 +240,7 @@ func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, mem
 	}
 	for _, worker := range launch.Registration().Hires {
 		if worker.Name == member {
-			short := name.ShortIn(observedname.Observe(member), team.Observation()).String()
+			short := name.ShortIn(name.Observe(member), team.Observation()).String()
 			start, err := spawn.Plan(team, r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
 			if err != nil {
 				return staffing.MemberStart{}, false

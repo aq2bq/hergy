@@ -1,7 +1,7 @@
 package catalog
 
 import (
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
 // MemberRef is one member of one team definition (定義 × メンバー), as a reverse
@@ -85,9 +85,9 @@ func (c *Catalog) ProfileUsers(name string) (members, workers []MemberRef) {
 // readable is every team definition a name resolves to that reads, in the order
 // the list holds them (by name). A definition that does not read is left out: a
 // reverse lookup names members of teams hergy can read.
-func (c *Catalog) readable() []*definitionyaml.File {
+func (c *Catalog) readable() []*definitionfile.File {
 	names := c.candidateNames()
-	out := make([]*definitionyaml.File, 0, len(names))
+	out := make([]*definitionfile.File, 0, len(names))
 	for _, name := range names {
 		def, err := c.Read(name)
 		if err != nil {

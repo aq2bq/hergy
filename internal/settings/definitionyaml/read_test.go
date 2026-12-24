@@ -20,18 +20,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/staffing"
-
-	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestMain(m *testing.M) {
@@ -125,7 +125,7 @@ func (l layer) rel(t *testing.T, path string) string {
 // built is one team definition read: the definition itself and its members as
 // the launcher would take them (the same projection app builds).
 type built struct {
-	def    *definitionyaml.File
+	def    *definitionfile.File
 	starts []staffing.MemberStart
 }
 
@@ -205,11 +205,11 @@ func parse(text, name, runName string, l layer, profiles map[string]settings.Pro
 
 // startsOf is the member projection app builds: the herdr name, the profile's
 // engine, and prompt.Member's text.
-func startsOf(def *definitionyaml.File, runName string, l layer, profiles map[string]settings.Profile) ([]staffing.MemberStart, error) {
+func startsOf(def *definitionfile.File, runName string, l layer, profiles map[string]settings.Profile) ([]staffing.MemberStart, error) {
 	names := fixtureNaming(runName)
 	cat := l.sources()
 	n, _ := domainname.ParseDefinitionName(runName)
-	target := ops.ModelResource(domainplace.DefinitionRef(domainplace.In(cat.Base()), n))
+	target := resource.ModelTarget(domainplace.DefinitionRef(domainplace.In(cat.Base()), n))
 	out := make([]staffing.MemberStart, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		node := &def.Graph.Members[i]
@@ -217,7 +217,7 @@ func startsOf(def *definitionyaml.File, runName string, l layer, profiles map[st
 		if nameErr != nil {
 			return nil, i18n.Errorf("error.agent_name_pattern", names.Member(node.Name))
 		}
-		preview, failure := (ops.ResourceScope{Catalog: cat}).PreviewResourcePrompts(ops.ResourcePromptInput{Target: target, Catalog: cat, Definition: def, Member: node.Name.String(), Executable: "hergy"})
+		preview, failure := ops.PreviewResourcePrompts(resource.Scope{Catalog: cat}, ops.ResourcePromptInput{Target: target, Catalog: cat, Definition: def, Member: node.Name.String(), Executable: "hergy"})
 		if failure != nil {
 			return nil, failure
 		}
@@ -240,7 +240,7 @@ func (b *built) usesProfiles() bool {
 }
 
 // workerProfile is what one member's workers pair with a purpose.
-func workerProfile(def *definitionyaml.File, member, purpose string) (string, bool) {
+func workerProfile(def *definitionfile.File, member, purpose string) (string, bool) {
 	for _, worker := range def.Graph.Workers {
 		if worker.From == member && worker.Purpose.String() == purpose {
 			return worker.Profile, true

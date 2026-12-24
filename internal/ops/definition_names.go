@@ -3,12 +3,11 @@ package ops
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
 // RecordedTeamNames reads every team name this definition has been run under.
-func RecordedTeamNames(def *definitionyaml.File) []domainname.Naming {
+func RecordedTeamNames(def *definitionfile.File) []domainname.Naming {
 	names := []domainname.Naming{domainname.DefinitionNames(def.Name)}
 	seen := map[string]bool{def.Name.String(): true}
 	records, err := readLaunchRecords()
@@ -20,7 +19,7 @@ func RecordedTeamNames(def *definitionyaml.File) []domainname.Naming {
 			continue
 		}
 		seen[record.Team] = true
-		names = append(names, domainname.RunningNames(domainname.TeamFromObservation(observedname.Observe(record.Team))))
+		names = append(names, domainname.RunningNames(domainname.TeamFromObservation(domainname.Observe(record.Team))))
 	}
 	return names
 }

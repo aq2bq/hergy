@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
+	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 

@@ -4,16 +4,13 @@ import (
 	"io"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/ops"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
-	"github.com/aq2bq/hergy/internal/check"
 	"github.com/aq2bq/hergy/internal/gycli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/check"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
 // ledgerCheck checks team definitions' ledger: rules against the project's
@@ -33,7 +30,7 @@ type ledgerCheck struct {
 // checked at all. false means the ledger could not be read: the caller says so
 // once, because a rule that was not checked is not a rule that was broken
 // (spec-ledger 3, d-db1b).
-func (c *ledgerCheck) findings(def *definitionyaml.File) ([]check.Finding, bool) {
+func (c *ledgerCheck) findings(def *definitionfile.File) ([]check.Finding, bool) {
 	if len(def.Ledger) == 0 {
 		return nil, true
 	}
@@ -71,13 +68,13 @@ func (c *ledgerCheck) load() {
 // names the launch record shows teams were started as from this definition
 // (--as). A record belongs to the definition it read, so the team.yaml path is
 // what a record is matched by, the way launchlog.Latest matches one (M1).
-func teamNames(def *definitionyaml.File) []domainname.Naming { return ops.RecordedTeamNames(def) }
+func teamNames(def *definitionfile.File) []domainname.Naming { return ops.RecordedTeamNames(def) }
 
 // printLedger writes one definition's ledger lines under its file line: a
 // warning for each write a rule was broken by, or one line saying the ledger
 // could not be read. It is called after the definition reads, so a definition
 // that stops is not checked.
-func printLedger(stdout io.Writer, def *definitionyaml.File, c *ledgerCheck) {
+func printLedger(stdout io.Writer, def *definitionfile.File, c *ledgerCheck) {
 	found, checked := c.findings(def)
 	if !checked {
 		indentField(stdout, 1, label("ledger"), i18n.T("validate.ledger_unreadable"))

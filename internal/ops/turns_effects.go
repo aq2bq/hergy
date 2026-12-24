@@ -7,7 +7,6 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -17,7 +16,7 @@ import (
 const outsideTurnLabel = "human"
 
 func turnMemberLabel(ref staffing.AgentRef, team domainname.Seen) string {
-	return domainname.ShortIn(observedname.Observe(ref.Member.Name), team).String()
+	return domainname.ShortIn(domainname.Observe(ref.Member.Name), team).String()
 }
 
 func (w *turnWatcher) tellRecorded(tell *turntaking.Tell) {

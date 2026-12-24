@@ -1,40 +1,34 @@
 package ops
 
 import (
-	"time"
-
-	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/staffing"
-
-	"github.com/aq2bq/hergy/internal/startrequest"
-
-	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
-	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
-
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
+	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 func openFigure(t *testing.T, name string) RunTopology {
 	t.Helper()
 	env := serveEnv(t)
 	cat := env.Catalog(source.Disk{})
-	ref, err := NewResourceRef(domainplace.Definition, domainplace.In(env.ProjectRoot), "demo")
+	ref, err := resource.NewRef(domainplace.Definition, domainplace.In(env.ProjectRoot), "demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	runs := []PromptRun{{Team: fixtureRunningTeam(name), Project: env.ProjectRoot}}
-	r, bad := (ResourceScope{Catalog: cat}).OpenTopology(ref, name, runs)
+	r, bad := OpenTopology(resource.Scope{Catalog: cat}, ref, name, runs)
 	if bad != nil {
 		t.Fatal(bad)
 	}
@@ -106,7 +100,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	original := openFigure(t, "demo")
 	other := openFigure(t, "second")
 	before := teamState(t, "demo").Members()
-	edit := []definitionyaml.Op{definitionyaml.AddWorker("a", "review", "claude-default")}
+	edit := []settings.DefinitionEdit{settings.AddWorker("a", "review", "claude-default")}
 	checked, bad := original.Inspect(original.Hash, edit, nil)
 	if bad != nil || len(checked.Definition.Graph.Workers) != 2 {
 		t.Fatalf("check: %v", bad)
@@ -161,7 +155,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 		t.Fatal("hire invalidated topology")
 	}
 	node := func(name string) settings.NodeID { return settings.NodeID{Kind: settings.KindMember, Name: name} }
-	collision := []definitionyaml.Op{definitionyaml.AddMember("reader", "lead", "claude-default"), definitionyaml.AddTurn(node("a"), node("reader")), definitionyaml.AddTurn(node("reader"), node("b"))}
+	collision := []settings.DefinitionEdit{settings.AddMember("reader", "lead", "claude-default"), settings.AddEdge(node("a"), node("reader")), settings.AddEdge(node("reader"), node("b"))}
 	if _, bad := withWorker.Save(withWorker.Hash, collision, false); bad == nil || !strings.Contains(bad.Text, "demo-reader") {
 		t.Fatalf("live worker name reused: %v", bad)
 	}
@@ -183,8 +177,8 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	receiptTeam(t, f)
 	seedTopologyRun(t, "demo")
 	r := openFigure(t, "demo")
-	op := definitionyaml.AddWorker("a", "review", "claude-default")
-	if _, bad := r.Save(r.Hash, []definitionyaml.Op{op}, false); bad != nil {
+	op := settings.AddWorker("a", "review", "claude-default")
+	if _, bad := r.Save(r.Hash, []settings.DefinitionEdit{op}, false); bad != nil {
 		t.Fatal(bad)
 	}
 	path := filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
@@ -199,7 +193,7 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	if !strings.Contains(conflict.Problem, "review") {
 		t.Fatalf("missing merge conflict: %q", conflict.Problem)
 	}
-	if _, bad := conflict.Save(conflict.Hash, []definitionyaml.Op{op}, false); bad == nil || bad.Status != 409 {
+	if _, bad := conflict.Save(conflict.Hash, []settings.DefinitionEdit{op}, false); bad == nil || bad.Status != 409 {
 		t.Fatalf("unresolved merge: %v", bad)
 	}
 	if _, bad := conflict.Save(conflict.Hash, nil, true); bad != nil {

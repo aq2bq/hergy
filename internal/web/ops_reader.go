@@ -5,10 +5,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/aq2bq/hergy/internal/catalog"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // ServeOps serves operation readings for one Web UI lifetime.

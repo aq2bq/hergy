@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -36,7 +35,7 @@ func runningWorkersOf(tabs []team.Tab, running []team.Running) []downWorker {
 	for _, run := range running {
 		name := run.Team.Observation()
 		for _, worker := range run.State.Workers() {
-			label := observedname.Observe(worker.Tab)
+			label := domainname.Observe(worker.Tab)
 			short, ok := label.WorkerIn(name)
 			if !ok || short.Agent().String() != worker.Name {
 				continue

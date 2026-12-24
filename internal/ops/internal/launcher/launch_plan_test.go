@@ -15,7 +15,6 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 
 	"github.com/aq2bq/hergy/internal/screenlog"
@@ -77,8 +76,8 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 	}
 	tabs := []rexadapter.Tab{
 		{ID: "team-tab", Label: teamLabel},
-		{ID: "worker-tab", Label: observedname.Observe("worker:demo/helper")},
-		{ID: "other-tab", Label: observedname.Observe("worker:demo-other/worker")},
+		{ID: "worker-tab", Label: name.Observe("worker:demo/helper")},
+		{ID: "other-tab", Label: name.Observe("worker:demo-other/worker")},
 	}
 	var reads []string
 	roster := rexadapter.ObserveRoster(teamLabel, []staffing.MemberStart{lead, builder}, agents, tabs)

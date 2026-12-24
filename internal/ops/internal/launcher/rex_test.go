@@ -19,7 +19,6 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
@@ -164,7 +163,7 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 	if err := workerLauncher.Hire(&worker, "Read the plan."); err != nil {
 		t.Fatal(err)
 	}
-	label := observedname.Observe("worker:demo/helper")
+	label := name.Observe("worker:demo/helper")
 	if count, err := workerLauncher.DownWorker(label, "", false); err != nil || count != 1 {
 		t.Fatalf("worker down = %d, %v", count, err)
 	}

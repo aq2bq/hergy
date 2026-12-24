@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -20,15 +21,15 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	f := newFixture(t)
 	useJapanese(t)
 	env := serveEnv(t)
-	scope := ResourceScope{Catalog: env.Catalog(source.Disk{})}
+	scope := resource.Scope{Catalog: env.Catalog(source.Disk{})}
 	at := domainplace.In(env.ProjectRoot)
 	if err := os.MkdirAll(filepath.Join(f.proj, ".hergy"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	draft := func(name string) ResourceDraftInput {
-		return ResourceDraftInput{Place: at, Name: name, New: true, StarterRoles: true, StarterProfile: true}
+	draft := func(name string) resource.DraftInput {
+		return resource.DraftInput{Place: at, Name: name, New: true, StarterRoles: true, StarterProfile: true}
 	}
-	rewrite := []definitionyaml.Op{definitionyaml.MemberProfile("lead", "nowhere")}
+	rewrite := []settings.DefinitionEdit{settings.MemberProfile("lead", "nowhere")}
 
 	// 1. The rewritten member stops the check and the save, and both say which
 	// member and which field.
@@ -48,7 +49,7 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	if stops != 1 {
 		t.Errorf("the check stops %d times on members[0].profile, want once: %+v", stops, checked.Findings)
 	}
-	one, err := NewResourceRef(domainplace.Definition, at, "one")
+	one, err := resource.NewRef(domainplace.Definition, at, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	}
 
 	// 2. With the starter's own profile name the save goes through.
-	two, err := NewResourceRef(domainplace.Definition, at, "two")
+	two, err := resource.NewRef(domainplace.Definition, at, "two")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	}
 
 	// 3. The same rewrite on the saved definition is refused too.
-	if _, bad := scope.SaveResource(two, ResourceEdit{Ops: rewrite, Hash: saved.Hash}); bad == nil {
+	if _, bad := scope.SaveResource(two, resource.Edit{Ops: rewrite, Hash: saved.Hash}); bad == nil {
 		t.Error("an existing definition's edit took the profile the new one refuses")
 	}
 }

@@ -16,24 +16,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/staffing"
-
-	"github.com/aq2bq/hergy/internal/ops"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/cheat"
-	"github.com/aq2bq/hergy/internal/check"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/check"
 	"github.com/aq2bq/hergy/internal/settings/config"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/version"
 )
 
@@ -328,7 +325,7 @@ func runNew(env ops.Environment, opts *options.New, stdout io.Writer) error {
 	cat := env.Catalog(source.Disk{})
 	dir := cat.NewPlace(catalog.NewTeam, name)
 	checkedName, _ := domainname.NewDefinitionName(name)
-	result, err := ops.CreateStarterDefinition(cat, checkedName, layer, i18n.HandedLanguage())
+	result, err := resource.CreateStarterDefinition(cat, checkedName, layer, i18n.HandedLanguage())
 	if err != nil {
 		return err
 	}
@@ -700,7 +697,7 @@ func reportProfileFile(stdout io.Writer, env ops.Environment, path string, repor
 		report(path, err)
 		return
 	}
-	_, problems := profileyaml.ReadAll(string(text), env.Display(path))
+	_, problems := profilecheck.ReadAll(string(text), env.Display(path))
 	var stop error
 	for _, problem := range problems {
 		if problem.Sev == settings.Error {

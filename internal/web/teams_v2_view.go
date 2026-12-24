@@ -4,8 +4,7 @@ import (
 	"fmt"
 
 	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
 // This file holds the team screen's own words (r-0f8c): one edit as a panel
@@ -27,41 +26,41 @@ type t2Op struct {
 }
 
 // op is the op in the model's words.
-func (o t2Op) op() (definitionyaml.Op, error) {
+func (o t2Op) op() (settings.DefinitionEdit, error) {
 	switch o.Kind {
 	case "description":
-		return definitionyaml.Description(o.Text), nil
+		return settings.Description(o.Text), nil
 	case "addTurn":
-		return definitionyaml.AddTurn(t2Node(o.From), t2Node(o.To)), nil
+		return settings.AddEdge(t2Node(o.From), t2Node(o.To)), nil
 	case "removeTurn":
-		return definitionyaml.RemoveTurn(t2Node(o.From), t2Node(o.To)), nil
+		return settings.RemoveEdge(t2Node(o.From), t2Node(o.To)), nil
 	case "addWorker":
-		return definitionyaml.AddWorker(o.From, o.Purpose, o.Profile), nil
+		return settings.AddWorker(o.From, o.Purpose, o.Profile), nil
 	case "removeWorker":
-		return definitionyaml.RemoveWorker(o.From, o.Purpose), nil
+		return settings.RemoveWorker(o.From, o.Purpose), nil
 	case "workerProfile":
-		return definitionyaml.WorkerProfile(o.From, o.Purpose, o.Profile), nil
+		return settings.WorkerProfile(o.From, o.Purpose, o.Profile), nil
 	case "workerPurpose":
-		return definitionyaml.WorkerPurpose(o.From, o.Old, o.New), nil
+		return settings.WorkerPurpose(o.From, o.Old, o.New), nil
 	case "memberRole":
-		return definitionyaml.MemberRole(o.Member, o.Role), nil
+		return settings.MemberRole(o.Member, o.Role), nil
 	case "memberProfile":
-		return definitionyaml.MemberProfile(o.Member, o.Profile), nil
+		return settings.MemberProfile(o.Member, o.Profile), nil
 	case "addMember":
-		return definitionyaml.AddMember(o.Member, o.Role, o.Profile), nil
+		return settings.AddMember(o.Member, o.Role, o.Profile), nil
 	case "removeMember":
-		return definitionyaml.RemoveMember(o.Member), nil
+		return settings.RemoveMember(o.Member), nil
 	case "renameMember":
-		return definitionyaml.RenameMember(o.Member, o.New), nil
+		return settings.RenameMember(o.Member, o.New), nil
 	case "moveWorker":
-		return definitionyaml.MoveWorker(o.From, o.Purpose, o.To), nil
+		return settings.MoveWorker(o.From, o.Purpose, o.To), nil
 	}
-	return definitionyaml.Op{}, fmt.Errorf("unknown op %q", o.Kind)
+	return settings.DefinitionEdit{}, fmt.Errorf("unknown op %q", o.Kind)
 }
 
 // t2Ops is a panel's ops in the model's words.
-func t2Ops(in []t2Op) ([]definitionyaml.Op, error) {
-	out := make([]definitionyaml.Op, 0, len(in))
+func t2Ops(in []t2Op) ([]settings.DefinitionEdit, error) {
+	out := make([]settings.DefinitionEdit, 0, len(in))
 	for _, o := range in {
 		op, err := o.op()
 		if err != nil {
@@ -88,7 +87,7 @@ type t2Turn struct {
 }
 
 // t2TurnsOf is the definition's turns: as written, short names.
-func t2TurnsOf(def *definitionyaml.File) []t2Turn {
+func t2TurnsOf(def *definitionfile.File) []t2Turn {
 	if def == nil || def.Graph == nil {
 		return nil
 	}

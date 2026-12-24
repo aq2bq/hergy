@@ -5,9 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/ops"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 )
 
 // apiDangerLoss is GET /api/danger/{kind}/{name}: what deleting one thing takes
@@ -51,7 +50,7 @@ func (s *Server) profileTargets(place, name string) (display string, users int, 
 	if bad != nil {
 		return "", 0, false
 	}
-	loss, failure := s.resources().ResourceLoss(ops.ExistingResource(target))
+	loss, failure := s.resources().Loss(resource.ExistingTarget(target))
 	if failure != nil || len(loss.Files) == 0 {
 		return "", 0, false
 	}
@@ -79,7 +78,7 @@ func (s *Server) roleTargets(place, name string) (path string, readers int, foun
 	if bad != nil {
 		return "", 0, false
 	}
-	loss, failure := s.resources().ResourceLoss(ops.ExistingResource(target))
+	loss, failure := s.resources().Loss(resource.ExistingTarget(target))
 	if failure != nil || len(loss.Files) == 0 {
 		return "", 0, false
 	}
@@ -108,7 +107,7 @@ func (s *Server) teamTargets(place, name string) (files, leftovers []string, dir
 	if bad != nil {
 		return nil, nil, false, false
 	}
-	loss, failure := s.resources().ResourceLoss(ops.ExistingResource(target))
+	loss, failure := s.resources().Loss(resource.ExistingTarget(target))
 	if failure != nil {
 		return nil, nil, false, false
 	}

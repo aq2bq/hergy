@@ -100,7 +100,7 @@ func TestImportDirection(t *testing.T) {
 			for _, imp := range imports[f] {
 				// The model's place depends only on typed names. The source
 				// boundary uses place to give locks the same project identity.
-				if (pkg == "domain/place" && imp == "domain/name") || (pkg == "source" && imp == "domain/place") || (strings.HasPrefix(pkg, "domain/") && imp == "ops/model/"+strings.TrimPrefix(pkg, "domain/")) {
+				if (pkg == "domain/place" && imp == "domain/name") || (pkg == "source" && imp == "domain/place") {
 					continue
 				}
 				t.Errorf("%s: %s is a leaf but imports internal/%s", f, pkg, imp)
@@ -115,6 +115,63 @@ func TestImportDirection(t *testing.T) {
 					if imp == "cli" || imp == "web" {
 						t.Errorf("%s: ops must not import %s", f, imp)
 					}
+				}
+			}
+		}
+	})
+
+	t.Run("settings has canonical packages", func(t *testing.T) {
+		retired := []string{
+			"catalog", "check", "definition", "effect", "migrate", "profile", "rules", "ops/model",
+			"ops/internal/catalog", "ops/internal/check", "ops/internal/name",
+			"ops/internal/newteam", "ops/internal/place", "ops/internal/prompt",
+			"ops/internal/migrate", "ops/internal/resourcewrite",
+		}
+		for _, file := range files {
+			for _, pkg := range append([]string{packageOf(file)}, imports[file]...) {
+				for _, old := range retired {
+					if pkg == old || strings.HasPrefix(pkg, old+"/") {
+						t.Errorf("%s uses retired package internal/%s", file, pkg)
+					}
+				}
+			}
+			if strings.HasPrefix(file, "internal/ops/resources") &&
+				file != "internal/ops/resources_prompt.go" && file != "internal/ops/resources_topology.go" {
+				t.Errorf("%s: configuration resource operations belong in internal/settings/resource", file)
+			}
+		}
+	})
+
+	t.Run("settings decisions do not depend on runtime contexts", func(t *testing.T) {
+		runtime := []string{"main", "ops", "cli", "web", "staffing", "recovery", "turntaking", "agentcli", "rexclient"}
+		for _, file := range files {
+			pkg := packageOf(file)
+			if pkg != "settings" && !strings.HasPrefix(pkg, "settings/") {
+				continue
+			}
+			for _, imp := range imports[file] {
+				root, _, _ := strings.Cut(imp, "/")
+				if slices.Contains(runtime, root) {
+					t.Errorf("%s: settings must not import internal/%s", file, imp)
+				}
+			}
+		}
+	})
+
+	t.Run("ops and web use settings entry points", func(t *testing.T) {
+		yaml := []string{"settings/definitionyaml", "settings/profileyaml", "settings/ruleyaml"}
+		for _, file := range files {
+			root, _, _ := strings.Cut(packageOf(file), "/")
+			if root != "ops" && root != "web" {
+				continue
+			}
+			for _, imp := range imports[file] {
+				// The running topology combines Staffing's registered edit with the current YAML.
+				if file == "internal/ops/resources_topology.go" && imp == "settings/definitionyaml" {
+					continue
+				}
+				if slices.Contains(yaml, imp) {
+					t.Errorf("%s: use a settings entry point in place of internal/%s", file, imp)
 				}
 			}
 		}

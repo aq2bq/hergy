@@ -8,6 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
@@ -57,7 +58,7 @@ func TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt(t *testing.T) {
 			}
 			settings := fmt.Sprintf("version: 1\nprofiles:\n  coder:\n    kind: %q\n    args: [--sample]\n    env: {MODE: sample}\n  planner:\n    kind: %q\n", kind, kind)
 			f.write(t, "profiles.yaml", settings)
-			if _, problems := profileyaml.ReadAll(settings, "profiles.yaml"); len(problems) != 0 {
+			if _, problems := profilecheck.ReadAll(settings, "profiles.yaml"); len(problems) != 0 {
 				t.Fatalf("profile check = %+v", problems)
 			}
 			cat := f.catalog()

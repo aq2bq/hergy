@@ -10,7 +10,6 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
@@ -73,7 +72,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if !accepted {
 			return out, i18n.Errorf("error.tell_from_unknown", pane)
 		}
-		out.From = observedname.Observe(origin.Member().Name)
+		out.From = domainname.Observe(origin.Member().Name)
 		out.originPane, out.originMember = pane.String(), origin.Member()
 	}
 
@@ -112,7 +111,7 @@ func findTellRecipient(r *Resolved, read session, driver *host.Rex, parties []do
 		return party, err
 	}
 	for _, hired := range read.state.Workers() {
-		worker := observedname.Observe(hired.Name)
+		worker := domainname.Observe(hired.Name)
 		_, workerErr := findTellParty(r.Team.Name.Observation(), []domainname.Seen{worker}, raw)
 		if workerErr == nil && recoveringRecipient(r, driver, worker) {
 			return worker, nil
@@ -190,8 +189,8 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 	}
 	seen := map[domainname.Seen]bool{}
 	for _, hired := range read.state.Workers() {
-		worker := observedname.Observe(hired.Name)
-		if live[worker] && tabs[observedname.Observe(hired.Tab)] && !seen[worker] {
+		worker := domainname.Observe(hired.Name)
+		if live[worker] && tabs[domainname.Observe(hired.Tab)] && !seen[worker] {
 			parties = append(parties, worker)
 			seen[worker] = true
 		}

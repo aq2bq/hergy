@@ -12,9 +12,9 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
 
-	"github.com/aq2bq/hergy/internal/check"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/check"
 	"github.com/aq2bq/hergy/internal/source"
 )
 

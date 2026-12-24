@@ -10,7 +10,6 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
@@ -65,7 +64,7 @@ func rexTabs(view rexView, run statefile.Reading) []rexadapter.Tab {
 	var tabs []rexadapter.Tab
 	for _, window := range view.Windows {
 		if windows[window.ID] {
-			tabs = append(tabs, rexadapter.Tab{ID: window.ID, Label: observedname.Observe(window.Label), WorkspaceID: view.Session})
+			tabs = append(tabs, rexadapter.Tab{ID: window.ID, Label: name.Observe(window.Label), WorkspaceID: view.Session})
 		}
 	}
 	return tabs
@@ -106,7 +105,7 @@ func visiblePanes(view rexView, attempts []statefile.RexAttempt) []rexadapter.Pa
 	var panes []rexadapter.Pane
 	for _, a := range attempts {
 		if view.owns(a) {
-			panes = append(panes, rexadapter.Pane{ID: name.PaneID(a.BlockID), Label: observedname.Observe(a.Label), TabID: a.WindowID})
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(a.BlockID), Label: name.Observe(a.Label), TabID: a.WindowID})
 		}
 	}
 	return panes
@@ -209,7 +208,7 @@ func (r *Rex) RetainedSession(target name.Target) (rexadapter.Agent, error) {
 }
 
 func rexAgent(a statefile.RexAttempt) rexadapter.Agent {
-	result := rexadapter.Agent{Name: observedname.Observe(a.Label), Kind: a.Kind, PaneID: name.PaneID(a.BlockID), TabID: a.WindowID}
+	result := rexadapter.Agent{Name: name.Observe(a.Label), Kind: a.Kind, PaneID: name.PaneID(a.BlockID), TabID: a.WindowID}
 	if a.SeenBlockID == a.BlockID && a.SessionID != "" {
 		result.Session = rexadapter.ObserveSession("rex-turn-done", a.Kind.String(), "id", a.SessionID)
 	}

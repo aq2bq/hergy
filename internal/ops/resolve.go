@@ -9,25 +9,20 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
-	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // ResolvedTeam is the selected identity and its definition.
@@ -63,7 +58,7 @@ func ReadDefinition(cat *catalog.Catalog, base domainplace.Project, name, runNam
 // BuildResolved builds the running members of one definition under a team name.
 // The prompt reads the rule files from disk: a screen's check reads its edited
 // text through its own catalog, not through this.
-func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definitionyaml.File, runName string) (*Resolved, error) {
+func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definitionfile.File, runName string) (*Resolved, error) {
 	profiles, profilesYAML, err := cat.Profiles()
 	if err != nil {
 		return nil, err
@@ -96,7 +91,7 @@ func executable() string {
 // startsOf builds the running members: the frame of each member, the engine its
 // profile names, and the prompt hergy hands it (a projection of the definition
 // and the catalog).
-func startsOf(cat *catalog.Catalog, def *definitionyaml.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
+func startsOf(cat *catalog.Catalog, def *definitionfile.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
 	d, _ := domainname.ParseDefinitionName(runName)
 	names := domainname.DefinitionNames(d)
 	if model, err := d.Team(); err == nil {
@@ -151,7 +146,7 @@ func startsOf(cat *catalog.Catalog, def *definitionyaml.File, runName string, ba
 }
 
 // turnsOf projects definition destinations to the short names used by Staffing.
-func turnsOf(def *definitionyaml.File, member string) []string {
+func turnsOf(def *definitionfile.File, member string) []string {
 	var out []string
 	for _, to := range def.Graph.DefinedDestinations(member) {
 		out = append(out, to.String())
