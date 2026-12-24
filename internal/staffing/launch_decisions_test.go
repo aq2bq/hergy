@@ -126,11 +126,17 @@ func TestLaunchObservationsOnlyApplyToThePlacedInvocation(t *testing.T) {
 
 func TestUpMayReplaceOnlyPublishedLaunchesWithNoVisiblePane(t *testing.T) {
 	for _, reserved := range []bool{false, true} {
-		launch := Restore(Registration{Ref: "run", Team: "demo", Reserved: reserved})
-		for _, observed := range []LaunchPaneObservation{LaunchPanesVisible, LaunchPanesUnreadable, LaunchPanesAbsent} {
-			if got := launch.CanUpWithTeamName(observed); got != (!reserved && observed == LaunchPanesAbsent) {
-				t.Errorf("up with reserved=%t and pane observation %v = %t", reserved, observed, got)
-			}
+		launch := Restore(Registration{Ref: "run", Team: "demo", Reserved: reserved, Invocations: map[string]Invocation{
+			"demo-lead": {ID: "id", Label: "demo-lead", Pane: "pane"},
+		}})
+		plan := launch.PlanDown()
+		visible, _ := plan.CheckClosed([]PaneRef{"pane"}, time.Time{}, time.Time{})
+		absent, _ := plan.CheckClosed(nil, time.Time{}, time.Time{})
+		if launch.CanUpWithTeamName(LaunchDown{}) || launch.CanUpWithTeamName(visible) {
+			t.Errorf("up accepted an unconfirmed absence with reserved=%t", reserved)
+		}
+		if got := launch.CanUpWithTeamName(absent); got == reserved {
+			t.Errorf("up with reserved=%t and confirmed absence = %t", reserved, got)
 		}
 	}
 }

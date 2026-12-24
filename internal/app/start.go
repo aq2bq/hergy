@@ -265,31 +265,33 @@ func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) er
 	if err != nil {
 		return refuse("unavailable", err)
 	}
-	return checkRegisteredStartName(ctx, in, r, saved.Staffing())
+	_, err = checkRegisteredStartName(ctx, in, r, saved.Staffing())
+	return err
 }
 
-func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, launch *staffing.Launch) error {
+func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, launch *staffing.Launch) (staffing.LaunchDown, error) {
 	if launch == nil {
-		return nil
+		return staffing.LaunchDown{}, nil
 	}
 	if launch.Reserved() {
-		return reservedStartName(r)
+		return staffing.LaunchDown{}, reservedStartName(r)
 	}
 	driver, err := rexdriver.OpenLaunch(ctx, launch)
 	if err != nil {
-		return refuse("unavailable", err)
+		return staffing.LaunchDown{}, refuse("unavailable", err)
 	}
-	_, panes, err := driver.LaunchPaneLocations()
+	plan, panes, err := driver.LaunchPaneLocations()
 	if err != nil {
-		return refuse("unavailable", err)
+		return staffing.LaunchDown{}, refuse("unavailable", err)
 	}
-	observation := staffing.LaunchPanesAbsent
 	if len(panes) != 0 {
-		observation = staffing.LaunchPanesVisible
+		return staffing.LaunchDown{}, occupiedStartName(in, r)
 	}
-	if launch.CanUpWithTeamName(observation) {
-		return nil
-	}
+	result, _ := plan.CheckClosed(nil, time.Time{}, time.Time{})
+	return result, nil
+}
+
+func occupiedStartName(in StartInput, r *Resolved) error {
 	return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
 }
 

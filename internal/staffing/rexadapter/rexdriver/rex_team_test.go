@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -32,7 +33,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: def, Project: project, TeamYAML: project,
-		Workspace: staffingfile.Workspace{ID: session.String()}}, "")
+		Workspace: staffingfile.Workspace{ID: session.String()}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)
 	}

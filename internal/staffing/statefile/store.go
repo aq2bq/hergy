@@ -51,19 +51,19 @@ func (s Store) Path(name domainname.TeamName) string {
 
 // Begin replaces the recorded run. Production starts use Reserve.
 func (s Store) Begin(team domainname.TeamName, launch LaunchInputs) (staffing.LaunchRef, error) {
-	return s.begin(team, launch, nil)
+	return s.begin(team, launch, nil, staffing.LaunchDown{})
 }
 
 // ErrReserved reports contention for a team name.
 var ErrReserved = errors.New("team already reserved")
 
-// Reserve compares the generation observed before starting and claims the name
-// until creation publishes the run or cleanup removes that generation.
-func (s Store) Reserve(team domainname.TeamName, launch LaunchInputs, previous staffing.LaunchRef) (staffing.LaunchRef, error) {
-	return s.begin(team, launch, &previous)
+// Reserve claims a team name and rechecks under the write lock that the
+// observation covers every pane of the previous launch.
+func (s Store) Reserve(team domainname.TeamName, launch LaunchInputs, previous staffing.LaunchRef, result staffing.LaunchDown) (staffing.LaunchRef, error) {
+	return s.begin(team, launch, &previous, result)
 }
 
-func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *staffing.LaunchRef) (staffing.LaunchRef, error) {
+func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *staffing.LaunchRef, result staffing.LaunchDown) (staffing.LaunchRef, error) {
 	if _, err := rexid.ParseSession(launch.Workspace.ID); err != nil {
 		return "", err
 	}
@@ -74,7 +74,7 @@ func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *st
 			if err != nil {
 				return err
 			}
-			if current.Generation() != *previous || current.model != nil && current.model.Registration().Reserved {
+			if current.Generation() != *previous || current.model != nil && !current.model.CanUpWithTeamName(result) {
 				return ErrReserved
 			}
 		}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -128,7 +129,7 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 		Definition: definition, Project: projectPath(f.proj),
 		TeamYAML:  projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml")),
 		Workspace: staffingfile.Workspace{ID: testRexSession, Label: "Rex"},
-	}, "")
+	}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)
 	}

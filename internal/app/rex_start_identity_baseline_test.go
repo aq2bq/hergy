@@ -45,7 +45,7 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 				t.Fatal(err)
 			}
 			workspace := staffingfile.Workspace{ID: teststate.LaunchSession}
-			driver, generation, err := start.Begin(store, r.ModelTeamName(), launchFacts(in.Env, r, workspace, in.Now), "")
+			driver, generation, err := start.Begin(store, r.ModelTeamName(), launchFacts(in.Env, r, workspace, in.Now), "", staffing.LaunchDown{})
 			if err != nil {
 				t.Fatal(err)
 			}

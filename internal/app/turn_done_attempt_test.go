@@ -13,6 +13,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -33,7 +34,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	team := fixtureDemoTeam()
 	definition, _ := name.ParseDefinitionName("demo")
 	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: definition, Project: project, TeamYAML: project,
-		Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "")
+		Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)
 	}

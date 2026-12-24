@@ -18,24 +18,14 @@ func (l *Launch) RecordStartup(result StartupResult) {
 	l.registration.Startup = result
 }
 
-// LaunchPaneObservation records whether Rex shows a pane owned by the launch.
-type LaunchPaneObservation uint8
-
-// An unreadable inventory cannot establish that a launch has ended.
-const (
-	LaunchPanesUnreadable LaunchPaneObservation = iota
-	LaunchPanesAbsent
-	LaunchPanesVisible
-)
-
 // Reserved reports that up has reserved the team name and has yet to publish
 // the launch.
 func (l *Launch) Reserved() bool { return l != nil && l.registration.Reserved }
 
 // CanUpWithTeamName permits replacing a published launch after all its panes
 // have been observed absent. A starting launch keeps its reservation.
-func (l *Launch) CanUpWithTeamName(panes LaunchPaneObservation) bool {
-	return !l.Reserved() && panes == LaunchPanesAbsent
+func (l *Launch) CanUpWithTeamName(result LaunchDown) bool {
+	return !l.Reserved() && l.CanFinishDown(result)
 }
 
 // ConflictingStartNames returns requested names already in use, in request order.

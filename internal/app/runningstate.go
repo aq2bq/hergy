@@ -76,16 +76,21 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
-		if err := checkRegisteredStartName(ctx, in, r, previous.Staffing()); err != nil {
+		result, err := checkRegisteredStartName(ctx, in, r, previous.Staffing())
+		if err != nil {
 			return nil, err
 		}
 		facts := launchFacts(in.Env, r, staffingfile.Workspace{ID: id, Label: label}, in.Now)
-		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation())
+		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation(), result)
 		if errors.Is(err, staffingfile.ErrReserved) {
 			current, _, readErr := store.ReadLaunch(r.ModelTeamName())
-			if readErr == nil && current.Reserved() {
+			if readErr != nil {
+				return nil, words.Errorf("up.state-unavailable", i18n.English, readErr)
+			}
+			if current.Reserved() {
 				return nil, reservedStartName(r)
 			}
+			return nil, occupiedStartName(in, r)
 		}
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)

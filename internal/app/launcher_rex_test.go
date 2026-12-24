@@ -99,7 +99,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	f.BeforeBoot(func(id, label string) (launch.Terminal, error) {
 		facts := staffingfile.LaunchInputs{Definition: definitionName, Project: project, TeamYAML: project,
 			Workspace: staffingfile.Workspace{ID: id, Label: label}}
-		bound, generation, err := start.Begin(store, team, facts, "")
+		bound, generation, err := start.Begin(store, team, facts, "", staffing.LaunchDown{})
 		run.Generation = generation
 		if err != nil {
 			return nil, err
