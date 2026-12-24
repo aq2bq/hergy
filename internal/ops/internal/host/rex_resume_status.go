@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
+	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 // RexResumeStatus carries the two independent resume checks for a live pane.

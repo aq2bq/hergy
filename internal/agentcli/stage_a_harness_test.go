@@ -1,4 +1,4 @@
-package harness
+package agentcli
 
 import domainname "github.com/aq2bq/hergy/internal/domain/name"
 

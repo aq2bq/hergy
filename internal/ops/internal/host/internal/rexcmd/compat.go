@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 // LocalProcessParents reads the native process parent list.

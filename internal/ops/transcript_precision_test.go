@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
-	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
 func TestTranscriptDoesNotAttributeTheSameAgySecondToTwoOwners(t *testing.T) {

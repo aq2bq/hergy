@@ -1,10 +1,10 @@
-package harness
+package agentcli
 
 import (
 	"context"
 
+	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
 // Transcript reads one native conversation from the harness's store.

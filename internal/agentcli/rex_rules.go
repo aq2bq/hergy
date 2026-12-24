@@ -1,4 +1,4 @@
-package harness
+package agentcli
 
 import (
 	"path/filepath"
@@ -6,8 +6,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
-	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
+	"github.com/aq2bq/hergy/internal/agentcli/transcript"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 // RexResume holds the command, rules, and process selection for a Rex restart.

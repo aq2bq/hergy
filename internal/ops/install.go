@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 
+	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
-	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
+	"github.com/aq2bq/hergy/internal/screenlog"
 )
 
 // RexInstallation is the state of the managed Rex resume configuration.

@@ -1,4 +1,4 @@
-package harness
+package agentcli
 
 import (
 	"reflect"
@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 const (

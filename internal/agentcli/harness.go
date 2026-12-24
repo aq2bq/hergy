@@ -1,7 +1,7 @@
-// Package harness owns launch, turn notifications, resume and transcript
+// Package agentcli owns launch, turn notifications, resume and transcript
 // support for the harnesses hergy starts. It keeps per-attempt launch files
 // in hergy's state directory.
-package harness
+package agentcli
 
 import (
 	"bytes"

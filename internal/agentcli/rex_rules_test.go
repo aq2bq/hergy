@@ -1,4 +1,4 @@
-package harness
+package agentcli
 
 import (
 	"path/filepath"
@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 func checkRexResumePlan(t *testing.T, kind agentkind.Kind, args []string, adjustRule func(rexrules.Rule) rexrules.Rule) {

@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,9 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestWaitingMembersCountsOnlyMembersWaitingForHuman(t *testing.T) {
@@ -157,5 +161,79 @@ func assertTurnWording(t *testing.T, st *turns.State, activityText string, statu
 		if !slices.Equal(fields, statusFields) || notice != wantNotice {
 			t.Errorf("Status turn (watching %t) = %+v, %q, want %+v, %q", watching, fields, notice, statusFields, wantNotice)
 		}
+	}
+}
+
+func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
+	stateHome := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateHome)
+	name := fixtureSeen("demo")
+	path := turns.Path(filepath.Join(stateHome, "hergy"), name.String())
+	at := time.Unix(42, 0)
+	team := turntaking.NewTeam("launch")
+	team.SetRoster([]turntaking.Participation{
+		{Label: "a", Member: staffing.MemberRef{Launch: "launch", Name: "a"}},
+		{Label: "b", Member: staffing.MemberRef{Launch: "launch", Name: "b"}},
+	}, at)
+	if tell := team.RecordLegacyTell("a", "b", "check the result", at, false); tell == nil {
+		t.Fatal("could not record the fixture handoff")
+	}
+	if err := turnfile.Write(path, name.String(), team); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	wire["holder"] = json.RawMessage(`"human"`)
+	wire["from"] = json.RawMessage(`"old-member"`)
+	wire["opened"] = json.RawMessage(`{}`)
+	raw, err = json.Marshal(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	turn, watching := readTeamTurn(name, true)
+	if !watching || turn == nil {
+		t.Fatalf("recorded model turn missing: watching=%t, turn=%+v", watching, turn)
+	}
+	if got, want := turnOf(turn), (&ActivityTurn{
+		Holder: "b", From: "a", Text: "turn: b (handed by a), awaiting: a → b",
+	}); got == nil || *got != *want {
+		t.Errorf("Activity turn = %+v, want %+v", got, want)
+	}
+	fields, notice := turnStatus(name, turn, watching)
+	want := []StatusField{{Label: "turn", Value: "b (handed by a)"}, {Label: "awaiting", Value: "a → b"}}
+	if !slices.Equal(fields, want) || notice != "" {
+		t.Errorf("status turn = %+v, %q, want %+v and no notice", fields, notice, want)
+	}
+}
+
+func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
+	stateHome := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateHome)
+	name := fixtureSeen("demo")
+	path := turns.Path(filepath.Join(stateHome, "hergy"), name.String())
+	turn, watching := readTeamTurn(name, true)
+	if turn != nil || !watching {
+		t.Fatalf("missing file: got (%+v, %t), want (nil, true)", turn, watching)
+	}
+	if err := turns.Save(path, &turns.State{Team: name.String(), Holder: turns.Human, From: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	turn, watching = readTeamTurn(name, true)
+	input := activity.Input{Team: name, Watching: watching, Turn: turnInput(turn)}
+	if got := activity.Of(input); got.State != activity.WaitingTurn || got.Last != "a" {
+		t.Errorf("legacy outside holder activity = %+v, want a reply to a", got)
+	}
+	if got := turnOf(turn); got != nil {
+		t.Errorf("turn line without since = %+v, want nil", got)
 	}
 }

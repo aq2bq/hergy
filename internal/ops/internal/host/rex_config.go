@@ -3,8 +3,8 @@ package host
 import (
 	"context"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 // CheckRexConfig reads the structured rule check for the default or staged configuration.
