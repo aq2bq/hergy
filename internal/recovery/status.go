@@ -21,6 +21,8 @@ func (p Phase) reportable() bool {
 		switch p.On {
 		case MissingSession, NoSession, AttemptsExhausted, Unknown, NoObservation:
 			return true
+		default:
+			return false
 		}
 	case Settled, Ended:
 	}

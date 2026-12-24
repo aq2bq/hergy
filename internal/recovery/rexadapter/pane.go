@@ -69,9 +69,6 @@ func shellHasNoChild(p rexclient.Process, processes []byte) bool {
 }
 
 func isChildlessShell(ctx context.Context, read func(string, any) error, before rexclient.Process) (bool, error) {
-	if !ShellCandidate(before) {
-		return false, nil
-	}
 	processes, err := rexclient.LocalProcessParents(ctx)
 	if err != nil {
 		return false, err
@@ -90,19 +87,19 @@ func ReadPane(ctx context.Context, pane staffing.PaneRef, read func(string, any)
 	if err != nil {
 		return p, err
 	}
-	if proc.Exited() {
-		p.Presence = recovery.Exited
+	switch presence := Presence(proc); presence {
+	case recovery.Exited, recovery.Live, recovery.Unavailable:
+		p.Presence = presence
 		return p, nil
-	}
-	shell, err := isChildlessShell(ctx, read, proc)
-	if err != nil {
-		return p, err
-	}
-	if !shell {
-		if p.PID != 0 {
-			p.Presence = recovery.Live
+	case recovery.Shell:
+		shell, err := isChildlessShell(ctx, read, proc)
+		if err != nil {
+			return p, err
 		}
-		return p, nil
+		if !shell {
+			p.Presence = recovery.Live
+			return p, nil
+		}
 	}
 	p.Screen, err = capture()
 	if err != nil {
@@ -116,7 +113,7 @@ func ReadPane(ctx context.Context, pane staffing.PaneRef, read func(string, any)
 }
 
 // ReadLivePane observes the silent live agent, its screen and its transcript.
-func (h *LiveHistory) ReadLivePane(ctx context.Context, pane staffing.PaneRef, start staffing.MemberStart, session string,
+func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, start staffing.MemberStart, session string,
 	read func(string, any) error, capture func() (string, error)) (recovery.PaneObservation, error) {
 	p := recovery.PaneObservation{Pane: pane, State: recovery.Unknown}
 	process, err := rexclient.ReadProcess(read)
@@ -154,7 +151,7 @@ func (h *LiveHistory) ReadLivePane(ctx context.Context, pane staffing.PaneRef, s
 	if err != nil {
 		return p, err
 	}
-	hadTurn, err := h.hadTurn(ctx, p, start, session, driver)
+	hadTurn, err := r.hadTurn(ctx, p, start, session, driver)
 	if err != nil {
 		return p, err
 	}
@@ -180,8 +177,13 @@ func sameDirectory(observed, configured string) (bool, error) {
 	return err == nil && os.SameFile(actual, expected), err
 }
 
-// LiveHistory caches the transcript reader for one observed invocation.
-type LiveHistory struct {
+// LiveReader retains transcript readers while their pane, process and
+// conversation still match the observation.
+type LiveReader struct {
+	history map[string]liveHistory
+}
+
+type liveHistory struct {
 	pane    staffing.PaneRef
 	pid     int
 	started time.Time
@@ -190,10 +192,16 @@ type LiveHistory struct {
 	turns   agentcli.TurnHistory
 }
 
-func (h *LiveHistory) hadTurn(ctx context.Context, p recovery.PaneObservation, start staffing.MemberStart, session string, driver agentcli.LiveRecovery) (bool, error) {
+func (r *LiveReader) hadTurn(ctx context.Context, p recovery.PaneObservation, start staffing.MemberStart, session string, driver agentcli.LiveRecovery) (bool, error) {
+	key := start.Name.String()
+	h := r.history[key]
 	if h.pane != p.Pane || h.pid != p.PID || !h.started.Equal(p.Started) || h.session != session || h.kind != start.Kind {
-		*h = LiveHistory{pane: p.Pane, pid: p.PID, started: p.Started, session: session, kind: start.Kind,
+		h = liveHistory{pane: p.Pane, pid: p.PID, started: p.Started, session: session, kind: start.Kind,
 			turns: driver.History(start, session, p.Started)}
+		if r.history == nil {
+			r.history = make(map[string]liveHistory)
+		}
+		r.history[key] = h
 	}
 	return h.turns.HadTurn(ctx)
 }

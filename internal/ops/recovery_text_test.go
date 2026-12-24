@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 )
 
 func TestRecoveryPhaseText(t *testing.T) {
@@ -55,11 +56,11 @@ func TestRecoveryLogsOnlyReportedChanges(t *testing.T) {
 	var out bytes.Buffer
 	at := time.Unix(1000, 0)
 	initial := recovery.Record{Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled}}}
-	r := turnRecovery{out: &out, record: recovery.Record{Since: at, Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking, Since: at}}}}
+	r := turnRecovery{out: &out, watch: &recoveryfile.Watch{Record: recovery.Record{Since: at, Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking, Since: at}}}}}
 	r.logChanges(initial, at)
-	seen := r.record
+	seen := r.watch.Record
 	r.logChanges(seen, at.Add(time.Second))
-	r.record.Members = map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled}}
+	r.watch.Record.Members = map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled}}
 	r.logChanges(seen, at.Add(40*time.Second))
 	got := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(got) != 2 || got[0] != "recovery: demo-lead: recovering after the Rex restart (messages are held)" ||

@@ -69,19 +69,8 @@ func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start staffing.MemberStart,
 	return r.readLiveRecoveryPane(block, start, session)
 }
 
-type liveTurnHistory = *rexadapter.LiveHistory
-
 func (r *Rex) readLiveRecoveryPane(block rexid.Block, start staffing.MemberStart, session string) (recovery.PaneObservation, error) {
-	key := start.Name.String()
-	history := r.liveTurns[key]
-	if history == nil {
-		history = &rexadapter.LiveHistory{}
-		if r.liveTurns == nil {
-			r.liveTurns = make(map[string]liveTurnHistory)
-		}
-		r.liveTurns[key] = history
-	}
-	return history.ReadLivePane(r.ctx, staffing.PaneRef(block.String()), start, session, r.readRecoveryBlock(block),
+	return r.liveTurns.ReadLivePane(r.ctx, staffing.PaneRef(block.String()), start, session, r.readRecoveryBlock(block),
 		func() (string, error) { return r.captureLiveRecovery(block) })
 }
 

@@ -108,14 +108,14 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, host.RexTurnSnap
 	}
 	agent, _ := run.Staffing().Agent(a.Label)
 	driver := &recoveryIO{found: true, ref: agent.Ref}
-	r := &turnRecovery{store: store, path: recoveryfile.Path(t.TempDir(), "demo"), driver: driver,
+	r := &turnRecovery{store: store, watch: &recoveryfile.Watch{Path: recoveryfile.Path(t.TempDir(), "demo")}, driver: driver,
 		resolved: &Resolved{Starts: []staffing.MemberStart{{Name: member, Kind: agentkind.FromProfile("claude")}}},
 
 		lookupResume: func(agentkind.Kind) (harness.Resume, bool) { return driver, true }}
-	t.Cleanup(r.unlock)
-	r.record.Step(run.Staffing().Ref(), "old", f.now, []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Live, Status: "idle"}})
+	t.Cleanup(r.watch.ReleaseRestart)
+	r.watch.Record.Step(run.Staffing().Ref(), "old", f.now, []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Live, Status: "idle"}})
 	s := host.RexTurnSnapshot{Run: run, Instance: "new", Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
-	if err := r.step(t.Context(), s, f.now, nil); err != nil {
+	if _, err := r.step(t.Context(), s, f.now, nil); err != nil {
 		t.Fatal(err)
 	}
 	return r, driver, s, f.now.Add(recovery.ShellGrace)
@@ -135,18 +135,18 @@ func TestRecoveryPreparationErrorsHaveABoundedRetry(t *testing.T) {
 				d.findErr = expected
 			}
 			for i := 1; i <= recovery.MaxTries; i++ {
-				if err := r.step(t.Context(), s, now, nil); !errors.Is(err, expected) {
+				if _, err := r.step(t.Context(), s, now, nil); !errors.Is(err, expected) {
 					t.Fatalf("try %d returned %v", i, err)
 				}
-				if p := r.record.Members["demo-lead"]; p.Try != i {
+				if p := r.watch.Record.Members["demo-lead"]; p.Try != i {
 					t.Fatalf("try %d not recorded: %+v", i, p)
 				}
-				if err := r.step(t.Context(), s, now.Add(time.Second), nil); err != nil {
+				if _, err := r.step(t.Context(), s, now.Add(time.Second), nil); err != nil {
 					t.Fatalf("no backoff: %v", err)
 				}
 				now = now.Add(time.Minute << (i - 1))
 			}
-			if p := r.record.Members["demo-lead"]; p.Kind != recovery.NeedsPerson || p.On != recovery.AttemptsExhausted || d.starts != 0 {
+			if p := r.watch.Record.Members["demo-lead"]; p.Kind != recovery.NeedsPerson || p.On != recovery.AttemptsExhausted || d.starts != 0 {
 				t.Fatalf("failure did not stop: %+v, launches=%d", p, d.starts)
 			}
 		})
@@ -156,11 +156,11 @@ func TestRecoveryPreparationErrorsHaveABoundedRetry(t *testing.T) {
 func TestRecoveryMissingSessionNeedsHelpWithoutLaunching(t *testing.T) {
 	r, d, s, now := recoveryFixture(t)
 	d.found = false
-	if err := r.step(t.Context(), s, now, nil); err != nil {
+	if _, err := r.step(t.Context(), s, now, nil); err != nil {
 		t.Fatal(err)
 	}
 	var saved recovery.Record
-	if err := recoveryfile.Load(r.path, &saved); err != nil {
+	if err := recoveryfile.Load(r.watch.Path, &saved); err != nil {
 		t.Fatal(err)
 	}
 	if p := saved.Members["demo-lead"]; p.Kind != recovery.NeedsPerson || p.On != recovery.MissingSession || p.Session != "saved-session" || d.starts != 0 {
@@ -170,37 +170,37 @@ func TestRecoveryMissingSessionNeedsHelpWithoutLaunching(t *testing.T) {
 
 func TestRecoveryDoesNotReadThePaneWhileAnotherWatcherOwnsTheLock(t *testing.T) {
 	r, d, s, now := recoveryFixture(t)
-	lock, err := recoveryfile.TryLock(filepath.Dir(r.path))
+	lock, err := recoveryfile.TryLock(filepath.Dir(r.watch.Path))
 	if err != nil || lock == nil {
 		t.Fatalf("fixture lock = %v, %v", lock, err)
 	}
 	defer func() { _ = lock.Close() }()
-	if err := r.step(t.Context(), s, now, nil); err != nil || d.reads != 0 || d.starts != 0 {
+	if _, err := r.step(t.Context(), s, now, nil); err != nil || d.reads != 0 || d.starts != 0 {
 		t.Fatalf("blocked watcher read %d or launched %d, %v", d.reads, d.starts, err)
 	}
 }
 
 func TestRecoveryReloadDoesNotRepeatAClaimedReplacement(t *testing.T) {
 	r, d, s, now := recoveryFixture(t)
-	if err := r.step(t.Context(), s, now, nil); err != nil || d.starts != 1 {
+	if _, err := r.step(t.Context(), s, now, nil); err != nil || d.starts != 1 {
 		t.Fatalf("first replacement = %v, starts=%d", err, d.starts)
 	}
-	r.unlock()
-	r.record = recovery.Record{}
-	if err := recoveryfile.Load(r.path, &r.record); err != nil {
+	r.watch.ReleaseRestart()
+	r.watch.Record = recovery.Record{}
+	if err := recoveryfile.Load(r.watch.Path, &r.watch.Record); err != nil {
 		t.Fatal(err)
 	}
-	if p := r.record.Members["demo-lead"]; p.Kind != recovery.Restarting || p.Session != "saved-session" {
+	if p := r.watch.Record.Members["demo-lead"]; p.Kind != recovery.Restarting || p.Session != "saved-session" {
 		t.Fatalf("lost claim across watcher restart: %+v", p)
 	}
-	if err := r.step(t.Context(), s, now.Add(time.Second), nil); err != nil || d.starts != 1 {
+	if _, err := r.step(t.Context(), s, now.Add(time.Second), nil); err != nil || d.starts != 1 {
 		t.Fatalf("resumed watcher duplicated a start: %v, starts=%d", err, d.starts)
 	}
 	s.Recovery[0].Agent.ID = "new-attempt"
 	s.Recovery[0].Agent.Pane = "replacement"
 	s.Recovery[0].Status = "idle"
-	if err := r.step(t.Context(), s, now.Add(2*time.Second), nil); err != nil ||
-		r.record.Members["demo-lead"].Kind != recovery.Settled || d.starts != 1 {
+	if _, err := r.step(t.Context(), s, now.Add(2*time.Second), nil); err != nil ||
+		r.watch.Record.Members["demo-lead"].Kind != recovery.Settled || d.starts != 1 {
 		t.Fatalf("existing start did not settle: %v, starts=%d", err, d.starts)
 	}
 }
@@ -208,11 +208,11 @@ func TestRecoveryReloadDoesNotRepeatAClaimedReplacement(t *testing.T) {
 func TestRecoveryWaitsForTheNewAgentWhenStaffingRecordsCleanupPending(t *testing.T) {
 	r, d, snapshot, now := recoveryFixture(t)
 	d.cleanupErr = errors.New("both pane closes failed")
-	if err := r.step(t.Context(), snapshot, now, nil); !errors.Is(err, d.cleanupErr) {
+	if _, err := r.step(t.Context(), snapshot, now, nil); !errors.Is(err, d.cleanupErr) {
 		t.Fatalf("replacement error = %v", err)
 	}
 	var saved recovery.Record
-	if err := recoveryfile.Load(r.path, &saved); err != nil {
+	if err := recoveryfile.Load(r.watch.Path, &saved); err != nil {
 		t.Fatal(err)
 	}
 	o := &snapshot.Recovery[0]
@@ -221,36 +221,36 @@ func TestRecoveryWaitsForTheNewAgentWhenStaffingRecordsCleanupPending(t *testing
 		t.Fatalf("recovery lost the placed invocation: %+v, starts=%d", p, d.starts)
 	}
 	o.Agent.ID, o.Agent.Pane, o.Presence, o.Status = "new-attempt", "replacement", recovery.Live, "idle"
-	if err := r.step(t.Context(), snapshot, now.Add(time.Second), nil); err != nil {
+	if _, err := r.step(t.Context(), snapshot, now.Add(time.Second), nil); err != nil {
 		t.Fatal(err)
 	}
-	if p = r.record.Members[o.Member()]; p.Kind != recovery.Settled || p.Outcome != recovery.Recovered || d.starts != 1 {
+	if p = r.watch.Record.Members[o.Member()]; p.Kind != recovery.Settled || p.Outcome != recovery.Recovered || d.starts != 1 {
 		t.Fatalf("ready invocation did not settle recovery: %+v, starts=%d", p, d.starts)
 	}
 }
 
 func TestRecoveryReloadAfterClaimBeforeStartWaitsForTheDeadline(t *testing.T) {
 	r, d, s, now := recoveryFixture(t)
-	req := r.record.Step(s.Run.Staffing().Ref(), s.Instance, now, s.Recovery)
-	if req == nil || !r.record.Begin(*req, now) {
+	req := r.watch.Record.Step(s.Run.Staffing().Ref(), s.Instance, now, s.Recovery)
+	if req == nil || !r.watch.Record.Begin(*req, now) {
 		t.Fatal("could not reproduce saved claim")
 	}
 	if err := r.save(s.Run); err != nil {
 		t.Fatal(err)
 	}
-	r.record = recovery.Record{}
-	if err := recoveryfile.Load(r.path, &r.record); err != nil {
+	r.watch.Record = recovery.Record{}
+	if err := recoveryfile.Load(r.watch.Path, &r.watch.Record); err != nil {
 		t.Fatal(err)
 	}
 	for _, at := range []time.Time{
 		now.Add(time.Second), now.Add(recovery.ReportGrace),
 		now.Add(recovery.ReportGrace + time.Minute - time.Second),
 	} {
-		if err := r.step(t.Context(), s, at, nil); err != nil || d.reads != 0 || d.starts != 0 {
+		if _, err := r.step(t.Context(), s, at, nil); err != nil || d.reads != 0 || d.starts != 0 {
 			t.Fatalf("premature retry at %v: %v, reads=%d starts=%d", at, err, d.reads, d.starts)
 		}
 	}
-	if err := r.step(t.Context(), s, now.Add(recovery.ReportGrace+time.Minute), nil); err != nil || d.starts != 1 {
+	if _, err := r.step(t.Context(), s, now.Add(recovery.ReportGrace+time.Minute), nil); err != nil || d.starts != 1 {
 		t.Fatalf("retry after the deadline: %v, starts=%d", err, d.starts)
 	}
 }
@@ -274,11 +274,11 @@ func TestLiveRecoveryDoesNotReplaceAnActivePane(t *testing.T) {
 				d.live.State = reason
 			}
 			for _, offset := range []time.Duration{0, recovery.ReportGrace} {
-				if err := r.step(t.Context(), s, now.Add(offset), nil); err != nil {
+				if _, err := r.step(t.Context(), s, now.Add(offset), nil); err != nil {
 					t.Fatal(err)
 				}
 			}
-			p := r.record.Members[s.Recovery[0].Member()]
+			p := r.watch.Record.Members[s.Recovery[0].Member()]
 			if d.liveReads != 2 || d.reads != 0 || d.starts != 0 || p.Kind != recovery.Waiting || p.On != reason {
 				t.Fatalf("phase=%+v, live reads=%d, shell reads=%d, replacements=%d", p, d.liveReads, d.reads, d.starts)
 			}
@@ -289,22 +289,25 @@ func TestLiveRecoveryDoesNotReplaceAnActivePane(t *testing.T) {
 func TestLiveRecoveryObservesAgainAfterReadErrors(t *testing.T) {
 	r, d, s, now := liveRecoveryFixture(t)
 	d.readErr = errors.New("Rex capture failed")
+	var next time.Time
 	for _, offset := range []time.Duration{0, recovery.ReportGrace} {
-		if err := r.step(t.Context(), s, now.Add(offset), nil); err != nil {
+		var err error
+		next, err = r.step(t.Context(), s, now.Add(offset), nil)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	member := s.Recovery[0].Member()
-	if p := r.record.Members[member]; p.Kind != recovery.NeedsPerson || p.On != recovery.NoObservation ||
-		d.starts != 0 || r.next.IsZero() {
-		t.Fatalf("read failure: phase=%+v, next=%v, starts=%d", p, r.next, d.starts)
+	if p := r.watch.Record.Members[member]; p.Kind != recovery.NeedsPerson || p.On != recovery.NoObservation ||
+		d.starts != 0 || next.IsZero() {
+		t.Fatalf("read failure: phase=%+v, next=%v, starts=%d", p, next, d.starts)
 	}
 	d.readErr = nil
 	d.live.State = recovery.Draft
-	if err := r.step(t.Context(), s, r.next, nil); err != nil {
+	if _, err := r.step(t.Context(), s, next, nil); err != nil {
 		t.Fatal(err)
 	}
-	if p := r.record.Members[member]; p.Kind != recovery.Waiting || p.On != recovery.Draft || d.starts != 0 {
+	if p := r.watch.Record.Members[member]; p.Kind != recovery.Waiting || p.On != recovery.Draft || d.starts != 0 {
 		t.Fatalf("did not resume observation: phase=%+v, starts=%d", p, d.starts)
 	}
 }
@@ -313,22 +316,30 @@ func TestLiveRecoveryCancelsWithoutCountingWhenFinalCheckChanges(t *testing.T) {
 	r, d, s, now := liveRecoveryFixture(t)
 	d.replaceErr = recovery.ErrPaneChanged
 	for _, offset := range []time.Duration{0, recovery.RestingGrace} {
-		if err := r.step(t.Context(), s, now.Add(offset), nil); err != nil {
+		if _, err := r.step(t.Context(), s, now.Add(offset), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	p := r.record.Members[s.Recovery[0].Member()]
+	p := r.watch.Record.Members[s.Recovery[0].Member()]
 	if p.Kind != recovery.Waiting || p.On != recovery.RecentInput || !p.RestingSince.IsZero() ||
-		p.Try != 0 || d.starts != 0 || len(r.record.Restarts) != 0 || r.lock != nil {
-		t.Fatalf("cancelled replacement: phase=%+v, restarts=%+v, starts=%d", p, r.record.Restarts, d.starts)
+		p.Try != 0 || d.starts != 0 || len(r.watch.Record.Restarts) != 0 {
+		t.Fatalf("cancelled replacement: phase=%+v, restarts=%+v, starts=%d", p, r.watch.Record.Restarts, d.starts)
 	}
+	lock, err := recoveryfile.TryLock(filepath.Dir(r.watch.Path))
+	if err != nil || lock == nil {
+		t.Fatalf("the cancelled replacement retained the restart lock: %v", err)
+	}
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
+
 	d.replaceErr = nil
 	for _, offset := range []time.Duration{time.Second, time.Second + recovery.RestingGrace} {
-		if err := r.step(t.Context(), s, now.Add(recovery.RestingGrace+offset), nil); err != nil {
+		if _, err := r.step(t.Context(), s, now.Add(recovery.RestingGrace+offset), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if p := r.record.Members[s.Recovery[0].Member()]; p.Kind != recovery.Restarting || p.Try != 1 || d.starts != 1 {
+	if p := r.watch.Record.Members[s.Recovery[0].Member()]; p.Kind != recovery.Restarting || p.Try != 1 || d.starts != 1 {
 		t.Fatalf("next replacement: phase=%+v, starts=%d", p, d.starts)
 	}
 }
@@ -339,7 +350,7 @@ func TestLiveRecoveryStopsAfterFiveReplacementsWithoutReports(t *testing.T) {
 	r.out = &log
 	step := func(at time.Time) {
 		t.Helper()
-		if err := r.step(t.Context(), s, at, nil); err != nil {
+		if _, err := r.step(t.Context(), s, at, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -348,9 +359,9 @@ func TestLiveRecoveryStopsAfterFiveReplacementsWithoutReports(t *testing.T) {
 	now = now.Add(recovery.RestingGrace)
 	for i := 1; i <= recovery.MaxTries; i++ {
 		step(now)
-		if p := r.record.Members[member]; p.Kind != recovery.Restarting || p.Try != i ||
-			d.starts != i || len(r.record.Restarts) != i {
-			t.Fatalf("try %d: phase=%+v, starts=%d, restarts=%+v", i, p, d.starts, r.record.Restarts)
+		if p := r.watch.Record.Members[member]; p.Kind != recovery.Restarting || p.Try != i ||
+			d.starts != i || len(r.watch.Record.Restarts) != i {
+			t.Fatalf("try %d: phase=%+v, starts=%d, restarts=%+v", i, p, d.starts, r.watch.Record.Restarts)
 		}
 		now = now.Add(recovery.ReportGrace)
 		step(now)
@@ -363,7 +374,7 @@ func TestLiveRecoveryStopsAfterFiveReplacementsWithoutReports(t *testing.T) {
 		}
 	}
 	step(now.Add(time.Hour))
-	if p := r.record.Members[member]; p.Kind != recovery.NeedsPerson || p.On != recovery.AttemptsExhausted ||
+	if p := r.watch.Record.Members[member]; p.Kind != recovery.NeedsPerson || p.On != recovery.AttemptsExhausted ||
 		d.starts != recovery.MaxTries || !strings.Contains(log.String(), i18n.T("status.recovery_exhausted")) {
 		t.Fatalf("last try: phase=%+v, starts=%d, log=%q", p, d.starts, &log)
 	}
@@ -380,8 +391,8 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		f.register(t)
 		f.w.terminal = refusedDelivery{&terminal.Failure{Kind: terminal.Gone, Cause: errors.New("departed service")}}
 		if repairing {
-			f.w.recovery = &turnRecovery{record: recovery.Record{Generation: staffing.LaunchRef(f.w.generation.String()), Instance: "instance",
-				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking}}}}
+			f.w.recovery = &turnRecovery{watch: &recoveryfile.Watch{Record: recovery.Record{Generation: f.w.generation, Instance: "instance",
+				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking}}}}}
 		}
 		f.w.state.Holder = "lead"
 		f.w.state.Pending = map[string][]turntaking.LegacyMessage{"lead": {{From: turns.Human, Text: "body"}}}

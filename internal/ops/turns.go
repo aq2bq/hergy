@@ -90,12 +90,12 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: bound, store: store,
-		path:         recoveryfile.Path(dir, w.team.String()),
+		watch:        &recoveryfile.Watch{Path: recoveryfile.Path(dir, w.team.String())},
 		lookupResume: func(kind agentkind.Kind) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
-	if err := recoveryfile.Load(w.recovery.path, &w.recovery.record); err != nil {
+	if err := w.recovery.watch.Load(); err != nil {
 		return err
 	}
-	defer w.recovery.unlock()
+	defer w.recovery.watch.ReleaseRestart()
 	w.screen = &screen{out: stdout}
 	if in.Width != nil {
 		w.band.width = in.Width
@@ -416,7 +416,7 @@ func (w *turnWatcher) recovering(member string) bool {
 	if w.recovery == nil {
 		return false
 	}
-	record := w.recovery.record
+	record := w.recovery.watch.Record
 	return record.Pending(staffing.LaunchRef(w.generation.String()), record.Instance, member)
 }
 

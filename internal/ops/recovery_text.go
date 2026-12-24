@@ -96,7 +96,7 @@ func (r *turnRecovery) logChanges(before recovery.Record, now time.Time) {
 	if r.out == nil {
 		return
 	}
-	for _, change := range r.record.Changes(before, now) {
+	for _, change := range r.watch.Record.Changes(before, now) {
 		if change.Back {
 			fmt.Fprint(r.out, i18n.Tf("turns.recovery_back", change.Member, change.Elapsed.Round(time.Second).String()))
 		} else if text := recoveryPhaseText(change.Current); text != recoveryPhaseText(change.Previous) {
