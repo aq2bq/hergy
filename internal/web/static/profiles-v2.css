@@ -24,6 +24,7 @@
   --k-claude: #b4572f;
   --k-codex: #1f7d66;
   --k-opencode: #7a45b5;
+  --k-agy: #2a6cad;
   --f-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   color-scheme: light;
@@ -34,7 +35,7 @@
     --line: #2b323e; --accent: #8aa4ff; --accent-ink: #0f1218; --accent-soft: #232f52;
     --changed: #93adff; --changed-soft: #1e2847; --warn: #e6ad4e; --on-warn: #15110a;
     --danger: #f07a6e; --danger-ink: #1a0f0e; --ok: #63c486; --hatch: #222832;
-    --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0;
+    --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0; --k-agy: #6cb0f0;
     color-scheme: dark;
   }
 }
@@ -43,7 +44,7 @@
   --line: #2b323e; --accent: #8aa4ff; --accent-ink: #0f1218; --accent-soft: #232f52;
   --changed: #93adff; --changed-soft: #1e2847; --warn: #e6ad4e; --on-warn: #15110a;
   --danger: #f07a6e; --danger-ink: #1a0f0e; --ok: #63c486; --hatch: #222832;
-  --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0;
+  --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0; --k-agy: #6cb0f0;
   color-scheme: dark;
 }
 
@@ -94,6 +95,7 @@ button { font: inherit; color: inherit; }
 .k-claude { --k: var(--k-claude); --k-ink: var(--on-kind); }
 .k-codex { --k: var(--k-codex); --k-ink: var(--on-kind); }
 .k-opencode { --k: var(--k-opencode); --k-ink: var(--on-kind); }
+.k-agy { --k: var(--k-agy); --k-ink: var(--on-kind); }
 
 .dirty { font-size: 12px; color: var(--changed); font-variant-numeric: tabular-nums; }
 .ok { font-size: 12px; color: var(--muted); animation: fade 2.4s ease forwards; }
