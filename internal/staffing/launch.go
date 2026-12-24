@@ -204,9 +204,10 @@ func (c ConversationCheck) Storage() ConversationStorage { return c.storage }
 func (c ConversationCheck) Stored() bool                 { return c.ref != "" && c.storage == ConversationStored }
 
 type Conversation struct {
-	Selected ConversationSelection
-	Reported ConversationRef
-	SeenPane PaneRef
+	Selected   ConversationSelection
+	Reported   ConversationRef
+	SeenPane   PaneRef
+	ResumeHint ConversationRef // the session written to the terminal resume record at placement
 }
 
 func (c Conversation) Active() ConversationRef {
@@ -305,14 +306,14 @@ func (l *Launch) BeginReplacement(request ReplacementRequest, id InvocationID, k
 	if !ok || a.Ref != request.previous {
 		return StartRequest{}, ErrRunChanged
 	}
-	return l.stage(a.Ref.Member.Name, id, kind, a.Ref.ID)
+	return l.stage(a.Ref.Member.Name, id, kind, a.Ref.ID, ConversationSelection{})
 }
 
-func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind) (StartRequest, error) {
-	return l.stage(label, id, kind, "")
+func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind, resume ConversationSelection) (StartRequest, error) {
+	return l.stage(label, id, kind, "", resume)
 }
 
-func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previous InvocationID) (StartRequest, error) {
+func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previous InvocationID, resume ConversationSelection) (StartRequest, error) {
 	current := l.registration.Invocations[label]
 	if current.ID != previous || previous != "" && current.Pane == "" {
 		return StartRequest{}, ErrRunChanged
@@ -329,11 +330,11 @@ func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previ
 	if l.registration.Invocations == nil {
 		l.registration.Invocations = make(map[string]Invocation)
 	}
-	l.registration.Invocations[label] = Invocation{ID: id, Label: label, Kind: kind}
-	return StartRequest{Member: l.Member(label), ID: id, Kind: kind}, nil
+	l.registration.Invocations[label] = Invocation{ID: id, Label: label, Kind: kind, Conversation: Conversation{Selected: resume}}
+	return StartRequest{Member: l.Member(label), ID: id, Kind: kind, Resume: resume}, nil
 }
 
-func (l *Launch) Place(request StartRequest, window string, pane PaneRef) error {
+func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resumeHint ConversationRef) error {
 	label := request.Member.Name
 	current := l.registration.Invocations[label]
 	if request.Member != l.Member(label) || current.ID == "" || current.ID != request.ID {
@@ -341,9 +342,14 @@ func (l *Launch) Place(request StartRequest, window string, pane PaneRef) error 
 	}
 	current.Window, current.Pane = window, pane
 	if current.Conversation.SeenPane != "" && current.Conversation.SeenPane != pane {
-		current.Conversation = Conversation{}
+		current.Conversation = Conversation{Selected: current.Conversation.Selected}
 	}
-	current.Conversation.Selected = request.Resume
+	if request.Resume.Ref != "" {
+		current.Conversation.Selected = request.Resume
+	}
+	if current.Conversation.ResumeHint == "" {
+		current.Conversation.ResumeHint = resumeHint
+	}
 	l.registration.Invocations[label] = current
 	return nil
 }
@@ -414,7 +420,7 @@ func (l *Launch) ReportConversation(ref AgentRef, source string, conversation Co
 	if conversation == "" {
 		return false, nil
 	}
-	changed := current.Conversation.Active() != conversation || current.Conversation.SeenPane != ref.Pane
+	changed := current.Conversation.Reported != conversation || current.Conversation.SeenPane != ref.Pane
 	current.Conversation.Reported, current.Conversation.SeenPane = conversation, ref.Pane
 	l.registration.Invocations[ref.Member.Name] = current
 	return changed, nil

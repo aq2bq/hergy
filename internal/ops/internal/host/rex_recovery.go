@@ -2,12 +2,13 @@ package host
 
 import (
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -288,8 +289,20 @@ func (r *Rex) ttyAccess(pid int) (time.Time, error) {
 	return time.Unix(0, stat.Atim.Nano()), nil
 }
 
-// RecoverySession selects the session Rex chose, or the run's last recorded session.
+// RecoverySession uses the invocation's report or its selected conversation.
+// Older registrations can supply a Rex resume observation when both are absent.
 func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
+	state, err := r.current()
+	if err != nil {
+		return "", err
+	}
+	agent, exists := state.Staffing().Agent(a.Label)
+	if !exists || agent.Ref.ID != staffing.InvocationID(a.ID) || agent.Ref.Pane != staffing.PaneRef(a.BlockID) {
+		return "", staffing.ErrRunChanged
+	}
+	if id := agent.Conversation.Active(); id != "" {
+		return string(id), nil
+	}
 	block, err := rexid.ParseBlock(a.BlockID)
 	if err != nil {
 		return "", err
@@ -310,7 +323,7 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 			}
 		}
 	}
-	return a.SessionID, nil
+	return "", nil
 }
 
 // ErrRecoveryChanged reports that the last check did not match the observed pane.

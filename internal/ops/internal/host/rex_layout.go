@@ -54,7 +54,11 @@ func (r *Rex) SplitMember(from name.PaneID, direction string, member *staffing.M
 }
 
 func (r *Rex) startRex(member *staffing.MemberStart, anchor, window, direction string, share float64) (runningstate.RexAttempt, error) {
-	a, err := r.store.NewRexAttempt(r.team, r.generation, member.Name.String(), member.Kind)
+	var resume staffing.ConversationSelection
+	if member.Resume != nil {
+		resume.Ref = staffing.ConversationRef(member.Resume.SessionValue)
+	}
+	a, err := r.store.StageMemberStart(r.team, r.generation, member.Name.String(), member.Kind, resume)
 	if err != nil {
 		return a, err
 	}

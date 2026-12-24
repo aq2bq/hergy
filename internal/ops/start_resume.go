@@ -2,9 +2,10 @@ package ops
 
 import (
 	"context"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -147,11 +148,12 @@ func checkResumeChoice(ctx context.Context, in StartInput, start staffing.Member
 	}
 	alternatives, selectedFound, err := findResumeAlternatives(ctx, start, resume, prior, selected.Value, resumes)
 	if resumes {
-		if selectedFound {
+		check := checkedConversation(selected.Value, selectedFound, err)
+		if check.Stored() {
 			return result
 		}
 		reason := "up.resume.not_in_storage"
-		if err != nil {
+		if check.Storage() == staffing.ConversationReadFailed {
 			reason = "up.resume.storage_unavailable"
 		}
 		result.choice = resumeBlocked{reason: reason, id: selected.Value}
@@ -160,6 +162,17 @@ func checkResumeChoice(ctx context.Context, in StartInput, start staffing.Member
 		result.Alternatives = append(result.Alternatives, resumeAlternative(in, start.Short.String(), id))
 	}
 	return result
+}
+
+func checkedConversation(id string, found bool, err error) staffing.ConversationCheck {
+	state := staffing.ConversationMissing
+	switch {
+	case found:
+		state = staffing.ConversationStored
+	case err != nil:
+		state = staffing.ConversationReadFailed
+	}
+	return staffing.CheckConversation(staffing.ConversationRef(id), state)
 }
 
 // findResumeAlternatives keeps the first occurrence in newest-first history.

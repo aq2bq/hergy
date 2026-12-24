@@ -223,7 +223,7 @@ func FromLaunch(l *staffing.Launch) File {
 	old := Project(reg)
 	fields := &Facts{LegacyRegistration: old, Startup: reg.Startup, Bootstrap: convert(reg.Bootstrap, projectPromptOutcome)}
 	for label, attempt := range reg.Invocations {
-		if attempt.Conversation.Selected.Ref != "" && attempt.Conversation.SeenPane != "" {
+		if attempt.Conversation.Selected.Ref != "" && (attempt.Conversation.ResumeHint != attempt.Conversation.Selected.Ref || attempt.Conversation.SeenPane != "") {
 			if fields.Selected == nil {
 				fields.Selected = make(map[string]string)
 			}
@@ -270,6 +270,7 @@ func fromAttempt(a RexAttempt) staffing.Invocation {
 		conversation.Reported = staffing.ConversationRef(a.SessionID)
 	} else {
 		conversation.Selected.Ref = staffing.ConversationRef(a.SessionID)
+		conversation.ResumeHint = conversation.Selected.Ref
 	}
 	return staffing.Invocation{
 		ID: staffing.InvocationID(a.ID), Label: a.Label, Kind: a.Kind,
@@ -278,10 +279,14 @@ func fromAttempt(a RexAttempt) staffing.Invocation {
 }
 
 func FromAttempt(a staffing.Invocation) RexAttempt {
+	session := a.Conversation.ResumeHint
+	if a.Conversation.SeenPane != "" {
+		session = a.Conversation.Reported
+	}
 	return RexAttempt{
 		ID: string(a.ID), Label: a.Label, Kind: a.Kind,
 		BlockID: string(a.Pane), WindowID: a.Window,
-		SeenBlockID: string(a.Conversation.SeenPane), SessionID: string(a.Conversation.Active()),
+		SeenBlockID: string(a.Conversation.SeenPane), SessionID: string(session),
 	}
 }
 

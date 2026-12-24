@@ -28,7 +28,7 @@ func TestReplacementCleanupOwnsOldPaneWithoutAcceptingOldHookOrTell(t *testing.T
 		t.Fatalf("used request accepted: %v", err)
 	}
 	start.Resume.Ref = "chosen"
-	if err := l.Place(start, "window", "new-pane"); err != nil {
+	if err := l.Place(start, "window", "new-pane", ""); err != nil {
 		t.Fatal(err)
 	}
 	current, _ := l.Agent("demo-lead")

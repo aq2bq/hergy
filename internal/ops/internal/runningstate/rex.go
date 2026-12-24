@@ -36,21 +36,26 @@ func (s State) RexAttempts() []RexAttempt {
 var ErrRunChanged = staffing.ErrRunChanged
 
 func (s Store) NewRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind) (RexAttempt, error) {
-	return s.reserveRexAttempt(team, gen, label, kind, RexAttempt{})
+	return s.StageMemberStart(team, gen, label, kind, staffing.ConversationSelection{})
+}
+
+// StageMemberStart records the chosen conversation before Rex starts the process.
+func (s Store) StageMemberStart(team name.TeamName, gen Generation, label string, kind agentkind.Kind, resume staffing.ConversationSelection) (RexAttempt, error) {
+	return s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, resume)
 }
 
 func (s Store) ReplaceRexAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind) (RexAttempt, error) {
 	if previous.ID == "" || previous.BlockID == "" {
 		return RexAttempt{}, ErrRunChanged
 	}
-	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous)
+	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{})
 }
 
-func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous RexAttempt) (RexAttempt, error) {
+func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous RexAttempt, resume staffing.ConversationSelection) (RexAttempt, error) {
 	a := RexAttempt{ID: s.newInvocation(), Label: label, Kind: kind}
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		if previous.ID == "" {
-			_, err := l.Stage(label, staffing.InvocationID(a.ID), kind)
+			_, err := l.Stage(label, staffing.InvocationID(a.ID), kind, resume)
 			return err
 		}
 		current, found := l.Agent(label)
@@ -81,7 +86,7 @@ func (s Store) RestoreRexAttempt(team name.TeamName, gen Generation, replacement
 
 func (s Store) PlaceRexAttempt(team name.TeamName, gen Generation, a RexAttempt, window rexid.Window, block rexid.Block) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
-		return l.Place(startRequest(l, a), window.String(), staffing.PaneRef(block.String()))
+		return l.Place(startRequest(l, a), window.String(), staffing.PaneRef(block.String()), staffing.ConversationRef(a.SessionID))
 	})
 }
 

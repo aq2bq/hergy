@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
 	"maps"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"reflect"
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -268,7 +269,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 	if err != nil {
 		return r.preparationFailed(run, req.Member, now, err)
 	}
-	if !found {
+	if !checkedConversation(id, found, nil).Stored() {
 		r.record.NeedsHelp(req, recovery.MissingSession, id, r.alternatives(ctx, run, start, resume, id))
 		return r.save(run)
 	}

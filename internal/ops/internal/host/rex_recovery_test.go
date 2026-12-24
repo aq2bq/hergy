@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
@@ -184,5 +185,48 @@ func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
 	watcher.Foreground.Path = "/tmp/unrelated/hergy"
 	if watcher.isWatcher(bin) {
 		t.Fatal("accepted a different executable with the same name")
+	}
+}
+
+func TestRecoverySessionKeepsSelectionUntilThatInvocationReports(t *testing.T) {
+	r := feedTeam(t)
+	const selected = "original"
+	const reported = "actually-started"
+	prior, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := prior.RexAttempt("demo-lead")
+	next, err := r.store.ReplaceRexAttempt(r.team, r.generation, old, old.Kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _ := rexid.ParseWindow(feedWindow)
+	b, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023d")
+	next.SessionID = selected
+	if err := r.store.PlaceRexAttempt(r.team, r.generation, next, w, b); err != nil {
+		t.Fatal(err)
+	}
+	next.BlockID = b.String()
+	r.query = func(context.Context, string, any, any) error {
+		t.Fatal("a known conversation consulted Rex's previous resume records")
+		return nil
+	}
+	if id, err := r.RecoverySession(next); err != nil || id != selected {
+		t.Fatalf("before report session = %q, %v", id, err)
+	}
+	if _, err := r.store.ObserveRexTurn(r.team, r.generation.String(), next.Label, next.ID, next.Kind.String(), b, reported); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := r.RecoverySession(next); err != nil || id != reported {
+		t.Fatalf("after report session = %q, %v", id, err)
+	}
+	state, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := state.Staffing().Agent(next.Label)
+	if a.Conversation.Selected.Ref != selected || a.Conversation.Reported != reported {
+		t.Fatalf("selection or report lost: %+v", a.Conversation)
 	}
 }

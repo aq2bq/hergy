@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -85,5 +86,33 @@ func TestBootstrapHistoryKeepsItsInvocationEvenAfterAnotherHire(t *testing.T) {
 	}
 	if reg := restored.Registration(); reg.Startup != "" || len(reg.Bootstrap) != 0 || len(reg.Received) != 0 {
 		t.Fatalf("old format fabricated startup or receipt facts: %+v", reg)
+	}
+}
+
+func TestUpResumeSelectionDoesNotChangeTheLegacySessionSlot(t *testing.T) {
+	l := ImportLegacy(LegacyRegistration{Backend: "rex", Generation: "launch", Team: "demo"})
+	const selected = "chosen"
+	start, err := l.Stage("demo-lead", "attempt", agentkind.FromProfile("codex"), staffing.ConversationSelection{Ref: selected})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Place(start, "window", "pane", ""); err != nil {
+		t.Fatal(err)
+	}
+	wire := FromLaunch(l)
+	if got := wire.RexAttempts["demo-lead"].SessionID; got != "" {
+		t.Fatalf("up wrote a new value to the legacy session slot: %q", got)
+	}
+	raw, err := json.Marshal(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, active, err := Read(raw)
+	if err != nil || !active {
+		t.Fatalf("read: %v, active=%t", err, active)
+	}
+	agent, exists := restored.Agent("demo-lead")
+	if !exists || agent.Conversation.Active() != selected || agent.Conversation.Reported != "" {
+		t.Fatalf("restored up lacks its selection: %+v", agent)
 	}
 }
