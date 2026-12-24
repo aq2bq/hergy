@@ -15,6 +15,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 type rexView rexclient.SessionView
@@ -52,27 +54,13 @@ func (r *Rex) current() (runningstate.State, error) {
 }
 
 func (view rexView) owns(a runningstate.RexAttempt) bool {
-	for _, window := range view.Windows {
-		if window.ID != a.WindowID {
-			continue
-		}
-		for _, layer := range window.Layers {
-			for _, block := range layer.Blocks {
-				if block.ID == a.BlockID && block.Label == a.Label {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return rexadapter.HasInvocation(rexclient.SessionView(view), statefile.ToAttempt(a))
 }
 
 func rexTabs(view rexView, run runningstate.State) []terminal.Tab {
 	windows := make(map[string]bool)
-	for _, a := range run.RexAttempts() {
-		if view.owns(a) {
-			windows[a.WindowID] = true
-		}
+	for _, invocation := range rexadapter.VisibleInvocations(rexclient.SessionView(view), run.Staffing().Invocations()) {
+		windows[invocation.Window] = true
 	}
 	var tabs []terminal.Tab
 	for _, window := range view.Windows {
@@ -185,15 +173,11 @@ func (r *Rex) placement(target name.Target) (runningstate.RexAttempt, error) {
 }
 
 func rexPlacement(view rexView, run runningstate.State, target name.Target) (runningstate.RexAttempt, error) {
-	for _, a := range run.RexAttempts() {
-		if a.Label != target.String() && a.BlockID != target.String() {
-			continue
-		}
-		if view.owns(a) {
-			return a, nil
-		}
+	invocation, found := rexadapter.FindPlacement(rexclient.SessionView(view), run.Staffing(), target.String())
+	if !found {
+		return runningstate.RexAttempt{}, gone(target)
 	}
-	return runningstate.RexAttempt{}, gone(target)
+	return statefile.FromAttempt(invocation), nil
 }
 
 func gone(target name.Target) error {
