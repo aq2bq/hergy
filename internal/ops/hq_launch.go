@@ -172,7 +172,7 @@ func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []
 // free ones, and the ones with a team (which cannot be chosen).
 func (h *hqRead) workspaceChoices(read session, teamYAML domainplace.Project, project domainplace.Project) []HQWorkspaceChoice {
 	last := h.lastWorkspaceOf(read, teamYAML)
-	busy := map[string]runningTeam{}
+	busy := map[string]RunningTeam{}
 	for _, one := range h.act.teamsOf(read) {
 		if one.WorkspaceID != "" {
 			busy[one.WorkspaceID] = one

@@ -53,20 +53,20 @@ func (h *hqRead) stopInput(env Environment, target DownTarget) DownInput {
 }
 
 // findRunning is one running team the headquarters shows, by name.
-func (h *hqRead) findRunning(read session, name string) (runningTeam, bool) {
+func (h *hqRead) findRunning(read session, name string) (RunningTeam, bool) {
 	for _, one := range h.act.teamsOf(read) {
 		if one.Name.String() == name {
 			return one, true
 		}
 	}
 
-	return runningTeam{}, false
+	return RunningTeam{}, false
 }
 
 // stopTarget is presentation of the operation's plan, without its execution.
 type stopTarget struct{ members, workers []string }
 
-func (h *hqRead) stopTargets(env Environment, one runningTeam, read session) stopTarget {
+func (h *hqRead) stopTargets(env Environment, one RunningTeam, read session) stopTarget {
 	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
 	target := teamDownTarget(running, read.forRun(one.state).Tabs)
 	in := h.stopInput(env, target)

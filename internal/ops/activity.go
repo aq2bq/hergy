@@ -120,7 +120,7 @@ func (a *Reader) readActivityAt(ctx context.Context) session {
 
 // teamsOf builds the definitions of the visible running teams in registration
 // name order, from one Rex observation.
-func (a *Reader) teamsOf(read session) []runningTeam {
+func (a *Reader) teamsOf(read session) []RunningTeam {
 	return buildRunningTeams(a.projectViews(), read, a.buildReader(make(source.FileChecks)))
 }
 

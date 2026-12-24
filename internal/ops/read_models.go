@@ -106,8 +106,10 @@ type HQRunningTeam struct {
 	Error string
 }
 
+// HQWorkspace is the workspace shown in the headquarters.
 type HQWorkspace = hqprogress.Workspace
 
+// HQTab is the tab shown in the headquarters.
 type HQTab = hqprogress.Tab
 
 // HQMember is one member of a running team: its short name, the name Rex knows
@@ -187,10 +189,13 @@ type HQWorkspaceIn struct {
 	New string
 }
 
+// HQLaunch is the operation progress shown in the headquarters.
 type HQLaunch = hqprogress.Launch
 
+// HQLaunchStep is one line in the operation progress.
 type HQLaunchStep = hqprogress.Step
 
+// HQWaiting shows where to answer a startup question.
 type HQWaiting = hqprogress.Waiting
 
 // HQDown is POST /api/hq/stop's answer.

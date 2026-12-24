@@ -65,7 +65,7 @@ func observeApply(op *hqprogress.Operation, event Event) {
 // and nothing else. A request of one team names it; one that spans teams leaves
 // the team and its project empty, because naming one would be a lie about the
 // other.
-func applyLaunch(selected []plannedMember) HQLaunch {
+func applyLaunch(selected []PlannedMember) HQLaunch {
 	launch := HQLaunch{
 		Action: ActionApply, Phase: "starting", Steps: []HQLaunchStep{},
 		Members: shortsOfStarts(selected),
@@ -91,7 +91,7 @@ func applyLaunch(selected []plannedMember) HQLaunch {
 }
 
 // shortsOfStarts is the selected members as a person reads them.
-func shortsOfStarts(members []plannedMember) []string {
+func shortsOfStarts(members []PlannedMember) []string {
 	out := make([]string, 0, len(members))
 	for _, member := range members {
 		out = append(out, member.Start.Short.String())
@@ -100,7 +100,7 @@ func shortsOfStarts(members []plannedMember) []string {
 }
 
 // stepApplied is one member's line of the apply's progress.
-func stepApplied(op *hqprogress.Operation, member plannedMember) {
+func stepApplied(op *hqprogress.Operation, member PlannedMember) {
 	key := "apply.progress_resend"
 	switch member.How {
 	case ApplyResend, ApplyCannot:
