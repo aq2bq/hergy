@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-n0ev9az3.js";
+} from "../chunk/nav-8tg7d7ng.js";
 import {
   S,
   R,
@@ -29,12 +29,14 @@ import {
   dropUndo,
   dangerAttrs,
   runDanger
-} from "../chunk/nav-sgb2bs31.js";
+} from "../chunk/nav-5kan8dhn.js";
 import {
   term,
   call2,
   readPromptComparison2,
   read2,
+  suggestSettingsEdit2,
+  suggestWithCurrentNames2,
   list2,
   get2,
   getTopology2,
@@ -42,12 +44,12 @@ import {
   saved2,
   bases2,
   problemText2
-} from "../chunk/nav-mjnwr8e0.js";
+} from "../chunk/nav-8d57nwem.js";
 import {
   carryTo2,
   takeDraft2,
   setDirty2
-} from "../chunk/nav-ev2yn7rz.js";
+} from "../chunk/nav-sad8189b.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -59,7 +61,7 @@ import {
   editTeam,
   restoreTeam,
   YamlTab2
-} from "../chunk/nav-k08dg6rv.js";
+} from "../chunk/nav-egqq3f5y.js";
 import {
   num,
   sizeGuideNotice,
@@ -76,7 +78,7 @@ import {
   Counts2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-fzqpj5e6.js";
+} from "../chunk/nav-pxzwnh8q.js";
 import {
   rowAddress,
   token2,
@@ -87,29 +89,29 @@ import {
   teamStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-rrz0qt0w.js";
+} from "../chunk/nav-0yjkm0ep.js";
 import {
   st,
   projectName2,
   runningFor,
   teamCount,
   openSheet
-} from "../chunk/nav-t5ff6ms9.js";
+} from "../chunk/nav-qzev7afs.js";
 import {
   RunCell2
-} from "../chunk/nav-x6t06xwp.js";
+} from "../chunk/nav-wjrmcmd3.js";
 import {
   copyGroupOf,
   groupPlace,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-16zq196j.js";
+} from "../chunk/nav-4xg4g3py.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
 import {
   resource
-} from "../chunk/nav-zhbm4y00.js";
+} from "../chunk/nav-qnmmvgzg.js";
 
 // teams/selection-table.ts
 var SIDE_RULES = [
@@ -793,6 +795,16 @@ function place(t, placed, narrowPage, wide) {
 var view = document.getElementById("view");
 var tabsEl = document.getElementById("tabs");
 var DATA = JSON.parse((document.getElementById("teams-data") || {}).textContent || "{}");
+var namePolicy = DATA.memberName || { pattern: "(?!)", memberMax: 0, agentMax: 0, unique: true };
+var memberNamePattern = new RegExp(namePolicy.pattern);
+function memberNameIssues(team, candidate, taken) {
+  return {
+    invalid: candidate.length > namePolicy.memberMax || memberNamePattern.exec(candidate)?.[0] !== candidate,
+    taken: namePolicy.unique && taken.includes(candidate),
+    tooLong: `${team}-${candidate}`.length > namePolicy.agentMax
+  };
+}
+var memberAgentNameMax = namePolicy.agentMax;
 var PLACES = ["project", "global"];
 var PLACE = { project: term("project"), global: term("global") };
 var DIR = DATA.dirs || { project: "", global: "" };
@@ -821,17 +833,19 @@ if (HQ)
 var ROLES_BY = {};
 var PROFILES_BY = {};
 var ROLES_REV = y(0);
+function readRoleChoices(groups) {
+  for (const group of groups) {
+    ROLES_BY[groupKeyOf(group)] = (group.editor_choices || []).map((choice) => ({ ...choice, title: choice.title || "" }));
+  }
+}
+function readProfileChoices(groups) {
+  for (const group of groups) {
+    PROFILES_BY[groupKeyOf(group)] = (group.editor_choices || []).map((choice) => choice.name);
+  }
+}
 if (HQ) {
-  (HQ.roles || []).forEach((g) => {
-    ROLES_BY[groupKeyOf(g)] = (g.list && g.list.items || []).map((item) => {
-      const places = item.places || {}, eff = item.effective || (places.project ? "project" : "global");
-      const doc = places[eff]?.doc;
-      return { name: item.name || "", title: doc && doc.title || "" };
-    }).filter((x) => !!x.name);
-  });
-  (HQ.profiles || []).forEach((g) => {
-    PROFILES_BY[groupKeyOf(g)] = (g.list && g.list.items || []).map((item) => item.name).filter(Boolean);
-  });
+  readRoleChoices(HQ.roles || []);
+  readProfileChoices(HQ.profiles || []);
 }
 var ROLES = y([]);
 var ROLES_IN = y(false);
@@ -1021,7 +1035,7 @@ var NO_AGREEMENT = { path: "", hash: "", has: false };
 function defOf(item, project) {
   const group = project || "";
   const places = item.places || {};
-  const eff = item.effective || (places.project ? "project" : "global");
+  const eff = item.effective || "project";
   const place = places[eff];
   const doc = place?.doc;
   const agree = doc?.agreement || NO_AGREEMENT;
@@ -1255,15 +1269,6 @@ function draftRecord(how, place, name, base, project, held) {
   recs.value = [...recs.value, r];
   return r;
 }
-function theName(base) {
-  const taken = new Set(recs.value.map((r) => r.name.value));
-  for (let i = 2;i < 1000; i++) {
-    const n = `${base}-${i}`;
-    if (!taken.has(n) && n.length <= 25)
-      return n;
-  }
-  return base;
-}
 function groupStart(group) {
   const order = placeGroups().map((g) => g.key);
   const rank = order.indexOf(group);
@@ -1371,7 +1376,7 @@ var vlistParts = (r) => {
       return "/roles";
     ROLES_REV.value;
     const project = r.project && r.project !== "global" ? r.project : CURRENT;
-    const group = (ROLES_BY[project] || []).some((role) => role.name === m.role) ? project : "global";
+    const group = (ROLES_BY[project] || []).find((role) => role.name === m.role)?.group || "global";
     const q = new URLSearchParams({ open: token2(m.role, group) });
     if (project)
       q.set("project", project);
@@ -1414,8 +1419,7 @@ async function refreshAfterRoleSave() {
   });
   if (HQ) {
     const groups = await hqList2("roles");
-    for (const g of groups.groups)
-      ROLES_BY[groupKeyOf(g)] = (g.list?.items || []).map((item) => ({ name: item.name, title: item.places[item.effective || "project"]?.doc?.title || "" }));
+    readRoleChoices(groups.groups);
   }
   bumpRoles();
 }
@@ -1564,8 +1568,7 @@ function clearOk(r) {
 }
 function setProblems(items, project) {
   (items || []).forEach((item) => {
-    const places = item.places || {};
-    const eff = item.effective || (places.project ? "project" : "global");
+    const eff = item.effective || "project";
     const r = byKey(domOf(item.name || "", project || "") + "." + eff);
     if (r)
       r.problems.value = item.problems || {};
@@ -1661,24 +1664,14 @@ function resetCanvas(r) {
   r.moved.clear();
   seedPlaces(r);
 }
-var rowGroup = (r) => r ? r.project || (r.place.value === "global" ? "global" : CURRENT) : CURRENT;
+var rowGroup = (r) => r.project || (r.place.value === "global" ? "global" : CURRENT);
 function rolesFor(r) {
   ROLES_REV.value;
-  if (!HQ)
-    return ROLES.value;
-  const key = rowGroup(r);
-  const all = key === "global" ? Object.values(ROLES_BY).flat() : (ROLES_BY[key] || []).concat(ROLES_BY.global || []);
-  const seen = new Set;
-  return all.filter((x) => !seen.has(x.name) && seen.add(x.name));
+  return HQ ? ROLES_BY[rowGroup(r)] || [] : ROLES.value;
 }
 function profilesFor(r) {
   ROLES_REV.value;
-  if (!HQ)
-    return PROFILES;
-  const key = rowGroup(r);
-  const all = key === "global" ? Object.values(PROFILES_BY).flat() : (PROFILES_BY[key] || []).concat(PROFILES_BY.global || []);
-  const seen = new Set;
-  return all.filter((x) => !seen.has(x) && seen.add(x));
+  return HQ ? PROFILES_BY[rowGroup(r)] || [] : PROFILES;
 }
 var bumpRoles = () => {
   ROLES_REV.value += 1;
@@ -1902,7 +1895,12 @@ var baseOf = (r, place) => {
   return { place, name: r.name.value, project: projectOfGroup(place === "global" ? "global" : group || CURRENT) };
 };
 async function pressDup(r) {
-  await addDraft("dup", r.place.value, theName(r.name.value), baseOf(r, r.place.value), r.project);
+  try {
+    const suggestion = await suggestWithCurrentNames2({ operation: "duplicate-definition", name: r.name.value }, () => recs.value.map((row) => row.name.value));
+    await addDraft("dup", r.place.value, suggestion.name, baseOf(r, r.place.value), r.project);
+  } catch (error) {
+    canvasToast(r, problemText2(error, String(error)), false);
+  }
 }
 async function pressCopy(r) {
   const to = other(r.place.value);
@@ -2047,7 +2045,7 @@ function boot() {
   const later = [];
   later.push(list2("role").then((list) => {
     ROLES.value = (list.items || []).map((it) => {
-      const places = it.places || {}, eff = it.effective || (places.project ? "project" : "global");
+      const places = it.places || {}, eff = it.effective || "project";
       const doc = (places[eff] || {}).doc || {};
       return { name: it.name || "", title: doc.title || "" };
     }).filter((x) => x.name);
@@ -2060,21 +2058,12 @@ function boot() {
   }));
   if (HQ) {
     later.push(hqList2("roles").then((answer) => {
-      (answer.groups || []).forEach((g) => {
-        ROLES_BY[groupKeyOf(g)] = (g.list && g.list.items || []).map((item) => {
-          const places = item.places || {}, eff = item.effective || (places.project ? "project" : "global");
-          const name = item.name || "";
-          const doc = places[eff]?.doc;
-          return name ? { name, title: doc && doc.title || "" } : null;
-        }).filter((x) => x !== null);
-      });
+      readRoleChoices(answer.groups || []);
       ROLES_IN.value = true;
       bumpRoles();
     }).catch(() => {}).finally(rolesCame));
     later.push(hqList2("profiles").then((answer) => {
-      (answer.groups || []).forEach((g) => {
-        PROFILES_BY[groupKeyOf(g)] = (g.list && g.list.items || []).map((item) => item.name || null).filter((x) => x !== null);
-      });
+      readProfileChoices(answer.groups || []);
       bumpRoles();
     }).catch(() => {}));
   }
@@ -2117,7 +2106,6 @@ function readAddress() {
 }
 
 // teams/canvas/shared.ts
-var NAME = /^[a-z][a-z0-9_-]{0,31}$/;
 var menuOf = (r) => r.menu.value;
 var setMenu = (r, menu) => {
   r.menu.value = menu;
@@ -2867,12 +2855,13 @@ function fieldFindings(r, id) {
 }
 function memberMsgs(r, t, m) {
   const msgs = [];
-  if (!NAME.test(m.name))
-    msgs.push("英小文字で始め、英小文字・数字・ハイフン・下線で 32 文字以内にしてください");
-  if (t.members.filter((x) => x.name === m.name).length > 1)
+  const issues = memberNameIssues(r.name.value, m.name, t.members.filter((other) => other !== m).map((other) => other.name));
+  if (issues.invalid)
+    msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
+  if (issues.taken)
     msgs.push(`この${term("team")}にもういます`);
-  if (`${r.name.value}-${m.name}`.length > 32)
-    msgs.push(`${term("agent-name")} ${r.name.value}-${m.name} が 32 文字を超えます`);
+  if (issues.tooLong)
+    msgs.push(`${term("agent-name")} ${r.name.value}-${m.name} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
 }
 function SideAttr({ r }) {
@@ -4444,6 +4433,9 @@ function PromptView({ r }) {
 }
 
 // teams/canvas/act.ts
+function askDraft(r, action) {
+  action.catch((error) => canvasToast(r, problemText2(error, String(error)), false));
+}
 function endField() {
   const act = document.activeElement;
   if (act instanceof HTMLElement && act.matches("input, select, textarea") && act.closest(".panel.team-p"))
@@ -4476,21 +4468,12 @@ var svgPt = (svg, at) => {
   const m = svg.getScreenCTM();
   return m ? p.matrixTransform(m.inverse()) : p;
 };
-function firstRole(r) {
-  const rs = rolesFor(r) || [];
-  return (rs[0] || { name: "" }).name;
-}
-function firstProfile(cheap, r) {
-  const ps = profilesFor(r);
-  return (cheap ? ps.find((p) => /haiku|mini|flash/.test(p)) : "") || ps[0] || "";
-}
-function addMember(r, at) {
-  const t = r.draft.value, role = firstRole(r), profile = firstProfile(false, r);
-  let n = 1;
-  const base = role || "member";
-  while (t.members.some((m) => m.name === `${base}-${n}`))
-    n++;
-  const name = `${base}-${n}`;
+async function addMember(r, at) {
+  const { name, role, profile } = await suggestWithCurrentNames2({
+    operation: "new-member",
+    roles: rolesFor(r).map((entry) => entry.name),
+    profiles: profilesFor(r)
+  }, () => r.draft.value.members.map((member) => member.name));
   if (at)
     putPlace(r, name, at);
   select(r, { how: "field", what: { type: "node", id: name } });
@@ -4500,23 +4483,21 @@ function addMember(r, at) {
     focus: '[data-cv-f="m-name"]'
   });
 }
-function copyName(r, t, m) {
-  for (let n = 2;; n++) {
-    const name = `${m.name}-${n}`;
-    if (!NAME.test(name) || `${r.name.value}-${name}`.length > 32)
-      return "";
-    if (!t.members.some((x) => x.name === name))
-      return name;
-  }
-}
-function copyMember(r) {
-  const t = r.draft.value, sel = pickOf(r);
-  const m = sel && sel.type === "node" ? memberOf(t, sel.id) : null;
+async function copyMember(r) {
+  const sel = pickOf(r);
+  if (!sel || sel.type !== "node")
+    return;
+  const { name } = await suggestWithCurrentNames2({
+    operation: "duplicate-member",
+    team: r.name.value,
+    name: sel.id
+  }, () => r.draft.value.members.map((member) => member.name));
+  const t = r.draft.value;
+  const m = memberOf(t, sel.id);
   if (!m)
     return;
-  const name = copyName(r, t, m);
   if (!name) {
-    canvasToast(r, `${term("member")} ${m.name} の複製に使える名前がありません（${term("agent-name")}が 32 文字を超えます）`, false);
+    canvasToast(r, `${term("member")} ${m.name} の複製に使える名前がありません（${term("agent-name")}が ${memberAgentNameMax} 文字を超えます）`, false);
     return;
   }
   const ops = [teamActions.addMember(name, m.role, m.profile)];
@@ -4537,8 +4518,11 @@ function copyMember(r) {
     focus: '[data-cv-f="m-name"]'
   });
 }
-function addWorker(r, from, at) {
-  const t = r.draft.value, idx = t.workers.length, profile = firstProfile(true, r);
+async function addWorker(r, from, at) {
+  const { profile } = await suggestSettingsEdit2({ operation: "new-worker", profiles: profilesFor(r) });
+  if (!memberOf(r.draft.value, from))
+    return;
+  const idx = r.draft.value.workers.length;
   const ops = [teamActions.addWorker(from, "", profile)];
   if (at)
     putPlace(r, "w" + idx, at);
@@ -4753,7 +4737,7 @@ function onClick(r, e) {
     return;
   }
   if (a === "m-add") {
-    addMember(r, null);
+    askDraft(r, addMember(r, null));
     return;
   }
   if (a === "w-add") {
@@ -4762,7 +4746,7 @@ function onClick(r, e) {
       openMenu(r, null, null, true);
       return;
     }
-    addWorker(r, from, null);
+    askDraft(r, addWorker(r, from, null));
     return;
   }
   if (a === "menu-m" || a === "menu-w") {
@@ -4770,9 +4754,9 @@ function onClick(r, e) {
     const at = menu && menu.ax != null && menu.ay != null ? [menu.ax, menu.ay] : null;
     setMenu(r, null);
     if (a === "menu-m")
-      addMember(r, at);
+      askDraft(r, addMember(r, at));
     else
-      addWorker(r, b.dataset.from || "", at);
+      askDraft(r, addWorker(r, b.dataset.from || "", at));
     return;
   }
   if (a === "to-yaml") {
@@ -4788,7 +4772,7 @@ function onClick(r, e) {
     return;
   }
   if (a === "m-copy") {
-    copyMember(r);
+    askDraft(r, copyMember(r));
     return;
   }
   if (a === "edge-del") {
@@ -4850,7 +4834,8 @@ function onInput(r, e) {
     const m = node ? memberOf(t, node.id) : null;
     if (!node || !m)
       return;
-    const ok = NAME.test(v) && v !== m.name && !nameTaken(t, m, v);
+    const issues = memberNameIssues(r.name.value, v, t.members.filter((other) => other !== m).map((other) => other.name));
+    const ok = !issues.invalid && v !== m.name && !issues.taken;
     if (ok) {
       renamePlace(r, m.name, v);
       setTyped(r, null);
@@ -4858,7 +4843,7 @@ function onInput(r, e) {
       select(r, { how: "field", what: { type: "node", id: v } });
       return;
     }
-    setTyped(r, { id: node.id, value: v, msgs: nameMsgs(r, t, m, v) });
+    setTyped(r, { id: node.id, value: v, msgs: nameMsgs(r, v, issues) });
     return;
   }
   if (f === "m-role" || f === "m-profile") {
@@ -4882,15 +4867,14 @@ function onInput(r, e) {
     canvasAct(r, [teamActions.workerProfile(w.from, w.purpose, v)], { message: `${term("worker")} ${w.purpose || `（${term("purpose")}）`} の${term("profile")}を変えました`, undo: `${term("worker")}の${term("profile")}を変えたのを取り消しました` });
   }
 }
-var nameTaken = (t, m, v) => t.members.some((x) => x !== m && x.name === v);
-function nameMsgs(r, t, m, v) {
+function nameMsgs(r, v, issues) {
   const msgs = [];
-  if (!NAME.test(v))
-    msgs.push("英小文字で始め、英小文字・数字・ハイフン・下線で 32 文字以内にしてください");
-  if (nameTaken(t, m, v))
+  if (issues.invalid)
+    msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
+  if (issues.taken)
     msgs.push(`この${term("team")}にもういます`);
-  if (`${r.name.value}-${v}`.length > 32)
-    msgs.push(`${term("agent-name")} ${r.name.value}-${v} が 32 文字を超えます`);
+  if (issues.tooLong)
+    msgs.push(`${term("agent-name")} ${r.name.value}-${v} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
 }
 var menuRow = () => canvasRows().find((x) => menuOf(x)) || null;

@@ -195,7 +195,7 @@ func (s *Server) p2Effective(name, place string) (string, []string) {
 	project, shared, _ := s.p2Read()
 	_, inProject := p2Find(project, name)
 	_, inShared := p2Find(shared, name)
-	return layerWords(settings.LayerPresence{Project: inProject, Global: inShared}.Resolve(domainplace.Selection(place)))
+	return layerWords(settings.LayerPresence{Project: inProject, Global: inShared}.Resolve(settings.LayerSelection(place)))
 }
 
 // p2DocOf is one file entry as the screen's draft.

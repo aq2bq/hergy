@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
@@ -75,14 +76,8 @@ func (s *Server) r2OldRoleRule(w http.ResponseWriter, r *http.Request) {
 // r2PlaceOf is the place a role name resolves to: the project's layer when it
 // holds a document, the shared one otherwise.
 func (s *Server) r2PlaceOf(name string) string {
-	for _, entry := range s.cat.Roles() {
-		if entry.Name != name || !entry.HasDocument {
-			continue
-		}
-		if entry.Outside {
-			return catalog.PlaceGlobal
-		}
-		return catalog.PlaceProject
+	if doc, found := s.cat.Role(name); found {
+		return domainplace.Selection(doc.Layer).API()
 	}
 	return catalog.PlaceProject
 }

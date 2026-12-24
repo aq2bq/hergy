@@ -58,6 +58,7 @@ test('＋メンバー waits for the headquarters\' roles, and takes the first on
 
   roles.resolve({ groups: [{
     project: projects.projects[0],
+    editor_choices: [{ name: 'analyst', title: '分析', group: '/work/alpha' }],
     list: { items: [{ name: 'analyst', effective: 'project', places: { project: { doc: { title: '分析' } } } }] },
   }] });
   await settle();

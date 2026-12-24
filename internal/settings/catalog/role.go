@@ -2,6 +2,7 @@ package catalog
 
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -22,4 +23,10 @@ func RoleNameProblem(name string) error {
 		return nil
 	}
 	return i18n.Errorf("error.role_name_pattern", name)
+}
+
+// RoleResolvesTo reports whether a role still resolves to the layer being edited.
+func (c *Catalog) RoleResolvesTo(name string, selected domainplace.Selection) bool {
+	role, found := c.Role(name)
+	return found && role.Layer == selected.Layer()
 }

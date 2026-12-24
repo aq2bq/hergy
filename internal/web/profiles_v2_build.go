@@ -79,7 +79,8 @@ func p2KindList(counts map[string]int) []string {
 func p2Entries(project, shared p2File) []profilecheck.Entry {
 	out := append([]profilecheck.Entry{}, project.entries...)
 	for _, entry := range shared.entries {
-		if _, ok := p2Find(project, entry.Name); !ok {
+		_, local := p2Find(project, entry.Name)
+		if (settings.LayerPresence{Project: local, Global: true}).Resolve("global").Effective == "global" {
 			out = append(out, entry)
 		}
 	}
@@ -91,7 +92,7 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 	projectEntry, hasProject := p2Find(project, name)
 	sharedEntry, hasShared := p2Find(shared, name)
 	resolved := (settings.LayerPresence{Project: hasProject, Global: hasShared}).Resolve("global")
-	effective := map[domainplace.Selection]profilecheck.Entry{"project": projectEntry, "global": sharedEntry}[resolved.Effective]
+	effective := map[settings.LayerSelection]profilecheck.Entry{"project": projectEntry, "global": sharedEntry}[resolved.Effective]
 	row := p2Row{Name: name, Kind: effective.Kind, KindClass: p2KindClass(effective.Kind), Open: open}
 	if hasProject {
 		row.Places = append(row.Places, p2Place{Label: p2Label(p2Project), State: "on"})

@@ -1,3 +1,4 @@
+import { suggestWithCurrentNames } from '../lib/api.js';
 import { term } from '../lib/terms.generated.js';
 import { editTeam, restoreTeam, teamActions, editYaml, teamDocument, type TeamEditing, type TeamCarry, type YamlEditing, type TeamAction } from '../lib/editing.js';
 import { resourceIdentity } from '../lib/resource-identity.js';
@@ -52,6 +53,7 @@ export type HQIsland = {
 // Island is the JSON the page carries (teams_v2.go's t2Island).
 type Island = {
   dirs?: Record<string, string>;
+  memberName?: { pattern: string; memberMax: number; agentMax: number; unique: boolean };
   profiles?: string[];
   hq?: HQIsland | null;
   team?: Answer<'team', 'list'>;
@@ -62,6 +64,16 @@ export const tabsEl = document.getElementById('tabs');
 
 // Boundary: the page's embedded JSON is read here and nowhere else.
 const DATA: Island = JSON.parse((document.getElementById('teams-data') || {}).textContent || '{}') as Island;
+const namePolicy = DATA.memberName || { pattern: '(?!)', memberMax: 0, agentMax: 0, unique: true };
+const memberNamePattern = new RegExp(namePolicy.pattern);
+export function memberNameIssues(team: string, candidate: string, taken: readonly string[]) {
+  return {
+    invalid: candidate.length > namePolicy.memberMax || memberNamePattern.exec(candidate)?.[0] !== candidate,
+    taken: namePolicy.unique && taken.includes(candidate),
+    tooLong: `${team}-${candidate}`.length > namePolicy.agentMax,
+  };
+}
+export const memberAgentNameMax = namePolicy.agentMax;
 export type Place = 'project' | 'global';
 export const PLACES: readonly Place[] = ['project', 'global'];
 export const PLACE: Record<Place, string> = { project: term('project'), global: term('global') };
@@ -107,19 +119,23 @@ if (HQ) document.body.classList.add('hq-teams');
 // the global layer's (spec 4 章). They are filled after the first frame, and
 // ROLES_REV is the number that says they changed, so the columns that read
 // them are drawn again without the screen asking.
-export type RoleName = { name: string; title: string };
+export type RoleName = { name: string; title: string; group?: string };
 const ROLES_BY: Record<string, RoleName[]> = {};
 const PROFILES_BY: Record<string, string[]> = {};
 const ROLES_REV = signal(0);
+function readRoleChoices(groups: Schemas['HQRoleGroup'][]) {
+  for (const group of groups) {
+    ROLES_BY[groupKeyOf(group)] = (group.editor_choices || []).map((choice) => ({ ...choice, title: choice.title || '' }));
+  }
+}
+function readProfileChoices(groups: Schemas['HQProfileGroup'][]) {
+  for (const group of groups) {
+    PROFILES_BY[groupKeyOf(group)] = (group.editor_choices || []).map((choice) => choice.name);
+  }
+}
 if (HQ) {
-  (HQ.roles || []).forEach((g) => {
-    ROLES_BY[groupKeyOf(g)] = ((g.list && g.list.items) || []).map((item): RoleName => {
-      const places = item.places || {}, eff = item.effective || (places.project ? 'project' : 'global');
-      const doc = places[eff]?.doc;
-      return { name: item.name || '', title: (doc && doc.title) || '' };
-    }).filter((x) => !!x.name);
-  });
-  (HQ.profiles || []).forEach((g) => { PROFILES_BY[groupKeyOf(g)] = ((g.list && g.list.items) || []).map((item) => item.name).filter(Boolean); });
+  readRoleChoices(HQ.roles || []);
+  readProfileChoices(HQ.profiles || []);
 }
 // ROLES is the role documents the member's 属性 offers: the same list the
 // role screen shows, with the title each document carries. It is read once
@@ -398,7 +414,7 @@ function defOf(item: DefItem, project?: string): Rec {
   const places = item.places || {};
   // The answer already holds one place per row (r-ea17): a definition that
   // stands in both places is two items, one row each.
-  const eff: Place = item.effective || (places.project ? 'project' : 'global');
+  const eff: Place = item.effective || 'project';
   const place = places[eff];
   const doc = place?.doc;
   const agree = doc?.agreement || NO_AGREEMENT;
@@ -593,17 +609,6 @@ function draftRecord(how: string, place: Place, name: string, base: TeamBase | n
   recs.value = [...recs.value, r];
   return r;
 }
-// theName is the name a duplicate takes: the source's with -2, -3 … until one
-// is free, so the row starts without the name problem the same name would raise
-// (spec-teams B3).
-export function theName(base: string): string {
-  const taken = new Set(recs.value.map((r: Rec) => r.name.value));
-  for (let i = 2; i < 1000; i++) {
-    const n = `${base}-${i}`;
-    if (!taken.has(n) && n.length <= 25) return n;
-  }
-  return base;
-}
 // groupStart is where a row added under one place's head stands: the first row
 // of that head, or before the next head's rows when it holds none.
 function groupStart(group: string): number {
@@ -734,7 +739,7 @@ export const vlistParts = (r: Rec) => {
     if (!m.role) return '/roles';
     void ROLES_REV.value;
     const project = r.project && r.project !== 'global' ? r.project : CURRENT;
-    const group = (ROLES_BY[project] || []).some((role) => role.name === m.role) ? project : 'global';
+    const group = (ROLES_BY[project] || []).find((role) => role.name === m.role)?.group || 'global';
     const q = new URLSearchParams({ open: token(m.role, group) });
     if (project) q.set('project', project);
     return `/roles?${q}`;
@@ -770,7 +775,7 @@ export async function refreshAfterRoleSave(): Promise<void> {
   });
   if (HQ) {
     const groups = await hqList('roles');
-    for (const g of groups.groups) ROLES_BY[groupKeyOf(g)] = (g.list?.items || []).map((item) => ({ name: item.name, title: item.places[item.effective || 'project']?.doc?.title || '' }));
+    readRoleChoices(groups.groups);
   }
   bumpRoles();
 }
@@ -896,8 +901,7 @@ export function clearOk(r: Rec) { r.editing.team.dismissSaved(); r.editing.agree
 type TeamItems = NonNullable<Answer<'team', 'save'>['items']>;
 function setProblems(items: TeamItems | null | undefined, project?: string) {
   (items || []).forEach((item) => {
-    const places = item.places || {};
-    const eff = item.effective || (places.project ? 'project' : 'global');
+    const eff = item.effective || 'project';
     const r = byKey(domOf(item.name || '', project || '') + '.' + eff);
     if (r) r.problems.value = item.problems || {};
   });
@@ -992,34 +996,15 @@ export function resetCanvas(r: Rec): void {
   seedPlaces(r);
 }
 
-// rolesFor and profilesFor are the documents one row's member 属性 offers: the
-// row's own project's and the global layer's, so another project's definition
-// chooses from its own names (spec 4 章). Without a headquarters they are the
-// one list the island carries. A row that is not there yet stands in the place
-// it would be written to, so it offers that place's names too (r-54b8). ROLES_REV
-// is read so a list that comes after the first frame draws the columns again.
-// rowGroup is the group a row's names are read from: a listed project's own, the
-// global layer's, or this project's.
-const rowGroup = (r: Rec | null): string => (r ? (r.project || (r.place.value === 'global' ? 'global' : CURRENT)) : CURRENT);
+// The owner supplies resolved choices for each scope, including draft scopes.
+const rowGroup = (r: Rec): string => r.project || (r.place.value === 'global' ? 'global' : CURRENT);
 export function rolesFor(r: Rec) {
   ROLES_REV.value;
-  if (!HQ) return ROLES.value;
-  const key = rowGroup(r);
-  const all = key === 'global'
-    ? Object.values(ROLES_BY).flat()
-    : (ROLES_BY[key] || []).concat(ROLES_BY.global || []);
-  const seen = new Set();
-  return all.filter((x) => !seen.has(x.name) && seen.add(x.name));
+  return HQ ? (ROLES_BY[rowGroup(r)] || []) : ROLES.value;
 }
 export function profilesFor(r: Rec) {
   ROLES_REV.value;
-  if (!HQ) return PROFILES;
-  const key = rowGroup(r);
-  const all = key === 'global'
-    ? Object.values(PROFILES_BY).flat()
-    : (PROFILES_BY[key] || []).concat(PROFILES_BY.global || []);
-  const seen = new Set();
-  return all.filter((x) => !seen.has(x) && seen.add(x));
+  return HQ ? (PROFILES_BY[rowGroup(r)] || []) : PROFILES;
 }
 const bumpRoles = () => { ROLES_REV.value += 1; };
 
@@ -1219,7 +1204,13 @@ const baseOf = (r: Rec, place: Place): TeamBase => {
   return { place, name: r.name.value, project: projectOfGroup(place === 'global' ? 'global' : group || CURRENT) };
 };
 export async function pressDup(r: Rec) {
-  await addDraft('dup', r.place.value, theName(r.name.value), baseOf(r, r.place.value), r.project);
+  try {
+    const suggestion = await suggestWithCurrentNames({ operation: 'duplicate-definition', name: r.name.value },
+      () => recs.value.map((row) => row.name.value));
+    await addDraft('dup', r.place.value, suggestion.name, baseOf(r, r.place.value), r.project);
+  } catch (error) {
+    canvasToast(r, apiProblemText(error, String(error)), false);
+  }
 }
 export async function pressCopy(r: Rec) {
   const to = other(r.place.value);
@@ -1356,7 +1347,7 @@ export function boot() {
   // already drawn gets them when the answer comes (the first frame is quick).
   later.push(apiList('role').then((list) => {
     ROLES.value = (list.items || []).map((it) => {
-      const places = it.places || {}, eff = it.effective || (places.project ? 'project' : 'global');
+      const places = it.places || {}, eff = it.effective || 'project';
       const doc = (places[eff] || {}).doc || {};
       return { name: it.name || '', title: doc.title || '' };
     }).filter((x) => x.name);
@@ -1368,21 +1359,12 @@ export function boot() {
   // for every project's roles and profiles (r-5b96, Enter lag).
   if (HQ) {
     later.push(hqList('roles').then((answer) => {
-      (answer.groups || []).forEach((g) => {
-        ROLES_BY[groupKeyOf(g)] = ((g.list && g.list.items) || []).map((item) => {
-          const places = item.places || {}, eff = item.effective || (places.project ? 'project' : 'global');
-          const name = item.name || '';
-          const doc = places[eff]?.doc;
-          return name ? { name, title: (doc && doc.title) || '' } : null;
-        }).filter((x): x is RoleName => x !== null);
-      });
+      readRoleChoices(answer.groups || []);
       ROLES_IN.value = true;
       bumpRoles();
     }).catch(() => {}).finally(rolesCame));
     later.push(hqList('profiles').then((answer) => {
-      (answer.groups || []).forEach((g) => {
-        PROFILES_BY[groupKeyOf(g)] = ((g.list && g.list.items) || []).map((item) => item.name || null).filter((x): x is string => x !== null);
-      });
+      readProfileChoices(answer.groups || []);
       bumpRoles();
     }).catch(() => {}));
   }

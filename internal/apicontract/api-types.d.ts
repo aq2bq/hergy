@@ -453,6 +453,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/editor-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 現在の下書きから編集の初期値を求める */
+        post: operations["suggestSettingsEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hq/roles": {
         parameters: {
             query?: never;
@@ -613,6 +630,20 @@ export interface components {
             definition?: string;
             /** @description 組み合わせの問題が指すロール名 */
             role?: string;
+        };
+        EditorSuggestionInput: {
+            /** @enum {string} */
+            operation: "new-member" | "new-worker" | "duplicate-member" | "duplicate-definition" | "duplicate-profile" | "duplicate-role";
+            name?: string;
+            team?: string;
+            taken?: string[];
+            roles?: string[];
+            profiles?: string[];
+        };
+        EditorSuggestion: {
+            name: string;
+            role: string;
+            profile: string;
         };
         /** @description 断ったときの答え。text は利用者が読む文。 */
         Refusal: {
@@ -1361,6 +1392,7 @@ export interface components {
         };
         /** @description プロジェクトとグローバル設定ごとの、チーム定義の一覧 */
         HQTeamGroups: {
+            role_readers?: components["schemas"]["RoleReadership"];
             /** @description 本部に表示するチーム定義のまとまり */
             groups: components["schemas"]["HQTeamGroup"][];
         };
@@ -1383,6 +1415,23 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        RoleReadership: {
+            [key: string]: {
+                [key: string]: components["schemas"]["SettingsRoleReader"][];
+            };
+        };
+        SettingsRoleReader: {
+            team: string;
+            group: string;
+            member: string;
+            index: number;
+        };
+        HQEditorChoice: {
+            name: string;
+            title?: string;
+            /** @description 選ばれた名前が属するプロジェクトまたはグローバル設定 */
+            group: string;
+        };
         /** @description プロジェクトとグローバル設定ごとの、ロールの一覧 */
         HQRoleGroups: {
             /** @description 本部に表示するロールのまとまり */
@@ -1402,6 +1451,10 @@ export interface components {
             display?: string;
             /** @description この場所にあるロール */
             list: components["schemas"]["RoleList"];
+            /** @description 割り当て欄で選べる、本文を読めるロール */
+            assignable_roles?: components["schemas"]["HQEditorChoice"][];
+            /** @description 編集欄に提示する、優先順位を解決済みの名前 */
+            editor_choices?: components["schemas"]["HQEditorChoice"][];
             /** @description グローバル設定の名前を上書きするプロジェクト */
             overridden_by?: {
                 [key: string]: string[];
@@ -1426,6 +1479,8 @@ export interface components {
             display?: string;
             /** @description この場所にあるプロファイル */
             list: components["schemas"]["ProfileList"];
+            /** @description 編集欄に提示する、優先順位を解決済みの名前 */
+            editor_choices?: components["schemas"]["HQEditorChoice"][];
             /** @description グローバル設定の名前を上書きするプロジェクト */
             overridden_by?: {
                 [key: string]: string[];
@@ -1739,6 +1794,7 @@ export interface components {
         };
         /** @description GET /api/team と DELETE /api/team/{name} が返すチーム定義の一覧。 */
         TeamList: {
+            role_readers?: components["schemas"]["RoleReadership"];
             /** @description チーム定義ごとの読み取りと集計 */
             items: components["schemas"]["TeamItem"][] | null;
             /** @description 場所とチーム定義名をキーにしたファイルのハッシュ */
@@ -3684,6 +3740,39 @@ export interface operations {
             };
             /** @description 本部を読めない */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    suggestSettingsEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditorSuggestionInput"];
+            };
+        };
+        responses: {
+            /** @description 編集の初期値 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorSuggestion"];
+                };
+            };
+            /** @description 編集の種類または入力を読めない */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

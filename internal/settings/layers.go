@@ -1,22 +1,23 @@
 package settings
 
-import domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 // LayerPresence records which layers contain a named resource.
 type LayerPresence struct {
 	Project bool
 	Global  bool
 }
 
+// LayerSelection is the label selected by a settings-layer lookup.
+type LayerSelection string
+
 // LayerResolution identifies the effective layer and any hidden layer.
 type LayerResolution struct {
-	Effective domainplace.Selection
-	Hidden    domainplace.Selection
+	Effective LayerSelection
+	Hidden    LayerSelection
 }
 
 // Resolve chooses the project resource first. The caller supplies the place
 // to display when neither layer contains the resource.
-func (p LayerPresence) Resolve(missing domainplace.Selection) LayerResolution {
+func (p LayerPresence) Resolve(missing LayerSelection) LayerResolution {
 	if p.Project {
 		result := LayerResolution{Effective: "project"}
 		if p.Global {

@@ -21,7 +21,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-sgb2bs31.js";
+} from "./nav-5kan8dhn.js";
 import {
   term,
   Refusal2,
@@ -31,12 +31,12 @@ import {
   applyCount2,
   applyMembers2,
   problemText2
-} from "./nav-mjnwr8e0.js";
+} from "./nav-8d57nwem.js";
 import {
   token2,
   launchLabel,
   stopTeamLabel
-} from "./nav-rrz0qt0w.js";
+} from "./nav-0yjkm0ep.js";
 
 // lib/band-counts.ts
 var scr = (name) => document.querySelector('.screens .scr[data-screen="' + name + '"]');

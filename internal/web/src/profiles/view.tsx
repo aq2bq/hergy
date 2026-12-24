@@ -1,3 +1,4 @@
+import { problemText } from '../lib/api.js';
 import { globalPlaceNotice } from '../lib/screen-words.js';
 // profiles/view.tsx — 一覧のタブ（spec 4 章、r-c683）。
 //
@@ -7,7 +8,7 @@ import { globalPlaceNotice } from '../lib/screen-words.js';
 // onInput から actions.ts の関数を直接呼ぶ（5 章 1）。DOM は自分では書かない
 // （ドラッグの途中の class だけは、動かしている間の印として付ける）。
 import { term } from '../lib/terms.generated.js';
-import { useEffect, useRef } from '../lib/preact.js';
+import { useEffect, useRef, useState } from '../lib/preact.js';
 import { Field } from '../lib/field.js';
 import { ConflictNotice } from '../lib/conflict.js';
 import { movePage } from '../lib/page-position.js';
@@ -153,6 +154,11 @@ function badOf(panel: PanelState): { name: boolean; kind: boolean; args: Set<num
 // Panel is one layer's face of a profile: what the file holds, the draft, the
 // problems the check answered, and the save.
 function Panel({ panel }: { panel: PanelState }) {
+  const [copyError, setCopyError] = useState('');
+  const duplicate = () => {
+    setCopyError('');
+    void pressDup(panel.key).catch((error: unknown) => setCopyError(problemText(error, String(error))));
+  };
   const changed = panelFlags(panel);
   const bad = badOf(panel);
   // held is why 保存 is shut, in the server's own sentences (ac-456e): the save's
@@ -197,7 +203,8 @@ function Panel({ panel }: { panel: PanelState }) {
   }
   const acts = (
     <>
-      {saved ? <button class="btn" data-act="dup" onClick={() => pressDup(panel.key)}>複製</button> : ''}
+      {saved ? <button class="btn" data-act="dup" onClick={duplicate}>複製</button> : ''}
+          {copyError ? <span role="alert">{copyError}</span> : null}
       {saved && canCopy(panel) ? <button class="btn" data-act="copy" onClick={() => pressCopy(panel.key)}>{panel.otherLabel}にコピー</button> : ''}
       {saved ? <button class="btn danger" data-act="del" {...dangerAttrs('deleteProfile')} onClick={() => runDanger('deleteProfile', { run: () => pressDelYes(panel.key), loss: { kind: 'profile', name: panel.draft.name || panel.saved?.name || '', place: panel.file, project: panel.group }, confirm: { title: `${term('profile')} ${panel.draft.name || panel.saved?.name || ''} を削除しますか`, label: `削除する${panel.users ? `（${panel.users} 人が使っている）` : ''}` } })}>削除</button> : <button class="btn danger" data-act="discard" {...dangerAttrs('discardRow')} onClick={() => {
         // A panel nobody touched since it was made goes at once (r-d480).

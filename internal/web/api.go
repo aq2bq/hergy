@@ -116,9 +116,10 @@ func refuseAt(at, text string) *apiErr {
 // the kind holds, the hashes of the files behind them, and, for a kind whose
 // files hold many names, the files themselves — the reading the YAML tab draws.
 type apiList struct {
-	Items  []apiItem         `json:"items"`
-	Hashes map[string]string `json:"hashes"`
-	Files  []apiFile         `json:"files,omitempty"`
+	Items       []apiItem         `json:"items"`
+	Hashes      map[string]string `json:"hashes"`
+	Files       []apiFile         `json:"files,omitempty"`
+	RoleReaders roleReadership    `json:"role_readers,omitempty"`
 }
 
 // apiItem is one name of a kind's list: where it stands, which place is in
@@ -172,9 +173,9 @@ func (s *Server) effectiveOf(kind, name string) (string, []string) {
 func layerWords(resolved settings.LayerResolution) (string, []string) {
 	var hidden []string
 	if resolved.Hidden != "" {
-		hidden = append(hidden, resolved.Hidden.API())
+		hidden = append(hidden, string(resolved.Hidden))
 	}
-	return resolved.Effective.String(), hidden
+	return string(resolved.Effective), hidden
 }
 
 // unreadable is the one place web names a file that cannot be read: the owner

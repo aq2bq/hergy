@@ -8,7 +8,7 @@ import { term } from '../lib/terms.generated.js';
 import { signal, computed } from '../lib/preact.js';
 import { editProfile, editProfileAssignments, editYaml, profileFiles, type ProfileAssignments, type YamlEditing, type ProfileEditing } from '../lib/editing.js';
 import { resourceIdentity } from '../lib/resource-identity.js';
-import { profileModel, list as apiList, type Answer, type Place, type ProfilePanel, type ProfileRow } from '../lib/api.js';
+import { suggestWithCurrentNames, profileModel, list as apiList, type Answer, type Place, type ProfilePanel, type ProfileRow } from '../lib/api.js';
 import { readOpen, rowsFor, writeOpen, rowAddress } from '../lib/address.js';
 import { copyGroupOf } from '../lib/copy';
 import { setDirty } from '../lib/nav.js';
@@ -64,7 +64,7 @@ export const ISLAND: Island = (() => {
 
 export const TAB = view.dataset.tab || '';
 const integratedKinds = (ISLAND.kindChoices ?? []).map((choice) => choice.name);
-export const DEFAULT_KIND = integratedKinds[0] || '';
+export const DEFAULT_KIND = ISLAND.initialProfile?.kind || '';
 export const classOf = (kind: string): string => integratedKinds.includes(kind) ? 'k-' + kind : '';
 
 export function kindChoicesFor(panel: Panel): readonly string[] {
@@ -355,7 +355,7 @@ export function addRow(file: Place, group: string | undefined): Row {
   const g = group || (file === 'global' ? 'global' : '');
   const panel = panelOf({
     file, label: labelOf(file), otherLabel: labelOf(otherOf(file)), path: pathFor(file, g),
-    saved: false, name: '', kind: DEFAULT_KIND, args: ['--model', ''], env: [], argsJSON: '[]', envJSON: '[]',
+    saved: false, name: '', kind: DEFAULT_KIND, args: (ISLAND.initialProfile?.args || []).slice(), env: [], argsJSON: '[]', envJSON: '[]',
     savedName: '', savedKind: '', savedArgs: '[]', savedEnv: '[]', hash: '', users: 0, rename_targets: 0, err: 0, warn: 0,
     other: otherOf(file), savedLine: false, problem: '',
   }, g, key);
@@ -380,26 +380,26 @@ export function addRow(file: Place, group: string | undefined): Row {
 
 // duplicateRow adds a copy of one panel's saved profile under a name that is
 // not in the list yet.
-export function duplicateRow(panel: Panel): Row | null {
+export async function duplicateRow(panel: Panel): Promise<Row | null> {
   const saved = panel.saved;
   if (!saved) return null;
-  const names = rows.value.map((r) => r.name);
-  let suffix = 2;
-  while (names.includes(`${saved.name}-${suffix}`)) suffix++;
+  const { name } = await suggestWithCurrentNames({ operation: 'duplicate-profile', name: saved.name },
+    () => rows.value.map((row) => row.name));
   const list = rows.value.slice();
   const at = list.findIndex((r) => r.panels.some((p) => p.key === panel.key));
+  if (at < 0) return null;
   const row: Row = {
-    key: newKey(), name: `${saved.name}-${suffix}`, group: panel.group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
+    key: newKey(), name: name, group: panel.group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
     args: saved.args.join(' '), env: saved.env.map((pair) => pair.value), more: 0, users: 0, roles: '', err: 0, warn: 0,
     chips: [], places: [], isNew: true, open: true,
     panels: [panelOf({
       file: panel.file, label: labelOf(panel.file), otherLabel: labelOf(otherOf(panel.file)), path: pathFor(panel.file, panel.group),
-      saved: false, name: `${saved.name}-${suffix}`, kind: saved.kind, args: saved.args.slice(),
+      saved: false, name: name, kind: saved.kind, args: saved.args.slice(),
       env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
       argsJSON: '[]', envJSON: '[]', savedName: '', savedKind: '', savedArgs: '[]', savedEnv: '[]',
       hash: '', users: 0, rename_targets: 0, err: 0, warn: 0,
       other: otherOf(panel.file), savedLine: false, problem: '',
-    }, panel.group, `${saved.name}-${suffix}`)],
+    }, panel.group, name)],
   };
   row.panels[0].key = row.key + ':' + panel.file;
   row.panels[0].rowKey = row.key;

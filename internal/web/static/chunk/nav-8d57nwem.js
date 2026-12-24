@@ -442,6 +442,22 @@ var urls = {
 async function read2(url, opts) {
   return answerOf(await send("GET", url, undefined, opts), url);
 }
+async function suggestSettingsEdit2(input) {
+  const url = "/api/settings/editor-suggestion";
+  const answer = await raw("POST", url, input);
+  if (!answer.ok)
+    throw new Refusal2(answer.status, sentenceOf(answer.json) || answer.text, answer.json);
+  return answerOf(answer, url);
+}
+async function suggestWithCurrentNames2(input, names) {
+  for (;; ) {
+    const taken = names();
+    const result = await suggestSettingsEdit2({ ...input, taken });
+    const current = names();
+    if (taken.length === current.length && taken.every((name, i) => name === current[i]))
+      return result;
+  }
+}
 function answerOf(a, what) {
   if (a.json === null)
     throw new Error(`no answer from ${what}`);
@@ -566,7 +582,7 @@ function roleModel2(list) {
 function roleRow(item, i) {
   const places = item.places || {};
   const s = item.summary;
-  const row = { uid: i + 1, project: null, global: null };
+  const row = { uid: i + 1, effective: PLACES.find((place) => place === (item.effective || Object.keys(places)[0])) || "project", project: null, global: null };
   if (s.markdown) {
     row.markdown = s.markdown;
     row.name = item.name || "";
@@ -602,4 +618,4 @@ function teamModel2(list) {
   };
 }
 
-export { mark, term, token3, Refusal2, call2, readPromptComparison2, read2, list2, get2, getTopology2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, roleModel2, teamModel2 };
+export { mark, term, token3, Refusal2, call2, readPromptComparison2, read2, suggestSettingsEdit2, suggestWithCurrentNames2, list2, get2, getTopology2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, roleModel2, teamModel2 };

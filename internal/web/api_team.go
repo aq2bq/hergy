@@ -160,7 +160,9 @@ func (k apiTeam) listLayers(layers []string) apiList {
 // (ShownRows) so the rows are the set and order the band counts (r-ea17), plus
 // the YAML tab's files.
 func (s *Server) t2List() apiList {
-	return s.t2ListLayers([]string{source.LayerLocal, source.LayerGlobal})
+	out := s.t2ListLayers([]string{source.LayerLocal, source.LayerGlobal})
+	out.RoleReaders = projectRoleReadership(teamRoleUses(out, ""), false)
+	return out
 }
 
 // t2ListLayers is the list over the layers given.

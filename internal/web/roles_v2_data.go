@@ -7,6 +7,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -122,10 +123,11 @@ func (s *Server) r2ReadingOf() r2Reading {
 // the boundary's shape, the team definitions the 割り当て tab reads, and the few
 // words and places only the server can make.
 type r2Island struct {
-	Role   apiList           `json:"role"`
-	Team   apiList           `json:"team"`
-	Texts  map[string]string `json:"texts"`
-	Places map[string]string `json:"places"`
+	InitialBody string            `json:"initialBody"`
+	Role        apiList           `json:"role"`
+	Team        apiList           `json:"team"`
+	Texts       map[string]string `json:"texts"`
+	Places      map[string]string `json:"places"`
 	// HQ is the headquarters lists (d-73fc): the projects' groups of roles and of
 	// the definitions that read them.
 	HQ *hqScreenIsland `json:"hq,omitempty"`
@@ -135,7 +137,7 @@ type r2Island struct {
 // are built from.
 func (s *Server) r2PageIsland() r2Island {
 	reading := s.r2ReadingOf()
-	return r2Island{Role: s.r2ListOf(reading, []string{source.LayerLocal, source.LayerGlobal}), Team: s.t2List(), Texts: reading.Texts, Places: reading.Places,
+	return r2Island{InitialBody: settings.NewRoleBody, Role: s.r2ListOf(reading, []string{source.LayerLocal, source.LayerGlobal}), Team: s.t2List(), Texts: reading.Texts, Places: reading.Places,
 		HQ: s.hqScreenIsland(apiRoleKind, apiTeamKind)}
 }
 
@@ -155,7 +157,7 @@ func r2DocOf(text, path string) *r2Doc {
 	return &r2Doc{Name: name, Title: (prose.Document{Text: text}).Title(name), Text: text}
 }
 
-func r2NewRole(name string) *r2Doc { return r2DocOf("# "+name+"\n\n## 責務\n", name+".md") }
+func r2NewRole(name string) *r2Doc { return r2DocOf("# "+name+"\n\n"+settings.NewRoleBody, name+".md") }
 
 // roleNameOf is the role a document's file names: roles/<name>.yaml.
 func roleNameOf(path string) string {

@@ -1,3 +1,4 @@
+import { problemText } from '../lib/api.js';
 import { globalPlaceNotice } from '../lib/screen-words.js';
 // roles/view.js — 一覧のタブと、パネル（webui-preact-design 4 章）。
 //
@@ -7,7 +8,7 @@ import { globalPlaceNotice } from '../lib/screen-words.js';
 // 文書の中は共有部品（lib/ruledoc.js）が描き、その押し込みも部品のもの。
 import { term } from '../lib/terms.generated.js';
 import { runDanger, dangerAttrs } from '../lib/danger.js';
-import { useEffect, useRef } from '../lib/preact.js';
+import { useEffect, useRef, useState } from '../lib/preact.js';
 import { Measure } from '../lib/measure.js';
 import { Field } from '../lib/field.js';
 import {
@@ -189,9 +190,7 @@ function detail(r: RoleRow) {
 function usage(r: RoleRow) {
   const readers = whoReads(curName(r), r.group);
   if (!readers.length) return '';
-  // Readonly projections may return fresh objects: the row address follows the
-  // member name, never object identity (the old indexOf wrote m--1).
-  return <><span class="lbl">{`使っている${term('team')}`}</span>{readers.map(({ t, m }) => <button class="uchip" data-act="goto" data-t={t.id} data-m={m.name} data-i={t.members.findIndex((one) => one.name === m.name)} onClick={() => pressGoto(t.id, m.name, t.members.findIndex((one) => one.name === m.name))}><span class="g">{r.group === 'global' ? `${projectNameOf(t.group)}: ` : ''}{t.id}</span>{m.name}</button>)}</>;
+  return <><span class="lbl">{`使っている${term('team')}`}</span>{readers.map(({ t, m }) => <button class="uchip" data-act="goto" data-t={t.id} data-m={m.name} data-i={m.index} onClick={() => pressGoto(t.id, m.name, m.index)}><span class="g">{r.group === 'global' ? `${projectNameOf(t.group)}: ` : ''}{t.id}</span>{m.name}</button>)}</>;
 }
 
 // onChange is the shared part saying the document it was handed changed: the row
@@ -200,6 +199,11 @@ function usage(r: RoleRow) {
 // switch), the shared part's drawing of the document, and the foot (保存, what
 // changed, 複製 / 削除).
 function Panel({ r, l }: { r: RoleRow; l: Place }) {
+  const [copyError, setCopyError] = useState('');
+  const duplicate = () => {
+    setCopyError('');
+    void pressDup(r.uid, l).catch((error: unknown) => setCopyError(problemText(error, String(error))));
+  };
   const e = r[l];
   if (!e) return '';
   const d = e.draft, key = r.uid + l;
@@ -231,7 +235,8 @@ function Panel({ r, l }: { r: RoleRow; l: Place }) {
   (e.saved ? grew : issues.filter((m) => m.sev === 'err')).forEach((m) => say(m.text));
   return <section class={'panel' + (shadowed ? ' shadowed' : '')} data-uid={r.uid} data-l={l} data-mode={mode}>
       <header class="edit-actions"><b>{`${term('role')} `}{d.name}</b>        <span class="acts">
-          {e.saved ? <button class="btn" data-act="dup" onClick={() => pressDup(r.uid, l)}>複製</button> : ''}
+          {e.saved ? <button class="btn" data-act="dup" onClick={duplicate}>複製</button> : ''}
+          {copyError ? <span role="alert">{copyError}</span> : null}
           {canCopy(r, l) ? <button class="btn" data-act="copy" onClick={() => pressCopy(r.uid, l)}>{LNAME[other(l)]}にコピー</button> : ''}
           {!e.saved ? <button class="btn danger" data-act="discard" {...dangerAttrs('discardRow')} onClick={() => {
             // Compared with what the row was made with (a new one, a duplicate

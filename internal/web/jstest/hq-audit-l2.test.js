@@ -29,6 +29,12 @@ test('a global role names グローバル beside the teams that read it', async 
     texts: {},
     hq: {
       projects,
+      role_readers: {
+        global: {
+          writer: [{ team: 'shop-dev', group: '/work/alpha', member: 'lead', index: 0 }, { team: 'docs', group: 'global', member: 'lead', index: 0 }],
+          reader: [{ team: 'docs', group: 'global', member: 'writer', index: 1 }],
+        },
+      },
       roles: [{ global: true, list: { items: [role('writer'), role('reader')] } }],
       teams: [
         team('shop-dev', { path: '/work/alpha', name: 'alpha' }, 'lead'),

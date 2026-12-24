@@ -171,6 +171,23 @@ export async function read<T>(url: string, opts?: CallOptions): Promise<T> {
   return answerOf(await send<T>('GET', url, undefined, opts), url);
 }
 
+// The editor requests an initial value without modifying any saved settings.
+export async function suggestSettingsEdit(input: ApiBody<'suggestSettingsEdit'>): Promise<ApiAnswer<'suggestSettingsEdit'>> {
+  const url = '/api/settings/editor-suggestion';
+  const answer = await raw<ApiAnswer<'suggestSettingsEdit'>>('POST', url, input);
+  if (!answer.ok) throw new Refusal(answer.status, sentenceOf(answer.json) || answer.text, answer.json);
+  return answerOf(answer, url);
+}
+
+export async function suggestWithCurrentNames(input: ApiBody<'suggestSettingsEdit'>, names: () => string[]): Promise<ApiAnswer<'suggestSettingsEdit'>> {
+  for (;;) {
+    const taken = names();
+    const result = await suggestSettingsEdit({ ...input, taken });
+    const current = names();
+    if (taken.length === current.length && taken.every((name, i) => name === current[i])) return result;
+  }
+}
+
 // answerOf is the JSON an operation answered with. A 200 that wrote none is the
 // server breaking its promise, not a shape a screen can draw.
 function answerOf<T>(a: RawAnswer<T>, what: string): T {
@@ -364,6 +381,7 @@ export type RolePlaceDoc = Schemas['RoleDoc'] & { hash: string; text: string; pa
 // one, or the Markdown a role with no document is drawn from.
 export type RoleRow = {
   uid: number;
+  effective: Place;
   project: RolePlaceDoc | null;
   global: RolePlaceDoc | null;
   // mark is the owner's word for a name both layers hold (r-ea17).
@@ -386,7 +404,7 @@ type RoleListRow = ListItem<'role'>;
 function roleRow(item: RoleListRow, i: number): RoleRow {
   const places = item.places || {};
   const s = item.summary;
-  const row: RoleRow = { uid: i + 1, project: null, global: null };
+  const row: RoleRow = { uid: i + 1, effective: PLACES.find((place) => place === (item.effective || Object.keys(places)[0])) || 'project', project: null, global: null };
   if (s.markdown) {
     row.markdown = s.markdown;
     row.name = item.name || '';
