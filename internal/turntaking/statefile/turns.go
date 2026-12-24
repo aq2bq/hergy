@@ -12,9 +12,9 @@ import (
 )
 
 type savedTeam struct {
-	turntaking.Checkpoint
-	Team              string                        `json:"team"`
-	RollbackQuestions []turntaking.RollbackQuestion `json:"rollback_questions,omitempty"`
+	Checkpoint
+	Team              string                  `json:"team"`
+	RollbackQuestions []savedRollbackQuestion `json:"rollback_questions,omitempty"`
 }
 
 // Read reads the model if present. The legacy keys are used only when there
@@ -64,7 +64,7 @@ func readTeam(path string) (*turntaking.Team, string, turntaking.LegacyState, er
 		if err := json.Unmarshal(header.Model, &checkpoint); err != nil {
 			return nil, "", turntaking.LegacyState{}, err
 		}
-		team, err := turntaking.RestoreCheckpoint(checkpoint.Checkpoint)
+		team, err := restoreCheckpoint(checkpoint.Checkpoint)
 		if err != nil {
 			return nil, "", turntaking.LegacyState{}, err
 		}
@@ -81,7 +81,7 @@ func Write(path, name string, team *turntaking.Team) error {
 	value := struct {
 		turntaking.LegacyState
 		Model savedTeam `json:"turntaking"`
-	}{team.LegacyProjection(name), savedTeam{Checkpoint: team.Checkpoint(), Team: name, RollbackQuestions: team.RollbackQuestions()}}
+	}{team.LegacyProjection(name), savedTeam{Checkpoint: captureCheckpoint(team.Record()), Team: name, RollbackQuestions: rollbackWire(team)}}
 	raw, err := json.MarshalIndent(value, "", " ")
 	if err != nil {
 		return err
@@ -90,4 +90,18 @@ func Write(path, name string, team *turntaking.Team) error {
 		return err
 	}
 	return statefile.Write(path, append(raw, '\n'))
+}
+
+type savedRollbackQuestion struct {
+	Member  string   `json:"member"`
+	Reply   string   `json:"reply"`
+	Waiting []string `json:"waiting"`
+}
+
+func rollbackWire(team *turntaking.Team) []savedRollbackQuestion {
+	var rows []savedRollbackQuestion
+	for _, question := range team.RollbackQuestions() {
+		rows = append(rows, savedRollbackQuestion(question))
+	}
+	return rows
 }

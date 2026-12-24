@@ -1,0 +1,391 @@
+package statefile
+
+import (
+	"errors"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/turntaking"
+)
+
+// Checkpoint records relationships as IDs in the enclosing turns file. An ID
+// belongs to this checkpoint only. Staffing's references identify participants
+// and invocations independently of the writer's process.
+type Checkpoint struct {
+	Launch                  staffing.LaunchRef
+	Roster                  []int
+	HandoffOrder, EdgeOrder []int
+	Members                 []savedMember
+	Agents                  []savedAgent
+	Turns                   []savedTurn
+	Handoffs                []savedHandoff
+	Questions               []savedQuestion
+	Tells                   []savedTell
+	Edges                   []savedEdge
+	Log                     []savedLog
+	Hooks                   []savedHook
+}
+
+type savedParty struct {
+	Member        int
+	Outside       turntaking.Outside
+	OutsideMember staffing.MemberRef
+}
+
+type savedMember struct {
+	Name, AnswerName                string
+	Ref                             staffing.MemberRef
+	Agent, Hire, Question, LastTell int
+	Box, WaitingQuestions           []int
+	PreviousStart                   time.Time
+	PreviousPane, PreviousReport    *turntaking.ObservedStop
+}
+
+type savedAgent struct {
+	Member, Current, Last, StopTurn                           int
+	Ref                                                       staffing.AgentRef
+	Turns                                                     []int
+	Exited, ExitSettled                                       bool
+	Readiness                                                 turntaking.Readiness
+	StoppedAt, LastStart, LegacyStartFromHook, LegacySignalAt time.Time
+	Stop, CompletedPane, CompletedReport, LegacyHanded        *turntaking.ObservedStop
+}
+
+type savedTurn struct {
+	Agent, Tell, Answering  int
+	Start                   turntaking.TurnStart
+	StartedAt               time.Time
+	End                     *turntaking.TurnEnd
+	Reply                   string
+	Handoffs                []int
+	SeenStopped, LegacyRest bool
+}
+
+type savedHandoff struct {
+	From, To                                           savedParty
+	Edge, Turn, AcceptedDuring, UnseenEnd, CarriedFrom int
+	State                                              turntaking.HandoffState
+	Inference                                          turntaking.HandoffInference
+	LegacyOpenedAt                                     *time.Time
+	Message                                            *savedMessage
+}
+
+type savedMessage struct {
+	From, To        savedParty
+	Text            string
+	At, LastAttempt time.Time
+	Delivery        turntaking.Delivery
+	State           turntaking.MessageState
+}
+
+type savedQuestion struct {
+	Turn                 int
+	Handoffs, Candidates []int
+	AskedAt              time.Time
+	State                turntaking.QuestionState
+}
+
+type savedTell struct {
+	From, To savedParty
+	At       time.Time
+	Handoff  int
+}
+
+type savedEdge struct {
+	Kind     turntaking.EdgeKind
+	Hire     staffing.HireRef
+	From, To savedParty
+}
+
+type savedLog struct {
+	Kind                  turntaking.TurnLogKind
+	At                    time.Time
+	Turn, Handoff, Member int
+	Resolution            turntaking.TurnResultKind
+	Reason                turntaking.OutsideReason
+	Legacy                *savedDisplay
+}
+
+type savedDisplay struct {
+	Holder, From           string
+	HolderParty, FromParty savedParty
+	Since                  time.Time
+	Why                    turntaking.OutsideReason
+}
+
+type savedHook struct {
+	Key         savedHookKey
+	Destination turntaking.HookReplyDestination
+}
+
+type savedHookKey struct {
+	Agent staffing.AgentRef
+	Fact  staffing.TurnDoneSignal
+}
+
+type checkpointWriter struct {
+	save      Checkpoint
+	members   map[*turntaking.MemberRecord]int
+	agents    map[*turntaking.AgentRecord]int
+	turns     map[*turntaking.TurnRecord]int
+	handoffs  map[*turntaking.HandoffRecord]int
+	questions map[*turntaking.QuestionRecord]int
+	tells     map[*turntaking.TellRecord]int
+	edges     map[*turntaking.EdgeRecord]int
+}
+
+// Checkpoint captures the facts and relationships owned by this team.
+func captureCheckpoint(t turntaking.TeamRecord) Checkpoint {
+	w := checkpointWriter{
+		save:    Checkpoint{Launch: t.Launch},
+		members: make(map[*turntaking.MemberRecord]int), agents: make(map[*turntaking.AgentRecord]int), turns: make(map[*turntaking.TurnRecord]int),
+		handoffs: make(map[*turntaking.HandoffRecord]int), questions: make(map[*turntaking.QuestionRecord]int), tells: make(map[*turntaking.TellRecord]int),
+		edges: make(map[*turntaking.EdgeRecord]int),
+	}
+	for _, member := range t.Roster {
+		w.save.Roster = append(w.save.Roster, w.member(member))
+	}
+	w.save.HandoffOrder = checkpointIDs(t.Handoffs, w.handoff)
+	w.save.EdgeOrder = checkpointIDs(t.Edges, w.edge)
+	for _, entry := range t.Log {
+		line := savedLog{Kind: entry.Kind, At: entry.At, Turn: w.turn(entry.Turn),
+			Handoff: w.handoff(entry.Handoff), Member: w.member(entry.Member),
+			Resolution: entry.Resolution, Reason: entry.Reason}
+		if d := entry.Legacy; d != nil {
+			line.Legacy = &savedDisplay{Holder: d.Holder, From: d.From,
+				HolderParty: w.party(d.HolderParty), FromParty: w.party(d.FromParty), Since: d.Since, Why: d.Why}
+		}
+		w.save.Log = append(w.save.Log, line)
+	}
+	for _, reply := range t.Hooks {
+		w.save.Hooks = append(w.save.Hooks, savedHook{Key: savedHookKey{Agent: reply.Agent, Fact: reply.Signal}, Destination: reply.Destination})
+	}
+	return w.save
+}
+
+func reserve[P comparable, V any](p P, ids map[P]int, table *[]V) (int, bool) {
+	var zero P
+	if p == zero {
+		return 0, false
+	}
+	if i := ids[p]; i != 0 {
+		return i, false
+	}
+	i := len(*table) + 1
+	ids[p] = i
+	var empty V
+	*table = append(*table, empty)
+	return i, true
+}
+
+func checkpointIDs[V any](entries []V, lookup func(V) int) []int {
+	out := make([]int, 0, len(entries))
+	for _, entry := range entries {
+		out = append(out, lookup(entry))
+	}
+	return out
+}
+
+func (w *checkpointWriter) party(p turntaking.PartyRecord) savedParty {
+	return savedParty{Member: w.member(p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember}
+}
+
+func (w *checkpointWriter) member(m *turntaking.MemberRecord) int {
+	i, fresh := reserve(m, w.members, &w.save.Members)
+	if fresh {
+		value := savedMember{Name: m.Name, AnswerName: m.AnswerName, Ref: m.Ref, Agent: w.agent(m.Agent),
+			Hire: w.edge(m.Hire), Question: w.question(m.Question), LastTell: w.tell(m.LastTell),
+			WaitingQuestions: checkpointIDs(m.WaitingQuestions, w.question),
+			PreviousStart:    m.PreviousStart, PreviousPane: m.PreviousPane, PreviousReport: m.PreviousReport}
+		for _, msg := range m.Box {
+			value.Box = append(value.Box, w.handoff(msg))
+		}
+		w.save.Members[i-1] = value
+	}
+	return i
+}
+
+func (w *checkpointWriter) agent(a *turntaking.AgentRecord) int {
+	i, fresh := reserve(a, w.agents, &w.save.Agents)
+	if fresh {
+		value := savedAgent{Member: w.member(a.Member), Ref: a.Ref, Current: w.turn(a.Current), Last: w.turn(a.Last),
+			Turns: checkpointIDs(a.Turns, w.turn), Exited: a.Exited, ExitSettled: a.ExitSettled, Readiness: a.Readiness,
+			StoppedAt: a.StoppedAt, LastStart: a.LastStart, LegacyStartFromHook: a.LegacyStartFromHook, LegacySignalAt: a.LegacySignalAt,
+			Stop: a.Stop, CompletedPane: a.CompletedPane, CompletedReport: a.CompletedReport,
+			LegacyHanded: a.LegacyHanded}
+		if a.Stop != nil {
+			value.StopTurn = w.turn(a.StopTurn)
+		}
+		w.save.Agents[i-1] = value
+	}
+	return i
+}
+
+func (w *checkpointWriter) turn(tr *turntaking.TurnRecord) int {
+	i, fresh := reserve(tr, w.turns, &w.save.Turns)
+	if fresh {
+		value := savedTurn{Agent: w.agent(tr.Agent), Tell: w.tell(tr.Tell), Answering: w.question(tr.Answering),
+			Start: tr.Start, StartedAt: tr.StartedAt, End: tr.End, Reply: tr.Reply,
+			Handoffs: checkpointIDs(tr.Handoffs, w.handoff), SeenStopped: tr.SeenStopped, LegacyRest: tr.LegacyRest}
+		w.save.Turns[i-1] = value
+	}
+	return i
+}
+
+func (w *checkpointWriter) handoff(h *turntaking.HandoffRecord) int {
+	i, fresh := reserve(h, w.handoffs, &w.save.Handoffs)
+	if fresh {
+		value := savedHandoff{From: w.party(h.From), To: w.party(h.To), Edge: w.edge(h.Edge), Turn: w.turn(h.Turn),
+			AcceptedDuring: w.turn(h.AcceptedDuring), UnseenEnd: w.turn(h.UnseenEnd), CarriedFrom: w.turn(h.CarriedFrom),
+			State: h.State, Inference: h.Inference, LegacyOpenedAt: h.LegacyOpenedAt}
+		if m := h.Message; m != nil {
+			value.Message = &savedMessage{From: w.party(m.From), To: w.party(m.To), Text: m.Text, At: m.At,
+				LastAttempt: m.LastAttempt, Delivery: m.Delivery, State: m.State}
+		}
+		w.save.Handoffs[i-1] = value
+	}
+	return i
+}
+
+func (w *checkpointWriter) question(q *turntaking.QuestionRecord) int {
+	i, fresh := reserve(q, w.questions, &w.save.Questions)
+	if fresh {
+		value := savedQuestion{Turn: w.turn(q.Turn), Handoffs: checkpointIDs(q.Handoffs, w.handoff),
+			Candidates: checkpointIDs(q.Candidates, w.member), AskedAt: q.AskedAt, State: q.State}
+		w.save.Questions[i-1] = value
+	}
+	return i
+}
+
+func (w *checkpointWriter) tell(t *turntaking.TellRecord) int {
+	i, fresh := reserve(t, w.tells, &w.save.Tells)
+	if fresh {
+		value := savedTell{From: w.party(t.From), To: w.party(t.To), At: t.At, Handoff: w.handoff(t.Handoff)}
+		w.save.Tells[i-1] = value
+	}
+	return i
+}
+
+func (w *checkpointWriter) edge(e *turntaking.EdgeRecord) int {
+	i, fresh := reserve(e, w.edges, &w.save.Edges)
+	if fresh {
+		value := savedEdge{Kind: e.Kind, Hire: e.Hire, From: w.party(e.From), To: w.party(e.To)}
+		w.save.Edges[i-1] = value
+	}
+	return i
+}
+
+type checkpointReader struct {
+	valid     bool
+	members   []*turntaking.MemberRecord
+	agents    []*turntaking.AgentRecord
+	turns     []*turntaking.TurnRecord
+	handoffs  []*turntaking.HandoffRecord
+	questions []*turntaking.QuestionRecord
+	tells     []*turntaking.TellRecord
+	edges     []*turntaking.EdgeRecord
+}
+
+func restoredObjects[T any](n int) []*T {
+	values := make([]T, n)
+	rows := make([]*T, n)
+	for i := range rows {
+		rows[i] = &values[i]
+	}
+	return rows
+}
+
+func savedRef[T any](r *checkpointReader, rows []*T, id int) *T {
+	if id < 0 || id > len(rows) {
+		r.valid = false
+		return nil
+	}
+	if id == 0 {
+		return nil
+	}
+	return rows[id-1]
+}
+
+func savedRefs[T any](r *checkpointReader, rows []*T, ids []int) []*T {
+	var result []*T
+	for _, id := range ids {
+		value := savedRef(r, rows, id)
+		r.valid = r.valid && value != nil
+		result = append(result, value)
+	}
+	return result
+}
+
+func (r *checkpointReader) party(p savedParty) turntaking.PartyRecord {
+	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember}
+}
+
+func restoreCheckpoint(c Checkpoint) (*turntaking.Team, error) {
+	r := checkpointReader{valid: c.Launch != "",
+		members: restoredObjects[turntaking.MemberRecord](len(c.Members)), agents: restoredObjects[turntaking.AgentRecord](len(c.Agents)),
+		turns: restoredObjects[turntaking.TurnRecord](len(c.Turns)), handoffs: restoredObjects[turntaking.HandoffRecord](len(c.Handoffs)),
+		questions: restoredObjects[turntaking.QuestionRecord](len(c.Questions)), tells: restoredObjects[turntaking.TellRecord](len(c.Tells)),
+		edges: restoredObjects[turntaking.EdgeRecord](len(c.Edges))}
+	r.restoreRelations(c)
+	record := turntaking.TeamRecord{Launch: c.Launch, Roster: savedRefs(&r, r.members, c.Roster),
+		Handoffs: savedRefs(&r, r.handoffs, c.HandoffOrder), Edges: savedRefs(&r, r.edges, c.EdgeOrder)}
+	for _, entry := range c.Log {
+		line := turntaking.TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: savedRef(&r, r.turns, entry.Turn),
+			Handoff: savedRef(&r, r.handoffs, entry.Handoff), Member: savedRef(&r, r.members, entry.Member),
+			Resolution: entry.Resolution, Reason: entry.Reason}
+		if d := entry.Legacy; d != nil {
+			line.Legacy = &turntaking.LegacyDisplayRecord{Holder: d.Holder, From: d.From, HolderParty: r.party(d.HolderParty),
+				FromParty: r.party(d.FromParty), Since: d.Since, Why: d.Why}
+		}
+		record.Log = append(record.Log, line)
+	}
+	for _, reply := range c.Hooks {
+		record.Hooks = append(record.Hooks, turntaking.HookRecord{Agent: reply.Key.Agent, Signal: reply.Key.Fact, Destination: reply.Destination})
+	}
+	if !r.valid {
+		return nil, errors.New("invalid turn-taking checkpoint reference")
+	}
+	return turntaking.Restore(record)
+}
+
+func (r *checkpointReader) restoreRelations(c Checkpoint) {
+	for i, row := range c.Handoffs {
+		h := r.handoffs[i]
+		*h = turntaking.HandoffRecord{From: r.party(row.From), To: r.party(row.To), Edge: savedRef(r, r.edges, row.Edge),
+			Turn: savedRef(r, r.turns, row.Turn), AcceptedDuring: savedRef(r, r.turns, row.AcceptedDuring),
+			UnseenEnd: savedRef(r, r.turns, row.UnseenEnd), CarriedFrom: savedRef(r, r.turns, row.CarriedFrom),
+			State: row.State, Inference: row.Inference, LegacyOpenedAt: row.LegacyOpenedAt}
+		if m := row.Message; m != nil {
+			h.Message = &turntaking.MessageRecord{From: r.party(m.From), To: r.party(m.To), Text: m.Text, At: m.At,
+				LastAttempt: m.LastAttempt, State: m.State, Delivery: m.Delivery}
+		}
+	}
+	for i, row := range c.Members {
+		*r.members[i] = turntaking.MemberRecord{Name: row.Name, AnswerName: row.AnswerName, Ref: row.Ref, Agent: savedRef(r, r.agents, row.Agent),
+			Hire: savedRef(r, r.edges, row.Hire), Question: savedRef(r, r.questions, row.Question), LastTell: savedRef(r, r.tells, row.LastTell),
+			Box: savedRefs(r, r.handoffs, row.Box), WaitingQuestions: savedRefs(r, r.questions, row.WaitingQuestions),
+			PreviousStart: row.PreviousStart, PreviousPane: row.PreviousPane, PreviousReport: row.PreviousReport}
+	}
+	for i, row := range c.Agents {
+		*r.agents[i] = turntaking.AgentRecord{Ref: row.Ref, Member: savedRef(r, r.members, row.Member), Current: savedRef(r, r.turns, row.Current),
+			Last: savedRef(r, r.turns, row.Last), StopTurn: savedRef(r, r.turns, row.StopTurn), Turns: savedRefs(r, r.turns, row.Turns),
+			Exited: row.Exited, ExitSettled: row.ExitSettled, Readiness: row.Readiness, StoppedAt: row.StoppedAt, LastStart: row.LastStart,
+			LegacyStartFromHook: row.LegacyStartFromHook, LegacySignalAt: row.LegacySignalAt, LegacyHanded: row.LegacyHanded,
+			Stop: row.Stop, CompletedPane: row.CompletedPane, CompletedReport: row.CompletedReport}
+	}
+	for i, row := range c.Turns {
+		*r.turns[i] = turntaking.TurnRecord{Agent: savedRef(r, r.agents, row.Agent), Start: row.Start, StartedAt: row.StartedAt,
+			End: row.End, Reply: row.Reply, Tell: savedRef(r, r.tells, row.Tell), Answering: savedRef(r, r.questions, row.Answering),
+			Handoffs: savedRefs(r, r.handoffs, row.Handoffs), SeenStopped: row.SeenStopped, LegacyRest: row.LegacyRest}
+	}
+	for i, row := range c.Questions {
+		*r.questions[i] = turntaking.QuestionRecord{Turn: savedRef(r, r.turns, row.Turn), Handoffs: savedRefs(r, r.handoffs, row.Handoffs),
+			Candidates: savedRefs(r, r.members, row.Candidates), State: row.State, AskedAt: row.AskedAt}
+	}
+	for i, row := range c.Tells {
+		*r.tells[i] = turntaking.TellRecord{From: r.party(row.From), To: r.party(row.To), At: row.At, Handoff: savedRef(r, r.handoffs, row.Handoff)}
+	}
+	for i, row := range c.Edges {
+		*r.edges[i] = turntaking.EdgeRecord{Kind: row.Kind, Hire: row.Hire, From: r.party(row.From), To: r.party(row.To)}
+	}
+}

@@ -148,9 +148,9 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 					if step.disposition != s.InternalThreadSignal || step.signal.Valid() {
 						t.Fatalf("Staffing admitted an internal-thread hook: %s", e)
 					}
-					before := model.next.Checkpoint()
+					before := model.next.Record()
 					f.apply(&model, e, step)
-					if !reflect.DeepEqual(before, model.next.Checkpoint()) {
+					if !reflect.DeepEqual(before, model.next.Record()) {
 						t.Fatalf("internal-thread hook changed the model: %s", e)
 					}
 					continue

@@ -3,9 +3,9 @@ package turntaking
 // RollbackQuestion is the text and parties of a question the watcher has not
 // asked yet. The old watcher cannot continue those questions.
 type RollbackQuestion struct {
-	Member  string   `json:"member"`
-	Reply   string   `json:"reply"`
-	Waiting []string `json:"waiting"`
+	Member  string
+	Reply   string
+	Waiting []string
 }
 
 // RollbackQuestions lists the queued questions to show before reverting to a
