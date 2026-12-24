@@ -133,9 +133,9 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 			}
 			shown := jsonApplyMember{
 				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
-				State: member.State, How: display.ApplyHow(member.How), Changes: display.ApplyChanges(member.Changes),
+				State: member.State, How: display.ApplyHow(member.Plan.Action()), Changes: display.ApplyChanges(member.Changes),
 				CanApply: member.CanApply(), WhyNot: member.WhyNot,
-				ConversationLost: member.ConversationLost,
+				ConversationLost: member.Plan.ConversationLost(),
 			}
 			list.Teams[index].Members = append(list.Teams[index].Members, shown)
 		}
@@ -168,7 +168,7 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 			fmt.Fprintf(stdout, "  %s\n", note)
 		}
 		for _, member := range group {
-			fmt.Fprintf(stdout, "  %s: %s\n", member.Start.Short.String(), applyPlanWord(member.How))
+			fmt.Fprintf(stdout, "  %s: %s\n", member.Start.Short.String(), applyPlanWord(member.Plan.Action()))
 			for _, change := range member.Changes {
 				fmt.Fprintf(stdout, "    - %s\n", change.Text)
 			}

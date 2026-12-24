@@ -1,14 +1,18 @@
 package app
 
 import (
+	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
@@ -38,14 +42,31 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 	definition := &definitionfile.File{}
 	definition.Graph = settings.NewGraph(nil, nil, nil)
 	running := RunningTeam{Name: name.Observe("demo"), Built: &Resolved{Starts: starts, Team: ResolvedTeam{Definition: definition}}}
+	project := t.TempDir()
+	store := staffingfile.At(project)
+	record := staffingfile.LegacyRegistration{
+		Backend: "rex", Team: "demo", Definition: "demo", Project: project,
+		TeamYAML:  filepath.Join(project, "team.yaml"),
+		Workspace: staffingfile.Workspace{ID: teststate.LaunchSession},
+		Members: []staffingfile.Receipt{
+			{Name: "demo-changed", Start: "old-start"},
+			{Name: "demo-removed"},
+		},
+	}
+	raw, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, store.Path(team), string(raw))
+	running.state, _, err = store.Read(team)
+	if err != nil {
+		t.Fatal(err)
+	}
 	plan := DeliveryPlan{Members: map[string]PlannedMember{}}
 	planTeam(&plan, running, judged, byAgentOf(judged), map[string]staffing.MemberReadiness{
 		"demo-changed": staffing.MemberStopped,
-	}, func(RunningTeam) deliveryDrift {
-		return deliveryDrift{
-			receipts: map[string]staffing.Receipt{"demo-removed": {}},
-			members:  map[string]memberDrift{"demo-changed": {Start: true}},
-		}
+	}, func(r RunningTeam) map[string]staffing.ApplyComparison {
+		return compareDelivery(r, nil)
 	})
 	if len(plan.Members) != 3 || plan.Apply.Count != 3 || len(plan.Apply.Teams) != 1 {
 		t.Fatalf("apply team = %+v", plan)

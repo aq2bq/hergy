@@ -96,7 +96,7 @@ func (r *PaneReader) ReplaceRecoveryPane(p recovery.PaneObservation, member *sta
 	return r.rex.ReplaceApprovedPane(name.PaneID(p.Pane), member, inheritFocus, begin, func(block rexid.Block) error {
 		var fresh recovery.PaneObservation
 		var err error
-		if p.Presence == recovery.Live {
+		if p.NeedsLiveReplacementRecheck() {
 			fresh, err = r.readLivePane(block, *member, member.Resume.SessionValue)
 		} else {
 			fresh, err = r.readPane(block)

@@ -60,7 +60,7 @@ func observeApply(op *hqprogress.Operation, event Event) {
 		display.ObserveLaunch(op, *event.Progress)
 	}
 	if event.Applied != nil {
-		op.AddStep("member", display.ApplyProgress(event.Applied.Member.How, event.Applied.Member.Start.Short.String()))
+		op.AddStep("member", display.ApplyProgress(event.Applied.Member.Plan.Action(), event.Applied.Member.Start.Short.String()))
 	}
 }
 

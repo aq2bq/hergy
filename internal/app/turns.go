@@ -12,6 +12,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
@@ -91,7 +92,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	defer w.recovery.watch.ReleaseRestart()
-	w.band = turnrex.NewBand(w.team.String(), in.Width, stdout)
+	w.band = newTurnBand(w.team.String(), in.Width, stdout)
 	defer w.band.End()
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
 	w.signals = turnfile.SignalDir(dir, r.Team.Name.String())
@@ -177,8 +178,12 @@ func newTurnWatcher(teamName domainname.TeamName, graph *settings.Graph, h turnr
 	return &turnWatcher{
 		team: teamName, graph: graph, terminal: h, watch: &turnfile.Watch{Path: path}, out: out,
 		clock: time.Now,
-		band:  turnrex.NewBand(teamName.String(), nil, nil),
+		band:  newTurnBand(teamName.String(), nil, nil),
 	}
+}
+
+func newTurnBand(team string, width func() int, out io.Writer) *turnrex.Band {
+	return turnrex.NewBand(team, width, out, display.BandReadinessMark)
 }
 
 func (w *turnWatcher) display() turntaking.DisplayReading { return w.watch.Display() }

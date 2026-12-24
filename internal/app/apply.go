@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -29,17 +29,10 @@ func promptsToResend(cat *catalog.Catalog, project domainplace.Project, r *Resol
 	if err != nil || !exists || state.Launch().Project.Compare(project) != domainplace.Same {
 		return out
 	}
-	recorded := state.ReceiptsByName()
+	launch := state.Staffing()
 	for i := range out {
-		record, ok := recorded[out[i].Name.String()]
-		if !ok {
-			continue
-		}
-		changes := promptdiff.Compare(r.ModelTeamName(), staffingfile.ToReceipt(record), out[i], deliveryDocs(cat, out[i].Documents), readLegacyPromptRule)
-		if len(changes) == 0 {
-			continue
-		}
-		out[i].Prompt = string(promptdiff.Preamble(changes)) + out[i].Prompt
+		changes := launch.CompareReceivedPrompt(out[i], deliveryDocs(cat, out[i].Documents), readLegacyPromptRule)
+		out[i].Prompt = string(display.Preamble(display.RenderDeliveryChanges(changes, true))) + out[i].Prompt
 	}
 	return out
 }

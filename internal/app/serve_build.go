@@ -78,10 +78,10 @@ func (a *Reader) pruneBuilds(read session) {
 type serveDrift struct {
 	state  stafffile.Reading
 	inputs *source.Dependencies
-	value  deliveryDrift
+	value  map[string]staffing.ApplyComparison
 }
 
-func (a *Reader) readDrift(running RunningTeam, checks source.FileChecks) deliveryDrift {
+func (a *Reader) readDrift(running RunningTeam, checks source.FileChecks) map[string]staffing.ApplyComparison {
 	if a.builds == nil {
 		return compareDelivery(running, running.Catalog)
 	}

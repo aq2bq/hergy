@@ -454,7 +454,7 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	}
 	var missing []string
 	for _, target := range targets {
-		if target.plan.Action() == staffing.Cannot {
+		if target.action == staffing.Cannot {
 			missing = append(missing, target.member.Short.String())
 		}
 	}
@@ -655,14 +655,14 @@ func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 // at all is one hergy has not run yet: when apply adds it, the launcher makes it
 // a pane in the team's tab (d-36ef), and pane is empty.
 type refreshTarget struct {
-	plan   staffing.Plan
+	action staffing.Action
 	member *staffing.MemberStart
 	pane   domainname.PaneID
 	live   bool
 }
 
 // makesPane is whether apply would give the member a new pane.
-func (t refreshTarget) makesPane() bool { return t.plan.Action() == staffing.Start }
+func (t refreshTarget) makesPane() bool { return t.action == staffing.Start }
 
 // teamTab is the tab hergy made for the team, read when a refresh gives a member a
 // pane: the tab the pane is made in, its label, and the pane the first new pane is
@@ -712,7 +712,7 @@ func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainn
 		targets = append(targets, refreshTarget{member: member, pane: agent.PaneID, live: true})
 	}
 	for i := range targets {
-		targets[i].plan = staffing.PlanPlacement(staffing.PaneRef(targets[i].pane), allowStart)
+		targets[i].action = staffing.PlacementAction(staffing.PaneRef(targets[i].pane), allowStart)
 	}
 	for _, target := range targets {
 		if !target.makesPane() {

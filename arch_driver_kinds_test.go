@@ -76,6 +76,10 @@ const kindOwnership = "種類ごとの事実は agentcli の Driver に置き、
 // a second match. The three alternatives cover quoted keys and literal values.
 var webKindTokens = regexp.MustCompile(`//[^\r\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\r\n]|\\[\s\S])*"|'(?:[^'\\\r\n]|\\[\s\S])*'|\x60(?:[^\x60\\]|\\[\s\S])*\x60`)
 
+// Scan complete source tokens, including JSX text and comments. A hyphenated
+// identifier such as a profile name is a single token.
+var webKindWords = regexp.MustCompile(`[\pL\pN_$-]+`)
+
 func checkWebDriverKindLiterals(t *testing.T, names map[string]bool) {
 	t.Helper()
 	err := filepath.WalkDir("internal/web/src", func(path string, entry fs.DirEntry, err error) error {
@@ -98,17 +102,24 @@ func checkWebDriverKindLiterals(t *testing.T, names map[string]bool) {
 		if err != nil {
 			return err
 		}
+		report := func(start int, value string) {
+			t.Errorf("%s:%d: registered agent kind %q. %s", filepath.ToSlash(path), bytes.Count(src[:start], []byte("\n"))+1, value, kindOwnership)
+		}
+		for _, span := range webKindWords.FindAllIndex(src, -1) {
+			value := string(src[span[0]:span[1]])
+			if names[strings.ToLower(value)] {
+				report(span[0], value)
+			}
+		}
+		// The raw scan cannot see a kind spelled with an escape inside a literal.
 		for _, span := range webKindTokens.FindAllIndex(src, -1) {
 			start, end := span[0], span[1]
 			if src[start] == '/' {
 				continue
 			}
 			value := string(src[start+1 : end-1])
-			if raw, err := strconv.Unquote("\"" + value + "\""); err == nil {
-				value = raw
-			}
-			if names[value] {
-				t.Errorf("%s:%d: registered agent kind %q. %s", filepath.ToSlash(path), bytes.Count(src[:start], []byte("\n"))+1, value, kindOwnership)
+			if raw, err := strconv.Unquote("\"" + value + "\""); err == nil && raw != value && names[strings.ToLower(raw)] {
+				report(start, raw)
 			}
 		}
 		return nil

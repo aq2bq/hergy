@@ -21,8 +21,7 @@ type ApplySelectionInput struct {
 // ApplyCandidate is an observed member and the availability of its planned change.
 type ApplyCandidate struct {
 	Team, Name, Short string
-	Changed           bool
-	Applicable        bool
+	Plan              Plan
 }
 
 // ApplyListing gives the display order used by the partial-selection policy.
@@ -70,7 +69,7 @@ func SelectApply(candidates map[string]ApplyCandidate, listed []ApplyListing, in
 		if invalid.Cause != 0 {
 			return ApplySelectionPlan{Invalid: invalid}
 		}
-		if !candidate.Changed {
+		if !candidate.Plan.Changed() {
 			return ApplySelectionPlan{Invalid: ApplyRefusal{Cause: ApplyUnchangedMember, Name: name}}
 		}
 		named[candidate.Name] = true
@@ -89,7 +88,7 @@ func SelectApply(candidates map[string]ApplyCandidate, listed []ApplyListing, in
 			if !ok {
 				continue
 			}
-			if candidate.Applicable {
+			if candidate.Plan.Action().CanApply() {
 				out.Selected = append(out.Selected, name)
 			} else {
 				out.Remaining = append(out.Remaining, name)
@@ -115,9 +114,9 @@ func selectWholeApply(candidates map[string]ApplyCandidate, names []string) Appl
 		switch {
 		case !ok:
 			out.Refusals = append(out.Refusals, ApplyRefusal{Cause: ApplyUnknownMember, Name: name})
-		case !candidate.Changed:
+		case !candidate.Plan.Changed():
 			out.Refusals = append(out.Refusals, ApplyRefusal{Cause: ApplyUnchangedMember, Name: name})
-		case !candidate.Applicable:
+		case !candidate.Plan.Action().CanApply():
 			out.Refusals = append(out.Refusals, ApplyRefusal{Cause: ApplyUnavailableMember, Name: name})
 		default:
 			out.Selected = append(out.Selected, name)

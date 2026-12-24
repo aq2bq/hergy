@@ -12,6 +12,11 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
+func screenReason(screen agentcli.ScreenObservation, hadTurn bool) recovery.Reason {
+	reason, _ := screenFacts(screen).AfterTurnHistory(hadTurn)
+	return reason
+}
+
 func TestClaudeRecoveryClassifiesCapturedScreens(t *testing.T) {
 	driver := agentcli.Lookup(agentkind.FromProfile("claude")).LiveRecovery()
 	for _, tc := range []struct {

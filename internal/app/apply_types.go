@@ -1,9 +1,9 @@
 package app
 
 import (
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -41,16 +41,4 @@ type ApplyMember struct {
 }
 
 // Change is one difference in the prompt a member would read.
-type Change = promptdiff.Change
-
-func readChanges(raw []promptdiff.Change) []Change {
-	if raw == nil {
-		return nil
-	}
-	out := make([]Change, len(raw))
-	for i, c := range raw {
-		c.Handed = ""
-		out[i] = c
-	}
-	return out
-}
+type Change = display.DeliveryChange

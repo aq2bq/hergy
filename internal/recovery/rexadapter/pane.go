@@ -86,19 +86,18 @@ func ReadPane(ctx context.Context, pane staffing.PaneRef, read func(string, any)
 	if err != nil {
 		return p, err
 	}
-	switch presence := Presence(proc); presence {
-	case recovery.Exited, recovery.Live, recovery.Unavailable:
+	presence := Presence(proc)
+	if !presence.NeedsShellCheck() {
 		p.Presence = presence
 		return p, nil
-	case recovery.Shell:
-		shell, err := isChildlessShell(ctx, read, proc)
-		if err != nil {
-			return p, err
-		}
-		if !shell {
-			p.Presence = recovery.Live
-			return p, nil
-		}
+	}
+	shell, err := isChildlessShell(ctx, read, proc)
+	if err != nil {
+		return p, err
+	}
+	if !shell {
+		p.Presence = recovery.Live
+		return p, nil
 	}
 	p.Screen, err = capture()
 	if err != nil {
@@ -136,15 +135,10 @@ func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, st
 	if err != nil {
 		return p, err
 	}
-	screen := driver.ObserveScreen(vt)
-	p.State = screenReason(screen, true)
-	switch p.State {
-	case recovery.Resting, recovery.Turn, recovery.Background:
-	case recovery.Unknown:
-		if screenReason(screen, false) != recovery.Resting {
-			return p, nil
-		}
-	default:
+	screen := screenFacts(driver.ObserveScreen(vt))
+	reason, readHistory := screen.BeforeTurnHistory()
+	p.State = reason
+	if !readHistory {
 		return p, nil
 	}
 	p.Started, err = rexclient.LocalProcessStarted(ctx, p.PID)
@@ -155,32 +149,22 @@ func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, st
 	if err != nil {
 		return p, err
 	}
-	if !hadTurn {
-		p.State = screenReason(screen, false)
-	}
-	if p.State == recovery.Resting {
+	reason, readLastInput := screen.AfterTurnHistory(hadTurn)
+	p.State = reason
+	if readLastInput {
 		p.LastInput, err = rexclient.LastTerminalInput(ctx, p.PID)
 	}
 	return p, err
 }
 
-// screenReason combines the capture with whether this process has had a turn.
-// The footer describes activity only after that point. A truncated footer
-// cannot establish that an agent with empty input is resting.
-func screenReason(screen agentcli.ScreenObservation, hadTurn bool) recovery.Reason {
-	switch {
-	case screen.Question:
-		return recovery.Question
-	case hadTurn && screen.BackgroundHint:
-		return recovery.Background
-	case hadTurn && screen.InterruptHint:
-		return recovery.Turn
-	case screen.Input == agentcli.ScreenInputDraft:
-		return recovery.Draft
-	case screen.Input == agentcli.ScreenInputEmpty && (!hadTurn || screen.CompleteFooter):
-		return recovery.Resting
-	default:
-		return recovery.Unknown
+func screenFacts(screen agentcli.ScreenObservation) recovery.ScreenFacts {
+	return recovery.ScreenFacts{
+		Question:       screen.Question,
+		BackgroundHint: screen.BackgroundHint,
+		InterruptHint:  screen.InterruptHint,
+		InputDraft:     screen.Input == agentcli.ScreenInputDraft,
+		InputEmpty:     screen.Input == agentcli.ScreenInputEmpty,
+		CompleteFooter: screen.CompleteFooter,
 	}
 }
 

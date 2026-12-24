@@ -54,15 +54,16 @@ type Band struct {
 	events  []bandEvent
 	problem string // the last read error, until the next good read
 	width   func() int
+	mark    func(turntaking.Readiness) string
 	screen  screen
 }
 
 // NewBand prepares the pane display. A nil writer keeps the display off.
-func NewBand(team string, width func() int, out io.Writer) *Band {
+func NewBand(team string, width func() int, out io.Writer, mark func(turntaking.Readiness) string) *Band {
 	if width == nil {
 		width = func() int { return bandDefaultWidth }
 	}
-	return &Band{team: team, width: width, screen: screen{out: out}}
+	return &Band{team: team, width: width, mark: mark, screen: screen{out: out}}
 }
 
 // Seen records the current member readings and clears the last read error.
@@ -108,7 +109,7 @@ func (b *Band) statusLine(display turntaking.DisplayReading) string {
 	var sb strings.Builder
 	sb.WriteString(" " + b.team + "  ")
 	for _, m := range b.members {
-		sb.WriteString(" " + domainname.ShortIn(domainname.Observe(m.Agent.Member.Name), domainname.Observe(b.team)).String() + " " + stateMark(m.Readiness) + " ")
+		sb.WriteString(" " + domainname.ShortIn(domainname.Observe(m.Agent.Member.Name), domainname.Observe(b.team)).String() + " " + b.mark(m.Readiness) + " ")
 	}
 	sb.WriteString(" │ turn: " + bandParty(display.Holder))
 	if display.From != "" && display.From != display.Holder {
@@ -170,20 +171,6 @@ func eventText(ev bandEvent) string {
 		who = bandParty(ev.To)
 	}
 	return ev.At.Format("15:04:05") + " " + who + " " + ev.Mark
-}
-
-func stateMark(status turntaking.Readiness) string {
-	switch status {
-	case turntaking.Working:
-		return "●"
-	case turntaking.WaitingForPermission:
-		return "◐"
-	case turntaking.Idle, turntaking.Done:
-		return "○"
-	case turntaking.Unknown:
-		return "·"
-	}
-	return "·"
 }
 
 // bandParty is a name as the band writes it. The band's own words (turn,

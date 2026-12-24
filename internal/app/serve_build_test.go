@@ -8,6 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestServeRebuildsOnTheNextReadAfterDefinitionReplacement(t *testing.T) {
@@ -78,4 +79,50 @@ func TestServeApplyInvalidatesMemoWhenTheReceiptChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(false)
+}
+
+func TestServeApplyReusesComparisonAcrossReadinessObservations(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	writeFile(t, role, readFile(t, role)+"\n- Read the updated outline.\n")
+
+	reader := NewReader(ReaderInput{Env: env, Source: source.NewMemo(), Context: t.Context(), Now: fixedOpsTime})
+	t.Cleanup(reader.Close)
+	read := readSession(t.Context())
+	if read.Err != nil || len(read.Runs) != 1 {
+		t.Fatalf("run snapshot = %+v", read)
+	}
+	team := read.Runs[0].State.Name()
+	inventory := read.ByTeam[team.String()]
+	check := func(want staffing.Action) *serveDrift {
+		t.Helper()
+		checks := make(source.FileChecks)
+		got := computeDelivery(deliveryInput{Views: reader.projectViews(), Session: read, Now: fixedOpsTime(),
+			build: reader.buildReader(checks), compare: func(r RunningTeam) map[string]staffing.ApplyComparison {
+				return reader.readDrift(r, checks)
+			}})
+		if member := got.Members["demo-lead"]; !member.Plan.Changed() || member.Plan.Action() != want {
+			t.Fatalf("member = %+v, want action %v", member, want)
+		}
+		builds, unlock := reader.builds.Lock()
+		defer unlock()
+		return builds[team].drift
+	}
+	cached := check(staffing.Reprompt)
+	if cached == nil {
+		t.Fatal("settings comparison was not cached")
+	}
+	for i := range inventory.Agents {
+		if inventory.Agents[i].Name.String() == "demo-lead" {
+			inventory.Agents[i].Status = "working"
+		}
+	}
+	read.ByTeam[team.String()] = inventory
+	if got := check(staffing.Cannot); got != cached {
+		t.Fatal("readiness changed the settings comparison cache")
+	}
 }

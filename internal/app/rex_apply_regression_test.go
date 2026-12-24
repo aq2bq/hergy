@@ -205,8 +205,8 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 	}
 	lead := dry.Plan.Members["demo-lead"]
 	builder := dry.Plan.Members["demo-builder"]
-	if lead.How != staffing.Reprompt || len(lead.Changes) == 0 || builder.How != staffing.Start || len(builder.Changes) != 0 {
-		t.Fatalf("apply choices = %v (%d changes), %v (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
+	if lead.Plan.Action() != staffing.Reprompt || len(lead.Changes) == 0 || builder.Plan.Action() != staffing.Start || len(builder.Changes) != 0 {
+		t.Fatalf("apply choices = %v (%d changes), %v (%d changes)", lead.Plan.Action(), len(lead.Changes), builder.Plan.Action(), len(builder.Changes))
 	}
 
 	statusFile := filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status")
@@ -216,7 +216,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 			partial, err := Apply(t.Context(), in)
 			planned := partial.Plan.Members["demo-lead"]
 			if err != nil || partial.FinalError == nil || len(partial.Selection.Selected) != 1 ||
-				len(partial.Selection.Remaining) != 1 || planned.How != staffing.Cannot || planned.WhyNot == "" {
+				len(partial.Selection.Remaining) != 1 || planned.Plan.Action() != staffing.Cannot || planned.WhyNot == "" {
 				t.Fatalf("dry apply with lead status %q = %+v, %v, %v", status, partial.Selection, partial.FinalError, err)
 			}
 			explicit := in
@@ -343,7 +343,7 @@ func TestRexRefreshRecordsEnvironmentOfReplacementBlock(t *testing.T) {
 		t.Fatalf("refresh did not record the replacement block environment: %s -> %s, command %q", originalBlock.BlockID, replacementBlock.BlockID, after.Command)
 	}
 	result, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Dry: true, Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}})
-	if err != nil || result.Plan.Members["demo-lead"].Changed || result.Plan.Members["demo-builder"].How != staffing.Cannot {
+	if err != nil || result.Plan.Members["demo-lead"].Plan.Changed() || result.Plan.Members["demo-builder"].Plan.Action() != staffing.Cannot {
 		t.Fatalf("replacement env drift changed the wrong member: %v", err)
 	}
 }
@@ -513,7 +513,7 @@ func TestRexDeliveryDoesNotIncludeAnotherMembersDocumentInTheDiff(t *testing.T) 
 	r.now = fixedOpsTime
 	plan := r.plan(t.Context(), activityNow)
 	lead, builder := plan.Members["demo-lead"], plan.Members["demo-builder"]
-	if lead.Changed || len(lead.Changes) != 0 || !builder.Changed || len(builder.Changes) == 0 {
+	if lead.Plan.Changed() || len(lead.Changes) != 0 || !builder.Plan.Changed() || len(builder.Changes) == 0 {
 		t.Fatalf("drift included the peer's document: lead changes=%+v, builder changes=%+v", lead.Changes, builder.Changes)
 	}
 	cat := env.Catalog(source.Disk{})

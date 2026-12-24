@@ -44,13 +44,7 @@ func ObserveLive(reader LivePaneReader, record recovery.Record, launch *staffing
 		if err != nil {
 			continue
 		}
-		o.On, o.LastInput, o.Started = pane.State, pane.LastInput, pane.Started
-		if o.On == recovery.Resting {
-			if seen == nil {
-				seen = make(map[string]recovery.PaneObservation)
-			}
-			seen[o.Member()] = pane
-		}
+		seen = o.AddLivePane(pane, seen)
 	}
 	return observations, seen
 }

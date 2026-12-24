@@ -138,7 +138,7 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	var starts, resends []staffing.MemberStart
 	for _, member := range group {
-		if member.How == staffing.Reprompt {
+		if member.Plan.Action() == staffing.Reprompt {
 			resends = append(resends, member.Start)
 		} else {
 			starts = append(starts, member.Start)

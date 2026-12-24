@@ -1,7 +1,4 @@
-// Package promptdiff compares a member's latest confirmed prompt receipt with the
-// newly built prompt for Apply. The caller supplies old rule conversion and
-// current prompt contents. The comparison does not read files or Rex.
-package promptdiff
+package staffing
 
 import (
 	"path/filepath"
@@ -11,29 +8,46 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 )
 
-// Change is one thing a member would read differently. Document, Turn, and
-// Worker identify what changed. Text is the sentence a person reads.
-type Change struct {
-	Kind     staffing.ChangeKind
-	Document string
-	Turn     string
-	Worker   string
-	Text     string
-	Diff     string
-	// Handed is Text in the handed language: the line the member reads in the
-	// preamble of the prompt it is handed again. Text is what a person reads.
-	Handed i18n.AgentText
+// ChangeDetail distinguishes differences that share an Apply change kind.
+type ChangeDetail uint8
+
+// Change details describe the changed part of the prompt or process.
+const (
+	NoChangeDetail ChangeDetail = iota
+	MissingPrompt
+	PromptTextChanged
+	PromptRosterChanged
+	PromptTemplateChanged
+	TurnAdded
+	TurnRemoved
+	WorkerProfileReplaced
+	WorkerAdded
+	WorkerRemoved
+	RuleTextChanged
+	RuleTextUnreadable
+	StartCommandChanged
+	PaneEnvironmentChanged
+	ChangeDetailCount
+)
+
+// DeliveryChange records what differs from the member's receipt.
+type DeliveryChange struct {
+	Kind         ChangeKind
+	Detail       ChangeDetail
+	Document     string
+	DocumentName string
+	Turn         string
+	Worker       string
+	Diff         string
 }
 
-// Doc is one rule document as the comparison reads it. Path is the file's own
+// PromptDocument is one rule document as the comparison reads it. Path is the file's own
 // path, Display the path a screen shows, and Text its contents.
-type Doc struct {
+type PromptDocument struct {
 	Path    string
 	Display string
 	Text    string
@@ -43,12 +57,12 @@ type Doc struct {
 // Settings builds today.
 type ReadLegacyRule func(text, path string) (string, error)
 
-// Compare summarizes how the current prompt differs from the member's
+// comparePrompt summarizes how the current prompt differs from the member's
 // confirmed receipt. Current is rebuilt using the receipt's language.
-func Compare(team domainname.TeamName, received staffing.Receipt, current staffing.MemberStart, docs []Doc, readLegacy ReadLegacyRule) []Change {
+func comparePrompt(team domainname.TeamName, received Receipt, current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
 	oldPrompt := received.Prompt
 	if oldPrompt == "" {
-		return []Change{{Kind: staffing.NoPromptReceipt, Text: i18n.T("delivery.no_record"), Handed: i18n.Handed("delivery.no_record")}}
+		return []DeliveryChange{{Kind: NoPromptReceipt, Detail: MissingPrompt}}
 	}
 	if oldPrompt == current.Prompt {
 		return nil
@@ -66,43 +80,39 @@ func Compare(team domainname.TeamName, received staffing.Receipt, current staffi
 		case "workers":
 			out = append(out, workerChanges(current, segment.Text, oldPrompt)...)
 		case "roster":
-			out = append(out, Change{Kind: staffing.RosterChanged, Text: i18n.T("delivery.roster_changed"), Handed: i18n.Handed("delivery.roster_changed")})
+			out = append(out, DeliveryChange{Kind: RosterChanged, Detail: PromptRosterChanged})
 		case "template":
-			out = append(out, Change{Kind: staffing.TemplateChanged, Text: i18n.T("delivery.template_changed"), Handed: i18n.Handed("delivery.template_changed")})
+			out = append(out, DeliveryChange{Kind: TemplateChanged, Detail: PromptTemplateChanged})
 		default:
-			out = append(out, Change{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")})
+			out = append(out, DeliveryChange{Kind: PromptChanged, Detail: PromptTextChanged})
 		}
 	}
 	if len(out) == 0 {
-		out = append(out, Change{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")})
+		out = append(out, DeliveryChange{Kind: PromptChanged, Detail: PromptTextChanged})
 	}
 	return dedupe(out)
 }
-
-// displayOf is the document as a summary names it: its base name, so the
-// sentence stays short while the Change keeps the whole path.
-func displayOf(doc Doc) string { return filepath.Base(doc.Path) }
 
 // turnChanges compares the turns a member hands to, by their endpoints. The
 // current endpoints come from the definition (short member names and human);
 // the old endpoints are read from the old prompt's turns note. The summary is
 // the pair "lead → analyst", never a prompt line (r-a8fa audit 1 B).
-func turnChanges(team domainname.Naming, current staffing.MemberStart, segment, oldPrompt, lang string) []Change {
+func turnChanges(team domainname.Naming, current MemberStart, segment, oldPrompt, lang string) []DeliveryChange {
 	now := turnNames(current.Turns, team)
 	old := oldTurnNames(bulletLines(section(oldPrompt, firstHeading(segment))), team, lang)
-	var out []Change
+	var out []DeliveryChange
 	for _, to := range now {
 		if !containsLine(old, to) {
 			pair := turnPair(current.Short.String(), to)
-			out = append(out, Change{Kind: staffing.TurnChanged, Turn: pair,
-				Text: i18n.Tf("delivery.turn_added", pair), Handed: i18n.Handedf("delivery.turn_added", pair)})
+			out = append(out, DeliveryChange{Kind: TurnChanged, Turn: pair,
+				Detail: TurnAdded})
 		}
 	}
 	for _, to := range old {
 		if !containsLine(now, to) {
 			pair := turnPair(current.Short.String(), to)
-			out = append(out, Change{Kind: staffing.TurnChanged, Turn: pair,
-				Text: i18n.Tf("delivery.turn_removed", pair), Handed: i18n.Handedf("delivery.turn_removed", pair)})
+			out = append(out, DeliveryChange{Kind: TurnChanged, Turn: pair,
+				Detail: TurnRemoved})
 		}
 	}
 	return out
@@ -159,7 +169,7 @@ type turnItem struct {
 
 // turnItemOf is the turns note's item shape in one language.
 func turnItemOf(lang string) turnItem {
-	member := string(i18n.Text(lang, "turns.member_item"))
+	member := string(prompt.TurnMemberItem(lang))
 	_, afterName, _ := strings.Cut(member, "%s")
 	marker, afterRole, _ := strings.Cut(afterName, "%s")
 	return turnItem{marker: marker, suffix: afterRole}
@@ -204,7 +214,7 @@ func turnPair(from, to string) string { return from + " → " + to }
 // workerChanges names the workers a member may hire that changed, by purpose.
 // The current purposes are in the definition; the old note's pairs are compared
 // as text and reported by purpose, never by the whole prompt line.
-func workerChanges(current staffing.MemberStart, segment, oldPrompt string) []Change {
+func workerChanges(current MemberStart, segment, oldPrompt string) []DeliveryChange {
 	var nowPairs, nowPurposes []string
 	for _, worker := range current.Workers {
 		nowPairs = append(nowPairs, worker.Purpose.String()+" → "+worker.Profile)
@@ -220,25 +230,25 @@ func workerChanges(current staffing.MemberStart, segment, oldPrompt string) []Ch
 		purpose, profile, _ := strings.Cut(pair, " → ")
 		was[purpose] = profile
 	}
-	var out []Change
+	var out []DeliveryChange
 	for i, pair := range nowPairs {
 		if strings.Contains(oldPrompt, pair) {
 			continue
 		}
 		purpose := nowPurposes[i]
 		if before, ok := was[purpose]; ok && before != current.Workers[i].Profile {
-			out = append(out, Change{Kind: staffing.WorkerProfileChanged, Worker: purpose,
-				Text: i18n.Tf("delivery.worker_profile_changed", purpose), Handed: i18n.Handedf("delivery.worker_profile_changed", purpose)})
+			out = append(out, DeliveryChange{Kind: WorkerProfileChanged, Worker: purpose,
+				Detail: WorkerProfileReplaced})
 			continue
 		}
-		out = append(out, Change{Kind: staffing.WorkerChanged, Worker: purpose,
-			Text: i18n.Tf("delivery.worker_added", purpose), Handed: i18n.Handedf("delivery.worker_added", purpose)})
+		out = append(out, DeliveryChange{Kind: WorkerChanged, Worker: purpose,
+			Detail: WorkerAdded})
 	}
 	for _, pair := range workerPairs(old) {
 		purpose, _, _ := strings.Cut(pair, " → ")
 		if !containsLine(nowPurposes, purpose) {
-			out = append(out, Change{Kind: staffing.WorkerChanged, Worker: purpose,
-				Text: i18n.Tf("delivery.worker_removed", purpose), Handed: i18n.Handedf("delivery.worker_removed", purpose)})
+			out = append(out, DeliveryChange{Kind: WorkerChanged, Worker: purpose,
+				Detail: WorkerRemoved})
 		}
 	}
 	return out
@@ -308,9 +318,9 @@ func containsLine(lines []string, line string) bool { return slices.Contains(lin
 
 // dedupe drops a summary that repeats one already there (a document can be
 // named by two segments of the same prompt).
-func dedupe(changes []Change) []Change {
-	seen := map[Change]bool{}
-	out := make([]Change, 0, len(changes))
+func dedupe(changes []DeliveryChange) []DeliveryChange {
+	seen := map[DeliveryChange]bool{}
+	out := make([]DeliveryChange, 0, len(changes))
 	for _, change := range changes {
 		if seen[change] {
 			continue
@@ -322,8 +332,8 @@ func dedupe(changes []Change) []Change {
 }
 
 // documentChanges compares raw prose, converting only historical YAML snapshots.
-func documentChanges(old map[string]string, docs []Doc, readLegacy ReadLegacyRule) []Change {
-	var out []Change
+func documentChanges(old map[string]string, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
+	var out []DeliveryChange
 	seen := map[string]bool{}
 	for _, doc := range docs {
 		key := doc.Path
@@ -334,7 +344,7 @@ func documentChanges(old map[string]string, docs []Doc, readLegacy ReadLegacyRul
 				seen[legacy] = true
 				converted, err := readLegacy(raw, legacy)
 				if err != nil {
-					out = append(out, Change{Kind: staffing.DocumentChanged, Document: doc.Display, Text: i18n.Tf("delivery.document_unreadable", displayOf(doc)), Handed: i18n.Handedf("delivery.document_unreadable", displayOf(doc))})
+					out = append(out, DeliveryChange{Kind: DocumentChanged, Document: doc.Display, Detail: RuleTextUnreadable, DocumentName: filepath.Base(doc.Path)})
 					continue
 				}
 				before = converted
@@ -342,7 +352,7 @@ func documentChanges(old map[string]string, docs []Doc, readLegacy ReadLegacyRul
 		}
 		seen[key] = true
 		if before != doc.Text {
-			out = append(out, Change{Kind: staffing.DocumentChanged, Document: doc.Display, Text: i18n.Tf("delivery.document_changed", displayOf(doc)), Handed: i18n.Handedf("delivery.document_changed", displayOf(doc)), Diff: textDiff(before, doc.Text)})
+			out = append(out, DeliveryChange{Kind: DocumentChanged, Document: doc.Display, Detail: RuleTextChanged, DocumentName: filepath.Base(doc.Path), Diff: textDiff(before, doc.Text)})
 		}
 	}
 	keys := make([]string, 0, len(old))
@@ -364,12 +374,12 @@ func documentChanges(old map[string]string, docs []Doc, readLegacy ReadLegacyRul
 			display = strings.TrimSuffix(path, ".yaml") + ".md"
 			converted, err := readLegacy(before, path)
 			if err != nil {
-				out = append(out, Change{Kind: staffing.DocumentChanged, Document: display, Text: i18n.Tf("delivery.document_unreadable", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_unreadable", filepath.Base(display))})
+				out = append(out, DeliveryChange{Kind: DocumentChanged, Document: display, Detail: RuleTextUnreadable, DocumentName: filepath.Base(display)})
 				continue
 			}
 			before = converted
 		}
-		out = append(out, Change{Kind: staffing.DocumentChanged, Document: display, Text: i18n.Tf("delivery.document_changed", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_changed", filepath.Base(display)), Diff: textDiff(before, "")})
+		out = append(out, DeliveryChange{Kind: DocumentChanged, Document: display, Detail: RuleTextChanged, DocumentName: filepath.Base(display), Diff: textDiff(before, "")})
 	}
 	return out
 }

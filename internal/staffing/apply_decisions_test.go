@@ -7,9 +7,9 @@ import (
 
 func TestSelectApplyResolvesNamesAndKeepsTheChosenOrder(t *testing.T) {
 	candidates := map[string]ApplyCandidate{
-		"a-lead": {Team: "a", Name: "a-lead", Short: "lead", Changed: true, Applicable: true},
-		"b-lead": {Team: "b", Name: "b-lead", Short: "lead", Changed: true, Applicable: true},
-		"a-paid": {Team: "a", Name: "a-paid", Short: "paid", Changed: true},
+		"a-lead": {Team: "a", Name: "a-lead", Short: "lead", Plan: Plan{changed: true, action: Reprompt}},
+		"b-lead": {Team: "b", Name: "b-lead", Short: "lead", Plan: Plan{changed: true, action: Reprompt}},
+		"a-paid": {Team: "a", Name: "a-paid", Short: "paid", Plan: Plan{changed: true}},
 		"a-idle": {Team: "a", Name: "a-idle", Short: "idle"},
 	}
 	listed := []ApplyListing{{Team: "a", Members: []string{"a-paid", "a-lead"}}, {Team: "b", Members: []string{"b-lead"}}}
@@ -63,7 +63,7 @@ func TestPlacementStartsOnlyWhenAllowedAndNoPaneExists(t *testing.T) {
 		allow bool
 		want  Action
 	}{{"", false, Cannot}, {"", true, Start}, {"pane", false, Refresh}} {
-		got := PlanPlacement(tc.pane, tc.allow).Action()
+		got := PlacementAction(tc.pane, tc.allow)
 		if got != tc.want || got.CanApply() != (tc.want != Cannot) {
 			t.Errorf("placement with pane %q, allow %t = %v, want %v", tc.pane, tc.allow, got, tc.want)
 		}

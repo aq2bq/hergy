@@ -823,7 +823,7 @@ func cliEvents(stdout, stderr io.Writer, env environment.Env) func(app.Event) {
 		}
 		if event.Applied != nil {
 			member := event.Applied.Member
-			fmt.Fprintln(stdout, i18n.Tf("apply.applied", member.Start.Short.String(), applyHowWord(member.How)))
+			fmt.Fprintln(stdout, i18n.Tf("apply.applied", member.Start.Short.String(), applyHowWord(member.Plan.Action())))
 		}
 		if event.Warning != "" {
 			fmt.Fprintln(stderr, event.Warning)
