@@ -11,13 +11,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/effect"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/options"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -74,17 +75,17 @@ func (l layer) catalog(t *testing.T) *catalog.Catalog {
 
 // profiles is the two profiles a test team names, with two kinds so a profile
 // change can move the launch.
-func (l layer) profiles() map[string]profile.Profile {
+func (l layer) profiles() map[string]settings.Profile {
 	path := filepath.Join(l.team, "profiles.yaml")
-	return map[string]profile.Profile{
+	return map[string]settings.Profile{
 		"claude-default": {Name: testProfileName("claude-default"), Kind: "claude", Path: path},
 		"codex-default":  {Name: testProfileName("codex-default"), Kind: "codex", Path: path},
 	}
 }
 
-func (l layer) read(t *testing.T, text string) *definition.Definition {
+func (l layer) read(t *testing.T, text string) *definitionyaml.File {
 	t.Helper()
-	def, err := definition.Read(definition.Input{
+	def, err := definitionyaml.Read(definitionyaml.Input{
 		YAML:         text,
 		Name:         "demo",
 		Layer:        source.LayerLocal,
@@ -99,7 +100,7 @@ func (l layer) read(t *testing.T, text string) *definition.Definition {
 	return def
 }
 
-func (l layer) view(t *testing.T, def *definition.Definition) effect.View {
+func (l layer) view(t *testing.T, def *definitionyaml.File) effect.View {
 	t.Helper()
 	return effect.View{
 		Def:      def,
@@ -119,8 +120,8 @@ func (l layer) run(t *testing.T) prompt.Run {
 	return l.view(t, nil).Run
 }
 
-func memberID(name string) definition.NodeID {
-	return definition.NodeID{Kind: definition.KindMember, Name: name}
+func memberID(name string) settings.NodeID {
+	return settings.NodeID{Kind: settings.KindMember, Name: name}
 }
 
 // teamText is the test team: two members, one worker lead may hire, and the
@@ -141,7 +142,7 @@ func teamText() string {
 func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := definition.EditYAML([]byte(teamText()), "team.yaml", definition.RemoveTurn(memberID("lead"), memberID("spec")))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.RemoveTurn(memberID("lead"), memberID("spec")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +200,7 @@ func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 func TestOfProfileChangeMovesTheLaunch(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := definition.EditYAML([]byte(teamText()), "team.yaml", definition.MemberProfile("lead", "codex-default"))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.MemberProfile("lead", "codex-default"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +219,7 @@ func TestOfProfileChangeMovesTheLaunch(t *testing.T) {
 func TestOfRoleChangeMovesTheRosterAndTheRoleDocument(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := definition.EditYAML([]byte(teamText()), "team.yaml", definition.MemberRole("spec", "lead"))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.MemberRole("spec", "lead"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +482,7 @@ func TestOfLeavesOutAPartTheBuiltPromptDoesNotShow(t *testing.T) {
 	l := newLayer(t)
 	text := strings.Replace(teamText(), "team: demo\n", "team: demo\nprompt: \"%{role_doc}%{docs}\"\n", 1)
 	before := l.read(t, text)
-	edited, err := definition.EditYAML([]byte(text), "team.yaml", definition.RemoveTurn(memberID("lead"), memberID("spec")))
+	edited, err := definitionyaml.EditYAML([]byte(text), "team.yaml", definitionyaml.RemoveTurn(memberID("lead"), memberID("spec")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -620,7 +621,7 @@ func envChange(member string) []effect.Change {
 
 // launchedHashes is each member's prompt hash as one launch handed it, by the
 // member's short name.
-func launchedHashes(t *testing.T, l layer, def *definition.Definition) map[string]string {
+func launchedHashes(t *testing.T, l layer, def *definitionyaml.File) map[string]string {
 	t.Helper()
 	run := l.run(t)
 	out := map[string]string{}
@@ -649,7 +650,7 @@ func TestUndeliveredNamesTheMembersWhosePromptMoved(t *testing.T) {
 		t.Errorf("Undelivered on an unchanged definition = %+v, want none", changes)
 	}
 
-	edited, err := definition.EditYAML([]byte(teamText()), "team.yaml", definition.MemberRole("spec", "lead"))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.MemberRole("spec", "lead"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -740,7 +741,7 @@ func TestHireLinesSayWhatAWorkerOnlyProfileChangeDoes(t *testing.T) {
 	before := l.view(t, l.read(t, text))
 	after := before
 	after.Profiles = l.profiles()
-	after.Profiles["codex-default"] = profile.Profile{Name: testProfileName("codex-default"), Kind: "pi"}
+	after.Profiles["codex-default"] = settings.Profile{Name: testProfileName("codex-default"), Kind: "pi"}
 
 	want := []string{"The next hergy hire --purpose 試作 starts with this profile"}
 	if got := effect.HireLines(before, after); !reflect.DeepEqual(got, want) {
@@ -748,7 +749,7 @@ func TestHireLinesSayWhatAWorkerOnlyProfileChangeDoes(t *testing.T) {
 	}
 
 	// The profile every member runs is not a hire's business.
-	after.Profiles["claude-default"] = profile.Profile{Name: testProfileName("claude-default"), Kind: "pi"}
+	after.Profiles["claude-default"] = settings.Profile{Name: testProfileName("claude-default"), Kind: "pi"}
 	if got := effect.HireLines(before, after); !reflect.DeepEqual(got, want) {
 		t.Errorf("HireLines with a member's profile = %q, want %q", got, want)
 	}

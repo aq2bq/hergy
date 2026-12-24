@@ -1,0 +1,159 @@
+// Package ruleyaml reads legacy YAML agreements and role documents for
+// migration to Markdown.
+package ruleyaml
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+	"go.yaml.in/yaml/v3"
+)
+
+var (
+	docKeys = []string{"version", "title", "revision", "sections"}
+	// sectionKeys is what a section may hold. style is read and left alone: a
+	// file that still writes one keeps reading, and says so once as a warning
+	// (d-f4f6). Nothing lays a section out but the one list below.
+	sectionKeys = []string{"heading", "level", "intro", "style", "rules"}
+	ruleKeys    = []string{"id", "text", "in_prompt", "off_since", "note"}
+	// oldRuleKeys are the keys the rule model before r-81be wrote. A file that
+	// still writes one is stopped by name, with the rule's id and where its
+	// content goes; none of them is read as part of a rule now.
+	oldRuleKeys = []string{"why", "send_why", "origin", "report", "tests"}
+)
+
+// Parse reads one rule file. path is where the text came from, and it is what
+// an error names. It returns the document when the file holds no error, and the
+// file's first error when it holds one: the whole reading is ReadAll, so a
+// screen that shows every problem and the command line that stops at the first
+// cannot say different sentences (C2). A warning — a style: line a file still
+// writes — does not stop the file from reading.
+func Parse(text, path string) (*settings.RuleDocument, error) {
+	doc, problems := ReadAll(text, path)
+	for _, p := range problems {
+		if p.Sev == settings.Error {
+			return nil, p.err
+		}
+	}
+	return doc, nil
+}
+
+// decode reads the YAML into a node tree so the parser can walk it.
+func decode(text, path string) (*yaml.Node, error) {
+	var doc yaml.Node
+	if err := yaml.NewDecoder(strings.NewReader(text)).Decode(&doc); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, i18n.Errorf("error.file_empty", filepath.Base(path), path)
+		}
+		return nil, fmt.Errorf("%s: %s", path, strings.TrimSpace(err.Error()))
+	}
+	if doc.Kind == yaml.DocumentNode && len(doc.Content) > 0 {
+		return doc.Content[0], nil
+	}
+	return &doc, nil
+}
+
+// node is one mapping being read: its fields, the file, and the position used
+// in errors.
+type node struct {
+	fields []field
+	path   string
+	label  string
+}
+
+// field is one key and its value.
+type field struct {
+	key   string
+	value *yaml.Node
+}
+
+// get is one key's field, and whether the mapping holds it.
+func (n node) get(key string) (field, bool) {
+	for _, f := range n.fields {
+		if f.key == key {
+			return f, true
+		}
+	}
+	return field{}, false
+}
+
+// at is the position of one key, for an error message.
+func (n node) at(key string) string { return n.label + "." + key }
+
+// atNode is the value node of a key.
+func (n node) atNode(key string) (*yaml.Node, bool) {
+	if f, ok := n.get(key); ok {
+		return f.value, true
+	}
+	return nil, false
+}
+
+// str is the text of a key, empty when the key is absent, null or empty.
+func (n node) str(key string) (string, error) {
+	f, ok := n.get(key)
+	if !ok {
+		return "", nil
+	}
+	return f.string(n.path, n.at(key))
+}
+
+func (n node) integer(key string) (int, bool, error) {
+	f, ok := n.get(key)
+	if !ok {
+		return 0, false, nil
+	}
+	value, err := f.integer(n.path, n.at(key))
+	return value, true, err
+}
+
+func (n node) boolean(key string) (bool, bool, error) {
+	f, ok := n.get(key)
+	if !ok {
+		return false, false, nil
+	}
+	value, err := f.boolean(n.path, n.at(key))
+	return value, true, err
+}
+
+func (f field) string(path, label string) (string, error) {
+	return scalarString(f.value, path, label)
+}
+
+func (f field) integer(path, label string) (int, error) {
+	if f.value.Tag != "!!int" {
+		return 0, i18n.Errorf("error.rules_not_integer", path, label)
+	}
+	var value int
+	if err := f.value.Decode(&value); err != nil {
+		return 0, i18n.Errorf("error.rules_not_integer", path, label)
+	}
+	return value, nil
+}
+
+func (f field) boolean(path, label string) (bool, error) {
+	if f.value.Tag != "!!bool" {
+		return false, i18n.Errorf("error.rules_not_boolean", path, label)
+	}
+	var value bool
+	if err := f.value.Decode(&value); err != nil {
+		return false, i18n.Errorf("error.rules_not_boolean", path, label)
+	}
+	return value, nil
+}
+
+// scalarString is a scalar as text. A date written without quotes comes back as
+// a timestamp, and is still the text the file wrote.
+func scalarString(value *yaml.Node, path, label string) (string, error) {
+	if value.Tag == "!!null" {
+		return "", nil
+	}
+	if value.Kind != yaml.ScalarNode || (value.Tag != "!!str" && value.Tag != "!!timestamp") {
+		return "", i18n.Errorf("error.rules_not_string", path, label)
+	}
+	return value.Value, nil
+}

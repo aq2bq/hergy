@@ -7,38 +7,40 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
 // memberNode is a member as a turn's end, for the tests that build ops.
-func memberNode(name string) definition.NodeID {
-	return definition.NodeID{Kind: definition.KindMember, Name: name}
+func memberNode(name string) settings.NodeID {
+	return settings.NodeID{Kind: settings.KindMember, Name: name}
 }
 
 // humanNode is the human as a turn's end.
-func humanNode() definition.NodeID {
-	return definition.NodeID{Kind: definition.KindHuman, Name: "human"}
+func humanNode() settings.NodeID {
+	return settings.NodeID{Kind: settings.KindHuman, Name: "human"}
 }
 
 // teamInput is the fixture's demo definition, checked in the project's layer.
-func teamInput(f *fixture, ops ...definition.Op) TeamInput {
+func teamInput(f *fixture, ops ...definitionyaml.Op) TeamInput {
 	return TeamInput{Catalog: f.cat, Name: "demo", Layer: source.LayerLocal, Ops: ops}
 }
 
 // overlayOfFixture applies one op to the fixture's saved team.yaml and lays it
 // over the catalog, the way Team does, so a test can ask check.Definition the
 // same question hergy validate would.
-func overlayOfFixture(t *testing.T, f *fixture, ops ...definition.Op) *catalog.Catalog {
+func overlayOfFixture(t *testing.T, f *fixture, ops ...definitionyaml.Op) *catalog.Catalog {
 	t.Helper()
 	text, err := os.ReadFile(f.teamPath())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, op := range ops {
-		out, err := definition.EditYAML(text, f.cat.Display(f.teamPath()), op)
+		out, err := definitionyaml.EditYAML(text, f.cat.Display(f.teamPath()), op)
 		if err != nil {
 			t.Fatalf("EditYAML: %v", err)
 		}
@@ -90,7 +92,7 @@ func TestTeamLosesATurnAnOpTookAway(t *testing.T) {
 	f.role("lead", "      - id: PAAF\n        text: 実装は spec に渡す（lead → spec）。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 
-	op := definition.RemoveTurn(memberNode("lead"), memberNode("spec"))
+	op := definitionyaml.RemoveTurn(memberNode("lead"), memberNode("spec"))
 	got := Team(teamInput(f, op))
 
 	want := Definition(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
@@ -120,7 +122,7 @@ func TestTeamStopsOnATurnTheDraftCannotHold(t *testing.T) {
 	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> lead\n")
 	f.roles()
 
-	op := definition.RemoveTurn(memberNode("lead"), humanNode())
+	op := definitionyaml.RemoveTurn(memberNode("lead"), humanNode())
 	got := Team(teamInput(f, op))
 
 	want := Definition(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
@@ -145,7 +147,7 @@ func TestTeamStopsOnAnOpTheFileCannotHold(t *testing.T) {
 	f.team("  - human -> lead\n  - lead -> human\n  - human -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := Team(teamInput(f, definition.RemoveTurn(memberNode("lead"), memberNode("spec"))))
+	got := Team(teamInput(f, definitionyaml.RemoveTurn(memberNode("lead"), memberNode("spec"))))
 	want := Finding{Stops: true, Text: i18n.Tf("error.edit_no_turn", "lead -> spec")}
 	if len(got.Problems) != 1 || got.Problems[0] != want {
 		t.Fatalf("problems = %+v, want the one refusal %+v", got.Problems, want)

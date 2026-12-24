@@ -1,6 +1,6 @@
 package ops
 
-import "github.com/aq2bq/hergy/internal/ops/internal/catalog"
+import "github.com/aq2bq/hergy/internal/settings/catalog"
 
 // ListResourceRows is the only row-set read available to entry points. The
 // private catalog distinguishes definitions from unreadable leftover folders.

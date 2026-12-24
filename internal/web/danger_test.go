@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/catalog"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -38,7 +38,7 @@ func TestPROFILES_DangerLossNamesWhatDeleteTakes(t *testing.T) {
 	if strings.Contains(after, "sonnet-fast") {
 		t.Errorf("the entry the loss named is still there:\n%s", after)
 	}
-	if _, err := profile.ReadAll(after, path); err != nil {
+	if _, err := profileyaml.ReadAll(after, path); err != nil {
 		_ = err
 	}
 	_ = fmt.Sprint()

@@ -8,12 +8,13 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
 	"github.com/aq2bq/hergy/internal/ops"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	"github.com/aq2bq/hergy/internal/catalog"
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -307,8 +308,8 @@ type apiCheck struct {
 	// (the worker preview). PromptTeam is the name those pieces were built
 	// with: the running team's when one runs, the definition's otherwise
 	// (⑤ r-ba9b).
-	Prompt     []definition.PromptSegment `json:"prompt,omitempty"`
-	PromptTeam string                     `json:"prompt_team,omitempty"`
+	Prompt     []prompttext.Segment `json:"prompt,omitempty"`
+	PromptTeam string               `json:"prompt_team,omitempty"`
 }
 
 // apiSaved is the answer of PUT /api/{kind}/{name}: the one document as GET

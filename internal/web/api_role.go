@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/ops"
 
 	"github.com/aq2bq/hergy/internal/catalog"
@@ -238,7 +240,7 @@ func r2CheckAnswer(report check.DocReport, fromText bool) apiCheck {
 // the document's field each one belongs to is where a screen shows it, and a
 // problem of a whole text, or of the document as a whole, stands on its line.
 // field travels beside at so the screen stands a message under the box it names.
-func r2Problems(problems []check.RoleProblem, _ bool) []apiProblem {
+func r2Problems(problems []settings.Problem, _ bool) []apiProblem {
 	out := make([]apiProblem, 0, len(problems))
 	for _, problem := range problems {
 		at := "line"
@@ -248,7 +250,7 @@ func r2Problems(problems []check.RoleProblem, _ bool) []apiProblem {
 			at = "name"
 		}
 		out = append(out, apiProblem{
-			Sev: problem.Sev, At: at, Field: problem.Field, Text: problem.Text, Line: problem.Line,
+			Sev: problem.Sev.Word(), At: at, Field: problem.Field, Text: problem.Text, Line: problem.Line,
 			Definition: problem.Definition,
 		})
 	}

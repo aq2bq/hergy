@@ -7,14 +7,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/check"
 	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -171,8 +173,8 @@ func (s ResourceScope) ReadResource(target ResourceTarget, part ResourcePart) (R
 type ResourceEdit struct {
 	Part     ResourcePart
 	Text     string
-	Ops      []definition.Op
-	Profile  *profile.Draft
+	Ops      []definitionyaml.Op
+	Profile  *settings.ProfileDraft
 	Original *SeenResource
 	Hash     string
 	// MissingHash preserves the role panel's historical empty missing-file token.
@@ -370,10 +372,10 @@ func (s ResourceScope) resourceProblems(ref domainplace.Ref, part ResourcePart, 
 	case domainplace.Role:
 		return documentStops(check.Role(check.RoleInput{Catalog: s.Catalog, Name: ref.Name(), Place: ref.Place().Layer(), Text: text}))
 	case domainplace.Profile:
-		_, ps := profile.ReadAll(text, s.Catalog.Display(path))
+		_, ps := profileyaml.ReadAll(text, s.Catalog.Display(path))
 		var out []string
 		for _, p := range ps {
-			if p.Sev == profile.Err {
+			if p.Sev == settings.Error {
 				out = append(out, p.Text)
 			}
 		}
@@ -418,7 +420,7 @@ func (s ResourceScope) SaveProfilesFile(at domainplace.Place, hash, text string)
 func (s ResourceScope) editResourceText(path string, before ResourceFile, in ResourceEdit) (string, *ResourceFailure) {
 	text := in.Text
 	if in.Profile != nil {
-		entries, _ := profile.ReadAll(before.Text, s.Catalog.Display(path))
+		entries, _ := profileyaml.ReadAll(before.Text, s.Catalog.Display(path))
 		original := ""
 		if in.Original != nil {
 			original = in.Original.Name()
@@ -430,7 +432,7 @@ func (s ResourceScope) editResourceText(path string, before ResourceFile, in Res
 		text = out
 	}
 	if in.Ops != nil {
-		edited, err := editDefinitionText(before.Text, s.Catalog.Display(path), in.Ops)
+		edited, err := definitionyaml.ApplyEdits(before.Text, s.Catalog.Display(path), in.Ops)
 		if err != nil {
 			return "", &ResourceFailure{Text: err.Error()}
 		}

@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/newteam"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -46,7 +46,7 @@ func ReadDefinitionDraft(cat *catalog.Catalog, target ResourceTarget) (Definitio
 type definitionFolder struct {
 	Draft     ResourceDraft
 	Input     ResourceDraftInput
-	Ops       []definition.Op
+	Ops       []definitionyaml.Op
 	Agreement *string
 }
 
@@ -73,7 +73,7 @@ func (s ResourceScope) createDefinition(ref domainplace.Ref, in definitionFolder
 			return ResourceFile{Path: filepath.Join(dir, "team.yaml"), Hash: source.Hash("")}, nil
 		},
 		edit: func(before ResourceFile) (string, *ResourceFailure) {
-			text, err := editDefinitionText(in.Draft.Team, s.Catalog.Display(before.Path), in.Ops)
+			text, err := definitionyaml.ApplyEdits(in.Draft.Team, s.Catalog.Display(before.Path), in.Ops)
 			if err != nil {
 				return "", &ResourceFailure{Text: err.Error()}
 			}

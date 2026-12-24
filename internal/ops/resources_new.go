@@ -7,9 +7,9 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/newteam"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // StarterDefinition is the shared resource model.

@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
@@ -17,16 +18,16 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 )
 
-func humanNodeID() definition.NodeID { return definition.Human{}.ID() }
-func memberNodeID(name string) definition.NodeID {
-	return definition.NodeID{Kind: definition.KindMember, Name: name}
+func humanNodeID() settings.NodeID { return settings.Human{}.ID() }
+func memberNodeID(name string) settings.NodeID {
+	return settings.NodeID{Kind: settings.KindMember, Name: name}
 }
 
 // starterGraph is hergy new's shape: human -> lead, lead -> builder,
 // builder -> lead, lead -> human.
-func starterGraph() *definition.Graph {
-	e := func(a, b definition.NodeID) definition.Edge { return definition.Edge{From: a, To: b} }
-	return definition.NewGraph([]definition.MemberNode{{Name: fixtureMemberName("lead")}, {Name: fixtureMemberName("builder")}}, nil, []definition.Edge{
+func starterGraph() *settings.Graph {
+	e := func(a, b settings.NodeID) settings.Edge { return settings.Edge{From: a, To: b} }
+	return settings.NewGraph([]settings.MemberNode{{Name: fixtureMemberName("lead")}, {Name: fixtureMemberName("builder")}}, nil, []settings.Edge{
 		e(humanNodeID(), memberNodeID("lead")), e(memberNodeID("lead"), memberNodeID("builder")),
 		e(memberNodeID("builder"), memberNodeID("lead")), e(memberNodeID("lead"), humanNodeID()),
 	})

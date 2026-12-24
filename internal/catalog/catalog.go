@@ -1,7 +1,7 @@
-// Package catalog exposes read models; implementations are private to ops.
+// Package catalog exposes Settings catalog types to existing callers.
 package catalog
 
-import inner "github.com/aq2bq/hergy/internal/ops/model/catalog"
+import inner "github.com/aq2bq/hergy/internal/settings/catalog"
 
 // Catalog is the shared resource model.
 type Catalog = inner.Catalog

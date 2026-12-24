@@ -1,8 +1,11 @@
 package check
 
 import (
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/source"
@@ -37,12 +40,12 @@ func TestRoleWarnsAboutItsOwnSize(t *testing.T) {
 	if report.Markdown.Chars <= RoleCharLimit {
 		t.Fatalf("chars = %d, want over the limit %d", report.Markdown.Chars, RoleCharLimit)
 	}
-	want := RoleProblem{
+	want := settings.Problem{
 		Sev: "warn", Line: 0,
 		Field: "size",
 		Text:  i18n.Tf("size.role_chars", i18n.Number(report.Markdown.Chars), i18n.Number(RoleCharLimit)),
 	}
-	if len(report.Problems) != 1 || report.Problems[0] != want {
+	if len(report.Problems) != 1 || !reflect.DeepEqual(report.Problems[0], want) {
 		t.Errorf("problems = %+v, want the one size warning %+v", report.Problems, want)
 	}
 	if report.Limit != RoleCharLimit {
@@ -76,7 +79,7 @@ func TestRoleAnswerDoesNotChangeWithTheTeamsThatUseIt(t *testing.T) {
 		t.Fatalf("problems with a team = %+v, alone = %+v", a.Problems, b.Problems)
 	}
 	for i := range a.Problems {
-		if a.Problems[i] != b.Problems[i] {
+		if !reflect.DeepEqual(a.Problems[i], b.Problems[i]) {
 			t.Errorf("problem %d with a team = %+v, alone = %+v", i, a.Problems[i], b.Problems[i])
 		}
 	}

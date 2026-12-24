@@ -116,3 +116,26 @@ func TestUpResumeSelectionDoesNotChangeTheLegacySessionSlot(t *testing.T) {
 		t.Fatalf("restored up lacks its selection: %+v", agent)
 	}
 }
+
+func TestWorkerProfileAtLaunchKeepsItsSavedKeys(t *testing.T) {
+	const raw = `{
+		"backend":"rex","generation":"launch","team":"demo",
+		"worker_definitions":[{"from":"lead","purpose":"review","profile":"initial","start":"args","env":"vars"}],
+		"workers":[{"name":"demo-worker","from":"lead","purpose":"review"}]
+	}`
+	l, active, err := Read([]byte(raw))
+	if err != nil || !active {
+		t.Fatalf("read: %v, active=%t", err, active)
+	}
+	wire := FromLaunch(l)
+	want := WorkerDefinition{From: "lead", Purpose: "review", Profile: "initial", Start: "args", Env: "vars"}
+	if len(wire.WorkerDefinitions) != 1 || wire.WorkerDefinitions[0] != want {
+		t.Fatalf("legacy worker definitions = %+v", wire.WorkerDefinitions)
+	}
+	if len(wire.Staffing.WorkerDefinitions) != 1 || wire.Staffing.WorkerDefinitions[0] != want {
+		t.Fatalf("staffing worker definitions = %+v", wire.Staffing.WorkerDefinitions)
+	}
+	if len(wire.Workers) != 1 || wire.Workers[0].Name != "demo-worker" {
+		t.Fatalf("worker participation = %+v", wire.Workers)
+	}
+}

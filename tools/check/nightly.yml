@@ -11,7 +11,7 @@ mutation:
   timeout_coefficient: 10
   packages:
     internal/cheat: 85      # 実測 100
-    internal/definition: 85 # 実測 90.1（段 3 で config から移した読み）
+    internal/settings/definitionyaml: 85 # 実測 90.1（段 3 で config から移した読み）
 
 
     internal/i18n: 90       # 実測 93.3
@@ -29,9 +29,9 @@ fuzz:
   targets:
     - package: internal/options
       name: FuzzParse
-    - package: internal/definition
+    - package: internal/settings/definitionyaml
       name: FuzzRead
-    - package: internal/profile
+    - package: internal/settings/profileyaml
       name: FuzzParseProfiles
     - package: internal/ops/internal/team
       name: FuzzParseConfig

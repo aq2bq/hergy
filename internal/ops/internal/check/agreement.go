@@ -3,10 +3,12 @@ package check
 import (
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 )
 
 // AgreementInput is what one team's agreement check needs (C6). It mirrors
@@ -40,7 +42,7 @@ func Agreement(in AgreementInput) DocReport {
 		report.Readers = agreementReaders(def)
 		report.TemplateChars = TeamSizeChars(overlay, def) - report.Markdown.Chars
 		for _, finding := range teamSizeFinding(overlay, def) {
-			report.Problems = append(report.Problems, RoleProblem{Sev: "warn", Field: "size", Text: finding.Text})
+			report.Problems = append(report.Problems, settings.Problem{Sev: "warn", Field: "size", Text: finding.Text})
 		}
 	}
 	report.Limit = TeamCharLimit
@@ -54,7 +56,7 @@ func agreementPath(cat *catalog.Catalog, place, name string) string {
 
 // agreementReaders is the members that read this agreement, by name only: who
 // uses it, not how much each is handed (d-8bbf).
-func agreementReaders(def *definition.Definition) []RoleReader {
+func agreementReaders(def *definitionyaml.File) []RoleReader {
 	out := make([]RoleReader, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		member := &def.Graph.Members[i]

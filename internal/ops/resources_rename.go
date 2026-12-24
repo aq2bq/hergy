@@ -5,11 +5,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -109,7 +109,7 @@ func (s ResourceScope) RenameDefinition(old SeenResource, next domainplace.Ref, 
 		}
 		return nil, &ResourceFailure{Status: 503, Text: err.Error()}
 	}
-	edited, err := definition.RenameYAML(text, cat.Display(oldPath), next.Name())
+	edited, err := definitionyaml.RenameYAML(text, cat.Display(oldPath), next.Name())
 	if err != nil {
 		return nil, &ResourceFailure{Text: err.Error()}
 	}

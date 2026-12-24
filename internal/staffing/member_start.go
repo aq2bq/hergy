@@ -4,10 +4,13 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/source"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
-	"github.com/aq2bq/hergy/internal/definition"
 )
 
 // MemberStart is the proposed configuration for a member or worker. Settings
@@ -36,21 +39,21 @@ type MemberStart struct {
 	Prompt  string
 	// RoleDoc is the role document the prompt read, with HasRole saying whether
 	// there was one.
-	RoleDoc definition.SourceDoc
+	RoleDoc source.Doc
 	HasRole bool
 	// Read is the documents the prompt read, in order.
-	Read []definition.SourceDoc
+	Read []source.Doc
 	// Documents holds the exact rule text read while this prompt was built.
-	Documents []definition.ReadDocument
+	Documents []source.ReadDocument
 	// Turns is who this member hands the turn to, in the order turns: writes
 	// them: "human" or another member's short name (段 5).
 	Turns []string
 	// Workers is what this member may hire: the graph's edges out of it.
-	Workers []definition.WorkerNode
+	Workers []settings.WorkerSlot
 	// Segments is the prompt cut into the pieces it was built from, in the
 	// order they stand in Prompt: joining their texts gives Prompt exactly
 	// (r-4cf9). A prompt built before this existed has none.
-	Segments []definition.PromptSegment
+	Segments []prompttext.Segment
 	// Signal is what hergy adds to the start so the harness says when a turn
 	// ends (r-378e): kept apart from Args and Env, which stay the profile's,
 	// so a fingerprint, a plan and apply read the profile's alone.
@@ -155,9 +158,9 @@ func orEmpty(values []string) []string {
 	return values
 }
 
-func orSegments(values []definition.PromptSegment) []definition.PromptSegment {
+func orSegments(values []prompttext.Segment) []prompttext.Segment {
 	if values == nil {
-		return []definition.PromptSegment{}
+		return []prompttext.Segment{}
 	}
 	return values
 }

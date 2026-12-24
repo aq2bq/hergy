@@ -85,7 +85,7 @@ func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generati
 			StartedAt: launch.StartedAt, Executable: launch.Executable, Lang: launch.Lang, Reserved: previous != nil,
 		}
 		for _, slot := range launch.Workers {
-			reg.WorkerSlots = append(reg.WorkerSlots, staffing.WorkerSlot(slot))
+			reg.WorkerProfilesAtLaunch = append(reg.WorkerProfilesAtLaunch, staffing.WorkerProfileAtLaunch(slot))
 		}
 		return s.writeLaunch(team, staffing.Restore(reg))
 	})

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops"
@@ -25,12 +27,12 @@ import (
 	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/cheat"
 	"github.com/aq2bq/hergy/internal/check"
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/options"
-	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/config"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/version"
 )
@@ -463,13 +465,13 @@ func validateRoleFile(stdout io.Writer, env ops.Environment, cat *catalog.Catalo
 		// A document of a name the project also holds is not used: only what
 		// stops it and the line that says so, not warnings about a guide nobody
 		// reads (T13 R4).
-		problems := make([]check.RoleProblem, 0, len(doc.Problems)+1)
+		problems := make([]settings.Problem, 0, len(doc.Problems)+1)
 		for _, problem := range doc.Problems {
 			if problem.Sev == "err" {
 				problems = append(problems, problem)
 			}
 		}
-		problems = append(problems, check.RoleProblem{
+		problems = append(problems, settings.Problem{
 			Sev:  "warn",
 			Text: i18n.Tf("validate.role_hidden", name),
 		})
@@ -499,7 +501,7 @@ func runValidate(env ops.Environment, stdout io.Writer) error {
 	}
 
 	if path := filepath.Join(env.GlobalDir, "config.yaml"); isFile(path) {
-		report(path, validateConfig(path))
+		report(path, config.Validate(path))
 	}
 	for _, dir := range []string{env.GlobalDir, env.LocalDir} {
 		if path := filepath.Join(dir, "profiles.yaml"); isFile(path) {
@@ -626,7 +628,7 @@ func cliFindingText(finding check.Finding) string {
 // the section for role definitions: the result, then what stops it, then the
 // warnings (d-a575). The sentences are the role check's own and name no team:
 // a problem a team's turns cause belongs to that team definition's section.
-func printRoleFindings(stdout io.Writer, env ops.Environment, path string, problems []check.RoleProblem) int {
+func printRoleFindings(stdout io.Writer, env ops.Environment, path string, problems []settings.Problem) int {
 	field(stdout, label("file"), env.Display(path))
 	stops := 0
 	for _, problem := range problems {
@@ -698,10 +700,10 @@ func reportProfileFile(stdout io.Writer, env ops.Environment, path string, repor
 		report(path, err)
 		return
 	}
-	_, problems := profile.ReadAll(string(text), env.Display(path))
+	_, problems := profileyaml.ReadAll(string(text), env.Display(path))
 	var stop error
 	for _, problem := range problems {
-		if problem.Sev == profile.Err {
+		if problem.Sev == settings.Error {
 			stop = errors.New(problem.Text)
 			break
 		}
@@ -712,7 +714,7 @@ func reportProfileFile(stdout io.Writer, env ops.Environment, path string, repor
 	}
 	warnings := make([]string, 0, len(problems))
 	for _, problem := range problems {
-		if problem.Sev == profile.Warn {
+		if problem.Sev == settings.Warning {
 			warnings = append(warnings, problem.Text)
 		}
 	}
@@ -756,28 +758,6 @@ func printSize(w io.Writer, teams []teamSize, roles []roleSize) {
 		line(i18n.Tf("validate.size_role", role.name, i18n.Number(role.chars), i18n.Number(check.RoleCharLimit)))
 	}
 	line(i18n.T("validate.size_note"))
-}
-
-// validateConfig reads the global config.yaml the way up does, and holds its
-// lang to the same check every other command applies when it picks a language.
-func validateConfig(path string) error {
-	text, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	cfg, err := ops.ReadConfiguration(string(text), path)
-	if err != nil {
-		return err
-	}
-	if _, err := i18n.Resolve("", cfg.Lang); err != nil {
-		return err
-	}
-	env, err := ops.NewEnvironment()
-	if err != nil {
-		return err
-	}
-	_, _, err = env.ProjectPaths(cfg)
-	return err
 }
 
 // validateTeam builds one team from one layer the way up does.
@@ -1280,9 +1260,9 @@ func printPlanJSON(w io.Writer, dry *ops.Plan, timeout int) error {
 	if len(dry.RexResumeWarnings) != 0 {
 		plan["rex_resume_warnings"] = dry.RexResumeWarnings
 	}
-	if def := dry.Resolved.Team.Definition; def != nil && len(def.Graph.Turns) > 0 {
-		turns := make([]string, len(def.Graph.Turns))
-		for i, turn := range def.Graph.Turns {
+	if def := dry.Resolved.Team.Definition; def != nil && len(def.Graph.DefinedEdges) > 0 {
+		turns := make([]string, len(def.Graph.DefinedEdges))
+		for i, turn := range def.Graph.DefinedEdges {
 			turns[i] = turn.String()
 		}
 		plan["turns"] = turns
@@ -1328,7 +1308,7 @@ func displayPaths(joined string, env ops.Environment) string {
 
 // workersText is what show and up --dry print for workers: the purpose and
 // profile of each worker pair, in the written order.
-func workersText(workers []definition.WorkerNode) string {
+func workersText(workers []settings.WorkerSlot) string {
 	parts := make([]string, len(workers))
 	for i, worker := range workers {
 		parts[i] = fmt.Sprintf(i18n.T("workers.allowed_item"), worker.Purpose, worker.Profile)

@@ -46,6 +46,13 @@ linters:
       require-specific: true
     depguard:
       rules:
+        settings-domain:
+          list-mode: strict
+          files:
+            - "**/internal/settings/*.go"
+          allow:
+            - $gostd
+            - github.com/aq2bq/hergy/internal/domain/name$
         staffing-domain:
           files:
             - "**/internal/staffing/*.go"

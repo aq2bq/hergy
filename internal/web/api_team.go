@@ -20,8 +20,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/check"
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -253,14 +253,14 @@ func (s *Server) t2FilesAt(name, place string) []apiFile {
 }
 
 // t2DocOf is one place's team definition in the screen's shape.
-func (s *Server) t2DocOf(name, layer string, def *definition.Definition) apiTeamDoc {
+func (s *Server) t2DocOf(name, layer string, def *definitionyaml.File) apiTeamDoc {
 	return s.t2DocWithAgree(def, s.t2AgreeOf(name, layer))
 }
 
 // t2DocWithAgree is t2DocOf with the agreement given rather than read: a
 // definition that is not there yet has no agreement.md to read, so its rules
 // come from the text the row stands on (spec-teams B2).
-func (s *Server) t2DocWithAgree(def *definition.Definition, agree *apiTeamAgree) apiTeamDoc {
+func (s *Server) t2DocWithAgree(def *definitionyaml.File, agree *apiTeamAgree) apiTeamDoc {
 	out := apiTeamDoc{Agreement: agree}
 	if def == nil || def.Graph == nil {
 		out.Broken = true
@@ -290,14 +290,14 @@ func promptExecutable() string {
 }
 
 // t2SummaryOf is the list's columns for one definition.
-func (s *Server) t2SummaryOf(name, layer string, def *definition.Definition, ver string) apiTeamSummary {
+func (s *Server) t2SummaryOf(name, layer string, def *definitionyaml.File, ver string) apiTeamSummary {
 	key := "team.summary|" + s.cat.Base().String() + "|" + name + "|" + layer + "|" + ver
 	return s.cached(key, func() any { return s.buildSummaryOf(name, layer, def) }).(apiTeamSummary)
 }
 
 // buildSummaryOf is one team's columns, built when no held answer stands for the
 // version of its files.
-func (s *Server) buildSummaryOf(name, layer string, def *definition.Definition) apiTeamSummary {
+func (s *Server) buildSummaryOf(name, layer string, def *definitionyaml.File) apiTeamSummary {
 	out := apiTeamSummary{}
 	if def == nil || def.Graph == nil {
 		// The team screen draws 説明 — and no numbers for a file that does not
@@ -632,7 +632,7 @@ func (k apiTeam) checkFigure(in apiIn) (any, *apiErr) {
 	}
 	own := k.s.cat.Display(checked.Path)
 	out := apiCheck{Problems: t2FigureProblems(checked.Team.Problems, own), Limit: checked.Limit, Size: checked.Size}
-	out.Preview = apiTeamPreview{Lines: definition.YAMLLines(checked.Edited), Diff: check.LineDiff(t2LineTexts(definition.YAMLLines(checked.Before)), t2LineTexts(definition.YAMLLines(checked.Edited)))}
+	out.Preview = apiTeamPreview{Lines: definitionyaml.YAMLLines(checked.Edited), Diff: check.LineDiff(t2LineTexts(definitionyaml.YAMLLines(checked.Before)), t2LineTexts(definitionyaml.YAMLLines(checked.Edited)))}
 	if checked.Effect != nil {
 		out.Effect = apiTeamEffect{Lines: checked.Effect.Lines, Problems: t2FigureProblems(checked.Effect.Problems, own)}
 	}
@@ -660,7 +660,7 @@ func (k apiTeam) checkAgreement(in apiIn) (any, *apiErr) {
 // the one op a card is trying, in the model's words.
 type t2Body struct {
 	in  apiTeamIn
-	ops []definition.Op
+	ops []definitionyaml.Op
 }
 
 func t2DecodeOps(in apiIn) (t2Body, *apiErr) {
@@ -914,19 +914,19 @@ func (s *Server) t2SortedNames() []string {
 // sends rows writes the picks it names, one line each (spec-boundary 6, r-8e85).
 // A row leaves a pick out when it did not move, so a card that only changed
 // roles does not blank the profiles.
-func apiTeamRowOps(doc apiTeamDraft) []definition.Op {
-	var ops []definition.Op
+func apiTeamRowOps(doc apiTeamDraft) []definitionyaml.Op {
+	var ops []definitionyaml.Op
 	for _, row := range doc.Members {
 		if row.Profile != nil {
-			ops = append(ops, definition.MemberProfile(row.Name, *row.Profile))
+			ops = append(ops, definitionyaml.MemberProfile(row.Name, *row.Profile))
 		}
 		if row.Role != nil {
-			ops = append(ops, definition.MemberRole(row.Name, *row.Role))
+			ops = append(ops, definitionyaml.MemberRole(row.Name, *row.Role))
 		}
 	}
 	for _, row := range doc.Workers {
 		if row.Profile != nil {
-			ops = append(ops, definition.WorkerProfile(row.From, row.Purpose, *row.Profile))
+			ops = append(ops, definitionyaml.WorkerProfile(row.From, row.Purpose, *row.Profile))
 		}
 	}
 	return ops

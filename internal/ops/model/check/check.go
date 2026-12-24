@@ -42,9 +42,6 @@ type RoleInput = inner.RoleInput
 // RoleMarkdown is the shared resource model.
 type RoleMarkdown = inner.RoleMarkdown
 
-// RoleProblem is the shared resource model.
-type RoleProblem = inner.RoleProblem
-
 // RoleReader is the shared resource model.
 type RoleReader = inner.RoleReader
 

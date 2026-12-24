@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
 	"github.com/aq2bq/hergy/internal/ops"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -13,8 +15,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/check"
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 )
 
 // PromptReader reads recorded bodies and the live teams of one definition. It
@@ -55,16 +57,16 @@ type promptComparisonIn struct {
 }
 type promptComparison struct {
 	PromptHistory
-	Segments   []definition.PromptSegment `json:"segments"`
-	Current    *string                    `json:"current"`
-	Problems   []apiProblem               `json:"problems"`
-	Diff       []PromptDiffLine           `json:"diff"`
-	Project    domainplace.Project        `json:"project"`
-	Executable string                     `json:"executable"`
-	Language   string                     `json:"language"`
-	Team       string                     `json:"team"`
-	Member     string                     `json:"member"`
-	Draft      bool                       `json:"draft"`
+	Segments   []prompttext.Segment `json:"segments"`
+	Current    *string              `json:"current"`
+	Problems   []apiProblem         `json:"problems"`
+	Diff       []PromptDiffLine     `json:"diff"`
+	Project    domainplace.Project  `json:"project"`
+	Executable string               `json:"executable"`
+	Language   string               `json:"language"`
+	Team       string               `json:"team"`
+	Member     string               `json:"member"`
+	Draft      bool                 `json:"draft"`
 }
 
 func (s *Server) apiPromptComparison(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +105,7 @@ type promptAsk struct {
 	// Cat and Def are what the caller already built (the check's overlay): the
 	// owner assembles with them instead of reading the definition again.
 	Cat *catalog.Catalog
-	Def *definition.Definition
+	Def *definitionyaml.File
 	// Worker asks for one worker's preview (a hire's text) instead of members.
 	Worker *apiWorkerIn
 }
@@ -125,7 +127,7 @@ type promptNames struct {
 type promptText struct {
 	Name     string
 	Text     string
-	Segments []definition.PromptSegment
+	Segments []prompttext.Segment
 }
 
 // promptBuilt is what the owner answers: the name and why, the built texts, and
@@ -141,7 +143,7 @@ type promptBuilt struct {
 	Problems  []apiProblem
 	Project   domainplace.Project
 	Cat       *catalog.Catalog
-	Def       *definition.Definition
+	Def       *definitionyaml.File
 	DefErr    error
 	Errors    map[string]error
 }
@@ -247,7 +249,7 @@ func (s *Server) comparePrompt(in promptComparisonIn) (*promptComparison, *apiEr
 		return nil, refusal
 	}
 	out := &promptComparison{
-		Segments: []definition.PromptSegment{},
+		Segments: []prompttext.Segment{},
 		Problems: []apiProblem{}, Diff: []PromptDiffLine{}, Team: in.Name, Member: in.Member,
 		Draft:      len(body.ops) > 0 || in.New || in.Base != nil,
 		Executable: promptExecutable(), Language: i18n.HandedLanguage(), Project: s.cat.Base(),

@@ -1,8 +1,8 @@
 package prompt
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
 )
 
 // WorkerInput is what one worker's prompt is built from: the team, the member
@@ -30,19 +30,19 @@ func Worker(in WorkerInput) (*Built, error) {
 	}
 	parts := map[string]func() []agentPart{
 		"actor": func() []agentPart {
-			return oneSegment("actor", i18n.Handedf("prompt.actor", in.Name), definition.PromptOrigin{Kind: "hergy"})
+			return oneSegment("actor", i18n.Handedf("prompt.actor", in.Name), prompttext.Origin{Kind: "hergy"})
 		},
 		"task": func() []agentPart {
 			return []agentPart{{
 				kind: "task", text: i18n.AgentText(in.Task),
-				origin: definition.PromptOrigin{Kind: "hire", Name: in.Name},
+				origin: prompttext.Origin{Kind: "hire", Name: in.Name},
 			}}
 		},
 		"contact": func() []agentPart {
-			return oneSegment("contact", ContactWorker(), definition.PromptOrigin{Kind: "hergy"})
+			return oneSegment("contact", ContactWorker(), prompttext.Origin{Kind: "hergy"})
 		},
 	}
-	text, segments, err := expandSegments(WorkerTemplate(), definition.PromptOrigin{Kind: "hergy"}, simple, parts)
+	text, segments, err := expandSegments(WorkerTemplate(), prompttext.Origin{Kind: "hergy"}, simple, parts)
 	if err != nil {
 		return nil, err
 	}

@@ -14,11 +14,12 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -176,24 +177,29 @@ func Definition(in Input) []Finding {
 // cannot hold is one finding per problem (I12a, I12b): each is a thing to fix,
 // and validate has always printed one detail line each (d-edd4).
 func breakFindings(in Input, err error) []Finding {
-	if gerr, ok := errors.AsType[*definition.GraphError](err); ok {
+	if gerr, ok := errors.AsType[*definitionyaml.GraphError](err); ok {
 		out := make([]Finding, 0, len(gerr.Problems))
 		for _, problem := range gerr.Problems {
-			out = append(out, Finding{
-				Field: problem.Field,
-				Text:  BreakLine(in.Catalog.Display, gerr.Path, errors.New(problem.Message())),
-				Kind:  KindGraph,
-				Stops: true,
-			})
+			out = append(out, problemFinding(in.Catalog, gerr.Path, KindGraph, problem))
 		}
 		return out
 	}
 	return []Finding{{
-		Field: definition.Field(err),
+		Field: definitionyaml.Field(err),
 		Text:  BreakLine(in.Catalog.Display, breakPath(in, err), err),
 		Kind:  KindRead,
 		Stops: true,
 	}}
+}
+
+// problemFinding projects a Settings problem into the team check's report.
+func problemFinding(cat *catalog.Catalog, path string, kind Kind, problem settings.Problem) Finding {
+	return Finding{
+		Field: problem.Field,
+		Text:  BreakLine(cat.Display, path, i18n.Errorf(problem.Key, problem.Args...)),
+		Kind:  kind,
+		Stops: problem.Sev == settings.Error,
+	}
 }
 
 // breakPath is the file a break is about: the one the reading stopped on, or the
@@ -226,7 +232,7 @@ func BreakLine(display func(string) string, path string, err error) string {
 // shows the whole list at once (N1). Each prompt is built through the catalog, so
 // a text the screen is editing (C3b, With) is the text that is judged, rather
 // than the file on disk.
-func promptFindings(in Input, def *definition.Definition) []Finding {
+func promptFindings(in Input, def *definitionyaml.File) []Finding {
 	run := prompt.Run{
 		Team: domainname.DefinitionNames(def.Name), Reader: in.Catalog.Reader(), Sources: in.Catalog,
 		Display: in.Catalog.Display, Base: in.Catalog.Base(),
@@ -269,7 +275,7 @@ func promptFindings(in Input, def *definition.Definition) []Finding {
 // check says it as the definition's own break rather than leaving the team
 // unbuildable and silent (r-fc16, d-841e). The sentence is the one the team's
 // save and the roles screen use, and it says how to fix the name.
-func roleNameFindings(in Input, def *definition.Definition) []Finding {
+func roleNameFindings(in Input, def *definitionyaml.File) []Finding {
 	if def.Graph == nil {
 		return nil
 	}
@@ -291,7 +297,7 @@ func roleNameFindings(in Input, def *definition.Definition) []Finding {
 	return out
 }
 
-func profileFindings(in Input, def *definition.Definition) []Finding {
+func profileFindings(in Input, def *definitionyaml.File) []Finding {
 	if def.Graph == nil {
 		return nil
 	}
@@ -300,38 +306,15 @@ func profileFindings(in Input, def *definition.Definition) []Finding {
 		return nil
 	}
 	var out []Finding
-	for i := range def.Graph.Members {
-		node := &def.Graph.Members[i]
-		if _, ok := profiles[node.Profile]; ok {
-			continue
-		}
-		label := fmt.Sprintf("members[%d]", i)
-		out = append(out, Finding{
-			Field: label + ".profile",
-			Text:  BreakLine(in.Catalog.Display, def.TeamYAML.String(), i18n.Errorf("error.no_profile", label, node.Profile)),
-			Kind:  KindRead,
-			Stops: true,
-		})
-	}
-	for i := range def.Graph.Workers {
-		worker := &def.Graph.Workers[i]
-		if _, ok := profiles[worker.Profile]; ok {
-			continue
-		}
-		label := fmt.Sprintf("workers[%d]", i)
-		out = append(out, Finding{
-			Field: label,
-			Text:  BreakLine(in.Catalog.Display, def.TeamYAML.String(), i18n.Errorf("error.workers_no_profile", label, worker.Profile)),
-			Kind:  KindRead,
-			Stops: true,
-		})
+	for _, problem := range def.Graph.ProfileProblems(profiles) {
+		out = append(out, problemFinding(in.Catalog, def.TeamYAML.String(), KindRead, problem))
 	}
 	return out
 }
 
 // memberPromptError is what stops one member's prompt from being built, and the
 // field it is about.
-func memberPromptError(def *definition.Definition, node *definition.MemberNode, run prompt.Run, i int) (string, error) {
+func memberPromptError(def *definitionyaml.File, node *settings.MemberNode, run prompt.Run, i int) (string, error) {
 	if _, err := run.Team.MemberTarget(node.Name); err != nil {
 		return fmt.Sprintf("members[%d].name", i), i18n.Errorf("error.agent_name_pattern", run.Team.Member(node.Name))
 	}
@@ -344,7 +327,7 @@ func memberPromptError(def *definition.Definition, node *definition.MemberNode, 
 // promptField is the field a prompt error is about (N2): the member's role
 // document, the template that dropped a door (the team's own or the member's
 // own), or the member's documents taken together.
-func promptField(err error, node *definition.MemberNode, i int) string {
+func promptField(err error, node *settings.MemberNode, i int) string {
 	var perr *prompt.Error
 	if !errors.As(err, &perr) {
 		return ""
@@ -404,7 +387,7 @@ func resolvedLayer(in Input) string {
 // descriptionPlaceholderFindings is the one warning a starter team gets: hergy
 // new writes an example description, and a definition that still writes it has
 // not said which case its team is meant for (d-3cae). It moves no exit code.
-func descriptionPlaceholderFindings(def *definition.Definition) []Finding {
+func descriptionPlaceholderFindings(def *definitionyaml.File) []Finding {
 	if !scaffold.IsPlaceholderDescription(def.Description) {
 		return nil
 	}
