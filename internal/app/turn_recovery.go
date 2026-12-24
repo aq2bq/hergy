@@ -38,6 +38,7 @@ type turnRecovery struct {
 	lookupResume func(agentkind.Kind) (harness.Resume, bool)
 	store        staffingfile.Store
 	watch        *recoveryfile.Watch
+	logPresence  map[staffing.AgentRef]recovery.Presence
 }
 
 func (r *turnRecovery) save(run staffingfile.Reading) error {
@@ -62,7 +63,7 @@ func (r *turnRecovery) step(ctx context.Context, s turnObservation, now time.Tim
 		return deadline, nil
 	}
 	before := r.watch.Record.Snapshot()
-	defer r.logChanges(before, now)
+	defer func() { r.logChanges(before, s.Recovery, now) }()
 	launch := s.Run.Staffing()
 	observations, live := recoveryrex.ObserveLive(r.driver, r.watch.Record, launch, s.Instance, s.Recovery, func(member string) (staffing.MemberStart, bool) {
 		return r.startFor(s.Run.Name(), launch, member)
@@ -84,10 +85,16 @@ func (r *turnRecovery) step(ctx context.Context, s turnObservation, now time.Tim
 	return deadline, r.restart(ctx, s, req, now, recorder, live)
 }
 
-func (r *turnRecovery) logChanges(before recovery.Record, now time.Time) {
-	if r.out != nil {
-		display.WriteRecoveryChanges(r.out, r.watch.Record.Changes(before, now))
+func (r *turnRecovery) logChanges(before recovery.Record, observed []recovery.Observation, now time.Time) {
+	if r.out == nil {
+		return
 	}
+	presence := make(map[staffing.AgentRef]recovery.Presence, len(observed))
+	for _, observation := range observed {
+		presence[observation.Agent] = observation.Presence
+	}
+	display.WriteRecoveryChanges(r.out, r.watch.Record.Changes(before, now, r.logPresence, presence))
+	r.logPresence = presence
 }
 
 func (r *turnRecovery) restart(ctx context.Context, s turnObservation, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder, live map[string]recovery.PaneObservation) error {

@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // MissedEveryReport distinguishes exhausted restarts from unsuccessful
@@ -37,16 +39,17 @@ func (r Record) StatusFor(member string, report Report) (Phase, bool) {
 
 // Change is a phase that may need to be announced, or a return to service.
 type Change struct {
-	Member   string
-	Previous Phase
-	Current  Phase
-	Back     bool
-	Elapsed  time.Duration
+	Member                                  string
+	Previous                                Phase
+	Current                                 Phase
+	PreviousDisposition, CurrentDisposition RecipientDisposition
+	Back                                    bool
+	Elapsed                                 time.Duration
 }
 
 // Changes returns the announcements implied by the phases. The renderer
 // can suppress adjacent phases that have the same text.
-func (r Record) Changes(previous Record, at time.Time) []Change {
+func (r Record) Changes(previous Record, at time.Time, before, now map[staffing.AgentRef]Presence) []Change {
 	var changes []Change
 	for _, label := range slices.Sorted(maps.Keys(r.Members)) {
 		old, current := previous.Members[label], r.Members[label]
@@ -58,7 +61,10 @@ func (r Record) Changes(previous Record, at time.Time) []Change {
 			}
 			changes = append(changes, Change{Member: label, Back: true, Elapsed: at.Sub(since)})
 		case current.Kind != Restarting && current.reportable():
-			changes = append(changes, Change{Member: label, Previous: old, Current: current})
+			changes = append(changes, Change{Member: label, Previous: old, Current: current,
+				PreviousDisposition: previous.RecipientDisposition(previous.Instance, old.Agent, func() Presence { return before[old.Agent] }),
+				CurrentDisposition:  r.RecipientDisposition(r.Instance, current.Agent, func() Presence { return now[current.Agent] }),
+			})
 		}
 	}
 	return changes

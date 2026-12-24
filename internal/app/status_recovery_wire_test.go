@@ -14,7 +14,7 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 	check := func(t *testing.T, phase recovery.Phase, want string) {
 		t.Helper()
 		row := withStatusRecovery(status.Row{Name: member, Live: true},
-			recovery.Record{Members: map[string]recovery.Phase{member: phase}}, staffingfile.Reading{})
+			recovery.Record{Members: map[string]recovery.Phase{member: phase}}, staffingfile.Reading{}, nil)
 		got, err := json.Marshal(row.Recovery)
 		if err != nil || string(got) != want {
 			t.Errorf("recovery phase %+v = %s, %v, want %s", phase, got, err, want)

@@ -255,13 +255,13 @@ func TestRecoveryChangesReportTheReturnWithoutAnnouncingPlacement(t *testing.T) 
 		"back": {Kind: Settled}, "placing": {Kind: Restarting}, "waiting": {Kind: Waiting, On: UnsentText},
 	}}
 	at := start.Add(10 * time.Second)
-	got := current.Changes(previous, at)
+	got := current.Changes(previous, at, nil, nil)
 	if len(got) != 2 || got[0].Member != "back" || !got[0].Back || got[0].Elapsed != 10*time.Second ||
 		got[1].Member != "waiting" || got[1].Back || got[1].Current.On != UnsentText {
 		t.Fatalf("changes = %+v", got)
 	}
 	current.Since = time.Time{}
-	if got := current.Changes(previous, at); got[0].Elapsed != 9*time.Second {
+	if got := current.Changes(previous, at, nil, nil); got[0].Elapsed != 9*time.Second {
 		t.Fatalf("return without a server change = %s", got[0].Elapsed)
 	}
 }

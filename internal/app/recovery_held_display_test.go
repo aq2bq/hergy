@@ -19,7 +19,7 @@ func TestRexRecoveryStatusAndWatcherLogForARecipientNeedingHelp(t *testing.T) {
 		text     string
 	}{
 		{"live", recovery.Live, "not recovered: hergy cannot tell whether it is idle (messages are held)"},
-		{"exited", recovery.Exited, "not recovered: no conversation is recorded (messages are held)"},
+		{"exited", recovery.Exited, "not recovered: no conversation is recorded"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			watcher, root := newTellRecoveryFixture(t, tc.presence, true, false)
@@ -52,11 +52,26 @@ func TestRexRecoveryStatusAndWatcherLogForARecipientNeedingHelp(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = log.Close() })
 			watcher.w.recovery.out = turnfile.StampLog(log, func() time.Time { return watcher.now })
-			watcher.w.recovery.logChanges(recovery.Record{}, watcher.now)
+			record := watcher.w.recovery.watch.Record
+			ref := record.Members["demo-lead"].Agent
+			watcher.w.recovery.logChanges(recovery.Record{}, []recovery.Observation{
+				{Agent: ref, Presence: tc.presence},
+			}, watcher.now)
 			line := readFile(t, path)
 			t.Logf("watcher log = %q", line)
 			if want := watcher.now.Format("15:04:05") + " recovery: demo-lead: " + tc.text + "\n"; line != want {
 				t.Fatalf("watcher log = %q, want %q", line, want)
+			}
+			if tc.presence == recovery.Live {
+				// An exit can change the disposition before the Recovery phase changes.
+				watcher.now = watcher.now.Add(time.Second)
+				watcher.w.recovery.logChanges(record, []recovery.Observation{
+					{Agent: ref, Presence: recovery.Exited},
+				}, watcher.now)
+				want := line + "21:21:01 recovery: demo-lead: not recovered: hergy cannot tell whether it is idle\n"
+				if got := readFile(t, path); got != want {
+					t.Fatalf("watcher log after exit = %q, want %q", got, want)
+				}
 			}
 		})
 	}

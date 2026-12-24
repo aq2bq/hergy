@@ -26,7 +26,7 @@ var recoveryWaitingText = map[recovery.Reason]string{
 }
 
 // RecoveryPhaseText renders the phase and its reason for status and logs.
-func RecoveryPhaseText(p recovery.Phase) string {
+func RecoveryPhaseText(p recovery.Phase, disposition recovery.RecipientDisposition) string {
 	var text string
 	switch p.Kind {
 	case recovery.Settled, recovery.Ended:
@@ -56,10 +56,10 @@ func RecoveryPhaseText(p recovery.Phase) string {
 			text = i18n.T(key)
 		}
 	}
-	if text == "" {
-		return ""
+	if text != "" && disposition.ReplacementPending() {
+		text += i18n.T("status.recovery_held_suffix")
 	}
-	return text + i18n.T("status.recovery_held_suffix")
+	return text
 }
 
 // WriteRecoveryChanges renders the watcher log announcements.
@@ -70,7 +70,7 @@ func WriteRecoveryChanges(out io.Writer, changes []recovery.Change) {
 	for _, change := range changes {
 		if change.Back {
 			fmt.Fprint(out, i18n.Tf("turns.recovery_back", change.Member, change.Elapsed.Round(time.Second).String()))
-		} else if text := RecoveryPhaseText(change.Current); text != RecoveryPhaseText(change.Previous) {
+		} else if text := RecoveryPhaseText(change.Current, change.CurrentDisposition); text != RecoveryPhaseText(change.Previous, change.PreviousDisposition) {
 			fmt.Fprint(out, i18n.Tf("turns.recovery_phase", change.Member, text))
 		}
 	}

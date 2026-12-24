@@ -125,8 +125,9 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	})
 	status.ObserveScreens(rows, in.Now)
 	record := readStatusRecovery(read.state)
+	presence := statusPresence(ctx, reader, read.state.Launch().Workspace.ID)
 	for _, row := range rows {
-		out.Rows = append(out.Rows, withStatusRecovery(row, record, read.state))
+		out.Rows = append(out.Rows, withStatusRecovery(row, record, read.state, presence))
 	}
 	out.Members, out.Workers = status.Counts(rows)
 	out.RexResumeWarnings = runningRexResume(ctx, assessment, read, reader)
