@@ -378,6 +378,8 @@ func TestRexStartWarnsOnceWhenPromptSaveAndPublishBothFail(t *testing.T) {
 					}
 					writeFile(t, path, "invalid JSON")
 					cancel()
+				default:
+					// Other progress messages do not affect the simulated write failure.
 				}
 			}
 			if e.Warning != "" {
