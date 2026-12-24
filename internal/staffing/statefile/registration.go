@@ -107,6 +107,8 @@ type Facts struct {
 	LegacyRegistration
 	Selected     map[string]string      `json:"selected_conversations,omitempty"`
 	Replacements map[string]Replacement `json:"replacements,omitempty"`
+	Startup      staffing.StartupResult `json:"startup,omitempty"`
+	Bootstrap    []PromptOutcome        `json:"bootstrap,omitempty"`
 }
 
 type Replacement struct {
@@ -114,6 +116,33 @@ type Replacement struct {
 	Selected string                    `json:"previous_selected,omitempty"`
 	Request  string                    `json:"request"`
 	Stage    staffing.ReplacementStage `json:"stage"`
+}
+
+// PromptOutcome identifies the invocation independently of the current pane.
+type PromptOutcome struct {
+	Member     string                 `json:"member"`
+	HiredAt    *time.Time             `json:"hired_at,omitempty"`
+	Invocation string                 `json:"invocation"`
+	Pane       string                 `json:"pane"`
+	Result     staffing.ReceiptResult `json:"result"`
+}
+
+func (o PromptOutcome) restore(launch staffing.LaunchRef) staffing.PromptOutcome {
+	member := staffing.MemberRef{Launch: launch, Name: o.Member}
+	if o.HiredAt != nil {
+		member.Hire = (staffing.Hire{Name: o.Member, Time: *o.HiredAt}).Ref()
+	}
+	return staffing.PromptOutcome{
+		Agent: staffing.AgentRef{Member: member, ID: staffing.InvocationID(o.Invocation), Pane: staffing.PaneRef(o.Pane)}, Result: o.Result,
+	}
+}
+
+func projectPromptOutcome(o staffing.PromptOutcome) PromptOutcome {
+	field := PromptOutcome{Member: o.Agent.Member.Name, Invocation: string(o.Agent.ID), Pane: string(o.Agent.Pane), Result: o.Result}
+	if hiredAt := o.Agent.Member.Hire.At; !hiredAt.IsZero() {
+		field.HiredAt = &hiredAt
+	}
+	return field
 }
 
 func Read(raw []byte) (*staffing.Launch, bool, error) {
@@ -138,6 +167,8 @@ func Read(raw []byte) (*staffing.Launch, bool, error) {
 		return nil, false, err
 	}
 	current := fromFields(facts.LegacyRegistration)
+	current.Startup = facts.Startup
+	current.Bootstrap = convert(facts.Bootstrap, func(o PromptOutcome) staffing.PromptOutcome { return o.restore(current.Ref) })
 	for label, selected := range facts.Selected {
 		attempt, ok := current.Invocations[label]
 		if ok {
@@ -190,7 +221,7 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 func FromLaunch(l *staffing.Launch) File {
 	reg := l.Registration()
 	old := Project(reg)
-	fields := &Facts{LegacyRegistration: old}
+	fields := &Facts{LegacyRegistration: old, Startup: reg.Startup, Bootstrap: convert(reg.Bootstrap, projectPromptOutcome)}
 	for label, attempt := range reg.Invocations {
 		if attempt.Conversation.Selected.Ref != "" && attempt.Conversation.SeenPane != "" {
 			if fields.Selected == nil {

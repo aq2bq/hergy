@@ -12,6 +12,7 @@ import (
 	"time"
 
 	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/startrequest"
 
 	"github.com/aq2bq/hergy/internal/domain/place"
@@ -49,6 +50,17 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	if state.Launch().Definition.String() != "demo" || state.Launch().Workspace.ID != teststate.LaunchSession ||
 		len(state.Members()) == 0 || !strings.HasPrefix(state.Members()[0].Name, "alpha-") {
 		t.Fatalf("startup facts = %+v, %+v", state.Launch(), state.Members())
+	}
+
+	registration := state.Staffing().Registration()
+	if registration.Startup != staffing.StartupComplete || len(registration.Bootstrap) != len(state.Members()) {
+		t.Fatalf("saved startup = %s, bootstrap = %+v", registration.Startup, registration.Bootstrap)
+	}
+	for _, outcome := range registration.Bootstrap {
+		current, exists := state.Staffing().Agent(outcome.Agent.Member.Name)
+		if !exists || current.Ref != outcome.Agent || outcome.Result != staffing.ReceiptConfirmed {
+			t.Fatalf("bootstrap is not tied to the placed agent: %+v", outcome)
+		}
 	}
 
 	var early struct {
@@ -302,11 +314,13 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 	for _, outcome := range []struct {
 		name, file, value string
 		placed, recorded  bool
+		receipt           staffing.ReceiptResult
 	}{
-		{"refuse first pane", "fail-run", "demo-lead", false, false},
-		{"refuse builder pane", "fail-run", "demo-builder", true, false},
-		{"receipt", "receipt", "", true, true},
-		{"cancel before placement", "", "", false, false},
+		{"refuse first pane", "fail-run", "demo-lead", false, false, ""},
+		{"refuse builder pane", "fail-run", "demo-builder", true, false, ""},
+		{"receipt", "receipt", "", true, true, staffing.ReceiptUnconfirmed},
+		{"refused prompt", "fail-prompt-demo-lead", "", true, false, staffing.ReceiptRefused},
+		{"cancel before placement", "", "", false, false, ""},
 	} {
 		t.Run(outcome.name, func(t *testing.T) {
 			newFixture(t)
@@ -350,6 +364,15 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 				t.Fatalf("failed run exists=%t, receipts=%d, err=%v", exists, len(state.Members()), err)
 			}
 			if outcome.placed {
+				facts := state.Staffing().Registration()
+				if facts.Startup != staffing.StartupPartial || (len(facts.Bootstrap) == 0) != (outcome.receipt == "") {
+					t.Fatalf("partial startup = %s, bootstrap = %+v", facts.Startup, facts.Bootstrap)
+				}
+				if outcome.receipt != "" {
+					if got := facts.Bootstrap[0]; got.Result != outcome.receipt || got.Agent.Member.Name != "demo-lead" {
+						t.Fatalf("bootstrap = %+v, want demo-lead %s", got, outcome.receipt)
+					}
+				}
 				if out := mustRun(t, "status"); !strings.Contains(out, "demo") {
 					t.Fatalf("partially booted team was not found: %q", out)
 				}
@@ -461,7 +484,12 @@ func TestRexStartCancellationWhileWaitingKeepsTheRunWithoutHistory(t *testing.T)
 	if !sawQuestion || !sawCancellation || !errors.Is(err, context.Canceled) {
 		t.Fatalf("question=%t, cancellation=%t, error=%v", sawQuestion, sawCancellation, err)
 	}
-	if len(teamState(t, "demo").Members()) != 0 || strings.Contains(calls(t, filepath.Join(root, "calls")), "prompt") {
+	state := teamState(t, "demo")
+	facts := state.Staffing().Registration()
+	if facts.Startup != staffing.StartupCancelled || len(facts.Bootstrap) != 0 {
+		t.Fatalf("cancelled startup = %s, bootstrap = %+v", facts.Startup, facts.Bootstrap)
+	}
+	if len(state.Members()) != 0 || strings.Contains(calls(t, filepath.Join(root, "calls")), "prompt") {
 		t.Fatal("cancelled startup submitted or recorded a prompt")
 	}
 	log, err := launchlog.Open()

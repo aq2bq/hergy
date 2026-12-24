@@ -1683,7 +1683,11 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, received progress.MemberState) error {
 	l.stage(i18n.Tf("progress.stage.submitting", member.Name.String()))
 	l.mark(member.Name.String(), progress.PromptRequested)
-	if err := l.driver.Bootstrap(target, i18n.AgentText(member.Prompt)); err != nil {
+	deliver := l.driver.ConfirmPrompt
+	if received == progress.StartupPromptReceived {
+		deliver = l.driver.Bootstrap
+	}
+	if err := deliver(target, i18n.AgentText(member.Prompt)); err != nil {
 		if terminal.Is(err, terminal.Unconfirmed) {
 			l.mark(member.Name.String(), progress.PromptUndelivered)
 			return &Undelivered{Name: member.Name.String(), Pane: l.paneOf(member.Name.String()), Recovery: repromptRetry(l.project.String(), l.team.String(), member.Name.String()), Cause: err}

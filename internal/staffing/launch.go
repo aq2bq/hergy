@@ -90,6 +90,8 @@ type Registration struct {
 	Received         []Receipt
 	Invocations      map[string]Invocation
 	Replacements     map[string]Replacement
+	Startup          StartupResult
+	Bootstrap        []PromptOutcome
 }
 
 type Launch struct{ registration Registration }
@@ -110,6 +112,7 @@ func (r Registration) clone() Registration {
 	}
 	r.Invocations = maps.Clone(r.Invocations)
 	r.Replacements = maps.Clone(r.Replacements)
+	r.Bootstrap = slices.Clone(r.Bootstrap)
 	if r.Topology != nil {
 		t := *r.Topology
 		r.Topology = &t

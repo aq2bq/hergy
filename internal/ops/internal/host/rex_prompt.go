@@ -11,7 +11,9 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -19,7 +21,7 @@ const rexPromptTimeoutMS = 5000
 
 // Prompt delivers a prompt to the target.
 func (r *Rex) Prompt(target name.Target, text i18n.AgentText) error {
-	return r.sendPrompt(target, text, rexPromptTimeoutMS, false)
+	return r.sendPrompt(target, text, rexPromptTimeoutMS, false, false)
 }
 
 // ConfirmPrompt delivers a prompt and waits for its receipt.
@@ -29,7 +31,7 @@ func (r *Rex) ConfirmPrompt(target name.Target, text i18n.AgentText) error {
 
 // Bootstrap delivers the initial prompt and confirms its receipt.
 func (r *Rex) Bootstrap(target name.Target, text i18n.AgentText) error {
-	return r.ConfirmPrompt(target, text)
+	return r.sendPrompt(target, text, rexPromptTimeoutMS, true, true)
 }
 
 const rexPrompt = `
@@ -102,10 +104,10 @@ end)
 
 // PromptWait delivers a prompt with an explicit wait limit.
 func (r *Rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) error {
-	return r.sendPrompt(target, text, timeout, true)
+	return r.sendPrompt(target, text, timeout, true, false)
 }
 
-func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, wait bool) error {
+func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, wait, bootstrap bool) (deliveryErr error) {
 	a, err := r.placement(target)
 	if err != nil {
 		return err
@@ -115,6 +117,9 @@ func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, w
 	if err != nil {
 		return err
 	}
+	if bootstrap {
+		defer func() { r.recordBootstrap(a, deliveryErr) }()
+	}
 	if r.run != nil {
 		out, err := r.run(r.ctx, args, "do", "-s", r.session.String(), "-b", a.BlockID, "--args", "-",
 			"--for", strconv.Itoa(timeout)+"ms", "--fail-fast", "-e", rexPrompt)
@@ -122,6 +127,23 @@ func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, w
 	}
 	out, err := rexcmd.Submit(r.ctx, args, r.session.String(), a.BlockID, timeout, rexPrompt)
 	return rexReceipt(out, err)
+}
+
+func (r *Rex) recordBootstrap(a runningstate.RexAttempt, err error) {
+	var result staffing.ReceiptResult
+	switch {
+	case err == nil:
+		result = staffing.ReceiptConfirmed
+	case terminal.Is(err, terminal.Unconfirmed):
+		result = staffing.ReceiptUnconfirmed
+	case terminal.Is(err, terminal.NotReady):
+		result = staffing.ReceiptRefused
+	default:
+		return
+	}
+	// Delivery already happened. A write failure leaves the outcome unknown
+	// and must not cause the caller to submit the same prompt again.
+	_ = r.store.RecordBootstrap(r.team, r.generation, a, result)
 }
 
 func rexReceipt(out []byte, err error) error {

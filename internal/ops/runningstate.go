@@ -2,8 +2,9 @@ package ops
 
 import (
 	"context"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 
@@ -98,7 +99,7 @@ func runningStateWarning(err error) string {
 
 // prepareRunningState installs the start operation's write at the launcher's
 // workspace boundary; cleanup removes it only if no tab was created.
-func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(bool) {
+func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) {
 	store, stateErr := runningstate.Open()
 	began := false
 	l.BeforeBoot(func(id, label string) (*host.Rex, error) {
@@ -125,12 +126,12 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.S
 		r.generation, began = gen, true
 		return driver, nil
 	})
-	return func(keepRun bool) {
+	return func(result staffing.StartupResult) {
 		if !began {
 			return
 		}
-		if keepRun && l.CreatedTeamTab() {
-			warning(in.Observe, runningStateWarning(store.Publish(r.ModelTeamName(), r.generation)))
+		if l.CreatedTeamTab() {
+			warning(in.Observe, runningStateWarning(store.PublishStartup(r.ModelTeamName(), r.generation, result)))
 			return
 		}
 		warning(in.Observe, runningStateWarning(store.EndGeneration(r.ModelTeamName(), r.generation)))

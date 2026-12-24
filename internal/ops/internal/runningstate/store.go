@@ -100,6 +100,14 @@ func (s Store) Publish(team domainname.TeamName, generation Generation) error {
 	return s.update(team, generation, (*staffing.Launch).Publish)
 }
 
+// PublishStartup records the up outcome in the same write that publishes the run.
+func (s Store) PublishStartup(team domainname.TeamName, generation Generation, result staffing.StartupResult) error {
+	return s.update(team, generation, func(l *staffing.Launch) {
+		l.RecordStartup(result)
+		l.Publish()
+	})
+}
+
 // Read returns this run, or false when it is absent. A malformed file is an error.
 func (s Store) Read(name domainname.TeamName) (State, bool, error) {
 	return s.read(name, State{})

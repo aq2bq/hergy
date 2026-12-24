@@ -112,6 +112,12 @@ func (s Store) ReplacementClosed(team name.TeamName, gen Generation, r RexAttemp
 	return result, err
 }
 
+func (s Store) RecordBootstrap(team name.TeamName, gen Generation, a RexAttempt, result staffing.ReceiptResult) error {
+	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
+		return l.RecordBootstrap(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID), result)
+	})
+}
+
 func (s Store) mutateRex(team name.TeamName, gen Generation, change func(*staffing.Launch) error) error {
 	applied := false
 	err := s.WithGeneration(team, gen, func(state State) error {

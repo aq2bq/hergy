@@ -43,3 +43,47 @@ func TestStaffingFactsRoundTripAcrossAnOldWriter(t *testing.T) {
 		t.Fatalf("old writer changed the worker reference: %v %v", active, err)
 	}
 }
+
+func TestBootstrapHistoryKeepsItsInvocationEvenAfterAnotherHire(t *testing.T) {
+	hiredAt := time.Unix(123, 456).UTC()
+	l := ImportLegacy(LegacyRegistration{
+		Backend: "rex", Generation: "launch", Team: "demo",
+		Workers:     []Worker{{Name: "demo-worker", Time: hiredAt}},
+		RexAttempts: map[string]RexAttempt{"demo-worker": {ID: "first", Label: "demo-worker", BlockID: "pane"}},
+	})
+	old, exists := l.Agent("demo-worker")
+	if !exists {
+		t.Fatal("first hire is missing")
+	}
+	l.RecordStartup(staffing.StartupPartial)
+	if err := l.RecordBootstrap(old.Ref.Member.Name, old.Ref.ID, old.Ref.Pane, staffing.ReceiptRefused); err != nil {
+		t.Fatal(err)
+	}
+	l.RemoveHire("demo-worker")
+	l.Hire(staffing.Hire{Name: "demo-worker", Time: hiredAt.Add(time.Second)})
+	wire := FromLaunch(l)
+	raw, err := json.Marshal(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, active, err := Read(raw)
+	if err != nil || !active {
+		t.Fatalf("read new writer: %v, active=%t", err, active)
+	}
+	reg := restored.Registration()
+	want := staffing.PromptOutcome{Agent: old.Ref, Result: staffing.ReceiptRefused}
+	if reg.Startup != staffing.StartupPartial || len(reg.Bootstrap) != 1 || reg.Bootstrap[0] != want {
+		t.Fatalf("restored bootstrap = %+v, startup = %q", reg.Bootstrap, reg.Startup)
+	}
+	legacy, err := json.Marshal(wire.LegacyRegistration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, active, err = Read(legacy)
+	if err != nil || !active || restored.Member("demo-worker") == old.Ref.Member {
+		t.Fatalf("read old writer: %v, active=%t", err, active)
+	}
+	if reg := restored.Registration(); reg.Startup != "" || len(reg.Bootstrap) != 0 || len(reg.Received) != 0 {
+		t.Fatalf("old format fabricated startup or receipt facts: %+v", reg)
+	}
+}
