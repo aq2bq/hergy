@@ -20,6 +20,7 @@
 - These fixes have unit test coverage. They have yet to be verified on a live Rex server.
 - Log when Staffing rejects turn-done from an internal thread and let saved Codex conversations return title-shaped replies.
 - Explain which YAML value to write when a settings field has the wrong shape.
+- Let HQ undo restore a project with a comment after its path in `config.yaml`.
 
 ## 0.17.1 - 2026-12-24
 
