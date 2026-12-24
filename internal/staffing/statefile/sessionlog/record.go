@@ -54,7 +54,7 @@ func (r Recorder) Start(h rexadapter.Sessions, start *staffing.MemberStart, pane
 	}
 	record := startRecord(start, pane, requestedAt)
 	record.Phase, record.Reason = Started, reason
-	if reason == "" {
+	if reason == NoReason {
 		record.Reference, record.Reason = observe(h, record)
 	} else if agent, err := h.RetainedSession(pane); err == nil {
 		record.Reference, _ = referenceFrom(agent, record)
@@ -88,7 +88,7 @@ func (r Recorder) BeforeClose(h rexadapter.Sessions, name domainname.Seen, pane 
 	r.save(run, next)
 	return func() {
 		previous.Phase = CloseFailed
-		previous.Reference, previous.Reason = nil, ""
+		previous.Reference, previous.Reason = nil, NoReason
 		r.save(run, previous)
 	}
 }
@@ -202,5 +202,5 @@ func referenceFrom(agent rexadapter.Agent, record Record) (*reference, Reason) {
 	if source == "" || kind != record.Kind || idKind == "" || strings.TrimSpace(value) == "" {
 		return nil, InvalidReference
 	}
-	return &reference{Source: source, Agent: kind, Kind: idKind, Value: value}, ""
+	return &reference{Source: source, Agent: kind, Kind: idKind, Value: value}, NoReason
 }

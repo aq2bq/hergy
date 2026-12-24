@@ -61,7 +61,7 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	h := port
 	worker := staffing.MemberStart{Name: target, Short: short.Short(), From: from, Kind: agentkind.FromProfile("codex")}
 	r.Begin()
-	r.Start(h, &worker, "w1:p2", requested, "")
+	r.Start(h, &worker, "w1:p2", requested, NoReason)
 	if r.BeforeClose(h, target.Observation(), "w2:p2", true) != nil || port.gets != 1 {
 		t.Fatal("a pane outside the recorded launch was observed")
 	}
@@ -104,7 +104,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 		Now: func() time.Time { return time.Unix(10, 0) }, Report: func(err error) { t.Fatal(err) }}
 	port := &sessionPort{name: target.Observation(), pane: "w1:p1", id: "first"}
 	h := port
-	r.Start(h, &start, "w1:p1", time.Unix(1, 0), "")
+	r.Start(h, &start, "w1:p1", time.Unix(1, 0), NoReason)
 	port.id = "second"
 	cancel := r.BeforeClose(h, target.Observation(), "w1:p1", false)
 	if cancel == nil {

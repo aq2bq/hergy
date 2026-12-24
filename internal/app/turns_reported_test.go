@@ -89,7 +89,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 					}
 					start := &staffing.MemberStart{Kind: agentkind.FromProfile(tc.kind), Short: fixtureMemberName("lead").Short(), Name: full,
 						Resume: &staffing.Resume{SessionKind: "id", SessionValue: id}}
-					f.w.sessions.Start(reportedTurnSession{f.agents[0]}, start, f.agents[0].PaneID, f.now, "")
+					f.w.sessions.Start(reportedTurnSession{f.agents[0]}, start, f.agents[0].PaneID, f.now, sessionlog.NoReason)
 				} else {
 					f.agents[0].Session = staffingrex.ObserveSession("rex-turn-done", tc.kind, "id", id)
 				}

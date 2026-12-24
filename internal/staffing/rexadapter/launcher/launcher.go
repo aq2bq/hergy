@@ -1585,7 +1585,7 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 	if err := l.submit(member, member.Name, progress.StartupPromptReceived); err != nil {
 		return err
 	}
-	reason = ""
+	reason = sessionlog.NoReason
 	l.mu.Lock()
 	l.started = append(l.started, member.Name.String())
 	l.mu.Unlock()

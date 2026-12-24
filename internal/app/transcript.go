@@ -95,7 +95,7 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 	selected := transcriptCandidates(history.Team, archive, live)
 	if len(archive.Damaged) != 0 || len(selected) == 0 {
 		if len(selected) == 0 {
-			selected = []transcriptCandidate{{name: result.Team, reason: string(sessionlog.StartFailed)}}
+			selected = []transcriptCandidate{{name: result.Team, reason: sessionlog.ReasonCode(sessionlog.StartFailed)}}
 		}
 		if len(archive.Damaged) != 0 {
 			for i := range selected {
@@ -128,7 +128,7 @@ type transcriptCandidate struct {
 func transcriptCandidates(team domainname.TeamName, archive sessionlog.ArchivedRun, live transcriptInventory) []transcriptCandidate {
 	var out []transcriptCandidate
 	for _, entry := range archive.Conversations(team, live.observe(team)) {
-		candidate := transcriptCandidate{name: entry.Name, use: entry.Use, reason: string(entry.Reason)}
+		candidate := transcriptCandidate{name: entry.Name, use: entry.Use, reason: entry.Reason}
 		if candidate.reason == "" {
 			candidate.window, candidate.reason = transcriptWindow(entry.Use.Start, entry.Use.End)
 		}

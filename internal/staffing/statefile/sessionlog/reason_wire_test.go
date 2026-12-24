@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
@@ -15,11 +14,12 @@ func TestSessionlogKeepsSavedReasons(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := `{"team":"demo","generation":"launch","project":"","phase":"started","at":"1970-01-01T00:00:00Z"`
+	var covered [reasonCount]bool
 	for _, tc := range []struct {
 		reason Reason
 		wire   string
 	}{
-		{"", ""},
+		{NoReason, ""},
 		{Missing, "missing_reference"},
 		{Outdated, "outdated_integration"},
 		{AgentGone, "agent_gone"},
@@ -27,9 +27,10 @@ func TestSessionlogKeepsSavedReasons(t *testing.T) {
 		{InvalidReference, "invalid_reference"},
 		{Undelivered, "bootstrap_unreceived"},
 		{StartFailed, "start_failed"},
-		{"herdr_error", "herdr_error"},
-		{"future_reason", "future_reason"},
+		{unknownReason, "herdr_error"},
+		{unknownReason, "future_reason"},
 	} {
+		covered[tc.reason] = true
 		t.Run(tc.wire, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, "demo.jsonl")
@@ -46,10 +47,7 @@ func TestSessionlogKeepsSavedReasons(t *testing.T) {
 			if err != nil || len(records) != 1 || records[0].Reason != tc.reason {
 				t.Fatalf("record = %+v, err = %v", records, err)
 			}
-			if err := log.append(team, Record{
-				Team: "demo", Generation: "launch", Phase: Started, At: time.Unix(0, 0).UTC(),
-				Reason: records[0].Reason,
-			}); err != nil {
+			if err := log.append(team, records[0]); err != nil {
 				t.Fatal(err)
 			}
 			got, err := os.ReadFile(path)
@@ -57,5 +55,10 @@ func TestSessionlogKeepsSavedReasons(t *testing.T) {
 				t.Fatalf("saved = %s, err = %v, want %s", got, err, row+row)
 			}
 		})
+	}
+	for reason, tested := range covered {
+		if !tested {
+			t.Errorf("no history file fixture for reason %d", reason)
+		}
 	}
 }

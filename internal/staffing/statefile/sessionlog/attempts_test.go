@@ -93,7 +93,7 @@ func TestPendingStartBlocksObservationOfTheSamePane(t *testing.T) {
 		outcome.Reason = reason
 		got := Attempts([]Record{old, request, outcome}, "here")
 		if len(got) != 2 || got[0].canObserveLive() || got[1].canObserveLive() != (reason == Undelivered) {
-			t.Fatalf("wrong live owner after outcome %s: %+v", reason, got)
+			t.Fatalf("wrong live owner after outcome %v: %+v", reason, got)
 		}
 	}
 	outcome.Reason = Missing
