@@ -2,9 +2,6 @@
 package turns
 
 import (
-	"time"
-
-	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -42,18 +39,6 @@ type Stop = turntaking.LegacyStop
 // Handoff is one member's hergy tell as the state keeps it: when, and to whom
 // (a short name, or Human).
 type Handoff = turntaking.LegacyTell
-
-// Tell is one hergy tell as hergy turns reads it: who handed what turn to
-// whom. From is a member's short name, or "" for the person. To is a short
-// name, or Human when the member marked its text as the person's.
-type Tell struct {
-	From         string             `json:"from"`
-	To           string             `json:"to"`
-	At           time.Time          `json:"at"`
-	Body         string             `json:"body,omitempty"`
-	OriginPane   string             `json:"origin_pane,omitempty"`
-	OriginMember staffing.MemberRef `json:"origin_member,omitzero"`
-}
 
 // Why the human came to hold the turn.
 const (

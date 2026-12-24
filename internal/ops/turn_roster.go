@@ -55,7 +55,7 @@ func forgetDownWorker(in DownInput, worker *downWorker) error {
 	if err != nil {
 		return err
 	}
-	path := turns.Path(dir, worker.Team.String())
+	path := turnfile.Path(dir, worker.Team.String())
 	model, _, err := turnfile.Read(path)
 	if err != nil {
 		return err

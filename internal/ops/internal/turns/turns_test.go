@@ -1,6 +1,7 @@
 package turns
 
 import (
+	"github.com/aq2bq/hergy/internal/turntaking"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,7 +18,7 @@ func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 		t.Fatalf("Load of nothing = %+v, %v, want the human holding demo's turn", st, err)
 	}
 	st.Holder, st.From, st.Since = "lead", Human, at
-	st.Pending = map[string][]Message{"spec": {{From: "dev", At: at, Text: "x"}}}
+	st.Pending = map[string][]turntaking.LegacyMessage{"spec": {{From: "dev", At: at, Text: "x"}}}
 	st.Opened = map[string][]Opening{"dev": {{By: "lead", At: at}}}
 	st.Asked = map[string]Question{"spec": {Seq: 2, At: at, Text: "y", Candidates: []string{"lead"}}}
 	st.Handed = map[string]int{"dev": 3}

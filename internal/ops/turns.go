@@ -76,14 +76,14 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	if in.Log {
-		return printTurnsLog(r.Team.Name.String(), turns.LogPath(dir, r.Team.Name.String()), stdout)
+		return printTurnsLog(r.Team.Name.String(), turnfile.LogPath(dir, r.Team.Name.String()), stdout)
 	}
-	logFile, err := openTurnsLog(turns.LogPath(dir, r.Team.Name.String()))
+	logFile, err := openTurnsLog(turnfile.LogPath(dir, r.Team.Name.String()))
 	if err != nil {
 		return err
 	}
 	defer func() { _ = logFile.Close() }()
-	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turns.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
+	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
 	w.generation = run.Generation()
 	store, err := runningstate.Open()
 	if err != nil {
@@ -102,8 +102,8 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	}
 	defer w.screen.end()
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
-	w.signals = turns.SignalDir(dir, r.Team.Name.String())
-	w.tells = turns.TellDir(dir, r.Team.Name.String())
+	w.signals = turnfile.SignalDir(dir, r.Team.Name.String())
+	w.tells = turnfile.TellDir(dir, r.Team.Name.String())
 	var wired []string
 	for _, start := range r.Starts {
 		if start.Signal.Wired {
@@ -113,7 +113,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err := w.load(); err != nil {
 		return err
 	}
-	lock, err := turns.HoldWatcher(dir, w.team)
+	lock, err := turnfile.HoldWatcher(dir, w.team)
 	if err != nil {
 		return err
 	}
@@ -122,7 +122,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		registered, _ := run.RexAttempt(w.team.Observation().Watcher().String())
 		if pane.String() != registered.BlockID {
 			if block, err := rexid.ParseBlock(pane.String()); err == nil {
-				defer turns.HoldWatcherPane(dir, w.team, block)()
+				defer turnfile.HoldWatcherPane(dir, w.team, block)()
 			}
 		}
 	}
@@ -303,7 +303,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run runningstate.State, tells []turns.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
+func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run runningstate.State, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
 	take := func(current runningstate.State) error {
 		var err error
 		changed, err = w.prepareTurnModel(current, agents, at)
@@ -313,15 +313,15 @@ func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run run
 		run, ready = current, true
 		if w.tells != "" {
 			var err error
-			tells, err = turns.TakeTells(w.tells)
+			tells, err = turnfile.TakeTells(w.tells)
 			if err != nil {
 				fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 			}
 		}
 		if w.signals != "" {
-			_, err := turns.TakeReadySignals(w.signals, func(sig turns.Signal) turns.NoteAction {
+			_, err := turnfile.TakeReadySignals(w.signals, func(sig turnfile.Signal) turnfile.NoteAction {
 				accepted, action := signalForRun(current, sig)
-				if action == turns.TakeNote {
+				if action == turnfile.TakeNote {
 					signals = append(signals, accepted)
 				}
 				return action
@@ -342,10 +342,10 @@ func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run run
 	return
 }
 
-func signalForRun(run runningstate.State, sig turns.Signal) (staffing.AcceptedTurnDone, turns.NoteAction) {
+func signalForRun(run runningstate.State, sig turnfile.Signal) (staffing.AcceptedTurnDone, turnfile.NoteAction) {
 	short, err := domainname.ParseMemberName(sig.Member)
 	if err != nil {
-		return staffing.AcceptedTurnDone{}, turns.DiscardNote
+		return staffing.AcceptedTurnDone{}, turnfile.DiscardNote
 	}
 	accepted, disposition := run.AcceptTurnDone(staffing.TurnDoneSignal{
 		Launch: staffing.LaunchRef(sig.Generation), Label: domainname.RunningNames(run.Name().Ref()).Member(short),
@@ -353,11 +353,11 @@ func signalForRun(run runningstate.State, sig turns.Signal) (staffing.AcceptedTu
 	})
 	switch disposition {
 	case staffing.AwaitingPlacement:
-		return staffing.AcceptedTurnDone{}, turns.KeepNote
+		return staffing.AcceptedTurnDone{}, turnfile.KeepNote
 	case staffing.SignalAccepted:
-		return accepted, turns.TakeNote
+		return accepted, turnfile.TakeNote
 	default:
-		return staffing.AcceptedTurnDone{}, turns.DiscardNote
+		return staffing.AcceptedTurnDone{}, turnfile.DiscardNote
 	}
 }
 

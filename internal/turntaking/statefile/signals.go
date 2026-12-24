@@ -1,4 +1,4 @@
-package turns
+package statefile
 
 import (
 	"path/filepath"
@@ -22,12 +22,6 @@ type Signal struct {
 	Attempt    string `json:"attempt,omitempty"`
 	Block      string `json:"block,omitempty"`
 }
-
-// SignalGrace is how long a wired member's stop, as Rex sees it, waits for
-// the harness's signal before the pane is read instead (d-5f1a): the signal is
-// written before the harness goes idle, so it is normally there first, and one
-// that is not within this time is not coming.
-const SignalGrace = 5 * time.Second
 
 // SignalDir is where one team's signals wait: <stateDir>/turns/<team>.signals/,
 // one file each, so a hook's write and the watcher's read never meet halfway.
