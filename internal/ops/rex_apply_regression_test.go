@@ -57,7 +57,7 @@ func TestRexApplyDrift(t *testing.T) {
 			for _, row := range got.Teams[0].Members {
 				if row.How != tc.how || row.CanApply != (tc.how != staffing.Cannot) ||
 					row.ConversationLost != (tc.how == staffing.Refresh) || (tc.how == staffing.Cannot && row.WhyNot == "") {
-					t.Fatalf("apply member = %+v, want %s", row, tc.how)
+					t.Fatalf("apply member = %+v, want %v", row, tc.how)
 				}
 			}
 		})
@@ -204,7 +204,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 	lead := dry.Plan.Members["demo-lead"]
 	builder := dry.Plan.Members["demo-builder"]
 	if lead.How != staffing.Reprompt || len(lead.Changes) == 0 || builder.How != staffing.Start || len(builder.Changes) != 0 {
-		t.Fatalf("apply choices = %s (%d changes), %s (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
+		t.Fatalf("apply choices = %v (%d changes), %v (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
 	}
 
 	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))

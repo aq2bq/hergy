@@ -69,7 +69,7 @@ func applyWithNewMember(t *testing.T, confirmed bool) {
 	lead := dry.Plan.Members["demo-lead"]
 	builder := dry.Plan.Members["demo-builder"]
 	if lead.How != staffing.Reprompt || len(lead.Changes) == 0 || builder.How != staffing.Start || len(builder.Changes) != 0 {
-		t.Fatalf("apply choices = %s (%d changes), %s (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
+		t.Fatalf("apply choices = %v (%d changes), %v (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
 	}
 
 	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
