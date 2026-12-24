@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops"
 )
 
 func TestRexTranscriptConfirmsTheExactLiveBlockAfterFailedClose(t *testing.T) {
@@ -42,7 +42,7 @@ func TestRexTranscriptConfirmsTheExactLiveBlockAfterFailedClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 1, 1, 0, 0, 3, 456_000_000, time.UTC)
-	live, err := ops.ReadTranscript(t.Context(), ops.TranscriptInput{Team: team, Now: func() time.Time { return at }})
+	live, err := app.ReadTranscript(t.Context(), app.TranscriptInput{Team: team, Now: func() time.Time { return at }})
 	if err != nil || live.Incomplete() || len(live.Rows) != 2 || live.Sessions[0].After != 1 {
 		t.Fatalf("live block did not supply the injected end: %+v, %v", live, err)
 	}
@@ -70,10 +70,10 @@ func TestRexTranscriptWithholdsDamagedTailWhileTheOtherRunIsLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := ops.TranscriptInput{Team: team, Now: func() time.Time {
+	input := app.TranscriptInput{Team: team, Now: func() time.Time {
 		return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
 	}}
-	live, err := ops.ReadTranscript(t.Context(), input)
+	live, err := app.ReadTranscript(t.Context(), input)
 	if err != nil || len(live.Rows) != 0 || len(live.Sessions) != 1 || live.Sessions[0].Reason != "overlap_unchecked" {
 		t.Fatalf("live run with a damaged tail: %+v, %v", live, err)
 	}
@@ -81,7 +81,7 @@ func TestRexTranscriptWithholdsDamagedTailWhileTheOtherRunIsLive(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, window.ID)); err != nil {
 		t.Fatal(err)
 	}
-	ended, err := ops.ReadTranscript(t.Context(), input)
+	ended, err := app.ReadTranscript(t.Context(), input)
 	if err != nil || ended.Incomplete() || len(ended.Rows) != 2 {
 		t.Fatalf("ended older run with a damaged tail: %+v, %v", ended, err)
 	}

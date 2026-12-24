@@ -8,7 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/app"
 
 	"github.com/aq2bq/hergy/internal/browser"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -55,7 +55,7 @@ func runServe(ctx context.Context, env environment.Env, opts *options.Serve, std
 	// the activity reading open a file once, and read it again only when the
 	// file's version moved (d-e00b).
 	memo := source.NewMemo()
-	input := ops.ReaderInput{Env: env, Source: memo, Now: serveClock}
+	input := app.ReaderInput{Env: env, Source: memo, Now: serveClock}
 	return web.ServeOps(ctx, env.Catalog(memo), input, opts.Port, func(url string) {
 		fmt.Fprintln(stdout, i18n.Tf("serve.url", url))
 		if opts.NoOpen {

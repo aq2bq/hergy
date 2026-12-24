@@ -1,0 +1,21 @@
+package app
+
+import (
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
+)
+
+const outsideTurnLabel = "human"
+
+func turnMemberLabel(ref staffing.AgentRef, team domainname.Seen) string {
+	return domainname.ShortIn(domainname.Observe(ref.Member.Name), team).String()
+}
+
+func (w *turnWatcher) effects(names map[string]domainname.Seen) turnrex.Effects {
+	return turnrex.Effects{
+		Team: w.watch.Team(), Band: w.band, Log: w.out, Prompt: w.terminal, Clock: w.clock,
+		Target:     func(short string) (domainname.Target, error) { return w.target(names, short) },
+		Recovering: w.recovering,
+	}
+}

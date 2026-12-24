@@ -9,9 +9,9 @@ import (
 
 	"github.com/aq2bq/hergy/internal/display"
 
+	"github.com/aq2bq/hergy/internal/app"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -26,7 +26,7 @@ func TestPromptComparisonCurrentMatchesMemberAndNeverWrites(t *testing.T) {
 		t.Fatal(failure)
 	}
 	target, _ := s.resourceSeen(domainplace.Definition, "project", "demo")
-	reference, resourceFailure := ops.PreviewResourcePrompts(s.resources(), ops.ResourcePromptInput{Target: resource.ExistingTarget(target), Hash: source.Hash(before), Member: "lead", Executable: promptExecutable()})
+	reference, resourceFailure := app.PreviewResourcePrompts(s.resources(), app.ResourcePromptInput{Target: resource.ExistingTarget(target), Hash: source.Hash(before), Member: "lead", Executable: promptExecutable()})
 	if resourceFailure != nil {
 		t.Fatal(resourceFailure)
 	}
@@ -219,9 +219,9 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 			}
 		}
 		run := PromptRun{Team: fixtureTeam(team)}
-		built, failure := ops.PreviewResourcePrompts(resource.Scope{Catalog: cat}, ops.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]display.PromptRun, error) {
+		built, failure := app.PreviewResourcePrompts(resource.Scope{Catalog: cat}, app.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]display.PromptRun, error) {
 			return []display.PromptRun{{Team: run.Team}}, nil
-		}, Worker: &ops.ResourceWorkerPrompt{Name: "helper", From: "lead", Purpose: purpose, Task: "作る", Preview: true}})
+		}, Worker: &app.ResourceWorkerPrompt{Name: "helper", From: "lead", Purpose: purpose, Task: "作る", Preview: true}})
 		if failure != nil || built.WorkerErr != nil {
 			t.Fatalf("%v %v", failure, built.WorkerErr)
 		}

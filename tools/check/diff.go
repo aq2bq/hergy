@@ -159,14 +159,14 @@ func gatesFor(paths []string) []gate {
 func rexlabPath(p string) bool {
 	return strings.HasPrefix(p, "tools/rexlab/") ||
 		strings.HasPrefix(p, "internal/recovery/") ||
-		strings.HasPrefix(p, "internal/ops/") && strings.Contains(p, "recovery") ||
-		p == "internal/ops/turns.go" || p == "internal/ops/turns_rex.go"
+		strings.HasPrefix(p, "internal/app/") && strings.Contains(p, "recovery") ||
+		p == "internal/app/turns.go" || p == "internal/app/turns_rex.go"
 }
 
 // wordsPath covers the catalog, its renderers and generated outputs. Changes to
 // screen text also check the vocabulary artifact before a future TermID migration.
 func wordsPath(p string) bool {
-	for _, prefix := range []string{"internal/words/", "internal/options/", "internal/cheat/", "internal/i18n/", "internal/ops/", "internal/web/src/", "tools/check/"} {
+	for _, prefix := range []string{"internal/words/", "internal/options/", "internal/cheat/", "internal/i18n/", "internal/app/", "internal/web/src/", "tools/check/"} {
 		if strings.HasPrefix(p, prefix) {
 			return true
 		}

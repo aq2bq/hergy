@@ -20,12 +20,12 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/cheat"
 	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -52,7 +52,7 @@ func (e reportedError) Unwrap() error { return e.err }
 
 // Run executes one command line and returns the process exit code.
 func Run(argv []string, stdout, stderr io.Writer) int {
-	if handled, code, err := ops.RunInternal(argv); handled {
+	if handled, code, err := app.RunInternal(argv); handled {
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 		}
@@ -238,7 +238,7 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 func runLs(env environment.Env, stdout io.Writer) error {
 	// The running teams, grouped by the team definition they were booted from.
 	// Outside Rex the tabs cannot be read; then only the definitions show.
-	running := ops.RunningDefinitions()
+	running := app.RunningDefinitions()
 	shown := 0
 	for _, row := range env.Catalog(source.Disk{}).Definitions() {
 		var path, other string
@@ -268,7 +268,7 @@ func runLs(env environment.Env, stdout io.Writer) error {
 
 func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 	cat := env.Catalog(source.Disk{})
-	r, err := ops.ReadDefinition(cat, env.ProjectRoot, opts.Definition.DefinitionName().String(), "")
+	r, err := app.ReadDefinition(cat, env.ProjectRoot, opts.Definition.DefinitionName().String(), "")
 	if err != nil {
 		return err
 	}
@@ -295,7 +295,7 @@ func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 // document: the team's own agreement (段 4). It is read off the built prompts, so
 // the list a person sees cannot disagree with what the members were handed. A
 // document two members read stands once.
-func agreementDocs(r *ops.Resolved) []document.Doc {
+func agreementDocs(r *app.Resolved) []document.Doc {
 	var docs []document.Doc
 	seen := map[string]bool{}
 	for i := range r.Starts {
@@ -763,12 +763,12 @@ func printSize(w io.Writer, teams []teamSize, roles []roleSize) {
 }
 
 // validateTeam builds one team from one layer the way up does.
-func validateTeam(cat *catalog.Catalog, base domainplace.Project, name, layer string) (*ops.Resolved, error) {
+func validateTeam(cat *catalog.Catalog, base domainplace.Project, name, layer string) (*app.Resolved, error) {
 	def, err := cat.Definition(name, layer)
 	if err != nil {
 		return nil, err
 	}
-	return ops.BuildResolved(cat, base, def, def.Name.String())
+	return app.BuildResolved(cat, base, def, def.Name.String())
 }
 
 func isFile(path string) bool {
@@ -784,13 +784,13 @@ func sharedAgreementError(cat *catalog.Catalog, docs []document.Doc) error {
 }
 
 func runUp(ctx context.Context, env environment.Env, opts *options.Up, stdout, stderr io.Writer) error {
-	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Request: opts.Request,
+	plan, err := app.StartTeam(ctx, app.StartInput{Env: env, Request: opts.Request,
 		Command: hergyCommand(opts.Argv), RemoteDir: opts.Dir, Lang: opts.Lang,
 		ReportRexResume: true, Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
 		return dryPlan(stdout, env, plan, opts.JSON, opts.Timeout)
 	}
-	if child, ok := errors.AsType[*ops.StartExit](err); ok {
+	if child, ok := errors.AsType[*app.StartExit](err); ok {
 		fail(stderr, err)
 		return reportedError{err: err, code: child.Code}
 	}
@@ -811,8 +811,8 @@ func runProjects(env environment.Env, opts *options.Projects, stdout io.Writer) 
 	return nil
 }
 
-func cliEvents(stdout, stderr io.Writer, env environment.Env) func(ops.Event) {
-	return func(event ops.Event) {
+func cliEvents(stdout, stderr io.Writer, env environment.Env) func(app.Event) {
+	return func(event app.Event) {
 		if event.Plan != nil {
 			printHeader(stdout, event.Plan.Resolved, env, true)
 			printResumePlan(stdout, event.Plan.Resume)
@@ -841,7 +841,7 @@ func cliEvents(stdout, stderr io.Writer, env environment.Env) func(ops.Event) {
 }
 
 func operationError(err error) error {
-	if op, ok := errors.AsType[*ops.OperationError](err); ok {
+	if op, ok := errors.AsType[*app.OperationError](err); ok {
 		code := 1
 		if op.Cancelled {
 			code = 130
@@ -853,13 +853,13 @@ func operationError(err error) error {
 
 // runDown turns the CLI word into an operation input and displays its result.
 func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeout int, stdout, stderr io.Writer) error {
-	target, err := ops.ResolveDown(opts.Target)
+	target, err := app.ResolveDown(opts.Target)
 	if err != nil {
 		return err
 	}
-	in := ops.DownInput{Env: env, Target: target, Timeout: timeout, SelfPane: ops.CurrentPane(),
+	in := app.DownInput{Env: env, Target: target, Timeout: timeout, SelfPane: app.CurrentPane(),
 		RequirePane: true, Dry: opts.Dry, PlanOnly: opts.JSON}
-	in.Observe = func(event ops.DownEvent) {
+	in.Observe = func(event app.DownEvent) {
 		if event.Plan != nil {
 			printStopPlan(stdout, *event.Plan, env)
 		}
@@ -870,11 +870,11 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 			fail(stderr, event.Failure)
 		}
 	}
-	var result ops.DownResult
+	var result app.DownResult
 	if target.IsWorker() {
-		result, err = ops.DownWorker(ctx, in)
+		result, err = app.DownWorker(ctx, in)
 	} else {
-		result, err = ops.DownTeam(ctx, in)
+		result, err = app.DownTeam(ctx, in)
 	}
 	plan := result.Plan
 	if opts.JSON && err == nil {
@@ -909,7 +909,7 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 	return nil
 }
 
-func printStopPlan(stdout io.Writer, plan ops.DownPlan, env environment.Env) {
+func printStopPlan(stdout io.Writer, plan app.DownPlan, env environment.Env) {
 	switch {
 	case plan.Worker != nil:
 		field(stdout, label("worker"), plan.Worker.Agent.String())
@@ -934,7 +934,7 @@ func printStopPlan(stdout io.Writer, plan ops.DownPlan, env environment.Env) {
 // working. It only reads Agent, so it runs outside a Rex-managed pane too.
 // With no team name it lists every running team, one block each.
 func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) error {
-	rows, err := ops.Status(context.Background(), ops.StatusInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team}, stdout, io.Discard), Now: screenClock})
+	rows, err := app.Status(context.Background(), app.StatusInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team}, stdout, io.Discard), Now: screenClock})
 	if err != nil {
 		return err
 	}
@@ -960,7 +960,7 @@ func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) erro
 	}
 	return printStatusTeams(stdout, rows, opts.JSON)
 }
-func printStatusTeams(stdout io.Writer, rows []ops.TeamStatus, asJSON bool) error {
+func printStatusTeams(stdout io.Writer, rows []app.TeamStatus, asJSON bool) error {
 	if len(rows) == 0 {
 		if asJSON {
 			return printStatusJSONList(stdout, nil)
@@ -1013,10 +1013,10 @@ type statusRowJSON struct {
 	UnchangedMinutes *int                `json:"unchanged_minutes,omitempty"`
 	Live             bool                `json:"live"`
 	Worker           bool                `json:"worker,omitempty"`
-	Recovery         *ops.MemberRecovery `json:"recovery,omitempty"`
+	Recovery         *app.MemberRecovery `json:"recovery,omitempty"`
 }
 
-func statusJSONRows(rows []ops.StatusRow) []statusRowJSON {
+func statusJSONRows(rows []app.StatusRow) []statusRowJSON {
 	out := make([]statusRowJSON, 0, len(rows))
 	for _, row := range rows {
 		state := row.State
@@ -1066,20 +1066,20 @@ var screenClock = time.Now
 
 // runFocus moves the focus to one member's pane.
 func runFocus(env environment.Env, opts *options.Focus, stdout io.Writer) error {
-	return ops.Focus(context.Background(), ops.FocusInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member}, stdout, io.Discard), Policy: ops.FocusConfigured})
+	return app.Focus(context.Background(), app.FocusInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member}, stdout, io.Discard), Policy: app.FocusConfigured})
 }
 func runNudge(env environment.Env, opts *options.Nudge, stdout io.Writer) error {
-	return ops.Nudge(context.Background(), memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard), opts.Body)
+	return app.Nudge(context.Background(), memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard), opts.Body)
 }
 func runStop(env environment.Env, opts *options.Stop, stdout io.Writer) error {
-	out, err := ops.StopMember(context.Background(), memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard))
+	out, err := app.StopMember(context.Background(), memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard))
 	if out.Next != "" {
 		printNext(stdout, out.Next)
 	}
 	return err
 }
 
-func memberInput(env environment.Env, in ops.MemberInput, stdout, stderr io.Writer) ops.MemberInput {
+func memberInput(env environment.Env, in app.MemberInput, stdout, stderr io.Writer) app.MemberInput {
 	in.Env = env
 	in.RequirePane = true
 	in.Observe = cliEvents(stdout, stderr, env)
@@ -1088,7 +1088,7 @@ func memberInput(env environment.Env, in ops.MemberInput, stdout, stderr io.Writ
 	}
 	return in
 }
-func displayMemberResult(out ops.MemberResult, err error, env environment.Env, dry, json bool, timeout int, stdout io.Writer) error {
+func displayMemberResult(out app.MemberResult, err error, env environment.Env, dry, json bool, timeout int, stdout io.Writer) error {
 	if err == nil && dry && out.Plan != nil {
 		return dryPlan(stdout, env, out.Plan, json, timeout)
 	}
@@ -1098,22 +1098,22 @@ func displayMemberResult(out ops.MemberResult, err error, env environment.Env, d
 	return operationError(err)
 }
 func runRefresh(ctx context.Context, env environment.Env, opts *options.Refresh, stdout, stderr io.Writer) error {
-	out, err := ops.Refresh(ctx, memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr))
+	out, err := app.Refresh(ctx, memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr))
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
 func runReprompt(ctx context.Context, env environment.Env, opts *options.Reprompt, stdout, stderr io.Writer) error {
-	out, err := ops.Reprompt(ctx, memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry}, stdout, stderr))
+	out, err := app.Reprompt(ctx, memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry}, stdout, stderr))
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, options.DefaultTimeoutMS, stdout)
 }
 func runHire(ctx context.Context, env environment.Env, opts *options.Hire, stdout, stderr io.Writer) error {
-	out, err := ops.Hire(ctx, ops.HireInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
+	out, err := app.Hire(ctx, app.HireInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
 
 // dryPlan is the --dry output: the same plan as JSON with --json, and a
 // readable form (the prompt verbatim) by default. next, when not empty, is the
 // command the plan moves on to, printed last and only in the readable form.
-func dryPlan(stdout io.Writer, env environment.Env, plan *ops.Plan, json bool, timeout int) error {
+func dryPlan(stdout io.Writer, env environment.Env, plan *app.Plan, json bool, timeout int) error {
 	if json {
 		return printPlanJSON(stdout, plan, timeout)
 	}
@@ -1152,7 +1152,7 @@ func printRexResumeWarnings(w io.Writer, warnings []display.RexResumeWarning) {
 // definition behind it only when the two differ (I2). The description is not
 // here: a team command shows a running team, and the description is read where
 // a person picks or reads a definition (d-5f55).
-func printHeader(w io.Writer, r *ops.Resolved, env environment.Env, withTeam bool) {
+func printHeader(w io.Writer, r *app.Resolved, env environment.Env, withTeam bool) {
 	def := r.Team.Definition
 	if withTeam {
 		// A team is called by its name. The definition it was booted from is
@@ -1188,7 +1188,7 @@ func startedFrom(team, definition string) string {
 // printMember is one member: what it runs, where it runs, and the files its
 // prompt was built from. With prompt, the expanded prompt is printed verbatim
 // after the fields, so up --dry shows exactly what the agent would receive.
-func printMember(w io.Writer, r *ops.Resolved, member *staffing.MemberStart, env environment.Env, prompt bool) {
+func printMember(w io.Writer, r *app.Resolved, member *staffing.MemberStart, env environment.Env, prompt bool) {
 	field(w, label("member"), member.Name.String())
 	indentField(w, 1, label("role"), member.Role)
 	indentField(w, 1, label("kind"), member.Kind.String())
@@ -1242,7 +1242,7 @@ func printPrompt(w io.Writer, prompt string) {
 }
 
 // printPlanJSON is the --dry output with --json: the expanded members as JSON.
-func printPlanJSON(w io.Writer, dry *ops.Plan, timeout int) error {
+func printPlanJSON(w io.Writer, dry *app.Plan, timeout int) error {
 	plans := make([]map[string]any, len(dry.Members))
 	for i := range dry.Members {
 		plans[i] = dry.Members[i].ToPlan()

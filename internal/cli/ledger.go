@@ -6,10 +6,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
+	"github.com/aq2bq/hergy/internal/app"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/gycli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/check"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
@@ -70,7 +70,7 @@ func (c *ledgerCheck) load() {
 // names the launch record shows teams were started as from this definition
 // (--as). A record belongs to the definition it read, so the team.yaml path is
 // what a record is matched by, the way launchlog.Latest matches one (M1).
-func teamNames(def *definitionfile.File) []domainname.Naming { return ops.RecordedTeamNames(def) }
+func teamNames(def *definitionfile.File) []domainname.Naming { return app.RecordedTeamNames(def) }
 
 // printLedger writes one definition's ledger lines under its file line: a
 // warning for each write a rule was broken by, or one line saying the ledger

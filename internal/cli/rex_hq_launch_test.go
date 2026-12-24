@@ -9,11 +9,11 @@ import (
 
 	"github.com/aq2bq/hergy/internal/display"
 
+	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/app/teststate"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
-	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
 func TestRexHQLaunchReturnsItsFirstStepThenReportsPartialFailure(t *testing.T) {
@@ -22,7 +22,7 @@ func TestRexHQLaunchReturnsItsFirstStepThenReportsPartialFailure(t *testing.T) {
 	writeFile(t, filepath.Join(root, "fail-start"), "demo-builder\n")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	reader := ops.NewReader(ops.ReaderInput{Env: serveEnv(t), Context: ctx, Launches: &hqprogress.Store{}})
+	reader := app.NewReader(app.ReaderInput{Env: serveEnv(t), Context: ctx, Launches: &hqprogress.Store{}})
 	defer reader.Close()
 
 	launch, err := reader.StartLaunch(display.HQLaunchIn{

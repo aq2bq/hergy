@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/app"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/options"
@@ -524,7 +524,7 @@ func TestSharedAgreementIsNotReadAndStops(t *testing.T) {
 			writeFile(t, path, shared)
 
 			cat := catalog.New(filepath.Join(f.cfg, "hergy"), filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path })
-			r, err := ops.ReadDefinition(cat, projectPath(f.proj), "demo", "")
+			r, err := app.ReadDefinition(cat, projectPath(f.proj), "demo", "")
 			if err != nil {
 				t.Fatalf("the definition does not read: %v", err)
 			}

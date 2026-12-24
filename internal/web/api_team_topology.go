@@ -1,14 +1,14 @@
 package web
 
 import (
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
 )
 
-func (k apiTeam) topology(name, at, run string) (ops.RunTopology, *apiErr) {
-	var empty ops.RunTopology
+func (k apiTeam) topology(name, at, run string) (app.RunTopology, *apiErr) {
+	var empty app.RunTopology
 	if at != "project" && at != "global" {
 		return empty, refuse(422, i18n.T("web.prompt.choose_place"))
 	}
@@ -20,7 +20,7 @@ func (k apiTeam) topology(name, at, run string) (ops.RunTopology, *apiErr) {
 	if err != nil {
 		return empty, refuse(503, err.Error())
 	}
-	topology, failure := ops.OpenTopology(k.s.resources(), ref, run, modelRuns(runs))
+	topology, failure := app.OpenTopology(k.s.resources(), ref, run, modelRuns(runs))
 	return topology, k.s.resourceFailure(failure, nil, false)
 }
 

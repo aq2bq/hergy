@@ -7,15 +7,15 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/app"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 )
 
 // This file builds the three tabs' parts out of one reading (profiles_v2_view.go).
 
-var p2IntegratedKinds = ops.IntegratedAgentKinds()
+var p2IntegratedKinds = app.IntegratedAgentKinds()
 
 func p2KindClass(kind string) string {
 	if slices.Contains(p2IntegratedKinds, kind) {

@@ -60,8 +60,6 @@ linters:
             - "**/internal/recovery/**"
             - "**/internal/turntaking/**"
           deny:
-            - pkg: github.com/aq2bq/hergy/internal/ops
-              desc: Contexts and their tests do not depend on operation orchestration
             - pkg: github.com/aq2bq/hergy/internal/app
               desc: Contexts and their tests do not depend on application orchestration
         settings-adapters:
@@ -115,8 +113,6 @@ linters:
             - "**/internal/recovery/*.go"
             - "!**/internal/recovery/statefile/**"
           deny:
-            - pkg: github.com/aq2bq/hergy/internal/ops
-              desc: Operations and terminal drivers depend on Recovery
             - pkg: github.com/aq2bq/hergy/internal/cli
               desc: Recovery does not depend on the CLI
             - pkg: github.com/aq2bq/hergy/internal/web

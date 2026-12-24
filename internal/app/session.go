@@ -1,0 +1,145 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+
+	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
+
+	"github.com/aq2bq/hergy/internal/statefile"
+)
+
+// session holds the observed runs and the inventory scoped to each one.
+type session struct {
+	Runs       []staffingrex.Running
+	ByTeam     map[string]session
+	Seen       map[string]activity.Watch
+	Tabs       []staffingrex.TeamTab
+	Agents     []staffingrex.Agent
+	Workspaces []staffingrex.Workspace
+	AgentsRead bool
+	watching   bool
+	Err        error
+	targets    map[string]rexdriver.ScreenTarget
+	panes      []staffingrex.Pane
+	state      staffingfile.Reading
+}
+
+func (s session) forRun(run staffingfile.Reading) session { return s.ByTeam[run.Name().String()] }
+
+func readSession(ctx context.Context) session {
+	return readNamedSession(ctx, "")
+}
+
+func readNamedSession(ctx context.Context, wanted string) session {
+	reader, err := openRex(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	defer reader.Close()
+	return observeSession(ctx, reader, wanted)
+}
+
+func observeSession(ctx context.Context, reader *rexdriver.RexReader, wanted string) session {
+	var snapshot rexdriver.Snapshot
+	var err error
+	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
+		snapshot, err = reader.Team(ctx, explicit)
+	} else {
+		snapshot, err = reader.All(ctx)
+	}
+	if err != nil {
+		return session{Err: err}
+	}
+	return snapshotSession(snapshot)
+}
+
+func discoverSession(ctx context.Context, wanted string) session {
+	reader, err := openRex(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	defer reader.Close()
+	var layout rexdriver.Layout
+	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
+		layout, err = reader.TeamLayout(ctx, explicit)
+	} else {
+		layout, err = reader.Layout(ctx)
+	}
+	if err != nil {
+		return session{Err: err}
+	}
+	return layoutSession(layout)
+}
+
+func layoutSession(layout rexdriver.Layout) session {
+	read := session{Workspaces: layout.Workspaces(), ByTeam: make(map[string]session)}
+	for _, run := range layout.Runs() {
+		state := run.State()
+		if err := run.Err(); err != nil {
+			read.ByTeam[state.Name().String()] = session{Err: err, state: state}
+			read.Err = errors.Join(read.Err, err)
+			continue
+		}
+		tabs := staffingrex.CollectTeamTabs(run.Tabs(), nil, run.Panes())
+		read.Runs = append(read.Runs, staffingrex.RunningTeams(tabs, []staffingfile.Reading{state})...)
+		read.ByTeam[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
+	}
+	if len(read.Runs) > 0 {
+		read.Err = nil
+	}
+	return read
+}
+
+func snapshotSession(snapshot rexdriver.Snapshot) session {
+	read := layoutSession(snapshot.Layout())
+	stateDir, dirErr := statefile.DefaultDir()
+	for _, run := range snapshot.Layout().Runs() {
+		state := run.State()
+		agents, err := snapshot.Agents(run)
+		watching := run.Watching() || dirErr == nil && turnfile.Watching(stateDir, state.Name())
+		inventory := session{Tabs: staffingrex.CollectTeamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
+			watching: watching, Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]rexdriver.ScreenTarget)}
+		for _, agent := range agents {
+			if !agent.StatusAt.IsZero() {
+				inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}
+			}
+			if target, ok := snapshot.Target(run, agent.Name); ok {
+				inventory.targets[agent.Name.String()] = target
+			}
+		}
+		read.ByTeam[state.Name().String()] = inventory
+	}
+	var unread error
+	read.Runs = slices.DeleteFunc(read.Runs, func(run staffingrex.Running) bool {
+		err := read.forRun(run.State).Err
+		unread = errors.Join(unread, err)
+		return err != nil
+	})
+	if len(read.Runs) == 0 {
+		read.Err = errors.Join(read.Err, unread)
+	}
+	return read
+}
+
+func (r *Reader) readLayout(ctx context.Context) session {
+	reader, release, err := r.rexReader(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	defer release()
+	layout, err := reader.Layout(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	return layoutSession(layout)
+}

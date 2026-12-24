@@ -9,8 +9,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/startrequest"
 
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/options"
 )
 
@@ -63,10 +63,10 @@ func TestRexAliasIsUsableDuringStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	var observed bool
-	_, err = ops.StartTeam(t.Context(), ops.StartInput{
+	_, err = app.StartTeam(t.Context(), app.StartInput{
 		Env: serveEnv(t), Request: startrequest.Request{Definition: definition, Name: "alias", Timeout: 2000},
 		Now: func() time.Time { return time.Unix(100, 0) },
-		Observe: func(event ops.Event) {
+		Observe: func(event app.Event) {
 			if event.Progress == nil || event.Progress.CreatedTab == "" {
 				return
 			}

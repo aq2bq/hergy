@@ -30,7 +30,7 @@ fuzz:
   targets:
     - package: internal/options
       name: FuzzParse
-    - package: internal/ops
+    - package: internal/app
       name: FuzzRead
     - package: internal/settings/profileyaml
       name: FuzzParseProfiles

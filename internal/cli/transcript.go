@@ -7,9 +7,9 @@ import (
 	"io"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/app"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/options"
 )
 
@@ -18,7 +18,7 @@ func runTranscript(ctx context.Context, opts *options.Transcript, out io.Writer)
 	if err != nil {
 		return err
 	}
-	result, err := ops.ReadTranscript(ctx, ops.TranscriptInput{Team: name, Run: opts.Run})
+	result, err := app.ReadTranscript(ctx, app.TranscriptInput{Team: name, Run: opts.Run})
 	if err != nil {
 		return err
 	}
@@ -35,7 +35,7 @@ func runTranscript(ctx context.Context, opts *options.Transcript, out io.Writer)
 	return nil
 }
 
-func writeTranscript(out io.Writer, result ops.TranscriptResult) error {
+func writeTranscript(out io.Writer, result app.TranscriptResult) error {
 	if _, err := fmt.Fprintln(out, i18n.Tf("transcript.header", result.Team, result.Run)); err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func writeTranscript(out io.Writer, result ops.TranscriptResult) error {
 	return nil
 }
 
-func writeTranscriptNote(out io.Writer, session ops.TranscriptSession) error {
+func writeTranscriptNote(out io.Writer, session app.TranscriptSession) error {
 	if session.Reason != "" {
 		if _, err := fmt.Fprintln(out, i18n.Tf("transcript.unreadable", session.Name, i18n.T("transcript.reason."+session.Reason))); err != nil {
 			return err
