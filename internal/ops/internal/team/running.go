@@ -2,6 +2,7 @@ package team
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
@@ -18,20 +19,8 @@ type Running struct {
 	Project    domainplace.Project
 }
 
-// Tab is a Rex window and the agents, named panes and working directories read
-// with it. Membership and cleanup use the contents; identity uses its label.
-type Tab struct {
-	ID          string
-	Label       domainname.Seen
-	WorkspaceID string
-	Agents      []domainname.Seen
-	// Panes are the labels of the panes hergy named in this tab. A pane a person
-	// opened has no label.
-	Panes []domainname.Seen
-	// PaneDirs is where the panes stand, one directory per named pane. It is
-	// used for leftover worktree reporting, never for team identity.
-	PaneDirs []domainplace.Seen
-}
+// Tab is the Staffing adapter's reading of one observed team tab.
+type Tab = rexadapter.TeamTab
 
 // RunningTeams intersects registered run state with exact tab labels. A new
 // tab belongs to its run even before a pane is named or an agent starts.

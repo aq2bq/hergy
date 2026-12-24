@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -13,7 +15,7 @@ import (
 
 // ReaderInput supplies one serve lifetime, its sources and clock.
 type ReaderInput struct {
-	Env      Environment
+	Env      environment.Env
 	Source   source.Reader
 	Now      func() time.Time
 	Context  context.Context

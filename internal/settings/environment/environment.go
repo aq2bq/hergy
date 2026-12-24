@@ -1,7 +1,5 @@
-// Package team is where a team's files live for this invocation: the project
-// root, the two layer directories, the language, and the team itself (I1, I2).
-// The lookup of a name by layer is the catalog's.
-package team
+// Package environment locates and reads the Settings of an invocation.
+package environment
 
 import (
 	"errors"
@@ -11,11 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/config"
@@ -229,24 +223,10 @@ func (e Env) TeamDir(name, layer string) string {
 	return filepath.Join(e.GlobalDir, "teams", name)
 }
 
-// Team is one team: the definition it was booted from and the name it runs under
-// (I1, I2). The definition is the type; a team is one run of it, and the name it
-// runs under is its own (--as, else the definition's).
-type Team struct {
-	Name       domainname.TeamRef
-	Definition *definitionfile.File
-}
-
-// Config is the Settings value read from the global configuration file.
-type Config = config.Config
-
-// ReadConfig reads the global configuration using Settings' decoder.
-func ReadConfig(text, path string) (Config, error) { return config.ReadConfig(text, path) }
-
 // ParseConfig reads the global config.yaml and returns the language it names, or
 // "" when it names none.
 func ParseConfig(text, path string) (string, error) {
-	cfg, err := ReadConfig(text, path)
+	cfg, err := config.ReadConfig(text, path)
 	if err != nil {
 		return "", err
 	}
@@ -259,21 +239,16 @@ func (e Env) ConfigPath() string { return filepath.Join(e.GlobalDir, "config.yam
 // ReadConfigFile reads this environment's global config.yaml. A file that is not
 // there is the config of a machine that has never run hergy: no language, no
 // projects, and that is not an error.
-func (e Env) ReadConfigFile() (Config, error) {
+func (e Env) ReadConfigFile() (config.Config, error) {
 	path := e.ConfigPath()
 	text, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return Config{}, nil
+		return config.Config{}, nil
 	}
 	if err != nil {
-		return Config{}, err
+		return config.Config{}, err
 	}
-	return ReadConfig(string(text), e.Display(path))
-}
-
-// ProjectPaths resolves the project entries named in the global configuration.
-func (e Env) ProjectPaths(cfg Config) ([]domainplace.Project, bool, error) {
-	return cfg.ProjectPaths()
+	return config.ReadConfig(string(text), e.Display(path))
 }
 
 // GlobalYAML is the global config.yaml hergy new writes when the file is

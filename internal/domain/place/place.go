@@ -122,6 +122,11 @@ func (p Place) Project() Project { return p.project }
 // IsGlobal reports the global branch.
 func (p Place) IsGlobal() bool { return !p.local }
 
+// IncludesProject reports whether the place is shared with this project.
+func (p Place) IncludesProject(project Project) bool {
+	return p.IsGlobal() || p.project.Compare(project) == Same
+}
+
 // API returns the HTTP spelling of this location.
 func (p Place) API() string {
 	if p.IsGlobal() {

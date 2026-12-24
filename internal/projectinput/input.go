@@ -42,6 +42,7 @@ func Check(input domainplace.Input) (string, PathIssue) {
 func Read(input domainplace.Input) (domainplace.Project, error) {
 	text, problem := Check(input)
 	switch problem {
+	case PathOK:
 	case PathEmpty:
 		return domainplace.Project{}, i18n.Errorf("error.project_path_empty")
 	case PathRelative:

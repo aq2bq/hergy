@@ -4,6 +4,8 @@ import (
 	"io"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/gycli"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -18,7 +20,7 @@ import (
 // ledger: rule is not checked, so a project that writes none anywhere never
 // starts gy.
 type ledgerCheck struct {
-	env    ops.Environment
+	env    environment.Env
 	loaded bool
 	ledger gycli.Ledger
 	usable bool

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -36,7 +38,7 @@ import (
 
 // WatchInput selects the team and presentation sink for its watcher.
 type WatchInput struct {
-	Env  Environment
+	Env  environment.Env
 	Team target.Input
 
 	Log     bool

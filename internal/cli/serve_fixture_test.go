@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/options"
 )
 
@@ -38,9 +39,9 @@ func copyDir(t *testing.T, from, to string) {
 }
 
 // serveEnv is the environment the screens read, built the way Run builds it.
-func serveEnv(t *testing.T) ops.Environment {
+func serveEnv(t *testing.T) environment.Env {
 	t.Helper()
-	env, err := ops.NewEnvironment()
+	env, err := environment.NewEnv()
 	if err != nil {
 		t.Fatal(err)
 	}

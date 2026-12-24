@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -18,7 +20,6 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/source"
@@ -94,7 +95,7 @@ esac
 
 // hqFixture is the fixture with another project listed beside the current one,
 // and a launch record of the team in each.
-func hqFixture(t *testing.T) (*fixture, Environment, string) {
+func hqFixture(t *testing.T) (*fixture, environment.Env, string) {
 	t.Helper()
 	f := newFixture(t)
 	mustRun(t, "new", "core")
@@ -128,7 +129,7 @@ func hqFixture(t *testing.T) (*fixture, Environment, string) {
 		}
 	}
 	hqRexFixture(t)
-	env, err := team.NewEnv()
+	env, err := environment.NewEnv()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +297,7 @@ func TestLaunchOptionsCarriesTheDescription(t *testing.T) {
 
 // catGlobalDefs is how many team definitions the global layer holds, for a test
 // that does not want to write the number down.
-func catGlobalDefs(t *testing.T, env Environment) []string {
+func catGlobalDefs(t *testing.T, env environment.Env) []string {
 	t.Helper()
 	dir := filepath.Join(env.GlobalDir, "teams")
 	entries, err := os.ReadDir(dir)
@@ -453,7 +454,7 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 // screen writes, not the ones a person reading config.yaml gets (audit B3).
 func TestAScreenPathSaysWhatToWrite(t *testing.T) {
 	f := newFixture(t)
-	env, err := team.NewEnv()
+	env, err := environment.NewEnv()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,6 +551,6 @@ func TestAProjectListedByASubdirectoryIsTheRepository(t *testing.T) {
 	}
 }
 
-func newActivityRead(env Environment) *Reader {
+func newActivityRead(env environment.Env) *Reader {
 	return newActivityReadWith(env, source.Disk{}, &hqprogress.Store{})
 }

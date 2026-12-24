@@ -5,9 +5,10 @@ import (
 	"context"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -21,12 +22,14 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // ResolvedTeam is the selected identity and its definition.
-type ResolvedTeam team.Team
+type ResolvedTeam struct {
+	Name       domainname.TeamRef
+	Definition *definitionfile.File
+}
 
 // Resolved is one team definition read for a command: the team (the definition
 // and the name it runs under), the members as starts, and where the values came
@@ -101,42 +104,26 @@ func startsOf(cat *catalog.Catalog, def *definitionfile.File, runName string, ba
 	starts := make([]staffing.MemberStart, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		node := &def.Graph.Members[i]
-		// A member's role is a name, and a name that is not a role identifier
-		// is a broken document: the same sentence validate prints stops the run
-		// before a prompt is built (d-841e, r-7ea6).
-		if err := catalog.RoleNameProblem(node.Role); err != nil {
-			return nil, err
-		}
-		// Rex sees the member as "<team>-<member>"; the name is checked where
-		// the same name is written into the prompt, so the projection and the
-		// check refuse it in one place.
-		agent, err := names.MemberTarget(node.Name)
-		if err != nil {
-			return nil, i18n.Errorf("error.agent_name_pattern", names.Member(node.Name))
-		}
-		built, err := prompt.Member(def, node, run)
+		input, err := prompt.MemberBootstrap(def, i, run, profiles)
 		if err != nil {
 			return nil, err
 		}
-		value, problem := def.Graph.MemberProfile(i, profiles)
-		if problem != nil {
-			return nil, i18n.Errorf(problem.Key, problem.Args...)
-		}
+
 		starts = append(starts, staffing.MemberStart{
-			Name:      agent,
+			Name:      input.Agent,
 			Short:     node.Name.Short(),
 			Role:      node.Role,
 			Profile:   node.Profile,
-			Kind:      agentkind.FromProfile(value.Kind),
-			Args:      value.Args,
-			Env:       staffing.PaneEnv(value.Env, agent.String()),
+			Kind:      agentkind.FromProfile(input.Profile.Kind),
+			Args:      input.Profile.Args,
+			Env:       staffing.PaneEnv(input.Profile.Env, input.Agent.String()),
 			Cwd:       node.Cwd,
-			Prompt:    built.Text,
-			Segments:  built.Segments,
-			RoleDoc:   built.Role,
-			HasRole:   built.HasRole,
-			Read:      built.Read,
-			Documents: built.Documents,
+			Prompt:    input.Text,
+			Segments:  input.Segments,
+			RoleDoc:   input.Role,
+			HasRole:   input.HasRole,
+			Read:      input.Read,
+			Documents: input.Documents,
 			Workers:   def.Graph.WorkersFor(node.Name.String()),
 			Turns:     turnsOf(def, node.Name.String()),
 		})
@@ -154,13 +141,10 @@ func turnsOf(def *definitionfile.File, member string) []string {
 	return out
 }
 
-// Member finds one member as a start: by its agent name first, then by its short
-// name.
+// Member finds a starter by full or short name.
 func (r *Resolved) Member(name string) (*staffing.MemberStart, error) {
-	for i := range r.Starts {
-		if r.Starts[i].Name.String() == name || r.Starts[i].Short.String() == name {
-			return &r.Starts[i], nil
-		}
+	if start, ok := staffing.FindMemberStart(r.Starts, name); ok {
+		return start, nil
 	}
 	return nil, i18n.Errorf("error.no_member", name)
 }
@@ -337,29 +321,8 @@ func buildFromRun(cat *catalog.Catalog, state staffingfile.Reading) (*Resolved, 
 	return r, err
 }
 
-// catalogOfRun preserves the caller's reader but selects the registered
-// project's sources and the saved definition's layer directory.
 func catalogOfRun(cat *catalog.Catalog, launch staffingfile.LaunchInputs) *catalog.Catalog {
-	if launch.Project.Compare(cat.Base()) == domainplace.Same && cat.TeamPath(launch.Definition.String(), launch.Layer.String()).Compare(launch.TeamYAML) == domainplace.Same {
-		return cat
-	}
-	env := Environment{ProjectRoot: launch.Project, GlobalDir: cat.LayerDir(source.LayerGlobal), LocalDir: cat.LayerDir(source.LayerLocal)}
-	if launch.Project.Compare(cat.Base()) != domainplace.Same {
-		env.LocalDir = filepath.Join(launch.Project.String(), ".hergy")
-	}
-	candidate := env.Catalog(cat.Reader())
-	if candidate.TeamPath(launch.Definition.String(), launch.Layer.String()).Compare(launch.TeamYAML) == domainplace.Same {
-		return candidate
-	}
-	// A different invocation may have a different XDG_CONFIG_HOME. The saved
-	// YAML, rather than that invocation's global directory, owns this definition.
-	dir := filepath.Dir(filepath.Dir(filepath.Dir(launch.TeamYAML.String())))
-	if launch.Layer.Layer() == source.LayerGlobal {
-		env.GlobalDir = dir
-	} else {
-		env.LocalDir = dir
-	}
-	return env.Catalog(cat.Reader())
+	return environment.CatalogForRegistration(cat, launch.Project, launch.Definition.String(), launch.Layer, launch.TeamYAML)
 }
 
 // currentTeamStates reads this machine's active run registrations. History is
@@ -374,33 +337,4 @@ func currentTeamStates() []staffingfile.Reading {
 		return nil
 	}
 	return states
-}
-
-// teamTabs pairs Rex's tabs with the names of the live agents and of the named
-// panes in each, which is what tells hergy's own tabs apart: hergy names a
-// member's agent and pane "<team>-<member>". A pane that is there without its
-// agent still says the tab is the team's (d-da92).
-func teamTabs(tabs []staffingrex.Tab, agents []staffingrex.Agent, panes []staffingrex.Pane) []team.Tab {
-	inTab := map[string][]domainname.Seen{}
-	for _, agent := range agents {
-		if agent.Name.String() != "" && agent.TabID != "" {
-			inTab[agent.TabID] = append(inTab[agent.TabID], agent.Name)
-		}
-	}
-	panesInTab := map[string][]domainname.Seen{}
-	dirsInTab := map[string][]domainplace.Seen{}
-	for _, pane := range panes {
-		if pane.Label.String() != "" && pane.TabID != "" {
-			panesInTab[pane.TabID] = append(panesInTab[pane.TabID], pane.Label)
-			dirsInTab[pane.TabID] = append(dirsInTab[pane.TabID], pane.Cwd)
-		}
-	}
-	out := make([]team.Tab, 0, len(tabs))
-	for _, tab := range tabs {
-		out = append(out, team.Tab{
-			ID: tab.ID, Label: tab.Label, WorkspaceID: tab.WorkspaceID,
-			Agents: inTab[tab.ID], Panes: panesInTab[tab.ID], PaneDirs: dirsInTab[tab.ID],
-		})
-	}
-	return out
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 
@@ -42,7 +43,7 @@ func refuse(kind string, err error) error { return &Refusal{Kind: kind, Err: err
 type StartInput struct {
 	startrequest.Request
 	Locks            *staffing.OperationLocks
-	Env              Environment
+	Env              environment.Env
 	Place            domainplace.Selection
 	RemoteDir, Lang  string
 	ProjectName      string
@@ -273,7 +274,7 @@ func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) er
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.
-func chooseWorkspace(ctx context.Context, env Environment, destination domainplace.StartDestination) (staffingrex.Workspace, error) {
+func chooseWorkspace(ctx context.Context, env environment.Env, destination domainplace.StartDestination) (staffingrex.Workspace, error) {
 	read := discoverSession(ctx, "")
 	if read.Err != nil {
 		return staffingrex.Workspace{}, refuse("unavailable", read.Err)

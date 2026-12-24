@@ -5,6 +5,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -22,7 +24,7 @@ import (
 // Reader is the shared reading behind a headquarters and activity screen. Agent is read for each
 // request; the watcher remembers when each agent's state was first seen (6 A2).
 type Reader struct {
-	env Environment
+	env environment.Env
 	// now is the clock: a test places the moments with it. A serve built without
 	// one reads the serve's own clock (serveClock).
 	now func() time.Time
@@ -34,15 +36,8 @@ type Reader struct {
 	// reader is how this reading opens the settings files: a serve hands it one
 	// reading that holds each file under its version (d-e00b); a command uses
 	// the disk as it always did.
-	reader source.Reader
-	// envMu holds the projects this serve has placed, so the git command that
-	// finds a project's root runs once per project and not once per request
-	// (d-e00b).
-	envMu sync.Mutex
-	envs  map[domainplace.Project]Environment
-
-	projectsMu sync.Mutex
-	projects   *serveProjects
+	reader   source.Reader
+	settings environment.Readings
 
 	buildsMu sync.Mutex
 	builds   map[domainname.TeamName]serveBuild
@@ -54,33 +49,15 @@ type Reader struct {
 // newActivityReadWith is this reading over one reader: a serve hands every
 // project the same version-keyed reader, so a file is opened once and read
 // again only when it changed (d-e00b).
-func newActivityReadWith(env Environment, reader source.Reader, launches *hqprogress.Store) *Reader {
-	read := &Reader{env: env, reader: reader, envs: map[domainplace.Project]Environment{}}
+func newActivityReadWith(env environment.Env, reader source.Reader, launches *hqprogress.Store) *Reader {
+	read := &Reader{env: env, reader: reader}
 	read.hq = newHQRead(read, launches)
 	return read
 }
 
-// envAt is one project's environment, placed once: the git command that finds
-// the root is not run again for every answer (d-e00b). A project whose path is
-// new is placed on its first use.
-func (a *Reader) envAt(want domainplace.Project) (Environment, error) {
-	a.envMu.Lock()
-	if env, ok := a.envs[want]; ok {
-		a.envMu.Unlock()
-		return env, nil
-	}
-	a.envMu.Unlock()
-	env, err := a.env.AtProject(want)
-	if err != nil {
-		return Environment{}, err
-	}
-	a.envMu.Lock()
-	if a.envs == nil {
-		a.envs = map[domainplace.Project]Environment{}
-	}
-	a.envs[want] = env
-	a.envMu.Unlock()
-	return env, nil
+// envAt reads a project's Settings environment.
+func (a *Reader) envAt(want domainplace.Project) (environment.Env, error) {
+	return a.settings.At(a.env, want)
 }
 
 // fileReader is how this reading opens files: the reader it was built with, or

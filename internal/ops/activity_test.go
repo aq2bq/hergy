@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team" // activityNow is the clock the tests read the screen at: a fixed moment, so
+	// activityNow is the clock the tests read the screen at: a fixed moment, so
 	// every length and every time is one a test can write down.
 	// inJapanese reads the screen in Japanese: the words this screen writes are the
 	// ones the fixture and the spec spell out (3 V1). The language is put back, so a
@@ -90,7 +92,7 @@ func newActivityFixture(t *testing.T) *activityFixture {
 
 func (f *activityFixture) reader(t *testing.T) *activityRead {
 	t.Helper()
-	env, err := team.NewEnv()
+	env, err := environment.NewEnv()
 	if err != nil {
 		t.Fatal(err)
 	}

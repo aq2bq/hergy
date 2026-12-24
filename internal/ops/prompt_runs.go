@@ -11,8 +11,6 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
-	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // PromptRuns is every team of one definition that runs, in Rex's order: the
@@ -25,18 +23,14 @@ func (a *Reader) PromptRuns(project domainplace.Project, definition, place strin
 	return promptRunsOf(live, project, definition, place), nil
 }
 
-// promptRunsOf is the filter both readers use: the teams of one definition, in
-// the project and place it names.
+// promptRunsOf projects live runs that use the requested Settings definition.
 func promptRunsOf(live HQRunning, project domainplace.Project, definition, place string) []PromptRun {
 	out := []PromptRun{}
+	at := domainplace.Selection(place).At(project)
 	for _, r := range live.Teams {
-		if r.Definition != definition || r.Place != place {
-			continue
+		if r.Definition == definition && r.Place == place && at.IncludesProject(r.Project) {
+			out = append(out, PromptRun{Team: r.Team, Project: r.Project})
 		}
-		if place != catalog.PlaceGlobal && r.Project.Compare(project) != domainplace.Same {
-			continue
-		}
-		out = append(out, PromptRun{Team: r.Team, Project: r.Project})
 	}
 	return out
 }
@@ -95,7 +89,7 @@ func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member,
 	}
 	cat = catalogOfRun(cat, state.Launch())
 	path := cat.TeamPath(definition, domainplace.Selection(place).Layer())
-	entry, ok := lastPromptReceipt(state, team.Project, path, definition, member)
+	entry, ok := state.ReceiptFor(team.Project, path, definition, member)
 	if !ok {
 		out.Status = "missing"
 		out.Reason = i18n.T("web.prompt.ambiguous_record")

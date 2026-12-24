@@ -6,20 +6,22 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team" // serveEnv is the environment the screens read, built the way Run builds it.
+	// serveEnv is the environment the screens read, built the way Run builds it.
 	// fixture is one temporary project with a global config directory outside the
 	// home directory, so paths inside the project go relative and paths under the
 	// config directory stay absolute.
 )
 
-func serveEnv(t *testing.T) Environment {
+func serveEnv(t *testing.T) environment.Env {
 	t.Helper()
-	env, err := team.NewEnv()
+	env, err := environment.NewEnv()
 	if err != nil {
 		t.Fatal(err)
 	}

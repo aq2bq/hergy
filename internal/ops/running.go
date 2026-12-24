@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/settings"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -63,7 +65,7 @@ type RunningTeam struct {
 //
 // The reading of Agent is handed in rather than done here, so one snapshot can
 // be used for all the team lookups in this answer.
-func readRunningTeams(env Environment, read session) []RunningTeam {
+func readRunningTeams(env environment.Env, read session) []RunningTeam {
 	cat := env.Catalog(source.Disk{})
 	view := ProjectView{Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()), Env: env, Cat: cat}
 	views := []ProjectView{view}
@@ -88,7 +90,7 @@ func readRunningTeams(env Environment, read session) []RunningTeam {
 type ProjectView struct {
 	Path domainplace.Project
 	Name string
-	Env  Environment
+	Env  environment.Env
 	Cat  *catalog.Catalog
 }
 
@@ -157,7 +159,7 @@ func projectOf(entry team.Running, views []ProjectView) (ProjectView, bool) {
 }
 
 // brokenTeamLine is a definition read failure as the status result presents it.
-func brokenTeamLine(env Environment, err error) string {
+func brokenTeamLine(env environment.Env, err error) string {
 	if readErr, ok := errors.AsType[*catalog.ReadError](err); ok {
 		return check.BreakLine(env.Display, readErr.Path, err)
 	}
