@@ -66,7 +66,7 @@ func (a Agent) CheckLive(name string) error {
 	if a.Name.String() != name {
 		return i18n.Errorf("error.live_name_mismatch", name)
 	}
-	if status := a.RexStatus(); status != rexclient.StatusIdle && status != rexclient.StatusDone {
+	if !MemberReadiness(a.RexStatus()).AllowsApply() {
 		return words.Errorf("refresh.state", i18n.English, name, a.Status)
 	}
 	return nil

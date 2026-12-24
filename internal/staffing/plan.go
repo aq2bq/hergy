@@ -56,6 +56,9 @@ const (
 	MemberWaitingForPermission
 )
 
+// AllowsApply reports whether an observed live member can accept an Apply action.
+func (r MemberReadiness) AllowsApply() bool { return r == MemberStopped }
+
 // ApplySituation is what Staffing knows about a candidate and its settings.
 type ApplySituation struct {
 	Defined, Live, HasReceipt                       bool
@@ -75,7 +78,7 @@ func PlanApply(s ApplySituation) Plan {
 		return Plan{action: Start, changed: true}
 	case s.EnvironmentChanged:
 		return Plan{block: ApplyEnvironmentChanged, changed: true}
-	case s.Readiness != MemberStopped:
+	case !s.Readiness.AllowsApply():
 		return Plan{block: ApplyMemberNotReady, changed: s.StartChanged || s.PromptChanged}
 	case s.StartChanged:
 		return Plan{action: Refresh, changed: true}

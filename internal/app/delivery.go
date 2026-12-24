@@ -16,6 +16,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
@@ -331,7 +332,7 @@ func computeDelivery(in deliveryInput) DeliveryPlan {
 		judged := judgeOf(running, read, in.Now)
 		readiness := make(map[string]staffing.MemberReadiness, len(read.Agents))
 		for _, agent := range agentsOf(read, running.Name) {
-			readiness[agent.Agent.String()] = rexadapter.MemberReadiness(agent.Status)
+			readiness[agent.Agent.String()] = rexadapter.MemberReadiness(rexclient.ParseStatus(agent.Status))
 		}
 		planTeam(&one, running, judged.Team, byAgentOf(judged.Team), readiness, compare)
 	}

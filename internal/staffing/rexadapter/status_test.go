@@ -4,10 +4,11 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-func TestMemberReadinessKeepsStoppedFallback(t *testing.T) {
+func TestMemberReadinessRequiresAUsableStatus(t *testing.T) {
 	for _, tc := range []struct {
 		status string
 		want   staffing.MemberReadiness
@@ -16,28 +17,32 @@ func TestMemberReadinessKeepsStoppedFallback(t *testing.T) {
 		{"blocked", staffing.MemberWaitingForPermission},
 		{"idle", staffing.MemberStopped},
 		{"done", staffing.MemberStopped},
-		{"error", staffing.MemberStopped},
-		{"future", staffing.MemberStopped},
-		{"", staffing.MemberStopped},
+		{"error", staffing.MemberUnobserved},
+		{"future", staffing.MemberUnobserved},
+		{"", staffing.MemberUnobserved},
 	} {
-		if got := MemberReadiness(tc.status); got != tc.want {
+		if got := MemberReadiness(rexclient.ParseStatus(tc.status)); got != tc.want {
 			t.Errorf("readiness for %q = %v, want %v", tc.status, got, tc.want)
 		}
 	}
 }
 
-func TestApplyCanListAPromptThatLiveCheckRefuses(t *testing.T) {
-	for _, reported := range []string{"error", "future-status", ""} {
+func TestApplyListAndLiveCheckRequireTheSameReadiness(t *testing.T) {
+	for _, reported := range []string{"error", "future-status", "", "working", "blocked", "idle", "done"} {
 		t.Run(reported, func(t *testing.T) {
 			agent := Agent{Name: name.Observe("demo-member"), Status: reported}
 			choice := staffing.PlanApply(staffing.ApplySituation{
-				Defined: true, Live: true, PromptChanged: true, Readiness: MemberReadiness(agent.Status),
+				Defined: true, Live: true, PromptChanged: true, Readiness: MemberReadiness(agent.RexStatus()),
 			})
-			if choice.Action() != staffing.Reprompt || !choice.Changed() || !choice.Action().CanApply() {
-				t.Fatalf("the Apply list for %q changed: %+v", reported, choice)
+			action, block := staffing.Cannot, staffing.ApplyMemberNotReady
+			if reported == "idle" || reported == "done" {
+				action, block = staffing.Reprompt, staffing.ApplyUnblocked
 			}
-			if err := agent.CheckLive(agent.Name.String()); err == nil {
-				t.Fatalf("live check accepted %q", reported)
+			if choice.Action() != action || choice.ApplyBlock() != block || !choice.Changed() {
+				t.Fatalf("the Apply list for %q: %+v", reported, choice)
+			}
+			if err := agent.CheckLive(agent.Name.String()); (err == nil) != action.CanApply() {
+				t.Fatalf("live check for %q = %v, want allowed=%t", reported, err, action.CanApply())
 			}
 		})
 	}
