@@ -13,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/options"
@@ -37,7 +37,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 	}{
 		{"up", func(t *testing.T) {
 			dest := domainplace.ExistingRexSession(testRexSession)
-			start, err := host.InSession(t.Context(), string(dest))
+			start, err := rexdriver.InSession(t.Context(), string(dest))
 			if err != nil {
 				t.Fatal(err)
 			}

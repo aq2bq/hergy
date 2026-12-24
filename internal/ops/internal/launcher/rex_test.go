@@ -20,7 +20,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
@@ -43,7 +43,7 @@ type rexLaunch struct {
 }
 
 type launchRex struct {
-	*host.Rex
+	*rexdriver.Rex
 	createdTab string
 }
 
@@ -66,7 +66,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start, err := host.InSession(t.Context(), teststate.LaunchSession)
+	start, err := rexdriver.InSession(t.Context(), teststate.LaunchSession)
 	if err != nil {
 		t.Fatal(err)
 	}

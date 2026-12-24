@@ -17,7 +17,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -60,9 +60,9 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	if run.Generation() != r.generation {
-		return host.ErrUnbound
+		return rexdriver.ErrUnbound
 	}
-	bound, err := host.OpenLaunch(ctx, run.Staffing())
+	bound, err := rexdriver.OpenLaunch(ctx, run.Staffing())
 	if err != nil {
 		return err
 	}

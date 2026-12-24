@@ -1,5 +1,5 @@
-// Package host connects team operations to Rex sessions and panes.
-package host
+// Package rexdriver binds a Staffing launch to Rex sessions and panes.
+package rexdriver
 
 import (
 	"context"

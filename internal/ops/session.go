@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -29,7 +29,7 @@ type session struct {
 	AgentsRead bool
 	watching   bool
 	Err        error
-	targets    map[string]host.ScreenTarget
+	targets    map[string]rexdriver.ScreenTarget
 	panes      []staffingrex.Pane
 	state      staffingfile.Reading
 }
@@ -49,8 +49,8 @@ func readNamedSession(ctx context.Context, wanted string) session {
 	return observeSession(ctx, reader, wanted)
 }
 
-func observeSession(ctx context.Context, reader *host.RexReader, wanted string) session {
-	var snapshot host.Snapshot
+func observeSession(ctx context.Context, reader *rexdriver.RexReader, wanted string) session {
+	var snapshot rexdriver.Snapshot
 	var err error
 	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
 		snapshot, err = reader.Team(ctx, explicit)
@@ -69,7 +69,7 @@ func discoverSession(ctx context.Context, wanted string) session {
 		return session{Err: err}
 	}
 	defer reader.Close()
-	var layout host.Layout
+	var layout rexdriver.Layout
 	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
 		layout, err = reader.TeamLayout(ctx, explicit)
 	} else {
@@ -81,7 +81,7 @@ func discoverSession(ctx context.Context, wanted string) session {
 	return layoutSession(layout)
 }
 
-func layoutSession(layout host.Layout) session {
+func layoutSession(layout rexdriver.Layout) session {
 	read := session{Workspaces: layout.Workspaces(), ByTeam: make(map[string]session)}
 	for _, run := range layout.Runs() {
 		state := run.State()
@@ -100,7 +100,7 @@ func layoutSession(layout host.Layout) session {
 	return read
 }
 
-func snapshotSession(snapshot host.Snapshot) session {
+func snapshotSession(snapshot rexdriver.Snapshot) session {
 	read := layoutSession(snapshot.Layout())
 	stateDir, dirErr := statefile.DefaultDir()
 	for _, run := range snapshot.Layout().Runs() {
@@ -108,7 +108,7 @@ func snapshotSession(snapshot host.Snapshot) session {
 		agents, err := snapshot.Agents(run)
 		watching := run.Watching() || dirErr == nil && turnfile.Watching(stateDir, state.Name())
 		inventory := session{Tabs: staffingrex.CollectTeamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
-			watching: watching, Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]host.ScreenTarget)}
+			watching: watching, Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]rexdriver.ScreenTarget)}
 		for _, agent := range agents {
 			if !agent.StatusAt.IsZero() {
 				inventory.Seen[agent.Name.String()] = activity.Watch{At: agent.StatusAt}

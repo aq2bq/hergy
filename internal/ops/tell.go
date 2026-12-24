@@ -9,12 +9,12 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
@@ -45,7 +45,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	if err != nil {
 		return TellResult{}, err
 	}
-	var driver *host.Rex
+	var driver *rexdriver.Rex
 	if !in.Dry {
 		driver, err = operationDriver(ctx, r)
 		if err != nil {
@@ -106,7 +106,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	return out, err
 }
 
-func findTellRecipient(r *Resolved, read session, driver *host.Rex, parties []domainname.Seen, raw string) (domainname.Seen, error) {
+func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties []domainname.Seen, raw string) (domainname.Seen, error) {
 	party, err := turnrex.FindTellParty(r.Team.Name.Observation(), parties, raw)
 	if err == nil || driver == nil {
 		return party, err
@@ -121,7 +121,7 @@ func findTellRecipient(r *Resolved, read session, driver *host.Rex, parties []do
 	return party, err
 }
 
-func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text i18n.AgentText) error {
+func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput, text i18n.AgentText) error {
 	return recordTeamTell(r, func() error {
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
@@ -185,7 +185,7 @@ func recordTell(teamName domainname.Seen, sender TellResult, to, body string, no
 	return turnfile.WriteTell(turnfile.TellDir(dir, teamName.String()), turnfile.Tell{From: from, To: to, At: now(), Body: body, OriginPane: sender.originPane, OriginMember: sender.originMember})
 }
 
-func recoveringRecipient(r *Resolved, driver *host.Rex, member domainname.Seen) bool {
+func recoveringRecipient(r *Resolved, driver *rexdriver.Rex, member domainname.Seen) bool {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return false

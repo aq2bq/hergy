@@ -5,11 +5,11 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/display"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -36,7 +36,7 @@ func readRexResumeAssessment(ctx context.Context) rexadapter.ResumeAssessment {
 	return assessRexResumeFile(ctx, file, here)
 }
 
-func runningRexResume(ctx context.Context, a rexadapter.ResumeAssessment, read session, reader *host.RexReader) []display.RexResumeWarning {
+func runningRexResume(ctx context.Context, a rexadapter.ResumeAssessment, read session, reader *rexdriver.RexReader) []display.RexResumeWarning {
 	if !a.Available() {
 		return nil
 	}

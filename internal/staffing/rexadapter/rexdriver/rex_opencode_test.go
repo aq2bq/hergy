@@ -1,4 +1,4 @@
-package host
+package rexdriver
 
 import (
 	"path/filepath"

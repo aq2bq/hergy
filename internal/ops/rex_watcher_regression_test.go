@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
@@ -49,7 +49,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	startRexTestTeam(t, serveEnv(t), "demo")
 	run := teamState(t, "demo")
-	driver, err := host.OpenLaunch(t.Context(), run.Staffing())
+	driver, err := rexdriver.OpenLaunch(t.Context(), run.Staffing())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,8 +9,8 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 )
 
 // Plan is the resolved input shown before an operation starts, or as a dry plan.
@@ -58,12 +58,12 @@ func (w eventWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func operationDriver(ctx context.Context, r *Resolved) (*host.Rex, error) {
+func operationDriver(ctx context.Context, r *Resolved) (*rexdriver.Rex, error) {
 	state, err := r.runState()
 	if err != nil {
 		return nil, err
 	}
-	return host.Open(ctx, state)
+	return rexdriver.Open(ctx, state)
 }
 
 func operationLauncher(ctx context.Context, r *Resolved, timeout int, observe func(Event)) (*launcher.Launcher, error) {

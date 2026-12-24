@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/recovery"
@@ -18,7 +18,7 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
+func (w *turnWatcher) watchRex(ctx context.Context, bound *rexdriver.Rex) error {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return err
@@ -32,14 +32,14 @@ func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
 	if err != nil {
 		return err
 	}
-	return w.reconnectRex(ctx, files, func(ctx context.Context) (*host.RexTurnFeed, error) {
+	return w.reconnectRex(ctx, files, func(ctx context.Context) (*rexdriver.RexTurnFeed, error) {
 		return bound.TurnFeed(ctx, endpoint)
 	})
 }
 
 // Reconnect leaves the notes on disk while Rex is unavailable. Each new feed
 // reads the roster and notes from scratch before advancing the turn.
-func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnfile.Changes, open func(context.Context) (*host.RexTurnFeed, error)) error {
+func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnfile.Changes, open func(context.Context) (*rexdriver.RexTurnFeed, error)) error {
 	for {
 		feed, err := open(ctx)
 		if err == nil {
@@ -66,7 +66,7 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnfile.Changes,
 	}
 }
 
-func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, feed *host.RexTurnFeed) error {
+func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, feed *rexdriver.RexTurnFeed) error {
 	for {
 		snapshot, next, err := feed.CurrentWithProcesses(ctx)
 		if err != nil {
@@ -96,7 +96,7 @@ type turnObservation struct {
 	Recovery []recovery.Observation
 }
 
-func observeTurnProcesses(snapshot host.RexTurnSnapshot) turnObservation {
+func observeTurnProcesses(snapshot rexdriver.RexTurnSnapshot) turnObservation {
 	got := turnObservation{Run: snapshot.Run, Instance: snapshot.Instance}
 	for _, process := range snapshot.Processes {
 		observed := recovery.Observation{Agent: process.Agent}

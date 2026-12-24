@@ -9,7 +9,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/source"
@@ -32,7 +32,7 @@ type Reader struct {
 
 	builds *source.MemoTable[domainname.TeamName, serveBuild]
 
-	rex    *host.RexReader
+	rex    *rexdriver.RexReader
 	rexErr error
 }
 
@@ -89,7 +89,7 @@ func NewReader(in ReaderInput) *Reader {
 	r.now = in.Now
 	r.ctx = in.Context
 	if store, err := staffingfile.Open(); err == nil {
-		r.rex = host.WatchRex(r.context(), store)
+		r.rex = rexdriver.WatchRex(r.context(), store)
 	} else {
 		r.rexErr = err
 	}
@@ -110,15 +110,15 @@ func (a *Reader) context() context.Context {
 	return context.Background()
 }
 
-func openRex(ctx context.Context) (*host.RexReader, error) {
+func openRex(ctx context.Context) (*rexdriver.RexReader, error) {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return nil, err
 	}
-	return host.OpenRex(ctx, store)
+	return rexdriver.OpenRex(ctx, store)
 }
 
-func (a *Reader) rexReader(ctx context.Context) (*host.RexReader, func(), error) {
+func (a *Reader) rexReader(ctx context.Context) (*rexdriver.RexReader, func(), error) {
 	if a.rexErr != nil {
 		return nil, nil, a.rexErr
 	}

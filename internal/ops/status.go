@@ -7,8 +7,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/display"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 
 	"github.com/aq2bq/hergy/internal/display/status"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -107,7 +107,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	return out, nil
 }
 
-func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader, assessment recoveryrex.ResumeAssessment) (TeamStatus, error) {
+func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *rexdriver.RexReader, assessment recoveryrex.ResumeAssessment) (TeamStatus, error) {
 	out := TeamStatus{Team: one, Watching: read.watching}
 	if one.Built == nil {
 		return out, nil

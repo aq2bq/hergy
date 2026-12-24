@@ -21,8 +21,8 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -251,7 +251,7 @@ func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, text io.Wri
 		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
 	}
 	state := in.Target.team.State
-	bound, err := host.OpenLaunch(ctx, state.Staffing())
+	bound, err := rexdriver.OpenLaunch(ctx, state.Staffing())
 	if err != nil {
 		return nil, err
 	}

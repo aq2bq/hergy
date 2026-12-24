@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
@@ -61,7 +61,7 @@ func runningStateWarning(err error) string {
 
 // prepareRunningState installs the start operation's write at the launcher's
 // workspace boundary; cleanup removes it only if no tab was created.
-func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) {
+func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdriver.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) {
 	store, stateErr := staffingfile.Open()
 	began := false
 	l.BeforeBoot(func(id, label string) (launcher.Terminal, error) {

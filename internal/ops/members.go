@@ -15,10 +15,10 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -358,7 +358,7 @@ func focusLive(ctx context.Context, in FocusInput) error {
 				if node.Agent.String() != in.Member || node.State.Slug() == "absent" {
 					continue
 				}
-				bound, err := host.OpenLaunch(ctx, run.State.Staffing())
+				bound, err := rexdriver.OpenLaunch(ctx, run.State.Staffing())
 				if err != nil || bound.Focus(node.Agent) != nil {
 					return refuse("internal", i18n.Errorf("web.activity.focus_failed", "Rex", "Rex"))
 				}

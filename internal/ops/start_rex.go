@@ -10,7 +10,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 )
 
 // StartExit is the exit status and failure of hergy up in a new session.
@@ -25,7 +25,7 @@ func (e *StartExit) Unwrap() error { return e.Err }
 const envNewRexSession = "HERGY_UP_NEW_REX_SESSION"
 
 func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.RexSession, local *Resolved) error {
-	req := host.RexSessionRequest{Label: dest.Label(), Server: dest.Server(), Dir: in.RemoteDir, Env: []string{envNewRexSession + "=1"}}
+	req := rexdriver.RexSessionRequest{Label: dest.Label(), Server: dest.Server(), Dir: in.RemoteDir, Env: []string{envNewRexSession + "=1"}}
 	bin, definition, name, lang := "hergy", in.Definition.String(), strings.TrimSpace(in.Name), in.Lang
 	var preflight func() error
 	if local != nil {
@@ -56,8 +56,8 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 			emit(in.Observe, Event{Text: screen})
 		}
 	}
-	result, err := host.StartRexSession(ctx, req, preflight)
-	if errors.Is(err, host.ErrRexSessionTaken) {
+	result, err := rexdriver.StartRexSession(ctx, req, preflight)
+	if errors.Is(err, rexdriver.ErrRexSessionTaken) {
 		return i18n.Errorf("up.destination.session_taken", dest.Label())
 	}
 	if result.Warning != nil {

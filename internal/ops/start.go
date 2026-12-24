@@ -16,10 +16,10 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/settings/check"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/source"
@@ -113,7 +113,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	if err := prepareResume(ctx, in, plan); err != nil {
 		return plan, err
 	}
-	var start host.Start
+	var start rexdriver.Start
 	var workspace staffingrex.Workspace
 	if in.Destination == nil {
 		start, err = terminalForUp(ctx, in)
@@ -145,7 +145,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	return plan, bootHere(ctx, in, plan, launch, start)
 }
 
-func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, start host.Start) error {
+func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, start rexdriver.Start) error {
 	r, command, workspace := launch.Resolved, launch.Command, launch.Workspace
 	emit(in.Observe, Event{Start: &launch})
 	emit(in.Observe, Event{Plan: plan})
@@ -288,7 +288,7 @@ func chooseWorkspace(ctx context.Context, env environment.Env, destination domai
 				return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_taken", label))
 			}
 		}
-		space, err := host.CreateSession(ctx, label, env.ProjectRoot.String())
+		space, err := rexdriver.CreateSession(ctx, label, env.ProjectRoot.String())
 		if err != nil {
 			return staffingrex.Workspace{}, refuse("unavailable", err)
 		}
