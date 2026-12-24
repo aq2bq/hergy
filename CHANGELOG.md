@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Keep a worker hired under the same name safe from a `hergy down` already planned for the previous hire.
+- Let `hergy down` close both panes when a member replacement leaves both open.
+- Keep `hergy refresh` from creating a new pane if the existing pane disappears after its initial check.
+- Let `hergy down` find a registered worker even after its Rex tab disappears.
+- Reject `hergy tell` from a replaced pane that is still open when the sender is inferred from the calling pane.
+- When recovery replaces a member again, resume the conversation the member reported, or keep the conversation selected for it until it reports one.
+- These fixes have unit test coverage. They have yet to be verified on a live Rex server.
+
 ## 0.17.0 - 2026-12-24
 
 ### Changed
