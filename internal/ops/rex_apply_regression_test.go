@@ -1,0 +1,506 @@
+package ops
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
+	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/source"
+)
+
+func TestRexApplyDrift(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
+	t.Cleanup(reader.Close)
+	if got := reader.Apply(t.Context()); !got.Rex.OK || got.Count != 0 {
+		t.Fatalf("fresh boot has drift: %+v", got)
+	}
+	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
+	for _, tc := range []struct {
+		name, extra string
+		how         ApplyHow
+	}{
+		{"start command changed", "    args: [--model, opus]\n", ApplyRestart},
+		{"pane environment changed", "    env: {FIXTURE_MODE: enabled}\n", ApplyCannot},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n"+tc.extra)
+			got := reader.Apply(t.Context())
+			if !got.Rex.OK || got.Count == 0 || len(got.Teams) != 1 || len(got.Teams[0].Members) == 0 {
+				t.Fatalf("apply = %+v", got)
+			}
+			if tc.how == ApplyRestart {
+				out := mustRun(t, "apply", "--dry")
+				if !strings.Contains(out, "restart (the conversation goes)") || strings.Contains(out, "restarted:") {
+					t.Fatalf("restart dry plan = %s", out)
+				}
+			}
+			for _, row := range got.Teams[0].Members {
+				if row.How != tc.how || row.CanApply != (tc.how != ApplyCannot) ||
+					row.ConversationLost != (tc.how == ApplyRestart) || (tc.how == ApplyCannot && row.WhyNot == "") {
+					t.Fatalf("apply member = %+v, want %s", row, tc.how)
+				}
+			}
+		})
+	}
+}
+
+func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	before := teamState(t, "demo")
+	log, err := launchlog.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	writeFile(t, role, readFile(t, role)+"\n- Read the synthetic outline first.\n")
+	writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
+		"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, opus]\n")
+
+	reader := newActivityRead(env)
+	reader.now = fixedOpsTime
+	planBefore := reader.Apply(t.Context())
+	receiptBefore, err := reader.PromptHistory(env.ProjectRoot, "demo", "project", "lead", "demo")
+	if err != nil || receiptBefore.Status != "recorded" {
+		t.Fatalf("prompt history before deleting launch log = %+v, %v", receiptBefore, err)
+	}
+	if err := os.RemoveAll(log.Dir()); err != nil {
+		t.Fatal(err)
+	}
+	if planAfter := reader.Apply(t.Context()); !reflect.DeepEqual(planAfter, planBefore) {
+		t.Fatal("deleting the launch log changed the apply plan")
+	}
+	receiptAfter, err := reader.PromptHistory(env.ProjectRoot, "demo", "project", "lead", "demo")
+	if err != nil || !reflect.DeepEqual(receiptBefore, receiptAfter) {
+		t.Fatalf("deleting the launch log changed prompt history: %v", err)
+	}
+
+	at := activityNow.Add(time.Minute)
+	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: func() time.Time { return at }}
+	if _, err := Reprompt(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	var sent struct{ Text string }
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
+		t.Fatal(err)
+	}
+	after := teamState(t, "demo")
+	older, ok := memberReceipts(before)["demo-lead"]
+	current, found := memberReceipts(after)["demo-lead"]
+	if !ok || !found || !current.Time.Equal(at) || older.Start != current.Start || older.Env != current.Env || after.Generation() != before.Generation() {
+		t.Fatalf("reprompt receipts: old=%+v new=%+v", older, current)
+	}
+	if sent.Text == current.Prompt || !strings.HasSuffix(sent.Text, current.Prompt) ||
+		!strings.Contains(current.Prompt, "Read the synthetic outline first.") {
+		t.Fatalf("reprompt did not send a preamble before the recorded body: %+v", sent)
+	}
+	got := reader.Apply(t.Context())
+	if !got.Rex.OK || len(got.Teams) != 1 || got.Count == 0 {
+		t.Fatalf("reprompt hid start drift: %+v", got)
+	}
+	for _, row := range got.Teams[0].Members {
+		if row.How != ApplyRestart {
+			t.Errorf("reprompt left non-start drift: %+v", row)
+		}
+	}
+	records, err := log.Read()
+	if err != nil || len(records) != 1 || records[0].Command != launchlog.CommandReprompt || records[0].Team.String() != "demo" {
+		t.Fatalf("reprompt history = %+v, %v", records, err)
+	}
+	if err := os.RemoveAll(log.Dir()); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"), "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n")
+	peer := filepath.Join(f.proj, ".hergy", "roles", "builder.md")
+	writeFile(t, peer, readFile(t, peer)+"\n- Review the second synthetic outline.\n")
+	if result, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000,
+		Selection: ApplySelectionInput{Policy: ContinueAvailable}}); err != nil || result.FinalError != nil {
+		t.Fatalf("apply depended on launch history: %v, %v", err, result.FinalError)
+	}
+	if builder := memberReceipts(teamState(t, "demo"))["demo-builder"]; !strings.Contains(builder.Prompt, "Review the second synthetic outline.") {
+		t.Fatal("apply missed the edited builder prompt after removing launch history")
+	}
+
+}
+
+func TestApplyRejectsAPlanFromBeforeTheTeamWasStartedAgain(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	seedTopologyRun(t, "demo")
+	before := teamState(t, "demo")
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.End(before.Name()); err != nil {
+		t.Fatal(err)
+	}
+	seedTopologyRun(t, "demo")
+	after := teamState(t, "demo")
+	if before.Generation() == after.Generation() {
+		t.Fatal("replacement did not start a new generation")
+	}
+	planned := RunningTeam{Name: fixtureSeen("demo"), state: before}
+	_, err = applyTeamState(planned)
+	refusal, ok := errors.AsType[*Refusal](err)
+	if !ok || refusal.Kind != "conflict" {
+		t.Fatalf("stale apply plan = %v", err)
+	}
+}
+
+func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	teamYAML := filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
+	original := readFile(t, teamYAML)
+	oneMember := strings.ReplaceAll(original, "  - name: builder\n    role: builder\n    profile: claude-default\n", "")
+	oneMember = strings.ReplaceAll(oneMember, "  - lead -> builder\n", "")
+	oneMember = strings.ReplaceAll(oneMember, "  - builder -> lead\n", "")
+	if oneMember == original {
+		t.Fatal("fixture definition has no builder to remove")
+	}
+	writeFile(t, teamYAML, oneMember)
+
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	writeFile(t, teamYAML, original)
+	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
+	writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n")
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	writeFile(t, role, readFile(t, role)+"\n- Read the project outline.\n")
+
+	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Dry: true,
+		Selection: ApplySelectionInput{Policy: ContinueAvailable}}
+	trace := filepath.Join(root, "calls")
+	first := readFile(t, trace)
+	dry, err := Apply(t.Context(), in)
+	if err != nil || dry.FinalError != nil || len(dry.Selection.Selected) != 2 || readFile(t, trace) != first {
+		t.Fatalf("dry apply = %+v, %v, calls %q", dry.Selection, err, readFile(t, trace))
+	}
+	lead := dry.Plan.Members["demo-lead"]
+	builder := dry.Plan.Members["demo-builder"]
+	if lead.How != ApplyResend || len(lead.Changes) == 0 || builder.How != ApplyStart || len(builder.Changes) != 0 {
+		t.Fatalf("apply choices = %s (%d changes), %s (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
+	}
+
+	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
+	partial, err := Apply(t.Context(), in)
+	if err != nil || partial.FinalError == nil || len(partial.Selection.Selected) != 1 ||
+		len(partial.Selection.Remaining) != 1 || partial.Plan.Members["demo-lead"].WhyNot == "" {
+		t.Fatalf("dry apply with working lead = %+v, %v, %v", partial.Selection, partial.FinalError, err)
+	}
+	in.Selection = ApplySelectionInput{Policy: RequireWholeSelection, Names: []string{"demo-lead"}}
+	if _, err := Apply(t.Context(), in); err == nil {
+		t.Fatal("selection accepted the working lead")
+	}
+}
+
+func TestRexApplyRecordsOnlyConfirmedPrompts(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	before := memberReceipts(teamState(t, "demo"))
+	role := filepath.Join(f.proj, ".hergy", "teams", "demo", "agreement.md")
+	writeFile(t, role, readFile(t, role)+"\n- Read the project outline first.\n")
+	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
+	trace := filepath.Join(root, "calls")
+	original := readFile(t, trace)
+	var applied []string
+	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: ApplySelectionInput{Policy: ContinueAvailable},
+		Observe: func(e Event) {
+			if e.Applied != nil {
+				applied = append(applied, e.Applied.Member.Start.Name.String())
+			}
+		}}
+	_, err := Apply(t.Context(), in)
+	if err == nil || len(applied) != 1 || applied[0] != "demo-builder" {
+		t.Fatalf("partially received apply = %v, confirmed = %v", err, applied)
+	}
+	after := memberReceipts(teamState(t, "demo"))
+	if after["demo-lead"].Prompt != before["demo-lead"].Prompt ||
+		!strings.Contains(after["demo-builder"].Prompt, "Read the project outline first.") {
+		t.Fatalf("apply updated wrong receipts: lead command %q, builder command %q", after["demo-lead"].Command, after["demo-builder"].Command)
+	}
+	if got := strings.TrimPrefix(readFile(t, trace), original); strings.Count(got, "prompt ") != 2 {
+		t.Fatalf("partial apply attempts = %q", got)
+	}
+}
+
+func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	marker := filepath.Join(root, "no-receipt-alias-lead")
+	writeFile(t, marker, "")
+	in := StartInput{Env: env, Definition: fixtureDefinitionName(), Name: "alias",
+		Destination: place.ExistingRexSession(teststate.LaunchSession), Now: fixedOpsTime, Timeout: 2000}
+	_, err := StartTeam(t.Context(), in)
+	if err == nil || !launcher.IsUndelivered(err) {
+		t.Fatalf("startup receipt result = %v", err)
+	}
+	boot := teamState(t, "alias")
+	bootMembers := memberReceipts(boot)
+	if len(bootMembers) != 1 || bootMembers["alias-builder"].Command != launchlog.CommandUp {
+		t.Fatalf("partly received startup has %d receipts, builder command %q", len(bootMembers), bootMembers["alias-builder"].Command)
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	inMember := MemberInput{Env: env, Team: opsTeam(t, "alias"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
+	if _, err := Reprompt(t.Context(), inMember); err != nil {
+		t.Fatal(err)
+	}
+	ready := teamState(t, "alias")
+	readyMembers := memberReceipts(ready)
+	if ready.Generation() != boot.Generation() || len(readyMembers) != 2 ||
+		readyMembers["alias-lead"].Command != launchlog.CommandReprompt || readyMembers["alias-builder"].Command != launchlog.CommandUp {
+		t.Fatalf("reprompt changed the wrong receipt: lead=%q builder=%q", readyMembers["alias-lead"].Command, readyMembers["alias-builder"].Command)
+	}
+	log, err := launchlog.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := log.Read()
+	if err != nil || len(records) != 2 || records[0].Command != launchlog.CommandUp || records[1].Command != launchlog.CommandReprompt ||
+		records[0].Team.String() != "alias" || records[1].Team.String() != "alias" {
+		t.Fatalf("alias launch history = %+v, %v", records, err)
+	}
+}
+
+func TestRexRefreshRecordsEnvironmentOfReplacementBlock(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	teststate.RexLaunch(t)
+	env := serveEnv(t)
+	path := filepath.Join(f.proj, ".hergy", "profiles.yaml")
+	profiles := "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    env: {FIXTURE_MODE: "
+	writeFile(t, path, profiles+"original}\n")
+	startRexTestTeam(t, env, "demo")
+	before := teamState(t, "demo")
+	writeFile(t, path, profiles+"edited}\n")
+	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
+	for _, all := range []bool{false, true} {
+		in.Dry, in.All = true, all
+		res, err := Refresh(t.Context(), in)
+		if err != nil || res.Plan.Next == "" || !strings.HasSuffix(res.Plan.Next, " --team demo") {
+			t.Fatalf("refresh --dry, all=%t: %+v, %v", all, res.Plan, err)
+		}
+	}
+	for _, command := range []string{"refresh", "reprompt"} {
+		for _, recipient := range []string{"lead", "--all"} {
+			out := mustRun(t, command, recipient, "--team", "demo", "--dry")
+			if !strings.HasSuffix(out, "next: "+command+" "+recipient+" --team demo\n") {
+				t.Fatalf("%s --dry ended with the wrong next command:\n%s", command, out)
+			}
+		}
+	}
+
+	in.All, in.Dry = false, false
+	if _, err := Refresh(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	after := memberReceipts(teamState(t, "demo"))["demo-lead"]
+	originalBlock, _ := before.RexAttempt("demo-lead")
+	replacementBlock, _ := teamState(t, "demo").RexAttempt("demo-lead")
+	if after.Env == memberReceipts(before)["demo-lead"].Env || after.Command != launchlog.CommandRefresh ||
+		originalBlock.BlockID == "" || replacementBlock.BlockID == "" || originalBlock.BlockID == replacementBlock.BlockID {
+		t.Fatalf("refresh did not record the replacement block environment: %s -> %s, command %q", originalBlock.BlockID, replacementBlock.BlockID, after.Command)
+	}
+	result, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Dry: true, Selection: ApplySelectionInput{Policy: ContinueAvailable}})
+	if err != nil || result.Plan.Members["demo-lead"].Changed || result.Plan.Members["demo-builder"].How != ApplyCannot {
+		t.Fatalf("replacement env drift changed the wrong member: %v", err)
+	}
+}
+
+func TestRexRepromptKeepsTheGenerationItResolved(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	before := teamState(t, "demo")
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	trace := filepath.Join(root, "calls")
+	original := readFile(t, trace)
+	changed := false
+	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
+	in.Observe = func(e Event) {
+		if e.Plan == nil {
+			return
+		}
+		if err := store.End(before.Name()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Begin(before.Name(), before.Launch()); err != nil {
+			t.Fatal(err)
+		}
+		changed = true
+	}
+	_, err = Reprompt(t.Context(), in)
+	replacement := teamState(t, "demo")
+	if !changed || !errors.Is(err, runningstate.ErrRunChanged) || replacement.Generation() == before.Generation() ||
+		len(replacement.Members()) != 0 || readFile(t, trace) != original {
+		t.Fatalf("stale reprompt changed replacement: saw change=%t, err=%v, members=%d", changed, err, len(replacement.Members()))
+	}
+}
+
+func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	seedTopologyRun(t, "demo")
+	resolved := readTopologyTeam(t, "demo")
+	start, err := resolved.Member("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	original := readFile(t, role)
+	writeFile(t, role, "- Written after the prompt was built.\n")
+	unchanged := func(string) bool { return false }
+	if err := receiveRunningState(resolved, launchlog.CommandReprompt, []definition.Start{*start}, fixedOpsTime, unchanged, unchanged); err != nil {
+		t.Fatal(err)
+	}
+	receipt := memberReceipts(teamState(t, "demo"))["demo-a"]
+	if oldDocs(receipt)[role] != original || strings.Contains(receipt.Prompt, "Written after the prompt was built") {
+		t.Fatal("receipt recorded rules written after the prompt was built")
+	}
+}
+
+func TestRexApplyDryNamesChangedDocumentsAndOnlyAvailableMembersRun(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	roleDir := filepath.Join(f.proj, ".hergy", "roles")
+	for _, member := range []string{"lead", "builder"} {
+		path := filepath.Join(roleDir, member+".md")
+		writeFile(t, path, readFile(t, path)+"\n- Read the sample outline for "+member+".\n")
+	}
+	trace := filepath.Join(root, "calls")
+	original := readFile(t, trace)
+	out := mustRun(t, "apply", "--dry")
+	for _, want := range []string{"Plan:", "resend (the conversation stays)", "lead.md", "builder.md"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("dry plan omitted %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "resent:") || strings.Contains(out, "applied ") || readFile(t, trace) != original {
+		t.Fatalf("dry plan executed an apply: %s", out)
+	}
+	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
+	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+	if out, stderr, code := run("apply", "--dry"); code != 1 || !strings.Contains(out, "lead") || stderr == "" ||
+		readFile(t, trace) != original {
+		t.Fatalf("partial dry apply = %d %s\n%s", code, out, stderr)
+	}
+	if out, stderr, code := run("apply"); code != 1 || !strings.Contains(out, "builder") || stderr == "" {
+		t.Fatalf("partial live apply = %d %s\n%s", code, out, stderr)
+	}
+	got := memberReceipts(teamState(t, "demo"))
+	if got["demo-lead"].Command != launchlog.CommandUp || got["demo-builder"].Command != launchlog.CommandApply ||
+		strings.Count(strings.TrimPrefix(readFile(t, trace), original), "prompt ") != 1 {
+		t.Fatalf("partial apply changed the wrong recipients: lead %q builder %q", got["demo-lead"].Command, got["demo-builder"].Command)
+	}
+}
+
+func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	seedTopologyRun(t, "demo")
+	original := openFigure(t, "demo")
+	a, b, helper := memberNodeID("a"), memberNodeID("b"), memberNodeID("helper")
+	edits := []definition.Op{definition.AddMember("helper", "lead", "claude-default"),
+		definition.AddTurn(a, helper), definition.AddTurn(helper, b)}
+	if _, bad := original.Save(original.Hash, edits[:1], false); bad == nil {
+		t.Fatal("saved a run member with no turn")
+	}
+	if _, bad := original.Save(original.Hash, []definition.Op{definition.Description("other")}, false); bad == nil {
+		t.Fatal("accepted a change to the run's description")
+	}
+	saved, bad := original.Save(original.Hash, edits, false)
+	if bad != nil {
+		t.Fatal(bad)
+	}
+	current := readTopologyTeam(t, "demo")
+	start, err := current.Member("helper")
+	if err != nil || !strings.Contains(start.Prompt, "demo-b") {
+		t.Fatalf("helper plan omitted edited turns: %v", err)
+	}
+	plan := topologyDelivery(t, "demo")
+	member := plan.Teams[0].Members
+	if !slices.ContainsFunc(member, func(m ApplyMember) bool { return m.Name == "demo-helper" && m.How == ApplyStart }) {
+		t.Fatalf("edited topology not in apply plan: %+v", plan)
+	}
+	state := teamState(t, "demo")
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.End(state.Name()); err != nil {
+		t.Fatal(err)
+	}
+	if _, bad := saved.Save(saved.Hash, nil, true); bad == nil || bad.Status != 409 {
+		t.Fatalf("stopped run reset = %v", bad)
+	}
+	seedTopologyRun(t, "demo")
+	next := openFigure(t, "demo")
+	if next.Modified || next.Hash == original.Hash || next.Text != original.Text {
+		t.Fatal("replacement inherited the old run's topology")
+	}
+}
+
+func TestRexDeliveryDoesNotIncludeAnotherMembersDocumentInTheDiff(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	path := filepath.Join(f.proj, ".hergy", "roles", "builder.md")
+	writeFile(t, path, readFile(t, path)+"\n- Only builder should see this change.\n")
+	r := newActivityRead(env)
+	r.now = fixedOpsTime
+	plan := r.plan(t.Context(), activityNow)
+	lead, builder := plan.Members["demo-lead"], plan.Members["demo-builder"]
+	if lead.Changed || len(lead.Changes) != 0 || !builder.Changed || len(builder.Changes) == 0 {
+		t.Fatalf("drift included the peer's document: lead changes=%+v, builder changes=%+v", lead.Changes, builder.Changes)
+	}
+	cat := env.Catalog(source.Disk{})
+	current, err := ReadDefinition(cat, env.ProjectRoot, "demo", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resent := promptsToResend(cat, env.ProjectRoot, current, current.Starts)
+	for i, member := range resent {
+		if member.Short.String() == "lead" && member.Prompt != current.Starts[i].Prompt {
+			t.Fatal("reprompt added the builder's document diff to the lead prompt")
+		}
+	}
+}
