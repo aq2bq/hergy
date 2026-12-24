@@ -1,11 +1,11 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/hqprogress"
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/words"
 )
 

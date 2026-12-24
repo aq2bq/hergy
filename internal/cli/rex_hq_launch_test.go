@@ -2,13 +2,13 @@ package cli
 
 import (
 	"context"
-	"github.com/aq2bq/hergy/internal/hqprogress"
 	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
