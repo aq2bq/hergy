@@ -53,6 +53,7 @@ var gates = []gate{
 	{"unit", Hard, "the WebUI's modules' own tests (internal/web/jstest/*.test.js) under bun test, with happy-dom's document and no browser (tools/webtools)", (*runner).unitGate},
 	{"lint", Hard, "golangci-lint run (.golangci.yml); gocognit and cyclop are Ratchet, their thresholds move down only", (*runner).lintGate},
 	{"arch", Hard, "the direction of imports (arch_test.go); lint restricts os/exec to rexclient, gycli, browser, agentcli and tools/check (test files excepted)", (*runner).archGate},
+	{"release", Hard, "the release tools Python unit tests", (*runner).releaseGate},
 	{"rexlab", Hard, "the rexlab Python unit tests, including recovery source detection", (*runner).rexlabGate},
 	{"test", Hard, "go test -race -count=1 ./... with a coverage profile; diff runs go test over the changed packages alone, with the cache and without -race or the profile", (*runner).testGate},
 	{"reading", Hard, "no walk compares what the page said once: an expect( never takes an awaited read, a reading is read again until it matches (e2e/tests/*.spec.ts, r-291a)", (*runner).readingGate},
@@ -251,6 +252,10 @@ func (r *runner) lintGate() error {
 
 func (r *runner) archGate() error {
 	return r.exec("go", "test", "-count=1", "-run", "^TestImportDirection$", ".")
+}
+
+func (r *runner) releaseGate() error {
+	return r.exec("python3", "-B", "-m", "unittest", "discover", "-s", "tools/release", "-v")
 }
 
 func (r *runner) rexlabGate() error {

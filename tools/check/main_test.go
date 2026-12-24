@@ -67,15 +67,17 @@ func TestSelectGatesRefusesAnUnknownName(t *testing.T) {
 	}
 }
 
-func TestCIGatesIncludeRexlab(t *testing.T) {
+func TestCIGatesIncludePythonTools(t *testing.T) {
 	selected, err := selectGates([]string{"-e2e"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(selected, func(g gate) bool {
-		return g.name == "rexlab" && g.rule == Hard
-	}) {
-		t.Fatal("selectGates(-e2e) must include rexlab as a hard gate")
+	for _, name := range []string{"release", "rexlab"} {
+		if !slices.ContainsFunc(selected, func(g gate) bool {
+			return g.name == name && g.rule == Hard
+		}) {
+			t.Errorf("selectGates(-e2e) must include %s as a hard gate", name)
+		}
 	}
 }
 
@@ -96,6 +98,7 @@ func TestGatesForPicksWhatAChangeCanFail(t *testing.T) {
 		{[]string{"internal/cli/serve.go"}, "fmt tidy fix lint arch test e2e coverage deadcode"},
 		{[]string{"internal/cli/serve_test.go"}, "fmt fix lint arch test coverage deadcode"},
 		{[]string{"tools/check/diff.go"}, "words fmt fix lint arch test coverage deadcode"},
+		{[]string{"tools/release/test_switch_teams.py"}, "release test"},
 		{[]string{"tools/rexlab/test_recovery_source.py"}, "rexlab test"},
 		{[]string{"internal/recovery/statefile/store.go"}, "fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
 		{[]string{"internal/ops/internal/recovery/step.go"}, "words fmt tidy fix lint arch rexlab test e2e coverage deadcode"},

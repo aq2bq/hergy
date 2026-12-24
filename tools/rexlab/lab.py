@@ -59,10 +59,14 @@ def witness(nonce):
 def launch_witness(lab):
     nonce = uuid.uuid4().hex
     argv = [sys.executable, str(HERE / "lab.py"), "_witness", nonce]
-    session, block = lab.launch(f"rexlab-{lab.root.name}-doctor", argv)
+    session, block = lab.launch(f"rexlab-{lab.root.name}-doctor-{nonce[:8]}", argv)
+    try:
+        wait(12, lambda: witness_report(lab, (session, block), nonce), "no environment report in the lab block")
+    except (OSError, ValueError, RuntimeError, sp.SubprocessError):
+        lab.rex("kill", session, required=False)
+        raise
     lab.meta.update(witness_session=session, witness_origin="new block", witness_nonce=nonce)
     lab.save()
-    wait(12, lambda: witness_report(lab, (session, block)), "no environment report in the lab block")
 
 
 def witness_pane(lab):
@@ -73,8 +77,8 @@ def witness_pane(lab):
     return sid, blocks[0]["block_id"]
 
 
-def witness_report(lab, pane):
-    prefix = f"REXLAB {lab.meta['witness_nonce']} "
+def witness_report(lab, pane, nonce):
+    prefix = f"REXLAB {nonce} "
     capture = lab.screen(pane)
     line = next((line for line in capture.splitlines() if line.startswith(prefix)), None)
     if line:
@@ -122,19 +126,28 @@ def install_rules(lab):
             raise RuntimeError(f"install rex {step} did not produce the expected exit, generation, and rules file")
 
 
-def doctor(lab):
+def doctor(lab, expect_version=None):
     status = lab.server_status()
+    version = sp.check_output([lab.binary, "--version"], text=True).strip()
+    expected = lab.meta.get("expected_version", lab.meta["version"])
+    if expect_version is not None:
+        if not expect_version or expect_version != version:
+            raise RuntimeError(f"lab hergy reports {version!r}, expected {expect_version!r}")
+        expected = expect_version
+        # The existing witness printed its version when its block started.
+        previous = lab.meta["witness_session"]
+        launch_witness(lab)
+        lab.rex("kill", previous)
     pane = witness_pane(lab)
-    env = witness_report(lab, pane)
+    env = witness_report(lab, pane, lab.meta["witness_nonce"])
     if not env:
         raise RuntimeError("doctor block has no current environment report")
     fg = lab.record(pane, "process").get("foreground") or {}
-    version = sp.check_output([lab.binary, "--version"], text=True).strip()
     parsed, config = config_report(lab)
     checks = {
         "endpoint": same_endpoint(env.get("endpoint") or "", lab.endpoint) and
                     same_endpoint(status.get("endpoint", ""), lab.endpoint),
-        "binary": env["hergy"] == str(lab.binary) and env["version"] == version == lab.meta["version"],
+        "binary": env["hergy"] == str(lab.binary) and env["version"] == version == expected,
         "home": env["home"] == lab.meta["home"] == os.environ.get("HOME"),
         "dedicated_block": env["block"] == pane[1] and env["cwd"] == str(lab.proj) and env["clean"]
                            and env["pid"] == fg.get("pid"),
@@ -145,11 +158,14 @@ def doctor(lab):
         checks["language_and_rules"] = (rule.get("command") == watcher_command and rule.get("detect") is True
                                        and rule.get("dir") == str(lab.proj))
     answers = {"checks": checks, "environment": env, "server": status, "rules_source": config,
-               "witness_origin": lab.meta["witness_origin"]}
+               "witness_origin": lab.meta["witness_origin"], "expected_version": expected}
     lab.evidence("doctor", answers)
     failed = [key for key, passed in checks.items() if not passed]
     if failed:
         raise RuntimeError(f"doctor failed: {', '.join(failed)}")
+    if expect_version is not None:
+        lab.meta["expected_version"] = expected
+        lab.save()
     return answers
 
 
@@ -217,7 +233,7 @@ def restart_server(lab, no_resume):
     nonce = uuid.uuid4().hex
     lab.send(pane, shlex.join([sys.executable, str(HERE / "lab.py"), "_witness", nonce]))
     lab.meta.update(witness_origin="restored login shell", witness_nonce=nonce)
-    wait(12, lambda: witness_report(lab, pane), "no environment report from the restored login shell")
+    wait(12, lambda: witness_report(lab, pane, nonce), "no environment report from the restored login shell")
     lab.save()
     report = doctor(lab)
     restored = {team.name: team.instance(different=before[team.name]) for team in teams if team.name in before}
@@ -249,7 +265,9 @@ def parse():
     up.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree to build")
     up.add_argument("--installed-rules", action="store_true", help="install Rex rules before starting a new lab team")
     up.add_argument("--team", type=name_arg, default="probe")
-    cmds.add_parser("doctor", help="check the dedicated server and its execution environment")
+    diagnostic = cmds.add_parser("doctor", help="check the dedicated server and its execution environment")
+    diagnostic.add_argument("--expect-version", metavar="VERSION",
+                            help="verify and record the full hergy --version output after a binary replacement")
     tell = cmds.add_parser("tell", help="send and verify a message, reply, and completed turn")
     tell.add_argument("member", choices=MEMBERS)
     tell.add_argument("text")
@@ -303,7 +321,7 @@ def main():
             if args.action == "up":
                 result = begin(lab, args.source, args.team, installed_rules=args.installed_rules)
             elif args.action == "doctor":
-                result = doctor(lab)
+                result = doctor(lab, args.expect_version)
             elif args.action == "down":
                 lab.cleanup()
                 result = {"lab": args.lab, "remaining_processes": 0, "evidence": str(lab.log)}
