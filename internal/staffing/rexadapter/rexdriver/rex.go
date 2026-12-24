@@ -107,6 +107,8 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 			return nil
 		case rexclient.StatusBlocked:
 			return &staffingrex.Failure{Kind: staffingrex.StartupQuestion, Cause: errors.New("blocked during startup")}
+		case rexclient.StatusAbsent, rexclient.StatusUnknown, rexclient.StatusWorking, rexclient.StatusError:
+			// Keep waiting for a usable startup report.
 		}
 		select {
 		case <-ctx.Done():
