@@ -5,7 +5,9 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 )
 
@@ -37,5 +39,23 @@ func TestApplyGroupsKeepFirstTeamAndMemberOrder(t *testing.T) {
 	}
 	if got, want := selected.Groups(), [][]PlannedMember{{first, third}, {second}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("group order = %v, want %v", got, want)
+	}
+}
+
+func TestApplyBrokenDefinitionRequiresAnObservedAgent(t *testing.T) {
+	running := RunningTeam{Name: name.Observe("demo"), Broken: "cannot read demo"}
+	agent := name.Observe("demo-lead")
+	for _, live := range []bool{false, true} {
+		var judged activity.Team
+		var readiness map[string]staffing.MemberReadiness
+		if live {
+			judged.Nodes = []activity.Node{{Agent: agent}}
+			readiness = map[string]staffing.MemberReadiness{agent.String(): staffing.MemberUnobserved}
+		}
+		var plan DeliveryPlan
+		planTeam(&plan, running, judged, byAgentOf(judged), readiness, nil)
+		if shown := len(plan.Apply.Teams) != 0; shown != live {
+			t.Errorf("observed agent %t: broken definition shown %t", live, shown)
+		}
 	}
 }
