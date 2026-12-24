@@ -26,7 +26,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/settings"
+	definition "github.com/aq2bq/hergy/internal/settings"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
@@ -186,7 +186,7 @@ type Input struct {
 	// Team is the team's name: an answer that names a member by its herdr name
 	// ("demo-spec") is read as the short name.
 	Team   domainname.Naming
-	Graph  *settings.Graph
+	Graph  *definition.Graph
 	Before []Agent
 	Now    []Agent
 	// Wrote is what the named agent wrote in its pane during the turn that just
@@ -785,7 +785,7 @@ func (st *State) toHuman(from, why string, at time.Time) {
 // Candidates are the members an asked member may name: those waiting for its
 // answer first, then the members the definition's turns name out of it, then
 // the member that hired a worker. The human and nobody are always understood.
-func Candidates(g *settings.Graph, a Agent, waiting []string) []string {
+func Candidates(g *definition.Graph, a Agent, waiting []string) []string {
 	out := append([]string(nil), waiting...)
 	add := func(name string) {
 		if name != "" && name != a.Name && !slices.Contains(out, name) {
@@ -793,8 +793,8 @@ func Candidates(g *settings.Graph, a Agent, waiting []string) []string {
 		}
 	}
 	if g != nil {
-		for _, edge := range g.Out(settings.NodeID{Kind: settings.KindMember, Name: a.Name}) {
-			if edge.To.Kind == settings.KindMember {
+		for _, edge := range g.Out(definition.NodeID{Kind: definition.KindMember, Name: a.Name}) {
+			if edge.To.Kind == definition.KindMember {
 				add(edge.To.Name)
 			}
 		}

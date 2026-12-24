@@ -11,7 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
+	"github.com/aq2bq/hergy/internal/rexclient/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	// becomes one signal in the team's signal directory, with the turn's last
 	// reply and which harness spoke (r-378e).
