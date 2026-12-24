@@ -6,7 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -26,7 +27,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 	state := teamState(t, "rex-core")
 	chosen := team.Running{Team: state.Name().Ref(), Definition: "core", Project: state.Launch().Project, State: state}
 	resolved := &Resolved{Team: ResolvedTeam{Name: chosen.Team}, Project: chosen.Project,
-		Starts: []definition.Start{{Kind: agentkind.FromProfile("claude"), Cwd: filepath.Join(f.proj, "absent")}}, generation: state.Generation()}
+		Starts: []staffing.MemberStart{{Kind: agentkind.FromProfile("claude"), Cwd: filepath.Join(f.proj, "absent")}}, generation: state.Generation()}
 	pluginDir := filepath.Join(f.state, "hergy", "opencode", "hergy-turns")
 	for _, tt := range []struct {
 		name string
@@ -59,7 +60,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 		}},
 		{"down stopped team", func(t *testing.T) {
-			out, err := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: chosen, stopped: true}, RequirePane: true})
+			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen, stopped: true}, RequirePane: true})
 			if err == nil || !out.Plan.Stopped || out.PluginNote != "" {
 				t.Fatalf("stopped-team down = %+v, %v", out, err)
 			}
@@ -72,19 +73,19 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 			broken.Team = absent.Ref()
 			broken.State = runningstate.State{}
-			out, err := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: broken}, RequirePane: true})
+			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: broken}, RequirePane: true})
 			if err == nil || out.Plan.Reason == nil || out.PluginNote != "" {
 				t.Fatalf("broken-team down = %+v, %v", out, err)
 			}
 		}},
 		{"down live team", func(t *testing.T) {
-			out, _ := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: chosen}, Dry: true})
+			out, _ := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen}, Dry: true})
 			if out.Plan.Stopped || out.Plan.Reason != nil || out.Plan.Built == nil || out.PluginNote != "" {
 				t.Fatalf("live-team down = %+v", out)
 			}
 		}},
 		{"down worker", func(t *testing.T) {
-			out, err := StopWorker(t.Context(), StopInput{Env: env, RequirePane: true, Target: StopTarget{
+			out, err := DownWorker(t.Context(), DownInput{Env: env, RequirePane: true, Target: DownTarget{
 				team: chosen, worker: &downWorker{Team: chosen.Team.Observation()},
 			}})
 			if err == nil || out.Plan.Worker == nil || out.PluginNote != "" {

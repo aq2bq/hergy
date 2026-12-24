@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/progress"
@@ -28,20 +29,20 @@ import (
 type StartupNext struct {
 	// Line is the line printed when the person stops the wait with Ctrl-C. tab is
 	// the tab as the lines name it, with its label and its id.
-	Line func(member *definition.Start, tab string) string
+	Line func(member *staffing.MemberStart, tab string) string
 	// Command is the way on the ended message names. It names no tab: the member
 	// may be gone, and its tab with it.
-	Command func(member *definition.Start) string
+	Command func(member *staffing.MemberStart) string
 }
 
 // NextUp is how a boot goes on: the team is put away, and the same hergy up is
 // run again. up is that command as the person typed it.
 func NextUp(team, up string) StartupNext {
 	return StartupNext{
-		Line: func(member *definition.Start, tab string) string {
+		Line: func(member *staffing.MemberStart, tab string) string {
 			return i18n.Tf("launcher.startup_next_up", tab, member.Name.String(), team, up)
 		},
-		Command: func(*definition.Start) string {
+		Command: func(*staffing.MemberStart) string {
 			return i18n.Tf("launcher.startup_command_up", team, up)
 		},
 	}
@@ -52,10 +53,10 @@ func NextUp(team, up string) StartupNext {
 // line leaves the command to the person rather than writing it out again.
 func NextHire() StartupNext {
 	return StartupNext{
-		Line: func(member *definition.Start, tab string) string {
+		Line: func(member *staffing.MemberStart, tab string) string {
 			return i18n.Tf("launcher.startup_next_hire", tab, member.Name.String())
 		},
-		Command: func(*definition.Start) string {
+		Command: func(*staffing.MemberStart) string {
 			return i18n.T("launcher.startup_command_hire")
 		},
 	}
@@ -64,10 +65,10 @@ func NextHire() StartupNext {
 // NextRefresh is how a refresh goes on: the same hergy refresh is run again.
 func NextRefresh() StartupNext {
 	return StartupNext{
-		Line: func(member *definition.Start, tab string) string {
+		Line: func(member *staffing.MemberStart, tab string) string {
 			return i18n.Tf("launcher.startup_next_refresh", tab, member.Name.String())
 		},
-		Command: func(member *definition.Start) string {
+		Command: func(member *staffing.MemberStart) string {
 			return i18n.Tf("launcher.startup_command_refresh", member.Name.String())
 		},
 	}
@@ -94,7 +95,7 @@ const startupSettleFor = time.Second
 //
 // tabLabel is the label hergy gave the member's tab; a refresh passes none,
 // because hergy makes no tab for it, and Rex's own label is read instead.
-func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabLabel string) error {
+func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, tabLabel string) error {
 	name := member.Name.String()
 	command := next.Command(member)
 	agent, err := l.driver.Lookup(member.Name)
@@ -198,7 +199,7 @@ func tabNamed(label, id string) string {
 // endedStartup is the failure of a start whose agent ended with the question. The
 // wait is over, so the report says where the start stopped rather than that the
 // member still waits, and the error names the way on.
-func (l *Launcher) endedStartup(member *definition.Start, command string) error {
+func (l *Launcher) endedStartup(member *staffing.MemberStart, command string) error {
 	l.stage(i18n.Tf("progress.stage.starting", member.Name.String()))
 	l.mark(member.Name.String(), progress.StartRequested)
 	return i18n.Errorf("error.startup_ended", member.Name.String(), member.Kind.String(), command)

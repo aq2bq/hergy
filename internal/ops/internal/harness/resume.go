@@ -3,21 +3,21 @@ package harness
 import (
 	"context"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Resume binds the native storage check to the arguments that open a session.
 type Resume interface {
-	Find(context.Context, definition.Start, []string) (map[string]bool, error)
+	Find(context.Context, staffing.MemberStart, []string) (map[string]bool, error)
 	Args(string) []string
 }
 
 type nativeResume struct {
 	option string
-	find   func(context.Context, definition.Start, []string) (map[string]bool, error)
+	find   func(context.Context, staffing.MemberStart, []string) (map[string]bool, error)
 }
 
-func (r nativeResume) Find(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
+func (r nativeResume) Find(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}

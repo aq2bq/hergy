@@ -240,7 +240,7 @@ func dtoHQWaiting(in ops.HQWaiting) HQWaiting {
 	out.Command = in.Command
 	return out
 }
-func dtoHQStopped(in ops.HQStopped) HQStopped {
+func dtoHQStopped(in ops.HQDown) HQStopped {
 	out := HQStopped{}
 	out.Team = in.Team
 	out.Definition = in.Definition

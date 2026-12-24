@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -561,6 +562,36 @@ func TestRexCloseRechecksGenerationBeforeWriting(t *testing.T) {
 	}
 	if err := r.ClosePane(name.PaneID(feedBlock)); !errors.Is(err, runningstate.ErrRunChanged) {
 		t.Fatalf("close = %v", err)
+	}
+}
+
+func TestRexWorkerDownTabRejectsAnOldHireBeforeClosingPanes(t *testing.T) {
+	r := feedTeam(t)
+	hire := runningstate.Worker{Name: "demo-worker", Time: time.Unix(100, 0)}
+	if err := r.store.Hire(r.team, r.generation, hire); err != nil {
+		t.Fatal(err)
+	}
+	state, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, ok := state.Staffing().PlanWorkerDown(hire.Name)
+	if !ok {
+		t.Fatal("worker has no down plan")
+	}
+	hire.Time = hire.Time.Add(time.Second)
+	if err := r.store.Hire(r.team, r.generation, hire); err != nil {
+		t.Fatal(err)
+	}
+	r.query = func(context.Context, string, any, any) error {
+		t.Fatal("an old down plan accessed Rex")
+		return nil
+	}
+	if err := r.CloseWorkerDownTab(feedWindow, plan); !errors.Is(err, runningstate.ErrRunChanged) {
+		t.Fatalf("close worker tab = %v", err)
+	}
+	if err := r.CloseWorkerDownPane(name.PaneID(feedBlock), plan); !errors.Is(err, runningstate.ErrRunChanged) {
+		t.Fatalf("close worker pane = %v", err)
 	}
 }
 

@@ -5,12 +5,12 @@ import (
 	"os"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Invocation carries a reserved attempt and its frame environment.
 type Invocation struct {
-	Member                    *definition.Start
+	Member                    *staffing.MemberStart
 	Team, Generation, Attempt string
 	Env                       map[string]string
 }

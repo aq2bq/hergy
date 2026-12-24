@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/ops"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -869,13 +871,13 @@ func operationError(err error) error {
 
 // runDown turns the CLI word into an operation input and displays its result.
 func runDown(ctx context.Context, env ops.Environment, opts *options.Down, timeout int, stdout, stderr io.Writer) error {
-	target, err := ops.ResolveStop(opts.Target)
+	target, err := ops.ResolveDown(opts.Target)
 	if err != nil {
 		return err
 	}
-	in := ops.StopInput{Env: env, Target: target, Timeout: timeout, SelfPane: ops.CurrentPane(),
+	in := ops.DownInput{Env: env, Target: target, Timeout: timeout, SelfPane: ops.CurrentPane(),
 		RequirePane: true, Dry: opts.Dry, PlanOnly: opts.JSON}
-	in.Observe = func(event ops.StopEvent) {
+	in.Observe = func(event ops.DownEvent) {
 		if event.Plan != nil {
 			printStopPlan(stdout, *event.Plan, env)
 		}
@@ -886,11 +888,11 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Down, timeo
 			fail(stderr, event.Failure)
 		}
 	}
-	var result ops.StopResult
+	var result ops.DownResult
 	if target.IsWorker() {
-		result, err = ops.StopWorker(ctx, in)
+		result, err = ops.DownWorker(ctx, in)
 	} else {
-		result, err = ops.StopTeam(ctx, in)
+		result, err = ops.DownTeam(ctx, in)
 	}
 	plan := result.Plan
 	if opts.JSON && err == nil {
@@ -925,7 +927,7 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Down, timeo
 	return nil
 }
 
-func printStopPlan(stdout io.Writer, plan ops.StopPlan, env ops.Environment) {
+func printStopPlan(stdout io.Writer, plan ops.DownPlan, env ops.Environment) {
 	switch {
 	case plan.Worker != nil:
 		field(stdout, label("worker"), plan.Worker.Agent.String())
@@ -1204,7 +1206,7 @@ func startedFrom(team, definition string) string {
 // printMember is one member: what it runs, where it runs, and the files its
 // prompt was built from. With prompt, the expanded prompt is printed verbatim
 // after the fields, so up --dry shows exactly what the agent would receive.
-func printMember(w io.Writer, r *ops.Resolved, member *definition.Start, env ops.Environment, prompt bool) {
+func printMember(w io.Writer, r *ops.Resolved, member *staffing.MemberStart, env ops.Environment, prompt bool) {
 	field(w, label("member"), member.Name.String())
 	indentField(w, 1, label("role"), member.Role)
 	indentField(w, 1, label("kind"), member.Kind.String())

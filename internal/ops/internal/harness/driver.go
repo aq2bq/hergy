@@ -4,7 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 )
@@ -92,7 +93,7 @@ func (d Driver) LiveRecovery() LiveRecovery { return d.recovery }
 type LiveRecovery struct {
 	process string
 	screen  func(string, bool) recovery.Reason
-	history func(definition.Start, string, time.Time) TurnHistory
+	history func(staffing.MemberStart, string, time.Time) TurnHistory
 }
 
 // Supported reports whether this harness can be recovered from a live pane.
@@ -112,6 +113,6 @@ type TurnHistory interface {
 }
 
 // History starts observing turns for one live process and its conversation.
-func (l LiveRecovery) History(start definition.Start, session string, started time.Time) TurnHistory {
+func (l LiveRecovery) History(start staffing.MemberStart, session string, started time.Time) TurnHistory {
 	return l.history(start, session, started)
 }

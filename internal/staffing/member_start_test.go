@@ -1,4 +1,4 @@
-package definition
+package staffing
 
 import (
 	"reflect"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestStartArgsPutsResumeBeforeProfileAndSignal(t *testing.T) {
-	start := Start{
+	start := MemberStart{
 		Args:   []string{"--model", "example"},
 		Resume: &Resume{Args: []string{"resume", "native-id"}, SessionKind: "id", SessionValue: "native-id"},
 		Signal: Signal{Args: []string{"-c", "notify=example"}},

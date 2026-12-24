@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 
@@ -38,7 +40,7 @@ type Resolved struct {
 	generation   runningstate.Generation
 	Project      domainplace.Project
 	Team         ResolvedTeam
-	Starts       []definition.Start
+	Starts       []staffing.MemberStart
 	Profiles     map[string]profile.Profile
 	ProfilesYAML string
 }
@@ -93,14 +95,14 @@ func executable() string {
 // startsOf builds the running members: the frame of each member, the engine its
 // profile names, and the prompt hergy hands it (a projection of the definition
 // and the catalog).
-func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, base domainplace.Project, profiles map[string]profile.Profile, reader source.Reader) ([]definition.Start, error) {
+func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, base domainplace.Project, profiles map[string]profile.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
 	d, _ := domainname.ParseDefinitionName(runName)
 	names := domainname.DefinitionNames(d)
 	if model, err := d.Team(); err == nil {
 		names = domainname.RunningNames(model.Ref())
 	}
 	run := prompt.Run{Team: names, Executable: executable(), Base: base, Reader: reader, Sources: cat, Display: cat.Display}
-	starts := make([]definition.Start, 0, len(def.Graph.Members))
+	starts := make([]staffing.MemberStart, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		node := &def.Graph.Members[i]
 		// A member's role is a name, and a name that is not a role identifier
@@ -128,7 +130,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 			// to start with.
 			return nil, i18n.Errorf("error.no_profile", fmt.Sprintf("members[%d]", i), node.Profile)
 		}
-		starts = append(starts, definition.Start{
+		starts = append(starts, staffing.MemberStart{
 			Name:      agent,
 			Short:     node.Name.Short(),
 			Role:      node.Role,
@@ -178,7 +180,7 @@ func workersOf(def *definition.Definition, member string) []definition.WorkerNod
 
 // Member finds one member as a start: by its agent name first, then by its short
 // name.
-func (r *Resolved) Member(name string) (*definition.Start, error) {
+func (r *Resolved) Member(name string) (*staffing.MemberStart, error) {
 	for i := range r.Starts {
 		if r.Starts[i].Name.String() == name || r.Starts[i].Short.String() == name {
 			return &r.Starts[i], nil
@@ -188,7 +190,7 @@ func (r *Resolved) Member(name string) (*definition.Start, error) {
 }
 
 // SelectStarts returns every member, or only the named one.
-func (r *Resolved) SelectStarts(name string) ([]definition.Start, error) {
+func (r *Resolved) SelectStarts(name string) ([]staffing.MemberStart, error) {
 	if name == "" {
 		return r.Starts, nil
 	}
@@ -196,7 +198,7 @@ func (r *Resolved) SelectStarts(name string) ([]definition.Start, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []definition.Start{*member}, nil
+	return []staffing.MemberStart{*member}, nil
 }
 
 // DescriptionLine is the description as one line. It is required, so it is

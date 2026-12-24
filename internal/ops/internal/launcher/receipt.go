@@ -5,9 +5,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/words"
@@ -62,7 +63,7 @@ func (l *Launcher) CreatedPane(name string) bool {
 
 // hireRetry reconstructs the original task and effective hiring member, rather
 // than the generated bootstrap prompt. Quotes keep tasks as data in the shell.
-func hireRetry(project, team string, worker *definition.Start, task string) string {
+func hireRetry(project, team string, worker *staffing.MemberStart, task string) string {
 	projectSetup, projectWord := recoveryWord(project, "project")
 	purposeSetup, purposeWord := recoveryWord(worker.Purpose, "purpose")
 	taskSetup, taskWord := recoveryWord(task, "task")

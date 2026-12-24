@@ -6,7 +6,8 @@ import (
 	"errors"
 	"io"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/progress"
@@ -15,7 +16,7 @@ import (
 // Plan is the resolved input shown before an operation starts, or as a dry plan.
 type Plan struct {
 	Resolved          *Resolved
-	Members           []definition.Start
+	Members           []staffing.MemberStart
 	Mode              string
 	Next              string
 	Resume            []MemberResume

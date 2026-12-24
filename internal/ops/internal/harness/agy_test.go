@@ -12,7 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
@@ -23,7 +24,7 @@ func TestAgyLaunchPreparesPrivateWorkspaceForEachAttempt(t *testing.T) {
 	t.Setenv("HOME", home)
 	state := filepath.Join(t.TempDir(), "state with ' quote")
 	t.Setenv("XDG_STATE_HOME", state)
-	member := &definition.Start{Kind: agentkind.FromProfile("agy"), Short: fixtureShortName("lead"), Cwd: t.TempDir(), Args: []string{"--model", "fixture"}}
+	member := &staffing.MemberStart{Kind: agentkind.FromProfile("agy"), Short: fixtureShortName("lead"), Cwd: t.TempDir(), Args: []string{"--model", "fixture"}}
 	Wire(member, "demo", Here{})
 	if !member.Signal.Wired {
 		t.Fatal("agy has no turn hook")
@@ -33,7 +34,7 @@ func TestAgyLaunchPreparesPrivateWorkspaceForEachAttempt(t *testing.T) {
 	workspace := filepath.Join(agyAttemptDir(dir, attempt), "workspace")
 	wantArgs := []string{"__rex-agy", dir, attempt, "--conversation", agyFixtureID,
 		"--add-dir", workspace, "--model", "fixture"}
-	member.Resume = &definition.Resume{Args: []string{"--conversation", agyFixtureID}}
+	member.Resume = &staffing.Resume{Args: []string{"--conversation", agyFixtureID}}
 	env := map[string]string{EnvRexResumeToken: "profile-placeholder"}
 	program, err := Lookup(agentkind.FromProfile("agy")).Plan(Invocation{
 		Member: member, Team: "demo", Generation: "fixture-generation", Attempt: attempt, Env: env,
@@ -104,7 +105,7 @@ func TestAgyResumeRequiresTheMembersExactConversationFile(t *testing.T) {
 	if !ok {
 		t.Fatal("agy cannot resume")
 	}
-	start := definition.Start{Kind: agentkind.FromProfile("agy"), Env: map[string]string{"HOME": home}}
+	start := staffing.MemberStart{Kind: agentkind.FromProfile("agy"), Env: map[string]string{"HOME": home}}
 	found, err := resume.Find(t.Context(), start, []string{"../outside", "22222222-2222-3333-4444-555555555555", agyFixtureID})
 	if err != nil || len(found) != 1 || !found[agyFixtureID] {
 		t.Fatalf("resume storage = %v, %v", found, err)

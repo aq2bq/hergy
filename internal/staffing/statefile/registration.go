@@ -1,0 +1,331 @@
+// Package statefile maps registration files to Staffing facts.
+package statefile
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
+)
+
+// Workspace is the workspace chosen before the team tab is made.
+type Workspace struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// WorkerDefinition keeps the startup definition's worker profile fingerprints.
+type WorkerDefinition struct {
+	From    string `json:"from"`
+	Purpose string `json:"purpose"`
+	Profile string `json:"profile"`
+	Start   string `json:"start"`
+	Env     string `json:"env"`
+}
+
+// Doc is the full text of a rule document read for a received prompt.
+type Doc struct {
+	Path  string `json:"path"`
+	Layer string `json:"layer"`
+	Text  string `json:"text"`
+}
+
+// Receipt is one member's latest confirmed body, before a delivery preamble.
+// Executable and Lang belong to that receipt: later operations may use other
+// prompt-building inputs than the operation that began the team.
+type Receipt struct {
+	Name       string    `json:"name"`
+	Short      string    `json:"short"`
+	Prompt     string    `json:"prompt"`
+	Command    string    `json:"command"`
+	Time       time.Time `json:"time"`
+	Docs       []Doc     `json:"docs"`
+	Start      string    `json:"start"`
+	Env        string    `json:"env"`
+	Executable string    `json:"executable"`
+	Lang       string    `json:"lang"`
+}
+
+// Worker is a worker hired during this run, independently of prompt receipt.
+type Worker struct {
+	Name    string    `json:"name"`
+	From    string    `json:"from"`
+	Purpose string    `json:"purpose"`
+	Tab     string    `json:"tab"`
+	Time    time.Time `json:"time"`
+}
+
+// LegacyRegistration carries the original top-level registration keys.
+type LegacyRegistration struct {
+	RexAttempts       map[string]RexAttempt `json:"rex_attempts,omitempty"`
+	Reserved          bool                  `json:"reserved,omitempty"`
+	Backend           string                `json:"backend"`
+	Topology          *Topology             `json:"topology,omitempty"`
+	Generation        string                `json:"generation"`
+	Team              string                `json:"team"`
+	Definition        string                `json:"definition"`
+	Project           string                `json:"project"`
+	Layer             domainplace.Selection `json:"layer"`
+	TeamYAML          string                `json:"team_yaml"`
+	Workspace         Workspace             `json:"workspace"`
+	StartedAt         time.Time             `json:"started_at"`
+	Executable        string                `json:"executable"`
+	Lang              string                `json:"lang"`
+	Members           []Receipt             `json:"members"`
+	WorkerDefinitions []WorkerDefinition    `json:"worker_definitions"`
+	Workers           []Worker              `json:"workers"`
+}
+
+// Topology is the existing on-disk shape of the launch's definition edits.
+type Topology struct {
+	Base   string `json:"base"`
+	Edited string `json:"edited"`
+}
+
+// RexAttempt is an invocation staged before Rex starts its process.
+type RexAttempt struct {
+	ID          string         `json:"id"`
+	Label       string         `json:"label"`
+	Kind        agentkind.Kind `json:"kind"`
+	BlockID     string         `json:"block_id,omitempty"`
+	WindowID    string         `json:"window_id,omitempty"`
+	SeenBlockID string         `json:"seen_block_id,omitempty"`
+	SessionID   string         `json:"session_id,omitempty"`
+}
+
+// File writes the public projection alongside the authoritative Staffing facts.
+type File struct {
+	LegacyRegistration
+	Staffing *Facts `json:"staffing,omitempty"`
+}
+
+// Facts is the authoritative registration when present. LegacyRegistration
+// supplies the wire shape of the common values. The top-level copy is output
+// for old processes, never a second source of facts.
+type Facts struct {
+	LegacyRegistration
+	Selected     map[string]string      `json:"selected_conversations,omitempty"`
+	Replacements map[string]Replacement `json:"replacements,omitempty"`
+	Startup      staffing.StartupResult `json:"startup,omitempty"`
+	Bootstrap    []PromptOutcome        `json:"bootstrap,omitempty"`
+}
+
+// Replacement encodes both sides of an exchange that still owns its old pane.
+type Replacement struct {
+	Previous RexAttempt                `json:"previous"`
+	Selected string                    `json:"previous_selected,omitempty"`
+	Request  string                    `json:"request"`
+	Stage    staffing.ReplacementStage `json:"stage"`
+}
+
+// PromptOutcome identifies the invocation independently of the current pane.
+type PromptOutcome struct {
+	Member     string                 `json:"member"`
+	HiredAt    *time.Time             `json:"hired_at,omitempty"`
+	Invocation string                 `json:"invocation"`
+	Pane       string                 `json:"pane"`
+	Result     staffing.ReceiptResult `json:"result"`
+}
+
+func (o PromptOutcome) restore(launch staffing.LaunchRef) staffing.PromptOutcome {
+	member := staffing.MemberRef{Launch: launch, Name: o.Member}
+	if o.HiredAt != nil {
+		member.Hire = (staffing.Hire{Name: o.Member, Time: *o.HiredAt}).Ref()
+	}
+	return staffing.PromptOutcome{
+		Agent: staffing.AgentRef{Member: member, ID: staffing.InvocationID(o.Invocation), Pane: staffing.PaneRef(o.Pane)}, Result: o.Result,
+	}
+}
+
+func projectPromptOutcome(o staffing.PromptOutcome) PromptOutcome {
+	field := PromptOutcome{Member: o.Agent.Member.Name, Invocation: string(o.Agent.ID), Pane: string(o.Agent.Pane), Result: o.Result}
+	if hiredAt := o.Agent.Member.Hire.At; !hiredAt.IsZero() {
+		field.HiredAt = &hiredAt
+	}
+	return field
+}
+
+// Read selects exactly one registration and reports whether it has the active backend.
+func Read(raw []byte) (*staffing.Launch, bool, error) {
+	var outer struct {
+		Staffing json.RawMessage `json:"staffing"`
+	}
+	if err := json.Unmarshal(raw, &outer); err != nil {
+		return nil, false, err
+	}
+	if outer.Staffing == nil {
+		var legacy LegacyRegistration
+		if err := json.Unmarshal(raw, &legacy); err != nil {
+			return nil, false, err
+		}
+		return ImportLegacy(legacy), legacy.Backend == "rex", nil
+	}
+	if bytes.Equal(bytes.TrimSpace(outer.Staffing), []byte("null")) {
+		return nil, false, errors.New("staffing registration is null")
+	}
+	var facts Facts
+	if err := json.Unmarshal(outer.Staffing, &facts); err != nil {
+		return nil, false, err
+	}
+	current := fromFields(facts.LegacyRegistration)
+	current.Startup = facts.Startup
+	current.Bootstrap = convert(facts.Bootstrap, func(o PromptOutcome) staffing.PromptOutcome { return o.restore(current.Ref) })
+	for label, selected := range facts.Selected {
+		attempt, ok := current.Invocations[label]
+		if ok {
+			attempt.Conversation.Selected.Ref = staffing.ConversationRef(selected)
+			current.Invocations[label] = attempt
+		}
+	}
+	if len(facts.Replacements) != 0 {
+		current.Replacements = make(map[string]staffing.Replacement, len(facts.Replacements))
+		for label, saved := range facts.Replacements {
+			previous := fromAttempt(saved.Previous)
+			previous.Conversation.Selected.Ref = staffing.ConversationRef(saved.Selected)
+			current.Replacements[label] = staffing.Replacement{
+				Previous: previous, Request: staffing.InvocationID(saved.Request), Stage: saved.Stage,
+			}
+		}
+	}
+	return staffing.Restore(current), facts.Backend == "rex", nil
+}
+
+// ImportLegacy is the single fallback for an older writer's registration.
+// Remove it once active runs on every machine have the Staffing field and
+// downgrades to a writer that drops it are no longer needed.
+func ImportLegacy(old LegacyRegistration) *staffing.Launch {
+	return staffing.Restore(fromFields(old))
+}
+
+func fromFields(f LegacyRegistration) staffing.Registration {
+	out := staffing.Registration{
+		Ref: staffing.LaunchRef(f.Generation), Team: f.Team, Definition: f.Definition,
+		Place:     staffing.LaunchPlace{Project: f.Project, Layer: string(f.Layer), TeamYAML: f.TeamYAML, Workspace: staffing.Workspace(f.Workspace)},
+		StartedAt: f.StartedAt, Executable: f.Executable, Lang: f.Lang, Reserved: f.Reserved,
+		WorkerSlots: convert(f.WorkerDefinitions, func(w WorkerDefinition) staffing.WorkerSlot { return staffing.WorkerSlot(w) }),
+		Hires:       convert(f.Workers, func(w Worker) staffing.Hire { return staffing.Hire(w) }),
+		Received:    convert(f.Members, ToReceipt),
+	}
+	if f.Topology != nil {
+		topology := staffing.Topology(*f.Topology)
+		out.Topology = &topology
+	}
+	if f.RexAttempts != nil {
+		out.Invocations = make(map[string]staffing.Invocation, len(f.RexAttempts))
+		for label, a := range f.RexAttempts {
+			out.Invocations[label] = fromAttempt(a)
+		}
+	}
+	return out
+}
+
+// FromLaunch builds the authoritative fields and their legacy projection.
+func FromLaunch(l *staffing.Launch) File {
+	reg := l.Registration()
+	old := Project(reg)
+	fields := &Facts{LegacyRegistration: old, Startup: reg.Startup, Bootstrap: convert(reg.Bootstrap, projectPromptOutcome)}
+	for label, attempt := range reg.Invocations {
+		if attempt.Conversation.Selected.Ref != "" && (attempt.Conversation.ResumeHint != attempt.Conversation.Selected.Ref || attempt.Conversation.SeenPane != "") {
+			if fields.Selected == nil {
+				fields.Selected = make(map[string]string)
+			}
+			fields.Selected[label] = string(attempt.Conversation.Selected.Ref)
+		}
+	}
+	if len(reg.Replacements) != 0 {
+		fields.Replacements = make(map[string]Replacement, len(reg.Replacements))
+		for label, r := range reg.Replacements {
+			fields.Replacements[label] = Replacement{
+				Previous: FromAttempt(r.Previous), Selected: string(r.Previous.Conversation.Selected.Ref),
+				Request: string(r.Request), Stage: r.Stage,
+			}
+		}
+	}
+	return File{LegacyRegistration: old, Staffing: fields}
+}
+
+// Project makes the original registration keys from the launch's facts.
+func Project(l staffing.Registration) LegacyRegistration {
+	out := LegacyRegistration{
+		Backend: "rex", Generation: string(l.Ref), Team: l.Team, Definition: l.Definition,
+		Project: l.Place.Project, Layer: domainplace.Selection(l.Place.Layer), TeamYAML: l.Place.TeamYAML,
+		Workspace: Workspace(l.Place.Workspace), StartedAt: l.StartedAt,
+		Executable: l.Executable, Lang: l.Lang, Reserved: l.Reserved,
+		Members: convert(l.Received, FromReceipt), Workers: convert(l.Hires, func(w staffing.Hire) Worker { return Worker(w) }),
+		WorkerDefinitions: convert(l.WorkerSlots, func(w staffing.WorkerSlot) WorkerDefinition { return WorkerDefinition(w) }),
+	}
+	if l.Topology != nil {
+		t := Topology(*l.Topology)
+		out.Topology = &t
+	}
+	if l.Invocations != nil {
+		out.RexAttempts = make(map[string]RexAttempt, len(l.Invocations))
+		for label, attempt := range l.Invocations {
+			out.RexAttempts[label] = FromAttempt(attempt)
+		}
+	}
+	return out
+}
+
+func fromAttempt(a RexAttempt) staffing.Invocation {
+	conversation := staffing.Conversation{SeenPane: staffing.PaneRef(a.SeenBlockID)}
+	if a.SeenBlockID != "" {
+		conversation.Reported = staffing.ConversationRef(a.SessionID)
+	} else {
+		conversation.Selected.Ref = staffing.ConversationRef(a.SessionID)
+		conversation.ResumeHint = conversation.Selected.Ref
+	}
+	return staffing.Invocation{
+		ID: staffing.InvocationID(a.ID), Label: a.Label, Kind: a.Kind,
+		Pane: staffing.PaneRef(a.BlockID), Window: a.WindowID, Conversation: conversation,
+	}
+}
+
+// FromAttempt projects the original terminal invocation fields.
+func FromAttempt(a staffing.Invocation) RexAttempt {
+	session := a.Conversation.ResumeHint
+	if a.Conversation.SeenPane != "" {
+		session = a.Conversation.Reported
+	}
+	return RexAttempt{
+		ID: string(a.ID), Label: a.Label, Kind: a.Kind,
+		BlockID: string(a.Pane), WindowID: a.Window,
+		SeenBlockID: string(a.Conversation.SeenPane), SessionID: string(session),
+	}
+}
+
+// ToAttempt decodes the terminal fields supplied by the original registration.
+func ToAttempt(a RexAttempt) staffing.Invocation { return fromAttempt(a) }
+
+// FromReceipt projects a confirmed prompt in the original file shape.
+func FromReceipt(r staffing.Receipt) Receipt {
+	return Receipt{
+		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,
+		Docs: convert(r.Docs, func(d staffing.RuleText) Doc { return Doc(d) }), Start: r.Start, Env: r.Env,
+		Executable: r.Executable, Lang: r.Lang,
+	}
+}
+
+// ToReceipt rebuilds a confirmed prompt from its original file shape.
+func ToReceipt(r Receipt) staffing.Receipt {
+	return staffing.Receipt{
+		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,
+		Docs: convert(r.Docs, func(d Doc) staffing.RuleText { return staffing.RuleText(d) }), Start: r.Start, Env: r.Env,
+		Executable: r.Executable, Lang: r.Lang,
+	}
+}
+
+func convert[From, To any](original []From, f func(From) To) []To {
+	if original == nil {
+		return nil
+	}
+	out := make([]To, len(original))
+	for i, v := range original {
+		out[i] = f(v)
+	}
+	return out
+}

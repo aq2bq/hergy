@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-func memberStorage(start definition.Start, variable, fallback, subdir string) (string, error) {
+func memberStorage(start staffing.MemberStart, variable, fallback, subdir string) (string, error) {
 	var value string
 	if variable != "" {
 		value = effectiveValue(start, variable)
@@ -33,7 +33,7 @@ func memberStorage(start definition.Start, variable, fallback, subdir string) (s
 	return filepath.Join(value, subdir), nil
 }
 
-func effectiveValue(start definition.Start, variable string) string {
+func effectiveValue(start staffing.MemberStart, variable string) string {
 	if value, ok := start.Env[variable]; ok {
 		return value
 	}

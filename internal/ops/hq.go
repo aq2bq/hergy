@@ -100,8 +100,8 @@ func (a *Reader) CancelLaunch(id string) (HQLaunch, bool) {
 	return a.hq.CancelLaunch(id)
 }
 
-// Stop closes one team with the shared stop operation.
-func (a *Reader) Stop(teamName string) (HQStopped, error) { return a.hq.Stop(teamName) }
+// Down closes one team with the shared down operation.
+func (a *Reader) Down(teamName string) (HQDown, error) { return a.hq.Down(teamName) }
 
 // ProjectCatalog is one listed project's layer, for a screen that names a
 // project beside a team, role or profile. Only the listed projects (or, when the

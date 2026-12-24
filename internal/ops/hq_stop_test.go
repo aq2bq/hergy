@@ -86,7 +86,7 @@ func checkEmptyTeamStop(t *testing.T, withHistory bool) {
 	}
 	r := newActivityRead(env)
 	r.now = fixedOpsTime
-	result, err := r.Stop("demo")
+	result, err := r.Down("demo")
 	if err != nil || result.Closed.Members != 0 || result.Closed.Workers != 0 || readFile(t, trace) != before {
 		t.Fatalf("empty registered team stop = %+v, %v", result.Closed, err)
 	}

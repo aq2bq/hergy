@@ -8,7 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
@@ -29,7 +30,7 @@ func TestNativeResumeStorage(t *testing.T) {
 	write(filepath.Join(home, "archived_sessions", "rollout-2026-archived.jsonl"))
 	write(filepath.Join(home, "projects", "repo", "live.jsonl"))
 	write(filepath.Join(home, "projects", "repo", "subagents", "archived.jsonl"))
-	for _, start := range []definition.Start{
+	for _, start := range []staffing.MemberStart{
 		{Kind: agentkind.FromProfile("codex"), Env: map[string]string{"CODEX_HOME": home}},
 		{Kind: agentkind.FromProfile("claude"), Env: map[string]string{"CLAUDE_CONFIG_DIR": home}},
 	} {
@@ -45,8 +46,8 @@ func TestNativeResumeStorage(t *testing.T) {
 }
 
 func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
-	start := definition.Start{Kind: agentkind.FromProfile("opencode"), Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
-	got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s definition.Start, args []string) ([]byte, error) {
+	start := staffing.MemberStart{Kind: agentkind.FromProfile("opencode"), Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
+	got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s staffing.MemberStart, args []string) ([]byte, error) {
 		if !slices.Equal(args[:3], []string{"session", "list", "--format"}) || s.Cwd != start.Cwd || s.Env["OPENCODE_DB"] != "/test/db" {
 			t.Fatalf("incorrect listing: %v, %s", args, s.Cwd)
 		}
@@ -56,7 +57,7 @@ func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
 		t.Fatalf("opencode storage = %v, %v", got, err)
 	}
 	want := errors.New("unreadable")
-	_, err = readOpenCodeSessionList(t.Context(), start, func(context.Context, definition.Start, []string) ([]byte, error) {
+	_, err = readOpenCodeSessionList(t.Context(), start, func(context.Context, staffing.MemberStart, []string) ([]byte, error) {
 		return nil, want
 	})
 	if !errors.Is(err, want) {

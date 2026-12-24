@@ -5,7 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
@@ -20,7 +21,7 @@ type Recorder struct {
 }
 
 // Begin records the creation of the team's tab, even if its agents fail to start.
-func (r Recorder) Begin(starts ...definition.Start) {
+func (r Recorder) Begin(starts ...staffing.MemberStart) {
 	refs := make(map[string]SessionID)
 	for _, start := range starts {
 		if resume := start.Resume; resume != nil {
@@ -31,22 +32,22 @@ func (r Recorder) Begin(starts ...definition.Start) {
 }
 
 // Booted marks a resumed team's completed boot.
-func (r Recorder) Booted(starts []definition.Start) {
-	if slices.ContainsFunc(starts, func(s definition.Start) bool { return s.Resume != nil }) {
+func (r Recorder) Booted(starts []staffing.MemberStart) {
+	if slices.ContainsFunc(starts, func(s staffing.MemberStart) bool { return s.Resume != nil }) {
 		r.save(r.Run(), Record{Phase: Booted})
 	}
 }
 
 // Starting marks the pane before Agent can replace its agent. Start records
 // the outcome under the same request time.
-func (r Recorder) Starting(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) {
+func (r Recorder) Starting(start *staffing.MemberStart, pane domainname.PaneID, requestedAt time.Time) {
 	record := startRecord(start, pane, requestedAt)
 	record.Phase = Starting
 	r.save(r.Run(), record)
 }
 
 // Start records a launch attempt and reads its session only after bootstrap receipt.
-func (r Recorder) Start(h terminal.Sessions, start *definition.Start, pane domainname.PaneID, requestedAt time.Time, reason Reason) {
+func (r Recorder) Start(h terminal.Sessions, start *staffing.MemberStart, pane domainname.PaneID, requestedAt time.Time, reason Reason) {
 	run := r.Run()
 	if run.Generation.String() == "" {
 		return
@@ -61,7 +62,7 @@ func (r Recorder) Start(h terminal.Sessions, start *definition.Start, pane domai
 	r.save(run, record)
 }
 
-func startRecord(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) Record {
+func startRecord(start *staffing.MemberStart, pane domainname.PaneID, requestedAt time.Time) Record {
 	record := Record{Name: start.Short.String(), Agent: start.Name.String(), Pane: pane,
 		Worker: start.From.String() != "", Kind: start.Kind.String(), RequestedAt: &requestedAt}
 	if resume := start.Resume; resume != nil {

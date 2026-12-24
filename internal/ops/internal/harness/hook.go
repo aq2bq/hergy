@@ -7,12 +7,12 @@ import (
 	"errors"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Hook wires a turn notification, decodes it, and handles its post-save work.
 type Hook struct {
-	wire     func(*definition.Start, string, Here) definition.Signal
+	wire     func(*staffing.MemberStart, string, Here) staffing.Signal
 	match    func(hookFields) hookMatch
 	decode   func(context.Context, hookFields) (string, string, error)
 	after    func(SavedTurn)
@@ -42,8 +42,8 @@ func (fields hookFields) text(key string) string { return hookValue[string](fiel
 func (d Driver) Hook() (Hook, bool) { return d.hook, d.hook.wire != nil }
 
 // Wire fills the member's turn signal or explains why it has no hook.
-func Wire(start *definition.Start, team string, here Here) {
-	signal := definition.Signal{Skipped: SkippedKind}
+func Wire(start *staffing.MemberStart, team string, here Here) {
+	signal := staffing.Signal{Skipped: SkippedKind}
 	if hook, ok := Lookup(start.Kind).Hook(); ok {
 		signal = hook.wire(start, team, here)
 	}
@@ -100,6 +100,25 @@ func DecodeTurn(ctx context.Context, arg string, stdin []byte) (Notice, error) {
 		notice.Text += fields.text("last-assistant-message")
 	}
 	return notice, nil
+}
+
+// CheckConversation observes the storage used by the hook process. Codex notify
+// supplies a thread ID but no distinction between member and internal threads.
+func (n Notice) CheckConversation(ctx context.Context) staffing.ConversationCheck {
+	ref := staffing.ConversationRef(n.SessionID)
+	storage := staffing.ConversationUnknown
+	if n.Source == "codex" && ref != "" {
+		exists, err := codexConversationExists(ctx, n.SessionID)
+		switch {
+		case err != nil:
+			storage = staffing.ConversationReadFailed
+		case exists:
+			storage = staffing.ConversationStored
+		default:
+			storage = staffing.ConversationMissing
+		}
+	}
+	return staffing.CheckConversation(ref, storage)
 }
 
 // SavedTurn carries the resulting association and the original argument for

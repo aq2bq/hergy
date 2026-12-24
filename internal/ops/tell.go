@@ -16,6 +16,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // TellInput names an unresolved recipient and optional sender. Dry mode keeps
@@ -58,12 +60,17 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
 	} else if pane := CurrentPane(); !in.Dry && pane != "" {
+		observed := make([]staffing.PaneObservation, 0, len(read.Agents))
 		for _, agent := range read.Agents {
-			if agent.PaneID == pane && slices.Contains(parties, agent.Name) {
-				out.From = agent.Name
-				break
+			if slices.Contains(parties, agent.Name) {
+				observed = append(observed, rexadapter.ObservedPane(agent.Name.String(), agent.PaneID.String()))
 			}
 		}
+		origin, accepted := read.state.ResolveTellOrigin(staffing.PaneRef(pane), observed)
+		if !accepted {
+			return out, i18n.Errorf("error.tell_from_unknown", pane)
+		}
+		out.From = observedname.Observe(origin.Member().Name)
 	}
 
 	if out.Human {

@@ -1,6 +1,8 @@
 package ops
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,6 +67,11 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	log, err := os.ReadFile(turns.LogPath(dir, "demo"))
+	want := f.now.Format("15:04:05") + " Ignored turn-done (agent's internal thread).\n"
+	if err != nil || string(log) != want {
+		t.Fatalf("title hook log = %q, %v, want %q", log, err, want)
+	}
 	f.w.signals = turns.SignalDir(dir, "demo")
 	f.w.generation = gen
 	if _, _, signals, _ := f.w.turnInputs(); len(signals) != 0 {
@@ -101,32 +108,33 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 		configure     func(*testing.T, string)
 		wantSession   string
 		wantTurnEnded bool
+		reply         string
 	}{
-		{"internal thread", func(*testing.T, string) {}, original, false},
-		{"ordinary turn", func(t *testing.T, home string) { writeCodexTurnRollout(t, home, current) }, current, true},
+		{"internal thread", func(*testing.T, string) {}, original, false, "fixture reply"},
+		{"ordinary turn", func(t *testing.T, home string) { writeCodexTurnRollout(t, home, current) }, current, true, `{"title":"a valid reply"}`},
 		{"compressed rollout only", func(t *testing.T, home string) {
 			path := writeCodexTurnRollout(t, home, current)
 			// The hook checks file presence without opening the rollout.
 			if err := os.Rename(path, path+".zst"); err != nil {
 				t.Fatal(err)
 			}
-		}, current, true},
-		{"first turn after clear", func(t *testing.T, home string) { writeCodexTurnRollout(t, home, current) }, current, true},
+		}, current, true, "fixture reply"},
+		{"first turn after clear", func(t *testing.T, home string) { writeCodexTurnRollout(t, home, current) }, current, true, "fixture reply"},
 		{"unreadable storage", func(t *testing.T, _ string) {
 			codexHome := t.TempDir()
 			t.Setenv("CODEX_HOME", codexHome)
 			if err := os.WriteFile(filepath.Join(codexHome, "sessions"), nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
-		}, original, true},
+		}, original, true, "fixture reply"},
 		{"missing storage directory", func(t *testing.T, _ string) {
 			t.Setenv("CODEX_HOME", t.TempDir())
-		}, original, true},
+		}, original, true, "fixture reply"},
 		{"custom Codex home", func(t *testing.T, _ string) {
 			codexHome := t.TempDir()
 			t.Setenv("CODEX_HOME", codexHome)
 			writeCodexTurnRollout(t, codexHome, current)
-		}, current, true},
+		}, current, true, "fixture reply"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -140,8 +148,13 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			dir := turns.SignalDir(filepath.Join(f.state, "hergy"), "demo")
 			notify := func(id string) {
 				t.Helper()
-				payload := `{"type":"agent-turn-complete","thread-id":"` + id + `","last-assistant-message":"fixture reply"}`
-				if err := TurnDone(TurnDoneInput{Team: "demo", Member: "lead", Payload: payload}); err != nil {
+				payload, err := json.Marshal(map[string]string{
+					"type": "agent-turn-complete", "thread-id": id, "last-assistant-message": tc.reply,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := TurnDone(TurnDoneInput{Team: "demo", Member: "lead", Payload: string(payload), Now: fixedOpsTime}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -171,8 +184,19 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			if err != nil || (len(signals) == 1) != tc.wantTurnEnded || len(signals) > 1 {
 				t.Fatalf("signals = %+v, %v, want turn ended = %t", signals, err, tc.wantTurnEnded)
 			}
-			if tc.wantTurnEnded && signals[0].Text != "fixture reply" {
+			if tc.wantTurnEnded && signals[0].Text != tc.reply {
 				t.Fatalf("reply = %q", signals[0].Text)
+			}
+			log, err := os.ReadFile(turns.LogPath(filepath.Join(f.state, "hergy"), "demo"))
+			if tc.wantTurnEnded {
+				if !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("accepted turn produced a rejection log: %q, %v", log, err)
+				}
+			} else {
+				want := fixedOpsTime().Format("15:04:05") + " Ignored turn-done (agent's internal thread).\n"
+				if err != nil || string(log) != want {
+					t.Fatalf("rejected turn log = %q, %v, want %q", log, err, want)
+				}
 			}
 		})
 	}

@@ -3,6 +3,8 @@ package ops
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/startrequest"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -136,7 +138,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if got := topologyDelivery(t, "demo", "second"); got.Count != 0 {
 		t.Fatalf("after apply: %+v", got)
 	}
-	workerFor := func(name string) (*definition.Start, *Resolved, error) {
+	workerFor := func(name string) (*staffing.MemberStart, *Resolved, error) {
 		r := readTopologyTeam(t, name)
 		worker, err := spawn.Plan(r.ModelTeamName(), r.Starts, r.Profiles, "reader", "review", "inspect", "a")
 		return worker, r, err
@@ -211,7 +213,7 @@ func TestApplyNamedRunDoesNotSelectItsSibling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)}, Start: definition.Start{Name: full, Short: a.Short()}, Changed: true, How: ApplyResend, State: "idle"}
+		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)}, Start: staffing.MemberStart{Name: full, Short: a.Short()}, Changed: true, How: ApplyResend, State: "idle"}
 		plan.Apply.Teams = append(plan.Apply.Teams, ApplyTeam{Team: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
 	}
 	if _, err := selectApply(plan, ApplySelectionInput{Names: []string{"a"}}); err == nil {

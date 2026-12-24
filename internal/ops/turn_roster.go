@@ -51,7 +51,7 @@ func loadTurnWithRoster(path string, name domainname.Seen, roster func(string) b
 
 // Closing a worker establishes only that worker's absence. The watcher owns
 // the complete roster; other parties may be live before their hire is recorded.
-func forgetStoppedWorker(in StopInput, worker *downWorker) error {
+func forgetDownWorker(in DownInput, worker *downWorker) error {
 	roster := func(name string) bool { return name != worker.Short.String() }
 	dir, err := screenlog.DefaultDir()
 	if err != nil {

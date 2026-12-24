@@ -13,7 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/migrate"
@@ -91,7 +92,7 @@ type Doc struct {
 // in (the receipt's, which the current prompt is rebuilt with); oldDocs is
 // only that member's previously read documents by path; current is the current Start (its
 // prompt, segments, turns and workers) and docs are the current rule documents.
-func Compare(team domainname.TeamName, lang, oldPrompt string, oldDocs map[string]string, current definition.Start, docs []Doc) []Change {
+func Compare(team domainname.TeamName, lang, oldPrompt string, oldDocs map[string]string, current staffing.MemberStart, docs []Doc) []Change {
 	if oldPrompt == "" {
 		return []Change{{Kind: "no_record", Text: i18n.T("delivery.no_record"), Handed: i18n.Handed("delivery.no_record")}}
 	}
@@ -135,7 +136,7 @@ func displayOf(doc Doc) string { return filepath.Base(doc.Path) }
 // current endpoints come from the definition (short member names and human);
 // the old endpoints are read from the old prompt's turns note. The summary is
 // the pair "lead → analyst", never a prompt line (r-a8fa audit 1 B).
-func turnChanges(team domainname.Naming, current definition.Start, segment, oldPrompt, lang string) []Change {
+func turnChanges(team domainname.Naming, current staffing.MemberStart, segment, oldPrompt, lang string) []Change {
 	now := turnNames(current.Turns, team)
 	old := oldTurnNames(bulletLines(section(oldPrompt, firstHeading(segment))), team, lang)
 	var out []Change
@@ -252,7 +253,7 @@ func turnPair(from, to string) string { return from + " → " + to }
 // workerChanges names the workers a member may hire that changed, by purpose.
 // The current purposes are in the definition; the old note's pairs are compared
 // as text and reported by purpose, never by the whole prompt line.
-func workerChanges(current definition.Start, segment, oldPrompt string) []Change {
+func workerChanges(current staffing.MemberStart, segment, oldPrompt string) []Change {
 	var nowPairs, nowPurposes []string
 	for _, worker := range current.Workers {
 		nowPairs = append(nowPairs, worker.Purpose.String()+" → "+worker.Profile)

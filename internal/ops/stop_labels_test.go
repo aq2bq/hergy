@@ -4,7 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 )
@@ -21,7 +22,7 @@ func TestStopMemberLabelsFollowTheDefinitionOrder(t *testing.T) {
 	built := &Resolved{}
 	for _, short := range []string{"lead", "builder", "reviewer"} {
 		member, _ := domainname.ParseMemberName(short)
-		built.Starts = append(built.Starts, definition.Start{Short: member.Short()})
+		built.Starts = append(built.Starts, staffing.MemberStart{Short: member.Short()})
 	}
 	want := []string{"lead", "builder", "retired"}
 	if got := stopMemberLabels(run, tabs, built); !slices.Equal(got, want) {

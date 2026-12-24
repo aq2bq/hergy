@@ -20,7 +20,7 @@ func (r *opsReader) One(ctx context.Context, name string) (ActivityDoc, bool) {
 	v, ok := r.read.One(ctx, name)
 	return dtoActivityDoc(v), ok
 }
-func (r *opsReader) StopTargets(name string) ([]string, int, bool) { return r.read.StopTargets(name) }
+func (r *opsReader) StopTargets(name string) ([]string, int, bool) { return r.read.DownTargets(name) }
 func (r *opsReader) FocusMember(team, member string) error {
 	return dtoReadError(r.read.FocusMember(team, member))
 }
@@ -63,7 +63,7 @@ func (r *opsReader) CancelLaunch(id string) (HQLaunch, bool) {
 	return dtoHQLaunch(v), ok
 }
 func (r *opsReader) Stop(name string) (HQStopped, error) {
-	v, e := r.read.Stop(name)
+	v, e := r.read.Down(name)
 	return dtoHQStopped(v), dtoReadError(e)
 }
 func (r *opsReader) ProjectCatalog(path domainplace.Project) (*catalog.Catalog, error) {

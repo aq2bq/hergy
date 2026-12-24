@@ -9,19 +9,22 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/statefile"
+	atomicfile "github.com/aq2bq/hergy/internal/statefile"
 )
 
 // Store writes one file per team. There is no log replay or backfill.
 type Store struct {
 	dir           string
 	newGeneration func() string
+	newInvocation func() string
 }
 
 // Open selects this machine's state directory using XDG's absolute-path rule.
@@ -38,7 +41,7 @@ func Open() (Store, error) {
 }
 
 // At selects an explicit state directory, principally for tests.
-func At(dir string) Store { return Store{dir: dir, newGeneration: rand.Text} }
+func At(dir string) Store { return Store{dir: dir, newGeneration: rand.Text, newInvocation: rand.Text} }
 
 // Path is the one JSON file for a checked team name.
 func (s Store) Path(name domainname.TeamName) string {
@@ -70,15 +73,21 @@ func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generati
 			if err != nil {
 				return err
 			}
-			if current.Generation() != *previous || current.data.Reserved {
+			if current.Generation() != *previous || current.model != nil && current.model.Registration().Reserved {
 				return ErrReserved
 			}
 		}
 		generation = Generation{value: s.newGeneration()}
-		data := snapshot{Backend: "rex", Reserved: previous != nil, Generation: generation.value, Team: team.String(), Definition: launch.Definition.String(), Project: launch.Project.String(),
-			Layer: launch.Layer, TeamYAML: launch.TeamYAML.String(), Workspace: launch.Workspace, StartedAt: launch.StartedAt,
-			Executable: launch.Executable, Lang: launch.Lang, WorkerDefinitions: launch.Workers}
-		return s.write(team, data)
+		reg := staffing.Registration{
+			Ref: staffing.LaunchRef(generation.value), Team: team.String(), Definition: launch.Definition.String(),
+			Place: staffing.LaunchPlace{Project: launch.Project.String(), Layer: string(launch.Layer),
+				TeamYAML: launch.TeamYAML.String(), Workspace: staffing.Workspace(launch.Workspace)},
+			StartedAt: launch.StartedAt, Executable: launch.Executable, Lang: launch.Lang, Reserved: previous != nil,
+		}
+		for _, slot := range launch.Workers {
+			reg.WorkerSlots = append(reg.WorkerSlots, staffing.WorkerSlot(slot))
+		}
+		return s.writeLaunch(team, staffing.Restore(reg))
 	})
 	if err != nil {
 		return Generation{}, err
@@ -88,7 +97,15 @@ func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generati
 
 // Publish marks the reserved run as placed.
 func (s Store) Publish(team domainname.TeamName, generation Generation) error {
-	return s.update(team, generation, func(data *snapshot) { data.Reserved = false })
+	return s.update(team, generation, (*staffing.Launch).Publish)
+}
+
+// PublishStartup records the up outcome in the same write that publishes the run.
+func (s Store) PublishStartup(team domainname.TeamName, generation Generation, result staffing.StartupResult) error {
+	return s.update(team, generation, func(l *staffing.Launch) {
+		l.RecordStartup(result)
+		l.Publish()
+	})
 }
 
 // Read returns this run, or false when it is absent. A malformed file is an error.
@@ -119,10 +136,11 @@ func (s Store) read(name domainname.TeamName, cached State) (State, bool, error)
 	if err != nil {
 		return State{}, false, err
 	}
-	var data snapshot
-	if err := json.Unmarshal(raw, &data); err != nil {
+	model, active, err := statefile.Read(raw)
+	if err != nil {
 		return State{}, false, err
 	}
+	data := statefile.Project(model.Registration())
 	if data.Team != name.String() {
 		return State{}, false, fmt.Errorf("%s: team name does not match", s.Path(name))
 	}
@@ -130,7 +148,7 @@ func (s Store) read(name domainname.TeamName, cached State) (State, bool, error)
 	if err != nil {
 		return State{}, false, err
 	}
-	if data.Backend != "rex" {
+	if !active {
 		return State{}, false, nil
 	}
 	if _, err := rexid.ParseSession(data.Workspace.ID); err != nil {
@@ -139,7 +157,7 @@ func (s Store) read(name domainname.TeamName, cached State) (State, bool, error)
 	if err := validateRexAttempts(data); err != nil {
 		return State{}, false, err
 	}
-	return State{data: data, file: info, launch: launch}, true, nil
+	return State{model: model, file: info, launch: launch}, true, nil
 }
 
 func readLaunch(data snapshot) (Launch, error) {
@@ -208,73 +226,40 @@ func (s Store) list(read func(domainname.TeamName) (State, bool, error)) ([]Stat
 // Receive records a confirmed body in a newly created pane: both process
 // fingerprints are the values the pane and agent were actually created with.
 func (s Store) Receive(name domainname.TeamName, generation Generation, receipts []Receipt) error {
-	return s.receive(name, generation, receipts, newPane)
+	return s.receive(name, generation, receipts, staffing.ReceivedInNewPane)
 }
 
 // Restart records a confirmed body after starting an agent in an existing pane.
 // The start changes, while the pane's environment stays as it was.
 func (s Store) Restart(name domainname.TeamName, generation Generation, receipts []Receipt) error {
-	return s.receive(name, generation, receipts, newStart)
+	return s.receive(name, generation, receipts, staffing.ReceivedAfterRestart)
 }
 
 // Resend records a received body while retaining the process that is still running.
 // A member without a previous receipt has unknown process fingerprints.
 func (s Store) Resend(name domainname.TeamName, generation Generation, receipts []Receipt) error {
-	return s.receive(name, generation, receipts, sameProcess)
+	return s.receive(name, generation, receipts, staffing.ReceivedAgain)
 }
 
-type receiptProcess uint8
-
-const (
-	newPane receiptProcess = iota
-	newStart
-	sameProcess
-)
-
-func (s Store) receive(name domainname.TeamName, generation Generation, receipts []Receipt, process receiptProcess) error {
+func (s Store) receive(name domainname.TeamName, generation Generation, receipts []Receipt, process staffing.PromptOperation) error {
 	if len(receipts) == 0 {
 		return nil
 	}
-	return s.update(name, generation, func(data *snapshot) {
-		for _, receipt := range receipts {
-			index := slices.IndexFunc(data.Members, func(member Receipt) bool { return member.Name == receipt.Name })
-			var previous Receipt
-			if index >= 0 {
-				previous = data.Members[index]
-			}
-			if process != newPane {
-				receipt.Env = previous.Env
-			}
-			if process == sameProcess {
-				receipt.Start = previous.Start
-			}
-			if index < 0 {
-				data.Members = append(data.Members, receipt)
-			} else {
-				data.Members[index] = receipt
-			}
-		}
-	})
+	received := make([]staffing.Receipt, 0, len(receipts))
+	for _, receipt := range receipts {
+		received = append(received, statefile.ToReceipt(receipt))
+	}
+	return s.update(name, generation, func(l *staffing.Launch) { l.Receive(received, process) })
 }
 
-// Hire adds or replaces one worker without changing the team's receipts.
+// Hire records one worker without changing the team's receipts.
 func (s Store) Hire(name domainname.TeamName, generation Generation, worker Worker) error {
-	return s.update(name, generation, func(data *snapshot) {
-		index := slices.IndexFunc(data.Workers, func(old Worker) bool { return old.Name == worker.Name })
-		if index < 0 {
-			data.Workers = append(data.Workers, worker)
-		} else {
-			data.Workers[index] = worker
-		}
-	})
+	return s.update(name, generation, func(l *staffing.Launch) { l.Hire(staffing.Hire(worker)) })
 }
 
 // RemoveWorker ends only this worker's membership.
 func (s Store) RemoveWorker(name domainname.TeamName, generation Generation, worker string) error {
-	return s.update(name, generation, func(data *snapshot) {
-		data.Workers = slices.DeleteFunc(data.Workers, func(old Worker) bool { return old.Name == worker })
-		delete(data.RexAttempts, worker)
-	})
+	return s.update(name, generation, func(l *staffing.Launch) { l.RemoveHire(worker) })
 }
 
 // End removes the team's state after its panes have been closed.
@@ -288,38 +273,30 @@ func (s Store) End(name domainname.TeamName) error {
 	})
 }
 
-func (s Store) update(name domainname.TeamName, generation Generation, change func(*snapshot)) error {
+func (s Store) update(name domainname.TeamName, generation Generation, change func(*staffing.Launch)) error {
 	return s.locked(name, func() error {
 		state, exists, err := s.Read(name)
 		if err != nil || !exists {
 			return err
 		}
-		if generation.value == "" || state.data.Generation != generation.value {
+		if generation.value == "" || state.Generation().value != generation.value {
 			return nil
 		}
-		change(&state.data)
-		return s.write(name, state.data)
+		change(state.model)
+		return s.writeLaunch(name, state.model)
 	})
 }
 
-func (s Store) write(name domainname.TeamName, data snapshot) error {
+func (s Store) writeLaunch(name domainname.TeamName, l *staffing.Launch) error {
+	return s.write(name, statefile.FromLaunch(l))
+}
+
+func (s Store) write(name domainname.TeamName, data any) error {
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(s.dir, ".team-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), s.Path(name))
+	return atomicfile.Write(s.Path(name), append(raw, '\n'))
 }
 
 // EndGeneration removes only the specified generation.
@@ -354,4 +331,9 @@ func (s Store) IfUnregistered(team domainname.TeamName, apply func() error) erro
 		}
 		return apply()
 	})
+}
+
+// FinishWorkerDown removes only the hire selected by the down plan.
+func (s Store) FinishWorkerDown(name domainname.TeamName, gen Generation, plan staffing.Down) error {
+	return s.mutateRex(name, gen, func(l *staffing.Launch) error { return l.FinishWorkerDown(plan) })
 }

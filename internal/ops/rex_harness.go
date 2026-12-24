@@ -11,7 +11,7 @@ import (
 // RunInternal handles an executable entry used by a terminal launcher.
 func RunInternal(argv []string) (bool, int, error) { return harness.RunInternal(executable(), argv) }
 
-func forgetStoppedRex(state runningstate.State, member string) error {
+func forgetDownRex(state runningstate.State, member string) error {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return err

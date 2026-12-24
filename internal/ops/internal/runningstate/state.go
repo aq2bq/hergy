@@ -1,5 +1,5 @@
-// Package runningstate owns the facts of one running team. Launch history is
-// independent: ending a run removes its state, and beginning another replaces it.
+// Package runningstate is the storage and inspection adapter for Staffing's
+// launch registration. Historical launch records have their own store.
 package runningstate
 
 import (
@@ -10,11 +10,13 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // State is an immutable reading. Its slices are never shared with callers.
 type State struct {
-	data   snapshot
+	model  *staffing.Launch
 	file   os.FileInfo
 	launch Launch
 }
@@ -25,7 +27,12 @@ type Generation struct{ value string }
 func (g Generation) String() string { return g.value }
 
 // Generation is the run this reading belongs to, including a run with no receipts.
-func (s State) Generation() Generation { return Generation{value: s.data.Generation} }
+func (s State) Generation() Generation {
+	if s.model == nil {
+		return Generation{}
+	}
+	return Generation{value: string(s.model.Ref())}
+}
 
 // Launch supplies the facts fixed when a team's tab is about to be created.
 type Launch struct {
@@ -39,79 +46,31 @@ type Launch struct {
 	Workers          []WorkerDefinition
 }
 
-// Workspace is the workspace chosen before the team tab is made.
-type Workspace struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-}
+// Workspace is the saved Rex session chosen for a launch.
+type Workspace = statefile.Workspace
 
-// WorkerDefinition keeps the startup definition's worker profile fingerprints.
-type WorkerDefinition struct {
-	From    string `json:"from"`
-	Purpose string `json:"purpose"`
-	Profile string `json:"profile"`
-	Start   string `json:"start"`
-	Env     string `json:"env"`
-}
+// WorkerDefinition records the original worker slot and its profile fingerprints.
+type WorkerDefinition = statefile.WorkerDefinition
 
-// Doc is the full text of a rule document read for a received prompt.
-type Doc struct {
-	Path  string `json:"path"`
-	Layer string `json:"layer"`
-	Text  string `json:"text"`
-}
+// Doc is the rule text included in a confirmed prompt.
+type Doc = statefile.Doc
 
-// Receipt is one member's latest confirmed body, before a delivery preamble.
-// Executable and Lang belong to that receipt: later operations may use other
-// prompt-building inputs than the operation that began the team.
-type Receipt struct {
-	Name       string    `json:"name"`
-	Short      string    `json:"short"`
-	Prompt     string    `json:"prompt"`
-	Command    string    `json:"command"`
-	Time       time.Time `json:"time"`
-	Docs       []Doc     `json:"docs"`
-	Start      string    `json:"start"`
-	Env        string    `json:"env"`
-	Executable string    `json:"executable"`
-	Lang       string    `json:"lang"`
-}
+// Receipt is the original on-disk view of a confirmed prompt.
+type Receipt = statefile.Receipt
 
-// Worker is a worker hired during this run, independently of prompt receipt.
-type Worker struct {
-	Name    string    `json:"name"`
-	From    string    `json:"from"`
-	Purpose string    `json:"purpose"`
-	Tab     string    `json:"tab"`
-	Time    time.Time `json:"time"`
-}
-
-type snapshot struct {
-	RexAttempts       map[string]RexAttempt `json:"rex_attempts,omitempty"`
-	Reserved          bool                  `json:"reserved,omitempty"`
-	Backend           string                `json:"backend"`
-	Topology          *Topology             `json:"topology,omitempty"`
-	Generation        string                `json:"generation"`
-	Team              string                `json:"team"`
-	Definition        string                `json:"definition"`
-	Project           string                `json:"project"`
-	Layer             domainplace.Selection `json:"layer"`
-	TeamYAML          string                `json:"team_yaml"`
-	Workspace         Workspace             `json:"workspace"`
-	StartedAt         time.Time             `json:"started_at"`
-	Executable        string                `json:"executable"`
-	Lang              string                `json:"lang"`
-	Members           []Receipt             `json:"members"`
-	WorkerDefinitions []WorkerDefinition    `json:"worker_definitions"`
-	Workers           []Worker              `json:"workers"`
-}
+// Worker is the on-disk view of an individual hire.
+type Worker = statefile.Worker
+type snapshot = statefile.LegacyRegistration
 
 // SameReading reports whether two values came from the same registration version.
 func (s State) SameReading(other State) bool { return source.SameVersion(s.file, other.file) }
 
 // Name is the checked team name identifying this run.
 func (s State) Name() domainname.TeamName {
-	name, _ := domainname.ParseTeamName(s.data.Team)
+	if s.model == nil {
+		return domainname.TeamName{}
+	}
+	name, _ := domainname.ParseTeamName(s.model.Team())
 	return name
 }
 
@@ -124,12 +83,63 @@ func (s State) Launch() Launch {
 
 // Members returns detached copies of the latest confirmed receipts.
 func (s State) Members() []Receipt {
-	out := append([]Receipt(nil), s.data.Members...)
-	for i := range out {
-		out[i].Docs = append([]Doc(nil), out[i].Docs...)
+	if s.model == nil {
+		return nil
+	}
+	received := s.model.Registration().Received
+	if len(received) == 0 {
+		return nil
+	}
+	out := make([]Receipt, 0, len(received))
+	for _, r := range received {
+		out = append(out, statefile.FromReceipt(r))
 	}
 	return out
 }
 
 // Workers returns the workers still belonging to this run.
-func (s State) Workers() []Worker { return append([]Worker(nil), s.data.Workers...) }
+func (s State) Workers() []Worker {
+	if s.model == nil {
+		return nil
+	}
+	hires := s.model.Registration().Hires
+	if len(hires) == 0 {
+		return nil
+	}
+	out := make([]Worker, 0, len(hires))
+	for _, h := range hires {
+		out = append(out, Worker(h))
+	}
+	return out
+}
+
+// Staffing returns a detached model of this reading.
+func (s State) Staffing() *staffing.Launch {
+	if s.model == nil {
+		return nil
+	}
+	return staffing.Restore(s.model.Registration())
+}
+
+// AcceptTurnDone routes a hook signal through the registered invocation.
+func (s State) AcceptTurnDone(signal staffing.TurnDoneSignal) (staffing.AcceptedTurnDone, staffing.SignalDisposition) {
+	return s.model.AcceptTurnDone(signal)
+}
+
+// ResolveTellOrigin attributes an observed caller without consulting turn state.
+func (s State) ResolveTellOrigin(pane staffing.PaneRef, observed []staffing.PaneObservation) (staffing.AcceptedTellOrigin, bool) {
+	return s.model.ResolveTellOrigin(pane, observed)
+}
+
+// PlanWorkerDown identifies the saved hire and all its owned panes.
+func (s State) PlanWorkerDown(label string) (staffing.Down, bool) {
+	if s.model == nil {
+		return staffing.Down{}, false
+	}
+	return s.model.PlanWorkerDown(label)
+}
+
+// OwnsWorkerDown checks whether the same hire and pane set are still registered.
+func (s State) OwnsWorkerDown(plan staffing.Down) bool {
+	return s.model != nil && s.model.OwnsWorkerDown(plan)
+}

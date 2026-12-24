@@ -20,6 +20,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -104,7 +106,7 @@ func (l layer) rel(t *testing.T, path string) string {
 // the launcher would take them (the same projection app builds).
 type built struct {
 	def    *definition.Definition
-	starts []definition.Start
+	starts []staffing.MemberStart
 }
 
 // parseTeam reads a team.yaml body written into the layer's definition, with the
@@ -183,12 +185,12 @@ func parse(text, name, runName string, l layer, profiles map[string]profile.Prof
 
 // startsOf is the member projection app builds: the herdr name, the profile's
 // engine, and prompt.Member's text.
-func startsOf(def *definition.Definition, runName string, l layer, profiles map[string]profile.Profile) ([]definition.Start, error) {
+func startsOf(def *definition.Definition, runName string, l layer, profiles map[string]profile.Profile) ([]staffing.MemberStart, error) {
 	names := fixtureNaming(runName)
 	cat := l.sources()
 	n, _ := domainname.ParseDefinitionName(runName)
 	target := ops.ModelResource(domainplace.DefinitionRef(domainplace.In(cat.Base()), n))
-	out := make([]definition.Start, 0, len(def.Graph.Members))
+	out := make([]staffing.MemberStart, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		node := &def.Graph.Members[i]
 		herdr, nameErr := names.MemberTarget(node.Name)
@@ -204,7 +206,7 @@ func startsOf(def *definition.Definition, runName string, l layer, profiles map[
 		}
 		text := preview.Built[0]
 		value := profiles[node.Profile]
-		out = append(out, definition.Start{
+		out = append(out, staffing.MemberStart{
 			Name: herdr, Short: node.Name.Short(), Role: node.Role, Profile: node.Profile,
 			Kind: agentkind.FromProfile(value.Kind), Args: value.Args, Env: value.Env, Cwd: node.Cwd,
 			Prompt: text.Text, RoleDoc: text.Role, HasRole: text.HasRole, Read: text.Read,

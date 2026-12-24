@@ -4,6 +4,8 @@ package spawn
 import (
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -21,7 +23,7 @@ import (
 // name; the agent name is "<team>-<name>", like the team's own members. from
 // names the hiring member; empty means the one member whose workers: name this
 // purpose (d-6f03).
-func Plan(team domainname.TeamName, starts []definition.Start, profiles map[string]profile.Profile, name, purpose, task, from string) (*definition.Start, error) {
+func Plan(team domainname.TeamName, starts []staffing.MemberStart, profiles map[string]profile.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
 	workerName, err := domainname.ParseWorkerName(name)
 	if err != nil {
 		return nil, i18n.Errorf("error.worker_name_pattern")
@@ -60,7 +62,7 @@ func Plan(team domainname.TeamName, starts []definition.Start, profiles map[stri
 	}
 
 	fromMember, _ := domainname.ParseMemberName(lead.Short.String())
-	worker := &definition.Start{
+	worker := &staffing.MemberStart{
 		Name:     agentName,
 		Short:    workerName.Short(),
 		From:     fromMember,
@@ -79,7 +81,7 @@ func Plan(team domainname.TeamName, starts []definition.Start, profiles map[stri
 
 // hiringMember is who hires: the member --from names, or the one member whose
 // workers: name this purpose (d-6f03).
-func hiringMember(starts []definition.Start, purpose, from string) (*definition.Start, error) {
+func hiringMember(starts []staffing.MemberStart, purpose, from string) (*staffing.MemberStart, error) {
 	if from != "" {
 		return lookup(starts, from)
 	}
@@ -88,7 +90,7 @@ func hiringMember(starts []definition.Start, purpose, from string) (*definition.
 
 // lookup finds one member as a start: by its agent name first, then by its short
 // name.
-func lookup(starts []definition.Start, name string) (*definition.Start, error) {
+func lookup(starts []staffing.MemberStart, name string) (*staffing.MemberStart, error) {
 	for i := range starts {
 		if starts[i].Name.String() == name || starts[i].Short.String() == name {
 			return &starts[i], nil
@@ -102,7 +104,7 @@ func lookup(starts []definition.Start, name string) (*definition.Start, error) {
 // the hire, naming them so a person says which. When no member hires for this
 // purpose, --from would not help (every member would refuse it), so the hire is
 // refused with who may hire for what.
-func defaultLead(starts []definition.Start, purpose string) (*definition.Start, error) {
+func defaultLead(starts []staffing.MemberStart, purpose string) (*staffing.MemberStart, error) {
 	candidates := hirersFor(starts, purpose)
 	switch len(candidates) {
 	case 1:
@@ -123,7 +125,7 @@ func defaultLead(starts []definition.Start, purpose string) (*definition.Start, 
 // in the written order. Members and purposes use different separators
 // (spec/34 H2), so a member is not read as another purpose. No member hiring at
 // all is "none".
-func hirings(starts []definition.Start) string {
+func hirings(starts []staffing.MemberStart) string {
 	var parts []string
 	for i := range starts {
 		if len(starts[i].Workers) == 0 {
@@ -139,8 +141,8 @@ func hirings(starts []definition.Start) string {
 
 // hirersFor is the members that may hire for one purpose: the members whose
 // workers: name it.
-func hirersFor(starts []definition.Start, purpose string) []*definition.Start {
-	var out []*definition.Start
+func hirersFor(starts []staffing.MemberStart, purpose string) []*staffing.MemberStart {
+	var out []*staffing.MemberStart
 	for i := range starts {
 		if _, ok := profileFor(starts[i].Workers, purpose); ok {
 			out = append(out, &starts[i])

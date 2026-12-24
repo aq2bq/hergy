@@ -19,6 +19,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/startrequest"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -151,7 +152,8 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 	l.Observe(func(e launcher.Event) { emit(in.Observe, Event{Progress: progressOf(e)}) })
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	finishState := prepareRunningState(ctx, l, start, in, r, workspace)
-	defer finishState(true)
+	startupResult := staffing.StartupPartial
+	defer func() { finishState(startupResult) }()
 
 	transform := func(err error) error {
 		if launcher.IsUndelivered(err) {
@@ -171,6 +173,12 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		}
 		return l.BootIn(workspace.ID, command)
 	})
+	switch {
+	case errors.Is(err, context.Canceled):
+		startupResult = staffing.StartupCancelled
+	case err == nil:
+		startupResult = staffing.StartupComplete
+	}
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
 		label := workspace.Label
 		if label == "" {
@@ -245,13 +253,20 @@ func startName(in StartInput) (string, error) {
 
 func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) error {
 	runs, err := discoverTeams(ctx, r.Team.Name.String())
+	observation := staffing.LaunchTabAbsent
+	switch {
+	case err != nil:
+		observation = staffing.LaunchTabUnreadable
+	case len(runs) != 0:
+		observation = staffing.LaunchTabVisible
+	}
+	if staffing.CanUpWithTeamName(observation) {
+		return nil
+	}
 	if err != nil {
 		return refuse("unavailable", err)
 	}
-	if len(runs) > 0 {
-		return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
-	}
-	return nil
+	return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.

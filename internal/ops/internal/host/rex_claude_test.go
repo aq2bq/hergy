@@ -9,7 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
@@ -75,12 +76,12 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 	}
 }
 
-func stopHookMember(t *testing.T) *definition.Start {
+func stopHookMember(t *testing.T) *staffing.MemberStart {
 	t.Helper()
 	team, _ := name.ParseTeamName("demo")
 	short, _ := name.ParseMemberName("lead")
 	full, _ := team.Member(short)
-	member := &definition.Start{Kind: agentkind.FromProfile("claude"), Name: full, Short: short.Short(), Cwd: t.TempDir()}
+	member := &staffing.MemberStart{Kind: agentkind.FromProfile("claude"), Name: full, Short: short.Short(), Cwd: t.TempDir()}
 	harness.Wire(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
 	return member
 }
@@ -107,7 +108,7 @@ func readStopCommand(t *testing.T, args []string) string {
 	return settings.Hooks.Stop[0].Hooks[0].Command
 }
 
-func rexClaudeFixture(t *testing.T, member *definition.Start, replacement bool) (*Rex, runningstate.RexAttempt, *[][]string) {
+func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bool) (*Rex, runningstate.RexAttempt, *[][]string) {
 	t.Helper()
 	store := runningstate.At(t.TempDir())
 	project, err := place.NewProject(member.Cwd)

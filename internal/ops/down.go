@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -25,13 +27,13 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// StopInput describes execution, not presentation. A screen supplies its port
+// DownInput describes execution, not presentation. A screen supplies its port
 // and cancellation adapter; the CLI requires a managed pane. PlanOnly and Dry
 // pass through the same resolution and leftover reading as execution.
-type StopInput struct {
+type DownInput struct {
 	Locks           *OperationLocks
 	Env             Environment
-	Target          StopTarget
+	Target          DownTarget
 	Layer           string
 	Timeout         int
 	SelfPane        domainname.PaneID
@@ -41,25 +43,25 @@ type StopInput struct {
 	Now             func() time.Time
 	Pause           func(time.Duration)
 	PendingLaunches func(func(PendingLaunch))
-	Observe         func(StopEvent)
+	Observe         func(DownEvent)
 }
 
-// StopEvent lets a caller display a plan and launcher text before a pane closes.
+// DownEvent lets a caller display a plan and launcher text before a pane closes.
 // Failure is emitted before cleanup; no event writes to a process stream.
-type StopEvent struct {
-	Plan    *StopPlan
+type DownEvent struct {
+	Plan    *DownPlan
 	Text    string
 	Failure error
 }
 
-// StopPlan is the input's resolved provenance and names, shared by text, JSON
+// DownPlan is the input's resolved provenance and names, shared by text, JSON
 // and the screen's confirmation. Built is absent when closing needs no definition.
-type StopPlan struct {
+type DownPlan struct {
 	Team         TeamIdentity
 	Built        *Resolved
 	Reason       error
 	Stopped      bool
-	Worker       *StoppedWorker
+	Worker       *DownedWorker
 	Project      domainplace.Project
 	Members      []domainname.Seen
 	MemberLabels []string
@@ -67,19 +69,19 @@ type StopPlan struct {
 	Owner        LeftoverOwner
 }
 
-// StoppedWorker identifies the single worker selected by down.
-type StoppedWorker struct{ Team, Agent domainname.Seen }
+// DownedWorker identifies the single worker selected by down.
+type DownedWorker struct{ Team, Agent domainname.Seen }
 
-// StopClosed counts successful pane closes. The watcher is separate so each
+// DownClosed counts successful pane closes. The watcher is separate so each
 // entry point can select the counts it presents without altering the API.
-type StopClosed struct{ Members, Workers, Watchers int }
+type DownClosed struct{ Members, Workers, Watchers int }
 
-// StopResult carries display text from the lower-level launcher without writing
+// DownResult carries display text from the lower-level launcher without writing
 // to a process stream. OperationErr distinguishes an execution failure from a
 // later cleanup failure, preserving the CLI's reporting and exit codes.
-type StopResult struct {
-	Plan         StopPlan
-	Closed       StopClosed
+type DownResult struct {
+	Plan         DownPlan
+	Closed       DownClosed
 	Output       string
 	PluginNote   string
 	ShowHeader   bool
@@ -90,17 +92,17 @@ type StopResult struct {
 	Next         string
 }
 
-// StopTeam owns preconditions, execution and cleanup for every whole-team stop.
+// DownTeam owns preconditions, execution and cleanup for every whole-team stop.
 // Only success and name-release timeout end the run's turn records and cancel
 // a pending screen launch. Other errors and cancellation retain them (d-aad0).
-func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
+func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if in.Target.team.Team.String() == "" {
 		return out, i18n.Errorf("error.no_running_teams")
 	}
 	if in.Target.worker != nil {
 		return out, i18n.Errorf("error.unhandled_command")
 	}
-	out.Plan = teamStopPlan(in)
+	out.Plan = teamDownPlan(in)
 	plan := &out.Plan
 	dirs := teamPaneDirs(in.Target.tabs, plan.Team.Team.Observation())
 	if in.PlanOnly {
@@ -108,7 +110,7 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		out.HasLeftovers = true
 		out.ShowHeader = plan.Reason != nil
 		if out.ShowHeader {
-			stopEvent(in, StopEvent{Plan: plan})
+			downEvent(in, DownEvent{Plan: plan})
 		}
 		return out, nil
 	}
@@ -116,25 +118,25 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 	// stopped-team plugin warning before it. Retain that output ordering.
 	out.ShowHeader = plan.Reason != nil
 	if out.ShowHeader {
-		stopEvent(in, StopEvent{Plan: plan})
+		downEvent(in, DownEvent{Plan: plan})
 	}
 	if plan.Stopped || plan.Reason != nil {
 		out.PluginNote = pluginNote()
-		stopEvent(in, StopEvent{Text: out.PluginNote})
+		downEvent(in, DownEvent{Text: out.PluginNote})
 	}
 	if !in.Dry && in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
 	if !out.ShowHeader {
 		out.ShowHeader = true
-		stopEvent(in, StopEvent{Plan: plan})
+		downEvent(in, DownEvent{Plan: plan})
 	}
 	if !plan.Stopped && plan.Reason == nil {
 		out.PluginNote = pluginNote()
-		stopEvent(in, StopEvent{Text: out.PluginNote})
+		downEvent(in, DownEvent{Text: out.PluginNote})
 	}
-	text := &stopText{observe: in.Observe}
-	l, err := stopLauncher(ctx, in, plan, text)
+	text := &downText{observe: in.Observe}
+	l, err := downLauncher(ctx, in, plan, text)
 	if err != nil {
 		return out, err
 	}
@@ -162,7 +164,7 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 		return out, context.Canceled
 	}
 	if closeErr != nil {
-		stopEvent(in, StopEvent{Failure: closeErr})
+		downEvent(in, DownEvent{Failure: closeErr})
 	}
 	if closeErr != nil {
 		if _, timeout := errors.AsType[*launcher.TeamDownTimeout](closeErr); !timeout {
@@ -171,27 +173,27 @@ func StopTeam(ctx context.Context, in StopInput) (out StopResult, err error) {
 	}
 	out.Leftovers = readLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	cleanupErr := finishStoppedRun(in.Target.team.State, plan.Team.Team.String())
+	cleanupErr := finishDownRun(in.Target.team.State, plan.Team.Team.String())
 	in.Locks.CancelTeam(plan.Team.Team.String())
 	finishLaunchFor(plan.Team.Team.Observation(), in.PendingLaunches, in.Now)
 	if cleanupErr != nil {
 		return out, cleanupErr
 	}
-	out.Next = stopResumeCommand(plan, closeErr)
+	out.Next = downResumeCommand(plan, closeErr)
 	return out, closeErr
 }
 
-func stopResumeCommand(plan *StopPlan, err error) string {
+func downResumeCommand(plan *DownPlan, err error) string {
 	if err != nil || plan.Team.Definition == "" {
 		return ""
 	}
 	return resumeCommand(plan.Team.Definition, plan.Team.Team.String()) + " -C '" + strings.ReplaceAll(plan.Project.String(), "'", "'\\''") + "'"
 }
 
-func teamStopPlan(in StopInput) StopPlan {
+func teamDownPlan(in DownInput) DownPlan {
 	chosen := in.Target.team
 	project := stopProject(chosen.Project, in.Env.ProjectRoot)
-	plan := StopPlan{Team: TeamIdentity(chosen), Project: project, Stopped: in.Target.stopped,
+	plan := DownPlan{Team: TeamIdentity(chosen), Project: project, Stopped: in.Target.stopped,
 		Workers: workerNamesOf(in.Target.tabs, chosen.Team.Observation()), Owner: teamLeftovers(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
 	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs, plan.Built)
@@ -232,7 +234,7 @@ func stopMemberLabels(run team.Running, tabs []team.Tab, built *Resolved) []stri
 	return append(labels, slices.Sorted(maps.Keys(remaining))...)
 }
 
-func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Writer) (*launcher.Launcher, error) {
+func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, text io.Writer) (*launcher.Launcher, error) {
 	r := plan.Built
 	if r == nil {
 		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
@@ -247,21 +249,21 @@ func stopLauncher(ctx context.Context, in StopInput, plan *StopPlan, text io.Wri
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
 			return sessionlog.Run{Team: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}
-		}, in.Now, func(text string) { stopEvent(in, StopEvent{Text: text}) }))
+		}, in.Now, func(text string) { downEvent(in, DownEvent{Text: text}) }))
 	}
 	return l, nil
 }
 
-// StopWorker closes one worker and lists its leftovers; it never clears the
+// DownWorker closes one worker and lists its leftovers; it never clears the
 // team's turn or cancels the team's pending launch.
-func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
+func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	worker := in.Target.worker
 	if worker == nil {
 		return out, i18n.Errorf("error.unhandled_command")
 	}
 	project := stopProject(in.Target.team.Project, in.Env.ProjectRoot)
-	out.Plan = StopPlan{Team: TeamIdentity{Team: domainname.TeamFromObservation(worker.Team)},
-		Project: project, Worker: &StoppedWorker{Team: worker.Team, Agent: worker.Agent},
+	out.Plan = DownPlan{Team: TeamIdentity{Team: domainname.TeamFromObservation(worker.Team)},
+		Project: project, Worker: &DownedWorker{Team: worker.Team, Agent: worker.Agent},
 		Workers: []domainname.Seen{worker.Agent}, Owner: workerLeftovers(project, worker.Team.String(), worker.Agent.String())}
 	dirs := workerPaneDirs(in.Target.tabs, worker.Label)
 	if in.PlanOnly {
@@ -270,18 +272,25 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 		return out, nil
 	}
 	out.ShowHeader = true
-	stopEvent(in, StopEvent{Plan: &out.Plan})
+	downEvent(in, DownEvent{Plan: &out.Plan})
 	out.PluginNote = pluginNote()
-	stopEvent(in, StopEvent{Text: out.PluginNote})
+	downEvent(in, DownEvent{Text: out.PluginNote})
 	if !in.Dry && in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
-	text := &stopText{observe: in.Observe}
-	l, err := stopLauncher(ctx, in, &out.Plan, text)
+	text := &downText{observe: in.Observe}
+	l, err := downLauncher(ctx, in, &out.Plan, text)
 	if err != nil {
 		return out, err
 	}
-	_, err = l.DownWorker(worker.Label, in.SelfPane, in.Dry)
+	if worker.Plan.Valid() {
+		if err := confirmWorkerDown(in.Target.team.State, worker.Plan); err != nil {
+			return out, err
+		}
+		_, err = l.DownWorkerPlanned(worker.Label, in.SelfPane, in.Dry, worker.Plan)
+	} else {
+		_, err = l.DownWorker(worker.Label, in.SelfPane, in.Dry)
+	}
 	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
 	out.Started = !in.Dry
 	if !in.Dry {
@@ -291,16 +300,20 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 		return out, context.Canceled
 	}
 	if err != nil && !in.Dry {
-		stopEvent(in, StopEvent{Failure: err})
+		downEvent(in, DownEvent{Failure: err})
 	}
 	if err == nil && !in.Dry {
 		store, stateErr := runningstate.Open()
 		if stateErr == nil {
 			name, nameErr := domainname.ParseTeamName(worker.Team.String())
 			if nameErr == nil {
-				stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
+				if worker.Plan.Valid() {
+					stateErr = store.FinishWorkerDown(name, in.Target.team.State.Generation(), worker.Plan)
+				} else {
+					stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
+				}
 				if stateErr == nil {
-					stateErr = errors.Join(forgetStoppedWorker(in, worker), forgetStoppedRex(in.Target.team.State, worker.Agent.String()))
+					stateErr = errors.Join(forgetDownWorker(in, worker), forgetDownRex(in.Target.team.State, worker.Agent.String()))
 				}
 			}
 		}
@@ -315,6 +328,21 @@ func StopWorker(ctx context.Context, in StopInput) (out StopResult, err error) {
 	return out, err
 }
 
+func confirmWorkerDown(previous runningstate.State, plan staffing.Down) error {
+	store, err := runningstate.Open()
+	if err != nil {
+		return err
+	}
+	current, exists, err := store.Read(previous.Name())
+	if err != nil {
+		return err
+	}
+	if !exists || !current.OwnsWorkerDown(plan) {
+		return runningstate.ErrRunChanged
+	}
+	return nil
+}
+
 func clearTurn(teamName string) error {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
@@ -323,8 +351,8 @@ func clearTurn(teamName string) error {
 	return errors.Join(turns.Clear(dir, teamName), recovery.Clear(dir, teamName))
 }
 
-func closedOf(panes []launcher.ClosedPane) StopClosed {
-	var count StopClosed
+func closedOf(panes []launcher.ClosedPane) DownClosed {
+	var count DownClosed
 	for _, pane := range panes {
 		switch {
 		case pane.Watcher:
@@ -347,27 +375,27 @@ func stopProject(teamProject, callerProject domainplace.Project) domainplace.Pro
 	return teamProject
 }
 
-func stopEvent(in StopInput, event StopEvent) {
+func downEvent(in DownInput, event DownEvent) {
 	if in.Observe != nil {
 		in.Observe(event)
 	}
 }
 
-type stopText struct {
+type downText struct {
 	bytes.Buffer
-	observe func(StopEvent)
+	observe func(DownEvent)
 }
 
-func (w *stopText) Write(text []byte) (int, error) {
+func (w *downText) Write(text []byte) (int, error) {
 	if w.observe != nil {
-		w.observe(StopEvent{Text: string(text)})
+		w.observe(DownEvent{Text: string(text)})
 	}
 	return w.Buffer.Write(text)
 }
 
-func (w *stopText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
+func (w *downText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
 
-func finishStoppedRun(state runningstate.State, teamName string) error {
+func finishDownRun(state runningstate.State, teamName string) error {
 	store, err := runningstate.Open()
 	if err != nil {
 		return err
@@ -380,6 +408,6 @@ func finishStoppedRun(state runningstate.State, teamName string) error {
 		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
 	}
 	return store.Finish(state.Name(), state.Generation(), func() error {
-		return errors.Join(clearTurn(teamName), forgetStoppedRex(state, ""))
+		return errors.Join(clearTurn(teamName), forgetDownRex(state, ""))
 	})
 }

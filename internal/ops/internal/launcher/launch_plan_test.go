@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -78,7 +79,7 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 		{ID: "other-tab", Label: observedname.Observe("worker:demo-other/worker")},
 	}
 	var reads []string
-	rows := Status(teamLabel, []definition.Start{lead, builder}, agents, tabs, func(member name.Seen) (string, error) {
+	rows := Status(teamLabel, []staffing.MemberStart{lead, builder}, agents, tabs, func(member name.Seen) (string, error) {
 		reads = append(reads, member.String())
 		return "plan drawn", nil
 	})

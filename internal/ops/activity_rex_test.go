@@ -45,7 +45,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 	if !ok || !slices.ContainsFunc(doc.Nodes, func(node ActivityNode) bool { return node.Agent.String() == "rex-core-lead" }) {
 		t.Fatalf("Rex members: %+v, %t", doc, ok)
 	}
-	members, workers, ok := r.StopTargets("rex-core")
+	members, workers, ok := r.DownTargets("rex-core")
 	if !ok || !slices.Equal(members, []string{"lead"}) || workers != 0 {
 		t.Fatalf("stop preview = %q, %d, %t", members, workers, ok)
 	}

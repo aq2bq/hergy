@@ -237,8 +237,8 @@ type HQWaiting struct {
 	Command   string
 }
 
-// HQStopped is POST /api/hq/stop's answer.
-type HQStopped struct {
+// HQDown is POST /api/hq/stop's answer.
+type HQDown struct {
 	Team       string
 	Definition string
 	Project    domainplace.Project

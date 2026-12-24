@@ -8,15 +8,17 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/layout"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -31,7 +33,7 @@ import (
 // Launcher runs one operation. The mutex protects the progress record, which an
 // interrupt may report while the operation is still running.
 type Launcher struct {
-	starts  []definition.Start
+	starts  []staffing.MemberStart
 	team    domainname.Seen
 	project domainplace.Project
 	timeout int
@@ -82,7 +84,7 @@ type Launcher struct {
 
 // On builds a launcher over the members of one team: the team name, and the
 // members as starts. project is the absolute project path used by recovery commands.
-func On(starts []definition.Start, team domainname.Seen, project domainplace.Project, h *host.Rex, timeoutMS int, out io.Writer) *Launcher {
+func On(starts []staffing.MemberStart, team domainname.Seen, project domainplace.Project, h *host.Rex, timeoutMS int, out io.Writer) *Launcher {
 	return &Launcher{
 		starts:   starts,
 		team:     team,
@@ -164,7 +166,7 @@ func (l *Launcher) WorkspaceID() string { return l.workspace }
 func (l *Launcher) WorkspaceLabel() string { return l.wsLabel }
 
 // OnBoot requires the run's driver only after preflight is complete.
-func OnBoot(starts []definition.Start, team domainname.Seen, project domainplace.Project, start host.Start, timeout int, out io.Writer) *Launcher {
+func OnBoot(starts []staffing.MemberStart, team domainname.Seen, project domainplace.Project, start host.Start, timeout int, out io.Writer) *Launcher {
 	l := On(starts, team, project, nil, timeout, out)
 	l.boot = start
 	return l
@@ -268,7 +270,7 @@ func WatcherPane(team domainname.Seen) domainname.PaneName { return team.Watcher
 // environment (the same hergy, the same settings). The tab's rows are read
 // from the first pane before the cut; the strip is asked for at watcherRows,
 // and what the cut left over is moved back up to the members (stripMove).
-func (l *Launcher) startWatcher(root domainname.PaneID, first *definition.Start) error {
+func (l *Launcher) startWatcher(root domainname.PaneID, first *staffing.MemberStart) error {
 	tabRows, rowsErr := l.driver.PaneRows(root)
 	strip := terminal.WatchStrip{Name: WatcherPane(l.team), Command: l.watcher, Cwd: first.Cwd, Env: first.Env, Share: membersShare(tabRows, rowsErr)}
 	var pane domainname.PaneID
@@ -372,7 +374,7 @@ func (l *Launcher) teamTabLabel() string { return l.team.String() }
 
 // Reprompt re-submits the bootstrap prompt to idle agents, keeping each one's
 // conversation. It starts nothing.
-func (l *Launcher) Reprompt(members []definition.Start) error {
+func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
 	// Resolve every selected name before sending anything; never prompt a working agent.
 	for _, member := range members {
 		l.stage(i18n.Tf("progress.stage.checking", member.Name.String()))
@@ -436,10 +438,28 @@ func (l *Launcher) Reprompt(members []definition.Start) error {
 // The standalone refresh command refuses members with no pane before calling
 // this launcher. A team that is not running has no tab to add a member to, and
 // this launcher starts no team: it refuses and names hergy up, as it always has.
-func (l *Launcher) Refresh(members []definition.Start, selfPane domainname.PaneID) error {
-	targets, tab, err := l.checkTargets(members, selfPane)
+func (l *Launcher) Refresh(members []staffing.MemberStart, selfPane domainname.PaneID) error {
+	return l.applyPlacements(members, selfPane, false)
+}
+
+// ApplyPlacements applies the start and refresh parts of a definition change.
+func (l *Launcher) ApplyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID) error {
+	return l.applyPlacements(members, selfPane, true)
+}
+
+func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID, allowStart bool) error {
+	targets, tab, err := l.checkTargets(members, selfPane, allowStart)
 	if err != nil {
 		return err
+	}
+	var missing []string
+	for _, target := range targets {
+		if target.plan.Action() == staffing.Cannot {
+			missing = append(missing, target.member.Short.String())
+		}
+	}
+	if len(missing) != 0 {
+		return words.Errorf("refresh.no-pane", i18n.English, strings.Join(missing, i18n.T("list.separator")))
 	}
 	var restarted, added []string
 	var undelivered []error
@@ -503,8 +523,8 @@ func (l *Launcher) WithoutNextHint() *Launcher {
 // RefreshDry checks the same targets a real refresh checks and changes nothing,
 // so --dry shows the same refusal, and says which members a refresh would give a
 // pane to. Like down --dry, it reads the live agents, tabs and panes.
-func (l *Launcher) RefreshDry(members []definition.Start, selfPane domainname.PaneID) (NewPanes, error) {
-	targets, _, err := l.checkTargets(members, selfPane)
+func (l *Launcher) RefreshDry(members []staffing.MemberStart, selfPane domainname.PaneID) (NewPanes, error) {
+	targets, _, err := l.checkTargets(members, selfPane, true)
 	if err != nil {
 		return NewPanes{}, err
 	}
@@ -520,7 +540,7 @@ func (l *Launcher) RefreshDry(members []definition.Start, selfPane domainname.Pa
 // Status reads the live agents and tabs and reports one row per selected member
 // and per worker this team hired. It starts and stops nothing, so it runs
 // outside a Rex-managed pane too.
-func Status(team domainname.Seen, members []definition.Start, agents []terminal.Agent, tabs []terminal.Tab, read func(domainname.Seen) (string, error)) []status.Row {
+func Status(team domainname.Seen, members []staffing.MemberStart, agents []terminal.Agent, tabs []terminal.Tab, read func(domainname.Seen) (string, error)) []status.Row {
 	states := make(map[string]terminal.Agent, len(agents))
 	for _, agent := range agents {
 		if agent.Name.String() == "" {
@@ -566,7 +586,7 @@ func Status(team domainname.Seen, members []definition.Start, agents []terminal.
 
 // Focus moves the focus to one member's pane, so a person can answer it there.
 // It changes nothing else.
-func (l *Launcher) Focus(member *definition.Start) error {
+func (l *Launcher) Focus(member *staffing.MemberStart) error {
 	if err := l.driver.Focus(member.Name); err != nil {
 		return err
 	}
@@ -577,7 +597,7 @@ func (l *Launcher) Focus(member *definition.Start) error {
 // Nudge sends one member a short push to carry on, only when it is idle or done:
 // a member that is working or blocked is left alone, and the whole command
 // errors. text is the message to send, already carrying who it is from.
-func (l *Launcher) Nudge(member *definition.Start, text i18n.AgentText) error {
+func (l *Launcher) Nudge(member *staffing.MemberStart, text i18n.AgentText) error {
 	agent, err := l.driver.Lookup(member.Name)
 	if err != nil {
 		return err
@@ -605,7 +625,7 @@ func (l *Launcher) Nudge(member *definition.Start, text i18n.AgentText) error {
 // stopped on the first esc is never sent a second, because on some harnesses the
 // second esc does something else. A member that is still working after two escs
 // is StopNotStopped: the turn did not end.
-func (l *Launcher) Stop(member *definition.Start, selfPane domainname.PaneID) (stopped bool, err error) {
+func (l *Launcher) Stop(member *staffing.MemberStart, selfPane domainname.PaneID) (stopped bool, err error) {
 	agent, err := l.driver.Lookup(member.Name)
 	if err != nil {
 		return false, err
@@ -682,13 +702,14 @@ func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 // at all is one hergy has not run yet: when apply adds it, the launcher makes it
 // a pane in the team's tab (d-36ef), and pane is empty.
 type refreshTarget struct {
-	member *definition.Start
+	plan   staffing.Plan
+	member *staffing.MemberStart
 	pane   domainname.PaneID
 	live   bool
 }
 
-// makesPane is whether refresh gives the member a new pane.
-func (t refreshTarget) makesPane() bool { return t.pane == "" }
+// makesPane is whether apply would give the member a new pane.
+func (t refreshTarget) makesPane() bool { return t.plan.Action() == staffing.Start }
 
 // teamTab is the tab hergy made for the team, read when a refresh gives a member a
 // pane: the tab the pane is made in, its label, and the pane the first new pane is
@@ -706,7 +727,7 @@ type teamTab struct {
 // team's tab is read here too, so a team that is not running refuses the command
 // before anything is stopped or made. Nothing is stopped, started or made until
 // every member passes.
-func (l *Launcher) checkTargets(members []definition.Start, selfPane domainname.PaneID) ([]refreshTarget, teamTab, error) {
+func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainname.PaneID, allowStart bool) ([]refreshTarget, teamTab, error) {
 	targets := make([]refreshTarget, 0, len(members))
 	for i := range members {
 		member := &members[i]
@@ -737,6 +758,9 @@ func (l *Launcher) checkTargets(members []definition.Start, selfPane domainname.
 		l.place(member.Name.String(), agent.PaneID)
 		targets = append(targets, refreshTarget{member: member, pane: agent.PaneID, live: true})
 	}
+	for i := range targets {
+		targets[i].plan = staffing.PlanPlacement(staffing.PaneRef(targets[i].pane), allowStart)
+	}
 	for _, target := range targets {
 		if !target.makesPane() {
 			continue
@@ -753,9 +777,9 @@ func (l *Launcher) checkTargets(members []definition.Start, selfPane domainname.
 // deadTarget finds the pane hergy named after a member that has no live agent.
 // The member can be started again only when that pane is still there and its
 // foreground process is the shell; a pane that is gone is a member hergy has not
-// run, which refresh gives a pane to, and one that runs something hergy did not
+// run, which apply gives a pane to, and one that runs something hergy did not
 // start is refused, because refresh must not take it over.
-func (l *Launcher) deadTarget(member *definition.Start, selfPane domainname.PaneID) (refreshTarget, error) {
+func (l *Launcher) deadTarget(member *staffing.MemberStart, selfPane domainname.PaneID) (refreshTarget, error) {
 	pane, err := l.driver.FindPane(member.Name)
 	if err != nil {
 		return refreshTarget{}, err
@@ -781,7 +805,7 @@ func (l *Launcher) deadTarget(member *definition.Start, selfPane domainname.Pane
 // is split from: the first pane in the tab that Rex lists. A team whose tab is
 // not there, or whose tab has no pane to split, is refused, and hergy up is named:
 // refresh starts no team, as before.
-func (l *Launcher) teamTab(member *definition.Start) (teamTab, error) {
+func (l *Launcher) teamTab(member *staffing.MemberStart) (teamTab, error) {
 	tabs, err := l.driver.Tabs()
 	if err != nil {
 		return teamTab{}, err
@@ -807,7 +831,7 @@ func (l *Launcher) teamTab(member *definition.Start) (teamTab, error) {
 // the way a boot makes each member of its plan: the pane is split from another
 // pane in the tab and named after the member, then the agent is started and the
 // bootstrap prompt submitted. A startup question is waited on as a boot waits.
-func (l *Launcher) addMember(member *definition.Start, from domainname.PaneID, direction, tabLabel string) error {
+func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneID, direction, tabLabel string) error {
 	l.stage(i18n.T("progress.stage.creating_panes"))
 	if err := l.splitPane(from, member, direction); err != nil {
 		return err
@@ -881,10 +905,10 @@ func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)
 }
 
 // Hire starts one worker in a tab of its own, so the team layout stays as booted.
-func (l *Launcher) Hire(worker *definition.Start, task string) error {
+func (l *Launcher) Hire(worker *staffing.MemberStart, task string) error {
 	l.progress = progress.Start([]string{worker.Name.String()})
 	workspace := l.driver.SessionID()
-	if err := l.preflightIn(workspace, []definition.Start{*worker}, l.driver.PaneLabels); err != nil {
+	if err := l.preflightIn(workspace, []staffing.MemberStart{*worker}, l.driver.PaneLabels); err != nil {
 		return err
 	}
 	label := domainname.RunningNames(domainname.TeamFromObservation(l.team)).WorkerTab(worker.Short.String())
@@ -913,6 +937,7 @@ type downTarget struct {
 	name   domainname.Seen
 	pane   domainname.PaneID
 	worker bool
+	plan   staffing.Down
 	// stopped is whether no agent runs in the pane: the pane hergy named after a
 	// member or a worker, whose agent never started or has ended. A pane that has
 	// no name at all is not a target.
@@ -928,7 +953,7 @@ type downTarget struct {
 // The pane hergy itself runs in is closed last, so the rest still get closed. With
 // dry, it prints what would close and closes nothing. It returns how many panes it
 // closed (or would close), so a caller can tell a no-op from real work.
-func (l *Launcher) Down(members []definition.Start, selfPane domainname.PaneID, dry bool) (int, error) {
+func (l *Launcher) Down(members []staffing.MemberStart, selfPane domainname.PaneID, dry bool) (int, error) {
 	agents, err := l.driver.LiveAgents()
 	if err != nil {
 		return 0, err
@@ -980,6 +1005,16 @@ func (l *Launcher) Down(members []definition.Start, selfPane domainname.PaneID, 
 // it. The members and the other workers are left alone (d-fa05). label is the
 // worker tab's label, "worker:<team>/<worker>".
 func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
+	return l.downWorker(label, selfPane, dry, staffing.Down{})
+}
+
+// DownWorkerPlanned uses the saved hire's pane list even when its tab is no
+// longer visible. Legacy observed workers still use DownWorker.
+func (l *Launcher) DownWorkerPlanned(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (int, error) {
+	return l.downWorker(label, selfPane, dry, plan)
+}
+
+func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (int, error) {
 	observed, ok := label.WorkerIn(l.team)
 	if !ok {
 		return 0, i18n.Errorf("error.worker_not_running", label)
@@ -990,10 +1025,10 @@ func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID,
 		return 0, err
 	}
 	tab, found := tabOf(tabs, label)
-	if !found {
+	if !found && !plan.Valid() {
 		return 0, i18n.Errorf("error.worker_not_running", name)
 	}
-	targets, others, err := l.workerPanesIn(tab.ID, name)
+	targets, others, err := l.workerDownPanes(tab, found, name, plan)
 	if err != nil {
 		return 0, err
 	}
@@ -1019,9 +1054,12 @@ func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID,
 		}
 		closed++
 	}
-	tabClosed, err := l.closeWorkerTab(tab, name, others, dry)
-	if err != nil {
-		return closed, err
+	var tabClosed bool
+	if found {
+		tabClosed, err = l.closeWorkerTab(tab, name, others, dry, plan)
+		if err != nil {
+			return closed, err
+		}
 	}
 	if closed == 0 && !tabClosed {
 		fmt.Fprint(l.out, i18n.Tf("down.skipped", name))
@@ -1036,6 +1074,28 @@ func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID,
 		fmt.Fprint(l.out, i18n.Tf("down.done", closed, 0))
 	}
 	return closed, nil
+}
+
+func (l *Launcher) workerDownPanes(tab terminal.Tab, tabVisible bool, name domainname.Seen, plan staffing.Down) ([]downTarget, int, error) {
+	if !plan.Valid() {
+		return l.workerPanesIn(tab.ID, name)
+	}
+	panes, err := l.driver.Panes()
+	if err != nil {
+		return nil, 0, err
+	}
+	owned := plan.Panes()
+	var targets []downTarget
+	others := 0
+	for _, pane := range panes {
+		switch {
+		case slices.Contains(owned, staffing.PaneRef(pane.ID)):
+			targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true, plan: plan})
+		case tabVisible && pane.TabID == tab.ID:
+			others++
+		}
+	}
+	return targets, others, nil
 }
 
 // workerPanesIn is the panes of one worker in its own tab: the pane whose label,
@@ -1078,7 +1138,7 @@ func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []
 // closeWorkerTab closes the worker's tab when no other pane stands in it. Agent
 // may close the tab with its last pane, so it is closed only when it is still
 // there.
-func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others int, dry bool) (bool, error) {
+func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others int, dry bool, plan staffing.Down) (bool, error) {
 	if others > 0 {
 		return false, nil
 	}
@@ -1093,7 +1153,11 @@ func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others
 	if !hasTabID(still, tab.ID) {
 		return true, nil
 	}
-	if err := l.driver.CloseTab(tab.ID); err != nil {
+	closeTab := l.driver.CloseTab
+	if plan.Valid() {
+		closeTab = func(id string) error { return l.driver.CloseWorkerDownTab(id, plan) }
+	}
+	if err := closeTab(tab.ID); err != nil {
 		return false, err
 	}
 	fmt.Fprint(l.out, i18n.Tf("down.closing_tab", name))
@@ -1417,7 +1481,12 @@ func (l *Launcher) closeAgentPane(target downTarget) error {
 	if l.sessions != nil {
 		closeFailed = l.sessions.BeforeClose(l.driver, target.name, target.pane, target.worker)
 	}
-	err := l.driver.ClosePane(target.pane)
+	var err error
+	if target.plan.Valid() {
+		err = l.driver.CloseWorkerDownPane(target.pane, target.plan)
+	} else {
+		err = l.driver.ClosePane(target.pane)
+	}
 	if err != nil && closeFailed != nil {
 		closeFailed()
 	}
@@ -1501,7 +1570,7 @@ func (l *Launcher) report() []string {
 // preflightIn is the checks every boot makes, in a workspace the caller chose:
 // the members' directories, the Rex commands, that no member's name is live,
 // and that the workspace is there.
-func (l *Launcher) preflightIn(workspace string, members []definition.Start, paneLabels func() ([]string, error)) error {
+func (l *Launcher) preflightIn(workspace string, members []staffing.MemberStart, paneLabels func() ([]string, error)) error {
 	for i := range members {
 		if !isDir(members[i].Cwd) {
 			return words.Errorf("start.cwd-directory", i18n.English, members[i].Cwd)
@@ -1521,7 +1590,7 @@ func (l *Launcher) preflightIn(workspace string, members []definition.Start, pan
 }
 
 // createTab makes the new tab whose root pane the first member holds.
-func (l *Launcher) createTab(workspace string, first *definition.Start, label string) (domainname.PaneID, error) {
+func (l *Launcher) createTab(workspace string, first *staffing.MemberStart, label string) (domainname.PaneID, error) {
 	l.stage(i18n.T("progress.stage.creating_tab"))
 	root, err := l.driver.OpenTab(workspace, label, first, func(id string) {
 		l.mu.Lock()
@@ -1554,7 +1623,7 @@ func (l *Launcher) layOut(step layout.Step) error {
 }
 
 // splitPane splits one pane and gives the new pane to one member.
-func (l *Launcher) splitPane(source domainname.PaneID, member *definition.Start, direction string) error {
+func (l *Launcher) splitPane(source domainname.PaneID, member *staffing.MemberStart, direction string) error {
 	pane, err := l.driver.SplitMember(source, direction, member)
 	if err != nil {
 		return err
@@ -1574,7 +1643,7 @@ func (l *Launcher) namePane(member string) error {
 	return l.driver.Rename(l.paneOf(member), target.Name)
 }
 
-func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel string) error {
+func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabel string) error {
 	l.stage(i18n.Tf("progress.stage.starting", member.Name.String()))
 	l.mu.Lock()
 	l.failedMember = member.Name.String()
@@ -1611,10 +1680,14 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 	return nil
 }
 
-func (l *Launcher) submit(member *definition.Start, target domainname.Target, received progress.MemberState) error {
+func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, received progress.MemberState) error {
 	l.stage(i18n.Tf("progress.stage.submitting", member.Name.String()))
 	l.mark(member.Name.String(), progress.PromptRequested)
-	if err := l.driver.Bootstrap(target, i18n.AgentText(member.Prompt)); err != nil {
+	deliver := l.driver.ConfirmPrompt
+	if received == progress.StartupPromptReceived {
+		deliver = l.driver.Bootstrap
+	}
+	if err := deliver(target, i18n.AgentText(member.Prompt)); err != nil {
 		if terminal.Is(err, terminal.Unconfirmed) {
 			l.mark(member.Name.String(), progress.PromptUndelivered)
 			return &Undelivered{Name: member.Name.String(), Pane: l.paneOf(member.Name.String()), Recovery: repromptRetry(l.project.String(), l.team.String(), member.Name.String()), Cause: err}
@@ -1656,7 +1729,7 @@ func (l *Launcher) place(name string, pane domainname.PaneID) {
 
 // waitingAt tells the observer where a person answers a startup question, and
 // that the wait is over when member is nil (d-d589).
-func (l *Launcher) waitingAt(member *definition.Start, tabLabel, tabID string) {
+func (l *Launcher) waitingAt(member *staffing.MemberStart, tabLabel, tabID string) {
 	if l.observe == nil {
 		return
 	}
@@ -1716,7 +1789,7 @@ func (l *Launcher) tabID() string {
 	return l.progress.TabID
 }
 
-func namesOf(members []definition.Start) []string {
+func namesOf(members []staffing.MemberStart) []string {
 	names := make([]string, len(members))
 	for i, member := range members {
 		names[i] = member.Name.String()
@@ -1727,7 +1800,7 @@ func namesOf(members []definition.Start) []string {
 // lookup finds one member as a start: by its agent name first, then by its short
 // name, so both the internal lookups (which use the agent name) and the
 // command-line member names (the short member name) resolve.
-func (l *Launcher) lookup(name string) (*definition.Start, error) {
+func (l *Launcher) lookup(name string) (*staffing.MemberStart, error) {
 	for i := range l.starts {
 		if l.starts[i].Name.String() == name || l.starts[i].Short.String() == name {
 			return &l.starts[i], nil

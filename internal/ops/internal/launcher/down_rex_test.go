@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
@@ -215,7 +216,7 @@ func TestRexWorkerDownPlansAndWaitsForRelease(t *testing.T) {
 			if count != 1 || err != nil || f.now().Sub(start) != 125*time.Millisecond {
 				t.Fatalf("worker down = %d, %v, elapsed = %s", count, err, f.now().Sub(start))
 			}
-			if err := f.preflightIn(f.driver.SessionID(), []definition.Start{worker}, f.driver.PaneLabels); err != nil {
+			if err := f.preflightIn(f.driver.SessionID(), []staffing.MemberStart{worker}, f.driver.PaneLabels); err != nil {
 				t.Fatalf("worker name still visible after release: %v", err)
 			}
 		})

@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
@@ -86,7 +88,7 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 	t.Setenv("TMPDIR", t.TempDir())
 	member := stopHookMember(t)
 	const session = "8e6ce030-e02e-404c-bc53-dcea3def54e7"
-	member.Resume = &definition.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
+	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
 	query := r.query
 	r.query = func(ctx context.Context, method string, in, out any) error {
@@ -142,7 +144,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	member := stopHookMember(t)
 	const session = "8e6ce030-e02e-404c-bc53-dcea3def54e7"
-	member.Resume = &definition.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
+	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
 	block, _ := rexid.ParseBlock(old.BlockID)
 	p := RecoveryPane{Presence: recovery.Live, block: block, State: recovery.Resting, PID: 42,
@@ -185,4 +187,103 @@ func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
 	if watcher.isWatcher(bin) {
 		t.Fatal("accepted a different executable with the same name")
 	}
+}
+
+func TestRecoverySessionKeepsSelectionUntilThatInvocationReports(t *testing.T) {
+	r := feedTeam(t)
+	r.query = func(_ context.Context, method string, _, out any) error {
+		if method != terminalMethod+"program_resume_records" {
+			t.Fatalf("unexpected Rex request %q", method)
+		}
+		return json.Unmarshal([]byte(`{"records":[]}`), out)
+	}
+	const selected = "original"
+	const reported = "actually-started"
+	prior, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := prior.RexAttempts()[0]
+	window, _ := rexid.ParseWindow(feedWindow)
+	placeReplacement := func(previous runningstate.RexAttempt, block rexid.Block, resume string) runningstate.RexAttempt {
+		t.Helper()
+		next, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, previous.Kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next.SessionID = resume
+		if err := r.store.PlaceRexAttempt(r.team, r.generation, next, window, block); err != nil {
+			t.Fatal(err)
+		}
+		next.BlockID = block.String()
+		if _, err := r.store.ReplacementClosed(r.team, r.generation, next, true); err != nil {
+			t.Fatal(err)
+		}
+		return next
+	}
+
+	firstBlock, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023d")
+	first := placeReplacement(original, firstBlock, selected)
+	// The first replacement did not become ready or report a conversation.
+	retry, err := r.RecoverySession(first)
+	if err != nil || retry != selected {
+		t.Fatalf("retry session = %q, %v", retry, err)
+	}
+	secondBlock, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023e")
+	second := placeReplacement(first, secondBlock, retry)
+	if _, err := r.store.ObserveRexTurn(r.team, r.generation.String(), second.Label, second.ID, second.Kind.String(), secondBlock, reported); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := r.RecoverySession(second); err != nil || id != reported {
+		t.Fatalf("after report session = %q, %v", id, err)
+	}
+	state, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, _ := state.Staffing().Agent(second.Label)
+	if agent.Conversation.Selected.Ref != selected || agent.Conversation.Reported != reported {
+		t.Fatalf("selection or report lost: %+v", agent.Conversation)
+	}
+}
+
+func TestRecoverySessionPrefersRexChosenOverRegisteredConversation(t *testing.T) {
+	r := feedTeam(t)
+	state, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempt := state.RexAttempts()[0]
+	block, err := rexid.ParseBlock(attempt.BlockID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const registered = "11111111-2222-4333-8444-555555555555"
+	const chosen = "22222222-3333-4444-8555-666666666666"
+	if _, err := r.store.ObserveRexTurn(r.team, r.generation.String(), attempt.Label, attempt.ID, attempt.Kind.String(), block, registered); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("chosen record", func(t *testing.T) {
+		r.query = func(_ context.Context, method string, _, out any) error {
+			if method != terminalMethod+"program_resume_records" {
+				t.Fatalf("unexpected Rex request %q", method)
+			}
+			return json.Unmarshal([]byte(`{"records":[
+				{"chosen":false,"command":["codex","resume","`+registered+`"]},
+				{"chosen":true,"command":["codex","resume","`+chosen+`"]}
+			]}`), out)
+		}
+		if id, err := r.RecoverySession(attempt); err != nil || id != chosen {
+			t.Fatalf("session = %q, %v, want Rex's chosen session", id, err)
+		}
+	})
+
+	t.Run("unreadable records", func(t *testing.T) {
+		unavailable := errors.New("Rex resume history unavailable")
+		r.query = func(context.Context, string, any, any) error { return unavailable }
+		if id, err := r.RecoverySession(attempt); id != "" || !errors.Is(err, unavailable) {
+			t.Fatalf("session = %q, %v, want a read error", id, err)
+		}
+	})
 }

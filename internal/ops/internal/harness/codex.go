@@ -13,7 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
@@ -42,7 +43,7 @@ func codexRexRule(Here) rexrules.Rule {
 // EnvNotifyThen carries the original Codex notify command to turn-done.
 const EnvNotifyThen = "HERGY_NOTIFY_THEN"
 
-func findCodexSessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
+func findCodexSessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
 	dir, err := memberStorage(start, "CODEX_HOME", ".codex", "sessions")
 	if err != nil {
 		return nil, err
@@ -50,10 +51,9 @@ func findCodexSessions(ctx context.Context, start definition.Start, ids []string
 	return searchNativeFiles(ctx, dir, ids, 0, transcript.CodexRolloutMatches)
 }
 
-// CodexConversationExists checks the hook process's active session store.
-// A missing store or an incomplete search returns an error rather than proving
-// that the reported thread has no conversation file.
-func CodexConversationExists(ctx context.Context, id string) (bool, error) {
+// codexConversationExists checks active storage and reports an incomplete search
+// as an error. A missing directory is not proof that the thread is absent.
+func codexConversationExists(ctx context.Context, id string) (bool, error) {
 	home := CodexHome()
 	if home == "" {
 		return false, fs.ErrNotExist
@@ -84,8 +84,8 @@ func readCodexTranscript(ctx context.Context, id string) (transcript.Records, er
 	return transcript.ReadCodex(ctx, CodexHome(), id)
 }
 
-func codex(start *definition.Start, team string, here Here) definition.Signal {
-	sig := definition.Signal{Args: codexDefaults(start.Cwd, start.Args)}
+func codex(start *staffing.MemberStart, team string, here Here) staffing.Signal {
+	sig := staffing.Signal{Args: codexDefaults(start.Cwd, start.Args)}
 	for i, a := range start.Args {
 		if strings.HasPrefix(a, "notify=") || (a == "-c" && i+1 < len(start.Args) && strings.HasPrefix(start.Args[i+1], "notify=")) {
 			sig.Skipped = SkippedArgs
@@ -138,19 +138,6 @@ func CodexHome() string {
 	return filepath.Join(home, ".codex")
 }
 
-// isCodexTitleTurn tells Codex's title turn by its input, or by a reply that is
-// nothing but a title object.
-func isCodexTitleTurn(inputs []string, reply string) bool {
-	if len(inputs) == 1 && strings.HasPrefix(inputs[0], codexTitleTask) {
-		return true
-	}
-	var title struct {
-		Title *string `json:"title"`
-	}
-	trimmed := strings.TrimSpace(reply)
-	return strings.HasPrefix(trimmed, "{") && json.Unmarshal([]byte(trimmed), &title) == nil && title.Title != nil && !strings.Contains(trimmed, "\n")
-}
-
 // NotifyThen runs the person's own Codex notify (EnvNotifyThen, as Wire set
 // it) with the same JSON argument, and does not wait for it: hergy replaced it
 // for that process only (d-a70c). An empty or unreadable value runs nothing.
@@ -165,9 +152,6 @@ func NotifyThen(then, payload string) {
 		go func() { _ = cmd.Wait() }()
 	}
 }
-
-// codexTitleTask opens the input of Codex's title turn.
-const codexTitleTask = "Generate a concise, single-line task title"
 
 func matchCodexHook(fields hookFields) hookMatch {
 	if fields.text("type") == "agent-turn-complete" {
@@ -184,11 +168,7 @@ func decodeCodexHook(_ context.Context, fields hookFields) (string, string, erro
 	if matchCodexHook(fields) == noHookMatch {
 		return fields.text("last_assistant_message"), id, nil
 	}
-	reply := fields.text("last-assistant-message")
-	if isCodexTitleTurn(hookValue[[]string](fields, "input-messages"), reply) {
-		return "", "", ErrNotATurn
-	}
-	return reply, id, nil
+	return fields.text("last-assistant-message"), id, nil
 }
 
 func afterCodexTurn(saved SavedTurn) {
@@ -252,7 +232,7 @@ const RexCodexLauncher = "__rex-codex"
 
 // RexCodexProgram wraps the member's Codex command. The notify retains its
 // run identity even when Rex restores the program into a new environment.
-func RexCodexProgram(bin, stateDir, generation, attempt string, start *definition.Start) []string {
+func RexCodexProgram(bin, stateDir, generation, attempt string, start *staffing.MemberStart) []string {
 	member := *start
 	member.Signal.Args = slices.Clone(start.Signal.Args)
 	for i, arg := range member.Signal.Args {

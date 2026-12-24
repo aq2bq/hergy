@@ -12,6 +12,7 @@ import (
 	"time"
 
 	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/startrequest"
 
 	"github.com/aq2bq/hergy/internal/domain/place"
@@ -51,6 +52,17 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 		t.Fatalf("startup facts = %+v, %+v", state.Launch(), state.Members())
 	}
 
+	registration := state.Staffing().Registration()
+	if registration.Startup != staffing.StartupComplete || len(registration.Bootstrap) != len(state.Members()) {
+		t.Fatalf("saved startup = %s, bootstrap = %+v", registration.Startup, registration.Bootstrap)
+	}
+	for _, outcome := range registration.Bootstrap {
+		current, exists := state.Staffing().Agent(outcome.Agent.Member.Name)
+		if !exists || current.Ref != outcome.Agent || outcome.Result != staffing.ReceiptConfirmed {
+			t.Fatalf("bootstrap is not tied to the placed agent: %+v", outcome)
+		}
+	}
+
 	var early struct {
 		Team, Definition, Project string
 		TeamYAML                  string `json:"team_yaml"`
@@ -77,7 +89,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	}
 	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
 	t.Cleanup(reader.Close)
-	labels, workers, ok := reader.StopTargets("alpha")
+	labels, workers, ok := reader.DownTargets("alpha")
 	if !ok || len(labels) == 0 || workers != 0 {
 		t.Fatalf("stop preview = %v, %d, %t", labels, workers, ok)
 	}
@@ -104,7 +116,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	if _, ok := reader.One(t.Context(), "alpha"); !ok {
 		t.Fatal("dry stop closed the team")
 	}
-	result, err := reader.Stop("alpha")
+	result, err := reader.Down("alpha")
 	if err != nil {
 		t.Fatalf("stop alpha: %v", err)
 	}
@@ -247,11 +259,11 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 		Opened: map[string][]turns.Opening{"a": {{By: "b"}}, "helper": {{By: "a"}}}}); err != nil {
 		t.Fatal(err)
 	}
-	target, err := ResolveStop(downInput("helper"))
+	target, err := ResolveDown(downInput("helper"))
 	if err != nil || !target.IsWorker() {
 		t.Fatalf("worker stop target: %t, %v", target.IsWorker(), err)
 	}
-	res, err := StopWorker(t.Context(), StopInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
+	res, err := DownWorker(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
 	if err != nil || res.Closed.Workers != 1 {
 		t.Fatalf("worker stop: closed=%+v, %v", res.Closed, err)
 	}
@@ -287,11 +299,11 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 
 	reader := newActivityRead(env)
 	reader.now = fixedOpsTime
-	preview, workerCount, ok := reader.StopTargets("demo")
+	preview, workerCount, ok := reader.DownTargets("demo")
 	if !ok || len(preview) != 3 || workerCount != 2 {
 		t.Fatalf("stop preview = %v, workers=%d, found=%t", preview, workerCount, ok)
 	}
-	stopped, err := reader.Stop("demo")
+	stopped, err := reader.Down("demo")
 	if err != nil || stopped.Closed.Members != len(preview) || stopped.Closed.Workers != workerCount {
 		t.Fatalf("stop preview did not match closed members and workers: %+v, %v", stopped.Closed, err)
 	}
@@ -302,11 +314,13 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 	for _, outcome := range []struct {
 		name, file, value string
 		placed, recorded  bool
+		receipt           staffing.ReceiptResult
 	}{
-		{"refuse first pane", "fail-run", "demo-lead", false, false},
-		{"refuse builder pane", "fail-run", "demo-builder", true, false},
-		{"receipt", "receipt", "", true, true},
-		{"cancel before placement", "", "", false, false},
+		{"refuse first pane", "fail-run", "demo-lead", false, false, ""},
+		{"refuse builder pane", "fail-run", "demo-builder", true, false, ""},
+		{"receipt", "receipt", "", true, true, staffing.ReceiptUnconfirmed},
+		{"refused prompt", "fail-prompt-demo-lead", "", true, false, staffing.ReceiptRefused},
+		{"cancel before placement", "", "", false, false, ""},
 	} {
 		t.Run(outcome.name, func(t *testing.T) {
 			newFixture(t)
@@ -350,6 +364,15 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 				t.Fatalf("failed run exists=%t, receipts=%d, err=%v", exists, len(state.Members()), err)
 			}
 			if outcome.placed {
+				facts := state.Staffing().Registration()
+				if facts.Startup != staffing.StartupPartial || (len(facts.Bootstrap) == 0) != (outcome.receipt == "") {
+					t.Fatalf("partial startup = %s, bootstrap = %+v", facts.Startup, facts.Bootstrap)
+				}
+				if outcome.receipt != "" {
+					if got := facts.Bootstrap[0]; got.Result != outcome.receipt || got.Agent.Member.Name != "demo-lead" {
+						t.Fatalf("bootstrap = %+v, want demo-lead %s", got, outcome.receipt)
+					}
+				}
 				if out := mustRun(t, "status"); !strings.Contains(out, "demo") {
 					t.Fatalf("partially booted team was not found: %q", out)
 				}
@@ -378,7 +401,7 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 			if tc.marker != "" {
 				writeFile(t, filepath.Join(root, tc.marker), "*\n")
 			}
-			target, err := ResolveStop(downInput("demo"))
+			target, err := ResolveDown(downInput("demo"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -386,10 +409,10 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 			cancelled, described := 0, false
 			trace := filepath.Join(root, "calls")
 			original := readFile(t, trace)
-			out, err := StopTeam(t.Context(), StopInput{Env: env, Target: target,
+			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: target,
 				Now:   func() time.Time { return now },
 				Pause: func(d time.Duration) { now = now.Add(d) },
-				Observe: func(event StopEvent) {
+				Observe: func(event DownEvent) {
 					if event.Plan != nil {
 						described = true
 						if got := readFile(t, trace); got != original {
@@ -461,7 +484,12 @@ func TestRexStartCancellationWhileWaitingKeepsTheRunWithoutHistory(t *testing.T)
 	if !sawQuestion || !sawCancellation || !errors.Is(err, context.Canceled) {
 		t.Fatalf("question=%t, cancellation=%t, error=%v", sawQuestion, sawCancellation, err)
 	}
-	if len(teamState(t, "demo").Members()) != 0 || strings.Contains(calls(t, filepath.Join(root, "calls")), "prompt") {
+	state := teamState(t, "demo")
+	facts := state.Staffing().Registration()
+	if facts.Startup != staffing.StartupCancelled || len(facts.Bootstrap) != 0 {
+		t.Fatalf("cancelled startup = %s, bootstrap = %+v", facts.Startup, facts.Bootstrap)
+	}
+	if len(state.Members()) != 0 || strings.Contains(calls(t, filepath.Join(root, "calls")), "prompt") {
 		t.Fatal("cancelled startup submitted or recorded a prompt")
 	}
 	log, err := launchlog.Open()
@@ -629,7 +657,7 @@ func TestRexStopsOnlyTheNamedAliasInItsWorkspace(t *testing.T) {
 	if view := reader.List(t.Context()); len(view.Items) != 1 || view.Items[0].Name != "beta" {
 		t.Fatalf("activity did not drop the stopped alias: %+v", view)
 	}
-	if _, err := reader.Stop("alpha"); err == nil {
+	if _, err := reader.Down("alpha"); err == nil {
 		t.Fatal("screen stop used an earlier observation of alpha")
 	}
 	options, err := reader.LaunchOptions(place.Input(env.ProjectRoot.String()), "demo", "project")
@@ -682,7 +710,7 @@ func TestRexStopCancellationKeepsTurnAfterFirstClose(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	target, err := ResolveStop(downInput("demo"))
+	target, err := ResolveDown(downInput("demo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -694,7 +722,7 @@ func TestRexStopCancellationKeepsTurnAfterFirstClose(t *testing.T) {
 	t.Cleanup(cancel)
 	trace := filepath.Join(root, "calls")
 	original := readFile(t, trace)
-	out, err := StopTeam(ctx, StopInput{Env: env, Target: target, Now: fixedOpsTime, Observe: func(e StopEvent) {
+	out, err := DownTeam(ctx, DownInput{Env: env, Target: target, Now: fixedOpsTime, Observe: func(e DownEvent) {
 		if e.Text != "" && strings.Count(strings.TrimPrefix(readFile(t, trace), original), "close ") == 1 {
 			cancel()
 		}
@@ -731,7 +759,7 @@ func TestRexCLIAndScreenStopCloseTheCallingBlockLast(t *testing.T) {
 			} else {
 				r := newActivityRead(env)
 				r.now = fixedOpsTime
-				if _, err := r.Stop("demo"); err != nil {
+				if _, err := r.Down("demo"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -753,4 +781,34 @@ func testDemoRexBlockID(t *testing.T, label string) string {
 		t.Fatalf("no Rex block for %s", label)
 	}
 	return attempt.BlockID
+}
+
+func TestRexDownUsesRegisteredHireAfterItsTabDisappears(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
+	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Read the outline."}); err != nil {
+		t.Fatal(err)
+	}
+	state := teamState(t, "demo")
+	worker, ok := state.RexAttempt("demo-helper")
+	if !ok {
+		t.Fatal("missing worker registration")
+	}
+	if err := os.Remove(filepath.Join(root, worker.BlockID)); err != nil {
+		t.Fatal(err)
+	}
+	target, err := ResolveDown(downInput("helper"))
+	if err != nil || !target.IsWorker() || !target.worker.Plan.Valid() {
+		t.Fatalf("worker down target = %+v, %v", target, err)
+	}
+	if _, err := DownWorker(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime}); err != nil {
+		t.Fatal(err)
+	}
+	if final := teamState(t, "demo"); len(final.Workers()) != 0 || final.Generation() != state.Generation() {
+		t.Fatalf("down changed more than the disappeared hire: %+v", final.Workers())
+	}
 }

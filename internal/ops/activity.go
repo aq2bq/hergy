@@ -276,12 +276,12 @@ func sinceOf(t activity.Team) *ActivitySince {
 	return &ActivitySince{Duration: t.Stalled, At: t.At, Lower: t.Lower}
 }
 
-// StopTargets describes the panes the stop operation would close.
+// DownTargets describes the panes the down operation would close.
 // One is GET /api/activity/{team}: one team's opened part. ok is false for a team
 // that is not running in this project, which the handler answers as a 404.
-// StopTargets is the stop's own answer, read without closing anything: the
+// It is the down operation's answer, read without closing anything: the
 // members and worker panes Stop would close (r-ccf8).
-func (a *Reader) StopTargets(name string) ([]string, int, bool) {
+func (a *Reader) DownTargets(name string) ([]string, int, bool) {
 	if a.hq == nil {
 		return nil, 0, false
 	}

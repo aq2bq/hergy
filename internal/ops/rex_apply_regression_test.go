@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/startrequest"
 
 	"github.com/aq2bq/hergy/internal/definition"
@@ -387,7 +389,7 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	original := readFile(t, role)
 	writeFile(t, role, "- Written after the prompt was built.\n")
 	unchanged := func(string) bool { return false }
-	if err := receiveRunningState(resolved, launchlog.CommandReprompt, []definition.Start{*start}, fixedOpsTime, unchanged, unchanged); err != nil {
+	if err := receiveRunningState(resolved, launchlog.CommandReprompt, []staffing.MemberStart{*start}, fixedOpsTime, unchanged, unchanged); err != nil {
 		t.Fatal(err)
 	}
 	receipt := memberReceipts(teamState(t, "demo"))["demo-a"]

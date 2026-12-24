@@ -6,18 +6,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/progress"
 )
 
-func TestRexRefreshPlansNewMembersInTheExistingTab(t *testing.T) {
+func TestRexApplyPlansNewMembersInTheExistingTab(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	added := f.member("newcomer")
 	f.starts = append(f.starts, added)
-	members := []definition.Start{added}
+	members := []staffing.MemberStart{added}
 	plan, err := f.RefreshDry(f.starts, "")
 	if err != nil || !slices.Equal(plan.Members, []name.AgentName{added.Name}) {
 		t.Fatalf("refresh dry = %+v, %v", plan, err)
@@ -42,7 +43,7 @@ func TestRexRefreshPlansNewMembersInTheExistingTab(t *testing.T) {
 		basePause(d)
 	})
 	f.WithoutNextHint()
-	if err := f.Refresh(members, ""); err != nil {
+	if err := f.ApplyPlacements(members, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(waits, []time.Duration{startupWatchStep, startupSettleFor}) ||
@@ -65,16 +66,26 @@ func TestRexRefreshPlansNewMembersInTheExistingTab(t *testing.T) {
 	}
 }
 
-func TestRexRefreshWithoutTeamTabNamesUp(t *testing.T) {
+func TestRexApplyWithoutTeamTabNamesUp(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	for _, member := range f.starts {
 		f.remove(t, f.paneOf(member.Name.String()).String())
 	}
 	added := f.member("newcomer")
-	err := f.Refresh([]definition.Start{added}, "")
+	err := f.ApplyPlacements([]staffing.MemberStart{added}, "")
 	if err == nil || !strings.Contains(err.Error(), "hergy up") ||
 		strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("refresh without a team tab = %v, trace = %s", err, f.trace(t))
+	}
+}
+
+func TestRexRefreshRefusesNewMemberWithoutCreatingPane(t *testing.T) {
+	f := newRexLaunch(t)
+	f.boot(t)
+	added := f.member("newcomer")
+	err := f.Refresh([]staffing.MemberStart{added}, "")
+	if err == nil || f.CreatedPane(added.Name.String()) || strings.TrimSpace(f.trace(t)) != "" {
+		t.Fatalf("refresh of unplaced member = %v, calls = %s", err, f.trace(t))
 	}
 }
