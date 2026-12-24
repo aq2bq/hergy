@@ -13,7 +13,7 @@ import (
 type LegacyRoster struct {
 	Launch  staffing.LaunchRef
 	Name    string
-	Members []turntaking.Participation
+	Members []staffing.Participation
 	ReadAt  time.Time
 }
 

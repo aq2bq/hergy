@@ -6,15 +6,6 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Participation couples Staffing identities with the member's displayed label.
-// An observation without a registered invocation carries no invocation ID.
-type Participation struct {
-	Label  string
-	Member staffing.MemberRef
-	Agent  staffing.AgentRef
-	Hirer  staffing.MemberRef
-}
-
 // Launch returns the Staffing identity of the team’s current run.
 func (t *Team) Launch() staffing.LaunchRef { return t.launch }
 
@@ -33,7 +24,7 @@ func (t *Team) NamedMember(label string) *Member {
 
 // SetParticipations reconciles Staffing's observed participants with the current team.
 // Invocation replacement preserves handoffs owned by the member.
-func (t *Team) SetParticipations(participations []Participation, at time.Time) bool {
+func (t *Team) SetParticipations(participations []staffing.Participation, at time.Time) bool {
 	changed := false
 	var members []*Member
 	for _, row := range participations {

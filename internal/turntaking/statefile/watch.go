@@ -27,19 +27,19 @@ func (w *Watch) Load() error {
 	return nil
 }
 
-// Prepare binds the launch and its roster to the watched Team. The old record
-// is retained until it can be imported against this roster.
-func (w *Watch) Prepare(launch staffing.LaunchRef, name string, roster []turntaking.Participation, at time.Time) (bool, error) {
+// Prepare binds the launch and its participations to the watched Team. The old
+// record is retained until its parties can be matched to these participations.
+func (w *Watch) Prepare(launch staffing.LaunchRef, name string, participations []staffing.Participation, at time.Time) (bool, error) {
 	if w.team != nil && w.team.Launch() == launch {
-		return w.team.SetParticipations(roster, at), nil
+		return w.team.SetParticipations(participations, at), nil
 	}
 	if w.legacy == nil {
 		w.team = turntaking.NewTeam(launch)
-		w.team.SetParticipations(roster, at)
+		w.team.SetParticipations(participations, at)
 		return true, nil
 	}
 	legacy := *w.legacy
-	legacy.Roster = LegacyRoster{Launch: launch, Name: name, Members: roster, ReadAt: at}
+	legacy.Roster = LegacyRoster{Launch: launch, Name: name, Members: participations, ReadAt: at}
 	team, err := ImportLegacy(legacy)
 	if err != nil {
 		return false, err

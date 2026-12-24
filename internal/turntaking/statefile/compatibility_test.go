@@ -31,7 +31,7 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 	}})
 	dev, _ := launch.Agent("dev")
 	lead := launch.Member("lead")
-	roster := []turntaking.Participation{{Label: "dev", Member: dev.Ref.Member, Agent: dev.Ref}, {Label: "lead", Member: lead, Agent: staffing.AgentRef{Member: lead}}}
+	roster := []staffing.Participation{{Label: "dev", Member: dev.Ref.Member, Agent: dev.Ref}, {Label: "lead", Member: lead, Agent: staffing.AgentRef{Member: lead}}}
 	// Seed 1 balances the two writers; seed 2 favors the old writer.
 	// Both switch in both directions.
 	var legacyToModel, modelToLegacy bool

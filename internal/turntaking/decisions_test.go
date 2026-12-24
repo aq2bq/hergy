@@ -126,7 +126,7 @@ func TestSetParticipationsPreservesHandoffsAndDownRemovesOnlyItsHire(t *testing.
 	if !ok {
 		t.Fatal("no down plan for fixture hire")
 	}
-	roster := []Participation{
+	roster := []staffing.Participation{
 		{Label: r.lead.Name, Member: r.lead.Ref(), Agent: r.lead.Agent().Ref()},
 		{Label: worker.Name, Member: worker.Ref(), Agent: worker.Agent().Ref(), Hirer: r.lead.Ref()},
 	}
