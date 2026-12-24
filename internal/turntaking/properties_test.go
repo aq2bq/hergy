@@ -44,7 +44,7 @@ func checkEventSequence(t *testing.T, seed int64) {
 	log := func(step int, description string) {
 		history = append(history, fmt.Sprintf("%03d %v %s", step, now.Sub(at), description))
 	}
-	for step := 0; step < eventsPerSeed; step++ {
+	for step := range eventsPerSeed {
 		m := r.members[random.Intn(len(r.members))]
 		a := m.Agent()
 		if !slices.Contains(agents, a) {
