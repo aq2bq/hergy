@@ -126,7 +126,7 @@ func (s *rexEventSequence) attach(floor uint64) ([]Event, error) {
 }
 
 func sequenceError(expected, received uint64) error {
-	return fmt.Errorf("Rex event sequence: expected %d, received %d", expected, received)
+	return fmt.Errorf("Rex event sequence: expected %d, received %d", expected, received) //nolint:staticcheck // ST1005: preserve Rex as a proper name in the diagnostic.
 }
 
 // BlockChange identifies the native facts invalidated by a terminal event.
