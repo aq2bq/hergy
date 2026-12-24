@@ -1,12 +1,14 @@
 // Package status holds each member's or worker's live row and its wording.
-// Team judgement belongs to internal/activity. Nothing here reads Rex;
-// the caller fills the rows.
+// Team judgement belongs to internal/activity, and screen reads are supplied
+// by the caller.
 package status
 
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // Row is one member or worker of a team: the name Rex knows it by, the state
@@ -35,6 +37,22 @@ type Row struct {
 	Kind             string
 	Screen           string
 	UnchangedMinutes *int
+}
+
+// FromRoster projects Staffing's observed roster and reads the live member screens.
+func FromRoster(roster []rexadapter.RosterMember, read func(domainname.Seen) (string, error)) []Row {
+	rows := make([]Row, 0, len(roster))
+	for _, member := range roster {
+		row := Row{Name: member.Name.String(), Role: member.Role, Kind: member.Kind.String(),
+			State: member.Agent.Status, Live: member.Live, Worker: member.Worker, Title: member.Agent.Title, PaneID: member.Agent.PaneID}
+		if member.Live && !member.Worker {
+			if screen, err := read(member.Name); err == nil {
+				row.Screen = screenlog.Hash(screen)
+			}
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 // Text is one row's state, as hergy status prints it: the live state with the

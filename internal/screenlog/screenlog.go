@@ -18,6 +18,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 // fileName is the one file of this record.
@@ -102,20 +104,5 @@ func (l Log) Write(entries map[string]Entry) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(l.dir, fileName+".*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(text); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), filepath.Join(l.dir, fileName))
+	return statefile.Write(filepath.Join(l.dir, fileName), text)
 }
