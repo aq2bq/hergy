@@ -88,3 +88,11 @@ func (w *Watch) Pending() turntaking.PendingReading {
 	}
 	return turntaking.PendingReading{Boxed: slices.Sorted(maps.Keys(w.legacy.Pending))}
 }
+
+// NextDeadline returns the next turn grace deadline for the watcher.
+func (w *Watch) NextDeadline() time.Time {
+	if w.team == nil {
+		return time.Time{}
+	}
+	return w.team.NextDeadline()
+}

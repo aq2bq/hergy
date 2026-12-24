@@ -29,5 +29,3 @@ func pluginNote() string {
 	}
 	return ""
 }
-
-func signalNotes(starts []staffing.MemberStart) []string { return harness.SignalNotes(starts) }

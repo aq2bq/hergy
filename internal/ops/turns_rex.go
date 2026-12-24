@@ -83,7 +83,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 			}
 		}
 		w.tick(witnessedTurnExits(observed)...)
-		if err := files.Wait(ctx, next, earlierDeadline(w.nextTurnDeadline(), deadline)); err != nil {
+		if err := files.Wait(ctx, next, earlierDeadline(w.watch.NextDeadline(), deadline)); err != nil {
 			return err
 		}
 	}
@@ -105,13 +105,4 @@ func observeTurnProcesses(snapshot host.RexTurnSnapshot) turnObservation {
 		got.Recovery = append(got.Recovery, observed)
 	}
 	return got
-}
-
-// The cached observations can reach either grace deadline while Rex and the
-// notes stay quiet.
-func (w *turnWatcher) nextTurnDeadline() time.Time {
-	if w.watch.Team() == nil {
-		return time.Time{}
-	}
-	return w.watch.Team().NextDeadline()
 }
