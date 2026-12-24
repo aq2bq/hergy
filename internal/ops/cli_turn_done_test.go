@@ -54,8 +54,28 @@ func TestTurnDoneCallsThePersonsCodexNotifyAfterwards(t *testing.T) {
 	if err != nil || len(sigs) != 1 || sigs[0].Source != "codex" || sigs[0].Text != "pong" || sigs[0].Member != "dev" {
 		t.Fatalf("TakeSignals = %+v, %v", sigs, err)
 	}
+	assertCodexNotify(t, called, payload)
+	if err := os.Remove(called); err != nil {
+		t.Fatal(err)
+	}
+	codexHome := t.TempDir()
+	t.Setenv("CODEX_HOME", codexHome)
+	if err := os.Mkdir(filepath.Join(codexHome, "sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	internal := `{"type":"agent-turn-complete","thread-id":"11111111-2222-4333-8444-555555555555","last-assistant-message":"internal reply"}`
+	runWithStdin(t, strings.NewReader(""), "turn-done", "demo", "dev", internal)
+	if signals, err := turns.TakeSignals(turns.SignalDir(filepath.Join(f.state, "hergy"), "demo")); err != nil || len(signals) != 0 {
+		t.Fatalf("the internal thread wrote signals %+v, %v", signals, err)
+	}
+	assertCodexNotify(t, called, internal)
+}
+
+func assertCodexNotify(t *testing.T, called, payload string) {
+	t.Helper()
 	var got []byte
 	for range 50 {
+		var err error
 		if got, err = os.ReadFile(called); err == nil {
 			break
 		}

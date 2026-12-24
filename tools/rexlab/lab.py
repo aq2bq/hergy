@@ -264,9 +264,9 @@ def parse():
     server.add_argument("--no-resume", default="", metavar="CLAUDE,CODEX")
     turns = cmds.add_parser("restart-turns", help="replace the team's turn watcher")
     turns.add_argument("--team", type=name_arg)
-    checks = cmds.add_parser("check", help="run one recovery experiment and record its verdict")
-    checks.add_argument("mode", choices=("normal", "two-teams", "no-status"),
-                        help="no-status starts a fresh lab; normal and two-teams use an existing lab")
+    checks = cmds.add_parser("check", help="run one experiment and record its verdict")
+    checks.add_argument("mode", choices=("normal", "two-teams", "no-status", "codex-turn-done"),
+                        help="no-status starts a fresh lab. Other checks use an existing lab")
     checks.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree for no-status")
     args = parser.parse_args()
     if args.action == "check" and args.source is not None and args.mode != "no-status":

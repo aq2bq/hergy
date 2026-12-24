@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,6 +49,36 @@ func findCodexSessions(ctx context.Context, start staffing.MemberStart, ids []st
 		return nil, err
 	}
 	return searchNativeFiles(ctx, dir, ids, 0, transcript.CodexRolloutMatches)
+}
+
+// CodexConversationExists checks the hook process's active session store.
+// A missing store or an incomplete search returns an error rather than proving
+// that the reported thread has no conversation file.
+func CodexConversationExists(ctx context.Context, id string) (bool, error) {
+	home := CodexHome()
+	if home == "" {
+		return false, fs.ErrNotExist
+	}
+	root, err := os.OpenRoot(filepath.Join(home, "sessions"))
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = root.Close() }()
+	found := false
+	err = fs.WalkDir(root.FS(), ".", func(_ string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if entry.Type().IsRegular() && transcript.CodexRolloutMatches(strings.TrimSuffix(entry.Name(), ".zst"), id) {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found, err
 }
 
 func readCodexTranscript(ctx context.Context, id string) (transcript.Records, error) {

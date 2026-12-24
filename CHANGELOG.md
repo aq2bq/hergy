@@ -11,6 +11,7 @@
 - Reject `hergy tell` from a replaced pane that is still open when the sender is inferred from the calling pane.
 - When Rex has no chosen conversation, keep the conversation selected for a recovery retry until the replacement reports one.
 - These fixes have unit test coverage. They have yet to be verified on a live Rex server.
+- Keep Codex notifications from threads without conversation files from ending a member's turn or replacing the conversation used for recovery.
 
 ## 0.17.0 - 2026-12-24
 
