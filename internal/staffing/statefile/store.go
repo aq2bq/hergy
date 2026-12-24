@@ -1,4 +1,4 @@
-package runningstate
+package statefile
 
 import (
 	"crypto/rand"
@@ -13,10 +13,9 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/staffing/statefile"
 	atomicfile "github.com/aq2bq/hergy/internal/statefile"
 )
 
@@ -41,7 +40,13 @@ func Open() (Store, error) {
 }
 
 // At selects an explicit state directory, principally for tests.
-func At(dir string) Store { return Store{dir: dir, newGeneration: rand.Text, newInvocation: rand.Text} }
+func At(dir string) Store { return AtWithIDs(dir, rand.Text, rand.Text) }
+
+// AtWithIDs selects the state directory and supplies the IDs generated when
+// registering a launch and staging an invocation.
+func AtWithIDs(dir string, newGeneration, newInvocation func() string) Store {
+	return Store{dir: dir, newGeneration: newGeneration, newInvocation: newInvocation}
+}
 
 // Path is the one JSON file for a checked team name.
 func (s Store) Path(name domainname.TeamName) string {
@@ -49,7 +54,7 @@ func (s Store) Path(name domainname.TeamName) string {
 }
 
 // Begin replaces the recorded run. Production starts use Reserve.
-func (s Store) Begin(team domainname.TeamName, launch Launch) (Generation, error) {
+func (s Store) Begin(team domainname.TeamName, launch LaunchInputs) (Generation, error) {
 	return s.begin(team, launch, nil)
 }
 
@@ -58,11 +63,11 @@ var ErrReserved = errors.New("team already reserved")
 
 // Reserve compares the generation observed before starting and claims the name
 // until creation publishes the run or cleanup removes that generation.
-func (s Store) Reserve(team domainname.TeamName, launch Launch, previous Generation) (Generation, error) {
+func (s Store) Reserve(team domainname.TeamName, launch LaunchInputs, previous Generation) (Generation, error) {
 	return s.begin(team, launch, &previous)
 }
 
-func (s Store) begin(team domainname.TeamName, launch Launch, previous *Generation) (Generation, error) {
+func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *Generation) (Generation, error) {
 	if _, err := rexid.ParseSession(launch.Workspace.ID); err != nil {
 		return Generation{}, err
 	}
@@ -109,71 +114,71 @@ func (s Store) PublishStartup(team domainname.TeamName, generation Generation, r
 }
 
 // Read returns this run, or false when it is absent. A malformed file is an error.
-func (s Store) Read(name domainname.TeamName) (State, bool, error) {
-	return s.read(name, State{})
+func (s Store) Read(name domainname.TeamName) (Reading, bool, error) {
+	return s.read(name, Reading{})
 }
 
-func (s Store) read(name domainname.TeamName, cached State) (State, bool, error) {
+func (s Store) read(name domainname.TeamName, cached Reading) (Reading, bool, error) {
 	if _, err := domainname.ParseTeamName(name.String()); err != nil {
-		return State{}, false, err
+		return Reading{}, false, err
 	}
 	file, err := os.Open(s.Path(name))
 	if errors.Is(err, fs.ErrNotExist) {
-		return State{}, false, nil
+		return Reading{}, false, nil
 	}
 	if err != nil {
-		return State{}, false, err
+		return Reading{}, false, err
 	}
 	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil {
-		return State{}, false, err
+		return Reading{}, false, err
 	}
 	if source.SameVersion(info, cached.file) {
 		return cached, true, nil
 	}
 	raw, err := io.ReadAll(file)
 	if err != nil {
-		return State{}, false, err
+		return Reading{}, false, err
 	}
-	model, active, err := statefile.Read(raw)
+	model, active, err := Read(raw)
 	if err != nil {
-		return State{}, false, err
+		return Reading{}, false, err
 	}
-	data := statefile.Project(model.Registration())
+	data := Project(model.Registration())
 	if data.Team != name.String() {
-		return State{}, false, fmt.Errorf("%s: team name does not match", s.Path(name))
+		return Reading{}, false, fmt.Errorf("%s: team name does not match", s.Path(name))
 	}
 	launch, err := readLaunch(data)
 	if err != nil {
-		return State{}, false, err
+		return Reading{}, false, err
 	}
 	if !active {
-		return State{}, false, nil
+		return Reading{}, false, nil
 	}
 	if _, err := rexid.ParseSession(data.Workspace.ID); err != nil {
-		return State{}, false, fmt.Errorf("%s: %w", s.Path(name), err)
+		return Reading{}, false, fmt.Errorf("%s: %w", s.Path(name), err)
 	}
 	if err := validateRexAttempts(data); err != nil {
-		return State{}, false, err
+		return Reading{}, false, err
 	}
-	return State{model: model, file: info, launch: launch}, true, nil
+	return Reading{model: model, file: info, launch: launch}, true, nil
 }
 
-func readLaunch(data snapshot) (Launch, error) {
+func readLaunch(data LegacyRegistration) (LaunchInputs, error) {
 	def, err := domainname.ParseDefinitionName(data.Definition)
 	if err != nil {
-		return Launch{}, err
+		return LaunchInputs{}, err
 	}
 	project, err := launchPath(data.Project)
 	if err != nil {
-		return Launch{}, err
+		return LaunchInputs{}, err
 	}
 	path, err := launchPath(data.TeamYAML)
 	if err != nil {
-		return Launch{}, err
+		return LaunchInputs{}, err
 	}
-	return Launch{Definition: def, Project: project, Layer: data.Layer, TeamYAML: path,
+	return LaunchInputs{Definition: def, Project: project, Layer: data.Layer, TeamYAML: path,
 		Workspace: data.Workspace, StartedAt: data.StartedAt, Executable: data.Executable, Lang: data.Lang, Workers: data.WorkerDefinitions}, nil
 }
 
@@ -185,17 +190,17 @@ func launchPath(path string) (domainplace.Project, error) {
 }
 
 // SameFile reports whether the observation still names the published registration.
-func (s Store) SameFile(state State) bool {
+func (s Store) SameFile(state Reading) bool {
 	current, err := os.Stat(s.Path(state.Name()))
 	return err == nil && source.SameVersion(current, state.file)
 }
 
 // List reads current teams in filename order. Lock files are in a subdirectory.
-func (s Store) List() ([]State, error) {
+func (s Store) List() ([]Reading, error) {
 	return s.list(s.Read)
 }
 
-func (s Store) list(read func(domainname.TeamName) (State, bool, error)) ([]State, error) {
+func (s Store) list(read func(domainname.TeamName) (Reading, bool, error)) ([]Reading, error) {
 	entries, err := os.ReadDir(s.dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -203,7 +208,7 @@ func (s Store) list(read func(domainname.TeamName) (State, bool, error)) ([]Stat
 	if err != nil {
 		return nil, err
 	}
-	out := make([]State, 0, len(entries))
+	out := make([]Reading, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
@@ -247,7 +252,7 @@ func (s Store) receive(name domainname.TeamName, generation Generation, receipts
 	}
 	received := make([]staffing.Receipt, 0, len(receipts))
 	for _, receipt := range receipts {
-		received = append(received, statefile.ToReceipt(receipt))
+		received = append(received, ToReceipt(receipt))
 	}
 	return s.update(name, generation, func(l *staffing.Launch) { l.Receive(received, process) })
 }
@@ -288,7 +293,7 @@ func (s Store) update(name domainname.TeamName, generation Generation, change fu
 }
 
 func (s Store) writeLaunch(name domainname.TeamName, l *staffing.Launch) error {
-	return s.write(name, statefile.FromLaunch(l))
+	return s.write(name, FromLaunch(l))
 }
 
 func (s Store) write(name domainname.TeamName, data any) error {
@@ -301,11 +306,11 @@ func (s Store) write(name domainname.TeamName, data any) error {
 
 // EndGeneration removes only the specified generation.
 func (s Store) EndGeneration(team domainname.TeamName, generation Generation) error {
-	return s.WithGeneration(team, generation, func(State) error { return os.Remove(s.Path(team)) })
+	return s.WithGeneration(team, generation, func(Reading) error { return os.Remove(s.Path(team)) })
 }
 
 // WithGeneration holds the name's lock while using generation-sensitive data.
-func (s Store) WithGeneration(team domainname.TeamName, generation Generation, fn func(State) error) error {
+func (s Store) WithGeneration(team domainname.TeamName, generation Generation, fn func(Reading) error) error {
 	return s.locked(team, func() error {
 		state, exists, err := s.Read(team)
 		if err != nil || !exists || state.Generation() != generation {
@@ -317,7 +322,7 @@ func (s Store) WithGeneration(team domainname.TeamName, generation Generation, f
 
 // Finish runs cleanup and removes the matching generation under its lock.
 func (s Store) Finish(team domainname.TeamName, generation Generation, cleanup func() error) error {
-	return s.WithGeneration(team, generation, func(State) error {
+	return s.WithGeneration(team, generation, func(Reading) error {
 		return errors.Join(cleanup(), os.Remove(s.Path(team)))
 	})
 }

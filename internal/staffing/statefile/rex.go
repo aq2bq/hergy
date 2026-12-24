@@ -1,37 +1,32 @@
-package runningstate
+package statefile
 
 import (
 	"fmt"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
-	"github.com/aq2bq/hergy/internal/recovery"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// RexAttempt is the adapter's view of a staged or placed invocation.
-type RexAttempt = statefile.RexAttempt
-
 // RexAttempt projects the staged or placed invocation of a member.
-func (s State) RexAttempt(label string) (RexAttempt, bool) {
+func (s Reading) RexAttempt(label string) (RexAttempt, bool) {
 	if s.model == nil {
 		return RexAttempt{}, false
 	}
 	attempt, ok := s.model.Invocation(label)
-	return statefile.FromAttempt(attempt), ok
+	return FromAttempt(attempt), ok
 }
 
 // RexAttempts returns independent views of all current registrations.
-func (s State) RexAttempts() []RexAttempt {
+func (s Reading) RexAttempts() []RexAttempt {
 	if s.model == nil {
 		return nil
 	}
 	invocations := s.model.Registration().Invocations
 	out := make([]RexAttempt, 0, len(invocations))
 	for _, a := range invocations {
-		out = append(out, statefile.FromAttempt(a))
+		out = append(out, FromAttempt(a))
 	}
 	return out
 }
@@ -57,18 +52,19 @@ func (s Store) ReplaceRexAttempt(team name.TeamName, gen Generation, previous Re
 	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{}, nil)
 }
 
-// ReplaceRecoveryAttempt obtains Recovery's approval on the live registration
-// after Staffing issues the request and before the request is consumed.
-func (s Store) ReplaceRecoveryAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind,
-	approve func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (RexAttempt, error) {
-	if previous.ID == "" || previous.BlockID == "" || approve == nil {
+// ReplaceAttempt starts work against the exact registered invocation. The
+// caller may consume Staffing's request through an approving context while the
+// registration lock remains held.
+func (s Store) ReplaceAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind,
+	begin func(*staffing.Launch, staffing.Agent, staffing.ReplacementRequest, staffing.InvocationID, agentkind.Kind) error) (RexAttempt, error) {
+	if previous.ID == "" || previous.BlockID == "" || begin == nil {
 		return RexAttempt{}, ErrRunChanged
 	}
-	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{}, approve)
+	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{}, begin)
 }
 
 func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous RexAttempt, resume staffing.ConversationSelection,
-	approve func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (RexAttempt, error) {
+	begin func(*staffing.Launch, staffing.Agent, staffing.ReplacementRequest, staffing.InvocationID, agentkind.Kind) error) (RexAttempt, error) {
 	a := RexAttempt{ID: s.newInvocation(), Label: label, Kind: kind}
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		if previous.ID == "" {
@@ -83,9 +79,8 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label strin
 		if !ok {
 			return staffing.ErrRunChanged
 		}
-		if approve != nil {
-			_, err := approve(current, request).Begin(l, staffing.InvocationID(a.ID), kind)
-			return err
+		if begin != nil {
+			return begin(l, current, request, staffing.InvocationID(a.ID), kind)
 		}
 		_, err := l.BeginReplacement(request, staffing.InvocationID(a.ID), kind)
 		return err
@@ -96,14 +91,14 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label strin
 // CancelRexAttempt discards a request that did not place a pane.
 func (s Store) CancelRexAttempt(team name.TeamName, gen Generation, a, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
-		return l.Cancel(startRequest(l, a), statefile.ToAttempt(previous))
+		return l.Cancel(startRequest(l, a), ToAttempt(previous))
 	})
 }
 
 // RestoreRexAttempt restores the previous registration after rollback closes the new pane.
 func (s Store) RestoreRexAttempt(team name.TeamName, gen Generation, replacement, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
-		return l.RollBack(statefile.ToAttempt(replacement), statefile.ToAttempt(previous))
+		return l.RollBack(ToAttempt(replacement), ToAttempt(previous))
 	})
 }
 
@@ -134,7 +129,7 @@ func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, so
 // RecordTurnDone applies Staffing's admission rule before saving any report.
 func (s Store) RecordTurnDone(team name.TeamName, signal staffing.TurnDoneSignal) (staffing.SignalDisposition, error) {
 	disposition := staffing.DiscardSignal
-	err := s.WithGeneration(team, Generation{value: string(signal.Launch)}, func(state State) error {
+	err := s.WithGeneration(team, Generation{value: string(signal.Launch)}, func(state Reading) error {
 		l := state.model
 		_, disposition = l.AcceptTurnDone(signal)
 		if disposition != staffing.SignalAccepted && disposition != staffing.AwaitingPlacement {
@@ -174,7 +169,7 @@ func (s Store) RecordBootstrap(team name.TeamName, gen Generation, a RexAttempt,
 
 func (s Store) mutateRex(team name.TeamName, gen Generation, change func(*staffing.Launch) error) error {
 	applied := false
-	err := s.WithGeneration(team, gen, func(state State) error {
+	err := s.WithGeneration(team, gen, func(state Reading) error {
 		if err := change(state.model); err != nil {
 			return err
 		}
@@ -187,7 +182,7 @@ func (s Store) mutateRex(team name.TeamName, gen Generation, change func(*staffi
 	return err
 }
 
-func validateRexAttempts(data snapshot) error {
+func validateRexAttempts(data LegacyRegistration) error {
 	for label, a := range data.RexAttempts {
 		if a.Label != label || a.ID == "" || (a.WindowID == "") != (a.BlockID == "") {
 			return fmt.Errorf("invalid Rex placement for %q", label)
@@ -209,14 +204,14 @@ func validateRexAttempts(data snapshot) error {
 }
 
 // OwnedRexPanes adds panes awaiting cleanup to the registration's placements.
-func (s State) OwnedRexPanes() []RexAttempt {
+func (s Reading) OwnedRexPanes() []RexAttempt {
 	if s.model == nil {
 		return nil
 	}
 	owned := s.model.OwnedInvocations()
 	out := make([]RexAttempt, 0, len(owned))
 	for _, a := range owned {
-		out = append(out, statefile.FromAttempt(a))
+		out = append(out, FromAttempt(a))
 	}
 	return out
 }

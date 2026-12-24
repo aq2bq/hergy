@@ -1,4 +1,4 @@
-package runningstate
+package statefile
 
 import (
 	"crypto/sha256"

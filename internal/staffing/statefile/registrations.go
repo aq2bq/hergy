@@ -1,4 +1,4 @@
-package runningstate
+package statefile
 
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -8,16 +8,16 @@ import (
 // serially. Operations that change a run read through Store.
 type Registrations struct {
 	store Store
-	runs  map[domainname.TeamName]State
+	runs  map[domainname.TeamName]Reading
 }
 
 // Registrations begins an empty reading of the registrations in this store.
 func (s Store) Registrations() *Registrations {
-	return &Registrations{store: s, runs: make(map[domainname.TeamName]State)}
+	return &Registrations{store: s, runs: make(map[domainname.TeamName]Reading)}
 }
 
 // Read opens this registration and decodes it only if its version changed.
-func (r *Registrations) Read(team domainname.TeamName) (State, bool, error) {
+func (r *Registrations) Read(team domainname.TeamName) (Reading, bool, error) {
 	state, found, err := r.store.read(team, r.runs[team])
 	if err != nil || !found {
 		delete(r.runs, team)
@@ -28,10 +28,10 @@ func (r *Registrations) Read(team domainname.TeamName) (State, bool, error) {
 }
 
 // List reads live registrations and releases observations of removed runs.
-func (r *Registrations) List() ([]State, error) {
+func (r *Registrations) List() ([]Reading, error) {
 	runs, err := r.store.list(r.Read)
 	if err == nil && len(runs) != len(r.runs) {
-		live := make(map[domainname.TeamName]State, len(runs))
+		live := make(map[domainname.TeamName]Reading, len(runs))
 		for _, run := range runs {
 			live[run.Name()] = run
 		}

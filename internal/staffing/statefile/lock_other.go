@@ -1,6 +1,6 @@
 //go:build !darwin && !linux
 
-package runningstate
+package statefile
 
 import (
 	"errors"

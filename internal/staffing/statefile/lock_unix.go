@@ -1,12 +1,12 @@
 //go:build darwin || linux
 
-package runningstate
+package statefile
 
 import (
 	"path/filepath"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/statefile"
+	atomicfile "github.com/aq2bq/hergy/internal/statefile"
 )
 
 // The lock inode survives End and Begin. Locking the JSON inode would lose the
@@ -15,7 +15,7 @@ func (s Store) locked(name domainname.TeamName, change func() error) error {
 	if _, err := domainname.ParseTeamName(name.String()); err != nil {
 		return err
 	}
-	file, err := statefile.Lock(filepath.Join(s.dir, ".locks", name.String()))
+	file, err := atomicfile.Lock(filepath.Join(s.dir, ".locks", name.String()))
 	if err != nil {
 		return err
 	}

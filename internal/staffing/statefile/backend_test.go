@@ -1,4 +1,4 @@
-package runningstate
+package statefile
 
 import (
 	"encoding/json"
@@ -16,7 +16,7 @@ func TestRexWorkspaceRequiresCompleteSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var data snapshot
+	var data LegacyRegistration
 	if err := json.Unmarshal(raw, &data); err != nil {
 		t.Fatal(err)
 	}

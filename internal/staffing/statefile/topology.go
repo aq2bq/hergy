@@ -1,4 +1,4 @@
-package runningstate
+package statefile
 
 import (
 	"errors"
@@ -6,15 +6,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// Topology holds the common ancestor and the figure edited in this run.
-// Neither document is ever written back to the definition.
-type Topology = statefile.Topology
-
 // Topology returns a detached reading. The zero value follows the definition.
-func (s State) Topology() Topology {
+func (s Reading) Topology() Topology {
 	if s.model == nil {
 		return Topology{}
 	}
@@ -27,7 +22,7 @@ func (s State) Topology() Topology {
 
 // TopologyHash binds edits to one launch, its current source and its edits,
 // independent of changes to workers and member receipts.
-func (s State) TopologyHash(current string) string {
+func (s Reading) TopologyHash(current string) string {
 	t := s.Topology()
 	return source.Hash(s.Generation().String() + "\x00" + source.Hash(current) + "\x00" + source.Hash(t.Base) + "\x00" + source.Hash(t.Edited))
 }
@@ -37,9 +32,9 @@ var ErrTopologyChanged = errors.New("team topology changed")
 
 // SaveTopology compares the base and the run again inside the state lock.
 // An obsolete editor must never replace a new launch or resurrect a closed one.
-func (s Store) SaveTopology(before State, hash, edited string) (State, error) {
+func (s Store) SaveTopology(before Reading, hash, edited string) (Reading, error) {
 	name := before.Name()
-	var saved State
+	var saved Reading
 	err := s.locked(name, func() error {
 		state, exists, err := s.Read(name)
 		if err != nil {

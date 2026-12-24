@@ -1,6 +1,7 @@
 package runningstate
 
 import (
+	cryptorand "crypto/rand"
 	"encoding/json"
 	"math/rand"
 	"os"
@@ -11,8 +12,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	v017 "github.com/aq2bq/hergy/internal/ops/internal/runningstate/internal/v017"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestLegacyRegistrationGolden(t *testing.T) {
@@ -94,8 +97,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 
 func legacyRegistration(t *testing.T, launch Launch) (Store, domainname.TeamName, Generation, time.Time) {
 	t.Helper()
-	store := At(t.TempDir())
-	store.newGeneration = func() string { return "generation" }
+	store := Store{statefile.AtWithIDs(t.TempDir(), func() string { return "generation" }, cryptorand.Text)}
 	name := testName(t, "demo")
 	gen, err := store.Begin(name, launch)
 	requireWire(t, err)
@@ -278,19 +280,19 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	mixedGen := requireState(t, mixed, name).Generation()
 	next, err := against.ReplaceRexAttempt(name, gen, old, kind)
 	requireWire(t, err)
-	mixed.newInvocation = func() string { return next.ID }
+	mixed = Store{statefile.AtWithIDs(dir, cryptorand.Text, func() string { return next.ID })}
 	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, RexAttempt(old), kind)
 	requireWire(t, err)
 	requireWire(t, against.PlaceRexAttempt(name, gen, next, window, newBlock))
 	requireWire(t, mixed.PlaceRexAttempt(name, mixedGen, mixedNext, window, newBlock))
-	if len(requireState(t, mixed, name).model.Registration().Replacements) != 1 {
+	if len(requireState(t, mixed, name).Staffing().Registration().Replacements) != 1 {
 		t.Fatal("new writer did not retain the exchange during placement")
 	}
 	_, err = against.ObserveRexTurn(name, gen.String(), next.Label, next.ID, "codex", newBlock, "conversation")
 	requireWire(t, err)
 	_, err = oldWriter.ObserveRexTurn(name, gen.String(), next.Label, next.ID, "codex", newBlock, "conversation")
 	requireWire(t, err)
-	if len(requireState(t, mixed, name).model.Registration().Replacements) != 0 {
+	if len(requireState(t, mixed, name).Staffing().Registration().Replacements) != 0 {
 		t.Fatal("old write should discard the optional exchange facts")
 	}
 	next.BlockID, next.WindowID = newBlock.String(), window.String()
@@ -361,4 +363,38 @@ func TestLegacyWriterCanReadAndRetireAStaffingRegistration(t *testing.T) {
 			}
 		})
 	}
+}
+
+func testLaunch(t *testing.T) Launch {
+	t.Helper()
+	def, _ := domainname.ParseDefinitionName("definition")
+	root, err := domainplace.NewProject(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := domainplace.NewProject(filepath.Join(root.String(), "team.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Launch{Definition: def, Project: root, Layer: "local", TeamYAML: path, Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
+		StartedAt: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), Executable: "/bin/hergy", Lang: "en",
+		Workers: []WorkerDefinition{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
+}
+
+func testName(t *testing.T, raw string) domainname.TeamName {
+	t.Helper()
+	name, err := domainname.ParseTeamName(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+func requireState(t *testing.T, store Store, name domainname.TeamName) State {
+	t.Helper()
+	state, exists, err := store.Read(name)
+	if err != nil || !exists {
+		t.Fatalf("Read(%s): exists=%t err=%v", name, exists, err)
+	}
+	return state
 }
