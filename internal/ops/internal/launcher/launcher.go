@@ -827,6 +827,9 @@ func (l *Launcher) restart(target refreshTarget, next StartupNext) error {
 	}
 	replacement, err := l.driver.ReplaceBlock(pane, member, target.live)
 	if err != nil {
+		l.mu.Lock()
+		l.failedMember = member.Name.String()
+		l.mu.Unlock()
 		if failed != nil {
 			failed()
 		}

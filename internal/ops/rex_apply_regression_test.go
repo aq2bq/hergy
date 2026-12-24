@@ -3,6 +3,7 @@ package ops
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -513,5 +514,27 @@ func TestRexDeliveryDoesNotIncludeAnotherMembersDocumentInTheDiff(t *testing.T) 
 		if member.Short.String() == "lead" && member.Prompt != current.Starts[i].Prompt {
 			t.Fatal("reprompt added the builder's document diff to the lead prompt")
 		}
+	}
+}
+
+func TestRexApplyReturnsTypedStartupFailureAcrossSelectionPolicies(t *testing.T) {
+	for _, policy := range []ApplyPolicy{ContinueAvailable, RequireWholeSelection} {
+		t.Run(fmt.Sprint(policy), func(t *testing.T) {
+			f := newFixture(t)
+			receiptTeam(t, f)
+			root := teststate.RexLaunch(t)
+			env := serveEnv(t)
+			startRexTestTeam(t, env, "demo")
+			writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
+				"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, changed]\n")
+			writeFile(t, filepath.Join(root, "fail-run"), "demo-b\n")
+			_, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: ApplySelectionInput{
+				Policy: policy, Names: []string{"demo-a", "demo-b", "demo-c"}}})
+			failure, ok := errors.AsType[*LaunchFailure](err)
+			if !ok || failure.Failed.Member != "demo-b" || !slices.Equal(failure.Failed.Started, []string{"demo-a"}) ||
+				!strings.Contains(failure.Command, "apply") || !strings.Contains(err.Error(), "refused start") {
+				t.Fatalf("typed apply startup failure = %v", err)
+			}
+		})
 	}
 }
