@@ -1,10 +1,6 @@
 package turns
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
@@ -28,28 +24,7 @@ func Lookup(path string) (*State, error) {
 	return &state, nil
 }
 
-// Save writes the turn, whole, through a temporary file and a rename, so a
-// reader never sees half of it.
+// Save writes the v0.17 view.
 func Save(path string, st *State) error {
-	raw, err := json.MarshalIndent(st, "", " ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".turns-*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return turnfile.WriteLegacy(path, st)
 }

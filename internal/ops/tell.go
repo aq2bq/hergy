@@ -13,12 +13,12 @@ import (
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -54,7 +54,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		}
 	}
 	parties := tellParties(r, read)
-	out := TellResult{Human: turns.IsHuman(in.Member)}
+	out := TellResult{Human: turntaking.NamesOutside(in.Member)}
 	if !out.Human && in.Body == "" {
 		return out, i18n.Errorf("error.tell_needs_body")
 	}
@@ -86,7 +86,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if out.From.String() == "" {
 			return out, i18n.Errorf("error.tell_human_from_person")
 		}
-		if err := recordTeamTell(r, func() error { return recordTell(r.Team.Name.Observation(), out, turns.Human, "", in.Now) }); err != nil {
+		if err := recordTeamTell(r, func() error { return recordTell(r.Team.Name.Observation(), out, outsideTurnLabel, "", in.Now) }); err != nil {
 			return out, err
 		}
 		emit(in.Observe, Event{Text: i18n.T("send.told_human")})

@@ -3,16 +3,11 @@ package turns
 import (
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
-
-func roster(names ...string) func(string) bool {
-	return func(name string) bool { return slices.Contains(names, name) }
-}
 
 func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
@@ -35,7 +30,7 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded.ForgetAbsent(roster("lead", "spec"), at.Add(time.Minute))
+	loaded.RemoveMember("old", at.Add(time.Minute))
 	want := &State{
 		Team: "t", Holder: "lead", From: Human, Since: at,
 		Opened:  map[string][]Opening{"lead": {{By: Human, At: at}, {By: "spec", At: at}}},
@@ -52,7 +47,7 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 func TestForgetAbsentKeepsRosterWithoutHerdrObservation(t *testing.T) {
 	for _, holder := range []string{Human, "lead", "worker"} {
 		st := &State{Holder: holder, From: "lead", Since: at, Opened: map[string][]Opening{"worker": {{By: "lead", At: at}}}}
-		st.ForgetAbsent(roster("lead", "worker"), at.Add(time.Minute))
+		st.RemoveMember("departed", at.Add(time.Minute))
 		if st.Holder != holder || st.Since != at || len(st.Waits()) != 1 {
 			t.Fatalf("roster member forgotten without a herdr observation: %+v", st)
 		}

@@ -6,10 +6,12 @@ import (
 	"time"
 )
 
-// ForgetAbsent removes parties outside the roster supplied by the caller.
-// A missing holder cannot be asked, so its turn goes to the human.
-func (st *LegacyState) ForgetAbsent(roster func(string) bool, at time.Time) bool {
-	keep := func(name string) bool { return name == "human" || roster(name) }
+// RemoveMember clears the v0.17 references to a worker whose down succeeded.
+func (st *LegacyState) RemoveMember(member string, at time.Time) bool {
+	if member == "" || member == "human" {
+		return false
+	}
+	keep := func(name string) bool { return name != member }
 	changed := false
 	retainParties(st.Opened, keep, &changed)
 	retainParties(st.Started, keep, &changed)

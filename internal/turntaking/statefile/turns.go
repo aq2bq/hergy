@@ -92,6 +92,15 @@ func Write(path, name string, team *turntaking.Team) error {
 		LegacyState
 		Model savedTeam `json:"turntaking"`
 	}{projectLegacy(team.DisplayReading(), record, name), savedTeam{Checkpoint: captureCheckpoint(record), Team: name, RollbackQuestions: rollbackWire(team)}}
+	return writeTurns(path, value)
+}
+
+// WriteLegacy writes only the v0.17 keys for a caller that read a legacy file.
+func WriteLegacy(path string, old *LegacyState) error {
+	return writeTurns(path, old)
+}
+
+func writeTurns(path string, value any) error {
 	raw, err := json.MarshalIndent(value, "", " ")
 	if err != nil {
 		return err
