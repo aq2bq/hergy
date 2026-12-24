@@ -128,7 +128,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 		t.Fatalf("stale edit: %v", bad)
 	}
 	plan := topologyDelivery(t, "demo", "second")
-	if len(plan.Teams) != 1 || plan.Teams[0].Team != "demo" || plan.Count != 1 || plan.Teams[0].Members[0].How != ApplyResend {
+	if len(plan.Teams) != 1 || plan.Teams[0].Team != "demo" || plan.Count != 1 || plan.Teams[0].Members[0].How != staffing.Reprompt {
 		t.Fatalf("plan: %+v", plan)
 	}
 	receiveTopology(t, "demo")
@@ -210,7 +210,7 @@ func TestApplyNamedRunDoesNotSelectItsSibling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)}, Start: staffing.MemberStart{Name: full, Short: a.Short()}, Changed: true, How: ApplyResend, State: "idle"}
+		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)}, Start: staffing.MemberStart{Name: full, Short: a.Short()}, Changed: true, How: staffing.Reprompt, State: "idle"}
 		plan.Apply.Teams = append(plan.Apply.Teams, ApplyTeam{Team: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
 	}
 	if _, err := selectApply(plan, staffing.ApplySelectionInput{Names: []string{"a"}}); err == nil {

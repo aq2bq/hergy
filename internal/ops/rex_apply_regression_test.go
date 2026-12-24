@@ -37,10 +37,10 @@ func TestRexApplyDrift(t *testing.T) {
 	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
 	for _, tc := range []struct {
 		name, extra string
-		how         ApplyHow
+		how         staffing.Action
 	}{
-		{"start command changed", "    args: [--model, opus]\n", ApplyRestart},
-		{"pane environment changed", "    env: {FIXTURE_MODE: enabled}\n", ApplyCannot},
+		{"start command changed", "    args: [--model, opus]\n", staffing.Refresh},
+		{"pane environment changed", "    env: {FIXTURE_MODE: enabled}\n", staffing.Cannot},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n"+tc.extra)
@@ -48,15 +48,15 @@ func TestRexApplyDrift(t *testing.T) {
 			if !got.Rex.OK || got.Count == 0 || len(got.Teams) != 1 || len(got.Teams[0].Members) == 0 {
 				t.Fatalf("apply = %+v", got)
 			}
-			if tc.how == ApplyRestart {
+			if tc.how == staffing.Refresh {
 				out := mustRun(t, "apply", "--dry")
 				if !strings.Contains(out, "restart (the conversation goes)") || strings.Contains(out, "restarted:") {
 					t.Fatalf("restart dry plan = %s", out)
 				}
 			}
 			for _, row := range got.Teams[0].Members {
-				if row.How != tc.how || row.CanApply != (tc.how != ApplyCannot) ||
-					row.ConversationLost != (tc.how == ApplyRestart) || (tc.how == ApplyCannot && row.WhyNot == "") {
+				if row.How != tc.how || row.CanApply != (tc.how != staffing.Cannot) ||
+					row.ConversationLost != (tc.how == staffing.Refresh) || (tc.how == staffing.Cannot && row.WhyNot == "") {
 					t.Fatalf("apply member = %+v, want %s", row, tc.how)
 				}
 			}
@@ -122,7 +122,7 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 		t.Fatalf("reprompt hid start drift: %+v", got)
 	}
 	for _, row := range got.Teams[0].Members {
-		if row.How != ApplyRestart {
+		if row.How != staffing.Refresh {
 			t.Errorf("reprompt left non-start drift: %+v", row)
 		}
 	}
@@ -203,7 +203,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 	}
 	lead := dry.Plan.Members["demo-lead"]
 	builder := dry.Plan.Members["demo-builder"]
-	if lead.How != ApplyResend || len(lead.Changes) == 0 || builder.How != ApplyStart || len(builder.Changes) != 0 {
+	if lead.How != staffing.Reprompt || len(lead.Changes) == 0 || builder.How != staffing.Start || len(builder.Changes) != 0 {
 		t.Fatalf("apply choices = %s (%d changes), %s (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
 	}
 
@@ -334,7 +334,7 @@ func TestRexRefreshRecordsEnvironmentOfReplacementBlock(t *testing.T) {
 		t.Fatalf("refresh did not record the replacement block environment: %s -> %s, command %q", originalBlock.BlockID, replacementBlock.BlockID, after.Command)
 	}
 	result, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Dry: true, Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}})
-	if err != nil || result.Plan.Members["demo-lead"].Changed || result.Plan.Members["demo-builder"].How != ApplyCannot {
+	if err != nil || result.Plan.Members["demo-lead"].Changed || result.Plan.Members["demo-builder"].How != staffing.Cannot {
 		t.Fatalf("replacement env drift changed the wrong member: %v", err)
 	}
 }
@@ -460,7 +460,7 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 	}
 	plan := topologyDelivery(t, "demo")
 	member := plan.Teams[0].Members
-	if !slices.ContainsFunc(member, func(m ApplyMember) bool { return m.Name == "demo-helper" && m.How == ApplyStart }) {
+	if !slices.ContainsFunc(member, func(m ApplyMember) bool { return m.Name == "demo-helper" && m.How == staffing.Start }) {
 		t.Fatalf("edited topology not in apply plan: %+v", plan)
 	}
 	result, err := Apply(t.Context(), ApplyInput{Env: serveEnv(t), Now: fixedOpsTime, Timeout: 2000,

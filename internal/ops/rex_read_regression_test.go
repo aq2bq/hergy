@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -103,7 +105,7 @@ func TestRexApplyReportsWorkerProfileDriftWithoutRestartingTheMember(t *testing.
 		t.Fatalf("worker drift = %+v", list)
 	}
 	lead := list.Teams[0].Members[0]
-	if lead.How != ApplyResend || lead.ConversationLost {
+	if lead.How != staffing.Reprompt || lead.ConversationLost {
 		t.Fatalf("worker profile changed the member process: %+v", lead)
 	}
 	changed := false

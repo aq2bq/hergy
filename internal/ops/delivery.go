@@ -36,7 +36,7 @@ type PlannedMember struct {
 	State   string
 	Changed bool
 	Changes []Change
-	How     ApplyHow
+	How     staffing.Action
 	WhyNot  string
 	Rule    words.RuleID
 }
@@ -45,7 +45,7 @@ type PlannedMember struct {
 // with no drift of its own is not in the plan, a start needs no waiting, and a
 // send or a restart needs a member that is not working (d-aacf).
 func (m PlannedMember) CanApply() bool {
-	return m.How == ApplyStart || m.How == ApplyRestart || m.How == ApplyResend
+	return m.How == staffing.Start || m.How == staffing.Refresh || m.How == staffing.Reprompt
 }
 
 // byAgentOf is the judged members by the name Rex knows them by: the members
@@ -98,11 +98,11 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 			// The definition has the member and no agent of the team is live
 			// for it: hergy starts it (d-36ef).
 			one.Members[start.Name.String()] = PlannedMember{
-				Team: running, Start: start, State: "absent", Changed: true, How: ApplyStart,
+				Team: running, Start: start, State: "absent", Changed: true, How: staffing.Start,
 			}
 			row.Members = append(row.Members, ApplyMember{
 				Name: start.Name.String(), Short: start.Short.String(), Role: start.Role,
-				State: "absent", How: ApplyStart, Changes: []Change{}, CanApply: true,
+				State: "absent", How: staffing.Start, Changes: []Change{}, CanApply: true,
 			})
 			continue
 		}
@@ -133,7 +133,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		applied := ApplyMember{
 			Name: start.Name.String(), Short: start.Short.String(), Role: start.Role,
 			State: state, How: planned.How, Changes: drift.Changes,
-			CanApply: planned.CanApply(), ConversationLost: planned.How == ApplyRestart,
+			CanApply: planned.CanApply(), ConversationLost: planned.How == staffing.Refresh,
 		}
 		if !applied.CanApply {
 			applied.Rule = planned.Rule
@@ -164,11 +164,11 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		why := words.Errorf("apply.removed", i18n.English, short).Error()
 		one.Members[hired.Agent.String()] = PlannedMember{
 			Team: running, State: hired.State.Slug(), Changed: true,
-			How: ApplyCannot, WhyNot: why, Rule: "apply.removed",
+			How: staffing.Cannot, WhyNot: why, Rule: "apply.removed",
 		}
 		row.Members = append(row.Members, ApplyMember{
 			Name: hired.Agent.String(), Short: short, State: hired.State.Slug(),
-			How: ApplyCannot, Changes: []Change{}, CanApply: false,
+			How: staffing.Cannot, Changes: []Change{}, CanApply: false,
 			WhyNot: why, Rule: "apply.removed",
 		})
 	}
@@ -247,15 +247,8 @@ func (d memberDrift) any() bool { return d.prompt || d.Start || d.env }
 // the pane to be made again, a changed start restarts the agent, and a changed
 // prompt is sent again. A member that is working is not touched now, whatever
 // the drift is (d-aacf).
-func (d memberDrift) How(readiness staffing.MemberReadiness) ApplyHow {
-	switch staffing.PlanApply(readiness, d.Start, d.env).Action() {
-	case staffing.Refresh:
-		return ApplyRestart
-	case staffing.Reprompt:
-		return ApplyResend
-	default:
-		return ApplyCannot
-	}
+func (d memberDrift) How(readiness staffing.MemberReadiness) staffing.Action {
+	return staffing.PlanApply(readiness, d.Start, d.env).Action()
 }
 
 // RefusalRule keeps the reason in the operation's result; CLI and HTTP

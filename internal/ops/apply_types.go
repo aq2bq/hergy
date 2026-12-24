@@ -3,18 +3,8 @@ package ops
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/deliver"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/words"
-)
-
-// ApplyHow is the closed set of operations selected by definition drift.
-type ApplyHow string
-
-// Apply operations selected by drift.
-const (
-	ApplyResend  ApplyHow = "resend"
-	ApplyStart   ApplyHow = "start"
-	ApplyRestart ApplyHow = "restart"
-	ApplyCannot  ApplyHow = "cannot"
 )
 
 // ReadNote records whether a read is available; a missing read is not empty state.
@@ -42,7 +32,7 @@ type ApplyTeam struct {
 // ApplyMember is one changed member and the selected operation.
 type ApplyMember struct {
 	Name, Short, Role, State string
-	How                      ApplyHow
+	How                      staffing.Action
 	Changes                  []Change
 	CanApply                 bool
 	WhyNot                   string

@@ -63,13 +63,13 @@ func groupByTeam(members []plannedMember) [][]plannedMember {
 }
 
 // applyHowWord is one way of applying, as a person reads it after it was done.
-func applyHowWord(how ops.ApplyHow) string {
+func applyHowWord(how staffing.Action) string {
 	switch how {
-	case ops.ApplyStart:
+	case staffing.Start:
 		return i18n.T("apply.how_start")
-	case ops.ApplyRestart:
+	case staffing.Refresh:
 		return i18n.T("apply.how_restart")
-	case ops.ApplyCannot:
+	case staffing.Cannot:
 		return i18n.T("apply.how_cannot")
 	default:
 		return i18n.T("apply.how_resend")
@@ -79,13 +79,13 @@ func applyHowWord(how ops.ApplyHow) string {
 // applyPlanWord is one way of applying, as the plan says it: the words the
 // sheet's mark uses (送り直し・起動・起動し直し), because nothing is done yet
 // (d-3d30, d-7b45).
-func applyPlanWord(how ops.ApplyHow) string {
+func applyPlanWord(how staffing.Action) string {
 	switch how {
-	case ops.ApplyStart:
+	case staffing.Start:
 		return i18n.T("apply.plan_start")
-	case ops.ApplyRestart:
+	case staffing.Refresh:
 		return i18n.T("apply.plan_restart")
-	case ops.ApplyCannot:
+	case staffing.Cannot:
 		return i18n.T("apply.plan_cannot")
 	default:
 		return i18n.T("apply.plan_resend")
@@ -132,7 +132,7 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
 				State: member.State, How: string(member.How), Changes: member.Changes,
 				CanApply: member.CanApply(), WhyNot: member.WhyNot,
-				ConversationLost: member.How == ops.ApplyRestart,
+				ConversationLost: member.How == staffing.Refresh,
 			}
 			list.Teams[index].Members = append(list.Teams[index].Members, shown)
 		}

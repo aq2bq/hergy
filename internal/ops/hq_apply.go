@@ -105,10 +105,10 @@ func shortsOfStarts(members []PlannedMember) []string {
 func stepApplied(op *hqprogress.Operation, member PlannedMember) {
 	key := "apply.progress_resend"
 	switch member.How {
-	case ApplyResend, ApplyCannot:
-	case ApplyStart:
+	case staffing.Reprompt, staffing.Cannot:
+	case staffing.Start:
 		key = "apply.progress_start"
-	case ApplyRestart:
+	case staffing.Refresh:
 		key = "apply.progress_restart"
 	}
 	op.AddStep("member", i18n.Tf(key, member.Start.Short.String()))

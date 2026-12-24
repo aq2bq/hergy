@@ -8,7 +8,7 @@ import (
 
 func TestApplySelectionPoliciesDeduplicateAndRetainPartialRemainder(t *testing.T) {
 	plan := DeliveryPlan{Apply: ApplyList{Teams: []ApplyTeam{{Team: "demo", Members: []ApplyMember{{Name: "demo-a", Short: "a"}, {Name: "demo-b", Short: "b"}}}}}, Members: map[string]PlannedMember{
-		"demo-a": {Changed: true, How: ApplyStart}, "demo-b": {Changed: true, How: ApplyCannot, WhyNot: "working"},
+		"demo-a": {Changed: true, How: staffing.Start}, "demo-b": {Changed: true, How: staffing.Cannot, WhyNot: "working"},
 	}}
 	strict, err := selectApply(plan, staffing.ApplySelectionInput{Policy: staffing.RequireWholeSelection, Names: []string{"demo-a", "demo-a", "demo-b", "demo-b"}})
 	if err != nil || len(strict.Selected) != 1 || len(strict.Refusals) != 1 {
