@@ -76,7 +76,10 @@ func (r *runner) git(args ...string) (string, error) {
 // the documents, so a change to a README reruns it).
 func gatesFor(paths []string) []gate {
 	want := map[string]bool{
-		"words":  slices.ContainsFunc(paths, wordsPath),
+		"words": slices.ContainsFunc(paths, wordsPath),
+		"release": slices.ContainsFunc(paths, func(p string) bool {
+			return strings.HasPrefix(p, "tools/release/")
+		}),
 		"rexlab": slices.ContainsFunc(paths, rexlabPath),
 	}
 	add := func(names ...string) {
