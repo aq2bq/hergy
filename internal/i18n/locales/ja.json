@@ -29,10 +29,13 @@
   "prompt.actor": "gy に書くときの書き手の名前は GY_ACTOR=%s として渡してある。変えない。",
   "prompt.member": "あなたは %{team} チームの %{name} です。ロールは %{role} です。\n\n%{actor}\n\n%{role_doc}\n%{docs}\n## 名簿\n%{roster}\n\n## 連絡\n%{contact}\n%{turns}%{workers}",
   "prompt.worker": "あなたは %{team} チームの %{name} です。%{lead} が追加した%{purpose}ワーカーです。\n\n%{actor}\n\n## 依頼\n%{task}\n\n## 連絡\n%{contact}\n\n終わったら、結果を `hergy tell %{lead} \"<本文>\"` で渡して止まる。\n",
+  "rex.pane_moved": "%s の pane は別の Rex セッションにあります。%s",
+  "rex.return_window": "%s から tab を戻すには `rex window move %s -s %s --to %s` を実行してください",
   "roster.line": "- %s: %s（%s）— %s%s",
   "roster.mark": "（あなた）",
   "send.from": "%s より:",
   "send.who_human": "人間",
+  "status.pane_session": "（Rex セッション: %s）",
   "turns.handoff": "hergy より: %s のターンが終わり、あなたのターンです。%s がペインに書いた内容:\n\n%s\n\n（%s結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）",
   "turns.handoff_many": "hergy より: あなたのターンです。あなたが作業している間に %d 通が届いていました。\n\n%s\n\n（結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）",
   "turns.handoff_one_of_many": "---- %s より%s:\n%s",
@@ -46,6 +49,7 @@
   "up.destination.child_failed": "セッション %s の中の hergy up が失敗しました（終了コード %d）",
   "up.destination.host_requires_session": "--host は --session と一緒に使います",
   "up.destination.session_taken": "Rex のセッション %s はすでにあります。別の名前を指定してください",
+  "up.name_reserved": "チーム名 %q は起動中の launch が確保しています。再試行する前に `hergy down %s` でその launch を終えてください。",
   "up.resume.blocked": "再開できないメンバーがいます。--resume-from <メンバー>=<会話の ID> で会話を指定するか、--fresh <メンバー> で新しい会話を選んでください",
   "up.resume.conflicting_choices": "同じメンバー %s に --resume-from と --fresh は一緒に使えません",
   "up.resume.kind_changed": "エージェントの種類が変わった",
@@ -60,9 +64,5 @@
   "up.resume.start_fresh": "新しく起動する（%s）",
   "up.resume.storage_unavailable": "保存先を確かめられなかった",
   "workers.allowed_item": "%s → %s",
-  "workers.note": "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: %s\n追加のしかた: `%s`\nワーカーは別のタブで起動し、エージェント名は <チーム名>-<ワーカー名> になる。終わると、あなた（%s）に報告してくる。ワーカー名は、名簿と重ならない英小文字にする。\n",
-  "up.name_reserved": "チーム名 %q は起動中の launch が確保しています。再試行する前に `hergy down %s` でその launch を終えてください。",
-  "rex.return_window": "%s から tab を戻すには `rex window move %s -s %s --to %s` を実行してください",
-  "rex.pane_moved": "%s の pane は別の Rex セッションにあります。%s",
-  "status.pane_session": "（Rex セッション: %s）"
+  "workers.note": "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: %s\n追加のしかた: `%s`\nワーカーは別のタブで起動し、エージェント名は <チーム名>-<ワーカー名> になる。終わると、あなた（%s）に報告してくる。ワーカー名は、名簿と重ならない英小文字にする。\n"
 }
