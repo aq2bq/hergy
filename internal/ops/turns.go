@@ -304,7 +304,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.state = &view
 	if changed {
 		if err := turnfile.Write(w.path, w.team.String(), w.model); err != nil {
-			fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
+			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
 		}
 	}
 	w.draw()
