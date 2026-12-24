@@ -28,8 +28,12 @@ func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	elsewhere, err := domainplace.NewProject(filepath.Join(project, "elsewhere"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	tabs := []TeamTab{
-		{ID: "new", WorkspaceID: session, Label: fixtureSeen("fresh"), PaneDirs: []domainplace.Seen{domainplace.Observe(filepath.Join(project, "elsewhere"))}}, // no pane names or agents
+		{ID: "new", WorkspaceID: session, Label: fixtureSeen("fresh"), PaneDirs: []domainplace.Seen{elsewhere.Seen()}}, // no pane names or agents
 		{ID: "legacy", Label: fixtureSeen("team:fresh@wrong")},
 		{ID: "unregistered", Label: fixtureSeen("old"), Agents: fixtureSeenList([]string{"old-lead"}), Panes: fixtureSeenList([]string{"old-lead"})},
 		{ID: "duplicate", Label: fixtureSeen("fresh")},

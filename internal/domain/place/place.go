@@ -85,12 +85,6 @@ type Seen struct {
 	project Project
 }
 
-// Observe belongs only at protocol, environment and disk read boundaries.
-func Observe(raw string) Seen {
-	project, _ := NewProject(raw)
-	return Seen{raw: raw, project: project}
-}
-
 // String returns the external spelling unchanged.
 func (p Seen) String() string { return p.raw }
 
