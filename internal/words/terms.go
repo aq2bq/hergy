@@ -81,6 +81,18 @@ var terms = []Term{
 	{ID: "find", English: "Find", Japanese: "探す", Meaning: "the field in the band that finds running teams, team definitions, workspaces, members, roles, rules and profiles across the listed projects and the global settings"},
 	{ID: "waiting-for-the-human", English: "waiting for the human", Japanese: "人間を待っている", Meaning: "the group at the top of the activity screen: members waiting for permission and members that handed the turn to the human"},
 	{ID: "headquarters", English: "headquarters", Japanese: "本部", Meaning: "hergy serve reading every project listed under projects: in the global config.yaml (d-73fc). The screens use it in the sheet's title 本部に並べるプロジェクト / Projects in the headquarters and in the notice about an unlisted project, and nowhere else"},
+	{ID: "launch", English: "launch", Japanese: "ランチ", Meaning: "team を up して down するまでの 1 回。"},
+	{ID: "hire", English: "hire", Japanese: "雇用", Meaning: "`Hiring` は 1 回の hire で、hire した member、`WorkerSlot`、task を持つ。"},
+	{ID: "receipt", English: "receipt", Japanese: "受領記録", Meaning: "1 回の入力と、その結果。"},
+	{ID: "conversation", English: "conversation", Japanese: "会話", Meaning: "agent の CLI の session。Staffing の言葉"},
+	{ID: "session", English: "session", Japanese: "セッション", Meaning: "Rex の境界の中だけ。hergy では workspace"},
+	{ID: "replacement", English: "replacement", Japanese: "置き換え", Meaning: "refresh、apply の refresh、recovery の置き換えは、同じ 1 つの概念。"},
+	{ID: "recovery", English: "recovery", Japanese: "復旧", Meaning: "`Recovery` は、1 つの launch の中の member 1 人について、Rex Server の再起動のあと、動ける状態に戻ったかを追う。"},
+	{ID: "handoff", English: "handoff", Japanese: "引き渡し", Meaning: "member への 1 回の handoff。送り手、受け手の参加、元になった `Message` か `HireEdge` を持つ。"},
+	{ID: "question", English: "question", Japanese: "質問", Meaning: "`QuestionAsked`、`QuestionAnswered`、`QuestionUnclear`、`QuestionUnanswered`。候補は、待っている送り手、`DefinedEdge`、hire した member の順。hergy はテキストから宛先を決めない。"},
+	{ID: "message", English: "message", Japanese: "メッセージ", Meaning: "message の状態は `Submitted`、`Boxed`、`Delivered`、`Undelivered`、`MessageRemoved`。"},
+	{ID: "plan", English: "plan", Japanese: "計画", Meaning: "plan は fact ではない。member ごとに `Start`、`Refresh`、`Reprompt`、`Cannot`、`NoChange`。"},
+	{ID: "outside", English: "outside", Japanese: "チーム外", Meaning: "outside は、`Human`、`OutsideAgent`（別の launch の member。元の member とチームの参照を持つ）、`OutsideUnidentified`（登録の無い pane。human か、登録の無い agent かを区別できない）。"},
 }
 
 // Terms returns the vocabulary records in their defined order.

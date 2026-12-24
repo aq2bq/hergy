@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-dm2fm9gz.js";
+} from "../chunk/nav-jhap7dd1.js";
 import {
   S,
   R,
@@ -23,15 +23,15 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-fsq4mfg7.js";
+} from "../chunk/nav-gq0b2xrj.js";
 import {
   term,
   profileModel2
-} from "../chunk/nav-ahn2eq54.js";
+} from "../chunk/nav-78jeww7h.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-qj0k0qej.js";
+} from "../chunk/nav-zjns8892.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -40,7 +40,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-1t890ydr.js";
+} from "../chunk/nav-a37jyvrj.js";
 import {
   rowAddress,
   readOpen2,
@@ -49,15 +49,15 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-rx4r7bvz.js";
+} from "../chunk/nav-k2jdheeq.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-mc7zz03c.js";
+} from "../chunk/nav-p5cxn3pa.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-y8gg4ttb.js";
+import"../chunk/nav-1dmsr6rw.js";
 
 // profiles/state.ts
 function mustElement(id) {

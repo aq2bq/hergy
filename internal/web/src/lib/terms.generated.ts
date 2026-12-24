@@ -28,6 +28,10 @@ export const terms = {
     "en": "check",
     "ja": "検証方法"
   },
+  "conversation": {
+    "en": "conversation",
+    "ja": "会話"
+  },
   "description": {
     "en": "description",
     "ja": "説明"
@@ -56,6 +60,10 @@ export const terms = {
     "en": "waiting for a reply",
     "ja": "人間の返事待ち"
   },
+  "handoff": {
+    "en": "handoff",
+    "ja": "引き渡し"
+  },
   "hands-the-turn-to": {
     "en": "hands the turn to",
     "ja": "ターンを渡す"
@@ -63,6 +71,10 @@ export const terms = {
   "headquarters": {
     "en": "headquarters",
     "ja": "本部"
+  },
+  "hire": {
+    "en": "hire",
+    "ja": "雇用"
   },
   "human": {
     "en": "human",
@@ -88,6 +100,10 @@ export const terms = {
     "en": "kind",
     "ja": "kind"
   },
+  "launch": {
+    "en": "launch",
+    "ja": "ランチ"
+  },
   "launch-record": {
     "en": "launch record",
     "ja": "起動記録"
@@ -104,6 +120,10 @@ export const terms = {
     "en": "member name",
     "ja": "メンバー名"
   },
+  "message": {
+    "en": "message",
+    "ja": "メッセージ"
+  },
   "node": {
     "en": "node",
     "ja": "ノード"
@@ -116,9 +136,17 @@ export const terms = {
     "en": "origin",
     "ja": "由来"
   },
+  "outside": {
+    "en": "outside",
+    "ja": "チーム外"
+  },
   "place": {
     "en": "place",
     "ja": "置き場所"
+  },
+  "plan": {
+    "en": "plan",
+    "ja": "計画"
   },
   "preferred": {
     "en": "preferred",
@@ -144,13 +172,29 @@ export const terms = {
     "en": "purpose",
     "ja": "目的"
   },
+  "question": {
+    "en": "question",
+    "ja": "質問"
+  },
   "reason": {
     "en": "reason",
     "ja": "理由"
   },
+  "receipt": {
+    "en": "receipt",
+    "ja": "受領記録"
+  },
+  "recovery": {
+    "en": "recovery",
+    "ja": "復旧"
+  },
   "refresh": {
     "en": "refresh",
     "ja": "起動し直し"
+  },
+  "replacement": {
+    "en": "replacement",
+    "ja": "置き換え"
   },
   "report-shape": {
     "en": "report shape",
@@ -191,6 +235,10 @@ export const terms = {
   "running-column": {
     "en": "Running",
     "ja": "状態と操作"
+  },
+  "session": {
+    "en": "session",
+    "ja": "セッション"
   },
   "settings-check": {
     "en": "settings check",
