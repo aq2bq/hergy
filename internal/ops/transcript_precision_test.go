@@ -8,6 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
 func TestTranscriptDoesNotAttributeTheSameAgySecondToTwoOwners(t *testing.T) {
@@ -37,7 +38,7 @@ func TestTranscriptDoesNotAttributeTheSameAgySecondToTwoOwners(t *testing.T) {
 	first := candidate("one", 100*time.Millisecond, 200*time.Millisecond)
 	second := candidate("two", 300*time.Millisecond, 400*time.Millisecond)
 	var result TranscriptResult
-	result.read(t.Context(), []transcriptCandidate{second}, transcriptCompetition{uses: []staffing.ConversationUse{first.use}})
+	result.read(t.Context(), []transcriptCandidate{second}, sessionlog.ConversationCompetition{Uses: []staffing.ConversationUse{first.use}})
 	if len(result.Rows) != 0 || len(result.Sessions) != 1 || result.Sessions[0].Reason != "overlap" {
 		t.Fatalf("ambiguous transcript attribution: %+v", result)
 	}
