@@ -165,6 +165,7 @@ func TestImportDirection(t *testing.T) {
 	})
 
 	t.Run("package layers follow the import graph", checkLayerImports)
+	t.Run("registered driver names stay in agentcli", checkDriverKindLiterals)
 
 	t.Run("the rules name real packages", func(t *testing.T) {
 		seen := map[string]bool{}
