@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { layout, serve, settle } from './page.js';
 
 test('profile buttons and new drafts follow the embedded choices', async () => {
-  layout('profiles-data', { kindChoices: ['first', 'second', 'future-agent'] });
+  layout('profiles-data', { kindChoices: [{ name: 'first' }, { name: 'second' }, { name: 'future-agent' }] });
   serve(() => undefined);
   await import('../src/profiles/main');
   const state = await import('../src/profiles/state');

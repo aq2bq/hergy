@@ -19,8 +19,8 @@ import (
 func checkDriverKindLiterals(t *testing.T) {
 	t.Helper()
 	names := make(map[string]bool)
-	for _, name := range agentcli.IntegratedKinds() {
-		names[name] = true
+	for _, kind := range agentcli.KindChoices() {
+		names[kind.Name] = true
 	}
 
 	positions := token.NewFileSet()

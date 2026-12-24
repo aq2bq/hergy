@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -65,7 +66,7 @@ func (f *fixture) apiJSON(t *testing.T, server *Server, method, target string, p
 // screen's script reads it (spec-boundary 5): the profile kind's list and, on
 // the 割り当て tab, the assignment cards. Only the parts the tests look at.
 type p2PageIsland struct {
-	KindChoices []string `json:"kindChoices"`
+	KindChoices []agentcli.KindChoice `json:"kindChoices"`
 	Profile     struct {
 		Items  []p2TestItem      `json:"items"`
 		Hashes map[string]string `json:"hashes"`

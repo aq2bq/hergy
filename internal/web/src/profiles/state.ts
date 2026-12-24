@@ -63,7 +63,7 @@ export const ISLAND: Island = (() => {
 })();
 
 export const TAB = view.dataset.tab || '';
-const integratedKinds = ISLAND.kindChoices || [];
+const integratedKinds = (ISLAND.kindChoices ?? []).map((choice) => choice.name);
 export const DEFAULT_KIND = integratedKinds[0] || '';
 export const classOf = (kind: string): string => integratedKinds.includes(kind) ? 'k-' + kind : '';
 
