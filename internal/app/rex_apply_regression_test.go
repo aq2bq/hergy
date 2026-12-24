@@ -209,15 +209,22 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 		t.Fatalf("apply choices = %v (%d changes), %v (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
 	}
 
-	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
-	partial, err := Apply(t.Context(), in)
-	if err != nil || partial.FinalError == nil || len(partial.Selection.Selected) != 1 ||
-		len(partial.Selection.Remaining) != 1 || partial.Plan.Members["demo-lead"].WhyNot == "" {
-		t.Fatalf("dry apply with working lead = %+v, %v, %v", partial.Selection, partial.FinalError, err)
-	}
-	in.Selection = staffing.ApplySelectionInput{Policy: staffing.RequireWholeSelection, Names: []string{"demo-lead"}}
-	if _, err := Apply(t.Context(), in); err == nil {
-		t.Fatal("selection accepted the working lead")
+	statusFile := filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status")
+	for _, status := range []string{"working", "error", "future-status", ""} {
+		t.Run(status, func(t *testing.T) {
+			writeFile(t, statusFile, teststate.LaunchStatus(status))
+			partial, err := Apply(t.Context(), in)
+			planned := partial.Plan.Members["demo-lead"]
+			if err != nil || partial.FinalError == nil || len(partial.Selection.Selected) != 1 ||
+				len(partial.Selection.Remaining) != 1 || planned.How != staffing.Cannot || planned.WhyNot == "" {
+				t.Fatalf("dry apply with lead status %q = %+v, %v, %v", status, partial.Selection, partial.FinalError, err)
+			}
+			explicit := in
+			explicit.Selection = staffing.ApplySelectionInput{Policy: staffing.RequireWholeSelection, Names: []string{"demo-lead"}}
+			if _, err := Apply(t.Context(), explicit); err == nil {
+				t.Fatalf("selection accepted the lead with status %q", status)
+			}
+		})
 	}
 }
 
