@@ -14,9 +14,6 @@ type Tell = turnfile.Tell
 // Signal is the wire note from a completion hook.
 type Signal = turnfile.Signal
 
-// WatcherPane describes a held marker for an independent watcher.
-type WatcherPane = turnfile.WatcherPane
-
 // SignalGrace is the grace used after an agy done report.
 const SignalGrace = turntaking.SignalGrace
 
@@ -55,9 +52,4 @@ func HoldWatcher(stateDir string, team name.TeamName) (*os.File, error) {
 // Watching reports whether a watcher holds the marker.
 func Watching(stateDir string, team name.TeamName) bool {
 	return turnfile.Watching(stateDir, team)
-}
-
-// WatcherPanes reads the live markers for independently started watchers.
-func WatcherPanes(stateDir string, team name.TeamName) []WatcherPane {
-	return turnfile.WatcherPanes(stateDir, team)
 }
