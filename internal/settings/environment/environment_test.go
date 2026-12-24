@@ -1,4 +1,4 @@
-package team
+package environment
 
 import (
 	"os"
@@ -115,4 +115,12 @@ func TestUnknownProjectDoesNotSelectCwd(t *testing.T) {
 			}
 		})
 	}
+}
+
+func projectPath(raw string) domainplace.Project {
+	p, err := domainplace.NewProject(raw)
+	if err != nil {
+		panic(err)
+	}
+	return p
 }

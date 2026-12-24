@@ -321,7 +321,7 @@ func TestRexUnconfirmedRefreshAndHireDoNotRecordReceipts(t *testing.T) {
 				t.Fatalf("unconfirmed %s = %v", task.command, err)
 			}
 			after := teamState(t, "demo")
-			if memberReceipts(after)["demo-a"].Command != launchlog.CommandUp || len(after.Members()) != len(before.Members()) {
+			if after.ReceiptsByName()["demo-a"].Command != launchlog.CommandUp || len(after.Members()) != len(before.Members()) {
 				t.Fatalf("unconfirmed %s changed the member receipt", task.command)
 			}
 			log, err := launchlog.Open()

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/startrequest"
@@ -27,7 +29,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func startRexTestTeam(t *testing.T, env Environment, alias string) {
+func startRexTestTeam(t *testing.T, env environment.Env, alias string) {
 	t.Helper()
 	destination := place.ExistingRexSession(teststate.LaunchSession)
 	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime,

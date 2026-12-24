@@ -72,7 +72,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 			return err
 		}
 		w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
-			return teamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
+			return staffingrex.CollectTeamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
 		observed := observeTurnProcesses(snapshot)
 		deadline := time.Time{}

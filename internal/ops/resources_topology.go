@@ -77,9 +77,8 @@ func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []Pro
 	}
 	launch := state.Launch()
 	layer := ref.Place().Layer()
-	if !exists || launch.Definition.String() != ref.Name() || launch.Layer.Layer() != layer ||
-		launch.Project.Compare(s.Catalog.Base()) != domainplace.Same ||
-		launch.TeamYAML.Compare(s.Catalog.TeamPath(ref.Name(), layer)) != domainplace.Same {
+	if !exists || launch.Layer.Layer() != layer ||
+		!launch.MatchesDefinition(ref.Name(), s.Catalog.Base(), s.Catalog.TeamPath(ref.Name(), layer)) {
 		return out, missing
 	}
 	file, bad := s.ReadResource(resource.ModelTarget(ref), resource.Main)
@@ -133,10 +132,7 @@ func (r RunTopology) Save(hash string, ops []settings.DefinitionEdit, reset bool
 			if reset {
 				return r.base, nil
 			}
-			if len(ops) == 0 || slices.ContainsFunc(ops, func(op settings.DefinitionEdit) bool { return op.Kind == settings.OpSetDescription }) {
-				return "", &resource.Failure{Text: i18n.T("web.prompt.check_names")}
-			}
-			return r.scope.ApplyEdit(r.Path, before, resource.Edit{Ops: ops})
+			return r.scope.ApplyTopologyEdit(before, ops)
 		},
 		Check: func(before resource.File, text string) *resource.Failure {
 			cat := r.scope.Catalog.With(r.Path, text)
@@ -185,12 +181,9 @@ func (r RunTopology) validate(cat *catalog.Catalog, def *definitionfile.File, be
 	if err != nil {
 		return &resource.Failure{Text: err.Error()}
 	}
-	for _, worker := range r.state.Workers() {
-		for _, member := range resolved.Starts {
-			if member.Name.String() == worker.Name {
-				return &resource.Failure{Text: i18n.Tf("error.worker_exists", worker.Name)}
-			}
-		}
+	if worker, conflict := r.state.Staffing().WorkerNameCollision(resolved.Starts); conflict {
+		return &resource.Failure{Text: i18n.Tf("error.worker_exists", worker)}
 	}
+
 	return nil
 }

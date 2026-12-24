@@ -29,7 +29,7 @@ func promptsToResend(cat *catalog.Catalog, project domainplace.Project, r *Resol
 	if err != nil || !exists || state.Launch().Project.Compare(project) != domainplace.Same {
 		return out
 	}
-	recorded := memberReceipts(state)
+	recorded := state.ReceiptsByName()
 	for i := range out {
 		record, ok := recorded[out[i].Name.String()]
 		if !ok {

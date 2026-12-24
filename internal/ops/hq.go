@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	"github.com/aq2bq/hergy/internal/hqprogress"
@@ -146,7 +148,7 @@ func (h *hqRead) listedProjects() ([]domainplace.Project, bool, error) {
 // isListedProject reports whether path is one of the projects config.yaml lists,
 // read through this serve's environments.
 func (h *hqRead) isListedProject(paths []domainplace.Project, want domainplace.Project) bool {
-	return listedProject(paths, want, h.act.envAt)
+	return environment.ListedProject(paths, want, h.act.envAt)
 }
 
 // allowedProjects is every project a screen may read or write: the listed ones,

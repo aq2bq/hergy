@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -24,7 +26,7 @@ import (
 // ApplyInput requests one complete apply under a named selection policy.
 type ApplyInput struct {
 	Now              func() time.Time
-	Env              Environment
+	Env              environment.Env
 	Views            []ProjectView
 	read             func() session
 	Selection        staffing.ApplySelectionInput
@@ -195,23 +197,23 @@ func applyRemainingError(selection ApplySelection, dry bool) error {
 }
 
 // projectViews reads the projects exposed by this environment.
-func projectViews(env Environment, reader source.Reader) []ProjectView {
+func projectViews(env environment.Env, reader source.Reader) []ProjectView {
 	cfg, err := env.ReadConfigFile()
 	if err != nil {
 		return []ProjectView{projectViewOf(env, reader)}
 	}
-	paths, present, err := env.ProjectPaths(cfg)
+	paths, present, err := cfg.ProjectPaths()
 	if err != nil || !present {
 		return []ProjectView{projectViewOf(env, reader)}
 	}
 	return projectViewsAt(paths, reader, env.AtProject)
 }
 
-func projectViewOf(env Environment, reader source.Reader) ProjectView {
+func projectViewOf(env environment.Env, reader source.Reader) ProjectView {
 	return ProjectView{Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()), Env: env, Cat: env.Catalog(reader)}
 }
 
-func projectViewsAt(paths []domainplace.Project, reader source.Reader, resolve func(domainplace.Project) (Environment, error)) []ProjectView {
+func projectViewsAt(paths []domainplace.Project, reader source.Reader, resolve func(domainplace.Project) (environment.Env, error)) []ProjectView {
 	views := make([]ProjectView, 0, len(paths))
 	for _, path := range paths {
 		if env, err := resolve(path); err == nil {
@@ -235,7 +237,7 @@ func nameProjects(views []ProjectView) []ProjectView {
 	return views
 }
 
-func applyChanges(l *launcher.Launcher, r *Resolved, env Environment, group []PlannedMember, starts, resends []staffing.MemberStart) error {
+func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, group []PlannedMember, starts, resends []staffing.MemberStart) error {
 	var missing []error
 	cat := env.Catalog(source.Disk{})
 

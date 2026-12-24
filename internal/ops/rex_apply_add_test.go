@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/hqprogress"
@@ -26,7 +27,7 @@ func TestRexApplySendsAndStartsInOneOperation(t *testing.T) {
 	t.Run("missing startup receipt", func(t *testing.T) { applyWithNewMember(t, false) })
 }
 
-func prepareApplyWithNewMember(t *testing.T) (Environment, string) {
+func prepareApplyWithNewMember(t *testing.T) (environment.Env, string) {
 	t.Helper()
 	f := newFixture(t)
 	mustRun(t, "new", "demo")
@@ -55,7 +56,7 @@ func prepareApplyWithNewMember(t *testing.T) (Environment, string) {
 func applyWithNewMember(t *testing.T, confirmed bool) {
 	t.Helper()
 	env, root := prepareApplyWithNewMember(t)
-	leadBefore := memberReceipts(teamState(t, "demo"))["demo-lead"]
+	leadBefore := teamState(t, "demo").ReceiptsByName()["demo-lead"]
 	leadBlock := testDemoRexBlockID(t, "demo-lead")
 
 	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Dry: true,
@@ -110,7 +111,7 @@ func applyWithNewMember(t *testing.T, confirmed bool) {
 	if !slices.Equal(applied, wantApplied) {
 		t.Fatalf("confirmed members = %v, want %v", applied, wantApplied)
 	}
-	receipts := memberReceipts(teamState(t, "demo"))
+	receipts := teamState(t, "demo").ReceiptsByName()
 	leadReceipt, builderReceipt := receipts["demo-lead"], receipts["demo-builder"]
 	if leadReceipt.Command != launchlog.CommandApply || !strings.Contains(leadReceipt.Prompt, "Read the project outline.") ||
 		leadReceipt.Env != leadBefore.Env || testDemoRexBlockID(t, "demo-lead") != leadBlock {
@@ -204,7 +205,7 @@ func waitForScreenApply(ctx context.Context, t *testing.T, reader *Reader, id st
 	return HQLaunch{}
 }
 
-func checkApplyHistory(t *testing.T, env Environment, want ...string) {
+func checkApplyHistory(t *testing.T, env environment.Env, want ...string) {
 	t.Helper()
 	log, err := launchlog.Open()
 	if err != nil {
@@ -217,7 +218,7 @@ func checkApplyHistory(t *testing.T, env Environment, want ...string) {
 		t.Fatalf("expected up followed by apply in the launch history of demo: %+v, %v", records, err)
 	}
 	var applied []string
-	for member, receipt := range memberReceipts(teamState(t, "demo")) {
+	for member, receipt := range teamState(t, "demo").ReceiptsByName() {
 		if receipt.Command == launchlog.CommandApply {
 			applied = append(applied, member)
 		}

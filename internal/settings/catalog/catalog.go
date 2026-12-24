@@ -38,7 +38,7 @@ type Catalog struct {
 	display    func(string) string
 	// inRepo says the project root is a git repository, which is what tells
 	// NewPlace where something new goes (K2). It is the environment's fact
-	// (team.Env), not something a path can be read back from, so the catalog is
+	// (environment.Env), not something a path can be read back from, so the catalog is
 	// told once, when it is built. inRepoKnown says whether it was told at all:
 	// a catalog nobody told answers no place, rather than writing outside the
 	// project by default (spec/38 T3).
@@ -98,7 +98,7 @@ func New(globalDir, localDir string, base domainplace.Project, reader source.Rea
 
 // InRepo returns a catalog that knows whether the project root is a git
 // repository, which is the fact K2 reads: something new goes into the project's
-// own layer inside one, and into the global layer outside one (team.Env.Catalog
+// own layer inside one, and into the global layer outside one (environment.Env.Catalog
 // hands it the environment's answer). The receiver is left as it was; NewPlace
 // answers nothing until a catalog has been told.
 func (c *Catalog) InRepo(inRepo bool) *Catalog {

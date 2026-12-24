@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -45,7 +47,7 @@ func (h *hqRead) Down(teamName string) (HQDown, error) {
 		StoppedAt: clockText(time.Now()), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
 }
 
-func (h *hqRead) stopInput(env Environment, target DownTarget) DownInput {
+func (h *hqRead) stopInput(env environment.Env, target DownTarget) DownInput {
 	layer := target.team.State.Launch().Layer.At(env.ProjectRoot).Layer()
 	return DownInput{Env: env, Target: target, Layer: layer, Timeout: 30000,
 		SelfPane: CurrentPane(), Now: h.stopNow, Pause: h.stopPause,
@@ -66,7 +68,7 @@ func (h *hqRead) findRunning(read session, name string) (RunningTeam, bool) {
 // stopTarget is presentation of the operation's plan, without its execution.
 type stopTarget struct{ members, workers []string }
 
-func (h *hqRead) stopTargets(env Environment, one RunningTeam, read session) stopTarget {
+func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session) stopTarget {
 	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
 	target := teamDownTarget(running, read.forRun(one.state).Tabs)
 	in := h.stopInput(env, target)

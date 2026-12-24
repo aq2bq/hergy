@@ -9,8 +9,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/options"
 	"go.uber.org/goleak"
 )
@@ -33,7 +34,7 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m, goleak.Cleanup(func(int) { _ = os.RemoveAll(dir) }))
 }
 func Run(args []string, stdout, stderr io.Writer) int {
-	configured, _ := team.Lang()
+	configured, _ := environment.Lang()
 	lang, _ := i18n.Resolve(options.ScanLang(args), configured)
 	_ = i18n.Use(lang)
 	cmd := exec.Command(fixtureCLI, args...)

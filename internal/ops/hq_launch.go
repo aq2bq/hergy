@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
@@ -205,13 +207,13 @@ func (h *hqRead) workspaceChoices(read session, last *HQWorkspace, project domai
 }
 
 // projectEnv is one project the headquarters may act on.
-func (h *hqRead) projectEnv(want domainplace.Project) (Environment, error) {
+func (h *hqRead) projectEnv(want domainplace.Project) (environment.Env, error) {
 	allowed, err := h.allowedProjects()
 	if err != nil {
-		return Environment{}, hqError(err)
+		return environment.Env{}, hqError(err)
 	}
 	if !h.isListedProject(allowed, want) {
-		return Environment{}, hqRefuse(http.StatusUnprocessableEntity, i18n.T("web.error.project_unknown"))
+		return environment.Env{}, hqRefuse(http.StatusUnprocessableEntity, i18n.T("web.error.project_unknown"))
 	}
 	return h.act.envAt(want)
 }
@@ -264,7 +266,7 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 	return result.launch, result.err
 }
 
-func (h *hqRead) startInput(env Environment, in HQLaunchIn) StartInput {
+func (h *hqRead) startInput(env environment.Env, in HQLaunchIn) StartInput {
 	definition, _ := domainname.ParseDefinitionName(in.Definition)
 	return StartInput{Env: env, Place: in.Place,
 		Request:          startrequest.Request{Definition: definition, Name: in.Name, Destination: hqStartDestination(in.Workspace), Timeout: 30000},
@@ -293,20 +295,20 @@ func finishOperation(ctx context.Context, op *hqprogress.Operation, err error) {
 // startProjectEnv is a project a start may run in: one config.yaml lists, or the
 // project serve started in when the config lists none. A start is the
 // headquarters acting on a listed project, not a way to reach any directory.
-func (h *hqRead) startProjectEnv(input domainplace.Input) (Environment, error) {
+func (h *hqRead) startProjectEnv(input domainplace.Input) (environment.Env, error) {
 	paths, present, err := h.listedProjects()
 	if err != nil {
-		return Environment{}, hqError(err)
+		return environment.Env{}, hqError(err)
 	}
 	if !present {
 		return h.projectEnv(h.act.env.ProjectRoot)
 	}
 	want, err := projectinput.Read(input)
 	if err != nil {
-		return Environment{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
+		return environment.Env{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	if !h.isListedProject(paths, want) {
-		return Environment{}, hqRefuse(http.StatusUnprocessableEntity, i18n.T("web.error.project_unknown"))
+		return environment.Env{}, hqRefuse(http.StatusUnprocessableEntity, i18n.T("web.error.project_unknown"))
 	}
 	return h.act.envAt(want)
 }

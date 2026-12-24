@@ -23,18 +23,18 @@ func TestLastPromptReceiptIsPerMemberAndExactTarget(t *testing.T) {
 	state = teamState(t, "demo")
 	path := state.Launch().TeamYAML
 	for member, want := range map[string]string{"lead": "new-lead", "builder": "old-builder"} {
-		got, ok := lastPromptReceipt(state, projectPath(f.proj), path, "core", member)
+		got, ok := state.ReceiptFor(projectPath(f.proj), path, "core", member)
 		if !ok || got.Prompt != want {
 			t.Fatalf("%s: %+v %t", member, got, ok)
 		}
 	}
-	if _, ok := lastPromptReceipt(state, projectPath(t.TempDir()), path, "core", "lead"); ok {
+	if _, ok := state.ReceiptFor(projectPath(t.TempDir()), path, "core", "lead"); ok {
 		t.Fatal("foreign project adopted")
 	}
-	if _, ok := lastPromptReceipt(state, projectPath(f.proj), projectPath(filepath.Join(f.proj, "other.yaml")), "core", "lead"); ok {
+	if _, ok := state.ReceiptFor(projectPath(f.proj), projectPath(filepath.Join(f.proj, "other.yaml")), "core", "lead"); ok {
 		t.Fatal("foreign path adopted")
 	}
-	if _, ok := lastPromptReceipt(state, projectPath(f.proj), path, "other", "lead"); ok {
+	if _, ok := state.ReceiptFor(projectPath(f.proj), path, "other", "lead"); ok {
 		t.Fatal("foreign definition adopted")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops"
@@ -20,7 +21,7 @@ import (
 // differs or about the way hergy would put each member right.
 
 // runApply is hergy apply [<member>...] [--team <team>] [--dry] [--json].
-func runApply(ctx context.Context, env ops.Environment, opts *options.Apply, stdout, stderr io.Writer) error {
+func runApply(ctx context.Context, env environment.Env, opts *options.Apply, stdout, stderr io.Writer) error {
 	printed := false
 	result, err := ops.Apply(ctx, ops.ApplyInput{Env: env, Selection: staffing.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: staffing.ContinueAvailable},
 		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, Observe: cliEvents(stdout, stderr, env),

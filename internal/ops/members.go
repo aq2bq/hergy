@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
@@ -24,7 +25,7 @@ import (
 
 // MemberInput is an unresolved CLI member selection with an execution policy.
 type MemberInput struct {
-	Env         Environment
+	Env         environment.Env
 	Team        target.Input
 	Member      string
 	All, Dry    bool

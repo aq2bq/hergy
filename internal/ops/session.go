@@ -91,7 +91,7 @@ func layoutSession(layout host.Layout) session {
 			read.Err = errors.Join(read.Err, err)
 			continue
 		}
-		tabs := teamTabs(run.Tabs(), nil, run.Panes())
+		tabs := staffingrex.CollectTeamTabs(run.Tabs(), nil, run.Panes())
 		read.Runs = append(read.Runs, team.RunningTeams(tabs, []staffingfile.Reading{state})...)
 		read.ByTeam[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
 	}
@@ -108,7 +108,7 @@ func snapshotSession(snapshot host.Snapshot) session {
 		state := run.State()
 		agents, err := snapshot.Agents(run)
 		watching := run.Watching() || dirErr == nil && turnfile.Watching(stateDir, state.Name())
-		inventory := session{Tabs: teamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
+		inventory := session{Tabs: staffingrex.CollectTeamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
 			watching: watching, Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]host.ScreenTarget)}
 		for _, agent := range agents {
 			if !agent.StatusAt.IsZero() {

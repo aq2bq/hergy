@@ -1,10 +1,12 @@
-package team
+package environment
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/settings/config"
 )
 
 // TestReadConfigKnowsProjectsFromNoProjects: a config.yaml without projects: and
@@ -22,7 +24,7 @@ func TestReadConfigKnowsProjectsFromNoProjects(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg, err := ReadConfig(tc.text, "config.yaml")
+			cfg, err := config.ReadConfig(tc.text, "config.yaml")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -38,15 +40,14 @@ func TestReadConfigKnowsProjectsFromNoProjects(t *testing.T) {
 func TestProjectPathsExpandsHomeAndRefusesRelative(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	env := Env{}
-	paths, present, err := env.ProjectPaths(Config{HasProjects: true, Projects: []string{"~/src/shop", "~/src/shop"}})
+	paths, present, err := (config.Config{HasProjects: true, Projects: []string{"~/src/shop", "~/src/shop"}}).ProjectPaths()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !present || len(paths) != 1 || paths[0].String() != filepath.Join(home, "src", "shop") {
 		t.Errorf("ProjectPaths = %v, %v, want the one expanded path", paths, present)
 	}
-	if _, _, err := env.ProjectPaths(Config{HasProjects: true, Projects: []string{"src/shop"}}); err == nil {
+	if _, _, err := (config.Config{HasProjects: true, Projects: []string{"src/shop"}}).ProjectPaths(); err == nil {
 		t.Error("a relative project path did not stop")
 	} else if !strings.Contains(err.Error(), "src/shop") {
 		t.Errorf("the refusal does not name the entry: %v", err)
@@ -90,7 +91,7 @@ func TestAddProjectWritesHomeAsTilde(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths, _, err := env.ProjectPaths(cfg)
+	paths, _, err := cfg.ProjectPaths()
 	resolved, _ := filepath.EvalSymlinks(dir)
 	if err != nil || len(paths) != 1 || paths[0].String() != resolved {
 		t.Errorf("the written file reads as %v, %v", paths, err)
@@ -190,11 +191,11 @@ func TestAddProjectKeepsAFlowList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := ReadConfig(string(text), "config.yaml")
+	cfg, err := config.ReadConfig(string(text), "config.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths, _, err := env.ProjectPaths(cfg)
+	paths, _, err := cfg.ProjectPaths()
 	if err != nil || len(paths) != 2 {
 		t.Fatalf("paths = %v, %v\n%s", paths, err, text)
 	}

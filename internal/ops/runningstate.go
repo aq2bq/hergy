@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -25,7 +27,7 @@ func operationTime(now func() time.Time) time.Time {
 	return time.Now()
 }
 
-func launchFacts(env Environment, r *Resolved, workspace staffingfile.Workspace, now func() time.Time) staffingfile.LaunchInputs {
+func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Workspace, now func() time.Time) staffingfile.LaunchInputs {
 	launch := staffingfile.LaunchInputs{Definition: r.Team.Definition.Name, Project: env.ProjectRoot,
 		Layer: domainplace.Selection(r.Team.Definition.Layer), TeamYAML: r.Team.Definition.TeamYAML.Project(),
 		Workspace: workspace, StartedAt: operationTime(now), Executable: executable(), Lang: i18n.HandedLanguage()}

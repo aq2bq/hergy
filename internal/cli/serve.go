@@ -6,6 +6,8 @@ import (
 	"io"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/ops"
 
 	"github.com/aq2bq/hergy/internal/browser"
@@ -19,7 +21,7 @@ import (
 
 // breakLine writes one broken settings file as one line: where it is, as a
 // person writes it, and why, with the whole reason on one line.
-func breakLine(env ops.Environment, path string, err error) string {
+func breakLine(env environment.Env, path string, err error) string {
 	return check.BreakLine(env.Display, path, err)
 }
 
@@ -38,7 +40,7 @@ func listingPath(row catalog.Listing, layer string) string {
 // A browser that cannot be opened is one line on stderr and nothing else: the
 // screens are already answering, so the command goes on and the line carries the
 // URL to open by hand (d-fb89).
-func runServe(ctx context.Context, env ops.Environment, opts *options.Serve, stdout, stderr io.Writer) error {
+func runServe(ctx context.Context, env environment.Env, opts *options.Serve, stdout, stderr io.Writer) error {
 	// A projects: entry hergy cannot read is a broken setting, and a serve that
 	// started anyway would show a headquarters that silently lost a project
 	// (d-73fc). The language was checked before this ran.
@@ -46,7 +48,7 @@ func runServe(ctx context.Context, env ops.Environment, opts *options.Serve, std
 	if err != nil {
 		return err
 	}
-	if _, _, err := env.ProjectPaths(cfg); err != nil {
+	if _, _, err := cfg.ProjectPaths(); err != nil {
 		return fmt.Errorf("%s: %w", env.DisplayPath(env.ConfigPath()), err)
 	}
 	// One version-keyed reader for the whole serve: every project's catalog and

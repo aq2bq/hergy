@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -32,7 +34,7 @@ func TestAddedProjectIsOneServeReads(t *testing.T) {
 	if reads() || unlistedProjectNote(env) == "" {
 		t.Fatalf("before the add: serve reads the project %t, note %q", reads(), unlistedProjectNote(env))
 	}
-	added, err := AddProject(env, ".")
+	added, err := environment.AddProject(env, ".")
 	if err != nil {
 		t.Fatal(err)
 	}

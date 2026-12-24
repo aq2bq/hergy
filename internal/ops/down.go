@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/environment"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -34,7 +36,7 @@ import (
 // pass through the same resolution and leftover reading as execution.
 type DownInput struct {
 	Locks           *staffing.OperationLocks
-	Env             Environment
+	Env             environment.Env
 	Target          DownTarget
 	Layer           string
 	Timeout         int

@@ -108,8 +108,8 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := teamState(t, "demo")
-	older, ok := memberReceipts(before)["demo-lead"]
-	current, found := memberReceipts(after)["demo-lead"]
+	older, ok := before.ReceiptsByName()["demo-lead"]
+	current, found := after.ReceiptsByName()["demo-lead"]
 	if !ok || !found || !current.Time.Equal(at) || older.Start != current.Start || older.Env != current.Env || after.Generation() != before.Generation() {
 		t.Fatalf("reprompt receipts: old=%+v new=%+v", older, current)
 	}
@@ -140,7 +140,7 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 		Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}}); err != nil || result.FinalError != nil {
 		t.Fatalf("apply depended on launch history: %v, %v", err, result.FinalError)
 	}
-	if builder := memberReceipts(teamState(t, "demo"))["demo-builder"]; !strings.Contains(builder.Prompt, "Review the second synthetic outline.") {
+	if builder := teamState(t, "demo").ReceiptsByName()["demo-builder"]; !strings.Contains(builder.Prompt, "Review the second synthetic outline.") {
 		t.Fatal("apply missed the edited builder prompt after removing launch history")
 	}
 
@@ -225,7 +225,7 @@ func TestRexApplyRecordsOnlyConfirmedPrompts(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	before := memberReceipts(teamState(t, "demo"))
+	before := teamState(t, "demo").ReceiptsByName()
 	role := filepath.Join(f.proj, ".hergy", "teams", "demo", "agreement.md")
 	writeFile(t, role, readFile(t, role)+"\n- Read the project outline first.\n")
 	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
@@ -242,7 +242,7 @@ func TestRexApplyRecordsOnlyConfirmedPrompts(t *testing.T) {
 	if err == nil || len(applied) != 1 || applied[0] != "demo-builder" {
 		t.Fatalf("partially received apply = %v, confirmed = %v", err, applied)
 	}
-	after := memberReceipts(teamState(t, "demo"))
+	after := teamState(t, "demo").ReceiptsByName()
 	if after["demo-lead"].Prompt != before["demo-lead"].Prompt ||
 		!strings.Contains(after["demo-builder"].Prompt, "Read the project outline first.") {
 		t.Fatalf("apply updated wrong receipts: lead command %q, builder command %q", after["demo-lead"].Command, after["demo-builder"].Command)
@@ -266,7 +266,7 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 		t.Fatalf("startup receipt result = %v", err)
 	}
 	boot := teamState(t, "alias")
-	bootMembers := memberReceipts(boot)
+	bootMembers := boot.ReceiptsByName()
 	if len(bootMembers) != 1 || bootMembers["alias-builder"].Command != launchlog.CommandUp {
 		t.Fatalf("partly received startup has %d receipts, builder command %q", len(bootMembers), bootMembers["alias-builder"].Command)
 	}
@@ -278,7 +278,7 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	ready := teamState(t, "alias")
-	readyMembers := memberReceipts(ready)
+	readyMembers := ready.ReceiptsByName()
 	if ready.Generation() != boot.Generation() || len(readyMembers) != 2 ||
 		readyMembers["alias-lead"].Command != launchlog.CommandReprompt || readyMembers["alias-builder"].Command != launchlog.CommandUp {
 		t.Fatalf("reprompt changed the wrong receipt: lead=%q builder=%q", readyMembers["alias-lead"].Command, readyMembers["alias-builder"].Command)
@@ -326,10 +326,10 @@ func TestRexRefreshRecordsEnvironmentOfReplacementBlock(t *testing.T) {
 	if _, err := Refresh(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
-	after := memberReceipts(teamState(t, "demo"))["demo-lead"]
+	after := teamState(t, "demo").ReceiptsByName()["demo-lead"]
 	originalBlock, _ := before.RexAttempt("demo-lead")
 	replacementBlock, _ := teamState(t, "demo").RexAttempt("demo-lead")
-	if after.Env == memberReceipts(before)["demo-lead"].Env || after.Command != launchlog.CommandRefresh ||
+	if after.Env == before.ReceiptsByName()["demo-lead"].Env || after.Command != launchlog.CommandRefresh ||
 		originalBlock.BlockID == "" || replacementBlock.BlockID == "" || originalBlock.BlockID == replacementBlock.BlockID {
 		t.Fatalf("refresh did not record the replacement block environment: %s -> %s, command %q", originalBlock.BlockID, replacementBlock.BlockID, after.Command)
 	}
@@ -390,7 +390,7 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	if err := receiveRunningState(resolved, launchlog.CommandReprompt, []staffing.MemberStart{*start}, fixedOpsTime, unchanged, unchanged); err != nil {
 		t.Fatal(err)
 	}
-	receipt := memberReceipts(teamState(t, "demo"))["demo-a"]
+	receipt := teamState(t, "demo").ReceiptsByName()["demo-a"]
 	if staffingfile.ToReceipt(receipt).DocumentTexts()[role] != original || strings.Contains(receipt.Prompt, "Written after the prompt was built") {
 		t.Fatal("receipt recorded rules written after the prompt was built")
 	}
@@ -427,7 +427,7 @@ func TestRexApplyDryNamesChangedDocumentsAndOnlyAvailableMembersRun(t *testing.T
 	if out, stderr, code := run("apply"); code != 1 || !strings.Contains(out, "builder") || stderr == "" {
 		t.Fatalf("partial live apply = %d %s\n%s", code, out, stderr)
 	}
-	got := memberReceipts(teamState(t, "demo"))
+	got := teamState(t, "demo").ReceiptsByName()
 	if got["demo-lead"].Command != launchlog.CommandUp || got["demo-builder"].Command != launchlog.CommandApply ||
 		strings.Count(strings.TrimPrefix(readFile(t, trace), original), "prompt ") != 1 {
 		t.Fatalf("partial apply changed the wrong recipients: lead %q builder %q", got["demo-lead"].Command, got["demo-builder"].Command)
@@ -468,7 +468,7 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 	if err != nil || result.FinalError != nil {
 		t.Fatalf("apply edited topology = %v, %v", err, result.FinalError)
 	}
-	if receipt := memberReceipts(teamState(t, "demo"))["demo-helper"]; !strings.Contains(receipt.Prompt, "demo-b") {
+	if receipt := teamState(t, "demo").ReceiptsByName()["demo-helper"]; !strings.Contains(receipt.Prompt, "demo-b") {
 		t.Fatal("added member's receipt omitted its turn to demo-b")
 	}
 	state := teamState(t, "demo")
