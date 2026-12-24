@@ -178,6 +178,7 @@ type Presence uint8
 const (
 	Unavailable Presence = iota
 	Exited
+	// Shell is a foreground shell with no child process.
 	Shell
 	Live
 )
