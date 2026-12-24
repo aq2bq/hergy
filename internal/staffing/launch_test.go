@@ -152,3 +152,19 @@ func TestAcceptTurnDoneUsesConversationStorageEvidence(t *testing.T) {
 		t.Fatalf("stored conversation returned %v, %+v", result, proof)
 	}
 }
+
+func TestAcceptTurnDoneRejectsOldInvocationInTheSamePane(t *testing.T) {
+	const label = "demo-lead"
+	current := Invocation{ID: "current", Label: label, Kind: agentkind.FromProfile("codex"), Pane: "same-pane"}
+	launch := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{label: current}})
+	signal := TurnDoneSignal{Launch: launch.Ref(), Label: label, ID: current.ID, Pane: current.Pane,
+		Source: current.Kind.String(), Text: "reply", Conversation: CheckConversation("conversation", ConversationStored)}
+	if accepted, disposition := launch.AcceptTurnDone(signal); disposition != SignalAccepted || !accepted.Valid() {
+		t.Fatalf("current invocation returned %v, %+v", disposition, accepted)
+	}
+
+	signal.ID = "previous"
+	if accepted, disposition := launch.AcceptTurnDone(signal); disposition != DiscardSignal || accepted.Valid() {
+		t.Fatalf("old invocation in the current pane returned %v, %+v", disposition, accepted)
+	}
+}
