@@ -3,11 +3,13 @@ package recovery
 import (
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestRecoveryStartsOnlyOnDifferentInstance(t *testing.T) {
 	now := time.Unix(1000, 0)
-	shell := Observation{Member: "demo-lead", Attempt: "old", Presence: Shell}
+	shell := Observation{Agent: testAgent("old"), Presence: Shell}
 	var rec Record
 	if got := rec.Step("generation", "first", now, []Observation{shell}); got != nil {
 		t.Fatal("start without earlier instance")
@@ -28,14 +30,14 @@ func TestRecoveryStartsOnlyOnDifferentInstance(t *testing.T) {
 	old := shell
 	old.Status = "idle"
 	rec.Step("generation", "second", now.Add(ShellGrace), []Observation{old})
-	if rec.Members[shell.Member].Kind != Restarting {
+	if rec.Members[shell.Member()].Kind != Restarting {
 		t.Fatal("old attempt settled restart")
 	}
 }
 
 func TestRecoveryDoesNotRestartLiveMember(t *testing.T) {
 	now := time.Unix(1000, 0)
-	live := Observation{Member: "demo-lead", Attempt: "a", Presence: Live}
+	live := Observation{Agent: testAgent("a"), Presence: Live}
 	var rec Record
 	rec.Step("generation", "first", now, []Observation{live})
 	rec.Step("generation", "second", now, []Observation{live})
@@ -49,7 +51,7 @@ func TestRecoveryDoesNotRestartLiveMember(t *testing.T) {
 
 func TestRecoveryFailureSchedulesAnotherTryAndEventuallyStops(t *testing.T) {
 	now := time.Unix(1000, 0)
-	shell := Observation{Member: "demo-lead", Attempt: "old", Presence: Shell}
+	shell := Observation{Agent: testAgent("old"), Presence: Shell}
 	var rec Record
 	rec.Step("generation", "first", now, []Observation{shell})
 	rec.Step("generation", "second", now, []Observation{shell})
@@ -65,34 +67,34 @@ func TestRecoveryFailureSchedulesAnotherTryAndEventuallyStops(t *testing.T) {
 		}
 		now = now.Add(time.Minute << (i - 1))
 	}
-	if phase := rec.Members[shell.Member]; phase.Kind != NeedsPerson || phase.On != AttemptsExhausted {
+	if phase := rec.Members[shell.Member()]; phase.Kind != NeedsPerson || phase.On != AttemptsExhausted {
 		t.Fatalf("last phase: %+v", phase)
 	}
 }
 
 func TestPreviouslyEndedMemberStaysEnded(t *testing.T) {
 	now := time.Unix(1000, 0)
-	off := Observation{Member: "demo-lead", Presence: Exited}
+	off := Observation{Agent: testAgent(""), Presence: Exited}
 	var rec Record
 	rec.Step("generation", "first", now, []Observation{off})
 	rec.Step("generation", "first", now.Add(time.Second), []Observation{off})
 	rec.Step("generation", "first", now.Add(time.Second+EndGrace), []Observation{off})
 	off.Presence = Shell
 	rec.Step("generation", "second", now.Add(time.Minute), []Observation{off})
-	if rec.Members[off.Member].Kind != Ended {
+	if rec.Members[off.Member()].Kind != Ended {
 		t.Fatal("ended member became a recovery target")
 	}
 }
 
 func TestRecoveryPicksUpLateObservation(t *testing.T) {
 	start := time.Unix(1000, 0)
-	member := Observation{Member: "demo-lead", Attempt: "old", Presence: Unavailable}
+	member := Observation{Agent: testAgent("old"), Presence: Unavailable}
 	var rec Record
 	rec.Step("generation", "first", start, []Observation{member})
 	rec.Step("generation", "second", start, []Observation{member})
 	late := start.Add(2 * ReportGrace)
 	rec.Step("generation", "second", late, []Observation{member})
-	if phase := rec.Members[member.Member]; phase.Kind != NeedsPerson || phase.On != NoObservation {
+	if phase := rec.Members[member.Member()]; phase.Kind != NeedsPerson || phase.On != NoObservation {
 		t.Fatalf("missing observation: %+v", phase)
 	}
 	member.Presence = Shell
@@ -103,7 +105,7 @@ func TestRecoveryPicksUpLateObservation(t *testing.T) {
 
 func TestRecoveryRestartsMemberExitedAfterInstanceChanged(t *testing.T) {
 	start := time.Unix(1000, 0)
-	member := Observation{Member: "demo-lead", Attempt: "old", Presence: Live, Status: "idle"}
+	member := Observation{Agent: testAgent("old"), Presence: Live, Status: "idle"}
 	var rec Record
 	rec.Step("generation", "first", start, []Observation{member})
 	member.Presence, member.Status = Exited, ""
@@ -117,19 +119,19 @@ func TestRecoveryRestartsMemberExitedAfterInstanceChanged(t *testing.T) {
 
 func TestRecoveryRecordsLiveMemberWithoutStatusAsNeedsPerson(t *testing.T) {
 	start := time.Unix(1000, 0)
-	member := Observation{Member: "demo-lead", Attempt: "old", Presence: Live}
+	member := Observation{Agent: testAgent("old"), Presence: Live}
 	var rec Record
 	rec.Step("generation", "first", start, []Observation{member})
 	rec.Step("generation", "second", start, []Observation{member})
 	req := rec.Step("generation", "second", start.Add(ReportGrace), []Observation{member})
-	if phase := rec.Members[member.Member]; req != nil || phase.Kind != NeedsPerson || phase.On != Unknown {
+	if phase := rec.Members[member.Member()]; req != nil || phase.Kind != NeedsPerson || phase.On != Unknown {
 		t.Fatalf("live member produced request %v and phase %+v", req, phase)
 	}
 }
 
 func TestRecoveryWaitsForContinuousRestAndQuietTerminal(t *testing.T) {
 	start := time.Unix(1000, 0)
-	o := Observation{Member: "demo-lead", Attempt: "one", Presence: Live, On: Resting,
+	o := Observation{Agent: testAgent("one"), Presence: Live, On: Resting,
 		PID: 11, LastInput: start.Add(-QuietTerminal)}
 	var r Record
 	step := func(at time.Time) *Request { return r.Step("generation", "new", at, []Observation{o}) }
@@ -138,14 +140,14 @@ func TestRecoveryWaitsForContinuousRestAndQuietTerminal(t *testing.T) {
 		t.Fatal("first resting observation triggered restart")
 	}
 	o.On = Draft
-	if req := step(start.Add(10 * time.Second)); req != nil || r.Members[o.Member].On != Draft {
-		t.Fatalf("draft result = %+v, record = %+v", req, r.Members[o.Member])
+	if req := step(start.Add(10 * time.Second)); req != nil || r.Members[o.Member()].On != Draft {
+		t.Fatalf("draft result = %+v, record = %+v", req, r.Members[o.Member()])
 	}
 	o.On = Resting
 	o.LastInput = start.Add(18 * time.Second)
 	step(start.Add(19 * time.Second))
-	if req := step(start.Add(19*time.Second + RestingGrace)); req != nil || r.Members[o.Member].On != RecentInput {
-		t.Fatalf("recent input result = %+v, record = %+v", req, r.Members[o.Member])
+	if req := step(start.Add(19*time.Second + RestingGrace)); req != nil || r.Members[o.Member()].On != RecentInput {
+		t.Fatalf("recent input result = %+v, record = %+v", req, r.Members[o.Member()])
 	}
 	if req := step(o.LastInput.Add(QuietTerminal)); req == nil {
 		t.Fatal("quiet and resting terminal did not qualify")
@@ -154,7 +156,7 @@ func TestRecoveryWaitsForContinuousRestAndQuietTerminal(t *testing.T) {
 
 func TestRecoveryDoesNotCarryTheRestTimerToAnotherProcess(t *testing.T) {
 	start := time.Unix(1000, 0)
-	o := Observation{Member: "demo-lead", Attempt: "one", Presence: Live, On: Resting,
+	o := Observation{Agent: testAgent("one"), Presence: Live, On: Resting,
 		PID: 11, LastInput: start.Add(-QuietTerminal)}
 	var r Record
 	r.Step("generation", "old", start, []Observation{o})
@@ -173,7 +175,7 @@ func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
 	for _, unclear := range []Reason{Unknown, NoObservation} {
 		t.Run(string(unclear), func(t *testing.T) {
 			start := time.Unix(1000, 0)
-			o := Observation{Member: "demo-lead", Attempt: "old", Presence: Live, PID: 11,
+			o := Observation{Agent: testAgent("old"), Presence: Live, PID: 11,
 				On: Draft, LastInput: start.Add(-QuietTerminal)}
 			var r Record
 			r.Step("generation", "old", start, []Observation{o})
@@ -181,7 +183,7 @@ func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
 				if req := r.Step("generation", "new", start.Add(after), []Observation{o}); req != nil {
 					t.Fatalf("unexpected restart at %s", after)
 				}
-				return r.Members[o.Member]
+				return r.Members[o.Member()]
 			}
 			step(0)
 			o.On = unclear
@@ -215,7 +217,7 @@ func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
 
 func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 	at := time.Unix(1000, 0)
-	o := Observation{Member: "demo-lead", Attempt: "original", Presence: Live, Status: "idle"}
+	o := Observation{Agent: testAgent("original"), Presence: Live, Status: "idle"}
 	var r Record
 	r.Step("generation", "old", at, []Observation{o})
 	o.Presence, o.Status = Exited, ""
@@ -231,7 +233,7 @@ func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 	if req := step(ShellGrace + time.Second); req != nil || !r.RestartInProgress() {
 		t.Fatal("the original invocation's report completed the replacement")
 	}
-	o.Attempt, o.Presence, o.Status = "first-replacement", Exited, ""
+	o.Agent.ID, o.Presence, o.Status = "first-replacement", Exited, ""
 	deadline := ShellGrace + ReportGrace
 	step(deadline)
 	if req := step(deadline + time.Minute - time.Second); req != nil {
@@ -239,11 +241,15 @@ func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 	}
 	secondAt := deadline + time.Minute
 	second := step(secondAt)
-	if second == nil || second.Attempt != o.Attempt || !r.Begin(*second, at.Add(secondAt)) {
+	if second == nil || second.Agent.ID != o.Agent.ID || !r.Begin(*second, at.Add(secondAt)) {
 		t.Fatal("second replacement did not address the current invocation")
 	}
-	o.Attempt, o.Presence, o.Status = "second-replacement", Live, "idle"
-	if req := step(secondAt + time.Second); req != nil || r.Members[o.Member].Kind != Settled {
-		t.Fatalf("the second replacement's report did not settle recovery: %+v", r.Members[o.Member])
+	o.Agent.ID, o.Presence, o.Status = "second-replacement", Live, "idle"
+	if req := step(secondAt + time.Second); req != nil || r.Members[o.Member()].Kind != Settled {
+		t.Fatalf("the second replacement's report did not settle recovery: %+v", r.Members[o.Member()])
 	}
+}
+
+func testAgent(id string) staffing.AgentRef {
+	return staffing.AgentRef{Member: staffing.MemberRef{Launch: "generation", Name: "demo-lead"}, ID: staffing.InvocationID(id), Pane: "pane"}
 }

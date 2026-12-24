@@ -15,6 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/recovery"
 )
 
 func TestRexRecoveryReadsServerInstance(t *testing.T) {
@@ -54,18 +55,18 @@ func TestRexRecoveryShell(t *testing.T) {
 
 func TestRecoveryShellMustStayUnchangedBeforeReplacement(t *testing.T) {
 	start := time.Unix(1000, 0)
-	shell := RecoveryPane{Presence: recovery.Shell, screen: "prompt", LastInput: start, PID: 10}
+	shell := recovery.PaneObservation{Presence: recovery.Shell, Screen: "prompt", LastInput: start, PID: 10}
 	if shell.QuietSince(shell, start, start.Add(9*time.Second)) {
 		t.Fatal("accepted a shell before the quiet interval")
 	}
 	if !shell.QuietSince(shell, start, start.Add(10*time.Second)) {
 		t.Fatal("unchanged shell was not accepted")
 	}
-	for _, changed := range []RecoveryPane{
-		{Presence: recovery.Shell, screen: "typed draft", LastInput: shell.LastInput, PID: shell.PID},
-		{Presence: recovery.Shell, screen: shell.screen, LastInput: shell.LastInput.Add(time.Nanosecond), PID: shell.PID},
-		{Presence: recovery.Shell, screen: shell.screen, LastInput: shell.LastInput, PID: shell.PID + 1},
-		{Presence: recovery.Live, screen: shell.screen, LastInput: shell.LastInput, PID: shell.PID},
+	for _, changed := range []recovery.PaneObservation{
+		{Presence: recovery.Shell, Screen: "typed draft", LastInput: shell.LastInput, PID: shell.PID},
+		{Presence: recovery.Shell, Screen: shell.Screen, LastInput: shell.LastInput.Add(time.Nanosecond), PID: shell.PID},
+		{Presence: recovery.Shell, Screen: shell.Screen, LastInput: shell.LastInput, PID: shell.PID + 1},
+		{Presence: recovery.Live, Screen: shell.Screen, LastInput: shell.LastInput, PID: shell.PID},
 	} {
 		if changed.QuietSince(shell, start, start.Add(10*time.Second)) {
 			t.Fatalf("accepted a changed observation: %+v", changed)
@@ -123,7 +124,11 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 		return run(ctx, in, args...)
 	}
 	block, _ := rexid.ParseBlock(old.BlockID)
-	newPane, err := r.ReplaceRecoveryPane(RecoveryPane{Presence: recovery.Exited, block: block}, member, true)
+	observed := recovery.PaneObservation{Presence: recovery.Exited, Pane: staffing.PaneRef(block.String())}
+	newPane, result, err := r.ReplaceRecoveryPane(observed, member, true, approveTestReplacement(t, r, observed, member.Resume.SessionValue))
+	if err == nil && !result.Valid() {
+		t.Fatal("missing Staffing replacement result")
+	}
 	if err != nil || newPane.String() == old.BlockID {
 		t.Fatalf("replacement = %v, %v", newPane, err)
 	}
@@ -147,11 +152,11 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
 	block, _ := rexid.ParseBlock(old.BlockID)
-	p := RecoveryPane{Presence: recovery.Live, block: block, State: recovery.Resting, PID: 42,
+	p := recovery.PaneObservation{Presence: recovery.Live, Pane: staffing.PaneRef(block.String()), State: recovery.Resting, PID: 42,
 		LastInput: time.Unix(1000, 0)}
 	// The process read at the final check now reports exit. This fixture
 	// would record a run or fail on an unexpected Rex command.
-	if got, err := r.ReplaceRecoveryPane(p, member, true); got != "" || !errors.Is(err, ErrRecoveryChanged) || len(*commands) != 0 {
+	if got, _, err := r.ReplaceRecoveryPane(p, member, true, approveTestReplacement(t, r, p, member.Resume.SessionValue)); got != "" || !errors.Is(err, recovery.ErrPaneChanged) || len(*commands) != 0 {
 		t.Fatalf("changed pane was replaced: %v, %v, commands=%v", got, err, *commands)
 	}
 	state, _, err := r.store.Read(r.team)
@@ -286,4 +291,31 @@ func TestRecoverySessionPrefersRexChosenOverRegisteredConversation(t *testing.T)
 			t.Fatalf("session = %q, %v, want a read error", id, err)
 		}
 	})
+}
+
+func approveTestReplacement(t *testing.T, r *Rex, pane recovery.PaneObservation, session string) func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval {
+	t.Helper()
+	run, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	launch := run.Staffing()
+	agent, ok := launch.Agent("demo-lead")
+	if !ok {
+		t.Fatal("missing agent")
+	}
+	now := time.Now()
+	o := recovery.Observation{Agent: agent.Ref, Presence: pane.Presence, On: pane.State, PID: pane.PID, LastInput: pane.LastInput}
+	var record recovery.Record
+	record.Step(launch.Ref(), "old", now.Add(-time.Minute), []recovery.Observation{o})
+	record.Step(launch.Ref(), "new", now.Add(-time.Minute), []recovery.Observation{o})
+	claim := record.Step(launch.Ref(), "new", now, []recovery.Observation{o})
+	if !record.MayClaim(claim, pane, now) || !record.Begin(*claim, now) {
+		t.Fatal("could not claim the test replacement")
+	}
+	check := staffing.CheckConversation(staffing.ConversationRef(session), staffing.ConversationStored)
+	record.RecordRestart(claim.Member(), check.Ref())
+	return func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
+		return record.ApproveReplacement(*claim, current, request, pane, check, agent.Conversation.Active())
+	}
 }

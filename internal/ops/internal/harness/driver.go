@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/recovery"
 )
 
 // Driver owns how one kind starts and reports its state in Rex.

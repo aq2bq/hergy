@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
+	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -53,6 +55,8 @@ func recoveryPhaseText(p recovery.Phase) string {
 			if len(p.Alternatives) > 0 {
 				text += i18n.Tf("status.recovery_alternatives", strings.Join(p.Alternatives, ", "))
 			}
+		} else if p.On == recovery.AttemptsExhausted && (!p.KnowsReportsMissed || p.ReportsMissed != recovery.MaxTries) {
+			text = i18n.Tf("status.recovery_attempts_failed", p.Try)
 		} else if key := recoveryFailureText[p.On]; key != "" {
 			text = i18n.T(key)
 		}
@@ -67,9 +71,9 @@ func readStatusRecovery(run runningstate.State) recovery.Record {
 	var record recovery.Record
 	dir, err := screenlog.DefaultDir()
 	if err == nil {
-		err = recovery.Load(recovery.Path(dir, run.Name().String()), &record)
+		err = recoveryfile.Load(recoveryfile.Path(dir, run.Name().String()), &record)
 	}
-	if err != nil || record.Generation != run.Generation().String() {
+	if err != nil || record.Generation != run.Staffing().Ref() {
 		return recovery.Record{}
 	}
 	return record
@@ -85,10 +89,10 @@ func withStatusRecovery(row status.Row, record recovery.Record, run runningstate
 		session := p.Session
 		if session == "" {
 			if attempt, ok := run.RexAttempt(row.Name); ok {
-				session = attempt.SessionID
+				session = staffing.ConversationRef(attempt.SessionID)
 			}
 		}
-		result.Recovery = &MemberRecovery{Phase: string(p.Kind), Reason: string(p.On), SessionID: session}
+		result.Recovery = &MemberRecovery{Phase: string(p.Kind), Reason: string(p.On), SessionID: string(session)}
 		result.recoveryText = text
 	}
 	return result

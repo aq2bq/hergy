@@ -17,12 +17,12 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -348,7 +348,7 @@ func clearTurn(teamName string) error {
 	if err != nil {
 		return err
 	}
-	return errors.Join(turns.Clear(dir, teamName), recovery.Clear(dir, teamName))
+	return errors.Join(turns.Clear(dir, teamName), recoveryfile.Clear(dir, teamName))
 }
 
 func closedOf(panes []launcher.ClosedPane) DownClosed {

@@ -444,53 +444,59 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *staffing.MemberStart, live 
 	if err := r.validateReplace(pane, member.Name, live); err != nil {
 		return "", err
 	}
-	return r.replaceBlock(previous, member, false, nil)
+	pane, _, err = r.replaceBlock(previous, member, false, func() (runningstate.RexAttempt, error) {
+		return r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
+	}, nil)
+	return pane, err
 }
 
-func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *staffing.MemberStart, focus bool, check func() error) (name.PaneID, error) {
-	a, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
+func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *staffing.MemberStart, focus bool,
+	reserve func() (runningstate.RexAttempt, error), check func() error) (name.PaneID, staffing.ReplacementResult, error) {
+	a, err := reserve()
 	if err != nil {
-		return "", err
+		return "", staffing.ReplacementResult{}, err
 	}
 	program, env, err := r.planMember(member, a)
 	if err != nil {
-		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
+		return "", staffing.ReplacementResult{}, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
 	if check != nil {
 		if err := check(); err != nil {
 			if program.Discard != nil {
 				_ = program.Discard()
 			}
-			return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
+			return "", staffing.ReplacementResult{}, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 		}
 		a.SessionID = member.Resume.SessionValue
 	}
 	// Split the old leaf, then close it so the new leaf inherits the same space.
 	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, program, env)
 	if err != nil {
-		return "", errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
+		return "", staffing.ReplacementResult{}, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
 	}
 	if focus {
 		if err := r.api("session.focus_block", map[string]any{"block_id": next.BlockID}); err != nil {
-			return "", errors.Join(err, r.rollbackReplacement(next, previous))
+			result, rollbackErr := r.rollbackReplacement(next, previous)
+			return "", result, errors.Join(err, rollbackErr)
 		}
 	}
 	if err := r.closeAttempt(previous); err != nil {
 		if focus {
 			err = errors.Join(err, r.api("session.focus_block", map[string]any{"block_id": previous.BlockID}))
 		}
-		return "", errors.Join(err, r.rollbackReplacement(next, previous))
+		result, rollbackErr := r.rollbackReplacement(next, previous)
+		return "", result, errors.Join(err, rollbackErr)
 	}
-	_, err = r.store.ReplacementClosed(r.team, r.generation, next, true)
-	return name.PaneID(next.BlockID), err
+	result, err := r.store.ReplacementClosed(r.team, r.generation, next, true)
+	return name.PaneID(next.BlockID), result, err
 }
 
-func (r *Rex) rollbackReplacement(next, old runningstate.RexAttempt) error {
+func (r *Rex) rollbackReplacement(next, old runningstate.RexAttempt) (staffing.ReplacementResult, error) {
 	if err := r.closeAttempt(next); err != nil {
-		_, recordErr := r.store.ReplacementClosed(r.team, r.generation, next, false)
-		return errors.Join(err, recordErr)
+		result, recordErr := r.store.ReplacementClosed(r.team, r.generation, next, false)
+		return result, errors.Join(err, recordErr)
 	}
-	return r.store.RestoreRexAttempt(r.team, r.generation, next, old)
+	return staffing.ReplacementResult{}, r.store.RestoreRexAttempt(r.team, r.generation, next, old)
 }
 
 func (r *Rex) runPane(cwd, label, anchor, direction string, share float64, program []string) ([]byte, error) {

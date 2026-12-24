@@ -1,4 +1,4 @@
-package recovery
+package statefile
 
 import (
 	"encoding/json"
@@ -6,17 +6,19 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/recovery"
 )
 
 func TestRecoveryRecordPersistsOnlyItsGeneration(t *testing.T) {
 	dir := t.TempDir()
-	var initial Record
+	var initial recovery.Record
 	if err := Load(Path(dir, "demo"), &initial); err != nil || initial.Instance != "" {
 		t.Fatalf("initial record: %+v, %v", initial, err)
 	}
 	at := time.Unix(1000, 0).UTC()
-	record := Record{Generation: "first", Instance: "old", Members: map[string]Phase{
-		"demo-lead": {Kind: Restarting, Since: at, Try: 2, Session: "session"},
+	record := recovery.Record{Generation: "first", Instance: "old", Members: map[string]recovery.Phase{
+		"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Session: "session"},
 	}}
 	path := Path(dir, "demo")
 	if err := Save(path, record); err != nil {
@@ -39,12 +41,12 @@ func TestRecoveryRecordPersistsOnlyItsGeneration(t *testing.T) {
 func TestRecoveryLegacyFileKeepsReleaseKeys(t *testing.T) {
 	at := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
 	path := Path(t.TempDir(), "demo")
-	record := Record{
+	record := recovery.Record{
 		Generation: "generation", Instance: "server", Since: at,
-		Members: map[string]Phase{
-			"demo-lead": {Kind: Restarting, Since: at, Try: 2, Previous: "original", Session: "conversation"},
+		Members: map[string]recovery.Phase{
+			"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Previous: "original", Session: "conversation"},
 		},
-		Restarts: []Restart{{Member: "demo-lead", Session: "conversation", At: at, Try: 2}},
+		Restarts: []recovery.Restart{{Member: "demo-lead", Session: "conversation", At: at, Try: 2}},
 	}
 	if err := Save(path, record); err != nil {
 		t.Fatal(err)

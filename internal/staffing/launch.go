@@ -344,6 +344,9 @@ type ReplacementRequest struct {
 // Valid reports whether the issued request remains unused.
 func (r ReplacementRequest) Valid() bool { return r.owner != nil && r.used != nil && !*r.used }
 
+// Agent identifies the current registration for which the request was issued.
+func (r ReplacementRequest) Agent() AgentRef { return r.previous }
+
 // RequestReplacement checks that the old agent can still be replaced.
 func (l *Launch) RequestReplacement(previous AgentRef) (ReplacementRequest, bool) {
 	a, ok := l.Agent(previous.Member.Name)

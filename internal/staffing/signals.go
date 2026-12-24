@@ -114,3 +114,25 @@ func (l *Launch) ResolveTellOrigin(pane PaneRef, observed []PaneObservation) (Ac
 	}
 	return AcceptedTellOrigin{valid: true}, true
 }
+
+// AgentExited reports an exit observed for an agent Staffing still recognizes.
+type AgentExited struct{ agent AgentRef }
+
+// Valid reports whether Staffing recognized the observed agent.
+func (e AgentExited) Valid() bool { return e.agent.ID != "" }
+
+// Agent identifies the invocation whose process exited.
+func (e AgentExited) Agent() AgentRef { return e.agent }
+
+// ObserveAgentExit matches an exit read by the terminal adapter to the current
+// registration. The caller supplies the observation that the process exited.
+func (l *Launch) ObserveAgentExit(ref AgentRef) (AgentExited, bool) {
+	if l == nil || ref.ID == "" {
+		return AgentExited{}, false
+	}
+	current, ok := l.Agent(ref.Member.Name)
+	if !ok || current.Ref != ref {
+		return AgentExited{}, false
+	}
+	return AgentExited{agent: ref}, true
+}

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
+	"github.com/aq2bq/hergy/internal/recovery"
 )
 
 func TestRecoveryPhaseText(t *testing.T) {
@@ -24,7 +24,7 @@ func TestRecoveryPhaseText(t *testing.T) {
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.MissingSession, Session: "old"},
 			"not recovered: conversation old is not in storage (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.NoSession}, "not recovered: no conversation is recorded (messages are held)"},
-		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.AttemptsExhausted}, "not recovered: no status after 5 restarts (messages are held)"},
+		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.AttemptsExhausted, Try: 5, KnowsReportsMissed: true, ReportsMissed: 5}, "not recovered: no status after 5 restarts (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.Unknown}, "not recovered: hergy cannot tell whether it is idle (messages are held)"},
 		{recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.NoObservation}, "not recovered: hergy cannot read the pane (messages are held)"},
 		{recovery.Phase{Kind: recovery.Waiting, On: recovery.Draft}, "waiting to restart: unsent text in the prompt (messages are held)"},

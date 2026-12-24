@@ -9,7 +9,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/recovery"
+ recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 )
 
@@ -79,7 +80,7 @@ func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			var saved recovery.Record
-			if err := recovery.Load(r.path, &saved); err != nil {
+			if err := recoveryfile.Load(r.path, &saved); err != nil {
 				t.Fatal(err)
 			}
 			p := saved.Members["demo-lead"]
