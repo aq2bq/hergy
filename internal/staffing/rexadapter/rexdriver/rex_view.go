@@ -100,25 +100,27 @@ func (r *Rex) Panes() ([]rexadapter.Pane, error) {
 
 // DownInventory reads ownership and pane visibility from the same observation.
 func (r *Rex) DownInventory() (staffing.Down, []rexadapter.Pane, error) {
-	// Read the registration first so a newly recorded pane cannot be marked
-	// absent using a view that predates its placement.
-	state, err := r.current()
+	plan, locations, err := r.LaunchPaneLocations()
 	if err != nil {
 		return staffing.Down{}, nil, err
 	}
-	view, err := r.readView(r.session)
-	if err != nil {
-		return staffing.Down{}, nil, err
-	}
-	plan := state.Staffing().PlanDown()
 	var panes []rexadapter.Pane
 	for _, placement := range plan.Placements() {
-		window := rexadapter.PaneWindow(rexclient.SessionView(view), placement.Pane)
-		if window != "" {
-			panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: window})
+		if location, found := locations[placement.Pane]; found {
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: location.Window.String()})
 		}
 	}
 	return plan, panes, nil
+}
+
+// A removed source session does not prove its registered blocks are gone.
+func (r *Rex) readDownView() (rexView, error) {
+	view, err := r.readView(r.session)
+	var api *rexclient.APIError
+	if errors.As(err, &api) && api.Code == "session_not_found" {
+		return rexView{}, nil
+	}
+	return view, err
 }
 
 func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {

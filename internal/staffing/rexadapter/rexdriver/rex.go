@@ -71,6 +71,72 @@ func locatePane(pane staffing.PaneRef, call func(string, any, any) error) (staff
 	return resolveBlockTarget(block, "block", call)
 }
 
+// LaunchPaneLocations observes the current registration before locating its
+// blocks, including blocks that have moved to another Rex session.
+func (r *Rex) LaunchPaneLocations() (staffing.Down, map[staffing.PaneRef]staffingrex.PaneLocation, error) {
+	state, err := r.current()
+	if err != nil {
+		return staffing.Down{}, nil, err
+	}
+	plan := state.Staffing().PlanDown()
+	if len(plan.Panes()) == 0 {
+		return plan, nil, nil
+	}
+	view, err := r.readDownView()
+	if err != nil {
+		return staffing.Down{}, nil, err
+	}
+	panes, err := launchPaneLocations(plan, view, r.call)
+	return plan, panes, err
+}
+
+// LaunchPaneLocations resolves the same ownership inventory on the reader's
+// existing connection, retaining the registered session's observed layout.
+func (r *RexReader) LaunchPaneLocations(ctx context.Context, state staffingfile.Reading) (map[staffing.PaneRef]staffingrex.PaneLocation, error) {
+	return rexRead(ctx, r, func(ctx context.Context, feed *rexFeed) (map[staffing.PaneRef]staffingrex.PaneLocation, error) {
+		var view rexView
+		if current := feed.views[state.Launch().Workspace.ID]; current != nil {
+			if current.err != nil {
+				return nil, current.err
+			}
+			view = current.view
+		}
+		return launchPaneLocations(state.Staffing().PlanDown(), view, func(method string, in, out any) error {
+			return feed.call(ctx, method, in, out)
+		})
+	})
+}
+
+func launchPaneLocations(plan staffing.Down, view rexView, call func(string, any, any) error) (map[staffing.PaneRef]staffingrex.PaneLocation, error) {
+	locations := make(map[staffing.PaneRef]staffingrex.PaneLocation)
+	for _, invocation := range plan.Placements() {
+		location, found, err := locateObservedPane(view, invocation.Pane, call)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			locations[invocation.Pane] = location
+		}
+	}
+	return locations, nil
+}
+
+func locateObservedPane(view rexView, pane staffing.PaneRef, call func(string, any, any) error) (staffingrex.PaneLocation, bool, error) {
+	window := staffingrex.PaneWindow(rexclient.SessionView(view), pane)
+	if window == "" {
+		return locatePane(pane, call)
+	}
+	session, err := rexid.ParseSession(view.Session)
+	if err != nil {
+		return staffingrex.PaneLocation{}, false, err
+	}
+	tab, err := rexid.ParseWindow(window)
+	if err != nil {
+		return staffingrex.PaneLocation{}, false, err
+	}
+	return staffingrex.PaneLocation{Session: session, Window: tab}, true, nil
+}
+
 func resolveBlockTarget(block rexid.Block, kind string, call func(string, any, any) error) (staffingrex.PaneLocation, bool, error) {
 	if block.String() == "" {
 		return staffingrex.PaneLocation{}, false, ErrUnbound

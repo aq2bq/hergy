@@ -198,22 +198,28 @@ func (r *Rex) closeAttempt(a staffingfile.RexAttempt) error {
 	return nil
 }
 
-// ClosePane closes a Rex pane.
+// ClosePane closes a registered Rex pane in its current session.
 func (r *Rex) ClosePane(pane name.PaneID) error {
+	return r.closeOwnedPane(pane, rexid.Window{})
+}
+
+func (r *Rex) closeOwnedPane(pane name.PaneID, window rexid.Window) error {
 	checked := false
 	err := r.store.WithGeneration(r.team, r.generation, func(state staffingfile.Reading) error {
 		checked = true
-		view, err := r.readView(r.session)
-		if err != nil {
-			return err
-		}
-		if rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(pane)) == "" {
-			return nil
-		}
 		for _, owned := range state.OwnedRexPanes() {
-			if owned.BlockID == pane.String() {
-				return r.closeAttempt(owned)
+			if owned.BlockID != pane.String() {
+				continue
 			}
+			view, err := r.readDownView()
+			if err != nil {
+				return err
+			}
+			at, found, err := locateObservedPane(view, staffing.PaneRef(pane), r.call)
+			if err != nil || !found || (window.String() != "" && at.Window != window) {
+				return err
+			}
+			return r.closeAttemptIn(at.Session, owned)
 		}
 		return nil
 	})
@@ -221,6 +227,12 @@ func (r *Rex) ClosePane(pane name.PaneID) error {
 		return staffingfile.ErrRunChanged
 	}
 	return err
+}
+
+func (r *Rex) closeAttemptIn(session rexid.Session, attempt staffingfile.RexAttempt) error {
+	current := *r
+	current.session = session
+	return current.closeAttempt(attempt)
 }
 
 // CloseWorkerDownPane rechecks the saved hire under the same lock used to close
@@ -244,9 +256,9 @@ type workerDownLocation struct {
 	window rexid.Window
 }
 
-func (l workerDownLocation) matches(pane staffing.PaneRef, observedWindow string) bool {
+func (l workerDownLocation) matches(pane staffing.PaneRef, observedWindow rexid.Window) bool {
 	if l.window.String() != "" {
-		return observedWindow == l.window.String()
+		return observedWindow == l.window
 	}
 	return string(pane) == l.pane.String()
 }
@@ -258,7 +270,7 @@ func (r *Rex) closeWorkerDown(plan staffing.Down, location workerDownLocation) e
 			return staffing.ErrRunChanged
 		}
 		confirmed = true
-		view, err := r.readView(r.session)
+		view, err := r.readDownView()
 		if err != nil {
 			return err
 		}
@@ -268,9 +280,12 @@ func (r *Rex) closeWorkerDown(plan staffing.Down, location workerDownLocation) e
 			if !slices.Contains(panes, pane) {
 				continue
 			}
-			window := rexadapter.PaneWindow(rexclient.SessionView(view), pane)
-			if window != "" && location.matches(pane, window) {
-				if err := r.closeAttempt(a); err != nil {
+			at, found, err := locateObservedPane(view, pane, r.call)
+			if err != nil {
+				return err
+			}
+			if found && location.matches(pane, at.Window) {
+				if err := r.closeAttemptIn(at.Session, a); err != nil {
 					return err
 				}
 			}
