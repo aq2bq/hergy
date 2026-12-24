@@ -789,6 +789,52 @@ func testDemoRexBlockID(t *testing.T, label string) string {
 	return attempt.BlockID
 }
 
+func TestRexDownAfterRenamingAnExitedTeamsTab(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	state := teamState(t, "demo")
+	owned := state.OwnedRexPanes()
+	if len(owned) == 0 || owned[0].WindowID == "" {
+		t.Fatalf("missing launch placements: %+v", owned)
+	}
+	tab := owned[0].WindowID
+	for _, attempt := range owned {
+		writeFile(t, filepath.Join(root, attempt.BlockID+".process"), `{"last_exit":{"exit_code":0}}`)
+	}
+	writeFile(t, filepath.Join(root, tab), "renamed")
+	// A person can open another pane in the same tab.
+	other := "block:01a27827-3a5c-74e5-a45d-90b85942a5ff"
+	writeFile(t, filepath.Join(root, other), "demo-person "+tab)
+	trace := filepath.Join(root, "calls")
+	writeFile(t, trace, "")
+	target, err := ResolveDown(downInput("demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
+	if err != nil || result.Closed != (DownClosed{}) || strings.Contains(readFile(t, trace), "close ") {
+		t.Fatalf("down = %+v, %v, calls = %s", result.Closed, err, readFile(t, trace))
+	}
+	for _, attempt := range owned {
+		if _, err := os.Stat(filepath.Join(root, attempt.BlockID)); err != nil {
+			t.Errorf("owned block %s did not survive down: %v", attempt.BlockID, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, other)); err != nil {
+		t.Errorf("unregistered block did not survive down: %v", err)
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists, err := store.Read(state.Name()); err != nil || exists {
+		t.Fatalf("registration exists after down = %v, %v", exists, err)
+	}
+}
+
 func TestRexDownUsesRegisteredHireAfterItsTabDisappears(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
