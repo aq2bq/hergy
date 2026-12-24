@@ -31,9 +31,11 @@ type TellInput struct {
 
 // TellResult names the observed parties of a completed tell.
 type TellResult struct {
-	From, To domainname.Seen
-	Human    bool
-	Queued   bool
+	From, To     domainname.Seen
+	Human        bool
+	Queued       bool
+	originPane   string
+	originMember staffing.MemberRef
 }
 
 // Tell resolves both parties, sends once and records the handoff for the
@@ -72,6 +74,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			return out, i18n.Errorf("error.tell_from_unknown", pane)
 		}
 		out.From = observedname.Observe(origin.Member().Name)
+		out.originPane, out.originMember = pane.String(), origin.Member()
 	}
 
 	if out.Human {
@@ -82,7 +85,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if out.From.String() == "" {
 			return out, i18n.Errorf("error.tell_human_from_person")
 		}
-		if err := recordTeamTell(r, func() error { return recordTell(r.Team.Name.Observation(), out.From, turns.Human, "", in.Now) }); err != nil {
+		if err := recordTeamTell(r, func() error { return recordTell(r.Team.Name.Observation(), out, turns.Human, "", in.Now) }); err != nil {
 			return out, err
 		}
 		emit(in.Observe, Event{Text: i18n.T("send.told_human")})
@@ -123,7 +126,7 @@ func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
 			if (terminal.Is(err, terminal.NoStatus) || terminal.Is(err, terminal.Gone)) && recoveringRecipient(r, driver, out.To) {
-				if err := recordTell(r.Team.Name.Observation(), out.From, short, string(text), in.Now); err != nil {
+				if err := recordTell(r.Team.Name.Observation(), *out, short, string(text), in.Now); err != nil {
 					return err
 				}
 				out.Queued = true
@@ -133,7 +136,7 @@ func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text
 			return err
 		}
 		emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
-		return recordTell(r.Team.Name.Observation(), out.From, short, "", in.Now)
+		return recordTell(r.Team.Name.Observation(), *out, short, "", in.Now)
 	})
 }
 
@@ -196,19 +199,19 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 	return parties
 }
 
-func recordTell(teamName, fromAgent domainname.Seen, to, body string, now func() time.Time) error {
+func recordTell(teamName domainname.Seen, sender TellResult, to, body string, now func() time.Time) error {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return err
 	}
 	from := ""
-	if fromAgent.String() != "" {
-		from = domainname.ShortIn(fromAgent, teamName).String()
+	if sender.From.String() != "" {
+		from = domainname.ShortIn(sender.From, teamName).String()
 	}
 	if now == nil {
 		now = time.Now
 	}
-	return turns.WriteTell(turns.TellDir(dir, teamName.String()), turns.Tell{From: from, To: to, At: now(), Body: body})
+	return turns.WriteTell(turns.TellDir(dir, teamName.String()), turns.Tell{From: from, To: to, At: now(), Body: body, OriginPane: sender.originPane, OriginMember: sender.originMember})
 }
 
 func recoveringRecipient(r *Resolved, driver *host.Rex, member domainname.Seen) bool {

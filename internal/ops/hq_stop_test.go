@@ -67,7 +67,7 @@ func checkEmptyTeamStop(t *testing.T, withHistory bool) {
 	}
 	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 	turn := turns.Path(dir, "demo")
-	if err := turns.Save(turn, &turns.State{Team: fixtureSeen("demo"), Holder: "a", Since: activityNow}); err != nil {
+	if err := turns.Save(turn, &turns.State{Team: "demo", Holder: "a", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	signal := filepath.Join(turns.SignalDir(dir, "demo"), "pending.json")

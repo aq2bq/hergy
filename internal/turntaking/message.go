@@ -1,0 +1,184 @@
+package turntaking
+
+import (
+	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
+)
+
+type Delivery uint8
+
+const (
+	DirectTell Delivery = iota
+	QuestionDelivery
+)
+
+type MessageState uint8
+
+const (
+	Submitted MessageState = iota
+	Boxed
+	Delivered
+	Undelivered
+	MessageRemoved
+)
+
+type message struct {
+	from, to Party
+	text     string
+	at       time.Time
+	delivery Delivery
+	state    MessageState
+
+	handoff     *handoff
+	lastAttempt time.Time
+	boxDelivery *boxDelivery
+}
+
+type tell struct {
+	from, to Party
+	at       time.Time
+	message  *message
+	handoff  *handoff
+}
+
+func (t *Team) recordTell(from, to Party, text string, at time.Time, recovering bool) *tell {
+	if m := to.member; m != nil && m.agent != nil && (m.agent.exitSettled || m.agent.exited && !recovering) {
+		return nil
+	}
+	h := t.newHandoff(from, to)
+	if h == nil {
+		return nil
+	}
+	tell := &tell{from: from, to: to, at: at, handoff: h}
+	if m := to.member; m != nil {
+		msg := &message{from: from, to: to, text: text, at: at, delivery: DirectTell, state: Delivered, handoff: h}
+		tell.message, h.message = msg, msg
+		if recovering {
+			msg.state = Boxed
+			m.box = append(m.box, msg)
+		} else {
+			if m.agent != nil && (m.agent.readiness == Working || m.agent.readiness == WaitingForPermission) {
+				h.acceptedDuring = m.agent.current
+			}
+			t.recordDeliveryAttempt(h, at)
+		}
+	} else {
+		// tell human is the recorded act of passing outside. There is no input.
+		h.state = ReturnedToOutside
+	}
+	if m := from.member; m != nil {
+		m.lastTell = tell
+		if m.agent != nil && m.agent.current != nil {
+			m.agent.current.tell = tell
+		}
+	}
+	return tell
+}
+
+// CanTell checks both parties before the boundary attempts terminal input.
+func (t *Team) CanTell(origin staffing.AcceptedTellOrigin, to Party) bool {
+	from, ok := t.tellParty(origin)
+	return ok && t.canHandOn(from, to) && (to.member == nil || to.member.agent == nil || !to.member.agent.exitSettled)
+}
+
+func (t *Team) canHandOn(from, to Party) bool {
+	return from.member != to.member &&
+		(from.member == nil || t.contains(from.member)) &&
+		(to.member == nil || t.contains(to.member))
+}
+
+func (t *Team) newHandoff(from, to Party) *handoff {
+	if !t.canHandOn(from, to) {
+		return nil
+	}
+	h := &handoff{from: from, to: to, state: Awaiting}
+	t.handoffs = append(t.handoffs, h)
+	return h
+}
+
+// BoxDelivery is one submission from the watcher. Every message has its own
+// handoff. The submission's legacy display points to the last sender.
+type boxDelivery struct {
+	team     *Team
+	messages []*message
+	handoffs []*handoff
+}
+
+func (t *Team) drainBox(m *Member, at time.Time) *boxDelivery {
+	if !t.contains(m) {
+		return nil
+	}
+	agent := m.agent
+	if agent == nil || agent.exited || !agent.readiness.acceptsBox() || m.question != nil || len(m.box) == 0 ||
+		(agent.stop != nil && agent.stop.Kind == ReportedDone) {
+		return nil
+	}
+	return t.deliverBox(m, at)
+}
+
+func (t *Team) deliverBox(m *Member, at time.Time) *boxDelivery {
+	batch := &boxDelivery{team: t, messages: m.box}
+	m.box = nil
+	for _, msg := range batch.messages {
+		msg.state = Submitted
+		msg.boxDelivery = batch
+		batch.handoffs = append(batch.handoffs, msg.handoff)
+		t.recordDeliveryAttempt(msg.handoff, at)
+	}
+	return batch
+}
+
+func (t *Team) recordDeliveryAttempt(h *handoff, at time.Time) {
+	h.message.lastAttempt = at
+	t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: DeliveryAttempted, At: at, Handoff: h})
+}
+
+func (t *Team) deliveryReceived(d *boxDelivery) {
+	for _, msg := range d.messages {
+		if msg.boxDelivery == d && msg.state == Submitted {
+			msg.state = Delivered
+		}
+	}
+}
+
+func (t *Team) requeueDelivery(d *boxDelivery) {
+	var retry []*message
+	for _, msg := range d.messages {
+		if msg.boxDelivery == d && msg.state == Submitted && msg.handoff.state == Awaiting {
+			msg.state = Boxed
+			msg.handoff.turn = nil
+			retry = append(retry, msg)
+		}
+	}
+	if len(retry) != 0 {
+		m := retry[0].to.member
+		m.box = append(retry, m.box...)
+	}
+}
+
+func (t *Team) deliveryFailed(d *boxDelivery, at time.Time) {
+	var failed []*handoff
+	for _, msg := range d.messages {
+		if msg.boxDelivery == d && msg.state == Submitted && msg.handoff.state == Awaiting {
+			msg.state = Undelivered
+			failed = append(failed, msg.handoff)
+		}
+	}
+	t.resolveAwaiting(failed, nil, at)
+}
+
+func (t *Team) deliverAnswer(q *question, to *Member, at time.Time) (*boxDelivery, *message) {
+	from := q.turn.agent.member.Party()
+	h := t.newHandoff(from, to.Party())
+	if h == nil {
+		return nil, nil
+	}
+	msg := &message{from: from, to: to.Party(), text: q.turn.reply, at: at, delivery: QuestionDelivery, state: Boxed, handoff: h}
+	h.message = msg
+	to.box = append(to.box, msg)
+	if to.agent == nil || to.agent.exited || to.agent.readiness == Working || to.agent.readiness == WaitingForPermission {
+		return nil, msg
+	}
+	return t.deliverBox(to, at), msg
+}

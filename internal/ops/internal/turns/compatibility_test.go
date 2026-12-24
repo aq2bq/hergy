@@ -11,6 +11,10 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	v017 "github.com/aq2bq/hergy/internal/ops/internal/turns/internal/v017"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	"github.com/aq2bq/hergy/internal/turntaking/rexadapter"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // The frozen writer is the oracle. In each iteration either writer may
@@ -21,6 +25,12 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	launch := staffing.Restore(staffing.Registration{Ref: "generation", Team: "demo", Invocations: map[string]staffing.Invocation{
+		"dev": {Label: "dev", ID: "dev-1", Pane: "dev-pane"},
+	}})
+	dev, _ := launch.Agent("dev")
+	lead := launch.Member("lead")
+	roster := []turntaking.Participation{{Label: "dev", Member: dev.Ref.Member, Agent: dev.Ref}, {Label: "lead", Member: lead, Agent: staffing.AgentRef{Member: lead}}}
 	for seed := int64(1); seed <= 40; seed++ {
 		random := rand.New(rand.NewSource(seed))
 		dir := t.TempDir()
@@ -39,19 +49,15 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 			at = at.Add(time.Duration(1+random.Intn(3)) * time.Second)
 			old := v017.Input{At: at, HookOnly: true, Before: []v017.Agent{{Name: "dev", Status: before}},
 				Now: []v017.Agent{{Name: "dev", Status: status, Seq: step}}}
-			current := Input{At: at, HookOnly: true, Before: []Agent{{Name: "dev", Status: before}},
-				Now: []Agent{{Name: "dev", Status: status, Seq: step}}}
 			switch kind {
 			case 0:
 				old.Tells = []v017.Tell{{From: "lead", To: "dev", At: at}}
-				current.Tells = []Tell{{From: "lead", To: "dev", At: at}}
 			case 3, 5:
 				text := "the result"
 				if kind == 5 {
 					text = "human"
 				}
 				old.Signals = []v017.Signal{{Member: "dev", At: at, Text: text}}
-				current.Signals = []Signal{{Member: "dev", At: at, Text: text}}
 			}
 			writeOld := func(path string) {
 				t.Helper()
@@ -68,12 +74,35 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 			if random.Intn(2) == 0 {
 				writeOld(mixed)
 			} else {
-				state, err := Load(mixed, name.Observation())
+				team, legacy, err := turnfile.Read(mixed)
 				if err != nil {
 					t.Fatal(err)
 				}
-				Step(state, current)
-				if err := Save(mixed, state); err != nil {
+				if team == nil {
+					if legacy.Team == "" {
+						legacy.Team, legacy.Holder = "demo", "human"
+					}
+					legacy.Roster = turntaking.LegacyRoster{Launch: launch.Ref(), Name: "demo", Members: roster, ReadAt: at}
+					team, err = turntaking.ImportLegacy(legacy)
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				reading := turntaking.PaneReadings{At: at,
+					Before: []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, before, step-1, time.Time{}, false)},
+					Now:    []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, status, step, time.Time{}, false)}}
+				for _, note := range old.Tells {
+					team.RecordLegacyTell(note.From, note.To, note.Body, note.At, note.Body != "")
+				}
+				for _, note := range old.Signals {
+					fact, result := launch.AcceptTurnDone(staffing.TurnDoneSignal{Launch: launch.Ref(), Label: "dev", ID: dev.Ref.ID, Pane: dev.Ref.Pane, At: note.At, Text: note.Text})
+					if result != staffing.SignalAccepted {
+						t.Fatal("valid fixture hook refused")
+					}
+					reading.Signals = append(reading.Signals, fact)
+				}
+				team.ReadPanes(reading)
+				if err := turnfile.Write(mixed, "demo", team); err != nil {
 					t.Fatal(err)
 				}
 			}

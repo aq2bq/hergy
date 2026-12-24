@@ -14,7 +14,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -92,20 +91,10 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *ho
 // The cached observations can reach either grace deadline while Rex and the
 // notes stay quiet.
 func (w *turnWatcher) nextTurnDeadline() time.Time {
-	var first time.Time
-	for _, rest := range w.state.Rested {
-		at := rest.At.Add(turns.OpenGrace)
-		if first.IsZero() || at.Before(first) {
-			first = at
-		}
+	if w.model == nil {
+		return time.Time{}
 	}
-	for _, stop := range w.state.Waiting {
-		at := stop.At.Add(turns.SignalGrace)
-		if first.IsZero() || at.Before(first) {
-			first = at
-		}
-	}
-	return first
+	return w.model.NextDeadline()
 }
 
 type turnFiles struct {

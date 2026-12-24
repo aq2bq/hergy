@@ -30,6 +30,8 @@ import (
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 const (
@@ -185,7 +187,8 @@ type turnWatcher struct {
 	hirers     map[string]string
 	clock      func() time.Time
 	state      *turns.State
-	prev       []turns.Agent
+	model      *turntaking.Team
+	prev       []turntaking.PaneReading
 	names      map[string]domainname.Seen
 	signals    string
 	tells      string
@@ -218,11 +221,14 @@ func (w *turnWatcher) draw() {
 }
 
 func (w *turnWatcher) load() error {
-	st, err := turns.Load(w.path, w.team.Observation())
+	model, view, err := turnfile.Read(w.path)
 	if err != nil {
 		return err
 	}
-	w.state = st
+	if view.Team == "" {
+		view = turntaking.LegacyState{Team: w.team.String(), Holder: turns.Human}
+	}
+	w.state, w.model = &view, model
 	return nil
 }
 
@@ -258,27 +264,51 @@ func (w *turnWatcher) tick() {
 		}
 	}
 	now := w.observe(agents)
-	changed := w.state.ForgetAbsent(turnRoster(w.graph, run, now...), w.clock())
-	w.band.seen(now)
-	actions := turns.Step(w.state, turns.Input{
-		Team: domainname.RunningNames(w.team.Ref()), Graph: w.graph, Before: w.prev, Now: now, At: w.clock(),
-		Tells: tells, Signals: signals, HookOnly: true,
-		ReportedReply: func(name string) string { return w.reportedReply(name, agents) },
-	})
-	w.prev = now
-	for _, action := range actions {
-		w.act(action)
-		w.band.note(action, w.clock())
+	at := w.clock()
+	changed, err := w.prepareTurnModel(run, agents, at)
+	if err != nil {
+		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
+		return
 	}
-	if changed || len(actions) > 0 {
-		if err := turns.Save(w.path, w.state); err != nil {
-			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
+	w.applyTurnEdges()
+	tickStart := w.model.LogLength()
+	w.band.seen(now)
+	var panes []staffing.PaneObservation
+	for _, observation := range agents {
+		panes = append(panes, staffing.PaneObservation{Label: observation.Name.String(), Pane: staffing.PaneRef(observation.PaneID.String())})
+	}
+	for _, note := range tells {
+		if tell := w.modelTell(run, note, panes); tell != nil {
+			action := turns.Action{Kind: turns.Told, From: tell.From.Label(), To: tell.To.Label()}
+			w.act(action)
+			w.band.note(action, w.clock())
+		}
+	}
+	readings := w.modelPanes(now)
+	effects := w.model.ReadPanes(turntaking.PaneReadings{Before: w.prev, Now: readings, At: at, Signals: signals,
+		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
+			return w.reportedReply(domainname.ShortIn(observedname.Observe(ref.Member.Name), w.team.Observation()).String(), agents)
+		}})
+	for _, effect := range effects {
+		if action, ok := w.modelAction(effect); ok {
+			w.act(action)
+			w.band.note(action, w.clock())
+		}
+	}
+	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
+		tickStart != w.model.LogLength() || !slices.Equal(w.prev, readings)
+	w.prev = readings
+	view := w.model.LegacyProjection(w.team.String())
+	w.state = &view
+	if changed {
+		if err := turnfile.Write(w.path, w.team.String(), w.model); err != nil {
+			fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 		}
 	}
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []turns.Signal, ready bool) {
+func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []staffing.AcceptedTurnDone, ready bool) {
 	take := func(current runningstate.State) error {
 		run, ready = current, true
 		if w.tells != "" {
@@ -289,8 +319,13 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 			}
 		}
 		if w.signals != "" {
-			var err error
-			signals, err = turns.TakeReadySignals(w.signals, func(sig turns.Signal) turns.NoteAction { return signalForRun(current, sig) })
+			_, err := turns.TakeReadySignals(w.signals, func(sig turns.Signal) turns.NoteAction {
+				accepted, action := signalForRun(current, sig)
+				if action == turns.TakeNote {
+					signals = append(signals, accepted)
+				}
+				return action
+			})
 			if err != nil {
 				fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 			}
@@ -307,22 +342,22 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 	return
 }
 
-func signalForRun(run runningstate.State, sig turns.Signal) turns.NoteAction {
+func signalForRun(run runningstate.State, sig turns.Signal) (staffing.AcceptedTurnDone, turns.NoteAction) {
 	short, err := domainname.ParseMemberName(sig.Member)
 	if err != nil {
-		return turns.DiscardNote
+		return staffing.AcceptedTurnDone{}, turns.DiscardNote
 	}
-	_, disposition := run.AcceptTurnDone(staffing.TurnDoneSignal{
+	accepted, disposition := run.AcceptTurnDone(staffing.TurnDoneSignal{
 		Launch: staffing.LaunchRef(sig.Generation), Label: domainname.RunningNames(run.Name().Ref()).Member(short),
 		ID: staffing.InvocationID(sig.Attempt), Pane: staffing.PaneRef(sig.Block), At: sig.At, Text: sig.Text, Source: sig.Source,
 	})
 	switch disposition {
 	case staffing.AwaitingPlacement:
-		return turns.KeepNote
+		return staffing.AcceptedTurnDone{}, turns.KeepNote
 	case staffing.SignalAccepted:
-		return turns.TakeNote
+		return accepted, turns.TakeNote
 	default:
-		return turns.DiscardNote
+		return staffing.AcceptedTurnDone{}, turns.DiscardNote
 	}
 }
 
@@ -465,7 +500,11 @@ func (w *turnWatcher) ask(action turns.Action, route string) {
 		err = w.terminal.PromptWait(target, text, deliverWaitMS)
 	}
 	if err != nil {
-		w.state.Unanswered(action.To, w.clock())
+		if action.ModelQuestion != nil {
+			w.model.QuestionFailed(action.ModelQuestion, w.clock())
+		} else {
+			w.state.Unanswered(action.To, w.clock())
+		}
 		fmt.Fprint(w.out, i18n.Tf("turns.to_human_unanswered", action.To, err.Error()))
 	}
 }
@@ -491,18 +530,27 @@ func (w *turnWatcher) deliver(action turns.Action, route string) {
 		err = w.terminal.ConfirmPrompt(target, text)
 	}
 	if err == nil {
+		if action.ModelDelivery != nil {
+			w.model.DeliveryReceived(action.ModelDelivery)
+		}
 		fmt.Fprint(w.out, i18n.Tf("turns.delivered", action.From, action.To, strings.Count(string(text), "\n")+1, route))
 		return
 	}
 	if terminal.Is(err, terminal.NotReady) ||
 		terminal.Is(err, terminal.Gone) && target != nil && w.recovering(target.String()) {
-		w.state.Requeue(action)
+		if action.ModelDelivery != nil {
+			w.model.RequeueDelivery(action.ModelDelivery)
+		}
 		return
 	}
 	if terminal.Is(err, terminal.Unconfirmed) {
 		fmt.Fprintln(w.out, text)
 	}
-	w.state.Undelivered(w.clock())
+	if action.ModelDelivery != nil {
+		w.model.DeliveryFailed(action.ModelDelivery, w.clock())
+	} else {
+		w.state.Undelivered(w.clock())
+	}
 	fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", action.From, action.To, err.Error()))
 }
 

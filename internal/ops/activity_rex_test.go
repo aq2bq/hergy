@@ -139,7 +139,7 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 		}
 	}
 	if err := turns.Save(turns.Path(filepath.Join(f.state, "hergy"), team.String()), &turns.State{
-		Team: team.Observation(), Holder: turns.Human, From: "lead", Since: activityNow.Add(-time.Minute),
+		Team: team.String(), Holder: turns.Human, From: "lead", Since: activityNow.Add(-time.Minute),
 	}); err != nil {
 		t.Fatal(err)
 	}

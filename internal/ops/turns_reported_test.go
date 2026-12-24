@@ -45,11 +45,11 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 		{name: "native transcript", kind: "agy", before: "working", after: "done", reply: "native reply", want: "native reply"},
 		{name: "requested resume", kind: "agy", before: "working", after: "done", reply: "resumed reply", want: "resumed reply", resumed: true},
 		{name: "early hook wins", kind: "agy", before: "working", after: "done", hook: "early", reply: "native reply", want: "hook reply"},
-		{name: "late hook is duplicate", kind: "agy", before: "working", after: "done", hook: "late", reply: "native reply", want: "native reply"},
-		{name: "old done after tell", kind: "agy", before: "done", after: "done"},
-		{name: "idle after escape", kind: "agy", before: "working", after: "idle"},
+		{name: "late hook replaces the inferred end", kind: "agy", before: "working", after: "done", hook: "late", reply: "native reply", want: "hook reply"},
+		{name: "old done after tell", kind: "agy", before: "done", after: "done", want: "end-unconfirmed"},
+		{name: "idle after escape", kind: "agy", before: "working", after: "idle", want: "end-unconfirmed"},
 		{name: "blocked", kind: "agy", before: "working", after: "blocked"},
-		{name: "claude still waits for hook", kind: "claude", before: "working", after: "done"},
+		{name: "claude still waits for hook", kind: "claude", before: "working", after: "done", want: "end-unconfirmed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newTurnsFixture(t)
@@ -133,7 +133,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 			}
 			f.now = f.now.Add(turns.SignalGrace)
 			f.w.tick()
-			if tc.want == "" || tc.want == turns.WhySilent {
+			if tc.want == "" || tc.want == turns.WhySilent || tc.want == "end-unconfirmed" {
 				if f.w.state.Why != tc.want || prompt.asks != 0 {
 					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.state.Why, prompt.asks, tc.want)
 				}

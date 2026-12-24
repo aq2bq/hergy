@@ -1,4 +1,4 @@
-package turns
+package turntaking
 
 import (
 	"maps"
@@ -8,8 +8,8 @@ import (
 
 // ForgetAbsent removes parties outside the roster supplied by the caller.
 // A missing holder cannot be asked, so its turn goes to the human.
-func (st *State) ForgetAbsent(roster func(string) bool, at time.Time) bool {
-	keep := func(name string) bool { return name == Human || roster(name) }
+func (st *LegacyState) ForgetAbsent(roster func(string) bool, at time.Time) bool {
+	keep := func(name string) bool { return name == "human" || roster(name) }
 	changed := false
 	retainParties(st.Opened, keep, &changed)
 	retainParties(st.Started, keep, &changed)
@@ -28,7 +28,7 @@ func (st *State) ForgetAbsent(roster func(string) bool, at time.Time) bool {
 		}
 	}
 	for name, openings := range st.Opened {
-		kept := slices.DeleteFunc(openings, func(o Opening) bool { return !keep(o.By) })
+		kept := slices.DeleteFunc(openings, func(o LegacyOpening) bool { return !keep(o.By) })
 		if len(kept) != len(openings) {
 			changed = true
 			if len(kept) == 0 {
@@ -47,7 +47,7 @@ func (st *State) ForgetAbsent(roster func(string) bool, at time.Time) bool {
 		}
 	}
 	for name, messages := range st.Pending {
-		kept := slices.DeleteFunc(messages, func(m Message) bool { return !keep(m.From) })
+		kept := slices.DeleteFunc(messages, func(m LegacyMessage) bool { return !keep(m.From) })
 		if len(kept) != len(messages) {
 			changed = true
 			if len(kept) == 0 {

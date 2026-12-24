@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func turnRoster(graph *definition.Graph, run runningstate.State, live ...turns.Agent) func(string) bool {
@@ -57,6 +58,18 @@ func forgetDownWorker(in DownInput, worker *downWorker) error {
 	if err != nil {
 		return err
 	}
-	_, err = loadTurnWithRoster(turns.Path(dir, worker.Team.String()), worker.Team, roster, operationTime(in.Now))
+	path := turns.Path(dir, worker.Team.String())
+	model, _, err := turnfile.Read(path)
+	if err != nil {
+		return err
+	}
+	at := operationTime(in.Now)
+	if model != nil {
+		if model.RemoveWorker(worker.Plan, at) {
+			return turnfile.Write(path, worker.Team.String(), model)
+		}
+		return nil
+	}
+	_, err = loadTurnWithRoster(path, worker.Team, roster, at)
 	return err
 }
