@@ -2,8 +2,6 @@ package harness
 
 import (
 	"context"
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
@@ -28,22 +26,41 @@ type Driver struct {
 	ready       func(string, func() (string, error)) (string, error)
 }
 
-var drivers = map[string]Driver{
-	"claude":   claudeDriver,
-	"codex":    codexDriver,
-	"opencode": openCode,
-	"agy":      agy,
+// drivers is ordered for presentation. Each entry owns one integrated kind.
+var drivers = [...]struct {
+	name string
+	Driver
+}{
+	{"claude", claudeDriver},
+	{"codex", codexDriver},
+	{"opencode", openCode},
+	{"agy", agy},
+}
+
+func driverNamed(name string) Driver {
+	for _, entry := range drivers {
+		if entry.name == name {
+			return entry.Driver
+		}
+	}
+	return Driver{}
 }
 
 // Lookup returns the driver for kind, including the defaults for other kinds.
 func Lookup(kind agentkind.Kind) Driver {
-	driver := drivers[kind.String()]
+	driver := driverNamed(kind.String())
 	driver.kind = kind
 	return driver
 }
 
-// IntegratedKinds lists the registered kinds in stable order.
-func IntegratedKinds() []string { return slices.Sorted(maps.Keys(drivers)) }
+// IntegratedKinds lists the kinds in registration order.
+func IntegratedKinds() []string {
+	kinds := make([]string, 0, len(drivers))
+	for _, entry := range drivers {
+		kinds = append(kinds, entry.name)
+	}
+	return kinds
+}
 
 // App is the name the harness reports to Rex.
 func (d Driver) App() agentkind.RexName {

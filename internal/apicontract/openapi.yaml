@@ -1979,15 +1979,6 @@ components:
         value:
           type: string
           description: 環境変数の値
-    ProfileKindChoice:
-      type: object
-      additionalProperties: false
-      required: [name, quick]
-      properties:
-        name:
-          type: string
-        quick:
-          type: boolean
     ProfileSummary:
       description: プロファイルの一覧の 1 行が読む値（spec-boundary 5）。
       type: object

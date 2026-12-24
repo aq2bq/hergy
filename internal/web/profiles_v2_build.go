@@ -2,15 +2,27 @@ package web
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
+	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/profile"
 )
 
 // This file builds the three tabs' parts out of one reading (profiles_v2_view.go).
+
+var p2IntegratedKinds = ops.IntegratedAgentKinds()
+
+func p2KindClass(kind string) string {
+	if slices.Contains(p2IntegratedKinds, kind) {
+		return "k-" + kind
+	}
+	return ""
+}
 
 // p2ProfilesData builds the profile tab: the filter, the search, the open rows
 // and the list.
@@ -33,11 +45,13 @@ func p2KindChips(project, shared p2File) []p2Kind {
 	total := 0
 	for _, entry := range p2Entries(project, shared) {
 		total++
-		kinds[entry.Kind]++
+		if entry.Kind != "" {
+			kinds[entry.Kind]++
+		}
 	}
 	out := []p2Kind{{Count: total}}
 	for _, kind := range p2KindList(kinds) {
-		out = append(out, p2Kind{Name: kind, Count: kinds[kind], KindClass: profile.KindClass(kind)})
+		out = append(out, p2Kind{Name: kind, Count: kinds[kind], KindClass: p2KindClass(kind)})
 	}
 	return out
 }
@@ -45,9 +59,14 @@ func p2KindChips(project, shared p2File) []p2Kind {
 // p2KindList is every kind that has a profile, in the toolbar's order.
 func p2KindList(counts map[string]int) []string {
 	var out []string
-	for _, choice := range profile.KindChoices() {
-		if counts[choice.Name] > 0 {
-			out = append(out, choice.Name)
+	for _, kind := range p2IntegratedKinds {
+		if counts[kind] > 0 {
+			out = append(out, kind)
+		}
+	}
+	for _, kind := range slices.Sorted(maps.Keys(counts)) {
+		if counts[kind] > 0 && !slices.Contains(p2IntegratedKinds, kind) {
+			out = append(out, kind)
 		}
 	}
 	return out
@@ -73,7 +92,7 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 	if !hasProject {
 		effective = sharedEntry
 	}
-	row := p2Row{Name: name, Kind: effective.Kind, KindClass: profile.KindClass(effective.Kind), Open: open}
+	row := p2Row{Name: name, Kind: effective.Kind, KindClass: p2KindClass(effective.Kind), Open: open}
 	if hasProject {
 		row.Places = append(row.Places, p2Place{Label: p2Label(p2Project), State: "on"})
 	}
@@ -157,7 +176,7 @@ func p2PanelOf(file string, entry profile.Entry, users, renameUsers int, hash, p
 		OtherLabel:  p2Label(p2Other(file)),
 		Name:        entry.Name,
 		Kind:        entry.Kind,
-		KindClass:   profile.KindClass(entry.Kind),
+		KindClass:   p2KindClass(entry.Kind),
 		Args:        entry.Args,
 		Env:         entry.Env,
 		ArgsJSON:    p2JSON(entry.Args),
@@ -251,7 +270,7 @@ func (s *Server) p2AssignData(data p2Data, project, shared p2File, defs []p2Def,
 	}
 	kindHi := q.Get("kind")
 	for _, kind := range p2KindList(counts) {
-		bar := p2KindBar{Name: kind, Count: counts[kind], Grow: fmt.Sprintf("g%d", clamp(counts[kind], 1, 20)), KindClass: profile.KindClass(kind)}
+		bar := p2KindBar{Name: kind, Count: counts[kind], Grow: fmt.Sprintf("g%d", clamp(counts[kind], 1, 20)), KindClass: p2KindClass(kind)}
 		bar.On = kindHi != "" && kind == kindHi
 		bar.Dim = kindHi != "" && !bar.On
 		view.Kinds = append(view.Kinds, bar)
@@ -299,7 +318,7 @@ func (s *Server) p2Team(def p2Def, project, shared p2File) p2Team {
 func p2FillRow(row *p2ARow, label string, options []p2Option, kinds map[string]string) {
 	row.Options = p2GroupOptions(options)
 	if kind, ok := kinds[row.Profile]; ok {
-		row.KindOf, row.KindCls = kind, profile.KindClass(kind)
+		row.KindOf, row.KindCls = kind, p2KindClass(kind)
 		return
 	}
 	row.Missing = true
@@ -343,28 +362,15 @@ func p2Resolved(def p2Def, project, shared p2File) ([]p2Option, map[string]strin
 // p2GroupOptions is the choices of a select, one group per kind in the toolbar's
 // order.
 func p2GroupOptions(options []p2Option) []p2OptionGroup {
-	order := map[string]int{}
-	var kinds []string
+	names := make(map[string][]string)
+	counts := make(map[string]int)
 	for _, option := range options {
-		if _, ok := order[option.Kind]; !ok {
-			order[option.Kind] = len(kinds)
-			kinds = append(kinds, option.Kind)
-		}
+		names[option.Kind] = append(names[option.Kind], option.Name)
+		counts[option.Kind]++
 	}
-	for i := 1; i < len(kinds); i++ {
-		for j := i; j > 0 && profile.KindOrder(kinds[j]) < profile.KindOrder(kinds[j-1]); j-- {
-			kinds[j], kinds[j-1] = kinds[j-1], kinds[j]
-		}
-	}
-	out := make([]p2OptionGroup, 0, len(kinds))
-	for _, kind := range kinds {
-		group := p2OptionGroup{Kind: kind}
-		for _, option := range options {
-			if option.Kind == kind {
-				group.Names = append(group.Names, option.Name)
-			}
-		}
-		out = append(out, group)
+	out := make([]p2OptionGroup, 0, len(names))
+	for _, kind := range p2KindList(counts) {
+		out = append(out, p2OptionGroup{Kind: kind, Names: names[kind]})
 	}
 	return out
 }

@@ -57,11 +57,6 @@ export function pressSetKind(key: string, kind: string): void {
   tellDirty();
 }
 
-export function pressKindOther(key: string, kind: string): void {
-  if (!kind) return;
-  pressSetKind(key, kind);
-}
-
 export function pressArgAdd(key: string): void {
   const panel = panelByKey(key);
   if (!panel) return;

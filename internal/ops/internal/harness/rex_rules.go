@@ -24,8 +24,10 @@ func (d Driver) RexResume() (RexResume, bool) { return d.rexResume, d.rexResume.
 // RexResumeRules supplies the stable installation order for the driver's rules.
 func RexResumeRules(here Here) []rexrules.Rule {
 	var rules []rexrules.Rule
-	for _, kind := range IntegratedKinds() {
-		if resume, ok := drivers[kind].RexResume(); ok {
+	kinds := IntegratedKinds()
+	slices.Sort(kinds)
+	for _, kind := range kinds {
+		if resume, ok := driverNamed(kind).RexResume(); ok {
 			rules = append(rules, resume.Rule(here))
 		}
 	}

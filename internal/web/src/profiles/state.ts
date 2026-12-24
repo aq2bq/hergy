@@ -63,11 +63,14 @@ export const ISLAND: Island = (() => {
 })();
 
 export const TAB = view.dataset.tab || '';
-const kindChoices = ISLAND.kindChoices || [];
-export const DEFAULT_KIND = kindChoices[0]?.name || '';
-export const QUICK_KINDS = kindChoices.filter((choice) => choice.quick).map((choice) => choice.name);
-export const otherKinds = (): string[] => kindChoices.filter((choice) => !choice.quick).map((choice) => choice.name);
-export const classOf = (kind: string): string => (QUICK_KINDS.includes(kind) ? 'k-' + kind : '');
+const integratedKinds = ISLAND.kindChoices || [];
+export const DEFAULT_KIND = integratedKinds[0] || '';
+export const classOf = (kind: string): string => integratedKinds.includes(kind) ? 'k-' + kind : '';
+
+export function kindChoicesFor(panel: Panel): readonly string[] {
+  const custom = [panel.draft.kind, panel.saved?.kind].find((kind) => kind && !integratedKinds.includes(kind));
+  return custom ? [...integratedKinds, custom] : integratedKinds;
+}
 // PLACES are the two layers a document can stand in, in the order the screen
 // draws them.
 export const PLACES: readonly Place[] = ['project', 'global'];
@@ -586,7 +589,7 @@ export const chips = computed(() => {
   const counts: Record<string, number> = {};
   rows.value.forEach((row) => { counts[row.kind] = (counts[row.kind] || 0) + 1; });
   const out: { name: string; count: number; kindClass: string }[] = [{ name: '', count: rows.value.length, kindClass: '' }];
-  kindChoices.map((choice) => choice.name).forEach((kind) => {
+  integratedKinds.forEach((kind) => {
     if (counts[kind]) out.push({ name: kind, count: counts[kind], kindClass: classOf(kind) });
   });
   Object.keys(counts).filter((k) => !out.some((c) => c.name === k)).sort().forEach((kind) => {

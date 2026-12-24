@@ -57,7 +57,7 @@ var terms = []Term{
 	{ID: "not-running", English: "not running", Japanese: "動いていない", Meaning: "a member's state: the definition has it and no agent is live for it"},
 	{ID: "stalled", English: "stalled", Japanese: "止まっている", Meaning: "a running team with no working or blocked agent and no human-held turn confirmed by its watcher. It is not a member's state; a member at rest is 待機中"},
 	{ID: "workspace", English: "workspace", Japanese: "ワークスペース", Meaning: "a Rex session: the set of tabs a team's tab is opened in; one workspace holds one team"},
-	{ID: "agent", English: "agent", Japanese: "エージェント", Meaning: "the harness process (claude, codex, opencode) running in a pane for a member or a worker; Rex reports its state"},
+	{ID: "agent", English: "agent", Japanese: "エージェント", Meaning: "the harness process running in a pane for a member or a worker; Rex reports its state"},
 	{ID: "prompt", English: "prompt", Japanese: "プロンプト", Meaning: "the text hergy composes from a team definition and hands a member or a worker; the first one handed is the 初期プロンプト"},
 	{ID: "topology", English: "topology", Japanese: "トポロジー", Meaning: "the part of a team definition that says who is in the team and who hands the turn to whom (roster, contact, turns, workers), as against its rules; the team definition screen's tab that draws it"},
 	{ID: "cheatsheet", English: "cheatsheet", Japanese: "チートシート", Meaning: "hergy cheat's text; --ai prints the agent's one"},

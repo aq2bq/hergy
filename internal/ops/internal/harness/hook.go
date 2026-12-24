@@ -81,15 +81,15 @@ func DecodeTurn(ctx context.Context, arg string, stdin []byte) (Notice, error) {
 	if explicit := fields.text("source"); explicit != "" {
 		source, rank = explicit, explicitSource
 	}
-	for kind, driver := range drivers {
+	for _, driver := range drivers {
 		if hook, ok := driver.Hook(); ok && hook.match != nil {
 			if priority := hook.match(fields); priority > rank {
-				source, rank = kind, priority
+				source, rank = driver.name, priority
 			}
 		}
 	}
 	notice := Notice{Source: source}
-	if hook, ok := drivers[source].Hook(); ok {
+	if hook, ok := driverNamed(source).Hook(); ok {
 		notice.Response = hook.response
 		var err error
 		notice.Text, notice.SessionID, err = hook.decode(ctx, fields)
@@ -112,7 +112,7 @@ type SavedTurn struct {
 
 // AfterTurn calls the hook's post-save behavior, if any.
 func (n Notice) AfterTurn(saved SavedTurn) {
-	if hook, ok := drivers[n.Source].Hook(); ok && hook.after != nil {
+	if hook, ok := driverNamed(n.Source).Hook(); ok && hook.after != nil {
 		hook.after(saved)
 	}
 }
