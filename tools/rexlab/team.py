@@ -116,6 +116,7 @@ class Team:
             "version": 1, "description": "Dedicated Rex lab team",
             "members": [{"name": member, "role": "member", "profile": f"{self.name}-{member}"} for member in MEMBERS],
             "turns": [edge for member in MEMBERS for edge in (f"human -> {member}", f"{member} -> human")],
+            "workers": [{"from": "codex", "purpose": "resume trust verification", "profile": f"{self.name}-codex"}],
         }))
 
     def prepared(self, member):

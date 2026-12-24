@@ -82,6 +82,46 @@ def witness_report(lab, pane):
     return None
 
 
+def config_report(lab):
+    result = lab.rex("config", "check", str(lab.config), "--json", required=False, save=True)
+    if result.returncode not in (0, 1) or not result.stdout.strip():
+        raise RuntimeError(f"rex config check exited {result.returncode}: {result.stderr.strip()}")
+    parsed = json.loads(result.stdout)
+    rules = {}
+    for rule in parsed["resume_rules"]:
+        sources = {rule["source"], *(change["source"] for change in rule.get("changes", []))}
+        rules[rule["name"]] = sorted(sources)
+    report = {"config": parsed["path"], "check_exit": result.returncode,
+              "settings_incomplete": parsed["settings_incomplete"],
+              "errors": sum(d["severity"] == "error" for d in parsed["diagnostics"]),
+              "rules": rules,
+              "from_hergy_lua": sorted(name for name, sources in rules.items()
+                                      if any(Path(source.rsplit(":", 1)[0]).name == "hergy.lua" for source in sources))}
+    return parsed, report
+
+
+def install_rules(lab):
+    def generation():
+        return json.loads(lab.rex("api", "call", "server.status").stdout)["config"]["generation"]
+
+    rules_file = lab.config.with_name("hergy.lua")
+    for step, flags, delta, exists in (("dry", ("--dry",), 0, False),
+                                       ("install", (), 1, True),
+                                       ("reinstall", (), 0, True)):
+        before = generation()
+        pane = lab.launch("install-rex-verification", [str(lab.binary), "install", "rex", *flags, "--lang", "en"])
+        try:
+            result = wait(20, lambda: lab.record(pane, "process").get("last_exit"), "install rex did not exit")
+            actual = (result["exit_code"], generation() - before, rules_file.is_file())
+        finally:
+            lab.evidence("install-rex-output", {"step": step, "output": lab.screen(pane)})
+            lab.rex("kill", pane[0])
+        lab.evidence("install-rex", {"step": step, "exit_code": actual[0], "generation_delta": actual[1],
+                                     "rules_file_exists": actual[2]})
+        if actual != (0, delta, exists):
+            raise RuntimeError(f"install rex {step} did not produce the expected exit, generation, and rules file")
+
+
 def doctor(lab):
     status = lab.server_status()
     pane = witness_pane(lab)
@@ -90,22 +130,21 @@ def doctor(lab):
         raise RuntimeError("doctor block has no current environment report")
     fg = lab.record(pane, "process").get("foreground") or {}
     version = sp.check_output([lab.binary, "--version"], text=True).strip()
-    cfg = lab.rex("config", "check", str(lab.config), "--json", save=True)
-    parsed = json.loads(cfg.stdout)
-    rule = next((item["rule"] for item in parsed.get("resume_rules", [])
-                 if item["name"] == "hergy-turns"), {})
-    watcher_command = [str(lab.binary), "turns", {"match": "name"}, "-C", str(lab.proj), "--lang", "en"]
+    parsed, config = config_report(lab)
     checks = {
         "endpoint": same_endpoint(env.get("endpoint") or "", lab.endpoint) and
                     same_endpoint(status.get("endpoint", ""), lab.endpoint),
         "binary": env["hergy"] == str(lab.binary) and env["version"] == version == lab.meta["version"],
-        "language_and_rules": rule.get("command") == watcher_command and rule.get("detect") is True
-                              and rule.get("dir") == str(lab.proj),
         "home": env["home"] == lab.meta["home"] == os.environ.get("HOME"),
         "dedicated_block": env["block"] == pane[1] and env["cwd"] == str(lab.proj) and env["clean"]
                            and env["pid"] == fg.get("pid"),
     }
-    answers = {"checks": checks, "environment": env, "server": status,
+    if not lab.installed_rules:
+        rule = next((item["rule"] for item in parsed["resume_rules"] if item["name"] == "hergy-turns"), {})
+        watcher_command = [str(lab.binary), "turns", {"match": "name"}, "-C", str(lab.proj), "--lang", "en"]
+        checks["language_and_rules"] = (rule.get("command") == watcher_command and rule.get("detect") is True
+                                       and rule.get("dir") == str(lab.proj))
+    answers = {"checks": checks, "environment": env, "server": status, "rules_source": config,
                "witness_origin": lab.meta["witness_origin"]}
     lab.evidence("doctor", answers)
     failed = [key for key, passed in checks.items() if not passed]
@@ -114,8 +153,12 @@ def doctor(lab):
     return answers
 
 
-def begin(lab, source, team, claude_restore_fixture=False):
+def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False):
     if lab.meta:
+        if installed_rules and not lab.installed_rules:
+            raise RuntimeError("--installed-rules requires a new lab or one already using installed rules")
+        if lab.installed_rules and not lab.meta["teams"]:
+            raise RuntimeError("the initial installed-rules setup did not finish; run down first")
         if source is not None and Path(lab.meta["source"]) != source:
             raise RuntimeError("an existing lab uses its original source build")
         if team in lab.meta["teams"] or len(lab.meta["teams"]) >= 2:
@@ -129,7 +172,7 @@ def begin(lab, source, team, claude_restore_fixture=False):
             labs = [path for path in lab.root.parent.iterdir() if (path / "lab.json").is_file()]
             if len(labs) >= 2:
                 raise RuntimeError("at most two labs can run side by side")
-            lab.prepare(source, commit)
+            lab.prepare(source, commit, installed_rules)
             lab.meta["source_recovery"] = (source / "internal/ops/turn_recovery.go").is_file()
             lab.meta["recovery_graces_seconds"] = recovery_graces(source)
             lab.save()
@@ -137,6 +180,8 @@ def begin(lab, source, team, claude_restore_fixture=False):
             if claude_restore_fixture:
                 no_status.prepare(lab, source)
         lab.start()
+        if lab.installed_rules:
+            install_rules(lab)
         launch_witness(lab)
     doctor(lab)
     lab.meta["teams"].append(team)
@@ -148,11 +193,14 @@ def begin(lab, source, team, claude_restore_fixture=False):
 
 
 def restart_server(lab, no_resume):
+    if lab.installed_rules and no_resume:
+        raise RuntimeError("--no-resume cannot be used with an installed-rules lab")
     teams = [Team(lab, name) for name in lab.meta["teams"]]
     before = {team.name: team.instance() for team in teams} if lab.meta["source_recovery"] else {}
     old_pid = lab.meta["pid"]
     lab.stop()
-    lab.write_config(no_resume)
+    if not lab.installed_rules:
+        lab.write_config(no_resume)
     lab.start()
 
     def restored_shell():
@@ -199,6 +247,7 @@ def parse():
     cmds = parser.add_subparsers(dest="action", required=True)
     up = cmds.add_parser("up", help="build and start the team's real Rex environment")
     up.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree to build")
+    up.add_argument("--installed-rules", action="store_true", help="install Rex rules before starting a new lab team")
     up.add_argument("--team", type=name_arg, default="probe")
     cmds.add_parser("doctor", help="check the dedicated server and its execution environment")
     tell = cmds.add_parser("tell", help="send and verify a message, reply, and completed turn")
@@ -252,7 +301,7 @@ def main():
             raise RuntimeError("lab does not exist; run up first")
         try:
             if args.action == "up":
-                result = begin(lab, args.source, args.team)
+                result = begin(lab, args.source, args.team, installed_rules=args.installed_rules)
             elif args.action == "doctor":
                 result = doctor(lab)
             elif args.action == "down":
