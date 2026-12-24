@@ -63,3 +63,63 @@ func fixtureTurn(holder, from string, since time.Time) *turntaking.DisplayReadin
 	display := turntaking.DisplayReading{Holder: holder, From: from, Since: since, OutsideHeld: holder == "human"}
 	return &display
 }
+
+func TestOfKeepsObservedOrderForEqualChangeSequences(t *testing.T) {
+	for _, tc := range []struct {
+		status string
+		state  State
+	}{
+		{"blocked", WaitingAnswer},
+		{"idle", Stalled},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			first := ago(3 * time.Minute)
+			in := Input{
+				Team: fixtureSeen("demo"), Now: now, Graph: graphOf([]string{"zeta", "alpha"}),
+				Agents: []Agent{
+					{Agent: fixtureSeen("demo-alpha"), Node: fixtureSeen("alpha"), Status: tc.status, Seq: 9},
+					{Agent: fixtureSeen("demo-zeta"), Node: fixtureSeen("zeta"), Status: tc.status, Seq: 9},
+					{Agent: fixtureSeen("demo-worker"), Status: tc.status, Seq: 9},
+				},
+				Seen: map[string]Watch{"demo-zeta": first, "demo-alpha": ago(time.Minute)},
+			}
+			got := Of(in)
+			if got.Last != "zeta" || got.State != tc.state || !got.At.Equal(first.At) || got.Stalled != 3*time.Minute {
+				t.Fatalf("activity = %+v, want the first configured member and its time", got)
+			}
+			if got.Nodes[0].Name != "alpha" || got.Nodes[1].Name != "zeta" {
+				t.Fatalf("nodes = %+v, want name order for equal change sequences", got.Nodes)
+			}
+		})
+	}
+}
+
+func TestOfUsesTheLastMatchingSenderWatchForAnUndatedHandoff(t *testing.T) {
+	got := Of(Input{
+		Team: fixtureSeen("demo"), Now: now, Graph: graphOf([]string{"lead"}),
+		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}),
+		Agents: []Agent{
+			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle"},
+			{Agent: fixtureSeen("lead"), Status: "working"},
+		},
+		Seen: map[string]Watch{"demo-lead": ago(time.Minute), "lead": watchedAgo(2 * time.Minute)},
+	})
+	if got.State != WaitingTurn || got.Last != "lead" || got.Stalled != 2*time.Minute || !got.Lower || !got.At.IsZero() {
+		t.Fatalf("activity = %+v, want the last matching sender's duration and no working timestamp", got)
+	}
+}
+
+func TestSortPutsPermissionBeforeATurnAtTheSameDuration(t *testing.T) {
+	teams := []Team{
+		{Name: fixtureSeen("alpha"), State: WaitingTurn, Stalled: time.Minute},
+		{Name: fixtureSeen("zeta"), State: WaitingAnswer, Stalled: time.Minute},
+		{Name: fixtureSeen("beta"), State: WaitingAnswer, Stalled: time.Minute},
+	}
+	Sort(teams)
+	want := []string{"beta", "zeta", "alpha"}
+	for i, name := range want {
+		if teams[i].Name.String() != name {
+			t.Fatalf("team order = %v, want %v", names(teams), want)
+		}
+	}
+}
