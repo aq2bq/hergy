@@ -237,14 +237,7 @@ func ownsRexProcess(foreground, owner rexProcessIdentity) bool {
 type rexProcess rexclient.Process
 
 func (p rexProcess) isWatcher(bin string) bool {
-	fg := p.Foreground
-	if p.LastExit != nil || fg.PID <= 0 {
-		return false
-	}
-	if bin == "" || bin == "hergy" {
-		return fg.Name == "hergy" && path.Base(fg.Path) == "hergy"
-	}
-	return fg.Path == bin || fg.Argv0 == bin
+	return rexadapter.WatcherProcess(rexclient.Process(p), bin)
 }
 
 type rexStatus struct {
@@ -325,11 +318,7 @@ func (r *Rex) blockFor(target name.Target) (rexid.Block, error) {
 }
 
 func (r *Rex) capture(block rexid.Block) (string, error) {
-	return rexFromControl(r, func(call func(string, any, any) error) (string, error) {
-		return rexclient.Format(func(method string, args, out any) error {
-			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": block.String(), "args": args}, out)
-		}, func() bool { return true })
-	})
+	return r.CaptureBlock(block, "text")
 }
 
 func (r *Rex) Read(target name.Target) (string, error) {

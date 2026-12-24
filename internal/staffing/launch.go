@@ -261,6 +261,14 @@ func (c Conversation) Active() ConversationRef {
 	return c.Selected.Ref
 }
 
+// RexRecorded is the conversation projected in the original invocation record.
+func (c Conversation) RexRecorded() ConversationRef {
+	if c.SeenPane != "" {
+		return c.Reported
+	}
+	return c.ResumeHint
+}
+
 // ResumeObservation distinguishes a chosen resume record, a successful read
 // without a chosen conversation, and a failed read.
 type ResumeObservation struct {
