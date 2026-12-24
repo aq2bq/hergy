@@ -17,6 +17,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -423,8 +424,8 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 		Team: "core", Definition: "core", Project: projectPath("/p"), ProjectName: "p",
 		Phase: "starting", Steps: []HQLaunchStep{},
 	}, nil, nil, "")
-	observeLaunch(op, Progress{Stage: "起動しています"})
-	observeLaunch(op, Progress{
+	display.ObserveLaunch(op, Progress{Stage: "起動しています"})
+	display.ObserveLaunch(op, Progress{
 		Stage: "待っています",
 		Waiting: &Waiting{
 			Member: "lead", Agent: "core-lead", Workspace: "p-dev", Tab: "core", Pane: "core-lead",
@@ -437,14 +438,14 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	if state.Waiting.Agent != "core-lead" || state.Waiting.Pane != "core-lead" || state.Waiting.Command != "hergy up core" {
 		t.Errorf("waiting = %+v", state.Waiting)
 	}
-	observeLaunch(op, Progress{State: progress.StartupPromptReceived, Member: "lead"})
-	observeLaunch(op, Progress{Stage: "送っています"})
-	observeLaunch(op, Progress{Waiting: nil})
+	display.ObserveLaunch(op, Progress{State: progress.StartupPromptReceived, Member: "lead"})
+	display.ObserveLaunch(op, Progress{Stage: "送っています"})
+	display.ObserveLaunch(op, Progress{Waiting: nil})
 	state = op.Snapshot()
 	if state.Phase != "starting" || state.Waiting != nil {
 		t.Errorf("after the answer the launch = %+v, want starting", state)
 	}
-	op.Finish("done", "", launchDoneText)
+	op.Finish("done", "", display.LaunchDoneText)
 	if state = op.Snapshot(); state.Phase != "done" {
 		t.Errorf("the finished launch = %+v", state)
 	}

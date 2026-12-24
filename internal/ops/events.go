@@ -6,11 +6,11 @@ import (
 	"errors"
 	"io"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/progress"
 )
 
 // Plan is the resolved input shown before an operation starts, or as a dry plan.
@@ -23,19 +23,11 @@ type Plan struct {
 	RexResumeWarnings []RexResumeWarning
 }
 
-// Progress describes a launcher step without exposing the launcher to a UI.
-type Progress struct {
-	Stage, Member    string
-	State            progress.MemberState
-	Pane             string
-	TabID, Workspace string
-	Waiting          *Waiting
-	CreatedTab       string
-	CreatedPanes     int
-}
+// Progress describes one reported startup step.
+type Progress = display.Progress
 
-// Waiting is the startup question that the person answers in Rex.
-type Waiting struct{ Member, Agent, Workspace, Tab, Pane string }
+// Waiting is the startup question shown in Rex.
+type Waiting = display.Waiting
 
 // Event is the one stream for command output and screen operation state.
 // Only adapters choose where to display its text or warning.

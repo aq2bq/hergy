@@ -6,6 +6,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
@@ -56,7 +57,7 @@ func (h *hqRead) applyInput(names []string, observe func(Event)) ApplyInput {
 }
 func observeApply(op *hqprogress.Operation, event Event) {
 	if event.Progress != nil {
-		observeLaunch(op, *event.Progress)
+		display.ObserveLaunch(op, *event.Progress)
 	}
 	if event.Applied != nil {
 		stepApplied(op, event.Applied.Member)
