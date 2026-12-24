@@ -122,7 +122,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				f.now = f.now.Add(time.Second)
 				signal()
 				f.w.tick()
-				if got := currentQuestionReply(f.w.model.NamedMember("lead")); got != "hook reply" {
+				if got := currentQuestionReply(f.w.watch.Team().NamedMember("lead")); got != "hook reply" {
 					t.Fatalf("immediate hook text = %q", got)
 				}
 			}
@@ -139,7 +139,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				if f.w.display().Why != tc.want || prompt.asks != 0 {
 					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.display().Why, prompt.asks, tc.want)
 				}
-			} else if got := currentQuestionReply(f.w.model.NamedMember("lead")); got != tc.want || prompt.asks != 1 {
+			} else if got := currentQuestionReply(f.w.watch.Team().NamedMember("lead")); got != tc.want || prompt.asks != 1 {
 				t.Fatalf("question text = %q, asks = %d; want %q and one ask", got, prompt.asks, tc.want)
 			}
 		})

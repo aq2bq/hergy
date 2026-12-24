@@ -2,11 +2,8 @@ package ops
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -33,6 +30,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -80,12 +78,12 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if in.Log {
 		return printTurnsLog(r.Team.Name.String(), turnfile.LogPath(dir, r.Team.Name.String()), stdout)
 	}
-	logFile, err := openTurnsLog(turnfile.LogPath(dir, r.Team.Name.String()))
+	logFile, err := turnfile.OpenLog(turnfile.LogPath(dir, r.Team.Name.String()))
 	if err != nil {
 		return err
 	}
 	defer func() { _ = logFile.Close() }()
-	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), &stampWriter{out: logFile, clock: time.Now})
+	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), turnfile.StampLog(logFile, time.Now))
 	w.generation = run.Generation()
 	store, err := staffingfile.Open()
 	if err != nil {
@@ -98,11 +96,8 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	defer w.recovery.watch.ReleaseRestart()
-	w.screen = &screen{out: stdout}
-	if in.Width != nil {
-		w.band.width = in.Width
-	}
-	defer w.screen.end()
+	w.band = turnrex.NewBand(w.team.String(), in.Width, stdout)
+	defer w.band.End()
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
 	w.signals = turnfile.SignalDir(dir, r.Team.Name.String())
 	w.tells = turnfile.TellDir(dir, r.Team.Name.String())
@@ -137,26 +132,14 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	return w.watchRex(ctx, bound)
 }
 
-// openTurnsLog opens the team's log for appending, making the directory.
-func openTurnsLog(path string) (*os.File, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
-	return os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-}
-
-// printTurnsLog prints the team's log as it stands (hergy turns --log).
+// printTurnsLog prints the log or reports its absence to the caller.
 func printTurnsLog(teamName, path string, stdout io.Writer) error {
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		fmt.Fprint(stdout, i18n.Tf("turns.log_missing", teamName, path))
-		return nil
-	}
-	if err != nil {
+	if found, err := turnfile.CopyLog(path, stdout); err != nil {
 		return err
+	} else if !found {
+		fmt.Fprint(stdout, i18n.Tf("turns.log_missing", teamName, path))
 	}
-	_, err = stdout.Write(raw)
-	return err
+	return nil
 }
 
 func hirersIn(launch *staffing.Launch) (map[string]string, map[string]domainname.Seen) {
@@ -184,31 +167,25 @@ type turnWatcher struct {
 	graph      *settings.Graph
 	terminal   turnPrompter
 	generation staffing.LaunchRef
-	path       string
+	watch      turnfile.Watch
 	out        io.Writer
 	read       func() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
 	recovery   *turnRecovery
 	hirers     map[string]string
 	clock      func() time.Time
-	legacy     *turnfile.LegacyState
-	model      *turntaking.Team
-	prev       []turntaking.PaneReading
 	names      map[string]domainname.Seen
 	signals    string
 	tells      string
-	// band is the picture the pane shows, and screen where it is drawn; no
-	// screen draws nothing (the tests read the log alone).
-	band   *band
-	screen *screen
+	band       *turnrex.Band
 }
 
 func newTurnWatcher(teamName domainname.TeamName, graph *settings.Graph, h turnPrompter, path string, out io.Writer) *turnWatcher {
 	return &turnWatcher{
-		team: teamName, graph: graph, terminal: h, path: path, out: out,
+		team: teamName, graph: graph, terminal: h, watch: turnfile.Watch{Path: path}, out: out,
 		hirers: map[string]string{}, clock: time.Now,
 		names: map[string]domainname.Seen{},
-		band:  newBand(teamName.String()),
+		band:  turnrex.NewBand(teamName.String(), nil, nil),
 	}
 }
 
@@ -217,45 +194,18 @@ type turnPrompter interface {
 	ConfirmPrompt(domainname.Target, i18n.AgentText) error
 }
 
-// draw redraws the band from the state and what the band noted.
-func (w *turnWatcher) display() turntaking.DisplayReading {
-	if w.model != nil {
-		return w.model.DisplayReading()
-	}
-	if w.legacy != nil {
-		return w.legacy.DisplayReading()
-	}
-	return turntaking.DisplayReading{Holder: outsideTurnLabel}
-}
+func (w *turnWatcher) display() turntaking.DisplayReading { return w.watch.Display() }
 
-func (w *turnWatcher) draw() {
-	if w.screen == nil {
-		return
-	}
-	var pending string
-	if w.model != nil {
-		pending = modelPendingLine(w.model.Members())
-	} else if w.legacy != nil {
-		pending = legacyPendingLine(w.legacy)
-	}
-	w.screen.draw(w.band.render(w.display(), pending, w.band.width()))
-}
+func (w *turnWatcher) draw() { w.band.Draw(w.display(), w.watch.Pending()) }
 
-func (w *turnWatcher) load() error {
-	model, legacy, err := turnfile.ReadTeam(w.path)
-	if err != nil {
-		return err
-	}
-	w.legacy, w.model = legacy, model
-	return nil
-}
+func (w *turnWatcher) load() error { return w.watch.Load() }
 
 // tick checks the observation and its generation before removing queued inputs.
 func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	tabs, agents, agentsRead, err := w.readTick()
 	if err != nil {
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
-		w.band.failed(err.Error())
+		w.band.Failed(err.Error())
 		w.draw()
 		return
 	}
@@ -283,7 +233,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		}
 	}
 	changed = w.applyTurnEdges() || changed
-	tickStart := w.model.LogLength()
+	tickStart := w.watch.Team().LogLength()
 	var panes []staffing.PaneObservation
 	for _, observation := range agents {
 		panes = append(panes, staffing.PaneObservation{Label: observation.Name.String(), Pane: staffing.PaneRef(observation.PaneID.String())})
@@ -295,8 +245,8 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	}
 	changed = w.observeTurnExits(exits) || changed
 	readings := w.modelPanes(agents)
-	w.band.seen(readings)
-	effects := w.model.ReadPanes(turntaking.PaneReadings{Before: w.prev, Now: readings, At: at, Signals: signals,
+	w.band.Seen(readings)
+	effects, paneChanged := w.watch.ReadPanes(turntaking.PaneReadings{Now: readings, At: at, Signals: signals,
 		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
 			return w.reportedReply(domainname.ShortIn(domainname.Observe(ref.Member.Name), w.team.Observation()).String(), agents)
 		}})
@@ -305,10 +255,9 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	}
 	changed = w.settleTurnExits(launch, at) || changed
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
-		tickStart != w.model.LogLength() || !slices.Equal(w.prev, readings)
-	w.prev = readings
+		tickStart != w.watch.Team().LogLength() || paneChanged
 	if changed {
-		if err := turnfile.Write(w.path, w.team.String(), w.model); err != nil {
+		if err := w.watch.Save(w.team.String()); err != nil {
 			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
 		}
 	}
@@ -335,13 +284,7 @@ func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (laun
 			}
 		}
 		if w.signals != "" {
-			_, err := turnfile.TakeReadySignals(w.signals, func(sig turnfile.Signal) turnfile.NoteAction {
-				accepted, action := signalForLaunch(launch, sig)
-				if action == turnfile.TakeNote {
-					signals = append(signals, accepted)
-				}
-				return action
-			})
+			signals, err = turnfile.TakeAcceptedSignals(w.signals, launch)
 			if err != nil {
 				fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 			}
@@ -356,25 +299,6 @@ func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (laun
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 	}
 	return
-}
-
-func signalForLaunch(launch *staffing.Launch, sig turnfile.Signal) (staffing.AcceptedTurnDone, turnfile.NoteAction) {
-	short, err := domainname.ParseMemberName(sig.Member)
-	if err != nil {
-		return staffing.AcceptedTurnDone{}, turnfile.DiscardNote
-	}
-	accepted, disposition := launch.AcceptTurnDone(staffing.TurnDoneSignal{
-		Launch: staffing.LaunchRef(sig.Generation), Label: domainname.RunningNames(launch.Name().Ref()).Member(short),
-		ID: staffing.InvocationID(sig.Attempt), Pane: staffing.PaneRef(sig.Block), At: sig.At, Text: sig.Text, Source: sig.Source,
-	})
-	switch disposition {
-	case staffing.AwaitingPlacement:
-		return staffing.AcceptedTurnDone{}, turnfile.KeepNote
-	case staffing.SignalAccepted:
-		return accepted, turnfile.TakeNote
-	default:
-		return staffing.AcceptedTurnDone{}, turnfile.DiscardNote
-	}
 }
 
 func (w *turnWatcher) readTick() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error) {

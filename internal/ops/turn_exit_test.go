@@ -49,7 +49,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			record := &f.w.recovery.watch.Record
 			record.Step(agent.Ref.Member.Launch, instance, f.now, exit.Recovery)
 			f.w.tick(witnessedTurnExits(exit)...)
-			handoffs := f.w.model.Handoffs()
+			handoffs := f.w.watch.Team().Handoffs()
 			if len(handoffs) != 2 || handoffs[0].State() != turntaking.Awaiting || handoffs[1].Message().State() != turntaking.Boxed {
 				t.Fatalf("exit before final decision consumed pending work: %v", handoffs)
 			}
@@ -61,8 +61,8 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 				t.Fatal(err)
 			}
 			f.w.tick(witnessedTurnExits(exit)...)
-			if prompt.asks != 0 || len(f.w.model.RollbackQuestions()) != 1 {
-				t.Fatalf("exit should hold a late reply and its question: asks=%d, queued=%v", prompt.asks, f.w.model.RollbackQuestions())
+			if prompt.asks != 0 || len(f.w.watch.Team().RollbackQuestions()) != 1 {
+				t.Fatalf("exit should hold a late reply and its question: asks=%d, queued=%v", prompt.asks, f.w.watch.Team().RollbackQuestions())
 			}
 
 			if instance == "after" {
@@ -79,7 +79,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 				t.Fatal(err)
 			}
 			f.w.tick(witnessedTurnExits(notExit)...)
-			saved, view, err := turnfile.Read(f.w.path)
+			saved, view, err := turnfile.Read(f.w.watch.Path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -101,14 +101,14 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			}
 			count := saved.LogLength()
 			f.w.tick(witnessedTurnExits(exit)...)
-			if f.w.model.LogLength() != count {
+			if f.w.watch.Team().LogLength() != count {
 				t.Fatal("duplicate exit changed the turn log")
 			}
 			if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "builder", To: "lead", At: f.now, Body: "accepted during the decision"}); err != nil {
 				t.Fatal(err)
 			}
 			f.w.tick()
-			handoffs = f.w.model.Handoffs()
+			handoffs = f.w.watch.Team().Handoffs()
 			if len(handoffs) != 3 || handoffs[2].State() != turntaking.ReturnedToOutside ||
 				handoffs[2].Message().State() != turntaking.Undelivered {
 				t.Fatal("an accepted tell arriving after the exit decision was lost")

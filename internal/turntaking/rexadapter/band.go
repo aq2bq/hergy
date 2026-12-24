@@ -1,24 +1,21 @@
-package ops
+package rexadapter
 
 import (
-	"cmp"
 	"fmt"
 	"io"
-	"maps"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
 
-	observedname "github.com/aq2bq/hergy/internal/domain/name"
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/turntaking"
-	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // The band is what the watcher shows in its own pane (r-4e04, d-1a54ca): three
 // lines, redrawn in place, so a person reads the relay at a glance and the pane
 // stays small. The sentences the watcher used to print there go to the team's
-// log file instead (turns.LogPath), stamped with the time; this file only reads
+// log file instead (statefile.LogPath), stamped with the time; this file only reads
 // the state and the actions and draws.
 //
 //	 sig   lead ○   dev ●   spec ○  │ turn: dev (from lead) │ waiting: lead → dev
@@ -50,38 +47,53 @@ type bandEvent struct {
 	Mark     string
 }
 
-// band is the watcher's picture of the relay.
-type band struct {
+// Band is the watcher's picture of the relay.
+type Band struct {
 	team    string
 	members []turntaking.PaneReading
 	events  []bandEvent
 	problem string // the last read error, until the next good read
 	width   func() int
+	screen  screen
 }
 
-func newBand(team string) *band {
-	return &band{team: team, width: terminalWidth}
+// NewBand prepares the pane display. A nil writer keeps the display off.
+func NewBand(team string, width func() int, out io.Writer) *Band {
+	if width == nil {
+		width = func() int { return bandDefaultWidth }
+	}
+	return &Band{team: team, width: width, screen: screen{out: out}}
 }
 
-// seen takes the agents as the watcher read them this tick.
-func (b *band) seen(now []turntaking.PaneReading) {
+// Seen records the current member readings and clears the last read error.
+func (b *Band) Seen(now []turntaking.PaneReading) {
 	b.members = now
 	b.problem = ""
 }
 
-// failed notes a read error for the third line.
-func (b *band) failed(text string) { b.problem = strings.TrimSpace(text) }
+// Failed shows a read error until the next good observation.
+func (b *Band) Failed(text string) { b.problem = strings.TrimSpace(text) }
 
-// note records a display mark for an event the watcher has logged.
-func (b *band) note(from, to, mark string, at time.Time) {
+// Note records a display mark for an event the watcher has logged.
+func (b *Band) Note(from, to, mark string, at time.Time) {
 	b.events = append(b.events, bandEvent{At: at, From: from, To: to, Mark: mark})
 	if len(b.events) > bandEvents {
 		b.events = b.events[len(b.events)-bandEvents:]
 	}
 }
 
+// Draw refreshes the watcher's pane.
+func (b *Band) Draw(display turntaking.DisplayReading, pending turntaking.PendingReading) {
+	if b.screen.out != nil {
+		b.screen.draw(b.render(display, pendingLine(pending), b.width()))
+	}
+}
+
+// End restores the cursor after the pane display stops.
+func (b *Band) End() { b.screen.end() }
+
 // render draws the band as bandLines plain lines, each at most width cells.
-func (b *band) render(display turntaking.DisplayReading, pending string, width int) []string {
+func (b *Band) render(display turntaking.DisplayReading, pending string, width int) []string {
 	if b.problem != "" {
 		pending = " ! " + b.problem
 	}
@@ -92,12 +104,11 @@ func (b *band) render(display turntaking.DisplayReading, pending string, width i
 	return lines
 }
 
-func (b *band) statusLine(display turntaking.DisplayReading) string {
+func (b *Band) statusLine(display turntaking.DisplayReading) string {
 	var sb strings.Builder
 	sb.WriteString(" " + b.team + "  ")
-	team := observedname.Observe(b.team)
 	for _, m := range b.members {
-		sb.WriteString(" " + turnMemberLabel(m.Agent, team) + " " + stateMark(m.Readiness) + " ")
+		sb.WriteString(" " + domainname.ShortIn(domainname.Observe(m.Agent.Member.Name), domainname.Observe(b.team)).String() + " " + stateMark(m.Readiness) + " ")
 	}
 	sb.WriteString(" │ turn: " + bandParty(display.Holder))
 	if display.From != "" && display.From != display.Holder {
@@ -111,7 +122,7 @@ func (b *band) statusLine(display turntaking.DisplayReading) string {
 
 // eventsLine fits the latest events in from the right: the newest is always
 // shown, older ones as the width allows.
-func (b *band) eventsLine(width int) string {
+func (b *Band) eventsLine(width int) string {
 	var parts []string
 	used := 1
 	for _, v := range slices.Backward(b.events) {
@@ -130,25 +141,11 @@ func (b *band) eventsLine(width int) string {
 	return " " + strings.Join(parts, "   ")
 }
 
-func modelPendingLine(members []*turntaking.Member) string {
-	slices.SortFunc(members, func(a, b *turntaking.Member) int { return cmp.Compare(a.Name, b.Name) })
-	var boxed []string
-	for _, member := range members {
-		if q := member.Question(); q != nil {
-			return bandQuestionLine(member.Name, memberLabels(q.Waiting()))
-		}
-		if len(member.Box()) != 0 {
-			boxed = append(boxed, member.Name)
-		}
+func pendingLine(pending turntaking.PendingReading) string {
+	if pending.QuestionMember != "" {
+		return bandQuestionLine(pending.QuestionMember, pending.Waiting)
 	}
-	return bandBoxLine(boxed)
-}
-
-func legacyPendingLine(st *turnfile.LegacyState) string {
-	if names := sortedKeys(st.Asked); len(names) > 0 {
-		return bandQuestionLine(names[0], st.Asked[names[0]].Waiting)
-	}
-	return bandBoxLine(sortedKeys(st.Pending))
+	return bandBoxLine(pending.Boxed)
 }
 
 func bandQuestionLine(member string, waiting []string) string {
@@ -195,8 +192,6 @@ func stateMark(status turntaking.Readiness) string {
 // they already know (d-1a54ca's follow-up, 2026-11-10).
 func bandParty(name string) string { return name }
 
-func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
-
 // cells is how many terminal cells a string takes: East Asian wide runes two,
 // the rest one. Close enough for a band that is clipped, not aligned.
 func cells(s string) int {
@@ -236,9 +231,6 @@ func clip(s string, width int) string {
 	}
 	return s
 }
-
-// terminalWidth is the width of the terminal the watcher runs in, or the default.
-func terminalWidth() int { return bandDefaultWidth }
 
 // screen draws the band in place: it clears the pane once, then rewrites the
 // same lines from the top on every draw, and never ends the last line, so the
@@ -283,35 +275,4 @@ func styled(line string) string {
 		" ! ", " \x1b[31m!\x1b[0m ",
 	)
 	return r.Replace(line)
-}
-
-// stampWriter writes the watcher's sentences to the log with the time each
-// line began.
-type stampWriter struct {
-	out     io.Writer
-	clock   func() time.Time
-	midline bool
-}
-
-func (s *stampWriter) Write(p []byte) (int, error) {
-	text := string(p)
-	var sb strings.Builder
-	for len(text) > 0 {
-		if !s.midline {
-			sb.WriteString(s.clock().Format("15:04:05") + " ")
-			s.midline = true
-		}
-		i := strings.IndexByte(text, '\n')
-		if i < 0 {
-			sb.WriteString(text)
-			break
-		}
-		sb.WriteString(text[:i+1])
-		s.midline = false
-		text = text[i+1:]
-	}
-	if _, err := io.WriteString(s.out, sb.String()); err != nil {
-		return 0, err
-	}
-	return len(p), nil
 }

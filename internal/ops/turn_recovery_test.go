@@ -399,10 +399,10 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		if _, err := f.w.prepareTurnModel(run.Staffing(), f.agents, f.now); err != nil {
 			t.Fatal(err)
 		}
-		member := f.w.model.NamedMember("lead")
-		f.w.model.RecordLegacyTell("human", "lead", "body", f.now, true)
+		member := f.w.watch.Team().NamedMember("lead")
+		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, true)
 		member.Agent().ReadStatus(turntaking.Idle, f.now)
-		batch := f.w.model.DrainBox(member, f.now)
+		batch := f.w.watch.Team().DrainBox(member, f.now)
 		if batch == nil {
 			t.Fatal("expected one box delivery")
 		}

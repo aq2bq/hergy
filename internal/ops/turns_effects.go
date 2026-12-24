@@ -7,7 +7,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -23,7 +23,7 @@ func (w *turnWatcher) tellRecorded(tell *turntaking.Tell) {
 	from, to := tell.From.Label(), tell.To.Label()
 	fmt.Fprint(w.out, i18n.Tf("turns.told", spokenParty(from), spokenParty(to)))
 	if to != outsideTurnLabel {
-		w.band.note(from, to, "→", w.clock())
+		w.band.Note(from, to, "→", w.clock())
 	}
 }
 
@@ -39,10 +39,10 @@ func (w *turnWatcher) act(effect turntaking.PaneEffect) {
 	switch {
 	case effect.Dropped:
 		fmt.Fprint(w.out, i18n.Tf("turns.dropped", member, effect.Source))
-		w.band.note(member, "", "✗", w.clock())
+		w.band.Note(member, "", "✗", w.clock())
 	case effect.OutsideStart:
 		fmt.Fprint(w.out, i18n.Tf("turns.started", member))
-		w.band.note(outsideTurnLabel, member, "→", w.clock())
+		w.band.Note(outsideTurnLabel, member, "→", w.clock())
 	case effect.Delivery != nil:
 		w.deliver(effect.Delivery, "")
 	case effect.Completion != nil:
@@ -58,7 +58,7 @@ func (w *turnWatcher) completeTurn(member, source string, result *turntaking.Tur
 	switch result.Kind {
 	case turntaking.TurnRested:
 		fmt.Fprint(w.out, i18n.Tf("turns.rested", member, route))
-		w.band.note(member, "", "⟲", w.clock())
+		w.band.Note(member, "", "⟲", w.clock())
 	case turntaking.TurnReturnedToOutside:
 		w.toHuman(member, result.Why, memberLabels(result.Waiting), route)
 	case turntaking.TurnAsked:
@@ -68,7 +68,7 @@ func (w *turnWatcher) completeTurn(member, source string, result *turntaking.Tur
 	case turntaking.AnswerBoxed:
 		from, to := result.Message.From().Label(), result.Message.To().Label()
 		fmt.Fprint(w.out, i18n.Tf("turns.boxed", from, to, route))
-		w.band.note(from, to, "→", w.clock())
+		w.band.Note(from, to, "→", w.clock())
 	case turntaking.TurnPassed, turntaking.TurnEndUnseen, turntaking.QuestionBoxed, turntaking.QuestionUpdated:
 		// These transitions need no new input or watcher log line.
 	}
@@ -97,7 +97,7 @@ func (w *turnWatcher) toHuman(member string, why turntaking.OutsideReason, waiti
 	if why != "" {
 		mark = "✗"
 	}
-	w.band.note(member, outsideTurnLabel, mark, w.clock())
+	w.band.Note(member, outsideTurnLabel, mark, w.clock())
 }
 
 func waitingText(waiting []string) string {
@@ -121,10 +121,10 @@ func (w *turnWatcher) ask(member string, question turntaking.Question, route str
 		err = w.terminal.PromptWait(target, text, deliverWaitMS)
 	}
 	if err != nil {
-		w.model.QuestionFailed(question, w.clock())
+		w.watch.Team().QuestionFailed(question, w.clock())
 		fmt.Fprint(w.out, i18n.Tf("turns.to_human_unanswered", member, err.Error()))
 	}
-	w.band.note("", member, "?", w.clock())
+	w.band.Note("", member, "?", w.clock())
 }
 
 func (w *turnWatcher) deliver(batch turntaking.BoxDelivery, route string) {
@@ -135,7 +135,7 @@ func (w *turnWatcher) deliver(batch turntaking.BoxDelivery, route string) {
 	last := messages[len(messages)-1]
 	from, to := last.From().Label(), last.To().Label()
 	w.promptBatch(batch, handoffText(messages), from, to, route)
-	w.band.note(from, to, "→", w.clock())
+	w.band.Note(from, to, "→", w.clock())
 }
 
 func (w *turnWatcher) promptBatch(batch turntaking.BoxDelivery, text i18n.AgentText, from, to, route string) {
@@ -143,9 +143,9 @@ func (w *turnWatcher) promptBatch(batch turntaking.BoxDelivery, text i18n.AgentT
 	if err == nil {
 		err = w.terminal.ConfirmPrompt(target, text)
 	}
-	observed := deliveryObservation(err)
+	observed := turnrex.DeliveryObservation(err)
 	recovering := observed == turntaking.InputRecipientGone && target != nil && w.recovering(target.String())
-	switch w.model.ObserveDelivery(batch, observed, recovering, w.clock()) {
+	switch w.watch.Team().ObserveDelivery(batch, observed, recovering, w.clock()) {
 	case turntaking.Delivered:
 		fmt.Fprint(w.out, i18n.Tf("turns.delivered", from, to, strings.Count(string(text), "\n")+1, route))
 	case turntaking.Undelivered:
@@ -154,23 +154,6 @@ func (w *turnWatcher) promptBatch(batch turntaking.BoxDelivery, text i18n.AgentT
 		}
 		fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", from, to, err.Error()))
 	case turntaking.Boxed, turntaking.Submitted, turntaking.MessageRemoved:
-	}
-}
-
-func deliveryObservation(err error) turntaking.DeliveryObservation {
-	switch {
-	case err == nil:
-		return turntaking.InputConfirmed
-	case staffingrex.Is(err, staffingrex.NoStatus):
-		return turntaking.InputWithoutStatus
-	case staffingrex.Is(err, staffingrex.NotReady):
-		return turntaking.InputNotReady
-	case staffingrex.Is(err, staffingrex.Gone):
-		return turntaking.InputRecipientGone
-	case staffingrex.Is(err, staffingrex.Unconfirmed):
-		return turntaking.InputUnconfirmed
-	default:
-		return turntaking.InputFailed
 	}
 }
 
