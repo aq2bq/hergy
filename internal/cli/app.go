@@ -469,12 +469,12 @@ func validateRoleFile(stdout io.Writer, env environment.Env, cat *catalog.Catalo
 		// reads (T13 R4).
 		problems := make([]settings.Problem, 0, len(doc.Problems)+1)
 		for _, problem := range doc.Problems {
-			if problem.Sev == "err" {
+			if problem.Sev == settings.Error {
 				problems = append(problems, problem)
 			}
 		}
 		problems = append(problems, settings.Problem{
-			Sev:  "warn",
+			Sev:  settings.Warning,
 			Text: i18n.Tf("validate.role_hidden", name),
 		})
 		return printRoleFindings(stdout, env, path, problems), roleSize{}, false
@@ -634,7 +634,7 @@ func printRoleFindings(stdout io.Writer, env environment.Env, path string, probl
 	field(stdout, label("file"), env.Display(path))
 	stops := 0
 	for _, problem := range problems {
-		if problem.Sev == "err" {
+		if problem.Sev == settings.Error {
 			stops++
 		}
 	}
@@ -644,7 +644,7 @@ func printRoleFindings(stdout io.Writer, env environment.Env, path string, probl
 		indentField(stdout, 1, label("result"), i18n.T("value.ok"))
 	}
 	for _, problem := range problems {
-		if problem.Sev == "err" {
+		if problem.Sev == settings.Error {
 			indentField(stdout, 1, label("detail"), problem.Text)
 			continue
 		}

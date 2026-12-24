@@ -93,7 +93,7 @@ func Role(in RoleInput) DocReport {
 	report := proseReport(in.Catalog, rolePath(in.Catalog, in.Place, in.Name), text)
 	report.Limit = RoleCharLimit
 	if err := catalog.RoleNameProblem(in.Name); err != nil {
-		report.Problems = append(report.Problems, settings.Problem{Sev: "err", Field: "name", Text: err.Error()})
+		report.Problems = append(report.Problems, settings.Problem{Sev: settings.Error, Field: "name", Text: err.Error()})
 	}
 	report.Problems = append(report.Problems, roleSizeProblems((prose.Document{Text: text}).Chars())...)
 	for _, def := range roleDefinitions(in.Catalog, in.Name) {

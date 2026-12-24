@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
@@ -24,15 +24,15 @@ type jsonApplyTeam struct {
 }
 
 type jsonApplyMember struct {
-	Name             string       `json:"name"`
-	Short            string       `json:"short"`
-	Role             string       `json:"role"`
-	State            string       `json:"state"`
-	How              string       `json:"how"`
-	Changes          []app.Change `json:"changes"`
-	CanApply         bool         `json:"can_apply"`
-	WhyNot           string       `json:"why_not,omitempty"`
-	ConversationLost bool         `json:"conversation_lost"`
+	Name             string                `json:"name"`
+	Short            string                `json:"short"`
+	Role             string                `json:"role"`
+	State            string                `json:"state"`
+	How              string                `json:"how"`
+	Changes          []display.ApplyChange `json:"changes"`
+	CanApply         bool                  `json:"can_apply"`
+	WhyNot           string                `json:"why_not,omitempty"`
+	ConversationLost bool                  `json:"conversation_lost"`
 }
 type jsonReadNote struct {
 	OK   bool   `json:"ok"`

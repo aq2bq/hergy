@@ -1,8 +1,10 @@
 package web
 
 import (
+	"encoding/json"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/check"
 )
 
@@ -35,5 +37,28 @@ func TestFigureProblemsNameThePlaceAndTheField(t *testing.T) {
 			t.Errorf("problem %d = at %q field %q, want at %q field %q",
 				i, problems[i].At, problems[i].Field, want[i].at, want[i].field)
 		}
+	}
+}
+
+func TestSettingsProblemSeverityInWebJSON(t *testing.T) {
+	problems := []settings.Problem{
+		{Sev: settings.Error, Field: "name", Text: "invalid name"},
+		{Sev: settings.Warning, Line: 2, Text: "review this"},
+		{Text: "uncategorized problem"},
+	}
+	want := `[{"sev":"err","at":"name","field":"name","text":"invalid name"},{"sev":"warn","at":"line","text":"review this","line":2},{"sev":"err","at":"line","text":"uncategorized problem"}]`
+	for name, projected := range map[string][]apiProblem{
+		"profile": p2DraftProblems(problems),
+		"role":    r2Problems(problems, false),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := json.Marshal(projected)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != want {
+				t.Errorf("problem JSON = %s, want %s", got, want)
+			}
+		})
 	}
 }

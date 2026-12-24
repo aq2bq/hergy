@@ -6,7 +6,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/display"
 )
 
 // This file is GET /api/apply: the drift between a saved definition and the
@@ -74,15 +74,15 @@ type ApplyTeam struct {
 // WhyNot says why it cannot when it cannot. ConversationLost says applying this
 // member ends the conversation it holds.
 type ApplyMember struct {
-	Name             string       `json:"name"`
-	Short            string       `json:"short"`
-	Role             string       `json:"role"`
-	State            string       `json:"state"`
-	How              string       `json:"how"`
-	Changes          []app.Change `json:"changes"`
-	CanApply         bool         `json:"can_apply"`
-	WhyNot           string       `json:"why_not,omitempty"`
-	ConversationLost bool         `json:"conversation_lost"`
+	Name             string                `json:"name"`
+	Short            string                `json:"short"`
+	Role             string                `json:"role"`
+	State            string                `json:"state"`
+	How              string                `json:"how"`
+	Changes          []display.ApplyChange `json:"changes"`
+	CanApply         bool                  `json:"can_apply"`
+	WhyNot           string                `json:"why_not,omitempty"`
+	ConversationLost bool                  `json:"conversation_lost"`
 }
 
 // apiApply is POST /api/apply: the drift is applied to the selected members. The

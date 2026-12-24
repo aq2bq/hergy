@@ -143,7 +143,7 @@ func (s *Server) p2FileOf(file p2File) apiFile {
 	}
 	out := apiFile{Place: file.file, Label: file.label, Path: s.cat.Display(file.path), Text: text, Hash: file.hash, Problem: file.problem}
 	for _, problem := range p2Sorted(problems) {
-		out.Problems = append(out.Problems, apiProblem{Sev: problem.Sev.Word(), At: "line", Text: problem.Text, Line: problem.Line})
+		out.Problems = append(out.Problems, apiProblem{Sev: problemSeverity(problem.Sev), At: "line", Text: problem.Text, Line: problem.Line})
 	}
 	return out
 }
@@ -236,7 +236,7 @@ func (k apiProfile) Check(in apiIn) (any, *apiErr) {
 	}
 	var out []apiProblem
 	for _, p := range p2Sorted(checked.Profiles) {
-		out = append(out, apiProblem{Sev: p.Sev.Word(), At: "line", Text: p.Text, Line: p.Line})
+		out = append(out, apiProblem{Sev: problemSeverity(p.Sev), At: "line", Text: p.Text, Line: p.Line})
 	}
 	if out == nil {
 		out = []apiProblem{}
@@ -253,7 +253,7 @@ func p2DraftProblems(problems []settings.Problem) []apiProblem {
 		if at == "" {
 			at = "line"
 		}
-		out = append(out, apiProblem{Sev: problem.Sev.Word(), At: at, Field: problem.Field, Text: problem.Text, Line: problem.Line})
+		out = append(out, apiProblem{Sev: problemSeverity(problem.Sev), At: at, Field: problem.Field, Text: problem.Text, Line: problem.Line})
 	}
 	return out
 }

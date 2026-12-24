@@ -38,20 +38,6 @@ const (
 	CloseFailed Phase = "close_failed"
 )
 
-// Reason accounts for an observation without a native session reference.
-type Reason string
-
-// Reasons distinguish missing or unusable references from failed operations.
-const (
-	Missing          Reason = "missing_reference"
-	Outdated         Reason = "outdated_integration"
-	AgentGone        Reason = "agent_gone"
-	AgentReadError   Reason = "agent_read_error"
-	InvalidReference Reason = "invalid_reference"
-	Undelivered      Reason = "bootstrap_unreceived"
-	StartFailed      Reason = "start_failed"
-)
-
 type reference struct {
 	Source string `json:"source"`
 	Agent  string `json:"agent"`
@@ -75,7 +61,8 @@ type Record struct {
 	Reference       *reference           `json:"reference,omitempty"`
 	ResumeReference *SessionID           `json:"resume_reference,omitempty"`
 	PlannedResume   map[string]SessionID `json:"planned_resume,omitempty"`
-	Reason          Reason               `json:"reason,omitempty"`
+	Reason          Reason               `json:"-"`
+	unknownReason   string
 }
 
 // Log stores each team's history separately from its current running state.

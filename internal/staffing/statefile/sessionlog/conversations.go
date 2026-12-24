@@ -13,7 +13,7 @@ import (
 type RecordedConversation struct {
 	Name   string
 	Use    staffing.ConversationUse
-	Reason Reason
+	Reason string
 }
 
 // Conversations attributes each observed native reference to its recorded
@@ -47,18 +47,18 @@ func (r ArchivedRun) Conversations(team name.TeamName, observe func(Record) time
 	return out
 }
 
-func (a Attempt) conversations() ([]SessionID, Reason) {
+func (a Attempt) conversations() ([]SessionID, string) {
 	var refs []SessionID
-	reason := Missing
+	reason := ReasonCode(Missing)
 	for _, observation := range a.Observations {
 		if id, ok := observation.SessionID(); ok {
 			if !slices.Contains(refs, id) {
 				refs = append(refs, id)
 			}
-		} else if observation.Reason != "" {
-			reason = observation.Reason
+		} else if observation.Reason != NoReason {
+			reason = observation.reasonCode()
 		} else if observation.Reference != nil {
-			reason = InvalidReference
+			reason = ReasonCode(InvalidReference)
 		}
 	}
 	return refs, reason

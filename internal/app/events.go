@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/aq2bq/hergy/internal/display"
@@ -90,7 +91,7 @@ func execute(ctx context.Context, l *launcher.Launcher, observe func(Event), tra
 	err := run()
 	if ctx.Err() != nil || errors.Is(err, launcher.ErrCancelled) {
 		var detail bytes.Buffer
-		l.ReportInterrupted(&detail)
+		writeMemberProgress(&detail, l, true)
 		emit(observe, Event{Cancelled: true, Diagnostics: detail.String()})
 		return &OperationError{Err: context.Canceled, Cancelled: true}
 	}
@@ -101,9 +102,19 @@ func execute(ctx context.Context, l *launcher.Launcher, observe func(Event), tra
 		err = transform(err)
 	}
 	var detail bytes.Buffer
-	l.ReportFailure(&detail)
+	writeMemberProgress(&detail, l, false)
 	emit(observe, Event{Failure: err, Diagnostics: detail.String()})
 	return &OperationError{Err: err}
+}
+
+func writeMemberProgress(w io.Writer, l *launcher.Launcher, interrupted bool) {
+	reading, waiting := l.ProgressReading()
+	for _, line := range display.MemberProgressReport(reading) {
+		fmt.Fprintln(w, line)
+	}
+	if interrupted && waiting != "" {
+		fmt.Fprint(w, waiting)
+	}
 }
 
 func warning(observe func(Event), text string) {

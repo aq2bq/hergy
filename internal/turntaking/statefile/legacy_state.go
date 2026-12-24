@@ -76,7 +76,7 @@ type LegacyStop struct {
 // is forgotten, the human holds the turn, and the state says why.
 func (st *LegacyState) unanswered(name string, at time.Time) {
 	delete(st.Asked, name)
-	st.Holder, st.From, st.Since, st.Why = "human", name, at, string(turntaking.Unanswered)
+	st.Holder, st.From, st.Since, st.Why = "human", name, at, outsideReasonCode(turntaking.Unanswered)
 }
 
 // Waits is who waits for whose answer, as "a → b" lines: one per pair of
@@ -97,6 +97,6 @@ func (st *LegacyState) Waits() []string {
 
 // DisplayReading converts the display facts available in a v0.17 file.
 func (st LegacyState) DisplayReading() turntaking.DisplayReading {
-	return turntaking.DisplayReading{Holder: st.Holder, From: st.From, Why: st.Why, Since: st.Since,
+	return turntaking.DisplayReading{Holder: st.Holder, From: st.From, Why: readOutsideReason(st.Why), Since: st.Since,
 		Asked: st.Asked[st.Holder].Seq != 0, Waits: st.Waits(), OutsideHeld: st.Holder == "human"}
 }

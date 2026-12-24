@@ -93,7 +93,7 @@ func roleSizeProblems(chars int) []settings.Problem {
 		return nil
 	}
 	return []settings.Problem{{
-		Sev:   "warn",
+		Sev:   settings.Warning,
 		Field: "size",
 		Text:  i18n.Tf("size.role_chars", i18n.Number(chars), i18n.Number(RoleCharLimit)),
 	}}

@@ -3,34 +3,39 @@
 package progress
 
 import (
-	"fmt"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
 // MemberState records what happened to a member during the operation.
-type MemberState string
+type MemberState uint8
 
 // Member states cover placement, startup and prompt delivery.
 const (
-	NotStarted            MemberState = "progress.mark.not_started"
-	PaneCreated           MemberState = "progress.mark.pane_created"
-	StartRequested        MemberState = "progress.mark.start_requested"
-	Ready                 MemberState = "progress.mark.ready"
-	PromptRequested       MemberState = "progress.mark.prompt_requested"
-	StartupPromptReceived MemberState = "progress.mark.bootstrap_submitted"
-	PromptUndelivered     MemberState = "progress.mark.bootstrap_undelivered"
-	PromptResent          MemberState = "prompt-resent"
-	Blocked               MemberState = "progress.mark.blocked"
+	Unmarked MemberState = iota
+	NotStarted
+	PaneCreated
+	StartRequested
+	Ready
+	PromptRequested
+	StartupPromptReceived
+	PromptUndelivered
+	PromptResent
+	Blocked
+	MemberStateCount
 )
 
-func (s MemberState) text() string {
-	// The CLI failure report shows receipt the same way in both cases.
-	if s == PromptResent {
-		s = StartupPromptReceived
-	}
-	return i18n.T(string(s))
+// MemberReading is one member's placement and progress.
+type MemberReading struct {
+	Name  string
+	Pane  domainname.PaneID
+	State MemberState
+}
+
+// Reading holds a snapshot in the order the operation visits its members.
+type Reading struct {
+	Stage, TabID string
+	Members      []MemberReading
 }
 
 // Progress is the running state of one operation.
@@ -60,23 +65,11 @@ func (p *Progress) Place(name string, pane domainname.PaneID) { p.Panes[name] = 
 // Mark records a member's state.
 func (p *Progress) Mark(name string, state MemberState) { p.States[name] = state }
 
-// Report is the failure report, in the order it is printed.
-func (p *Progress) Report() []string {
-	lines := []string{fmt.Sprintf(i18n.T("progress.stopped"), p.Stage)}
-	if p.TabID != "" {
-		lines = append(lines, fmt.Sprintf(i18n.T("progress.created_tab"), p.TabID))
-	}
+// Reading returns an independent snapshot for display.
+func (p *Progress) Reading() Reading {
+	reading := Reading{Stage: p.Stage, TabID: p.TabID, Members: make([]MemberReading, 0, len(p.order))}
 	for _, name := range p.order {
-		state := p.States[name]
-		pane := p.Panes[name]
-		if pane == "" {
-			pane = "-"
-		}
-		lines = append(lines, fmt.Sprintf(i18n.T("progress.member"), name, pane, state.text()))
+		reading.Members = append(reading.Members, MemberReading{Name: name, Pane: p.Panes[name], State: p.States[name]})
 	}
-	lines = append(lines,
-		i18n.T("progress.kept"),
-		i18n.T("progress.inspect"),
-	)
-	return lines
+	return reading
 }

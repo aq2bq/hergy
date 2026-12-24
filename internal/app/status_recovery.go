@@ -30,7 +30,7 @@ func withStatusRecovery(row status.Row, record recovery.Record, run staffingfile
 				session = staffing.ConversationRef(attempt.SessionID)
 			}
 		}
-		result.Recovery = &MemberRecovery{Phase: string(p.Kind), Reason: string(p.On), SessionID: string(session)}
+		result.Recovery = &MemberRecovery{Phase: display.RecoveryPhaseValue(p.Kind), Reason: display.RecoveryReasonValue(p.On), SessionID: string(session)}
 		result.recoveryText = display.RecoveryPhaseText(p)
 	}
 	return result
