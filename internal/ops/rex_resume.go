@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
@@ -71,26 +72,8 @@ func assessRexResumeFile(ctx context.Context, file rexrules.Config, here harness
 }
 
 func (a rexResumeAssessment) warning(member string, file rexrules.Mismatch, managed bool, server rexrules.Reason) (RexResumeWarning, bool) {
-	reason, flags := file.Reason, file.Flags
-	switch {
-	case a.incomplete:
-		reason, flags = "config_incomplete", nil
-	case file.Uncertain || reason == "":
-		reason, flags = server, nil
-	case managed && (reason == rexrules.NoRule || reason == rexrules.FlagNotListed):
-		switch a.install {
-		case rexrules.Missing:
-			reason = "rules_missing"
-		case rexrules.Broken:
-			reason = "rules_broken"
-		case rexrules.Outdated:
-			reason = "rules_outdated"
-		case rexrules.Unloaded:
-			reason = "rules_unloaded"
-		case rexrules.Unmanaged, rexrules.Installed:
-			// Keep the command mismatch when the managed file is usable or belongs to the user.
-		}
-	}
+	observed := rexadapter.ResumeStatus{File: file, Managed: managed, Server: server}
+	reason, flags := observed.Warning(a.incomplete, a.install)
 	return RexResumeWarning{Member: member, Reason: reason, Flags: flags}, reason != ""
 }
 

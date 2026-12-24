@@ -2,13 +2,11 @@ package ops
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/startrequest"
@@ -18,46 +16,23 @@ import (
 type MemberResume struct {
 	Name         string
 	Alternatives []string
-	choice       resumeChoice
+	choice       staffing.StartConversation
 }
 
 // Description describes the launch decision, including the checked ID.
-func (m MemberResume) Description() string { return m.choice.description() }
-
-type resumeChoice interface{ description() string }
-
-type resumeSession sessionlog.SessionID
-
-func (s resumeSession) description() string {
-	return resumeWithID(i18n.T("up.resume.resume"), s.Value)
-}
-
-type freshStartReason string
-
-const (
-	noMemberRecord         freshStartReason = "up.resume.no_member_record"
-	noSessionReference     freshStartReason = "up.resume.no_session_reference"
-	agentKindChanged       freshStartReason = "up.resume.kind_changed"
-	agentKindDoesNotResume freshStartReason = "up.resume.kind_unsupported"
-)
-
-func (r freshStartReason) description() string {
-	return i18n.Tf("up.resume.start_fresh", i18n.T(string(r)))
-}
-
-type explicitFresh struct{}
-
-func (explicitFresh) description() string {
-	return i18n.Tf("up.resume.start_fresh", "--fresh")
-}
-
-type resumeBlocked struct {
-	reason string
-	id     string
-}
-
-func (b resumeBlocked) description() string {
-	return resumeWithID(i18n.T(b.reason), b.id)
+func (m MemberResume) Description() string {
+	conversation, selected := m.choice.Selected()
+	if selected {
+		return resumeWithID(i18n.T("up.resume.resume"), conversation.Value)
+	}
+	reason := m.choice.Reason()
+	if m.choice.Blocked() {
+		return resumeWithID(i18n.T("up.resume."+string(reason)), conversation.Value)
+	}
+	if reason == staffing.FreshRequested {
+		return i18n.Tf("up.resume.start_fresh", "--fresh")
+	}
+	return i18n.Tf("up.resume.start_fresh", i18n.T("up.resume."+string(reason)))
 }
 
 func resumeWithID(reason, id string) string {
@@ -98,65 +73,32 @@ func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume
 	}
 	plan := make([]MemberResume, 0, len(r.Starts))
 	for _, start := range r.Starts {
-		choice := chooseResume(start, previous.Latest)
-		if override, ok := overrides[start.Name.String()]; ok {
-			choice = overrideResume(start, override)
+		latest, observed := previous.Latest[start.Name.String()]
+		resume, supported := harness.Lookup(start.Kind).Resume()
+		var override *staffing.ConversationSelection
+		if explicit, ok := overrides[start.Name.String()]; ok {
+			override = &staffing.ConversationSelection{Ref: staffing.ConversationRef(explicit.ID)}
 		}
-		plan = append(plan, checkResumeChoice(ctx, in, start, choice, previous.Previous[start.Name.String()]))
+		choice := staffing.ChooseStartConversation(start.Kind, supported, staffing.ConversationKey(latest), observed, override)
+		plan = append(plan, checkResumeChoice(ctx, in, start, choice, resume, previous.Previous[start.Name.String()]))
 	}
 	return plan, ctx.Err()
 }
 
-func chooseResume(start staffing.MemberStart, previous map[string]sessionlog.SessionID) resumeChoice {
-	ref, recorded := previous[start.Name.String()]
-	_, supported := harness.Lookup(start.Kind).Resume()
-	switch {
-	case !supported:
-		return agentKindDoesNotResume
-	case !recorded:
-		return resumeBlocked{reason: string(noMemberRecord)}
-	case ref.Value == "":
-		return resumeBlocked{reason: string(noSessionReference)}
-	case agentkind.FromRecord(ref.Agent) != start.Kind:
-		return agentKindChanged
-	default:
-		return resumeSession(ref)
-	}
-}
-
-func overrideResume(start staffing.MemberStart, override startrequest.ResumeOverride) resumeChoice {
-	if override.ID == "" {
-		return explicitFresh{}
-	}
-	if _, ok := harness.Lookup(start.Kind).Resume(); !ok {
-		return agentKindDoesNotResume
-	}
-	return resumeSession{Agent: start.Kind.String(), Kind: "id", Value: override.ID}
-}
-
-func checkResumeChoice(ctx context.Context, in StartInput, start staffing.MemberStart, choice resumeChoice, prior []sessionlog.SessionID) MemberResume {
+func checkResumeChoice(ctx context.Context, in StartInput, start staffing.MemberStart, choice staffing.StartConversation,
+	resume harness.Resume, prior []sessionlog.SessionID) MemberResume {
 	result := MemberResume{Name: start.Name.String(), choice: choice}
-	selected, resumes := choice.(resumeSession)
-	_, blocked := choice.(resumeBlocked)
-	if !resumes && !blocked {
+	selected, resumes := choice.Selected()
+	if resume == nil || !resumes && !choice.Blocked() {
 		return result
 	}
-
-	resume, ok := harness.Lookup(start.Kind).Resume()
-	if !ok {
-		return result
-	}
-	alternatives, selectedFound, err := findResumeAlternatives(ctx, start, resume, prior, selected.Value, resumes)
+	alternatives, found, err := findResumeAlternatives(ctx, start, resume, prior, selected.Value, resumes)
 	if resumes {
-		check := checkedConversation(selected.Value, selectedFound, err)
+		check := checkedConversation(selected.Value, found, err)
+		result.choice = choice.WithStorage(check)
 		if check.Stored() {
 			return result
 		}
-		reason := "up.resume.not_in_storage"
-		if check.Storage() == staffing.ConversationReadFailed {
-			reason = "up.resume.storage_unavailable"
-		}
-		result.choice = resumeBlocked{reason: reason, id: string(check.Ref())}
 	}
 	for _, id := range alternatives {
 		result.Alternatives = append(result.Alternatives, resumeAlternative(in, start.Short.String(), id))
@@ -178,14 +120,14 @@ func checkedConversation(id string, found bool, err error) staffing.Conversation
 // findResumeAlternatives keeps the first occurrence in newest-first history.
 // The selected session can be checked in the same storage lookup.
 func findResumeAlternatives(ctx context.Context, start staffing.MemberStart, resume harness.Resume, prior []sessionlog.SessionID, selected string, checkSelected bool) ([]string, bool, error) {
-	var ids []string
-	if checkSelected {
-		ids = append(ids, selected)
+	history := make([]staffing.ConversationKey, 0, len(prior))
+	for _, key := range prior {
+		history = append(history, staffing.ConversationKey(key))
 	}
-	for _, id := range prior {
-		if agentkind.FromRecord(id.Agent) == start.Kind && id.Value != selected && !slices.Contains(ids, id.Value) {
-			ids = append(ids, id.Value)
-		}
+	candidates := staffing.ResumeCandidates(start.Kind, history, staffing.ConversationRef(selected), checkSelected)
+	var ids []string
+	for _, id := range candidates {
+		ids = append(ids, string(id))
 	}
 	found, err := resume.Find(ctx, start, ids)
 	var alternatives []string
@@ -216,20 +158,15 @@ func prepareResume(ctx context.Context, in StartInput, plan *Plan) error {
 	plan.Resume = members
 	var canStart, blocked bool
 	for i, member := range members {
-		switch choice := member.choice.(type) {
-		case resumeSession:
-			resume, _ := harness.Lookup(agentkind.FromRecord(choice.Agent)).Resume() // Only supported kinds produce a resumeSession.
+		choice, selected := member.choice.Selected()
+		if selected {
+			resume, _ := harness.Lookup(plan.Members[i].Kind).Resume()
 			plan.Members[i].Resume = &staffing.Resume{
-				Args:         resume.Args(choice.Value),
-				SessionKind:  choice.Kind,
-				SessionValue: choice.Value,
+				Args: resume.Args(choice.Value), SessionKind: choice.Kind, SessionValue: choice.Value,
 			}
-			canStart = true
-		case explicitFresh:
-			canStart = true
-		case resumeBlocked:
-			blocked = true
 		}
+		canStart = canStart || member.choice.AllowsStart()
+		blocked = blocked || member.choice.Blocked()
 	}
 	if canStart && !blocked {
 		return nil

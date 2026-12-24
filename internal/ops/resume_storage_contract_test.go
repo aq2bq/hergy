@@ -76,11 +76,11 @@ func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
 			if tt.launches != 0 {
 				writeFile(t, filepath.Join(root, "projects", "workspace", "saved-session.jsonl"), "")
 			}
-			if err := r.step(t.Context(), snapshot, now, nil); err != nil {
+			if _, err := r.step(t.Context(), snapshot, now, nil); err != nil {
 				t.Fatal(err)
 			}
 			var saved recovery.Record
-			if err := recoveryfile.Load(r.path, &saved); err != nil {
+			if err := recoveryfile.Load(r.watch.Path, &saved); err != nil {
 				t.Fatal(err)
 			}
 			p := saved.Members["demo-lead"]

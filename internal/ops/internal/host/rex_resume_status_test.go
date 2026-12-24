@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 func TestResumeProcessSelection(t *testing.T) {
@@ -38,7 +40,7 @@ func TestResumeProcessSelection(t *testing.T) {
 		{"child without foreground", "codex", rexProcess{Child: codex}, rexProcessIdentity{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := resumeProcess(tt.process, agentkind.FromRecord(tt.kind), bin); got != tt.want {
+			if got := rexadapter.ResumeProcess(rexclient.Process(tt.process), agentkind.FromRecord(tt.kind), bin, tt.process.isWatcher(bin)); got != tt.want {
 				t.Fatalf("resumeProcess = %+v, want %+v", got, tt.want)
 			}
 		})

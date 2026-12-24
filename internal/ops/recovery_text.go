@@ -2,8 +2,6 @@ package ops
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 	"time"
 
@@ -55,7 +53,7 @@ func recoveryPhaseText(p recovery.Phase) string {
 			if len(p.Alternatives) > 0 {
 				text += i18n.Tf("status.recovery_alternatives", strings.Join(p.Alternatives, ", "))
 			}
-		} else if p.On == recovery.AttemptsExhausted && (!p.KnowsReportsMissed || p.ReportsMissed != recovery.MaxTries) {
+		} else if p.On == recovery.AttemptsExhausted && !p.MissedEveryReport() {
 			text = i18n.Tf("status.recovery_attempts_failed", p.Try)
 		} else if key := recoveryFailureText[p.On]; key != "" {
 			text = i18n.T(key)
@@ -81,11 +79,7 @@ func readStatusRecovery(run runningstate.State) recovery.Record {
 
 func withStatusRecovery(row status.Row, record recovery.Record, run runningstate.State) StatusRow {
 	result := StatusRow{Row: row}
-	if recovery.Ready(row.State) {
-		return result
-	}
-	p := record.Members[row.Name]
-	if text := recoveryPhaseText(p); text != "" {
+	if p, ok := record.StatusFor(row.Name, row.State); ok {
 		session := p.Session
 		if session == "" {
 			if attempt, ok := run.RexAttempt(row.Name); ok {
@@ -93,7 +87,7 @@ func withStatusRecovery(row status.Row, record recovery.Record, run runningstate
 			}
 		}
 		result.Recovery = &MemberRecovery{Phase: string(p.Kind), Reason: string(p.On), SessionID: string(session)}
-		result.recoveryText = text
+		result.recoveryText = recoveryPhaseText(p)
 	}
 	return result
 }
@@ -102,17 +96,11 @@ func (r *turnRecovery) logChanges(before recovery.Record, now time.Time) {
 	if r.out == nil {
 		return
 	}
-	for _, member := range slices.Sorted(maps.Keys(r.record.Members)) {
-		old, current := before.Members[member], r.record.Members[member]
-		if current.Kind == recovery.Settled && recoveryPhaseText(old) != "" {
-			since := r.record.Since
-			if since.IsZero() {
-				since = old.Since
-			}
-			fmt.Fprint(r.out, i18n.Tf("turns.recovery_back", member, now.Sub(since).Round(time.Second).String()))
-		} else if text := recoveryPhaseText(current); current.Kind != recovery.Restarting && text != "" &&
-			text != recoveryPhaseText(old) {
-			fmt.Fprint(r.out, i18n.Tf("turns.recovery_phase", member, text))
+	for _, change := range r.watch.Record.Changes(before, now) {
+		if change.Back {
+			fmt.Fprint(r.out, i18n.Tf("turns.recovery_back", change.Member, change.Elapsed.Round(time.Second).String()))
+		} else if text := recoveryPhaseText(change.Current); text != recoveryPhaseText(change.Previous) {
+			fmt.Fprint(r.out, i18n.Tf("turns.recovery_phase", change.Member, text))
 		}
 	}
 }

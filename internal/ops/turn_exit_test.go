@@ -7,6 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -22,7 +23,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if !ok {
 				t.Fatal("missing fixture agent")
 			}
-			f.w.recovery = &turnRecovery{}
+			f.w.recovery = &turnRecovery{watch: &recoveryfile.Watch{}}
 			prompt := &reportedTurnPrompt{}
 			f.w.terminal = prompt
 			f.set("demo-lead", "working", 1)
@@ -33,7 +34,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 				t.Fatal(err)
 			}
 			f.w.tick()
-			f.w.recovery.record.Step(agent.Ref.Member.Launch, "before", f.now, []recovery.Observation{
+			f.w.recovery.watch.Record.Step(agent.Ref.Member.Launch, "before", f.now, []recovery.Observation{
 				{Agent: agent.Ref, Presence: recovery.Live, Status: "working"},
 			})
 			f.agents = nil
@@ -47,7 +48,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if mode == "no conversation after restart" {
 				instance = "after"
 			}
-			record := &f.w.recovery.record
+			record := &f.w.recovery.watch.Record
 			record.Step(agent.Ref.Member.Launch, instance, f.now, exit.Recovery)
 			f.w.tick(witnessedTurnExits(exit)...)
 			handoffs := f.w.model.Handoffs()

@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -28,27 +26,6 @@ func TestRexRecoveryReadsServerInstance(t *testing.T) {
 	got, err := r.Instance()
 	if err != nil || got != "instance-of-this-server" {
 		t.Fatalf("instance = %q, %v", got, err)
-	}
-}
-
-func TestRexRecoveryShell(t *testing.T) {
-	shell := rexProcessIdentity{PID: 100, Name: "zsh", Path: "/bin/zsh"}
-	for _, tt := range []struct {
-		label string
-		proc  rexProcess
-		pids  []byte
-		want  bool
-	}{
-		{"plain shell", rexProcess{Child: shell, Foreground: shell}, []byte("100 1\n110 2\n"), true},
-		{"background child", rexProcess{Child: shell, Foreground: shell}, []byte("100 1\n110 100\n"), false},
-		{"foreground child", rexProcess{Child: shell, Foreground: rexProcessIdentity{PID: 110, Name: "claude"}}, nil, false},
-		{"shell absent from process list", rexProcess{Child: shell, Foreground: shell}, []byte("110 2\n"), false},
-	} {
-		t.Run(tt.label, func(t *testing.T) {
-			if got := shellProcess(tt.proc, tt.pids); got != tt.want {
-				t.Fatalf("shellProcess = %v, want %v", got, tt.want)
-			}
-		})
 	}
 }
 
@@ -164,22 +141,6 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 	}
 }
 
-func TestLiveRecoveryMatchesPhysicalProjectDirectory(t *testing.T) {
-	target, other := t.TempDir(), t.TempDir()
-	link := filepath.Join(other, "link")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		path string
-		want bool
-	}{{link, true}, {other, false}} {
-		if got, err := sameRecoveryDirectory(target, tc.path); got != tc.want || err != nil {
-			t.Fatalf("same project for %q = %v, %v, want %v", tc.path, got, err, tc.want)
-		}
-	}
-}
-
 func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
 	const bin = "/tmp/harness/hergy"
 	watcher := rexProcess{Foreground: rexProcessIdentity{PID: 10, Name: "hergy", Path: bin}}
@@ -229,7 +190,7 @@ func TestRecoverySessionKeepsSelectionUntilThatInvocationReports(t *testing.T) {
 	firstBlock, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023d")
 	first := placeReplacement(original, firstBlock, selected)
 	// The first replacement did not become ready or report a conversation.
-	retry, err := r.RecoverySession(first)
+	retry, err := recoverySessionForAttempt(t, r, first)
 	if err != nil || retry != selected {
 		t.Fatalf("retry session = %q, %v", retry, err)
 	}
@@ -238,7 +199,7 @@ func TestRecoverySessionKeepsSelectionUntilThatInvocationReports(t *testing.T) {
 	if _, err := r.store.ObserveRexTurn(r.team, r.generation.String(), second.Label, second.ID, second.Kind.String(), secondBlock, reported); err != nil {
 		t.Fatal(err)
 	}
-	if id, err := r.RecoverySession(second); err != nil || id != reported {
+	if id, err := recoverySessionForAttempt(t, r, second); err != nil || id != reported {
 		t.Fatalf("after report session = %q, %v", id, err)
 	}
 	state, err := r.current()
@@ -278,7 +239,7 @@ func TestRecoverySessionPrefersRexChosenOverRegisteredConversation(t *testing.T)
 				{"chosen":true,"command":["codex","resume","`+chosen+`"]}
 			]}`), out)
 		}
-		if id, err := r.RecoverySession(attempt); err != nil || id != chosen {
+		if id, err := recoverySessionForAttempt(t, r, attempt); err != nil || id != chosen {
 			t.Fatalf("session = %q, %v, want Rex's chosen session", id, err)
 		}
 	})
@@ -286,7 +247,7 @@ func TestRecoverySessionPrefersRexChosenOverRegisteredConversation(t *testing.T)
 	t.Run("unreadable records", func(t *testing.T) {
 		unavailable := errors.New("Rex resume history unavailable")
 		r.query = func(context.Context, string, any, any) error { return unavailable }
-		if id, err := r.RecoverySession(attempt); id != "" || !errors.Is(err, unavailable) {
+		if id, err := recoverySessionForAttempt(t, r, attempt); id != "" || !errors.Is(err, unavailable) {
 			t.Fatalf("session = %q, %v, want a read error", id, err)
 		}
 	})
@@ -317,4 +278,15 @@ func approveTestReplacement(t *testing.T, r *Rex, pane recovery.PaneObservation,
 	return func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
 		return record.ApproveReplacement(*claim, current, request, pane, check, agent.Conversation.Active())
 	}
+}
+
+func recoverySessionForAttempt(t *testing.T, r *Rex, attempt runningstate.RexAttempt) (string, error) {
+	t.Helper()
+	run, err := r.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := staffing.AgentRef{Member: run.Staffing().Member(attempt.Label), ID: staffing.InvocationID(attempt.ID), Pane: staffing.PaneRef(attempt.BlockID)}
+	id, err := r.RecoverySession(ref)
+	return string(id), err
 }

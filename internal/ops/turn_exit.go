@@ -44,7 +44,7 @@ func (w *turnWatcher) settleTurnExits(run runningstate.State, at time.Time) bool
 		if !ok {
 			continue
 		}
-		if disposition, ok := w.recovery.record.ExitDisposition(exit); ok {
+		if disposition, ok := w.recovery.watch.Record.ExitDisposition(exit); ok {
 			changed = w.model.SettleExit(disposition, at) || changed
 		}
 	}

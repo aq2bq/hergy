@@ -13,6 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 )
 
 // Rex knows the session and generation that own a team operation.
@@ -25,7 +26,7 @@ type Rex struct {
 	store      runningstate.Store
 	run        rexCommand
 	query      func(context.Context, string, any, any) error
-	liveTurns  map[string]liveTurnHistory
+	liveTurns  rexadapter.LiveReader
 }
 
 func (r *Rex) bind(team name.TeamName, gen runningstate.Generation, session rexid.Session, store runningstate.Store) {

@@ -196,6 +196,12 @@ func (r Request) Member() string { return r.agent.Member.Name }
 // Agent identifies the placed invocation addressed by the offer.
 func (r Request) Agent() staffing.AgentRef { return r.agent }
 
+// NeedsLivePane tells the reader when a detailed observation might advance recovery.
+func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance string, observed Observation) bool {
+	return r.Instance != "" && r.Generation == launch && observed.Presence == Live && observed.Status == "" &&
+		(r.Instance != instance || r.Members[observed.Member()].ObservesLive())
+}
+
 // Step updates the observed phases and offers at most one restart. Begin
 // claims that request only once the caller has obtained the machine lock.
 func (r *Record) Step(generation staffing.LaunchRef, instance string, now time.Time, observed []Observation) *Request {
