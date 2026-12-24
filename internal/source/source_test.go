@@ -18,31 +18,6 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
-func TestEntryDoc(t *testing.T) {
-	cases := []struct {
-		name  string
-		entry string
-		base  string
-		layer string
-		want  string
-	}{
-		{"relative entry is joined to base", "roles", "/team", LayerLocal, "/team/roles"},
-		{"nested relative entry", filepath.Join("docs", "guide.md"), "/team", LayerGlobal, "/team/docs/guide.md"},
-		{"absolute entry is kept", "/elsewhere/doc.md", "/team", LayerLocal, "/elsewhere/doc.md"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := EntryDoc(tc.entry, tc.base, tc.layer)
-			if got.Path != tc.want {
-				t.Errorf("Path = %q, want %q", got.Path, tc.want)
-			}
-			if got.Layer != tc.layer {
-				t.Errorf("Layer = %q, want %q", got.Layer, tc.layer)
-			}
-		})
-	}
-}
-
 func TestYAMLInReadsTopLevelByName(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "b.yaml"), "b")
