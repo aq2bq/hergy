@@ -14,6 +14,12 @@ from probe import ACCOUNT, HERE, process_identity, read, rows, wait
 MEMBERS = ("claude", "codex")
 MODELS = {"claude": "claude-haiku-5-5", "codex": "gpt-6-luna"}
 READY = "REXLAB_READY"
+CLEANUP_LINE = re.compile(r"^\d{2}:\d{2}:\d{2} staffing: pane cleanup ")
+
+
+def watcher_events(log):
+    # A quoted cleanup error can contain text that looks like a turn event.
+    return (line for line in log.splitlines() if not CLEANUP_LINE.match(line))
 
 
 def text_of(content):
@@ -232,7 +238,9 @@ class Team:
         next_block = self.lab.run_block(block[0], f"{self.name}-turns", self.command("turns", self.name))
         def ready():
             found = self.watcher_block()
-            if found and found[0] == next_block and "Watching team " in self.watcher_log()[log_at:]:
+            if found and found[0] == next_block and any(
+                "Watching team " in line for line in watcher_events(self.watcher_log()[log_at:])
+            ):
                 return found[1]
             return None
 
@@ -316,7 +324,7 @@ class Team:
         answer = wait(timeout, conversation, lambda: f"{member}: tell or reply missing:\n{ACCOUNT.sub('[account]', self.screen(member))}")
 
         def ended():
-            return next((line for line in self.watcher_log()[log_at:].splitlines()
+            return next((line for line in watcher_events(self.watcher_log()[log_at:])
                          if re.search(rf"\b{re.escape(member)} (?:-> the human:|answered the human and stopped)", line)
                          and (signal_source is None or f"[signal: {signal_source}]" in line)), None)
 
