@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -50,7 +51,7 @@ func (h *hqRead) ApplyMembers(names []string) (HQLaunch, error) {
 
 func (h *hqRead) applyInput(names []string, observe func(Event)) ApplyInput {
 	return ApplyInput{Now: h.act.clock, Env: h.act.env, Views: h.act.projectViews(), read: func() session { return h.act.readActivity() },
-		Selection: ApplySelectionInput{Names: names, Policy: RequireWholeSelection}, Timeout: 30000, Observe: observe, Locks: h.locks}
+		Selection: staffing.ApplySelectionInput{Names: names, Policy: staffing.RequireWholeSelection}, Timeout: 30000, Observe: observe, Locks: h.locks}
 }
 func observeApply(op *hqprogress.Operation, event Event) {
 	if event.Progress != nil {

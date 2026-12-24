@@ -213,14 +213,14 @@ func TestApplyNamedRunDoesNotSelectItsSibling(t *testing.T) {
 		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)}, Start: staffing.MemberStart{Name: full, Short: a.Short()}, Changed: true, How: ApplyResend, State: "idle"}
 		plan.Apply.Teams = append(plan.Apply.Teams, ApplyTeam{Team: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
 	}
-	if _, err := selectApply(plan, ApplySelectionInput{Names: []string{"a"}}); err == nil {
+	if _, err := selectApply(plan, staffing.ApplySelectionInput{Names: []string{"a"}}); err == nil {
 		t.Fatal("ambiguous short name selected a team")
 	}
-	selection, err := selectApply(plan, ApplySelectionInput{Names: []string{"demo-a"}})
+	selection, err := selectApply(plan, staffing.ApplySelectionInput{Names: []string{"demo-a"}})
 	if err != nil || len(selection.Selected) != 1 || selection.Selected[0].Team.Name.String() != "demo" {
 		t.Fatalf("full name selected %d teams, err=%v", len(selection.Selected), err)
 	}
-	if _, err = selectApply(plan, ApplySelectionInput{Team: "second", Names: []string{"demo-a"}}); err == nil {
+	if _, err = selectApply(plan, staffing.ApplySelectionInput{Team: "second", Names: []string{"demo-a"}}); err == nil {
 		t.Fatal("accepted a member of the wrong team")
 	}
 }

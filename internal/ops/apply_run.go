@@ -27,7 +27,7 @@ type ApplyInput struct {
 	Env              Environment
 	Views            []ProjectView
 	read             func() session
-	Selection        ApplySelectionInput
+	Selection        staffing.ApplySelectionInput
 	Timeout          int
 	Dry, RequirePane bool
 	Observe          func(Event)
@@ -167,7 +167,7 @@ func applyTeamState(planned RunningTeam) (staffingfile.Reading, error) {
 	if err != nil {
 		return staffingfile.Reading{}, err
 	}
-	if !exists || state.Generation() != planned.state.Generation() || state.Topology() != planned.state.Topology() {
+	if !exists || !state.Staffing().HoldsApplyPlan(planned.state.Staffing()) {
 		return staffingfile.Reading{}, refuse("conflict", words.Errorf("apply.run-changed", i18n.English, planned.Name.String()))
 	}
 	return state, nil

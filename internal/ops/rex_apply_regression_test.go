@@ -137,7 +137,7 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 	peer := filepath.Join(f.proj, ".hergy", "roles", "builder.md")
 	writeFile(t, peer, readFile(t, peer)+"\n- Review the second synthetic outline.\n")
 	if result, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000,
-		Selection: ApplySelectionInput{Policy: ContinueAvailable}}); err != nil || result.FinalError != nil {
+		Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}}); err != nil || result.FinalError != nil {
 		t.Fatalf("apply depended on launch history: %v, %v", err, result.FinalError)
 	}
 	if builder := memberReceipts(teamState(t, "demo"))["demo-builder"]; !strings.Contains(builder.Prompt, "Review the second synthetic outline.") {
@@ -194,7 +194,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 	writeFile(t, role, readFile(t, role)+"\n- Read the project outline.\n")
 
 	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Dry: true,
-		Selection: ApplySelectionInput{Policy: ContinueAvailable}}
+		Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}}
 	trace := filepath.Join(root, "calls")
 	first := readFile(t, trace)
 	dry, err := Apply(t.Context(), in)
@@ -213,7 +213,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 		len(partial.Selection.Remaining) != 1 || partial.Plan.Members["demo-lead"].WhyNot == "" {
 		t.Fatalf("dry apply with working lead = %+v, %v, %v", partial.Selection, partial.FinalError, err)
 	}
-	in.Selection = ApplySelectionInput{Policy: RequireWholeSelection, Names: []string{"demo-lead"}}
+	in.Selection = staffing.ApplySelectionInput{Policy: staffing.RequireWholeSelection, Names: []string{"demo-lead"}}
 	if _, err := Apply(t.Context(), in); err == nil {
 		t.Fatal("selection accepted the working lead")
 	}
@@ -232,7 +232,7 @@ func TestRexApplyRecordsOnlyConfirmedPrompts(t *testing.T) {
 	trace := filepath.Join(root, "calls")
 	original := readFile(t, trace)
 	var applied []string
-	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: ApplySelectionInput{Policy: ContinueAvailable},
+	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable},
 		Observe: func(e Event) {
 			if e.Applied != nil {
 				applied = append(applied, e.Applied.Member.Start.Name.String())
@@ -333,7 +333,7 @@ func TestRexRefreshRecordsEnvironmentOfReplacementBlock(t *testing.T) {
 		originalBlock.BlockID == "" || replacementBlock.BlockID == "" || originalBlock.BlockID == replacementBlock.BlockID {
 		t.Fatalf("refresh did not record the replacement block environment: %s -> %s, command %q", originalBlock.BlockID, replacementBlock.BlockID, after.Command)
 	}
-	result, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Dry: true, Selection: ApplySelectionInput{Policy: ContinueAvailable}})
+	result, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Dry: true, Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}})
 	if err != nil || result.Plan.Members["demo-lead"].Changed || result.Plan.Members["demo-builder"].How != ApplyCannot {
 		t.Fatalf("replacement env drift changed the wrong member: %v", err)
 	}
@@ -464,7 +464,7 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 		t.Fatalf("edited topology not in apply plan: %+v", plan)
 	}
 	result, err := Apply(t.Context(), ApplyInput{Env: serveEnv(t), Now: fixedOpsTime, Timeout: 2000,
-		Selection: ApplySelectionInput{Team: "demo", Names: []string{"demo-helper"}}})
+		Selection: staffing.ApplySelectionInput{Team: "demo", Names: []string{"demo-helper"}}})
 	if err != nil || result.FinalError != nil {
 		t.Fatalf("apply edited topology = %v, %v", err, result.FinalError)
 	}
@@ -521,7 +521,7 @@ func TestRexDeliveryDoesNotIncludeAnotherMembersDocumentInTheDiff(t *testing.T) 
 }
 
 func TestRexApplyReturnsTypedStartupFailureAcrossSelectionPolicies(t *testing.T) {
-	for _, policy := range []ApplyPolicy{ContinueAvailable, RequireWholeSelection} {
+	for _, policy := range []staffing.ApplyPolicy{staffing.ContinueAvailable, staffing.RequireWholeSelection} {
 		t.Run(fmt.Sprint(policy), func(t *testing.T) {
 			f := newFixture(t)
 			receiptTeam(t, f)
@@ -531,7 +531,7 @@ func TestRexApplyReturnsTypedStartupFailureAcrossSelectionPolicies(t *testing.T)
 			writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
 				"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, changed]\n")
 			writeFile(t, filepath.Join(root, "fail-run"), "demo-b\n")
-			_, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: ApplySelectionInput{
+			_, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: staffing.ApplySelectionInput{
 				Policy: policy, Names: []string{"demo-a", "demo-b", "demo-c"}}})
 			failure, ok := errors.AsType[*LaunchFailure](err)
 			if !ok || failure.Failed.Member != "demo-b" || !slices.Equal(failure.Failed.Started, []string{"demo-a"}) ||

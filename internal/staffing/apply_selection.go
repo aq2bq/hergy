@@ -1,0 +1,151 @@
+package staffing
+
+import "slices"
+
+// ApplyPolicy determines whether the operation can run only its available members.
+type ApplyPolicy uint8
+
+// Apply selection policies.
+const (
+	ContinueAvailable ApplyPolicy = iota
+	RequireWholeSelection
+)
+
+// ApplySelectionInput names the requested members, team and selection policy.
+type ApplySelectionInput struct {
+	Names  []string
+	Team   string
+	Policy ApplyPolicy
+}
+
+// ApplyCandidate is an observed member and the availability of its planned change.
+type ApplyCandidate struct {
+	Team, Name, Short string
+	Changed           bool
+	Applicable        bool
+}
+
+// ApplyListing gives the display order used by the partial-selection policy.
+type ApplyListing struct {
+	Team    string
+	Members []string
+}
+
+// ApplyRefusalCause identifies why a request cannot select a member.
+type ApplyRefusalCause uint8
+
+// A zero cause means the requested member was resolved.
+const (
+	ApplyNothingSelected ApplyRefusalCause = iota + 1
+	ApplyUnknownMember
+	ApplyUnchangedMember
+	ApplyAmbiguousMember
+	ApplyUnavailableMember
+)
+
+// ApplyRefusal identifies a request or member that cannot be selected.
+type ApplyRefusal struct {
+	Cause ApplyRefusalCause
+	Name  string
+	Teams []string
+}
+
+// ApplySelectionPlan gives the members ready for apply, those left and the
+// reasons for rejecting a selection. Invalid ends a partial selection.
+type ApplySelectionPlan struct {
+	Selected, Remaining []string
+	Listings            []int
+	Refusals            []ApplyRefusal
+	Invalid             ApplyRefusal
+}
+
+// SelectApply resolves membership and keeps the order selected by each policy.
+func SelectApply(candidates map[string]ApplyCandidate, listed []ApplyListing, in ApplySelectionInput) ApplySelectionPlan {
+	if in.Policy == RequireWholeSelection {
+		return selectWholeApply(candidates, in.Names)
+	}
+	named := make(map[string]bool)
+	for _, name := range in.Names {
+		candidate, invalid := resolveApplyName(candidates, name, in.Team)
+		if invalid.Cause != 0 {
+			return ApplySelectionPlan{Invalid: invalid}
+		}
+		if !candidate.Changed {
+			return ApplySelectionPlan{Invalid: ApplyRefusal{Cause: ApplyUnchangedMember, Name: name}}
+		}
+		named[candidate.Name] = true
+	}
+	var out ApplySelectionPlan
+	for i, listing := range listed {
+		if in.Team != "" && listing.Team != in.Team {
+			continue
+		}
+		out.Listings = append(out.Listings, i)
+		for _, name := range listing.Members {
+			if len(named) != 0 && !named[name] {
+				continue
+			}
+			candidate, ok := candidates[name]
+			if !ok {
+				continue
+			}
+			if candidate.Applicable {
+				out.Selected = append(out.Selected, name)
+			} else {
+				out.Remaining = append(out.Remaining, name)
+			}
+		}
+	}
+	return out
+}
+
+func selectWholeApply(candidates map[string]ApplyCandidate, names []string) ApplySelectionPlan {
+	var out ApplySelectionPlan
+	if len(names) == 0 {
+		out.Refusals = []ApplyRefusal{{Cause: ApplyNothingSelected}}
+		return out
+	}
+	seen := make(map[string]bool)
+	for _, name := range names {
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		candidate, ok := candidates[name]
+		switch {
+		case !ok:
+			out.Refusals = append(out.Refusals, ApplyRefusal{Cause: ApplyUnknownMember, Name: name})
+		case !candidate.Changed:
+			out.Refusals = append(out.Refusals, ApplyRefusal{Cause: ApplyUnchangedMember, Name: name})
+		case !candidate.Applicable:
+			out.Refusals = append(out.Refusals, ApplyRefusal{Cause: ApplyUnavailableMember, Name: name})
+		default:
+			out.Selected = append(out.Selected, name)
+		}
+	}
+	return out
+}
+
+func resolveApplyName(candidates map[string]ApplyCandidate, name, team string) (ApplyCandidate, ApplyRefusal) {
+	matches := func(m ApplyCandidate) bool { return team == "" || m.Team == team }
+	if candidate, ok := candidates[name]; ok && matches(candidate) {
+		return candidate, ApplyRefusal{}
+	}
+	var found ApplyCandidate
+	var teams []string
+	for _, candidate := range candidates {
+		if matches(candidate) && candidate.Short == name {
+			found = candidate
+			teams = append(teams, candidate.Team)
+		}
+	}
+	switch len(teams) {
+	case 0:
+		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyUnknownMember, Name: name}
+	case 1:
+		return found, ApplyRefusal{}
+	default:
+		slices.Sort(teams)
+		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyAmbiguousMember, Name: name, Teams: teams}
+	}
+}

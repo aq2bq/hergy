@@ -1,27 +1,12 @@
 package ops
 
 import (
-	"slices"
+	"errors"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
-
-// ApplyPolicy preserves how each entry point handles an unavailable selection.
-type ApplyPolicy uint8
-
-// Apply selection policies.
-const (
-	ContinueAvailable ApplyPolicy = iota
-	RequireWholeSelection
-)
-
-// ApplySelectionInput names the members, team filter and selection policy.
-type ApplySelectionInput struct {
-	Names  []string
-	Team   string
-	Policy ApplyPolicy
-}
 
 // ApplyLeft is a changed member that the partial-selection policy leaves alone.
 type ApplyLeft struct {
@@ -37,98 +22,65 @@ type ApplySelection struct {
 	Refusals  []string
 }
 
-// selectApply resolves names and removes duplicate recipients before execution.
-func selectApply(plan DeliveryPlan, in ApplySelectionInput) (ApplySelection, error) {
-	if in.Policy == RequireWholeSelection {
-		return selectWhole(plan, in), nil
+// selectApply projects the Staffing selection and its reasons for the command.
+func selectApply(plan DeliveryPlan, in staffing.ApplySelectionInput) (ApplySelection, error) {
+	candidates := make(map[string]staffing.ApplyCandidate, len(plan.Members))
+	for name, member := range plan.Members {
+		candidates[name] = staffing.ApplyCandidate{Team: member.Team.Name.String(),
+			Name: member.Start.Name.String(), Short: member.Start.Short.String(),
+			Changed: member.Changed, Applicable: member.CanApply()}
 	}
+	listed := make([]staffing.ApplyListing, 0, len(plan.Apply.Teams))
+	for _, team := range plan.Apply.Teams {
+		listing := staffing.ApplyListing{Team: team.Team, Members: make([]string, 0, len(team.Members))}
+		for _, member := range team.Members {
+			listing.Members = append(listing.Members, member.Name)
+		}
+		listed = append(listed, listing)
+	}
+
+	selected := staffing.SelectApply(candidates, listed, in)
 	var out ApplySelection
-	named := map[string]bool{}
-	for _, name := range in.Names {
-		member, err := plannedByName(plan, name, in.Team)
-		if err != nil {
-			return out, err
-		}
-		if !member.Changed {
-			return out, i18n.Errorf("apply.no_change", name)
-		}
-		named[member.Start.Name.String()] = true
+	if selected.Invalid.Cause != 0 {
+		return out, errors.New(applyRefusalText(selected.Invalid, plan))
 	}
-	for _, row := range plan.Apply.Teams {
-		if in.Team != "" && row.Team != in.Team {
-			continue
+	for _, name := range selected.Selected {
+		out.Selected = append(out.Selected, plan.Members[name])
+	}
+	for _, name := range selected.Remaining {
+		member := plan.Members[name]
+		why := member.WhyNot
+		if why == "" {
+			why = i18n.Tf("apply.refused_state", member.Start.Short.String())
 		}
+		out.Remaining = append(out.Remaining, ApplyLeft{Member: member, WhyLeft: why})
+	}
+	for _, i := range selected.Listings {
+		row := plan.Apply.Teams[i]
 		if row.Error != "" {
 			out.Broken = append(out.Broken, row)
 		}
-		for _, shown := range row.Members {
-			if len(named) > 0 && !named[shown.Name] {
-				continue
-			}
-			member, ok := plan.Members[shown.Name]
-			if !ok {
-				continue
-			}
-			if member.CanApply() {
-				out.Selected = append(out.Selected, member)
-				continue
-			}
-			why := member.WhyNot
-			if why == "" {
-				why = i18n.Tf("apply.refused_state", member.Start.Short.String())
-			}
-			out.Remaining = append(out.Remaining, ApplyLeft{Member: member, WhyLeft: why})
-		}
+	}
+	for _, refusal := range selected.Refusals {
+		out.Refusals = append(out.Refusals, applyRefusalText(refusal, plan))
 	}
 	return out, nil
 }
-func selectWhole(plan DeliveryPlan, in ApplySelectionInput) ApplySelection {
-	var out ApplySelection
-	if len(in.Names) == 0 {
-		out.Refusals = []string{i18n.T("apply.none_selected")}
-		return out
-	}
-	seen := map[string]bool{}
-	for _, name := range in.Names {
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		member, ok := plan.Members[name]
-		switch {
-		case !ok:
-			out.Refusals = append(out.Refusals, i18n.Tf("apply.refused_unknown", name))
-		case !member.Changed:
-			out.Refusals = append(out.Refusals, i18n.Tf("apply.no_change", name))
-		case !member.CanApply():
-			out.Refusals = append(out.Refusals, member.WhyNot)
-		default:
-			out.Selected = append(out.Selected, member)
-		}
-	}
-	return out
-}
-func plannedByName(plan DeliveryPlan, name, team string) (PlannedMember, error) {
-	matches := func(m PlannedMember) bool { return team == "" || m.Team.Name.String() == team }
-	if member, ok := plan.Members[name]; ok && matches(member) {
-		return member, nil
-	}
-	var found PlannedMember
-	var teams []string
-	for _, member := range plan.Members {
-		if matches(member) && member.Start.Short.String() == name {
-			found = member
-			teams = append(teams, member.Team.Name.String())
-		}
-	}
-	switch len(teams) {
-	case 0:
-		return found, i18n.Errorf("apply.refused_unknown", name)
-	case 1:
-		return found, nil
+
+func applyRefusalText(refusal staffing.ApplyRefusal, plan DeliveryPlan) string {
+	switch refusal.Cause {
+	case staffing.ApplyNothingSelected:
+		return i18n.T("apply.none_selected")
+	case staffing.ApplyUnknownMember:
+		return i18n.Tf("apply.refused_unknown", refusal.Name)
+	case staffing.ApplyUnchangedMember:
+		return i18n.Tf("apply.no_change", refusal.Name)
+	case staffing.ApplyAmbiguousMember:
+		return i18n.Tf("error.need_running_team", strings.Join(refusal.Teams, i18n.T("list.separator")))
+	case staffing.ApplyUnavailableMember:
+		return plan.Members[refusal.Name].WhyNot
 	default:
-		slices.Sort(teams)
-		return PlannedMember{}, i18n.Errorf("error.need_running_team", strings.Join(teams, i18n.T("list.separator")))
+		return ""
 	}
 }
 

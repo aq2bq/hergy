@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
 
 	"github.com/aq2bq/hergy/internal/ops"
@@ -20,7 +21,7 @@ import (
 // runApply is hergy apply [<member>...] [--team <team>] [--dry] [--json].
 func runApply(ctx context.Context, env ops.Environment, opts *options.Apply, stdout, stderr io.Writer) error {
 	printed := false
-	result, err := ops.Apply(ctx, ops.ApplyInput{Env: env, Selection: ops.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: ops.ContinueAvailable},
+	result, err := ops.Apply(ctx, ops.ApplyInput{Env: env, Selection: staffing.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: staffing.ContinueAvailable},
 		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, Observe: cliEvents(stdout, stderr, env),
 		Accepted: func(selection ops.ApplySelection) { printBroken(stdout, selection.Broken); printed = true }})
 	if !printed {

@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -57,7 +58,7 @@ func applyWithNewMember(t *testing.T, confirmed bool) {
 	leadBlock := testDemoRexBlockID(t, "demo-lead")
 
 	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Dry: true,
-		Selection: ApplySelectionInput{Policy: ContinueAvailable}}
+		Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}}
 	trace := filepath.Join(root, "calls")
 	first := readFile(t, trace)
 	dry, err := Apply(t.Context(), in)
@@ -76,12 +77,12 @@ func applyWithNewMember(t *testing.T, confirmed bool) {
 		len(partial.Selection.Remaining) != 1 || partial.Plan.Members["demo-lead"].WhyNot == "" {
 		t.Fatalf("dry apply with working lead = %+v, %v, %v", partial.Selection, partial.FinalError, err)
 	}
-	in.Selection = ApplySelectionInput{Policy: RequireWholeSelection, Names: []string{"demo-lead"}}
+	in.Selection = staffing.ApplySelectionInput{Policy: staffing.RequireWholeSelection, Names: []string{"demo-lead"}}
 	if _, err := Apply(t.Context(), in); err == nil {
 		t.Fatal("selection accepted the working lead")
 	}
 	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("idle"))
-	in.Selection = ApplySelectionInput{Policy: RequireWholeSelection, Names: []string{"demo-builder", "demo-lead", "demo-lead"}}
+	in.Selection = staffing.ApplySelectionInput{Policy: staffing.RequireWholeSelection, Names: []string{"demo-builder", "demo-lead", "demo-lead"}}
 	in.Dry = false
 	if !confirmed {
 		writeFile(t, filepath.Join(root, "no-receipt-demo-builder"), "")
