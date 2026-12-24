@@ -12,10 +12,9 @@ import (
 	"testing"
 )
 
-// The direction of imports between hergy's packages, read from the files
-// themselves (not from the go tool, so this test needs no subprocess).
-// The rules are the graph as it stood when the gates were introduced (d-ddd2
-// D2); go run ./tools/check runs this test as the "arch" gate.
+// The file-specific rules read source directly. The layer check uses the Go
+// package graph, including tests. go run ./tools/check runs both as the "arch"
+// gate.
 
 const modulePath = "github.com/aq2bq/hergy"
 
@@ -184,6 +183,8 @@ func TestImportDirection(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("package layers follow the import graph", checkLayerImports)
 
 	t.Run("the rules name real packages", func(t *testing.T) {
 		seen := map[string]bool{}
