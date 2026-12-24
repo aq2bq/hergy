@@ -8,8 +8,8 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
-	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 func resumeOverrides(r *Resolved, selections []startrequest.ResumeOverride) (map[string]staffing.ConversationSelection, error) {

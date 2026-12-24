@@ -15,7 +15,7 @@ import (
 
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/startrequest"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"

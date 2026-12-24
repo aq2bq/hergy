@@ -13,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 const claudeResumeOption = "--resume"
@@ -125,7 +125,7 @@ func rexClaudeArgs(start *staffing.MemberStart, stateDir, generation, attempt st
 }
 
 func planClaude(in Invocation) (Program, error) {
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return directProgram(in), nil
 	}

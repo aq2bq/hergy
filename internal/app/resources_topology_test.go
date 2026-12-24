@@ -16,8 +16,8 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 func openFigure(t *testing.T, name string) RunTopology {

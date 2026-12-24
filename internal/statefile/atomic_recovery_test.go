@@ -3,9 +3,9 @@ package statefile_test
 import (
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/display/status/screenlog"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
-	"github.com/aq2bq/hergy/internal/screenlog"
 )
 
 func recoveryAtomicWrites(stateDir string) []atomicWriteCase {
@@ -23,7 +23,7 @@ func recoveryAtomicWrites(stateDir string) []atomicWriteCase {
 		},
 		{
 			name:   "screens",
-			caller: "screenlog.Log.Write",
+			caller: "display/status/screenlog.Log.Write",
 			path:   filepath.Join(stateDir, "screens.json"),
 			prefix: "screens.json.",
 			write: func() error {

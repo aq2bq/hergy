@@ -17,7 +17,7 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/options"
-	"github.com/aq2bq/hergy/internal/startrequest"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 )
 
 func TestOperationsRefreshTheSamePlugin(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 const (
@@ -92,7 +92,7 @@ type agyCommand struct {
 
 func planAgy(in Invocation) (Program, error) {
 	delete(in.Env, EnvRexResumeToken)
-	stateDir, err := screenlog.DefaultDir()
+	stateDir, err := statefile.DefaultDir()
 	if err != nil {
 		return Program{}, err
 	}

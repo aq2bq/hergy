@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -65,7 +65,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	if err != nil || got.SessionID != id || got.BlockID != "" {
 		t.Fatalf("early reference lost or bound before placement: %+v %v", got, err)
 	}
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		t.Fatal(err)
 	}

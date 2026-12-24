@@ -10,7 +10,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
@@ -25,7 +25,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	t.Setenv(harness.EnvRexGeneration, f.w.generation.String())
 	t.Setenv(harness.EnvRexAttempt, a.ID)
 	t.Setenv("REX_BLOCK", a.BlockID)
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		t.Fatal(err)
 	}

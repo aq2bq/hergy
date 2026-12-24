@@ -23,7 +23,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 	"golang.org/x/sys/unix"
 )
 
@@ -231,7 +231,7 @@ func decodeOpenCodeHook(_ context.Context, fields hookFields) (string, string, e
 }
 
 func planOpenCode(in Invocation) (Program, error) {
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return Program{}, err
 	}

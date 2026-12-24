@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/display"
-	"github.com/aq2bq/hergy/internal/hqprogress"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	"github.com/aq2bq/hergy/internal/staffing/worktree"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"

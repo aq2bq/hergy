@@ -3,7 +3,7 @@ package display
 import (
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/hqprogress"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/staffing"

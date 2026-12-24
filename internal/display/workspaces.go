@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/hqprogress"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 

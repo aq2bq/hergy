@@ -13,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/startrequest"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	"github.com/aq2bq/hergy/internal/words"
 	"golang.org/x/sys/unix"
 )

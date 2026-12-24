@@ -2,7 +2,7 @@ package options
 
 import (
 	target "github.com/aq2bq/hergy/internal/selection"
-	"github.com/aq2bq/hergy/internal/startrequest"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 )
 
 type binding[T any] struct {

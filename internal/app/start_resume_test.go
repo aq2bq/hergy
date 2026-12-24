@@ -11,8 +11,8 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
-	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 func TestRexUpForwardsResumeSelections(t *testing.T) {

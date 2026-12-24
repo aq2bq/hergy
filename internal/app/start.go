@@ -24,8 +24,8 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
-	"github.com/aq2bq/hergy/internal/startrequest"
 	"github.com/aq2bq/hergy/internal/words"
 )
 

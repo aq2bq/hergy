@@ -9,8 +9,8 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
+	"github.com/aq2bq/hergy/internal/display/status/screenlog"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 

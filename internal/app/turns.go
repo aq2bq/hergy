@@ -26,11 +26,11 @@ import (
 
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
-	"github.com/aq2bq/hergy/internal/screenlog"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -66,7 +66,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err != nil {
 		return err
 	}
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return err
 	}

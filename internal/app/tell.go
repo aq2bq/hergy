@@ -11,11 +11,11 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
-	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -171,7 +171,7 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 }
 
 func recordTell(teamName domainname.Seen, sender TellResult, to, body string, now func() time.Time) error {
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return err
 	}
@@ -186,7 +186,7 @@ func recordTell(teamName domainname.Seen, sender TellResult, to, body string, no
 }
 
 func recoveringRecipient(r *Resolved, driver *rexdriver.Rex, member domainname.Seen) bool {
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return false
 	}

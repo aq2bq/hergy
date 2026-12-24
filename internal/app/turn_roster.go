@@ -5,7 +5,7 @@ import (
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -21,7 +21,7 @@ func readTurnRun(name domainname.TeamName) (staffingfile.Reading, error) {
 // Closing a worker establishes only that worker's absence. The watcher owns
 // the complete roster; other parties may be live before their hire is recorded.
 func forgetDownWorker(in DownInput, worker *staffingrex.DownWorker) error {
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return err
 	}

@@ -20,9 +20,9 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
-	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 func TestRexApplyDrift(t *testing.T) {

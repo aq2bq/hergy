@@ -3,7 +3,7 @@ package app
 import (
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
@@ -18,7 +18,7 @@ func readTeamTurn(name domainname.Seen, watching bool) (*turntaking.DisplayReadi
 	if !watching {
 		return nil, false
 	}
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return nil, watching
 	}
