@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/progress"
 )
 
 // An agent that asks a human a question while it starts — Claude Code asking
@@ -116,7 +117,7 @@ func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabL
 	}
 	tab := tabNamed(tabLabel, id)
 	l.stage(i18n.Tf("progress.stage.awaiting", name))
-	l.mark(name, i18n.T("progress.mark.blocked"))
+	l.mark(name, progress.Blocked)
 	l.waitingAt(member, tabLabel, id)
 	// The line is kept for an interrupt: it is printed under the progress
 	// report, which a Ctrl-C reads while this wait is still running.
@@ -199,7 +200,7 @@ func tabNamed(label, id string) string {
 // member still waits, and the error names the way on.
 func (l *Launcher) endedStartup(member *definition.Start, command string) error {
 	l.stage(i18n.Tf("progress.stage.starting", member.Name.String()))
-	l.mark(member.Name.String(), i18n.T("progress.mark.start_requested"))
+	l.mark(member.Name.String(), progress.StartRequested)
 	return i18n.Errorf("error.startup_ended", member.Name.String(), member.Kind.String(), command)
 }
 

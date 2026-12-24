@@ -93,14 +93,8 @@ func ResolveStop(input target.Input) (StopTarget, error) {
 	if read.Err != nil {
 		return StopTarget{}, read.Err
 	}
-	if inventory, ok := read.ByTeam[input.String()]; ok {
-		if inventory.Err != nil {
-			return StopTarget{}, inventory.Err
-		}
-		state := inventory.state
-		launch := state.Launch()
-		one := team.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
-		return teamStopTarget(one, inventory.Tabs), nil
+	if target, found, err := registeredTeamStop(read, input.String()); found {
+		return target, err
 	}
 	if _, explicit := domainname.ParseTeamName(input.String()); explicit == nil {
 		read = observeSession(ctx, reader, "")
@@ -124,8 +118,19 @@ func ResolveStop(input target.Input) (StopTarget, error) {
 	return StopTarget{}, err
 }
 
-// teamStopTarget selects a team already read by a screen. It uses the same
-// stopped-pane route as the CLI when no member agent remains.
+// registeredTeamStop resolves a named run even when it has no Rex window.
+func registeredTeamStop(read session, name string) (StopTarget, bool, error) {
+	inventory, found := read.ByTeam[name]
+	if !found || inventory.Err != nil {
+		return StopTarget{}, found, inventory.Err
+	}
+	state := inventory.state
+	launch := state.Launch()
+	one := team.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
+	return teamStopTarget(one, inventory.Tabs), true, nil
+}
+
+// teamStopTarget chooses the stopped-pane route when no member agent remains.
 func teamStopTarget(one team.Running, tabs []team.Tab) StopTarget {
 	return StopTarget{team: one, tabs: tabs, stopped: !hasLiveAgent(tabs, one.Team.Observation()) && len(team.MemberPanes(tabs, one.Team.Observation())) > 0}
 }

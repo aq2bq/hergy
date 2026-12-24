@@ -3,6 +3,7 @@ package ops
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -436,7 +437,8 @@ func TestRexApplyDryNamesChangedDocumentsAndOnlyAvailableMembersRun(t *testing.T
 func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
-	seedTopologyRun(t, "demo")
+	teststate.RexLaunch(t)
+	startRexTestTeam(t, serveEnv(t), "demo")
 	original := openFigure(t, "demo")
 	a, b, helper := memberNodeID("a"), memberNodeID("b"), memberNodeID("helper")
 	edits := []definition.Op{definition.AddMember("helper", "lead", "claude-default"),
@@ -461,6 +463,14 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 	if !slices.ContainsFunc(member, func(m ApplyMember) bool { return m.Name == "demo-helper" && m.How == ApplyStart }) {
 		t.Fatalf("edited topology not in apply plan: %+v", plan)
 	}
+	result, err := Apply(t.Context(), ApplyInput{Env: serveEnv(t), Now: fixedOpsTime, Timeout: 2000,
+		Selection: ApplySelectionInput{Team: "demo", Names: []string{"demo-helper"}}})
+	if err != nil || result.FinalError != nil {
+		t.Fatalf("apply edited topology = %v, %v", err, result.FinalError)
+	}
+	if receipt := memberReceipts(teamState(t, "demo"))["demo-helper"]; !strings.Contains(receipt.Prompt, "demo-b") {
+		t.Fatal("added member's receipt omitted its turn to demo-b")
+	}
 	state := teamState(t, "demo")
 	store, err := runningstate.Open()
 	if err != nil {
@@ -473,6 +483,9 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 		t.Fatalf("stopped run reset = %v", bad)
 	}
 	seedTopologyRun(t, "demo")
+	if _, bad := saved.Save(saved.Hash, nil, true); bad == nil || bad.Status != 409 {
+		t.Fatalf("save from the old screen after same-name replacement = %v, want 409", bad)
+	}
 	next := openFigure(t, "demo")
 	if next.Modified || next.Hash == original.Hash || next.Text != original.Text {
 		t.Fatal("replacement inherited the old run's topology")
@@ -505,4 +518,80 @@ func TestRexDeliveryDoesNotIncludeAnotherMembersDocumentInTheDiff(t *testing.T) 
 			t.Fatal("reprompt added the builder's document diff to the lead prompt")
 		}
 	}
+}
+
+func TestRexApplyReturnsTypedStartupFailureAcrossSelectionPolicies(t *testing.T) {
+	for _, policy := range []ApplyPolicy{ContinueAvailable, RequireWholeSelection} {
+		t.Run(fmt.Sprint(policy), func(t *testing.T) {
+			f := newFixture(t)
+			receiptTeam(t, f)
+			root := teststate.RexLaunch(t)
+			env := serveEnv(t)
+			startRexTestTeam(t, env, "demo")
+			writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
+				"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, changed]\n")
+			writeFile(t, filepath.Join(root, "fail-run"), "demo-b\n")
+			_, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: ApplySelectionInput{
+				Policy: policy, Names: []string{"demo-a", "demo-b", "demo-c"}}})
+			failure, ok := errors.AsType[*LaunchFailure](err)
+			if !ok || failure.Failed.Member != "demo-b" || !slices.Equal(failure.Failed.Started, []string{"demo-a"}) ||
+				!strings.Contains(failure.Command, "apply") || !strings.Contains(err.Error(), "refused start") {
+				t.Fatalf("typed apply startup failure = %v", err)
+			}
+			if failure.Failed.Panes != 3 {
+				t.Errorf("apply left %d panes, want 3", failure.Failed.Panes)
+			}
+			for _, want := range []string{"demo-b failed to start", "Started: demo-a.", "Left behind: tab demo and 3 pane(s)."} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("apply failure omitted %q: %s", want, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRexCLIApplyAddsOnlyTheSelectedMember(t *testing.T) {
+	env, root := prepareApplyWithNewMember(t)
+	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+	trace := filepath.Join(root, "calls")
+	before := readFile(t, trace)
+	out := mustRun(t, "apply", "builder", "--team", "demo")
+	if !strings.Contains(out, "applied builder: started it\n") || strings.Contains(out, "next:") {
+		t.Fatalf("apply builder = %s", out)
+	}
+	calls := strings.TrimPrefix(readFile(t, trace), before)
+	if !strings.Contains(calls, "run demo-builder ") || strings.Count(calls, "prompt ") != 1 || !strings.Contains(calls, "prompt demo-builder\n") {
+		t.Fatalf("apply builder calls = %s", calls)
+	}
+	checkApplyHistory(t, env, "demo-builder")
+}
+
+func TestRexCLIApplyContinuesAfterAnUnconfirmedRestart(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
+		"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, changed]\n")
+	writeFile(t, filepath.Join(root, "no-receipt-demo-b"), "")
+	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+	trace := filepath.Join(root, "calls")
+	before := readFile(t, trace)
+	out, stderr, code := run("apply", "--team", "demo")
+	if code != 1 || !strings.Contains(stderr, "demo-b") ||
+		!strings.Contains(out, "restarted: demo-a, demo-c\n") ||
+		!strings.Contains(out, "applied a:") || !strings.Contains(out, "applied c:") || strings.Contains(out, "applied b:") {
+		t.Fatalf("apply with missing receipt = exit %d\nstdout: %s\nstderr: %s", code, out, stderr)
+	}
+	var prompts []string
+	for line := range strings.SplitSeq(strings.TrimPrefix(readFile(t, trace), before), "\n") {
+		if member, ok := strings.CutPrefix(line, "prompt "); ok {
+			prompts = append(prompts, member)
+		}
+	}
+	if want := []string{"demo-a", "demo-b", "demo-c"}; !slices.Equal(prompts, want) {
+		t.Fatalf("prompts after apply = %v, want %v", prompts, want)
+	}
+	checkApplyHistory(t, env, "demo-a", "demo-c")
 }

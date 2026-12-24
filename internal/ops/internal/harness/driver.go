@@ -27,6 +27,7 @@ type Driver struct {
 }
 
 // drivers is ordered for presentation. Each entry owns one integrated kind.
+// New kinds get buttons automatically and use the default gray unless .k-<kind> is styled in internal/web/static/profiles-v2.css.
 var drivers = [...]struct {
 	name string
 	Driver

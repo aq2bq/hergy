@@ -225,9 +225,9 @@ func gone(target name.Target) error {
 	return &terminal.Failure{Kind: terminal.Gone, Cause: fmt.Errorf("rex target %s has no matching block or process", target.String())}
 }
 
-// FindPane finds the pane for a managed target.
+// FindPane finds the pane for a managed target. An absent pane has an empty ID.
 func (r *Rex) FindPane(target name.Target) (name.PaneID, error) {
-	a, err := r.placement(target)
+	a, _, err := terminal.Optional(r.placement(target))
 	return name.PaneID(a.BlockID), err
 }
 

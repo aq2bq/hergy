@@ -113,12 +113,8 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.S
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
 		if previous.Generation().String() != "" {
-			running, err := discoverTeams(ctx, r.Team.Name.String())
-			if err != nil {
+			if err := checkStartNameAvailable(ctx, in, r); err != nil {
 				return nil, err
-			}
-			if len(running) > 0 {
-				return nil, words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())
 			}
 		}
 		facts := launchFacts(in.Env, r, runningstate.Workspace{ID: id, Label: label}, in.Now)

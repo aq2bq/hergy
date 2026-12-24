@@ -14,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/progress"
 )
 
 func TestRexStartupSettlesRepeatedQuestionsOrReportsExit(t *testing.T) {
@@ -82,7 +83,7 @@ func TestRexRefreshStartupReportsWhereToAnswer(t *testing.T) {
 	f.boot(t)
 	old := f.paneOf("demo-lead")
 	f.Observe(func(event Event) {
-		if event.Member == "demo-lead" && event.State == i18n.T("progress.mark.start_requested") {
+		if event.Member == "demo-lead" && event.State == progress.StartRequested {
 			f.set(t, "status", "blocked")
 		}
 		f.events = append(f.events, event)
@@ -130,7 +131,7 @@ func TestRexSessionLogKeepsStartAndCloseBoundaries(t *testing.T) {
 		f.set(t, "status", "idle")
 	})
 	f.Observe(func(event Event) {
-		if event.Member == "demo-lead" && event.State == i18n.T("progress.mark.bootstrap_submitted") {
+		if event.Member == "demo-lead" && event.State == progress.StartupPromptReceived {
 			f.observeSession(t, "first")
 		}
 	})

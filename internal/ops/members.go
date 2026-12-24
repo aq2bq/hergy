@@ -29,6 +29,7 @@ type MemberInput struct {
 	RequirePane bool
 	Observe     func(Event)
 	Now         func() time.Time
+	Pause       func(time.Duration) // Optional stop wait, paired with Now.
 }
 
 // MemberResult carries a dry plan or the next action after interruption.
@@ -260,6 +261,9 @@ func StopMember(ctx context.Context, in MemberInput) (MemberResult, error) {
 	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
+	}
+	if in.Pause != nil {
+		l.WithWaitClock(in.Now, in.Pause)
 	}
 	stopped, err := l.Stop(member, CurrentPane())
 	_, notStopped := errors.AsType[launcher.StopNotStopped](err)
