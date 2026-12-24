@@ -49,9 +49,6 @@ type tell struct {
 }
 
 func (t *Team) recordTell(from, to Party, text string, at time.Time, recovering bool) *tell {
-	if m := to.member; m != nil && m.agent != nil && (m.agent.exitSettled || m.agent.exited && !recovering) {
-		return nil
-	}
 	h := t.newHandoff(from, to)
 	if h == nil {
 		return nil
@@ -62,8 +59,13 @@ func (t *Team) recordTell(from, to Party, text string, at time.Time, recovering 
 		tell.message, h.message = msg, msg
 		if recovering {
 			msg.state = Boxed
+		}
+		switch {
+		case m.agent != nil && m.agent.exitSettled:
+			t.returnAfterExit(h, at)
+		case recovering:
 			m.box = append(m.box, msg)
-		} else {
+		default:
 			if m.agent != nil && (m.agent.readiness == Working || m.agent.readiness == WaitingForPermission) {
 				h.acceptedDuring = m.agent.current
 			}

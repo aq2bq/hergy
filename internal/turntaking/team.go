@@ -208,12 +208,23 @@ func (t *Team) addMember(ref staffing.MemberRef, label string) *Member {
 	return member
 }
 
-// HandsTheTurnTo registers a definition edge between two parties.
-func (t *Team) HandsTheTurnTo(from, to Party) *Edge {
-	edge := &Edge{Kind: DefinedEdge, From: from, To: to}
-	t.edges = append(t.edges, edge)
-	defined := *edge
-	return &defined
+// SetDefinedEdges reconciles routes from the current team definition.
+// Hire edges continue to follow the registered participation.
+func (t *Team) SetDefinedEdges(defined []Edge) bool {
+	var edges []*Edge
+	for _, edge := range t.edges {
+		if edge.Kind == HireEdge {
+			edges = append(edges, edge)
+		}
+	}
+	for _, edge := range defined {
+		edges = append(edges, &Edge{Kind: DefinedEdge, From: edge.From, To: edge.To})
+	}
+	if slices.EqualFunc(t.edges, edges, func(a, b *Edge) bool { return *a == *b }) {
+		return false
+	}
+	t.edges = edges
+	return true
 }
 
 func (t *Team) hireEdge(hirerRef, workerRef staffing.MemberRef, hire staffing.HireRef) bool {

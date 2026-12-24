@@ -70,16 +70,18 @@ func (w *turnWatcher) prepareTurnModel(run runningstate.State, live []terminal.A
 	return true, nil
 }
 
-func (w *turnWatcher) applyTurnEdges() {
+func (w *turnWatcher) applyTurnEdges() bool {
 	for _, member := range w.model.Members() {
 		member.SetAnswerName(member.Ref().Name)
 	}
+	var defined []turntaking.Edge
 	for _, edge := range w.graph.Turns {
 		from, to := w.model.NamedMember(edge.From.Name), w.model.NamedMember(edge.To.Name)
 		if from != nil && to != nil {
-			w.model.HandsTheTurnTo(from.Party(), to.Party())
+			defined = append(defined, turntaking.Edge{From: from.Party(), To: to.Party()})
 		}
 	}
+	return w.model.SetDefinedEdges(defined)
 }
 
 func (w *turnWatcher) modelPanes(now []turns.Agent) []turntaking.PaneReading {

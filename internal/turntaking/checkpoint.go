@@ -365,7 +365,7 @@ func validLogEntry(line turnLogEntry) bool {
 		return line.Turn != nil
 	case DeliveryAttempted, HandoffReturned:
 		return line.Handoff != nil
-	case MemberDeparted:
+	case MemberDeparted, HolderExited:
 		return line.Member != nil
 	case LegacyDisplayRead:
 		return line.Legacy != nil

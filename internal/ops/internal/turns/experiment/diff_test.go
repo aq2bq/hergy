@@ -333,12 +333,14 @@ func (f *fixture) newEngine() engine {
 }
 
 func (f *fixture) edges(team *tt.Team) {
+	var defined []tt.Edge
 	for _, edge := range f.graph.Turns {
 		from, to := team.Member(f.refs[edge.From.Name].Member), team.Member(f.refs[edge.To.Name].Member)
 		if from != nil && to != nil {
-			team.HandsTheTurnTo(from.Party(), to.Party())
+			defined = append(defined, tt.Edge{From: from.Party(), To: to.Party()})
 		}
 	}
+	team.SetDefinedEdges(defined)
 }
 
 func (f *fixture) apply(r *engine, e event, step tick) {

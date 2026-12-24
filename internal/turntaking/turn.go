@@ -239,7 +239,13 @@ func (t *Team) finishRead(turn *turn, end TurnEnd, reply string, readAt time.Tim
 	if q := turn.answering; q != nil && a.member.question == q {
 		return t.logTurnResult(t.answer(turn, q, readAt), readAt)
 	}
+	protected := a.member.question
 	result := t.handOn(turn, turn.handoffs, true)
+	if a.exited && result.Question != nil {
+		a.member.question = protected
+		a.member.waitingQuestions = append(a.member.waitingQuestions, result.Question)
+		result.Kind = QuestionBoxed
+	}
 	if end.Route == LateStopInference && result.Why == Silent {
 		for _, h := range turn.handoffs {
 			if h.state == ReturnedToOutside {

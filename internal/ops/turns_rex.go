@@ -81,7 +81,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *ho
 			}
 			deadline = w.recovery.next
 		}
-		w.tick()
+		w.tick(witnessedTurnExits(snapshot)...)
 		if err := files.wait(ctx, next, earlierDeadline(w.nextTurnDeadline(), deadline)); err != nil {
 			return err
 		}

@@ -233,7 +233,7 @@ func (w *turnWatcher) load() error {
 }
 
 // tick checks the observation and its generation before removing queued inputs.
-func (w *turnWatcher) tick() {
+func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	tabs, agents, agentsRead, err := w.readTick()
 	if err != nil {
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
@@ -270,7 +270,7 @@ func (w *turnWatcher) tick() {
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 		return
 	}
-	w.applyTurnEdges()
+	changed = w.applyTurnEdges() || changed
 	tickStart := w.model.LogLength()
 	w.band.seen(now)
 	var panes []staffing.PaneObservation
@@ -284,6 +284,7 @@ func (w *turnWatcher) tick() {
 			w.band.note(action, w.clock())
 		}
 	}
+	changed = w.observeTurnExits(exits) || changed
 	readings := w.modelPanes(now)
 	effects := w.model.ReadPanes(turntaking.PaneReadings{Before: w.prev, Now: readings, At: at, Signals: signals,
 		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
@@ -295,6 +296,7 @@ func (w *turnWatcher) tick() {
 			w.band.note(action, w.clock())
 		}
 	}
+	changed = w.settleTurnExits(run, at) || changed
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
 		tickStart != w.model.LogLength() || !slices.Equal(w.prev, readings)
 	w.prev = readings

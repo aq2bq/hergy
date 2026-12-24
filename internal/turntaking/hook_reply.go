@@ -125,13 +125,8 @@ func (t *Team) releaseUnaskedHandoff(h *handoff) bool {
 			q.candidates = t.Candidates(m, q.Waiting())
 			return true
 		}
-		q.state = QuestionUnanswered
+		t.abandonQuestion(q)
 		m.waitingQuestions = slices.Delete(m.waitingQuestions, i, i+1)
-		for receipt := range t.hookReplies {
-			if receipt.Agent == q.turn.agent.ref && receipt.Fact.At.Equal(q.turn.end.At) && receipt.Fact.Text == q.turn.reply {
-				t.hookReplies[receipt] = ReplyOutside // the recorded reply remains available outside
-			}
-		}
 		return true
 	}
 	return false

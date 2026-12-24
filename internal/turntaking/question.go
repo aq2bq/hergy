@@ -130,3 +130,12 @@ func (t *Team) questionFailed(q *question, at time.Time) {
 	setHandoffs(q.handoffs, ReturnedToOutside)
 	t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: QuestionFailed, At: at, Turn: q.turn})
 }
+
+func (t *Team) abandonQuestion(q *question) {
+	q.state = QuestionUnanswered
+	for receipt := range t.hookReplies {
+		if receipt.Agent == q.turn.agent.ref && receipt.Fact.At.Equal(q.turn.end.At) && receipt.Fact.Text == q.turn.reply {
+			t.hookReplies[receipt] = ReplyOutside
+		}
+	}
+}

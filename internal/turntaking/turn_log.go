@@ -18,6 +18,7 @@ const (
 	QuestionFailed
 	MemberDeparted
 	LegacyDisplayRead
+	HolderExited
 )
 
 // TurnLogEntry is one ordered turn-taking fact. Entries with identical
@@ -78,6 +79,8 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 			return DisplayTurn{Holder: outside, From: entry.Handoff.From(), Handoff: entry.Handoff.view(), Since: entry.At, Why: entry.Reason}
 		case QuestionFailed:
 			return DisplayTurn{Holder: outside, From: entry.Turn.agent.member.Party(), Since: entry.At, Why: Unanswered}
+		case HolderExited:
+			return DisplayTurn{Holder: outside, From: entry.Member.Party(), Since: entry.At, Why: RecipientExited}
 		case MemberDeparted:
 			previous := projectDisplayTurn(entries[:i])
 			if previous.Holder == entry.Member.Party() {
