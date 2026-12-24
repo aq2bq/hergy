@@ -45,7 +45,7 @@ type PlannedMember struct {
 // with no drift of its own is not in the plan, a start needs no waiting, and a
 // send or a restart needs a member that is not working (d-aacf).
 func (m PlannedMember) CanApply() bool {
-	return m.How == staffing.Start || m.How == staffing.Refresh || m.How == staffing.Reprompt
+	return m.How.CanApply()
 }
 
 // byAgentOf is the judged members by the name Rex knows them by: the members
@@ -113,17 +113,18 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		drift := comparison.members[start.Name.String()]
 		drift.Changes = slices.Clone(drift.Changes)
 		state := node.State.Slug()
+		choice := staffing.PlanApply(readiness[start.Name.String()], drift.Start, drift.env)
 		planned := PlannedMember{
 			Team: running, Start: start, State: state,
-			Changed: drift.any(), Changes: drift.Changes, How: drift.How(readiness[start.Name.String()]),
+			Changed: drift.any(), Changes: drift.Changes, How: choice.Action(),
 		}
 		if !planned.CanApply() {
-			planned.Rule = drift.RefusalRule()
+			planned.Rule = applyBlockRule(choice.ApplyBlock())
 			planned.WhyNot = words.Errorf(planned.Rule, i18n.English, start.Short.String()).Error()
 		}
 		one.Members[start.Name.String()] = planned
 		for _, change := range drift.Changes {
-			if change.Kind == "worker_profile" {
+			if change.Kind == staffing.WorkerProfileChanged {
 				addNote(i18n.Tf("apply.note_worker", change.Worker))
 			}
 		}
@@ -141,10 +142,8 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		}
 		row.Members = append(row.Members, applied)
 	}
-	if launch := running.state.Staffing(); launch != nil {
-		for _, note := range workerNotes(launch.WorkerProfilesAtLaunch(), running.Built) {
-			addNote(note)
-		}
+	for _, purpose := range running.state.Staffing().ChangedWorkerProfiles(workerProfiles(running.Built)) {
+		addNote(i18n.Tf("apply.note_worker", purpose))
 	}
 
 	if oldRecord {
@@ -200,31 +199,19 @@ func compareDelivery(running RunningTeam, cat *catalog.Catalog) deliveryDrift {
 	return out
 }
 
-// workerNotes is the team's own note: a worker entry's profile changed since the
-// launch, so the next worker hired from it gets the new engine, while the workers
-// already hired keep theirs (d-36ef). A run with no worker entries says nothing.
-func workerNotes(workers []staffing.WorkerProfileAtLaunch, r *Resolved) []string {
-	if len(workers) == 0 {
-		return nil
-	}
-	before := map[string]staffing.WorkerProfileAtLaunch{}
-	for _, worker := range workers {
-		before[worker.From+"/"+worker.Purpose] = worker
-	}
-	var out []string
+// workerProfiles prepares the Settings values for the launch's comparison.
+func workerProfiles(r *Resolved) []staffing.WorkerProfileReading {
+	var out []staffing.WorkerProfileReading
 	for _, worker := range r.Team.Definition.Graph.Workers {
-		was, ok := before[worker.From+"/"+worker.Purpose.String()]
+		profile, ok := r.Profiles[worker.Profile]
 		if !ok {
 			continue
 		}
-		p, ok := r.Profiles[worker.Profile]
-		if !ok {
-			continue
-		}
-		if was.Matches(worker.Profile, staffingfile.StartFingerprint(p.Kind, p.Args), staffingfile.EnvFingerprint(p.Env)) {
-			continue
-		}
-		out = append(out, i18n.Tf("apply.note_worker", worker.Purpose))
+		out = append(out, staffing.WorkerProfileReading{
+			From: worker.From, Purpose: worker.Purpose.String(), Profile: worker.Profile,
+			Start: staffingfile.StartFingerprint(profile.Kind, profile.Args),
+			Env:   staffingfile.EnvFingerprint(profile.Env),
+		})
 	}
 	return out
 }
@@ -243,18 +230,9 @@ type memberDrift struct {
 // any says whether hergy has anything to apply to the member.
 func (d memberDrift) any() bool { return d.prompt || d.Start || d.env }
 
-// how is the way hergy would put the member right (d-3d30): an env change needs
-// the pane to be made again, a changed start restarts the agent, and a changed
-// prompt is sent again. A member that is working is not touched now, whatever
-// the drift is (d-aacf).
-func (d memberDrift) How(readiness staffing.MemberReadiness) staffing.Action {
-	return staffing.PlanApply(readiness, d.Start, d.env).Action()
-}
-
-// RefusalRule keeps the reason in the operation's result; CLI and HTTP
-// adapters present the same record's explanation.
-func (d memberDrift) RefusalRule() words.RuleID {
-	if d.env {
+// applyBlockRule projects Staffing's reason into the Apply text contract.
+func applyBlockRule(block staffing.ApplyBlock) words.RuleID {
+	if block == staffing.ApplyEnvironmentChanged {
 		return "apply.env-changed"
 	}
 	return "apply.state"
@@ -271,10 +249,10 @@ func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.M
 			staffingfile.StartFingerprint(start.Kind.String(), start.Args), staffingfile.EnvFingerprint(start.Env))
 	}
 	if drift.Start {
-		drift.Changes = append(drift.Changes, Change{Kind: "start", Text: i18n.T("apply.start_changed")})
+		drift.Changes = append(drift.Changes, Change{Kind: staffing.StartChanged, Text: i18n.T("apply.start_changed")})
 	}
 	if drift.env {
-		drift.Changes = append(drift.Changes, Change{Kind: "env", Text: i18n.T("apply.env_changed")})
+		drift.Changes = append(drift.Changes, Change{Kind: staffing.EnvironmentChanged, Text: i18n.T("apply.env_changed")})
 	}
 	return drift
 }
@@ -307,7 +285,7 @@ func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.Mem
 	}
 	built, err := prompt.Member(running.Built.Team.Definition, &node, run)
 	if err != nil {
-		return true, []Change{{Kind: "prompt", Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
+		return true, []Change{{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
 	}
 	if string(old) == built.Text {
 		return false, nil
@@ -317,7 +295,7 @@ func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.Mem
 	current.RoleDoc, current.HasRole, current.Read = built.Role, built.HasRole, built.Read
 	changes := readChanges(deliver.Compare(running.Built.ModelTeamName(), recorded.Lang, string(old), recorded.DocumentTexts(), current, deliveryDocs(cat, built.Documents)))
 	if len(changes) == 0 {
-		changes = []Change{{Kind: "prompt", Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
+		changes = []Change{{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
 	}
 	return true, changes
 }

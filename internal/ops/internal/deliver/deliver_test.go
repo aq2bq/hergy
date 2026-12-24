@@ -46,7 +46,7 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 	}})
 	var kinds []string
 	for _, change := range changes {
-		kinds = append(kinds, change.Kind+":"+change.Turn+change.Worker)
+		kinds = append(kinds, string(change.Kind)+":"+change.Turn+change.Worker)
 	}
 	joined := strings.Join(kinds, ",")
 	for _, want := range []string{"document:", "turn:lead → builder", "worker:校正"} {

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -43,4 +44,21 @@ func Participations(launch *staffing.Launch, configured []domainname.MemberName,
 	}
 	slices.SortFunc(roster, func(a, b turntaking.Participation) int { return cmp.Compare(a.Label, b.Label) })
 	return roster
+}
+
+// Target uses the witnessed name before building a target from the definition
+// or worker spelling. An invalid orphan follows the absent-recipient path.
+func Target(team domainname.TeamName, witnessed domainname.Seen, member domainname.MemberName, short string) (domainname.Target, error) {
+	if witnessed.String() != "" {
+		return witnessed, nil
+	}
+	if target, err := team.Member(member); err == nil {
+		return target, nil
+	}
+	if worker, err := domainname.ParseWorkerName(short); err == nil {
+		if target, err := team.Worker(worker); err == nil {
+			return target, nil
+		}
+	}
+	return nil, i18n.Errorf("error.no_member", short)
 }

@@ -19,8 +19,8 @@ func (r Receipt) ChangedStart(start, environment string) (bool, bool) {
 	return r.Start != "" && r.Start != start, r.Env != "" && r.Env != environment
 }
 
-// Matches reports whether the configured worker profile still has the same
+// matches reports whether the configured worker profile still has the same
 // identity and process fingerprints as at launch.
-func (w WorkerProfileAtLaunch) Matches(profile, start, environment string) bool {
+func (w WorkerProfileAtLaunch) matches(profile, start, environment string) bool {
 	return w.Profile == profile && w.Start == start && w.Env == environment
 }
