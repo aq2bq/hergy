@@ -36,6 +36,10 @@ var terms = {
     en: "bootstrap prompt",
     ja: "初期プロンプト"
   },
+  box: {
+    en: "box",
+    ja: "ボックス"
+  },
   cheatsheet: {
     en: "cheatsheet",
     ja: "チートシート"
@@ -92,6 +96,10 @@ var terms = {
     en: "hire",
     ja: "雇用"
   },
+  holder: {
+    en: "holder",
+    ja: "保持者"
+  },
   human: {
     en: "human",
     ja: "人間"
@@ -111,6 +119,10 @@ var terms = {
   incident: {
     en: "incident",
     ja: "インシデント"
+  },
+  invocation: {
+    en: "invocation",
+    ja: "起動の単位"
   },
   kind: {
     en: "kind",
@@ -335,6 +347,10 @@ var terms = {
   "waiting-for-the-human": {
     en: "waiting for the human",
     ja: "人間を待っている"
+  },
+  watcher: {
+    en: "watcher",
+    ja: "ウォッチャー"
   },
   worker: {
     en: "worker",

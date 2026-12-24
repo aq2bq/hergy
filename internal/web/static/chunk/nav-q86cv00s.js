@@ -20,7 +20,7 @@ import {
   mark,
   term,
   read2
-} from "./nav-779g36gh.js";
+} from "./nav-heb00eee.js";
 
 // lib/confirm.tsx
 var currentAsk = y(null);

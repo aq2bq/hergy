@@ -27,6 +27,7 @@ const (
 	TermSharedAgreement      TermID = "shared-agreement"
 	TermHuman                TermID = "human"
 	TermTurn                 TermID = "turn"
+	TermHolder               TermID = "holder"
 	TermHandsTheTurnTo       TermID = "hands-the-turn-to"
 	TermNode                 TermID = "node"
 	TermEdge                 TermID = "edge"
@@ -85,4 +86,7 @@ const (
 	TermOutside              TermID = "outside"
 	TermRoster               TermID = "roster"
 	TermParticipation        TermID = "participation"
+	TermInvocation           TermID = "invocation"
+	TermBox                  TermID = "box"
+	TermWatcher              TermID = "watcher"
 )
