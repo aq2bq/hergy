@@ -15,7 +15,7 @@ import (
 
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 // session holds the observed runs and the inventory scoped to each one.
@@ -102,7 +102,7 @@ func layoutSession(layout host.Layout) session {
 
 func snapshotSession(snapshot host.Snapshot) session {
 	read := layoutSession(snapshot.Layout())
-	stateDir, dirErr := screenlog.DefaultDir()
+	stateDir, dirErr := statefile.DefaultDir()
 	for _, run := range snapshot.Layout().Runs() {
 		state := run.State()
 		agents, err := snapshot.Agents(run)

@@ -28,9 +28,9 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
-	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -324,7 +324,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 					stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
 				}
 				if stateErr == nil {
-					stateErr = errors.Join(forgetDownWorker(in, worker), forgetDownRex(in.Target.team.State.Staffing(), worker.Agent.String()))
+					stateErr = errors.Join(forgetDownWorker(in, worker), staffingrex.ForgetDown(in.Target.team.State.Staffing(), worker.Agent.String()))
 				}
 			}
 		}
@@ -355,7 +355,7 @@ func confirmWorkerDown(team domainname.TeamName, plan staffing.Down) error {
 }
 
 func clearTurn(teamName string) error {
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return err
 	}
@@ -419,6 +419,6 @@ func finishDownRun(launch *staffing.Launch, teamName string) error {
 		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
 	}
 	return store.Finish(launch.Name(), launch.Ref(), func() error {
-		return errors.Join(clearTurn(teamName), forgetDownRex(launch, ""))
+		return errors.Join(clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
 	})
 }

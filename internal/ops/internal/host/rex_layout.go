@@ -16,7 +16,7 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 // OpenTab opens a tab and returns its first pane.
@@ -177,7 +177,7 @@ func (r *Rex) closeBlock(block rexid.Block) error {
 }
 
 func forgetRexAttempt(a staffingfile.RexAttempt) error {
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return err
 	}

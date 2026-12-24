@@ -3,6 +3,9 @@ package host
 import (
 	"context"
 	"errors"
+	"os"
+
+	"golang.org/x/sys/unix"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -15,6 +18,18 @@ import (
 
 // Start selects the Rex session for a launch. Begin binds its new team.
 type Start struct{ driver *Rex }
+
+// AttachedStart verifies the caller's Rex block before choosing its workspace.
+func AttachedStart(ctx context.Context) (Start, error) {
+	leader, err := unix.Getsid(0)
+	if err != nil {
+		return Start{}, err
+	}
+	if leader <= 0 {
+		return Start{}, ErrUnbound
+	}
+	return OnRex(ctx, os.Getenv("REX_BLOCK"), leader)
+}
 
 // OnRex binds a launch only when the named block owns the caller's PTY.
 func OnRex(ctx context.Context, raw string, sessionLeader int) (Start, error) {

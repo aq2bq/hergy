@@ -8,14 +8,14 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 // RexInstallation is the state of the managed Rex resume configuration.
 type RexInstallation = rexrules.Installation
 
 func localRexRuleContext() (harness.Here, error) {
-	state, err := screenlog.DefaultDir()
+	state, err := statefile.DefaultDir()
 	if err != nil {
 		return harness.Here{}, i18n.Errorf("install.error.check")
 	}
