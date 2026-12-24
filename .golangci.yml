@@ -53,14 +53,45 @@ linters:
           allow:
             - $gostd
             - github.com/aq2bq/hergy/internal/domain/name$
-        staffing-no-app:
+        contexts-no-app:
+          files:
+            - "**/internal/settings/**"
+            - "**/internal/staffing/**"
+            - "**/internal/recovery/**"
+            - "**/internal/turntaking/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/ops
+              desc: Contexts and their tests do not depend on operation orchestration
+            - pkg: github.com/aq2bq/hergy/internal/app
+              desc: Contexts and their tests do not depend on application orchestration
+        settings-adapters:
+          files:
+            - "**/internal/settings/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/cli
+              desc: CLI uses Settings
+            - pkg: github.com/aq2bq/hergy/internal/web
+              desc: Web uses Settings
+            - pkg: github.com/aq2bq/hergy/internal/staffing
+              desc: Staffing uses Settings
+            - pkg: github.com/aq2bq/hergy/internal/recovery
+              desc: Settings does not depend on Recovery
+            - pkg: github.com/aq2bq/hergy/internal/turntaking
+              desc: Settings does not depend on Turn-taking
+        staffing-adapters:
           files:
             - "**/internal/staffing/**"
           deny:
-            - pkg: github.com/aq2bq/hergy/internal/ops
-              desc: Staffing and its tests do not depend on operation orchestration
-            - pkg: github.com/aq2bq/hergy/internal/app
-              desc: Staffing and its tests do not depend on application orchestration
+            - pkg: github.com/aq2bq/hergy/internal/recovery
+              desc: Recovery uses Staffing
+            - pkg: github.com/aq2bq/hergy/internal/turntaking
+              desc: Turn-taking uses Staffing
+        recovery-adapters:
+          files:
+            - "**/internal/recovery/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/turntaking
+              desc: Turn-taking uses Recovery
         staffing-domain:
           files:
             - "**/internal/staffing/*.go"
@@ -79,8 +110,6 @@ linters:
               desc: Staffing does not write files
             - pkg: github.com/aq2bq/hergy/internal/rexclient
               desc: Staffing does not call Rex
-            - pkg: github.com/aq2bq/hergy/internal/recovery
-              desc: Recovery depends on Staffing
         recovery-domain:
           files:
             - "**/internal/recovery/*.go"
@@ -92,8 +121,6 @@ linters:
               desc: Recovery does not depend on the CLI
             - pkg: github.com/aq2bq/hergy/internal/web
               desc: Recovery does not depend on the web UI
-            - pkg: github.com/aq2bq/hergy/internal/turntaking
-              desc: Turn-taking depends on Recovery
             - pkg: github.com/aq2bq/hergy/internal/staffing/statefile
               desc: Recovery receives Staffing facts
             - pkg: github.com/aq2bq/hergy/internal/staffing/rexadapter
