@@ -9,6 +9,7 @@
 - Keep a launch selectable after its Rex tab is renamed.
 - Refuse a duplicate `hergy up` after both the tab and its member panes have been renamed.
 - Keep a hired worker visible as a worker after its pane is moved into the team's tab.
+- Keep a launch in `hergy status` and HQ when only its registered worker panes remain, so `hergy down` can close them. Previously, losing the team tab hid the launch and left those panes open.
 - If the running team state cannot be saved, `hergy hire` now reports the write error and exits with status 1 before opening a worker pane. Previously it could open the pane and exit with status 0 after a warning.
 - Mark a worker as hired in `hergy status` and let `hergy down` close its pane even when its first prompt is refused.
 - Report each member's current state and session after a tab moves to another Rex session. A moved pane still reserves the team name, and `hergy down` closes it in its current session. Tell and refresh explain how to move the window back.

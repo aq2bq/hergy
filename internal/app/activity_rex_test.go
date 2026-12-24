@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 	"github.com/aq2bq/hergy/internal/turntaking"
 
@@ -30,6 +32,89 @@ const (
 	testRexSession = "session:01a27827-3a32-7de2-8311-7bab3356b0bd"
 	testRexBlock   = "block:01a27827-3a33-7c5c-b1d2-efc82d98023c"
 )
+
+func TestRexActivityAndStatusFollowTheLastOwnedWorkerPane(t *testing.T) {
+	for _, ending := range []string{"Rex closes the last pane", "down closes the last pane"} {
+		t.Run(ending, func(t *testing.T) {
+			f := newFixture(t)
+			receiptTeam(t, f)
+			root := teststate.RexLaunch(t)
+			env := serveEnv(t)
+			startRexTestTeam(t, env, "demo")
+			other := rexIdentityStartInput(t)
+			other.Name = "other"
+			other.Destination = place.ExistingRexSession(teststate.SecondLaunchSession)
+			if _, err := StartTeam(t.Context(), other); err != nil {
+				t.Fatal(err)
+			}
+			member := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+			if _, err := Hire(t.Context(), HireInput{MemberInput: member, Name: "helper", From: "a",
+				Purpose: "research", Task: "Read the outline."}); err != nil {
+				t.Fatal(err)
+			}
+			saved := teamState(t, "demo")
+			worker := requireRexIdentityAttempt(t, saved, "demo-helper")
+			read := newActivityRead(env)
+			check := func(want ...string) {
+				t.Helper()
+				list := read.List(t.Context())
+				var teams []string
+				for _, item := range list.Items {
+					teams = append(teams, item.Name)
+				}
+				slices.Sort(teams)
+				if !list.Rex.OK || list.Running != len(want) || !slices.Equal(teams, want) {
+					t.Fatalf("activity = %+v, want running teams %v", list, want)
+				}
+			}
+
+			check("demo", "other")
+			for _, pane := range saved.Staffing().PlanDown().Panes() {
+				if string(pane) != worker.BlockID {
+					if err := os.Remove(filepath.Join(root, string(pane))); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			main := requireRexIdentityAttempt(t, saved, "demo-a")
+			if err := os.Remove(filepath.Join(root, main.WindowID)); err != nil {
+				t.Fatal(err)
+			}
+			check("demo", "other")
+			status, err := Status(t.Context(), StatusInput{MemberInput: member, Now: fixedOpsTime})
+			if err != nil || len(status) != 1 || !slices.ContainsFunc(status[0].Rows, func(row StatusRow) bool {
+				return row.Name == worker.Label && row.Worker && row.Live
+			}) {
+				t.Fatalf("status with only the worker pane left = %+v, %v", status, err)
+			}
+
+			workerFile := filepath.Join(root, worker.BlockID)
+			if ending == "down closes the last pane" {
+				target, err := ResolveDown(downInput("demo"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				out, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
+				if err != nil || out.Closed != (DownClosed{Workers: 1}) {
+					t.Fatalf("down with only the worker pane left = %+v, %v", out.Closed, err)
+				}
+				if _, err := os.Stat(workerFile); !os.IsNotExist(err) {
+					t.Fatalf("worker pane after down: %v", err)
+				}
+			} else {
+				if err := os.Remove(workerFile); err != nil {
+					t.Fatal(err)
+				}
+			}
+			check("other")
+			if ending == "Rex closes the last pane" {
+				if state := teamState(t, "demo"); state.Generation() != saved.Generation() {
+					t.Fatalf("launch registration changed during an activity read: %v", state.Generation())
+				}
+			}
+		})
+	}
+}
 
 func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 	f := newActivityFixture(t)
