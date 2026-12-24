@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"maps"
 	"os"
 	"regexp"
@@ -11,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
@@ -23,7 +23,7 @@ import (
 )
 
 // OpenTab opens a tab and returns its first pane.
-func (r *Rex) OpenTab(workspace, label string, member *definition.Start, onTab func(string)) (name.PaneID, error) {
+func (r *Rex) OpenTab(workspace, label string, member *staffing.MemberStart, onTab func(string)) (name.PaneID, error) {
 	session, err := rexid.ParseSession(workspace)
 	if err != nil || session != r.session {
 		return "", ErrUnbound
@@ -43,7 +43,7 @@ func (r *Rex) renameWindow(window, label string) error {
 }
 
 // SplitMember starts the member in a split beside the given pane.
-func (r *Rex) SplitMember(from name.PaneID, direction string, member *definition.Start) (name.PaneID, error) {
+func (r *Rex) SplitMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error) {
 	anchor, err := r.placement(from)
 	if err != nil {
 		return "", err
@@ -52,7 +52,7 @@ func (r *Rex) SplitMember(from name.PaneID, direction string, member *definition
 	return name.PaneID(a.BlockID), err
 }
 
-func (r *Rex) startRex(member *definition.Start, anchor, window, direction string, share float64) (runningstate.RexAttempt, error) {
+func (r *Rex) startRex(member *staffing.MemberStart, anchor, window, direction string, share float64) (runningstate.RexAttempt, error) {
 	a, err := r.store.NewRexAttempt(r.team, r.generation, member.Name.String(), member.Kind)
 	if err != nil {
 		return a, err
@@ -72,7 +72,7 @@ func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, directi
 	return placed, err
 }
 
-func (r *Rex) planMember(member *definition.Start, a runningstate.RexAttempt) (harness.Program, map[string]string, error) {
+func (r *Rex) planMember(member *staffing.MemberStart, a runningstate.RexAttempt) (harness.Program, map[string]string, error) {
 	env := frameEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
 	program, err := harness.Lookup(member.Kind).Plan(harness.Invocation{
@@ -393,7 +393,7 @@ func (r *Rex) validateReplace(pane name.PaneID, member name.AgentName, live bool
 }
 
 // ReplaceBlock starts the member in the existing layout and retires the old pane.
-func (r *Rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool) (name.PaneID, error) {
+func (r *Rex) ReplaceBlock(pane name.PaneID, member *staffing.MemberStart, live bool) (name.PaneID, error) {
 	previous, err := r.placement(pane)
 	if err != nil {
 		return "", err
@@ -404,7 +404,7 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *definition.Start, live bool
 	return r.replaceBlock(previous, member, false, nil)
 }
 
-func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *definition.Start, focus bool, check func() error) (name.PaneID, error) {
+func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *staffing.MemberStart, focus bool, check func() error) (name.PaneID, error) {
 	a, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
 	if err != nil {
 		return "", err

@@ -3,6 +3,7 @@ package launcher
 import (
 	"bytes"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,7 +14,6 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -55,7 +55,7 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	}
 	f := &rexLaunch{team: team, root: root, project: project, log: sessionlog.At(filepath.Join(root, "history"))}
 	f.set(t, "calls", "")
-	members := []definition.Start{f.member("lead"), f.member("builder")}
+	members := []staffing.MemberStart{f.member("lead"), f.member("builder")}
 	f.Launcher = OnBoot(members, team.Observation(), project, start, 3000, &f.out)
 	f.Observe(func(e Event) { f.events = append(f.events, e) })
 	now := time.Unix(10, 0)
@@ -76,10 +76,10 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	return f
 }
 
-func (f *rexLaunch) member(short string) definition.Start {
+func (f *rexLaunch) member(short string) staffing.MemberStart {
 	member, _ := name.ParseMemberName(short)
 	agent, _ := f.team.Member(member)
-	return definition.Start{Name: agent, Short: member.Short(), Kind: agentkind.FromProfile("claude"), Cwd: f.project.String(), Prompt: "Read the plan."}
+	return staffing.MemberStart{Name: agent, Short: member.Short(), Kind: agentkind.FromProfile("claude"), Cwd: f.project.String(), Prompt: "Read the plan."}
 }
 
 func (f *rexLaunch) set(t *testing.T, file, text string) {

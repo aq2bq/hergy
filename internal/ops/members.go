@@ -3,10 +3,10 @@ package ops
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -190,10 +190,10 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	wireStart(worker, r.Team.Name.String())
-	for _, note := range signalNotes([]definition.Start{*worker}) {
+	for _, note := range signalNotes([]staffing.MemberStart{*worker}) {
 		emit(in.Observe, Event{Text: note})
 	}
-	out.Plan = &Plan{Resolved: r, Members: []definition.Start{*worker}, Mode: "spawn"}
+	out.Plan = &Plan{Resolved: r, Members: []staffing.MemberStart{*worker}, Mode: "spawn"}
 	if in.Dry {
 		return out, nil
 	}

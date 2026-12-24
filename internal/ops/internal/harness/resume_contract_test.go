@@ -1,11 +1,11 @@
 package harness
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"reflect"
 	"slices"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
@@ -89,7 +89,7 @@ func TestRexResumeCommandContract(t *testing.T) {
 			if got := driver.CheckRexResume(exactResumeRule(tt.restored), tt.launch, "/fixture/project", tt.session); !reflect.DeepEqual(got, rexrules.Mismatch{}) {
 				t.Errorf("CheckRexResume = %+v, want match", got)
 			}
-			member := &definition.Start{Kind: agentkind.FromProfile(tt.kind), Cwd: "/fixture/project", Args: tt.args}
+			member := &staffing.MemberStart{Kind: agentkind.FromProfile(tt.kind), Cwd: "/fixture/project", Args: tt.args}
 			want := exactResumeRule(tt.forecast)
 			if got, managed := driver.ForecastRexResume(here, member, want, want); !reflect.DeepEqual(got, rexrules.Mismatch{}) || !managed {
 				t.Errorf("ForecastRexResume = %+v, managed=%t, want match and managed", got, managed)

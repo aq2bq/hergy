@@ -2,13 +2,13 @@ package host
 
 import (
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
@@ -162,7 +162,7 @@ func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 }
 
 // ReadLiveRecoveryPane checks the live agent and its own tty and transcript.
-func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start definition.Start, session string) (RecoveryPane, error) {
+func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start staffing.MemberStart, session string) (RecoveryPane, error) {
 	block, err := r.blockFor(pane)
 	if err != nil {
 		return RecoveryPane{}, err
@@ -170,7 +170,7 @@ func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start definition.Start, ses
 	return r.readLiveRecoveryPane(block, start, session)
 }
 
-func (r *Rex) readLiveRecoveryPane(block rexid.Block, start definition.Start, session string) (RecoveryPane, error) {
+func (r *Rex) readLiveRecoveryPane(block rexid.Block, start staffing.MemberStart, session string) (RecoveryPane, error) {
 	p := RecoveryPane{block: block, State: recovery.Unknown}
 	process, err := r.process(block)
 	if err != nil {
@@ -250,7 +250,7 @@ type liveTurnHistory struct {
 	turns   harness.TurnHistory
 }
 
-func (r *Rex) liveHadTurn(p RecoveryPane, start definition.Start, session string, driver harness.LiveRecovery) (bool, error) {
+func (r *Rex) liveHadTurn(p RecoveryPane, start staffing.MemberStart, session string, driver harness.LiveRecovery) (bool, error) {
 	key := start.Name.String()
 	entry := r.liveTurns[key]
 	if entry.block != p.block || entry.pid != p.PID || entry.started != p.started ||
@@ -317,7 +317,7 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 var ErrRecoveryChanged = errors.New("recovery pane changed")
 
 // ReplaceRecoveryPane resumes the selected session and closes the old block.
-func (r *Rex) ReplaceRecoveryPane(p RecoveryPane, member *definition.Start, inheritFocus bool) (name.PaneID, error) {
+func (r *Rex) ReplaceRecoveryPane(p RecoveryPane, member *staffing.MemberStart, inheritFocus bool) (name.PaneID, error) {
 	view, run, err := r.observation()
 	if err != nil {
 		return "", err

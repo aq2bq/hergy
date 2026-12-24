@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
 	"os"
 	"os/signal"
@@ -1204,7 +1205,7 @@ func startedFrom(team, definition string) string {
 // printMember is one member: what it runs, where it runs, and the files its
 // prompt was built from. With prompt, the expanded prompt is printed verbatim
 // after the fields, so up --dry shows exactly what the agent would receive.
-func printMember(w io.Writer, r *ops.Resolved, member *definition.Start, env ops.Environment, prompt bool) {
+func printMember(w io.Writer, r *ops.Resolved, member *staffing.MemberStart, env ops.Environment, prompt bool) {
 	field(w, label("member"), member.Name.String())
 	indentField(w, 1, label("role"), member.Role)
 	indentField(w, 1, label("kind"), member.Kind.String())

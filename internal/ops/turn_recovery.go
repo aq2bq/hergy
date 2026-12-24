@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
 	"maps"
 	"os"
@@ -12,7 +13,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -34,9 +34,9 @@ type recoveryCheck struct {
 type recoveryDriver interface {
 	terminal.Sessions
 	ReadRecoveryPane(name.PaneID) (host.RecoveryPane, error)
-	ReadLiveRecoveryPane(name.PaneID, definition.Start, string) (host.RecoveryPane, error)
+	ReadLiveRecoveryPane(name.PaneID, staffing.MemberStart, string) (host.RecoveryPane, error)
 	RecoverySession(runningstate.RexAttempt) (string, error)
-	ReplaceRecoveryPane(host.RecoveryPane, *definition.Start, bool) (name.PaneID, error)
+	ReplaceRecoveryPane(host.RecoveryPane, *staffing.MemberStart, bool) (name.PaneID, error)
 }
 
 type turnRecovery struct {
@@ -272,7 +272,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 		r.record.NeedsHelp(req, recovery.MissingSession, id, r.alternatives(ctx, run, start, resume, id))
 		return r.save(run)
 	}
-	start.Resume = &definition.Resume{Args: resume.Args(id), SessionKind: "id", SessionValue: id}
+	start.Resume = &staffing.Resume{Args: resume.Args(id), SessionKind: "id", SessionValue: id}
 	r.record.RecordRestart(req.Member, id)
 	if err := r.save(run); err != nil {
 		return r.preparationFailed(run, req.Member, now, err)
@@ -295,7 +295,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 	return nil
 }
 
-func (r *turnRecovery) startFor(run runningstate.State, member string) (definition.Start, bool) {
+func (r *turnRecovery) startFor(run runningstate.State, member string) (staffing.MemberStart, bool) {
 	for _, start := range r.resolved.Starts {
 		if start.Name.String() == member {
 			return start, true
@@ -306,16 +306,16 @@ func (r *turnRecovery) startFor(run runningstate.State, member string) (definiti
 			short := name.ShortIn(observedname.Observe(member), run.Name().Observation()).String()
 			start, err := spawn.Plan(run.Name(), r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
 			if err != nil {
-				return definition.Start{}, false
+				return staffing.MemberStart{}, false
 			}
 			wireStart(start, run.Name().String())
 			return *start, true
 		}
 	}
-	return definition.Start{}, false
+	return staffing.MemberStart{}, false
 }
 
-func (r *turnRecovery) alternatives(ctx context.Context, run runningstate.State, start definition.Start, resume harness.Resume, id string) []string {
+func (r *turnRecovery) alternatives(ctx context.Context, run runningstate.State, start staffing.MemberStart, resume harness.Resume, id string) []string {
 	log, err := openSessionLog()
 	if err != nil {
 		return nil

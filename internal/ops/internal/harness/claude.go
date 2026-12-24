@@ -3,12 +3,12 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
@@ -46,7 +46,7 @@ func claudeReady(state string, capture func() (string, error)) (string, error) {
 	return "", nil
 }
 
-func findClaudeSessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
+func findClaudeSessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
 	dir, err := memberStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
 	if err != nil {
 		return nil, err
@@ -76,15 +76,15 @@ type claudeHook struct {
 	Type    string `json:"type"`
 }
 
-func claude(start *definition.Start, team string, here Here) definition.Signal {
+func claude(start *staffing.MemberStart, team string, here Here) staffing.Signal {
 	if slices.ContainsFunc(start.Args, func(a string) bool { return a == "--settings" || strings.HasPrefix(a, "--settings=") }) {
-		return definition.Signal{Skipped: SkippedArgs}
+		return staffing.Signal{Skipped: SkippedArgs}
 	}
 	command := shellWords(here.Bin, "turn-done", team, start.Short.String())
 	settings := claudeSettings{Hooks: map[string][]claudeHookGroup{
 		"Stop": {{Hooks: []claudeHook{{Command: command, Type: "command"}}}},
 	}}
-	return definition.Signal{Wired: true, Args: []string{"--settings", jsonText(settings)}}
+	return staffing.Signal{Wired: true, Args: []string{"--settings", jsonText(settings)}}
 }
 
 func matchClaudeHook(fields hookFields) hookMatch {
@@ -103,7 +103,7 @@ func decodeClaudeHook(_ context.Context, fields hookFields) (string, string, err
 }
 
 // rexClaudeArgs embeds the run identity in hergy's generated Stop command.
-func rexClaudeArgs(start *definition.Start, stateDir, generation, attempt string) []string {
+func rexClaudeArgs(start *staffing.MemberStart, stateDir, generation, attempt string) []string {
 	if !start.Signal.Wired || len(start.Signal.Args) != 2 {
 		return start.StartArgs()
 	}

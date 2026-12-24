@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -9,7 +10,6 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -39,7 +39,7 @@ func launchFacts(env Environment, r *Resolved, workspace runningstate.Workspace,
 	return launch
 }
 
-func receiveRunningState(r *Resolved, command string, members []definition.Start, now func() time.Time, started, created func(string) bool) error {
+func receiveRunningState(r *Resolved, command string, members []staffing.MemberStart, now func() time.Time, started, created func(string) bool) error {
 	if len(members) == 0 {
 		return nil
 	}
@@ -79,7 +79,7 @@ func receiveRunningState(r *Resolved, command string, members []definition.Start
 	return store.Resend(r.ModelTeamName(), r.generation, resends)
 }
 
-func hireRunningState(r *Resolved, worker definition.Start, now func() time.Time) error {
+func hireRunningState(r *Resolved, worker staffing.MemberStart, now func() time.Time) error {
 	store, err := runningstate.Open()
 	if err != nil {
 		return err

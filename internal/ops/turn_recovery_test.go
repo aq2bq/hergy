@@ -3,12 +3,12 @@ package ops
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -32,14 +32,14 @@ func (d *recoveryIO) ReadRecoveryPane(name.PaneID) (host.RecoveryPane, error) {
 	d.reads++
 	return host.RecoveryPane{Presence: recovery.Exited}, d.readErr
 }
-func (d *recoveryIO) ReadLiveRecoveryPane(name.PaneID, definition.Start, string) (host.RecoveryPane, error) {
+func (d *recoveryIO) ReadLiveRecoveryPane(name.PaneID, staffing.MemberStart, string) (host.RecoveryPane, error) {
 	d.liveReads++
 	return d.live, d.readErr
 }
 func (d *recoveryIO) RecoverySession(runningstate.RexAttempt) (string, error) {
 	return "saved-session", d.sessionErr
 }
-func (d *recoveryIO) ReplaceRecoveryPane(_ host.RecoveryPane, start *definition.Start, focus bool) (name.PaneID, error) {
+func (d *recoveryIO) ReplaceRecoveryPane(_ host.RecoveryPane, start *staffing.MemberStart, focus bool) (name.PaneID, error) {
 	if d.replaceErr != nil {
 		return "", d.replaceErr
 	}
@@ -56,7 +56,7 @@ func (d *recoveryIO) RetainedSession(name.Target) (terminal.Agent, error) {
 	return terminal.Agent{}, nil
 }
 func (d *recoveryIO) Args(id string) []string { return []string{"--resume", id} }
-func (d *recoveryIO) Find(_ context.Context, _ definition.Start, ids []string) (map[string]bool, error) {
+func (d *recoveryIO) Find(_ context.Context, _ staffing.MemberStart, ids []string) (map[string]bool, error) {
 	if len(ids) == 0 {
 		return nil, d.findErr
 	}
@@ -81,7 +81,7 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, host.RexTurnSnap
 	}
 	driver := &recoveryIO{found: true}
 	r := &turnRecovery{store: store, path: recovery.Path(t.TempDir(), "demo"), driver: driver,
-		resolved:     &Resolved{Starts: []definition.Start{{Name: member, Kind: agentkind.FromProfile("claude")}}},
+		resolved:     &Resolved{Starts: []staffing.MemberStart{{Name: member, Kind: agentkind.FromProfile("claude")}}},
 		checks:       map[string]recoveryCheck{},
 		lookupResume: func(agentkind.Kind) (harness.Resume, bool) { return driver, true }}
 	t.Cleanup(r.unlock)

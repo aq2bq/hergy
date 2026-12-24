@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
 	"os"
 	"os/exec"
@@ -12,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
@@ -41,7 +41,7 @@ func codexRexRule(Here) rexrules.Rule {
 // EnvNotifyThen carries the original Codex notify command to turn-done.
 const EnvNotifyThen = "HERGY_NOTIFY_THEN"
 
-func findCodexSessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
+func findCodexSessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
 	dir, err := memberStorage(start, "CODEX_HOME", ".codex", "sessions")
 	if err != nil {
 		return nil, err
@@ -53,8 +53,8 @@ func readCodexTranscript(ctx context.Context, id string) (transcript.Records, er
 	return transcript.ReadCodex(ctx, CodexHome(), id)
 }
 
-func codex(start *definition.Start, team string, here Here) definition.Signal {
-	sig := definition.Signal{Args: codexDefaults(start.Cwd, start.Args)}
+func codex(start *staffing.MemberStart, team string, here Here) staffing.Signal {
+	sig := staffing.Signal{Args: codexDefaults(start.Cwd, start.Args)}
 	for i, a := range start.Args {
 		if strings.HasPrefix(a, "notify=") || (a == "-c" && i+1 < len(start.Args) && strings.HasPrefix(start.Args[i+1], "notify=")) {
 			sig.Skipped = SkippedArgs
@@ -221,7 +221,7 @@ const RexCodexLauncher = "__rex-codex"
 
 // RexCodexProgram wraps the member's Codex command. The notify retains its
 // run identity even when Rex restores the program into a new environment.
-func RexCodexProgram(bin, stateDir, generation, attempt string, start *definition.Start) []string {
+func RexCodexProgram(bin, stateDir, generation, attempt string, start *staffing.MemberStart) []string {
 	member := *start
 	member.Signal.Args = slices.Clone(start.Signal.Args)
 	for i, arg := range member.Signal.Args {

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"regexp"
 	"slices"
@@ -9,7 +10,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
@@ -171,7 +171,7 @@ func claudeSGR(code string, dim, reverse bool) (bool, bool) {
 }
 
 type claudeTurnHistory struct {
-	start   definition.Start
+	start   staffing.MemberStart
 	session string
 	started time.Time
 	path    string
@@ -179,7 +179,7 @@ type claudeTurnHistory struct {
 	hadTurn bool
 }
 
-func claudeHistory(start definition.Start, session string, started time.Time) TurnHistory {
+func claudeHistory(start staffing.MemberStart, session string, started time.Time) TurnHistory {
 	return &claudeTurnHistory{start: start, session: session, started: started}
 }
 

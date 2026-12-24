@@ -16,7 +16,7 @@ type Here struct {
 	StateDir string
 }
 
-// Why a member got no signal (definition.Signal.Skipped).
+// Why a member got no signal (staffing.Signal.Skipped).
 const (
 	// SkippedKind: the harness is one hergy has no signal for.
 	SkippedKind = "kind"

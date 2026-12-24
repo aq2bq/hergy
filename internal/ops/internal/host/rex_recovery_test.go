@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
@@ -86,7 +86,7 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 	t.Setenv("TMPDIR", t.TempDir())
 	member := stopHookMember(t)
 	const session = "8e6ce030-e02e-404c-bc53-dcea3def54e7"
-	member.Resume = &definition.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
+	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
 	query := r.query
 	r.query = func(ctx context.Context, method string, in, out any) error {
@@ -142,7 +142,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	member := stopHookMember(t)
 	const session = "8e6ce030-e02e-404c-bc53-dcea3def54e7"
-	member.Resume = &definition.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
+	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
 	block, _ := rexid.ParseBlock(old.BlockID)
 	p := RecoveryPane{Presence: recovery.Live, block: block, State: recovery.Resting, PID: 42,

@@ -1,4 +1,4 @@
-package definition
+package staffing
 
 import (
 	"encoding/json"
@@ -11,7 +11,7 @@ import (
 func TestStartKindJSONRoundTrip(t *testing.T) {
 	for _, kind := range []string{"claude", "codex", "agy", "opencode", "custom-agent", ""} {
 		t.Run(kind, func(t *testing.T) {
-			var original Start
+			var original MemberStart
 			if err := json.Unmarshal([]byte(`{"kind":"`+kind+`","Args":["--model","fixture"]}`), &original); err != nil {
 				t.Fatal(err)
 			}
@@ -31,7 +31,7 @@ func TestStartKindJSONRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			if string(fields["Kind"]) != string(wantKind) {
-				t.Errorf("raw Start Kind = %s, want %s", fields["Kind"], wantKind)
+				t.Errorf("raw MemberStart Kind = %s, want %s", fields["Kind"], wantKind)
 			}
 			plan, err := json.Marshal(original.ToPlan())
 			if err != nil {
@@ -43,7 +43,7 @@ func TestStartKindJSONRoundTrip(t *testing.T) {
 			if err := json.Unmarshal(plan, &planKind); err != nil || string(planKind.Kind) != string(wantKind) {
 				t.Errorf("plan kind = %s, %v, want %s", planKind.Kind, err, wantKind)
 			}
-			var restored Start
+			var restored MemberStart
 			if err := json.Unmarshal(data, &restored); err != nil || !reflect.DeepEqual(restored, original) {
 				t.Fatalf("round trip = %+v, %v, want %+v", restored, err, original)
 			}

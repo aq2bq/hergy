@@ -1,13 +1,13 @@
 package sessionlog
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -58,7 +58,7 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	}
 	port := &sessionPort{name: target.String(), pane: "w1:p2"}
 	h := port
-	worker := definition.Start{Name: target, Short: short.Short(), From: from, Kind: agentkind.FromProfile("codex")}
+	worker := staffing.MemberStart{Name: target, Short: short.Short(), From: from, Kind: agentkind.FromProfile("codex")}
 	r.Begin()
 	r.Start(h, &worker, "w1:p2", requested, "")
 	if r.BeforeClose(h, name.Observe(target.String()), "w2:p2", true) != nil || port.gets != 1 {
@@ -98,7 +98,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	}
 	short, _ := domainname.ParseMemberName("lead")
 	target, _ := domainname.RunningNames(team.Ref()).MemberTarget(short)
-	start := definition.Start{Name: target, Short: short.Short(), Kind: agentkind.FromProfile("codex")}
+	start := staffing.MemberStart{Name: target, Short: short.Short(), Kind: agentkind.FromProfile("codex")}
 	r := Recorder{Log: At(dir), Run: func() Run { return Run{team, gen, project} },
 		Now: func() time.Time { return time.Unix(10, 0) }, Report: func(err error) { t.Fatal(err) }}
 	port := &sessionPort{name: target.String(), pane: "w1:p1", id: "first"}

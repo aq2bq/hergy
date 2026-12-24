@@ -1,10 +1,10 @@
 package harness
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
@@ -36,7 +36,7 @@ func RexResumeRules(here Here) []rexrules.Rule {
 
 // ForecastRexResume checks a prospective invocation without preparing any of
 // the per-attempt files. The same argv builder is used for the actual launch.
-func (d Driver) ForecastRexResume(here Here, member *definition.Start, rules, owned []rexrules.Rule) (rexrules.Mismatch, bool) {
+func (d Driver) ForecastRexResume(here Here, member *staffing.MemberStart, rules, owned []rexrules.Rule) (rexrules.Mismatch, bool) {
 	resume, ok := d.RexResume()
 	if !ok {
 		return rexrules.Mismatch{Reason: rexrules.NoRule}, false

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
@@ -30,9 +30,9 @@ func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
 		{"notify in profile", []string{"-c", "notify=[]"}, []string{"-C", "/project", "-c", "check_for_update_on_startup=false"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := definition.Start{Kind: agentkind.FromProfile("codex"), Cwd: "/project", Args: tc.args}
+			s := staffing.MemberStart{Kind: agentkind.FromProfile("codex"), Cwd: "/project", Args: tc.args}
 			Wire(&s, "test", Here{Bin: "/bin/hergy"})
-			s.Resume = &definition.Resume{Args: []string{"resume", "session"}}
+			s.Resume = &staffing.Resume{Args: []string{"resume", "session"}}
 			var got []string
 			for i, arg := range s.Signal.Args {
 				if arg == "-c" && i+1 < len(s.Signal.Args) && strings.HasPrefix(s.Signal.Args[i+1], "notify=") {

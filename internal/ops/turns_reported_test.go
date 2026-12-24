@@ -1,12 +1,12 @@
 package ops
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -83,8 +83,8 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					start := &definition.Start{Kind: agentkind.FromProfile(tc.kind), Short: fixtureMemberName("lead").Short(), Name: full,
-						Resume: &definition.Resume{SessionKind: "id", SessionValue: id}}
+					start := &staffing.MemberStart{Kind: agentkind.FromProfile(tc.kind), Short: fixtureMemberName("lead").Short(), Name: full,
+						Resume: &staffing.Resume{SessionKind: "id", SessionValue: id}}
 					f.w.sessions.Start(reportedTurnSession{f.agents[0]}, start, f.agents[0].PaneID, f.now, "")
 				} else {
 					f.agents[0].Session = terminal.ObserveSession("rex-turn-done", tc.kind, "id", id)

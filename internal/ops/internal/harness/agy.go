@@ -3,12 +3,12 @@ package harness
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
@@ -51,9 +51,9 @@ func agyReady(state string, capture func() (string, error)) (string, error) {
 	return state, nil
 }
 
-func wireAgy(_ *definition.Start, _ string, _ Here) definition.Signal {
+func wireAgy(_ *staffing.MemberStart, _ string, _ Here) staffing.Signal {
 	// The invocation gets its Stop hook after Rex reserves the attempt.
-	return definition.Signal{Wired: true}
+	return staffing.Signal{Wired: true}
 }
 
 func agyAttemptDir(stateDir, attempt string) string {
@@ -186,7 +186,7 @@ func readAgyTranscript(ctx context.Context, id string) (transcript.Records, erro
 	return transcript.ReadAgy(ctx, agyBrain(home), id)
 }
 
-func findAgySessions(ctx context.Context, start definition.Start, ids []string) (map[string]bool, error) {
+func findAgySessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
 	dir, err := memberStorage(start, "", filepath.Join(".gemini", "antigravity-cli"), "conversations")
 	if err != nil {
 		return nil, err

@@ -1,12 +1,12 @@
 package launcher
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/progress"
@@ -17,7 +17,7 @@ func TestRexRefreshPlansNewMembersInTheExistingTab(t *testing.T) {
 	f.boot(t)
 	added := f.member("newcomer")
 	f.starts = append(f.starts, added)
-	members := []definition.Start{added}
+	members := []staffing.MemberStart{added}
 	plan, err := f.RefreshDry(f.starts, "")
 	if err != nil || !slices.Equal(plan.Members, []name.AgentName{added.Name}) {
 		t.Fatalf("refresh dry = %+v, %v", plan, err)
@@ -72,7 +72,7 @@ func TestRexRefreshWithoutTeamTabNamesUp(t *testing.T) {
 		f.remove(t, f.paneOf(member.Name.String()).String())
 	}
 	added := f.member("newcomer")
-	err := f.Refresh([]definition.Start{added}, "")
+	err := f.Refresh([]staffing.MemberStart{added}, "")
 	if err == nil || !strings.Contains(err.Error(), "hergy up") ||
 		strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("refresh without a team tab = %v, trace = %s", err, f.trace(t))

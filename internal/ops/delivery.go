@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"time"
 
@@ -27,7 +28,7 @@ type DeliveryPlan struct {
 // PlannedMember binds a member to its run, drift and execution choice.
 type PlannedMember struct {
 	Team    RunningTeam
-	Start   definition.Start
+	Start   staffing.MemberStart
 	State   string
 	Changed bool
 	Changes []Change
@@ -271,7 +272,7 @@ func (d memberDrift) RefusalRule() words.RuleID {
 
 // memberDrift reads one live member's drift: the prompt comparison, and the
 // fingerprints the running state keeps of the start and the env.
-func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start definition.Start, recorded runningstate.Receipt, hasRecord bool) memberDrift {
+func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded runningstate.Receipt, hasRecord bool) memberDrift {
 	var drift memberDrift
 	drift.prompt, drift.Changes = memberChanges(cat, running, start, recorded, hasRecord)
 	if hasRecord {
@@ -301,7 +302,7 @@ func fingerprinted(receipt runningstate.Receipt) bool {
 // documents come from the running state; the current prompt is built with the
 // facts recorded at that receipt, so the comparison is about the definition, not
 // about which hergy or project is reading it now.
-func memberChanges(cat *catalog.Catalog, running RunningTeam, start definition.Start, recorded runningstate.Receipt, hasRecord bool) (bool, []Change) {
+func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded runningstate.Receipt, hasRecord bool) (bool, []Change) {
 	if !hasRecord {
 		return false, nil
 	}

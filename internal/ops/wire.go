@@ -1,16 +1,16 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // wireStart gives one start its harness's turn-end signal (r-378e): the one
 // place a start is wired, so every way a member is built (up, hire, refresh,
 // apply, the screens) starts it the same.
-func wireStart(start *definition.Start, teamName string) {
+func wireStart(start *staffing.MemberStart, teamName string) {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		dir = ""
@@ -33,7 +33,7 @@ func pluginNote() string {
 // signalNotes says which members got no signal although their harness
 // has one, and why: the profile passes the same argument or environment, or
 // opencode runs without --standalone (d-e511).
-func signalNotes(starts []definition.Start) []string {
+func signalNotes(starts []staffing.MemberStart) []string {
 	var notes []string
 	for _, s := range starts {
 		switch s.Signal.Skipped {

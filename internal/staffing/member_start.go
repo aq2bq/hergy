@@ -1,4 +1,4 @@
-package definition
+package staffing
 
 import (
 	"maps"
@@ -7,14 +7,13 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/definition"
 )
 
-// Start is one member as a team runs it: the frame team.yaml writes, the engine
-// its profile names, and the prompt hergy hands it. The launcher works on these;
-// the definition is what they were built from (I1, I2). Building a Start is a
-// projection (prompt.Member), done where the run's facts are known.
-type Start struct {
+// MemberStart is the proposed configuration for a member or worker. Settings
+// supplies the definition and profile. A StartRequest and Agent record the
+// invocation and registration separately from this plan.
+type MemberStart struct {
 	// Name is the name Rex sees: "<team>-<member>".
 	Name domainname.AgentName
 	// Short is the short name team.yaml writes.
@@ -37,33 +36,27 @@ type Start struct {
 	Prompt  string
 	// RoleDoc is the role document the prompt read, with HasRole saying whether
 	// there was one.
-	RoleDoc source.Doc
+	RoleDoc definition.SourceDoc
 	HasRole bool
 	// Read is the documents the prompt read, in order.
-	Read []source.Doc
+	Read []definition.SourceDoc
 	// Documents holds the exact rule text read while this prompt was built.
-	Documents []ReadDocument
+	Documents []definition.ReadDocument
 	// Turns is who this member hands the turn to, in the order turns: writes
 	// them: "human" or another member's short name (段 5).
 	Turns []string
 	// Workers is what this member may hire: the graph's edges out of it.
-	Workers []WorkerNode
+	Workers []definition.WorkerNode
 	// Segments is the prompt cut into the pieces it was built from, in the
 	// order they stand in Prompt: joining their texts gives Prompt exactly
 	// (r-4cf9). A prompt built before this existed has none.
-	Segments []PromptSegment
+	Segments []definition.PromptSegment
 	// Signal is what hergy adds to the start so the harness says when a turn
 	// ends (r-378e): kept apart from Args and Env, which stay the profile's,
 	// so a fingerprint, a plan and apply read the profile's alone.
 	Signal Signal
 	// Resume selects a native session for this launch.
 	Resume *Resume
-}
-
-// ReadDocument is a rule file and its contents at prompt construction.
-type ReadDocument struct {
-	Doc  source.Doc
-	Text string
 }
 
 // Signal is the harness's turn-end signal wired into one start: the arguments
@@ -85,7 +78,7 @@ type Resume struct {
 }
 
 // StartArgs puts the native session selector before the profile and signal arguments.
-func (s *Start) StartArgs() []string {
+func (s *MemberStart) StartArgs() []string {
 	var resumeArgs []string
 	if s.Resume != nil {
 		resumeArgs = s.Resume.Args
@@ -98,7 +91,7 @@ func (s *Start) StartArgs() []string {
 
 // PaneEnv is the environment the pane is made with: the profile's (with
 // GY_ACTOR) and the signal's.
-func (s *Start) PaneEnv() map[string]string {
+func (s *MemberStart) PaneEnv() map[string]string {
 	if len(s.Signal.Env) == 0 {
 		return s.Env
 	}
@@ -108,31 +101,10 @@ func (s *Start) PaneEnv() map[string]string {
 	return out
 }
 
-// PromptOrigin is where one prompt segment came from: hergy's own words, the
-// team definition (its prompt or its roster/turns/workers), one member's own
-// prompt, a role document, the team's rules, or the hire that names a worker's
-// task.
-type PromptOrigin struct {
-	Kind  string `json:"kind"`
-	Name  string `json:"name,omitempty"`
-	Path  string `json:"path,omitempty"`
-	Place string `json:"place,omitempty"`
-}
-
-// PromptSegment is one contiguous piece of a prompt and where it came from. The
-// texts joined in order are the prompt, character for character.
-type PromptSegment struct {
-	// Kind is what the piece is: template, actor, role_doc, team_rules,
-	// roster, turns, workers, Rex or task.
-	Kind   string       `json:"kind"`
-	Text   string       `json:"text"`
-	Origin PromptOrigin `json:"origin"`
-}
-
 // ToPlan is the member as the --dry output shows it: the expanded prompt, cwd,
 // args, what it may hire and the documents it was built from. Empty lists are []
 // rather than null.
-func (s Start) ToPlan() map[string]any {
+func (s MemberStart) ToPlan() map[string]any {
 	out := map[string]any{
 		"name":     s.Name.String(),
 		"role":     s.Role,
@@ -165,7 +137,7 @@ func (s Start) ToPlan() map[string]any {
 }
 
 // sourceDisplays is the role file, then the documents, in the order they appear.
-func (s Start) sourceDisplays() []string {
+func (s MemberStart) sourceDisplays() []string {
 	var out []string
 	if s.HasRole {
 		out = append(out, s.RoleDoc.Display())
@@ -183,9 +155,9 @@ func orEmpty(values []string) []string {
 	return values
 }
 
-func orSegments(values []PromptSegment) []PromptSegment {
+func orSegments(values []definition.PromptSegment) []definition.PromptSegment {
 	if values == nil {
-		return []PromptSegment{}
+		return []definition.PromptSegment{}
 	}
 	return values
 }

@@ -3,11 +3,11 @@ package ops
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -129,7 +129,7 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 	}
 	l.WithoutNextHint()
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	var starts, resends []definition.Start
+	var starts, resends []staffing.MemberStart
 	for _, member := range group {
 		if member.How == ApplyResend {
 			resends = append(resends, member.Start)
@@ -142,7 +142,7 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 	if ctx.Err() != nil || errors.Is(err, launcher.ErrCancelled) || (err != nil && !launcher.IsUndelivered(err)) {
 		return execute(ctx, l, in.Observe, nil, func() error { return err })
 	}
-	var all []definition.Start
+	var all []staffing.MemberStart
 	for _, member := range group {
 		all = append(all, member.Start)
 		if l.Received(member.Start.Name.String()) {
@@ -233,7 +233,7 @@ func nameProjects(views []ProjectView) []ProjectView {
 	return views
 }
 
-func applyChanges(l *launcher.Launcher, r *Resolved, env Environment, group []PlannedMember, starts, resends []definition.Start) error {
+func applyChanges(l *launcher.Launcher, r *Resolved, env Environment, group []PlannedMember, starts, resends []staffing.MemberStart) error {
 	var missing []error
 	cat := env.Catalog(source.Disk{})
 

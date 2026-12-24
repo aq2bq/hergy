@@ -2,10 +2,10 @@ package ops
 
 import (
 	"context"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
@@ -106,7 +106,7 @@ func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume
 	return plan, ctx.Err()
 }
 
-func chooseResume(start definition.Start, previous map[string]sessionlog.SessionID) resumeChoice {
+func chooseResume(start staffing.MemberStart, previous map[string]sessionlog.SessionID) resumeChoice {
 	ref, recorded := previous[start.Name.String()]
 	_, supported := harness.Lookup(start.Kind).Resume()
 	switch {
@@ -123,7 +123,7 @@ func chooseResume(start definition.Start, previous map[string]sessionlog.Session
 	}
 }
 
-func overrideResume(start definition.Start, override startrequest.ResumeOverride) resumeChoice {
+func overrideResume(start staffing.MemberStart, override startrequest.ResumeOverride) resumeChoice {
 	if override.ID == "" {
 		return explicitFresh{}
 	}
@@ -133,7 +133,7 @@ func overrideResume(start definition.Start, override startrequest.ResumeOverride
 	return resumeSession{Agent: start.Kind.String(), Kind: "id", Value: override.ID}
 }
 
-func checkResumeChoice(ctx context.Context, in StartInput, start definition.Start, choice resumeChoice, prior []sessionlog.SessionID) MemberResume {
+func checkResumeChoice(ctx context.Context, in StartInput, start staffing.MemberStart, choice resumeChoice, prior []sessionlog.SessionID) MemberResume {
 	result := MemberResume{Name: start.Name.String(), choice: choice}
 	selected, resumes := choice.(resumeSession)
 	_, blocked := choice.(resumeBlocked)
@@ -164,7 +164,7 @@ func checkResumeChoice(ctx context.Context, in StartInput, start definition.Star
 
 // findResumeAlternatives keeps the first occurrence in newest-first history.
 // The selected session can be checked in the same storage lookup.
-func findResumeAlternatives(ctx context.Context, start definition.Start, resume harness.Resume, prior []sessionlog.SessionID, selected string, checkSelected bool) ([]string, bool, error) {
+func findResumeAlternatives(ctx context.Context, start staffing.MemberStart, resume harness.Resume, prior []sessionlog.SessionID, selected string, checkSelected bool) ([]string, bool, error) {
 	var ids []string
 	if checkSelected {
 		ids = append(ids, selected)
@@ -206,7 +206,7 @@ func prepareResume(ctx context.Context, in StartInput, plan *Plan) error {
 		switch choice := member.choice.(type) {
 		case resumeSession:
 			resume, _ := harness.Lookup(agentkind.FromRecord(choice.Agent)).Resume() // Only supported kinds produce a resumeSession.
-			plan.Members[i].Resume = &definition.Resume{
+			plan.Members[i].Resume = &staffing.Resume{
 				Args:         resume.Args(choice.Value),
 				SessionKind:  choice.Kind,
 				SessionValue: choice.Value,

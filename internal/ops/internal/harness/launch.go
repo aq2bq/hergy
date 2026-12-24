@@ -2,15 +2,14 @@ package harness
 
 import (
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"slices"
-
-	"github.com/aq2bq/hergy/internal/definition"
 )
 
 // Invocation carries a reserved attempt and its frame environment.
 type Invocation struct {
-	Member                    *definition.Start
+	Member                    *staffing.MemberStart
 	Team, Generation, Attempt string
 	Env                       map[string]string
 }

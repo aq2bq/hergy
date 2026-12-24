@@ -1,13 +1,13 @@
 package ops
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -52,7 +52,7 @@ func TestResumeAlternativesUseNewestUniqueStoredSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	start := definition.Start{Name: full, Short: member.Short(), Kind: agentkind.FromProfile("codex"), Env: map[string]string{"CODEX_HOME": root}}
+	start := staffing.MemberStart{Name: full, Short: member.Short(), Kind: agentkind.FromProfile("codex"), Env: map[string]string{"CODEX_HOME": root}}
 	project := projectPath(t.TempDir())
 	log, err := openSessionLog()
 	if err != nil {
@@ -62,7 +62,7 @@ func TestResumeAlternativesUseNewestUniqueStoredSessions(t *testing.T) {
 		return sessionlog.Run{Team: run.Name(), Generation: run.Generation(), Project: project}
 	}, Now: func() time.Time { return f.now }, Report: func(err error) { t.Fatal(err) }}
 	for _, id := range []string{newest, older, newest, newest} {
-		start.Resume = &definition.Resume{SessionKind: "id", SessionValue: id}
+		start.Resume = &staffing.Resume{SessionKind: "id", SessionValue: id}
 		recorder.Begin(start)
 	}
 	start.Resume = nil

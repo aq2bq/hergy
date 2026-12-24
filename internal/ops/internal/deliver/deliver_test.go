@@ -1,6 +1,7 @@
 package deliver
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"slices"
 	"strings"
@@ -24,7 +25,7 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 	oldDoc := "- 古い本文。\n"
 	nowDoc := "- 新しい本文。\n- 足した本文。\n"
 	oldPrompt := "## Team agreements\n\n" + oldDoc + "\n## ターンを渡す相手\nあなたがターンを渡す相手:\n- demo-reviewer（ロール reviewer）\n"
-	current := definition.Start{
+	current := staffing.MemberStart{
 		Name: fixtureMemberTarget("demo", "lead"), Short: fixtureShortName("lead"), Role: "lead", Prompt: "new prompt",
 		Segments: []definition.PromptSegment{
 			{Kind: "team_rules", Text: "\n" + nowDoc, Origin: definition.PromptOrigin{Path: "demo/agreement.md"}},
@@ -57,7 +58,7 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 }
 
 func TestCompareIsEmptyForTheSamePrompt(t *testing.T) {
-	current := definition.Start{Prompt: "same"}
+	current := staffing.MemberStart{Prompt: "same"}
 	if changes := Compare(fixtureDemoTeam(), "ja", "same", nil, current, nil); len(changes) != 0 {
 		t.Errorf("changes = %+v, want none", changes)
 	}
@@ -94,7 +95,7 @@ func TestCompareReadsOnlyTheTurnItemsOfTheOldNote(t *testing.T) {
 	oldPrompt := "\n## ターンを渡す相手\nあなたがターンを渡す相手:\n- demo-lead（ロール lead）\n" +
 		"- 人間（ターンを渡したら、止まって人の答えを待つ）\n" +
 		"- lead: demo-lead\n- builder: demo-builder（あなた）\n"
-	current := definition.Start{
+	current := staffing.MemberStart{
 		Name: fixtureMemberTarget("demo", "builder"), Short: fixtureShortName("builder"), Prompt: "new prompt",
 		Segments: []definition.PromptSegment{{
 			Kind: "turns",
@@ -122,7 +123,7 @@ func TestCompareReadsOnlyTheTurnItemsOfTheOldNote(t *testing.T) {
 func TestAChangedWorkerProfileIsNotAnAddedWorker(t *testing.T) {
 	segment := "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: 校正 → cheap\n"
 	old := "## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: 校正 → cheap\n"
-	current := definition.Start{Workers: []definition.WorkerNode{{Purpose: testPurpose("校正"), Profile: "good"}}}
+	current := staffing.MemberStart{Workers: []definition.WorkerNode{{Purpose: testPurpose("校正"), Profile: "good"}}}
 	changes := workerChanges(current, segment, old)
 	if len(changes) != 1 || changes[0].Kind != "worker_profile" {
 		t.Fatalf("changes = %+v, want one worker_profile change", changes)
@@ -149,7 +150,7 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := Compare(fixtureDemoTeam(), "ja", "previous prompt", tc.old, definition.Start{Prompt: "next prompt"}, tc.docs)
+			got := Compare(fixtureDemoTeam(), "ja", "previous prompt", tc.old, staffing.MemberStart{Prompt: "next prompt"}, tc.docs)
 			if len(got) != 1 || got[0].Kind != "document" {
 				t.Fatalf("changes: %+v", got)
 			}

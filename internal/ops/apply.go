@@ -1,11 +1,11 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/deliver"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // This file is what hergy hands a member when it sends the bootstrap prompt
@@ -18,8 +18,8 @@ import (
 // current prompt, with the preamble when the running state shows a change. A
 // member the record does not know, or one whose prompt is the prompt it already
 // read, is sent as it is.
-func promptsToResend(cat *catalog.Catalog, project domainplace.Project, r *Resolved, members []definition.Start) []definition.Start {
-	out := append([]definition.Start(nil), members...)
+func promptsToResend(cat *catalog.Catalog, project domainplace.Project, r *Resolved, members []staffing.MemberStart) []staffing.MemberStart {
+	out := append([]staffing.MemberStart(nil), members...)
 	store, err := runningstate.Open()
 	if err != nil {
 		return out

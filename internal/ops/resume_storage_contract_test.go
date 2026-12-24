@@ -1,11 +1,11 @@
 package ops
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"slices"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
@@ -24,7 +24,7 @@ func TestFindResumeAlternativesChecksNativeStorage(t *testing.T) {
 	for _, id := range []string{selected, newest, older, foreign} {
 		writeFile(t, filepath.Join(root, "projects", "workspace", id+".jsonl"), "")
 	}
-	start := definition.Start{Kind: agentkind.FromProfile("claude"), Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
+	start := staffing.MemberStart{Kind: agentkind.FromProfile("claude"), Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
 	resume, ok := harness.Lookup(start.Kind).Resume()
 	if !ok {
 		t.Fatal("Claude has no native resume")

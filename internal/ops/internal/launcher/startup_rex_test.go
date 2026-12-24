@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -244,7 +244,7 @@ func TestRexQuestionWaitReportsReadFailure(t *testing.T) {
 func TestRexBootRecordsCompletionOfResumedRun(t *testing.T) {
 	f := newRexLaunch(t)
 	f.starts = f.starts[:1]
-	f.starts[0].Resume = &definition.Resume{SessionKind: "id", SessionValue: "resume-session", Args: []string{"--resume", "resume-session"}}
+	f.starts[0].Resume = &staffing.Resume{SessionKind: "id", SessionValue: "resume-session", Args: []string{"--resume", "resume-session"}}
 	f.boot(t)
 	records, err := f.log.Read(f.team)
 	if err != nil || len(records) != 4 || records[0].Phase != sessionlog.Began ||

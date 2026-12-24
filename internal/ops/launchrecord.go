@@ -1,9 +1,9 @@
 package ops
 
 import (
+	"github.com/aq2bq/hergy/internal/staffing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
@@ -12,8 +12,8 @@ import (
 // recordReceivedLaunch owns which confirmed recipients enter a launch and when
 // an empty launch is kept (d-8e2f). History keeps an up even when nobody
 // received a prompt. Other operations keep no new record without a receipt.
-func recordReceivedLaunch(env Environment, r *Resolved, command string, members []definition.Start, l *launcher.Launcher, workspace launchlog.Workspace, now func() time.Time) string {
-	var received []definition.Start
+func recordReceivedLaunch(env Environment, r *Resolved, command string, members []staffing.MemberStart, l *launcher.Launcher, workspace launchlog.Workspace, now func() time.Time) string {
+	var received []staffing.MemberStart
 	for _, member := range members {
 		if l.Received(member.Name.String()) {
 			received = append(received, member)
