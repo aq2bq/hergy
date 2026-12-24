@@ -19,18 +19,19 @@ const (
 )
 
 type rexFeed struct {
-	control      *rexclient.Control
-	instance     string
-	instanceRead bool
-	session      rexid.Session
-	failure      error
-	next         chan struct{}
-	listDirty    bool
-	workspaces   []staffingrex.Workspace
-	views        map[string]*rexSessionView
-	blocks       map[rexBlockKey]*rexBlock
-	version      uint64
-	tracked      map[string]staffingfile.Reading
+	control       *rexclient.Control
+	instance      string
+	instanceRead  bool
+	session       rexid.Session
+	failure       error
+	next          chan struct{}
+	listDirty     bool
+	workspaces    []staffingrex.Workspace
+	views         map[string]*rexSessionView
+	blocks        map[rexBlockKey]*rexBlock
+	cleanupBlocks map[rexBlockKey]bool
+	version       uint64
+	tracked       map[string]staffingfile.Reading
 }
 
 type rexSessionView struct {
@@ -138,9 +139,12 @@ func (f *rexFeed) apply(event rexclient.Event) {
 	case rexclient.ViewChanged:
 		f.invalidateView(id, event.Revision)
 	case rexclient.TerminalChanged:
-		if block := f.blocks[rexBlockKey{id, event.Block}]; block != nil {
+		key := rexBlockKey{id, event.Block}
+		if block := f.blocks[key]; block != nil {
 			block.dirty |= event.Change
 			f.bump(block)
+			f.signal()
+		} else if f.cleanupBlocks[key] {
 			f.signal()
 		}
 	}

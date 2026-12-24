@@ -22,14 +22,15 @@ import (
 
 // Rex knows the session and generation that own a team operation.
 type Rex struct {
-	ctx        context.Context
-	caller     rexid.Block
-	team       name.TeamName
-	generation staffing.LaunchRef
-	session    rexid.Session
-	store      staffingfile.Store
-	run        rexCommand
-	query      func(context.Context, string, any, any) error
+	ctx             context.Context
+	caller          rexid.Block
+	team            name.TeamName
+	generation      staffing.LaunchRef
+	session         rexid.Session
+	store           staffingfile.Store
+	run             rexCommand
+	query           func(context.Context, string, any, any) error
+	cleanupFailures map[staffing.PendingCleanup]bool
 }
 
 func (r *Rex) bind(team name.TeamName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {
