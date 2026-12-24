@@ -60,7 +60,7 @@ func (r *turnRecovery) save(run runningstate.State) error {
 }
 
 func (r *turnRecovery) interrupted(team name.TeamName, generation runningstate.Generation) error {
-	if !r.record.ObservationInterrupted() {
+	if r.record.Generation != staffing.LaunchRef(generation.String()) || !r.record.ObservationInterrupted() {
 		return nil
 	}
 	return r.saveGeneration(team, generation)
