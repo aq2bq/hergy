@@ -7,15 +7,16 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
+	stafffile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 type serveBuildKey struct {
 	view              *catalog.Catalog
-	generation        runningstate.Generation
-	topology          runningstate.Topology
+	generation        staffing.LaunchRef
+	topology          stafffile.Topology
 	definition        domainname.DefinitionName
 	project, teamYAML domainplace.Project
 	layer             domainplace.Selection
@@ -77,7 +78,7 @@ func (a *Reader) pruneBuilds(read session) {
 }
 
 type serveDrift struct {
-	state  runningstate.State
+	state  stafffile.Reading
 	inputs *source.Dependencies
 	value  deliveryDrift
 }

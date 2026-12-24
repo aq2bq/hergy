@@ -9,11 +9,11 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
@@ -375,33 +375,15 @@ func (l *transcriptLive) running(name domainname.TeamName, generation string) bo
 
 func (l *transcriptLive) confirm(name domainname.TeamName, start sessionlog.Record) time.Time {
 	read := l.current(name, start.Generation)
-	if read == nil || !read.AgentsRead || start.Pane == "" {
+	if read == nil || !read.AgentsRead {
 		return time.Time{}
 	}
-	label := name.String()
-	if start.Worker {
-		worker, err := domainname.ParseWorkerName(start.Name)
-		if err != nil {
-			return time.Time{}
-		}
-		label = name.WorkerTab(worker).String()
+	tabs := make([]rexadapter.Tab, 0, len(read.Tabs))
+	for _, tab := range read.Tabs {
+		tabs = append(tabs, rexadapter.Tab{Label: tab.Label, ID: tab.ID, WorkspaceID: tab.WorkspaceID})
 	}
-	tab := ""
-	for _, t := range read.Tabs {
-		if t.Label.String() == label {
-			if tab != "" {
-				return time.Time{}
-			}
-			tab = t.ID
-		}
-	}
-	if tab == "" {
-		return time.Time{}
-	}
-	for _, agent := range read.Agents {
-		if agent.TabID == tab && agent.PaneID == start.Pane && agent.Name.String() == start.Agent && agent.Kind == agentkind.FromRecord(start.Kind) {
-			return l.at
-		}
+	if start.ConfirmsLiveAttempt(name, tabs, read.Agents) {
+		return l.at
 	}
 	return time.Time{}
 }

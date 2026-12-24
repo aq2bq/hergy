@@ -15,8 +15,8 @@ import (
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/source"
+	stafffile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -510,7 +510,7 @@ func docHired(t activity.Team, teamName domainname.Seen, titles, from map[string
 }
 
 // hireSources is the member that added each worker in the current run.
-func hireSources(state runningstate.State) map[string]string {
+func hireSources(state stafffile.Reading) map[string]string {
 	out := map[string]string{}
 	for _, worker := range state.Workers() {
 		if worker.Name != "" && worker.From != "" {
