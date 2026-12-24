@@ -38,28 +38,9 @@ func TestHQProjectUndoPreservesAnInlineComment(t *testing.T) {
 			writeFile(t, config, original)
 			base, stop := startServe(t, f)
 			defer stop()
-			token := canvasToken(t, base, "/teams")
-			request := func(method, path string, body []byte) (int, []byte) {
-				t.Helper()
-				req, err := http.NewRequestWithContext(t.Context(), method, base+path, bytes.NewReader(body))
-				if err != nil {
-					t.Fatal(err)
-				}
-				req.Header.Set("X-Hergy-Token", token)
-				req.Header.Set("Content-Type", "application/json")
-				resp, err := http.DefaultClient.Do(req)
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer func() { _ = resp.Body.Close() }()
-				raw, err := io.ReadAll(resp.Body)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return resp.StatusCode, raw
-			}
+			token := canvasToken(t, base, "/activity")
 
-			status, raw := request(http.MethodDelete, "/api/hq/projects?path="+url.QueryEscape(project), nil)
+			status, raw := hqProjectRequest(t, base, token, http.MethodDelete, "/api/hq/projects?path="+url.QueryEscape(project), nil)
 			var removed display.HQProjects
 			if status != http.StatusOK || json.Unmarshal(raw, &removed) != nil || removed.RemovedAt == nil || *removed.RemovedAt != 1 {
 				t.Fatalf("remove = HTTP %d %s, want position 1", status, raw)
@@ -74,7 +55,7 @@ func TestHQProjectUndoPreservesAnInlineComment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			status, raw = request(http.MethodPost, "/api/hq/projects", body)
+			status, raw = hqProjectRequest(t, base, token, http.MethodPost, "/api/hq/projects", body)
 			if got := readFile(t, marker); got != "project contents\n" {
 				t.Fatalf("project file after remove and undo = %q", got)
 			}
@@ -91,4 +72,56 @@ func TestHQProjectUndoPreservesAnInlineComment(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHQProjectUndoOfOnlyListedProjectKeepsEmptyListOnRefusal(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	config := filepath.Join(f.cfg, "hergy", "config.yaml")
+	writeFile(t, config, "version: 1\nlang: en\nprojects:\n  - "+f.proj+"\n")
+	base, stop := startServe(t, f)
+	defer stop()
+	token := canvasToken(t, base, "/activity")
+	const empty = "version: 1\nlang: en\nprojects: []\n"
+
+	status, raw := hqProjectRequest(t, base, token, http.MethodDelete, "/api/hq/projects?path="+url.QueryEscape(f.proj), nil)
+	var removed display.HQProjects
+	if status != http.StatusOK || json.Unmarshal(raw, &removed) != nil || removed.RemovedAt == nil ||
+		*removed.RemovedAt != 0 || len(removed.Projects) != 0 {
+		t.Fatalf("remove = HTTP %d %s, want an empty list and removed_at 0", status, raw)
+	}
+	if got := readFile(t, config); got != empty {
+		t.Fatalf("config after remove = %q, want %q", got, empty)
+	}
+	body, err := json.Marshal(map[string]any{"path": f.proj, "at": *removed.RemovedAt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, raw = hqProjectRequest(t, base, token, http.MethodPost, "/api/hq/projects", body)
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("undo = HTTP %d %s, want HTTP 422", status, raw)
+	}
+	if got := readFile(t, config); got != empty {
+		t.Fatalf("config after refused undo = %q, want %q", got, empty)
+	}
+}
+
+func hqProjectRequest(t *testing.T, base, token, method, path string, body []byte) (int, []byte) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, base+path, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Hergy-Token", token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, raw
 }
