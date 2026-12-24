@@ -17,8 +17,6 @@ import (
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
-
-	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 )
 
 // Rex knows the session and generation that own a team operation.
@@ -31,7 +29,6 @@ type Rex struct {
 	store      staffingfile.Store
 	run        rexCommand
 	query      func(context.Context, string, any, any) error
-	liveTurns  rexadapter.LiveReader
 }
 
 func (r *Rex) bind(team name.TeamName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {

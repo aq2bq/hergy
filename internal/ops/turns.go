@@ -24,6 +24,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	target "github.com/aq2bq/hergy/internal/selection"
@@ -83,7 +84,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err != nil {
 		return err
 	}
-	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: bound, store: store,
+	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: recoveryrex.NewPaneReader(bound), sessions: bound, store: store,
 		watch:        &recoveryfile.Watch{Path: recoveryfile.Path(dir, w.team.String())},
 		lookupResume: func(kind agentkind.Kind) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
 	if err := w.recovery.watch.Load(); err != nil {

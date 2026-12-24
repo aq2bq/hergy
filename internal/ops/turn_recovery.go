@@ -24,7 +24,6 @@ import (
 )
 
 type recoveryDriver interface {
-	staffingrex.Sessions
 	ReadRecoveryPane(name.PaneID) (recovery.PaneObservation, error)
 	recoveryrex.LivePaneReader
 	ReplaceRecoveryPane(recovery.PaneObservation, *staffing.MemberStart, bool,
@@ -35,6 +34,7 @@ type turnRecovery struct {
 	resolved     *Resolved
 	out          io.Writer
 	driver       recoveryDriver
+	sessions     staffingrex.Sessions
 	lookupResume func(agentkind.Kind) (harness.Resume, bool)
 	store        staffingfile.Store
 	watch        *recoveryfile.Watch
@@ -187,7 +187,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		display.WriteRecoveryRestarted(r.out, req.Member(), id, r.watch.Record.Members[req.Member()].Try)
 	}
 	if recorder != nil {
-		recorder.Start(r.driver, &start, pane, now, "")
+		recorder.Start(r.sessions, &start, pane, now, "")
 	}
 	return nil
 }

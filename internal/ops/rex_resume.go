@@ -7,7 +7,9 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -39,8 +41,17 @@ func runningRexResume(ctx context.Context, a rexadapter.ResumeAssessment, read s
 		return nil
 	}
 	watchers := turnfile.WatcherPanes(a.StateDir(), read.state.Name())
-	rules, owned := a.Rules()
-	observations, err := reader.RexResumeStatuses(ctx, read.state, watchers, rules, owned)
+	var observations []rexadapter.ResumeStatus
+	err := reader.ObservePanes(ctx, func(source staffingrex.PaneObservations) error {
+		observations = a.ObservePanes(source, read.state.Staffing(), func(yield func(rexid.Block, int) bool) {
+			for _, watcher := range watchers {
+				if !yield(watcher.Block, watcher.PID) {
+					break
+				}
+			}
+		})
+		return nil
+	})
 	if err != nil {
 		return nil
 	}
