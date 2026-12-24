@@ -92,3 +92,43 @@ func TestRecipientDispositionRejectsAnotherLaunchEvenWithoutSavedAgent(t *testin
 		t.Fatalf("another launch acquired the decision for %q: %+v", current.Member.Name, got)
 	}
 }
+
+func TestRestoreHeldTellRetainsTheOriginalHold(t *testing.T) {
+	for _, ref := range []staffing.AgentRef{testAgent("original"), {}} {
+		got := RestoreHeldTell(ref)
+		if got.Agent() != ref || !got.ReplacementPending() || got.WaitingForPerson() ||
+			got.ReplacementRuledOut() || got.Valid() != (ref.ID != "") {
+			t.Errorf("restored hold for %+v = %+v", ref, got)
+		}
+	}
+}
+
+func TestRecipientDispositionAfterServerChanges(t *testing.T) {
+	ref := testAgent("original")
+	for _, tc := range []struct {
+		phase Kind
+		hold  bool
+	}{{NeedsPerson, true}, {Ended, false}} {
+		t.Run(string(tc.phase), func(t *testing.T) {
+			record := Record{Generation: ref.Member.Launch, Instance: "original",
+				Members: map[string]Phase{ref.Member.Name: {Kind: tc.phase, Agent: ref}}}
+			got := record.RecipientDisposition("replacement", ref, func() Presence {
+				t.Fatal("a previous server's phase does not need a pane read")
+				return Unavailable
+			})
+			if !got.Valid() || got.Agent() != ref || got.ReplacementPending() != tc.hold ||
+				got.ReplacementRuledOut() == tc.hold || got.WaitingForPerson() {
+				t.Fatalf("recipient after server change = %+v, want hold = %t", got, tc.hold)
+			}
+		})
+	}
+}
+
+func TestRecipientNeedingHelpDoesNotDecideWithoutPaneEvidence(t *testing.T) {
+	ref := testAgent("original")
+	record := Record{Generation: ref.Member.Launch, Instance: "current",
+		Members: map[string]Phase{ref.Member.Name: {Kind: NeedsPerson, Agent: ref}}}
+	if got := record.RecipientDisposition(record.Instance, ref, nil); got != (RecipientDisposition{}) {
+		t.Fatalf("recipient without a pane observation = %+v", got)
+	}
+}
