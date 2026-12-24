@@ -100,7 +100,13 @@ func (r *Rex) Panes() ([]rexadapter.Pane, error) {
 
 // DownInventory reads ownership and pane visibility from the same observation.
 func (r *Rex) DownInventory() (staffing.Down, []rexadapter.Pane, error) {
-	view, state, err := r.observation()
+	// Read the registration first so a newly recorded pane cannot be marked
+	// absent using a view that predates its placement.
+	state, err := r.current()
+	if err != nil {
+		return staffing.Down{}, nil, err
+	}
+	view, err := r.readView(r.session)
 	if err != nil {
 		return staffing.Down{}, nil, err
 	}
