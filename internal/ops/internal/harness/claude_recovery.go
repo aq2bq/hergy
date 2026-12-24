@@ -16,14 +16,31 @@ import (
 
 var claudeCSI = regexp.MustCompile(`\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]`)
 
-func claudeScreenState(screen string, hadTurn bool) recovery.Reason {
+type claudeQuestionContext uint8
+
+const (
+	claudeStartupQuestion claudeQuestionContext = iota
+	claudeRecoveryQuestion
+)
+
+func claudeQuestion(screen string, where claudeQuestionContext) bool {
+	const imports = "Allow external CLAUDE.md file imports?"
+	const trust = "Yes, I trust this folder"
+	if where == claudeStartupQuestion {
+		return strings.Contains(screen, imports) || strings.Contains(screen, trust+" and its repository")
+	}
 	lines := strings.Split(strings.TrimSpace(screen), "\n")
 	body := claudeCSI.ReplaceAllString(strings.Join(lines[max(0, len(lines)-16):], "\n"), "")
-	if strings.Contains(body, "Allow external CLAUDE.md file imports?") ||
-		strings.Contains(body, "Trust this folder?") || strings.Contains(body, "Yes, I trust this folder") ||
-		strings.Contains(body, "Enter to confirm") || strings.Contains(body, "Would you like to proceed?") {
+	return strings.Contains(body, imports) || strings.Contains(body, trust) ||
+		strings.Contains(body, "Trust this folder?") || strings.Contains(body, "Enter to confirm") ||
+		strings.Contains(body, "Would you like to proceed?")
+}
+
+func claudeScreenState(screen string, hadTurn bool) recovery.Reason {
+	if claudeQuestion(screen, claudeRecoveryQuestion) {
 		return recovery.Question
 	}
+	lines := strings.Split(strings.TrimSpace(screen), "\n")
 	start, end := claudeInputBounds(lines)
 	if start < 0 {
 		return recovery.Unknown

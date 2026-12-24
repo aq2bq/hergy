@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
@@ -85,7 +86,7 @@ func (f *rexFeed) externalWatcherStatus(ctx context.Context, state runningstate.
 func resumeFileStatus(attempt runningstate.RexAttempt, process rexProcessIdentity, rules, owned []rexrules.Rule) RexResumeStatus {
 	var read RexResumeStatus
 	read.File, _ = rexcmd.CheckLocalArgs(process.PID, func(argv []string) rexrules.Mismatch {
-		if attempt.Kind == "" && (len(argv) < 2 || argv[1] != "turns") {
+		if attempt.Kind.IsZero() && (len(argv) < 2 || argv[1] != "turns") {
 			return rexrules.Mismatch{}
 		}
 		read.Label = attempt.Label
@@ -95,33 +96,23 @@ func resumeFileStatus(attempt runningstate.RexAttempt, process rexProcessIdentit
 	return read
 }
 
-func resumeProcess(p rexProcess, kind, bin string) rexProcessIdentity {
+func resumeProcess(p rexProcess, kind agentkind.Kind, bin string) rexProcessIdentity {
 	if p.LastExit != nil || p.Foreground.PID <= 0 {
 		return rexProcessIdentity{}
 	}
-	switch kind {
-	case "":
+	if kind.IsZero() {
 		if p.isWatcher(bin) {
 			return p.Foreground
 		}
-	case "opencode":
-		for _, possible := range slices.Concat([]rexProcessIdentity{p.Foreground, p.Child}, p.Ancestors) {
-			if possible.PID > 0 && (possible.Path == bin || possible.Name == "hergy") {
-				return possible
-			}
-		}
-	default:
-		for _, candidate := range []rexProcessIdentity{p.Foreground, p.Child} {
-			if candidate.PID > 0 && (candidate.Name == kind || filepath.Base(candidate.Argv0) == kind) {
-				return candidate
-			}
-		}
+		return rexProcessIdentity{}
 	}
-	return rexProcessIdentity{}
+	return harness.Lookup(kind).ResumeProcess(bin, harness.RexProcesses{
+		Foreground: p.Foreground, Child: p.Child, Ancestors: p.Ancestors,
+	})
 }
 
 func checkPlacedResume(attempt runningstate.RexAttempt, rules []rexrules.Rule, argv []string, process rexProcessIdentity) rexrules.Mismatch {
-	if attempt.Kind != "" {
+	if !attempt.Kind.IsZero() {
 		return harness.Lookup(attempt.Kind).CheckRexResume(rules, argv, process.Cwd, attempt.SessionID)
 	}
 	if len(argv) != 0 && argv[0] == filepath.Base(process.Path) && filepath.IsAbs(process.Path) {

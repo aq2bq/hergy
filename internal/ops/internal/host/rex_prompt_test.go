@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
@@ -40,10 +41,10 @@ func TestRexStatusMatchesProcessAndDoesNotHideBlockingChildren(t *testing.T) {
 		{State: "blocked", App: "codex", Owner: owner, Updated: at},
 		{State: "idle", App: "codex", Owner: owner, Updated: at.Add(time.Second)},
 	}
-	if got := matchRexStatus(rexProcess{Foreground: owner}, reports, "codex").State; got != "blocked" {
+	if got := matchRexStatus(rexProcess{Foreground: owner}, reports, agentkind.FromProfile("codex")).State; got != "blocked" {
 		t.Fatalf("startup question hidden by idle report: %s", got)
 	}
-	if got := matchRexStatus(rexProcess{Foreground: rexProcessIdentity{PID: 7, Name: "codex"}}, reports, "codex").State; got != "" {
+	if got := matchRexStatus(rexProcess{Foreground: rexProcessIdentity{PID: 7, Name: "codex"}}, reports, agentkind.FromProfile("codex")).State; got != "" {
 		t.Fatalf("other process inherited status: %s", got)
 	}
 }
@@ -69,7 +70,7 @@ func TestRexReceiptClassifiesRefusalBeforeSubmission(t *testing.T) {
 
 func TestAgyStatusAndPromptUseAntigravity(t *testing.T) {
 	member := stopHookMember(t)
-	member.Kind = "agy"
+	member.Kind = agentkind.FromProfile("agy")
 	r, _, _ := rexClaudeFixture(t, member, false)
 	a, err := r.startRex(member, "", "", "", 0)
 	if err != nil {
@@ -107,7 +108,7 @@ func TestAgyStatusAndPromptUseAntigravity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := r.readiness(parsed, "agy"); err != nil || got != "idle" {
+	if got, err := r.readiness(parsed, agentkind.FromProfile("agy")); err != nil || got != "idle" {
 		t.Errorf("readiness = %q, %v, want idle", got, err)
 	}
 	if err := r.ConfirmPrompt(block, "hello"); err != nil {
@@ -133,7 +134,7 @@ func TestRexStatusMatchesArgv0AfterTheExecutableIsRenamed(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			report := rexStatus{State: "idle", App: "antigravity", Updated: at, Owner: rexProcessIdentity{PID: tc.pid, Name: tc.owner}}
-			if got := matchRexStatus(proc, []rexStatus{report}, "agy").State; got != tc.want {
+			if got := matchRexStatus(proc, []rexStatus{report}, agentkind.FromProfile("agy")).State; got != tc.want {
 				t.Fatalf("matched status = %q, want %q", got, tc.want)
 			}
 		})

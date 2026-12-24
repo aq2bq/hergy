@@ -74,7 +74,7 @@ func (r *Rex) ChosenResume(member name.AgentName) (ResumeChoice, error) {
 	if err != nil {
 		return ResumeChoice{}, err
 	}
-	if a.Kind == "" {
+	if a.Kind.IsZero() {
 		return ResumeChoice{}, ErrUnbound
 	}
 	block, err := rexid.ParseBlock(a.BlockID)

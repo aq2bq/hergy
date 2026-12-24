@@ -23,3 +23,6 @@ func forgetStoppedRex(state runningstate.State, member string) error {
 	}
 	return err
 }
+
+// IntegratedAgentKinds lists the kinds for which hergy has a driver.
+func IntegratedAgentKinds() []string { return harness.IntegratedKinds() }

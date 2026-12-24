@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
@@ -77,7 +78,7 @@ func (f *turnsFixture) registerKind(t *testing.T, kind string) runningstate.RexA
 		t.Fatal(err)
 	}
 	f.w.generation = gen
-	a, err := store.NewRexAttempt(f.w.team, gen, "demo-lead", kind)
+	a, err := store.NewRexAttempt(f.w.team, gen, "demo-lead", agentkind.FromProfile(kind))
 	if err != nil {
 		t.Fatal(err)
 	}

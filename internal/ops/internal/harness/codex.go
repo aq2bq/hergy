@@ -13,16 +13,29 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
+const codexResumeOption = "resume"
+
 var codexDriver = Driver{
-	rule:       codexRexRule,
-	rexCommand: codexRexCommand,
-	plan:       planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},
-	transcript: readCodexTranscript, resume: nativeResume{"resume", findCodexSessions},
+	rexResume: nativeRexResume("codex", codexResumeOption, RexCodexLauncher, codexRexRule, codexRexCommand),
+	plan:      planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},
+	transcript: readCodexTranscript, resume: nativeResume{codexResumeOption, findCodexSessions},
 	hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn},
+}
+
+func codexRexRule(Here) rexrules.Rule {
+	return rexrules.Rule{
+		Name: "codex", BuiltIn: true, Extend: true, Detect: true,
+		Command: []rexrules.Word{rexrules.Literal("codex"), rexrules.Literal(codexResumeOption), rexrules.UUID()},
+		Flags: rexrules.Keep(
+			"-c --config --enable --disable -m --model --local-provider -p --profile -s --sandbox -C --cd --add-dir -a --ask-for-approval",
+			"--strict-config --oss --approve-for-me --dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust --search --no-alt-screen --no-daemon",
+		),
+	}
 }
 
 // EnvNotifyThen carries the original Codex notify command to turn-done.

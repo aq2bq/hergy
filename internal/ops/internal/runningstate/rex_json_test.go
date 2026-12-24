@@ -3,6 +3,8 @@ package runningstate
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
 func TestRexAttemptKindJSONRoundTrip(t *testing.T) {
@@ -10,7 +12,7 @@ func TestRexAttemptKindJSONRoundTrip(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			fixture := `{"id":"attempt","label":"demo-lead","kind":"` + kind +
 				`","block_id":"block","window_id":"window","seen_block_id":"seen","session_id":"saved"}`
-			want := RexAttempt{ID: "attempt", Label: "demo-lead", Kind: kind,
+			want := RexAttempt{ID: "attempt", Label: "demo-lead", Kind: agentkind.FromRecord(kind),
 				BlockID: "block", WindowID: "window", SeenBlockID: "seen", SessionID: "saved"}
 			var got RexAttempt
 			if err := json.Unmarshal([]byte(fixture), &got); err != nil || got != want {

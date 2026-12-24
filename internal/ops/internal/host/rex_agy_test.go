@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
@@ -27,7 +28,7 @@ func TestRexAgyFailedStartDiscardsTheAttemptAndItsFiles(t *testing.T) {
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			t.Setenv("TMPDIR", t.TempDir())
 			member := stopHookMember(t)
-			member.Kind = "agy"
+			member.Kind = agentkind.FromProfile("agy")
 			member.Args = nil
 			harness.Wire(member, "demo", harness.Here{})
 			r, _, _ := rexClaudeFixture(t, member, false)
@@ -98,7 +99,7 @@ func TestRexAgyStartupDistinguishesSigningInFromATrustQuestion(t *testing.T) {
 				return nil, nil
 			}}
 			r.query = queryFromCommands(r.run)
-			if got, err := r.readiness(block, "agy"); err != nil || got != tc.want {
+			if got, err := r.readiness(block, agentkind.FromProfile("agy")); err != nil || got != tc.want {
 				t.Fatalf("readiness = %q, %v; want %q", got, err, tc.want)
 			}
 		})

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"go.uber.org/goleak"
 )
 
@@ -89,7 +90,7 @@ func TestRexOpenCodeEnvironmentIsPrivateAndForgetRemovesIt(t *testing.T) {
 	if strings.Contains(string(raw), EnvRexResumeToken) || strings.Contains(string(raw), "fictional-token") {
 		t.Fatal("OpenCode saved the terminal credential")
 	}
-	if err := Lookup("opencode").Forget(dir, attempt); err != nil {
+	if err := Lookup(agentkind.FromProfile("opencode")).Forget(dir, attempt); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
@@ -118,4 +119,8 @@ func TestRexOpenCodeChildReportsWhileReadingItsOwnInput(t *testing.T) {
 	if err != nil || code != 23 || got != "ses_fixture" {
 		t.Fatalf("child exit %d, report %q, error %v", code, got, err)
 	}
+}
+
+func TestOpenCodeRexResumeRuleCoversPlan(t *testing.T) {
+	checkRexResumePlan(t, agentkind.FromProfile("opencode"), []string{"--standalone"}, nil)
 }

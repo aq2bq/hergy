@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -23,7 +24,7 @@ func TestFindResumeAlternativesChecksNativeStorage(t *testing.T) {
 	for _, id := range []string{selected, newest, older, foreign} {
 		writeFile(t, filepath.Join(root, "projects", "workspace", id+".jsonl"), "")
 	}
-	start := definition.Start{Kind: "claude", Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
+	start := definition.Start{Kind: agentkind.FromProfile("claude"), Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
 	resume, ok := harness.Lookup(start.Kind).Resume()
 	if !ok {
 		t.Fatal("Claude has no native resume")
@@ -69,7 +70,7 @@ func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
 			r, driver, snapshot, now := recoveryFixture(t)
 			root := t.TempDir()
 			r.resolved.Starts[0].Env = map[string]string{"CLAUDE_CONFIG_DIR": root}
-			r.lookupResume = func(kind string) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }
+			r.lookupResume = func(kind agentkind.Kind) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }
 			if tt.launches != 0 {
 				writeFile(t, filepath.Join(root, "projects", "workspace", "saved-session.jsonl"), "")
 			}

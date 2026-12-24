@@ -276,7 +276,7 @@ func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start definition
 	drift.prompt, drift.Changes = memberChanges(cat, running, start, recorded, hasRecord)
 	if hasRecord {
 		if recorded.Start != "" {
-			drift.Start = recorded.Start != runningstate.StartFingerprint(start.Kind, start.Args)
+			drift.Start = recorded.Start != runningstate.StartFingerprint(start.Kind.String(), start.Args)
 		}
 		if recorded.Env != "" {
 			drift.env = recorded.Env != runningstate.EnvFingerprint(start.Env)

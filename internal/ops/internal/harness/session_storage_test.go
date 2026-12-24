@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
 func TestNativeResumeStorage(t *testing.T) {
@@ -29,8 +30,8 @@ func TestNativeResumeStorage(t *testing.T) {
 	write(filepath.Join(home, "projects", "repo", "live.jsonl"))
 	write(filepath.Join(home, "projects", "repo", "subagents", "archived.jsonl"))
 	for _, start := range []definition.Start{
-		{Kind: "codex", Env: map[string]string{"CODEX_HOME": home}},
-		{Kind: "claude", Env: map[string]string{"CLAUDE_CONFIG_DIR": home}},
+		{Kind: agentkind.FromProfile("codex"), Env: map[string]string{"CODEX_HOME": home}},
+		{Kind: agentkind.FromProfile("claude"), Env: map[string]string{"CLAUDE_CONFIG_DIR": home}},
 	} {
 		resume, ok := Lookup(start.Kind).Resume()
 		if !ok {
@@ -44,7 +45,7 @@ func TestNativeResumeStorage(t *testing.T) {
 }
 
 func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
-	start := definition.Start{Kind: "opencode", Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
+	start := definition.Start{Kind: agentkind.FromProfile("opencode"), Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
 	got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s definition.Start, args []string) ([]byte, error) {
 		if !slices.Equal(args[:3], []string{"session", "list", "--format"}) || s.Cwd != start.Cwd || s.Env["OPENCODE_DB"] != "/test/db" {
 			t.Fatalf("incorrect listing: %v, %s", args, s.Cwd)

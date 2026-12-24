@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
@@ -80,9 +81,9 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, host.RexTurnSnap
 	}
 	driver := &recoveryIO{found: true}
 	r := &turnRecovery{store: store, path: recovery.Path(t.TempDir(), "demo"), driver: driver,
-		resolved:     &Resolved{Starts: []definition.Start{{Name: member, Kind: "claude"}}},
+		resolved:     &Resolved{Starts: []definition.Start{{Name: member, Kind: agentkind.FromProfile("claude")}}},
 		checks:       map[string]recoveryCheck{},
-		lookupResume: func(string) (harness.Resume, bool) { return driver, true }}
+		lookupResume: func(agentkind.Kind) (harness.Resume, bool) { return driver, true }}
 	t.Cleanup(r.unlock)
 	r.record.Step(run.Generation().String(), "old", f.now, []recovery.Observation{{Member: a.Label, Attempt: a.ID, Presence: recovery.Live, Status: "idle"}})
 	s := host.RexTurnSnapshot{Run: run, Instance: "new", Recovery: []recovery.Observation{{Member: a.Label, Attempt: a.ID, Presence: recovery.Exited}}}

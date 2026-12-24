@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 )
 
@@ -32,7 +33,7 @@ func TestClaudeRecoveryClassifiesCapturedScreens(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := Lookup("claude").LiveRecovery().ScreenState(string(raw), tc.hadTurn); got != tc.want {
+			if got := Lookup(agentkind.FromProfile("claude")).LiveRecovery().ScreenState(string(raw), tc.hadTurn); got != tc.want {
 				t.Fatalf("state = %s, want %s", got, tc.want)
 			}
 		})
@@ -41,11 +42,11 @@ func TestClaudeRecoveryClassifiesCapturedScreens(t *testing.T) {
 
 func TestClaudeRecoveryDoesNotTreatAnUnframedPromptAsIdle(t *testing.T) {
 	for _, screen := range []string{"❯ typed earlier", "unknown screen", "❯\u00a0\x1b[7m "} {
-		if got := Lookup("claude").LiveRecovery().ScreenState(screen, false); got != recovery.Unknown {
+		if got := Lookup(agentkind.FromProfile("claude")).LiveRecovery().ScreenState(screen, false); got != recovery.Unknown {
 			t.Fatalf("state = %s for %q", got, screen)
 		}
 	}
-	if got := Lookup("claude").LiveRecovery().ScreenState("Allow external CLAUDE.md file imports?\nNo\n", false); got != recovery.Question {
+	if got := Lookup(agentkind.FromProfile("claude")).LiveRecovery().ScreenState("Allow external CLAUDE.md file imports?\nNo\n", false); got != recovery.Question {
 		t.Fatalf("question state = %s", got)
 	}
 }
@@ -107,7 +108,7 @@ func TestClaudeRecoveryReadsChangedHistoryUntilTheFirstTurn(t *testing.T) {
 				}
 			}
 			start := definition.Start{Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
-			driver := Lookup("claude").LiveRecovery()
+			driver := Lookup(agentkind.FromProfile("claude")).LiveRecovery()
 			history := driver.History(start, session, started)
 			write(before, "message", started)
 			check(history, false)

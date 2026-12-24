@@ -1,6 +1,10 @@
 package host
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+)
 
 func TestResumeProcessSelection(t *testing.T) {
 	const bin = "/fixture/bin/hergy"
@@ -34,7 +38,7 @@ func TestResumeProcessSelection(t *testing.T) {
 		{"child without foreground", "codex", rexProcess{Child: codex}, rexProcessIdentity{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := resumeProcess(tt.process, tt.kind, bin); got != tt.want {
+			if got := resumeProcess(tt.process, agentkind.FromRecord(tt.kind), bin); got != tt.want {
 				t.Fatalf("resumeProcess = %+v, want %+v", got, tt.want)
 			}
 		})

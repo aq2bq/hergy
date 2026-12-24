@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
@@ -78,7 +79,7 @@ func turnDoneAttempt(t *testing.T, member, kind string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := store.NewRexAttempt(team, gen, "demo-"+member, kind)
+	a, err := store.NewRexAttempt(team, gen, "demo-"+member, agentkind.FromProfile(kind))
 	if err != nil {
 		t.Fatal(err)
 	}

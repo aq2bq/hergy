@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
@@ -65,7 +66,7 @@ func Plan(team domainname.TeamName, starts []definition.Start, profiles map[stri
 		From:     fromMember,
 		Purpose:  purpose,
 		Role:     i18n.Tf("role.worker", purpose),
-		Kind:     profileValue.Kind,
+		Kind:     agentkind.FromProfile(profileValue.Kind),
 		Args:     profileValue.Args,
 		Env:      profile.PaneEnv(profileValue.Env, agentName.String()),
 		Cwd:      lead.Cwd,

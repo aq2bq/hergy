@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 
@@ -39,7 +40,7 @@ func hqRexFixture(t *testing.T) {
 	block, _ := rexid.ParseBlock(testRexBlock)
 	for _, label := range []string{"core", "ledger"} {
 		run := teamState(t, label)
-		a, err := store.NewRexAttempt(run.Name(), run.Generation(), label+"-lead", "claude")
+		a, err := store.NewRexAttempt(run.Name(), run.Generation(), label+"-lead", agentkind.FromProfile("claude"))
 		if err != nil {
 			t.Fatal(err)
 		}

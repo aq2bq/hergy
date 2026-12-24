@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
@@ -245,7 +246,7 @@ type liveTurnHistory struct {
 	pid     int
 	started time.Time
 	session string
-	kind    string
+	kind    agentkind.Kind
 	turns   harness.TurnHistory
 }
 

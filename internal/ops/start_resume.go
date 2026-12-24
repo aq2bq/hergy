@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -115,7 +116,7 @@ func chooseResume(start definition.Start, previous map[string]sessionlog.Session
 		return resumeBlocked{reason: string(noMemberRecord)}
 	case ref.Value == "":
 		return resumeBlocked{reason: string(noSessionReference)}
-	case ref.Agent != start.Kind:
+	case agentkind.FromRecord(ref.Agent) != start.Kind:
 		return agentKindChanged
 	default:
 		return resumeSession(ref)
@@ -129,7 +130,7 @@ func overrideResume(start definition.Start, override options.ResumeOverride) res
 	if _, ok := harness.Lookup(start.Kind).Resume(); !ok {
 		return agentKindDoesNotResume
 	}
-	return resumeSession{Agent: start.Kind, Kind: "id", Value: override.ID}
+	return resumeSession{Agent: start.Kind.String(), Kind: "id", Value: override.ID}
 }
 
 func checkResumeChoice(ctx context.Context, in StartInput, start definition.Start, choice resumeChoice, prior []sessionlog.SessionID) MemberResume {
@@ -169,7 +170,7 @@ func findResumeAlternatives(ctx context.Context, start definition.Start, resume 
 		ids = append(ids, selected)
 	}
 	for _, id := range prior {
-		if id.Agent == start.Kind && id.Value != selected && !slices.Contains(ids, id.Value) {
+		if agentkind.FromRecord(id.Agent) == start.Kind && id.Value != selected && !slices.Contains(ids, id.Value) {
 			ids = append(ids, id.Value)
 		}
 	}
@@ -204,7 +205,7 @@ func prepareResume(ctx context.Context, in StartInput, plan *Plan) error {
 	for i, member := range members {
 		switch choice := member.choice.(type) {
 		case resumeSession:
-			resume, _ := harness.Lookup(choice.Agent).Resume() // Only supported kinds produce a resumeSession.
+			resume, _ := harness.Lookup(agentkind.FromRecord(choice.Agent)).Resume() // Only supported kinds produce a resumeSession.
 			plan.Members[i].Resume = &definition.Resume{
 				Args:         resume.Args(choice.Value),
 				SessionKind:  choice.Kind,

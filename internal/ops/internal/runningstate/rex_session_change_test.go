@@ -3,6 +3,7 @@ package runningstate
 import (
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
@@ -21,7 +22,7 @@ func TestRexSessionChangeIsReportedOnlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := store.NewRexAttempt(team, gen, "demo-lead", "codex")
+	a, err := store.NewRexAttempt(team, gen, "demo-lead", agentkind.FromProfile("codex"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestRexSessionChangeIsReportedOnlyOnce(t *testing.T) {
 		id      string
 		changed bool
 	}{{"", false}, {"one", true}, {"one", false}, {"two", true}} {
-		got, err := store.ObserveRexTurn(team, gen.String(), a.Label, a.ID, a.Kind, block, tc.id)
+		got, err := store.ObserveRexTurn(team, gen.String(), a.Label, a.ID, a.Kind.String(), block, tc.id)
 		if err != nil || got != tc.changed {
 			t.Fatalf("session %q changed = %t, %v", tc.id, got, err)
 		}

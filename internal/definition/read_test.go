@@ -22,6 +22,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -205,7 +206,7 @@ func startsOf(def *definition.Definition, runName string, l layer, profiles map[
 		value := profiles[node.Profile]
 		out = append(out, definition.Start{
 			Name: herdr, Short: node.Name.Short(), Role: node.Role, Profile: node.Profile,
-			Kind: value.Kind, Args: value.Args, Env: value.Env, Cwd: node.Cwd,
+			Kind: agentkind.FromProfile(value.Kind), Args: value.Args, Env: value.Env, Cwd: node.Cwd,
 			Prompt: text.Text, RoleDoc: text.Role, HasRole: text.HasRole, Read: text.Read,
 		})
 	}
@@ -394,7 +395,7 @@ func TestParseReadsProfilesIntoMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	member := got.starts[0]
-	if member.Kind != "claude" || member.Profile != "lead" {
+	if member.Kind != agentkind.FromProfile("claude") || member.Profile != "lead" {
 		t.Errorf("member kind/profile = %q/%q, want claude/lead", member.Kind, member.Profile)
 	}
 	if strings.Join(member.Args, " ") != "--model opus" {

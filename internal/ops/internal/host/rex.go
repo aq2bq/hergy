@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -111,7 +112,7 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 	}
 }
 
-func (r *Rex) readiness(block rexid.Block, kind string) (string, error) {
+func (r *Rex) readiness(block rexid.Block, kind agentkind.Kind) (string, error) {
 	proc, err := r.process(block)
 	if err != nil {
 		return "", err

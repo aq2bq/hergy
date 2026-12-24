@@ -1200,7 +1200,7 @@ func startedFrom(team, definition string) string {
 func printMember(w io.Writer, r *ops.Resolved, member *definition.Start, env ops.Environment, prompt bool) {
 	field(w, label("member"), member.Name.String())
 	indentField(w, 1, label("role"), member.Role)
-	indentField(w, 1, label("kind"), member.Kind)
+	indentField(w, 1, label("kind"), member.Kind.String())
 	if member.Profile != "" {
 		if value, ok := r.Profiles[member.Profile]; ok {
 			indentField(w, 1, label("profile"),

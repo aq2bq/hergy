@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/options"
@@ -51,7 +52,7 @@ func TestResumeAlternativesUseNewestUniqueStoredSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	start := definition.Start{Name: full, Short: member.Short(), Kind: "codex", Env: map[string]string{"CODEX_HOME": root}}
+	start := definition.Start{Name: full, Short: member.Short(), Kind: agentkind.FromProfile("codex"), Env: map[string]string{"CODEX_HOME": root}}
 	project := projectPath(t.TempDir())
 	log, err := openSessionLog()
 	if err != nil {
@@ -76,7 +77,7 @@ func TestResumeAlternativesUseNewestUniqueStoredSessions(t *testing.T) {
 		t.Errorf("recovery alternatives = %q, want %q", got, want)
 	}
 	in := StartInput{Command: "hergy up demo --resume"}
-	choice := resumeSession{Agent: start.Kind, Kind: "id", Value: selected}
+	choice := resumeSession{Agent: start.Kind.String(), Kind: "id", Value: selected}
 	plan := checkResumeChoice(t.Context(), in, start, choice, history.Previous[start.Name.String()])
 	wantCommands := []string{
 		"hergy up demo --resume --resume-from 'lead=" + newest + "'",

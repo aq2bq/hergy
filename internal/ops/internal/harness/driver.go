@@ -2,28 +2,30 @@ package harness
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
-	doneReply  DoneReply
-	plan       func(Invocation) (Program, error)
-	forget     func(string, string) error
-	entry      launchEntry
-	hook       Hook
-	transcript Transcript
-	resume     Resume
-	rule       func(Here) rexrules.Rule
-	rexCommand func(Here, Invocation) []string
-	kind       string
-	app        string
-	recovery   LiveRecovery
-	ready      func(string, func() (string, error)) (string, error)
+	doneReply   DoneReply
+	plan        func(Invocation) (Program, error)
+	forget      func(string, string) error
+	entry       launchEntry
+	hook        Hook
+	transcript  Transcript
+	resume      Resume
+	rexResume   RexResume
+	launchFiles func(Here) error
+	kind        agentkind.Kind
+	app         agentkind.RexName
+	recovery    LiveRecovery
+	ready       func(string, func() (string, error)) (string, error)
 }
 
 var drivers = map[string]Driver{
@@ -34,18 +36,21 @@ var drivers = map[string]Driver{
 }
 
 // Lookup returns the driver for kind, including the defaults for other kinds.
-func Lookup(kind string) Driver {
-	driver := drivers[kind]
+func Lookup(kind agentkind.Kind) Driver {
+	driver := drivers[kind.String()]
 	driver.kind = kind
 	return driver
 }
 
+// IntegratedKinds lists the registered kinds in stable order.
+func IntegratedKinds() []string { return slices.Sorted(maps.Keys(drivers)) }
+
 // App is the name the harness reports to Rex.
-func (d Driver) App() string {
+func (d Driver) App() agentkind.RexName {
 	if d.app != "" {
 		return d.app
 	}
-	return d.kind
+	return agentkind.RexName(d.kind.String())
 }
 
 // Ready interprets the matching Rex state, reading the screen only if needed.

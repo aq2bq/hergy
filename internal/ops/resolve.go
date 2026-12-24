@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -132,7 +133,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 			Short:     node.Name.Short(),
 			Role:      node.Role,
 			Profile:   node.Profile,
-			Kind:      value.Kind,
+			Kind:      agentkind.FromProfile(value.Kind),
 			Args:      value.Args,
 			Env:       profile.PaneEnv(value.Env, agent.String()),
 			Cwd:       node.Cwd,

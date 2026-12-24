@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
 const agyFixtureID = "11111111-2222-3333-4444-555555555555"
@@ -22,7 +23,7 @@ func TestAgyLaunchPreparesPrivateWorkspaceForEachAttempt(t *testing.T) {
 	t.Setenv("HOME", home)
 	state := filepath.Join(t.TempDir(), "state with ' quote")
 	t.Setenv("XDG_STATE_HOME", state)
-	member := &definition.Start{Kind: "agy", Short: fixtureShortName("lead"), Cwd: t.TempDir(), Args: []string{"--model", "fixture"}}
+	member := &definition.Start{Kind: agentkind.FromProfile("agy"), Short: fixtureShortName("lead"), Cwd: t.TempDir(), Args: []string{"--model", "fixture"}}
 	Wire(member, "demo", Here{})
 	if !member.Signal.Wired {
 		t.Fatal("agy has no turn hook")
@@ -34,7 +35,7 @@ func TestAgyLaunchPreparesPrivateWorkspaceForEachAttempt(t *testing.T) {
 		"--add-dir", workspace, "--model", "fixture"}
 	member.Resume = &definition.Resume{Args: []string{"--conversation", agyFixtureID}}
 	env := map[string]string{EnvRexResumeToken: "profile-placeholder"}
-	program, err := Lookup("agy").Plan(Invocation{
+	program, err := Lookup(agentkind.FromProfile("agy")).Plan(Invocation{
 		Member: member, Team: "demo", Generation: "fixture-generation", Attempt: attempt, Env: env,
 	})
 	if err != nil {
@@ -78,13 +79,13 @@ func TestAgyLaunchPreparesPrivateWorkspaceForEachAttempt(t *testing.T) {
 			t.Fatalf("settings path appeared: %s (%v)", filepath.Base(path), err)
 		}
 	}
-	if err := Lookup("agy").Forget(dir, attempt); err != nil {
+	if err := Lookup(agentkind.FromProfile("agy")).Forget(dir, attempt); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(workspace); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("closed workspace remains: %v", err)
 	}
-	if err := Lookup("agy").Forget(dir, attempt); err != nil {
+	if err := Lookup(agentkind.FromProfile("agy")).Forget(dir, attempt); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -99,11 +100,11 @@ func TestAgyResumeRequiresTheMembersExactConversationFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, agyFixtureID+".db"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	resume, ok := Lookup("agy").Resume()
+	resume, ok := Lookup(agentkind.FromProfile("agy")).Resume()
 	if !ok {
 		t.Fatal("agy cannot resume")
 	}
-	start := definition.Start{Kind: "agy", Env: map[string]string{"HOME": home}}
+	start := definition.Start{Kind: agentkind.FromProfile("agy"), Env: map[string]string{"HOME": home}}
 	found, err := resume.Find(t.Context(), start, []string{"../outside", "22222222-2222-3333-4444-555555555555", agyFixtureID})
 	if err != nil || len(found) != 1 || !found[agyFixtureID] {
 		t.Fatalf("resume storage = %v, %v", found, err)
@@ -179,4 +180,8 @@ func TestAgyReportsResumeOnceAfterRexRestoresTheProcess(t *testing.T) {
 	if len(frames) != 2 {
 		t.Fatalf("next turn reported the same restored invocation again")
 	}
+}
+
+func TestAgyRexResumeRuleCoversPlan(t *testing.T) {
+	checkRexResumePlan(t, agentkind.FromProfile("agy"), []string{"--model", "fixture"}, nil)
 }

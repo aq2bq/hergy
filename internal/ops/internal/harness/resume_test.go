@@ -3,6 +3,8 @@ package harness
 import (
 	"slices"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
 func TestResumeArgs(t *testing.T) {
@@ -17,7 +19,7 @@ func TestResumeArgs(t *testing.T) {
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var got []string
-			if resume, ok := Lookup(tc.kind).Resume(); ok {
+			if resume, ok := Lookup(agentkind.FromProfile(tc.kind)).Resume(); ok {
 				got = resume.Args("native-id")
 			}
 			if !slices.Equal(got, tc.want) {

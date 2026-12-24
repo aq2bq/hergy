@@ -91,7 +91,7 @@ func (f *RexTurnFeed) current(ctx context.Context, recoverable bool) (RexTurnSna
 func (f *rexFeed) recoveryObservations(run runningstate.State) []recovery.Observation {
 	var result []recovery.Observation
 	for _, a := range run.RexAttempts() {
-		if a.Kind == "" {
+		if a.Kind.IsZero() {
 			continue
 		}
 		o := recovery.Observation{Member: a.Label, Attempt: a.ID}

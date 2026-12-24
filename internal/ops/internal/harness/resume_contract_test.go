@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
 
@@ -39,7 +40,7 @@ func TestReportedSessionContract(t *testing.T) {
 		{"unregistered", "other", []string{"other", "--resume", contractUUID}, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Lookup(tt.kind).ReportedSession(tt.command); got != tt.want {
+			if got := Lookup(agentkind.FromProfile(tt.kind)).ReportedSession(tt.command); got != tt.want {
 				t.Fatalf("ReportedSession = %q, want %q", got, tt.want)
 			}
 		})
@@ -81,14 +82,14 @@ func TestRexResumeCommandContract(t *testing.T) {
 		},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {
-			driver := Lookup(tt.kind)
+			driver := Lookup(agentkind.FromProfile(tt.kind))
 			if got := driver.rexResumeCommand(tt.launch, tt.session); !slices.Equal(got, tt.restored) {
 				t.Errorf("restored argv = %q, want %q", got, tt.restored)
 			}
 			if got := driver.CheckRexResume(exactResumeRule(tt.restored), tt.launch, "/fixture/project", tt.session); !reflect.DeepEqual(got, rexrules.Mismatch{}) {
 				t.Errorf("CheckRexResume = %+v, want match", got)
 			}
-			member := &definition.Start{Kind: tt.kind, Cwd: "/fixture/project", Args: tt.args}
+			member := &definition.Start{Kind: agentkind.FromProfile(tt.kind), Cwd: "/fixture/project", Args: tt.args}
 			want := exactResumeRule(tt.forecast)
 			if got, managed := driver.ForecastRexResume(here, member, want, want); !reflect.DeepEqual(got, rexrules.Mismatch{}) || !managed {
 				t.Errorf("ForecastRexResume = %+v, managed=%t, want match and managed", got, managed)

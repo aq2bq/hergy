@@ -20,18 +20,34 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 	"golang.org/x/sys/unix"
 )
 
+const openCodeResumeOption = "--session"
+
 var openCode = Driver{
-	rule:       opencodeRexRule,
-	rexCommand: opencodeRexCommand,
-	ready:      openCodeReady, plan: planOpenCode, forget: ForgetRexOpenCode,
+	rexResume: RexResume{
+		Rule: opencodeRexRule, LaunchArgv: opencodeRexCommand, RestoreArgv: restoreOpenCodeArgv,
+		ReportedSession: reportedOpenCodeSession, SelectProcess: selectOpenCodeProcess,
+	},
+	launchFiles: func(here Here) error { return WritePlugin(here.StateDir) },
+	ready:       openCodeReady, plan: planOpenCode, forget: ForgetRexOpenCode,
 	entry:      launchEntry{name: RexOpenCodeLauncher, run: RunRexOpenCode},
 	hook:       Hook{wire: opencode, decode: decodeOpenCodeHook},
-	transcript: readOpenCodeTranscript, resume: nativeResume{"--session", findOpenCodeSessions},
+	transcript: readOpenCodeTranscript, resume: nativeResume{openCodeResumeOption, findOpenCodeSessions},
+}
+
+func opencodeRexRule(here Here) rexrules.Rule {
+	return rexrules.Rule{
+		Name: "hergy-opencode", Detect: true,
+		Command: []rexrules.Word{
+			rexrules.Literal(here.Bin), rexrules.Literal(RexOpenCodeLauncher), rexrules.Literal(here.StateDir),
+			rexrules.Name(), rexrules.Name(),
+		},
+	}
 }
 
 // Environment read by the OpenCode plugin and the inline config it loads.
@@ -466,4 +482,36 @@ func openCodeExit(err error) (int, error) {
 
 func opencodeRexCommand(here Here, in Invocation) []string {
 	return RexOpenCodeProgram(here.Bin, here.StateDir, in.Attempt, in.Member, in.Env)
+}
+
+func openCodeResumeCommand(bin, stateDir, attempt, session string) []string {
+	return []string{bin, RexOpenCodeLauncher, stateDir, attempt, session}
+}
+
+func restoreOpenCodeArgv(argv []string, session string) []string {
+	if len(argv) < 4 || argv[1] != RexOpenCodeLauncher {
+		return nil
+	}
+	if session == "" {
+		session = "ses_pending"
+	}
+	return openCodeResumeCommand(argv[0], argv[2], argv[3], session)
+}
+
+func reportedOpenCodeSession(argv []string) string {
+	if len(argv) == 5 && filepath.Base(argv[0]) == "hergy" && argv[1] == RexOpenCodeLauncher && openCodeID.MatchString(argv[4]) {
+		return argv[4]
+	}
+	return reportedNativeSession("opencode", openCodeResumeOption, argv, func(id string) bool {
+		return openCodeID.MatchString(id) || transcript.IsUUID(id)
+	})
+}
+
+func selectOpenCodeProcess(bin string, candidates RexProcesses) RexProcessIdentity {
+	for _, candidate := range slices.Concat([]RexProcessIdentity{candidates.Foreground, candidates.Child}, candidates.Ancestors) {
+		if candidate.PID > 0 && (candidate.Path == bin || candidate.Name == "hergy") {
+			return candidate
+		}
+	}
+	return RexProcessIdentity{}
 }

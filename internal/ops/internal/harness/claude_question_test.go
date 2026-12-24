@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 )
 
@@ -25,7 +26,7 @@ func TestClaudeQuestionDetectionContract(t *testing.T) {
 		{"regular screen", "A plain output line", "", recovery.Unknown},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			driver := Lookup("claude")
+			driver := Lookup(agentkind.FromProfile("claude"))
 			got, err := driver.Ready("", func() (string, error) { return tt.screen, nil })
 			if got != tt.ready || err != nil {
 				t.Errorf("Ready = %q, %v, want %q", got, err, tt.ready)
@@ -40,7 +41,7 @@ func TestClaudeQuestionDetectionContract(t *testing.T) {
 }
 
 func TestClaudeReadyPrefersReportedState(t *testing.T) {
-	driver := Lookup("claude")
+	driver := Lookup(agentkind.FromProfile("claude"))
 	if got, err := driver.Ready("idle", func() (string, error) {
 		t.Fatal("capture called with a Rex state")
 		return "", nil

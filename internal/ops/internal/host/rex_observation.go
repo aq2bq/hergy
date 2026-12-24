@@ -222,7 +222,7 @@ func (block *rexBlock) read(call func(string, any) error) {
 		block.process = rexProcess{}
 		block.err = call("process", &block.process)
 	}
-	if block.err != nil || block.process.LastExit != nil || block.attempt.Kind == "" {
+	if block.err != nil || block.process.LastExit != nil || block.attempt.Kind.IsZero() {
 		return
 	}
 	block.dirty &^= rexStatusChanged
@@ -235,7 +235,7 @@ func (block *rexBlock) agent(attempt runningstate.RexAttempt) (terminal.Agent, e
 	if block.err != nil {
 		return terminal.Agent{}, block.err
 	}
-	if attempt.Kind == "" || block.process.LastExit != nil {
+	if attempt.Kind.IsZero() || block.process.LastExit != nil {
 		return terminal.Agent{}, gone(name.PaneID(attempt.BlockID))
 	}
 	agent := rexAgent(attempt)
@@ -299,7 +299,7 @@ func (f *rexFeed) layout(runs []runningstate.State) Layout {
 			run.err = view.err
 			if view.err == nil {
 				run.tabs, run.panes = rexTabs(view.view, state), rexPanes(view.view, state)
-				if attempt, ok := state.RexAttempt(state.Name().Observation().Watcher().String()); ok && attempt.Kind == "" {
+				if attempt, ok := state.RexAttempt(state.Name().Observation().Watcher().String()); ok && attempt.Kind.IsZero() {
 					block := f.blocks[rexBlockKey{view.view.Session, attempt.BlockID}]
 					run.watching = block != nil && block.err == nil && block.process.isWatcher(state.Launch().Executable)
 				}

@@ -57,7 +57,7 @@ func receiveRunningState(r *Resolved, command string, members []definition.Start
 		member := &members[i]
 		receipt := runningstate.Receipt{Name: member.Name.String(), Short: member.Short.String(),
 			Prompt: member.Prompt, Command: command, Time: at, Executable: executable(), Lang: i18n.HandedLanguage(),
-			Start: runningstate.StartFingerprint(member.Kind, member.Args), Env: runningstate.EnvFingerprint(member.Env)}
+			Start: runningstate.StartFingerprint(member.Kind.String(), member.Args), Env: runningstate.EnvFingerprint(member.Env)}
 		for _, doc := range member.Documents {
 			receipt.Docs = append(receipt.Docs, runningstate.Doc{Path: doc.Doc.Path, Layer: doc.Doc.Layer, Text: doc.Text})
 		}

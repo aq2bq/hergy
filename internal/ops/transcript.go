@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
@@ -432,7 +433,7 @@ func (l *transcriptLive) confirm(name domainname.TeamName, start sessionlog.Reco
 		return time.Time{}
 	}
 	for _, agent := range read.Agents {
-		if agent.TabID == tab && agent.PaneID == start.Pane && agent.Name.String() == start.Agent && agent.Kind == start.Kind {
+		if agent.TabID == tab && agent.PaneID == start.Pane && agent.Name.String() == start.Agent && agent.Kind == agentkind.FromRecord(start.Kind) {
 			return l.at
 		}
 	}

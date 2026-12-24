@@ -18,12 +18,11 @@ func wireStart(start *definition.Start, teamName string) {
 	harness.Wire(start, teamName, harness.Here{Bin: executable(), StateDir: dir})
 }
 
-// pluginNote writes hergy's opencode plugin into the state directory, so a
-// wired opencode member finds it.
+// pluginNote refreshes the files drivers share across launches.
 func pluginNote() string {
 	dir, err := screenlog.DefaultDir()
 	if err == nil {
-		err = harness.WritePlugin(dir)
+		err = harness.PrepareLaunchFiles(harness.Here{StateDir: dir, Bin: executable()})
 	}
 	if err != nil {
 		return i18n.Tf("launcher.plugin_failed", err.Error(), "")
@@ -39,7 +38,7 @@ func signalNotes(starts []definition.Start) []string {
 	for _, s := range starts {
 		switch s.Signal.Skipped {
 		case harness.SkippedArgs:
-			notes = append(notes, i18n.Tf("launcher.signal_skipped_args", s.Short.String(), s.Kind, ""))
+			notes = append(notes, i18n.Tf("launcher.signal_skipped_args", s.Short.String(), s.Kind.String(), ""))
 		case harness.SkippedEnv:
 			notes = append(notes, i18n.Tf("launcher.signal_skipped_env", s.Short.String(), ""))
 		case harness.SkippedStandalone:

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 
@@ -22,7 +23,7 @@ func TestRexOpenCodeStartsTheLauncher(t *testing.T) {
 			t.Setenv("XDG_STATE_HOME", stateHome)
 			t.Setenv("TMPDIR", t.TempDir())
 			member := stopHookMember(t)
-			member.Kind = "opencode"
+			member.Kind = agentkind.FromProfile("opencode")
 			member.Args = []string{"--standalone"}
 			harness.Wire(member, "demo", harness.Here{Bin: "/usr/bin/hergy", StateDir: filepath.Join(stateHome, "hergy")})
 			driver, old, commands := rexClaudeFixture(t, member, replace)

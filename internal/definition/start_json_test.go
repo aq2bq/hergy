@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
 func TestStartKindJSONRoundTrip(t *testing.T) {
@@ -13,7 +15,7 @@ func TestStartKindJSONRoundTrip(t *testing.T) {
 			if err := json.Unmarshal([]byte(`{"kind":"`+kind+`","Args":["--model","fixture"]}`), &original); err != nil {
 				t.Fatal(err)
 			}
-			if original.Kind != kind {
+			if original.Kind != agentkind.FromRecord(kind) {
 				t.Fatalf("decoded kind = %q, want %q", original.Kind, kind)
 			}
 			data, err := json.Marshal(original)

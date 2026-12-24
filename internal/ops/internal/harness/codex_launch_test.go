@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
 func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
@@ -29,7 +30,7 @@ func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
 		{"notify in profile", []string{"-c", "notify=[]"}, []string{"-C", "/project", "-c", "check_for_update_on_startup=false"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := definition.Start{Kind: "codex", Cwd: "/project", Args: tc.args}
+			s := definition.Start{Kind: agentkind.FromProfile("codex"), Cwd: "/project", Args: tc.args}
 			Wire(&s, "test", Here{Bin: "/bin/hergy"})
 			s.Resume = &definition.Resume{Args: []string{"resume", "session"}}
 			var got []string
@@ -101,4 +102,8 @@ func TestRexCodexCredentialAndOSC(t *testing.T) {
 		t.Fatal(err)
 	}
 	reportRexCodexResume(dir, attempt, "conversation", 42, now, func([]byte) bool { t.Error("closed invocation reported"); return false })
+}
+
+func TestCodexRexResumeRuleCoversPlan(t *testing.T) {
+	checkRexResumePlan(t, agentkind.FromProfile("codex"), []string{"--model", "fixture"}, nil)
 }
