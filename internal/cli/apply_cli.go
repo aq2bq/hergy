@@ -133,9 +133,9 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 			}
 			shown := jsonApplyMember{
 				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
-				State: member.State, How: display.ApplyHow(member.How), Changes: member.Changes,
+				State: member.State, How: display.ApplyHow(member.How), Changes: display.ApplyChanges(member.Changes),
 				CanApply: member.CanApply(), WhyNot: member.WhyNot,
-				ConversationLost: member.How == staffing.Refresh,
+				ConversationLost: member.ConversationLost,
 			}
 			list.Teams[index].Members = append(list.Teams[index].Members, shown)
 		}

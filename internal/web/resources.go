@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/aq2bq/hergy/internal/display"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/resource"
@@ -21,9 +20,6 @@ func (s *Server) resources() resource.Scope {
 			return &resource.Failure{Status: 503, Text: t("web.rename.unavailable")}
 		}
 		err := checker.CheckDefinitionRename(target)
-		if bad, ok := errors.AsType[*HQError](err); ok {
-			return &resource.Failure{Status: bad.Status, Text: bad.Text}
-		}
 		if bad, ok := errors.AsType[*display.HQError](err); ok {
 			return &resource.Failure{Status: bad.Status, Text: bad.Text}
 		}

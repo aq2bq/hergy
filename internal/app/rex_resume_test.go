@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -66,13 +67,13 @@ func TestRexResumeWarningUsesTheFileEvenForManuallyManagedRules(t *testing.T) {
 	const secret = "private-test-marker"
 	member := &staffing.MemberStart{Kind: agentkind.FromProfile("codex"), Args: []string{"--custom=" + secret}}
 	assessment := rexadapter.AssessResume(config, harness.Here{}, nil, rexrules.Missing)
-	good, _ := driver.ForecastRexResume(harness.Here{Bin: "/local/hergy"}, member, rules, nil)
+	good, _ := driver.ForecastRexResume(harness.Here{Bin: "/local/hergy"}, staffingrex.LaunchInput(member), rules, nil)
 	if warning, present := rexResumeWarning(assessment, rexadapter.ResumeStatus{Label: "sample-codex", File: good}); present {
 		t.Fatalf("a working manual rule produced %+v", warning)
 	}
 
 	member.Args = []string{"--not-allowed=" + secret}
-	bad, _ := driver.ForecastRexResume(harness.Here{Bin: "/local/hergy"}, member, rules, nil)
+	bad, _ := driver.ForecastRexResume(harness.Here{Bin: "/local/hergy"}, staffingrex.LaunchInput(member), rules, nil)
 	warning, present := rexResumeWarning(assessment, rexadapter.ResumeStatus{Label: "sample-codex", File: bad})
 	rendered, err := json.Marshal(warning)
 	if err != nil || !present || !strings.Contains(string(rendered), "--not-allowed") ||

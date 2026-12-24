@@ -5,10 +5,8 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/aq2bq/hergy/internal/display"
-
 	"github.com/aq2bq/hergy/internal/app"
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -22,40 +20,19 @@ import (
 // never sends or records a prompt.
 type PromptReader interface {
 	// PromptRuns is every team of one definition that runs, in Rex's order.
-	PromptRuns(project domainplace.Project, definition, place string) ([]PromptRun, error)
+	PromptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error)
 	// PromptHistory is the recorded body of one member of the team named by
 	// running. The team is chosen by promptsFor; this reads the record and says
 	// whether the member is live.
-	PromptHistory(project domainplace.Project, definition, place, member, running string) (PromptHistory, error)
+	PromptHistory(project domainplace.Project, definition, place, member, running string) (display.PromptHistory, error)
 }
 
-// PromptRun identifies a live instance and its execution project.
-type PromptRun struct {
-	Team    domainname.TeamRef  `json:"team"`
-	Project domainplace.Project `json:"project"`
-}
-
-// RecordedPrompt is the exact blob body, without a sending preamble.
-type RecordedPrompt struct {
-	Text    string `json:"text"`
-	Command string `json:"command"`
-	Time    string `json:"time"`
-}
-
-// PromptHistory distinguishes absent, unreadable and recorded histories.
-type PromptHistory struct {
-	Runs     []PromptRun     `json:"runs"`
-	Selected *PromptRun      `json:"selected"`
-	Status   string          `json:"status"`
-	Reason   string          `json:"reason"`
-	Recorded *RecordedPrompt `json:"recorded"`
-}
 type promptComparisonIn struct {
 	apiIn
 	Member string `json:"member"`
 }
 type promptComparison struct {
-	PromptHistory
+	display.PromptHistory
 	Segments   []prompttext.Segment `json:"segments"`
 	Current    *string              `json:"current"`
 	Problems   []apiProblem         `json:"problems"`
@@ -109,19 +86,6 @@ type promptAsk struct {
 	Worker *apiWorkerIn
 }
 
-// promptNames is which name the text carries, and why (⑤ r-ba9b, d-002b): the
-// team the person picked, the only running team, the definition's own name when
-// none runs, when more than one runs un-picked, or when the live reading fails.
-type promptNames struct {
-	Team     string
-	Naming   domainname.Naming
-	Kind     string // "run" | "definition"
-	Status   string // "picked" | "single" | "none" | "choose" | "error"
-	Runs     []PromptRun
-	Selected *PromptRun
-	Reason   string // Status == "error": why the live reading failed
-}
-
 // promptText is one member's built text, before it is put in an answer's shape.
 type promptText struct {
 	Name     string
@@ -133,7 +97,7 @@ type promptText struct {
 // the catalog and definition the caller may need for its own readings (the
 // comparison's problem gate).
 type promptBuilt struct {
-	Names promptNames
+	Names app.ResourcePromptNames
 	Built []promptText
 	// Worker is the one worker's text when the ask named a worker, and WorkerErr
 	// is why it could not be built (no member hires for that purpose, and so on).
@@ -171,10 +135,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 		w := ask.Worker
 		query.Worker = &app.ResourceWorkerPrompt{Name: w.Name, Purpose: w.Purpose, Task: w.Task, From: w.From, Preview: w.Preview}
 	}
-	query.Runs = func(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
-		runs, err := s.promptRuns(project, definition, place)
-		return modelRuns(runs), err
-	}
+	query.Runs = s.promptRuns
 	query.AtProject = func(project domainplace.Project) (*catalog.Catalog, error) {
 		cat, bad := s.catalogAt(project)
 		if bad != nil {
@@ -186,7 +147,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
-	built := &promptBuilt{Names: promptNamesOf(out.Names), Project: out.Project, Cat: out.Cat, Def: out.Def, DefErr: out.DefErr, WorkerErr: out.WorkerErr, Errors: out.Errors}
+	built := &promptBuilt{Names: out.Names, Project: out.Project, Cat: out.Cat, Def: out.Def, DefErr: out.DefErr, WorkerErr: out.WorkerErr, Errors: out.Errors}
 	for _, text := range out.Built {
 		built.Built = append(built.Built, promptText{Name: text.Name, Text: text.Text, Segments: text.Segments})
 	}
@@ -196,27 +157,22 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	}
 	return built, nil
 }
-func promptNamesOf(in app.ResourcePromptNames) promptNames {
-	out := promptNames{Team: in.Team, Naming: in.Naming, Kind: in.Kind, Status: in.Status, Reason: in.Reason, Runs: []PromptRun{}}
-	for _, run := range in.Runs {
-		out.Runs = append(out.Runs, PromptRun{Team: run.Team, Project: run.Project})
-	}
-	if in.Selected != nil {
-		out.Selected = &PromptRun{Team: in.Selected.Team, Project: in.Selected.Project}
-	}
-	return out
-}
-func (s *Server) promptRuns(project domainplace.Project, definition, place string) ([]PromptRun, error) {
+
+func (s *Server) promptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
 	if reader, ok := s.act.(PromptReader); ok {
 		return reader.PromptRuns(project, definition, place)
 	}
-	return []PromptRun{}, nil
+	return []display.PromptRun{}, nil
 }
 
 // legacyHistory is the answer's history shape from the name facts and the
 // record: the answer keeps its fields while the team's choice moved to the owner.
-func legacyHistory(names promptNames, readerOK, asked bool, history PromptHistory, readErr error) PromptHistory {
-	out := PromptHistory{Runs: names.Runs, Selected: names.Selected}
+func legacyHistory(names app.ResourcePromptNames, readerOK, asked bool, history display.PromptHistory, readErr error) display.PromptHistory {
+	out := display.PromptHistory{Runs: names.Runs, Selected: names.Selected}
+	// The comparison always sends an array of runs, even without a live reading.
+	if out.Runs == nil {
+		out.Runs = []display.PromptRun{}
+	}
 	if !readerOK {
 		out.Status, out.Reason = "missing", i18n.T("web.prompt.no_record")
 		return out
@@ -261,7 +217,7 @@ func (s *Server) comparePrompt(in promptComparisonIn) (*promptComparison, *apiEr
 	out.Project = built.Project
 	out.Team = built.Names.Team
 	readerOK, asked := false, false
-	var history PromptHistory
+	var history display.PromptHistory
 	var readErr error
 	if withRuns {
 		if reader, ok := s.act.(PromptReader); ok {

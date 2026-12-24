@@ -6,10 +6,9 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
 	"github.com/aq2bq/hergy/internal/projectinput"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
@@ -28,313 +27,35 @@ import (
 
 // HQ is how the headquarters reads and acts.
 type HQ interface {
-	Projects(context.Context) (HQProjects, error)
-	AddProject(path string, at int) (HQProjects, error)
-	RemoveProject(path string) (HQProjects, int, error)
-	Running(context.Context) HQRunning
-	Workspaces(context.Context) HQWorkspaces
-	LaunchOptions(project domainplace.Input, definition, place string) (HQLaunchOptions, error)
-	StartLaunch(in HQLaunchIn) (HQLaunch, error)
-	LaunchState(id string) (HQLaunch, bool)
-	CancelLaunch(id string) (HQLaunch, bool)
-	Stop(team string) (HQStopped, error)
-}
-
-// HQError is a refusal from the headquarters reading: the status, the sentence a
-// person reads, and, for a start that has to say what else could be done, the
-// name hergy suggests and the thing that is in the way.
-type HQError struct {
-	Status        int
-	Text          string
-	At            string
-	SuggestedName string
-}
-
-func (e *HQError) Error() string { return e.Text }
-
-// HQProjects is GET /api/hq/projects: the current project, the listed ones, the
-// launch record's candidates, and the global layer's counts.
-type HQProjects struct {
-	// RemovedAt is where a delete took the project out (d-2cce). It is a
-	// pointer so that the first position (0) is written in the answer: a plain
-	// int with omitempty would drop it and the screen could not put the project
-	// back at the head of the list.
-	RemovedAt *int   `json:"removed_at,omitempty"`
-	Config    string `json:"config"`
-	// Mode is "listed" (config.yaml names projects:) or "current" (it does not,
-	// and serve shows the project it was started in, as it always did).
-	Mode     string      `json:"mode"`
-	Current  HQProject   `json:"current"`
-	Projects []HQProject `json:"projects"`
-	Global   HQGlobal    `json:"global"`
-}
-
-// HQProject is one project the headquarters knows: where it is, what it is
-// called, and what it holds. Path is the identity (d-73fc); Name is what a person
-// reads, with the parent added only when two names would look alike.
-type HQProject struct {
-	Path          domainplace.Project `json:"path"`
-	Name          string              `json:"name"`
-	Display       string              `json:"display"`
-	Listed        bool                `json:"listed"`
-	Current       bool                `json:"current"`
-	Exists        bool                `json:"exists"`
-	HasHergy      bool                `json:"has_hergy"`
-	Defs          int                 `json:"definitions"`
-	Roles         int                 `json:"roles"`
-	Profiles      int                 `json:"profiles"`
-	Running       int                 `json:"running"`
-	LastLaunch    string              `json:"last_launch,omitempty"`
-	LastWorkspace *HQWorkspace        `json:"last_workspace,omitempty"`
-	// Source says why a project is here without being listed: "launch" is the
-	// machine's launch record, "current" is the project serve was started in.
-	Source string `json:"source,omitempty"`
-}
-
-// HQGlobal is the global layer's own counts: shown once, after every project.
-type HQGlobal struct {
-	Path     string `json:"path"`
-	Display  string `json:"display"`
-	Defs     int    `json:"definitions"`
-	Roles    int    `json:"roles"`
-	Profiles int    `json:"profiles"`
+	Projects(context.Context) (display.HQProjects, error)
+	AddProject(path string, at int) (display.HQProjects, error)
+	RemoveProject(path string) (display.HQProjects, int, error)
+	Running(context.Context) display.HQRunning
+	Workspaces(context.Context) display.HQWorkspaces
+	LaunchOptions(project domainplace.Input, definition, place string) (display.HQLaunchOptions, error)
+	StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error)
+	LaunchState(id string) (hqprogress.Launch, bool)
+	CancelLaunch(id string) (hqprogress.Launch, bool)
+	Stop(team string) (display.HQDown, error)
 }
 
 // HQGroup is one project's (or the global layer's) slice of a list screen.
 type HQGroup struct {
-	Project *HQRef  `json:"project,omitempty"`
-	Global  bool    `json:"global,omitempty"`
-	Name    string  `json:"name,omitempty"`
-	Path    string  `json:"path,omitempty"`
-	Display string  `json:"display,omitempty"`
-	List    apiList `json:"list"`
+	Project *display.HQRef `json:"project,omitempty"`
+	Global  bool           `json:"global,omitempty"`
+	Name    string         `json:"name,omitempty"`
+	Path    string         `json:"path,omitempty"`
+	Display string         `json:"display,omitempty"`
+	List    apiList        `json:"list"`
 	// OverriddenBy is the global group's: the names a listed project defines
 	// itself, and the projects that do (spec 4 章).
 	OverriddenBy map[string][]string `json:"overridden_by,omitempty"`
-}
-
-// HQRef is one project as a group names it, and as the workspace and launch
-// answers name the project a team belongs to.
-type HQRef struct {
-	Path    domainplace.Project `json:"path"`
-	Name    string              `json:"name"`
-	Display string              `json:"display"`
 }
 
 // HQGroups is GET /api/hq/teams, /roles and /profiles: the projects' groups in
 // the config's order, then the global layer once.
 type HQGroups struct {
 	Groups []HQGroup `json:"groups"`
-}
-
-// HQRunning is GET /api/hq/running: the running teams of the listed projects,
-// read from the same activity reading the activity screen uses.
-type HQRunning struct {
-	Rex   ActivityNote    `json:"rex"`
-	Teams []HQRunningTeam `json:"teams"`
-}
-
-// HQRunningTeam is one running team with the project and workspace it runs in.
-type HQRunningTeam struct {
-	Team        domainname.TeamRef  `json:"team"`
-	Definition  string              `json:"definition"`
-	Place       string              `json:"place"`
-	Project     domainplace.Project `json:"project"`
-	ProjectName string              `json:"project_name"`
-	Workspace   HQWorkspace         `json:"workspace"`
-	Tab         HQTab               `json:"tab"`
-	Starting    bool                `json:"starting"`
-	Launch      string              `json:"launch,omitempty"`
-	Members     []HQMember          `json:"members"`
-	Workers     []HQWorker          `json:"workers"`
-	Waiting     []string            `json:"waiting"`
-	// NotUp is the members the definition has that no agent of the team is live
-	// for, by short name: the ones a screen offers 起動 for (r-5d1a).
-	NotUp []string `json:"not_up"`
-	// Error is why the definition cannot be built, in the words hergy status uses
-	// (2.2). A definition that does not build has no member to offer 起動 for, so
-	// a screen shows this sentence instead of leaving the column silent (r-fc16).
-	Error string `json:"error,omitempty"`
-}
-
-// HQWorkspace is one Rex workspace: its id, its label, and the team that is in
-// it (one team to a workspace, d-73fc).
-type HQWorkspace struct {
-	ID          string              `json:"id"`
-	Label       string              `json:"label"`
-	Focused     bool                `json:"focused,omitempty"`
-	Team        string              `json:"team,omitempty"`
-	TeamProject domainplace.Project `json:"team_project,omitzero"`
-	LastTeam    string              `json:"last_team,omitempty"`
-}
-
-// HQTab is one team's tab.
-type HQTab struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-}
-
-// HQMember is one member of a running team: its short name, the name Rex knows
-// it by, whether an agent is live there, and its state.
-type HQMember struct {
-	Name  string `json:"name"`
-	Agent string `json:"agent"`
-	Live  bool   `json:"live"`
-	State string `json:"state"`
-}
-
-// HQWorker is one worker tab.
-type HQWorker struct {
-	Name string `json:"name"`
-	Tab  string `json:"tab"`
-	Live bool   `json:"live"`
-}
-
-// HQWorkspaces is GET /api/hq/workspaces.
-type HQWorkspaces struct {
-	Workspaces []HQWorkspace `json:"workspaces"`
-}
-
-// HQLaunchOptions is GET /api/hq/launch/options: everything the start sheet
-// draws, with the workspace order of spec 5 章 and the name hygy suggests when
-// the definition's name is taken.
-type HQLaunchOptions struct {
-	Definition       string              `json:"definition"`
-	Description      string              `json:"description"`
-	Place            string              `json:"place"`
-	Project          *HQRef              `json:"project,omitempty"`
-	Members          []HQMember          `json:"members"`
-	Projects         []HQLaunchProject   `json:"projects,omitempty"`
-	Clash            []HQClash           `json:"clash"`
-	SuggestedName    string              `json:"suggested_name"`
-	LastWorkspace    *HQWorkspace        `json:"last_workspace,omitempty"`
-	NewWorkspaceName string              `json:"new_workspace_name"`
-	Workspaces       []HQWorkspaceChoice `json:"workspaces"`
-}
-
-// HQLaunchProject is one project a global definition can be started in. A
-// project that defines the same name itself cannot be chosen (spec 5 章).
-type HQLaunchProject struct {
-	Path      domainplace.Project `json:"path"`
-	Name      string              `json:"name"`
-	Available bool                `json:"available"`
-	Reason    string              `json:"reason"`
-}
-
-// HQClash is a running team already using the definition's name.
-type HQClash struct {
-	Team    string              `json:"team"`
-	Project domainplace.Project `json:"project"`
-}
-
-// HQWorkspaceChoice is one workspace in the start sheet: why it is where it is in
-// the order, and whether it can be chosen.
-type HQWorkspaceChoice struct {
-	HQWorkspace
-	Selectable bool   `json:"selectable"`
-	Why        string `json:"why"`
-}
-
-// HQLaunchIn is POST /api/hq/launch's body.
-type HQLaunchIn struct {
-	Project    domainplace.Input     `json:"project"`
-	Definition string                `json:"definition"`
-	Place      domainplace.Selection `json:"place"`
-	Name       string                `json:"name"`
-	Workspace  HQWorkspaceIn         `json:"workspace"`
-}
-
-// The actions a launch answer is about: a team starting, or the members of a
-// running team being started. A screen words its progress from this.
-const (
-	ActionLaunch  = "launch"
-	ActionRefresh = "refresh"
-	// ActionApply is the drift of one or more running teams applied at once
-	// (d-36ef). Its progress is read the way a start's is.
-	ActionApply = "apply"
-)
-
-// HQWorkspaceIn is the workspace a start asks for: one that is there, or one to
-// make with this label.
-type HQWorkspaceIn struct {
-	ID  string `json:"id"`
-	New string `json:"new"`
-}
-
-// HQLaunch is one start, as it is now.
-type HQLaunch struct {
-	ID          string              `json:"id"`
-	Action      string              `json:"action"`
-	Team        string              `json:"team"`
-	Definition  string              `json:"definition"`
-	Place       string              `json:"place"`
-	Project     domainplace.Project `json:"project"`
-	ProjectName string              `json:"project_name"`
-	Workspace   HQWorkspace         `json:"workspace"`
-	Tab         HQTab               `json:"tab"`
-	Phase       string              `json:"phase"`
-	Steps       []HQLaunchStep      `json:"steps"`
-	Waiting     *HQWaiting          `json:"waiting"`
-	Error       string              `json:"error"`
-	// Members are the members a refresh starts, by short name: empty for a start,
-	// whose members the start sheet reads from the definition.
-	Members []string `json:"members,omitempty"`
-}
-
-// HQLaunchStep is one line of the start's progress.
-type HQLaunchStep struct {
-	At   string `json:"at"`
-	Kind string `json:"kind"`
-	Text string `json:"text"`
-}
-
-// HQWaiting is where a person answers the question an agent asks while it starts
-// (d-d589).
-type HQWaiting struct {
-	Member    string `json:"member"`
-	Agent     string `json:"agent"`
-	Workspace string `json:"workspace"`
-	Tab       string `json:"tab"`
-	Pane      string `json:"pane"`
-	Command   string `json:"command"`
-}
-
-// HQStopped is POST /api/hq/stop's answer.
-type HQStopped struct {
-	Team       string              `json:"team"`
-	Definition string              `json:"definition,omitempty"`
-	Project    domainplace.Project `json:"project"`
-	Workspace  HQWorkspace         `json:"workspace"`
-	Closed     HQClosed            `json:"closed"`
-	StoppedAt  string              `json:"stopped_at"`
-	// Leftovers is what the closed panes left in git, for the stop sheet's result
-	// (r-b65e).
-	Leftovers HQLeftovers `json:"leftovers"`
-}
-
-// HQLeftovers is what a stopped team left in git: the worktrees that came while
-// it ran (other than the project's own root), and the project's stash count.
-type HQLeftovers struct {
-	Worktrees []HQWorktree `json:"worktrees"`
-	Stashes   int          `json:"stashes"`
-}
-
-// HQWorktree is one worktree of the stopped team's project that came while the
-// team ran, with what removing it would lose.
-type HQWorktree struct {
-	Path   domainplace.Project `json:"path"`
-	Branch string              `json:"branch"`
-	Dirty  bool                `json:"dirty"`
-	Ahead  int                 `json:"ahead"`
-	Base   string              `json:"base"`
-	// PaneCwd says a closed pane's working directory was this worktree (d-970c).
-	PaneCwd bool `json:"pane_cwd"`
-}
-
-// HQClosed is how many members and workers a stop put away.
-type HQClosed struct {
-	Members int `json:"members"`
-	Workers int `json:"workers"`
 }
 
 // CatalogProvider builds the catalog of one listed project, for the reads and
@@ -370,7 +91,7 @@ func (s *Server) catalogAt(project domainplace.Project) (*catalog.Catalog, *apiE
 	}
 	cat, err := s.projects.ProjectCatalog(project)
 	if err != nil {
-		if hq, ok := errors.AsType[*HQError](err); ok {
+		if hq, ok := errors.AsType[*display.HQError](err); ok {
 			return nil, refuse(hq.Status, hq.Text)
 		}
 		return nil, refuse(http.StatusUnprocessableEntity, err.Error())
@@ -409,7 +130,7 @@ func answerHQ(w http.ResponseWriter, value any, err error) {
 		writeJSON(w, http.StatusOK, value)
 		return
 	}
-	if hq, ok := errors.AsType[*HQError](err); ok {
+	if hq, ok := errors.AsType[*display.HQError](err); ok {
 		body := map[string]any{"text": hq.Text}
 		if hq.At != "" {
 			body["at"] = hq.At
@@ -446,10 +167,10 @@ func projectQuery(r *http.Request) domainplace.Input {
 // server has no headquarters reading: the screen then draws the one project's
 // rows as it always did.
 type hqScreenIsland struct {
-	Projects HQProjects `json:"projects"`
-	Teams    []HQGroup  `json:"teams,omitempty"`
-	Roles    []HQGroup  `json:"roles,omitempty"`
-	Profiles []HQGroup  `json:"profiles,omitempty"`
+	Projects display.HQProjects `json:"projects"`
+	Teams    []HQGroup          `json:"teams,omitempty"`
+	Roles    []HQGroup          `json:"roles,omitempty"`
+	Profiles []HQGroup          `json:"profiles,omitempty"`
 	// Error is why the headquarters' lists could not be read. A screen that gets
 	// it says the sentence rather than drawing the one-project lists as though
 	// the projects were not there (r-1db7 L1).
@@ -505,7 +226,7 @@ func (s *Server) hqProjectGroups(kindName string) (HQGroups, *apiErr) {
 
 // hqGroupsOf is hqProjectGroups over a projects reading the caller already made,
 // so one page does not read every project's catalogs twice.
-func (s *Server) hqGroupsOf(projects HQProjects, kindName string) (HQGroups, *apiErr) {
+func (s *Server) hqGroupsOf(projects display.HQProjects, kindName string) (HQGroups, *apiErr) {
 	out := HQGroups{Groups: []HQGroup{}}
 	owners := map[string][]string{}
 	for _, project := range hqShownProjects(projects) {
@@ -553,11 +274,11 @@ func listOneLayer(kind apiKind, layer string) (apiList, *apiErr) {
 
 // hqShownProjects is the projects the headquarters shows: the listed ones, or
 // the project serve was started in when config.yaml names no projects.
-func hqShownProjects(projects HQProjects) []HQProject {
+func hqShownProjects(projects display.HQProjects) []display.HQProject {
 	if projects.Mode == "current" {
-		return []HQProject{projects.Current}
+		return []display.HQProject{projects.Current}
 	}
-	shown := make([]HQProject, 0, len(projects.Projects))
+	shown := make([]display.HQProject, 0, len(projects.Projects))
 	for _, project := range projects.Projects {
 		if project.Listed {
 			shown = append(shown, project)
@@ -567,7 +288,7 @@ func hqShownProjects(projects HQProjects) []HQProject {
 }
 
 // hqKindGroup is one project's own names of one kind.
-func (s *Server) hqKindGroup(kindName string, project HQProject) (HQGroup, *apiErr) {
+func (s *Server) hqKindGroup(kindName string, project display.HQProject) (HQGroup, *apiErr) {
 	scoped, refusal := s.withProject(project.Path)
 	if refusal != nil {
 		return HQGroup{}, refusal
@@ -580,12 +301,12 @@ func (s *Server) hqKindGroup(kindName string, project HQProject) (HQGroup, *apiE
 	if refusal != nil {
 		return HQGroup{}, refusal
 	}
-	ref := &HQRef{Path: project.Path, Name: project.Name, Display: project.Display}
+	ref := &display.HQRef{Path: project.Path, Name: project.Name, Display: project.Display}
 	return HQGroup{Project: ref, Name: project.Name, Path: project.Path.String(), Display: project.Display, List: list}, nil
 }
 
 // hqGlobalGroup is the global layer's own names of one kind, read once.
-func (s *Server) hqGlobalGroup(kindName string, projects HQProjects) (HQGroup, *apiErr) {
+func (s *Server) hqGlobalGroup(kindName string, projects display.HQProjects) (HQGroup, *apiErr) {
 	global := s.globalCatalog()
 	// The one-project display reads the global group through this serve's own
 	// project, so a name both layers hold is answered from both (r-ea17). The
@@ -708,7 +429,7 @@ func (s *Server) hqLaunch(w http.ResponseWriter, r *http.Request) {
 	if !s.hqOrFail(w) || !s.apiGuard(w, r) {
 		return
 	}
-	in, ok := readHQIn[HQLaunchIn](w, r)
+	in, ok := readHQIn[display.HQLaunchIn](w, r)
 	if !ok {
 		return
 	}
@@ -764,7 +485,7 @@ func (s *Server) hqStop(w http.ResponseWriter, r *http.Request) {
 
 // hqRefusal turns a headquarters error into the boundary's refusal.
 func hqRefusal(err error) *apiErr {
-	if hq, ok := errors.AsType[*HQError](err); ok {
+	if hq, ok := errors.AsType[*display.HQError](err); ok {
 		return refuse(hq.Status, hq.Text)
 	}
 	return refuse(http.StatusInternalServerError, err.Error())

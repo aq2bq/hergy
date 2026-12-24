@@ -96,7 +96,7 @@ type historyReader struct {
 func (h *historyReader) add(line []byte) {
 	var record Record
 	if json.Unmarshal(line, &record) == nil && record.Team == h.Team.String() && record.Generation != "" && validPhase(record.Phase) {
-		if record.Reason == "herdr_error" {
+		if record.Reason == unknownReason && record.unknownReason == "herdr_error" {
 			record.Reason = AgentReadError
 		}
 		h.assignUnreadable(record.Generation)

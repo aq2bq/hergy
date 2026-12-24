@@ -87,7 +87,7 @@ func watchObservation(attempt Attempt, agents []LiveAgent) (Record, bool) {
 			return observed, true
 		}
 	}
-	record.Phase, record.Reference, record.Reason = Gone, nil, ""
+	record.Phase, record.Reference, record.Reason = Gone, nil, NoReason
 	return record, true
 }
 

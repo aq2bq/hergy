@@ -234,8 +234,8 @@ func (s *Server) p2Yed(file p2File) p2Yed {
 	out.Err, out.Warn = p2Counts(problems)
 	marks := map[int]string{}
 	for _, problem := range problems {
-		if marks[problem.Line] != settings.Error.Word() {
-			marks[problem.Line] = problem.Sev.Word()
+		if marks[problem.Line] != problemSeverity(settings.Error) {
+			marks[problem.Line] = problemSeverity(problem.Sev)
 		}
 	}
 	for i := 1; i <= len(strings.Split(text, "\n")); i++ {
@@ -243,7 +243,7 @@ func (s *Server) p2Yed(file p2File) p2Yed {
 	}
 	out.Height = fmt.Sprintf("h%d", clamp(len(strings.Split(text, "\n")), 6, 28))
 	for _, problem := range p2Sorted(problems) {
-		out.Problems = append(out.Problems, p2YProblem{Sev: problem.Sev.Word(), Line: problem.Line, Text: problem.Text})
+		out.Problems = append(out.Problems, p2YProblem{Sev: problemSeverity(problem.Sev), Line: problem.Line, Text: problem.Text})
 	}
 	return out
 }

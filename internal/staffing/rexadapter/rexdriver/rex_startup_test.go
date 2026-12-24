@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
@@ -30,18 +31,18 @@ func TestRexOpenCodeStartupWaitsForTheComposerModel(t *testing.T) {
 		return nil, nil
 	}}
 	r.query = queryFromCommands(r.run)
-	check := func(want string) {
+	check := func(want rexclient.Status) {
 		t.Helper()
 		got, err := r.readiness(block, agentkind.FromProfile("opencode"))
 		if err != nil || got != want {
-			t.Fatalf("readiness with %q and model %q = %q, %v; want %q", state, model, got, err, want)
+			t.Fatalf("readiness with %q and model %q = %v, %v; want %v", state, model, got, err, want)
 		}
 	}
-	check("") // The idle report is already present while the composer model is loading.
+	check(rexclient.StatusAbsent) // The idle report is already present while the composer model is loading.
 	model = "  Build · DeepSeek V4.1 Flash Free OpenCode"
-	check("idle")
+	check(rexclient.StatusIdle)
 	model = "  DeepSeek V4.1 Flash"
-	check("idle") // OpenCode omits the agent label in a narrow pane.
+	check(rexclient.StatusIdle) // OpenCode omits the agent label in a narrow pane.
 	model, state = "", "blocked"
-	check("blocked")
+	check(rexclient.StatusBlocked)
 }

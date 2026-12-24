@@ -24,13 +24,13 @@ type legacyRecord struct {
 }
 
 type phaseFields struct {
-	Kind         recovery.Kind            `json:"phase"`
+	Kind         string                   `json:"phase"`
 	RestingSince time.Time                `json:"resting_since,omitzero"`
 	UnclearSince time.Time                `json:"unclear_since,omitzero"`
 	PID          int                      `json:"pid,omitempty"`
 	Since        time.Time                `json:"since,omitzero"`
 	Try          int                      `json:"try,omitempty"`
-	On           recovery.Reason          `json:"reason,omitempty"`
+	On           string                   `json:"reason,omitempty"`
 	Previous     staffing.InvocationID    `json:"previous_attempt,omitempty"`
 	Session      staffing.ConversationRef `json:"session,omitempty"`
 	Alternatives []string                 `json:"alternatives,omitempty"`
@@ -57,10 +57,10 @@ type model struct {
 type savedPhase struct {
 	ProcessStarted time.Time `json:"process_started,omitzero"`
 	phaseFields
-	Agent          agentRef         `json:"registered_invocation,omitzero"`
-	AwaitingReport agentRef         `json:"awaiting_report,omitzero"`
-	ReportsMissed  *int             `json:"attempts_without_report,omitempty"`
-	Outcome        recovery.Outcome `json:"outcome,omitempty"`
+	Agent          agentRef `json:"registered_invocation,omitzero"`
+	AwaitingReport agentRef `json:"awaiting_report,omitzero"`
+	ReportsMissed  *int     `json:"attempts_without_report,omitempty"`
+	Outcome        string   `json:"outcome,omitempty"`
 }
 
 type agentRef struct {
@@ -141,7 +141,7 @@ func readModel(raw []byte) (recovery.Record, error) {
 		phase := member.restore()
 		phase.Agent = member.Agent.restore()
 		phase.AwaitingReport = member.AwaitingReport.restore()
-		phase.Outcome = member.Outcome
+		phase.Outcome = readOutcome(member.Outcome)
 		phase.ProcessStarted = member.ProcessStarted
 		if member.ReportsMissed != nil {
 			phase.KnowsReportsMissed, phase.ReportsMissed = true, *member.ReportsMissed
@@ -167,15 +167,15 @@ func importLegacy(old legacyRecord) recovery.Record {
 
 func (p phaseFields) restore() recovery.Phase {
 	return recovery.Phase{
-		Kind: p.Kind, RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
-		UnclearSince: p.UnclearSince, Since: p.Since, Try: p.Try, On: p.On, Previous: p.Previous,
+		Kind: readPhaseKind(p.Kind), RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
+		UnclearSince: p.UnclearSince, Since: p.Since, Try: p.Try, On: readPhaseReason(p.On), Previous: p.Previous,
 		Session: p.Session, Alternatives: p.Alternatives,
 	}
 }
 
 func projectPhase(p recovery.Phase) phaseFields {
-	return phaseFields{Kind: p.Kind, RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
-		Since: p.Since, Try: p.Try, On: p.On, Previous: p.Previous, Session: p.Session, Alternatives: p.Alternatives}
+	return phaseFields{Kind: savePhaseKind(p.Kind), RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
+		Since: p.Since, Try: p.Try, On: savePhaseReason(p.On), Previous: p.Previous, Session: p.Session, Alternatives: p.Alternatives}
 }
 
 func convert[T, U any](values []T, f func(T) U) []U {
@@ -208,7 +208,7 @@ func Save(path string, record recovery.Record) error {
 		fields := projectPhase(phase)
 		out.Members[label] = fields
 		member := savedPhase{phaseFields: fields, ProcessStarted: phase.ProcessStarted, Agent: savedAgent(phase.Agent),
-			AwaitingReport: savedAgent(phase.AwaitingReport), Outcome: phase.Outcome}
+			AwaitingReport: savedAgent(phase.AwaitingReport), Outcome: saveOutcome(phase.Outcome)}
 		if phase.KnowsReportsMissed {
 			member.ReportsMissed = &phase.ReportsMissed
 		}

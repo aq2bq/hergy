@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient"
 	staffing "github.com/aq2bq/hergy/internal/staffing"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
@@ -102,10 +103,12 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 			return err
 		}
 		switch state {
-		case "idle", "done":
+		case rexclient.StatusIdle, rexclient.StatusDone:
 			return nil
-		case "blocked":
+		case rexclient.StatusBlocked:
 			return &staffingrex.Failure{Kind: staffingrex.StartupQuestion, Cause: errors.New("blocked during startup")}
+		case rexclient.StatusAbsent, rexclient.StatusUnknown, rexclient.StatusWorking, rexclient.StatusError:
+			// Keep waiting for a usable startup report.
 		}
 		select {
 		case <-ctx.Done():
@@ -115,18 +118,18 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 	}
 }
 
-func (r *Rex) readiness(block rexid.Block, kind agentkind.Kind) (string, error) {
+func (r *Rex) readiness(block rexid.Block, kind agentkind.Kind) (rexclient.Status, error) {
 	proc, err := r.process(block)
 	if err != nil {
-		return "", err
+		return rexclient.StatusAbsent, err
 	}
 	if proc.LastExit != nil {
-		return "", fmt.Errorf("rex program exited: %d", proc.LastExit.Code)
+		return rexclient.StatusAbsent, fmt.Errorf("rex program exited: %d", proc.LastExit.Code)
 	}
 	states, err := r.statuses(block)
 	if err != nil {
-		return "", err
+		return rexclient.StatusAbsent, err
 	}
 	s := matchRexStatus(proc, states, kind)
-	return harness.Lookup(kind).Ready(s.State, func() (string, error) { return r.capture(block) })
+	return harness.Lookup(kind).Ready(s.status, func() (string, error) { return r.capture(block) })
 }

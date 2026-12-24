@@ -30,9 +30,9 @@ func (p Phase) reportable() bool {
 }
 
 // StatusFor supplies the recovery phase unless the current report is ready.
-func (r Record) StatusFor(member, status string) (Phase, bool) {
+func (r Record) StatusFor(member string, report Report) (Phase, bool) {
 	p := r.Members[member]
-	return p, !Ready(status) && p.reportable()
+	return p, report != ReadyReport && p.reportable()
 }
 
 // Change is a phase that may need to be announced, or a return to service.

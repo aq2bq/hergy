@@ -128,7 +128,7 @@ func (s Scope) checkDefinitionFolder(ref domainplace.Ref, in definitionFolder, t
 		}
 	}
 	for _, problem := range s.checkDefinitionDraftAgreement(in.Input, in.Draft, agree).Problems {
-		if problem.Sev == "err" {
+		if problem.Sev == settings.Error {
 			return written, &Failure{Text: problem.Text}
 		}
 	}

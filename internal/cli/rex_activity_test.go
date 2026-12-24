@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/web"
+	"github.com/aq2bq/hergy/internal/display"
 )
 
 func TestRexActivityListsOnlyRegisteredTeamsAndReadsTileData(t *testing.T) {
@@ -37,7 +37,7 @@ func TestRexActivityListsOnlyRegisteredTeamsAndReadsTileData(t *testing.T) {
 	base, stop := startServe(t, f)
 	defer stop()
 	out := cliActivityRequest(t, base, http.MethodGet, "/api/activity", http.StatusOK)
-	var list web.ActivityList
+	var list display.ActivityList
 	if err := json.Unmarshal(out, &list); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestRexActivityListsOnlyRegisteredTeamsAndReadsTileData(t *testing.T) {
 func checkRexTile(t *testing.T, base string) {
 	t.Helper()
 	out := cliActivityRequest(t, base, http.MethodGet, "/api/activity/stalled", http.StatusOK)
-	var tile struct{ Doc web.ActivityDoc }
+	var tile struct{ Doc display.ActivityDoc }
 	if err := json.Unmarshal(out, &tile); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestRexActivityDistinguishesUnavailableRexFromAnEmptySession(t *testing.T) 
 			base, stop := startServe(t, f)
 			defer stop()
 			out := cliActivityRequest(t, base, http.MethodGet, "/api/activity", http.StatusOK)
-			var list web.ActivityList
+			var list display.ActivityList
 			if err := json.Unmarshal(out, &list); err != nil {
 				t.Fatal(err)
 			}

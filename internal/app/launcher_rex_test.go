@@ -12,6 +12,7 @@ import (
 
 	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
@@ -144,8 +145,8 @@ func (f *rexLaunch) useLauncher(ms int) {
 
 func (f *rexLaunch) waitingLine() string {
 	var failure, interrupted bytes.Buffer
-	f.ReportFailure(&failure)
-	f.ReportInterrupted(&interrupted)
+	app.WriteMemberProgressForTest(&failure, f.Launcher, false)
+	app.WriteMemberProgressForTest(&interrupted, f.Launcher, true)
 	return strings.TrimPrefix(interrupted.String(), failure.String())
 }
 
@@ -294,7 +295,7 @@ func TestRexBootstrapCanBeSubmittedWithoutReceipt(t *testing.T) {
 	if !launch.IsUndelivered(err) || len(f.confirmed()) != 0 {
 		t.Fatalf("boot = %v, confirmed members = %v", err, f.confirmed())
 	}
-	f.ReportFailure(&f.out)
+	app.WriteMemberProgressForTest(&f.out, f.Launcher, false)
 	if !strings.Contains(f.out.String(), "demo-lead") {
 		t.Fatalf("failure did not identify the member: %s", &f.out)
 	}

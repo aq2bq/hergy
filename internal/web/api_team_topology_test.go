@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/display"
 )
 
 func TestTeamTopologyAPI(t *testing.T) {
@@ -12,7 +13,7 @@ func TestTeamTopologyAPI(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	f := newFixture(t)
 	s := f.server(t)
-	s.act = promptReaderFixture{runs: []PromptRun{{Team: fixtureTeam("alpha"), Project: s.cat.Base()}}}
+	s.act = promptReaderFixture{runs: []display.PromptRun{{Team: fixtureTeam("alpha"), Project: s.cat.Base()}}}
 	if err := teststate.Write(teststate.Team{Name: "alpha", Definition: "demo", Project: f.proj}); err != nil {
 		t.Fatal(err)
 	}

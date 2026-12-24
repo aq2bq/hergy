@@ -179,18 +179,82 @@ func TestRetainedReplacementWaitsForTheNewInvocationReport(t *testing.T) {
 			wrongPane := result.Current()
 			wrongPane.Pane = "other-pane"
 			for _, observed := range []staffing.AgentRef{claim.Agent(), wrongPane} {
-				record.Step(record.Generation, record.Instance, now.Add(time.Second), []Observation{{Agent: observed, Presence: Live, Status: "idle"}})
+				record.Step(record.Generation, record.Instance, now.Add(time.Second), []Observation{{Agent: observed, Presence: Live, Report: ReadyReport}})
 				p := record.Members[claim.Member()]
 				if p.Kind != Restarting || p.AwaitingReport != result.Current() {
 					t.Fatalf("unrelated readiness changed recovery: %+v", p)
 				}
 			}
-			record.Step(record.Generation, record.Instance, now.Add(2*time.Second), []Observation{{Agent: result.Current(), Presence: Live, Status: "idle"}})
+			record.Step(record.Generation, record.Instance, now.Add(2*time.Second), []Observation{{Agent: result.Current(), Presence: Live, Report: ReadyReport}})
 			if p := record.Members[claim.Member()]; p.Kind != Settled || p.Outcome != Recovered || p.Agent != result.Current() {
 				t.Fatalf("replacement report did not settle recovery: %+v", p)
 			}
 		})
 	}
+}
+
+func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
+	// Saved phases restore Previous and Agent independently. A matching
+	// registered agent or Staffing result cannot establish the previous
+	// invocation of the recorded attempt.
+	t.Run("approval", func(t *testing.T) {
+		record, launch, claim, pane, _ := recoveryApprovalFixture(t, Exited)
+		current, ok := launch.CurrentAgent(claim.Agent())
+		if !ok {
+			t.Fatal("missing original agent")
+		}
+		check := staffing.CheckConversation(current.Conversation.Active(), staffing.ConversationStored)
+		if !record.PrepareConversation(claim, true, check, nil) {
+			t.Fatal("expected the stored conversation to be usable")
+		}
+		record.RecordRestart(claim.Member(), check.Ref())
+		request, ok := launch.RequestReplacement(current.Ref)
+		if !ok {
+			t.Fatal("Staffing refused the current agent")
+		}
+
+		original := record.Members[claim.Member()]
+		changed := original
+		changed.Previous = "another-invocation"
+		record.Members[claim.Member()] = changed
+		approval := record.ApproveReplacement(claim, current, request, pane, check, current.Conversation.Active())
+		if _, err := approval.Begin(launch, "replacement", current.Kind); !errors.Is(err, staffing.ErrRunChanged) {
+			t.Fatalf("approval with a different recorded previous invocation returned %v", err)
+		}
+		if _, ok := launch.CurrentAgent(claim.Agent()); !ok {
+			t.Fatal("rejected approval changed the original registration")
+		}
+
+		record.Members[claim.Member()] = original
+		approval = record.ApproveReplacement(claim, current, request, pane, check, current.Conversation.Active())
+		if _, err := approval.Begin(launch, "replacement", current.Kind); err != nil {
+			t.Fatalf("approval with a matching recorded previous invocation returned %v", err)
+		}
+	})
+
+	t.Run("result", func(t *testing.T) {
+		record, launch, claim, pane, _ := recoveryApprovalFixture(t, Exited)
+		result := closeRecoveryReplacement(t, launch, approveRecoveryFixture(t, record, launch, claim, pane), true)
+
+		original := record.Members[claim.Member()]
+		changed := original
+		changed.Previous = "another-invocation"
+		record.Members[claim.Member()] = changed
+		if record.AcceptReplacement(claim, result) {
+			t.Fatal("accepted a result with a different recorded previous invocation")
+		}
+		if p := record.Members[claim.Member()]; p.AwaitingReport != original.AwaitingReport {
+			t.Fatalf("rejected result changed the invocation awaiting a report: %+v", p)
+		}
+
+		record.Members[claim.Member()] = original
+		if !record.AcceptReplacement(claim, result) {
+			t.Fatal("rejected a result with a matching recorded previous invocation")
+		}
+		if p := record.Members[claim.Member()]; p.AwaitingReport != result.Current() {
+			t.Fatalf("did not wait for the replacement invocation: %+v", p)
+		}
+	})
 }
 
 func TestChangedPaneUsesTheAttemptBudgetOnlyForShellAndExited(t *testing.T) {

@@ -391,7 +391,7 @@ func (s Scope) resourceProblems(ref domainplace.Ref, part Part, path, text strin
 func documentStops(report check.DocReport) []string {
 	var out []string
 	for _, p := range report.Problems {
-		if p.Sev == "err" {
+		if p.Sev == settings.Error {
 			out = append(out, p.Text)
 		}
 	}

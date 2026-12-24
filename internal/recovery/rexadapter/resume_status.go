@@ -115,7 +115,7 @@ func (a ResumeAssessment) StateDir() string { return a.here.StateDir }
 
 // ForecastMember checks the command planned for a member.
 func (a ResumeAssessment) ForecastMember(member *staffing.MemberStart) ResumeStatus {
-	file, managed := agentcli.Lookup(member.Kind).ForecastRexResume(a.here, member, a.rules, a.owned)
+	file, managed := agentcli.Lookup(member.Kind).ForecastRexResume(a.here, staffingrex.LaunchInput(member), a.rules, a.owned)
 	return ResumeStatus{Label: member.Name.String(), File: file, Managed: managed}
 }
 

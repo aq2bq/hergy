@@ -5,6 +5,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -74,7 +75,7 @@ func readResumeStorage(ctx context.Context, start staffing.MemberStart, resume h
 	for _, id := range candidates {
 		ids = append(ids, string(id))
 	}
-	found, err := resume.Find(ctx, start, ids)
+	found, err := resume.Find(ctx, staffingrex.SessionEnvironment(start), ids)
 	return staffing.StoredResumeAlternatives(candidates, found, selected),
 		staffing.ObserveConversationStorage(selected, found[string(selected)], err), err
 }

@@ -143,8 +143,8 @@ func checkResumeHistory(t *testing.T, rows []resumeLogRow, want map[string]strin
 		if row.planned != nil {
 			entry["planned_resume"] = row.planned
 		}
-		if row.reason != "" {
-			entry["reason"] = row.reason
+		if row.reason != NoReason {
+			entry["reason"] = ReasonCode(row.reason)
 		}
 		if err := enc.Encode(entry); err != nil {
 			t.Fatal(err)

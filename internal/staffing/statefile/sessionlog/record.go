@@ -54,7 +54,7 @@ func (r Recorder) Start(h rexadapter.Sessions, start *staffing.MemberStart, pane
 	}
 	record := startRecord(start, pane, requestedAt)
 	record.Phase, record.Reason = Started, reason
-	if reason == "" {
+	if reason == NoReason {
 		record.Reference, record.Reason = observe(h, record)
 	} else if agent, err := h.RetainedSession(pane); err == nil {
 		record.Reference, _ = referenceFrom(agent, record)
@@ -88,7 +88,7 @@ func (r Recorder) BeforeClose(h rexadapter.Sessions, name domainname.Seen, pane 
 	r.save(run, next)
 	return func() {
 		previous.Phase = CloseFailed
-		previous.Reference, previous.Reason = nil, ""
+		previous.Reference, previous.Reason = nil, NoReason
 		r.save(run, previous)
 	}
 }
@@ -98,17 +98,18 @@ func (r Recorder) BeforeClose(h rexadapter.Sessions, name domainname.Seen, pane 
 // pane is the available evidence.
 func (r *Recorder) ReplyConversation(agent rexadapter.Agent, worker bool) staffing.ConversationRef {
 	_, kind, ref, id := agent.Session.Parts()
-	if r == nil || kind == agent.Kind.String() && ref == "id" && id != "" {
+	if r == nil {
 		return staffing.ConversationRef(id)
 	}
+	reported := staffing.ConversationKey{Agent: kind, Kind: ref, Value: id}
+	if reply := staffing.ChooseReplyConversation(agent.Kind, reported, staffing.ConversationKey{}); reply != "" {
+		return reply
+	}
 	record, found := r.find(r.Run(), agent.Name, agent.PaneID, worker)
-	if !found || !record.matchesAgent(agent) {
+	if !found || !record.matchesAgent(agent) || record.ResumeReference == nil {
 		return ""
 	}
-	if ref := record.ResumeReference; ref != nil && ref.Kind == "id" && ref.Agent == agent.Kind.String() {
-		return staffing.ConversationRef(ref.Value)
-	}
-	return ""
+	return staffing.ChooseReplyConversation(agent.Kind, reported, staffing.ConversationKey(*record.ResumeReference))
 }
 
 func (r Recorder) find(run Run, name domainname.Seen, pane domainname.PaneID, worker bool) (Record, bool) {
@@ -202,5 +203,5 @@ func referenceFrom(agent rexadapter.Agent, record Record) (*reference, Reason) {
 	if source == "" || kind != record.Kind || idKind == "" || strings.TrimSpace(value) == "" {
 		return nil, InvalidReference
 	}
-	return &reference{Source: source, Agent: kind, Kind: idKind, Value: value}, ""
+	return &reference{Source: source, Agent: kind, Kind: idKind, Value: value}, NoReason
 }

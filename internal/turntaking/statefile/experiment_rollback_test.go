@@ -16,9 +16,12 @@ import (
 // before the cut. Check the obligations in the source Team against what the
 // actual legacy decoder has, then continue with the real Step.
 func TestTurnsRollbackCompletes(t *testing.T) {
+	// The cuts follow worker down (1), include a queued O1 question (3),
+	// and retain both an O1 notice and boxed tells (87).
+	seeds := compatibilitySeeds(seedCount, 1, 3, 87)
 	losses := make(map[string]int)
 	completed, withNotice, questionsListed := 0, 0, 0
-	for seed := int64(1); seed <= seedCount; seed++ {
+	for _, seed := range seeds {
 		random := rand.New(rand.NewSource(seed))
 		events := stream(random)
 		change := 1 + random.Intn(len(events)-1)
@@ -47,7 +50,7 @@ func TestTurnsRollbackCompletes(t *testing.T) {
 		completed++
 	}
 	t.Logf("completed=%d/%d rollback snapshot losses=%v O1 switches=%d questions listed=%d",
-		completed, seedCount, losses, withNotice, questionsListed)
+		completed, len(seeds), losses, withNotice, questionsListed)
 	if questionsListed == 0 {
 		t.Fatal("no queued question reached a rollback cut")
 	}
@@ -144,8 +147,12 @@ func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 // The old input has no queued question kind. At the cut, each persisted
 // opening, boxed message, and already asked question must still project.
 func TestTurnsB1KeepsPersistedObligationsAtSwitch(t *testing.T) {
+	// After a worker down (1), with all three obligations present (25),
+	// and with only boxed messages present (91).
+	seeds := compatibilitySeeds(seedCount, 1, 25, 91)
 	var mismatches int
-	for seed := int64(1); seed <= seedCount; seed++ {
+	var sawOpened, sawPending, sawAsked bool
+	for _, seed := range seeds {
 		random := rand.New(rand.NewSource(seed))
 		events := stream(random)
 		change := 1 + random.Intn(len(events)-1)
@@ -153,6 +160,9 @@ func TestTurnsB1KeepsPersistedObligationsAtSwitch(t *testing.T) {
 		writer := oldEngine()
 		for i, e := range events {
 			if i == change {
+				sawOpened = sawOpened || len(writer.old.Opened) != 0
+				sawPending = sawPending || len(writer.old.Pending) != 0
+				sawAsked = sawAsked || len(writer.old.Asked) != 0
 				loaded := f.switchEngine(t, writer)
 				for _, d := range differences(t, writer.json(t, f.projection), loaded.json(t, f.projection)) {
 					if d.Key == "opened" || d.Key == "pending" || d.Key == "asked" {
@@ -165,7 +175,10 @@ func TestTurnsB1KeepsPersistedObligationsAtSwitch(t *testing.T) {
 			f.apply(&writer, e, f.advance(t, e))
 		}
 	}
-	t.Logf("completed=%d/%d B1 obligation discrepancies=%d", seedCount, seedCount, mismatches)
+	t.Logf("completed=%d/%d B1 obligation discrepancies=%d", len(seeds), len(seeds), mismatches)
+	if !sawOpened || !sawPending || !sawAsked {
+		t.Fatal("the B1 cuts must exercise openings, boxed messages, and asked questions")
+	}
 	if mismatches != 0 {
 		t.Fail()
 	}

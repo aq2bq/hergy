@@ -24,11 +24,11 @@ func (record Record) NextReview(observed []Observation, now time.Time) time.Time
 				grace = ShellGrace
 			}
 			deadline = p.Since.Add(grace)
-			if o.Presence == Live && o.Status == "" {
+			if o.Presence == Live && o.Report == NoReport {
 				deadline = earlierDeadline(deadline, now.Add(time.Second))
 			}
 		case Waiting, NeedsPerson:
-			if o.Presence == Live && o.Status == "" && o.On != NoClassifier && p.ObservesLive() {
+			if o.Presence == Live && o.Report == NoReport && o.On != NoClassifier && p.ObservesLive() {
 				deadline = now.Add(time.Second)
 			}
 		case Restarting:

@@ -41,17 +41,18 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 	for _, tc := range []struct {
 		name, kind, before, after, hook, reply string
 		resumed                                bool
-		want                                   string
+		wantReason                             turntaking.OutsideReason
+		wantReply                              string
 	}{
-		{name: "missing hook", kind: "agy", before: "working", after: "done", want: string(turntaking.Silent)},
-		{name: "native transcript", kind: "agy", before: "working", after: "done", reply: "native reply", want: "native reply"},
-		{name: "requested resume", kind: "agy", before: "working", after: "done", reply: "resumed reply", want: "resumed reply", resumed: true},
-		{name: "early hook wins", kind: "agy", before: "working", after: "done", hook: "early", reply: "native reply", want: "hook reply"},
-		{name: "late hook replaces the inferred end", kind: "agy", before: "working", after: "done", hook: "late", reply: "native reply", want: "hook reply"},
-		{name: "old done after tell", kind: "agy", before: "done", after: "done", want: "end-unconfirmed"},
-		{name: "idle after escape", kind: "agy", before: "working", after: "idle", want: "end-unconfirmed"},
+		{name: "missing hook", kind: "agy", before: "working", after: "done", wantReason: turntaking.Silent},
+		{name: "native transcript", kind: "agy", before: "working", after: "done", reply: "native reply", wantReply: "native reply"},
+		{name: "requested resume", kind: "agy", before: "working", after: "done", reply: "resumed reply", wantReply: "resumed reply", resumed: true},
+		{name: "early hook wins", kind: "agy", before: "working", after: "done", hook: "early", reply: "native reply", wantReply: "hook reply"},
+		{name: "late hook replaces the inferred end", kind: "agy", before: "working", after: "done", hook: "late", reply: "native reply", wantReply: "hook reply"},
+		{name: "old done after tell", kind: "agy", before: "done", after: "done", wantReason: turntaking.EndUnconfirmed},
+		{name: "idle after escape", kind: "agy", before: "working", after: "idle", wantReason: turntaking.EndUnconfirmed},
 		{name: "blocked", kind: "agy", before: "working", after: "blocked"},
-		{name: "claude still waits for hook", kind: "claude", before: "working", after: "done", want: "end-unconfirmed"},
+		{name: "claude still waits for hook", kind: "claude", before: "working", after: "done", wantReason: turntaking.EndUnconfirmed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newTurnsFixture(t)
@@ -88,7 +89,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 					}
 					start := &staffing.MemberStart{Kind: agentkind.FromProfile(tc.kind), Short: fixtureMemberName("lead").Short(), Name: full,
 						Resume: &staffing.Resume{SessionKind: "id", SessionValue: id}}
-					f.w.sessions.Start(reportedTurnSession{f.agents[0]}, start, f.agents[0].PaneID, f.now, "")
+					f.w.sessions.Start(reportedTurnSession{f.agents[0]}, start, f.agents[0].PaneID, f.now, sessionlog.NoReason)
 				} else {
 					f.agents[0].Session = staffingrex.ObserveSession("rex-turn-done", tc.kind, "id", id)
 				}
@@ -135,12 +136,12 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 			}
 			f.now = f.now.Add(turntaking.SignalGrace)
 			f.w.tick()
-			if tc.want == "" || tc.want == string(turntaking.Silent) || tc.want == "end-unconfirmed" {
-				if f.w.display().Why != tc.want || prompt.asks != 0 {
-					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.display().Why, prompt.asks, tc.want)
+			if tc.wantReply == "" {
+				if f.w.display().Why != tc.wantReason || prompt.asks != 0 {
+					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.display().Why, prompt.asks, tc.wantReason)
 				}
-			} else if got := currentQuestionReply(f.w.watch.Team().NamedMember("lead")); got != tc.want || prompt.asks != 1 {
-				t.Fatalf("question text = %q, asks = %d; want %q and one ask", got, prompt.asks, tc.want)
+			} else if got := currentQuestionReply(f.w.watch.Team().NamedMember("lead")); got != tc.wantReply || prompt.asks != 1 {
+				t.Fatalf("question text = %q, asks = %d; want %q and one ask", got, prompt.asks, tc.wantReply)
 			}
 		})
 	}

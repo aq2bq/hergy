@@ -84,7 +84,7 @@ func (k apiTeam) checkDraft(in apiIn) (any, *apiErr) {
 	row := result.Row
 	problems := make([]apiProblem, 0, len(result.NameProblems)+len(result.Findings))
 	for _, p := range result.NameProblems {
-		problems = append(problems, apiProblem{Sev: p.Sev.Word(), At: "name", Field: p.Field, Text: p.Text})
+		problems = append(problems, apiProblem{Sev: problemSeverity(p.Sev), At: "name", Field: p.Field, Text: p.Text})
 	}
 	problems = append(problems, t2FigureProblems(result.Findings, result.Display)...)
 	var carry *apiCheckCarry

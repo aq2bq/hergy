@@ -80,7 +80,7 @@ func TestDisplayMeaningAndPendingFollowQuestionBeforeBox(t *testing.T) {
 	}
 	r.questionFailed(q, at.Add(time.Hour))
 	view = r.DisplayReading()
-	if got, ok := view.Meaning(); !ok || got.Kind != OutsideHolding || got.Why != string(Unanswered) {
+	if got, ok := view.Meaning(); !ok || got.Kind != OutsideHolding || got.Why != Unanswered {
 		t.Fatalf("outside display = %+v, %v", got, ok)
 	}
 }

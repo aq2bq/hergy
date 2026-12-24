@@ -7,11 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-func memberStorage(start staffing.MemberStart, variable, fallback, subdir string) (string, error) {
+func sessionStorage(start SessionEnvironment, variable, fallback, subdir string) (string, error) {
 	var value string
 	if variable != "" {
 		value = effectiveValue(start, variable)
@@ -33,7 +31,7 @@ func memberStorage(start staffing.MemberStart, variable, fallback, subdir string
 	return filepath.Join(value, subdir), nil
 }
 
-func effectiveValue(start staffing.MemberStart, variable string) string {
+func effectiveValue(start SessionEnvironment, variable string) string {
 	if value, ok := start.Env[variable]; ok {
 		return value
 	}

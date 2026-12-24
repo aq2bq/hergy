@@ -1,6 +1,8 @@
 package display
 
 import (
+	"time"
+
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -65,7 +67,7 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 
 		Summary: ActivitySummary{
 			Definition: row.Definition,
-			State:      t.State.Term(),
+			State:      string(t.State.Term()),
 		},
 		Error:       row.Error,
 		Project:     row.Project,
@@ -89,7 +91,7 @@ func ActivityTurnFrom(st *turntaking.DisplayReading) *ActivityTurn {
 	if !ok {
 		return nil
 	}
-	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: ActivityTurnText(turn)}
+	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: TurnReasonCode(st.Why), Text: ActivityTurnText(turn)}
 }
 
 // sinceOf omits the time for a working team or when the start is unknown.
@@ -97,7 +99,7 @@ func sinceOf(t activity.Team) *ActivitySince {
 	if t.Last == "" || t.State == activity.Working || t.At.IsZero() {
 		return nil
 	}
-	return &ActivitySince{Duration: t.Stalled, At: t.At, Lower: t.Lower}
+	return &ActivitySince{Seconds: int64(t.Stalled.Seconds()), At: t.At.UnixMilli(), Lower: t.Lower}
 }
 
 // ActivityDetails shapes the focused team with the questions shown for its waiting members.
@@ -147,8 +149,8 @@ func docNodes(t activity.Team, titles map[string]string, pane func(domainname.Se
 	out := make([]ActivityNode, 0, len(t.Nodes))
 	for _, node := range t.Nodes {
 		row := ActivityNode{
-			Name: node.Name, Agent: node.Agent, State: node.State.Term(), At: node.At,
-			Lower: node.Lower,
+			Name: node.Name, Agent: node.Agent, State: string(node.State.Term()),
+			At: activityMillis(node.At), Lower: node.Lower,
 			Doing: titles[node.Agent.String()],
 		}
 		if node.State.WaitsForHuman() {
@@ -180,12 +182,20 @@ func docHired(t activity.Team, teamName domainname.Seen, titles, from map[string
 		out = append(out, ActivityNode{
 			Name:  domainname.ShortIn(hired.Agent, teamName).String(),
 			Agent: hired.Agent,
-			State: hired.State.Term(),
-			At:    hired.At,
+			State: string(hired.State.Term()),
+			At:    activityMillis(hired.At),
 			Lower: hired.Lower,
 			Doing: titles[hired.Agent.String()],
 			From:  from[hired.Agent.String()],
 		})
 	}
 	return out
+}
+
+func activityMillis(at time.Time) *int64 {
+	if at.IsZero() {
+		return nil
+	}
+	ms := at.UnixMilli()
+	return &ms
 }

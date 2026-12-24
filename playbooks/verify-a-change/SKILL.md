@@ -13,6 +13,7 @@ gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は
 2. **作業中**　変えたパッケージの `go test`、WebUI を変えたら `go run ./tools/check unit`、関係する spec だけを実行する。
 3. **push の前**　`go run ./tools/check diff` を実行し、exit 0 にする。失敗したら直して、失敗した gate だけを実行する。
    - PR の前に `go run ./tools/check test coverage` も実行する。race 検査と、他のパッケージの試験から実行した分を含む全体のカバレッジを確かめる。
+   - Turn-taking の保存形式を変える PR では、`go run ./tools/check turns-compatibility` も手元で実行する。このコマンドは旧版との等価比較、混在 writer、rollback、切替時の B1 を全 seed で実行する。通常の gate はそれぞれの代表 seed を使い、等価比較は model-throughout、legacy-to-model、model-to-legacy の3通りを毎回通す。全 seed は nightly の定期実行でも確かめる。
    - `diff` は、変えたパッケージに依存するパッケージのテストを実行しない。help、cheat、エラー文のように、ほかのパッケージのテストも読む出力を変えたら、`go test ./...` も実行する。
    - `diff` が spec の実行コマンドを表示したら、そのとおりに実行する。`every spec` と出たら CI に任せる。
    - テストを消した、または弱めたら、「テストを消す・弱めるとき」を済ませる。
@@ -55,7 +56,7 @@ gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は
 
 失敗を知らせる仕組みは無い。「始める前」に見た人が、次を最後まで受け持つ。
 
-1. `gh run view <run-id> --log | grep FAILED` で、失敗した対象と数値を読み、前の run と比べる。失敗が続いていても、対象が変わっていれば新しい失敗である。最新の run で成功している対象は追わない。
+1. `gh run view <run-id> --log | grep -E 'FAILED|--- FAIL'` で、失敗した対象を見つける。対象のログから数値や seed を読み、前の run と比べる。失敗が続いていても、対象が変わっていれば新しい失敗である。最新の run で成功している対象は追わない。
 2. 最新の run で失敗した対象ごとに、最後に成功した run と、最初に失敗した run の `headSha` を `gh run list --workflow nightly.yml --json databaseId,createdAt,headSha` で調べ、`git log --merges <成功した sha>..<失敗した sha>` で原因の候補を出す。候補を見る前に「今回の変更と関係ない」「前からある」と書かない。
 3. 依頼者に、ほかの報告と分けて 1 通で知らせる。失敗した対象と数値、始まった run、候補の変更、だれが直すかを書く。
 4. 候補の変更を入れたチームが、次の作業の前に直す。承認は要らない。急ぎの作業を先にするなら、理由を知らせて進めてよい。返事は待たない。同じ対象が 3 回続けて失敗したら、ほかの作業を止めて直す。その対象が nightly で成功したら終わり。

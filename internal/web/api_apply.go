@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	"github.com/aq2bq/hergy/internal/app"
 )
 
 // This file is GET /api/apply: the drift between a saved definition and the
@@ -37,7 +37,7 @@ type Applier interface {
 	ApplyCount(context.Context) int
 	// ApplyMembers applies the drift to the named members, by agent name, and
 	// answers the start whose progress the sheet reads.
-	ApplyMembers(members []string) (HQLaunch, error)
+	ApplyMembers(members []string) (hqprogress.Launch, error)
 }
 
 // ApplyIn is POST /api/apply's body: the members to apply, by agent name.
@@ -48,9 +48,9 @@ type ApplyIn struct {
 // ApplyList is GET /api/apply: the running teams that differ from their saved
 // definition, and the band's count. Only teams and members with drift are here.
 type ApplyList struct {
-	Rex   ActivityNote `json:"rex"`
-	Count int          `json:"count"`
-	Teams []ApplyTeam  `json:"teams"`
+	Rex   display.ActivityNote `json:"rex"`
+	Count int                  `json:"count"`
+	Teams []ApplyTeam          `json:"teams"`
 }
 
 // ApplyTeam is one running team's drift, and the notes that are the team's
@@ -74,15 +74,15 @@ type ApplyTeam struct {
 // WhyNot says why it cannot when it cannot. ConversationLost says applying this
 // member ends the conversation it holds.
 type ApplyMember struct {
-	Name             string       `json:"name"`
-	Short            string       `json:"short"`
-	Role             string       `json:"role"`
-	State            string       `json:"state"`
-	How              string       `json:"how"`
-	Changes          []app.Change `json:"changes"`
-	CanApply         bool         `json:"can_apply"`
-	WhyNot           string       `json:"why_not,omitempty"`
-	ConversationLost bool         `json:"conversation_lost"`
+	Name             string                `json:"name"`
+	Short            string                `json:"short"`
+	Role             string                `json:"role"`
+	State            string                `json:"state"`
+	How              string                `json:"how"`
+	Changes          []display.ApplyChange `json:"changes"`
+	CanApply         bool                  `json:"can_apply"`
+	WhyNot           string                `json:"why_not,omitempty"`
+	ConversationLost bool                  `json:"conversation_lost"`
 }
 
 // apiApply is POST /api/apply: the drift is applied to the selected members. The
@@ -111,7 +111,7 @@ func (s *Server) apiApply(w http.ResponseWriter, r *http.Request) {
 // emptyApply is what a server with no applier answers: nothing to apply, and a
 // Rex that could be read.
 func emptyApply() ApplyList {
-	return ApplyList{Rex: ActivityNote{OK: true}, Teams: []ApplyTeam{}}
+	return ApplyList{Rex: display.ActivityNote{OK: true}, Teams: []ApplyTeam{}}
 }
 
 // apiApplyList answers GET /api/apply.

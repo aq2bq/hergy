@@ -8,10 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
 )
@@ -41,20 +40,20 @@ func agyRexRule(Here) rexrules.Rule {
 	}
 }
 
-func agyReady(state string, capture func() (string, error)) (string, error) {
-	if state != "blocked" {
+func agyReady(state rexclient.Status, capture func() (string, error)) (rexclient.Status, error) {
+	if state != rexclient.StatusBlocked {
 		return state, nil
 	}
 	screen, err := capture()
 	if err == nil && strings.Contains(screen, "Signing in...") {
-		return "", nil
+		return rexclient.StatusAbsent, nil
 	}
 	return state, nil
 }
 
-func wireAgy(_ *staffing.MemberStart, _ string, _ Here) staffing.Signal {
+func wireAgy(_ LaunchInput, _ string, _ Here) Signal {
 	// The invocation gets its Stop hook after Rex reserves the attempt.
-	return staffing.Signal{Wired: true}
+	return Signal{Wired: true}
 }
 
 func agyAttemptDir(stateDir, attempt string) string {
@@ -98,7 +97,7 @@ func planAgy(in Invocation) (Program, error) {
 	}
 	bin := launcherExecutable()
 	command := shellWords(append(rexTurnEnv(stateDir, in.Generation, in.Attempt),
-		bin, "turn-done", in.Team, in.Member.Short.String())...)
+		bin, "turn-done", in.Team, in.Member.Short)...)
 	dir := agyAttemptDir(stateDir, in.Attempt)
 	if _, err := prepareAgyWorkspace(dir, command); err != nil {
 		return Program{}, err
@@ -111,9 +110,7 @@ func planAgy(in Invocation) (Program, error) {
 
 func agyRexCommand(here Here, in Invocation) []string {
 	args := []string{here.Bin, rexAgyLauncher, here.StateDir, in.Attempt}
-	if in.Member.Resume != nil {
-		args = append(args, in.Member.Resume.Args...)
-	}
+	args = append(args, in.Member.ResumeArgs...)
 	return append(args, append([]string{"--add-dir", filepath.Join(agyAttemptDir(here.StateDir, in.Attempt), "workspace")}, in.Member.Args...)...)
 }
 
@@ -187,8 +184,8 @@ func readAgyTranscript(ctx context.Context, id string) (transcript.Records, erro
 	return transcript.ReadAgy(ctx, agyBrain(home), id)
 }
 
-func findAgySessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
-	dir, err := memberStorage(start, "", filepath.Join(".gemini", "antigravity-cli"), "conversations")
+func findAgySessions(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {
+	dir, err := sessionStorage(start, "", filepath.Join(".gemini", "antigravity-cli"), "conversations")
 	if err != nil {
 		return nil, err
 	}

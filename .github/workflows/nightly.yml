@@ -1,9 +1,9 @@
 name: nightly
 
-# Mutation testing (gremlins) and fuzzing (go test -fuzz), once a day and on
-# demand. Nobody is paged: whoever starts work reads the latest run first
-# (gh run list --workflow nightly.yml). The targets and thresholds are in
-# tools/check/nightly.yml; the result is in the run's Job Summary.
+# Mutation testing, fuzzing and saved Turn-taking compatibility, once a day
+# and on demand. Nobody is paged: whoever starts work reads the latest run first
+# (gh run list --workflow nightly.yml). Mutation and fuzz targets are in
+# tools/check/nightly.yml, and their results are in the run's Job Summary.
 
 on:
   schedule:
@@ -22,6 +22,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
@@ -29,3 +30,7 @@ jobs:
 
       - name: go run ./tools/check nightly
         run: go run ./tools/check nightly
+
+      - name: All saved Turn-taking compatibility seeds
+        if: ${{ !cancelled() && steps.setup-go.outcome == 'success' }}
+        run: go run ./tools/check turns-compatibility

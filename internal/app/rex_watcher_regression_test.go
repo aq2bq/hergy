@@ -90,7 +90,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
 	f.w.effects(nil).Deliver(box(), "")
 	display = f.w.watch.Team().DisplayReading()
-	if display.Holder != "human" || display.Why != string(turntaking.DeliveryUndelivered) {
+	if display.Holder != "human" || display.Why != turntaking.DeliveryUndelivered {
 		t.Fatalf("unconfirmed delivery: holder = %q, why = %q", display.Holder, display.Why)
 	}
 	if got := strings.TrimPrefix(calls(t, filepath.Join(root, "calls")), before); got != "prompt demo-lead\nprompt demo-lead\n" {

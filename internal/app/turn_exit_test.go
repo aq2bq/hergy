@@ -35,7 +35,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			}
 			f.w.tick()
 			f.w.recovery.watch.Record.Step(agent.Ref.Member.Launch, "before", f.now, []recovery.Observation{
-				{Agent: agent.Ref, Presence: recovery.Live, Status: "working"},
+				{Agent: agent.Ref, Presence: recovery.Live, Report: recovery.ReadyReport},
 			})
 			f.agents = nil
 			f.now = f.now.Add(time.Second)
@@ -93,7 +93,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 				t.Fatalf("boxed message after exit = %v", msg)
 			}
 			view, err := turnfile.ReadDisplay(f.w.watch.Path)
-			if err != nil || view == nil || view.Holder != "human" || view.Why != string(turntaking.RecipientExited) {
+			if err != nil || view == nil || view.Holder != "human" || view.Why != turntaking.RecipientExited {
 				t.Fatalf("display after final exit = %+v, %v", view, err)
 			}
 			raw, err := os.ReadFile(f.w.watch.Path)

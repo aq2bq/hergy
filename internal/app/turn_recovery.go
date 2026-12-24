@@ -187,7 +187,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		display.WriteRecoveryRestarted(r.out, req.Member(), id, r.watch.Record.Members[req.Member()].Try)
 	}
 	if recorder != nil {
-		recorder.Start(r.sessions, &start, pane, now, "")
+		recorder.Start(r.sessions, &start, pane, now, sessionlog.NoReason)
 	}
 	return nil
 }

@@ -168,7 +168,19 @@ const (
 	Live
 )
 
-// Observation supplies the process and status reported for one member.
+// Report describes a member's readiness to resume its current conversation.
+type Report uint8
+
+// Reports distinguish silence, readiness, permission and a report that did
+// not establish readiness.
+const (
+	NoReport Report = iota
+	ReadyReport
+	PermissionReport
+	UnreadyReport
+)
+
+// Observation supplies the process and readiness report for one member.
 type Observation struct {
 	Agent     staffing.AgentRef
 	Presence  Presence
@@ -176,7 +188,7 @@ type Observation struct {
 	LastInput time.Time
 	PID       int
 	Started   time.Time
-	Status    string
+	Report    Report
 	On        Reason
 }
 
@@ -198,7 +210,7 @@ func (r Request) Agent() staffing.AgentRef { return r.agent }
 
 // NeedsLivePane tells the reader when a detailed observation might advance recovery.
 func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance string, observed Observation) bool {
-	return r.Instance != "" && r.Generation == launch && observed.Presence == Live && observed.Status == "" &&
+	return r.Instance != "" && r.Generation == launch && observed.Presence == Live && observed.Report == NoReport &&
 		(r.Instance != instance || r.Members[observed.Member()].ObservesLive())
 }
 
@@ -318,14 +330,9 @@ func retry(p Phase, now time.Time) Phase {
 	return next
 }
 
-// Ready reports whether Rex sees a member available in its own conversation.
-func Ready(status string) bool {
-	return status == "idle" || status == "done" || status == "working"
-}
-
 func advance(p Phase, o Observation, now time.Time) Phase {
 	if p.Kind == Restarting {
-		if Ready(o.Status) && o.Agent.ID != "" && o.Agent.ID != p.Previous &&
+		if o.Report == ReadyReport && o.Agent.ID != "" && o.Agent.ID != p.Previous &&
 			(p.AwaitingReport.ID == "" || o.Agent == p.AwaitingReport) {
 			if p.AwaitingReport.ID != "" {
 				return Phase{Kind: Settled, Outcome: Recovered}
@@ -340,7 +347,7 @@ func advance(p Phase, o Observation, now time.Time) Phase {
 		}
 		return retry(p, now)
 	}
-	if Ready(o.Status) {
+	if o.Report == ReadyReport {
 		if (p.Kind == Checking || p.Kind == Waiting || p.Kind == NeedsPerson) && p.Agent.ID != "" && p.Agent == o.Agent {
 			return Phase{Kind: Settled, Outcome: Restored}
 		}
@@ -382,7 +389,7 @@ func advanceSettled(p Phase, o Observation, now time.Time) Phase {
 }
 
 func advanceChecking(p Phase, o Observation, now time.Time) Phase {
-	if o.Status == "blocked" {
+	if o.Report == PermissionReport {
 		return p.await(Waiting, Question)
 	}
 	switch o.Presence {

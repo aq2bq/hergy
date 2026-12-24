@@ -4,9 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // Driver owns how one kind starts and reports its state in Rex.
@@ -25,7 +24,7 @@ type Driver struct {
 	kind              agentkind.Kind
 	app               agentkind.RexName
 	recovery          LiveRecovery
-	ready             func(string, func() (string, error)) (string, error)
+	ready             func(rexclient.Status, func() (string, error)) (rexclient.Status, error)
 }
 
 // drivers is ordered for presentation. Each entry owns one integrated kind.
@@ -74,7 +73,7 @@ func (d Driver) App() agentkind.RexName {
 }
 
 // Ready interprets the matching Rex state, reading the screen only if needed.
-func (d Driver) Ready(state string, capture func() (string, error)) (string, error) {
+func (d Driver) Ready(state rexclient.Status, capture func() (string, error)) (rexclient.Status, error) {
 	if d.ready != nil {
 		return d.ready(state, capture)
 	}
@@ -94,7 +93,7 @@ func (d Driver) LiveRecovery() LiveRecovery { return d.recovery }
 type LiveRecovery struct {
 	process string
 	screen  func(string) ScreenObservation
-	history func(staffing.MemberStart, string, time.Time) TurnHistory
+	history func(SessionEnvironment, string, time.Time) TurnHistory
 }
 
 // Supported reports whether this harness can be recovered from a live pane.
@@ -135,6 +134,6 @@ type TurnHistory interface {
 }
 
 // History starts observing turns for one live process and its conversation.
-func (l LiveRecovery) History(start staffing.MemberStart, session string, started time.Time) TurnHistory {
+func (l LiveRecovery) History(start SessionEnvironment, session string, started time.Time) TurnHistory {
 	return l.history(start, session, started)
 }

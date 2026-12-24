@@ -13,19 +13,20 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 	for _, tc := range []struct {
 		name, payload string
 		hasLine       bool
-		holder, why   string
+		holder        string
+		why           turntaking.OutsideReason
 		waits         []string
 	}{
 		{
 			name:    "old outside holder has no time",
 			payload: `{"team":"fixture","holder":"human","why":"silent"}`,
-			holder:  "human", why: "silent",
+			holder:  "human", why: turntaking.Silent,
 		},
 		{
 			name: "old asked holder keeps its raw reason",
 			payload: `{"team":"fixture","holder":"recipient","from":"sender","why":"silent","since":"2026-01-01T00:00:00Z",` +
 				`"asked":{"recipient":{"seq":41}},"opened":{"third":[{"by":"sender"},{"by":"sender"}],"recipient":[{"by":"human"},{"by":"sender"}]}}`,
-			hasLine: true, holder: "recipient", why: "silent",
+			hasLine: true, holder: "recipient", why: turntaking.Silent,
 			waits: []string{"sender → recipient", "sender → third"},
 		},
 	} {

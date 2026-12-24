@@ -8,10 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
 )
@@ -33,22 +32,22 @@ func claudeRexRule(Here) rexrules.Rule {
 	}
 }
 
-func claudeReady(state string, capture func() (string, error)) (string, error) {
-	if state != "" {
+func claudeReady(state rexclient.Status, capture func() (string, error)) (rexclient.Status, error) {
+	if state != rexclient.StatusAbsent {
 		return state, nil
 	}
 	screen, err := capture()
 	if err != nil {
-		return "", err
+		return rexclient.StatusAbsent, err
 	}
 	if claudeQuestion(screen, claudeStartupQuestion) {
-		return "blocked", nil
+		return rexclient.StatusBlocked, nil
 	}
-	return "", nil
+	return rexclient.StatusAbsent, nil
 }
 
-func findClaudeSessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
-	dir, err := memberStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
+func findClaudeSessions(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {
+	dir, err := sessionStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
 	if err != nil {
 		return nil, err
 	}
@@ -77,15 +76,15 @@ type claudeHook struct {
 	Type    string `json:"type"`
 }
 
-func claude(start *staffing.MemberStart, team string, here Here) staffing.Signal {
+func claude(start LaunchInput, team string, here Here) Signal {
 	if slices.ContainsFunc(start.Args, func(a string) bool { return a == "--settings" || strings.HasPrefix(a, "--settings=") }) {
-		return staffing.Signal{Skipped: SkippedArgs}
+		return Signal{Skipped: SkippedArgs}
 	}
-	command := shellWords(here.Bin, "turn-done", team, start.Short.String())
+	command := shellWords(here.Bin, "turn-done", team, start.Short)
 	settings := claudeSettings{Hooks: map[string][]claudeHookGroup{
 		"Stop": {{Hooks: []claudeHook{{Command: command, Type: "command"}}}},
 	}}
-	return staffing.Signal{Wired: true, Args: []string{"--settings", jsonText(settings)}}
+	return Signal{Wired: true, Args: []string{"--settings", jsonText(settings)}}
 }
 
 func matchClaudeHook(fields hookFields) hookMatch {
@@ -104,24 +103,24 @@ func decodeClaudeHook(_ context.Context, fields hookFields) (string, string, err
 }
 
 // rexClaudeArgs embeds the run identity in hergy's generated Stop command.
-func rexClaudeArgs(start *staffing.MemberStart, stateDir, generation, attempt string) []string {
+func rexClaudeArgs(start LaunchInput, stateDir, generation, attempt string) []string {
 	if !start.Signal.Wired || len(start.Signal.Args) != 2 {
-		return start.StartArgs()
+		return start.startArgs()
 	}
 	var settings claudeSettings
 	if err := json.Unmarshal([]byte(start.Signal.Args[1]), &settings); err != nil {
-		return start.StartArgs()
+		return start.startArgs()
 	}
 	stop := settings.Hooks["Stop"]
 	if len(stop) != 1 || len(stop[0].Hooks) != 1 {
-		return start.StartArgs()
+		return start.startArgs()
 	}
 	hook := &stop[0].Hooks[0]
 	hook.Command = shellWords(rexTurnEnv(stateDir, generation, attempt)...) + " " + hook.Command
-	member := *start
+	member := start
 	member.Signal.Args = slices.Clone(start.Signal.Args)
 	member.Signal.Args[1] = jsonText(settings)
-	return member.StartArgs()
+	return member.startArgs()
 }
 
 func planClaude(in Invocation) (Program, error) {

@@ -37,7 +37,7 @@ func TestPermissionQuestionBreaksRestAndKeepsMessagesHeld(t *testing.T) {
 	var r Record
 	r.Step(agent.Member.Launch, "old", start, []Observation{o})
 	r.Step(agent.Member.Launch, "new", start, []Observation{o})
-	o.Status = "blocked"
+	o.Report = PermissionReport
 	now := start.Add(RestingGrace - time.Second)
 	offer := r.Step(agent.Member.Launch, "new", now, []Observation{o})
 	if p := r.Members[o.Member()]; offer != nil || p.Kind != Waiting || p.On != Question || !p.RestingSince.IsZero() {
@@ -46,7 +46,7 @@ func TestPermissionQuestionBreaksRestAndKeepsMessagesHeld(t *testing.T) {
 	if !r.Pending(agent.Member.Launch, "new", o.Member()) {
 		t.Fatal("Recovery stopped holding messages during the question")
 	}
-	o.Status = ""
+	o.Report = NoReport
 	now = now.Add(2 * time.Second)
 	for _, elapsed := range []time.Duration{0, RestingGrace - time.Nanosecond} {
 		if offer := r.Step(agent.Member.Launch, "new", now.Add(elapsed), []Observation{o}); offer != nil {
@@ -61,12 +61,12 @@ func TestPermissionQuestionBreaksRestAndKeepsMessagesHeld(t *testing.T) {
 func TestRexRestoreKeepsTheRegisteredInvocation(t *testing.T) {
 	start := time.Unix(1000, 0)
 	agent := testAgent("same-invocation")
-	o := Observation{Agent: agent, Presence: Live, Status: "working"}
+	o := Observation{Agent: agent, Presence: Live, Report: ReadyReport}
 	var r Record
 	r.Step(agent.Member.Launch, "old", start, []Observation{o})
-	o.Status, o.On = "", Background
+	o.Report, o.On = NoReport, Background
 	r.Step(agent.Member.Launch, "new", start, []Observation{o})
-	o.Status = "idle"
+	o.Report = ReadyReport
 	offer := r.Step(agent.Member.Launch, "new", start.Add(time.Second), []Observation{o})
 	if p := r.Members[o.Member()]; offer != nil || p.Kind != Settled || p.Outcome != Restored || p.Agent != agent ||
 		len(r.Restarts) != 0 || r.Pending(agent.Member.Launch, "new", o.Member()) {
@@ -143,20 +143,18 @@ func TestReadyStatusHidesRecordedRecoveryText(t *testing.T) {
 		{Kind: NeedsPerson, On: AttemptsExhausted}, {Kind: NeedsPerson, On: Unknown}, {Kind: NeedsPerson, On: NoObservation},
 	} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
-		for _, status := range []string{"idle", "working", "done"} {
-			if _, show := r.StatusFor(agent.Member.Name, status); show {
-				t.Errorf("ready %q displayed %s/%s", status, p.Kind, p.On)
-			}
+		if _, show := r.StatusFor(agent.Member.Name, ReadyReport); show {
+			t.Errorf("ready report displayed %s/%s", p.Kind, p.On)
 		}
-		for _, status := range []string{"", "blocked", "error"} {
+		for _, status := range []Report{NoReport, PermissionReport, UnreadyReport} {
 			if got, show := r.StatusFor(agent.Member.Name, status); !show || got.Kind != p.Kind || got.On != p.On {
-				t.Errorf("unready %q did not display %s/%s: %+v, %t", status, p.Kind, p.On, got, show)
+				t.Errorf("unready report %v did not display %s/%s: %+v, %t", status, p.Kind, p.On, got, show)
 			}
 		}
 	}
 	for _, p := range []Phase{{Kind: Settled}, {Kind: Ended}, {Kind: NeedsPerson, On: Draft}} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
-		if _, show := r.StatusFor(agent.Member.Name, ""); show {
+		if _, show := r.StatusFor(agent.Member.Name, NoReport); show {
 			t.Errorf("status displayed %s/%s", p.Kind, p.On)
 		}
 	}
@@ -228,20 +226,20 @@ func TestNeedsLivePaneOnlyWhenTheDetailsCanAdvanceRecovery(t *testing.T) {
 		generation     staffing.LaunchRef
 		p              Phase
 		presence       Presence
-		status         string
+		report         Report
 		want           bool
 	}{
-		{"new server", "new", agent.Member.Launch, Phase{Kind: Settled}, Live, "", true},
-		{"waiting on this server", "old", agent.Member.Launch, Phase{Kind: Waiting}, Live, "", true},
-		{"unclear on this server", "old", agent.Member.Launch, Phase{Kind: NeedsPerson, On: Unknown}, Live, "", true},
-		{"ended on this server", "old", agent.Member.Launch, Phase{Kind: Ended}, Live, "", false},
-		{"different launch", "new", "different", Phase{Kind: Waiting}, Live, "", false},
-		{"ready", "new", agent.Member.Launch, Phase{Kind: Waiting}, Live, "idle", false},
-		{"exited", "new", agent.Member.Launch, Phase{Kind: Waiting}, Exited, "", false},
+		{"new server", "new", agent.Member.Launch, Phase{Kind: Settled}, Live, NoReport, true},
+		{"waiting on this server", "old", agent.Member.Launch, Phase{Kind: Waiting}, Live, NoReport, true},
+		{"unclear on this server", "old", agent.Member.Launch, Phase{Kind: NeedsPerson, On: Unknown}, Live, NoReport, true},
+		{"ended on this server", "old", agent.Member.Launch, Phase{Kind: Ended}, Live, NoReport, false},
+		{"different launch", "new", "different", Phase{Kind: Waiting}, Live, NoReport, false},
+		{"ready", "new", agent.Member.Launch, Phase{Kind: Waiting}, Live, ReadyReport, false},
+		{"exited", "new", agent.Member.Launch, Phase{Kind: Waiting}, Exited, NoReport, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := Record{Generation: agent.Member.Launch, Instance: "old", Members: map[string]Phase{agent.Member.Name: tc.p}}
-			if got := r.NeedsLivePane(tc.generation, tc.instance, Observation{Agent: agent, Presence: tc.presence, Status: tc.status}); got != tc.want {
+			if got := r.NeedsLivePane(tc.generation, tc.instance, Observation{Agent: agent, Presence: tc.presence, Report: tc.report}); got != tc.want {
 				t.Fatalf("needs detailed live observation = %t, want %t", got, tc.want)
 			}
 		})

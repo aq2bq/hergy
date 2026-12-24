@@ -237,6 +237,7 @@ func ownsRexProcess(foreground, owner rexProcessIdentity) bool {
 type rexProcess rexclient.Process
 
 type rexStatus struct {
+	status  rexclient.Status
 	State   string
 	App     agentkind.RexName
 	Title   string
@@ -270,7 +271,7 @@ func readStatusReports(call func(string, any) error) ([]rexStatus, error) {
 	}
 	statuses := make([]rexStatus, 0, len(reports))
 	for _, report := range reports {
-		statuses = append(statuses, rexStatus{State: report.State, App: agentkind.ReadRexName(report.App),
+		statuses = append(statuses, rexStatus{status: report.Status(), State: report.State, App: agentkind.ReadRexName(report.App),
 			Title: report.Title, Updated: report.Updated, Owner: report.Owner})
 	}
 	return statuses, err
@@ -278,27 +279,30 @@ func readStatusReports(call func(string, any) error) ([]rexStatus, error) {
 
 func matchRexStatus(proc rexProcess, statuses []rexStatus, kind agentkind.Kind) rexStatus {
 	var best rexStatus
+	bestRank := rank(best.status)
 	app := harness.Lookup(kind).App()
 	for _, status := range statuses {
 		if !ownsRexProcess(proc.Foreground, status.Owner) || status.App != app {
 			continue
 		}
-		if rank(status.State) > rank(best.State) || (rank(status.State) == rank(best.State) && status.Updated.After(best.Updated)) {
+		currentRank := rank(status.status)
+		if currentRank > bestRank || (currentRank == bestRank && status.Updated.After(best.Updated)) {
 			best = status
+			bestRank = currentRank
 		}
 	}
 	return best
 }
 
-func rank(state string) int {
+func rank(state rexclient.Status) int {
 	switch state {
-	case "blocked":
+	case rexclient.StatusBlocked:
 		return 4
-	case "working":
+	case rexclient.StatusWorking:
 		return 3
-	case "error":
+	case rexclient.StatusError:
 		return 2
-	case "idle", "done":
+	case rexclient.StatusIdle, rexclient.StatusDone:
 		return 1
 	default:
 		return 0

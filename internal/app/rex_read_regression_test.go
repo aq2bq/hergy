@@ -110,10 +110,10 @@ func TestRexApplyReportsWorkerProfileDriftWithoutRestartingTheMember(t *testing.
 	}
 	changed := false
 	for _, change := range lead.Changes {
-		if change.Kind == "worker_added" {
+		if change.Kind == staffing.WorkerChanged {
 			t.Fatalf("profile change reported a new worker: %+v", change)
 		}
-		changed = changed || change.Kind == "worker_profile"
+		changed = changed || change.Kind == staffing.WorkerProfileChanged
 	}
 	if !changed {
 		t.Fatalf("worker change missing from %+v", lead.Changes)

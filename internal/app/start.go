@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -149,7 +148,7 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 	r, command, workspace := launch.Resolved, launch.Command, launch.Workspace
 	emit(in.Observe, Event{Start: &launch})
 	emit(in.Observe, Event{Plan: plan})
-	for _, note := range agentcli.SignalNotes(r.Starts) {
+	for _, note := range display.SignalNotes(r.Starts) {
 		emit(in.Observe, Event{Text: note})
 	}
 	emit(in.Observe, Event{Text: pluginNote()})

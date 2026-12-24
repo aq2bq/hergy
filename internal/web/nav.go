@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -53,7 +54,7 @@ type navHQ struct {
 }
 
 // hqNavOf is the band's headquarters part from one projects reading.
-func hqNavOf(projects HQProjects) *navHQ {
+func hqNavOf(projects display.HQProjects) *navHQ {
 	out := &navHQ{
 		Mode:          projects.Mode,
 		Current:       projects.Current.Name,
@@ -110,7 +111,7 @@ func (s *Server) navOf(current string) navData {
 
 // hqNavTotals is the band's three numbers over every listed project and the
 // global layer, from the counts the projects reading already made.
-func hqNavTotals(projects HQProjects) (teams, roles, profiles int) {
+func hqNavTotals(projects display.HQProjects) (teams, roles, profiles int) {
 	for _, project := range projects.Projects {
 		if !project.Listed {
 			continue

@@ -42,7 +42,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 		t.Fatalf("missing run in %+v", list.Items)
 	}
 	item := list.Items[index]
-	if item.Workspace.ID != testRexSession || item.Summary.State != activity.WaitingTurn.Term() ||
+	if item.Workspace.ID != testRexSession || item.Summary.State != string(activity.WaitingTurn.Term()) ||
 		item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("wrong Rex activity: %+v", item)
 	}

@@ -198,7 +198,7 @@ func TestE3ExitOnlySettlesWithNoReplacementAndReturnsTheBox(t *testing.T) {
 		}
 		var record recovery.Record
 		observed := recovery.Observation{Agent: a.Ref(), Presence: recovery.Exited}
-		live := recovery.Observation{Agent: a.Ref(), Presence: recovery.Live, Status: "working"}
+		live := recovery.Observation{Agent: a.Ref(), Presence: recovery.Live, Report: recovery.ReadyReport}
 		record.Step(r.Launch(), "before", at, []recovery.Observation{live})
 		instance, deadline := "before", at.Add(time.Second+recovery.EndGrace)
 		if restart {

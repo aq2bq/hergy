@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
@@ -20,48 +22,50 @@ import (
 // catalog each one reads. It answers no start: the screens' reads are what these
 // tests are about.
 type fakeHQ struct {
-	projects HQProjects
+	projects display.HQProjects
 	cats     map[domainplace.Project]*catalog.Catalog
 	global   *catalog.Catalog
 	// running is what GET /api/hq/running answers; empty is herdr with nothing
 	// running.
-	running HQRunning
+	running display.HQRunning
 }
 
-func (f fakeHQ) Projects(_ context.Context) (HQProjects, error) { return f.projects, nil }
-func (f fakeHQ) AddProject(path string, _ int) (HQProjects, error) {
+func (f fakeHQ) Projects(_ context.Context) (display.HQProjects, error) { return f.projects, nil }
+func (f fakeHQ) AddProject(path string, _ int) (display.HQProjects, error) {
 	next := f.projects
-	next.Projects = append(next.Projects, HQProject{Path: projectPath(path), Listed: true})
+	next.Projects = append(next.Projects, display.HQProject{Path: projectPath(path), Listed: true})
 	return next, nil
 }
-func (f fakeHQ) RemoveProject(string) (HQProjects, int, error) { return f.projects, 0, nil }
-func (f fakeHQ) Running(_ context.Context) HQRunning {
+func (f fakeHQ) RemoveProject(string) (display.HQProjects, int, error) { return f.projects, 0, nil }
+func (f fakeHQ) Running(_ context.Context) display.HQRunning {
 	if f.running.Teams != nil {
 		return f.running
 	}
-	return HQRunning{Rex: ActivityNote{OK: true}}
+	return display.HQRunning{Rex: display.ActivityNote{OK: true}}
 }
-func (f fakeHQ) Workspaces(_ context.Context) HQWorkspaces { return HQWorkspaces{} }
-func (f fakeHQ) LaunchOptions(domainplace.Input, string, string) (HQLaunchOptions, error) {
-	return HQLaunchOptions{}, nil
+func (f fakeHQ) Workspaces(_ context.Context) display.HQWorkspaces { return display.HQWorkspaces{} }
+func (f fakeHQ) LaunchOptions(domainplace.Input, string, string) (display.HQLaunchOptions, error) {
+	return display.HQLaunchOptions{}, nil
 }
-func (f fakeHQ) StartLaunch(HQLaunchIn) (HQLaunch, error) { return HQLaunch{}, nil }
-func (f fakeHQ) LaunchState(string) (HQLaunch, bool)      { return HQLaunch{}, false }
-func (f fakeHQ) CancelLaunch(string) (HQLaunch, bool)     { return HQLaunch{}, false }
-func (f fakeHQ) Stop(string) (HQStopped, error)           { return HQStopped{}, nil }
+func (f fakeHQ) StartLaunch(display.HQLaunchIn) (hqprogress.Launch, error) {
+	return hqprogress.Launch{}, nil
+}
+func (f fakeHQ) LaunchState(string) (hqprogress.Launch, bool)  { return hqprogress.Launch{}, false }
+func (f fakeHQ) CancelLaunch(string) (hqprogress.Launch, bool) { return hqprogress.Launch{}, false }
+func (f fakeHQ) Stop(string) (display.HQDown, error)           { return display.HQDown{}, nil }
 
 type launchHQ struct {
 	fakeHQ
-	started []HQLaunchIn
+	started []display.HQLaunchIn
 }
 
-func (f *launchHQ) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
+func (f *launchHQ) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 	f.started = append(f.started, in)
-	return HQLaunch{
-		ID: "l-1", Action: ActionLaunch, Team: in.Definition, Definition: in.Definition,
+	return hqprogress.Launch{
+		ID: "l-1", Action: display.ActionLaunch, Team: in.Definition, Definition: in.Definition,
 		Place: in.Place.String(), Project: projectPath(string(in.Project)), ProjectName: "proj",
-		Workspace: HQWorkspace{ID: "w-1", Label: "workspace"}, Tab: HQTab{ID: "t-1", Label: in.Definition},
-		Phase: "starting", Steps: []HQLaunchStep{}, Error: "",
+		Workspace: hqprogress.Workspace{ID: "w-1", Label: "workspace"}, Tab: hqprogress.Tab{ID: "t-1", Label: in.Definition},
+		Phase: "starting", Steps: []hqprogress.Step{}, Error: "",
 	}, nil
 }
 
@@ -69,7 +73,7 @@ func (f fakeHQ) ProjectCatalog(path domainplace.Project) (*catalog.Catalog, erro
 	if cat, ok := f.cats[path]; ok {
 		return cat, nil
 	}
-	return nil, &HQError{Status: http.StatusUnprocessableEntity, Text: "not listed"}
+	return nil, &display.HQError{Status: http.StatusUnprocessableEntity, Text: "not listed"}
 }
 
 func (f fakeHQ) GlobalCatalog() *catalog.Catalog { return f.global }
@@ -80,13 +84,13 @@ func (f *fixture) hqServer(t *testing.T) *Server {
 	t.Helper()
 	server := f.server(t)
 	hq := fakeHQ{
-		projects: HQProjects{
+		projects: display.HQProjects{
 			Mode:    "current",
-			Current: HQProject{Path: projectPath(f.proj), Name: "proj", Listed: true},
-			Projects: []HQProject{
+			Current: display.HQProject{Path: projectPath(f.proj), Name: "proj", Listed: true},
+			Projects: []display.HQProject{
 				{Path: projectPath(f.proj), Name: "proj", Listed: true},
 			},
-			Global: HQGlobal{Path: f.global, Display: "~/.config/hergy"},
+			Global: display.HQGlobal{Path: f.global, Display: "~/.config/hergy"},
 		},
 		cats:   map[domainplace.Project]*catalog.Catalog{projectPath(f.proj): f.catalog()},
 		global: catalog.New(f.global, filepath.Join(f.global, "no-local"), projectPath(f.proj), source.Disk{}, func(p string) string { return p }),
@@ -103,7 +107,7 @@ func TestHQProjectsIsServed(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/hq/projects answers %d: %s", resp.StatusCode, body)
 	}
-	var got HQProjects
+	var got display.HQProjects
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
@@ -248,13 +252,13 @@ type removalHQ struct {
 	path string
 }
 
-func (r *removalHQ) RemoveProject(path string) (HQProjects, int, error) {
+func (r *removalHQ) RemoveProject(path string) (display.HQProjects, int, error) {
 	r.path = path
 	projects, err := r.Projects(context.Background())
 	return projects, 0, err
 }
 
-func (r *removalHQ) AddProject(string, int) (HQProjects, error) {
+func (r *removalHQ) AddProject(string, int) (display.HQProjects, error) {
 	return r.Projects(context.Background())
 }
 
@@ -304,14 +308,14 @@ func TestHQBandCountsEveryGroup(t *testing.T) {
 	}
 	server := f.hqServer(t)
 	hq := server.hq.(fakeHQ)
-	hq.projects = HQProjects{
+	hq.projects = display.HQProjects{
 		Mode:    "listed",
-		Current: HQProject{Path: projectPath(f.proj), Name: "proj", Listed: true},
-		Projects: []HQProject{
+		Current: display.HQProject{Path: projectPath(f.proj), Name: "proj", Listed: true},
+		Projects: []display.HQProject{
 			{Path: projectPath(f.proj), Name: "proj", Listed: true, Defs: 1, Roles: 2, Profiles: 2},
 			{Path: projectPath(other), Name: "other", Listed: true, Defs: 1, Roles: 1, Profiles: 0},
 		},
-		Global: HQGlobal{Path: f.global, Display: "~/.config/hergy", Defs: 1, Roles: 3, Profiles: 2},
+		Global: display.HQGlobal{Path: f.global, Display: "~/.config/hergy", Defs: 1, Roles: 3, Profiles: 2},
 	}
 	hq.cats[projectPath(other)] = catalog.New(f.global, filepath.Join(other, ".hergy"), projectPath(other), source.Disk{}, func(p string) string { return p })
 	server.hq, server.projects = hq, hq
@@ -374,10 +378,10 @@ func TestTheBandSaysHowManyProjects(t *testing.T) {
 // answer goes through the API, so openapi.yaml holds the field (n-e3de).
 func TestHQRunningCarriesWhyADefinitionCannotBeBuilt(t *testing.T) {
 	f := newFixture(t)
-	hq := fakeHQ{running: HQRunning{Rex: ActivityNote{OK: true}, Teams: []HQRunningTeam{{
+	hq := fakeHQ{running: display.HQRunning{Rex: display.ActivityNote{OK: true}, Teams: []display.HQRunningTeam{{
 		Team: fixtureTeam("core"), Definition: "core", Place: "project", Project: projectPath(f.proj), ProjectName: "proj",
-		Members: []HQMember{{Name: "lead", Agent: "core-lead", Live: true, State: "idle"}},
-		Workers: []HQWorker{}, Waiting: []string{}, NotUp: []string{},
+		Members: []display.HQMember{{Name: "lead", Agent: "core-lead", Live: true, State: "idle"}},
+		Workers: []display.HQWorker{}, Waiting: []string{}, NotUp: []string{},
 		Error: "ロール名「進行管理」は使えません",
 	}}}}
 	server := f.server(t)
@@ -409,13 +413,13 @@ func TestAProjectGroupDoesNotGrowAGlobalRoleRow(t *testing.T) {
 	}
 	server := f.hqServer(t)
 	hq := server.hq.(fakeHQ)
-	hq.projects = HQProjects{
+	hq.projects = display.HQProjects{
 		Mode:    "listed",
-		Current: HQProject{Path: projectPath(f.proj), Name: "proj", Listed: true},
-		Projects: []HQProject{
+		Current: display.HQProject{Path: projectPath(f.proj), Name: "proj", Listed: true},
+		Projects: []display.HQProject{
 			{Path: projectPath(f.proj), Name: "proj", Listed: true},
 		},
-		Global: HQGlobal{Path: f.global, Display: "~/.config/hergy"},
+		Global: display.HQGlobal{Path: f.global, Display: "~/.config/hergy"},
 	}
 	server.hq, server.projects = hq, hq
 	group, refusal := server.hqKindGroup(apiRoleKind, hq.projects.Current)

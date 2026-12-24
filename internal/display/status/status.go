@@ -11,6 +11,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/display/status/screenlog"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
@@ -64,12 +65,13 @@ func FromRoster(roster []rexadapter.RosterMember, read func(domainname.Seen) (st
 // worker mark on a hired worker.
 func (r Row) Text() string {
 	state := r.State
+	report := rexclient.ParseStatus(r.State)
 	switch {
 	case !r.Live:
 		state = i18n.T("status.not_live")
-	case r.State == "working" && r.UnchangedMinutes != nil:
+	case report == rexclient.StatusWorking && r.UnchangedMinutes != nil:
 		state = i18n.Tf("status.unchanged", *r.UnchangedMinutes)
-	case r.State == "blocked":
+	case report == rexclient.StatusBlocked:
 		state += i18n.T("status.blocked_suffix")
 	}
 	if r.Worker {
@@ -113,7 +115,7 @@ func ObserveScreens(rows []Row, now func() time.Time) {
 		}
 		entry, seen := prev[row.Name]
 		if seen && entry.Hash == row.Screen {
-			if row.Live && row.State == "working" {
+			if row.Live && rexclient.ParseStatus(row.State) == rexclient.StatusWorking {
 				minutes := int(at.Sub(entry.At).Minutes())
 				row.UnchangedMinutes = &minutes
 			}
