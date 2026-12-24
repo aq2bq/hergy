@@ -396,7 +396,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		}
 		run := teamState(t, "demo")
 		f.set("demo-lead", "idle", 1)
-		if _, err := f.w.prepareTurnModel(run, f.agents, f.now); err != nil {
+		if _, err := f.w.prepareTurnModel(run.Staffing(), f.agents, f.now); err != nil {
 			t.Fatal(err)
 		}
 		member := f.w.model.NamedMember("lead")

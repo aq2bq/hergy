@@ -96,13 +96,13 @@ func (st *LegacyState) Waits() []string {
 }
 
 // DisplayReading converts the display facts available in a v0.17 file.
-func (s LegacyState) DisplayReading() turntaking.DisplayReading {
-	return turntaking.DisplayReading{Holder: s.Holder, From: s.From, Why: s.Why, Since: s.Since,
-		Asked: s.Asked[s.Holder].Seq != 0, Waits: s.Waits(), OutsideHeld: s.Holder == "human"}
+func (st LegacyState) DisplayReading() turntaking.DisplayReading {
+	return turntaking.DisplayReading{Holder: st.Holder, From: st.From, Why: st.Why, Since: st.Since,
+		Asked: st.Asked[st.Holder].Seq != 0, Waits: st.Waits(), OutsideHeld: st.Holder == "human"}
 }
 
 // Meaning interprets a legacy display reading.
-func (s LegacyState) Meaning() (turntaking.Meaning, bool) {
-	reading := s.DisplayReading()
+func (st LegacyState) Meaning() (turntaking.Meaning, bool) {
+	reading := st.DisplayReading()
 	return reading.Meaning()
 }

@@ -8,7 +8,6 @@ import (
 	"github.com/aq2bq/hergy/internal/agentcli"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -18,15 +17,14 @@ import (
 
 // turnRegistrations combines Staffing's saved registrations and the watcher
 // roster. Rex-only members are observable before their registration is saved.
-func (w *turnWatcher) turnRegistrations(run runningstate.State, live []terminal.Agent) []turntaking.Participation {
-	launch := run.Staffing()
+func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []terminal.Agent) []turntaking.Participation {
 	names := map[string]string{}
 	hirers := map[string]string{}
 	for _, m := range w.graph.Members {
 		short := m.Name.String()
 		names[short] = domainname.RunningNames(w.team.Ref()).Member(m.Name)
 	}
-	for _, worker := range run.Workers() {
+	for _, worker := range launch.Hires() {
 		short := domainname.ShortIn(observedname.Observe(worker.Name), w.team.Observation()).String()
 		names[short], hirers[short] = worker.Name, worker.From
 	}
@@ -53,18 +51,18 @@ func (w *turnWatcher) turnRegistrations(run runningstate.State, live []terminal.
 	return roster
 }
 
-func (w *turnWatcher) prepareTurnModel(run runningstate.State, live []terminal.Agent, at time.Time) (bool, error) {
-	roster := w.turnRegistrations(run, live)
-	if w.model != nil && w.model.Launch() == staffing.LaunchRef(w.generation.String()) {
+func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, live []terminal.Agent, at time.Time) (bool, error) {
+	roster := w.turnRegistrations(launch, live)
+	if w.model != nil && w.model.Launch() == launch.Ref() {
 		return w.model.SetRoster(roster, at), nil
 	}
 	if w.legacy == nil {
-		w.model = turntaking.NewTeam(run.Generation())
+		w.model = turntaking.NewTeam(launch.Ref())
 		w.model.SetRoster(roster, at)
 		return true, nil
 	}
 	legacy := *w.legacy
-	legacy.Roster = turnfile.LegacyRoster{Launch: run.Generation(), Name: w.team.String(), Members: roster, ReadAt: at}
+	legacy.Roster = turnfile.LegacyRoster{Launch: launch.Ref(), Name: w.team.String(), Members: roster, ReadAt: at}
 	model, err := turnfile.ImportLegacy(legacy)
 	if err != nil {
 		return false, err
@@ -100,11 +98,11 @@ func (w *turnWatcher) modelPanes(live []terminal.Agent) []turntaking.PaneReading
 	return readings
 }
 
-func (w *turnWatcher) modelTell(run runningstate.State, note turnfile.Tell, panes []staffing.PaneObservation) *turntaking.Tell {
+func (w *turnWatcher) modelTell(launch *staffing.Launch, note turnfile.Tell, panes []staffing.PaneObservation) *turntaking.Tell {
 	if note.OriginPane == "" {
 		return w.model.RecordLegacyTell(note.From, note.To, note.Body, note.At, note.Body != "")
 	}
-	origin, ok := run.ResolveTellOrigin(staffing.PaneRef(note.OriginPane), panes)
+	origin, ok := launch.ResolveTellOrigin(staffing.PaneRef(note.OriginPane), panes)
 	if !ok || origin.Member() != note.OriginMember {
 		return nil
 	}

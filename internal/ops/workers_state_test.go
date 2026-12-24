@@ -26,7 +26,7 @@ func TestWorkerMetadataDoesNotTrustUnreadableState(t *testing.T) {
 		t.Fatal(err)
 	}
 	state, _, _ := store.Read(name)
-	if hirers, names := hirersIn(state); len(hirers) != 0 || len(names) != 0 {
+	if hirers, names := hirersIn(state.Staffing()); len(hirers) != 0 || len(names) != 0 {
 		t.Fatalf("unreadable run supplied metadata: %v %v", hirers, names)
 	}
 	if _, known := teamStartedAt(project, "demo"); known {

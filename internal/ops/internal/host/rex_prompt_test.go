@@ -12,6 +12,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 func TestRexReceiptRetainsAWorkingTransitionAfterDone(t *testing.T) {
@@ -27,9 +28,17 @@ func TestRexReceiptRetainsAWorkingTransitionAfterDone(t *testing.T) {
 	if err := rexReceipt(nil, ambiguous); !errors.Is(err, ambiguous) || terminal.Is(err, terminal.Unconfirmed) {
 		t.Fatalf("lost the pre-input failure: %v", err)
 	}
-	subscribe, paste := strings.Index(rexPrompt, `rex.on("terminal.program_status_changed"`), strings.Index(rexPrompt, `input("paste"`)
-	if subscribe < 0 || paste < subscribe {
-		t.Fatal("input must be registered after the subscription")
+	_, err := rexclient.SubmitPrompt(t.Context(), rexclient.PromptInput{},
+		func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+			program := args[len(args)-1]
+			subscribe, paste := strings.Index(program, `rex.on("terminal.program_status_changed"`), strings.Index(program, `input("paste"`)
+			if subscribe < 0 || paste < subscribe {
+				t.Fatal("input must be registered after the subscription")
+			}
+			return nil, nil
+		})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

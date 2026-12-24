@@ -156,15 +156,18 @@ func printTurnsLog(teamName, path string, stdout io.Writer) error {
 	return err
 }
 
-func hirersIn(state runningstate.State) (map[string]string, map[string]domainname.Seen) {
+func hirersIn(launch *staffing.Launch) (map[string]string, map[string]domainname.Seen) {
 	out := map[string]string{}
 	names := map[string]domainname.Seen{}
-	for _, member := range state.Members() {
+	if launch == nil {
+		return out, names
+	}
+	for _, member := range launch.ReceivedPrompts() {
 		names[member.Short] = observedname.Observe(member.Name)
 	}
-	for _, worker := range state.Workers() {
+	for _, worker := range launch.Hires() {
 		name := observedname.Observe(worker.Name)
-		short := domainname.ShortIn(name, state.Name().Observation()).String()
+		short := domainname.ShortIn(name, launch.Name().Observation()).String()
 		names[short] = name
 		out[short] = worker.From
 	}
@@ -257,11 +260,11 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		return
 	}
 	at := w.clock()
-	run, tells, signals, changed, ready := w.turnInputs(agents, at)
+	launch, tells, signals, changed, ready := w.turnInputs(agents, at)
 	if !ready {
 		return
 	}
-	w.hirers, w.names = hirersIn(run)
+	w.hirers, w.names = hirersIn(launch)
 	// Retain recipients witnessed in worker tabs or named panes, even when
 	// their agents have ended. These are observations, not reconstructed inputs.
 	for _, tab := range tabs {
@@ -283,7 +286,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		panes = append(panes, staffing.PaneObservation{Label: observation.Name.String(), Pane: staffing.PaneRef(observation.PaneID.String())})
 	}
 	for _, note := range tells {
-		if tell := w.modelTell(run, note, panes); tell != nil {
+		if tell := w.modelTell(launch, note, panes); tell != nil {
 			w.tellRecorded(tell)
 		}
 	}
@@ -297,7 +300,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	for _, effect := range effects {
 		w.act(effect)
 	}
-	changed = w.settleTurnExits(run, at) || changed
+	changed = w.settleTurnExits(launch, at) || changed
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
 		tickStart != w.model.LogLength() || !slices.Equal(w.prev, readings)
 	w.prev = readings
@@ -309,14 +312,18 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run runningstate.State, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
+func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
 	take := func(current runningstate.State) error {
+		currentLaunch := current.Staffing()
+		if currentLaunch == nil {
+			return runningstate.ErrRunChanged
+		}
 		var err error
-		changed, err = w.prepareTurnModel(current, agents, at)
+		changed, err = w.prepareTurnModel(currentLaunch, agents, at)
 		if err != nil {
 			return err
 		}
-		run, ready = current, true
+		launch, ready = currentLaunch, true
 		if w.tells != "" {
 			var err error
 			tells, err = turnfile.TakeTells(w.tells)
@@ -326,7 +333,7 @@ func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run run
 		}
 		if w.signals != "" {
 			_, err := turnfile.TakeReadySignals(w.signals, func(sig turnfile.Signal) turnfile.NoteAction {
-				accepted, action := signalForRun(current, sig)
+				accepted, action := signalForLaunch(launch, sig)
 				if action == turnfile.TakeNote {
 					signals = append(signals, accepted)
 				}
@@ -348,13 +355,13 @@ func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run run
 	return
 }
 
-func signalForRun(run runningstate.State, sig turnfile.Signal) (staffing.AcceptedTurnDone, turnfile.NoteAction) {
+func signalForLaunch(launch *staffing.Launch, sig turnfile.Signal) (staffing.AcceptedTurnDone, turnfile.NoteAction) {
 	short, err := domainname.ParseMemberName(sig.Member)
 	if err != nil {
 		return staffing.AcceptedTurnDone{}, turnfile.DiscardNote
 	}
-	accepted, disposition := run.AcceptTurnDone(staffing.TurnDoneSignal{
-		Launch: staffing.LaunchRef(sig.Generation), Label: domainname.RunningNames(run.Name().Ref()).Member(short),
+	accepted, disposition := launch.AcceptTurnDone(staffing.TurnDoneSignal{
+		Launch: staffing.LaunchRef(sig.Generation), Label: domainname.RunningNames(launch.Name().Ref()).Member(short),
 		ID: staffing.InvocationID(sig.Attempt), Pane: staffing.PaneRef(sig.Block), At: sig.At, Text: sig.Text, Source: sig.Source,
 	})
 	switch disposition {

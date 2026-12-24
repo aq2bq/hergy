@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -31,13 +30,12 @@ func (w *turnWatcher) observeTurnExits(exits []staffing.AgentExited) bool {
 	return changed
 }
 
-func (w *turnWatcher) settleTurnExits(run runningstate.State, at time.Time) bool {
+func (w *turnWatcher) settleTurnExits(launch *staffing.Launch, at time.Time) bool {
 	if w.recovery == nil {
 		return false
 	}
 	// A previously witnessed exit survives loss of the pane reading and
 	// watcher restart. Staffing still has to recognize the same invocation.
-	launch := run.Staffing()
 	changed := false
 	for _, ref := range w.model.UnsettledExits() {
 		exit, ok := launch.ObserveAgentExit(ref)

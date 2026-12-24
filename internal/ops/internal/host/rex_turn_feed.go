@@ -8,6 +8,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -99,7 +101,7 @@ func (f *rexFeed) recoveryObservations(run runningstate.State) []recovery.Observ
 		o := recovery.Observation{Agent: staffing.AgentRef{Member: launch.Member(a.Label), ID: staffing.InvocationID(a.ID), Pane: staffing.PaneRef(a.BlockID)}}
 		if a.BlockID != "" {
 			if block := f.blocks[rexBlockKey{session: run.Launch().Workspace.ID, block: a.BlockID}]; block != nil && block.err == nil {
-				o.Presence, o.Status = recoveryPresence(block.process), block.status.State
+				o.Presence, o.Status = recoveryrex.Presence(rexclient.Process(block.process)), block.status.State
 			}
 		}
 		result = append(result, o)
@@ -108,17 +110,4 @@ func (f *rexFeed) recoveryObservations(run runningstate.State) []recovery.Observ
 		return strings.Compare(a.Member(), b.Member())
 	})
 	return result
-}
-
-func recoveryPresence(p rexProcess) recovery.Presence {
-	switch {
-	case p.exited():
-		return recovery.Exited
-	case p.shellCandidate():
-		return recovery.Shell
-	case p.Foreground.PID != 0:
-		return recovery.Live
-	default:
-		return recovery.Unavailable
-	}
 }
