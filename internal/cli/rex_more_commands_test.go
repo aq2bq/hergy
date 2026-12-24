@@ -2,8 +2,10 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,6 +115,61 @@ func TestRexDownKeepsTheCallersBlockOnFailure(t *testing.T) {
 				}
 				if scenario == "fail-close" && err != nil {
 					t.Errorf("close error invalidated turn data at %s: %v", path, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRexDownRegistrationAfterReleaseOutcomes(t *testing.T) {
+	for _, tc := range []struct {
+		label, status, marker, stderr string
+		code                          int
+		registered, visible           bool
+	}{
+		{label: "close refused", status: "idle", marker: "fail-close", stderr: "fixture close refused", code: 1, registered: true, visible: true},
+		{label: "name release deadline", status: "idle", marker: "keep-block", stderr: "demo-lead", code: 1, visible: true},
+		{label: "release read failed", status: "idle", marker: "fail-view-after-close", stderr: "session.view", code: 1, registered: true},
+		{label: "close acknowledged with exited pane remaining", status: "exited", marker: "keep-block", visible: true},
+		{label: "closed and released", status: "idle"},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			f, root := newCLIRex(t)
+			mustRun(t, "new", "demo")
+			lead := cliBlock(1, "demo-lead", tc.status)
+			window := cliWindow(1, "demo", lead)
+			registerCLIRun(t, f.proj, "demo", "demo", window)
+			placeCLIWindows(t, root, window)
+			cliRexCaller(t, root)
+			if tc.marker != "" {
+				writeFile(t, filepath.Join(root, tc.marker), lead.ID+"\n")
+			}
+			opts, err := options.Parse([]string{"down", "demo"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			err = runDown(t.Context(), serveEnv(t), opts.(*options.Down), 0, &stdout, &stderr)
+			var code int
+			if err != nil {
+				reported, ok := errors.AsType[reportedError](err)
+				if !ok {
+					t.Fatalf("unreported error: %v", err)
+				}
+				code = reported.code
+			}
+			if code != tc.code || !strings.Contains(stdout.String(), "closing") ||
+				(tc.stderr == "" && stderr.Len() != 0) || !strings.Contains(stderr.String(), tc.stderr) {
+				t.Fatalf("down exit %d, stdout %q, stderr %q (%v)", code, &stdout, &stderr, err)
+			}
+			t.Logf("exit %d, stdout %q, stderr %q", code, &stdout, &stderr)
+			for path, exists := range map[string]bool{
+				filepath.Join(root, lead.ID):                          tc.visible,
+				filepath.Join(f.state, "hergy", "teams", "demo.json"): tc.registered,
+			} {
+				_, err := os.Stat(path)
+				if (exists && err != nil) || (!exists && !os.IsNotExist(err)) {
+					t.Errorf("%s exists, want %v (stat: %v)", filepath.Base(path), exists, err)
 				}
 			}
 		})

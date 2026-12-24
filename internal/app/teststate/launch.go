@@ -319,6 +319,9 @@ api)
       [ "$owner" != "$window" ] || break
     done
     [ "${owner:-}" = "$window" ] || rm -f -- "$window" "session.$window"
+    if matches_target fail-view-after-close "$block"; then
+      touch fail-view
+    fi
     printf '{}\n'
     ;;
   *session.focus_block*)
