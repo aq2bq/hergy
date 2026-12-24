@@ -347,7 +347,7 @@ func (r ReplacementRequest) Valid() bool { return r.owner != nil && r.used != ni
 // RequestReplacement checks that the old agent can still be replaced.
 func (l *Launch) RequestReplacement(previous AgentRef) (ReplacementRequest, bool) {
 	a, ok := l.Agent(previous.Member.Name)
-	if !ok || a.Ref != previous || l.registration.Replacements[previous.Member.Name].Stage == CleanupPending {
+	if !ok || a.Ref != previous || l.registration.Replacements[previous.Member.Name].Request != "" {
 		return ReplacementRequest{}, false
 	}
 	return ReplacementRequest{owner: l, previous: previous, used: new(bool)}, true
@@ -377,7 +377,7 @@ func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previ
 		return StartRequest{}, ErrRunChanged
 	}
 	if previous != "" {
-		if l.registration.Replacements[label].Stage == CleanupPending {
+		if l.registration.Replacements[label].Request != "" {
 			return StartRequest{}, ErrRunChanged
 		}
 		if l.registration.Replacements == nil {
@@ -420,9 +420,18 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 	if request.Member != l.Member(label) || current.ID == "" || current.ID != request.ID || current.Pane != "" {
 		return ErrRunChanged
 	}
+	if saved, ok := l.registration.Replacements[label]; ok {
+		if saved.Request != request.ID || saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
+			return ErrRunChanged
+		}
+		previous = saved.Previous
+	}
 	if previous.ID == "" {
 		delete(l.registration.Invocations, label)
 	} else {
+		if previous.Label != label || previous.Pane == "" {
+			return ErrRunChanged
+		}
 		l.registration.Invocations[label] = previous
 	}
 	delete(l.registration.Replacements, label)

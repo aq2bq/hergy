@@ -72,7 +72,7 @@ func (l *Launch) OwnedInvocations() []Invocation {
 		out = append(out, invocation)
 	}
 	for _, swap := range l.registration.Replacements {
-		if swap.Stage == CleanupPending {
+		if swap.Stage == ReplacingPane || swap.Stage == CleanupPending {
 			out = append(out, swap.Previous)
 		}
 	}

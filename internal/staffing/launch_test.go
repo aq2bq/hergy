@@ -2,6 +2,7 @@ package staffing
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -32,12 +33,21 @@ func TestReplacementCleanupOwnsOldPaneWithoutAcceptingOldHookOrTell(t *testing.T
 		t.Fatal(err)
 	}
 	current, _ := l.Agent("demo-lead")
+	if _, ok := l.RequestReplacement(current.Ref); ok {
+		t.Fatal("started another exchange while the previous pane was still owned")
+	}
+	if panes := l.PlanDown().Panes(); len(panes) != 2 || !slices.Contains(panes, "old-pane") || !slices.Contains(panes, "new-pane") {
+		t.Fatalf("down during replacement owns %v", panes)
+	}
 	result, err := l.ReplacementClosed(current.Ref, false)
 	if err != nil || !result.Valid() || result.Replacement().Stage != CleanupPending {
 		t.Fatalf("lost failed cleanup: %+v %v", result, err)
 	}
 	if out, ok := l.ResolveTellOrigin("old-pane", []PaneObservation{{Label: "demo-lead", Pane: "old-pane"}}); ok || out.Valid() {
 		t.Fatal("retained pane became a sender")
+	}
+	if panes := l.PlanDown().Panes(); len(panes) != 2 || !slices.Contains(panes, "old-pane") || !slices.Contains(panes, "new-pane") {
+		t.Fatalf("down with cleanup pending owns %v", panes)
 	}
 	stale := TurnDoneSignal{Launch: "run", Label: "demo-lead", ID: "old", Pane: "old-pane"}
 	if _, disposition := l.AcceptTurnDone(stale); disposition != DiscardSignal {
@@ -94,5 +104,27 @@ func TestWorkerDownPlanCannotFollowSameNameAfterRehire(t *testing.T) {
 	}
 	if got := l.Registration().Hires; len(got) != 1 || got[0].Ref() != newHire.Ref() {
 		t.Fatal(got)
+	}
+}
+
+func TestReplacementCancellationRestoresTheOriginalConversationSelection(t *testing.T) {
+	kind := agentkind.FromProfile("codex")
+	original := Invocation{ID: "old", Label: "demo-lead", Kind: kind, Pane: "old-pane",
+		Conversation: Conversation{Selected: ConversationSelection{Ref: "chosen"}}}
+	l := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{original.Label: original}})
+	old, _ := l.Agent(original.Label)
+	request, _ := l.RequestReplacement(old.Ref)
+	start, err := l.BeginReplacement(request, "next", kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	projected := original
+	projected.Conversation = Conversation{}
+	if err := l.Cancel(start, projected); err != nil {
+		t.Fatal(err)
+	}
+	restored, ok := l.Agent(original.Label)
+	if !ok || restored != old {
+		t.Fatalf("restored = %+v, want %+v", restored, old)
 	}
 }
