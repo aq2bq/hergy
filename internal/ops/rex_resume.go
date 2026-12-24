@@ -2,93 +2,54 @@ package ops
 
 import (
 	"context"
-	"slices"
-	"strings"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
-	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-// RexResumeWarning explains why Rex may not restore one member or the watcher.
-// The only details from argv are flag names.
-type RexResumeWarning struct {
-	Member string          `json:"member"`
-	Reason rexrules.Reason `json:"reason"`
-	Flags  []string        `json:"flags,omitempty"`
+// RexResumeWarning is the status and launch-plan presentation of a Rex diagnostic.
+type RexResumeWarning = display.RexResumeWarning
+
+func assessRexResumeFile(ctx context.Context, file rexrules.Config, here harness.Here) rexadapter.ResumeAssessment {
+	managed := managedRexRuleSet(here)
+	install := rexInstaller().InspectChecked(ctx, file, rexrules.Lua(managed))
+	return rexadapter.AssessResume(file, here, managed, install)
 }
 
-// Text renders a warning with the member, reason and applicable details.
-func (w RexResumeWarning) Text() string {
-	reason := string(w.Reason)
-	switch w.Reason {
-	case rexrules.NoRule, rexrules.FlagNotListed, rexrules.FlagValue, rexrules.ExtraArgument, rexrules.WrongDir,
-		"config_incomplete", "rules_missing", "rules_broken", "rules_outdated", "rules_unloaded":
-		reason = i18n.T("rex.resume.reason." + reason)
-	}
-	switch w.Reason {
-	case "rules_missing", "rules_broken", "rules_outdated", "rules_unloaded":
-		reason = i18n.Tf("rex.resume.install_hint", reason)
-	default:
-		if len(w.Flags) > 0 {
-			reason = i18n.Tf("rex.resume.reason_flags", reason, strings.Join(w.Flags, ", "))
-		}
-	}
-	return i18n.Tf("rex.resume.warning", w.Member, reason)
+func rexResumeWarning(assessment rexadapter.ResumeAssessment, observed rexadapter.ResumeStatus) (RexResumeWarning, bool) {
+	reason, flags := assessment.Warning(observed)
+	return RexResumeWarning{Member: observed.Label, Reason: reason, Flags: flags}, reason != ""
 }
 
-type rexResumeAssessment struct {
-	here       harness.Here
-	rules      []rexrules.Rule
-	owned      []rexrules.Rule
-	install    rexrules.InstallState
-	incomplete bool
-	available  bool
-}
-
-func readRexResumeAssessment(ctx context.Context) rexResumeAssessment {
+func readRexResumeAssessment(ctx context.Context) rexadapter.ResumeAssessment {
 	file, err := host.CheckRexConfig(ctx, "")
 	if err != nil || file.Path == "" {
-		return rexResumeAssessment{}
+		return rexadapter.ResumeAssessment{}
 	}
 	here, err := localRexRuleContext()
 	if err != nil {
-		return rexResumeAssessment{}
+		return rexadapter.ResumeAssessment{}
 	}
 	return assessRexResumeFile(ctx, file, here)
 }
 
-func assessRexResumeFile(ctx context.Context, file rexrules.Config, here harness.Here) rexResumeAssessment {
-	managed := managedRexRuleSet(here)
-	assessment := rexResumeAssessment{here: here, rules: file.EffectiveRules(), incomplete: file.Incomplete(), available: true,
-		install: rexInstaller().InspectChecked(ctx, file, rexrules.Lua(managed))}
-	assessment.owned = slices.DeleteFunc(managed, func(rule rexrules.Rule) bool {
-		return rule.BuiltIn && (!rule.Extend || !file.HasRule(rule.Name))
-	})
-	return assessment
-}
-
-func (a rexResumeAssessment) warning(member string, file rexrules.Mismatch, managed bool, server rexrules.Reason) (RexResumeWarning, bool) {
-	observed := rexadapter.ResumeStatus{File: file, Managed: managed, Server: server}
-	reason, flags := observed.Warning(a.incomplete, a.install)
-	return RexResumeWarning{Member: member, Reason: reason, Flags: flags}, reason != ""
-}
-
-func (a rexResumeAssessment) running(ctx context.Context, read session, reader *host.RexReader) []RexResumeWarning {
-	if !a.available {
+func runningRexResume(ctx context.Context, a rexadapter.ResumeAssessment, read session, reader *host.RexReader) []RexResumeWarning {
+	if !a.Available() {
 		return nil
 	}
-	watchers := turnfile.WatcherPanes(a.here.StateDir, read.state.Name())
-	observations, err := reader.RexResumeStatuses(ctx, read.state, watchers, a.rules, a.owned)
+	watchers := turnfile.WatcherPanes(a.StateDir(), read.state.Name())
+	rules, owned := a.Rules()
+	observations, err := reader.RexResumeStatuses(ctx, read.state, watchers, rules, owned)
 	if err != nil {
 		return nil
 	}
 	var warnings []RexResumeWarning
 	for _, observed := range observations {
-		if warning, ok := a.warning(observed.Label, observed.File, observed.Managed, observed.Server); ok {
+		if warning, ok := rexResumeWarning(a, observed); ok {
 			warnings = append(warnings, warning)
 		}
 	}
@@ -97,22 +58,20 @@ func (a rexResumeAssessment) running(ctx context.Context, read session, reader *
 
 func checkPlannedRexResume(ctx context.Context, plan *Plan) {
 	assessment := readRexResumeAssessment(ctx)
-	if !assessment.available {
+	if !assessment.Available() {
 		return
 	}
 	for index := range plan.Members {
 		member := &plan.Members[index]
-		file, managed := harness.Lookup(member.Kind).ForecastRexResume(assessment.here, member, assessment.rules, assessment.owned)
-		if warning, ok := assessment.warning(member.Name.String(), file, managed, ""); ok {
+		if warning, ok := rexResumeWarning(assessment, assessment.ForecastMember(member)); ok {
 			plan.RexResumeWarnings = append(plan.RexResumeWarnings, warning)
 		}
 	}
 	resolved := plan.Resolved
 	command := watcherCommand(resolved.Team.Name.String(), resolved.Project)
 	cwd := resolved.Project.String()
-	file := rexrules.CheckWatcher(assessment.rules, command, cwd)
-	managed := rexrules.CheckWatcher(assessment.owned, command, cwd).Fits()
-	if warning, ok := assessment.warning(resolved.Team.Name.Observation().Watcher().String(), file, managed, ""); ok {
+	label := resolved.Team.Name.Observation().Watcher().String()
+	if warning, ok := rexResumeWarning(assessment, assessment.ForecastWatcher(label, command, cwd)); ok {
 		plan.RexResumeWarnings = append(plan.RexResumeWarnings, warning)
 	}
 }

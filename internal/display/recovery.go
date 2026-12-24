@@ -1,18 +1,13 @@
-package ops
+package display
 
 import (
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
-	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/recovery"
-	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
-	"github.com/aq2bq/hergy/internal/screenlog"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -30,7 +25,8 @@ var recoveryWaitingText = map[recovery.Reason]string{
 	recovery.RecentInput: "status.recovery_waiting_input",
 }
 
-func recoveryPhaseText(p recovery.Phase) string {
+// RecoveryPhaseText renders the phase and its reason for status and logs.
+func RecoveryPhaseText(p recovery.Phase) string {
 	var text string
 	switch p.Kind {
 	case recovery.Settled, recovery.Ended:
@@ -66,42 +62,21 @@ func recoveryPhaseText(p recovery.Phase) string {
 	return text + i18n.T("status.recovery_held_suffix")
 }
 
-func readStatusRecovery(run staffingfile.Reading) recovery.Record {
-	var record recovery.Record
-	dir, err := screenlog.DefaultDir()
-	if err == nil {
-		err = recoveryfile.Load(recoveryfile.Path(dir, run.Name().String()), &record)
-	}
-	if err != nil || record.Generation != run.Staffing().Ref() {
-		return recovery.Record{}
-	}
-	return record
-}
-
-func withStatusRecovery(row status.Row, record recovery.Record, run staffingfile.Reading) StatusRow {
-	result := StatusRow{Row: row}
-	if p, ok := record.StatusFor(row.Name, row.State); ok {
-		session := p.Session
-		if session == "" {
-			if attempt, ok := run.RexAttempt(row.Name); ok {
-				session = staffing.ConversationRef(attempt.SessionID)
-			}
-		}
-		result.Recovery = &MemberRecovery{Phase: string(p.Kind), Reason: string(p.On), SessionID: string(session)}
-		result.recoveryText = recoveryPhaseText(p)
-	}
-	return result
-}
-
-func (r *turnRecovery) logChanges(before recovery.Record, now time.Time) {
-	if r.out == nil {
+// WriteRecoveryChanges renders the watcher log announcements.
+func WriteRecoveryChanges(out io.Writer, changes []recovery.Change) {
+	if out == nil {
 		return
 	}
-	for _, change := range r.watch.Record.Changes(before, now) {
+	for _, change := range changes {
 		if change.Back {
-			fmt.Fprint(r.out, i18n.Tf("turns.recovery_back", change.Member, change.Elapsed.Round(time.Second).String()))
-		} else if text := recoveryPhaseText(change.Current); text != recoveryPhaseText(change.Previous) {
-			fmt.Fprint(r.out, i18n.Tf("turns.recovery_phase", change.Member, text))
+			fmt.Fprint(out, i18n.Tf("turns.recovery_back", change.Member, change.Elapsed.Round(time.Second).String()))
+		} else if text := RecoveryPhaseText(change.Current); text != RecoveryPhaseText(change.Previous) {
+			fmt.Fprint(out, i18n.Tf("turns.recovery_phase", change.Member, text))
 		}
 	}
+}
+
+// WriteRecoveryRestarted reports a completed replacement.
+func WriteRecoveryRestarted(out io.Writer, member, conversation string, attempt int) {
+	fmt.Fprint(out, i18n.Tf("turns.recovery_restarted", member, conversation, attempt, recovery.MaxTries))
 }

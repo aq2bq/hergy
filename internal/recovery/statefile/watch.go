@@ -3,6 +3,9 @@ package statefile
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/recovery"
 )
@@ -16,6 +19,20 @@ type Watch struct {
 
 // Load reads this watcher's recovery record.
 func (w *Watch) Load() error { return Load(w.Path, &w.Record) }
+
+// ChangedSince reports whether the persisted record needs to be rewritten.
+func (w *Watch) ChangedSince(before recovery.Record) bool {
+	return !reflect.DeepEqual(before, w.Record.Snapshot())
+}
+
+// LoadForLaunch reads the record belonging to the current launch, if any.
+func LoadForLaunch(path string, launch staffing.LaunchRef) recovery.Record {
+	var record recovery.Record
+	if err := Load(path, &record); err != nil || record.Generation != launch {
+		return recovery.Record{}
+	}
+	return record
+}
 
 // Save publishes this watcher's recovery record.
 func (w *Watch) Save() error { return Save(w.Path, w.Record) }

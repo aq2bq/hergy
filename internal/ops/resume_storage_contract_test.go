@@ -46,7 +46,8 @@ func TestFindResumeAlternativesChecksNativeStorage(t *testing.T) {
 		{"missing selection", missing, true, false, []string{newest, older, selected}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, found, err := findResumeAlternatives(t.Context(), start, resume, prior, tt.id, tt.check)
+			got, check, err := readResumeStorage(t.Context(), start, resume, prior, staffing.ConversationRef(tt.id), tt.check)
+			found := check.Stored()
 			if err != nil || found != tt.found || !slices.Equal(got, tt.want) {
 				t.Fatalf("find = %q, selected=%t, %v, want %q, selected=%t", got, found, err, tt.want, tt.found)
 			}
@@ -54,8 +55,8 @@ func TestFindResumeAlternativesChecksNativeStorage(t *testing.T) {
 	}
 	start.Env["CLAUDE_CONFIG_DIR"] = t.TempDir()
 	writeFile(t, filepath.Join(start.Env["CLAUDE_CONFIG_DIR"], "projects"), "not a directory")
-	if got, found, err := findResumeAlternatives(t.Context(), start, resume, prior, selected, true); err == nil || found || len(got) != 0 {
-		t.Errorf("inaccessible storage = %q, selected=%t, %v", got, found, err)
+	if got, check, err := readResumeStorage(t.Context(), start, resume, prior, selected, true); err == nil || check.Stored() || len(got) != 0 {
+		t.Errorf("inaccessible storage = %q, selected=%t, %v", got, check.Stored(), err)
 	}
 }
 

@@ -86,3 +86,50 @@ func (s ResumeStatus) Warning(incomplete bool, install rexrules.InstallState) (r
 	}
 	return reason, flags
 }
+
+// ResumeAssessment pairs the configuration and installation observations used
+// to assess planned commands or commands read from already running panes.
+type ResumeAssessment struct {
+	here       agentcli.Here
+	rules      []rexrules.Rule
+	owned      []rexrules.Rule
+	install    rexrules.InstallState
+	incomplete bool
+	available  bool
+}
+
+// AssessResume prepares the effective rules and the managed rules applicable
+// to this configuration.
+func AssessResume(file rexrules.Config, here agentcli.Here, managed []rexrules.Rule, install rexrules.InstallState) ResumeAssessment {
+	owned := slices.DeleteFunc(slices.Clone(managed), func(rule rexrules.Rule) bool {
+		return rule.BuiltIn && (!rule.Extend || !file.HasRule(rule.Name))
+	})
+	return ResumeAssessment{here: here, rules: file.EffectiveRules(), owned: owned, install: install,
+		incomplete: file.Incomplete(), available: true}
+}
+
+// Available reports whether Rex configuration could be read.
+func (a ResumeAssessment) Available() bool { return a.available }
+
+// StateDir locates the watcher records for the assessed installation.
+func (a ResumeAssessment) StateDir() string { return a.here.StateDir }
+
+// Rules supplies the effective and applicable managed rules for a pane read.
+func (a ResumeAssessment) Rules() (effective, managed []rexrules.Rule) { return a.rules, a.owned }
+
+// ForecastMember checks the command planned for a member.
+func (a ResumeAssessment) ForecastMember(member *staffing.MemberStart) ResumeStatus {
+	file, managed := agentcli.Lookup(member.Kind).ForecastRexResume(a.here, member, a.rules, a.owned)
+	return ResumeStatus{Label: member.Name.String(), File: file, Managed: managed}
+}
+
+// ForecastWatcher checks the command planned for the turn watcher.
+func (a ResumeAssessment) ForecastWatcher(label string, command []string, cwd string) ResumeStatus {
+	return ResumeStatus{Label: label, File: rexrules.CheckWatcher(a.rules, command, cwd),
+		Managed: rexrules.CheckWatcher(a.owned, command, cwd).Fits()}
+}
+
+// Warning interprets a command observation in light of the configuration.
+func (a ResumeAssessment) Warning(observed ResumeStatus) (rexrules.Reason, []string) {
+	return observed.Warning(a.incomplete, a.install)
+}

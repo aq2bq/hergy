@@ -3,24 +3,22 @@ package ops
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
-	"reflect"
-	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/i18n"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
@@ -28,8 +26,7 @@ import (
 type recoveryDriver interface {
 	staffingrex.Sessions
 	ReadRecoveryPane(name.PaneID) (recovery.PaneObservation, error)
-	ReadLiveRecoveryPane(name.PaneID, staffing.MemberStart, string) (recovery.PaneObservation, error)
-	RecoverySession(staffing.AgentRef) (staffing.ConversationRef, error)
+	recoveryrex.LivePaneReader
 	ReplaceRecoveryPane(recovery.PaneObservation, *staffing.MemberStart, bool,
 		func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error)
 }
@@ -66,14 +63,17 @@ func (r *turnRecovery) step(ctx context.Context, s turnObservation, now time.Tim
 	}
 	before := r.watch.Record.Snapshot()
 	defer r.logChanges(before, now)
-	s.Recovery = slices.Clone(s.Recovery)
-	live := r.observeLive(s)
-	req := r.watch.Record.Step(s.Run.Staffing().Ref(), s.Instance, now, s.Recovery)
+	launch := s.Run.Staffing()
+	observations, live := recoveryrex.ObserveLive(r.driver, r.watch.Record, launch, s.Instance, s.Recovery, func(member string) (staffing.MemberStart, bool) {
+		return r.startFor(s.Run.Name(), launch, member)
+	})
+	s.Recovery = observations
+	req := r.watch.Record.Step(launch.Ref(), s.Instance, now, s.Recovery)
 	if !r.watch.Record.RestartInProgress() {
 		r.watch.ReleaseRestart()
 	}
 	defer func() { deadline = r.watch.Record.NextReview(s.Recovery, now) }()
-	if !reflect.DeepEqual(before, r.watch.Record.Snapshot()) {
+	if r.watch.ChangedSince(before) {
 		if err := r.save(s.Run); err != nil {
 			return deadline, err
 		}
@@ -84,41 +84,10 @@ func (r *turnRecovery) step(ctx context.Context, s turnObservation, now time.Tim
 	return deadline, r.restart(ctx, s, req, now, recorder, live)
 }
 
-func (r *turnRecovery) observeLive(s turnObservation) map[string]recovery.PaneObservation {
-	launch := s.Run.Staffing()
-	var seen map[string]recovery.PaneObservation
-	for i := range s.Recovery {
-		o := &s.Recovery[i]
-		if !r.watch.Record.NeedsLivePane(launch.Ref(), s.Instance, *o) {
-			continue
-		}
-		a, found := launch.Agent(o.Member())
-		if !found || !harness.Lookup(a.Kind).LiveRecovery().Supported() {
-			continue
-		}
-		o.On = recovery.NoObservation
-		start, found := r.startFor(s.Run.Name(), launch, o.Member())
-		if !found || start.Kind != a.Kind {
-			continue
-		}
-		session, err := r.driver.RecoverySession(a.Ref)
-		if err != nil || session == "" {
-			continue
-		}
-		pane, err := r.driver.ReadLiveRecoveryPane(name.PaneID(a.Ref.Pane), start, string(session))
-		o.PID = pane.PID
-		if err != nil {
-			continue
-		}
-		o.On, o.LastInput, o.Started = pane.State, pane.LastInput, pane.Started
-		if o.On == recovery.Resting {
-			if seen == nil {
-				seen = make(map[string]recovery.PaneObservation)
-			}
-			seen[o.Member()] = pane
-		}
+func (r *turnRecovery) logChanges(before recovery.Record, now time.Time) {
+	if r.out != nil {
+		display.WriteRecoveryChanges(r.out, r.watch.Record.Changes(before, now))
 	}
-	return seen
 }
 
 func (r *turnRecovery) restart(ctx context.Context, s turnObservation, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder, live map[string]recovery.PaneObservation) error {
@@ -131,10 +100,9 @@ func (r *turnRecovery) restart(ctx context.Context, s turnObservation, req *reco
 			r.watch.ReleaseRestart()
 		}
 	}()
-	observations := slices.Clone(s.Recovery)
-	for req != nil {
-		a, ok := s.Run.Staffing().Agent(req.Member())
-		if !ok || a.Ref != req.Agent() {
+	for req := range r.watch.Record.ReviewRequests(req, s.Recovery, now) {
+		a, ok := s.Run.Staffing().CurrentAgent(req.Agent())
+		if !ok {
 			return nil
 		}
 		observed, ready := live[req.Member()]
@@ -150,13 +118,6 @@ func (r *turnRecovery) restart(ctx context.Context, s turnObservation, req *reco
 		if r.watch.Record.MayClaim(req, observed, now) {
 			return r.startLocked(ctx, s.Run, *req, a, observed, now, recorder)
 		}
-		for i := range observations {
-			if observations[i].Member() == req.Member() {
-				observations[i].Busy = true
-				break
-			}
-		}
-		req = r.watch.Record.Step(s.Run.Staffing().Ref(), s.Instance, now, observations)
 	}
 	return nil
 }
@@ -185,17 +146,16 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 	}
 	resume, ok := r.lookupResume(start.Kind)
 	if !ok || id == "" {
-		r.watch.Record.PrepareConversation(req, ok, checkedConversation(id, false, nil), nil)
+		r.watch.Record.PrepareConversation(req, ok, staffing.CheckConversation(selected, staffing.ConversationMissing), nil)
 		return r.save(run)
 	}
-	_, found, err := findResumeAlternatives(ctx, start, resume, nil, id, true)
+	_, check, err := readResumeStorage(ctx, start, resume, nil, selected, true)
 	if err != nil {
 		return r.preparationFailed(run, req.Member(), now, err)
 	}
-	check := checkedConversation(id, found, nil)
 	var alternatives []string
 	if !check.Stored() {
-		alternatives = r.alternatives(ctx, run, start, resume, id)
+		alternatives = r.alternatives(ctx, run, start, resume, selected)
 	}
 	if !r.watch.Record.PrepareConversation(req, true, check, alternatives) {
 		return r.save(run)
@@ -224,7 +184,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		return errors.Join(err, r.save(run))
 	}
 	if r.out != nil {
-		fmt.Fprint(r.out, i18n.Tf("turns.recovery_restarted", req.Member(), id, r.watch.Record.Members[req.Member()].Try, recovery.MaxTries))
+		display.WriteRecoveryRestarted(r.out, req.Member(), id, r.watch.Record.Members[req.Member()].Try)
 	}
 	if recorder != nil {
 		recorder.Start(r.driver, &start, pane, now, "")
@@ -238,21 +198,20 @@ func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, mem
 			return start, true
 		}
 	}
-	for _, worker := range launch.Registration().Hires {
-		if worker.Name == member {
-			short := name.ShortIn(name.Observe(member), team.Observation()).String()
-			start, err := spawn.Plan(team, r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
-			if err != nil {
-				return staffing.MemberStart{}, false
-			}
-			wireStart(start, team.String())
-			return *start, true
-		}
+	worker, found := launch.HiredWorker(member)
+	if !found {
+		return staffing.MemberStart{}, false
 	}
-	return staffing.MemberStart{}, false
+	short := name.ShortIn(name.Observe(member), team.Observation()).String()
+	start, err := spawn.Plan(team, r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
+	if err != nil {
+		return staffing.MemberStart{}, false
+	}
+	wireStart(start, team.String())
+	return *start, true
 }
 
-func (r *turnRecovery) alternatives(ctx context.Context, run staffingfile.Reading, start staffing.MemberStart, resume harness.Resume, id string) []string {
+func (r *turnRecovery) alternatives(ctx context.Context, run staffingfile.Reading, start staffing.MemberStart, resume harness.Resume, id staffing.ConversationRef) []string {
 	log, err := openSessionLog()
 	if err != nil {
 		return nil
@@ -261,7 +220,7 @@ func (r *turnRecovery) alternatives(ctx context.Context, run staffingfile.Readin
 	if err != nil {
 		return nil
 	}
-	alternatives, _, err := findResumeAlternatives(ctx, start, resume, history.Previous[start.Name.String()], id, false)
+	alternatives, _, err := readResumeStorage(ctx, start, resume, history.Previous[start.Name.String()], id, false)
 	if err != nil {
 		return nil
 	}

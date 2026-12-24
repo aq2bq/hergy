@@ -8,6 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -72,7 +73,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	if read.Err != nil {
 		return nil, read.Err
 	}
-	var assessment rexResumeAssessment
+	var assessment recoveryrex.ResumeAssessment
 	if len(read.Runs) > 0 {
 		assessment = readRexResumeAssessment(ctx)
 	}
@@ -109,7 +110,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	return out, nil
 }
 
-func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader, assessment rexResumeAssessment) (TeamStatus, error) {
+func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader, assessment recoveryrex.ResumeAssessment) (TeamStatus, error) {
 	out := TeamStatus{Team: one, Watching: read.watching}
 	if one.Built == nil {
 		return out, nil
@@ -131,7 +132,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 		out.Rows = append(out.Rows, withStatusRecovery(row, record, read.state))
 	}
 	out.Members, out.Workers = status.Counts(rows)
-	out.RexResumeWarnings = assessment.running(ctx, read, reader)
+	out.RexResumeWarnings = runningRexResume(ctx, assessment, read, reader)
 	turn, watching := readTeamTurn(one.Name, read.watching)
 	input := activity.Input{Team: one.Name, Turn: turn, Watching: watching, Now: operationTime(in.Now)}
 	for _, row := range rows {

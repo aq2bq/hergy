@@ -103,3 +103,64 @@ func ResumeCandidates(kind agentkind.Kind, prior []ConversationKey, selected Con
 	}
 	return candidates
 }
+
+// ResumeLookupTarget is the conversation to check and whether there is still
+// a choice to resolve using the saved alternatives.
+func (c StartConversation) ResumeLookupTarget() (ref ConversationRef, checkSelected, needed bool) {
+	key, selected := c.Selected()
+	return ConversationRef(key.Value), selected, selected || c.Blocked()
+}
+
+// ConflictsWith reports incompatible requests to start fresh and to resume.
+func (s ConversationSelection) ConflictsWith(other ConversationSelection) bool {
+	return (s.Ref == "") != (other.Ref == "")
+}
+
+// ObserveConversationStorage classifies a native lookup. A positive result
+// still establishes that conversation's presence when another read failed.
+func ObserveConversationStorage(ref ConversationRef, found bool, err error) ConversationCheck {
+	switch {
+	case found:
+		return CheckConversation(ref, ConversationStored)
+	case err != nil:
+		return CheckConversation(ref, ConversationReadFailed)
+	default:
+		return CheckConversation(ref, ConversationMissing)
+	}
+}
+
+// StoredResumeAlternatives keeps the available alternatives in candidate order.
+func StoredResumeAlternatives(candidates []ConversationRef, found map[string]bool, selected ConversationRef) []string {
+	var alternatives []string
+	for _, ref := range candidates {
+		if ref != selected && found[string(ref)] {
+			alternatives = append(alternatives, string(ref))
+		}
+	}
+	return alternatives
+}
+
+// StartResumeBlock is the reason the team's resume plan cannot run.
+type StartResumeBlock string
+
+// A member can block the plan, or the plan may contain no usable choice.
+const (
+	ResumeChoiceBlocked StartResumeBlock = "blocked"
+	ResumeNoStart       StartResumeBlock = "none"
+)
+
+// StartResumeBlocked requires at least one explicit fresh or selected start,
+// and no unresolved choice that needs human input.
+func StartResumeBlocked(choices []StartConversation) StartResumeBlock {
+	var canStart bool
+	for _, choice := range choices {
+		if choice.Blocked() {
+			return ResumeChoiceBlocked
+		}
+		canStart = canStart || choice.AllowsStart()
+	}
+	if !canStart {
+		return ResumeNoStart
+	}
+	return ""
+}
