@@ -8,7 +8,7 @@ threshold:
 # tools/check が -coverpkg なしで測る各ドメイン直下の下限。
 domain-thresholds:
   settings: 87
-  staffing: 80
+  staffing: 84
   recovery: 95
   turntaking: 88
 exclude:
