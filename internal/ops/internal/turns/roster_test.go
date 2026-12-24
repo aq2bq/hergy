@@ -1,12 +1,13 @@
 package turns
 
 import (
-	"github.com/aq2bq/hergy/internal/turntaking"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 func roster(names ...string) func(string) bool {

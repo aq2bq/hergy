@@ -67,7 +67,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if run.Generation() != r.generation {
 		return host.ErrUnbound
 	}
-	bound, err := host.Open(ctx, run)
+	bound, err := host.OpenLaunch(ctx, run.Staffing())
 	if err != nil {
 		return err
 	}

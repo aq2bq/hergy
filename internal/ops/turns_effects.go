@@ -69,6 +69,8 @@ func (w *turnWatcher) completeTurn(member, source string, result *turntaking.Tur
 		from, to := result.Message.From().Label(), result.Message.To().Label()
 		fmt.Fprint(w.out, i18n.Tf("turns.boxed", from, to, route))
 		w.band.note(from, to, "→", w.clock())
+	case turntaking.TurnPassed, turntaking.TurnEndUnseen, turntaking.QuestionBoxed, turntaking.QuestionUpdated:
+		// These transitions need no new input or watcher log line.
 	}
 }
 

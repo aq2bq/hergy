@@ -49,7 +49,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	startRexTestTeam(t, serveEnv(t), "demo")
 	run := teamState(t, "demo")
-	driver, err := host.Open(t.Context(), run)
+	driver, err := host.OpenLaunch(t.Context(), run.Staffing())
 	if err != nil {
 		t.Fatal(err)
 	}

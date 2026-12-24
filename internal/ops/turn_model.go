@@ -2,7 +2,6 @@ package ops
 
 import (
 	"cmp"
-	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	"slices"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	"github.com/aq2bq/hergy/internal/turntaking/rexadapter"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // turnRegistrations combines Staffing's saved registrations and the watcher

@@ -3,7 +3,6 @@ package ops
 import (
 	"context"
 	"fmt"
-	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	"time"
 
 	"slices"
@@ -20,6 +19,7 @@ import (
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // TellInput names an unresolved recipient and optional sender. Dry mode keeps

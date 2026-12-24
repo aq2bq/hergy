@@ -1,11 +1,12 @@
 package turns
 
 import (
-	"github.com/aq2bq/hergy/internal/turntaking"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 var at = time.Date(2026, 11, 6, 21, 20, 0, 0, time.UTC)

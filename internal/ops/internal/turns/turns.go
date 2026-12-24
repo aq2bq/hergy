@@ -40,23 +40,5 @@ type Stop = turntaking.LegacyStop
 // (a short name, or Human).
 type Handoff = turntaking.LegacyTell
 
-// Why the human came to hold the turn.
-const (
-	// WhySilent: the member stopped without writing a line while members waited
-	// for it, so there is nothing to hand on and nothing to ask about.
-	WhySilent = string(turntaking.Silent)
-	// WhyNobody: the member answered that its result is for nobody.
-	WhyNobody = string(turntaking.Nobody)
-	// WhyUnclear: the member's answer named no one candidate.
-	WhyUnclear = string(turntaking.Unclear)
-	// WhyUnanswered: the member could not be asked (absent, blocked, or it
-	// never started).
-	WhyUnanswered = string(turntaking.Unanswered)
-	// WhyUndelivered: hergy handed the turn on as the member answered and the
-	// recipient never started after a retry,
-	// so the person is told (d-b4b5).
-	WhyUndelivered = string(turntaking.DeliveryUndelivered)
-)
-
 // IsHuman reports whether a command names the outside.
 func IsHuman(name string) bool { return turntaking.NamesOutside(name) }
