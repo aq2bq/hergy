@@ -86,17 +86,52 @@ func (s *Store) Cancel(id string) (Launch, bool) {
 	}
 	op.mu.Lock()
 	defer op.mu.Unlock()
-	if op.launch.Phase == "starting" || op.launch.Phase == "awaiting" {
-		if op.cancel != nil {
-			op.cancel()
-		}
-		op.setFinished("cancelled", time.Now())
+	if op.active() {
+		op.cancelAt(time.Now)
 	}
 	return op.snapshot(), true
 }
 
-// Visit exposes each operation under lock. The visitor can cancel or finish it during the call.
-func (s *Store) Visit(visit func(Launch, []string, func(), func(string, time.Time))) {
+// CancelTeam cancels active starts and applies that include team.
+func (s *Store) CancelTeam(team string, now func() time.Time) {
+	if now == nil {
+		now = time.Now
+	}
+	s.visit(func(op *Operation) {
+		if op.activeFor(team) {
+			op.cancelAt(now)
+		}
+	})
+}
+
+// ActiveTeam finds the first active operation including team.
+func (s *Store) ActiveTeam(team string) (string, bool) {
+	var id string
+	s.visit(func(op *Operation) {
+		if id == "" && op.activeFor(team) {
+			id = op.launch.ID
+		}
+	})
+	return id, id != ""
+}
+
+func (op *Operation) active() bool {
+	return op.launch.Phase == "starting" || op.launch.Phase == "awaiting"
+}
+
+func (op *Operation) activeFor(team string) bool {
+	return op.active() && (op.launch.Team == team || slices.Contains(op.teams, team))
+}
+
+func (op *Operation) cancelAt(now func() time.Time) {
+	if op.cancel != nil {
+		op.cancel()
+	}
+	op.setFinished("cancelled", now())
+}
+
+// visit runs the callback under the store and operation locks.
+func (s *Store) visit(visit func(*Operation)) {
 	if s == nil {
 		return
 	}
@@ -105,7 +140,7 @@ func (s *Store) Visit(visit func(Launch, []string, func(), func(string, time.Tim
 	for _, id := range s.order {
 		op := s.ops[id]
 		op.mu.Lock()
-		visit(op.launch, op.teams, op.cancel, op.setFinished)
+		visit(op)
 		op.mu.Unlock()
 	}
 }

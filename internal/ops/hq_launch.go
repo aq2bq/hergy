@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
@@ -334,13 +333,7 @@ func (h *hqRead) CancelLaunch(id string) (HQLaunch, bool) {
 
 // activeLaunch is the start this serve is carrying out for one team, if any.
 func (h *hqRead) activeLaunch(teamName string) (string, bool) {
-	var id string
-	h.launches.Visit(func(launch HQLaunch, teams []string, _ func(), _ func(string, time.Time)) {
-		if id == "" && (PendingLaunch{Team: launch.Team, Teams: teams, Phase: launch.Phase}).ActiveFor(teamName) {
-			id = launch.ID
-		}
-	})
-	return id, id != ""
+	return h.launches.ActiveTeam(teamName)
 }
 
 func launchDoneText(launch HQLaunch) string {

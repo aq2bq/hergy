@@ -51,7 +51,7 @@ func (h *hqRead) stopInput(env environment.Env, target DownTarget) DownInput {
 	layer := target.team.State.Launch().Layer.At(env.ProjectRoot).Layer()
 	return DownInput{Env: env, Target: target, Layer: layer, Timeout: 30000,
 		SelfPane: CurrentPane(), Now: h.stopNow, Pause: h.stopPause,
-		PendingLaunches: h.visitPendingLaunches, Locks: h.locks}
+		CancelPendingStart: h.launches.CancelTeam, Locks: h.locks}
 }
 
 // findRunning is one running team the headquarters shows, by name.
@@ -76,14 +76,6 @@ func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session)
 	result, _ := DownTeam(context.Background(), in)
 	plan := result.Plan
 	return stopTarget{members: plan.MemberLabels, workers: seenStrings(plan.Workers)}
-}
-
-// visitPendingLaunches adapts locked UI state to the operation's view. It makes
-// no decision about which launch to cancel or which stop outcome permits it.
-func (h *hqRead) visitPendingLaunches(visit func(PendingLaunch)) {
-	h.launches.Visit(func(launch HQLaunch, teams []string, cancel func(), finish func(string, time.Time)) {
-		visit(PendingLaunch{Team: launch.Team, Teams: teams, Phase: launch.Phase, Cancel: cancel, Finish: finish})
-	})
 }
 
 // hqLeftoversOf is what a stopped team left in git, as the stop sheet reads it.

@@ -423,8 +423,11 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 						}
 					}
 				},
-				PendingLaunches: func(visit func(PendingLaunch)) {
-					visit(PendingLaunch{Team: "demo", Phase: "starting", Cancel: func() { cancelled++ }, Finish: func(string, time.Time) {}})
+				CancelPendingStart: func(team string, _ func() time.Time) {
+					if team != "demo" {
+						t.Errorf("cancel pending start for %q, want demo", team)
+					}
+					cancelled++
 				},
 			})
 			if tc.marker == "" && (out.Closed.Members != 2 || out.Closed.Workers != 0 || out.Closed.Watchers != 1) {

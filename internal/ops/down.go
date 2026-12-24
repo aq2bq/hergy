@@ -35,19 +35,19 @@ import (
 // and cancellation adapter; the CLI requires a managed pane. PlanOnly and Dry
 // pass through the same resolution and leftover reading as execution.
 type DownInput struct {
-	Locks           *staffing.OperationLocks
-	Env             environment.Env
-	Target          DownTarget
-	Layer           string
-	Timeout         int
-	SelfPane        domainname.PaneID
-	RequirePane     bool
-	Dry             bool
-	PlanOnly        bool
-	Now             func() time.Time
-	Pause           func(time.Duration)
-	PendingLaunches func(func(PendingLaunch))
-	Observe         func(DownEvent)
+	Locks              *staffing.OperationLocks
+	Env                environment.Env
+	Target             DownTarget
+	Layer              string
+	Timeout            int
+	SelfPane           domainname.PaneID
+	RequirePane        bool
+	Dry                bool
+	PlanOnly           bool
+	Now                func() time.Time
+	Pause              func(time.Duration)
+	CancelPendingStart func(team string, now func() time.Time)
+	Observe            func(DownEvent)
 }
 
 // DownEvent lets a caller display a plan and launcher text before a pane closes.
@@ -178,7 +178,9 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	out.HasLeftovers = true
 	cleanupErr := finishDownRun(in.Target.team.State.Staffing(), plan.Team.Team.String())
 	in.Locks.CancelTeam(plan.Team.Team.String())
-	finishLaunchFor(plan.Team.Team.Observation(), in.PendingLaunches, in.Now)
+	if in.CancelPendingStart != nil {
+		in.CancelPendingStart(plan.Team.Team.String(), in.Now)
+	}
 	if cleanupErr != nil {
 		return out, cleanupErr
 	}
