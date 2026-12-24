@@ -1,0 +1,82 @@
+"""Switch the watchers of the named teams one at a time. Stops at the first difference.
+
+switch_teams.py [--working-ok] <team> ...
+"""
+
+import json
+import os
+from pathlib import Path
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).parent
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "hergy"
+KEEP = ("holder", "from", "why", "opened", "pending", "asked", "told")
+
+
+def run(*argv):
+    return sp.run([str(a) for a in argv], text=True, capture_output=True)
+
+
+def turn(team):
+    seen = json.loads((STATE / f"turns/{team}.json").read_text())
+    return {k: seen.get(k) for k in KEEP if seen.get(k)}
+
+
+def status(team):
+    return json.loads(run("hergy", "status", team, "--json").stdout)
+
+
+def log(team):
+    return (STATE / f"turns/{team}.log").read_text(errors="replace").splitlines()
+
+
+def halt(team, why):
+    sys.exit(f"HALT {team}: {why}")
+
+
+def switch(team, working_ok):
+    before = status(team)
+    busy = [m["name"] for m in before["members"] if m["state"] == "working"]
+    if busy and not working_ok:
+        print(f"LATER {team}: working {busy}")
+        return
+    preview = run("python3", HERE / "switch_watcher.py", team)
+    if preview.returncode:
+        halt(team, preview.stderr.strip())
+    base = Path(tempfile.gettempdir()) / f"hergy-members-{os.getpid()}-{team}.json"
+    if run("python3", HERE / "members.py", "save", base, team).returncode:
+        halt(team, "no baseline")
+    held, lines = turn(team), len(log(team))
+    applied = run("python3", HERE / "switch_watcher.py", team, "--apply")
+    if applied.returncode:
+        halt(team, applied.stdout + applied.stderr)
+    time.sleep(2)
+    end = time.monotonic() + 8
+    checked = lambda: [r for r in run("python3", HERE / "check_watchers.py").stdout.splitlines() if r.split()[1:2] == [team]]
+    while not (rows := checked()) or not rows[0].startswith("ok"):
+        if time.monotonic() > end:
+            halt(team, f"watcher not confirmed: {rows}")
+        time.sleep(0.5)
+    if len(rows) != 1:
+        halt(team, f"{len(rows)} watchers: {rows}")
+    same = run("python3", HERE / "members.py", "compare", base, team)
+    if same.returncode:
+        halt(team, same.stdout + same.stderr)
+    after, record = status(team), json.loads((STATE / f"recovery/{team}.json").read_text())
+    if not after.get("watching") or "recovery" in json.dumps(after) or record.get("since"):
+        halt(team, f"status {after} since {record.get('since')}")
+    new = [r for r in log(team)[lines:] if "Watching team" not in r and "members whose harness signals" not in r]
+    now = turn(team)
+    if now != held:
+        halt(team, f"turn {held} -> {now} | {new}")
+    started = sum("started" in r for r in new)
+    base.unlink()
+    print(f"ok {applied.stdout.splitlines()[-1]} | members {len(after['members'])} same | holder {now.get('holder')} same | started lines {started} | other lines {[r for r in new if 'started' not in r]}", flush=True)
+
+
+args = sys.argv[1:]
+for name in [a for a in args if not a.startswith("--")]:
+    switch(name, "--working-ok" in args)
