@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/source"
@@ -115,9 +116,9 @@ func TestTEAMS_DangerLossNamesWhatDeleteTakes(t *testing.T) {
 func TestSTOP_DangerLossNamesThePanesTheStopCloses(t *testing.T) {
 	f := newFixture(t)
 	server := f.server(t)
-	server.act = fakeActivity{list: ActivityList{
+	server.act = fakeActivity{list: display.ActivityList{
 		Running: 1,
-		Items:   []ActivityItem{{Name: "core", Workspace: ActivitySpace{Label: "w1"}}},
+		Items:   []display.ActivityItem{{Name: "core", Workspace: display.ActivitySpace{Label: "w1"}}},
 	}}
 	lines, refusal := server.dangerLossActivity("core")
 	if refusal != nil {

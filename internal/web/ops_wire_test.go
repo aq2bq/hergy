@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -56,7 +57,11 @@ func operationResponses(t *testing.T) []operationResponse {
 		t.Fatal(err)
 	}
 	removed := 0
-	at := time.Unix(13, 123456789)
+	observed := time.Unix(13, 123456789)
+	at := observed.UnixMilli()
+	since := display.ActivityItemOf(display.ActivityRow{Team: activity.Team{
+		State: activity.WaitingAnswer, Last: "lead", Stalled: 1500 * time.Millisecond, At: observed, Lower: true,
+	}}).Summary.Since
 	workspace := hqprogress.Workspace{ID: "ws-1", Label: "作業", Focused: true, Team: "demo", TeamProject: project, LastTeam: "old"}
 	tab := hqprogress.Tab{ID: "tab-1", Label: "demo"}
 	member := display.HQMember{Name: "lead", Agent: "demo-lead", Live: true, State: "working"}
@@ -67,20 +72,20 @@ func operationResponses(t *testing.T) []operationResponse {
 	rex := display.ActivityNote{OK: true, Text: "Rex & ready"}
 	turn := &display.ActivityTurn{Holder: "human", From: "lead", Why: "silent", Text: "the human <from lead>"}
 	return []operationResponse{
-		recordOperationResponse("projects nil", dtoHQProjects(display.HQProjects{}), nil),
-		recordOperationResponse("projects", dtoHQProjects(display.HQProjects{
+		recordOperationResponse("projects nil", display.HQProjects{}, nil),
+		recordOperationResponse("projects", display.HQProjects{
 			RemovedAt: &removed, Config: "/config.yaml", Mode: "listed", Current: current, Projects: []display.HQProject{current, {}},
 			Global: display.HQGlobal{Path: "/global", Display: "global", Defs: 4, Roles: 5, Profiles: 6},
-		}), nil),
-		recordOperationResponse("running", dtoHQRunning(display.HQRunning{Rex: rex, Teams: []display.HQRunningTeam{{
+		}, nil),
+		recordOperationResponse("running", display.HQRunning{Rex: rex, Teams: []display.HQRunningTeam{{
 			Team: team.Ref(), Definition: "configured", Place: "project", Project: project, ProjectName: "one",
 			Workspace: workspace, Tab: tab, Starting: true, Launch: "l-1", Members: []display.HQMember{member},
 			Workers: []display.HQWorker{{Name: "helper", Tab: "worker-tab", Live: true}}, Waiting: []string{"lead"},
 			NotUp: []string{}, Error: "one warning",
-		}, {}}}), nil),
-		recordOperationResponse("workspaces", dtoHQWorkspaces(display.HQWorkspaces{Workspaces: []hqprogress.Workspace{workspace, {}}}), nil),
-		recordOperationResponse("launch options nil", dtoHQLaunchOptions(display.HQLaunchOptions{}), nil),
-		recordOperationResponse("launch options", dtoHQLaunchOptions(display.HQLaunchOptions{
+		}, {}}}, nil),
+		recordOperationResponse("workspaces", display.HQWorkspaces{Workspaces: []hqprogress.Workspace{workspace, {}}}, nil),
+		recordOperationResponse("launch options nil", display.HQLaunchOptions{}, nil),
+		recordOperationResponse("launch options", display.HQLaunchOptions{
 			Definition: "demo", Description: "start <this>", Place: "global",
 			Project: &display.HQRef{Path: project, Name: "one", Display: "one directory"}, Members: []display.HQMember{member},
 			Projects: []display.HQLaunchProject{{Path: project, Name: "one", Reason: "name is taken"}},
@@ -88,40 +93,40 @@ func operationResponses(t *testing.T) []operationResponse {
 			LastWorkspace: &workspace, NewWorkspaceName: "new", Workspaces: []display.HQWorkspaceChoice{
 				{Workspace: workspace, Selectable: true, Why: "suggested"}, {},
 			},
-		}), nil),
-		recordOperationResponse("launch nil", dtoHQLaunch(hqprogress.Launch{}), nil),
-		recordOperationResponse("launch", dtoHQLaunch(hqprogress.Launch{
+		}, nil),
+		recordOperationResponse("launch nil", hqprogress.Launch{}, nil),
+		recordOperationResponse("launch", hqprogress.Launch{
 			ID: "l-1", Action: "apply", Team: "demo", Definition: "configured", Place: "project", Project: project, ProjectName: "one",
 			Workspace: workspace, Tab: tab, Phase: "awaiting",
 			Steps:   []hqprogress.Step{{At: "now", Kind: "stage", Text: "working"}},
 			Waiting: &hqprogress.Waiting{Member: "lead", Agent: "demo-lead", Workspace: "ws-1", Tab: "tab-1", Pane: "pane-1", Command: "hergy up demo"},
 			Error:   "wait & answer", Members: []string{"lead"},
-		}), nil),
-		recordOperationResponse("stop", dtoHQStopped(display.HQDown{
+		}, nil),
+		recordOperationResponse("stop", display.HQDown{
 			Team: "demo", Definition: "configured", Project: project, Workspace: workspace,
 			Closed: display.HQClosed{Members: 2, Workers: 1}, StoppedAt: "now",
 			Leftovers: display.HQLeftovers{Stashes: 1, Worktrees: []display.HQWorktree{
 				{Path: project, Branch: "feature", Dirty: true, Ahead: 3, Base: "base", PaneCwd: true},
 			}},
-		}), nil),
-		recordOperationResponse("activity nil", dtoActivityList(display.ActivityList{}), nil),
-		recordOperationResponse("activity empty", dtoActivityList(display.ActivityList{Items: []display.ActivityItem{}, Rex: rex}), nil),
-		recordOperationResponse("activity", dtoActivityList(display.ActivityList{
+		}, nil),
+		recordOperationResponse("activity nil", display.ActivityList{}, nil),
+		recordOperationResponse("activity empty", display.ActivityList{Items: []display.ActivityItem{}, Rex: rex}, nil),
+		recordOperationResponse("activity", display.ActivityList{
 			Running: 2, Waiting: 1, Rex: rex, Items: []display.ActivityItem{{
 				Name: "demo", Summary: display.ActivitySummary{
-					Definition: "configured", State: words.TermWaitingForPermission,
-					Since: &display.ActivitySince{Duration: 1500 * time.Millisecond, At: at, Lower: true}, Turn: turn,
+					Definition: "configured", State: string(words.TermWaitingForPermission),
+					Since: since, Turn: turn,
 				},
 				Error: "broken", Place: "project", Project: project, ProjectName: "one", Workspace: display.ActivitySpace{ID: "ws-1", Label: "作業"},
 			}, {Name: "second"}},
-		}), nil),
-		recordOperationResponse("activity detail", dtoActivityDoc(display.ActivityDoc{
+		}, nil),
+		recordOperationResponse("activity detail", display.ActivityDoc{
 			Nodes: []display.ActivityNode{{
-				Question: "Yes?", Name: "lead", Agent: domainname.Observe("demo-lead"), State: words.TermWaitingForPermission,
-				At: at, Lower: true, Doing: "running", From: "owner",
+				Question: "Yes?", Name: "lead", Agent: domainname.Observe("demo-lead"), State: string(words.TermWaitingForPermission),
+				At: &at, Lower: true, Doing: "running", From: "owner",
 			}, {Name: "second"}},
 			Hired: []display.ActivityNode{}, Question: "Can I?",
-		}), nil),
+		}, nil),
 		recordOperationResponse("refusal", nil, dtoReadError(&display.HQError{Status: 409, Text: "name <taken>", At: "team", SuggestedName: "demo-alt"})),
 	}
 }

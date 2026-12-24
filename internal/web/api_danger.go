@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/resource"
 )
@@ -145,7 +146,7 @@ func (s *Server) dangerLossTeam(place, name string) ([]string, *apiErr) {
 // (r-ccf8). It reads the same activity answer the stop closes from.
 func (s *Server) dangerLossActivity(team string) ([]string, *apiErr) {
 	list := s.activity().List(context.Background())
-	var item *ActivityItem
+	var item *display.ActivityItem
 	for i := range list.Items {
 		if list.Items[i].Name == team {
 			item = &list.Items[i]

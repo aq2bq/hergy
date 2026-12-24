@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -59,9 +59,9 @@ func TestTeamRenameFilesAndRefusals(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "running":
-				act.refusal = &HQError{Status: http.StatusConflict, Text: "チームを止めてから名前を変更してください"}
+				act.refusal = &display.HQError{Status: http.StatusConflict, Text: "チームを止めてから名前を変更してください"}
 			case "unavailable":
-				act.refusal = &HQError{Status: http.StatusServiceUnavailable, Text: "herdrを確認してください"}
+				act.refusal = &display.HQError{Status: http.StatusServiceUnavailable, Text: "herdrを確認してください"}
 				want = http.StatusServiceUnavailable
 			case "locked":
 				release, err := source.LockTeams(teamFile)

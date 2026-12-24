@@ -183,7 +183,7 @@ func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
 		}
 		if watching {
 			if len(status[0].Turn) == 0 || badge.Turn == nil || badge.Turn.Holder != "human" ||
-				badge.Since == nil || badge.Since.Duration != time.Minute {
+				badge.Since == nil || badge.Since.Seconds != int64(time.Minute.Seconds()) {
 				t.Fatalf("watched status = %+v; activity summary = %+v", status[0], badge)
 			}
 		} else if len(status[0].Turn) != 0 || badge.Turn != nil {

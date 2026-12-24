@@ -137,6 +137,8 @@ func TestImportDirection(t *testing.T) {
 		}
 	})
 
+	t.Run("web uses the display types directly", checkDisplayTypeOwners)
+
 	t.Run("app and web use settings entry points", func(t *testing.T) {
 		yaml := []string{"settings/definitionyaml", "settings/profileyaml", "settings/ruleyaml"}
 		for _, file := range files {

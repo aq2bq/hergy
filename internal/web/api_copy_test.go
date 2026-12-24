@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -72,14 +72,14 @@ func (c copyFixture) twoProjects(t *testing.T) *Server {
 	server := c.server(t)
 	otherCat := catalog.New(c.global, filepath.Join(c.other, ".hergy"), projectPath(c.other), source.Disk{}, func(path string) string { return path }).InRepo(true)
 	hq := fakeHQ{
-		projects: HQProjects{
+		projects: display.HQProjects{
 			Mode:    "listed",
-			Current: HQProject{Path: projectPath(c.proj), Name: "proj", Listed: true},
-			Projects: []HQProject{
+			Current: display.HQProject{Path: projectPath(c.proj), Name: "proj", Listed: true},
+			Projects: []display.HQProject{
 				{Path: projectPath(c.proj), Name: "proj", Listed: true},
 				{Path: projectPath(c.other), Name: "other", Listed: true},
 			},
-			Global: HQGlobal{Path: c.global, Display: "~/.config/hergy"},
+			Global: display.HQGlobal{Path: c.global, Display: "~/.config/hergy"},
 		},
 		cats:   map[domainplace.Project]*catalog.Catalog{projectPath(c.proj): c.catalog(), projectPath(c.other): otherCat},
 		global: catalog.New(c.global, filepath.Join(c.global, "no-local"), projectPath(c.proj), source.Disk{}, func(p string) string { return p }),

@@ -6,54 +6,54 @@ import domainplace "github.com/aq2bq/hergy/internal/domain/place"
 // Workspace is one Rex workspace: its id, its label, and the team that is in
 // it (one team to a workspace, d-73fc).
 type Workspace struct {
-	ID          string
-	Label       string
-	Focused     bool
-	Team        string
-	TeamProject domainplace.Project
-	LastTeam    string
+	ID          string              `json:"id"`
+	Label       string              `json:"label"`
+	Focused     bool                `json:"focused,omitempty"`
+	Team        string              `json:"team,omitempty"`
+	TeamProject domainplace.Project `json:"team_project,omitzero"`
+	LastTeam    string              `json:"last_team,omitempty"`
 }
 
 // Tab is one team's tab.
 type Tab struct {
-	ID    string
-	Label string
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 // Launch is one start, as it is now.
 type Launch struct {
-	ID          string
-	Action      string
-	Team        string
-	Definition  string
-	Place       string
-	Project     domainplace.Project
-	ProjectName string
-	Workspace   Workspace
-	Tab         Tab
-	Phase       string
-	Steps       []Step
-	Waiting     *Waiting
-	Error       string
+	ID          string              `json:"id"`
+	Action      string              `json:"action"`
+	Team        string              `json:"team"`
+	Definition  string              `json:"definition"`
+	Place       string              `json:"place"`
+	Project     domainplace.Project `json:"project"`
+	ProjectName string              `json:"project_name"`
+	Workspace   Workspace           `json:"workspace"`
+	Tab         Tab                 `json:"tab"`
+	Phase       string              `json:"phase"`
+	Steps       []Step              `json:"steps"`
+	Waiting     *Waiting            `json:"waiting"`
+	Error       string              `json:"error"`
 	// Members are the members a refresh starts, by short name: empty for a start,
 	// whose members the start sheet reads from the definition.
-	Members []string
+	Members []string `json:"members,omitempty"`
 }
 
 // Step is one line of the start's progress.
 type Step struct {
-	At   string
-	Kind string
-	Text string
+	At   string `json:"at"`
+	Kind string `json:"kind"`
+	Text string `json:"text"`
 }
 
 // Waiting is where a person answers the question an agent asks while it starts
 // (d-d589).
 type Waiting struct {
-	Member    string
-	Agent     string
-	Workspace string
-	Tab       string
-	Pane      string
-	Command   string
+	Member    string `json:"member"`
+	Agent     string `json:"agent"`
+	Workspace string `json:"workspace"`
+	Tab       string `json:"tab"`
+	Pane      string `json:"pane"`
+	Command   string `json:"command"`
 }

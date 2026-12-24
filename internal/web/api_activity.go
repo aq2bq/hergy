@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"net/http"
+
+	"github.com/aq2bq/hergy/internal/display"
 )
 
 // The activity kind (spec-activity 3, r-8a67): the running teams, read from
@@ -37,7 +39,7 @@ func (a apiActivity) Get(name, _ string) (any, *apiErr) {
 		return nil, refuse(http.StatusNotFound, t("web.error.not_found"))
 	}
 	return struct {
-		Doc ActivityDoc `json:"doc"`
+		Doc display.ActivityDoc `json:"doc"`
 	}{Doc: doc}, nil
 }
 

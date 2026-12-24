@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 )
 
 // fakeApply is an activity reading that also knows the drift answer, so the
@@ -19,9 +20,9 @@ type fakeApply struct {
 
 func (f *fakeApply) Apply(_ context.Context) ApplyList { return f.answer }
 func (f *fakeApply) ApplyCount(_ context.Context) int  { return f.answer.Count }
-func (f *fakeApply) ApplyMembers(members []string) (HQLaunch, error) {
+func (f *fakeApply) ApplyMembers(members []string) (hqprogress.Launch, error) {
 	f.sent = append([]string(nil), members...)
-	return HQLaunch{Action: ActionApply, Phase: "starting", Steps: []HQLaunchStep{}, Members: []string{"lead"}}, nil
+	return hqprogress.Launch{Action: display.ActionApply, Phase: "starting", Steps: []hqprogress.Step{}, Members: []string{"lead"}}, nil
 }
 
 // TestApplyAPIAnswersTheCountAndTheDrift: the band reads the count alone, and
@@ -45,7 +46,7 @@ func TestApplyAPIAnswersTheCountAndTheDrift(t *testing.T) {
 				},
 			},
 		}},
-		Rex: ActivityNote{OK: true},
+		Rex: display.ActivityNote{OK: true},
 	}}
 	server, err := New(f.catalog(), reading)
 	if err != nil {

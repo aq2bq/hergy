@@ -1,12 +1,9 @@
 package display
 
 import (
-	"time"
-
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/words"
 )
 
 // HQError is a refusal from the headquarters reading: the status, the sentence a
@@ -27,229 +24,229 @@ type HQProjects struct {
 	// pointer so that the first position (0) is written in the answer: a plain
 	// int with omitempty would drop it and the screen could not put the project
 	// back at the head of the list.
-	RemovedAt *int
-	Config    string
+	RemovedAt *int   `json:"removed_at,omitempty"`
+	Config    string `json:"config"`
 	// Mode is "listed" (config.yaml names projects:) or "current" (it does not,
 	// and serve shows the project it was started in, as it always did).
-	Mode     string
-	Current  HQProject
-	Projects []HQProject
-	Global   HQGlobal
+	Mode     string      `json:"mode"`
+	Current  HQProject   `json:"current"`
+	Projects []HQProject `json:"projects"`
+	Global   HQGlobal    `json:"global"`
 }
 
 // HQProject is one project the headquarters knows: where it is, what it is
 // called, and what it holds. Path is the identity (d-73fc); Name is what a person
 // reads, with the parent added only when two names would look alike.
 type HQProject struct {
-	Path          domainplace.Project
-	Name          string
-	Display       string
-	Listed        bool
-	Current       bool
-	Exists        bool
-	HasHergy      bool
-	Defs          int
-	Roles         int
-	Profiles      int
-	Running       int
-	LastLaunch    string
-	LastWorkspace *hqprogress.Workspace
+	Path          domainplace.Project   `json:"path"`
+	Name          string                `json:"name"`
+	Display       string                `json:"display"`
+	Listed        bool                  `json:"listed"`
+	Current       bool                  `json:"current"`
+	Exists        bool                  `json:"exists"`
+	HasHergy      bool                  `json:"has_hergy"`
+	Defs          int                   `json:"definitions"`
+	Roles         int                   `json:"roles"`
+	Profiles      int                   `json:"profiles"`
+	Running       int                   `json:"running"`
+	LastLaunch    string                `json:"last_launch,omitempty"`
+	LastWorkspace *hqprogress.Workspace `json:"last_workspace,omitempty"`
 	// Source says why a project is here without being listed: "launch" is the
 	// machine's launch record, "current" is the project serve was started in.
-	Source string
+	Source string `json:"source,omitempty"`
 }
 
 // HQGlobal is the global layer's own counts: shown once, after every project.
 type HQGlobal struct {
-	Path     string
-	Display  string
-	Defs     int
-	Roles    int
-	Profiles int
+	Path     string `json:"path"`
+	Display  string `json:"display"`
+	Defs     int    `json:"definitions"`
+	Roles    int    `json:"roles"`
+	Profiles int    `json:"profiles"`
 }
 
 // HQRef is one project as a group names it, and as the workspace and launch
 // answers name the project a team belongs to.
 type HQRef struct {
-	Path    domainplace.Project
-	Name    string
-	Display string
+	Path    domainplace.Project `json:"path"`
+	Name    string              `json:"name"`
+	Display string              `json:"display"`
 }
 
 // HQRunning is GET /api/hq/running: the running teams of the listed projects,
 // read from the same activity reading the activity screen uses.
 type HQRunning struct {
-	Rex   ActivityNote
-	Teams []HQRunningTeam
+	Rex   ActivityNote    `json:"rex"`
+	Teams []HQRunningTeam `json:"teams"`
 }
 
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
-	Team        domainname.TeamRef
-	Definition  string
-	Place       string
-	Project     domainplace.Project
-	ProjectName string
-	Workspace   hqprogress.Workspace
-	Tab         hqprogress.Tab
-	Starting    bool
-	Launch      string
-	Members     []HQMember
-	Workers     []HQWorker
-	Waiting     []string
+	Team        domainname.TeamRef   `json:"team"`
+	Definition  string               `json:"definition"`
+	Place       string               `json:"place"`
+	Project     domainplace.Project  `json:"project"`
+	ProjectName string               `json:"project_name"`
+	Workspace   hqprogress.Workspace `json:"workspace"`
+	Tab         hqprogress.Tab       `json:"tab"`
+	Starting    bool                 `json:"starting"`
+	Launch      string               `json:"launch,omitempty"`
+	Members     []HQMember           `json:"members"`
+	Workers     []HQWorker           `json:"workers"`
+	Waiting     []string             `json:"waiting"`
 	// NotUp is the members the definition has that no agent of the team is live
 	// for, by short name: the ones a screen offers 起動 for (r-5d1a).
-	NotUp []string
+	NotUp []string `json:"not_up"`
 	// Error is why the definition cannot be built, in the words hergy status uses
 	// (2.2). A definition that does not build has no member to offer 起動 for, so
 	// a screen shows this sentence instead of leaving the column silent (r-fc16).
-	Error string
+	Error string `json:"error,omitempty"`
 }
 
 // HQMember is one member of a running team: its short name, the name Rex knows
 // it by, whether an agent is live there, and its state.
 type HQMember struct {
-	Name  string
-	Agent string
-	Live  bool
-	State string
+	Name  string `json:"name"`
+	Agent string `json:"agent"`
+	Live  bool   `json:"live"`
+	State string `json:"state"`
 }
 
 // HQWorker is one worker tab.
 type HQWorker struct {
-	Name string
-	Tab  string
-	Live bool
+	Name string `json:"name"`
+	Tab  string `json:"tab"`
+	Live bool   `json:"live"`
 }
 
 // HQWorkspaces is GET /api/hq/workspaces.
 type HQWorkspaces struct {
-	Workspaces []hqprogress.Workspace
+	Workspaces []hqprogress.Workspace `json:"workspaces"`
 }
 
 // HQLaunchOptions is GET /api/hq/launch/options: everything the start sheet
 // draws, with the workspace order of spec 5 章 and the name hygy suggests when
 // the definition's name is taken.
 type HQLaunchOptions struct {
-	Definition       string
-	Description      string
-	Place            string
-	Project          *HQRef
-	Members          []HQMember
-	Projects         []HQLaunchProject
-	Clash            []HQClash
-	SuggestedName    string
-	LastWorkspace    *hqprogress.Workspace
-	NewWorkspaceName string
-	Workspaces       []HQWorkspaceChoice
+	Definition       string                `json:"definition"`
+	Description      string                `json:"description"`
+	Place            string                `json:"place"`
+	Project          *HQRef                `json:"project,omitempty"`
+	Members          []HQMember            `json:"members"`
+	Projects         []HQLaunchProject     `json:"projects,omitempty"`
+	Clash            []HQClash             `json:"clash"`
+	SuggestedName    string                `json:"suggested_name"`
+	LastWorkspace    *hqprogress.Workspace `json:"last_workspace,omitempty"`
+	NewWorkspaceName string                `json:"new_workspace_name"`
+	Workspaces       []HQWorkspaceChoice   `json:"workspaces"`
 }
 
 // HQLaunchProject is one project a global definition can be started in. A
 // project that defines the same name itself cannot be chosen (spec 5 章).
 type HQLaunchProject struct {
-	Path      domainplace.Project
-	Name      string
-	Available bool
-	Reason    string
+	Path      domainplace.Project `json:"path"`
+	Name      string              `json:"name"`
+	Available bool                `json:"available"`
+	Reason    string              `json:"reason"`
 }
 
 // HQClash is a running team already using the definition's name.
 type HQClash struct {
-	Team    string
-	Project domainplace.Project
+	Team    string              `json:"team"`
+	Project domainplace.Project `json:"project"`
 }
 
 // HQWorkspaceChoice is one workspace in the start sheet: why it is where it is in
 // the order, and whether it can be chosen.
 type HQWorkspaceChoice struct {
 	hqprogress.Workspace
-	Selectable bool
-	Why        string
+	Selectable bool   `json:"selectable"`
+	Why        string `json:"why"`
 }
 
 // HQLaunchIn is POST /api/hq/launch's body.
 type HQLaunchIn struct {
-	Project    domainplace.Input
-	Definition string
-	Place      domainplace.Selection
-	Name       string
-	Workspace  HQWorkspaceIn
+	Project    domainplace.Input     `json:"project"`
+	Definition string                `json:"definition"`
+	Place      domainplace.Selection `json:"place"`
+	Name       string                `json:"name"`
+	Workspace  HQWorkspaceIn         `json:"workspace"`
 }
 
 // HQWorkspaceIn is the workspace a start asks for: one that is there, or one to
 // make with this label.
 type HQWorkspaceIn struct {
-	ID  string
-	New string
+	ID  string `json:"id"`
+	New string `json:"new"`
 }
 
 // HQDown is POST /api/hq/stop's answer.
 type HQDown struct {
-	Team       string
-	Definition string
-	Project    domainplace.Project
-	Workspace  hqprogress.Workspace
-	Closed     HQClosed
-	StoppedAt  string
+	Team       string               `json:"team"`
+	Definition string               `json:"definition,omitempty"`
+	Project    domainplace.Project  `json:"project"`
+	Workspace  hqprogress.Workspace `json:"workspace"`
+	Closed     HQClosed             `json:"closed"`
+	StoppedAt  string               `json:"stopped_at"`
 	// Leftovers is what the closed panes left in git, for the stop sheet's result
 	// (r-b65e).
-	Leftovers HQLeftovers
+	Leftovers HQLeftovers `json:"leftovers"`
 }
 
 // HQLeftovers is what a stopped team left in git: the worktrees that came while
 // it ran (other than the project's own root), and the project's stash count.
 type HQLeftovers struct {
-	Worktrees []HQWorktree
-	Stashes   int
+	Worktrees []HQWorktree `json:"worktrees"`
+	Stashes   int          `json:"stashes"`
 }
 
 // HQWorktree is one worktree of the stopped team's project that came while the
 // team ran, with what removing it would lose.
 type HQWorktree struct {
-	Path   domainplace.Project
-	Branch string
-	Dirty  bool
-	Ahead  int
-	Base   string
+	Path   domainplace.Project `json:"path"`
+	Branch string              `json:"branch"`
+	Dirty  bool                `json:"dirty"`
+	Ahead  int                 `json:"ahead"`
+	Base   string              `json:"base"`
 	// PaneCwd says a closed pane's working directory was this worktree (d-970c).
-	PaneCwd bool
+	PaneCwd bool `json:"pane_cwd"`
 }
 
 // HQClosed is how many members and workers a stop put away.
 type HQClosed struct {
-	Members int
-	Workers int
+	Members int `json:"members"`
+	Workers int `json:"workers"`
 }
 
 // ActivityList is GET /api/activity's answer.
 type ActivityList struct {
-	Items   []ActivityItem
-	Running int
-	Waiting int
-	Rex     ActivityNote
+	Items   []ActivityItem `json:"items"`
+	Running int            `json:"running"`
+	Waiting int            `json:"waiting"`
+	Rex     ActivityNote   `json:"rex"`
 }
 
 // ActivityItem is one running team tile in the list.
 type ActivityItem struct {
-	Name    string
-	Summary ActivitySummary
+	Name    string          `json:"name"`
+	Summary ActivitySummary `json:"summary"`
 	// Error is why this team's definition cannot be read, as hergy status
 	// writes it (2.2). Empty when it reads.
-	Error string
+	Error string `json:"error"`
 	// Place is where the team's launch definition was read: project or global.
-	Place string
+	Place string `json:"place"`
 	// Project is the listed project the team belongs to, and ProjectName is
 	// what a person reads beside it (d-73fc). Workspace is the Rex workspace
 	// its tab stands in.
-	Project     domainplace.Project
-	ProjectName string
-	Workspace   ActivitySpace
+	Project     domainplace.Project `json:"project"`
+	ProjectName string              `json:"project_name"`
+	Workspace   ActivitySpace       `json:"workspace"`
 }
 
 // ActivitySpace is one Rex workspace as the activity names it.
 type ActivitySpace struct {
-	ID    string
-	Label string
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 // ActivitySummary is the tile's definition, state and how long that state has
@@ -257,40 +254,40 @@ type ActivitySpace struct {
 type ActivitySummary struct {
 	// Definition is the team definition the team was booted from, which the row
 	// writes under the team's name when the two differ (2.2).
-	Definition string
+	Definition string `json:"definition"`
 	// State is the vocabulary ID for the team state.
-	State words.TermID
+	State string `json:"state"`
 	// Since is how long the tile has been in this state, and when it began. It is
 	// left out for a working team and for one with no live agent (2.2).
-	Since *ActivitySince
+	Since *ActivitySince `json:"since,omitempty"`
 	// Turn is who holds the turn, as hergy's watcher keeps it (r-bc26). It is
 	// left out for a team the watcher has not seen.
-	Turn *ActivityTurn
+	Turn *ActivityTurn `json:"turn,omitempty"`
 }
 
 // ActivityTurn is the turn's holder as the tile writes it: a member's or
 // worker's short name or "human", who handed it to them, and, when hergy handed
 // it to the human, why (silent, undelivered, no-edge; empty along an edge).
 type ActivityTurn struct {
-	Holder string
-	From   string
-	Why    string
+	Holder string `json:"holder"`
+	From   string `json:"from"`
+	Why    string `json:"why"`
 	// Text is the line the tile prints, in the server's words.
-	Text string
+	Text string `json:"text"`
 }
 
 // ActivitySince records when the state began and how long it has lasted.
 type ActivitySince struct {
-	Duration time.Duration
-	At       time.Time
-	Lower    bool
+	Seconds int64 `json:"seconds"`
+	At      int64 `json:"at"`
+	Lower   bool  `json:"lower"`
 }
 
 // ActivityNote is one reader that could not be read: whether it could, and the
 // sentence a person reads when it could not.
 type ActivityNote struct {
-	OK   bool
-	Text string
+	OK   bool   `json:"ok"`
+	Text string `json:"text"`
 }
 
 // ActivityDoc is GET /api/activity/{team}'s members and workers for its tile.
@@ -298,39 +295,39 @@ type ActivityDoc struct {
 	// Nodes are the definition's members with their live state, the one waiting
 	// for the human first and, within one state, the one that stopped last
 	// first.
-	Nodes []ActivityNode
+	Nodes []ActivityNode `json:"nodes"`
 	// Hired are the team's workers, in the same order.
-	Hired []ActivityNode
+	Hired []ActivityNode `json:"hired"`
 	// Question is the confirmation line from the main member's pane the waiting row shows.
 	// Empty when the member has no pane or no readable text.
-	Question string
+	Question string `json:"question"`
 }
 
 // ActivityNode is one member or one worker of the right-hand column: the name,
 // the agent, its state, and the moment that state began (2.5).
 type ActivityNode struct {
 	// Question is this member’s question or recognized approval block, not terminal history.
-	Question string
+	Question string `json:"question,omitempty"`
 	// Name is the member's short name, and a worker's name with the team's own
 	// prefix taken off ("deps" for the agent "core-deps", X1).
-	Name string
+	Name string `json:"name"`
 	// Agent is the agent's name as Rex knows it, for the row's own mark of
 	// the member the line is about.
-	Agent domainname.Seen
+	Agent domainname.Seen `json:"agent"`
 	// State is the vocabulary ID for the member or worker state.
-	State words.TermID
-	// At is zero when the member is working or has no agent.
-	At time.Time
+	State string `json:"state"`
+	// At is the start as Unix milliseconds, or null when unknown.
+	At *int64 `json:"at"`
 	// Lower means the state began on or before At.
-	Lower bool
+	Lower bool `json:"lower"`
 	// Doing is what the agent's terminal says it is doing, exactly as Rex
 	// strips its own marks from the title (d-b4b9). It is shown whatever the
 	// state, and left out when the title is empty.
-	Doing string
+	Doing string `json:"doing,omitempty"`
 	// From is the short name of the member that hired this worker, read from the
 	// current run state (d-b4b9). Empty for an unregistered worker,
 	// and always empty for a member.
-	From string
+	From string `json:"from,omitempty"`
 }
 
 // PromptRun identifies a live instance and its execution project.
