@@ -123,7 +123,7 @@ func TestImportDirection(t *testing.T) {
 	t.Run("settings has canonical packages", func(t *testing.T) {
 		retired := []string{
 			"catalog", "check", "definition", "effect", "migrate", "profile", "rules", "ops/model",
-			"ops/internal/catalog", "ops/internal/check", "ops/internal/name",
+			"ops/internal/catalog", "ops/internal/check", "ops/internal/effect", "ops/internal/name",
 			"ops/internal/newteam", "ops/internal/place", "ops/internal/prompt",
 			"ops/internal/migrate", "ops/internal/resourcewrite",
 		}
