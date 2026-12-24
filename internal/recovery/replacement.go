@@ -171,6 +171,7 @@ func (a ReplacementApproval) ConfirmPane(after PaneObservation, now time.Time) e
 // ReplacementFailure is Recovery's response to a failed placement.
 type ReplacementFailure uint8
 
+// A failed placement either consumes a retry or cancels the live-pane claim.
 const (
 	ReplacementRetry ReplacementFailure = iota + 1
 	ReplacementCanceled
