@@ -18,11 +18,11 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
+	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
 )

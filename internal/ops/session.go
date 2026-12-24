@@ -10,10 +10,10 @@ import (
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/screenlog"
 )
 
 // session holds the observed runs and the inventory scoped to each one.

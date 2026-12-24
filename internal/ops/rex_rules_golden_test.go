@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/harness"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
+	harness "github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 func TestManagedRexLuaGolden(t *testing.T) {

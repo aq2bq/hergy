@@ -1,10 +1,10 @@
-package harness
+package agentcli
 
 import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 func TestClaudeRexResumeRuleCoversPlan(t *testing.T) {

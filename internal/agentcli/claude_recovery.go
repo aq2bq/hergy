@@ -1,4 +1,4 @@
-package harness
+package agentcli
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
+	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/recovery"
 )
 

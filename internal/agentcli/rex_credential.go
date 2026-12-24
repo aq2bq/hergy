@@ -1,4 +1,4 @@
-package harness
+package agentcli
 
 import (
 	"crypto/rand"

@@ -121,10 +121,17 @@ linters:
           list-mode: strict
           files:
             - "**/internal/rexclient/**"
+            - "!**/internal/rexclient/rexrules/**"
           allow:
             - $gostd
             - github.com/gorilla/websocket
             - github.com/aq2bq/hergy/internal/rexclient/rexid
+        rex-rules:
+          list-mode: strict
+          files:
+            - "**/internal/rexclient/rexrules/**"
+          allow:
+            - $gostd
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ
@@ -134,11 +141,11 @@ linters:
             - "!**/internal/rexclient/local_processes.go"
             - "!**/internal/gycli/**"
             - "!**/internal/browser/**"
-            - "!**/internal/ops/internal/harness/**"
+            - "!**/internal/agentcli/**"
             - "!**/tools/check/**"
           deny:
             - pkg: os/exec
-              desc: os/exec is for internal/rexclient (Rex), internal/gycli (gy), internal/browser (the person's browser), internal/ops/internal/harness (the person's own Codex notify) and tools/check (the gates) only
+              desc: os/exec is for internal/rexclient (Rex), internal/gycli (gy), internal/browser (the person's browser), internal/agentcli (the person's own Codex notify) and tools/check (the gates) only
     # 複雑さは Ratchet。しきい値は導入時（2026-10-15）のテスト以外の最大値
     # （gocognit 33 の runLs、cyclop 25 の validate）。下げる向きにだけ動かしてよい。
     gocognit:
