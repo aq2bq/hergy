@@ -23,8 +23,9 @@ import (
 const codexResumeOption = "resume"
 
 var codexDriver = Driver{
-	rexResume: nativeRexResume("codex", codexResumeOption, RexCodexLauncher, codexRexRule, codexRexCommand),
-	plan:      planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},
+	checkConversation: codexConversationExists,
+	rexResume:         nativeRexResume("codex", codexResumeOption, RexCodexLauncher, codexRexRule, codexRexCommand),
+	plan:              planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},
 	transcript: readCodexTranscript, resume: nativeResume{codexResumeOption, findCodexSessions},
 	hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn},
 }
