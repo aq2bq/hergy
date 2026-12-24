@@ -11,7 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	"github.com/aq2bq/hergy/internal/progress"
+	"github.com/aq2bq/hergy/internal/staffing/progress"
 )
 
 // An agent that asks a human a question while it starts — Claude Code asking

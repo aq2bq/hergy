@@ -12,7 +12,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/progress"
+	"github.com/aq2bq/hergy/internal/staffing/progress"
 )
 
 func TestRexApplyPlansNewMembersInTheExistingTab(t *testing.T) {

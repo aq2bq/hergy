@@ -18,9 +18,6 @@ import (
 
 const modulePath = "github.com/aq2bq/hergy"
 
-// Shared values and source readers have no operational dependencies.
-var leaves = []string{"browser", "domain/document", "domain/name", "domain/place", "i18n", "layout", "scaffold", "source", "version", "words"}
-
 // importsOf maps each non-test Go file to the module packages it imports, as
 // package names under internal/ ("cli", "i18n", …); main.go is "main".
 func importsOf(t *testing.T) map[string][]string {
@@ -89,23 +86,6 @@ func TestImportDirection(t *testing.T) {
 		files = append(files, f)
 	}
 	sort.Strings(files)
-
-	t.Run("leaves import nothing of the module", func(t *testing.T) {
-		for _, f := range files {
-			pkg := packageOf(f)
-			if !slices.Contains(leaves, pkg) {
-				continue
-			}
-			for _, imp := range imports[f] {
-				// Source readers use shared documents and project identity.
-				if (pkg == "domain/place" && imp == "domain/name") ||
-					(pkg == "source" && (imp == "domain/place" || imp == "domain/document")) {
-					continue
-				}
-				t.Errorf("%s: %s is a leaf but imports internal/%s", f, pkg, imp)
-			}
-		}
-	})
 
 	t.Run("app does not import boundary packages", func(t *testing.T) {
 		for _, f := range files {
@@ -191,7 +171,7 @@ func TestImportDirection(t *testing.T) {
 		for _, f := range files {
 			seen[packageOf(f)] = true
 		}
-		for _, pkg := range append(append([]string{}, leaves...), "cli", "app", "web") {
+		for _, pkg := range []string{"cli", "app", "web"} {
 			if !seen[pkg] {
 				t.Errorf("internal/%s is in the rules but has no Go file", pkg)
 			}

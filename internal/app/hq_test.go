@@ -24,8 +24,8 @@ import (
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/progress"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 

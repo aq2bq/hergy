@@ -77,17 +77,6 @@ type Watch struct {
 	Lower bool
 }
 
-// Question is one open question returned by the gy command client. The
-// activity screen does not expose it, but gycli uses the shape for its read.
-type Question struct {
-	ID      string
-	Title   string
-	Options []string
-	Decider string
-	At      time.Time
-	Writer  string
-}
-
 // Input is everything the judgement reads (設計 5.2).
 type Input struct {
 	// Team is the team's name.

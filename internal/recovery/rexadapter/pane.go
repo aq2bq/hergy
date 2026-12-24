@@ -136,11 +136,12 @@ func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, st
 	if err != nil {
 		return p, err
 	}
-	p.State = driver.ScreenState(vt, true)
+	screen := driver.ObserveScreen(vt)
+	p.State = screenReason(screen, true)
 	switch p.State {
 	case recovery.Resting, recovery.Turn, recovery.Background:
 	case recovery.Unknown:
-		if driver.ScreenState(vt, false) != recovery.Resting {
+		if screenReason(screen, false) != recovery.Resting {
 			return p, nil
 		}
 	default:
@@ -155,12 +156,32 @@ func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, st
 		return p, err
 	}
 	if !hadTurn {
-		p.State = driver.ScreenState(vt, false)
+		p.State = screenReason(screen, false)
 	}
 	if p.State == recovery.Resting {
 		p.LastInput, err = ttyAccess(ctx, p.PID)
 	}
 	return p, err
+}
+
+// screenReason combines the capture with whether this process has had a turn.
+// The footer describes activity only after that point. A truncated footer
+// cannot establish that an agent with empty input is resting.
+func screenReason(screen agentcli.ScreenObservation, hadTurn bool) recovery.Reason {
+	switch {
+	case screen.Question:
+		return recovery.Question
+	case hadTurn && screen.BackgroundHint:
+		return recovery.Background
+	case hadTurn && screen.InterruptHint:
+		return recovery.Turn
+	case screen.Input == agentcli.ScreenInputDraft:
+		return recovery.Draft
+	case screen.Input == agentcli.ScreenInputEmpty && (!hadTurn || screen.CompleteFooter):
+		return recovery.Resting
+	default:
+		return recovery.Unknown
+	}
 }
 
 // sameDirectory keeps programs launched in another project out of recovery.

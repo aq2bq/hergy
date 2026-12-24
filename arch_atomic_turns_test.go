@@ -1,4 +1,4 @@
-package statefile_test
+package main
 
 import (
 	"path/filepath"

@@ -7,7 +7,6 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/recovery"
 )
 
 // Driver owns how one kind starts and reports its state in Rex.
@@ -94,7 +93,7 @@ func (d Driver) LiveRecovery() LiveRecovery { return d.recovery }
 // LiveRecovery describes the live process and the observations its harness supports.
 type LiveRecovery struct {
 	process string
-	screen  func(string, bool) recovery.Reason
+	screen  func(string) ScreenObservation
 	history func(staffing.MemberStart, string, time.Time) TurnHistory
 }
 
@@ -104,9 +103,30 @@ func (l LiveRecovery) Supported() bool { return l.screen != nil }
 // MatchesProcess reports whether the foreground is this harness.
 func (l LiveRecovery) MatchesProcess(name string) bool { return l.Supported() && name == l.process }
 
-// ScreenState interprets the input area and activity from a VT capture.
-func (l LiveRecovery) ScreenState(screen string, hadTurn bool) recovery.Reason {
-	return l.screen(screen, hadTurn)
+// ScreenInput describes the text in the agent's input frame.
+type ScreenInput uint8
+
+const (
+	// ScreenInputUnclear covers an absent frame or unrecognized input.
+	ScreenInputUnclear ScreenInput = iota
+	// ScreenInputEmpty includes suggested rather than typed text.
+	ScreenInputEmpty
+	// ScreenInputDraft means the frame contains typed text.
+	ScreenInputDraft
+)
+
+// ScreenObservation describes what was visible in a capture.
+type ScreenObservation struct {
+	Question       bool
+	Input          ScreenInput
+	BackgroundHint bool
+	InterruptHint  bool
+	CompleteFooter bool
+}
+
+// ObserveScreen reads the supported driver's capture.
+func (l LiveRecovery) ObserveScreen(screen string) ScreenObservation {
+	return l.screen(screen)
 }
 
 // TurnHistory observes whether a turn has occurred since this process started.

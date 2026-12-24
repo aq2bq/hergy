@@ -1,4 +1,4 @@
-package statefile_test
+package main
 
 import (
 	"errors"
@@ -104,7 +104,7 @@ func checkAtomicWrite(t *testing.T, c atomicWriteCase) {
 func sharedWriteCallers(t *testing.T) map[string]int {
 	t.Helper()
 	got := make(map[string]int)
-	root, err := filepath.Abs("../..")
+	root, err := filepath.Abs(".")
 	if err != nil {
 		t.Fatal(err)
 	}

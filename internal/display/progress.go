@@ -5,8 +5,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/progress"
 )
 
 // Progress describes a launcher step without exposing the launcher to a UI.

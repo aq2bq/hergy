@@ -17,7 +17,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
-	"github.com/aq2bq/hergy/internal/progress"
+	"github.com/aq2bq/hergy/internal/staffing/progress"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 

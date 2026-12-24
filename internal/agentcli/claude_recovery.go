@@ -12,7 +12,6 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
-	"github.com/aq2bq/hergy/internal/recovery"
 )
 
 var claudeCSI = regexp.MustCompile(`\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]`)
@@ -37,31 +36,24 @@ func claudeQuestion(screen string, where claudeQuestionContext) bool {
 		strings.Contains(body, "Would you like to proceed?")
 }
 
-func claudeScreenState(screen string, hadTurn bool) recovery.Reason {
+func claudeObserveScreen(screen string) ScreenObservation {
 	if claudeQuestion(screen, claudeRecoveryQuestion) {
-		return recovery.Question
+		return ScreenObservation{Question: true}
 	}
 	lines := strings.Split(strings.TrimSpace(screen), "\n")
 	start, end := claudeInputBounds(lines)
 	if start < 0 {
-		return recovery.Unknown
+		return ScreenObservation{}
 	}
 	_, field, _ := strings.Cut(strings.Join(lines[start:end], "\n"), "❯")
-	state := claudeDraft(field)
-	if hadTurn {
-		footer := claudeCSI.ReplaceAllString(strings.Join(lines[end+1:], "\n"), "")
-		if strings.Contains(footer, "↓ to manage") {
-			return recovery.Background
-		}
-		if strings.Contains(footer, "esc to interrupt") {
-			return recovery.Turn
-		}
-		width := strings.Count(claudeCSI.ReplaceAllString(lines[end], ""), "─")
-		if state == recovery.Resting && !claudeFullFooter(footer, width) {
-			return recovery.Unknown
-		}
+	footer := claudeCSI.ReplaceAllString(strings.Join(lines[end+1:], "\n"), "")
+	width := strings.Count(claudeCSI.ReplaceAllString(lines[end], ""), "─")
+	return ScreenObservation{
+		Input:          claudeInput(field),
+		BackgroundHint: strings.Contains(footer, "↓ to manage"),
+		InterruptHint:  strings.Contains(footer, "esc to interrupt"),
+		CompleteFooter: claudeFullFooter(footer, width),
 	}
-	return state
 }
 
 func claudeFullFooter(footer string, width int) bool {
@@ -102,7 +94,7 @@ func claudeRule(line string) bool {
 	return plain != "" && strings.Trim(plain, "─") == ""
 }
 
-func claudeDraft(field string) recovery.Reason {
+func claudeInput(field string) ScreenInput {
 	var dim, reverse bool
 	var suggestion, cursor int
 	for field != "" {
@@ -117,13 +109,13 @@ func claudeDraft(field string) recovery.Reason {
 			}
 			switch {
 			case r == '\x1b':
-				return recovery.Unknown
+				return ScreenInputUnclear
 			case reverse:
 				cursor++
 			case dim:
 				suggestion++
 			default:
-				return recovery.Draft
+				return ScreenInputDraft
 			}
 		}
 		if part == nil {
@@ -133,14 +125,14 @@ func claudeDraft(field string) recovery.Reason {
 		if strings.HasSuffix(code, "m") {
 			dim, reverse = claudeSGR(code[2:len(code)-1], dim, reverse)
 		} else if !strings.HasSuffix(code, "C") {
-			return recovery.Unknown
+			return ScreenInputUnclear
 		}
 		field = field[part[1]:]
 	}
 	if cursor > 1 || cursor == 1 && suggestion == 0 {
-		return recovery.Draft
+		return ScreenInputDraft
 	}
-	return recovery.Resting
+	return ScreenInputEmpty
 }
 
 func claudeSGR(code string, dim, reverse bool) (bool, bool) {
