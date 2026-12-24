@@ -19,6 +19,7 @@ type RexResumeWarning struct {
 	Flags  []string        `json:"flags,omitempty"`
 }
 
+// Text renders a warning with only the member, reason and flag names.
 func (w RexResumeWarning) Text() string {
 	reason := string(w.Reason)
 	switch w.Reason {
@@ -76,6 +77,8 @@ func (a rexResumeAssessment) warning(member string, file rexrules.Mismatch, mana
 			reason = "rules_outdated"
 		case rexrules.Unloaded:
 			reason = "rules_unloaded"
+		case rexrules.Unmanaged, rexrules.Installed:
+			// Keep the command mismatch when the managed file is usable or belongs to the user.
 		}
 	}
 	return RexResumeWarning{Member: member, Reason: reason, Flags: flags}, reason != ""

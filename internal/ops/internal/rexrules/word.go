@@ -18,10 +18,16 @@ type Word struct {
 	unknown bool
 }
 
+// Literal matches one exact argument.
 func Literal(value string) Word { return Word{literal: value} }
-func Name() Word                { return Word{match: "name"} }
-func UUID() Word                { return Word{match: "uuid"} }
 
+// Name matches a Rex name such as a team or an attempt identifier.
+func Name() Word { return Word{match: "name"} }
+
+// UUID matches the session identifier used by native harnesses.
+func UUID() Word { return Word{match: "uuid"} }
+
+// UnmarshalJSON reads a Rex command word without rejecting unfamiliar matchers.
 func (w *Word) UnmarshalJSON(data []byte) error {
 	switch {
 	case len(data) == 0:

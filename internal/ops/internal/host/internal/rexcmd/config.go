@@ -6,7 +6,8 @@ import (
 	"errors"
 )
 
-var ErrConfigCheck = errors.New("Rex config check unavailable")
+// ErrConfigCheck is a check failure with Rex's private diagnostic text removed.
+var ErrConfigCheck = errors.New("rex config check unavailable")
 
 // CheckResumeConfig returns the structured result only. Rex stderr may quote
 // commands or settings and must not escape into a hergy error.

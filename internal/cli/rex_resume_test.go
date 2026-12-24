@@ -35,7 +35,7 @@ printf '%s\n' '{"path":"/tmp/demo/init.lua","resume_rules":[{"name":"claude","ru
 	}
 	text := mustRun(t, "up", "demo", "--dry")
 	var warned bool
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		if strings.Contains(line, "will not resume after Rex restarts") {
 			warned = warned || strings.Contains(line, "--unsupported")
 			if strings.Contains(line, secret) || strings.Contains(line, environment) {

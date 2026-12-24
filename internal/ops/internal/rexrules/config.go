@@ -43,6 +43,7 @@ func ReadConfig(raw []byte) (Config, error) {
 	return Config{Path: reply.Path, incomplete: reply.Incomplete, diagnostics: reply.Diagnostics, rules: reply.Rules}, err
 }
 
+// Invalid reports a load error or an error diagnostic in the configuration.
 func (f Config) Invalid() bool { return f.incomplete || len(f.errors()) != 0 }
 
 // AddsErrors distinguishes errors the proposed edit introduced from errors that

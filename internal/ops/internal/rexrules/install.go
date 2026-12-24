@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -16,6 +17,7 @@ import (
 // InstallState reports which managed configuration is on disk and loaded.
 type InstallState string
 
+// These states describe the managed rules file at its configured location.
 const (
 	Missing   InstallState = "missing"
 	Unmanaged InstallState = "unmanaged"
@@ -176,7 +178,7 @@ func (i Installer) apply(ctx context.Context, before Config, result Installation
 	if err != nil {
 		return result, err
 	}
-	defer os.Remove(module)
+	defer removeStage(module)
 	moduleCheck, err := i.Check(ctx, module)
 	if err != nil || moduleCheck.Invalid() {
 		return result, fail("invalid", owned.path)
@@ -194,7 +196,7 @@ func (i Installer) apply(ctx context.Context, before Config, result Installation
 		if err != nil {
 			return result, err
 		}
-		defer os.Remove(staged)
+		defer removeStage(staged)
 		updates = append(updates, update{old: init, staged: staged})
 	}
 	if len(updates) == 0 {
@@ -255,7 +257,7 @@ func (i Installer) commit(ctx context.Context, before Config, module string, upd
 				return nil, err
 			}
 			edit.backup = backup
-			defer os.Remove(backup)
+			defer removeStage(backup)
 		}
 	}
 	gen, err := i.Generation(ctx)
@@ -302,8 +304,7 @@ func (i Installer) reload(ctx context.Context, gen uint64) error {
 }
 
 func rollback(updates []update, cause error) error {
-	for index := len(updates) - 1; index >= 0; index-- {
-		edit := updates[index]
+	for _, edit := range slices.Backward(updates) {
 		var err error
 		if edit.backup == "" {
 			err = os.Remove(edit.old.path)
@@ -374,6 +375,8 @@ func stageFile(old file, pattern string, data []byte) (string, error) {
 	}
 	return tmp.Name(), nil
 }
+
+func removeStage(path string) { _ = os.Remove(path) }
 
 func lockDirectory(dir string) (func(), error) {
 	fd, err := os.Open(dir)

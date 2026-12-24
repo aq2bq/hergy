@@ -68,6 +68,7 @@ func parseDirs(value json.RawMessage) ([]string, error) {
 // Reason is a Rex resume decision. Other reasons may be returned by Rex itself.
 type Reason string
 
+// These reasons can be determined by matching the current file rules.
 const (
 	NoRule        Reason = "no_rule"
 	FlagNotListed Reason = "flag_not_listed"
@@ -84,6 +85,7 @@ type Mismatch struct {
 	Uncertain bool
 }
 
+// Fits reports that a known rule accepts the command.
 func (m Mismatch) Fits() bool { return m.Reason == "" && !m.Uncertain }
 
 // Check tests a candidate resume report against the rule.

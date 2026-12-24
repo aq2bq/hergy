@@ -6,6 +6,7 @@ import (
 	"strings"
 )
 
+// ValueCount is the arity of a flag in a Rex resume rule.
 type ValueCount int
 
 const (
@@ -25,26 +26,30 @@ type Flag struct {
 // Flags lists supported flags by their declared names.
 type Flags map[string]Flag
 
+// Keep builds the arity table for flags hergy asks Rex to preserve.
 func Keep(withValue, switches string) Flags {
 	out := make(Flags)
-	for _, name := range strings.Fields(withValue) {
+	for name := range strings.FieldsSeq(withValue) {
 		out[name] = Flag{Values: oneValue}
 	}
-	for _, name := range strings.Fields(switches) {
+	for name := range strings.FieldsSeq(switches) {
 		out[name] = Flag{}
 	}
 	return out
 }
 
+// UnmarshalJSON accepts the flag forms in a Rex config check.
 func (f *Flag) UnmarshalJSON(raw []byte) error {
 	var action string
 	if string(raw) == "false" {
 		f.Deny = true
-	} else if json.Unmarshal(raw, &action) == nil {
-		f.readAction(action)
-	} else {
-		f.readTable(raw)
+		return nil
 	}
+	if json.Unmarshal(raw, &action) == nil {
+		f.readAction(action)
+		return nil
+	}
+	f.readTable(raw)
 	return nil
 }
 

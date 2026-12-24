@@ -10,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
 
+// CheckRexConfig reads the structured rule check for the default or staged configuration.
 func CheckRexConfig(ctx context.Context, path string) (rexrules.Config, error) {
 	raw, err := rexcmd.CheckResumeConfig(ctx, path)
 	if err != nil {
@@ -24,6 +25,7 @@ func CheckRexConfig(ctx context.Context, path string) (rexrules.Config, error) {
 
 var errRexReload = errors.New("Rex configuration reload unavailable")
 
+// RexConfigGeneration reads the local server's generation, or zero when Rex is stopped.
 func RexConfigGeneration(ctx context.Context) (uint64, error) {
 	endpoint, err := RexTurnEndpoint(ctx)
 	if err != nil {
@@ -50,6 +52,7 @@ func RexConfigGeneration(ctx context.Context) (uint64, error) {
 	return status.Config.Generation, nil
 }
 
+// ReloadRexConfig invokes the same local control method as rex config reload.
 func ReloadRexConfig(ctx context.Context) error {
 	endpoint, err := RexTurnEndpoint(ctx)
 	if err != nil {
