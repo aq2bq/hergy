@@ -111,3 +111,28 @@ func TestReceiptTurnDestinationsAreDetachedFromTheLaunch(t *testing.T) {
 		t.Fatalf("receipt shared mutable input: %+v", got)
 	}
 }
+
+func TestRecordPromptResultKeepsTheMostRecentConfirmation(t *testing.T) {
+	launch := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{"lead": {ID: "first", Pane: "pane"}}})
+	lead, _ := launch.Agent("lead")
+	newest := PromptInput{Agent: lead.Ref, Operation: PromptResend, Body: "new", TurnDestinations: []string{"human"}}
+	at := time.Unix(20, 0)
+	if changed, err := launch.RecordPromptResult(newest, ReceiptConfirmed, at); err != nil || !changed {
+		t.Fatalf("newer confirmation changed = %t, err = %v", changed, err)
+	}
+	older := newest
+	older.Body, older.TurnDestinations = "old", []string{"builder"}
+	if changed, err := launch.RecordPromptResult(older, ReceiptConfirmed, at.Add(-time.Second)); err != nil || changed {
+		t.Fatalf("late older confirmation changed = %t, err = %v", changed, err)
+	}
+	got := launch.ReceivedPrompts()[0]
+	if got.Time != at || got.Input.Body != newest.Body || !slices.Equal(got.Input.TurnDestinations, newest.TurnDestinations) {
+		t.Fatalf("late confirmation replaced receipt: %+v", got)
+	}
+	if changed, err := launch.RecordPromptResult(older, ReceiptConfirmed, at); err != nil || !changed {
+		t.Fatalf("same-time confirmation changed = %t, err = %v", changed, err)
+	}
+	if got := launch.ReceivedPrompts()[0]; got.Input.Body != older.Body {
+		t.Fatalf("last write with tied times did not win: %+v", got)
+	}
+}

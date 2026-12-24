@@ -64,7 +64,12 @@ func (l *Launch) RecordPromptResult(input PromptInput, result ReceiptResult, at 
 	if initial {
 		l.registration.Bootstrap = append(l.registration.Bootstrap, PromptOutcome{Agent: input.Agent, Result: result})
 	}
-	if _, hired := l.HiredWorker(input.Agent.Member.Name); result != ReceiptConfirmed || hired {
+	member := input.Agent.Member.Name
+	if _, hired := l.HiredWorker(member); result != ReceiptConfirmed || hired {
+		return initial, nil
+	}
+	// A later terminal report can be saved first when submissions overlap.
+	if previous, exists := l.applyReceipt(member); exists && at.Before(previous.Time) {
 		return initial, nil
 	}
 	l.Receive([]Receipt{{Input: input, Time: at}}, input.Operation)

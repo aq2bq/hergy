@@ -6,6 +6,7 @@
 
 - Save each confirmed member prompt and its turn destinations as soon as Rex confirms receipt, even if the operation is later interrupted or another member's prompt fails.
 - If an earlier operation confirmed a member prompt without saving its body, run `hergy reprompt` for that member to save the current prompt.
+- Keep the most recently confirmed prompt and turn destinations when overlapping submissions finish saving out of order.
 - Warn once per operation if running team state could not be saved, even when launch history also fails to save. A confirmed prompt stays confirmed and is never sent again because of a save failure.
 
 - Keep status, tell, refresh, and the watcher associated with a registered pane after its label changes.

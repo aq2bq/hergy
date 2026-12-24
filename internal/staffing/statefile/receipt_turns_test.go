@@ -2,14 +2,14 @@ package statefile_test
 
 import (
 	"encoding/json"
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
 	v017 "github.com/aq2bq/hergy/internal/staffing/statefile/internal/v017"

@@ -2,7 +2,9 @@ package statefile
 
 import (
 	"os"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -27,7 +29,7 @@ func TestStoreWritesOnlyChangedPromptRegistrations(t *testing.T) {
 	}
 
 	agent, _ := launch.Agent(attempt.Label)
-	input := staffing.PromptInput{Agent: agent.Ref, Operation: staffing.PromptInitial, Body: "prompt"}
+	input := staffing.PromptInput{Agent: agent.Ref, Operation: staffing.PromptInitial, Body: "prompt", TurnDestinations: []string{"human"}}
 	at := testLaunch(t).StartedAt
 	if err := store.RecordPromptResult(team, input, staffing.ReceiptUnconfirmed, at); err != nil {
 		t.Fatal(err)
@@ -61,8 +63,21 @@ func TestStoreWritesOnlyChangedPromptRegistrations(t *testing.T) {
 	if os.SameFile(confirmed, afterResend) {
 		t.Fatal("confirmed resend did not replace the registration")
 	}
+	late := input
+	late.Body, late.TurnDestinations = "older prompt", []string{"builder"}
+	if err := store.RecordPromptResult(team, late, staffing.ReceiptConfirmed, at.Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	afterLate, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(confirmed, afterLate) {
+		t.Fatal("late confirmation replaced the latest saved receipt")
+	}
 	registration := requireState(t, store, team).Staffing().Registration()
-	if got := registration.Received; len(got) != 1 || got[0].Input.Body != input.Body || !got[0].Time.Equal(at) {
+	if got := registration.Received; len(got) != 1 || got[0].Input.Body != input.Body || !got[0].Time.Equal(at) ||
+		!slices.Equal(got[0].Input.TurnDestinations, input.TurnDestinations) {
 		t.Fatalf("saved resend = %+v", got)
 	}
 	outcomes := registration.Bootstrap

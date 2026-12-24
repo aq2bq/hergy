@@ -48,8 +48,12 @@ func TestRexStartCancellationAfterFirstConfirmationKeepsItsResult(t *testing.T) 
 		t.Fatalf("cancelled up = %s, bootstrap = %+v", reg.Startup, reg.Bootstrap)
 	}
 	receipts := state.ReceiptsByName()
-	if len(receipts) != 1 || receipts["demo-lead"].Prompt == "" || receipts["demo-lead"].Command != launchlog.CommandUp {
-		t.Fatalf("cancelled up lost its confirmed prompt: %+v", receipts)
+	if len(receipts) != 1 || receipts["demo-lead"].Prompt == "" || receipts["demo-lead"].Command != launchlog.CommandUp ||
+		len(reg.Received) != 1 {
+		t.Fatalf("cancelled up recorded %d receipts", len(receipts))
+	}
+	if got := reg.Received[0].Input.TurnDestinations; !slices.Equal(got, []string{"builder", "human"}) {
+		t.Fatalf("cancelled up saved destinations %v", got)
 	}
 	log, err := launchlog.Open()
 	if err != nil {
@@ -316,5 +320,77 @@ func TestRecordingWarningsKeepTheFirstCauseOfEachKind(t *testing.T) {
 	want := []string{i18n.Tf("state.not_recorded", firstState), i18n.Tf("launch.not_recorded", firstLaunch)}
 	if !slices.Equal(got, want) {
 		t.Fatalf("warnings = %q, want %q", got, want)
+	}
+}
+
+func TestRexRepromptKeepsTheEarlierConfirmationAfterARefusal(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	before := teamState(t, "demo").ReceiptsByName()
+	agreement := filepath.Join(f.proj, ".hergy", "teams", "demo", "agreement.md")
+	writeFile(t, agreement, readFile(t, agreement)+"\n- Read the revised outline.\n")
+	writeFile(t, filepath.Join(root, "fail-prompt-demo-builder"), "")
+	_, err := Reprompt(t.Context(), MemberInput{Env: env, Team: opsTeam(t, "demo"), All: true, Now: fixedOpsTime, Timeout: 2000})
+	if err == nil || launcher.IsUndelivered(err) {
+		t.Fatalf("reprompt after refusal = %v", err)
+	}
+	saved := teamState(t, "demo").ReceiptsByName()
+	if lead := saved["demo-lead"]; lead.Command != launchlog.CommandReprompt ||
+		!strings.Contains(lead.Prompt, "Read the revised outline.") || saved["demo-builder"].Prompt != before["demo-builder"].Prompt {
+		t.Fatalf("reprompt with a later refusal saved %+v", saved)
+	}
+}
+
+func TestRexStartWarnsOnceWhenPromptSaveAndPublishBothFail(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	teststate.RexLaunch(t)
+	path := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "teams", "demo.json")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var warnings []string
+	var builderResult, disrupted bool
+	_, err := StartTeam(ctx, StartInput{Env: serveEnv(t), Request: startrequest.Request{Definition: fixtureDefinitionName(),
+		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
+		Now: func() time.Time {
+			if builderResult && !disrupted {
+				if err := os.Rename(path, path+".original"); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(path, 0700); err != nil {
+					t.Fatal(err)
+				}
+				disrupted = true
+			}
+			return activityNow
+		},
+		Observe: func(e Event) {
+			if e.Progress != nil && e.Progress.Member == "demo-builder" {
+				switch e.Progress.State {
+				case progress.PromptRequested:
+					builderResult = true
+				case progress.StartupPromptReceived:
+					if err := os.Remove(path); err != nil {
+						t.Fatal(err)
+					}
+					writeFile(t, path, "invalid JSON")
+					cancel()
+				}
+			}
+			if e.Warning != "" {
+				warnings = append(warnings, e.Warning)
+			}
+		},
+	})
+	prefix, _, _ := strings.Cut(i18n.T("state.not_recorded"), "%v")
+	if !disrupted || !errors.Is(err, context.Canceled) || len(warnings) != 1 ||
+		!strings.HasPrefix(warnings[0], prefix) || !strings.Contains(warnings[0], "is a directory") {
+		t.Fatalf("cancelled up with two failed saves = %v, disrupted %t, warnings %q", err, disrupted, warnings)
+	}
+	if got := readFile(t, path); got != "invalid JSON" {
+		t.Fatalf("failed publish unexpectedly changed the test state: %q", got)
 	}
 }
