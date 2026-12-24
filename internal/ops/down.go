@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing/worktree"
+
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -71,7 +73,7 @@ type DownPlan struct {
 	Members      []domainname.Seen
 	MemberLabels []string
 	Workers      []domainname.Seen
-	Owner        LeftoverOwner
+	Owner        worktree.LeftoverOwner
 }
 
 // DownedWorker identifies the single worker selected by down.
@@ -92,7 +94,7 @@ type DownResult struct {
 	ShowHeader   bool
 	OperationErr error
 	Started      bool
-	Leftovers    Leftovers
+	Leftovers    worktree.Leftovers
 	HasLeftovers bool
 	Next         string
 }
@@ -109,9 +111,9 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	}
 	out.Plan = teamDownPlan(in)
 	plan := &out.Plan
-	dirs := teamPaneDirs(in.Target.tabs, plan.Team.Team.Observation())
+	dirs := staffingrex.TeamPaneDirs(in.Target.tabs, plan.Team.Team.Observation())
 	if in.PlanOnly {
-		out.Leftovers = readLeftovers(plan.Project, plan.Owner.Since, dirs)
+		out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 		out.HasLeftovers = true
 		out.ShowHeader = plan.Reason != nil
 		if out.ShowHeader {
@@ -158,24 +160,27 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
 	if in.Dry {
 		if closeErr == nil {
-			out.Leftovers = readLeftovers(plan.Project, plan.Owner.Since, dirs)
+			out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 			out.HasLeftovers = true
 		}
 		return out, closeErr
 	}
+	return completeTeamDown(ctx, in, out, closeErr, dirs)
+}
+
+func completeTeamDown(ctx context.Context, in DownInput, out DownResult, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
+	plan := &out.Plan
 	out.Started, out.OperationErr = true, closeErr
 	if ctx.Err() != nil {
 		return out, context.Canceled
 	}
 	if closeErr != nil {
 		downEvent(in, DownEvent{Failure: closeErr})
-	}
-	if closeErr != nil {
 		if _, timeout := errors.AsType[*launcher.TeamDownTimeout](closeErr); !timeout {
 			return out, closeErr
 		}
 	}
-	out.Leftovers = readLeftovers(plan.Project, plan.Owner.Since, dirs)
+	out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
 	cleanupErr := finishDownRun(in.Target.team.State.Staffing(), plan.Team.Team.String())
 	in.Locks.CancelTeam(plan.Team.Team.String())
@@ -200,7 +205,7 @@ func teamDownPlan(in DownInput) DownPlan {
 	chosen := in.Target.team
 	project := stopProject(chosen.Project, in.Env.ProjectRoot)
 	plan := DownPlan{Team: chosen, Project: project, Stopped: in.Target.stopped,
-		Workers: workerNamesOf(in.Target.tabs, chosen.Team.Observation()), Owner: teamLeftovers(project, chosen.Team.String())}
+		Workers: staffingrex.WorkerNames(in.Target.tabs, chosen.Team.Observation()), Owner: worktree.TeamOwner(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
 	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs, plan.Built)
 	if plan.Stopped {
@@ -270,10 +275,10 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	project := stopProject(in.Target.team.Project, in.Env.ProjectRoot)
 	out.Plan = DownPlan{Team: staffingrex.Running{Team: domainname.TeamFromObservation(worker.Team)},
 		Project: project, Worker: &DownedWorker{Team: worker.Team, Agent: worker.Agent},
-		Workers: []domainname.Seen{worker.Agent}, Owner: workerLeftovers(project, worker.Team.String(), worker.Agent.String())}
-	dirs := workerPaneDirs(in.Target.tabs, worker.Label)
+		Workers: []domainname.Seen{worker.Agent}, Owner: worktree.WorkerOwner(project, worker.Team.String(), worker.Agent.String())}
+	dirs := staffingrex.WorkerPaneDirs(in.Target.tabs, worker.Label)
 	if in.PlanOnly {
-		out.Leftovers = readLeftovers(project, out.Plan.Owner.Since, dirs)
+		out.Leftovers = worktree.GitLeftovers(project, out.Plan.Owner.Since, dirs)
 		out.HasLeftovers = true
 		return out, nil
 	}
@@ -328,7 +333,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 		}
 	}
 	if err == nil {
-		out.Leftovers = readLeftovers(project, out.Plan.Owner.Since, dirs)
+		out.Leftovers = worktree.GitLeftovers(project, out.Plan.Owner.Since, dirs)
 		out.HasLeftovers = true
 	}
 	return out, err

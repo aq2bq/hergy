@@ -1,4 +1,5 @@
-package team
+// Package worktree reads the git work left by a Staffing launch or hire.
+package worktree
 
 import (
 	"os"

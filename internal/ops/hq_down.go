@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing/worktree"
+
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -80,7 +82,7 @@ func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session)
 }
 
 // hqLeftoversOf is what a stopped team left in git, as the stop sheet reads it.
-func hqLeftoversOf(left Leftovers) HQLeftovers {
+func hqLeftoversOf(left worktree.Leftovers) HQLeftovers {
 	out := HQLeftovers{Worktrees: []HQWorktree{}, Stashes: left.Stashes}
 	for _, one := range left.Worktrees {
 		out.Worktrees = append(out.Worktrees, HQWorktree(one))
