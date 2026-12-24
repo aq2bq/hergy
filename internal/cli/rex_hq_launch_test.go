@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -19,7 +20,7 @@ func TestRexHQLaunchReturnsItsFirstStepThenReportsPartialFailure(t *testing.T) {
 	writeFile(t, filepath.Join(root, "fail-start"), "demo-builder\n")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	reader := ops.NewReader(ops.ReaderInput{Env: serveEnv(t), Context: ctx})
+	reader := ops.NewReader(ops.ReaderInput{Env: serveEnv(t), Context: ctx, Launches: &hqprogress.Store{}})
 	defer reader.Close()
 
 	launch, err := reader.StartLaunch(ops.HQLaunchIn{

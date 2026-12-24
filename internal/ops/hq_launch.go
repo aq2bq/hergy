@@ -3,7 +3,6 @@ package ops
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"sort"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/projectinput"
@@ -226,6 +226,9 @@ func (h *hqRead) projectEnv(want domainplace.Project) (Environment, error) {
 // StartLaunch is POST /api/hq/launch: the start is checked here, and goes on in
 // the background. The answer is the state the polling reads.
 func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
+	if h.launches == nil {
+		return HQLaunch{}, errors.New(i18n.T("web.error.no_hq"))
+	}
 	env, err := h.startProjectEnv(in.Project)
 	if err != nil {
 		return HQLaunch{}, err
@@ -241,23 +244,20 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 	ready := make(chan answer, 1)
 	go func() {
 		defer cancel()
-		var op *launchOp
+		var op *hqprogress.Operation
 		input := h.startInput(env, in)
 		input.Observe = func(event Event) {
 			if event.Start != nil {
 				start := event.Start
 				r := start.Resolved
-				op = h.newOp(HQLaunch{Action: ActionLaunch, Team: r.Team.Name.String(), Definition: r.Team.Definition.Name.String(), Place: in.Place.String(),
+				op = h.launches.Start(HQLaunch{Action: ActionLaunch, Team: r.Team.Name.String(), Definition: r.Team.Definition.Name.String(), Place: in.Place.String(),
 					Project: env.ProjectRoot, ProjectName: h.projectNameIn(env.ProjectRoot), Workspace: HQWorkspace{ID: start.Workspace.ID, Label: start.Workspace.Label},
-					Tab: HQTab{Label: r.Team.Name.String()}, Phase: "starting", Steps: []HQLaunchStep{}})
-				op.mu.Lock()
-				op.cancel = cancel
-				op.stepLocked("stage", i18n.T("progress.stage.creating_tab"))
-				op.mu.Unlock()
-				ready <- answer{launch: op.snapshot()}
+					Tab: HQTab{Label: r.Team.Name.String()}, Phase: "starting", Steps: []HQLaunchStep{}},
+					nil, cancel, i18n.T("progress.stage.creating_tab"))
+				ready <- answer{launch: op.Snapshot()}
 			}
 			if op != nil && event.Progress != nil {
-				h.observe(op, *event.Progress)
+				observeLaunch(op, *event.Progress)
 			}
 		}
 		_, err := StartTeam(ctx, input)
@@ -265,7 +265,7 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 			ready <- answer{err: hqOperationError(err)}
 			return
 		}
-		h.finishOperation(ctx, op, err)
+		finishOperation(ctx, op, err)
 	}()
 	result := <-ready
 	return result.launch, result.err
@@ -285,16 +285,16 @@ func hqStartDestination(in HQWorkspaceIn) domainplace.StartDestination {
 	return domainplace.ExistingRexSession(in.ID)
 }
 
-func (h *hqRead) finishOperation(ctx context.Context, op *launchOp, err error) {
+func finishOperation(ctx context.Context, op *hqprogress.Operation, err error) {
 	if ctx.Err() != nil || errors.Is(err, context.Canceled) {
-		h.finish(op, "cancelled", "")
+		op.Finish("cancelled", "", launchDoneText)
 		return
 	}
 	if err != nil {
-		h.finish(op, "failed", err.Error())
+		op.Finish("failed", err.Error(), launchDoneText)
 		return
 	}
-	h.finish(op, "done", "")
+	op.Finish("done", "", launchDoneText)
 }
 
 // startProjectEnv is a project a start may run in: one config.yaml lists, or the
@@ -327,178 +327,74 @@ func (h *hqRead) context() context.Context {
 	return context.Background()
 }
 
-// newOp stores one start.
-func (h *hqRead) newOp(launch HQLaunch) *launchOp {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.seq++
-	launch.ID = fmt.Sprintf("l-%d", h.seq)
-	op := &launchOp{launch: launch}
-	h.ops[launch.ID] = op
-	h.order = append(h.order, launch.ID)
-	h.forgetOld()
-	return op
-}
-
-// forgetOld drops the starts that ended long ago: the polling of a closed sheet
-// is the only reader, and the memory is not a record (api.md 4).
-func (h *hqRead) forgetOld() {
-	cut := time.Now().Add(-10 * time.Minute)
-	kept := h.order[:0]
-	for _, id := range h.order {
-		op := h.ops[id]
-		op.mu.Lock()
-		old := !op.finished.IsZero() && op.finished.Before(cut)
-		op.mu.Unlock()
-		if old {
-			delete(h.ops, id)
-			continue
-		}
-		kept = append(kept, id)
-	}
-	h.order = kept
-}
-
-// snapshot is one start as it is now.
-func (op *launchOp) snapshot() HQLaunch {
-	op.mu.Lock()
-	defer op.mu.Unlock()
-	out := op.launch
-	out.Steps = append([]HQLaunchStep{}, op.launch.Steps...)
-	return out
-}
-
-// LaunchState is GET /api/hq/launches/{id}.
+// LaunchState reads the state of an operation kept by the Web UI.
 func (h *hqRead) LaunchState(id string) (HQLaunch, bool) {
-	h.mu.Lock()
-	op, ok := h.ops[id]
-	h.mu.Unlock()
-	if !ok {
-		return HQLaunch{}, false
-	}
-	return op.snapshot(), true
+	return h.launches.State(id)
 }
 
-// CancelLaunch is DELETE /api/hq/launches/{id}: stop waiting, leave the tab and
-// panes for down to put away, as Ctrl-C does on the command line.
+// CancelLaunch stops waiting for an operation the Web UI started.
 func (h *hqRead) CancelLaunch(id string) (HQLaunch, bool) {
-	h.mu.Lock()
-	op, ok := h.ops[id]
-	h.mu.Unlock()
-	if !ok {
-		return HQLaunch{}, false
-	}
-	op.mu.Lock()
-	if op.launch.Phase == "starting" || op.launch.Phase == "awaiting" {
-		if op.cancel != nil {
-			op.cancel()
-		}
-		op.launch.Phase = "cancelled"
-		op.launch.Waiting = nil
-		op.finished = time.Now()
-	}
-	out := op.launch
-	out.Steps = append([]HQLaunchStep{}, op.launch.Steps...)
-	op.mu.Unlock()
-	return out, true
+	return h.launches.Cancel(id)
 }
 
 // activeLaunch is the start this serve is carrying out for one team, if any.
 func (h *hqRead) activeLaunch(teamName string) (string, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for _, id := range h.order {
-		op := h.ops[id]
-		op.mu.Lock()
-		match := (PendingLaunch{Team: op.launch.Team, Teams: op.teams, Phase: op.launch.Phase}).ActiveFor(teamName)
-		op.mu.Unlock()
-		if match {
-			return id, true
+	var id string
+	h.launches.Visit(func(launch HQLaunch, teams []string, _ func(), _ func(string, time.Time)) {
+		if id == "" && (PendingLaunch{Team: launch.Team, Teams: teams, Phase: launch.Phase}).ActiveFor(teamName) {
+			id = launch.ID
 		}
-	}
-	return "", false
+	})
+	return id, id != ""
 }
 
-// subject is what a launch's last line is about: the team a start booted, or the
-// members a refresh started (r-5d1a). Both read 起動しました, as hergy calls it.
-func (op *launchOp) subject() string {
-	if op.launch.Action == ActionRefresh || op.launch.Action == ActionApply {
-		return strings.Join(op.launch.Members, i18n.T("list.separator"))
+func launchDoneText(launch HQLaunch) string {
+	subject := launch.Team
+	if launch.Action == ActionRefresh || launch.Action == ActionApply {
+		subject = strings.Join(launch.Members, i18n.T("list.separator"))
 	}
-	return op.launch.Team
+	return i18n.Tf("web.hq.started", subject)
 }
 
-// wayOn is the command that goes on after a startup question, as the answer names
-// it: the start of the team, or the start of the member that was being started
-// (r-5d1a).
-func (op *launchOp) wayOn(member string) string {
-	switch op.launch.Action {
+// wayOn tells the user how to continue after answering a startup question.
+func wayOn(launch HQLaunch, member string) string {
+	switch launch.Action {
 	case ActionRefresh:
 		return i18n.Tf("web.hq.raise_command", member)
 	case ActionApply:
 		return i18n.Tf("web.apply.command", member)
 	}
-	return startCommand(op.launch.Definition, op.launch.Team)
+	return startCommand(launch.Definition, launch.Team)
 }
 
-// observe writes one step of the start, and where a startup question waits.
-func (h *hqRead) observe(op *launchOp, event Progress) {
-	op.mu.Lock()
-	if op.launch.Phase == "cancelled" || op.launch.Phase == "done" || op.launch.Phase == "failed" {
-		op.mu.Unlock()
-		return
-	}
-	if event.TabID != "" && op.launch.Tab.ID != event.TabID {
-		op.launch.Tab.ID = event.TabID
-	}
-	if event.Waiting != nil {
-		op.launch.Phase = "awaiting"
-		op.launch.Waiting = &HQWaiting{
-			Member: event.Waiting.Member, Agent: event.Waiting.Agent,
-			Workspace: event.Waiting.Workspace, Tab: event.Waiting.Tab,
-			Pane: event.Waiting.Pane,
+// observeLaunch projects one startup event to the headquarters progress view.
+func observeLaunch(op *hqprogress.Operation, event Progress) {
+	op.Update(func(launch *HQLaunch, step func(string, string)) {
+		if event.TabID != "" && launch.Tab.ID != event.TabID {
+			launch.Tab.ID = event.TabID
 		}
-		op.launch.Waiting.Command = op.wayOn(event.Waiting.Member)
-	} else if op.launch.Phase == "awaiting" {
-		op.launch.Phase = "starting"
-		op.launch.Waiting = nil
-	}
-	if event.CreatedTab != "" {
-		op.stepLocked("done", i18n.Tf("web.hq.tab_created", event.CreatedTab))
-	}
-	if event.CreatedPanes > 0 {
-		op.stepLocked("done", i18n.Tf("web.hq.panes_created", event.CreatedPanes))
-	}
-	if event.Stage != "" {
-		op.stepLocked("stage", event.Stage)
-	}
-	if event.State == progress.StartupPromptReceived && event.Member != "" {
-		op.stepLocked("member", i18n.Tf("web.hq.member_started", event.Member))
-	}
-	op.mu.Unlock()
-}
-
-// stepLocked appends one line unless it is the one it just wrote.
-func (op *launchOp) stepLocked(kind, text string) {
-	if n := len(op.launch.Steps); n > 0 && op.launch.Steps[n-1].Text == text {
-		return
-	}
-	op.launch.Steps = append(op.launch.Steps, HQLaunchStep{At: time.Now().Format(time.RFC3339), Kind: kind, Text: text})
-}
-
-// finish sets a start's last state, unless it was given up already (r-b7e1).
-func (h *hqRead) finish(op *launchOp, phase, reason string) {
-	op.mu.Lock()
-	if op.launch.Phase == "cancelled" {
-		op.mu.Unlock()
-		return
-	}
-	op.launch.Phase = phase
-	op.launch.Error = reason
-	op.launch.Waiting = nil
-	op.finished = time.Now()
-	if phase == "done" {
-		op.stepLocked("done", i18n.Tf("web.hq.started", op.subject()))
-	}
-	op.mu.Unlock()
+		if event.Waiting != nil {
+			launch.Phase = "awaiting"
+			launch.Waiting = &HQWaiting{
+				Member: event.Waiting.Member, Agent: event.Waiting.Agent,
+				Workspace: event.Waiting.Workspace, Tab: event.Waiting.Tab,
+				Pane: event.Waiting.Pane, Command: wayOn(*launch, event.Waiting.Member),
+			}
+		} else if launch.Phase == "awaiting" {
+			launch.Phase = "starting"
+			launch.Waiting = nil
+		}
+		if event.CreatedTab != "" {
+			step("done", i18n.Tf("web.hq.tab_created", event.CreatedTab))
+		}
+		if event.CreatedPanes > 0 {
+			step("done", i18n.Tf("web.hq.panes_created", event.CreatedPanes))
+		}
+		if event.Stage != "" {
+			step("stage", event.Stage)
+		}
+		if event.State == progress.StartupPromptReceived && event.Member != "" {
+			step("member", i18n.Tf("web.hq.member_started", event.Member))
+		}
+	})
 }

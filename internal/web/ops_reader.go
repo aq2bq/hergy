@@ -7,12 +7,14 @@ import (
 
 	"github.com/aq2bq/hergy/internal/catalog"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/ops"
 )
 
 // ServeOps serves operation readings for one Web UI lifetime.
 func ServeOps(ctx context.Context, cat *catalog.Catalog, in ops.ReaderInput, port int, ready func(string)) error {
 	in.Context = ctx
+	in.Launches = &hqprogress.Store{}
 	read := ops.NewReader(in)
 	defer read.Close()
 	server, err := New(cat, &opsReader{read: read})

@@ -12,6 +12,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -51,19 +52,12 @@ type Reader struct {
 	rexErr error
 }
 
-// newActivityRead is the reading behind one hergy serve. The watcher's memory is
-// kept in this machine's state directory, so a serve that is started again reads
-// a stop from when it was first seen rather than from its own start (6 A2).
-func newActivityRead(env Environment) *Reader {
-	return newActivityReadWith(env, source.Disk{})
-}
-
 // newActivityReadWith is this reading over one reader: a serve hands every
 // project the same version-keyed reader, so a file is opened once and read
 // again only when it changed (d-e00b).
-func newActivityReadWith(env Environment, reader source.Reader) *Reader {
+func newActivityReadWith(env Environment, reader source.Reader, launches *hqprogress.Store) *Reader {
 	read := &Reader{env: env, reader: reader, envs: map[domainplace.Project]Environment{}}
-	read.hq = newHQRead(read)
+	read.hq = newHQRead(read, launches)
 	return read
 }
 
