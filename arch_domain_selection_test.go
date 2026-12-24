@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"slices"
 	"testing"
 )
 
@@ -29,8 +30,51 @@ func ordered(ms []int) {
 		return staffing.StartupTimeout(a) - staffing.StartupTimeout(b)
 	})
 }
+func readPlans(plans []staffing.Plan, launch *staffing.Launch) {
+	for _, plan := range plans {
+		_ = plan.Changes()
+		_, _ = launch.Invocation("member")
+	}
+}
 `
 	path := internalImportPrefix + "app"
+	pkg, file := checkDomainSelectionFixture(t, code.imports, path, source)
+	hints := map[observationType][]string{
+		{internalImportPrefix + "staffing", "MemberReadiness"}: {"internal/staffing.Launch.PlanApply"},
+	}
+	var rules []string
+	for _, call := range collectionCalls(pkg, file, hints) {
+		rules = append(rules, call.rule)
+	}
+	want := []string{"internal/staffing.MemberReadiness.AllowsApply", "internal/staffing.StartupTimeout", "internal/staffing.StartupTimeout"}
+	if !slices.Equal(rules, want) {
+		t.Fatalf("selection calls = %v, want %v", rules, want)
+	}
+}
+
+func TestScalarDomainDecisionEntrypoints(t *testing.T) {
+	code := readArchitectureCode(t)
+	const source = `package turntaking
+import "time"
+type PermissionReading struct { Since time.Time }
+func LongPermissionWaitSince(since, now time.Time) time.Time { return since }
+func CompareLongPermissionWaits(a, b time.Time) int { return a.Compare(b) }
+func (p PermissionReading) LongWait(now time.Time) bool { return now.After(p.Since) }
+func ReadPermission(p PermissionReading, now time.Time) bool { return p.LongWait(now) }
+`
+	pkg, file := checkDomainSelectionFixture(t, code.imports, internalImportPrefix+"turntaking", source)
+	var entries []string
+	for _, fn := range scalarDomainEntries(pkg, file) {
+		entries = append(entries, fn.Name())
+	}
+	want := []string{"LongPermissionWaitSince", "CompareLongPermissionWaits"}
+	if !slices.Equal(entries, want) {
+		t.Fatalf("scalar entry points = %v, want %v", entries, want)
+	}
+}
+
+func checkDomainSelectionFixture(t *testing.T, imports types.Importer, path, source string) (architecturePackage, *ast.File) {
+	t.Helper()
 	positions := token.NewFileSet()
 	file, err := parser.ParseFile(positions, "selection.go", source, 0)
 	if err != nil {
@@ -42,11 +86,8 @@ func ordered(ms []int) {
 		Uses:       map[*ast.Ident]types.Object{},
 		Selections: map[*ast.SelectorExpr]*types.Selection{},
 	}
-	if _, err := (&types.Config{Importer: code.imports}).Check(path, positions, []*ast.File{file}, &info); err != nil {
+	if _, err := (&types.Config{Importer: imports}).Check(path, positions, []*ast.File{file}, &info); err != nil {
 		t.Fatal(err)
 	}
-	hints := map[observationType][]string{
-		{internalImportPrefix + "staffing", "MemberReadiness"}: {"internal/staffing.Launch.PlanApply"},
-	}
-	checkObservationFile(t, positions, path, file, info, hints, nil)
+	return architecturePackage{path: path, info: info}, file
 }
