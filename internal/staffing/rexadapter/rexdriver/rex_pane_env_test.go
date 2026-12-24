@@ -67,7 +67,7 @@ func TestRexPanesUseTheLaunchEndpoint(t *testing.T) {
 					case "member":
 						_, err = driver.startRex(member, "", "", "", 0)
 					case "replacement":
-						_, err = driver.ReplaceBlock(name.PaneID(root.BlockID), member, false)
+						_, err = driver.ReplaceBlock(name.PaneID(root.BlockID), "", member, false)
 					case "watcher":
 						strip := staffingrex.WatchStrip{
 							Name: driver.team.Observation().Watcher(), Command: []string{"hergy", "turns", "demo"},

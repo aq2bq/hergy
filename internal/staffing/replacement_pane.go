@@ -1,5 +1,10 @@
 package staffing
 
+import "errors"
+
+// ErrReplacementOwnPane identifies a replacement refused at request time.
+var ErrReplacementOwnPane = errors.New("replacement targets the caller's pane")
+
 // ReplacementRefusal identifies a pane that refresh or apply cannot replace.
 type ReplacementRefusal uint8
 

@@ -39,6 +39,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 		{"live process reported idle", recovery.Live, "status"},
 		{"unchanged live", recovery.Live, ""},
 		{"unchanged exited", recovery.Exited, ""},
+		{"replacement targets the caller", recovery.Exited, "caller"},
 		{"unchanged childless shell", recovery.Shell, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -132,6 +133,8 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 			rec.RecordRestart(claim.Member(), check.Ref())
 
 			switch tc.change {
+			case "caller":
+				t.Setenv("REX_BLOCK", block)
 			case "pid":
 				writeFile(t, processPath, liveProcess(otherPID, project))
 			case "question":
@@ -154,7 +157,11 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 			current := teamState(t, "demo").Staffing()
 			calls, readErr := os.ReadFile(filepath.Join(root, "calls"))
 			if tc.change != "" {
-				if pane != "" || result.Valid() || !errors.Is(err, recovery.ErrPaneChanged) {
+				want := recovery.ErrPaneChanged
+				if tc.change == "caller" {
+					want = staffing.ErrReplacementOwnPane
+				}
+				if pane != "" || result.Valid() || !errors.Is(err, want) {
 					t.Fatalf("changed pane was replaced: pane=%v, result=%+v, error=%v", pane, result, err)
 				}
 				effects := withoutRecoveryCaptures(string(calls))

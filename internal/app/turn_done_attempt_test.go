@@ -86,7 +86,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 		t.Fatalf("placed attempt lost signal: %+v", signals)
 	}
 	a.BlockID = block.String()
-	if _, err := store.ReplaceRexAttempt(team, gen, a, agentkind.FromProfile("codex")); err != nil {
+	if _, err := store.ReplaceRexAttempt(team, gen, a, "", agentkind.FromProfile("codex")); err != nil {
 		t.Fatal(err)
 	}
 	if err := TurnDone(input); err != nil {

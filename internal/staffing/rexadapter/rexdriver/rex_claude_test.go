@@ -38,7 +38,7 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 			driver, old, commands := rexClaudeFixture(t, member, method == "ReplaceBlock")
 			var current staffingfile.RexAttempt
 			if method == "ReplaceBlock" {
-				pane, err := driver.ReplaceBlock(name.PaneID(old.BlockID), member, false)
+				pane, err := driver.ReplaceBlock(name.PaneID(old.BlockID), "", member, false)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -19,8 +19,8 @@ type RegisteredPaneEffects interface {
 	CaptureBlock(rexid.Block, string) (string, error)
 	RegisteredAgent(staffing.AgentRef) (staffing.Agent, error)
 	//hergy:reference internal/recovery/rexadapter
-	ReplaceApprovedPane(name.PaneID, *staffing.MemberStart, bool,
-		staffing.RecoveryReplacement, func(rexid.Block) (staffing.ReplacementObservation, error)) (name.PaneID, staffing.ReplacementResult, error)
+	ReplaceApprovedPane(pane, caller name.PaneID, member *staffing.MemberStart, inheritFocus bool,
+		approval staffing.RecoveryReplacement, observe func(rexid.Block) (staffing.ReplacementObservation, error)) (name.PaneID, staffing.ReplacementResult, error)
 }
 
 // PaneReader shares transcript observations across one watcher's pane reads.
@@ -81,7 +81,7 @@ func (r *PaneReader) RecoverySession(ref staffing.AgentRef) (staffing.Conversati
 // ReplaceRecoveryPane supplies the fresh read for the approved replacement.
 func (r *PaneReader) ReplaceRecoveryPane(p recovery.PaneObservation, member *staffing.MemberStart, inheritFocus bool,
 	approval staffing.RecoveryReplacement) (name.PaneID, staffing.ReplacementResult, error) {
-	return r.rex.ReplaceApprovedPane(name.PaneID(p.Pane), member, inheritFocus, approval, func(block rexid.Block) (staffing.ReplacementObservation, error) {
+	return r.rex.ReplaceApprovedPane(name.PaneID(p.Pane), staffingrex.CallerPane(), member, inheritFocus, approval, func(block rexid.Block) (staffing.ReplacementObservation, error) {
 		var fresh recovery.PaneObservation
 		var err error
 		if p.NeedsLiveReplacementRecheck() {

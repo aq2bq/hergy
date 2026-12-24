@@ -97,7 +97,7 @@ func TestMissingConversationRecordNeverSelectsAnAlternative(t *testing.T) {
 				t.Fatalf("unusable conversation: %+v, restarts = %v", p, record.Restarts)
 			}
 			active, _ := launch.CurrentAgent(claim.Agent())
-			request, _ := launch.RequestReplacement(active.Ref)
+			request, _ := launch.RequestReplacement(active.Ref, "")
 			approval := record.ApproveReplacement(claim, active, request, pane, tc.check, active.Conversation.Active())
 			if _, err := approval.Begin(launch, "next", active.Kind); err == nil {
 				t.Fatal("unusable conversation was allowed to replace the agent")

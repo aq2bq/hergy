@@ -41,7 +41,7 @@ func (s Store) NewRexAttempt(team name.TeamName, gen staffing.LaunchRef, label s
 
 // StageMemberStart records the chosen conversation before Rex starts the process.
 func (s Store) StageMemberStart(team name.TeamName, gen staffing.LaunchRef, label string, kind agentkind.Kind, resume staffing.ConversationSelection) (RexAttempt, error) {
-	attempt, _, err := s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, resume, nil)
+	attempt, _, err := s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, "", resume, nil)
 	return attempt, err
 }
 
@@ -57,11 +57,11 @@ func (s Store) StageMemberAfterPaneLoss(team name.TeamName, previous staffing.Ag
 }
 
 // ReplaceRexAttempt checks and reserves the exact old invocation under the generation lock.
-func (s Store) ReplaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, previous RexAttempt, kind agentkind.Kind) (RexAttempt, error) {
+func (s Store) ReplaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, previous RexAttempt, caller staffing.PaneRef, kind agentkind.Kind) (RexAttempt, error) {
 	if previous.ID == "" || previous.BlockID == "" {
 		return RexAttempt{}, ErrRunChanged
 	}
-	attempt, _, err := s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{}, nil)
+	attempt, _, err := s.reserveRexAttempt(team, gen, previous.Label, kind, previous, caller, staffing.ConversationSelection{}, nil)
 	return attempt, err
 }
 
@@ -69,15 +69,15 @@ func (s Store) ReplaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, pre
 // the generation lock, and returns the confirmation for that reservation.
 //
 //hergy:reference internal/staffing/rexadapter/rexdriver
-func (s Store) ReplaceAttempt(team name.TeamName, gen staffing.LaunchRef, previous RexAttempt, kind agentkind.Kind,
+func (s Store) ReplaceAttempt(team name.TeamName, gen staffing.LaunchRef, previous RexAttempt, caller staffing.PaneRef, kind agentkind.Kind,
 	approval staffing.RecoveryReplacement) (RexAttempt, staffing.ReplacementConfirmation, error) {
 	if previous.ID == "" || previous.BlockID == "" || !approval.Valid() {
 		return RexAttempt{}, staffing.ReplacementConfirmation{}, ErrRunChanged
 	}
-	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{}, &approval)
+	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, caller, staffing.ConversationSelection{}, &approval)
 }
 
-func (s Store) reserveRexAttempt(team name.TeamName, gen staffing.LaunchRef, label string, kind agentkind.Kind, previous RexAttempt, resume staffing.ConversationSelection,
+func (s Store) reserveRexAttempt(team name.TeamName, gen staffing.LaunchRef, label string, kind agentkind.Kind, previous RexAttempt, caller staffing.PaneRef, resume staffing.ConversationSelection,
 	approval *staffing.RecoveryReplacement) (RexAttempt, staffing.ReplacementConfirmation, error) {
 	var confirmation staffing.ReplacementConfirmation
 	a := RexAttempt{ID: s.newInvocation(), Label: label, Kind: kind}
@@ -90,16 +90,15 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen staffing.LaunchRef, lab
 		if !found {
 			return staffing.ErrRunChanged
 		}
-		request, ok := l.RequestReplacement(current.Ref)
-		if !ok {
-			return staffing.ErrRunChanged
+		request, err := l.RequestReplacement(current.Ref, caller)
+		if err != nil {
+			return err
 		}
 		if approval != nil {
-			var err error
 			confirmation, err = approval.Begin(l, current, request, staffing.InvocationID(a.ID), kind)
 			return err
 		}
-		_, err := l.BeginReplacement(request, staffing.InvocationID(a.ID), kind)
+		_, err = l.BeginReplacement(request, staffing.InvocationID(a.ID), kind)
 		return err
 	})
 	return a, confirmation, err

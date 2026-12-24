@@ -96,7 +96,7 @@ func cleanupTeam(t *testing.T) (*Rex, staffingfile.Reading, staffingfile.RexAtte
 	if !ok {
 		t.Fatal("fixture has no old pane")
 	}
-	next, err := r.store.ReplaceRexAttempt(r.team, r.generation, old, old.Kind)
+	next, err := r.store.ReplaceRexAttempt(r.team, r.generation, old, "", old.Kind)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -45,8 +45,8 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 		worker.Name: {Label: worker.Name, ID: "old", Pane: "old-pane", Kind: kind},
 	}})
 	old, _ := l.Agent(worker.Name)
-	request, ok := l.RequestReplacement(old.Ref)
-	if !ok {
+	request, requestErr := l.RequestReplacement(old.Ref, "")
+	if requestErr != nil {
 		t.Fatal("no request for the registered worker")
 	}
 	next, err := l.BeginReplacement(request, "next", kind)
@@ -81,7 +81,7 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 	if accepted, result := l.AcceptTurnDone(signal); accepted.Agent() != current.Ref || result != SignalAccepted {
 		t.Fatalf("placed invocation hook = %+v, %v", accepted, result)
 	}
-	if _, ok := l.RequestReplacement(current.Ref); !ok {
+	if _, err := l.RequestReplacement(current.Ref, ""); err != nil {
 		t.Fatal("completed replacement still blocks the next replacement")
 	}
 }

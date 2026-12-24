@@ -86,7 +86,7 @@ func TestRecoveryReplacementRollbackPreservesCloseOrderAndRegistration(t *testin
 				}
 				return []byte("{}"), nil
 			}
-			pane, result, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, approveTestReplacement(nil),
+			pane, result, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), "", member, true, approveTestReplacement(nil),
 				func(rexid.Block) (staffing.ReplacementObservation, error) {
 					return staffing.ReplacementObservation{}, nil
 				})

@@ -386,7 +386,7 @@ func (r *Rex) validateReplace(pane name.PaneID, member name.AgentName, live bool
 }
 
 // ReplaceBlock starts the member in the existing layout and retires the old pane.
-func (r *Rex) ReplaceBlock(pane name.PaneID, member *staffing.MemberStart, live bool) (name.PaneID, error) {
+func (r *Rex) ReplaceBlock(pane, caller name.PaneID, member *staffing.MemberStart, live bool) (name.PaneID, error) {
 	previous, err := r.placement(pane)
 	if err != nil {
 		return "", err
@@ -394,7 +394,7 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *staffing.MemberStart, live 
 	if err := r.validateReplace(pane, member.Name, live); err != nil {
 		return "", err
 	}
-	attempt, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
+	attempt, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, staffing.PaneRef(caller), member.Kind)
 	if err != nil {
 		return "", err
 	}

@@ -149,7 +149,7 @@ func applyWireStep(store statefile.Store, name domainname.TeamName, gen staffing
 		if !exists || attempt.BlockID == "" {
 			return nil
 		}
-		next, err := store.ReplaceRexAttempt(name, gen, attempt, agentkind.FromProfile("codex"))
+		next, err := store.ReplaceRexAttempt(name, gen, attempt, "", agentkind.FromProfile("codex"))
 		if err != nil {
 			return err
 		}
@@ -284,7 +284,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	next, err := against.ReplaceRexAttempt(name, gen, old, kind)
 	requireWire(t, err)
 	mixed = statefile.AtWithIDs(dir, cryptorand.Text, func() string { return next.ID })
-	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, statefile.RexAttempt(old), kind)
+	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, statefile.RexAttempt(old), "", kind)
 	requireWire(t, err)
 	requireWire(t, against.PlaceRexAttempt(name, gen, next, window, newBlock))
 	requireWire(t, mixed.PlaceRexAttempt(name, mixedGen, mixedNext, window, newBlock))

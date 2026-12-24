@@ -52,8 +52,8 @@ func approveRecoveryFixture(t *testing.T, record *Record, launch *staffing.Launc
 		t.Fatal("expected the stored conversation to be usable")
 	}
 	record.RecordRestart(claim.Member(), check.Ref())
-	request, ok := launch.RequestReplacement(agent.Ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(agent.Ref, "")
+	if requestErr != nil {
 		t.Fatal("Staffing refused the current agent")
 	}
 	return record.ApproveReplacement(claim, agent, request, pane, check, agent.Conversation.Active())
@@ -115,8 +115,8 @@ func TestApprovalUsesStaffingDecisionForTheSameObservation(t *testing.T) {
 	current, _ := launch.CurrentAgent(claim.Agent())
 	check := staffing.CheckConversation("conversation", staffing.ConversationStored)
 	record.RecordRestart(claim.Member(), check.Ref())
-	request, ok := launch.RequestReplacement(current.Ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(current.Ref, "")
+	if requestErr != nil {
 		t.Fatal("missing Staffing request")
 	}
 	changed := pane
@@ -211,8 +211,8 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 			t.Fatal("expected the stored conversation to be usable")
 		}
 		record.RecordRestart(claim.Member(), check.Ref())
-		request, ok := launch.RequestReplacement(current.Ref)
-		if !ok {
+		request, requestErr := launch.RequestReplacement(current.Ref, "")
+		if requestErr != nil {
 			t.Fatal("Staffing refused the current agent")
 		}
 

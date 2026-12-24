@@ -20,7 +20,7 @@ func TestRexReplaceTimeoutKeepsTheRunningMember(t *testing.T) {
 		}
 		return base(ctx, in, args...)
 	}
-	if _, err := r.ReplaceBlock(name.PaneID(old.BlockID), member, false); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := r.ReplaceBlock(name.PaneID(old.BlockID), "", member, false); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("replacement error = %v, want deadline exceeded", err)
 	}
 	state, _, err := r.store.Read(r.team)

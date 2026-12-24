@@ -59,8 +59,8 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 		ref.Member.Name: {ID: ref.ID, Label: ref.Member.Name, Pane: ref.Pane, Kind: start.Kind},
 	}})
 	old, _ := launch.Agent(ref.Member.Name)
-	request, ok := launch.RequestReplacement(ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(ref, "")
+	if requestErr != nil {
 		return "", staffing.ReplacementResult{}, errors.New("wrong recovery agent")
 	}
 	const id = "new-attempt"

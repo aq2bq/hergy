@@ -404,13 +404,17 @@ func (r ReplacementRequest) Valid() bool { return r.owner != nil && r.used != ni
 // Agent identifies the current registration for which the request was issued.
 func (r ReplacementRequest) Agent() AgentRef { return r.previous }
 
-// RequestReplacement checks that the old agent can still be replaced.
-func (l *Launch) RequestReplacement(previous AgentRef) (ReplacementRequest, bool) {
+// RequestReplacement checks that the old agent can still be replaced without
+// closing the caller's pane. An empty caller is an operation outside a pane.
+func (l *Launch) RequestReplacement(previous AgentRef, caller PaneRef) (ReplacementRequest, error) {
 	a, ok := l.Agent(previous.Member.Name)
 	if !ok || a.Ref != previous || l.registration.Replacements[previous.Member.Name].Request != "" {
-		return ReplacementRequest{}, false
+		return ReplacementRequest{}, ErrRunChanged
 	}
-	return ReplacementRequest{owner: l, previous: previous, used: new(bool)}, true
+	if CheckReplacementPane(a.Ref.Pane, caller, false) == ReplacementOwnPane {
+		return ReplacementRequest{}, ErrReplacementOwnPane
+	}
+	return ReplacementRequest{owner: l, previous: previous, used: new(bool)}, nil
 }
 
 // BeginReplacement consumes the request and reserves the next invocation.

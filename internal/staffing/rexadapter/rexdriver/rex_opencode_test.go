@@ -32,7 +32,7 @@ func TestRexOpenCodeStartsTheLauncher(t *testing.T) {
 			var err error
 			if replace {
 				var pane name.PaneID
-				pane, err = driver.ReplaceBlock(name.PaneID(old.BlockID), member, false)
+				pane, err = driver.ReplaceBlock(name.PaneID(old.BlockID), "", member, false)
 				if err == nil {
 					attempt, err = driver.placement(pane)
 				}

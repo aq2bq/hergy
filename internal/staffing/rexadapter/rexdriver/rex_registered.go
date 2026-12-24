@@ -51,7 +51,7 @@ func (r *Rex) RegisteredAgent(ref staffing.AgentRef) (staffing.Agent, error) {
 // confirms a fresh observation before placing its replacement.
 //
 //hergy:reference internal/recovery/rexadapter
-func (r *Rex) ReplaceApprovedPane(pane name.PaneID, member *staffing.MemberStart, inheritFocus bool,
+func (r *Rex) ReplaceApprovedPane(pane, caller name.PaneID, member *staffing.MemberStart, inheritFocus bool,
 	approval staffing.RecoveryReplacement,
 	observe func(rexid.Block) (staffing.ReplacementObservation, error)) (name.PaneID, staffing.ReplacementResult, error) {
 	view, run, err := r.observation()
@@ -70,7 +70,7 @@ func (r *Rex) ReplaceApprovedPane(pane name.PaneID, member *staffing.MemberStart
 		return "", staffing.ReplacementResult{}, errRexLayout
 	}
 	focus := inheritFocus && view.focuses(old.BlockID)
-	attempt, confirmation, err := r.store.ReplaceAttempt(r.team, r.generation, old, member.Kind, approval)
+	attempt, confirmation, err := r.store.ReplaceAttempt(r.team, r.generation, old, staffing.PaneRef(caller), member.Kind, approval)
 	if err != nil {
 		return "", staffing.ReplacementResult{}, err
 	}

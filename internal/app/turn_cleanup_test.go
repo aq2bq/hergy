@@ -66,7 +66,7 @@ func newCleanupWatcherFixture(t *testing.T) cleanupWatcherFixture {
 	}
 	writeFile(t, filepath.Join(root, window.String()), "demo\n")
 	old = place(old, "block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
-	current, err := store.ReplaceRexAttempt(f.w.team, gen, old, kind)
+	current, err := store.ReplaceRexAttempt(f.w.team, gen, old, "", kind)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -463,7 +463,7 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	from, depth := tab.from, 0
 	for _, target := range targets {
 		if !target.makesPane() {
-			if err := l.restart(target, NextRefresh()); err != nil {
+			if err := l.restart(target, selfPane, NextRefresh()); err != nil {
 				if !IsUndelivered(err) {
 					return err
 				}
@@ -652,12 +652,16 @@ func (l *Launcher) deadTarget(member *staffing.MemberStart, selfPane domainname.
 func checkReplacementPane(member *staffing.MemberStart, pane, caller domainname.PaneID, occupied bool) error {
 	switch staffing.CheckReplacementPane(staffing.PaneRef(pane), staffing.PaneRef(caller), occupied) {
 	case staffing.ReplacementOwnPane:
-		return words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
+		return ownPaneReplacementError(member)
 	case staffing.ReplacementBusyPane:
 		return words.Errorf("refresh.busy-pane", i18n.English, member.Name.String(), pane)
 	default:
 		return nil
 	}
+}
+
+func ownPaneReplacementError(member *staffing.MemberStart) error {
+	return words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
 }
 
 // teamTab finds the tab hergy made for this team, and the pane a first new pane
@@ -704,19 +708,22 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 }
 
 // restart replaces this run's block in place and bootstraps its replacement.
-func (l *Launcher) restart(target refreshTarget, next StartupNext) error {
+func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next StartupNext) error {
 	member, pane := target.member, target.pane
 	var failed func()
 	if l.sessions != nil {
 		failed = l.sessions.BeforeClose(l.driver, member.Name.Observation(), pane, member.From.String() != "")
 	}
-	replacement, err := l.driver.ReplaceBlock(pane, member, target.live)
+	replacement, err := l.driver.ReplaceBlock(pane, caller, member, target.live)
 	if err != nil {
 		l.mu.Lock()
 		l.failedMember = member.Name.String()
 		l.mu.Unlock()
 		if failed != nil {
 			failed()
+		}
+		if errors.Is(err, staffing.ErrReplacementOwnPane) {
+			return ownPaneReplacementError(member)
 		}
 		return err
 	}

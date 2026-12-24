@@ -227,8 +227,8 @@ func (f *fixture) place(t *testing.T, name string, at time.Time, closeOld bool) 
 	if old.ID == "" {
 		start, err = f.launch.Stage(name, id, kind, s.ConversationSelection{})
 	} else {
-		request, ok := f.launch.RequestReplacement(old)
-		if !ok {
+		request, requestErr := f.launch.RequestReplacement(old, "")
+		if requestErr != nil {
 			t.Fatal("fixture could not request replacement")
 		}
 		start, err = f.launch.BeginReplacement(request, id, kind)

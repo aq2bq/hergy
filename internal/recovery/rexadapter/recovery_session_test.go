@@ -113,8 +113,8 @@ func recoverySessionLaunch(t *testing.T) (*staffing.Launch, staffing.Agent) {
 func placeRecoverySession(t *testing.T, launch *staffing.Launch, previous staffing.Agent,
 	id staffing.InvocationID, pane staffing.PaneRef, selected staffing.ConversationRef) staffing.Agent {
 	t.Helper()
-	request, ok := launch.RequestReplacement(previous.Ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(previous.Ref, "")
+	if requestErr != nil {
 		t.Fatal("missing replacement request")
 	}
 	next, err := launch.BeginReplacement(request, id, previous.Kind)

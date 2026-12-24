@@ -34,7 +34,7 @@ type Terminal interface {
 	Rename(name.PaneID, name.PaneLabel) error
 	Resize(pane name.PaneID, direction string, move float64) (bool, error)
 	Begin(name.PaneID, int) error
-	ReplaceBlock(name.PaneID, *staffing.MemberStart, bool) (name.PaneID, error)
+	ReplaceBlock(pane, caller name.PaneID, member *staffing.MemberStart, live bool) (name.PaneID, error)
 
 	Focus(name.Target) error
 	Prompt(name.Target, i18n.AgentText) error
