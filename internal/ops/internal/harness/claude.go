@@ -9,17 +9,27 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
+const claudeResumeOption = "--resume"
+
 var claudeDriver = Driver{
-	rule:       claudeRexRule,
-	rexCommand: claudeRexCommand,
-	app:        "claude-code", ready: claudeReady, plan: planClaude,
+	rexResume: nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
+	app:       agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
 	recovery:   LiveRecovery{process: "claude", screen: claudeScreenState, history: claudeHistory},
 	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
-	transcript: readClaudeTranscript, resume: nativeResume{"--resume", findClaudeSessions},
+	transcript: readClaudeTranscript, resume: nativeResume{claudeResumeOption, findClaudeSessions},
+}
+
+func claudeRexRule(Here) rexrules.Rule {
+	return rexrules.Rule{
+		Name: "claude", BuiltIn: true,
+		Command: []rexrules.Word{rexrules.Literal("claude"), rexrules.Literal(claudeResumeOption), rexrules.UUID()},
+	}
 }
 
 func claudeReady(state string, capture func() (string, error)) (string, error) {
@@ -30,8 +40,7 @@ func claudeReady(state string, capture func() (string, error)) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.Contains(screen, "Allow external CLAUDE.md file imports?") ||
-		strings.Contains(screen, "Yes, I trust this folder and its repository") {
+	if claudeQuestion(screen, claudeStartupQuestion) {
 		return "blocked", nil
 	}
 	return "", nil
@@ -123,5 +132,5 @@ func planClaude(in Invocation) (Program, error) {
 }
 
 func claudeRexCommand(here Here, in Invocation) []string {
-	return append([]string{in.Member.Kind}, rexClaudeArgs(in.Member, here.StateDir, in.Generation, in.Attempt)...)
+	return append([]string{in.Member.Kind.String()}, rexClaudeArgs(in.Member, here.StateDir, in.Generation, in.Attempt)...)
 }

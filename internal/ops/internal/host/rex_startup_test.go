@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
@@ -31,7 +32,7 @@ func TestRexOpenCodeStartupWaitsForTheComposerModel(t *testing.T) {
 	r.query = queryFromCommands(r.run)
 	check := func(want string) {
 		t.Helper()
-		got, err := r.readiness(block, "opencode")
+		got, err := r.readiness(block, agentkind.FromProfile("opencode"))
 		if err != nil || got != want {
 			t.Fatalf("readiness with %q and model %q = %q, %v; want %q", state, model, got, err, want)
 		}

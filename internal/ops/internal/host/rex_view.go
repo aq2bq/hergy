@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
@@ -176,7 +177,7 @@ func (r *Rex) LiveAgents() ([]terminal.Agent, error) {
 	}
 	var agents []terminal.Agent
 	for _, a := range run.RexAttempts() {
-		if a.Kind == "" || !view.owns(a) {
+		if a.Kind.IsZero() || !view.owns(a) {
 			continue
 		}
 		agent, err := r.agent(a)
@@ -251,7 +252,7 @@ func (r *Rex) RetainedSession(target name.Target) (terminal.Agent, error) {
 func rexAgent(a runningstate.RexAttempt) terminal.Agent {
 	result := terminal.Agent{Name: observedname.Observe(a.Label), Kind: a.Kind, PaneID: name.PaneID(a.BlockID), TabID: a.WindowID}
 	if a.SeenBlockID == a.BlockID && a.SessionID != "" {
-		result.Session = terminal.ObserveSession("rex-turn-done", a.Kind, "id", a.SessionID)
+		result.Session = terminal.ObserveSession("rex-turn-done", a.Kind.String(), "id", a.SessionID)
 	}
 	return result
 }
@@ -266,17 +267,11 @@ func (r *Rex) agent(a runningstate.RexAttempt) (terminal.Agent, error) {
 	})
 }
 
-type rexProcessIdentity struct {
-	PID   int
-	Name  string
-	Argv0 string
-	Path  string
-	Cwd   string
-}
+type rexProcessIdentity = harness.RexProcessIdentity
 
-// owns identifies the process that filed a status report, even if an update
+// ownsRexProcess identifies the process that filed a status report, even if an update
 // has renamed its executable since it started.
-func (foreground rexProcessIdentity) owns(owner rexProcessIdentity) bool {
+func ownsRexProcess(foreground, owner rexProcessIdentity) bool {
 	return foreground.PID != 0 && owner.PID == foreground.PID &&
 		(owner.Name == foreground.Name || (foreground.Argv0 != "" && owner.Name == path.Base(foreground.Argv0)))
 }
@@ -302,9 +297,11 @@ func (p rexProcess) isWatcher(bin string) bool {
 }
 
 type rexStatus struct {
-	State, App, Title string
-	Updated           time.Time `json:"updated_at"`
-	Owner             rexProcessIdentity
+	State   string
+	App     agentkind.RexName
+	Title   string
+	Updated time.Time `json:"updated_at"`
+	Owner   rexProcessIdentity
 }
 
 func rexBlockRead[T any](r *Rex, block rexid.Block, method string) (T, error) {
@@ -322,11 +319,11 @@ func (r *Rex) statuses(block rexid.Block) ([]rexStatus, error) {
 	return res.Records, err
 }
 
-func matchRexStatus(proc rexProcess, statuses []rexStatus, kind string) rexStatus {
+func matchRexStatus(proc rexProcess, statuses []rexStatus, kind agentkind.Kind) rexStatus {
 	var best rexStatus
 	app := harness.Lookup(kind).App()
 	for _, status := range statuses {
-		if !proc.Foreground.owns(status.Owner) || status.App != app {
+		if !ownsRexProcess(proc.Foreground, status.Owner) || status.App != app {
 			continue
 		}
 		if rank(status.State) > rank(best.State) || (rank(status.State) == rank(best.State) && status.Updated.After(best.Updated)) {

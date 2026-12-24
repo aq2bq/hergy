@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
@@ -52,9 +53,9 @@ func TestRexResumeWarningUsesTheFileEvenForManuallyManagedRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules := config.EffectiveRules()
-	driver := harness.Lookup("codex")
+	driver := harness.Lookup(agentkind.FromProfile("codex"))
 	const secret = "private-test-marker"
-	member := &definition.Start{Kind: "codex", Args: []string{"--custom=" + secret}}
+	member := &definition.Start{Kind: agentkind.FromProfile("codex"), Args: []string{"--custom=" + secret}}
 	assessment := rexResumeAssessment{install: rexrules.Missing}
 	good, _ := driver.ForecastRexResume(harness.Here{Bin: "/local/hergy"}, member, rules, nil)
 	if warning, present := assessment.warning("sample-codex", good, false, ""); present {
@@ -89,8 +90,8 @@ func TestRexResumeWarnsWhenAConfigErrorOmitsTheCodexRule(t *testing.T) {
 	}
 	here := harness.Here{Bin: "/fixture/hergy", StateDir: dir}
 	assessment := assessRexResumeFile(t.Context(), config, here)
-	member := &definition.Start{Kind: "codex", Args: []string{"--model", "fixture"}}
-	file, managed := harness.Lookup("codex").ForecastRexResume(here, member, assessment.rules, assessment.owned)
+	member := &definition.Start{Kind: agentkind.FromProfile("codex"), Args: []string{"--model", "fixture"}}
+	file, managed := harness.Lookup(agentkind.FromProfile("codex")).ForecastRexResume(here, member, assessment.rules, assessment.owned)
 	warning, present := assessment.warning("sample-codex", file, managed, "")
 	if !present || warning.Reason != rexrules.NoRule {
 		t.Fatalf("without the Codex rule, got %+v / %t; want no_rule", warning, present)

@@ -111,7 +111,7 @@ func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, w
 		return err
 	}
 	app := harness.Lookup(a.Kind).App()
-	args, err := json.Marshal(map[string]any{"block": a.BlockID, "app": app, "text": string(text), "wait": wait})
+	args, err := json.Marshal(map[string]any{"block": a.BlockID, "app": app.String(), "text": string(text), "wait": wait})
 	if err != nil {
 		return err
 	}

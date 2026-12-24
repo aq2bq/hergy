@@ -1,65 +1,32 @@
 package harness
 
 import (
-	"maps"
 	"path/filepath"
 	"slices"
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
+	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
 
-func claudeRexRule(Here) rexrules.Rule {
-	return rexrules.Rule{
-		Name: "claude", BuiltIn: true,
-		Command: []rexrules.Word{rexrules.Literal("claude"), rexrules.Literal("--resume"), rexrules.UUID()},
-	}
+// RexResume holds the command, rules, and process selection for a Rex restart.
+type RexResume struct {
+	Rule            func(Here) rexrules.Rule
+	LaunchArgv      func(Here, Invocation) []string
+	RestoreArgv     func([]string, string) []string
+	ReportedSession func([]string) string
+	SelectProcess   func(string, RexProcesses) RexProcessIdentity
 }
 
-func codexRexRule(Here) rexrules.Rule {
-	return rexrules.Rule{
-		Name: "codex", BuiltIn: true, Extend: true, Detect: true,
-		Command: []rexrules.Word{rexrules.Literal("codex"), rexrules.Literal("resume"), rexrules.UUID()},
-		Flags: rexrules.Keep(
-			"-c --config --enable --disable -m --model --local-provider -p --profile -s --sandbox -C --cd --add-dir -a --ask-for-approval",
-			"--strict-config --oss --approve-for-me --dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust --search --no-alt-screen --no-daemon",
-		),
-	}
-}
-
-func opencodeRexRule(here Here) rexrules.Rule {
-	return rexrules.Rule{
-		Name: "hergy-opencode", Detect: true,
-		Command: []rexrules.Word{
-			rexrules.Literal(here.Bin), rexrules.Literal(RexOpenCodeLauncher), rexrules.Literal(here.StateDir),
-			rexrules.Name(), rexrules.Name(),
-		},
-	}
-}
-
-func agyRexRule(Here) rexrules.Rule {
-	return rexrules.Rule{
-		Name: "agy", Detect: true,
-		Command: []rexrules.Word{rexrules.Literal("agy"), rexrules.Literal(agyConversation), rexrules.UUID()},
-		Flags: rexrules.Keep("--add-dir --agent --effort --log-file --mode --model --project --settings",
-			"--dangerously-skip-permissions --no-server --sandbox"),
-	}
-}
-
-// RexResumeRule is this driver's rule for the command it asks Rex to restore.
-func (d Driver) RexResumeRule(here Here) (rexrules.Rule, bool) {
-	if d.rule == nil {
-		return rexrules.Rule{}, false
-	}
-	return d.rule(here), true
-}
+// RexResume reports whether this driver defines how Rex restores its process.
+func (d Driver) RexResume() (RexResume, bool) { return d.rexResume, d.rexResume.Rule != nil }
 
 // RexResumeRules supplies the stable installation order for the driver's rules.
 func RexResumeRules(here Here) []rexrules.Rule {
 	var rules []rexrules.Rule
-	for _, kind := range slices.Sorted(maps.Keys(drivers)) {
-		if rule, ok := Lookup(kind).RexResumeRule(here); ok {
-			rules = append(rules, rule)
+	for _, kind := range IntegratedKinds() {
+		if resume, ok := drivers[kind].RexResume(); ok {
+			rules = append(rules, resume.Rule(here))
 		}
 	}
 	return rules
@@ -68,10 +35,11 @@ func RexResumeRules(here Here) []rexrules.Rule {
 // ForecastRexResume checks a prospective invocation without preparing any of
 // the per-attempt files. The same argv builder is used for the actual launch.
 func (d Driver) ForecastRexResume(here Here, member *definition.Start, rules, owned []rexrules.Rule) (rexrules.Mismatch, bool) {
-	if d.rexCommand == nil {
+	resume, ok := d.RexResume()
+	if !ok {
 		return rexrules.Mismatch{Reason: rexrules.NoRule}, false
 	}
-	cmd := d.rexCommand(here, Invocation{Member: member, Attempt: "pending", Env: make(map[string]string)})
+	cmd := resume.LaunchArgv(here, Invocation{Member: member, Attempt: "pending", Env: make(map[string]string)})
 	return d.CheckRexResume(rules, cmd, member.Cwd, ""), d.CheckRexResume(owned, cmd, member.Cwd, "").Fits()
 }
 
@@ -87,27 +55,48 @@ func (d Driver) CheckRexResume(rules []rexrules.Rule, argv []string, cwd, sessio
 }
 
 func (d Driver) rexResumeCommand(argv []string, session string) []string {
+	if resume, ok := d.RexResume(); ok {
+		return resume.RestoreArgv(argv, session)
+	}
+	return nil
+}
+
+// ReportedSession extracts only a native session reference from a Rex resume command.
+func (d Driver) ReportedSession(command []string) string {
+	if resume, ok := d.RexResume(); ok {
+		return resume.ReportedSession(command)
+	}
+	return ""
+}
+
+func nativeRexResume(program, option, wrapper string, rule func(Here) rexrules.Rule, launch func(Here, Invocation) []string) RexResume {
+	return RexResume{
+		Rule:       rule,
+		LaunchArgv: launch,
+		RestoreArgv: func(argv []string, session string) []string {
+			return restoreNativeArgv(program, option, wrapper, argv, session)
+		},
+		ReportedSession: func(argv []string) string {
+			return reportedNativeSession(program, option, argv, transcript.IsUUID)
+		},
+		SelectProcess: func(_ string, candidates RexProcesses) RexProcessIdentity {
+			return selectNativeProcess(program, candidates)
+		},
+	}
+}
+
+func restoreNativeArgv(program, option, wrapper string, argv []string, session string) []string {
 	if len(argv) == 0 {
 		return nil
 	}
-	resume, ok := d.resume.(nativeResume)
-	if !ok {
-		return nil
+	if wrapper != "" && len(argv) >= 4 && argv[1] == wrapper {
+		argv = slices.Concat([]string{program}, argv[4:])
 	}
-	if d.entry.name != "" && len(argv) >= 4 && argv[1] == d.entry.name {
-		if d.entry.name == RexOpenCodeLauncher {
-			if session == "" {
-				session = "ses_pending"
-			}
-			return openCodeResumeCommand(argv[0], argv[2], argv[3], session)
-		}
-		argv = slices.Concat([]string{d.kind}, argv[4:])
-	}
-	if filepath.Base(argv[0]) != d.kind || d.entry.name == RexOpenCodeLauncher {
+	if filepath.Base(argv[0]) != program {
 		return nil
 	}
 	args := argv[1:]
-	if len(args) >= 2 && args[0] == resume.option {
+	if len(args) >= 2 && args[0] == option {
 		if session == "" {
 			session = args[1]
 		}
@@ -116,9 +105,12 @@ func (d Driver) rexResumeCommand(argv []string, session string) []string {
 	if session == "" {
 		session = "00000000-0000-4000-8000-000000000000"
 	}
-	return slices.Concat([]string{d.kind, resume.option, session}, args)
+	return slices.Concat([]string{program, option, session}, args)
 }
 
-func openCodeResumeCommand(bin, stateDir, attempt, session string) []string {
-	return []string{bin, RexOpenCodeLauncher, stateDir, attempt, session}
+func reportedNativeSession(program, option string, argv []string, validID func(string) bool) string {
+	if len(argv) >= 3 && filepath.Base(argv[0]) == program && argv[1] == option && validID(argv[2]) {
+		return argv[2]
+	}
+	return ""
 }

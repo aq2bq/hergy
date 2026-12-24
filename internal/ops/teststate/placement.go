@@ -3,13 +3,14 @@ package teststate
 import (
 	"fmt"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 )
 
 // PlaceRex records a block placement for an existing fixture run.
-func PlaceRex(team, label, kind, windowID, blockID string) error {
+func PlaceRex(team, label string, kind agentkind.Kind, windowID, blockID string) error {
 	if err := requireStateHome(); err != nil {
 		return err
 	}

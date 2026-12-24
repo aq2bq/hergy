@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"errors"
 	"os"
 	"slices"
 
@@ -30,7 +31,7 @@ func (d Driver) Plan(in Invocation) (Program, error) {
 }
 
 func directProgram(in Invocation) Program {
-	return Program{Command: slices.Concat([]string{in.Member.Kind}, in.Member.StartArgs())}
+	return Program{Command: slices.Concat([]string{in.Member.Kind.String()}, in.Member.StartArgs())}
 }
 
 // Forget removes the files belonging to a closed attempt.
@@ -70,4 +71,23 @@ func RunInternal(bin string, argv []string) (handled bool, exit int, err error) 
 		}
 	}
 	return false, 0, nil
+}
+
+// LaunchFiles supplies shared files needed by this driver.
+func (d Driver) LaunchFiles() (func(Here) error, bool) {
+	return d.launchFiles, d.launchFiles != nil
+}
+
+// PrepareLaunchFiles refreshes the shared files for all integrated agents.
+// Some operation paths prepare them before the member's kind is known.
+func PrepareLaunchFiles(here Here) error {
+	var result error
+	for _, kind := range IntegratedKinds() {
+		if prepare, ok := drivers[kind].LaunchFiles(); ok {
+			if err := prepare(here); err != nil {
+				result = errors.Join(result, err)
+			}
+		}
+	}
+	return result
 }

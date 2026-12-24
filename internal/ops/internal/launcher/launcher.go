@@ -533,13 +533,13 @@ func Status(team domainname.Seen, members []definition.Start, agents []terminal.
 		// A member with no live agent still carries the role it reads and the
 		// engine its settings name: the WebUI shows them while nothing runs.
 		kind := agent.Kind
-		if kind == "" {
+		if kind.IsZero() {
 			kind = member.Kind
 		}
 		row := status.Row{
 			Name: member.Name.String(), State: agent.Status, Live: live,
 			Title: agent.Title, PaneID: agent.PaneID,
-			Role: member.Role, Kind: kind,
+			Role: member.Role, Kind: kind.String(),
 		}
 		// A live member's screen is read so status can tell a long turn from a
 		// stall. A screen that cannot be read leaves the hash empty, and the row
@@ -555,7 +555,7 @@ func Status(team domainname.Seen, members []definition.Start, agents []terminal.
 		agent := states[worker.Name.String()]
 		rows = append(rows, status.Row{
 			Name: worker.Name.String(), State: agent.Status, Live: true, Worker: true,
-			Title: agent.Title, PaneID: agent.PaneID, Kind: agent.Kind,
+			Title: agent.Title, PaneID: agent.PaneID, Kind: agent.Kind.String(),
 		})
 	}
 	return rows

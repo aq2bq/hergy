@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 
 	"github.com/aq2bq/hergy/internal/definition"
@@ -78,7 +79,7 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 func (f *rexLaunch) member(short string) definition.Start {
 	member, _ := name.ParseMemberName(short)
 	agent, _ := f.team.Member(member)
-	return definition.Start{Name: agent, Short: member.Short(), Kind: "claude", Cwd: f.project.String(), Prompt: "Read the plan."}
+	return definition.Start{Name: agent, Short: member.Short(), Kind: agentkind.FromProfile("claude"), Cwd: f.project.String(), Prompt: "Read the plan."}
 }
 
 func (f *rexLaunch) set(t *testing.T, file, text string) {

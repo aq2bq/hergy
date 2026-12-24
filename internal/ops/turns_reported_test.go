@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -55,7 +56,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 			prompt := &reportedTurnPrompt{}
 			f.w.terminal = prompt
 			f.set("demo-lead", tc.before, 0)
-			f.agents[0].Kind, f.agents[0].StatusAt = tc.kind, f.now
+			f.agents[0].Kind, f.agents[0].StatusAt = agentkind.FromRecord(tc.kind), f.now
 			f.agents[0].PaneID = domainname.PaneID(a.BlockID)
 			const id = "11111111-2222-3333-4444-555555555555"
 			if tc.reply != "" {
@@ -82,7 +83,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					start := &definition.Start{Kind: tc.kind, Short: fixtureMemberName("lead").Short(), Name: full,
+					start := &definition.Start{Kind: agentkind.FromProfile(tc.kind), Short: fixtureMemberName("lead").Short(), Name: full,
 						Resume: &definition.Resume{SessionKind: "id", SessionValue: id}}
 					f.w.sessions.Start(reportedTurnSession{f.agents[0]}, start, f.agents[0].PaneID, f.now, "")
 				} else {

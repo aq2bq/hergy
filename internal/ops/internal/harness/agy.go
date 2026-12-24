@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
 )
@@ -19,15 +21,23 @@ const (
 )
 
 var agy = Driver{
-	rule:       agyRexRule,
-	rexCommand: agyRexCommand,
-	app:        "antigravity", doneReply: readAgyReply, ready: agyReady,
+	rexResume: nativeRexResume("agy", agyConversation, rexAgyLauncher, agyRexRule, agyRexCommand),
+	app:       agentkind.DeclareRexName("antigravity"), doneReply: readAgyReply, ready: agyReady,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{
 		wire: wireAgy, match: matchAgyHook, decode: decodeAgyHook, after: afterAgyTurn,
 		response: "{\"decision\":\"stop\"}\n",
 	},
+}
+
+func agyRexRule(Here) rexrules.Rule {
+	return rexrules.Rule{
+		Name: "agy", Detect: true,
+		Command: []rexrules.Word{rexrules.Literal("agy"), rexrules.Literal(agyConversation), rexrules.UUID()},
+		Flags: rexrules.Keep("--add-dir --agent --effort --log-file --mode --model --project --settings",
+			"--dangerously-skip-permissions --no-server --sandbox"),
+	}
 }
 
 func agyReady(state string, capture func() (string, error)) (string, error) {

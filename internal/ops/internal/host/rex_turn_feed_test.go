@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
@@ -46,7 +47,7 @@ func feedTeam(t *testing.T) *Rex {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := store.NewRexAttempt(team, gen, "demo-lead", "codex")
+	a, err := store.NewRexAttempt(team, gen, "demo-lead", agentkind.FromProfile("codex"))
 	if err != nil {
 		t.Fatal(err)
 	}

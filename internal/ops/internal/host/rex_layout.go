@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
@@ -216,7 +217,7 @@ func (r *Rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed f
 	if err != nil {
 		return err
 	}
-	a, err := r.store.NewRexAttempt(r.team, r.generation, strip.Name.String(), "")
+	a, err := r.store.NewRexAttempt(r.team, r.generation, strip.Name.String(), agentkind.Kind{})
 	if err != nil {
 		return err
 	}

@@ -123,7 +123,7 @@ func (l *Launcher) awaitStartup(member *definition.Start, next StartupNext, tabL
 	l.waitOn(next.Line(member, tab))
 	defer l.waitOver()
 	defer l.waitingAt(nil, "", "")
-	fmt.Fprint(l.out, i18n.Tf("launcher.startup_blocked", name, tab, l.paneOf(name), member.Kind))
+	fmt.Fprint(l.out, i18n.Tf("launcher.startup_blocked", name, tab, l.paneOf(name), member.Kind.String()))
 	for {
 		switch {
 		case err != nil && terminal.Is(err, terminal.Gone):
@@ -200,7 +200,7 @@ func tabNamed(label, id string) string {
 func (l *Launcher) endedStartup(member *definition.Start, command string) error {
 	l.stage(i18n.Tf("progress.stage.starting", member.Name.String()))
 	l.mark(member.Name.String(), i18n.T("progress.mark.start_requested"))
-	return i18n.Errorf("error.startup_ended", member.Name.String(), member.Kind, command)
+	return i18n.Errorf("error.startup_ended", member.Name.String(), member.Kind.String(), command)
 }
 
 // waitOn records the line an interrupt prints while hergy waits on a member's

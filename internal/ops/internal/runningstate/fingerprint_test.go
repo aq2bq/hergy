@@ -34,3 +34,10 @@ func TestFingerprintEncodingRemainsStable(t *testing.T) {
 		t.Fatalf("env encoding changed: %s", got)
 	}
 }
+
+func TestStartFingerprintKeepsKindAndArgumentBytes(t *testing.T) {
+	const want = "e5e37638a69f86857f5d1da2ca18757f753804f9f788c39c4b3b3eb936a319ca"
+	if got := StartFingerprint("opencode", []string{"--standalone", "値"}); got != want {
+		t.Fatalf("start fingerprint = %s, want %s", got, want)
+	}
+}

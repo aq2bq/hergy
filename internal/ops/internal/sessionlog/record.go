@@ -24,7 +24,7 @@ func (r Recorder) Begin(starts ...definition.Start) {
 	refs := make(map[string]SessionID)
 	for _, start := range starts {
 		if resume := start.Resume; resume != nil {
-			refs[start.Name.String()] = SessionID{Agent: start.Kind, Kind: resume.SessionKind, Value: resume.SessionValue}
+			refs[start.Name.String()] = SessionID{Agent: start.Kind.String(), Kind: resume.SessionKind, Value: resume.SessionValue}
 		}
 	}
 	r.save(r.Run(), Record{Phase: Began, PlannedResume: refs})
@@ -63,9 +63,9 @@ func (r Recorder) Start(h terminal.Sessions, start *definition.Start, pane domai
 
 func startRecord(start *definition.Start, pane domainname.PaneID, requestedAt time.Time) Record {
 	record := Record{Name: start.Short.String(), Agent: start.Name.String(), Pane: pane,
-		Worker: start.From.String() != "", Kind: start.Kind, RequestedAt: &requestedAt}
+		Worker: start.From.String() != "", Kind: start.Kind.String(), RequestedAt: &requestedAt}
 	if resume := start.Resume; resume != nil {
-		record.ResumeReference = &SessionID{Agent: start.Kind, Kind: resume.SessionKind, Value: resume.SessionValue}
+		record.ResumeReference = &SessionID{Agent: start.Kind.String(), Kind: resume.SessionKind, Value: resume.SessionValue}
 	}
 	return record
 }
@@ -98,7 +98,7 @@ func (r Recorder) ResumeID(agent terminal.Agent, worker bool) string {
 	if !found || !record.matchesAgent(agent) {
 		return ""
 	}
-	if ref := record.ResumeReference; ref != nil && ref.Kind == "id" && ref.Agent == agent.Kind {
+	if ref := record.ResumeReference; ref != nil && ref.Kind == "id" && ref.Agent == agent.Kind.String() {
 		return ref.Value
 	}
 	return ""
@@ -153,7 +153,7 @@ func (r Record) withSession(agent terminal.Agent) Record {
 // matchesAgent reports whether this record and the agent name the same pane,
 // agent name and kind.
 func (r Record) matchesAgent(agent terminal.Agent) bool {
-	return r.Pane != "" && agent.PaneID == r.Pane && agent.Name.String() == r.Agent && agent.Kind == r.Kind
+	return r.Pane != "" && agent.PaneID == r.Pane && agent.Name.String() == r.Agent && agent.Kind.String() == r.Kind
 }
 
 func referenceFrom(agent terminal.Agent, record Record) (*reference, Reason) {

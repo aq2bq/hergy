@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
@@ -79,7 +80,7 @@ func stopHookMember(t *testing.T) *definition.Start {
 	team, _ := name.ParseTeamName("demo")
 	short, _ := name.ParseMemberName("lead")
 	full, _ := team.Member(short)
-	member := &definition.Start{Kind: "claude", Name: full, Short: short.Short(), Cwd: t.TempDir()}
+	member := &definition.Start{Kind: agentkind.FromProfile("claude"), Name: full, Short: short.Short(), Cwd: t.TempDir()}
 	harness.Wire(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
 	return member
 }
@@ -151,7 +152,7 @@ func rexClaudeFixture(t *testing.T, member *definition.Start, replacement bool) 
 	driver.bind(team, gen, session, store)
 	var old runningstate.RexAttempt
 	if replacement {
-		old, err = store.NewRexAttempt(team, gen, member.Name.String(), "claude")
+		old, err = store.NewRexAttempt(team, gen, member.Name.String(), agentkind.FromProfile("claude"))
 		if err != nil {
 			t.Fatal(err)
 		}

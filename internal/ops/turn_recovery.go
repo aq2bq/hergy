@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
@@ -42,7 +43,7 @@ type turnRecovery struct {
 	resolved     *Resolved
 	out          io.Writer
 	driver       recoveryDriver
-	lookupResume func(string) (harness.Resume, bool)
+	lookupResume func(agentkind.Kind) (harness.Resume, bool)
 	store        runningstate.Store
 	path         string
 	record       recovery.Record
@@ -263,11 +264,11 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 		r.record.NeedsHelp(req, recovery.NoSession, id, nil)
 		return r.save(run)
 	}
-	found, err := resume.Find(ctx, start, []string{id})
+	_, found, err := findResumeAlternatives(ctx, start, resume, nil, id, true)
 	if err != nil {
 		return r.preparationFailed(run, req.Member, now, err)
 	}
-	if !found[id] {
+	if !found {
 		r.record.NeedsHelp(req, recovery.MissingSession, id, r.alternatives(ctx, run, start, resume, id))
 		return r.save(run)
 	}

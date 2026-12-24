@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 
@@ -88,7 +89,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	}
 	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: bound, store: store,
 		path: recovery.Path(dir, w.team.String()), checks: map[string]recoveryCheck{},
-		lookupResume: func(kind string) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
+		lookupResume: func(kind agentkind.Kind) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
 	if err := recovery.Load(w.recovery.path, &w.recovery.record); err != nil {
 		return err
 	}
@@ -380,7 +381,7 @@ func (w *turnWatcher) reportedReply(name string, agents []terminal.Agent) string
 			return ""
 		}
 		_, kind, ref, id := agent.Session.Parts()
-		if (kind != agent.Kind || ref != "id" || id == "") && w.sessions != nil {
+		if (kind != agent.Kind.String() || ref != "id" || id == "") && w.sessions != nil {
 			_, worker := w.hirers[name]
 			id = w.sessions.ResumeID(agent, worker)
 		}

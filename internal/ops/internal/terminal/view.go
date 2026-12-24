@@ -3,6 +3,7 @@ package terminal
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -32,19 +33,20 @@ type Pane struct {
 
 // Agent is a live observation. An unknown status does not imply absence.
 type Agent struct {
-	Name         domainname.Seen
-	Kind, Status string
-	PaneID       domainname.PaneID
-	TabID        string
-	Session      SeenSession
-	Seq          int // native order where available; never proof that a turn ended
-	Title        string
-	StatusAt     time.Time // native report time when available
+	Name     domainname.Seen
+	Kind     agentkind.Kind
+	Status   string
+	PaneID   domainname.PaneID
+	TabID    string
+	Session  SeenSession
+	Seq      int // native order where available; never proof that a turn ended
+	Title    string
+	StatusAt time.Time // native report time when available
 }
 
 // Check verifies the live agent still is the member the config describes, and
 // is not in the middle of work.
-func (a Agent) Check(name, kind string) error {
+func (a Agent) Check(name string, kind agentkind.Kind) error {
 	if a.Name.String() != name || a.Kind != kind {
 		return i18n.Errorf("error.live_mismatch", name)
 	}

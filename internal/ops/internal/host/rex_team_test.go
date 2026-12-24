@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -33,7 +34,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := store.NewRexAttempt(team, gen, member.String(), "codex")
+	a, err := store.NewRexAttempt(team, gen, member.String(), agentkind.FromProfile("codex"))
 	if err != nil {
 		t.Fatal(err)
 	}

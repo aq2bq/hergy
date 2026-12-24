@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/source"
@@ -29,7 +30,7 @@ type Start struct {
 	// (I7), and Env is the profile's own env with hergy's GY_ACTOR set to Name
 	// (r-1c42), which is the environment the member's pane is made with.
 	Profile string
-	Kind    string
+	Kind    agentkind.Kind
 	Args    []string
 	Env     map[string]string
 	Cwd     string
@@ -135,7 +136,7 @@ func (s Start) ToPlan() map[string]any {
 	out := map[string]any{
 		"name":     s.Name.String(),
 		"role":     s.Role,
-		"kind":     s.Kind,
+		"kind":     s.Kind.String(),
 		"args":     orEmpty(s.Args),
 		"cwd":      s.Cwd,
 		"prompt":   s.Prompt,
