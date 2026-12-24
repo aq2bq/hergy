@@ -5,12 +5,31 @@ import (
 	"os"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
+
+// LaunchInput is the agent configuration the driver uses to wire a hook and
+// build its command. Args and Env belong to the profile, and Signal contains
+// the driver additions.
+type LaunchInput struct {
+	Kind       agentkind.Kind
+	Short, Cwd string
+	Args       []string
+	Env        map[string]string
+	ResumeArgs []string
+	Signal     Signal
+}
+
+func (s LaunchInput) startArgs() []string {
+	if len(s.ResumeArgs) == 0 && len(s.Signal.Args) == 0 {
+		return s.Args
+	}
+	return slices.Concat(s.ResumeArgs, s.Args, s.Signal.Args)
+}
 
 // Invocation carries a reserved attempt and its frame environment.
 type Invocation struct {
-	Member                    *staffing.MemberStart
+	Member                    LaunchInput
 	Team, Generation, Attempt string
 	Env                       map[string]string
 }
@@ -31,7 +50,7 @@ func (d Driver) Plan(in Invocation) (Program, error) {
 }
 
 func directProgram(in Invocation) Program {
-	return Program{Command: slices.Concat([]string{in.Member.Kind.String()}, in.Member.StartArgs())}
+	return Program{Command: slices.Concat([]string{in.Member.Kind.String()}, in.Member.startArgs())}
 }
 
 // Forget removes the files belonging to a closed attempt.

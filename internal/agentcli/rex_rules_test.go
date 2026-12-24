@@ -4,8 +4,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
@@ -25,8 +23,8 @@ func checkRexResumePlan(t *testing.T, kind agentkind.Kind, args []string, adjust
 	if adjustRule != nil {
 		rule = adjustRule(rule)
 	}
-	member := &staffing.MemberStart{Kind: kind, Short: fixtureShortName("lead"), Cwd: t.TempDir(), Args: args}
-	Wire(member, "demo", here)
+	member := LaunchInput{Kind: kind, Short: "lead", Cwd: t.TempDir(), Args: args}
+	member.Signal = Wire(member, "demo", here)
 	program, err := driver.Plan(Invocation{
 		Member: member, Team: "demo", Generation: "generation", Attempt: "ATTEMPT", Env: map[string]string{},
 	})

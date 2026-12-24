@@ -19,8 +19,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
@@ -125,19 +123,19 @@ func readOpenCodeTranscript(ctx context.Context, id string) (transcript.Records,
 	return transcript.ReadOpenCode(ctx, filepath.Join(data, "opencode", "opencode.db"), id)
 }
 
-func opencode(start *staffing.MemberStart, team string, here Here) staffing.Signal {
+func opencode(start LaunchInput, team string, here Here) Signal {
 	if !slices.Contains(start.Args, "--standalone") {
-		return staffing.Signal{Skipped: SkippedStandalone}
+		return Signal{Skipped: SkippedStandalone}
 	}
 	content, ok := withPlugin(start.Env[EnvConfigContent], PluginDir(here.StateDir))
 	if !ok {
-		return staffing.Signal{Skipped: SkippedEnv}
+		return Signal{Skipped: SkippedEnv}
 	}
-	return staffing.Signal{Wired: true, Env: map[string]string{
+	return Signal{Wired: true, Env: map[string]string{
 		EnvConfigContent: content,
 		EnvBin:           here.Bin,
 		EnvTeam:          team,
-		EnvMember:        start.Short.String(),
+		EnvMember:        start.Short,
 	}}
 }
 
@@ -254,12 +252,12 @@ const (
 
 // RexOpenCodeProgram marks the supplied pane environment for the launcher to
 // preserve. The one-use pane environment file carries the values on first boot.
-func RexOpenCodeProgram(bin, stateDir, attempt string, start *staffing.MemberStart, env map[string]string) []string {
+func RexOpenCodeProgram(bin, stateDir, attempt string, start LaunchInput, env map[string]string) []string {
 	delete(env, EnvRexResumeToken)
 	delete(env, openCodeReports)
 	delete(env, openCodeEnvKeys)
 	env[openCodeEnvKeys] = strings.Join(slices.Sorted(maps.Keys(env)), ",")
-	return slices.Concat([]string{bin, RexOpenCodeLauncher, stateDir, attempt}, start.StartArgs())
+	return slices.Concat([]string{bin, RexOpenCodeLauncher, stateDir, attempt}, start.startArgs())
 }
 
 func openCodeAttemptDir(stateDir, attempt string) string {

@@ -15,6 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -32,7 +33,7 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 			member := stopHookMember(t)
 			if method == "profile settings" {
 				member.Args = []string{"--settings", `{"hooks":{"Stop":[]}}`}
-				harness.Wire(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
+				staffingrex.WireStart(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
 			}
 			driver, old, commands := rexClaudeFixture(t, member, method == "ReplaceBlock")
 			var current staffingfile.RexAttempt
@@ -70,7 +71,7 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 			if got := readStopCommand(t, command); got != want {
 				t.Errorf("Rex Stop = %q, want %q", got, want)
 			}
-			if got := readStopCommand(t, member.StartArgs()); got != claudeStopCommand {
+			if got := readStopCommand(t, member.Signal.Args); got != claudeStopCommand {
 				t.Errorf("Rex changed the original Stop command: %q", got)
 			}
 		})
@@ -83,7 +84,7 @@ func stopHookMember(t *testing.T) *staffing.MemberStart {
 	short, _ := name.ParseMemberName("lead")
 	full, _ := team.Member(short)
 	member := &staffing.MemberStart{Kind: agentkind.FromProfile("claude"), Name: full, Short: short.Short(), Cwd: t.TempDir()}
-	harness.Wire(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
+	staffingrex.WireStart(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
 	return member
 }
 

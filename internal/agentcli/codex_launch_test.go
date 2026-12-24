@@ -12,8 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
@@ -31,9 +29,9 @@ func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
 		{"notify in profile", []string{"-c", "notify=[]"}, []string{"-C", "/project", "-c", "check_for_update_on_startup=false"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := staffing.MemberStart{Kind: agentkind.FromProfile("codex"), Cwd: "/project", Args: tc.args}
-			Wire(&s, "test", Here{Bin: "/bin/hergy"})
-			s.Resume = &staffing.Resume{Args: []string{"resume", "session"}}
+			s := LaunchInput{Kind: agentkind.FromProfile("codex"), Cwd: "/project", Args: tc.args}
+			s.Signal = Wire(s, "test", Here{Bin: "/bin/hergy"})
+			s.ResumeArgs = []string{"resume", "session"}
 			var got []string
 			for i, arg := range s.Signal.Args {
 				if arg == "-c" && i+1 < len(s.Signal.Args) && strings.HasPrefix(s.Signal.Args[i+1], "notify=") {
@@ -41,8 +39,8 @@ func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
 				}
 				got = append(got, arg)
 			}
-			if !slices.Equal(got, tc.want) || !slices.Equal(s.StartArgs()[:2], []string{"resume", "session"}) {
-				t.Fatalf("defaults %q, want %q; resume argv %q", got, tc.want, s.StartArgs())
+			if !slices.Equal(got, tc.want) || !slices.Equal(s.startArgs()[:2], []string{"resume", "session"}) {
+				t.Fatalf("defaults %q, want %q; resume argv %q", got, tc.want, s.startArgs())
 			}
 		})
 	}

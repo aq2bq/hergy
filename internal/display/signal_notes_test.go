@@ -1,9 +1,10 @@
-package agentcli
+package display
 
 import (
 	"slices"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -20,7 +21,7 @@ func TestSignalNotesKeepLaunchWarnings(t *testing.T) {
 	}
 	var starts []staffing.MemberStart
 	for _, tc := range []struct{ kind, skipped string }{
-		{"claude", SkippedArgs}, {"opencode", SkippedEnv}, {"opencode", SkippedStandalone}, {"future-agent", SkippedKind},
+		{"claude", agentcli.SkippedArgs}, {"opencode", agentcli.SkippedEnv}, {"opencode", agentcli.SkippedStandalone}, {"future-agent", agentcli.SkippedKind},
 	} {
 		starts = append(starts, staffing.MemberStart{Short: short.Short(), Kind: agentkind.FromProfile(tc.kind), Signal: staffing.Signal{Skipped: tc.skipped}})
 	}

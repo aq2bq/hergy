@@ -2,7 +2,6 @@ package staffing
 
 import (
 	"maps"
-	"slices"
 
 	"github.com/aq2bq/hergy/internal/domain/document"
 
@@ -79,18 +78,6 @@ type Resume struct {
 	Args         []string
 	SessionKind  string
 	SessionValue string
-}
-
-// StartArgs puts the native session selector before the profile and signal arguments.
-func (s *MemberStart) StartArgs() []string {
-	var resumeArgs []string
-	if s.Resume != nil {
-		resumeArgs = s.Resume.Args
-	}
-	if len(resumeArgs) == 0 && len(s.Signal.Args) == 0 {
-		return s.Args
-	}
-	return slices.Concat(resumeArgs, s.Args, s.Signal.Args)
 }
 
 // PaneEnv is the environment the pane is made with: the profile's (with

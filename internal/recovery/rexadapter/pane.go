@@ -13,6 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"golang.org/x/sys/unix"
 )
 
@@ -217,7 +218,7 @@ func (r *LiveReader) hadTurn(ctx context.Context, p recovery.PaneObservation, st
 	h := r.history[key]
 	if h.pane != p.Pane || h.pid != p.PID || !h.started.Equal(p.Started) || h.session != session || h.kind != start.Kind {
 		h = liveHistory{pane: p.Pane, pid: p.PID, started: p.Started, session: session, kind: start.Kind,
-			turns: driver.History(agentcli.SessionEnvironment{Cwd: start.Cwd, Env: start.Env}, session, p.Started)}
+			turns: driver.History(staffingrex.SessionEnvironment(start), session, p.Started)}
 		if r.history == nil {
 			r.history = make(map[string]liveHistory)
 		}

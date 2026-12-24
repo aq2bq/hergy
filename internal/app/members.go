@@ -8,7 +8,7 @@ import (
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -194,7 +194,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	wireStart(worker, r.Team.Name.String())
-	for _, note := range agentcli.SignalNotes([]staffing.MemberStart{*worker}) {
+	for _, note := range display.SignalNotes([]staffing.MemberStart{*worker}) {
 		emit(in.Observe, Event{Text: note})
 	}
 	out.Plan = &Plan{Resolved: r, Members: []staffing.MemberStart{*worker}, Mode: "spawn"}

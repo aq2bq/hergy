@@ -7,6 +7,8 @@ import (
 	"os"
 	"time"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -53,7 +55,7 @@ func TurnDone(in TurnDoneInput) error {
 		return err
 	}
 	sig := turnfile.Signal{Member: in.Member, At: now(), Text: notice.Text, Source: notice.Source}
-	saved, disposition, err := saveTurnSignal(dir, in, sig, notice.CheckConversation(ctx))
+	saved, disposition, err := saveTurnSignal(dir, in, sig, staffingrex.HookConversation(notice.ObserveConversation(ctx)))
 	if err != nil {
 		return err
 	}

@@ -6,19 +6,18 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestDirectDriverKeepsProfileAndLaunchArgumentsSeparate(t *testing.T) {
 	kind := agentkind.FromProfile("future-agent")
-	member := staffing.MemberStart{
+	member := LaunchInput{
 		Kind: kind, Args: []string{"--model", "custom"},
-		Env:    map[string]string{"PROFILE_SETTING": "profile"},
-		Resume: &staffing.Resume{Args: []string{"--resume", "native-id"}},
-		Signal: staffing.Signal{Args: []string{"--hook", "notify"}},
+		Env:        map[string]string{"PROFILE_SETTING": "profile"},
+		ResumeArgs: []string{"--resume", "native-id"},
+		Signal:     Signal{Args: []string{"--hook", "notify"}},
 	}
 	env := map[string]string{"PLACEMENT_SETTING": "pane"}
-	got, err := Lookup(kind).Plan(Invocation{Member: &member, Env: env})
+	got, err := Lookup(kind).Plan(Invocation{Member: member, Env: env})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,13 +27,13 @@ func TestDirectDriverKeepsProfileAndLaunchArgumentsSeparate(t *testing.T) {
 	}
 	if !slices.Equal(member.Args, []string{"--model", "custom"}) ||
 		!slices.Equal(member.Signal.Args, []string{"--hook", "notify"}) ||
-		!slices.Equal(member.Resume.Args, []string{"--resume", "native-id"}) ||
+		!slices.Equal(member.ResumeArgs, []string{"--resume", "native-id"}) ||
 		!reflect.DeepEqual(member.Env, map[string]string{"PROFILE_SETTING": "profile"}) ||
 		!reflect.DeepEqual(env, map[string]string{"PLACEMENT_SETTING": "pane"}) {
 		t.Fatalf("launch changed profile or pane inputs: member=%+v, env=%v", member, env)
 	}
-	Wire(&member, "demo", Here{})
-	if !reflect.DeepEqual(member.Signal, staffing.Signal{Skipped: SkippedKind}) {
+	member.Signal = Wire(member, "demo", Here{})
+	if !reflect.DeepEqual(member.Signal, Signal{Skipped: SkippedKind}) {
 		t.Fatalf("unsupported driver signal = %+v, want skipped kind without hook arguments", member.Signal)
 	}
 }
