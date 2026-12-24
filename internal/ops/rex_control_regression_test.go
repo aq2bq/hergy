@@ -15,9 +15,9 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestRexTellFromAnAgentOrTheHuman(t *testing.T) {
@@ -55,8 +55,8 @@ func TestRexTellFromAnAgentOrTheHuman(t *testing.T) {
 	if _, err := Tell(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
-	tells, err := turns.TakeTells(turns.TellDir(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo"))
-	if err != nil || len(tells) != 3 || tells[2].To != turns.Human || tells[0].From != "a" || tells[1].From != "" || tells[2].From != "a" {
+	tells, err := turnfile.TakeTells(turnfile.TellDir(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo"))
+	if err != nil || len(tells) != 3 || tells[2].To != "human" || tells[0].From != "a" || tells[1].From != "" || tells[2].From != "a" {
 		t.Fatalf("recorded tells = %+v, %v", tells, err)
 	}
 	if got := readFile(t, shown); got != before {

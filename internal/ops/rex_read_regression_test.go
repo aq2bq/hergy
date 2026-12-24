@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +17,11 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestRexActivityKeepsProjectScopeAndOrdersWaitingFirst(t *testing.T) {
@@ -162,8 +165,15 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 			t.Fatal(err)
 		}
 		current := teamState(t, "demo")
-		if got := hireSources(current)["demo-helper"]; got != from || !turnRoster(nil, current)("helper") {
+		if got := hireSources(current)["demo-helper"]; got != from {
 			t.Fatalf("current worker's hirer = %q, want %q", got, from)
+		}
+		watcher := turnWatcher{team: team, graph: &settings.Graph{}}
+		roster := watcher.turnRegistrations(current.Staffing(), nil)
+		if !slices.ContainsFunc(roster, func(row turntaking.Participation) bool {
+			return row.Label == "helper" && row.Member.Hire.At.Equal(hired)
+		}) {
+			t.Fatalf("current worker missing from Turn-taking roster: %+v", roster)
 		}
 		if got, ok := teamStartedAt(projectPath(f.proj), "demo"); !ok || !got.Equal(at) {
 			t.Fatalf("start = %s, %t", got, ok)
@@ -196,12 +206,12 @@ func TestActivityBadgeAndTurnLineUseOneStateReading(t *testing.T) {
 		t.Fatalf("found %d active teams", len(teams))
 	}
 	judged := judgeRead(teams[0], read, activityNow)
-	path := turns.Path(filepath.Join(f.state, "hergy"), "rex-core")
-	if err := turns.Save(path, &turns.State{Team: "rex-core", Holder: "lead", From: turns.Human, Since: activityNow}); err != nil {
+	path := turnfile.Path(filepath.Join(f.state, "hergy"), "rex-core")
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "rex-core", Holder: "lead", From: "human", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	item := itemOf(activityRow{team: judged})
-	if item.Summary.State != "handed" || item.Summary.Turn == nil || item.Summary.Turn.Holder != turns.Human {
+	if item.Summary.State != "handed" || item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("badge and turn diverged after the source changed: %+v", item.Summary)
 	}
 }

@@ -12,7 +12,7 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid" // TestTurnDoneWritesTheHarnessesSignal: Claude Code's Stop hook JSON on stdin
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	// becomes one signal in the team's signal directory, with the turn's last
 	// reply and which harness spoke (r-378e).
 	// TestTurnDoneCallsThePersonsCodexNotifyAfterwards: Codex's JSON comes as one
@@ -27,8 +27,8 @@ func TestTurnDoneWritesTheHarnessesSignal(t *testing.T) {
 	if got := runWithStdin(t, stdin, "turn-done", "demo", "lead"); strings.TrimSpace(got) != "" {
 		t.Errorf("turn-done printed %q, want nothing", got)
 	}
-	dir := turns.SignalDir(filepath.Join(f.state, "hergy"), "demo")
-	sigs, err := turns.TakeSignals(dir)
+	dir := turnfile.SignalDir(filepath.Join(f.state, "hergy"), "demo")
+	sigs, err := turnfile.TakeSignals(dir)
 	if err != nil || len(sigs) != 1 {
 		t.Fatalf("TakeSignals = %+v, %v; want one signal", sigs, err)
 	}
@@ -51,7 +51,7 @@ func TestTurnDoneCallsThePersonsCodexNotifyAfterwards(t *testing.T) {
 	t.Setenv("HERGY_NOTIFY_THEN", `["`+script+`","turn-ended"]`)
 	payload := `{"type":"agent-turn-complete","thread-id":"t","last-assistant-message":"pong"}`
 	runWithStdin(t, strings.NewReader(""), "turn-done", "demo", "dev", payload)
-	sigs, err := turns.TakeSignals(turns.SignalDir(filepath.Join(f.state, "hergy"), "demo"))
+	sigs, err := turnfile.TakeSignals(turnfile.SignalDir(filepath.Join(f.state, "hergy"), "demo"))
 	if err != nil || len(sigs) != 1 || sigs[0].Source != "codex" || sigs[0].Text != "pong" || sigs[0].Member != "dev" {
 		t.Fatalf("TakeSignals = %+v, %v", sigs, err)
 	}
@@ -66,7 +66,7 @@ func TestTurnDoneCallsThePersonsCodexNotifyAfterwards(t *testing.T) {
 	}
 	internal := `{"type":"agent-turn-complete","thread-id":"11111111-2222-4333-8444-555555555555","last-assistant-message":"internal reply"}`
 	runWithStdin(t, strings.NewReader(""), "turn-done", "demo", "dev", internal)
-	if signals, err := turns.TakeSignals(turns.SignalDir(filepath.Join(f.state, "hergy"), "demo")); err != nil || len(signals) != 0 {
+	if signals, err := turnfile.TakeSignals(turnfile.SignalDir(filepath.Join(f.state, "hergy"), "demo")); err != nil || len(signals) != 0 {
 		t.Fatalf("the internal thread wrote signals %+v, %v", signals, err)
 	}
 	assertCodexNotify(t, called, internal)
@@ -143,9 +143,9 @@ func TestAgyStopOnlySavesTheRootTurnAndNeverReusesAnEarlierReply(t *testing.T) {
 			t.Fatalf("Stop output = %q", got)
 		}
 	}
-	signals := func() []turns.Signal {
+	signals := func() []turnfile.Signal {
 		t.Helper()
-		out, err := turns.TakeSignals(turns.SignalDir(filepath.Join(f.state, "hergy"), "demo"))
+		out, err := turnfile.TakeSignals(turnfile.SignalDir(filepath.Join(f.state, "hergy"), "demo"))
 		if err != nil {
 			t.Fatal(err)
 		}

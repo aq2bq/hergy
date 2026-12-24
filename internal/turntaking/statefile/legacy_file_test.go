@@ -1,4 +1,4 @@
-package turns
+package statefile
 
 import (
 	"os"
@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 var at = time.Date(2026, 11, 6, 21, 20, 0, 0, time.UTC)
@@ -14,21 +14,25 @@ var at = time.Date(2026, 11, 6, 21, 20, 0, 0, time.UTC)
 func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 	dir := t.TempDir()
 	path := Path(dir, "demo")
-	st, err := Load(path, fixtureSeen("demo"))
-	if err != nil || st.Holder != Human || st.Team != "demo" {
-		t.Fatalf("Load of nothing = %+v, %v, want the human holding demo's turn", st, err)
+	team, old, err := ReadTeam(path)
+	if err != nil || team != nil || old != nil {
+		t.Fatalf("ReadTeam of missing file = %v, %v, %v", team, old, err)
 	}
-	st.Holder, st.From, st.Since = "lead", Human, at
-	st.Pending = map[string][]turnfile.LegacyMessage{"spec": {{From: "dev", At: at, Text: "x"}}}
-	st.Opened = map[string][]Opening{"dev": {{By: "lead", At: at}}}
-	st.Asked = map[string]Question{"spec": {Seq: 2, At: at, Text: "y", Candidates: []string{"lead"}}}
+	st := &LegacyState{Team: "demo", Holder: turntaking.NewTeam("").DisplayReading().Holder}
+	if st.Holder != "human" {
+		t.Fatalf("new team holder = %q, want the human", st.Holder)
+	}
+	st.Holder, st.From, st.Since = "lead", "human", at
+	st.Pending = map[string][]LegacyMessage{"spec": {{From: "dev", At: at, Text: "x"}}}
+	st.Opened = map[string][]LegacyOpening{"dev": {{By: "lead", At: at}}}
+	st.Asked = map[string]LegacyQuestion{"spec": {Seq: 2, At: at, Text: "y", Candidates: []string{"lead"}}}
 	st.Handed = map[string]int{"dev": 3}
-	if err := Save(path, st); err != nil {
+	if err := WriteLegacy(path, st); err != nil {
 		t.Fatal(err)
 	}
-	back, err := Load(path, fixtureSeen("demo"))
+	_, back, err := Read(path)
 	if err != nil || back.Holder != "lead" || back.Pending["spec"][0].Text != "x" || back.Opened["dev"][0].By != "lead" || back.Asked["spec"].Text != "y" || back.Handed["dev"] != 3 {
-		t.Errorf("Load after Save = %+v, %v", back, err)
+		t.Errorf("Read after WriteLegacy = %+v, %v", back, err)
 	}
 	if err := WriteTell(TellDir(dir, "demo"), Tell{From: "lead", To: "dev", At: at}); err != nil {
 		t.Fatal(err)
@@ -41,7 +45,7 @@ func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 			t.Errorf("%s is still there after Clear", gone)
 		}
 	}
-	if _, err := Load(filepath.Join(dir, "turns", "other.json"), fixtureSeen("other")); err != nil {
+	if _, _, err := ReadTeam(filepath.Join(dir, "turns", "other.json")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -62,18 +66,5 @@ func TestTellsAreTakenOldestFirstAndOnce(t *testing.T) {
 	}
 	if again, err := TakeTells(dir); err != nil || len(again) != 0 {
 		t.Fatalf("TakeTells again = %+v, %v; want none", again, err)
-	}
-}
-
-func TestIsHumanReadsTheAnswerWords(t *testing.T) {
-	for _, word := range []string{"人間", "human", "Human", " 外側 ", "outside"} {
-		if !IsHuman(word) {
-			t.Errorf("IsHuman(%q) = false, want true", word)
-		}
-	}
-	for _, word := range []string{"lead", "humans", "", "誰にも"} {
-		if IsHuman(word) {
-			t.Errorf("IsHuman(%q) = true, want false", word)
-		}
 	}
 }

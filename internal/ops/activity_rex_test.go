@@ -18,7 +18,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 const (
@@ -40,7 +40,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 	}
 	item := list.Items[index]
 	if item.Workspace.ID != testRexSession || item.Summary.State != activity.WaitingTurn.Term() ||
-		item.Summary.Turn == nil || item.Summary.Turn.Holder != turns.Human {
+		item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("wrong Rex activity: %+v", item)
 	}
 	doc, ok := r.One(t.Context(), "rex-core")
@@ -86,7 +86,7 @@ func TestSnapshotSessionUsesTheWatcherLock(t *testing.T) {
 		t.Error("team without a watcher was reported as watched")
 	}
 	dir := filepath.Join(f.state, "hergy")
-	watcher, err := turns.HoldWatcher(dir, team)
+	watcher, err := turnfile.HoldWatcher(dir, team)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +140,8 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 			t.Fatal(err)
 		}
 	}
-	if err := turns.Save(turns.Path(filepath.Join(f.state, "hergy"), team.String()), &turns.State{
-		Team: team.String(), Holder: turns.Human, From: "lead", Since: activityNow.Add(-time.Minute),
+	if err := turnfile.WriteLegacy(turnfile.Path(filepath.Join(f.state, "hergy"), team.String()), &turnfile.LegacyState{
+		Team: team.String(), Holder: "human", From: "lead", Since: activityNow.Add(-time.Minute),
 	}); err != nil {
 		t.Fatal(err)
 	}

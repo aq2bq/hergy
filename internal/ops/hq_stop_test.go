@@ -8,9 +8,9 @@ import (
 
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestRexDryWorkerStopAndStoppedTeamCleanup(t *testing.T) {
@@ -67,12 +67,12 @@ func checkEmptyTeamStop(t *testing.T, withHistory bool) {
 		}
 	}
 	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
-	turn := turns.Path(dir, "demo")
-	if err := turns.Save(turn, &turns.State{Team: "demo", Holder: "a", Since: activityNow}); err != nil {
+	turn := turnfile.Path(dir, "demo")
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "demo", Holder: "a", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
-	signal := filepath.Join(turns.SignalDir(dir, "demo"), "pending.json")
-	tell := filepath.Join(turns.TellDir(dir, "demo"), "pending.json")
+	signal := filepath.Join(turnfile.SignalDir(dir, "demo"), "pending.json")
+	tell := filepath.Join(turnfile.TellDir(dir, "demo"), "pending.json")
 	writeFile(t, signal, "{}")
 	writeFile(t, tell, "{}")
 	paths := []string{turn, signal, tell}

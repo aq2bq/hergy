@@ -70,3 +70,18 @@ func TestMissingFileHasNoDisplayReading(t *testing.T) {
 		t.Fatalf("live working status = %v", got)
 	}
 }
+
+func TestLookupDistinguishesMissingStateFromHumanHolder(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	path := filepath.Join(t.TempDir(), "demo.json")
+	if st, err := ReadDisplay(path); err != nil || st != nil {
+		t.Fatalf("missing state = %+v, %v", st, err)
+	}
+	if err := WriteLegacy(path, &LegacyState{Team: "demo", Holder: "human"}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := ReadDisplay(path); err != nil || st == nil || st.Holder != "human" {
+		t.Fatalf("human state = %+v, %v", st, err)
+	}
+}

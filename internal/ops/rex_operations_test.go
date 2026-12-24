@@ -19,10 +19,10 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	"github.com/aq2bq/hergy/internal/words"
 	"golang.org/x/sys/unix"
 )
@@ -95,16 +95,16 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 		t.Fatalf("stop preview = %v, %d, %t", labels, workers, ok)
 	}
 	stateHome := os.Getenv("XDG_STATE_HOME")
-	turn := turns.Path(filepath.Join(stateHome, "hergy"), "alpha")
-	if err := turns.Save(turn, &turns.State{Team: "alpha", Holder: "lead", Since: activityNow}); err != nil {
+	turn := turnfile.Path(filepath.Join(stateHome, "hergy"), "alpha")
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "alpha", Holder: "lead", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(stateHome, "hergy")
-	queued := []string{turns.SignalDir(dir, "alpha"), turns.TellDir(dir, "alpha")}
+	queued := []string{turnfile.SignalDir(dir, "alpha"), turnfile.TellDir(dir, "alpha")}
 	for _, path := range queued {
 		writeFile(t, filepath.Join(path, "previous.json"), "{}")
 	}
-	logPath := turns.LogPath(dir, "alpha")
+	logPath := turnfile.LogPath(dir, "alpha")
 	writeFile(t, logPath, "previous history\n")
 
 	t.Setenv("REX_BLOCK", testRexBlock)
@@ -161,8 +161,8 @@ func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
 	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
-	turn := turns.Path(dir, "demo")
-	if err := turns.Save(turn, &turns.State{Team: "demo", Holder: turns.Human, From: "lead", Since: activityNow.Add(-time.Minute)}); err != nil {
+	turn := turnfile.Path(dir, "demo")
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "demo", Holder: "human", From: "lead", Since: activityNow.Add(-time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
@@ -180,7 +180,7 @@ func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
 			t.Fatalf("status judgement = %q, watching = %t; activity summary = %+v", status[0].Judgement, status[0].Watching, badge)
 		}
 		if watching {
-			if len(status[0].Turn) == 0 || badge.Turn == nil || badge.Turn.Holder != turns.Human ||
+			if len(status[0].Turn) == 0 || badge.Turn == nil || badge.Turn.Holder != "human" ||
 				badge.Since == nil || badge.Since.Duration != time.Minute {
 				t.Fatalf("watched status = %+v; activity summary = %+v", status[0], badge)
 			}
@@ -189,7 +189,7 @@ func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
 		}
 	}
 	assertRead(false, "stalled", "stalled")
-	watcher, err := turns.HoldWatcher(dir, teamState(t, "demo").Name())
+	watcher, err := turnfile.HoldWatcher(dir, teamState(t, "demo").Name())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,9 +255,9 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 	definitionBody := readFile(t, definitionFile)
 	writeFile(t, definitionFile, "[broken")
 
-	turn := turns.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
-	if err := turns.Save(turn, &turns.State{Team: "demo", Holder: "a", Since: at,
-		Opened: map[string][]turns.Opening{"a": {{By: "b"}}, "helper": {{By: "a"}}}}); err != nil {
+	turn := turnfile.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "demo", Holder: "a", Since: at,
+		Opened: map[string][]turnfile.LegacyOpening{"a": {{By: "b"}}, "helper": {{By: "a"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	target, err := ResolveDown(downInput("helper"))
@@ -272,7 +272,7 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 	if len(next.Workers()) != 1 || next.Workers()[0].Name != "demo-reader" || next.Generation() != state.Generation() || len(next.Members()) != len(state.Members()) {
 		t.Fatalf("worker stop changed the team: generation=%s, workers=%+v, members=%d", next.Generation(), next.Workers(), len(next.Members()))
 	}
-	saved, err := turns.Load(turn, fixtureSeen("demo"))
+	_, saved, err := turnfile.Read(turn)
 	if err != nil || len(saved.Opened["helper"]) != 0 || len(saved.Opened["a"]) != 1 {
 		t.Fatalf("worker stop waits = %+v, %v", saved, err)
 	}
@@ -395,8 +395,8 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 			env := serveEnv(t)
 			startRexTestTeam(t, env, "demo")
 			dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
-			path := turns.Path(dir, "demo")
-			if err := turns.Save(path, &turns.State{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
+			path := turnfile.Path(dir, "demo")
+			if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.marker != "" {
@@ -715,8 +715,8 @@ func TestRexStopCancellationKeepsTurnAfterFirstClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := turns.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
-	if err := turns.Save(path, &turns.State{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
+	path := turnfile.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -751,8 +751,8 @@ func TestRexCLIAndScreenStopCloseTheCallingBlockLast(t *testing.T) {
 			}
 			t.Setenv("REX_BLOCK", lead.BlockID)
 			dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
-			path := turns.Path(dir, "demo")
-			if err := turns.Save(path, &turns.State{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
+			path := turnfile.Path(dir, "demo")
+			if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
 				t.Fatal(err)
 			}
 			if entry == "CLI" {

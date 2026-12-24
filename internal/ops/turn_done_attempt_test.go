@@ -17,7 +17,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 const codexTitleNotify = `{"type":"agent-turn-complete","thread-id":"99999999-2222-3333-4444-555555555555","input-messages":["Generate a concise, single-line task title for the task"],"last-assistant-message":"test title"}`
@@ -69,12 +69,12 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log, err := os.ReadFile(turns.LogPath(dir, "demo"))
+	log, err := os.ReadFile(turnfile.LogPath(dir, "demo"))
 	want := f.now.Format("15:04:05") + " Ignored turn-done for lead (agent's internal thread).\n"
 	if err != nil || string(log) != want {
 		t.Fatalf("title hook log = %q, %v, want %q", log, err, want)
 	}
-	f.w.signals = turns.SignalDir(dir, "demo")
+	f.w.signals = turnfile.SignalDir(dir, "demo")
 	f.w.generation = gen
 	if _, _, signals, _, _ := f.w.turnInputs(nil, f.now); len(signals) != 0 {
 		t.Fatalf("unplaced attempt delivered: %+v", signals)
@@ -97,7 +97,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	if err != nil || got.SessionID != "" {
 		t.Fatalf("old invocation changed the replacement: %+v %v", got, err)
 	}
-	if signals, err := turns.TakeSignals(f.w.signals); err != nil || len(signals) != 0 {
+	if signals, err := turnfile.TakeSignals(f.w.signals); err != nil || len(signals) != 0 {
 		t.Fatalf("old invocation wrote a signal: %+v %v", signals, err)
 	}
 }
@@ -147,7 +147,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			t.Setenv(harness.EnvNotifyThen, "")
 			turnDoneAttempt(t, "lead", "codex")
 			writeCodexTurnRollout(t, codexHome, original)
-			dir := turns.SignalDir(filepath.Join(f.state, "hergy"), "demo")
+			dir := turnfile.SignalDir(filepath.Join(f.state, "hergy"), "demo")
 			notify := func(id string) {
 				t.Helper()
 				payload, err := json.Marshal(map[string]string{
@@ -162,7 +162,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			}
 			if tc.name != "ordinary turn" {
 				notify(original)
-				if signals, err := turns.TakeSignals(dir); err != nil || len(signals) != 1 {
+				if signals, err := turnfile.TakeSignals(dir); err != nil || len(signals) != 1 {
 					t.Fatalf("original turn: signals = %+v, %v", signals, err)
 				}
 			}
@@ -182,14 +182,14 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			if !exists || attempt.SessionID != tc.wantSession {
 				t.Errorf("session = %q, want %q", attempt.SessionID, tc.wantSession)
 			}
-			signals, err := turns.TakeSignals(dir)
+			signals, err := turnfile.TakeSignals(dir)
 			if err != nil || (len(signals) == 1) != tc.wantTurnEnded || len(signals) > 1 {
 				t.Fatalf("signals = %+v, %v, want turn ended = %t", signals, err, tc.wantTurnEnded)
 			}
 			if tc.wantTurnEnded && signals[0].Text != tc.reply {
 				t.Fatalf("reply = %q", signals[0].Text)
 			}
-			log, err := os.ReadFile(turns.LogPath(filepath.Join(f.state, "hergy"), "demo"))
+			log, err := os.ReadFile(turnfile.LogPath(filepath.Join(f.state, "hergy"), "demo"))
 			if tc.wantTurnEnded {
 				if !errors.Is(err, os.ErrNotExist) {
 					t.Fatalf("accepted turn produced a rejection log: %q, %v", log, err)

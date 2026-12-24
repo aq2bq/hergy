@@ -1,4 +1,4 @@
-package turns
+package statefile
 
 import (
 	"path/filepath"

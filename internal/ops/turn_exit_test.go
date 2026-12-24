@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -26,10 +25,10 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			prompt := &reportedTurnPrompt{}
 			f.w.terminal = prompt
 			f.set("demo-lead", "working", 1)
-			if err := turns.WriteTell(f.w.tells, turns.Tell{From: "builder", To: "lead", At: f.now}); err != nil {
+			if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "builder", To: "lead", At: f.now}); err != nil {
 				t.Fatal(err)
 			}
-			if err := turns.WriteTell(f.w.tells, turns.Tell{From: "human", To: "lead", At: f.now.Add(time.Millisecond), Body: "queued during recovery"}); err != nil {
+			if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "human", To: "lead", At: f.now.Add(time.Millisecond), Body: "queued during recovery"}); err != nil {
 				t.Fatal(err)
 			}
 			f.w.tick()
@@ -57,7 +56,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 
 			// A hook written before exit can arrive while the decision is pending.
 			written := f.now.Add(-time.Millisecond)
-			if err := turns.WriteSignal(f.w.signals, turns.Signal{Member: "lead", At: written, Text: "finished before exit", Source: "codex",
+			if err := turnfile.WriteSignal(f.w.signals, turnfile.Signal{Member: "lead", At: written, Text: "finished before exit", Source: "codex",
 				Generation: f.w.generation.String(), Attempt: attempt.ID, Block: attempt.BlockID}); err != nil {
 				t.Fatal(err)
 			}
@@ -91,7 +90,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if msg := handoffs[1].Message(); msg.State() != turntaking.Undelivered || msg.Text() != "queued during recovery" {
 				t.Fatalf("boxed message after exit = %v", msg)
 			}
-			if view.Holder != turns.Human || view.Why != string(turntaking.RecipientExited) ||
+			if view.Holder != "human" || view.Why != string(turntaking.RecipientExited) ||
 				len(view.Opened) != 0 || len(view.Pending) != 0 || len(saved.RollbackQuestions()) != 0 {
 				t.Fatalf("after final exit = %+v", view)
 			}
@@ -105,7 +104,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if f.w.model.LogLength() != count {
 				t.Fatal("duplicate exit changed the turn log")
 			}
-			if err := turns.WriteTell(f.w.tells, turns.Tell{From: "builder", To: "lead", At: f.now, Body: "accepted during the decision"}); err != nil {
+			if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "builder", To: "lead", At: f.now, Body: "accepted during the decision"}); err != nil {
 				t.Fatal(err)
 			}
 			f.w.tick()

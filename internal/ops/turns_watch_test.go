@@ -18,7 +18,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func humanNodeID() settings.NodeID { return settings.Human{}.ID() }
@@ -53,8 +53,8 @@ func newTurnsFixture(t *testing.T) *turnsFixture {
 	f.w = newTurnWatcher(fixtureDemoTeam(), starterGraph(), nil, filepath.Join(dir, "demo.json"), f.out)
 	f.w.screen = &screen{out: f.scr}
 	f.w.band.width = func() int { return 120 }
-	f.w.tells = turns.TellDir(dir, "demo")
-	f.w.signals = turns.SignalDir(dir, "demo")
+	f.w.tells = turnfile.TellDir(dir, "demo")
+	f.w.signals = turnfile.SignalDir(dir, "demo")
 	f.w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
 		tabs := []team.Tab{{ID: "t1", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead", "demo-builder"})}}
 		return tabs, f.agents, true, nil
@@ -110,7 +110,7 @@ func (f *turnsFixture) set(name, status string, seq int) {
 func (f *turnsFixture) tell(t *testing.T, to string) {
 	const from = "lead"
 	t.Helper()
-	if err := turns.WriteTell(f.w.tells, turns.Tell{From: from, To: to, At: f.now}); err != nil {
+	if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: from, To: to, At: f.now}); err != nil {
 		t.Fatal(err)
 	}
 }

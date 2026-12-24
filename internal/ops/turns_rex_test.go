@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -34,7 +33,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		t.Cleanup(func() { _ = files.Close() })
 		f.set("demo-lead", "working", 0)
 		f.w.tick()
-		f.tell(t, turns.Human)
+		f.tell(t, "human")
 		waitTurnFile(t, files)
 		f.w.tick()
 		stop := func() {
@@ -44,7 +43,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		if !signalFirst {
 			stop()
 		}
-		if err := turns.WriteSignal(f.w.signals, turns.Signal{Member: "lead", At: f.now, Text: "done", Source: "codex", Generation: f.w.generation.String(), Attempt: a.ID, Block: a.BlockID}); err != nil {
+		if err := turnfile.WriteSignal(f.w.signals, turnfile.Signal{Member: "lead", At: f.now, Text: "done", Source: "codex", Generation: f.w.generation.String(), Attempt: a.ID, Block: a.BlockID}); err != nil {
 			t.Fatal(err)
 		}
 		waitTurnFile(t, files)
@@ -52,7 +51,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		if signalFirst {
 			stop()
 		}
-		if f.w.display().Holder != turns.Human || !strings.Contains(f.out.String(), "codex") {
+		if f.w.display().Holder != "human" || !strings.Contains(f.out.String(), "codex") {
 			t.Fatalf("turn not handed to human: %+v\n%s", f.w.display(), f.out)
 		}
 		if signalFirst && f.out.String() != want {

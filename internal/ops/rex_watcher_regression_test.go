@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -19,13 +18,13 @@ func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 		t.Run(operation, func(t *testing.T) {
 			f := newTurnsFixture(t)
 			f.register(t)
-			old := &turns.State{Team: "demo", Holder: "1"}
+			old := &turnfile.LegacyState{Team: "demo", Holder: "1"}
 			if operation == "ask" {
-				old.Asked = map[string]turns.Question{"1": {At: f.now}}
+				old.Asked = map[string]turnfile.LegacyQuestion{"1": {At: f.now}}
 			} else {
 				old.Pending = map[string][]turnfile.LegacyMessage{"1": {{From: "lead", Text: "body"}}}
 			}
-			if err := turns.Save(f.w.path, old); err != nil {
+			if err := turnfile.WriteLegacy(f.w.path, old); err != nil {
 				t.Fatal(err)
 			}
 			if err := f.w.load(); err != nil {
@@ -33,7 +32,7 @@ func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 			}
 			// This fixture has no Rex prompt driver. Neither orphan can reach it.
 			f.w.tick()
-			if display := f.w.model.DisplayReading(); display.Holder != turns.Human || display.Asked {
+			if display := f.w.model.DisplayReading(); display.Holder != "human" || display.Asked {
 				t.Fatalf("orphaned turn = %+v", display)
 			}
 			if len(f.w.model.Handoffs()) != 0 {
@@ -89,7 +88,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
 	f.w.deliver(box(), "")
 	display = f.w.model.DisplayReading()
-	if display.Holder != turns.Human || display.Why != string(turntaking.DeliveryUndelivered) {
+	if display.Holder != "human" || display.Why != string(turntaking.DeliveryUndelivered) {
 		t.Fatalf("unconfirmed delivery: holder = %q, why = %q", display.Holder, display.Why)
 	}
 	if got := strings.TrimPrefix(calls(t, filepath.Join(root, "calls")), before); got != "prompt demo-lead\nprompt demo-lead\n" {
@@ -112,7 +111,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 		t.Fatal("fixture did not start a handoff question")
 	}
 	f.w.ask("lead", result.Question, "")
-	if display := f.w.model.DisplayReading(); display.Holder != turns.Human || member.Question() != nil {
+	if display := f.w.model.DisplayReading(); display.Holder != "human" || member.Question() != nil {
 		t.Fatalf("unconfirmed question stayed open: %+v", display)
 	}
 }

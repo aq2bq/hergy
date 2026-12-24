@@ -10,7 +10,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -51,7 +50,7 @@ func TestActivityAndHQReportTheSameWaitingMembers(t *testing.T) {
 
 	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 	run := teamState(t, "demo")
-	watcher, err := turns.HoldWatcher(dir, run.Name())
+	watcher, err := turnfile.HoldWatcher(dir, run.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,8 +72,8 @@ func TestActivityAndHQReportTheSameWaitingMembers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			writeFile(t, filepath.Join(root, member+".status"), teststate.LaunchStatus(tc.member))
 			writeFile(t, filepath.Join(root, worker+".status"), teststate.LaunchStatus(tc.worker))
-			state := &turns.State{Team: run.Name().String(), Holder: turns.Human, From: tc.from, Since: activityNow}
-			if err := turns.Save(turns.Path(dir, "demo"), state); err != nil {
+			state := &turnfile.LegacyState{Team: run.Name().String(), Holder: "human", From: tc.from, Since: activityNow}
+			if err := turnfile.WriteLegacy(turnfile.Path(dir, "demo"), state); err != nil {
 				t.Fatal(err)
 			}
 
@@ -111,23 +110,23 @@ func TestTurnWording(t *testing.T) {
 				activity, status        string
 			}{
 				{"agent with no ask", "a", "b", "", 0, "turn: a (handed by b)", "a (handed by b)"},
-				{"agent from the human", "a", turns.Human, "", 0, "turn: a (handed by the human)", "a (handed by human)"},
+				{"agent from the human", "a", "human", "", 0, "turn: a (handed by the human)", "a (handed by human)"},
 				{"asked agent", "a", "b", "", 2, "turn: a (handed by b); asked who it is for", "a (handed by b); asked who it is for"},
-				{"asked agent from the human", "a", turns.Human, "", 2, "turn: a (handed by the human); asked who it is for", "a (handed by human); asked who it is for"},
-				{"human without reason", turns.Human, "a", "", 0, "turn: the human (from a)", "the human (from a)"},
-				{"human with an ask entry", turns.Human, turns.Human, "", 2, "turn: the human (from the human)", "the human (from human)"},
-				{"human after silence", turns.Human, "a", string(turntaking.Silent), 0, "turn: the human (from a): it stopped without writing a line", "the human (from a): it stopped without writing a line"},
-				{"human after nobody", turns.Human, "a", string(turntaking.Nobody), 0, "turn: the human (from a): it answered nobody", "the human (from a): it answered nobody"},
-				{"human after unclear answer", turns.Human, "a", string(turntaking.Unclear), 0, "turn: the human (from a): its answer names no one party", "the human (from a): its answer names no one party"},
-				{"human after unanswered question", turns.Human, "a", string(turntaking.Unanswered), 0, "turn: the human (from a): it could not be asked", "the human (from a): it could not be asked"},
-				{"human after undelivered message", turns.Human, "a", string(turntaking.DeliveryUndelivered), 0, "turn: the human (from a): the recipient never started", "the human (from a): the recipient never started"},
+				{"asked agent from the human", "a", "human", "", 2, "turn: a (handed by the human); asked who it is for", "a (handed by human); asked who it is for"},
+				{"human without reason", "human", "a", "", 0, "turn: the human (from a)", "the human (from a)"},
+				{"human with an ask entry", "human", "human", "", 2, "turn: the human (from the human)", "the human (from human)"},
+				{"human after silence", "human", "a", string(turntaking.Silent), 0, "turn: the human (from a): it stopped without writing a line", "the human (from a): it stopped without writing a line"},
+				{"human after nobody", "human", "a", string(turntaking.Nobody), 0, "turn: the human (from a): it answered nobody", "the human (from a): it answered nobody"},
+				{"human after unclear answer", "human", "a", string(turntaking.Unclear), 0, "turn: the human (from a): its answer names no one party", "the human (from a): its answer names no one party"},
+				{"human after unanswered question", "human", "a", string(turntaking.Unanswered), 0, "turn: the human (from a): it could not be asked", "the human (from a): it could not be asked"},
+				{"human after undelivered message", "human", "a", string(turntaking.DeliveryUndelivered), 0, "turn: the human (from a): the recipient never started", "the human (from a): the recipient never started"},
 				{"agent ignores human reason", "a", "b", string(turntaking.Silent), 0, "turn: a (handed by b)", "a (handed by b)"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
-					st := &turns.State{Holder: tc.holder, From: tc.from, Why: tc.why, Since: since,
-						Asked: map[string]turns.Question{tc.holder: {Seq: tc.asked}}}
+					st := &turnfile.LegacyState{Holder: tc.holder, From: tc.from, Why: tc.why, Since: since,
+						Asked: map[string]turnfile.LegacyQuestion{tc.holder: {Seq: tc.asked}}}
 					assertTurnWording(t, st, tc.activity, []StatusField{{Label: "turn", Value: tc.status}})
-					st.Opened = map[string][]turns.Opening{"b": {{By: "a"}}, "c": {{By: "b"}}}
+					st.Opened = map[string][]turnfile.LegacyOpening{"b": {{By: "a"}}, "c": {{By: "b"}}}
 					assertTurnWording(t, st, tc.activity+", awaiting: a → b, b → c", []StatusField{
 						{Label: "turn", Value: tc.status}, {Label: "awaiting", Value: "a → b, b → c"},
 					})
@@ -135,14 +134,14 @@ func TestTurnWording(t *testing.T) {
 			}
 			t.Run("nil state", func(t *testing.T) { assertTurnWording(t, nil, "", nil) })
 			t.Run("zero since", func(t *testing.T) {
-				assertTurnWording(t, &turns.State{Holder: turns.Human, From: "a", Why: string(turntaking.Silent),
-					Opened: map[string][]turns.Opening{"b": {{By: "a"}}}}, "", nil)
+				assertTurnWording(t, &turnfile.LegacyState{Holder: "human", From: "a", Why: string(turntaking.Silent),
+					Opened: map[string][]turnfile.LegacyOpening{"b": {{By: "a"}}}}, "", nil)
 			})
 		})
 	}
 }
 
-func assertTurnWording(t *testing.T, st *turns.State, activityText string, statusFields []StatusField) {
+func assertTurnWording(t *testing.T, st *turnfile.LegacyState, activityText string, statusFields []StatusField) {
 	t.Helper()
 	var reading *turntaking.DisplayReading
 	if st != nil {
@@ -173,7 +172,7 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 	stateHome := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateHome)
 	name := fixtureSeen("demo")
-	path := turns.Path(filepath.Join(stateHome, "hergy"), name.String())
+	path := turnfile.Path(filepath.Join(stateHome, "hergy"), name.String())
 	at := time.Unix(42, 0)
 	team := turntaking.NewTeam("launch")
 	team.SetRoster([]turntaking.Participation{
@@ -225,12 +224,12 @@ func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
 	stateHome := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateHome)
 	name := fixtureSeen("demo")
-	path := turns.Path(filepath.Join(stateHome, "hergy"), name.String())
+	path := turnfile.Path(filepath.Join(stateHome, "hergy"), name.String())
 	turn, watching := readTeamTurn(name, true)
 	if turn != nil || !watching {
 		t.Fatalf("missing file: got (%+v, %t), want (nil, true)", turn, watching)
 	}
-	if err := turns.Save(path, &turns.State{Team: name.String(), Holder: turns.Human, From: "a"}); err != nil {
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: name.String(), Holder: "human", From: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	turn, watching = readTeamTurn(name, true)

@@ -13,9 +13,9 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 type reportedTurnPrompt struct{ asks int }
@@ -95,13 +95,13 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 			}
 			signal := func() {
 				t.Helper()
-				sig := turns.Signal{Member: "lead", At: f.now, Text: "hook reply", Source: tc.kind,
+				sig := turnfile.Signal{Member: "lead", At: f.now, Text: "hook reply", Source: tc.kind,
 					Generation: f.w.generation.String(), Attempt: a.ID, Block: a.BlockID}
-				if err := turns.WriteSignal(f.w.signals, sig); err != nil {
+				if err := turnfile.WriteSignal(f.w.signals, sig); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if err := turns.WriteTell(f.w.tells, turns.Tell{From: "builder", To: "lead", At: f.now}); err != nil {
+			if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "builder", To: "lead", At: f.now}); err != nil {
 				t.Fatal(err)
 			}
 			f.w.tick()
@@ -114,7 +114,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				t.Fatal("turn ended before the hook grace")
 			}
 			if tc.kind == "agy" && tc.before == "working" && tc.after == "done" {
-				if deadline := f.w.nextTurnDeadline(); !deadline.Equal(f.now.Add(turns.SignalGrace)) {
+				if deadline := f.w.nextTurnDeadline(); !deadline.Equal(f.now.Add(turntaking.SignalGrace)) {
 					t.Fatalf("idle watcher deadline = %v, want the hook grace", deadline)
 				}
 			}
@@ -126,14 +126,14 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 					t.Fatalf("immediate hook text = %q", got)
 				}
 			}
-			f.now = f.now.Add(turns.SignalGrace)
+			f.now = f.now.Add(turntaking.SignalGrace)
 			f.w.tick()
 			if tc.hook == "late" {
 				f.now = f.now.Add(time.Second)
 				signal()
 				f.w.tick()
 			}
-			f.now = f.now.Add(turns.SignalGrace)
+			f.now = f.now.Add(turntaking.SignalGrace)
 			f.w.tick()
 			if tc.want == "" || tc.want == string(turntaking.Silent) || tc.want == "end-unconfirmed" {
 				if f.w.display().Why != tc.want || prompt.asks != 0 {

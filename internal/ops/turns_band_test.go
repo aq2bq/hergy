@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // TestBandRendersStateHandoffsAndWhatIsAsked: the three lines, whose labels
@@ -25,10 +25,10 @@ func TestBandRendersStateHandoffsAndWhatIsAsked(t *testing.T) {
 	at := time.Date(2026, 11, 9, 21, 28, 47, 0, time.Local)
 	b.note("lead", "builder", "→", at)
 	b.note("", "builder", "?", at.Add(24*time.Second))
-	st := &turns.State{
+	st := &turnfile.LegacyState{
 		Team: "demo", Holder: "builder", From: "lead",
-		Opened: map[string][]turns.Opening{"builder": {{By: "lead", At: at}}},
-		Asked:  map[string]turns.Question{"builder": {Waiting: []string{"lead"}}},
+		Opened: map[string][]turnfile.LegacyOpening{"builder": {{By: "lead", At: at}}},
+		Asked:  map[string]turnfile.LegacyQuestion{"builder": {Waiting: []string{"lead"}}},
 	}
 	lines := b.render(st.DisplayReading(), legacyPendingLine(st), 120)
 	if len(lines) != bandLines {
@@ -46,7 +46,7 @@ func TestBandRendersStateHandoffsAndWhatIsAsked(t *testing.T) {
 		t.Errorf("line 3 = %q, want %q", lines[2], want)
 	}
 	// The human holds it, nothing asked: the third line is empty.
-	rest := &turns.State{Team: "demo", Holder: turns.Human, From: "builder"}
+	rest := &turnfile.LegacyState{Team: "demo", Holder: "human", From: "builder"}
 	b.note("builder", "human", "✓", at.Add(time.Minute))
 	lines = b.render(rest.DisplayReading(), legacyPendingLine(rest), 120)
 	if !strings.Contains(lines[0], "turn: human (from builder)") || lines[2] != "" {
@@ -67,7 +67,7 @@ func TestBandKeepsTheNewestHandoffsThatFit(t *testing.T) {
 	for i := range 5 {
 		b.note("lead", "dev", "→", at.Add(time.Duration(i)*time.Minute))
 	}
-	st := &turns.State{Team: "demo", Holder: turns.Human}
+	st := &turnfile.LegacyState{Team: "demo", Holder: "human"}
 	one := " 09:04:00 lead→dev →"
 	if got := b.render(st.DisplayReading(), legacyPendingLine(st), 30)[1]; got != one {
 		t.Errorf("at width 30 line 2 = %q, want the newest alone %q", got, one)

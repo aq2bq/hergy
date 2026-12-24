@@ -60,7 +60,7 @@ func (st *LegacyState) RemoveMember(member string, at time.Time) bool {
 		}
 	}
 	if st.Holder != "" && !keep(st.Holder) {
-		st.Unanswered(st.Holder, at)
+		st.unanswered(st.Holder, at)
 		changed = true
 	}
 	return changed

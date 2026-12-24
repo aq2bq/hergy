@@ -20,7 +20,6 @@ import (
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 )
@@ -412,7 +411,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 			if len(member.Box()) != 1 {
 				t.Fatal("lost message while member was recovering")
 			}
-		} else if f.w.display().Holder != turns.Human || len(member.Box()) != 0 || !strings.Contains(f.out.String(), "departed service") {
+		} else if f.w.display().Holder != "human" || len(member.Box()) != 0 || !strings.Contains(f.out.String(), "departed service") {
 			t.Fatalf("normal absence disappeared silently: %+v, %q", f.w.display(), f.out)
 		}
 	}

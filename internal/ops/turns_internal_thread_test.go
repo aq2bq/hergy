@@ -10,9 +10,9 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
@@ -29,7 +29,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.w.signals = turns.SignalDir(dir, "demo")
+	f.w.signals = turnfile.SignalDir(dir, "demo")
 	f.w.terminal = &reportedTurnPrompt{}
 	const conversation = "11111111-2222-4333-8444-555555555555"
 	const internal = "22222222-3333-4444-8555-666666666666"
@@ -85,7 +85,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	}
 
 	f.now = f.now.Add(time.Second)
-	if err := turns.WriteTell(f.w.tells, turns.Tell{From: "builder", To: "lead", At: f.now}); err != nil {
+	if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "builder", To: "lead", At: f.now}); err != nil {
 		t.Fatal(err)
 	}
 	f.set("demo-lead", "working", 4)
@@ -104,7 +104,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	if !ok || registration.SessionID != conversation {
 		t.Fatalf("resume conversation changed: %+v", registration)
 	}
-	log, err := os.ReadFile(turns.LogPath(dir, "demo"))
+	log, err := os.ReadFile(turnfile.LogPath(dir, "demo"))
 	if err != nil || strings.Count(string(log), i18n.Tf("turns.internal_thread", "lead")) != 2 {
 		t.Fatalf("watcher rejection log = %q, %v", log, err)
 	}

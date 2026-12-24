@@ -9,16 +9,16 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	st := &turns.State{Team: "demo", Holder: "old", Opened: map[string][]turns.Opening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
-	if err := turns.Save(f.w.path, st); err != nil {
+	st := &turnfile.LegacyState{Team: "demo", Holder: "old", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
+	if err := turnfile.WriteLegacy(f.w.path, st); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.w.load(); err != nil {
@@ -28,11 +28,11 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 		t.Fatal("load forgot a party before reading herdr")
 	}
 	f.w.tick()
-	saved, err := turns.Load(f.w.path, fixtureSeen("demo"))
+	_, saved, err := turnfile.Read(f.w.path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.Holder != turns.Human || saved.Why != string(turntaking.Unanswered) || !reflect.DeepEqual(saved.Waits(), []string{"lead → builder"}) {
+	if saved.Holder != "human" || saved.Why != string(turntaking.Unanswered) || !reflect.DeepEqual(saved.Waits(), []string{"lead → builder"}) {
 		t.Fatalf("stale turn survived loading: %+v", saved)
 	}
 }
@@ -52,7 +52,7 @@ func TestWatcherKeepsLiveWorkerBeforeRecordingHire(t *testing.T) {
 	}
 	f.agents = nil
 	f.w.tick()
-	if f.w.display().Holder != turns.Human || len(f.w.display().Waits) != 0 {
+	if f.w.display().Holder != "human" || len(f.w.display().Waits) != 0 {
 		t.Fatalf("departed worker survived: %+v", f.w.display())
 	}
 }
@@ -80,7 +80,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.w.tick()
-	saved, err := turns.Load(f.w.path, fixtureSeen("demo"))
+	_, saved, err := turnfile.Read(f.w.path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	f.w.legacy = &turns.State{Team: "demo", Holder: turns.Human, Opened: map[string][]turns.Opening{"old": {{By: "lead", At: f.now}}}}
+	f.w.legacy = &turnfile.LegacyState{Team: "demo", Holder: "human", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}}}
 	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	if !reflect.DeepEqual(f.w.display().Waits, []string{"lead → old"}) {
 		t.Fatalf("unreadable run changed the turn state: %+v", f.w.display())
 	}
-	tells, err := turns.TakeTells(f.w.tells)
+	tells, err := turnfile.TakeTells(f.w.tells)
 	if err != nil || len(tells) != 1 || tells[0].To != "builder" {
 		t.Fatalf("unreadable run lost the tell: %v, %v", tells, err)
 	}

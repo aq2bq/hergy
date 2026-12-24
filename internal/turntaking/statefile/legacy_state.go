@@ -72,9 +72,9 @@ type LegacyStop struct {
 	ReportedAt time.Time `json:"reported_at,omitzero"`
 }
 
-// Unanswered records that hergy's question could not be put to name: the ask
+// unanswered records that hergy's question could not be put to name: the ask
 // is forgotten, the human holds the turn, and the state says why.
-func (st *LegacyState) Unanswered(name string, at time.Time) {
+func (st *LegacyState) unanswered(name string, at time.Time) {
 	delete(st.Asked, name)
 	st.Holder, st.From, st.Since, st.Why = "human", name, at, string(turntaking.Unanswered)
 }
@@ -99,10 +99,4 @@ func (st *LegacyState) Waits() []string {
 func (st LegacyState) DisplayReading() turntaking.DisplayReading {
 	return turntaking.DisplayReading{Holder: st.Holder, From: st.From, Why: st.Why, Since: st.Since,
 		Asked: st.Asked[st.Holder].Seq != 0, Waits: st.Waits(), OutsideHeld: st.Holder == "human"}
-}
-
-// Meaning interprets a legacy display reading.
-func (st LegacyState) Meaning() (turntaking.Meaning, bool) {
-	reading := st.DisplayReading()
-	return reading.Meaning()
 }
