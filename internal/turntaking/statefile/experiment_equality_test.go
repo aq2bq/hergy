@@ -3,6 +3,7 @@ package statefile_test
 import (
 	"fmt"
 	"math/rand"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -223,11 +224,21 @@ func TestEqualityVerifierRejectsSection9Inputs(t *testing.T) {
 }
 
 func TestTurnsEqualityWithoutSection9(t *testing.T) {
+	// Seeds 1, 2, 7, 125, and 203 exposed started, holder, or agy
+	// report mismatches during the compatibility experiment. Seed 61 cuts
+	// while a question is open and starts a fresh request after a missing hook.
+	seeds := []int64{1, 2, 7, 61, 125, 203}
+	if os.Getenv("HERGY_NIGHTLY") == "1" {
+		seeds = make([]int64, seedCount)
+		for i := range seeds {
+			seeds[i] = int64(i + 1)
+		}
+	}
 	for _, mode := range []string{"model-throughout", "legacy-to-model", "model-to-legacy"} {
 		t.Run(mode, func(t *testing.T) {
 			kinds := make(map[string]int)
 			var equal, executed, compared, cutEqual, switched, firstBefore, firstAt, firstAfter int
-			for seed := int64(1); seed <= seedCount; seed++ {
+			for _, seed := range seeds {
 				random := rand.New(rand.NewSource(seed))
 				events := equalityStream(random)
 				if err := verifyEqualityStream(events); err != nil {
@@ -315,8 +326,8 @@ func TestTurnsEqualityWithoutSection9(t *testing.T) {
 				}
 			}
 			t.Logf("seeds=%d executed=%d compared=%d equal=%d differences=%d equal at cut=%d/%d first before/at/after=%d/%d/%d types=%v",
-				seedCount, executed, compared, equal, seedCount-equal, cutEqual, switched, firstBefore, firstAt, firstAfter, kinds)
-			if equal != seedCount {
+				len(seeds), executed, compared, equal, len(seeds)-equal, cutEqual, switched, firstBefore, firstAt, firstAfter, kinds)
+			if equal != len(seeds) {
 				t.Fail()
 			}
 		})
