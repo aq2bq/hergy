@@ -83,3 +83,20 @@ func TestLaunchPlansFromItsLatestReceiptAndCurrentObservation(t *testing.T) {
 		t.Errorf("absent plan = %+v", got)
 	}
 }
+
+func TestLaunchApplyWithoutReceiptHasNoDrift(t *testing.T) {
+	const member = "demo-lead"
+	launch := Restore(Registration{Received: []Receipt{
+		{Name: "demo-builder", Prompt: "other prompt", Start: "other start", Env: "other env"},
+	}})
+	current := launch.CompareApply(ApplySettings{Name: member, Start: "current start", Env: "current env"},
+		func(_, _ string) (*RebuiltPrompt, error) {
+			t.Fatal("rebuilt the prompt without a receipt for this member")
+			return nil, nil
+		}, nil)
+
+	plan := launch.PlanApply(member, current, true, MemberStopped)
+	if plan.Changed() || plan.Action() != Reprompt || plan.HasLegacyReceipt() || len(plan.Changes()) != 0 {
+		t.Fatalf("plan without a receipt = %+v, want a defined member with no drift", plan)
+	}
+}
