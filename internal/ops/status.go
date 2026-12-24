@@ -8,14 +8,13 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -121,11 +120,12 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	if read.Err != nil {
 		return out, read.Err
 	}
-	tabs := make([]terminal.Tab, 0, len(read.Tabs))
+	tabs := make([]rexadapter.Tab, 0, len(read.Tabs))
 	for _, tab := range read.Tabs {
-		tabs = append(tabs, terminal.Tab{Label: tab.Label, ID: tab.ID, WorkspaceID: tab.WorkspaceID})
+		tabs = append(tabs, rexadapter.Tab{Label: tab.Label, ID: tab.ID, WorkspaceID: tab.WorkspaceID})
 	}
-	rows := launcher.Status(one.Name, one.Built.Starts, read.Agents, tabs, func(member domainname.Seen) (string, error) {
+	roster := rexadapter.ObserveRoster(one.Name, one.Built.Starts, read.Agents, tabs)
+	rows := status.FromRoster(roster, func(member domainname.Seen) (string, error) {
 		return reader.Screen(ctx, read.targets[member.String()])
 	})
 	markStatusScreens(rows, in.Now)
