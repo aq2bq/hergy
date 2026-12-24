@@ -35,7 +35,7 @@ func promptsToResend(cat *catalog.Catalog, project domainplace.Project, r *Resol
 		if !ok {
 			continue
 		}
-		changes := deliver.Compare(r.ModelTeamName(), record.Lang, record.Prompt, oldDocs(record), out[i], deliveryDocs(cat, out[i].Documents))
+		changes := deliver.Compare(r.ModelTeamName(), record.Lang, record.Prompt, staffingfile.ToReceipt(record).DocumentTexts(), out[i], deliveryDocs(cat, out[i].Documents))
 		if len(changes) == 0 {
 			continue
 		}

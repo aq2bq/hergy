@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"errors"
+	"github.com/aq2bq/hergy/internal/agentcli"
 	"strings"
 	"time"
 
@@ -191,7 +192,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	wireStart(worker, r.Team.Name.String())
-	for _, note := range signalNotes([]staffing.MemberStart{*worker}) {
+	for _, note := range agentcli.SignalNotes([]staffing.MemberStart{*worker}) {
 		emit(in.Observe, Event{Text: note})
 	}
 	out.Plan = &Plan{Resolved: r, Members: []staffing.MemberStart{*worker}, Mode: "spawn"}

@@ -391,7 +391,7 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	receipt := memberReceipts(teamState(t, "demo"))["demo-a"]
-	if oldDocs(receipt)[role] != original || strings.Contains(receipt.Prompt, "Written after the prompt was built") {
+	if staffingfile.ToReceipt(receipt).DocumentTexts()[role] != original || strings.Contains(receipt.Prompt, "Written after the prompt was built") {
 		t.Fatal("receipt recorded rules written after the prompt was built")
 	}
 }
