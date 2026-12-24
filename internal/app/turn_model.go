@@ -45,7 +45,7 @@ func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneRead
 		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
 		if member := w.watch.Team().NamedMember(short); member != nil && member.Agent() != nil {
 			_, reportsDone := agentcli.Lookup(agent.Kind).DoneReply()
-			readings = append(readings, rexadapter.ReadPane(member.Agent().Ref(), agent.Status, agent.Seq, agent.StatusAt, reportsDone))
+			readings = append(readings, rexadapter.ReadPane(member.Agent().Ref(), agent.RexStatus(), agent.Seq, agent.StatusAt, reportsDone))
 		}
 	}
 	return readings

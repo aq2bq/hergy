@@ -10,6 +10,7 @@ import (
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	"github.com/aq2bq/hergy/internal/turntaking/rexadapter"
@@ -89,8 +90,8 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 					}
 				}
 				reading := turntaking.PaneReadings{At: at,
-					Before: []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, before, step-1, time.Time{}, false)},
-					Now:    []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, status, step, time.Time{}, false)}}
+					Before: []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, rexclient.ParseStatus(before), step-1, time.Time{}, false)},
+					Now:    []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, rexclient.ParseStatus(status), step, time.Time{}, false)}}
 				for _, note := range old.Tells {
 					team.RecordLegacyTell(note.From, note.To, note.Body, note.At, note.Body != "")
 				}
