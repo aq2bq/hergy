@@ -299,7 +299,7 @@ class Team:
     def tell(self, member, text):
         return self.await_tell(*self.queue_tell(member, text))
 
-    def await_tell(self, member, text, archive, before, log_at, receipt):
+    def await_tell(self, member, text, archive, before, log_at, receipt, *, timeout=65, turn_timeout=22, signal_source=None):
         delivered = "From the human: " + text
 
         def conversation():
@@ -312,13 +312,14 @@ class Team:
             answer = next((body for role, body in messages[matches[0] + 1:] if role == "assistant"), None)
             return answer if answer and self.status_ready(member) else None
 
-        answer = wait(65, conversation, lambda: f"{member}: tell or reply missing:\n{ACCOUNT.sub('[account]', self.screen(member))}")
+        answer = wait(timeout, conversation, lambda: f"{member}: tell or reply missing:\n{ACCOUNT.sub('[account]', self.screen(member))}")
 
         def ended():
             return next((line for line in self.watcher_log()[log_at:].splitlines()
-                         if re.search(rf"\b{re.escape(member)} (?:-> the human:|answered the human and stopped)", line)), None)
+                         if re.search(rf"\b{re.escape(member)} (?:-> the human:|answered the human and stopped)", line)
+                         and (signal_source is None or f"[signal: {signal_source}]" in line)), None)
 
-        turn = wait(22, ended, lambda: f"{member}: watcher did not record the turn ending:\n{self.watcher_log()[log_at:]}")
+        turn = wait(turn_timeout, ended, lambda: f"{member}: watcher did not record the turn ending:\n{self.watcher_log()[log_at:]}")
         if not conversation():
             raise RuntimeError(f"{member}: reply was no longer visible at turn completion")
         result = {"team": self.name, "member": member, "delivered": delivered, "count": 1,

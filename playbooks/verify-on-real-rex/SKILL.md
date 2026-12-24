@@ -25,7 +25,7 @@ python3 "$tool" --lab trial tell codex 'Reply with TRIAL_CODEX only. Do not use 
 
 `up` は対象の hergy をビルドし、専用の Rex Server を立ち上げ、Claude Code と Codex の初回応答、会話 ID、見張りを待つ。出力の commit、version、team を依頼と照合する。lab は `up` が終わっても動き続ける。同時に置ける lab は 2 つまで。`up` が途中で止まったときも、証拠を読んだあとに `down` で片付ける。
 
-かかる時間の目安は、`up` が約 10 秒（初めてのビルドはもっと長い）、`check normal` が約 4 分 20 秒、`check two-teams` が約 1 分。コマンドを実行する道具に時間の上限があれば、`check` には 10 分を指定する。
+かかる時間の目安は、`up` が約 10 秒（初めてのビルドはもっと長い）、`check normal` が約 4 分 20 秒、`check two-teams` が約 1 分、`check no-status` が約 4 分 30 秒。コマンドを実行する道具に時間の上限があれば、`check` には 10 分を指定する。
 
 `doctor` は exit 0 と5項目すべての `true` を確かめる。項目が偽なら、その lab への入力はここで止める。
 
@@ -69,6 +69,9 @@ python3 "$tool" --lab pair up --source "$source_tree"
 python3 "$tool" --lab pair up --team second
 python3 "$tool" --lab pair check two-teams
 python3 "$tool" --lab pair down
+
+python3 "$tool" --lab trial check no-status --source "$source_tree"
+python3 "$tool" --lab trial down
 ```
 
 - `check normal` は、見張りを起動し直したあとと、各 member を `/exit` で終えたあとの 2 回、観測する。そのあいだ、member の PID、Rex の instance、復帰が始まった時刻（`since`）、復帰の試行、ログの再起動行が変わらないことを確かめる。
@@ -76,6 +79,10 @@ python3 "$tool" --lab pair down
   - 2 回目は `ShellGrace` + 45 秒（いまの値で 75 秒）続ける。
   - 値は、対象の版の `internal/ops/internal/recovery/step.go` から読む。読めなければ `unverified` になる。
 - `check two-teams` は、同じ専用サーバーと状態ディレクトリで2チームを使う。Rex の復元でシェルだけを残し、4人が同じ会話 ID に各1回の試行で戻ること、複数人の起動し直しが同時に記録されないこと、預けた伝言が各1回届くことを確かめる。
+- `check no-status` は、使っていない lab を自分で立ち上げる。OSC 7501 の応答が 2 秒を超える場合と、CSI c の応答が先に着く場合を順に測る。異常を入れるのは、各試行で Rex が Claude Code を復元するときの 1 回だけ。応答の順と遅れ、Claude Code の生存、program status の record 0 件を確かめられなければ `unverified` になる。人の操作なしに同じ会話へ 1 回の試行で戻り、預けた伝言が 1 回だけ届き、先に覚えさせた値を答え、そのターンの終わりが見張りのログに出れば合格。復帰の待ち時間は対象版の `step.go` から読む。
+  - `events.jsonl` では、応答の順と遅れを `no-status-terminal-replies`、Claude Code の生存と record 0 件を `no-status-restored-live`、戻ったあとの会話 ID、試行、伝言、答えを `no-status-recovered` で読む。
+  - `no-status-control` は、戻る前の記録を同じ判定に渡した対照で、`fail` が期待どおりの結果である。製品の不合格として数えない。
+- まだツールに入っていないものは、未送信の文・background task・進行中のターンがあるときに起動し直さないこと、起動し直しのあいだに打った文字の行き先、ワーカーからの伝言、1 回目の起動し直しだけが失敗する場合、5 回で戻らない場合、OpenCode と agy。復帰の動きを変えるときに、要る分だけ足す。
 - 結果は JSON の `verdict` と終了コードで読む。合格は `pass` と 0、不合格は `fail` と 1、環境などの理由で測れなかった場合は `unverified` と 2。判定には `events.jsonl` の観測と理由を添える。
 - `fail` は製品の不合格である。直し始める前に、証拠の場所と一緒に依頼者へ知らせる。`unverified` は合格として扱わない。
 

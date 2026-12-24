@@ -17,7 +17,8 @@ import uuid
 
 sys.dont_write_bytecode = True
 
-from checks import check, recovery_graces
+import no_status
+from checks import check, check_result, recovery_graces
 from probe import HERE, Probe, same_endpoint, wait, write_json
 from team import MEMBERS, Team
 
@@ -113,7 +114,7 @@ def doctor(lab):
     return answers
 
 
-def begin(lab, source, team):
+def begin(lab, source, team, claude_restore_fixture=False):
     if lab.meta:
         if source is not None and Path(lab.meta["source"]) != source:
             raise RuntimeError("an existing lab uses its original source build")
@@ -122,7 +123,8 @@ def begin(lab, source, team):
     else:
         source = source or HERE.parent.parent
         commit = git(source, "rev-parse", "HEAD")
-        lab.evidence_dir("up", commit)
+        if lab.log is None:
+            lab.evidence_dir("up", commit)
         with lock(lab.root.parent / ".capacity.lock"):
             labs = [path for path in lab.root.parent.iterdir() if (path / "lab.json").is_file()]
             if len(labs) >= 2:
@@ -132,6 +134,8 @@ def begin(lab, source, team):
             lab.meta["recovery_graces_seconds"] = recovery_graces(source)
             lab.save()
             lab.evidence("recovery-graces", lab.meta["recovery_graces_seconds"])
+            if claude_restore_fixture:
+                no_status.prepare(lab, source)
         lab.start()
         launch_witness(lab)
     doctor(lab)
@@ -212,8 +216,13 @@ def parse():
     turns = cmds.add_parser("restart-turns", help="replace the team's turn watcher")
     turns.add_argument("--team", type=name_arg)
     checks = cmds.add_parser("check", help="run one recovery experiment and record its verdict")
-    checks.add_argument("mode", choices=("normal", "two-teams"))
-    return parser.parse_args()
+    checks.add_argument("mode", choices=("normal", "two-teams", "no-status"),
+                        help="no-status starts a fresh lab; normal and two-teams use an existing lab")
+    checks.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree for no-status")
+    args = parser.parse_args()
+    if args.action == "check" and args.source is not None and args.mode != "no-status":
+        parser.error("check --source is only for no-status; otherwise pass it to up")
+    return args
 
 
 def main():
@@ -225,6 +234,17 @@ def main():
         raise RuntimeError("lab directory cannot be a symlink")
     with lock(base / f".{args.lab}.lock"):
         lab = Probe(root)
+        if args.action == "check" and args.mode == "no-status":
+            source = args.source or HERE.parent.parent
+            lab.evidence_dir("check-no-status", git(source, "rev-parse", "HEAD"))
+
+            def exercise():
+                if lab.meta or lab.root.exists():
+                    raise RuntimeError("check no-status requires an unused lab")
+                begin(lab, source, "probe", claude_restore_fixture=True)
+                no_status.run(lab, restart_server)
+
+            return check_result(lab, args.mode, exercise)
         if lab.meta:
             command = "check-" + args.mode if args.action == "check" else args.action
             lab.evidence_dir(command, lab.meta["commit"])

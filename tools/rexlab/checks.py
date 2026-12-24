@@ -23,13 +23,13 @@ class CheckFailed(RuntimeError):
     """The required experiment ran and observed a product behavior outside its limits."""
 
 
-def recovery_graces(source):
+def recovery_graces(source, names=GRACES):
     try:
         text = (source / "internal/ops/internal/recovery/step.go").read_text()
     except (OSError, UnicodeError):
         return None
     durations = {}
-    for name in GRACES:
+    for name in names:
         matches = re.findall(
             rf"(?m)^\s*(?:const[ \t]+)?{name}[ \t]*=[ \t]*(?:([0-9]+)[ \t]*\*[ \t]*)?"
             r"time\.(Second|Minute|Hour)[ \t]*(?://[^\n]*)?$", text,
@@ -251,13 +251,20 @@ def two_teams(lab, restart_server):
 
 
 def check(lab, mode, restart_server):
-    try:
+    def exercise():
         if not lab.meta["source_recovery"]:
             raise RuntimeError("start the lab with a hergy source that records recovery")
         if mode == "normal":
             normal(lab)
         else:
             two_teams(lab, restart_server)
+
+    return check_result(lab, mode, exercise)
+
+
+def check_result(lab, mode, exercise):
+    try:
+        exercise()
     except CheckFailed as err:
         verdict, code, reason = "fail", 1, str(err)
     except (KeyError, OSError, RuntimeError, ValueError, sp.SubprocessError) as err:
