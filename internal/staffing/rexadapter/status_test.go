@@ -27,7 +27,7 @@ func TestMemberReadinessKeepsStoppedFallback(t *testing.T) {
 }
 
 func TestApplyCanListAPromptThatLiveCheckRefuses(t *testing.T) {
-	for _, reported := range []string{"error", "future-status"} {
+	for _, reported := range []string{"error", "future-status", ""} {
 		t.Run(reported, func(t *testing.T) {
 			agent := Agent{Name: name.Observe("demo-member"), Status: reported}
 			choice := staffing.PlanApply(staffing.ApplySituation{
