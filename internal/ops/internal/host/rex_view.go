@@ -10,7 +10,7 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
+	observedname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 

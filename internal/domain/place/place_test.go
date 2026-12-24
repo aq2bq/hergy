@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/place"
+	"github.com/aq2bq/hergy/internal/domain/place"
 )
 
-func project(t *testing.T, path string) place.Project {
+func canonicalProject(t *testing.T, path string) place.Project {
 	t.Helper()
 	p, err := place.NewProject(path)
 	if err != nil {
@@ -32,17 +32,17 @@ func TestCanonicalProjectIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := project(t, realDir)
+	want := canonicalProject(t, realDir)
 	for _, path := range []string{alias, realDir + "/", filepath.Join(realDir, "child", ".."), relative} {
-		got := project(t, path)
+		got := canonicalProject(t, path)
 		if got != want || got.Compare(want) != place.Same {
 			t.Errorf("%q = %v, want %v", path, got, want)
 		}
 	}
-	if !want.Contains(project(t, filepath.Join(alias, "child"))) {
+	if !want.Contains(canonicalProject(t, filepath.Join(alias, "child"))) {
 		t.Fatal("aliased child not inside project")
 	}
-	if want.Contains(project(t, realDir+"-other")) {
+	if want.Contains(canonicalProject(t, realDir+"-other")) {
 		t.Fatal("sibling counted as child")
 	}
 }
@@ -57,7 +57,7 @@ func mustCwd(t *testing.T) string {
 
 func TestMissingAndUnknownProject(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing")
-	missing := project(t, path)
+	missing := canonicalProject(t, path)
 	if missing.String() != filepath.Clean(path) {
 		t.Fatal(missing)
 	}
@@ -65,10 +65,10 @@ func TestMissingAndUnknownProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if project(t, relative) != missing {
+	if canonicalProject(t, relative) != missing {
 		t.Fatal("missing relative and absolute differ")
 	}
-	unknown := project(t, "")
+	unknown := canonicalProject(t, "")
 	for _, pair := range [][2]place.Project{{unknown, missing}, {missing, unknown}, {unknown, unknown}} {
 		if pair[0].Compare(pair[1]) != place.Unknown {
 			t.Fatal("unknown compared as known")
@@ -77,7 +77,7 @@ func TestMissingAndUnknownProject(t *testing.T) {
 			t.Fatal("unknown contained as cwd")
 		}
 	}
-	if missing.Compare(project(t, path+"2")) != place.Different {
+	if missing.Compare(canonicalProject(t, path+"2")) != place.Different {
 		t.Fatal("different missing paths match")
 	}
 }
@@ -94,7 +94,7 @@ func TestPrivateObservedJSONKeepsSpelling(t *testing.T) {
 			t.Fatal(err)
 		}
 		seen := place.Observe(raw)
-		if seen.String() != raw || seen.Project() != project(t, raw) {
+		if seen.String() != raw || seen.Project() != canonicalProject(t, raw) {
 			t.Fatalf("observed %q = %+v", raw, seen)
 		}
 		got, err := json.Marshal(seen)

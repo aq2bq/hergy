@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
 )
 
 // ResourceDelete versions both definition documents independently.

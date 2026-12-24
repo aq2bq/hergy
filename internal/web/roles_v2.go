@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/aq2bq/hergy/internal/catalog"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // This file is the role screen's own answers (r-778c): the page the three tabs

@@ -11,14 +11,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/defdiff"
+
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/effect"
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -100,9 +102,9 @@ func (l layer) read(t *testing.T, text string) *definitionyaml.File {
 	return def
 }
 
-func (l layer) view(t *testing.T, def *definitionyaml.File) effect.View {
+func (l layer) view(t *testing.T, def *definitionyaml.File) defdiff.View {
 	t.Helper()
-	return effect.View{
+	return defdiff.View{
 		Def:      def,
 		Profiles: l.profiles(),
 		Run: prompt.Run{
@@ -148,13 +150,13 @@ func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 	}
 	after := l.read(t, string(edited))
 
-	changes := effect.Of(l.view(t, before), l.view(t, after))
-	want := []effect.Change{{
+	changes := defdiff.Of(l.view(t, before), l.view(t, after))
+	want := []defdiff.Change{{
 		Member:     "lead",
 		Definition: "demo",
-		Parts: []effect.PartChange{{
-			Part:    effect.Turns,
-			Removed: []effect.Named{{Name: "spec", Role: "spec"}},
+		Parts: []defdiff.PartChange{{
+			Part:    defdiff.Turns,
+			Removed: []defdiff.Named{{Name: "spec", Role: "spec"}},
 		}},
 	}}
 	if !reflect.DeepEqual(changes, want) {
@@ -206,8 +208,8 @@ func TestOfProfileChangeMovesTheLaunch(t *testing.T) {
 	}
 	after := l.read(t, string(edited))
 
-	changes := effect.Of(l.view(t, before), l.view(t, after))
-	want := []effect.Change{{Member: "lead", Definition: "demo", Parts: []effect.PartChange{{Part: effect.Launch}}}}
+	changes := defdiff.Of(l.view(t, before), l.view(t, after))
+	want := []defdiff.Change{{Member: "lead", Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Launch}}}}
 	if !reflect.DeepEqual(changes, want) {
 		t.Fatalf("Of = %+v, want %+v", changes, want)
 	}
@@ -225,19 +227,19 @@ func TestOfRoleChangeMovesTheRosterAndTheRoleDocument(t *testing.T) {
 	}
 	after := l.read(t, string(edited))
 
-	changes := effect.Of(l.view(t, before), l.view(t, after))
+	changes := defdiff.Of(l.view(t, before), l.view(t, after))
 	if len(changes) != 2 {
 		t.Fatalf("Of = %+v, want both members", changes)
 	}
-	byMember := map[string][]effect.PartChange{}
+	byMember := map[string][]defdiff.PartChange{}
 	for _, change := range changes {
 		byMember[change.Member] = change.Parts
 	}
-	if !hasPart(byMember["spec"], effect.RoleDocument) {
+	if !hasPart(byMember["spec"], defdiff.RoleDocument) {
 		t.Errorf("spec's parts = %+v, want a role document part", byMember["spec"])
 	}
 	for _, member := range []string{"lead", "spec"} {
-		if !hasPart(byMember[member], effect.Roster) {
+		if !hasPart(byMember[member], defdiff.Roster) {
 			t.Errorf("%s's parts = %+v, want a roster part", member, byMember[member])
 		}
 	}
@@ -264,15 +266,15 @@ func TestOfARuleDocumentChangeMovesTheAgreements(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changes := effect.Of(
-		effect.View{Def: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
-		effect.View{Def: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
+	changes := defdiff.Of(
+		defdiff.View{Def: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
+		defdiff.View{Def: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
 	)
 	if len(changes) != 2 {
 		t.Fatalf("Of = %+v, want both members", changes)
 	}
 	for _, change := range changes {
-		if !hasPart(change.Parts, effect.Agreements) {
+		if !hasPart(change.Parts, defdiff.Agreements) {
 			t.Errorf("%s's parts = %+v, want an agreements part", change.Member, change.Parts)
 		}
 	}
@@ -301,16 +303,16 @@ func TestProseWhitespaceChangesBothReaders(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changes := effect.Of(
-		effect.View{Def: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
-		effect.View{Def: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
+	changes := defdiff.Of(
+		defdiff.View{Def: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
+		defdiff.View{Def: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
 	)
 	if len(changes) != 2 {
 		t.Fatalf("Of = %+v, want both readers to receive the changed prose", changes)
 	}
 }
 
-func hasPart(parts []effect.PartChange, part effect.Part) bool {
+func hasPart(parts []defdiff.PartChange, part defdiff.Part) bool {
 	for _, p := range parts {
 		if p.Part == part {
 			return true
@@ -324,7 +326,7 @@ func hasPart(parts []effect.PartChange, part effect.Part) bool {
 func TestPreviewNamesThePartyTheWorkerAndThePart(t *testing.T) {
 	cases := []struct {
 		name    string
-		changes []effect.Change
+		changes []defdiff.Change
 		want    []string
 	}{
 		{
@@ -334,22 +336,22 @@ func TestPreviewNamesThePartyTheWorkerAndThePart(t *testing.T) {
 		},
 		{
 			name: "a turn to a member leaves",
-			changes: []effect.Change{{Member: "lead", Parts: []effect.PartChange{{
-				Part: effect.Turns, Removed: []effect.Named{{Name: "spec", Role: "spec"}},
+			changes: []defdiff.Change{{Member: "lead", Parts: []defdiff.PartChange{{
+				Part: defdiff.Turns, Removed: []defdiff.Named{{Name: "spec", Role: "spec"}},
 			}}}},
 			want: []string{"lead's prompt no longer hands the turn to spec (role spec)"},
 		},
 		{
 			name: "the human comes in",
-			changes: []effect.Change{{Member: "lead", Parts: []effect.PartChange{{
-				Part: effect.Turns, Added: []effect.Named{{}},
+			changes: []defdiff.Change{{Member: "lead", Parts: []defdiff.PartChange{{
+				Part: defdiff.Turns, Added: []defdiff.Named{{}},
 			}}}},
 			want: []string{"lead's prompt hands the turn to the human"},
 		},
 		{
 			name: "a worker leaves",
-			changes: []effect.Change{{Member: "lead", Parts: []effect.PartChange{{
-				Part: effect.Workers, Removed: []effect.Named{{Name: "試作"}},
+			changes: []defdiff.Change{{Member: "lead", Parts: []defdiff.PartChange{{
+				Part: defdiff.Workers, Removed: []defdiff.Named{{Name: "試作"}},
 			}}}},
 			want: []string{"lead's prompt no longer offers the worker 試作; hergy hire --purpose 試作 is refused"},
 		},
@@ -370,7 +372,7 @@ func TestHandoverSaysWhatToDoPerRunningTeam(t *testing.T) {
 	running := []effect.Running{{Team: "demo", Definition: "demo"}}
 	cases := []struct {
 		name    string
-		changes []effect.Change
+		changes []defdiff.Change
 		want    string
 	}{
 		{
@@ -431,7 +433,7 @@ func TestHandoverWithoutARunningTeam(t *testing.T) {
 // after a command is not part of it.
 func TestHandoverCommandsAreRealCommands(t *testing.T) {
 	running := []effect.Running{{Team: "demo", Definition: "demo"}}
-	changesList := [][]effect.Change{
+	changesList := [][]defdiff.Change{
 		turnChange(),
 		workerChange(),
 		rosterChange("spec"),
@@ -488,7 +490,7 @@ func TestOfLeavesOutAPartTheBuiltPromptDoesNotShow(t *testing.T) {
 	}
 	after := l.read(t, string(edited))
 
-	changes := effect.Of(l.view(t, before), l.view(t, after))
+	changes := defdiff.Of(l.view(t, before), l.view(t, after))
 	if len(changes) != 0 {
 		t.Fatalf("Of = %+v, want no change (the prompt text does not move)", changes)
 	}
@@ -523,9 +525,9 @@ func TestHandoverUsesOnlyTheChangesOfTheTeamsOwnDefinition(t *testing.T) {
 // TestHandoverDoesNotAlsoRefreshWhenEnvMoves is N3: a down and up starts every
 // member afresh, so nothing is put beside it.
 func TestHandoverDoesNotAlsoRefreshWhenEnvMoves(t *testing.T) {
-	changes := []effect.Change{{Member: "lead", Definition: "demo", Parts: []effect.PartChange{
-		{Part: effect.Launch},
-		{Part: effect.Env},
+	changes := []defdiff.Change{{Member: "lead", Definition: "demo", Parts: []defdiff.PartChange{
+		{Part: defdiff.Launch},
+		{Part: defdiff.Env},
 	}}}
 	running := []effect.Running{{Team: "x2", Definition: "demo"}}
 	got := effect.Handover(changes, running)
@@ -539,9 +541,9 @@ func TestHandoverDoesNotAlsoRefreshWhenEnvMoves(t *testing.T) {
 // that is refreshed gets its bootstrap prompt again, so it is not also
 // reprompted, and the refresh comes first.
 func TestHandoverRefreshesFirstAndDoesNotRepromptARefreshedMember(t *testing.T) {
-	changes := []effect.Change{{Member: "lead", Definition: "demo", Parts: []effect.PartChange{
-		{Part: effect.Turns, Removed: []effect.Named{{Name: "peer", Role: "peer"}}},
-		{Part: effect.Launch},
+	changes := []defdiff.Change{{Member: "lead", Definition: "demo", Parts: []defdiff.PartChange{
+		{Part: defdiff.Turns, Removed: []defdiff.Named{{Name: "peer", Role: "peer"}}},
+		{Part: defdiff.Launch},
 	}}}
 	running := []effect.Running{{Team: "demo", Definition: "demo"}}
 	got := effect.Handover(changes, running)
@@ -563,17 +565,17 @@ func TestHandoverRefreshesFirstAndDoesNotRepromptARefreshedMember(t *testing.T) 
 // one by one rather than with --all (which would name the refreshed ones too).
 func TestHandoverDoesNotRepromptMembersItRefreshed(t *testing.T) {
 	running := []effect.Running{{Team: "demo", Definition: "demo"}}
-	everyone := []effect.Change{
-		{Member: "lead", Definition: "demo", Parts: []effect.PartChange{{Part: effect.Roster}, {Part: effect.Launch}}},
-		{Member: "spec", Definition: "demo", Parts: []effect.PartChange{{Part: effect.Roster}, {Part: effect.Launch}}},
+	everyone := []defdiff.Change{
+		{Member: "lead", Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Roster}, {Part: defdiff.Launch}}},
+		{Member: "spec", Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Roster}, {Part: defdiff.Launch}}},
 	}
 	want := []string{"hergy refresh lead --team demo (the conversation is lost), hergy refresh spec --team demo (the conversation is lost)"}
 	if got := effect.Handover(everyone, running); !reflect.DeepEqual(got, want) {
 		t.Errorf("Handover = %q, want %q", got, want)
 	}
-	some := []effect.Change{
-		{Member: "lead", Definition: "demo", Parts: []effect.PartChange{{Part: effect.Roster}, {Part: effect.Launch}}},
-		{Member: "spec", Definition: "demo", Parts: []effect.PartChange{{Part: effect.Roster}}},
+	some := []defdiff.Change{
+		{Member: "lead", Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Roster}, {Part: defdiff.Launch}}},
+		{Member: "spec", Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Roster}}},
 	}
 	want = []string{"hergy refresh lead --team demo (the conversation is lost), hergy reprompt spec --team demo"}
 	if got := effect.Handover(some, running); !reflect.DeepEqual(got, want) {
@@ -584,9 +586,9 @@ func TestHandoverDoesNotRepromptMembersItRefreshed(t *testing.T) {
 // TestPreviewSaysTheRosterMovedForEveryoneInOneLine is T1: when the roster
 // moves it moves for every member, so one line says so.
 func TestPreviewSaysTheRosterMovedForEveryoneInOneLine(t *testing.T) {
-	changes := []effect.Change{
-		{Member: "lead", Definition: "demo", Parts: []effect.PartChange{{Part: effect.Roster}}},
-		{Member: "spec", Definition: "demo", Parts: []effect.PartChange{{Part: effect.RoleDocument}, {Part: effect.Roster}}},
+	changes := []defdiff.Change{
+		{Member: "lead", Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Roster}}},
+		{Member: "spec", Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.RoleDocument}, {Part: defdiff.Roster}}},
 	}
 	want := []string{"Every member's prompt's roster changes", "spec reads a different role document"}
 	got := effect.Preview(changes)
@@ -595,28 +597,28 @@ func TestPreviewSaysTheRosterMovedForEveryoneInOneLine(t *testing.T) {
 	}
 }
 
-func turnChange() []effect.Change {
-	return []effect.Change{{Member: "lead", Definition: "demo", Parts: []effect.PartChange{{
-		Part: effect.Turns, Removed: []effect.Named{{Name: "peer", Role: "peer"}},
+func turnChange() []defdiff.Change {
+	return []defdiff.Change{{Member: "lead", Definition: "demo", Parts: []defdiff.PartChange{{
+		Part: defdiff.Turns, Removed: []defdiff.Named{{Name: "peer", Role: "peer"}},
 	}}}}
 }
 
-func workerChange() []effect.Change {
-	return []effect.Change{{Member: "spec", Definition: "demo", Parts: []effect.PartChange{{
-		Part: effect.Workers, Removed: []effect.Named{{Name: "試作"}},
+func workerChange() []defdiff.Change {
+	return []defdiff.Change{{Member: "spec", Definition: "demo", Parts: []defdiff.PartChange{{
+		Part: defdiff.Workers, Removed: []defdiff.Named{{Name: "試作"}},
 	}}}}
 }
 
-func rosterChange(member string) []effect.Change {
-	return []effect.Change{{Member: member, Definition: "demo", Parts: []effect.PartChange{{Part: effect.Roster}}}}
+func rosterChange(member string) []defdiff.Change {
+	return []defdiff.Change{{Member: member, Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Roster}}}}
 }
 
-func launchChange(member string) []effect.Change {
-	return []effect.Change{{Member: member, Definition: "demo", Parts: []effect.PartChange{{Part: effect.Launch}}}}
+func launchChange(member string) []defdiff.Change {
+	return []defdiff.Change{{Member: member, Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Launch}}}}
 }
 
-func envChange(member string) []effect.Change {
-	return []effect.Change{{Member: member, Definition: "demo", Parts: []effect.PartChange{{Part: effect.Env}}}}
+func envChange(member string) []defdiff.Change {
+	return []defdiff.Change{{Member: member, Definition: "demo", Parts: []defdiff.PartChange{{Part: defdiff.Env}}}}
 }
 
 // launchedHashes is each member's prompt hash as one launch handed it, by the
@@ -774,15 +776,15 @@ func TestFirstLineTitleChangeUpdatesEveryRoster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes := effect.Of(
-		effect.View{Def: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
-		effect.View{Def: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
+	changes := defdiff.Of(
+		defdiff.View{Def: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
+		defdiff.View{Def: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
 	)
 	if len(changes) != 2 {
 		t.Fatalf("changes=%+v", changes)
 	}
 	for _, change := range changes {
-		if !hasPart(change.Parts, effect.Roster) {
+		if !hasPart(change.Parts, defdiff.Roster) {
 			t.Fatalf("roster not updated: %+v", change)
 		}
 	}

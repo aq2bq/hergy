@@ -8,10 +8,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/ops"
 
-	"github.com/aq2bq/hergy/internal/catalog"
-	"github.com/aq2bq/hergy/internal/check"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/check"
 	"github.com/aq2bq/hergy/internal/source"
 )
 

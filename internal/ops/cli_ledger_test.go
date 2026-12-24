@@ -16,7 +16,7 @@ import (
 	// TestValidateIgnoresWritersOutsideTheTeam: the human, another team and the
 	// definition's own name alone are not this team's writer, so no rule is broken
 	// (spec-ledger).
-	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
+	observedplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
 // TestValidateSaysNothingAboutALedgerNoDefinitionWrites: a project whose

@@ -10,8 +10,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"

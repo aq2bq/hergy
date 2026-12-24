@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
 

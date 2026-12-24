@@ -1,9 +1,9 @@
-// Package effect is what a change to a team definition does to the members'
+// Package defdiff is what a change to a team definition does to the members'
 // prompts: which part of which member's prompt moves, and what to do so a
 // running team takes the change up (I13, I16). It is the projection the web UI's
 // "保存すると" line and its 渡し方 line are made from, so the model's knowledge of
 // what a part of a prompt is stays here, not in the screen (7 節 C4).
-package effect
+package defdiff
 
 import (
 	"maps"
@@ -13,8 +13,8 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
 

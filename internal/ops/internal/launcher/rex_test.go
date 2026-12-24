@@ -16,10 +16,10 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"

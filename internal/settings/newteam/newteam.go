@@ -16,7 +16,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
+	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/scaffold"

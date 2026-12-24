@@ -100,7 +100,7 @@ func TestImportDirection(t *testing.T) {
 			for _, imp := range imports[f] {
 				// The model's place depends only on typed names. The source
 				// boundary uses place to give locks the same project identity.
-				if (pkg == "domain/place" && imp == "domain/name") || (pkg == "source" && imp == "domain/place") || (strings.HasPrefix(pkg, "domain/") && imp == "ops/model/"+strings.TrimPrefix(pkg, "domain/")) {
+				if (pkg == "domain/place" && imp == "domain/name") || (pkg == "source" && imp == "domain/place") {
 					continue
 				}
 				t.Errorf("%s: %s is a leaf but imports internal/%s", f, pkg, imp)

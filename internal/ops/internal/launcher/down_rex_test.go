@@ -10,8 +10,8 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 )
 
 func downRex(f *rexLaunch, path string, self name.PaneID, dry bool) (int, error) {

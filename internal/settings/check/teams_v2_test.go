@@ -10,9 +10,9 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -31,7 +31,7 @@ import (
 // run all the same.
 func teamsV2Catalog(t *testing.T) *catalog.Catalog {
 	t.Helper()
-	src := filepath.Join("..", "..", "..", "..", "testdata", "teams-v2")
+	src := filepath.Join("..", "..", "..", "testdata", "teams-v2")
 	root := t.TempDir()
 	proj := filepath.Join(root, "project")
 	global := filepath.Join(root, "config", "hergy")

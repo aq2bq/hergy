@@ -3,7 +3,7 @@ package ops
 import (
 	"fmt"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/migrate"
+	"github.com/aq2bq/hergy/internal/settings/migrate"
 )
 
 // MigratedResource is the shared resource model.

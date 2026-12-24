@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
+	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )

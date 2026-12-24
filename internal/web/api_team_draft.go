@@ -4,7 +4,7 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops"
 
-	"github.com/aq2bq/hergy/internal/check"
+	"github.com/aq2bq/hergy/internal/settings/check"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )

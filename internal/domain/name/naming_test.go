@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/name"
+	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
 func TestNamingKeepsTheRunningAndProspectiveBranches(t *testing.T) {

@@ -3,7 +3,7 @@ package turns
 import (
 	"encoding/json"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/name"
+	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
 // UnmarshalJSON restores the team spelling at the private state-file boundary.

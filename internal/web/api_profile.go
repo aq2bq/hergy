@@ -9,9 +9,9 @@ import (
 
 	"github.com/aq2bq/hergy/internal/ops"
 
-	"github.com/aq2bq/hergy/internal/catalog"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )

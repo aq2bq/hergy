@@ -2,7 +2,7 @@ package team
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
+	observedplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
 func projectPath(raw string) domainplace.Project {

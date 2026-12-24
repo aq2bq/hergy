@@ -17,7 +17,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/migrate"
+	"github.com/aq2bq/hergy/internal/settings/migrate"
 )
 
 // Answer is what a screen reads about the running members whose prompt is not

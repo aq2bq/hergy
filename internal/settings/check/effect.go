@@ -4,10 +4,10 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/effect"
-	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/defdiff"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -27,7 +27,7 @@ type EffectReport struct {
 }
 
 // TeamEffect is what one more op would do, on top of the ops already in in.Ops
-// (C4): the before/after effect.Of of the two views, written as the prompt's own
+// (C4): the before/after defdiff.Of of the two views, written as the prompt's own
 // lines, and the problems the op would add.
 //
 // The problems are counted whatever the two views read, because a definition a
@@ -55,36 +55,36 @@ func TeamEffect(in TeamInput, op definitionyaml.Op) EffectReport {
 	if err != nil {
 		return report
 	}
-	report.Lines = effectLines(before.Run.Team, before, after, effect.Of(before, after))
+	report.Lines = effectLines(before.Run.Team, before, after, defdiff.Of(before, after))
 	return report
 }
 
-// teamView is one read state of a team definition, as effect.Of wants it: the
+// teamView is one read state of a team definition, as defdiff.Of wants it: the
 // ops applied, laid over the catalog, with the profiles and the facts a prompt
 // is built with. The definition is read the way a screen's card needs it, so a
 // change whose result stops the definition (the last turn a member hands out,
 // say) still has its parts compared and the line it takes away is shown (監査
 // R11); the sentence itself is the problem the same change adds.
-func teamView(cat *catalog.Catalog, in TeamInput) (effect.View, error) {
+func teamView(cat *catalog.Catalog, in TeamInput) (defdiff.View, error) {
 	path := cat.TeamYAML(in.Name, in.Layer)
 	text, err := cat.Reader().Read(source.Doc{Path: path})
 	if err != nil {
-		return effect.View{}, err
+		return defdiff.View{}, err
 	}
 	text, err = definitionyaml.ApplyEdits(text, cat.Display(path), in.Ops)
 	if err != nil {
-		return effect.View{}, err
+		return defdiff.View{}, err
 	}
 	overlay := cat.With(path, text)
 	def, err := overlay.DefinitionForEffect(in.Name, in.Layer)
 	if err != nil {
-		return effect.View{}, err
+		return defdiff.View{}, err
 	}
 	profiles, _, err := cat.Profiles()
 	if err != nil {
-		return effect.View{}, err
+		return defdiff.View{}, err
 	}
-	return effect.View{
+	return defdiff.View{
 		Def: def, Profiles: profiles,
 		Run: prompt.Run{
 			Team: domainname.DefinitionNames(def.Name), Base: cat.Base(),
@@ -95,7 +95,7 @@ func teamView(cat *catalog.Catalog, in TeamInput) (effect.View, error) {
 
 // effectLines is the changes grouped by member and part: one line per member and
 // part, holding what left and what came in.
-func effectLines(team domainname.Naming, before, after effect.View, changes []effect.Change) []EffectLine {
+func effectLines(team domainname.Naming, before, after defdiff.View, changes []defdiff.Change) []EffectLine {
 	var lines []EffectLine
 	index := map[[2]string]int{}
 	add := func(member, part string, removed, added []string) {
@@ -116,9 +116,9 @@ func effectLines(team domainname.Naming, before, after effect.View, changes []ef
 		member := team.Member(short)
 		for _, part := range change.Parts {
 			switch part.Part {
-			case effect.Turns:
+			case defdiff.Turns:
 				add(member, "turns", turnEffectLines(team, part.Removed), turnEffectLines(team, part.Added))
-			case effect.Workers:
+			case defdiff.Workers:
 				removed := workerEffectLines(change.Member, part.Removed, before)
 				added := workerEffectLines(change.Member, part.Added, after)
 				for _, changed := range part.Changed {
@@ -126,7 +126,7 @@ func effectLines(team domainname.Naming, before, after effect.View, changes []ef
 					added = append(added, workerItemLine(change.Member, changed.Name, after))
 				}
 				add(member, "workers", removed, added)
-			case effect.Roster, effect.RoleDocument, effect.Agreements, effect.Launch, effect.Env:
+			case defdiff.Roster, defdiff.RoleDocument, defdiff.Agreements, defdiff.Launch, defdiff.Env:
 				// A part the team screen shows no line for: the figure's cards
 				// only carry the turns and the workers (spec-teams X3).
 			}
@@ -137,7 +137,7 @@ func effectLines(team domainname.Naming, before, after effect.View, changes []ef
 
 // turnEffectLines is the "ターンを渡す相手" lines of a change, exactly the prompt's
 // own: the human's one line, or a member's line naming its agent name and role.
-func turnEffectLines(team domainname.Naming, names []effect.Named) []string {
+func turnEffectLines(team domainname.Naming, names []defdiff.Named) []string {
 	var out []string
 	for _, named := range names {
 		if named.Role == "" {
@@ -152,7 +152,7 @@ func turnEffectLines(team domainname.Naming, names []effect.Named) []string {
 // workerEffectLines is the "ワーカーの追加" lines of a change, exactly the prompt's
 // own "<purpose> → <profile>". A name with a role is a member party, not a
 // worker, and is left out.
-func workerEffectLines(from string, names []effect.Named, view effect.View) []string {
+func workerEffectLines(from string, names []defdiff.Named, view defdiff.View) []string {
 	var out []string
 	for _, named := range names {
 		if named.Role != "" {
@@ -166,13 +166,13 @@ func workerEffectLines(from string, names []effect.Named, view effect.View) []st
 // workerItemLine is one worker's line, with the profile read from the definition
 // the name's side stands for: the before definition for one taken away, the
 // after definition for one added.
-func workerItemLine(from, purpose string, view effect.View) string {
+func workerItemLine(from, purpose string, view defdiff.View) string {
 	return i18n.Tf("workers.allowed_item", purpose, workerProfile(view, from, purpose))
 }
 
 // workerProfile is the profile a member hires a worker for, from the definition a
 // view holds, or "" when the definition does not hold that worker.
-func workerProfile(view effect.View, from, purpose string) string {
+func workerProfile(view defdiff.View, from, purpose string) string {
 	if view.Def == nil {
 		return ""
 	}

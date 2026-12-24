@@ -2,7 +2,7 @@ package team
 
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
+	observedname "github.com/aq2bq/hergy/internal/domain/name"
 )
 
 func fixtureRunningTeam(s string) domainname.TeamRef {

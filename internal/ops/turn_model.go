@@ -7,7 +7,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
+	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/staffing"
