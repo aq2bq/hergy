@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"strings"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/activity"
@@ -183,23 +182,19 @@ func markStatusScreens(rows []status.Row, now func() time.Time) {
 }
 func turnStatus(name domainname.Seen, st *turns.State, watching bool) ([]StatusField, string) {
 	var fields []StatusField
-	if st != nil && !st.Since.IsZero() {
-		text := ""
-		switch {
-		case st.Holder == turns.Human:
-			why := ""
-			if st.Why != "" {
-				why = i18n.T("status.turn_why_" + st.Why)
-			}
-			text = i18n.Tf("status.turn_human", st.From, why)
-		case st.Asked[st.Holder].Seq != 0:
-			text = i18n.Tf("status.turn_holder_asked", st.Holder, st.From)
+	if turn, ok := meaningOfTurn(st); ok {
+		var text string
+		switch turn.kind {
+		case turnHeldByHuman:
+			text = i18n.Tf("status.turn_human", turn.from, turn.reasonText())
+		case turnHeldByAskedAgent:
+			text = i18n.Tf("status.turn_holder_asked", turn.holder, turn.from)
 		default:
-			text = i18n.Tf("status.turn_holder", st.Holder, st.From)
+			text = i18n.Tf("status.turn_holder", turn.holder, turn.from)
 		}
 		fields = append(fields, StatusField{Label: i18n.T("status.turn"), Value: text})
-		if waits := st.Waits(); len(waits) > 0 {
-			fields = append(fields, StatusField{Label: i18n.T("status.turn_waits"), Value: strings.Join(waits, i18n.T("list.separator"))})
+		if waits := turn.waitsText(); waits != "" {
+			fields = append(fields, StatusField{Label: i18n.T("status.turn_waits"), Value: waits})
 		}
 	}
 	if watching {

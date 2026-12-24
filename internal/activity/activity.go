@@ -51,6 +51,11 @@ const (
 	HandedOver
 )
 
+// WaitsForHuman reports whether a human needs to respond to this node.
+func (s NodeState) WaitsForHuman() bool {
+	return s == Blocked || s == HandedOver
+}
+
 // Agent is one live agent of the team, as the caller read it from Rex.
 type Agent struct {
 	// Agent is the name Rex knows the agent by: "<team>-<member>".
@@ -496,9 +501,10 @@ func stopOrder(a, b Node) int {
 // nodeRank is where a node stands in a team's node list (5.2: the nodes waiting
 // for the human first).
 func nodeRank(state NodeState) int {
-	switch state {
-	case Blocked, HandedOver:
+	if state.WaitsForHuman() {
 		return 0
+	}
+	switch state {
 	case Active:
 		return 1
 	case Idle:
