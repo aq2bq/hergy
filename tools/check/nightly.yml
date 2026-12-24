@@ -29,11 +29,11 @@ fuzz:
   targets:
     - package: internal/options
       name: FuzzParse
-    - package: internal/settings/definitionyaml
+    - package: internal/ops
       name: FuzzRead
     - package: internal/settings/profileyaml
       name: FuzzParseProfiles
-    - package: internal/ops/internal/team
+    - package: internal/settings/environment
       name: FuzzParseConfig
     # 旧形式の変換: 成功時も入力を変更せず、同じ散文になること。
     - package: internal/settings/migrate
