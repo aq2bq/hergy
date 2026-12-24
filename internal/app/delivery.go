@@ -6,6 +6,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/migrate"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/document"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -33,14 +34,15 @@ type DeliveryPlan struct {
 
 // PlannedMember binds a member to its run, drift and execution choice.
 type PlannedMember struct {
-	Team    RunningTeam
-	Start   staffing.MemberStart
-	State   string
-	Changed bool
-	Changes []Change
-	How     staffing.Action
-	WhyNot  string
-	Rule    words.RuleID
+	Team             RunningTeam
+	Start            staffing.MemberStart
+	State            string
+	Changed          bool
+	ConversationLost bool
+	Changes          []Change
+	How              staffing.Action
+	WhyNot           string
+	Rule             words.RuleID
 }
 
 // CanApply says whether hergy may apply the drift to this member now: a member
@@ -93,56 +95,35 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		noted[text] = true
 		row.Notes = append(row.Notes, text)
 	}
-	for i := range running.Built.Starts {
-		start := running.Built.Starts[i]
-		node, live := byAgent[start.Name.String()]
-		if !live {
-			// The definition has the member and no agent of the team is live
-			// for it: hergy starts it (d-36ef).
-			one.Members[start.Name.String()] = PlannedMember{
-				Team: running, Start: start, State: "absent", Changed: true, How: staffing.Start,
-			}
-			row.Members = append(row.Members, ApplyMember{
-				Name: start.Name.String(), Short: start.Short.String(), Role: start.Role,
-				State: "absent", How: staffing.Start, Changes: []Change{}, CanApply: true,
-			})
-			continue
+	for _, start := range running.Built.Starts {
+		label := start.Name.String()
+		node, live := byAgent[label]
+		record, hasRecord := recorded[label]
+		drift := comparison.members[label]
+		state := "absent"
+		shownChanges := []Change{}
+		if live {
+			state = node.State.Slug()
+			oldRecord = oldRecord || (hasRecord && !record.KnowsStart())
+			drift.Changes = slices.Clone(drift.Changes)
+			shownChanges = drift.Changes
+		} else {
+			drift = memberDrift{}
 		}
-		record, hasRecord := recorded[start.Name.String()]
-		if hasRecord && !record.KnowsStart() {
-			oldRecord = true
-		}
-		drift := comparison.members[start.Name.String()]
-		drift.Changes = slices.Clone(drift.Changes)
-		state := node.State.Slug()
-		choice := staffing.PlanApply(readiness[start.Name.String()], drift.Start, drift.env)
-		planned := PlannedMember{
-			Team: running, Start: start, State: state,
-			Changed: drift.any(), Changes: drift.Changes, How: choice.Action(),
-		}
-		if !planned.CanApply() {
-			planned.Rule = applyBlockRule(choice.ApplyBlock())
-			planned.WhyNot = words.Errorf(planned.Rule, i18n.English, start.Short.String()).Error()
-		}
-		one.Members[start.Name.String()] = planned
+		choice := staffing.PlanApply(staffing.ApplySituation{
+			Defined: true, Live: live, HasReceipt: hasRecord, Readiness: readiness[label],
+			PromptChanged: drift.prompt, StartChanged: drift.Start, EnvironmentChanged: drift.env,
+		})
+		planned := plannedMember(running, start, state, start.Short.String(), drift.Changes, choice)
+		one.Members[label] = planned
 		for _, change := range drift.Changes {
 			if change.Kind == staffing.WorkerProfileChanged {
 				addNote(i18n.Tf("apply.note_worker", change.Worker))
 			}
 		}
-		if !drift.any() {
-			continue
+		if planned.Changed {
+			row.Members = append(row.Members, applyMemberReading(planned, label, start.Short.String(), shownChanges))
 		}
-		applied := ApplyMember{
-			Name: start.Name.String(), Short: start.Short.String(), Role: start.Role,
-			State: state, How: planned.How, Changes: drift.Changes,
-			CanApply: planned.CanApply(), ConversationLost: planned.How == staffing.Refresh,
-		}
-		if !applied.CanApply {
-			applied.Rule = planned.Rule
-			applied.WhyNot = planned.WhyNot
-		}
-		row.Members = append(row.Members, applied)
 	}
 	for _, purpose := range running.state.Staffing().ChangedWorkerProfiles(workerProfiles(running.Built)) {
 		addNote(i18n.Tf("apply.note_worker", purpose))
@@ -153,29 +134,44 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		// distinguished from the one still running.
 		addNote(i18n.T("apply.note_old_record"))
 	}
-	// A member the definition no longer has is still live: hergy cannot put it
-	// right without stopping and starting the team (d-36ef). Only an agent the
-	// running state holds as this team's member is that; the others are hired
-	// workers, which a stop leaves alone too but which are outside the apply.
+	// Activity reports members outside the new definition alongside hired workers.
 	for _, hired := range judged.Hired {
-		if _, was := recorded[hired.Agent.String()]; !was {
+		label := hired.Agent.String()
+		_, hasReceipt := recorded[label]
+		choice := staffing.PlanApply(staffing.ApplySituation{Live: true, HasReceipt: hasReceipt})
+		if !choice.Changed() {
 			continue
 		}
 		short := domainname.ShortIn(hired.Agent, running.Name.Observation()).String()
-		why := words.Errorf("apply.removed", i18n.English, short).Error()
-		one.Members[hired.Agent.String()] = PlannedMember{
-			Team: running, State: hired.State.Slug(), Changed: true,
-			How: staffing.Cannot, WhyNot: why, Rule: "apply.removed",
-		}
-		row.Members = append(row.Members, ApplyMember{
-			Name: hired.Agent.String(), Short: short, State: hired.State.Slug(),
-			How: staffing.Cannot, Changes: []Change{}, CanApply: false,
-			WhyNot: why, Rule: "apply.removed",
-		})
+		planned := plannedMember(running, staffing.MemberStart{}, hired.State.Slug(), short, nil, choice)
+		one.Members[label] = planned
+		row.Members = append(row.Members, applyMemberReading(planned, label, short, []Change{}))
 	}
 	if len(row.Members) > 0 {
 		one.Apply.Teams = append(one.Apply.Teams, row)
 		one.Apply.Count += len(row.Members)
+	}
+}
+
+func plannedMember(team RunningTeam, start staffing.MemberStart, state, short string, changes []Change, choice staffing.Plan) PlannedMember {
+	member := PlannedMember{
+		Team: team, Start: start, State: state,
+		Changed: choice.Changed(), Changes: changes,
+		How: choice.Action(), ConversationLost: choice.ConversationLost(),
+	}
+	if !member.CanApply() {
+		member.Rule = display.ApplyBlockRule(choice.ApplyBlock())
+		member.WhyNot = words.Errorf(member.Rule, i18n.English, short).Error()
+	}
+	return member
+}
+
+func applyMemberReading(planned PlannedMember, label, short string, changes []Change) ApplyMember {
+	return ApplyMember{
+		Name: label, Short: short, Role: planned.Start.Role,
+		State: planned.State, How: planned.How, Changes: changes,
+		CanApply: planned.CanApply(), ConversationLost: planned.ConversationLost,
+		Rule: planned.Rule, WhyNot: planned.WhyNot,
 	}
 }
 
@@ -227,17 +223,6 @@ type memberDrift struct {
 	Start   bool
 	env     bool
 	Changes []Change
-}
-
-// any says whether hergy has anything to apply to the member.
-func (d memberDrift) any() bool { return d.prompt || d.Start || d.env }
-
-// applyBlockRule projects Staffing's reason into the Apply text contract.
-func applyBlockRule(block staffing.ApplyBlock) words.RuleID {
-	if block == staffing.ApplyEnvironmentChanged {
-		return "apply.env-changed"
-	}
-	return "apply.state"
 }
 
 // memberDrift reads one live member's drift: the prompt comparison, and the

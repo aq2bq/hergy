@@ -3,6 +3,7 @@ package display
 import (
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
 // ApplyChange is a changed item as the CLI and Web Apply responses write it.
@@ -56,5 +57,17 @@ func applyChangeCode(kind staffing.ChangeKind) string {
 		return "env"
 	default:
 		return ""
+	}
+}
+
+// ApplyBlockRule projects Staffing's decision to the existing Apply message.
+func ApplyBlockRule(block staffing.ApplyBlock) words.RuleID {
+	switch block {
+	case staffing.ApplyEnvironmentChanged:
+		return "apply.env-changed"
+	case staffing.ApplyMemberRemoved:
+		return "apply.removed"
+	default:
+		return "apply.state"
 	}
 }
