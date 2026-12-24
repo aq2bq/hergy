@@ -19,13 +19,13 @@ import (
 
 func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 	for _, tc := range []struct {
-		checkpoint, status, up string
-		closed                 int
+		checkpoint, status string
+		closed             int
 	}{
-		{"reserved", "no teams are running", "team already reserved", 0},
-		{"block created but not registered", "no teams are running", "live agent names already in use", 0},
-		{"block registered before tab name", "no teams are running", "live agent names already in use", 1},
-		{"tab named before publish", "team: demo", "is already running", 1},
+		{"reserved", "no teams are running", 0},
+		{"block created but not registered", "no teams are running", 0},
+		{"block registered before tab name", "team: demo", 1},
+		{"tab named before publish", "team: demo", 1},
 	} {
 		t.Run(tc.checkpoint, func(t *testing.T) {
 			newFixture(t)
@@ -87,8 +87,8 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 				t.Fatalf("status = %s, want %q", out, tc.status)
 			}
 			_, err = StartTeam(t.Context(), in)
-			if err == nil || !strings.Contains(err.Error(), tc.up) || calls(t, trace) != before {
-				t.Fatalf("retry up = %v, want %q; Rex calls = %s", err, tc.up, calls(t, trace))
+			if !rexIdentityReservedRefusal(err) || calls(t, trace) != before {
+				t.Fatalf("retry up = %v, want a reservation refusal with down guidance; Rex calls = %s", err, calls(t, trace))
 			}
 			if current := teamState(t, "demo"); current.Generation() != generation {
 				t.Fatalf("retry displaced reservation %s with %s", generation, current.Generation())
@@ -127,7 +127,7 @@ func TestRexConcurrentUpCannotDisplaceReservedLaunch(t *testing.T) {
 	if _, err := StartTeam(t.Context(), first); err != nil {
 		t.Fatal(err)
 	}
-	if reserved == "" || retryErr == nil || !strings.Contains(retryErr.Error(), "team already reserved") {
+	if reserved == "" || !rexIdentityReservedRefusal(retryErr) {
 		t.Fatalf("overlapping up: reserved %q, retry = %v", reserved, retryErr)
 	}
 	saved := teamState(t, "demo")
@@ -163,6 +163,14 @@ func TestRexDownCanEndAReservedUpBeforeItsFirstPane(t *testing.T) {
 	if trace := calls(t, filepath.Join(root, "calls")); trace != "" {
 		t.Fatalf("up reached Rex after losing its reservation: %s", trace)
 	}
+}
+
+func rexIdentityReservedRefusal(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := err.Error()
+	return (strings.Contains(text, "reserved") || strings.Contains(text, "starting")) && strings.Contains(text, "hergy down")
 }
 
 func rexIdentityStartInput(t *testing.T) StartInput {
