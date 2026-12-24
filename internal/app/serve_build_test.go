@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -48,4 +49,33 @@ func TestServeRebuildsOnTheNextReadAfterDefinitionReplacement(t *testing.T) {
 	if after := read(); after == before || !strings.Contains(after.Team.Definition.Description, "請求 API") {
 		t.Fatalf("replacement did not rebuild: %q", after.Team.Definition.Description)
 	}
+}
+
+func TestServeApplyInvalidatesMemoWhenTheReceiptChanges(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+
+	reader := NewReader(ReaderInput{Env: env, Source: source.NewMemo(), Context: t.Context(), Now: fixedOpsTime})
+	t.Cleanup(reader.Close)
+	check := func(wantDrift bool) {
+		t.Helper()
+		got := reader.Apply(t.Context())
+		if !got.Rex.OK || (got.Count != 0) != wantDrift {
+			t.Fatalf("Apply = %+v, want drift=%t", got, wantDrift)
+		}
+	}
+	check(false)
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	writeFile(t, role, readFile(t, role)+"\n- Read the synthetic outline first.\n")
+	check(true)
+	check(true)
+
+	input := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: fixedOpsTime}
+	if _, err := Reprompt(t.Context(), input); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
 }

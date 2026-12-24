@@ -30,3 +30,21 @@ func TestOperationLocksReserveEveryTeamAndCancelTheWholeOperation(t *testing.T) 
 	}
 	releaseAgain()
 }
+
+func TestOperationLocksRefusalDoesNotReserveEarlierTeams(t *testing.T) {
+	var locks OperationLocks
+	_, release, err := locks.Acquire(t.Context(), []string{"busy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	_, _, err = locks.Acquire(t.Context(), []string{"available", "busy"})
+	if err == nil || err.Error() != "team already has an operation: busy" {
+		t.Fatalf("multi-team refusal = %v", err)
+	}
+	_, releaseAvailable, err := locks.Acquire(t.Context(), []string{"available"})
+	if err != nil {
+		t.Fatalf("refused operation left a reservation: %v", err)
+	}
+	releaseAvailable()
+}

@@ -12,6 +12,7 @@ gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は
 1. **始める前**　作業を引き受けた 1 人（チームでは lead）が `gh run list --branch main --limit 10` を見る。main の CI が失敗していたら先に直す。nightly の失敗は「nightly が失敗したとき」へ進む。
 2. **作業中**　変えたパッケージの `go test`、WebUI を変えたら `go run ./tools/check unit`、関係する spec だけを実行する。
 3. **push の前**　`go run ./tools/check diff` を実行し、exit 0 にする。失敗したら直して、失敗した gate だけを実行する。
+   - PR の前に `go run ./tools/check test coverage` も実行する。race 検査と、他のパッケージの試験から実行した分を含む全体のカバレッジを確かめる。
    - `diff` は、変えたパッケージに依存するパッケージのテストを実行しない。help、cheat、エラー文のように、ほかのパッケージのテストも読む出力を変えたら、`go test ./...` も実行する。
    - `diff` が spec の実行コマンドを表示したら、そのとおりに実行する。`every spec` と出たら CI に任せる。
    - テストを消した、または弱めたら、「テストを消す・弱めるとき」を済ませる。

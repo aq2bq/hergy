@@ -1,0 +1,229 @@
+package recovery
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
+)
+
+func recoveryApprovalFixture(t *testing.T, presence Presence) (*Record, *staffing.Launch, Request, PaneObservation, time.Time) {
+	t.Helper()
+	start := time.Unix(1000, 0)
+	agent := testAgent("original")
+	launch := staffing.Restore(staffing.Registration{Ref: agent.Member.Launch, Invocations: map[string]staffing.Invocation{
+		agent.Member.Name: {Label: agent.Member.Name, ID: agent.ID, Pane: agent.Pane,
+			Conversation: staffing.Conversation{Reported: "conversation"}},
+	}})
+	pane := PaneObservation{Pane: agent.Pane, Presence: presence, PID: 11, LastInput: start.Add(-QuietTerminal),
+		Started: start.Add(-time.Hour)}
+	if presence == Live {
+		pane.State = Resting
+	}
+	observation := Observation{Agent: agent, Presence: presence, On: pane.State,
+		PID: pane.PID, Started: pane.Started, LastInput: pane.LastInput}
+	record := new(Record)
+	record.Step(agent.Member.Launch, "old", start, []Observation{observation})
+	record.Step(agent.Member.Launch, "new", start, []Observation{observation})
+	now := start.Add(ShellGrace)
+	if presence == Shell {
+		request := record.Step(agent.Member.Launch, "new", now, []Observation{observation})
+		if request == nil || record.MayClaim(request, pane, now) {
+			t.Fatal("first shell read must begin the quiet check")
+		}
+		now = now.Add(shellQuiet)
+	}
+	claim := record.Step(agent.Member.Launch, "new", now, []Observation{observation})
+	if !record.MayClaim(claim, pane, now) || !record.Begin(*claim, now) {
+		t.Fatal("expected to claim replacement")
+	}
+	return record, launch, *claim, pane, now
+}
+
+func approveRecoveryFixture(t *testing.T, record *Record, launch *staffing.Launch, claim Request, pane PaneObservation) ReplacementApproval {
+	t.Helper()
+	agent, ok := launch.CurrentAgent(claim.Agent())
+	if !ok {
+		t.Fatal("missing original agent")
+	}
+	check := staffing.CheckConversation(agent.Conversation.Active(), staffing.ConversationStored)
+	if !record.PrepareConversation(claim, true, check, nil) {
+		t.Fatal("expected the stored conversation to be usable")
+	}
+	record.RecordRestart(claim.Member(), check.Ref())
+	request, ok := launch.RequestReplacement(agent.Ref)
+	if !ok {
+		t.Fatal("Staffing refused the current agent")
+	}
+	return record.ApproveReplacement(claim, agent, request, pane, check, agent.Conversation.Active())
+}
+
+func TestConfirmPaneRequiresTheSameSafeObservation(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		presence Presence
+		change   func(*PaneObservation, *time.Time)
+		want     error
+	}{
+		{name: "exited", presence: Exited},
+		{name: "shell", presence: Shell},
+		{name: "quiet live", presence: Live},
+		{name: "live became exited", presence: Live, change: func(p *PaneObservation, _ *time.Time) { p.Presence = Exited }, want: ErrPaneChanged},
+		{name: "shell changed pane", presence: Shell, change: func(p *PaneObservation, _ *time.Time) { p.Pane = "other" }, want: ErrPaneChanged},
+		{name: "shell changed screen", presence: Shell, change: func(p *PaneObservation, _ *time.Time) { p.Screen = "typed" }, want: ErrPaneChanged},
+		{name: "live changed PID", presence: Live, change: func(p *PaneObservation, _ *time.Time) { p.PID++ }, want: ErrPaneChanged},
+		{name: "live changed start time", presence: Live, change: func(p *PaneObservation, _ *time.Time) { p.Started = p.Started.Add(time.Second) }, want: ErrPaneChanged},
+		{name: "live changed state", presence: Live, change: func(p *PaneObservation, _ *time.Time) { p.State = Question }, want: ErrPaneChanged},
+		{name: "live changed last input", presence: Live, change: func(p *PaneObservation, at *time.Time) { p.LastInput = *at }, want: ErrPaneChanged},
+		{name: "same live read but not quiet at confirmation", presence: Live, change: func(p *PaneObservation, at *time.Time) { *at = p.LastInput.Add(QuietTerminal - time.Nanosecond) }, want: ErrPaneChanged},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record, launch, claim, pane, now := recoveryApprovalFixture(t, tc.presence)
+			approval := approveRecoveryFixture(t, record, launch, claim, pane)
+			if tc.change != nil {
+				tc.change(&pane, &now)
+			}
+			if err := approval.ConfirmPane(pane, now); !errors.Is(err, tc.want) {
+				t.Fatalf("ConfirmPane = %v, want %v", err, tc.want)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name     string
+		approved PaneObservation
+		fresh    PaneObservation
+	}{
+		{name: "zero approval", fresh: PaneObservation{Pane: "pane", Presence: Exited}},
+		{name: "even an unchanged unavailable observation", approved: PaneObservation{Pane: "pane", Presence: Unavailable},
+			fresh: PaneObservation{Pane: "pane", Presence: Unavailable}},
+		{name: "even an unchanged live question", approved: PaneObservation{Pane: "pane", Presence: Live, State: Question},
+			fresh: PaneObservation{Pane: "pane", Presence: Live, State: Question}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			approval := ReplacementApproval{pane: tc.approved}
+			if err := approval.ConfirmPane(tc.fresh, time.Unix(1000, 0)); !errors.Is(err, ErrPaneChanged) {
+				t.Fatalf("ConfirmPane = %v, want ErrPaneChanged", err)
+			}
+		})
+	}
+}
+
+func TestApprovalUsesStaffingDecisionForTheSameObservation(t *testing.T) {
+	record, launch, claim, pane, _ := recoveryApprovalFixture(t, Exited)
+	current, _ := launch.CurrentAgent(claim.Agent())
+	check := staffing.CheckConversation("conversation", staffing.ConversationStored)
+	record.RecordRestart(claim.Member(), check.Ref())
+	request, ok := launch.RequestReplacement(current.Ref)
+	if !ok {
+		t.Fatal("missing Staffing request")
+	}
+	changed := pane
+	changed.PID++
+	for _, approval := range []ReplacementApproval{
+		record.ApproveReplacement(claim, current, staffing.ReplacementRequest{}, pane, check, "conversation"),
+		record.ApproveReplacement(claim, current, request, changed, check, "conversation"),
+		record.ApproveReplacement(claim, current, request, pane, staffing.CheckConversation(check.Ref(), staffing.ConversationMissing), "conversation"),
+	} {
+		if _, err := approval.Begin(launch, "new", current.Kind); !errors.Is(err, staffing.ErrRunChanged) {
+			t.Fatalf("invalid approval returned %v", err)
+		}
+	}
+	approval := record.ApproveReplacement(claim, current, request, pane, check, "conversation")
+	if _, err := approval.Begin(launch, "new", current.Kind); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := approval.Begin(launch, "another", current.Kind); !errors.Is(err, staffing.ErrRunChanged) {
+		t.Fatalf("reused approval returned %v", err)
+	}
+}
+
+func closeRecoveryReplacement(t *testing.T, launch *staffing.Launch, approval ReplacementApproval, oldClosed bool) staffing.ReplacementResult {
+	t.Helper()
+	start, err := approval.Begin(launch, "replacement", staffing.Invocation{}.Kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start.Resume = staffing.ConversationSelection{Ref: "conversation"}
+	if err := launch.Place(start, "window", "new-pane", start.Resume.Ref); err != nil {
+		t.Fatal(err)
+	}
+	ref := staffing.AgentRef{Member: start.Member, ID: start.ID, Pane: "new-pane"}
+	result, err := launch.ReplacementClosed(ref, oldClosed)
+	if err != nil || !result.Valid() {
+		t.Fatalf("replacement closure = %+v, %v", result, err)
+	}
+	return result
+}
+
+func TestRetainedReplacementWaitsForTheNewInvocationReport(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		oldClosed bool
+		stage     staffing.ReplacementStage
+	}{
+		{"old pane closed", true, staffing.Replaced},
+		{"cleanup pending", false, staffing.CleanupPending},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record, launch, claim, pane, now := recoveryApprovalFixture(t, Exited)
+			result := closeRecoveryReplacement(t, launch, approveRecoveryFixture(t, record, launch, claim, pane), tc.oldClosed)
+			wrongClaim := claim
+			wrongClaim.agent.Pane = "other-original-pane"
+			if record.AcceptReplacement(claim, staffing.ReplacementResult{}) || record.AcceptReplacement(wrongClaim, result) {
+				t.Fatal("accepted zero result or mismatched old pane")
+			}
+			if result.Replacement().Stage != tc.stage || !record.AcceptReplacement(claim, result) {
+				t.Fatalf("did not accept Staffing's %v result", tc.stage)
+			}
+			wrongPane := result.Current()
+			wrongPane.Pane = "other-pane"
+			for _, observed := range []staffing.AgentRef{claim.Agent(), wrongPane} {
+				record.Step(record.Generation, record.Instance, now.Add(time.Second), []Observation{{Agent: observed, Presence: Live, Report: ReadyReport}})
+				p := record.Members[claim.Member()]
+				if p.Kind != Restarting || p.AwaitingReport != result.Current() {
+					t.Fatalf("unrelated readiness changed recovery: %+v", p)
+				}
+			}
+			record.Step(record.Generation, record.Instance, now.Add(2*time.Second), []Observation{{Agent: result.Current(), Presence: Live, Report: ReadyReport}})
+			if p := record.Members[claim.Member()]; p.Kind != Settled || p.Outcome != Recovered || p.Agent != result.Current() {
+				t.Fatalf("replacement report did not settle recovery: %+v", p)
+			}
+		})
+	}
+}
+
+func TestChangedPaneUsesTheAttemptBudgetOnlyForShellAndExited(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		presence Presence
+	}{
+		{"live", Live}, {"shell", Shell}, {"exited", Exited},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record, launch, claim, pane, now := recoveryApprovalFixture(t, tc.presence)
+			approval := approveRecoveryFixture(t, record, launch, claim, pane)
+			fresh := pane
+			fresh.PID++
+			failure := approval.ConfirmPane(fresh, now)
+			if !errors.Is(failure, ErrPaneChanged) {
+				t.Fatalf("changed pane = %v", failure)
+			}
+			canceled := record.ReplacementFailed(claim, failure, now)
+			p := record.Members[claim.Member()]
+			if tc.presence == Live {
+				if !canceled || p.Kind != Waiting || p.On != RecentInput || !p.RestingSince.IsZero() || p.Try != 0 || len(record.Restarts) != 0 {
+					t.Fatalf("changed live pane spent a try or kept rest evidence: %+v, restarts = %v", p, record.Restarts)
+				}
+				return
+			}
+			if canceled || p.Kind != Checking || p.Try != 1 || len(record.Restarts) != 1 {
+				t.Fatalf("changed non-live pane did not use retry: %+v, restarts = %v", p, record.Restarts)
+			}
+			observed := []Observation{{Agent: claim.Agent(), Presence: tc.presence}}
+			if next := record.NextReview(observed, now); !next.Equal(now.Add(time.Minute)) {
+				t.Fatalf("retry review = %v, want one minute after failure", next)
+			}
+		})
+	}
+}

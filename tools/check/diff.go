@@ -23,7 +23,7 @@ import (
 //     were 2.5 hours of one developer's 29-hour task, run 116 times. CI runs
 //     them on every push; a laptop runs them on demand (go run ./tools/check e2e
 //     tests/<spec>...), and diff prints which walks the change selects.
-//   - coverage, vuln: a ratchet over the whole profile, and a network call.
+//   - coverage, vuln: a second full Go test run plus domain-only runs, and a network call.
 //   - test's -race and -coverprofile: internal/cli's 259 serial tests take 75s
 //     under -race and 54s without; both flags are CI's. The diff run tests only
 //     the packages that changed, with go test's cache; the packages that depend
