@@ -78,8 +78,9 @@ func TestResumeAlternativesUseNewestUniqueStoredSessions(t *testing.T) {
 		t.Errorf("recovery alternatives = %q, want %q", got, want)
 	}
 	in := StartInput{Command: "hergy up demo --resume"}
-	choice := resumeSession{Agent: start.Kind.String(), Kind: "id", Value: selected}
-	plan := checkResumeChoice(t.Context(), in, start, choice, history.Previous[start.Name.String()])
+	choice := staffing.ChooseStartConversation(start.Kind, true, staffing.ConversationKey{}, false,
+		&staffing.ConversationSelection{Ref: selected})
+	plan := checkResumeChoice(t.Context(), in, start, choice, resume, history.Previous[start.Name.String()])
 	wantCommands := []string{
 		"hergy up demo --resume --resume-from 'lead=" + newest + "'",
 		"hergy up demo --resume --resume-from 'lead=" + older + "'",
