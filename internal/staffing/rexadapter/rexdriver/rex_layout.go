@@ -41,11 +41,33 @@ func (r *Rex) renameWindow(window, label string) error {
 
 // SplitMember starts the member in a split beside the given pane.
 func (r *Rex) SplitMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error) {
+	return r.splitMember(from, direction, member, staffing.AgentRef{})
+}
+
+// SplitApplyMember opens a new pane for a member selected for Start by apply.
+func (r *Rex) SplitApplyMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error) {
+	state, err := r.current()
+	if err != nil {
+		return "", err
+	}
+	previous, _ := state.Staffing().Agent(member.Name.String())
+	return r.splitMember(from, direction, member, previous.Ref)
+}
+
+func (r *Rex) splitMember(from name.PaneID, direction string, member *staffing.MemberStart, previous staffing.AgentRef) (name.PaneID, error) {
 	anchor, err := r.placement(from)
 	if err != nil {
 		return "", err
 	}
-	a, err := r.startRex(member, anchor.BlockID, anchor.WindowID, direction, 50)
+	if previous.Pane == "" {
+		a, err := r.startRex(member, anchor.BlockID, anchor.WindowID, direction, 50)
+		return name.PaneID(a.BlockID), err
+	}
+	a, err := r.stageRexAfterPaneLoss(previous, member.Kind)
+	if err != nil {
+		return "", err
+	}
+	a, err = r.startStagedRex(a, member, anchor.BlockID, anchor.WindowID, direction, 50)
 	return name.PaneID(a.BlockID), err
 }
 
@@ -58,11 +80,31 @@ func (r *Rex) startRex(member *staffing.MemberStart, anchor, window, direction s
 	if err != nil {
 		return a, err
 	}
+	return r.startStagedRex(a, member, anchor, window, direction, share)
+}
+
+func (r *Rex) startStagedRex(a staffingfile.RexAttempt, member *staffing.MemberStart, anchor, window, direction string, share float64) (staffingfile.RexAttempt, error) {
 	program, env, err := r.planMember(member, a)
 	if err != nil {
 		return a, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, staffingfile.RexAttempt{}))
 	}
 	return r.placeBlock(a, staffingfile.RexAttempt{}, anchor, window, direction, share, member.Cwd, program, env)
+}
+
+func (r *Rex) stageRexAfterPaneLoss(previous staffing.AgentRef, kind agentkind.Kind) (staffingfile.RexAttempt, error) {
+	_, found, readErr := r.LocatePane(previous.Pane)
+	observed := staffing.PaneClose{Pane: previous.Pane, Result: staffing.Closed}
+	switch {
+	case readErr != nil:
+		observed.Result = staffing.CloseUnreadable
+	case found:
+		observed.Result = staffing.PaneStillVisible
+	}
+	a, err := r.store.StageMemberAfterPaneLoss(r.team, previous, observed, kind)
+	if readErr != nil {
+		return a, readErr
+	}
+	return a, err
 }
 
 func (r *Rex) placeBlock(a, old staffingfile.RexAttempt, anchor, window, direction string, share float64, cwd string, program harness.Program, env map[string]string) (staffingfile.RexAttempt, error) {

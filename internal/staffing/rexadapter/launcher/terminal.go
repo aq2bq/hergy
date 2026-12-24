@@ -29,6 +29,7 @@ type Terminal interface {
 
 	OpenTab(workspace, label string, member *staffing.MemberStart, onTab func(string)) (name.PaneID, error)
 	SplitMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error)
+	SplitApplyMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error)
 	StartWatcher(root name.PaneID, strip rexadapter.WatchStrip, placed func(name.PaneID)) error
 	Rename(name.PaneID, name.PaneLabel) error
 	Resize(pane name.PaneID, direction string, move float64) (bool, error)

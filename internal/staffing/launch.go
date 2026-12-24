@@ -431,6 +431,20 @@ func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind, resum
 	return l.stage(label, id, kind, "", resume)
 }
 
+// StageAfterPaneLoss starts a fresh invocation for the same participation after
+// a terminal read confirms that its exact registered pane has disappeared.
+func (l *Launch) StageAfterPaneLoss(previous AgentRef, observed PaneClose, id InvocationID, kind agentkind.Kind) (StartRequest, error) {
+	label := previous.Member.Name
+	if observed.Result != Closed || observed.Pane != previous.Pane || previous.ID == "" ||
+		id == "" || id == previous.ID || l.registration.Replacements[label].Request != "" {
+		return StartRequest{}, ErrRunChanged
+	}
+	if _, current := l.CurrentAgent(previous); !current {
+		return StartRequest{}, ErrRunChanged
+	}
+	return l.stageRequest(label, id, kind, ConversationSelection{}), nil
+}
+
 func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previous InvocationID, resume ConversationSelection) (StartRequest, error) {
 	current := l.registration.Invocations[label]
 	if current.ID != previous || previous != "" && current.Pane == "" {
@@ -445,11 +459,15 @@ func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previ
 		}
 		l.registration.Replacements[label] = Replacement{Previous: current, Request: id, Stage: ReplacingPane}
 	}
+	return l.stageRequest(label, id, kind, resume), nil
+}
+
+func (l *Launch) stageRequest(label string, id InvocationID, kind agentkind.Kind, resume ConversationSelection) StartRequest {
 	if l.registration.Invocations == nil {
 		l.registration.Invocations = make(map[string]Invocation)
 	}
 	l.registration.Invocations[label] = Invocation{ID: id, Label: label, Kind: kind, Conversation: Conversation{Selected: resume}}
-	return StartRequest{Member: l.Member(label), ID: id, Kind: kind, Resume: resume}, nil
+	return StartRequest{Member: l.Member(label), ID: id, Kind: kind, Resume: resume}
 }
 
 // Place binds the requested invocation to its actual window and pane.

@@ -45,6 +45,17 @@ func (s Store) StageMemberStart(team name.TeamName, gen staffing.LaunchRef, labe
 	return attempt, err
 }
 
+// StageMemberAfterPaneLoss starts a fresh invocation after the matching pane is
+// confirmed gone. The latest registration is checked under the generation lock.
+func (s Store) StageMemberAfterPaneLoss(team name.TeamName, previous staffing.AgentRef, observed staffing.PaneClose, kind agentkind.Kind) (RexAttempt, error) {
+	attempt := RexAttempt{ID: s.newInvocation(), Label: previous.Member.Name, Kind: kind}
+	err := s.mutateRex(team, previous.Member.Launch, func(l *staffing.Launch) error {
+		_, err := l.StageAfterPaneLoss(previous, observed, staffing.InvocationID(attempt.ID), kind)
+		return err
+	})
+	return attempt, err
+}
+
 // ReplaceRexAttempt checks and reserves the exact old invocation under the generation lock.
 func (s Store) ReplaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, previous RexAttempt, kind agentkind.Kind) (RexAttempt, error) {
 	if previous.ID == "" || previous.BlockID == "" {

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Let `hergy apply` start a member in a new pane when Rex confirms the registered pane is gone. The member keeps its pending messages and conversation history, and the new agent starts a fresh conversation.
+
 - Retry closing the old pane after a replacement once the watcher verifies that its process has exited.
 
 - Stop forwarding empty XDG paths to new Rex sessions and member panes, a behavior introduced in v0.13.0.

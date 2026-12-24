@@ -94,15 +94,16 @@ func (l *Launch) OwnedInvocations() []Invocation {
 	return out
 }
 
-// PaneCloseResult records whether a planned pane can be confirmed gone.
+// PaneCloseResult records what is known about a pane that needs to be gone.
 type PaneCloseResult uint8
 
-// A close can be confirmed, refused, timed out, or unreadable.
+// Pane results distinguish confirmed absence, continued visibility and read or close failures.
 const (
 	Closed PaneCloseResult = iota + 1
 	CloseRefused
 	CloseTimedOut
 	CloseUnreadable
+	PaneStillVisible
 )
 
 // PaneClose records one pane's observed close outcome.

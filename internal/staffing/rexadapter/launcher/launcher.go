@@ -692,9 +692,11 @@ func (l *Launcher) teamTab(member *staffing.MemberStart) (teamTab, error) {
 // bootstrap prompt submitted. A startup question is waited on as a boot waits.
 func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneID, direction, tabLabel string) error {
 	l.stage(i18n.T("progress.stage.creating_panes"))
-	if err := l.splitPane(from, member, direction); err != nil {
+	pane, err := l.driver.SplitApplyMember(from, direction, member)
+	if err != nil {
 		return err
 	}
+	l.placeCreated(member.Name.String(), pane)
 	if err := l.namePane(member.Name.String()); err != nil {
 		return err
 	}
