@@ -49,7 +49,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	}
 	snapshot := func() []byte {
 		t.Helper()
-		raw, err := os.ReadFile(f.w.path)
+		raw, err := os.ReadFile(f.w.watch.Path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	f.now = f.now.Add(time.Second)
 	f.set("demo-lead", "working", 2)
 	f.w.tick()
-	first := f.w.model.NamedMember("lead").Agent().CurrentTurn()
+	first := f.w.watch.Team().NamedMember("lead").Agent().CurrentTurn()
 	if first == nil {
 		t.Fatal("expected an open first turn")
 	}
@@ -90,8 +90,8 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	}
 	f.set("demo-lead", "working", 4)
 	f.w.tick()
-	second := f.w.model.NamedMember("lead").Agent().CurrentTurn()
-	handoffs := f.w.model.Handoffs()
+	second := f.w.watch.Team().NamedMember("lead").Agent().CurrentTurn()
+	handoffs := f.w.watch.Team().Handoffs()
 	if second == nil || second == first || len(handoffs) != 1 || handoffs[0].Turn() != second {
 		t.Fatal("expected a new turn with its own handoff")
 	}

@@ -107,7 +107,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 			continue
 		}
 		record, hasRecord := recorded[start.Name.String()]
-		if hasRecord && !fingerprinted(record) {
+		if hasRecord && !record.KnowsStart() {
 			oldRecord = true
 		}
 		drift := comparison.members[start.Name.String()]
@@ -177,13 +177,18 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 }
 
 type deliveryDrift struct {
-	receipts map[string]staffingfile.Receipt
+	receipts map[string]staffing.Receipt
 	members  map[string]memberDrift
 }
 
 // compareDelivery reads the received and current settings without consulting live status.
 func compareDelivery(running RunningTeam, cat *catalog.Catalog) deliveryDrift {
-	receipts := memberReceipts(running.state)
+	receipts := map[string]staffing.Receipt{}
+	if launch := running.state.Staffing(); launch != nil {
+		for _, receipt := range launch.ReceivedPrompts() {
+			receipts[receipt.Name] = receipt
+		}
+	}
 	out := deliveryDrift{receipts: receipts, members: make(map[string]memberDrift, len(receipts))}
 	for _, start := range running.Built.Starts {
 		if receipt, ok := receipts[start.Name.String()]; ok {
@@ -264,16 +269,13 @@ func (d memberDrift) RefusalRule() words.RuleID {
 
 // memberDrift reads one live member's drift: the prompt comparison, and the
 // fingerprints the running state keeps of the start and the env.
-func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffingfile.Receipt, hasRecord bool) memberDrift {
+func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffing.Receipt, hasRecord bool) memberDrift {
 	var drift memberDrift
 	drift.prompt, drift.Changes = memberChanges(cat, running, start, recorded, hasRecord)
+
 	if hasRecord {
-		if recorded.Start != "" {
-			drift.Start = recorded.Start != staffingfile.StartFingerprint(start.Kind.String(), start.Args)
-		}
-		if recorded.Env != "" {
-			drift.env = recorded.Env != staffingfile.EnvFingerprint(start.Env)
-		}
+		drift.Start, drift.env = recorded.ChangedStart(
+			staffingfile.StartFingerprint(start.Kind.String(), start.Args), staffingfile.EnvFingerprint(start.Env))
 	}
 	if drift.Start {
 		drift.Changes = append(drift.Changes, Change{Kind: "start", Text: i18n.T("apply.start_changed")})
@@ -284,17 +286,12 @@ func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.M
 	return drift
 }
 
-// fingerprinted says this receipt identifies how the member's process started.
-func fingerprinted(receipt staffingfile.Receipt) bool {
-	return receipt.Start != "" && receipt.Env != ""
-}
-
 // memberChanges says whether the prompt this member last read differs from the
 // prompt its current definition builds, and what changed. The old prompt and
 // documents come from the running state; the current prompt is built with the
 // facts recorded at that receipt, so the comparison is about the definition, not
 // about which hergy or project is reading it now.
-func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffingfile.Receipt, hasRecord bool) (bool, []Change) {
+func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffing.Receipt, hasRecord bool) (bool, []Change) {
 	if !hasRecord {
 		return false, nil
 	}
@@ -325,7 +322,7 @@ func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.Mem
 	current := start
 	current.Prompt, current.Segments = built.Text, built.Segments
 	current.RoleDoc, current.HasRole, current.Read = built.Role, built.HasRole, built.Read
-	changes := readChanges(deliver.Compare(running.Built.ModelTeamName(), recorded.Lang, string(old), oldDocs(recorded), current, deliveryDocs(cat, built.Documents)))
+	changes := readChanges(deliver.Compare(running.Built.ModelTeamName(), recorded.Lang, string(old), recorded.DocumentTexts(), current, deliveryDocs(cat, built.Documents)))
 	if len(changes) == 0 {
 		changes = []Change{{Kind: "prompt", Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
 	}

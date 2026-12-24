@@ -52,45 +52,28 @@ func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []staffing
 }
 
 func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, live []staffingrex.Agent, at time.Time) (bool, error) {
-	roster := w.turnRegistrations(launch, live)
-	if w.model != nil && w.model.Launch() == launch.Ref() {
-		return w.model.SetRoster(roster, at), nil
-	}
-	if w.legacy == nil {
-		w.model = turntaking.NewTeam(launch.Ref())
-		w.model.SetRoster(roster, at)
-		return true, nil
-	}
-	legacy := *w.legacy
-	legacy.Roster = turnfile.LegacyRoster{Launch: launch.Ref(), Name: w.team.String(), Members: roster, ReadAt: at}
-	model, err := turnfile.ImportLegacy(legacy)
-	if err != nil {
-		return false, err
-	}
-	w.legacy, w.model = nil, model
-	return true, nil
+	return w.watch.Prepare(launch.Ref(), w.team.String(), w.turnRegistrations(launch, live), at)
 }
 
 func (w *turnWatcher) applyTurnEdges() bool {
-	for _, member := range w.model.Members() {
+	for _, member := range w.watch.Team().Members() {
 		member.SetAnswerName(member.Ref().Name)
 	}
 	var defined []turntaking.Edge
 	for _, edge := range w.graph.DefinedEdges {
-		from, to := w.model.NamedMember(edge.From.Name), w.model.NamedMember(edge.To.Name)
+		from, to := w.watch.Team().NamedMember(edge.From.Name), w.watch.Team().NamedMember(edge.To.Name)
 		if from != nil && to != nil {
 			defined = append(defined, turntaking.Edge{From: from.Party(), To: to.Party()})
 		}
 	}
-	return w.model.SetDefinedEdges(defined)
+	return w.watch.Team().SetDefinedEdges(defined)
 }
 
 func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneReading {
 	var readings []turntaking.PaneReading
 	for _, agent := range live {
 		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
-		w.names[short] = agent.Name
-		if member := w.model.NamedMember(short); member != nil && member.Agent() != nil {
+		if member := w.watch.Team().NamedMember(short); member != nil && member.Agent() != nil {
 			_, reportsDone := agentcli.Lookup(agent.Kind).DoneReply()
 			readings = append(readings, rexadapter.ReadPane(member.Agent().Ref(), agent.Status, agent.Seq, agent.StatusAt, reportsDone))
 		}
@@ -100,19 +83,11 @@ func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneRead
 
 func (w *turnWatcher) modelTell(launch *staffing.Launch, note turnfile.Tell, panes []staffing.PaneObservation) *turntaking.Tell {
 	if note.OriginPane == "" {
-		return w.model.RecordLegacyTell(note.From, note.To, note.Body, note.At, note.Body != "")
+		return note.Record(w.watch.Team(), staffing.AcceptedTellOrigin{})
 	}
 	origin, ok := launch.ResolveTellOrigin(staffing.PaneRef(note.OriginPane), panes)
 	if !ok || origin.Member() != note.OriginMember {
 		return nil
 	}
-	to := turntaking.FromOutside(turntaking.Human)
-	if note.To != outsideTurnLabel {
-		member := w.model.NamedMember(note.To)
-		if member == nil {
-			return nil
-		}
-		to = member.Party()
-	}
-	return w.model.RecordTell(origin, to, note.Body, note.At, note.Body != "")
+	return note.Record(w.watch.Team(), origin)
 }

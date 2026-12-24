@@ -65,11 +65,11 @@ func TurnDone(in TurnDoneInput) error {
 }
 
 func logInternalThread(dir, team, member string, at time.Time) error {
-	log, err := openTurnsLog(turnfile.LogPath(dir, team))
+	log, err := turnfile.OpenLog(turnfile.LogPath(dir, team))
 	if err != nil {
 		return err
 	}
-	out := &stampWriter{out: log, clock: func() time.Time { return at }}
+	out := turnfile.StampLog(log, func() time.Time { return at })
 	_, err = io.WriteString(out, i18n.Tf("turns.internal_thread", member))
 	return errors.Join(err, log.Close())
 }

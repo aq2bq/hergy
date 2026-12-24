@@ -1,6 +1,10 @@
 package turntaking
 
-import "time"
+import (
+	"cmp"
+	"slices"
+	"time"
+)
 
 // HolderKind supplies the interpretation shared by status and activity.
 type HolderKind uint8
@@ -81,4 +85,32 @@ func JudgeActivity(blocked, working, watching, outsideHolding bool) TeamActivity
 	default:
 		return Stalled
 	}
+}
+
+// PendingReading is the watcher view of a question or the members with messages
+// in their boxes. A visible question takes precedence over the boxes.
+type PendingReading struct {
+	QuestionMember string
+	Waiting        []string
+	Boxed          []string
+}
+
+// Pending reads the first question by member label, or the members with boxes.
+func (t *Team) Pending() PendingReading {
+	members := t.Members()
+	slices.SortFunc(members, func(a, b *Member) int { return cmp.Compare(a.Name, b.Name) })
+	var boxed []string
+	for _, m := range members {
+		if q := m.Question(); q != nil {
+			var waiting []string
+			for _, sender := range q.Waiting() {
+				waiting = append(waiting, sender.Name)
+			}
+			return PendingReading{QuestionMember: m.Name, Waiting: waiting}
+		}
+		if len(m.Box()) != 0 {
+			boxed = append(boxed, m.Name)
+		}
+	}
+	return PendingReading{Boxed: boxed}
 }

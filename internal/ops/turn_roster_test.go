@@ -18,7 +18,7 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
 	st := &turnfile.LegacyState{Team: "demo", Holder: "old", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
-	if err := turnfile.WriteLegacy(f.w.path, st); err != nil {
+	if err := turnfile.WriteLegacy(f.w.watch.Path, st); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.w.load(); err != nil {
@@ -28,7 +28,7 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 		t.Fatal("load forgot a party before reading herdr")
 	}
 	f.w.tick()
-	_, saved, err := turnfile.Read(f.w.path)
+	_, saved, err := turnfile.Read(f.w.watch.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.w.tick()
-	_, saved, err := turnfile.Read(f.w.path)
+	_, saved, err := turnfile.Read(f.w.watch.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,12 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	f.w.legacy = &turnfile.LegacyState{Team: "demo", Holder: "human", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}}}
+	if err := turnfile.WriteLegacy(f.w.watch.Path, &turnfile.LegacyState{Team: "demo", Holder: "human", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.w.load(); err != nil {
+		t.Fatal(err)
+	}
 	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)

@@ -24,7 +24,7 @@ func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 			} else {
 				old.Pending = map[string][]turnfile.LegacyMessage{"1": {{From: "lead", Text: "body"}}}
 			}
-			if err := turnfile.WriteLegacy(f.w.path, old); err != nil {
+			if err := turnfile.WriteLegacy(f.w.watch.Path, old); err != nil {
 				t.Fatal(err)
 			}
 			if err := f.w.load(); err != nil {
@@ -32,10 +32,10 @@ func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 			}
 			// This fixture has no Rex prompt driver. Neither orphan can reach it.
 			f.w.tick()
-			if display := f.w.model.DisplayReading(); display.Holder != "human" || display.Asked {
+			if display := f.w.watch.Team().DisplayReading(); display.Holder != "human" || display.Asked {
 				t.Fatalf("orphaned turn = %+v", display)
 			}
-			if len(f.w.model.Handoffs()) != 0 {
+			if len(f.w.watch.Team().Handoffs()) != 0 {
 				t.Fatal("an invalid recipient remained in the model")
 			}
 		})
@@ -58,12 +58,12 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	if _, err := f.w.prepareTurnModel(run.Staffing(), nil, f.now); err != nil {
 		t.Fatal(err)
 	}
-	member := f.w.model.NamedMember("lead")
+	member := f.w.watch.Team().NamedMember("lead")
 	box := func() turntaking.BoxDelivery {
 		t.Helper()
-		f.w.model.RecordLegacyTell("builder", "lead", "The outline is ready.", f.now, true)
+		f.w.watch.Team().RecordLegacyTell("builder", "lead", "The outline is ready.", f.now, true)
 		member.Agent().ReadStatus(turntaking.Idle, f.now)
-		batch := f.w.model.DrainBox(member, f.now)
+		batch := f.w.watch.Team().DrainBox(member, f.now)
 		if batch == nil {
 			t.Fatal("missing delivery batch")
 		}
@@ -71,7 +71,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	}
 	before := calls(t, filepath.Join(root, "calls"))
 	batch := box()
-	f.w.deliver(batch, "")
+	f.w.effects(nil).Deliver(batch, "")
 	var sent struct {
 		Block, Text string
 		Wait        bool
@@ -80,14 +80,14 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	lead, ok := run.RexAttempt("demo-lead")
-	display := f.w.model.DisplayReading()
+	display := f.w.watch.Team().DisplayReading()
 	if !ok || sent.Block != lead.BlockID || !sent.Wait || !strings.Contains(sent.Text, "The outline is ready.") ||
 		display.Holder != "lead" || batch.Messages()[0].State() != turntaking.Delivered {
 		t.Fatalf("confirmed delivery = %+v; display = %+v", sent, display)
 	}
 	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
-	f.w.deliver(box(), "")
-	display = f.w.model.DisplayReading()
+	f.w.effects(nil).Deliver(box(), "")
+	display = f.w.watch.Team().DisplayReading()
 	if display.Holder != "human" || display.Why != string(turntaking.DeliveryUndelivered) {
 		t.Fatalf("unconfirmed delivery: holder = %q, why = %q", display.Holder, display.Why)
 	}
@@ -96,9 +96,9 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	}
 
 	// Complete work requested by a member to obtain a live question.
-	f.w.model.RecordLegacyTell("builder", "lead", "", f.now, false)
+	f.w.watch.Team().RecordLegacyTell("builder", "lead", "", f.now, false)
 	agent := member.Agent()
-	f.w.model.WorkingStarted(agent, f.now, false)
+	f.w.watch.Team().WorkingStarted(agent, f.now, false)
 	agent.ReadStatus(turntaking.Idle, f.now)
 	ref := agent.Ref()
 	receipt, accepted := run.AcceptTurnDone(staffing.TurnDoneSignal{Launch: ref.Member.Launch,
@@ -106,12 +106,12 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	if accepted != staffing.SignalAccepted {
 		t.Fatal("fixture did not accept the registered hook")
 	}
-	result, _ := f.w.model.TurnDoneReceived(receipt, nil, false)
+	result, _ := f.w.watch.Team().TurnDoneReceived(receipt, nil, false)
 	if result == nil || result.Question == nil {
 		t.Fatal("fixture did not start a handoff question")
 	}
-	f.w.ask("lead", result.Question, "")
-	if display := f.w.model.DisplayReading(); display.Holder != "human" || member.Question() != nil {
+	f.w.effects(nil).Ask("lead", result.Question, "")
+	if display := f.w.watch.Team().DisplayReading(); display.Holder != "human" || member.Question() != nil {
 		t.Fatalf("unconfirmed question stayed open: %+v", display)
 	}
 }

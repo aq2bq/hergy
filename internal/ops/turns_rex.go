@@ -55,7 +55,7 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnfile.Changes,
 			err = errors.Join(err, w.recovery.interrupted(w.team, w.generation))
 		}
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
-		w.band.failed(err.Error())
+		w.band.Failed(err.Error())
 		w.draw()
 		select {
 		case <-ctx.Done():
@@ -110,8 +110,8 @@ func observeTurnProcesses(snapshot host.RexTurnSnapshot) turnObservation {
 // The cached observations can reach either grace deadline while Rex and the
 // notes stay quiet.
 func (w *turnWatcher) nextTurnDeadline() time.Time {
-	if w.model == nil {
+	if w.watch.Team() == nil {
 		return time.Time{}
 	}
-	return w.model.NextDeadline()
+	return w.watch.Team().NextDeadline()
 }

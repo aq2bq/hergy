@@ -17,6 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -57,7 +58,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		return out, i18n.Errorf("error.tell_needs_body")
 	}
 	if in.From != "" {
-		out.From, err = findTellParty(r.Team.Name.Observation(), parties, in.From)
+		out.From, err = turnrex.FindTellParty(r.Team.Name.Observation(), parties, in.From)
 		if err != nil {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
@@ -106,13 +107,13 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 }
 
 func findTellRecipient(r *Resolved, read session, driver *host.Rex, parties []domainname.Seen, raw string) (domainname.Seen, error) {
-	party, err := findTellParty(r.Team.Name.Observation(), parties, raw)
+	party, err := turnrex.FindTellParty(r.Team.Name.Observation(), parties, raw)
 	if err == nil || driver == nil {
 		return party, err
 	}
 	for _, hired := range read.state.Workers() {
 		worker := domainname.Observe(hired.Name)
-		_, workerErr := findTellParty(r.Team.Name.Observation(), []domainname.Seen{worker}, raw)
+		_, workerErr := turnrex.FindTellParty(r.Team.Name.Observation(), []domainname.Seen{worker}, raw)
 		if workerErr == nil && recoveringRecipient(r, driver, worker) {
 			return worker, nil
 		}
@@ -124,7 +125,7 @@ func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text
 	return recordTeamTell(r, func() error {
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
-			if deliveryObservation(err).HoldsTellDuringRecovery() && recoveringRecipient(r, driver, out.To) {
+			if turnrex.DeliveryObservation(err).HoldsTellDuringRecovery() && recoveringRecipient(r, driver, out.To) {
 				if err := recordTell(r.Team.Name.Observation(), *out, short, string(text), in.Now); err != nil {
 					return err
 				}
@@ -137,21 +138,6 @@ func sendTell(r *Resolved, driver *host.Rex, out *TellResult, in TellInput, text
 		emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
 		return recordTell(r.Team.Name.Observation(), *out, short, "", in.Now)
 	})
-}
-
-func findTellParty(team domainname.Seen, parties []domainname.Seen, raw string) (domainname.Seen, error) {
-	// The short spelling wins, as it does for definition members.
-	for _, p := range parties {
-		if domainname.ShortIn(p, team).String() == raw {
-			return p, nil
-		}
-	}
-	for _, p := range parties {
-		if p.String() == raw {
-			return p, nil
-		}
-	}
-	return domainname.Seen{}, i18n.Errorf("error.tell_target_unknown", raw)
 }
 
 func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) {
@@ -177,25 +163,11 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 	if read.Err != nil || read.state.Generation() != r.generation {
 		return parties
 	}
-	live := map[domainname.Seen]bool{}
-	for _, a := range read.Agents {
-		live[a.Name] = true
-	}
-	tabs := map[domainname.Seen]bool{}
+	tabs := make([]domainname.Seen, 0, len(read.Tabs))
 	for _, tab := range read.Tabs {
-		if _, ok := tab.Label.WorkerIn(r.Team.Name.Observation()); ok {
-			tabs[tab.Label] = true
-		}
+		tabs = append(tabs, tab.Label)
 	}
-	seen := map[domainname.Seen]bool{}
-	for _, hired := range read.state.Workers() {
-		worker := domainname.Observe(hired.Name)
-		if live[worker] && tabs[domainname.Observe(hired.Tab)] && !seen[worker] {
-			parties = append(parties, worker)
-			seen[worker] = true
-		}
-	}
-	return parties
+	return append(parties, rexadapter.TellWorkers(read.state.Staffing(), read.Agents, tabs)...)
 }
 
 func recordTell(teamName domainname.Seen, sender TellResult, to, body string, now func() time.Time) error {
