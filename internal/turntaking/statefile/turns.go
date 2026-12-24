@@ -20,33 +20,59 @@ type savedTeam struct {
 // Read reads the model if present. The legacy keys are used only when there
 // is no model field, including when an old watcher has rewritten the file.
 func Read(path string) (*turntaking.Team, turntaking.LegacyState, error) {
+	team, name, legacy, err := readTeam(path)
+	if err == nil && team != nil {
+		legacy = team.LegacyProjection(name)
+	}
+	return team, legacy, err
+}
+
+// ReadDisplay reads the model's display facts or their legacy equivalents.
+// A missing turns file has no display reading.
+func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
+	team, _, legacy, err := readTeam(path)
+	if err != nil {
+		return nil, err
+	}
+	if team != nil {
+		display := team.DisplayReading()
+		return &display, nil
+	}
+	if legacy.Team == "" {
+		return nil, nil
+	}
+	display := legacy.DisplayReading()
+	return &display, nil
+}
+
+func readTeam(path string) (*turntaking.Team, string, turntaking.LegacyState, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, turntaking.LegacyState{}, nil
+		return nil, "", turntaking.LegacyState{}, nil
 	}
 	if err != nil {
-		return nil, turntaking.LegacyState{}, err
+		return nil, "", turntaking.LegacyState{}, err
 	}
 	var header struct {
 		Model json.RawMessage `json:"turntaking"`
 	}
 	if err := json.Unmarshal(raw, &header); err != nil {
-		return nil, turntaking.LegacyState{}, err
+		return nil, "", turntaking.LegacyState{}, err
 	}
 	if len(header.Model) != 0 {
 		var checkpoint savedTeam
 		if err := json.Unmarshal(header.Model, &checkpoint); err != nil {
-			return nil, turntaking.LegacyState{}, err
+			return nil, "", turntaking.LegacyState{}, err
 		}
 		team, err := turntaking.RestoreCheckpoint(checkpoint.Checkpoint)
 		if err != nil {
-			return nil, turntaking.LegacyState{}, err
+			return nil, "", turntaking.LegacyState{}, err
 		}
-		return team, team.LegacyProjection(checkpoint.Team), nil
+		return team, checkpoint.Team, turntaking.LegacyState{}, nil
 	}
 	var legacy turntaking.LegacyState
 	err = json.Unmarshal(raw, &legacy)
-	return nil, legacy, err
+	return nil, "", legacy, err
 }
 
 // Write publishes both representations together. Only the legacy view is

@@ -34,12 +34,18 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.payload), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			_, view, err := Read(path)
+			view, err := ReadDisplay(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if view.Holder != tc.holder || view.Why != tc.why || !reflect.DeepEqual(view.Waits(), tc.waits) {
+			if view.Holder != tc.holder || view.Why != tc.why || !reflect.DeepEqual(view.Waits, tc.waits) {
 				t.Fatalf("saved display differs: %+v", view)
+			}
+			if outside := view.OutsideHolding(); outside != (tc.holder == "human") {
+				t.Fatalf("outside holder = %t", outside)
+			}
+			if tc.holder == "human" && view.Activity(true, false, true) != turntaking.WaitingTurn {
+				t.Fatal("the saved outside holder must take precedence over working")
 			}
 			line, ok := view.Meaning()
 			if ok != tc.hasLine {
@@ -49,5 +55,18 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 				t.Fatalf("display line = %+v", line)
 			}
 		})
+	}
+}
+
+func TestMissingFileHasNoDisplayReading(t *testing.T) {
+	reading, err := ReadDisplay(filepath.Join(t.TempDir(), "turns.json"))
+	if reading != nil || err != nil {
+		t.Fatalf("missing turns file returned %v, %v", reading, err)
+	}
+	if got := reading.Activity(true, true, true); got != turntaking.WaitingAnswer {
+		t.Fatalf("live permission wait = %v", got)
+	}
+	if got := reading.Activity(true, false, true); got != turntaking.TeamWorking {
+		t.Fatalf("live working status = %v", got)
 	}
 }

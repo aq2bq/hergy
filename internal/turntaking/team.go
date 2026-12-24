@@ -286,11 +286,12 @@ func (t *Team) ownsAgent(a *Agent) bool {
 	return a != nil && t.contains(a.member) && a.member.agent == a
 }
 
-// Awaiting lists pending member-to-member handoffs for the watcher.
+// Awaiting lists member handoffs whose input reached the recipient and whose
+// question, if any, has yet to be heard.
 func (t *Team) Awaiting() []string {
 	lines := make(map[*Member][]string)
-	for _, h := range t.handoffs {
-		if h.state == Awaiting && h.from.member != nil {
+	for _, h := range t.openings() {
+		if h.from.member != nil {
 			line := h.from.Label() + " → " + h.to.member.Name
 			if !slices.Contains(lines[h.to.member], line) {
 				lines[h.to.member] = append(lines[h.to.member], line)
@@ -306,6 +307,24 @@ func (t *Team) Awaiting() []string {
 		out = append(out, lines[m]...)
 	}
 	return out
+}
+
+func (t *Team) openings() []*handoff {
+	queued := make(map[*handoff]bool)
+	for _, member := range t.members {
+		for _, question := range member.waitingQuestions {
+			for _, h := range question.handoffs {
+				queued[h] = true
+			}
+		}
+	}
+	var open []*handoff
+	for _, h := range t.handoffs {
+		if _, present := h.projectionOpeningAt(); present && (h.state == Awaiting || h.state == Asked && queued[h]) {
+			open = append(open, h)
+		}
+	}
+	return open
 }
 
 // Roster retains members even when their agent cannot be observed.

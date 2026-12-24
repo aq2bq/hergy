@@ -54,6 +54,14 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	if want := team.LegacyProjection("demo"); !reflect.DeepEqual(view, want) {
 		t.Fatalf("projection after reload = %+v; want %+v", view, want)
 	}
+	display, err := ReadDisplay(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if display == nil || display.Holder != "dev" || display.From != "lead" ||
+		!display.Since.Equal(at) || !reflect.DeepEqual(display.Waits, []string{"lead → dev"}) {
+		t.Fatalf("model display after reload = %+v", display)
+	}
 	h := loaded.Handoffs()[0]
 	if h.Turn() == nil || h.Turn() != loaded.Member(dev).Agent().CurrentTurn() ||
 		h.Message().Handoff() != h || h.Message().Text() != "body" {

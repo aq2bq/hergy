@@ -14,30 +14,12 @@ func (t *Team) LegacyProjection(name string) LegacyState {
 		Signaled: make(map[string]time.Time),
 	}
 	display := t.DisplayTurn()
-	if display.legacyDisplay {
-		p.Holder, p.From = display.legacyHolder, display.legacyFrom
-	} else if !display.Since.IsZero() {
-		p.Holder, p.From = display.Holder.Label(), display.From.Label()
-	}
+	p.Holder, p.From = display.labels()
 	p.Since, p.Why = display.Since, string(display.Why)
-	// A question that has not been sent has no legacy Asked entry. Keep
-	// its original delivered openings so the old watcher can still see them.
-	queued := make(map[*handoff]bool)
-	for _, member := range t.members {
-		for _, question := range member.waitingQuestions {
-			for _, h := range question.handoffs {
-				queued[h] = true
-			}
-		}
-	}
-	for _, h := range t.handoffs {
-		if h.state != Awaiting && (h.state != Asked || !queued[h]) {
-			continue
-		}
-		if at, present := h.projectionOpeningAt(); present {
-			name := h.to.Label()
-			p.Opened[name] = append(p.Opened[name], LegacyOpening{By: h.from.Label(), At: at})
-		}
+	for _, h := range t.openings() {
+		at, _ := h.projectionOpeningAt()
+		name := h.to.Label()
+		p.Opened[name] = append(p.Opened[name], LegacyOpening{By: h.from.Label(), At: at})
 	}
 	for _, m := range t.members {
 		t.projectLegacyMember(&p, m)

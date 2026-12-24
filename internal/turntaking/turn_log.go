@@ -92,6 +92,17 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 	return DisplayTurn{}
 }
 
+// labels keeps the names witnessed in an imported display.
+func (d DisplayTurn) labels() (holder, from string) {
+	if d.legacyDisplay {
+		return d.legacyHolder, d.legacyFrom
+	}
+	if d.Since.IsZero() {
+		return "human", ""
+	}
+	return d.Holder.Label(), d.From.Label()
+}
+
 // TeamActivity is the shared activity classification for the team.
 type TeamActivity uint8
 
@@ -113,8 +124,8 @@ func (t *Team) Activity(watching bool) TeamActivity {
 			blocked = blocked || member.agent.readiness == WaitingForPermission
 		}
 	}
-	display := t.DisplayTurn()
-	return JudgeActivity(blocked, working, watching, !display.Since.IsZero() && display.Holder.member == nil)
+	display := t.DisplayReading()
+	return display.Activity(watching, blocked, working)
 }
 
 // LogLength reports how many records the watcher has written.
