@@ -1,4 +1,4 @@
-package recovery_test
+package statefile_test
 
 import (
 	"encoding/json"
@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	v017 "github.com/aq2bq/hergy/internal/ops/internal/recovery/internal/v017"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/recovery/statefile"
+	v017 "github.com/aq2bq/hergy/internal/recovery/statefile/internal/v017"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 

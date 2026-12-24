@@ -97,17 +97,11 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 }
 
 func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]recovery.PaneObservation {
-	if r.record.Instance == "" || r.record.Generation != s.Run.Staffing().Ref() {
-		return nil
-	}
+	launch := s.Run.Staffing().Ref()
 	var seen map[string]recovery.PaneObservation
 	for i := range s.Recovery {
 		o := &s.Recovery[i]
-		if o.Presence != recovery.Live || o.Status != "" {
-			continue
-		}
-		phase := r.record.Members[o.Member()]
-		if r.record.Instance == s.Instance && !phase.ObservesLive() {
+		if !r.record.NeedsLivePane(launch, s.Instance, *o) {
 			continue
 		}
 		a, found := s.Run.RexAttempt(o.Member())
