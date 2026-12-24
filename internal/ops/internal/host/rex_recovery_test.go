@@ -15,6 +15,9 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
+	"github.com/aq2bq/hergy/internal/rexclient"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 func TestRexRecoveryReadsServerInstance(t *testing.T) {
@@ -103,7 +106,7 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 	}
 	block, _ := rexid.ParseBlock(old.BlockID)
 	observed := recovery.PaneObservation{Presence: recovery.Exited, Pane: staffing.PaneRef(block.String())}
-	newPane, result, err := r.ReplaceRecoveryPane(observed, member, true, approveTestReplacement(t, r, observed, member.Resume.SessionValue))
+	newPane, result, err := recoveryrex.NewPaneReader(r).ReplaceRecoveryPane(observed, member, true, approveTestReplacement(t, r, observed, member.Resume.SessionValue))
 	if err == nil && !result.Valid() {
 		t.Fatal("missing Staffing replacement result")
 	}
@@ -134,7 +137,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 		LastInput: time.Unix(1000, 0)}
 	// The process read at the final check now reports exit. This fixture
 	// would record a run or fail on an unexpected Rex command.
-	if got, _, err := r.ReplaceRecoveryPane(p, member, true, approveTestReplacement(t, r, p, member.Resume.SessionValue)); got != "" || !errors.Is(err, recovery.ErrPaneChanged) || len(*commands) != 0 {
+	if got, _, err := recoveryrex.NewPaneReader(r).ReplaceRecoveryPane(p, member, true, approveTestReplacement(t, r, p, member.Resume.SessionValue)); got != "" || !errors.Is(err, recovery.ErrPaneChanged) || len(*commands) != 0 {
 		t.Fatalf("changed pane was replaced: %v, %v, commands=%v", got, err, *commands)
 	}
 	state, _, err := r.store.Read(r.team)
@@ -145,13 +148,13 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 
 func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
 	const bin = "/tmp/harness/hergy"
-	watcher := rexProcess{Foreground: rexProcessIdentity{PID: 10, Name: "hergy", Path: bin}}
-	shell := rexProcess{Foreground: rexProcessIdentity{PID: 11, Name: "zsh", Path: "/bin/zsh"}}
-	if !watcher.isWatcher(bin) || shell.isWatcher(bin) || (rexProcess{}).isWatcher(bin) {
+	watcher := rexclient.Process{Foreground: rexclient.ProcessIdentity{PID: 10, Name: "hergy", Path: bin}}
+	shell := rexclient.Process{Foreground: rexclient.ProcessIdentity{PID: 11, Name: "zsh", Path: "/bin/zsh"}}
+	if !staffingrex.WatcherProcess(watcher, bin) || staffingrex.WatcherProcess(shell, bin) || staffingrex.WatcherProcess(rexclient.Process{}, bin) {
 		t.Fatal("watcher presence did not follow the live foreground process")
 	}
 	watcher.Foreground.Path = "/tmp/unrelated/hergy"
-	if watcher.isWatcher(bin) {
+	if staffingrex.WatcherProcess(watcher, bin) {
 		t.Fatal("accepted a different executable with the same name")
 	}
 }
@@ -289,6 +292,6 @@ func recoverySessionForAttempt(t *testing.T, r *Rex, attempt staffingfile.RexAtt
 		t.Fatal(err)
 	}
 	ref := staffing.AgentRef{Member: run.Staffing().Member(attempt.Label), ID: staffing.InvocationID(attempt.ID), Pane: staffing.PaneRef(attempt.BlockID)}
-	id, err := r.RecoverySession(ref)
+	id, err := recoveryrex.NewPaneReader(r).RecoverySession(ref)
 	return string(id), err
 }

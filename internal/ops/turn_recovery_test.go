@@ -108,7 +108,7 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation,
 	}
 	agent, _ := run.Staffing().Agent(a.Label)
 	driver := &recoveryIO{found: true, ref: agent.Ref}
-	r := &turnRecovery{store: store, watch: &recoveryfile.Watch{Path: recoveryfile.Path(t.TempDir(), "demo")}, driver: driver,
+	r := &turnRecovery{store: store, watch: &recoveryfile.Watch{Path: recoveryfile.Path(t.TempDir(), "demo")}, driver: driver, sessions: driver,
 		resolved: &Resolved{Starts: []staffing.MemberStart{{Name: member, Kind: agentkind.FromProfile("claude")}}},
 
 		lookupResume: func(agentkind.Kind) (harness.Resume, bool) { return driver, true }}

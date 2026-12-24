@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // ResumeStatus carries the two independent resume checks for a live pane.
@@ -19,8 +20,7 @@ type ResumeStatus struct {
 	Server  rexrules.Reason
 }
 
-// ReadResumeStatus compares a live process with the configured and managed rules.
-func ReadResumeStatus(label string, kind agentkind.Kind, conversation staffing.ConversationRef,
+func readResumeStatus(label string, kind agentkind.Kind, conversation staffing.ConversationRef,
 	process rexclient.ProcessIdentity, rules, owned []rexrules.Rule) ResumeStatus {
 	var read ResumeStatus
 	read.File, _ = rexclient.CheckLocalArgs(process.PID, func(argv []string) rexrules.Mismatch {
@@ -34,13 +34,12 @@ func ReadResumeStatus(label string, kind agentkind.Kind, conversation staffing.C
 	return read
 }
 
-// ResumeProcess selects the candidate whose command the driver can restore.
-func ResumeProcess(p rexclient.Process, kind agentkind.Kind, bin string, watcher bool) rexclient.ProcessIdentity {
+func resumeProcess(p rexclient.Process, kind agentkind.Kind, bin string) rexclient.ProcessIdentity {
 	if p.LastExit != nil || p.Foreground.PID <= 0 {
 		return rexclient.ProcessIdentity{}
 	}
 	if kind.IsZero() {
-		if watcher {
+		if staffingrex.WatcherProcess(p, bin) {
 			return p.Foreground
 		}
 		return rexclient.ProcessIdentity{}
@@ -113,9 +112,6 @@ func (a ResumeAssessment) Available() bool { return a.available }
 
 // StateDir locates the watcher records for the assessed installation.
 func (a ResumeAssessment) StateDir() string { return a.here.StateDir }
-
-// Rules supplies the effective and applicable managed rules for a pane read.
-func (a ResumeAssessment) Rules() (effective, managed []rexrules.Rule) { return a.rules, a.owned }
 
 // ForecastMember checks the command planned for a member.
 func (a ResumeAssessment) ForecastMember(member *staffing.MemberStart) ResumeStatus {

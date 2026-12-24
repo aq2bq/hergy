@@ -69,8 +69,3 @@ func (f *rexFeed) screen(ctx context.Context, target ScreenTarget) (string, erro
 		return f.blockCall(ctx, target.key, method, args, out)
 	}, func() bool { return f.matchesScreen(target) })
 }
-
-// formatRexAs preserves the Recovery call site until it moves to its adapter.
-func formatRexAs(call func(string, any, any) error, current func() bool, format string) (string, error) {
-	return rexclient.FormatAs(call, current, format)
-}
