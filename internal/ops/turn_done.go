@@ -41,6 +41,18 @@ func TurnDone(in TurnDoneInput) error {
 	if err != nil {
 		return i18n.Errorf("error.turn_done_no_payload", err.Error())
 	}
+	if notice.Source == "codex" && notice.SessionID != "" {
+		exists, err := harness.CodexConversationExists(ctx, notice.SessionID)
+		switch {
+		case err != nil:
+			// Keep a possibly legitimate reply without changing the resume target.
+			notice.SessionID = ""
+		case !exists:
+			// Forward the original notify without recording a turn or resume target.
+			notice.AfterTurn(harness.SavedTurn{Argument: in.Payload})
+			return nil
+		}
+	}
 	now := in.Now
 	if now == nil {
 		now = time.Now
