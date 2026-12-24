@@ -9,6 +9,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -41,7 +42,8 @@ func IsUndelivered(err error) bool {
 func (l *Launcher) Received(name string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.progress.States[name] == i18n.T("progress.mark.bootstrap_submitted")
+	state := l.progress.States[name]
+	return state == progress.StartupPromptReceived || state == progress.PromptResent
 }
 
 // Started reports that this operation started the member and received its prompt.

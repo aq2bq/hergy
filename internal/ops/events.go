@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
+	"github.com/aq2bq/hergy/internal/progress"
 )
 
 // Plan is the resolved input shown before an operation starts, or as a dry plan.
@@ -23,12 +24,13 @@ type Plan struct {
 
 // Progress describes a launcher step without exposing the launcher to a UI.
 type Progress struct {
-	Stage, Member, State string
-	Pane                 string
-	TabID, Workspace     string
-	Waiting              *Waiting
-	CreatedTab           string
-	CreatedPanes         int
+	Stage, Member    string
+	State            progress.MemberState
+	Pane             string
+	TabID, Workspace string
+	Waiting          *Waiting
+	CreatedTab       string
+	CreatedPanes     int
 }
 
 // Waiting is the startup question that the person answers in Rex.

@@ -106,7 +106,7 @@ var ErrCancelled = errors.New("launcher: cancelled")
 type Event struct {
 	Stage     string
 	Member    string
-	State     string
+	State     progress.MemberState
 	Pane      domainname.PaneID
 	TabID     string
 	Workspace string
@@ -401,7 +401,7 @@ func (l *Launcher) Reprompt(members []definition.Start) error {
 		if err := agent.Check(member.Name.String(), member.Kind); err != nil {
 			return err
 		}
-		if err := l.submit(member, pane); err != nil {
+		if err := l.submit(member, pane, progress.PromptResent); err != nil {
 			if !IsUndelivered(err) {
 				return err
 			}
@@ -892,7 +892,7 @@ func (l *Launcher) Hire(worker *definition.Start, task string) error {
 	if err != nil {
 		return err
 	}
-	l.mark(worker.Name.String(), i18n.T("progress.mark.pane_created"))
+	l.mark(worker.Name.String(), progress.PaneCreated)
 	if err := l.driver.Rename(pane, worker.Name); err != nil {
 		return err
 	}
@@ -1566,7 +1566,7 @@ func (l *Launcher) splitPane(source domainname.PaneID, member *definition.Start,
 // namePane names a member's pane after it, so hergy finds the member by the name
 // on its pane when its agent is not live.
 func (l *Launcher) namePane(member string) error {
-	l.mark(member, i18n.T("progress.mark.pane_created"))
+	l.mark(member, progress.PaneCreated)
 	target, err := l.lookup(member)
 	if err != nil {
 		return err
@@ -1579,7 +1579,7 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 	l.mu.Lock()
 	l.failedMember = member.Name.String()
 	l.mu.Unlock()
-	l.mark(member.Name.String(), i18n.T("progress.mark.start_requested"))
+	l.mark(member.Name.String(), progress.StartRequested)
 	pane := l.paneOf(member.Name.String())
 	reason := sessionlog.StartFailed
 	if l.sessions != nil {
@@ -1600,8 +1600,8 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 		}
 	}
 	reason = sessionlog.Undelivered
-	l.mark(member.Name.String(), i18n.T("progress.mark.ready"))
-	if err := l.submit(member, member.Name); err != nil {
+	l.mark(member.Name.String(), progress.Ready)
+	if err := l.submit(member, member.Name, progress.StartupPromptReceived); err != nil {
 		return err
 	}
 	reason = ""
@@ -1611,17 +1611,17 @@ func (l *Launcher) start(member *definition.Start, next StartupNext, tabLabel st
 	return nil
 }
 
-func (l *Launcher) submit(member *definition.Start, target domainname.Target) error {
+func (l *Launcher) submit(member *definition.Start, target domainname.Target, received progress.MemberState) error {
 	l.stage(i18n.Tf("progress.stage.submitting", member.Name.String()))
-	l.mark(member.Name.String(), i18n.T("progress.mark.prompt_requested"))
+	l.mark(member.Name.String(), progress.PromptRequested)
 	if err := l.driver.Bootstrap(target, i18n.AgentText(member.Prompt)); err != nil {
 		if terminal.Is(err, terminal.Unconfirmed) {
-			l.mark(member.Name.String(), i18n.T("progress.mark.bootstrap_undelivered"))
+			l.mark(member.Name.String(), progress.PromptUndelivered)
 			return &Undelivered{Name: member.Name.String(), Pane: l.paneOf(member.Name.String()), Recovery: repromptRetry(l.project.String(), l.team.String(), member.Name.String()), Cause: err}
 		}
 		return err
 	}
-	l.mark(member.Name.String(), i18n.T("progress.mark.bootstrap_submitted"))
+	l.mark(member.Name.String(), received)
 	fmt.Fprintf(l.out, i18n.T("launcher.submitted"), member.Name.String(), l.paneOf(member.Name.String()))
 	return nil
 }
@@ -1633,7 +1633,7 @@ func (l *Launcher) stage(stage string) {
 	l.notify(Event{Stage: stage, Workspace: l.workspace})
 }
 
-func (l *Launcher) mark(name, state string) {
+func (l *Launcher) mark(name string, state progress.MemberState) {
 	l.mu.Lock()
 	l.progress.Mark(name, state)
 	l.mu.Unlock()

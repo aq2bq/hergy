@@ -1,11 +1,16 @@
 package ops
 
 import (
+	"context"
+	"encoding/json"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -17,7 +22,7 @@ func TestRexApplySendsAndStartsInOneOperation(t *testing.T) {
 	t.Run("missing startup receipt", func(t *testing.T) { applyWithNewMember(t, false) })
 }
 
-func applyWithNewMember(t *testing.T, confirmed bool) {
+func prepareApplyWithNewMember(t *testing.T) (Environment, string) {
 	t.Helper()
 	f := newFixture(t)
 	mustRun(t, "new", "demo")
@@ -34,13 +39,20 @@ func applyWithNewMember(t *testing.T, confirmed bool) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	leadBefore := memberReceipts(teamState(t, "demo"))["demo-lead"]
-	leadBlock := testDemoRexBlockID(t, "demo-lead")
 	writeFile(t, teamYAML, strings.Replace(original, "role: builder\n    profile: claude-default", "role: builder\n    profile: added", 1))
 	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
 	writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n  added:\n    kind: claude\n    env: {MODE: new-pane}\n")
 	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
 	writeFile(t, role, readFile(t, role)+"\n- Read the project outline.\n")
+
+	return env, root
+}
+
+func applyWithNewMember(t *testing.T, confirmed bool) {
+	t.Helper()
+	env, root := prepareApplyWithNewMember(t)
+	leadBefore := memberReceipts(teamState(t, "demo"))["demo-lead"]
+	leadBlock := testDemoRexBlockID(t, "demo-lead")
 
 	in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Dry: true,
 		Selection: ApplySelectionInput{Policy: ContinueAvailable}}
@@ -110,5 +122,104 @@ func applyWithNewMember(t *testing.T, confirmed bool) {
 	if got := strings.TrimPrefix(readFile(t, trace), first); strings.Count(got, "prompt ") != 2 ||
 		!strings.Contains(got, "prompt demo-builder\nprompt demo-lead\n") || strings.Contains(output.String(), "hergy reprompt") {
 		t.Fatalf("unexpected apply operations: %s\n%s", got, &output)
+	}
+}
+
+func TestRexScreenApplyAddsAndResends(t *testing.T) {
+	for _, tc := range []struct {
+		name, phase string
+		steps       []string
+		receipts    []string
+	}{
+		{
+			"both confirmed", "done",
+			[]string{"Started demo-builder and sent the bootstrap prompt", "started builder", "sent lead the prompt again"},
+			[]string{"demo-builder", "demo-lead"},
+		},
+		{"missing startup receipt", "failed", []string{"sent lead the prompt again"}, []string{"demo-lead"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, root := prepareApplyWithNewMember(t)
+			if tc.phase == "failed" {
+				writeFile(t, filepath.Join(root, "no-receipt-demo-builder"), "")
+			}
+			trace := filepath.Join(root, "calls")
+			before := readFile(t, trace)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			reader := NewReader(ReaderInput{Env: env, Context: ctx, Now: fixedOpsTime})
+			defer reader.Close()
+			launch, err := reader.ApplyMembers([]string{"demo-builder", "demo-lead"})
+			if err != nil || launch.Action != ActionApply || launch.Phase != "starting" ||
+				launch.Team != "demo" || launch.Project != env.ProjectRoot {
+				t.Fatalf("accepted screen apply = %+v, %v", launch, err)
+			}
+			done := waitForScreenApply(ctx, t, reader, launch.ID)
+			if done.Phase != tc.phase || (tc.phase == "done" && done.Error != "") ||
+				(tc.phase == "failed" && !strings.Contains(done.Error, "demo-builder")) {
+				t.Fatalf("finished screen apply = %+v, want %s", done, tc.phase)
+			}
+			var steps []string
+			for _, step := range done.Steps {
+				if step.Kind == "member" {
+					steps = append(steps, step.Text)
+				}
+			}
+			if !slices.Equal(steps, tc.steps) {
+				t.Fatalf("screen apply steps = %q, want %q", steps, tc.steps)
+			}
+			if calls := strings.TrimPrefix(readFile(t, trace), before); !strings.Contains(calls, "prompt demo-builder\nprompt demo-lead\n") {
+				t.Fatalf("screen apply did not start builder before resending to lead: %s", calls)
+			}
+			var sent struct{ Text string }
+			if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasPrefix(sent.Text, i18n.T("apply.preamble_lead")) {
+				t.Fatalf("lead's resent prompt omitted the preamble: %q", sent.Text)
+			}
+			checkApplyHistory(t, env, tc.receipts...)
+		})
+	}
+}
+
+func waitForScreenApply(ctx context.Context, t *testing.T, reader *Reader, id string) HQLaunch {
+	t.Helper()
+	for ctx.Err() == nil {
+		state, found := reader.LaunchState(id)
+		if !found {
+			t.Fatalf("screen apply %s disappeared", id)
+		}
+		switch state.Phase {
+		case "done", "failed", "cancelled":
+			return state
+		}
+		runtime.Gosched()
+	}
+	t.Fatalf("screen apply %s did not finish: %v", id, ctx.Err())
+	return HQLaunch{}
+}
+
+func checkApplyHistory(t *testing.T, env Environment, want ...string) {
+	t.Helper()
+	log, err := launchlog.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := log.Read()
+	if err != nil || len(records) != 2 || records[0].Command != launchlog.CommandUp ||
+		records[1].Command != launchlog.CommandApply || records[1].Team.String() != "demo" ||
+		records[1].Project.String() != env.ProjectRoot.String() {
+		t.Fatalf("expected up followed by apply in the launch history of demo: %+v, %v", records, err)
+	}
+	var applied []string
+	for member, receipt := range memberReceipts(teamState(t, "demo")) {
+		if receipt.Command == launchlog.CommandApply {
+			applied = append(applied, member)
+		}
+	}
+	slices.Sort(applied)
+	if !slices.Equal(applied, want) {
+		t.Fatalf("receipts written by apply = %v, want %v", applied, want)
 	}
 }

@@ -8,8 +8,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/progress"
 )
 
 func TestRexRefreshPlansNewMembersInTheExistingTab(t *testing.T) {
@@ -23,7 +23,7 @@ func TestRexRefreshPlansNewMembersInTheExistingTab(t *testing.T) {
 		t.Fatalf("refresh dry = %+v, %v", plan, err)
 	}
 	f.Observe(func(event Event) {
-		if event.Member == added.Name.String() && event.State == i18n.T("progress.mark.start_requested") {
+		if event.Member == added.Name.String() && event.State == progress.StartRequested {
 			f.set(t, f.paneOf(added.Name.String()).String()+".status", teststate.LaunchStatus("blocked"))
 		}
 	})

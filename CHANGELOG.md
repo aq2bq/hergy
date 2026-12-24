@@ -9,6 +9,7 @@
 - Stop a registered team from the web UI even after its Rex window is gone.
 - When a team name is already running, both `hergy up` and the web UI tell you to start it under another name.
 - Apply reports the member whose restart failed, even when an earlier member restarted successfully.
+- The web UI no longer says Apply started a member when it only sent the prompt again.
 
 ## 0.16.0 - 2026-12-24
 

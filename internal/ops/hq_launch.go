@@ -17,6 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/projectinput"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -471,7 +472,7 @@ func (h *hqRead) observe(op *launchOp, event Progress) {
 	if event.Stage != "" {
 		op.stepLocked("stage", event.Stage)
 	}
-	if event.State == i18n.T("progress.mark.bootstrap_submitted") && event.Member != "" {
+	if event.State == progress.StartupPromptReceived && event.Member != "" {
 		op.stepLocked("member", i18n.Tf("web.hq.member_started", event.Member))
 	}
 	op.mu.Unlock()

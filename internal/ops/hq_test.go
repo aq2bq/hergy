@@ -21,6 +21,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/progress"
 )
 
 const (
@@ -434,7 +435,7 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	if state.Waiting.Agent != "core-lead" || state.Waiting.Pane != "core-lead" || state.Waiting.Command != "hergy up core" {
 		t.Errorf("waiting = %+v", state.Waiting)
 	}
-	h.observe(op, Progress{State: "bootstrap received", Member: "lead"})
+	h.observe(op, Progress{State: progress.StartupPromptReceived, Member: "lead"})
 	h.observe(op, Progress{Stage: "送っています"})
 	h.observe(op, Progress{Waiting: nil})
 	state = op.snapshot()
