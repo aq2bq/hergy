@@ -59,3 +59,12 @@ func TestRecoveryExhaustedPreparationIsNotFiveRestarts(t *testing.T) {
 		}
 	}
 }
+
+func TestRecoveryPhaseTextLeavesUnclassifiedPhaseEmpty(t *testing.T) {
+	if err := i18n.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := RecoveryPhaseText(recovery.Phase{}); got != "" {
+		t.Fatalf("unclassified recovery phase = %q, want no status or log message", got)
+	}
+}
