@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
@@ -29,7 +30,7 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.Holder != turns.Human || saved.Why != turns.WhyUnanswered || !reflect.DeepEqual(saved.Waits(), []string{"lead → builder"}) {
+	if saved.Holder != turns.Human || saved.Why != string(turntaking.Unanswered) || !reflect.DeepEqual(saved.Waits(), []string{"lead → builder"}) {
 		t.Fatalf("stale turn survived loading: %+v", saved)
 	}
 }

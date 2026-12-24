@@ -81,11 +81,6 @@ const (
 	LegacyHandoffInference
 )
 
-// Undelivered sets the legacy display after a failed terminal input.
-func (st *LegacyState) Undelivered(at time.Time) {
-	st.Holder, st.Since, st.Why = "human", at, string(DeliveryUndelivered)
-}
-
 // Unanswered records that hergy's question could not be put to name: the ask
 // is forgotten, the human holds the turn, and the state says why.
 func (st *LegacyState) Unanswered(name string, at time.Time) {

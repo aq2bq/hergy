@@ -6,6 +6,7 @@ switch_teams.py [--working-ok] [--rollback] <team> ...
 import json
 import os
 from pathlib import Path
+import re
 import subprocess as sp
 import sys
 import tempfile
@@ -14,6 +15,7 @@ import time
 HERE = Path(__file__).parent
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "hergy"
 KEEP = ("holder", "from", "why", "opened", "pending", "asked", "told")
+TURN_STARTED = re.compile(r"\d{2}:\d{2}:\d{2} the human started \S+'s turn")
 
 
 def run(*argv, stream=False):
@@ -73,12 +75,14 @@ def switch(team, working_ok, rollback):
     now = turn(team)
     if now != held:
         halt(team, f"turn {held} -> {now} | {new}")
-    started = sum("started" in r for r in new)
+    other = [line for line in new if not TURN_STARTED.fullmatch(line)]
+    started = len(new) - len(other)
     base.unlink()
     switched = applied.stdout.splitlines()[-1] if applied.stdout else team
-    print(f"ok {switched} | members {len(after['members'])} same | holder {now.get('holder')} same | started lines {started} | other lines {[r for r in new if 'started' not in r]}", flush=True)
+    print(f"ok {switched} | members {len(after['members'])} same | holder {now.get('holder')} same | started lines {started} | other lines {other}", flush=True)
 
 
-args = sys.argv[1:]
-for name in [a for a in args if not a.startswith("--")]:
-    switch(name, "--working-ok" in args, "--rollback" in args)
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    for name in [a for a in args if not a.startswith("--")]:
+        switch(name, "--working-ok" in args, "--rollback" in args)

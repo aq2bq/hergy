@@ -105,7 +105,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 		t.Fatalf("resume conversation changed: %+v", registration)
 	}
 	log, err := os.ReadFile(turns.LogPath(dir, "demo"))
-	if err != nil || strings.Count(string(log), i18n.T("turns.internal_thread")) != 2 {
+	if err != nil || strings.Count(string(log), i18n.Tf("turns.internal_thread", "lead")) != 2 {
 		t.Fatalf("watcher rejection log = %q, %v", log, err)
 	}
 }

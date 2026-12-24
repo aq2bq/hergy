@@ -39,10 +39,6 @@ const OpenGrace = turntaking.OpenGrace
 // Stop is one stop as Rex reported it: its seq and when the watcher saw it.
 type Stop = turntaking.LegacyStop
 
-// Message is one thing a party wrote for another: who wrote it, when it
-// stopped, and the text it wrote in its pane during that turn.
-type Message = turntaking.LegacyMessage
-
 // Handoff is one member's hergy tell as the state keeps it: when, and to whom
 // (a short name, or Human).
 type Handoff = turntaking.LegacyTell
@@ -59,94 +55,22 @@ type Tell struct {
 	OriginMember staffing.MemberRef `json:"origin_member,omitzero"`
 }
 
-// Agent is one live agent of the team, as hergy turns read it from Rex.
-type Agent struct {
-	// Name is the short name: a member's, or a hired worker's.
-	Name string
-	// Hirer is the member that hired a worker, by short name; empty for a member.
-	// A worker's turn no one opened is the hirer's opening (d-3baa).
-	Hirer string
-	// Status is Rex agent status: working, idle, done, blocked, unknown.
-	Status string
-	// Seq is Rex state change sequence.
-	Seq int
-	// DoneCloses lets a newer done report finish this agent's turn after a grace.
-	DoneCloses bool
-	StatusAt   time.Time
-}
-
-// Kind identifies a watcher display or terminal action.
-type Kind string
-
-const (
-	// Deliver hands Messages to To through their Rex pane.
-	Deliver Kind = "deliver"
-	// Box keeps the message for To, who is working; nothing is sent.
-	Box Kind = "box"
-	// ToHuman makes the human the holder: the pane is left as it is, the state
-	// says why, and the screens show it.
-	ToHuman Kind = "to-human"
-	// Started notes that the person started To's turn (typed in the pane):
-	// nothing is sent.
-	Started Kind = "started"
-	// Told notes that From handed the turn to To with hergy tell: nothing is
-	// sent, the tell did that.
-	Told Kind = "told"
-	// Rested notes that From's turn, which the outside opened, ended: its reply
-	// is the outside's and nothing is sent (d-b024).
-	Rested Kind = "rested"
-	// Ask sends To the question: who is the result for? Candidates and Waiting
-	// say who it may name and who waits (d-80a5).
-	Ask Kind = "ask"
-	// Passed notes that From handed its turn on itself (a tell in the turn), so
-	// hergy has nothing to do; the state moved on.
-	Passed Kind = "passed"
-	// Dropped notes a duplicate completion hook.
-	Dropped Kind = "dropped"
-)
-
-// How a turn was seen to end.
-const (
-	// RouteSignal: the harness said so.
-	RouteSignal = "signal"
-	// RouteLate is the inferred end after an agy done report and its hook grace.
-	RouteLate = "late"
-)
-
-// Action is one thing the step decided.
-type Action struct {
-	ModelDelivery turntaking.BoxDelivery
-	ModelQuestion turntaking.Question
-	Kind          Kind
-	To, From      string
-	Messages      []Message
-	// Why is a Why constant for ToHuman.
-	Why string
-	// Candidates and Waiting are the Ask's: who the answer may name, and who
-	// waits for it.
-	Candidates, Waiting []string
-	// Route is how From's turn was seen to end (a Route constant), and Source
-	// the harness that spoke for RouteSignal. The box emptying into a member and
-	// a tell have neither.
-	Route, Source string
-}
-
 // Why the human came to hold the turn.
 const (
 	// WhySilent: the member stopped without writing a line while members waited
 	// for it, so there is nothing to hand on and nothing to ask about.
-	WhySilent = "silent"
+	WhySilent = string(turntaking.Silent)
 	// WhyNobody: the member answered that its result is for nobody.
-	WhyNobody = "nobody"
+	WhyNobody = string(turntaking.Nobody)
 	// WhyUnclear: the member's answer named no one candidate.
-	WhyUnclear = "unclear"
+	WhyUnclear = string(turntaking.Unclear)
 	// WhyUnanswered: the member could not be asked (absent, blocked, or it
 	// never started).
-	WhyUnanswered = "unanswered"
+	WhyUnanswered = string(turntaking.Unanswered)
 	// WhyUndelivered: hergy handed the turn on as the member answered and the
 	// recipient never started after a retry,
 	// so the person is told (d-b4b5).
-	WhyUndelivered = "undelivered"
+	WhyUndelivered = string(turntaking.DeliveryUndelivered)
 )
 
 // IsHuman reports whether a command names the outside.

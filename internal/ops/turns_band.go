@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"maps"
@@ -9,7 +10,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // The band is what the watcher shows in its own pane (r-4e04, d-1a54ca): three
@@ -50,7 +52,7 @@ type bandEvent struct {
 // band is the watcher's picture of the relay.
 type band struct {
 	team    string
-	members []turns.Agent
+	members []turntaking.PaneReading
 	events  []bandEvent
 	problem string // the last read error, until the next good read
 	width   func() int
@@ -61,7 +63,7 @@ func newBand(team string) *band {
 }
 
 // seen takes the agents as the watcher read them this tick.
-func (b *band) seen(now []turns.Agent) {
+func (b *band) seen(now []turntaking.PaneReading) {
 	b.members = now
 	b.problem = ""
 }
@@ -69,58 +71,39 @@ func (b *band) seen(now []turns.Agent) {
 // failed notes a read error for the third line.
 func (b *band) failed(text string) { b.problem = strings.TrimSpace(text) }
 
-// note turns one of the watcher's actions into an event, or nothing.
-func (b *band) note(action turns.Action, at time.Time) {
-	var ev bandEvent
-	switch action.Kind {
-	case turns.Told, turns.Deliver, turns.Box, turns.Started:
-		if action.To == turns.Human {
-			return // the turn's end says it, with ✓
-		}
-		ev = bandEvent{From: action.From, To: action.To, Mark: "→"}
-	case turns.ToHuman:
-		mark := "✓"
-		if action.Why != "" {
-			mark = "✗"
-		}
-		ev = bandEvent{From: action.From, To: turns.Human, Mark: mark}
-	case turns.Ask:
-		ev = bandEvent{To: action.To, Mark: "?"}
-	case turns.Rested:
-		ev = bandEvent{From: action.From, Mark: "⟲"}
-	case turns.Dropped:
-		ev = bandEvent{From: action.From, Mark: "✗"}
-	default:
-		return
-	}
-	ev.At = at
-	b.events = append(b.events, ev)
+// note records a display mark for an event the watcher has logged.
+func (b *band) note(from, to, mark string, at time.Time) {
+	b.events = append(b.events, bandEvent{At: at, From: from, To: to, Mark: mark})
 	if len(b.events) > bandEvents {
 		b.events = b.events[len(b.events)-bandEvents:]
 	}
 }
 
 // render draws the band as bandLines plain lines, each at most width cells.
-func (b *band) render(st *turns.State, width int) []string {
-	lines := []string{b.statusLine(st), b.eventsLine(width), b.pendingLine(st)}
+func (b *band) render(display turntaking.DisplayReading, pending string, width int) []string {
+	if b.problem != "" {
+		pending = " ! " + b.problem
+	}
+	lines := []string{b.statusLine(display), b.eventsLine(width), pending}
 	for i := range lines {
 		lines[i] = clip(lines[i], width)
 	}
 	return lines
 }
 
-func (b *band) statusLine(st *turns.State) string {
+func (b *band) statusLine(display turntaking.DisplayReading) string {
 	var sb strings.Builder
 	sb.WriteString(" " + b.team + "  ")
+	team := observedname.Observe(b.team)
 	for _, m := range b.members {
-		sb.WriteString(" " + m.Name + " " + stateMark(m.Status) + " ")
+		sb.WriteString(" " + turnMemberLabel(m.Agent, team) + " " + stateMark(m.Readiness) + " ")
 	}
-	sb.WriteString(" │ " + "turn: " + bandParty(st.Holder))
-	if st.From != "" && st.From != st.Holder {
-		sb.WriteString(" (from " + bandParty(st.From) + ")")
+	sb.WriteString(" │ turn: " + bandParty(display.Holder))
+	if display.From != "" && display.From != display.Holder {
+		sb.WriteString(" (from " + bandParty(display.From) + ")")
 	}
-	if waits := st.Waits(); len(waits) > 0 {
-		sb.WriteString(" │ " + "waiting: " + strings.Join(waits, ", "))
+	if len(display.Waits) > 0 {
+		sb.WriteString(" │ waiting: " + strings.Join(display.Waits, ", "))
 	}
 	return sb.String()
 }
@@ -146,18 +129,36 @@ func (b *band) eventsLine(width int) string {
 	return " " + strings.Join(parts, "   ")
 }
 
-func (b *band) pendingLine(st *turns.State) string {
-	if b.problem != "" {
-		return " ! " + b.problem
+func modelPendingLine(members []*turntaking.Member) string {
+	slices.SortFunc(members, func(a, b *turntaking.Member) int { return cmp.Compare(a.Name, b.Name) })
+	var boxed []string
+	for _, member := range members {
+		if q := member.Question(); q != nil {
+			return bandQuestionLine(member.Name, memberLabels(q.Waiting()))
+		}
+		if len(member.Box()) != 0 {
+			boxed = append(boxed, member.Name)
+		}
 	}
-	for _, name := range sortedKeys(st.Asked) {
-		q := st.Asked[name]
-		return " " + "? asking " + name + " (" + strings.Join(q.Waiting, ", ") + " waiting)"
+	return bandBoxLine(boxed)
+}
+
+func legacyPendingLine(st *turntaking.LegacyState) string {
+	if names := sortedKeys(st.Asked); len(names) > 0 {
+		return bandQuestionLine(names[0], st.Asked[names[0]].Waiting)
 	}
-	if len(st.Pending) > 0 {
-		return " " + "boxed for: " + strings.Join(sortedKeys(st.Pending), ", ")
+	return bandBoxLine(sortedKeys(st.Pending))
+}
+
+func bandQuestionLine(member string, waiting []string) string {
+	return " ? asking " + member + " (" + strings.Join(waiting, ", ") + " waiting)"
+}
+
+func bandBoxLine(members []string) string {
+	if len(members) == 0 {
+		return ""
 	}
-	return ""
+	return " boxed for: " + strings.Join(members, ", ")
 }
 
 func eventText(ev bandEvent) string {
@@ -173,13 +174,13 @@ func eventText(ev bandEvent) string {
 	return ev.At.Format("15:04:05") + " " + who + " " + ev.Mark
 }
 
-func stateMark(status string) string {
+func stateMark(status turntaking.Readiness) string {
 	switch status {
-	case "working":
+	case turntaking.Working:
 		return "●"
-	case "blocked":
+	case turntaking.WaitingForPermission:
 		return "◐"
-	case "idle", "done":
+	case turntaking.Idle, turntaking.Done:
 		return "○"
 	}
 	return "·"

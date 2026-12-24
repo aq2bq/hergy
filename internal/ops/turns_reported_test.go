@@ -14,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 type reportedTurnPrompt struct{ asks int }
@@ -41,7 +42,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 		resumed                                bool
 		want                                   string
 	}{
-		{name: "missing hook", kind: "agy", before: "working", after: "done", want: turns.WhySilent},
+		{name: "missing hook", kind: "agy", before: "working", after: "done", want: string(turntaking.Silent)},
 		{name: "native transcript", kind: "agy", before: "working", after: "done", reply: "native reply", want: "native reply"},
 		{name: "requested resume", kind: "agy", before: "working", after: "done", reply: "resumed reply", want: "resumed reply", resumed: true},
 		{name: "early hook wins", kind: "agy", before: "working", after: "done", hook: "early", reply: "native reply", want: "hook reply"},
@@ -133,7 +134,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 			}
 			f.now = f.now.Add(turns.SignalGrace)
 			f.w.tick()
-			if tc.want == "" || tc.want == turns.WhySilent || tc.want == "end-unconfirmed" {
+			if tc.want == "" || tc.want == string(turntaking.Silent) || tc.want == "end-unconfirmed" {
 				if f.w.state.Why != tc.want || prompt.asks != 0 {
 					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.state.Why, prompt.asks, tc.want)
 				}

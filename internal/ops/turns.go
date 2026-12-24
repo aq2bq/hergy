@@ -217,7 +217,11 @@ func (w *turnWatcher) draw() {
 	if w.screen == nil {
 		return
 	}
-	w.screen.draw(w.band.render(w.state, w.band.width()))
+	if w.model != nil {
+		w.screen.draw(w.band.render(w.model.DisplayReading(), modelPendingLine(w.model.Members()), w.band.width()))
+		return
+	}
+	w.screen.draw(w.band.render(w.state.DisplayReading(), legacyPendingLine(w.state), w.band.width()))
 }
 
 func (w *turnWatcher) load() error {
@@ -244,7 +248,8 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	if !agentsRead {
 		return
 	}
-	run, tells, signals, ready := w.turnInputs()
+	at := w.clock()
+	run, tells, signals, changed, ready := w.turnInputs(agents, at)
 	if !ready {
 		return
 	}
@@ -263,38 +268,26 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 			}
 		}
 	}
-	now := w.observe(agents)
-	at := w.clock()
-	changed, err := w.prepareTurnModel(run, agents, at)
-	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
-		return
-	}
 	changed = w.applyTurnEdges() || changed
 	tickStart := w.model.LogLength()
-	w.band.seen(now)
 	var panes []staffing.PaneObservation
 	for _, observation := range agents {
 		panes = append(panes, staffing.PaneObservation{Label: observation.Name.String(), Pane: staffing.PaneRef(observation.PaneID.String())})
 	}
 	for _, note := range tells {
 		if tell := w.modelTell(run, note, panes); tell != nil {
-			action := turns.Action{Kind: turns.Told, From: tell.From.Label(), To: tell.To.Label()}
-			w.act(action)
-			w.band.note(action, w.clock())
+			w.tellRecorded(tell)
 		}
 	}
 	changed = w.observeTurnExits(exits) || changed
-	readings := w.modelPanes(now)
+	readings := w.modelPanes(agents)
+	w.band.seen(readings)
 	effects := w.model.ReadPanes(turntaking.PaneReadings{Before: w.prev, Now: readings, At: at, Signals: signals,
 		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
 			return w.reportedReply(domainname.ShortIn(observedname.Observe(ref.Member.Name), w.team.Observation()).String(), agents)
 		}})
 	for _, effect := range effects {
-		if action, ok := w.modelAction(effect); ok {
-			w.act(action)
-			w.band.note(action, w.clock())
-		}
+		w.act(effect)
 	}
 	changed = w.settleTurnExits(run, at) || changed
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
@@ -310,8 +303,13 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []staffing.AcceptedTurnDone, ready bool) {
+func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run runningstate.State, tells []turns.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
 	take := func(current runningstate.State) error {
+		var err error
+		changed, err = w.prepareTurnModel(current, agents, at)
+		if err != nil {
+			return err
+		}
 		run, ready = current, true
 		if w.tells != "" {
 			var err error
@@ -391,20 +389,6 @@ func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agen
 	return
 }
 
-func (w *turnWatcher) observe(live []terminal.Agent) []turns.Agent {
-	out := make([]turns.Agent, 0, len(live))
-	for _, agent := range live {
-		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
-		w.names[short] = agent.Name
-		_, completes := harness.Lookup(agent.Kind).DoneReply()
-		out = append(out, turns.Agent{
-			Name: short, Hirer: w.hirers[short], Status: agent.Status, Seq: agent.Seq,
-			DoneCloses: completes, StatusAt: agent.StatusAt,
-		})
-	}
-	return out
-}
-
 func (w *turnWatcher) reportedReply(name string, agents []terminal.Agent) string {
 	for _, agent := range agents {
 		if agent.Name != w.names[name] {
@@ -426,134 +410,6 @@ func (w *turnWatcher) reportedReply(name string, agents []terminal.Agent) string
 		return ""
 	}
 	return ""
-}
-
-func (w *turnWatcher) act(action turns.Action) {
-	route := routeText(action)
-	switch action.Kind {
-	case turns.Deliver:
-		w.deliver(action, route)
-	case turns.Box:
-		fmt.Fprint(w.out, i18n.Tf("turns.boxed", action.From, action.To, route))
-	case turns.ToHuman:
-		w.toHuman(action, route)
-	case turns.Ask:
-		w.ask(action, route)
-	case turns.Told:
-		fmt.Fprint(w.out, i18n.Tf("turns.told", w.party(action.From), w.party(action.To)))
-	case turns.Rested:
-		fmt.Fprint(w.out, i18n.Tf("turns.rested", action.From, route))
-	case turns.Passed:
-		// The tell's own line said it; nothing more to say.
-	case turns.Started:
-		fmt.Fprint(w.out, i18n.Tf("turns.started", action.To))
-	case turns.Dropped:
-		fmt.Fprint(w.out, i18n.Tf("turns.dropped", action.From, action.Source))
-	}
-}
-
-// party is a name as the band writes it: a member's short name, or the human.
-func (w *turnWatcher) party(name string) string {
-	if name == turns.Human {
-		return i18n.T("send.who_human")
-	}
-	return name
-}
-
-// toHuman prints why the human came to hold the turn.
-func (w *turnWatcher) toHuman(action turns.Action, route string) {
-	switch action.Why {
-	case turns.WhySilent:
-		fmt.Fprint(w.out, i18n.Tf("turns.to_human_silent", action.From, waitingText(action.Waiting), route))
-	case turns.WhyNobody:
-		fmt.Fprint(w.out, i18n.Tf("turns.to_human_nobody", action.From, route))
-	case turns.WhyUnclear:
-		fmt.Fprint(w.out, i18n.Tf("turns.to_human_unclear", action.From, route))
-	default:
-		fmt.Fprint(w.out, i18n.Tf("turns.to_human_edge", action.From, route))
-	}
-}
-
-// waitingText names who waits for a member's answer, for the band.
-func waitingText(waiting []string) string {
-	if len(waiting) == 0 {
-		return ""
-	}
-	return i18n.Tf("turns.waiting_for", strings.Join(waiting, ", "))
-}
-
-// ask puts hergy's question to the member whose turn ended unhanded: who is
-// the result for? The answer is read at its next stop. A question that cannot
-// be put (the member is blocked, or never starts) leaves the turn with the
-// human, saying why.
-func (w *turnWatcher) ask(action turns.Action, route string) {
-	target, targetErr := w.target(action.To)
-	// The question is the member's to read, so it is in the handed language; the
-	// line about it below is the person's.
-	cands := append(append([]string(nil), action.Candidates...), string(i18n.Handed("send.who_human")), string(i18n.Handed("turns.nobody")))
-	var waiting i18n.AgentText
-	if len(action.Waiting) > 0 {
-		waiting = i18n.Handedf("turns.waiting_for", strings.Join(action.Waiting, ", "))
-	}
-	text := i18n.Handedf("turns.question", waiting, strings.Join(cands, string(i18n.Handed("turns.or"))))
-	fmt.Fprint(w.out, i18n.Tf("turns.asked", action.To, waitingText(action.Waiting), route))
-	err := targetErr
-	if err == nil {
-		err = w.terminal.PromptWait(target, text, deliverWaitMS)
-	}
-	if err != nil {
-		if action.ModelQuestion != nil {
-			w.model.QuestionFailed(action.ModelQuestion, w.clock())
-		} else {
-			w.state.Unanswered(action.To, w.clock())
-		}
-		fmt.Fprint(w.out, i18n.Tf("turns.to_human_unanswered", action.To, err.Error()))
-	}
-}
-
-func routeText(action turns.Action) string {
-	if action.Route == turns.RouteSignal {
-		return i18n.Tf("turns.route_signal", action.Source)
-	}
-	return ""
-}
-
-// deliver prompts the recipient and waits to see it working; a delivery that
-// does not land is tried once more, then the human holds the turn (d-b4b5). A
-// delivery the member's answer decided says so after the line.
-func (w *turnWatcher) deliver(action turns.Action, route string) {
-	if route != "" {
-		route = i18n.Tf("turns.route_answer", route)
-	}
-	text := w.handoffText(action.Messages)
-	target, targetErr := w.target(action.To)
-	err := targetErr
-	if err == nil {
-		err = w.terminal.ConfirmPrompt(target, text)
-	}
-	if err == nil {
-		if action.ModelDelivery != nil {
-			w.model.DeliveryReceived(action.ModelDelivery)
-		}
-		fmt.Fprint(w.out, i18n.Tf("turns.delivered", action.From, action.To, strings.Count(string(text), "\n")+1, route))
-		return
-	}
-	if terminal.Is(err, terminal.NotReady) ||
-		terminal.Is(err, terminal.Gone) && target != nil && w.recovering(target.String()) {
-		if action.ModelDelivery != nil {
-			w.model.RequeueDelivery(action.ModelDelivery)
-		}
-		return
-	}
-	if terminal.Is(err, terminal.Unconfirmed) {
-		fmt.Fprintln(w.out, text)
-	}
-	if action.ModelDelivery != nil {
-		w.model.DeliveryFailed(action.ModelDelivery, w.clock())
-	} else {
-		w.state.Undelivered(w.clock())
-	}
-	fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", action.From, action.To, err.Error()))
 }
 
 func (w *turnWatcher) recovering(member string) bool {
@@ -582,37 +438,4 @@ func (w *turnWatcher) target(short string) (domainname.Target, error) {
 		}
 	}
 	return nil, i18n.Errorf("error.no_member", short)
-}
-
-// handoffText is the message a recipient gets: one member's text, or everything
-// the box held, each part naming who wrote it and where the whole pane is.
-func (w *turnWatcher) handoffText(msgs []turns.Message) i18n.AgentText {
-	if slices.ContainsFunc(msgs, func(m turns.Message) bool { return m.Direct }) {
-		parts := make([]string, 0, len(msgs))
-		for _, m := range msgs {
-			if m.Direct {
-				parts = append(parts, m.Text)
-			} else {
-				parts = append(parts, string(w.handoffText([]turns.Message{m})))
-			}
-		}
-		return i18n.AgentText(strings.Join(parts, "\n\n"))
-	}
-	if len(msgs) == 1 {
-		m := msgs[0]
-		return i18n.Handedf("turns.handoff", m.From, m.From, lastLines(m.Text, handoffLines), "")
-	}
-	parts := make([]string, 0, len(msgs))
-	for _, m := range msgs {
-		parts = append(parts, string(i18n.Handedf("turns.handoff_one_of_many", m.From, "", lastLines(m.Text, handoffLines))))
-	}
-	return i18n.Handedf("turns.handoff_many", len(msgs), strings.Join(parts, "\n\n"))
-}
-
-func lastLines(text string, n int) string {
-	lines := strings.Split(text, "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n")
 }

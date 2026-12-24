@@ -12,7 +12,7 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func turnRoster(graph *definition.Graph, run runningstate.State, live ...turns.Agent) func(string) bool {
+func turnRoster(graph *definition.Graph, run runningstate.State) func(string) bool {
 	names := map[string]bool{}
 	if graph != nil {
 		for _, member := range graph.Members {
@@ -21,9 +21,6 @@ func turnRoster(graph *definition.Graph, run runningstate.State, live ...turns.A
 	}
 	for _, worker := range run.Workers() {
 		names[domainname.ShortIn(observedname.Observe(worker.Name), run.Name().Observation()).String()] = true
-	}
-	for _, agent := range live {
-		names[agent.Name] = true
 	}
 	return func(name string) bool { return names[name] }
 }

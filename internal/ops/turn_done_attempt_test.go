@@ -68,19 +68,19 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	log, err := os.ReadFile(turns.LogPath(dir, "demo"))
-	want := f.now.Format("15:04:05") + " Ignored turn-done (agent's internal thread).\n"
+	want := f.now.Format("15:04:05") + " Ignored turn-done for lead (agent's internal thread).\n"
 	if err != nil || string(log) != want {
 		t.Fatalf("title hook log = %q, %v, want %q", log, err, want)
 	}
 	f.w.signals = turns.SignalDir(dir, "demo")
 	f.w.generation = gen
-	if _, _, signals, _ := f.w.turnInputs(); len(signals) != 0 {
+	if _, _, signals, _, _ := f.w.turnInputs(nil, f.now); len(signals) != 0 {
 		t.Fatalf("unplaced attempt delivered: %+v", signals)
 	}
 	if err := store.PlaceRexAttempt(team, gen, a, window, block); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, signals, _ := f.w.turnInputs(); len(signals) != 1 {
+	if _, _, signals, _, _ := f.w.turnInputs(nil, f.now); len(signals) != 1 {
 		t.Fatalf("placed attempt lost signal: %+v", signals)
 	}
 	a.BlockID = block.String()
@@ -193,7 +193,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 					t.Fatalf("accepted turn produced a rejection log: %q, %v", log, err)
 				}
 			} else {
-				want := fixedOpsTime().Format("15:04:05") + " Ignored turn-done (agent's internal thread).\n"
+				want := fixedOpsTime().Format("15:04:05") + " Ignored turn-done for lead (agent's internal thread).\n"
 				if err != nil || string(log) != want {
 					t.Fatalf("rejected turn log = %q, %v, want %q", log, err, want)
 				}
