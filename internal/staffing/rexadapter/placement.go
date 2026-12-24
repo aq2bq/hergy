@@ -20,29 +20,17 @@ func PaneWindow(view rexclient.SessionView, pane staffing.PaneRef) string {
 	return ""
 }
 
-// HasInvocation reports whether Rex still shows the recorded invocation at
-// its window, block and label. Each is required even when the process exited.
+// HasInvocation reports whether the session still shows the registered block.
 func HasInvocation(view rexclient.SessionView, recorded staffing.Invocation) bool {
-	for _, window := range view.Windows {
-		if window.ID != recorded.Window {
-			continue
-		}
-		for _, layer := range window.Layers {
-			for _, block := range layer.Blocks {
-				if block.ID == string(recorded.Pane) && block.Label == recorded.Label {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return PaneWindow(view, recorded.Pane) != ""
 }
 
 // VisibleInvocations matches the saved invocations against one Rex view.
 func VisibleInvocations(view rexclient.SessionView, recorded []staffing.Invocation) []staffing.Invocation {
 	var visible []staffing.Invocation
 	for _, invocation := range recorded {
-		if HasInvocation(view, invocation) {
+		if window := PaneWindow(view, invocation.Pane); window != "" {
+			invocation.Window = window
 			visible = append(visible, invocation)
 		}
 	}
@@ -55,7 +43,8 @@ func FindPlacement(view rexclient.SessionView, launch *staffing.Launch, target s
 		if invocation.Label != target && string(invocation.Pane) != target {
 			continue
 		}
-		if HasInvocation(view, invocation) {
+		if window := PaneWindow(view, invocation.Pane); window != "" {
+			invocation.Window = window
 			return invocation, true
 		}
 	}

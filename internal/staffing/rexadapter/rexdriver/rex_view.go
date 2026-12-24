@@ -160,11 +160,11 @@ func (r *Rex) LiveAgents() ([]rexadapter.Agent, error) {
 		return nil, err
 	}
 	var agents []rexadapter.Agent
-	for _, a := range run.RexAttempts() {
-		if a.Kind.IsZero() || !view.owns(a) {
+	for _, invocation := range rexadapter.VisibleInvocations(rexclient.SessionView(view), run.Staffing().Invocations()) {
+		if invocation.Kind.IsZero() {
 			continue
 		}
-		agent, err := r.agent(a)
+		agent, err := r.agent(statefile.FromAttempt(invocation))
 		if rexadapter.Is(err, rexadapter.Gone) {
 			continue
 		}

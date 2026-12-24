@@ -162,8 +162,7 @@ func (l *Launch) ownsDownResult(result LaunchDown) bool {
 	}
 	for _, current := range l.PlanDown().placements {
 		if !slices.ContainsFunc(plan.placements, func(observed Invocation) bool {
-			return current.ID == observed.ID && current.Pane == observed.Pane &&
-				current.Window == observed.Window && current.Label == observed.Label
+			return current.ID == observed.ID && current.Pane == observed.Pane
 		}) {
 			return false
 		}

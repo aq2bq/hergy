@@ -330,8 +330,15 @@ func (f *rexFeed) snapshot(runs []staffingfile.Reading) Snapshot {
 
 func (f *rexFeed) members(run ObservedRun) rexMembers {
 	result := rexMembers{err: run.err, targets: make(map[string]ScreenTarget)}
-	for _, attempt := range run.state.RexAttempts() {
-		key := rexBlockKey{run.state.Launch().Workspace.ID, attempt.BlockID}
+	session := run.state.Launch().Workspace.ID
+	view := f.views[session]
+	if view == nil || view.err != nil {
+		return result
+	}
+	placements := staffingrex.VisibleInvocations(rexclient.SessionView(view.view), run.state.Staffing().Invocations())
+	for _, placement := range placements {
+		attempt := staffingfile.FromAttempt(placement)
+		key := rexBlockKey{session, attempt.BlockID}
 		block := f.blocks[key]
 		if block == nil || block.attempt.ID != attempt.ID || block.run.Generation() != run.state.Generation() {
 			continue
