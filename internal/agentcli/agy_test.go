@@ -105,7 +105,7 @@ func TestAgyResumeRequiresTheMembersExactConversationFile(t *testing.T) {
 	if !ok {
 		t.Fatal("agy cannot resume")
 	}
-	start := staffing.MemberStart{Kind: agentkind.FromProfile("agy"), Env: map[string]string{"HOME": home}}
+	start := SessionEnvironment{Env: map[string]string{"HOME": home}}
 	found, err := resume.Find(t.Context(), start, []string{"../outside", "22222222-2222-3333-4444-555555555555", agyFixtureID})
 	if err != nil || len(found) != 1 || !found[agyFixtureID] {
 		t.Fatalf("resume storage = %v, %v", found, err)

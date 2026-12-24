@@ -47,8 +47,8 @@ func claudeReady(state string, capture func() (string, error)) (string, error) {
 	return "", nil
 }
 
-func findClaudeSessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
-	dir, err := memberStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
+func findClaudeSessions(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {
+	dir, err := sessionStorage(start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
 	if err != nil {
 		return nil, err
 	}

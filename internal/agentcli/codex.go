@@ -44,8 +44,8 @@ func codexRexRule(Here) rexrules.Rule {
 // EnvNotifyThen carries the original Codex notify command to turn-done.
 const EnvNotifyThen = "HERGY_NOTIFY_THEN"
 
-func findCodexSessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
-	dir, err := memberStorage(start, "CODEX_HOME", ".codex", "sessions")
+func findCodexSessions(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {
+	dir, err := sessionStorage(start, "CODEX_HOME", ".codex", "sessions")
 	if err != nil {
 		return nil, err
 	}

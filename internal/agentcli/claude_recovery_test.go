@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestClaudeRecoveryCountsOnlyMessagesFromTheCurrentProcess(t *testing.T) {
@@ -22,7 +21,7 @@ func TestClaudeRecoveryCountsOnlyMessagesFromTheCurrentProcess(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(path, session+".jsonl"), []byte(raw), 0600); err != nil {
 		t.Fatal(err)
 	}
-	start := staffing.MemberStart{Env: map[string]string{"CLAUDE_CONFIG_DIR": state}}
+	start := SessionEnvironment{Env: map[string]string{"CLAUDE_CONFIG_DIR": state}}
 	at, _ := time.Parse(time.RFC3339, old)
 	if got, err := claudeHistory(start, session, at.Add(time.Second)).HadTurn(t.Context()); got || err != nil {
 		t.Fatalf("earlier turn = %t, %v", got, err)
@@ -66,7 +65,7 @@ func TestClaudeRecoveryReadsChangedHistoryUntilTheFirstTurn(t *testing.T) {
 					t.Fatalf("had turn = %v, %v, want %v", got, err, want)
 				}
 			}
-			start := staffing.MemberStart{Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
+			start := SessionEnvironment{Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
 			driver := Lookup(agentkind.FromProfile("claude")).LiveRecovery()
 			history := driver.History(start, session, started)
 			write(before, "message", started)

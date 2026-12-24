@@ -74,7 +74,7 @@ func readResumeStorage(ctx context.Context, start staffing.MemberStart, resume h
 	for _, id := range candidates {
 		ids = append(ids, string(id))
 	}
-	found, err := resume.Find(ctx, start, ids)
+	found, err := resume.Find(ctx, harness.SessionEnvironment{Cwd: start.Cwd, Env: start.Env}, ids)
 	return staffing.StoredResumeAlternatives(candidates, found, selected),
 		staffing.ObserveConversationStorage(selected, found[string(selected)], err), err
 }

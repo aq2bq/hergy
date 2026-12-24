@@ -121,7 +121,7 @@ func TestResumeAndRecoveryHistoryUseTheMemberWorkingDirectory(t *testing.T) {
 		start time.Time
 		want  bool
 	}{{started, true}, {started.Add(time.Second), false}} {
-		history := driver.LiveRecovery().History(start, session, tc.start)
+		history := driver.LiveRecovery().History(harness.SessionEnvironment{Cwd: start.Cwd, Env: start.Env}, session, tc.start)
 		if got, err := history.HadTurn(t.Context()); got != tc.want || err != nil {
 			t.Fatalf("history at %s: had turn = %t, %v, want %t", tc.start, got, err, tc.want)
 		}

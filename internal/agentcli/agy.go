@@ -187,8 +187,8 @@ func readAgyTranscript(ctx context.Context, id string) (transcript.Records, erro
 	return transcript.ReadAgy(ctx, agyBrain(home), id)
 }
 
-func findAgySessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
-	dir, err := memberStorage(start, "", filepath.Join(".gemini", "antigravity-cli"), "conversations")
+func findAgySessions(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {
+	dir, err := sessionStorage(start, "", filepath.Join(".gemini", "antigravity-cli"), "conversations")
 	if err != nil {
 		return nil, err
 	}

@@ -73,13 +73,13 @@ func openCodeReady(state string, capture func() (string, error)) (string, error)
 	return state, nil
 }
 
-type sessionList func(context.Context, staffing.MemberStart, []string) ([]byte, error)
+type sessionList func(context.Context, SessionEnvironment, []string) ([]byte, error)
 
-func findOpenCodeSessions(ctx context.Context, start staffing.MemberStart, _ []string) (map[string]bool, error) {
+func findOpenCodeSessions(ctx context.Context, start SessionEnvironment, _ []string) (map[string]bool, error) {
 	return readOpenCodeSessionList(ctx, start, openCodeList)
 }
 
-func readOpenCodeSessionList(ctx context.Context, start staffing.MemberStart, list sessionList) (map[string]bool, error) {
+func readOpenCodeSessionList(ctx context.Context, start SessionEnvironment, list sessionList) (map[string]bool, error) {
 	raw, err := list(ctx, start, []string{"session", "list", "--format", "json", "--max-count", "2147483647"})
 	if err != nil {
 		return nil, err
@@ -103,7 +103,7 @@ func readOpenCodeSessionList(ctx context.Context, start staffing.MemberStart, li
 	return found, nil
 }
 
-func openCodeList(ctx context.Context, start staffing.MemberStart, args []string) ([]byte, error) {
+func openCodeList(ctx context.Context, start SessionEnvironment, args []string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "opencode", args...) //nolint:gosec // Only the fixed session list command and flags are passed.
 	cmd.Dir = start.Cwd
 	cmd.Env = cmd.Environ()
