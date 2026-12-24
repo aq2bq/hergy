@@ -1,13 +1,10 @@
 package effect
 
 import (
-	"maps"
 	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/settings/defdiff"
-
-	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 )
@@ -97,40 +94,13 @@ func humanTurnLine(human HumanTurn) string {
 	return i18n.Tf("effect.preview.human_turn_added", human.To)
 }
 
-// HireLines is the "保存すると" line of a profile change that only workers use:
-// no member's prompt moves (no member runs that profile), but the next hire of
-// such a worker starts with the new kind, args or env (spec/41 T4). A profile a
-// member names says nothing here: its change already reaches that member's
-// prompt.
+// HireLines describes the affected worker purposes determined by Settings.
 func HireLines(before, after defdiff.View) []string {
-	if before.Def == nil || after.Def == nil {
-		return nil
-	}
-	named := make(map[string]bool, len(after.Def.Graph.Members))
-	for _, member := range after.Def.Graph.Members {
-		named[member.Profile] = true
-	}
 	var out []string
-	said := map[string]bool{}
-	for _, worker := range after.Def.Graph.Workers {
-		if named[worker.Profile] || said[worker.Purpose.String()] {
-			continue
-		}
-		old, had := before.Profiles[worker.Profile]
-		next, ok := after.Profiles[worker.Profile]
-		if !had || !ok || sameProfile(old, next) {
-			continue
-		}
-		said[worker.Purpose.String()] = true
-		out = append(out, i18n.Tf("effect.preview.hire", worker.Purpose))
+	for _, purpose := range defdiff.WorkerProfileChanges(before, after) {
+		out = append(out, i18n.Tf("effect.preview.hire", purpose))
 	}
 	return out
-}
-
-// sameProfile reports whether two readings of one profile start a pane the same
-// way: the kind, the args and the env are what a launch reads.
-func sameProfile(a, b settings.Profile) bool {
-	return a.Kind == b.Kind && slices.Equal(a.Args, b.Args) && maps.Equal(a.Env, b.Env)
 }
 
 // hasPart is whether a member's parts hold a part.
