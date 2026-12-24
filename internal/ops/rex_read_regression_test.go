@@ -157,7 +157,7 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 		if hirers := hireSources(teamState(t, "demo")); len(hirers) != 0 {
 			t.Fatalf("new run inherited a hirer: %v", hirers)
 		}
-		if _, ok := workerHiredAt(projectPath(f.proj), "demo", "demo-helper"); ok {
+		if _, ok := staffingfile.WorkerHiredAt(projectPath(f.proj), "demo", "demo-helper"); ok {
 			t.Fatal("new run inherited a hire time")
 		}
 		hired := at.Add(time.Minute)
@@ -175,13 +175,13 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 		}) {
 			t.Fatalf("current worker missing from Turn-taking roster: %+v", roster)
 		}
-		if got, ok := teamStartedAt(projectPath(f.proj), "demo"); !ok || !got.Equal(at) {
+		if got, ok := staffingfile.TeamStartedAt(projectPath(f.proj), "demo"); !ok || !got.Equal(at) {
 			t.Fatalf("start = %s, %t", got, ok)
 		}
-		if got, ok := workerHiredAt(projectPath(f.proj), "demo", "demo-helper"); !ok || !got.Equal(hired) {
+		if got, ok := staffingfile.WorkerHiredAt(projectPath(f.proj), "demo", "demo-helper"); !ok || !got.Equal(hired) {
 			t.Fatalf("hire = %s, %t", got, ok)
 		}
-		if _, ok := workerHiredAt(projectPath(t.TempDir()), "demo", "demo-helper"); ok {
+		if _, ok := staffingfile.WorkerHiredAt(projectPath(t.TempDir()), "demo", "demo-helper"); ok {
 			t.Fatal("another project borrowed the hire time")
 		}
 		store, err := staffingfile.Open()

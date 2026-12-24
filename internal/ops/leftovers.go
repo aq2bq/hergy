@@ -9,6 +9,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // workerNamesOf is the Rex names of one team's workers, by their tabs.
@@ -61,39 +62,14 @@ type LeftoverOwner struct {
 
 // teamLeftovers reads the current run's start time.
 func teamLeftovers(projectRoot domainplace.Project, teamName string) LeftoverOwner {
-	since, known := teamStartedAt(projectRoot, teamName)
+	since, known := staffingfile.TeamStartedAt(projectRoot, teamName)
 	return LeftoverOwner{Name: teamName, Since: since, Known: known}
 }
 
 // workerLeftovers reads the worker's hire time in the current run.
 func workerLeftovers(projectRoot domainplace.Project, teamName, agentName string) LeftoverOwner {
-	since, known := workerHiredAt(projectRoot, teamName, agentName)
+	since, known := staffingfile.WorkerHiredAt(projectRoot, teamName, agentName)
 	return LeftoverOwner{Name: agentName, Since: since, Known: known, Hired: true}
-}
-
-// teamStartedAt is the beginning of this team's current run in this project.
-func teamStartedAt(projectRoot domainplace.Project, teamName string) (time.Time, bool) {
-	state, exists := projectTeamState(projectRoot, teamName)
-	if !exists {
-		return time.Time{}, false
-	}
-	at := state.Launch().StartedAt
-	return at, !at.IsZero()
-}
-
-// workerHiredAt uses only this run's hire. An unregistered worker has no time;
-// the beginning of a team is not evidence that the worker was hired then.
-func workerHiredAt(projectRoot domainplace.Project, teamName, agentName string) (time.Time, bool) {
-	state, exists := projectTeamState(projectRoot, teamName)
-	if !exists {
-		return time.Time{}, false
-	}
-	for _, worker := range state.Workers() {
-		if worker.Name == agentName {
-			return worker.Time, !worker.Time.IsZero()
-		}
-	}
-	return time.Time{}, false
 }
 
 // TeamIdentity is the observed identity and source of a running team.

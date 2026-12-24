@@ -84,6 +84,15 @@ func Open() (Log, error) {
 	return At(dir), nil
 }
 
+// Latest reads this machine's newest workspace-bearing up of an exact team.yaml path.
+func Latest(path domainplace.Project) (Record, bool, error) {
+	log, err := Open()
+	if err != nil {
+		return Record{}, false, err
+	}
+	return log.Latest(path)
+}
+
 // At is the record in one directory: the tests use it, and so does a caller that
 // knows where the record belongs better than this package does.
 func At(dir string) Log { return Log{dir: dir} }

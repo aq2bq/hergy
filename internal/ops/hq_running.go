@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -143,7 +145,7 @@ func (h *hqRead) lastTeamsByWorkspace() map[string]string {
 // team.yaml its launch read, so two projects' same-named definitions do not take
 // each other's launch (M1).
 func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *HQWorkspace {
-	record, ok, err := latestLaunch(teamYAML)
+	record, ok, err := launchlog.Latest(teamYAML)
 	if err != nil || !ok {
 		return nil
 	}

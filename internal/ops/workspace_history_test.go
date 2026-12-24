@@ -26,7 +26,7 @@ func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
 				}
 			})
 			t.Run("definition", func(t *testing.T) {
-				got, found, err := latestLaunch(path)
+				got, found, err := launchlog.Latest(path)
 				if err != nil || !found || got.WorkspaceID != hqProjectSession {
 					t.Fatalf("latest definition launch = %+v found=%t err=%v; want workspace w1", got, found, err)
 				}
