@@ -83,7 +83,12 @@ func TestNewRexSessionXDGEnvironment(t *testing.T) {
 					got = append(got, arg)
 				}
 			}
-			want := []string{"XDG_CONFIG_HOME=" + value, "XDG_STATE_HOME=" + value}
+			var want []string
+			if tc.configured {
+				for _, key := range keys {
+					want = append(want, key+"="+value)
+				}
+			}
 			if !slices.Equal(got, want) {
 				t.Fatalf("XDG session arguments = %q, want %q", got, want)
 			}

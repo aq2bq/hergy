@@ -35,10 +35,11 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 			return err
 		}
 		req.Dir = in.Env.ProjectRoot.String()
-		req.Env = append(req.Env,
-			"XDG_CONFIG_HOME="+os.Getenv("XDG_CONFIG_HOME"),
-			"XDG_STATE_HOME="+os.Getenv("XDG_STATE_HOME"),
-		)
+		for _, key := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"} {
+			if value := os.Getenv(key); value != "" {
+				req.Env = append(req.Env, key+"="+value)
+			}
+		}
 		definition, name, lang = local.Team.Definition.Name.String(), local.Team.Name.String(), i18n.HandedLanguage()
 		preflight = func() error {
 			if err := checkStartNameAvailable(ctx, in, local); err != nil {

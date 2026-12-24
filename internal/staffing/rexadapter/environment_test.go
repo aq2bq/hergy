@@ -27,10 +27,22 @@ func TestPlacementXDGEnvironment(t *testing.T) {
 			}
 			env := PlacementEnv(nil)
 			for _, key := range keys {
-				if value, set := env[key]; value != tc.value || set == tc.absent {
+				if value, set := env[key]; value != tc.value || set != (tc.value != "") {
 					t.Errorf("%s = %q, present=%t for %s", key, value, set, tc.name)
 				}
 			}
 		})
+	}
+}
+
+func TestPlacementOmitsEmptyXDGOverrides(t *testing.T) {
+	const key = "XDG_STATE_HOME"
+	t.Setenv(key, "/configured")
+	env := PlacementEnv(map[string]string{key: "", "CUSTOM": ""})
+	if _, ok := env[key]; ok {
+		t.Errorf("empty %s override was forwarded: %q", key, env[key])
+	}
+	if value, ok := env["CUSTOM"]; !ok || value != "" {
+		t.Errorf("other empty override = %q, present=%t", value, ok)
 	}
 }
