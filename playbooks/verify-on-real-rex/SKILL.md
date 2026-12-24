@@ -61,6 +61,9 @@ python3 "$tool" --lab trial run -- hergy tell resume-worker 'Reply with WORKER_H
 
 lab の `tell` は Claude Code と Codex 用。ワーカーへの伝言は上の `run -- hergy tell` で送る。
 
+- ワーカーの会話 ID は lab の `status` に出ない。`<lab>/state-hergy/hergy/teams/<team>.json` の `rex_attempts["<team>-<worker>"].session_id` を再起動の前後で比べる。
+- ワーカーの画面は `run -- rex capture --session <session-id> --block <block-id>` で読む。同じ JSON の `workspace.id` とワーカーの `block_id` を使う。
+
 `restart-server` は専用のサーバーだけを起動し直す。再起動後の `doctor` では `witness_origin` が `restored login shell`、`checks` の全項目が `true` であることを確認する。復元の検証では、前後の会話 ID を比べ、見張りのログに Claude Code と Codex の `[signal: …]` が各伝言のあとに出ることを見る。`server.log` の `resuming saved program` は Rex が復元した記録。`not resuming saved program … trust_reason=…` は Rex が復元しなかった理由を示す。hergy が起動し直した場合は `status` の復帰の記録に `restarts` が入る。
 
 シェルだけを残す試験では `restart-server --no-resume claude,codex` を使う。`restart-turns` は古い見張りのペインを閉じ、新しい block で `hergy turns` を起動する。チームが作ったペインでも、Rex が復元したペインでも使える。
