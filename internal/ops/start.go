@@ -107,20 +107,27 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	if err := prepareResume(ctx, in, plan); err != nil {
 		return plan, err
 	}
+	var start host.Start
 	var workspace terminal.Workspace
-	if in.Destination != nil {
-		if err := newLocationNameAvailable(ctx, in, r); err != nil {
+	if in.Destination == nil {
+		start, err = terminalForUp(ctx, in)
+		if err != nil {
 			return nil, err
 		}
+	}
+	if err := checkStartNameAvailable(ctx, in, r); err != nil {
+		return nil, err
+	}
+	if in.Destination != nil {
 		workspace, err = chooseWorkspace(ctx, in.Env, in.Destination)
 		if err != nil {
 			return nil, err
 		}
 		in.Destination = domainplace.ExistingRexSession(workspace.ID)
-	}
-	start, err := terminalForUp(ctx, in)
-	if err != nil {
-		return nil, err
+		start, err = terminalForUp(ctx, in)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if in.Command != "" {
 		command = in.Command
@@ -236,7 +243,7 @@ func startName(in StartInput) (string, error) {
 	return name, nil
 }
 
-func newLocationNameAvailable(ctx context.Context, in StartInput, r *Resolved) error {
+func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) error {
 	runs, err := discoverTeams(ctx, r.Team.Name.String())
 	if err != nil {
 		return refuse("unavailable", err)

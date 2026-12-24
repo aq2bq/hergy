@@ -41,7 +41,7 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 		)
 		definition, name, lang = local.Team.Definition.Name.String(), local.Team.Name.String(), i18n.HandedLanguage()
 		preflight = func() error {
-			if err := newLocationNameAvailable(ctx, in, local); err != nil {
+			if err := checkStartNameAvailable(ctx, in, local); err != nil {
 				return err
 			}
 			plan := &Plan{Resolved: local, Members: slices.Clone(local.Starts), Mode: "boot"}
