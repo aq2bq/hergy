@@ -2,6 +2,10 @@
 
 ## 0.16.0 - 2026-12-24
 
+### Changed
+
+- The profile editor offers one button per integrated agent and keeps the custom kind on profiles that use one.
+
 ### Added
 
 - Install Rex resume rules with `hergy install rex` and warn when members or the watcher will not resume after a Rex restart.

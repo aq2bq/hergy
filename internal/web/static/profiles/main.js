@@ -98,11 +98,13 @@ var ISLAND = (() => {
   }
 })();
 var TAB = view.dataset.tab || "";
-var kindChoices = ISLAND.kindChoices || [];
-var DEFAULT_KIND = kindChoices[0]?.name || "";
-var QUICK_KINDS = kindChoices.filter((choice) => choice.quick).map((choice) => choice.name);
-var otherKinds = () => kindChoices.filter((choice) => !choice.quick).map((choice) => choice.name);
-var classOf = (kind) => QUICK_KINDS.includes(kind) ? "k-" + kind : "";
+var integratedKinds = ISLAND.kindChoices || [];
+var DEFAULT_KIND = integratedKinds[0] || "";
+var classOf = (kind) => integratedKinds.includes(kind) ? "k-" + kind : "";
+function kindChoicesFor(panel) {
+  const custom = [panel.draft.kind, panel.saved?.kind].find((kind) => kind && !integratedKinds.includes(kind));
+  return custom ? [...integratedKinds, custom] : integratedKinds;
+}
 var PLACES = ["project", "global"];
 var placeOf = (file) => file === "global" ? "global" : "project";
 var labelOf = (file) => file === "global" ? term("global") : term("project");
@@ -662,7 +664,7 @@ var chips = O(() => {
     counts[row.kind] = (counts[row.kind] || 0) + 1;
   });
   const out = [{ name: "", count: rows.value.length, kindClass: "" }];
-  kindChoices.map((choice) => choice.name).forEach((kind) => {
+  integratedKinds.forEach((kind) => {
     if (counts[kind])
       out.push({ name: kind, count: counts[kind], kindClass: classOf(kind) });
   });
@@ -901,11 +903,6 @@ function pressSetKind(key, kind) {
   changeDraft(key, (draft) => ({ ...draft, kind }));
   scheduleCheck(key);
   tellDirty();
-}
-function pressKindOther(key, kind) {
-  if (!kind)
-    return;
-  pressSetKind(key, kind);
 }
 function pressArgAdd(key) {
   const panel = panelByKey(key);
@@ -1516,22 +1513,20 @@ function Panel({ panel }) {
               /* @__PURE__ */ u("div", {
                 class: "seg" + (changed.kind ? " changed" : "") + (bad.kind ? " bad" : ""),
                 "data-f": "kind",
-                children: [
-                  QUICK_KINDS.map((k) => /* @__PURE__ */ u("button", {
-                    class: panel.draft.kind === k ? "on" : "",
-                    "data-act": "set-kind",
-                    "data-k": k,
-                    "aria-pressed": panel.draft.kind === k ? "true" : "false",
-                    onClick: () => pressSetKind(panel.key, k),
-                    children: [
-                      /* @__PURE__ */ u("i", {
-                        class: "sw " + classOf(k)
-                      }),
-                      k
-                    ]
-                  })),
-                  kindSelect(panel)
-                ]
+                children: kindChoicesFor(panel).map((k) => /* @__PURE__ */ u("button", {
+                  type: "button",
+                  class: panel.draft.kind === k ? "on" : "",
+                  "data-act": "set-kind",
+                  "data-k": k,
+                  "aria-pressed": panel.draft.kind === k ? "true" : "false",
+                  onClick: () => pressSetKind(panel.key, k),
+                  children: [
+                    /* @__PURE__ */ u("i", {
+                      class: "sw " + classOf(k)
+                    }),
+                    k
+                  ]
+                }, k))
               }),
               /* @__PURE__ */ u("ul", {
                 class: "vm",
@@ -1727,32 +1722,6 @@ function counts(panel) {
       warns
     ]
   }) : ""];
-}
-function kindSelect(panel) {
-  const rest = otherKinds();
-  const kind = panel.draft.kind;
-  if (kind && !QUICK_KINDS.includes(kind) && !rest.includes(kind))
-    rest.push(kind);
-  const chosen = QUICK_KINDS.includes(kind) ? "" : kind;
-  return /* @__PURE__ */ u("span", {
-    class: "sel",
-    children: /* @__PURE__ */ u("select", {
-      "data-f": "kind-other",
-      "aria-label": `ほかの ${term("kind")}`,
-      value: chosen,
-      onChange: (e) => pressKindOther(panel.key, inputValue(e)),
-      children: [
-        /* @__PURE__ */ u("option", {
-          value: "",
-          children: "ほか"
-        }),
-        rest.map((k) => /* @__PURE__ */ u("option", {
-          value: k,
-          children: k
-        }))
-      ]
-    })
-  });
 }
 function ArgChip({ index, arg, changed, bad, panelKey }) {
   const input = A(null);

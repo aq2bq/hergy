@@ -65,7 +65,8 @@ func (f *fixture) apiJSON(t *testing.T, server *Server, method, target string, p
 // screen's script reads it (spec-boundary 5): the profile kind's list and, on
 // the 割り当て tab, the assignment cards. Only the parts the tests look at.
 type p2PageIsland struct {
-	Profile struct {
+	KindChoices []string `json:"kindChoices"`
+	Profile     struct {
 		Items  []p2TestItem      `json:"items"`
 		Hashes map[string]string `json:"hashes"`
 		Files  []p2TestYAMLFile  `json:"files"`
@@ -984,4 +985,46 @@ func pv2ItemNames(t *testing.T, decoded map[string]any) map[string]bool {
 		out[item.Name] = true
 	}
 	return out
+}
+
+func TestProfileEditorKeepsCustomKindsWhenSaving(t *testing.T) {
+	f := newFixture(t)
+	server := f.server(t)
+	file := filepath.Join(f.proj, ".hergy", "profiles.yaml")
+	for _, kind := range []string{"gemini", "pi"} {
+		t.Run(kind, func(t *testing.T) {
+			before := "version: 1\nprofiles:\n  custom:\n    kind: " + kind + "\n    args: [original]\n"
+			if err := os.WriteFile(file, []byte(before), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			draft := func() p2TestPlace {
+				page := f.islandOf(t, server, "/profiles?open=custom")
+				for _, item := range page.Profile.Items {
+					if item.Name == "custom" {
+						return item.Places["project"]
+					}
+				}
+				t.Fatal("profile missing from the page")
+				return p2TestPlace{}
+			}
+			place := draft()
+			if place.Doc.Kind != kind {
+				t.Fatalf("opened kind = %q, want %q", place.Doc.Kind, kind)
+			}
+			place.Doc.Args = []string{"edited"}
+			resp, body := f.api(t, server, http.MethodPut, "/api/profile/custom", map[string]any{
+				"place": "project", "original": "custom", "hash": place.Hash, "doc": place.Doc,
+			})
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("save answered %d: %s", resp.StatusCode, body)
+			}
+			got := draft().Doc
+			if got.Kind != kind || len(got.Args) != 1 || got.Args[0] != "edited" {
+				t.Fatalf("reopened draft = %+v after saving kind %q", got, kind)
+			}
+			if contents := readFile(t, file); !strings.Contains(contents, "\n    kind: "+kind+"\n") {
+				t.Fatalf("saved YAML lost the kind: %s", contents)
+			}
+		})
+	}
 }

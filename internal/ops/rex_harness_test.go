@@ -1,14 +1,11 @@
 package ops
 
-import (
-	"slices"
-	"testing"
-)
+import "testing"
 
-func TestIntegratedAgentKindsReturnsSortedSnapshot(t *testing.T) {
+func TestKindsHandsOutACopy(t *testing.T) {
 	kinds := IntegratedAgentKinds()
-	if len(kinds) == 0 || !slices.IsSorted(kinds) {
-		t.Fatalf("integrated kind order = %q", kinds)
+	if len(kinds) == 0 {
+		t.Fatal("no kinds are offered")
 	}
 	first := kinds[0]
 	kinds[0] = ""

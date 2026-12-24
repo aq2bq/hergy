@@ -13,12 +13,12 @@ import { ConflictNotice } from '../lib/conflict.js';
 import { movePage } from '../lib/page-position.js';
 import {
   rows, chips, shownRows, filterKind, query, groupName, GROUPS, placeGroups,
-  panelFlags, saveBlocked, rowUnsaved, classOf, otherKinds, QUICK_KINDS, DEFAULT_KIND,
+  panelFlags, saveBlocked, rowUnsaved, classOf, kindChoicesFor, DEFAULT_KIND,
   focusAsk, panelByKey, HQ, canCopy, files,
   pressOverwrite, pressRevertConflict, pressUndoConflict,
 } from './state.js';
 import {
-  pressNew, pressFilter, pressQuery, pressToggle, pressSetKind, pressKindOther,
+  pressNew, pressFilter, pressQuery, pressToggle, pressSetKind,
   pressArgAdd, pressArgDel, pressEnvAdd, pressEnvDel, pressSave, pressDup, pressCopy,
   pressDiscard, pressDelYes, pressRename, inputField,
   reorderArgs, scheduleCheck,
@@ -221,8 +221,7 @@ function Panel({ panel }: { panel: PanelState }) {
       </div></div>
       <div class="field"><label>{term('kind')}</label><div>
         <div class={'seg' + (changed.kind ? ' changed' : '') + (bad.kind ? ' bad' : '')} data-f="kind">
-          {QUICK_KINDS.map((k) => <button class={panel.draft.kind === k ? 'on' : ''} data-act="set-kind" data-k={k} aria-pressed={panel.draft.kind === k ? 'true' : 'false'} onClick={() => pressSetKind(panel.key, k)}><i class={'sw ' + classOf(k)}></i>{k}</button>)}
-          {kindSelect(panel)}
+          {kindChoicesFor(panel).map((k) => <button key={k} type="button" class={panel.draft.kind === k ? 'on' : ''} data-act="set-kind" data-k={k} aria-pressed={panel.draft.kind === k ? 'true' : 'false'} onClick={() => pressSetKind(panel.key, k)}><i class={'sw ' + classOf(k)}></i>{k}</button>)}
         </div>
         <ul class="vm" data-for="kind">{problemsOf(panel, 'kind')}</ul>
       </div></div>
@@ -291,21 +290,6 @@ function counts(panel: PanelState) {
   const errs = (panel.problems || []).filter((p: Problem) => p.sev === 'err').length;
   const warns = (panel.problems || []).length - errs;
   return [errs ? <span class="sev err">問題 {errs}</span> : '', warns ? <span class="sev warn">警告 {warns}</span> : ''];
-}
-
-function kindSelect(panel: PanelState) {
-  const rest = otherKinds();
-  const kind = panel.draft.kind;
-  if (kind && !QUICK_KINDS.includes(kind) && !rest.includes(kind)) rest.push(kind);
-  const chosen = QUICK_KINDS.includes(kind) ? '' : kind;
-  return (
-    <span class="sel">
-      <select data-f="kind-other" aria-label={`ほかの ${term('kind')}`} value={chosen} onChange={(e: Event) => pressKindOther(panel.key, inputValue(e))}>
-        <option value="">ほか</option>
-        {rest.map((k) => <option value={k}>{k}</option>)}
-      </select>
-    </span>
-  );
 }
 
 // ArgChip is one argument: the grip that moves it, the field, and the × that

@@ -24,7 +24,6 @@
   --k-claude: #b4572f;
   --k-codex: #1f7d66;
   --k-opencode: #7a45b5;
-  --k-gemini: #2a6cad;
   --f-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   color-scheme: light;
@@ -35,7 +34,7 @@
     --line: #2b323e; --accent: #8aa4ff; --accent-ink: #0f1218; --accent-soft: #232f52;
     --changed: #93adff; --changed-soft: #1e2847; --warn: #e6ad4e; --on-warn: #15110a;
     --danger: #f07a6e; --danger-ink: #1a0f0e; --ok: #63c486; --hatch: #222832;
-    --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0; --k-gemini: #6cb0f0;
+    --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0;
     color-scheme: dark;
   }
 }
@@ -44,7 +43,7 @@
   --line: #2b323e; --accent: #8aa4ff; --accent-ink: #0f1218; --accent-soft: #232f52;
   --changed: #93adff; --changed-soft: #1e2847; --warn: #e6ad4e; --on-warn: #15110a;
   --danger: #f07a6e; --danger-ink: #1a0f0e; --ok: #63c486; --hatch: #222832;
-  --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0; --k-gemini: #6cb0f0;
+  --on-kind: #10141a; --k-claude: #e38b62; --k-codex: #4fc29f; --k-opencode: #b78af0;
   color-scheme: dark;
 }
 
@@ -92,10 +91,9 @@ button { font: inherit; color: inherit; }
 .btn.danger.solid { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
 
 .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--k, var(--faint)); flex: none; }
-.k-claude { --k: var(--k-claude); }
-.k-codex { --k: var(--k-codex); }
-.k-opencode { --k: var(--k-opencode); }
-.k-gemini { --k: var(--k-gemini); }
+.k-claude { --k: var(--k-claude); --k-ink: var(--on-kind); }
+.k-codex { --k: var(--k-codex); --k-ink: var(--on-kind); }
+.k-opencode { --k: var(--k-opencode); --k-ink: var(--on-kind); }
 
 .dirty { font-size: 12px; color: var(--changed); font-variant-numeric: tabular-nums; }
 .ok { font-size: 12px; color: var(--muted); animation: fade 2.4s ease forwards; }
@@ -246,8 +244,6 @@ input[data-f]:focus, textarea[data-f]:focus { outline: 2px solid var(--accent-so
 .seg button:hover { border-color: var(--muted); }
 .seg button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 500; }
 .seg.small button { font-family: var(--f-body); font-size: 13px; }
-.seg select { font-size: 13px; padding: 4px 26px 4px 10px; color: var(--muted); }
-.seg select.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 500; }
 .args { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bin { font-family: var(--f-mono); font-size: 13px; color: var(--faint); padding-right: 2px; }
 .arg { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); max-width: 100%; }
@@ -286,7 +282,7 @@ input[data-f]:focus, textarea[data-f]:focus { outline: 2px solid var(--accent-so
 /* 割り当て */
 .kindbar { display: flex; gap: 2px; height: 36px; margin-bottom: 18px; border-radius: 4px; overflow: hidden; }
 .kseg {
-  border: 0; cursor: pointer; background: var(--k); color: var(--on-kind);
+  border: 0; cursor: pointer; background: var(--k, var(--sunk)); color: var(--k-ink, var(--ink));
   display: flex; align-items: center; gap: 8px; padding: 0 12px; min-width: 0;
   font-family: var(--f-mono); font-size: 13px; transition: opacity .15s;
 }

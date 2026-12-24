@@ -82,8 +82,8 @@ func (d Driver) LaunchFiles() (func(Here) error, bool) {
 // Some operation paths prepare them before the member's kind is known.
 func PrepareLaunchFiles(here Here) error {
 	var result error
-	for _, kind := range IntegratedKinds() {
-		if prepare, ok := drivers[kind].LaunchFiles(); ok {
+	for _, driver := range drivers {
+		if prepare, ok := driver.LaunchFiles(); ok {
 			if err := prepare(here); err != nil {
 				result = errors.Join(result, err)
 			}
