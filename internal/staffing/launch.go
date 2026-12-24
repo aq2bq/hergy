@@ -367,9 +367,8 @@ type ReplacementStage uint8
 const (
 	ReplacingPane ReplacementStage = iota + 1
 	CleanupPending
+	// Replaced records that the previous pane has been confirmed gone.
 	Replaced
-	// StartingAfterPaneLoss retains the registration until apply places its new pane.
-	StartingAfterPaneLoss
 )
 
 // Replacement records the old invocation and the request replacing it.
@@ -483,7 +482,9 @@ func (l *Launch) StageAfterPaneLoss(previous AgentRef, observed PaneClose, id In
 	if _, current := l.CurrentAgent(previous); !current {
 		return StartRequest{}, ErrRunChanged
 	}
-	l.rememberReplacement(label, id, StartingAfterPaneLoss)
+	// Apply has already observed the previous pane's absence. Retain its
+	// registration until placement succeeds so cancel can restore it.
+	l.rememberReplacement(label, id, Replaced)
 	return l.stageRequest(label, id, kind, ConversationSelection{}), nil
 }
 
@@ -535,7 +536,7 @@ func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resume
 		current.Conversation.ResumeHint = resumeHint
 	}
 	l.registration.Invocations[label] = current
-	if exchange := l.registration.Replacements[label]; pane != "" && exchange.Request == request.ID && exchange.Stage == StartingAfterPaneLoss {
+	if exchange := l.registration.Replacements[label]; pane != "" && exchange.Request == request.ID && exchange.Stage == Replaced {
 		delete(l.registration.Replacements, label)
 	}
 	return nil
@@ -552,8 +553,10 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 		if saved.Request != request.ID {
 			return ErrRunChanged
 		}
-		if saved.Stage != StartingAfterPaneLoss && (saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane) {
-			return ErrRunChanged
+		if saved.Stage != Replaced || previous.ID != "" {
+			if saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
+				return ErrRunChanged
+			}
 		}
 		previous = saved.Previous
 	}

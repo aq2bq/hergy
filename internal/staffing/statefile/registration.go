@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -254,11 +255,17 @@ func FromLaunch(l *staffing.Launch) File {
 		}
 	}
 	if len(reg.Replacements) != 0 {
+		old.RexAttempts = maps.Clone(old.RexAttempts)
 		fields.Replacements = make(map[string]Replacement, len(reg.Replacements))
 		for label, r := range reg.Replacements {
 			fields.Replacements[label] = Replacement{
 				Previous: FromAttempt(r.Previous), Selected: string(r.Previous.Conversation.Selected.Ref),
 				Request: string(r.Request), Stage: saveReplacementStage(r.Stage),
+			}
+			if current := reg.Invocations[label]; r.Stage == staffing.Replaced && current.ID == r.Request && current.Pane == "" {
+				// A v0.17 writer ignores Staffing. Give it the last placed
+				// registration while the new invocation is still only a request.
+				old.RexAttempts[label] = FromAttempt(r.Previous)
 			}
 		}
 	}
