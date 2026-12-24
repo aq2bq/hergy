@@ -41,6 +41,25 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func TestYAMLTypeErrorsExplainTheExpectedValue(t *testing.T) {
+	for _, test := range []struct {
+		name, yaml, want string
+	}{
+		{"mapping", "version: 1\nworkers:\n  - review\n", "line 3: write key: value entries"},
+		{"list", "version: 1\nmembers: lead\n", "line 2: write a list with a - before each item"},
+		{"version", "version: wrong\n", "line 1: write a whole number"},
+		{"unknown field", "version: 1\nunknown: true\n", "line 2: field unknown not found"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := definitionyaml.Read(definitionyaml.Input{YAML: test.yaml, TeamYAMLPath: "team.yaml"})
+			want := "team.yaml: yaml: unmarshal errors:\n  " + test.want
+			if err == nil || err.Error() != want {
+				t.Errorf("Read error = %v, want %q", err, want)
+			}
+		})
+	}
+}
+
 func write(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

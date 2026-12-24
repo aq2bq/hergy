@@ -19,6 +19,7 @@
 - List questions still waiting to be sent before a watcher downgrade.
 - These fixes have unit test coverage. They have yet to be verified on a live Rex server.
 - Log when Staffing rejects turn-done from an internal thread and let saved Codex conversations return title-shaped replies.
+- Explain which YAML value to write when a settings field has the wrong shape.
 
 ## 0.17.1 - 2026-12-24
 
