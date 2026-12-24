@@ -77,3 +77,18 @@ func TestRecoveryNeedsHelpDistinguishesLiveExitedAndUnknownRecipients(t *testing
 		t.Fatalf("replacement awaiting a report = %+v", got)
 	}
 }
+
+// Legacy phases may carry a member name without an invocation reference.
+func TestRecipientDispositionRejectsAnotherLaunchEvenWithoutSavedAgent(t *testing.T) {
+	current := testAgent("original")
+	record := Record{Generation: current.Member.Launch, Instance: "current",
+		Members: map[string]Phase{current.Member.Name: {Kind: Waiting}}}
+	if got := record.RecipientDisposition(record.Instance, current, nil); !got.ReplacementPending() || got.Agent() != current {
+		t.Fatalf("same launch decision = %+v", got)
+	}
+	foreign := current
+	foreign.Member.Launch = "other"
+	if got := record.RecipientDisposition(record.Instance, foreign, nil); got != (RecipientDisposition{}) {
+		t.Fatalf("another launch acquired the decision for %q: %+v", current.Member.Name, got)
+	}
+}
