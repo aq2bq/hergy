@@ -1,4 +1,4 @@
-package launcher
+package ops_test
 
 import (
 	"bytes"

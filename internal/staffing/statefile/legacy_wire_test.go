@@ -1,4 +1,4 @@
-package runningstate
+package statefile_test
 
 import (
 	cryptorand "crypto/rand"
@@ -15,8 +15,8 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	v017 "github.com/aq2bq/hergy/internal/ops/internal/runningstate/internal/v017"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	v017 "github.com/aq2bq/hergy/internal/staffing/statefile/internal/v017"
 
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )

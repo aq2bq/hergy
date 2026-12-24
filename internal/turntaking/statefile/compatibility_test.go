@@ -1,4 +1,4 @@
-package turns
+package statefile_test
 
 import (
 	"encoding/json"
@@ -10,11 +10,11 @@ import (
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	v017 "github.com/aq2bq/hergy/internal/ops/internal/turns/internal/v017"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	"github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
+	v017 "github.com/aq2bq/hergy/internal/turntaking/statefile/internal/v017"
 )
 
 // The frozen writer is the oracle. In each iteration either writer may

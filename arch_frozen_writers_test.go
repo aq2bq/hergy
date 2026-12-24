@@ -17,7 +17,7 @@ import (
 // retained source, including comments. Only import declarations are removed
 // before hashing. The topology reader also uses the shared document qualifier.
 var frozenWriterHashes = map[string]map[string]string{
-	"internal/ops/internal/runningstate/internal/v017": {
+	"internal/staffing/statefile/internal/v017": {
 		"lock_other.go": "d86fb8df238b15103f672e46716a64c81e6113924c2bc55adcea441273ee41e6",
 		"lock_unix.go":  "41a032c37cad9061c47ff29f39d3492f7f9d74bbbc626d5c2b2484473a85bb98",
 		"rex.go":        "6c44068eff5b9a10124e376e12aed641c8faf156f38a2baa869f50a3f6b3420e",
@@ -25,7 +25,7 @@ var frozenWriterHashes = map[string]map[string]string{
 		"store.go":      "4f7d699522b46f4ca72a5f3c229fa1e1404e68d30765b1a8717215c36d9435fc",
 		"topology.go":   "593c31aaf1f03f78402bba625259d53b7d1e7767665cfb799dc1c9e1c2c8e986",
 	},
-	"internal/ops/internal/turns/internal/v017": {
+	"internal/turntaking/statefile/internal/v017": {
 		"observations.go": "955bc3baab3f83e30f160d4a04de6e5477ee61c60320cc80227a3808b13a9198",
 		"roster.go":       "7d13b63e6f70f8642c21045df8a2205b22fdc6d41d8daeb199b0a0580fd05469",
 		"signals.go":      "858b8f996d5f6e9d7371f068c2debb72652a36e00453b4599df566645cdd8298",
@@ -83,7 +83,7 @@ func frozenSourceHash(t *testing.T, name string, body []byte) [32]byte {
 		offset = end
 	}
 	source = append(source, body[offset:]...)
-	if filepath.ToSlash(name) == "internal/ops/internal/runningstate/internal/v017/topology.go" {
+	if filepath.ToSlash(name) == "internal/staffing/statefile/internal/v017/topology.go" {
 		source = bytes.Replace(source, []byte("document.Doc{"), []byte("source.Doc{"), 1)
 	}
 	return sha256.Sum256(source)

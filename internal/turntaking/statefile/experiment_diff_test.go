@@ -1,4 +1,4 @@
-package experiment
+package statefile_test
 
 import (
 	"bytes"
@@ -18,10 +18,10 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	legacy "github.com/aq2bq/hergy/internal/ops/internal/turns/internal/v017"
 	s "github.com/aq2bq/hergy/internal/staffing"
 	tt "github.com/aq2bq/hergy/internal/turntaking"
 	turnstore "github.com/aq2bq/hergy/internal/turntaking/statefile"
+	legacy "github.com/aq2bq/hergy/internal/turntaking/statefile/internal/v017"
 )
 
 const steps = 96

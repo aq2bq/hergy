@@ -1,4 +1,4 @@
-package experiment
+package statefile_test
 
 import (
 	"fmt"

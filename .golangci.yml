@@ -173,9 +173,9 @@ linters:
             - "**/*.go"
             - "!**/*_test.go"
           deny:
-            - pkg: github.com/aq2bq/hergy/internal/ops/internal/runningstate/internal/v017
+            - pkg: github.com/aq2bq/hergy/internal/staffing/statefile/internal/v017
               desc: the frozen v0.17 Staffing writer may only be imported by compatibility tests
-            - pkg: github.com/aq2bq/hergy/internal/ops/internal/turns/internal/v017
+            - pkg: github.com/aq2bq/hergy/internal/turntaking/statefile/internal/v017
               desc: the frozen v0.17 Turn-taking writer may only be imported by compatibility tests
             - pkg: github.com/aq2bq/hergy/internal/recovery/statefile/internal/v017
               desc: the frozen v0.17 Recovery writer may only be imported by compatibility tests
