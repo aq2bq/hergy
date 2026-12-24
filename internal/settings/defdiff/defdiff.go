@@ -1,8 +1,4 @@
-// Package defdiff is what a change to a team definition does to the members'
-// prompts: which part of which member's prompt moves, and what to do so a
-// running team takes the change up (I13, I16). It is the projection the web UI's
-// "保存すると" line and its 渡し方 line are made from, so the model's knowledge of
-// what a part of a prompt is stays here, not in the screen (7 節 C4).
+// Package defdiff compares Settings definitions and the member prompts they build.
 package defdiff
 
 import (

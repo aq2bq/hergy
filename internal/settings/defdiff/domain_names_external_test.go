@@ -1,4 +1,4 @@
-package effect_test
+package defdiff_test
 
 import domainname "github.com/aq2bq/hergy/internal/domain/name"
 
