@@ -101,7 +101,7 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 					Before: []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, rexclient.ParseStatus(before), step-1, time.Time{}, false)},
 					Now:    []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, rexclient.ParseStatus(status), step, time.Time{}, false)}}
 				for _, note := range old.Tells {
-					team.RecordLegacyTell(note.From, note.To, note.Body, note.At, note.Body != "")
+					(turnfile.Tell{From: note.From, To: note.To, Body: note.Body, At: note.At}).Record(team, staffing.AcceptedTellOrigin{})
 				}
 				for _, note := range old.Signals {
 					fact, result := launch.AcceptTurnDone(staffing.TurnDoneSignal{Launch: launch.Ref(), Label: "dev", ID: dev.Ref.ID, Pane: dev.Ref.Pane, At: note.At, Text: note.Text})

@@ -43,7 +43,7 @@ func TestPermissionQuestionBreaksRestAndKeepsMessagesHeld(t *testing.T) {
 	if p := r.Members[o.Member()]; offer != nil || p.Kind != Waiting || p.On != Question || !p.RestingSince.IsZero() {
 		t.Fatalf("question gave offer %+v and phase %+v", offer, p)
 	}
-	if !r.Pending(agent.Member.Launch, "new", o.Member()) {
+	if !r.RecipientDisposition("new", agent, nil).ReplacementPending() {
 		t.Fatal("Recovery stopped holding messages during the question")
 	}
 	o.Report = NoReport
@@ -69,7 +69,7 @@ func TestRexRestoreKeepsTheRegisteredInvocation(t *testing.T) {
 	o.Report = ReadyReport
 	offer := r.Step(agent.Member.Launch, "new", start.Add(time.Second), []Observation{o})
 	if p := r.Members[o.Member()]; offer != nil || p.Kind != Settled || p.Outcome != Restored || p.Agent != agent ||
-		len(r.Restarts) != 0 || r.Pending(agent.Member.Launch, "new", o.Member()) {
+		len(r.Restarts) != 0 || r.RecipientDisposition("new", agent, nil).ReplacementPending() {
 		t.Fatalf("Rex restore: offer = %+v, phase = %+v, restarts = %v", offer, p, r.Restarts)
 	}
 }

@@ -229,6 +229,8 @@
   "send.dry_human": "would hand to the human (nothing is sent; the person reads your pane)\n",
   "send.told_human": "handed to the human. The person reads what you wrote in your pane; hergy will not ask who it is for\n",
   "send.recovery_held": "%s is recovering after the Rex restart; the message is held and delivered when it is back",
+  "send.recovery_not_held": "%s has exited and will not restart automatically. The message was not held.",
+  "send.recovery_refresh": "From another managed pane, run hergy refresh %s --team %s to restart the member.",
   "nudge.default": "Please carry on.",
   "stop.stopped": "stopped %s\n",
   "stop.dry": "would stop %s\n",

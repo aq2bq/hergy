@@ -18,6 +18,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -344,12 +345,25 @@ func (w *turnWatcher) reportedReply(target domainname.Seen, worker bool, agents 
 	return ""
 }
 
-func (w *turnWatcher) recovering(member string) bool {
-	if w.recovery == nil {
-		return false
+func (w *turnWatcher) recipientDisposition(agent staffing.AgentRef) recovery.RecipientDisposition {
+	if w.recovery == nil || agent.Member.Launch != w.generation {
+		return recovery.RecipientDisposition{}
 	}
 	record := w.recovery.watch.Record
-	return record.Pending(staffing.LaunchRef(w.generation.String()), record.Instance, member)
+	return record.RecipientDisposition(record.Instance, agent, func() recovery.Presence {
+		if w.recovery.driver == nil {
+			return recovery.Unavailable
+		}
+		observed, err := w.recovery.driver.ReadRecoveryPane(domainname.PaneID(agent.Pane))
+		switch {
+		case staffingrex.Is(err, staffingrex.Gone):
+			return recovery.Exited
+		case err != nil:
+			return recovery.Unavailable
+		default:
+			return observed.Presence
+		}
+	})
 }
 
 // target supplies the configured candidate alongside Rex's witnessed names.

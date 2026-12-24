@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -23,7 +24,7 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 		{Label: "dev", Member: dev, Agent: devAgent},
 		{Label: "lead", Member: lead, Agent: staffing.AgentRef{Member: lead}},
 	}, at)
-	tell := team.RecordLegacyTell("lead", "dev", "body", at, false)
+	tell := team.RecordLegacyTell("lead", "dev", "body", at, recovery.RecipientDisposition{})
 	if tell == nil {
 		t.Fatal("fixture did not create handoff")
 	}

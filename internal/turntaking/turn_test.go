@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -74,7 +75,15 @@ func (r ring) AgentReplaced(member *Member) *Agent {
 }
 
 func (r ring) recordTell(from, to Party, text string, at time.Time, recovering bool) *tell {
-	return r.Team.recordTell(from, to, text, at, recovering)
+	var decision recovery.RecipientDisposition
+	if recovering {
+		var ref staffing.AgentRef
+		if to.member != nil && to.member.agent != nil {
+			ref = to.member.agent.ref
+		}
+		decision = recovery.RestoreHeldTell(ref)
+	}
+	return r.Team.recordTell(from, to, text, at, decision)
 }
 
 func (r ring) tell(from, to *Member, when time.Time) *tell {

@@ -5,6 +5,7 @@
 ### Fixed
 
 - Let `hergy apply` start a member in a new pane when Rex confirms the registered pane is gone. The member keeps its pending messages and conversation history, and the new agent starts a fresh conversation.
+- Change the exit code of `hergy tell` from 0 to 1 when the recipient has exited and recovery has given up, so the sender knows the message was not held.
 
 - Retry closing the old pane after a replacement once the watcher verifies that its process has exited.
 

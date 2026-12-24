@@ -15,7 +15,7 @@ func turnMemberLabel(ref staffing.AgentRef, team domainname.Seen) string {
 func (w *turnWatcher) effects(names map[string]domainname.Seen) turnrex.Effects {
 	return turnrex.Effects{
 		Team: w.watch.Team(), Band: w.band, Log: w.out, Prompt: w.terminal, Clock: w.clock,
-		Target:     func(short string) (domainname.Target, error) { return w.target(names, short) },
-		Recovering: w.recovering,
+		Target:   func(short string) (domainname.Target, error) { return w.target(names, short) },
+		Recovery: w.recipientDisposition,
 	}
 }

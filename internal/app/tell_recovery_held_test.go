@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,8 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func TestRexTellClaimsItHeldAMessageForAnExitedAgentNeedingHelp(t *testing.T) {
+func newTellRecoveryFixture(t *testing.T, presence recovery.Presence, needsHelp, closePane bool) (*turnsFixture, string) {
+	t.Helper()
 	watcher := newTurnsFixture(t)
 	newFixture(t)
 	mustRun(t, "new", "demo")
@@ -36,17 +38,23 @@ func TestRexTellClaimsItHeldAMessageForAnExitedAgentNeedingHelp(t *testing.T) {
 	}
 	watcher.w.tells = turnfile.TellDir(dir, "demo")
 	observed := turnObservation{Run: reading, Instance: teststate.LaunchInstance, Recovery: []recovery.Observation{
-		{Agent: agent.Ref, Presence: recovery.Exited},
+		{Agent: agent.Ref, Presence: presence},
 	}}
 	var record recovery.Record
 	record.Step(reading.Generation(), "before-restart", watcher.now, []recovery.Observation{
 		{Agent: agent.Ref, Presence: recovery.Live, Report: recovery.ReadyReport},
 	})
 	record.Step(reading.Generation(), observed.Instance, watcher.now, observed.Recovery)
-	watcher.now = watcher.now.Add(recovery.ShellGrace)
-	request := record.Step(reading.Generation(), observed.Instance, watcher.now, observed.Recovery)
-	if request == nil || record.PrepareConversation(*request, false, staffing.ConversationCheck{}, nil) {
-		t.Fatal("expected recovery to require help after finding no conversation")
+	if needsHelp {
+		if presence == recovery.Live {
+			watcher.now = watcher.now.Add(recovery.ReportGrace)
+			record.Step(reading.Generation(), observed.Instance, watcher.now, observed.Recovery)
+		} else {
+			requireRecoveryHelp(t, &record, observed, watcher.now.Add(recovery.ShellGrace))
+		}
+		if phase := record.Members[agent.Ref.Member.Name]; phase.Kind != recovery.NeedsPerson {
+			t.Fatalf("recipient recovery phase = %+v", phase)
+		}
 	}
 	watch := &recoveryfile.Watch{Path: recoveryfile.Path(dir, "demo"), Record: record}
 	if err := watch.Save(); err != nil {
@@ -54,13 +62,95 @@ func TestRexTellClaimsItHeldAMessageForAnExitedAgentNeedingHelp(t *testing.T) {
 	}
 	watcher.w.recovery = &turnRecovery{watch: watch}
 	block := testDemoRexBlockID(t, "demo-lead")
-	if err := os.Remove(filepath.Join(root, block)); err != nil {
-		t.Fatal(err)
+	if closePane {
+		if err := os.Remove(filepath.Join(root, block)); err != nil {
+			t.Fatal(err)
+		}
+	} else if presence == recovery.Exited {
+		writeFile(t, filepath.Join(root, block+".process"), `{"last_exit":{"exit_code":0}}`)
 	}
 	watcher.w.tick(witnessedTurnExits(observed)...)
+	return watcher, root
+}
 
+func requireRecoveryHelp(t *testing.T, record *recovery.Record, observed turnObservation, at time.Time) {
+	t.Helper()
+	request := record.Step(observed.Run.Generation(), observed.Instance, at, observed.Recovery)
+	if request == nil || record.PrepareConversation(*request, false, staffing.ConversationCheck{}, nil) {
+		t.Fatal("expected recovery to require help after finding no conversation")
+	}
+}
+
+func TestRexTellRejectsAnExitedAgentNeedingHelpWithoutRecordingAHandoff(t *testing.T) {
+	for _, tc := range []struct {
+		label     string
+		closePane bool
+		hint      string
+	}{
+		{"pane still present", false, " From another managed pane, run hergy refresh demo-lead --team demo to restart the member."},
+		{"pane gone", true, ""},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			watcher, root := newTellRecoveryFixture(t, recovery.Exited, true, tc.closePane)
+			if !tc.closePane {
+				writeFile(t, filepath.Join(root, "no-status-demo-lead"), "")
+			}
+			stdout, stderr, code := run("tell", "lead", "Read the outline.", "--team", "demo", "--lang", "en")
+			want := "error: demo-lead has exited and will not restart automatically. The message was not held." + tc.hint + "\n"
+			if code != 1 || stdout != "" || stderr != want {
+				t.Fatalf("tell = exit %d, stdout %q, stderr %q, want %q", code, stdout, stderr, want)
+			}
+			entries, err := os.ReadDir(watcher.w.tells)
+			if len(entries) != 0 || (err != nil && !errors.Is(err, os.ErrNotExist)) {
+				t.Fatalf("tell notes = %v, %v", entries, err)
+			}
+			watcher.w.tick()
+			assertTellRecoveryWork(t, watcher, 0, 0)
+		})
+	}
+}
+
+func TestRexTellHoldsWorkForALiveAgentNeedingHelp(t *testing.T) {
+	for _, tc := range []struct{ name, marker string }{
+		{"without status", "no-status-demo-lead"},
+		{"blocked", "fail-prompt-demo-lead"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			watcher, root := newTellRecoveryFixture(t, recovery.Live, true, false)
+			writeFile(t, filepath.Join(root, tc.marker), "")
+			runHeldTell(t, watcher)
+			watcher.w.tick()
+			assertTellRecoveryWork(t, watcher, 1, 1)
+		})
+	}
+}
+
+func TestRexTellRetainsUndeliveredWorkWhenARecipientStopsRecovering(t *testing.T) {
+	watcher, _ := newTellRecoveryFixture(t, recovery.Exited, false, true)
+	runHeldTell(t, watcher)
+	watcher.w.tick()
+	assertTellRecoveryWork(t, watcher, 1, 1)
+
+	reading := teamState(t, "demo")
+	agent, _ := reading.Staffing().Agent("demo-lead")
+	observed := turnObservation{Run: reading, Instance: teststate.LaunchInstance, Recovery: []recovery.Observation{
+		{Agent: agent.Ref, Presence: recovery.Exited},
+	}}
+	requireRecoveryHelp(t, &watcher.w.recovery.watch.Record, observed, watcher.now.Add(recovery.ShellGrace))
+	watcher.now = watcher.now.Add(recovery.ShellGrace)
+	watcher.w.tick()
+	record := assertTellRecoveryWork(t, watcher, 0, 1)
+	handoff := record.Handoffs[0]
+	message := handoff.Message
+	if handoff.State != turntaking.ReturnedToOutside || message == nil || message.State != turntaking.Undelivered ||
+		message.Text != "From the human: Read the outline." {
+		t.Fatalf("held handoff after recovery gives up = %v, message = %v", handoff, message)
+	}
+}
+
+func runHeldTell(t *testing.T, watcher *turnsFixture) {
+	t.Helper()
 	stdout, stderr, code := run("tell", "lead", "Read the outline.", "--team", "demo", "--lang", "en")
-	t.Logf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	const held = "demo-lead is recovering after the Rex restart; the message is held and delivered when it is back\n"
 	if code != 0 || stderr != "" || stdout != held {
 		t.Fatalf("tell = exit %d, stdout %q, stderr %q", code, stdout, stderr)
@@ -74,28 +164,57 @@ func TestRexTellClaimsItHeldAMessageForAnExitedAgentNeedingHelp(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &note); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("saved note = %s", raw)
 	if note.From != "" || note.To != "lead" || note.Body != "From the human: Read the outline." || note.At.IsZero() {
 		t.Fatalf("saved note = %+v", note)
 	}
-
 	watcher.now = note.At.Add(time.Second)
-	watcher.w.tick()
+}
+
+func assertTellRecoveryWork(t *testing.T, watcher *turnsFixture, box, handoffs int) turntaking.TeamRecord {
+	t.Helper()
 	team, _, err := turnfile.ReadTeam(watcher.w.watch.Path)
 	if err != nil || team == nil {
 		t.Fatalf("read saved watcher state: team=%v err=%v", team, err)
 	}
+	record := team.Record()
 	member := team.NamedMember("lead")
-	if member == nil || len(member.Box()) != 0 {
-		t.Fatalf("exited recipient unexpectedly has boxed work: %v", member)
+	if member == nil || len(member.Box()) != box || len(record.Handoffs) != handoffs {
+		t.Fatalf("recipient = %v, handoffs = %v, want box size %d and %d handoffs", member, record.Handoffs, box, handoffs)
 	}
-	handoffs := team.Record().Handoffs
-	if len(handoffs) != 1 || handoffs[0].State != turntaking.ReturnedToOutside {
-		t.Fatalf("handoffs after tell = %v", handoffs)
+	return record
+}
+
+func TestRexRefreshRestartsAnExitedRecipientOnlyWithAPane(t *testing.T) {
+	for _, tc := range []struct {
+		label     string
+		closePane bool
+		args      []string
+		wantCode  int
+	}{
+		{"refresh with pane", false, []string{"refresh", "demo-lead", "--team", "demo"}, 0},
+		{"refresh without pane", true, []string{"refresh", "demo-lead", "--team", "demo"}, 1},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			_, root := newTellRecoveryFixture(t, recovery.Exited, true, tc.closePane)
+			before, _ := teamState(t, "demo").RexAttempt("demo-lead")
+			t.Setenv("REX_BLOCK", testDemoRexBlockID(t, "demo-builder"))
+			trace := filepath.Join(root, "calls")
+			prompts := strings.Count(readFile(t, trace), "prompt demo-lead")
+			stdout, stderr, code := run(tc.args...)
+			t.Logf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+			if code != tc.wantCode {
+				t.Fatalf("exit = %d, want %d", code, tc.wantCode)
+			}
+			after, ok := teamState(t, "demo").RexAttempt("demo-lead")
+			if !ok || (after.ID != before.ID) != (code == 0) {
+				t.Fatalf("recipient placement before = %+v, after = %+v", before, after)
+			}
+			if code == 0 {
+				if after.BlockID == "" || after.BlockID == before.BlockID ||
+					strings.Count(readFile(t, trace), "prompt demo-lead") != prompts+1 {
+					t.Fatalf("restarted recipient = %+v", after)
+				}
+			}
+		})
 	}
-	message := handoffs[0].Message
-	if message == nil || message.State != turntaking.Undelivered || !strings.Contains(message.Text, "Read the outline.") {
-		t.Fatalf("message after tell = %v", message)
-	}
-	t.Logf("box size = %d, handoff = ReturnedToOutside, message = Undelivered (%q)", len(member.Box()), message.Text)
 }

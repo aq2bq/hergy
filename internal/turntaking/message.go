@@ -3,6 +3,7 @@ package turntaking
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -48,7 +49,7 @@ type tell struct {
 	handoff  *handoff
 }
 
-func (t *Team) recordTell(from, to Party, text string, at time.Time, recovering bool) *tell {
+func (t *Team) recordTell(from, to Party, text string, at time.Time, disposition recovery.RecipientDisposition) *tell {
 	h := t.newHandoff(from, to)
 	if h == nil {
 		return nil
@@ -57,13 +58,13 @@ func (t *Team) recordTell(from, to Party, text string, at time.Time, recovering 
 	if m := to.member; m != nil {
 		msg := &message{from: from, to: to, text: text, at: at, delivery: DirectTell, state: Delivered, handoff: h}
 		tell.message, h.message = msg, msg
-		if recovering {
+		if disposition.ReplacementPending() {
 			msg.state = Boxed
 		}
 		switch {
 		case m.agent != nil && m.agent.exitSettled:
 			t.returnAfterExit(h, at)
-		case recovering:
+		case disposition.ReplacementPending():
 			m.box = append(m.box, msg)
 		default:
 			if m.agent != nil && (m.agent.readiness == Working || m.agent.readiness == WaitingForPermission) {
@@ -108,9 +109,10 @@ func (t *Team) newHandoff(from, to Party) *handoff {
 // BoxDelivery is one submission from the watcher. Every message has its own
 // handoff. The submission's legacy display points to the last sender.
 type boxDelivery struct {
-	team     *Team
-	messages []*message
-	handoffs []*handoff
+	recipient staffing.AgentRef
+	team      *Team
+	messages  []*message
+	handoffs  []*handoff
 }
 
 func (t *Team) drainBox(m *Member, at time.Time) *boxDelivery {
@@ -126,7 +128,7 @@ func (t *Team) drainBox(m *Member, at time.Time) *boxDelivery {
 }
 
 func (t *Team) deliverBox(m *Member, at time.Time) *boxDelivery {
-	batch := &boxDelivery{team: t, messages: m.box}
+	batch := &boxDelivery{recipient: m.agent.ref, team: t, messages: m.box}
 	m.box = nil
 	for _, msg := range batch.messages {
 		msg.state = Submitted

@@ -7,6 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // RegisteredPaneEffects supplies the current registration and the Rex reads
@@ -93,4 +94,22 @@ func (r *PaneReader) ReplaceRecoveryPane(p recovery.PaneObservation, member *sta
 			PID: fresh.PID, LastInput: fresh.LastInput, Screen: fresh.Screen, Started: fresh.Started,
 		}, err
 	})
+}
+
+// RecipientPresence reads the registered block when a delivery decision needs
+// to distinguish a live recipient from an exited one. A missing placement is
+// authoritative absence, while an unreadable placement gives no evidence.
+func (r *PaneReader) RecipientPresence(ref staffing.AgentRef) (recovery.Presence, bool) {
+	block, err := r.rex.ResolveRegisteredBlock(name.PaneID(ref.Pane))
+	if staffingrex.Is(err, staffingrex.Gone) {
+		return recovery.Exited, false
+	}
+	if err != nil {
+		return recovery.Unavailable, false
+	}
+	observed, err := r.readPane(block)
+	if err != nil {
+		return recovery.Unavailable, false
+	}
+	return observed.Presence, true
 }

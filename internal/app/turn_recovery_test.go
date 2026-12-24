@@ -404,7 +404,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		member := f.w.watch.Team().NamedMember("lead")
-		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, true)
+		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, recovery.RestoreHeldTell(member.Agent().Ref()))
 		batch := readBoxDelivery(t, f.w.watch.Team(), member.Agent().Ref(), f.now)
 		f.w.effects(nil).Deliver(batch, "")
 		if repairing {

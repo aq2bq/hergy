@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -63,7 +64,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	member := f.w.watch.Team().NamedMember("lead")
 	box := func() turntaking.BoxDelivery {
 		t.Helper()
-		f.w.watch.Team().RecordLegacyTell("builder", "lead", "The outline is ready.", f.now, true)
+		f.w.watch.Team().RecordLegacyTell("builder", "lead", "The outline is ready.", f.now, recovery.RestoreHeldTell(member.Agent().Ref()))
 		return readBoxDelivery(t, f.w.watch.Team(), member.Agent().Ref(), f.now)
 	}
 	before := calls(t, filepath.Join(root, "calls"))
@@ -93,7 +94,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	}
 
 	// Complete work requested by a member to obtain a live question.
-	f.w.watch.Team().RecordLegacyTell("builder", "lead", "", f.now, false)
+	f.w.watch.Team().RecordLegacyTell("builder", "lead", "", f.now, recovery.RecipientDisposition{})
 	agent := member.Agent()
 	readWorkingTurn(f.w.watch.Team(), agent.Ref(), f.now)
 	ref := agent.Ref()
@@ -138,7 +139,7 @@ func TestWatcherSendsOnlyTheTailOfAHandoffReplyToRex(t *testing.T) {
 	team := f.w.watch.Team()
 	lead, builder := team.NamedMember("lead"), team.NamedMember("builder")
 	agent := lead.Agent()
-	team.RecordLegacyTell("builder", "lead", "", f.now, false)
+	team.RecordLegacyTell("builder", "lead", "", f.now, recovery.RecipientDisposition{})
 	readWorkingTurn(team, agent.Ref(), f.now)
 	builder.Agent().ReadStatus(turntaking.Idle, f.now)
 	complete := func(reply string) {

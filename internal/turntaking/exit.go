@@ -35,8 +35,8 @@ func (t *Team) UnsettledExits() []staffing.AgentRef {
 
 // SettleExit closes work for an observed exit only after Recovery has ruled
 // out replacement. A replacement registered in the meantime takes precedence.
-func (t *Team) SettleExit(disposition recovery.ExitDisposition, at time.Time) bool {
-	if !disposition.Valid() || disposition.ReplacementPending() {
+func (t *Team) SettleExit(disposition recovery.RecipientDisposition, at time.Time) bool {
+	if !disposition.ReplacementRuledOut() {
 		return false
 	}
 	agent := t.agent(disposition.Agent())

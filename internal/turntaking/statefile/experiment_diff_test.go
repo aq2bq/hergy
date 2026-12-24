@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -398,9 +399,13 @@ func (f *fixture) apply(r *engine, e event, step tick) {
 	switch e.Kind {
 	case "tell", "boxed tell":
 		if e.Member == legacy.Human {
-			r.next.RecordTell(step.origin, tt.FromOutside(tt.Human), e.Text, e.At, false)
+			r.next.RecordTell(step.origin, tt.FromOutside(tt.Human), e.Text, e.At, recovery.RecipientDisposition{})
 		} else if target != nil {
-			r.next.RecordTell(step.origin, target.Party(), e.Text, e.At, e.Kind == "boxed tell")
+			var decision recovery.RecipientDisposition
+			if e.Kind == "boxed tell" {
+				decision = recovery.RestoreHeldTell(f.refs[e.Member])
+			}
+			r.next.RecordTell(step.origin, target.Party(), e.Text, e.At, decision)
 		}
 	}
 	input := tt.PaneReadings{Before: f.convert(step.before), Now: f.convert(step.now), At: e.At,

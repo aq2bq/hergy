@@ -356,6 +356,7 @@ api)
   ;;
 do)
   read -r label window < "$5"
+  if [ -f "no-status-$label" ]; then cat >/dev/null; printf 'hergy:no-status\n'; exit 3; fi
   cat > last-prompt.json
   printf 'prompt %s\n' "$label" >> calls
   if [ -f "fail-prompt-$label" ]; then printf 'hergy:blocked\n'; exit 3; fi
