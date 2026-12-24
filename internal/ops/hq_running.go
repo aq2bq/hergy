@@ -93,18 +93,26 @@ func (h *hqRead) Workspaces(ctx context.Context) HQWorkspaces {
 	if read.Err != nil {
 		return out
 	}
-	teams := map[string]RunningTeam{}
-	views := h.act.projectViews()
-	for _, one := range read.Runs {
-		if project, ok := projectOf(one, views); ok {
-			teams[one.State.Launch().Workspace.ID] = RunningTeam{Name: one.Team.Observation(), Project: project.Path}
-		}
-	}
+	teams := h.visibleWorkspaceTeams(read)
 	last := h.lastTeamsByWorkspace()
 	for _, space := range read.Workspaces {
 		out.Workspaces = append(out.Workspaces, h.workspaceOf(space, teams[space.ID], last[space.Label]))
 	}
 	return out
+}
+
+// visibleWorkspaceTeams projects Staffing's matching tab registrations into the
+// workspaces visible to this headquarters.
+func (h *hqRead) visibleWorkspaceTeams(read session) map[string]RunningTeam {
+	teams := make(map[string]RunningTeam)
+	views := h.act.projectViews()
+	for _, run := range read.Runs {
+		workspace := run.State.Launch().Workspace.ID
+		if project, ok := projectOf(run, views); ok && workspace != "" {
+			teams[workspace] = RunningTeam{Name: run.Team.Observation(), Project: project.Path}
+		}
+	}
+	return teams
 }
 
 // workspaceOf is one workspace with the team in it and the team that last ran

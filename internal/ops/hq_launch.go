@@ -51,6 +51,7 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place st
 		return HQLaunchOptions{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	read := h.act.readActivity()
+	last := h.lastWorkspaceOf(read, cat.TeamPath(definitionName, layer))
 	out := HQLaunchOptions{
 		Definition: definitionName, Place: place, Description: def.Description,
 		Project:          &HQRef{Path: env.ProjectRoot, Name: h.projectNameIn(env.ProjectRoot), Display: h.act.env.DisplayPath(env.ProjectRoot.String())},
@@ -58,12 +59,12 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place st
 		Clash:            clashesIn(read, h.act, definitionName, env.ProjectRoot),
 		SuggestedName:    definitionName + "-" + h.projectNameIn(env.ProjectRoot),
 		NewWorkspaceName: definitionName,
-		Workspaces:       h.workspaceChoices(read, cat.TeamPath(definitionName, layer), env.ProjectRoot),
+		Workspaces:       h.workspaceChoices(read, last, env.ProjectRoot),
 	}
 	if layer == source.LayerGlobal {
 		out.Projects = h.projectChoices(definitionName)
 	}
-	out.LastWorkspace = h.lastWorkspaceOf(read, cat.TeamPath(definitionName, layer))
+	out.LastWorkspace = last
 	return out, nil
 }
 
@@ -170,14 +171,8 @@ func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []
 // workspaceChoices is the start sheet's workspaces in the order spec 5 章 gives:
 // the one it last ran in, the ones starting with the project's name, the other
 // free ones, and the ones with a team (which cannot be chosen).
-func (h *hqRead) workspaceChoices(read session, teamYAML domainplace.Project, project domainplace.Project) []HQWorkspaceChoice {
-	last := h.lastWorkspaceOf(read, teamYAML)
-	busy := map[string]RunningTeam{}
-	for _, one := range h.act.teamsOf(read) {
-		if one.WorkspaceID != "" {
-			busy[one.WorkspaceID] = one
-		}
-	}
+func (h *hqRead) workspaceChoices(read session, last *HQWorkspace, project domainplace.Project) []HQWorkspaceChoice {
+	busy := h.visibleWorkspaceTeams(read)
 	prefix := filepath.Base(project.String())
 	choices := make([]HQWorkspaceChoice, 0, len(read.Workspaces))
 	for _, space := range read.Workspaces {
