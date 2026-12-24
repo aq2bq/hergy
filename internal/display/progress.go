@@ -6,6 +6,7 @@ import (
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/progress"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Progress describes a launcher step without exposing the launcher to a UI.
@@ -81,4 +82,17 @@ func StartCommand(definition, name string) string {
 		command += " --as " + name
 	}
 	return command
+}
+
+// ApplyProgress is one member's line of the apply's progress.
+func ApplyProgress(action staffing.Action, member string) string {
+	key := "apply.progress_resend"
+	switch action {
+	case staffing.Reprompt, staffing.Cannot:
+	case staffing.Start:
+		key = "apply.progress_start"
+	case staffing.Refresh:
+		key = "apply.progress_restart"
+	}
+	return i18n.Tf(key, member)
 }

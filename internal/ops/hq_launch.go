@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/display"
@@ -57,7 +55,7 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place st
 		Clash:            clashesIn(read, h.act, definitionName, env.ProjectRoot),
 		SuggestedName:    definitionName + "-" + h.projectNameIn(env.ProjectRoot),
 		NewWorkspaceName: definitionName,
-		Workspaces:       h.workspaceChoices(read, last, env.ProjectRoot),
+		Workspaces:       display.WorkspaceChoices(read.Workspaces, h.visibleWorkspaceTeams(read), last, env.ProjectRoot),
 	}
 	if layer == source.LayerGlobal {
 		out.Projects = h.projectChoices(definitionName)
@@ -164,44 +162,6 @@ func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []
 		}
 	}
 	return out
-}
-
-// workspaceChoices is the start sheet's workspaces in the order spec 5 章 gives:
-// the one it last ran in, the ones starting with the project's name, the other
-// free ones, and the ones with a team (which cannot be chosen).
-func (h *hqRead) workspaceChoices(read session, last *HQWorkspace, project domainplace.Project) []HQWorkspaceChoice {
-	busy := h.visibleWorkspaceTeams(read)
-	prefix := filepath.Base(project.String())
-	choices := make([]HQWorkspaceChoice, 0, len(read.Workspaces))
-	for _, space := range read.Workspaces {
-		choice := HQWorkspaceChoice{
-			HQWorkspace: HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused},
-		}
-		if one, taken := busy[space.ID]; taken {
-			choice.Team, choice.TeamProject = one.Name.String(), one.Project
-			choice.Why = "busy"
-			choices = append(choices, choice)
-			continue
-		}
-		choice.Selectable = true
-		switch {
-		case last != nil && last.ID == space.ID:
-			choice.Why = "last"
-		case strings.HasPrefix(space.Label, prefix):
-			choice.Why = "project"
-		default:
-			choice.Why = "free"
-		}
-		choices = append(choices, choice)
-	}
-	rank := map[string]int{"last": 0, "project": 1, "free": 2, "busy": 3}
-	sort.SliceStable(choices, func(i, j int) bool {
-		if rank[choices[i].Why] != rank[choices[j].Why] {
-			return rank[choices[i].Why] < rank[choices[j].Why]
-		}
-		return choices[i].Label < choices[j].Label
-	})
-	return choices
 }
 
 // projectEnv is one project the headquarters may act on.

@@ -46,7 +46,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	log := launchlog.At(filepath.Join(f.state, "hergy", "launches"))
 	path := projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml"))
 	h := newActivityRead(env).hq
-	before, _ := projectHistory(h.launchRecords())
+	before, _ := launchlog.Projects(h.launchRecords())
 	for _, project := range []string{f.proj, t.TempDir()} {
 		// These old entries carry real launch identity fields. Skipping empty team
 		// or definition names is insufficient to keep them out of history.
@@ -54,13 +54,13 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got, _ := projectHistory(h.launchRecords()); !reflect.DeepEqual(got, before) {
+	if got, _ := launchlog.Projects(h.launchRecords()); !reflect.DeepEqual(got, before) {
 		t.Fatalf("hire introduced a project: got=%v want=%v", got, before)
 	}
 	if got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]; !found || got.Team != "core" {
 		t.Fatalf("hire replaced project history: %+v %t", got, found)
 	}
-	if got := h.lastTeamsByWorkspace()["proj-dev"]; got != "core" {
+	if got := launchlog.LastTeamsByWorkspace(h.launchRecords())["proj-dev"]; got != "core" {
 		t.Fatalf("hire replaced workspace team: %q", got)
 	}
 	if got := h.lastWorkspaceOf(session{}, path); got == nil || got.ID != hqProjectSession {

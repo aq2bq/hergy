@@ -60,7 +60,7 @@ func observeApply(op *hqprogress.Operation, event Event) {
 		display.ObserveLaunch(op, *event.Progress)
 	}
 	if event.Applied != nil {
-		stepApplied(op, event.Applied.Member)
+		op.AddStep("member", display.ApplyProgress(event.Applied.Member.How, event.Applied.Member.Start.Short.String()))
 	}
 }
 
@@ -100,19 +100,6 @@ func shortsOfStarts(members []PlannedMember) []string {
 		out = append(out, member.Start.Short.String())
 	}
 	return out
-}
-
-// stepApplied is one member's line of the apply's progress.
-func stepApplied(op *hqprogress.Operation, member PlannedMember) {
-	key := "apply.progress_resend"
-	switch member.How {
-	case staffing.Reprompt, staffing.Cannot:
-	case staffing.Start:
-		key = "apply.progress_start"
-	case staffing.Refresh:
-		key = "apply.progress_restart"
-	}
-	op.AddStep("member", i18n.Tf(key, member.Start.Short.String()))
 }
 
 // ApplyMembers is POST /api/apply on the activity reading: the headquarters

@@ -11,8 +11,8 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // This file is the running teams and the workspaces as the headquarters reads
@@ -96,48 +96,25 @@ func (h *hqRead) Workspaces(ctx context.Context) HQWorkspaces {
 		return out
 	}
 	teams := h.visibleWorkspaceTeams(read)
-	last := h.lastTeamsByWorkspace()
+	last := launchlog.LastTeamsByWorkspace(h.launchRecords())
 	for _, space := range read.Workspaces {
-		out.Workspaces = append(out.Workspaces, h.workspaceOf(space, teams[space.ID], last[space.Label]))
+		out.Workspaces = append(out.Workspaces, display.WorkspaceFrom(space, teams[space.ID], last[space.Label]))
 	}
 	return out
 }
 
 // visibleWorkspaceTeams projects Staffing's matching tab registrations into the
 // workspaces visible to this headquarters.
-func (h *hqRead) visibleWorkspaceTeams(read session) map[string]RunningTeam {
-	teams := make(map[string]RunningTeam)
+func (h *hqRead) visibleWorkspaceTeams(read session) map[string]HQWorkspace {
+	teams := make(map[string]HQWorkspace)
 	views := h.act.projectViews()
 	for _, run := range read.Runs {
 		workspace := run.State.Launch().Workspace.ID
 		if project, ok := projectOf(run, views); ok && workspace != "" {
-			teams[workspace] = RunningTeam{Name: run.Team.Observation(), Project: project.Path}
+			teams[workspace] = HQWorkspace{Team: run.Team.String(), TeamProject: project.Path}
 		}
 	}
 	return teams
-}
-
-// workspaceOf is one workspace with the team in it and the team that last ran
-// there.
-func (h *hqRead) workspaceOf(space staffingrex.Workspace, running RunningTeam, last string) HQWorkspace {
-	one := HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastTeam: last}
-	if running.Name.String() != "" {
-		one.Team = running.Name.String()
-		one.TeamProject = running.Project
-	}
-	return one
-}
-
-// lastTeamsByWorkspace is the newest team each workspace label appears with in
-// the launch record.
-func (h *hqRead) lastTeamsByWorkspace() map[string]string {
-	out := map[string]string{}
-	for _, record := range h.launchRecords() {
-		if record.StartedInWorkspace() && record.Team != "" {
-			out[record.Workspace] = record.Team
-		}
-	}
-	return out
 }
 
 // lastWorkspaceOf is the workspace the definition last ran in, when it is still

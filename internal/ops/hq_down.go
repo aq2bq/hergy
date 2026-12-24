@@ -45,7 +45,7 @@ func (h *hqRead) Down(teamName string) (HQDown, error) {
 	return HQDown{Team: teamName, Definition: one.Definition, Project: project.Path,
 		Workspace: HQWorkspace{ID: workspace.ID, Label: workspace.Label},
 		Closed:    HQClosed{Members: result.Closed.Members, Workers: result.Closed.Workers},
-		StoppedAt: clockText(time.Now()), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
+		StoppedAt: time.Now().Format(time.RFC3339), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
 }
 
 func (h *hqRead) stopInput(env environment.Env, target DownTarget) DownInput {

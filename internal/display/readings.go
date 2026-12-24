@@ -370,11 +370,6 @@ type PromptHistory struct {
 	Recorded *RecordedPrompt
 }
 
-// HQRefusal maps an operation refusal without losing its underlying cause.
-func HQRefusal(status int, text, at, suggestedName string, cause error) *HQError {
-	return &HQError{Status: status, Text: text, At: at, SuggestedName: suggestedName, cause: cause}
-}
-
 func (e *HQError) Error() string { return e.Text }
 func (e *HQError) Unwrap() error { return e.cause }
 
