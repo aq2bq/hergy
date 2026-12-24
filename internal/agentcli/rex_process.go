@@ -1,15 +1,13 @@
 package agentcli
 
-import "path/filepath"
+import (
+	"path/filepath"
+
+	"github.com/aq2bq/hergy/internal/rexclient"
+)
 
 // RexProcessIdentity is a process observed in a Rex block.
-type RexProcessIdentity struct {
-	PID   int
-	Name  string
-	Argv0 string
-	Path  string
-	Cwd   string
-}
+type RexProcessIdentity = rexclient.ProcessIdentity
 
 // RexProcesses are the process candidates Rex provides for a live pane.
 type RexProcesses struct {

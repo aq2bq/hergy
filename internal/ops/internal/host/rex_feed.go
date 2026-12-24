@@ -13,7 +13,7 @@ import (
 
 const (
 	rexPendingLimit = 64
-	terminalMethod  = "com.superlogical.terminal."
+	terminalMethod  = rexclient.TerminalMethod
 )
 
 type rexFeed struct {
@@ -201,5 +201,7 @@ func rexSessionInput(id string) map[string]string {
 }
 
 func (f *rexFeed) blockCall(ctx context.Context, key rexBlockKey, method string, args, out any) error {
-	return f.call(ctx, terminalMethod+method, map[string]any{"session_id": key.session, "block_id": key.block, "args": args}, out)
+	return rexclient.BlockCall(func(method string, args, out any) error {
+		return f.call(ctx, method, args, out)
+	}, key.session, key.block, method, args, out)
 }

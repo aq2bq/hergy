@@ -251,14 +251,7 @@ func ownsRexProcess(foreground, owner rexProcessIdentity) bool {
 		(owner.Name == foreground.Name || (foreground.Argv0 != "" && owner.Name == path.Base(foreground.Argv0)))
 }
 
-type rexProcess struct {
-	Foreground rexProcessIdentity
-	Child      rexProcessIdentity
-	Ancestors  []rexProcessIdentity
-	LastExit   *struct {
-		Code int `json:"exit_code"`
-	} `json:"last_exit"`
-}
+type rexProcess rexclient.Process
 
 func (p rexProcess) isWatcher(bin string) bool {
 	fg := p.Foreground
@@ -286,12 +279,29 @@ func rexBlockRead[T any](r *Rex, block rexid.Block, method string) (T, error) {
 }
 
 func (r *Rex) process(block rexid.Block) (rexProcess, error) {
-	return rexBlockRead[rexProcess](r, block, "process")
+	observed, err := rexclient.ReadProcess(func(method string, out any) error {
+		return rexclient.BlockCall(r.call, r.session.String(), block.String(), method, struct{}{}, out)
+	})
+	return rexProcess(observed), err
 }
 
 func (r *Rex) statuses(block rexid.Block) ([]rexStatus, error) {
-	res, err := rexBlockRead[struct{ Records []rexStatus }](r, block, "program_status")
-	return res.Records, err
+	return readStatusReports(func(method string, out any) error {
+		return rexclient.BlockCall(r.call, r.session.String(), block.String(), method, struct{}{}, out)
+	})
+}
+
+func readStatusReports(call func(string, any) error) ([]rexStatus, error) {
+	reports, err := rexclient.ReadProgramStatuses(call)
+	if len(reports) == 0 {
+		return nil, err
+	}
+	statuses := make([]rexStatus, 0, len(reports))
+	for _, report := range reports {
+		statuses = append(statuses, rexStatus{State: report.State, App: agentkind.ReadRexName(report.App),
+			Title: report.Title, Updated: report.Updated, Owner: report.Owner})
+	}
+	return statuses, err
 }
 
 func matchRexStatus(proc rexProcess, statuses []rexStatus, kind agentkind.Kind) rexStatus {
@@ -358,7 +368,7 @@ func (r *Rex) Vacant(pane name.PaneID) (bool, error) {
 }
 
 func (p rexProcess) exited() bool {
-	return p.LastExit != nil && p.Foreground.PID == 0 && p.Child.PID == 0
+	return rexclient.Process(p).Exited()
 }
 
 // Focus focuses the target pane.

@@ -220,16 +220,16 @@ func (block *rexBlock) read(call func(string, any) error) {
 	change := block.dirty
 	block.dirty = 0
 	if change&rexclient.ProcessChanged != 0 {
-		block.process = rexProcess{}
-		block.err = call("process", &block.process)
+		process, err := rexclient.ReadProcess(call)
+		block.process, block.err = rexProcess(process), err
 	}
 	if block.err != nil || block.process.LastExit != nil || block.attempt.Kind.IsZero() {
 		return
 	}
 	block.dirty &^= rexclient.StatusChanged
-	var reports struct{ Records []rexStatus }
-	block.err = call("program_status", &reports)
-	block.status = matchRexStatus(block.process, reports.Records, block.attempt.Kind)
+	reports, err := readStatusReports(call)
+	block.err = err
+	block.status = matchRexStatus(block.process, reports, block.attempt.Kind)
 }
 
 func (block *rexBlock) agent(attempt runningstate.RexAttempt) (terminal.Agent, error) {
