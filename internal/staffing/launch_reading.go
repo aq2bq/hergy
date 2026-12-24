@@ -40,7 +40,7 @@ func (l *Launch) Hires() []Hire { return slices.Clone(l.registration.Hires) }
 func (l *Launch) ReceivedPrompts() []Receipt {
 	received := slices.Clone(l.registration.Received)
 	for i := range received {
-		received[i].Docs = slices.Clone(received[i].Docs)
+		received[i] = received[i].clone()
 	}
 	return received
 }

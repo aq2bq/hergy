@@ -82,6 +82,9 @@ type Receipt struct {
 	Time                         time.Time
 	Docs                         []RuleText
 	Start, Env, Executable, Lang string
+	// TurnDestinations records the definition's ordered edges when the prompt
+	// was built. Nil means that an older writer did not record the edges.
+	TurnDestinations []string
 }
 
 // Topology tracks the starting definitions and subsequent edits to the team.
@@ -131,7 +134,7 @@ func (r Registration) clone() Registration {
 	r.Hires = slices.Clone(r.Hires)
 	r.Received = slices.Clone(r.Received)
 	for i := range r.Received {
-		r.Received[i].Docs = slices.Clone(r.Received[i].Docs)
+		r.Received[i] = r.Received[i].clone()
 	}
 	r.Invocations = maps.Clone(r.Invocations)
 	r.Replacements = maps.Clone(r.Replacements)
@@ -173,13 +176,19 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 		if operation == ReceivedAgain {
 			receipt.Start = previous.Start
 		}
-		receipt.Docs = slices.Clone(receipt.Docs)
+		receipt = receipt.clone()
 		if index >= 0 {
 			l.registration.Received[index] = receipt
 		} else {
 			l.registration.Received = append(l.registration.Received, receipt)
 		}
 	}
+}
+
+func (r Receipt) clone() Receipt {
+	r.Docs = slices.Clone(r.Docs)
+	r.TurnDestinations = slices.Clone(r.TurnDestinations)
+	return r
 }
 
 // Hire records one worker participation with its own hire time.

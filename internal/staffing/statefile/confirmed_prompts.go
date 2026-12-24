@@ -34,7 +34,8 @@ func SaveConfirmedPrompts(team domainname.TeamName, run staffing.LaunchRef, memb
 		member := &members[i]
 		receipt := Receipt{Name: member.Name.String(), Short: member.Short.String(),
 			Prompt: member.Prompt, Command: confirmation.Command, Time: at, Executable: confirmation.Executable, Lang: confirmation.Language,
-			Start: StartFingerprint(member.Kind.String(), member.Args), Env: EnvFingerprint(member.Env)}
+			Start: StartFingerprint(member.Kind.String(), member.Args), Env: EnvFingerprint(member.Env),
+			TurnDestinations: append([]string{}, member.Turns...)}
 		for _, doc := range member.Documents {
 			receipt.Docs = append(receipt.Docs, Doc{Path: doc.Doc.Path, Layer: doc.Doc.Layer, Text: doc.Text})
 		}

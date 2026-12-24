@@ -39,16 +39,17 @@ type Doc struct {
 // Executable and Lang belong to that receipt: later operations may use other
 // prompt-building inputs than the operation that began the team.
 type Receipt struct {
-	Name       string    `json:"name"`
-	Short      string    `json:"short"`
-	Prompt     string    `json:"prompt"`
-	Command    string    `json:"command"`
-	Time       time.Time `json:"time"`
-	Docs       []Doc     `json:"docs"`
-	Start      string    `json:"start"`
-	Env        string    `json:"env"`
-	Executable string    `json:"executable"`
-	Lang       string    `json:"lang"`
+	Name             string    `json:"name"`
+	Short            string    `json:"short"`
+	Prompt           string    `json:"prompt"`
+	Command          string    `json:"command"`
+	Time             time.Time `json:"time"`
+	Docs             []Doc     `json:"docs"`
+	Start            string    `json:"start"`
+	Env              string    `json:"env"`
+	Executable       string    `json:"executable"`
+	Lang             string    `json:"lang"`
+	TurnDestinations []string  `json:"-"`
 }
 
 // Worker is a worker hired during this run, independently of prompt receipt.
@@ -111,10 +112,11 @@ type File struct {
 // for old processes, never a second source of facts.
 type Facts struct {
 	LegacyRegistration
-	Selected     map[string]string      `json:"selected_conversations,omitempty"`
-	Replacements map[string]Replacement `json:"replacements,omitempty"`
-	Startup      string                 `json:"startup,omitempty"`
-	Bootstrap    []PromptOutcome        `json:"bootstrap,omitempty"`
+	Selected                map[string]string            `json:"selected_conversations,omitempty"`
+	Replacements            map[string]Replacement       `json:"replacements,omitempty"`
+	Startup                 string                       `json:"startup,omitempty"`
+	Bootstrap               []PromptOutcome              `json:"bootstrap,omitempty"`
+	ReceiptTurnDestinations map[string][]turnDestination `json:"receipt_turn_destinations,omitempty"`
 }
 
 // Replacement encodes both sides of an exchange that still owns its old pane.
@@ -175,6 +177,9 @@ func Read(raw []byte) (*staffing.Launch, bool, error) {
 		return nil, false, err
 	}
 	current := fromFields(facts.LegacyRegistration)
+	if err := readReceiptTurnDestinations(current.Received, facts.ReceiptTurnDestinations); err != nil {
+		return nil, false, err
+	}
 	current.Startup = readStartupResult(facts.Startup)
 	current.Bootstrap = convert(facts.Bootstrap, func(o PromptOutcome) staffing.PromptOutcome { return o.restore(current.Ref) })
 	for label, selected := range facts.Selected {
@@ -238,7 +243,8 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 func FromLaunch(l *staffing.Launch) File {
 	reg := l.Registration()
 	old := Project(reg)
-	fields := &Facts{LegacyRegistration: old, Startup: saveStartupResult(reg.Startup), Bootstrap: convert(reg.Bootstrap, projectPromptOutcome)}
+	fields := &Facts{LegacyRegistration: old, Startup: saveStartupResult(reg.Startup), Bootstrap: convert(reg.Bootstrap, projectPromptOutcome),
+		ReceiptTurnDestinations: projectReceiptTurnDestinations(reg.Received)}
 	for label, attempt := range reg.Invocations {
 		if attempt.Conversation.Selected.Ref != "" && (attempt.Conversation.ResumeHint != attempt.Conversation.Selected.Ref || attempt.Conversation.SeenPane != "") {
 			if fields.Selected == nil {
@@ -329,7 +335,7 @@ func ToReceipt(r Receipt) staffing.Receipt {
 	return staffing.Receipt{
 		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,
 		Docs: convert(r.Docs, func(d Doc) staffing.RuleText { return staffing.RuleText(d) }), Start: r.Start, Env: r.Env,
-		Executable: r.Executable, Lang: r.Lang,
+		Executable: r.Executable, Lang: r.Lang, TurnDestinations: r.TurnDestinations,
 	}
 }
 
