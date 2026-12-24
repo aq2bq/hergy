@@ -248,3 +248,25 @@ func TestEditYAMLMapEnvironmentKeepsExistingOrder(t *testing.T) {
 		t.Errorf("edited YAML:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestEditYAMLRemovesEnvironmentWithNoOrderedPairs(t *testing.T) {
+	const head = "version: 1\nprofiles:\n  planner:\n    kind: custom\n"
+	const tail = "    args: [--quiet]\n"
+	for _, tc := range []struct {
+		name, env string
+		pairs     []settings.EnvPair
+	}{
+		{name: "nil removes block", env: "    env:\n      A: one\n"},
+		{name: "empty removes flow", env: "    env: {A: one}\n", pairs: []settings.EnvPair{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := profileyaml.EditYAML([]byte(head+tc.env+tail), "profiles.yaml", profileyaml.SetEnvInOrder("planner", tc.pairs))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != head+tail {
+				t.Errorf("edited YAML:\n%s\nwant:\n%s", got, head+tail)
+			}
+		})
+	}
+}
