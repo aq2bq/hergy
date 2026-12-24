@@ -11,6 +11,7 @@ import (
 func TestCheatFirstStepsWithoutSettingsOrRex(t *testing.T) {
 	f := newFixture(t)
 	t.Setenv("REX_BIN_DIR", filepath.Join(f.cfg, "no-rex"))
+	t.Setenv("PATH", "")
 	for _, config := range []string{"missing", "broken"} {
 		t.Run(config, func(t *testing.T) {
 			if config == "broken" {
