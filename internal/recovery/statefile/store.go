@@ -24,13 +24,13 @@ type legacyRecord struct {
 }
 
 type phaseFields struct {
-	Kind         recovery.Kind            `json:"phase"`
+	Kind         string                   `json:"phase"`
 	RestingSince time.Time                `json:"resting_since,omitzero"`
 	UnclearSince time.Time                `json:"unclear_since,omitzero"`
 	PID          int                      `json:"pid,omitempty"`
 	Since        time.Time                `json:"since,omitzero"`
 	Try          int                      `json:"try,omitempty"`
-	On           recovery.Reason          `json:"reason,omitempty"`
+	On           string                   `json:"reason,omitempty"`
 	Previous     staffing.InvocationID    `json:"previous_attempt,omitempty"`
 	Session      staffing.ConversationRef `json:"session,omitempty"`
 	Alternatives []string                 `json:"alternatives,omitempty"`
@@ -167,15 +167,15 @@ func importLegacy(old legacyRecord) recovery.Record {
 
 func (p phaseFields) restore() recovery.Phase {
 	return recovery.Phase{
-		Kind: p.Kind, RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
-		UnclearSince: p.UnclearSince, Since: p.Since, Try: p.Try, On: p.On, Previous: p.Previous,
+		Kind: readPhaseKind(p.Kind), RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
+		UnclearSince: p.UnclearSince, Since: p.Since, Try: p.Try, On: readPhaseReason(p.On), Previous: p.Previous,
 		Session: p.Session, Alternatives: p.Alternatives,
 	}
 }
 
 func projectPhase(p recovery.Phase) phaseFields {
-	return phaseFields{Kind: p.Kind, RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
-		Since: p.Since, Try: p.Try, On: p.On, Previous: p.Previous, Session: p.Session, Alternatives: p.Alternatives}
+	return phaseFields{Kind: savePhaseKind(p.Kind), RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
+		Since: p.Since, Try: p.Try, On: savePhaseReason(p.On), Previous: p.Previous, Session: p.Session, Alternatives: p.Alternatives}
 }
 
 func convert[T, U any](values []T, f func(T) U) []U {
