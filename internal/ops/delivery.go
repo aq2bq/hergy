@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
@@ -42,14 +43,7 @@ type PlannedMember struct {
 // with no drift of its own is not in the plan, a start needs no waiting, and a
 // send or a restart needs a member that is not working (d-aacf).
 func (m PlannedMember) CanApply() bool {
-	switch m.How {
-	case ApplyCannot:
-		return false
-	case ApplyStart:
-		return true
-	default:
-		return sendable(m.State)
-	}
+	return m.How == ApplyStart || m.How == ApplyRestart || m.How == ApplyResend
 }
 
 // byAgentOf is the judged members by the name Rex knows them by: the members
@@ -67,7 +61,7 @@ func byAgentOf(judged activity.Team) map[string]activity.Node {
 // planTeam adds one running team's drift to the plan: the members whose prompt,
 // start or env differs, the members the definition has and no agent is live for,
 // and the members the definition no longer has.
-func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, compare func(RunningTeam) deliveryDrift) {
+func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, readiness map[string]staffing.MemberReadiness, compare func(RunningTeam) deliveryDrift) {
 	row := ApplyTeam{
 		Team: running.Name.String(), Definition: running.Definition,
 		Project: running.Project, ProjectName: running.ProjectName,
@@ -119,7 +113,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		state := node.State.Slug()
 		planned := PlannedMember{
 			Team: running, Start: start, State: state,
-			Changed: drift.any(), Changes: drift.Changes, How: drift.How(state),
+			Changed: drift.any(), Changes: drift.Changes, How: drift.How(readiness[start.Name.String()]),
 		}
 		if !planned.CanApply() {
 			planned.Rule = drift.RefusalRule()
@@ -136,8 +130,8 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		}
 		applied := ApplyMember{
 			Name: start.Name.String(), Short: start.Short.String(), Role: start.Role,
-			State: state, How: drift.How(state), Changes: drift.Changes,
-			CanApply: drift.CanApply(state), ConversationLost: drift.How(state) == ApplyRestart,
+			State: state, How: planned.How, Changes: drift.Changes,
+			CanApply: planned.CanApply(), ConversationLost: planned.How == ApplyRestart,
 		}
 		if !applied.CanApply {
 			applied.Rule = planned.Rule
@@ -246,8 +240,8 @@ func (d memberDrift) any() bool { return d.prompt || d.Start || d.env }
 // the pane to be made again, a changed start restarts the agent, and a changed
 // prompt is sent again. A member that is working is not touched now, whatever
 // the drift is (d-aacf).
-func (d memberDrift) How(state string) ApplyHow {
-	switch staffing.PlanApply(state, d.Start, d.env).Action() {
+func (d memberDrift) How(readiness staffing.MemberReadiness) ApplyHow {
+	switch staffing.PlanApply(readiness, d.Start, d.env).Action() {
 	case staffing.Refresh:
 		return ApplyRestart
 	case staffing.Reprompt:
@@ -256,9 +250,6 @@ func (d memberDrift) How(state string) ApplyHow {
 		return ApplyCannot
 	}
 }
-
-// CanApply says whether hergy may apply the member now.
-func (d memberDrift) CanApply(state string) bool { return d.How(state) != ApplyCannot }
 
 // RefusalRule keeps the reason in the operation's result; CLI and HTTP
 // adapters present the same record's explanation.
@@ -348,11 +339,6 @@ func deliveryDocs(cat *catalog.Catalog, documents []definition.ReadDocument) []d
 	return out
 }
 
-// sendable is whether a member may be handed a prompt now: a stopped member,
-// or one that handed the turn to the human, which is also stopped in Rex
-// (r-a8fa, d-1c07). A working or blocked member is not.
-func sendable(state string) bool { return staffing.Sendable(state) }
-
 // deliveryInput is the current snapshot and the visible project catalogs.
 type deliveryInput struct {
 	Views   []ProjectView
@@ -378,8 +364,13 @@ func computeDelivery(in deliveryInput) DeliveryPlan {
 		compare = func(running RunningTeam) deliveryDrift { return compareDelivery(running, running.Catalog) }
 	}
 	for _, running := range buildRunningTeams(in.Views, in.Session, build) {
-		judged := judgeOf(running, in.Session.forRun(running.state), in.Now)
-		planTeam(&one, running, judged.Team, byAgentOf(judged.Team), compare)
+		read := in.Session.forRun(running.state)
+		judged := judgeOf(running, read, in.Now)
+		readiness := make(map[string]staffing.MemberReadiness, len(read.Agents))
+		for _, agent := range agentsOf(read, running.Name) {
+			readiness[agent.Agent.String()] = rexadapter.MemberReadiness(agent.Status)
+		}
+		planTeam(&one, running, judged.Team, byAgentOf(judged.Team), readiness, compare)
 	}
 	return one
 }

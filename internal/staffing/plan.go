@@ -18,10 +18,21 @@ type Plan struct{ action Action }
 // Action returns the per-member decision.
 func (p Plan) Action() Action { return p.action }
 
+// MemberReadiness is the terminal observation that affects a planned delivery.
+type MemberReadiness uint8
+
+// Only a member observed stopped can take a planned prompt.
+const (
+	MemberUnobserved MemberReadiness = iota
+	MemberStopped
+	MemberWorking
+	MemberWaitingForPermission
+)
+
 // PlanApply chooses how to deliver changes to an observed member.
-func PlanApply(state string, startChanged, environmentChanged bool) Plan {
+func PlanApply(readiness MemberReadiness, startChanged, environmentChanged bool) Plan {
 	switch {
-	case environmentChanged || !Sendable(state):
+	case environmentChanged || readiness != MemberStopped:
 		return Plan{Cannot}
 	case startChanged:
 		return Plan{Refresh}
@@ -29,9 +40,6 @@ func PlanApply(state string, startChanged, environmentChanged bool) Plan {
 		return Plan{Reprompt}
 	}
 }
-
-// Sendable reports whether the member can take another prompt.
-func Sendable(state string) bool { return state == "idle" || state == "handed" }
 
 // PlanPlacement selects replacement for an existing pane and allows creation only for apply.
 func PlanPlacement(pane PaneRef, allowStart bool) Plan {
