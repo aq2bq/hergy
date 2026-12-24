@@ -32,12 +32,16 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 	dev, _ := launch.Agent("dev")
 	lead := launch.Member("lead")
 	roster := []turntaking.Participation{{Label: "dev", Member: dev.Ref.Member, Agent: dev.Ref}, {Label: "lead", Member: lead, Agent: staffing.AgentRef{Member: lead}}}
-	for seed := int64(1); seed <= 40; seed++ {
+	// Seed 1 balances the two writers; seed 2 favors the old writer.
+	// Both switch in both directions.
+	var legacyToModel, modelToLegacy bool
+	for _, seed := range compatibilitySeeds(40, 1, 2) {
 		random := rand.New(rand.NewSource(seed))
 		dir := t.TempDir()
 		baseline, mixed := filepath.Join(dir, "baseline.json"), filepath.Join(dir, "mixed.json")
 		at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 		status := "idle"
+		var previousModel bool
 		for step := range 72 {
 			before := status
 			kind := step % 6
@@ -72,7 +76,11 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 				}
 			}
 			writeOld(baseline)
-			if random.Intn(2) == 0 {
+			writeModel := random.Intn(2) != 0
+			legacyToModel = legacyToModel || step > 0 && !previousModel && writeModel
+			modelToLegacy = modelToLegacy || step > 0 && previousModel && !writeModel
+			previousModel = writeModel
+			if !writeModel {
 				writeOld(mixed)
 			} else {
 				team, legacy, err := turnfile.ReadTeam(mixed)
@@ -112,6 +120,9 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 				t.Fatalf("seed=%d step=%d: old keys differ\nold %#v\nmixed %#v", seed, step, want, got)
 			}
 		}
+	}
+	if !legacyToModel || !modelToLegacy {
+		t.Fatal("mixed writers did not switch in both directions")
 	}
 }
 

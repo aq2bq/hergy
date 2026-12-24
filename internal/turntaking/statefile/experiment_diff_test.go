@@ -29,6 +29,19 @@ const steps = 96
 
 const seedCount = 300
 
+// compatibilitySeeds keeps the named cases in regular gates and gives the
+// scheduled compatibility run the original sequence of seeds.
+func compatibilitySeeds(fullCount int, regular ...int64) []int64 {
+	if os.Getenv("HERGY_NIGHTLY") != "1" {
+		return regular
+	}
+	seeds := make([]int64, fullCount)
+	for i := range seeds {
+		seeds[i] = int64(i + 1)
+	}
+	return seeds
+}
+
 var epoch = time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
 
 type event struct {

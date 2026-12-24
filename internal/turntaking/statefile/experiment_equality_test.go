@@ -3,7 +3,6 @@ package statefile_test
 import (
 	"fmt"
 	"math/rand"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -227,13 +226,7 @@ func TestTurnsEqualityWithoutSection9(t *testing.T) {
 	// Seeds 1, 2, 7, 125, and 203 exposed started, holder, or agy
 	// report mismatches during the compatibility experiment. Seed 61 cuts
 	// while a question is open and starts a fresh request after a missing hook.
-	seeds := []int64{1, 2, 7, 61, 125, 203}
-	if os.Getenv("HERGY_NIGHTLY") == "1" {
-		seeds = make([]int64, seedCount)
-		for i := range seeds {
-			seeds[i] = int64(i + 1)
-		}
-	}
+	seeds := compatibilitySeeds(seedCount, 1, 2, 7, 61, 125, 203)
 	for _, mode := range []string{"model-throughout", "legacy-to-model", "model-to-legacy"} {
 		t.Run(mode, func(t *testing.T) {
 			kinds := make(map[string]int)
