@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
@@ -537,49 +538,19 @@ func (l *Launcher) RefreshDry(members []staffing.MemberStart, selfPane domainnam
 	return plan, nil
 }
 
-// Status reads the live agents and tabs and reports one row per selected member
-// and per worker this team hired. It starts and stops nothing, so it runs
-// outside a Rex-managed pane too.
+// Status projects the observed Staffing roster into status rows.
 func Status(team domainname.Seen, members []staffing.MemberStart, agents []terminal.Agent, tabs []terminal.Tab, read func(domainname.Seen) (string, error)) []status.Row {
-	states := make(map[string]terminal.Agent, len(agents))
-	for _, agent := range agents {
-		if agent.Name.String() == "" {
-			continue
-		}
-		if _, ok := states[agent.Name.String()]; !ok {
-			states[agent.Name.String()] = agent
-		}
-	}
-	rows := make([]status.Row, 0, len(members))
-	for _, member := range members {
-		agent, live := states[member.Name.String()]
-		// A member with no live agent still carries the role it reads and the
-		// engine its settings name: the WebUI shows them while nothing runs.
-		kind := agent.Kind
-		if kind.IsZero() {
-			kind = member.Kind
-		}
-		row := status.Row{
-			Name: member.Name.String(), State: agent.Status, Live: live,
-			Title: agent.Title, PaneID: agent.PaneID,
-			Role: member.Role, Kind: kind.String(),
-		}
-		// A live member's screen is read so status can tell a long turn from a
-		// stall. A screen that cannot be read leaves the hash empty, and the row
-		// is reported without the mark rather than failing the whole command.
-		if live {
-			if screen, err := read(member.Name.Observation()); err == nil {
+	roster := rexadapter.ObserveRoster(team, members, agents, tabs)
+	rows := make([]status.Row, 0, len(roster))
+	for _, member := range roster {
+		row := status.Row{Name: member.Name.String(), Role: member.Role, Kind: member.Kind.String(),
+			State: member.Agent.Status, Live: member.Live, Worker: member.Worker, Title: member.Agent.Title, PaneID: member.Agent.PaneID}
+		if member.Live && !member.Worker {
+			if screen, err := read(member.Name); err == nil {
 				row.Screen = screenlog.Hash(screen)
 			}
 		}
 		rows = append(rows, row)
-	}
-	for _, worker := range workerAgents(team, agents, tabs) {
-		agent := states[worker.Name.String()]
-		rows = append(rows, status.Row{
-			Name: worker.Name.String(), State: agent.Status, Live: true, Worker: true,
-			Title: agent.Title, PaneID: agent.PaneID, Kind: agent.Kind.String(),
-		})
 	}
 	return rows
 }
@@ -1326,25 +1297,7 @@ func (l *Launcher) workerAgents(agents []terminal.Agent) ([]terminal.Agent, erro
 	if err != nil {
 		return nil, err
 	}
-	return workerAgents(l.team, agents, tabs), nil
-}
-
-func workerAgents(team domainname.Seen, agents []terminal.Agent, tabs []terminal.Tab) []terminal.Agent {
-	labels := make(map[string]domainname.Seen, len(tabs))
-	for _, tab := range tabs {
-		labels[tab.ID] = tab.Label
-	}
-	var out []terminal.Agent
-	for _, agent := range agents {
-		if agent.Name.String() == "" || agent.PaneID == "" || agent.TabID == "" {
-			continue
-		}
-		if !domainname.IsWorkerTab(labels[agent.TabID], team) {
-			continue
-		}
-		out = append(out, agent)
-	}
-	return out
+	return rexadapter.WorkerAgents(l.team, agents, tabs), nil
 }
 
 // workerTargets finds the panes of the workers this team hired that have a live
