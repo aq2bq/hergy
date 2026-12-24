@@ -14,6 +14,7 @@ type Running struct {
 	State      runningstate.State
 	Team       domainname.TeamRef
 	Definition string
+	TabID      string
 	Project    domainplace.Project
 }
 
@@ -51,7 +52,7 @@ func RunningTeams(tabs []Tab, states []runningstate.State) []Running {
 			continue
 		}
 		seen[tab.Label.String()] = true
-		out = append(out, Running{Team: state.Name().Ref(), Definition: launch.Definition(), Project: state.Launch().Project, State: state})
+		out = append(out, Running{Team: state.Name().Ref(), Definition: launch.Definition(), Project: state.Launch().Project, TabID: tab.ID, State: state})
 	}
 	return out
 }

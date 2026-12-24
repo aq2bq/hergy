@@ -121,8 +121,8 @@ func buildRunningTeams(views []ProjectView, read session, build teamBuild) []Run
 			Name: entry.Team.Observation(), Definition: entry.Definition, state: entry.State,
 			Project: view.Path, ProjectName: view.Name, Place: launch.Layer.At(view.Path),
 		}
-		if tab, found := teamTab(read.forRun(entry.State).Tabs, entry.Team.Observation()); found {
-			one.TabID = tab.ID
+		if entry.TabID != "" {
+			one.TabID = entry.TabID
 			one.WorkspaceID = launch.Workspace.ID
 			one.WorkspaceLabel = launch.Workspace.Label
 		}
@@ -152,16 +152,6 @@ func projectOf(entry team.Running, views []ProjectView) (ProjectView, bool) {
 		}
 	}
 	return ProjectView{}, false
-}
-
-// teamTab is the tab labelled for one team, with the workspace it stands in.
-func teamTab(tabs []team.Tab, name domainname.Seen) (team.Tab, bool) {
-	for _, tab := range tabs {
-		if tab.Label.String() == name.String() {
-			return tab, true
-		}
-	}
-	return team.Tab{}, false
 }
 
 // brokenTeamLine is a definition read failure as the status result presents it.
