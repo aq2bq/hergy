@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -23,9 +25,9 @@ func TestRexHQLaunchReturnsItsFirstStepThenReportsPartialFailure(t *testing.T) {
 	reader := ops.NewReader(ops.ReaderInput{Env: serveEnv(t), Context: ctx, Launches: &hqprogress.Store{}})
 	defer reader.Close()
 
-	launch, err := reader.StartLaunch(ops.HQLaunchIn{
+	launch, err := reader.StartLaunch(display.HQLaunchIn{
 		Project: domainplace.Input(f.proj), Definition: "demo", Place: "project",
-		Workspace: ops.HQWorkspaceIn{ID: teststate.LaunchSession},
+		Workspace: display.HQWorkspaceIn{ID: teststate.LaunchSession},
 	})
 	if err != nil {
 		t.Fatal(err)

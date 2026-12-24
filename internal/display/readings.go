@@ -53,7 +53,7 @@ type HQProject struct {
 	Profiles      int
 	Running       int
 	LastLaunch    string
-	LastWorkspace *HQWorkspace
+	LastWorkspace *hqprogress.Workspace
 	// Source says why a project is here without being listed: "launch" is the
 	// machine's launch record, "current" is the project serve was started in.
 	Source string
@@ -90,8 +90,8 @@ type HQRunningTeam struct {
 	Place       string
 	Project     domainplace.Project
 	ProjectName string
-	Workspace   HQWorkspace
-	Tab         HQTab
+	Workspace   hqprogress.Workspace
+	Tab         hqprogress.Tab
 	Starting    bool
 	Launch      string
 	Members     []HQMember
@@ -105,12 +105,6 @@ type HQRunningTeam struct {
 	// a screen shows this sentence instead of leaving the column silent (r-fc16).
 	Error string
 }
-
-// HQWorkspace is the workspace shown in the headquarters.
-type HQWorkspace = hqprogress.Workspace
-
-// HQTab is the tab shown in the headquarters.
-type HQTab = hqprogress.Tab
 
 // HQMember is one member of a running team: its short name, the name Rex knows
 // it by, whether an agent is live there, and its state.
@@ -130,7 +124,7 @@ type HQWorker struct {
 
 // HQWorkspaces is GET /api/hq/workspaces.
 type HQWorkspaces struct {
-	Workspaces []HQWorkspace
+	Workspaces []hqprogress.Workspace
 }
 
 // HQLaunchOptions is GET /api/hq/launch/options: everything the start sheet
@@ -145,7 +139,7 @@ type HQLaunchOptions struct {
 	Projects         []HQLaunchProject
 	Clash            []HQClash
 	SuggestedName    string
-	LastWorkspace    *HQWorkspace
+	LastWorkspace    *hqprogress.Workspace
 	NewWorkspaceName string
 	Workspaces       []HQWorkspaceChoice
 }
@@ -168,7 +162,7 @@ type HQClash struct {
 // HQWorkspaceChoice is one workspace in the start sheet: why it is where it is in
 // the order, and whether it can be chosen.
 type HQWorkspaceChoice struct {
-	HQWorkspace
+	hqprogress.Workspace
 	Selectable bool
 	Why        string
 }
@@ -189,21 +183,12 @@ type HQWorkspaceIn struct {
 	New string
 }
 
-// HQLaunch is the operation progress shown in the headquarters.
-type HQLaunch = hqprogress.Launch
-
-// HQLaunchStep is one line in the operation progress.
-type HQLaunchStep = hqprogress.Step
-
-// HQWaiting shows where to answer a startup question.
-type HQWaiting = hqprogress.Waiting
-
 // HQDown is POST /api/hq/stop's answer.
 type HQDown struct {
 	Team       string
 	Definition string
 	Project    domainplace.Project
-	Workspace  HQWorkspace
+	Workspace  hqprogress.Workspace
 	Closed     HQClosed
 	StoppedAt  string
 	// Leftovers is what the closed panes left in git, for the stop sheet's result

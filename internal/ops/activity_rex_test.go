@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 
@@ -32,7 +34,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 	r := f.reader(t)
 	list := r.List(t.Context())
 	find := func(team string) int {
-		return slices.IndexFunc(list.Items, func(item ActivityItem) bool { return item.Name == team })
+		return slices.IndexFunc(list.Items, func(item display.ActivityItem) bool { return item.Name == team })
 	}
 	index := find("rex-core")
 	if index < 0 {
@@ -44,7 +46,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 		t.Fatalf("wrong Rex activity: %+v", item)
 	}
 	doc, ok := r.One(t.Context(), "rex-core")
-	if !ok || !slices.ContainsFunc(doc.Nodes, func(node ActivityNode) bool { return node.Agent.String() == "rex-core-lead" }) {
+	if !ok || !slices.ContainsFunc(doc.Nodes, func(node display.ActivityNode) bool { return node.Agent.String() == "rex-core-lead" }) {
 		t.Fatalf("Rex members: %+v, %t", doc, ok)
 	}
 	members, workers, ok := r.DownTargets("rex-core")

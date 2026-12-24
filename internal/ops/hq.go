@@ -52,44 +52,44 @@ func newHQRead(act *Reader, launches *hqprogress.Store) *hqRead {
 }
 
 // Projects reads the listed projects and their current state.
-func (a *Reader) Projects(ctx context.Context) (HQProjects, error) { return a.hq.Projects(ctx) }
+func (a *Reader) Projects(ctx context.Context) (display.HQProjects, error) { return a.hq.Projects(ctx) }
 
 // AddProject lists a project and returns the updated reading.
-func (a *Reader) AddProject(path string, at int) (HQProjects, error) {
+func (a *Reader) AddProject(path string, at int) (display.HQProjects, error) {
 	return a.hq.AddProject(path, at)
 }
 
 // RemoveProject unlists a project and remembers the removed lines for undo.
-func (a *Reader) RemoveProject(path string) (HQProjects, int, error) {
+func (a *Reader) RemoveProject(path string) (display.HQProjects, int, error) {
 	return a.hq.RemoveProject(path)
 }
 
 // Running reads all visible running teams.
-func (a *Reader) Running(ctx context.Context) HQRunning { return a.hq.Running(ctx) }
+func (a *Reader) Running(ctx context.Context) display.HQRunning { return a.hq.Running(ctx) }
 
 // Workspaces reads current workspace occupancy.
-func (a *Reader) Workspaces(ctx context.Context) HQWorkspaces { return a.hq.Workspaces(ctx) }
+func (a *Reader) Workspaces(ctx context.Context) display.HQWorkspaces { return a.hq.Workspaces(ctx) }
 
 // LaunchOptions reads the choices for starting a definition.
-func (a *Reader) LaunchOptions(project domainplace.Input, definition, place string) (HQLaunchOptions, error) {
+func (a *Reader) LaunchOptions(project domainplace.Input, definition, place string) (display.HQLaunchOptions, error) {
 	return a.hq.LaunchOptions(project, definition, place)
 }
 
 // StartLaunch accepts a start and retains its progress.
-func (a *Reader) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
+func (a *Reader) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 	return a.hq.StartLaunch(in)
 }
 
 // LaunchState reads one operation by its identifier.
-func (a *Reader) LaunchState(id string) (HQLaunch, bool) { return a.hq.LaunchState(id) }
+func (a *Reader) LaunchState(id string) (hqprogress.Launch, bool) { return a.hq.LaunchState(id) }
 
 // CancelLaunch cancels an operation through its context.
-func (a *Reader) CancelLaunch(id string) (HQLaunch, bool) {
+func (a *Reader) CancelLaunch(id string) (hqprogress.Launch, bool) {
 	return a.hq.CancelLaunch(id)
 }
 
 // Down closes one team with the shared down operation.
-func (a *Reader) Down(teamName string) (HQDown, error) { return a.hq.Down(teamName) }
+func (a *Reader) Down(teamName string) (display.HQDown, error) { return a.hq.Down(teamName) }
 
 // ProjectCatalog is one listed project's layer, for a screen that names a
 // project beside a team, role or profile. Only the listed projects (or, when the
@@ -131,8 +131,8 @@ func (h *hqRead) globalCatalog() *catalog.Catalog {
 }
 
 // hqRefuse is a refusal the boundary answers with this status and sentence.
-func hqRefuse(status int, text string) *HQError {
-	return &HQError{Status: status, Text: text}
+func hqRefuse(status int, text string) *display.HQError {
+	return &display.HQError{Status: status, Text: text}
 }
 
 // listedProjects is the projects config.yaml lists, in its order, and whether it
@@ -163,10 +163,10 @@ func (h *hqRead) allowedProjects() ([]domainplace.Project, error) {
 }
 
 // Projects is GET /api/hq/projects.
-func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
+func (h *hqRead) Projects(ctx context.Context) (display.HQProjects, error) {
 	projects := h.act.projectIndex()
 	if projects.err != nil {
-		return HQProjects{}, hqRefuse(http.StatusInternalServerError, projects.err.Error())
+		return display.HQProjects{}, hqRefuse(http.StatusInternalServerError, projects.err.Error())
 	}
 	paths, present := projects.paths, projects.present
 	records := h.launchRecords()
@@ -174,7 +174,7 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 	checks := make(source.FileChecks)
 	current, err := h.projectOf(h.act.env.ProjectRoot, true, "", facts, checks)
 	if err != nil {
-		return HQProjects{}, err
+		return display.HQProjects{}, err
 	}
 	current.Current = true
 	current.Listed = false
@@ -183,11 +183,11 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 			current.Listed = true
 		}
 	}
-	out := HQProjects{
+	out := display.HQProjects{
 		Config:   h.act.env.DisplayPath(h.act.env.ConfigPath()),
 		Mode:     "current",
 		Current:  current,
-		Projects: []HQProject{},
+		Projects: []display.HQProject{},
 		Global:   h.globalCounts(checks),
 	}
 	if present {
@@ -201,7 +201,7 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 		} else {
 			one, err = h.projectOf(path, true, "projects", facts, checks)
 			if err != nil {
-				return HQProjects{}, err
+				return display.HQProjects{}, err
 			}
 		}
 		seen[one.Path] = true
@@ -227,9 +227,9 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 
 // AddProject is POST /api/hq/projects: list one directory. The written entry is
 // ~/… when it is under the home directory (lead's addition 3).
-func (h *hqRead) AddProject(path string, at int) (HQProjects, error) {
+func (h *hqRead) AddProject(path string, at int) (display.HQProjects, error) {
 	if err := display.ProjectPathError(domainplace.Input(path)); err != nil {
-		return HQProjects{}, err
+		return display.HQProjects{}, err
 	}
 	var err error
 	if took, ok := h.undo.Take(path, at); ok {
@@ -238,20 +238,20 @@ func (h *hqRead) AddProject(path string, at int) (HQProjects, error) {
 		_, err = h.act.env.AddProjectAt(path, at)
 	}
 	if err != nil {
-		return HQProjects{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
+		return display.HQProjects{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	return h.Projects(h.act.context())
 }
 
 // RemoveProject is DELETE /api/hq/projects: unlist one directory, leaving its
 // files as they are.
-func (h *hqRead) RemoveProject(path string) (HQProjects, int, error) {
+func (h *hqRead) RemoveProject(path string) (display.HQProjects, int, error) {
 	if err := display.ProjectPathError(domainplace.Input(path)); err != nil {
-		return HQProjects{}, -1, err
+		return display.HQProjects{}, -1, err
 	}
 	at, block, err := h.act.env.RemoveProjectBlock(path)
 	if err != nil {
-		return HQProjects{}, -1, hqRefuse(http.StatusNotFound, err.Error())
+		return display.HQProjects{}, -1, hqRefuse(http.StatusNotFound, err.Error())
 	}
 	h.undo.Remember(path, at, block)
 	projects, err := h.Projects(h.act.context())
@@ -259,16 +259,16 @@ func (h *hqRead) RemoveProject(path string) (HQProjects, int, error) {
 }
 
 // projectOf is one project as the headquarters reads it.
-func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName string, facts projectFacts, checks source.FileChecks) (HQProject, error) {
+func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName string, facts projectFacts, checks source.FileChecks) (display.HQProject, error) {
 	env, err := h.act.envAt(path)
 	if err != nil {
-		return HQProject{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
+		return display.HQProject{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	cat := env.Catalog(h.act.fileReader())
 	defs, roles, profiles := h.counts.Read(cat, source.LayerLocal, checks)
 	_, statErr := os.Stat(env.ProjectRoot.String())
 	_, hergyErr := os.Stat(env.LocalDir)
-	one := HQProject{
+	one := display.HQProject{
 		Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()),
 		Display: h.act.env.DisplayPath(env.ProjectRoot.String()),
 		Listed:  listed, Exists: statErr == nil, HasHergy: hergyErr == nil,
@@ -278,7 +278,7 @@ func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName str
 	one.Running = facts.running[env.ProjectRoot]
 	if record, ok := facts.last[env.ProjectRoot]; ok {
 		one.LastLaunch = record.Time
-		one.LastWorkspace = &HQWorkspace{ID: record.WorkspaceID, Label: record.Workspace}
+		one.LastWorkspace = &hqprogress.Workspace{ID: record.WorkspaceID, Label: record.Workspace}
 	}
 	return one, nil
 }
@@ -286,7 +286,7 @@ func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName str
 // currentName is the current project's name among the projects the sheet lists:
 // the directory's name, or the parent's and the directory's when another project
 // has the same name (d-73fc).
-func currentName(current HQProject, projects []HQProject) string {
+func currentName(current display.HQProject, projects []display.HQProject) string {
 	base := filepath.Base(current.Path.String())
 	for _, one := range projects {
 		if one.Path != current.Path && filepath.Base(one.Path.String()) == base {
@@ -298,7 +298,7 @@ func currentName(current HQProject, projects []HQProject) string {
 
 // nameProjectsOf adds the parent directory to the names two projects share, so a
 // person tells them apart (d-73fc).
-func nameProjectsOf(projects []HQProject) {
+func nameProjectsOf(projects []display.HQProject) {
 	count := map[string]int{}
 	for _, one := range projects {
 		count[one.Name]++
@@ -311,10 +311,10 @@ func nameProjectsOf(projects []HQProject) {
 }
 
 // globalCounts is the global layer's own counts.
-func (h *hqRead) globalCounts(checks source.FileChecks) HQGlobal {
+func (h *hqRead) globalCounts(checks source.FileChecks) display.HQGlobal {
 	cat := h.act.env.Catalog(h.act.fileReader())
 	defs, roles, profiles := h.counts.Read(cat, source.LayerGlobal, checks)
-	return HQGlobal{
+	return display.HQGlobal{
 		Path: h.act.env.GlobalDir, Display: h.act.env.DisplayPath(h.act.env.GlobalDir),
 		Defs: defs, Roles: roles, Profiles: profiles,
 	}
@@ -353,7 +353,7 @@ func (h *hqRead) launchRecords() []launchlog.Record {
 
 // hqError is an error that is already a refusal, with its status.
 func hqError(err error) error {
-	if refusal, ok := errors.AsType[*HQError](err); ok {
+	if refusal, ok := errors.AsType[*display.HQError](err); ok {
 		return refusal
 	}
 	return hqRefuse(http.StatusInternalServerError, err.Error())

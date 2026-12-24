@@ -5,8 +5,9 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/resource"
 )
@@ -23,7 +24,7 @@ func (s *Server) resources() resource.Scope {
 		if bad, ok := errors.AsType[*HQError](err); ok {
 			return &resource.Failure{Status: bad.Status, Text: bad.Text}
 		}
-		if bad, ok := errors.AsType[*ops.HQError](err); ok {
+		if bad, ok := errors.AsType[*display.HQError](err); ok {
 			return &resource.Failure{Status: bad.Status, Text: bad.Text}
 		}
 		if err != nil {

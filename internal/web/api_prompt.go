@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -169,7 +171,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 		w := ask.Worker
 		query.Worker = &ops.ResourceWorkerPrompt{Name: w.Name, Purpose: w.Purpose, Task: w.Task, From: w.From, Preview: w.Preview}
 	}
-	query.Runs = func(project domainplace.Project, definition, place string) ([]ops.PromptRun, error) {
+	query.Runs = func(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
 		runs, err := s.promptRuns(project, definition, place)
 		return modelRuns(runs), err
 	}

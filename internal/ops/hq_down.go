@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/staffing/worktree"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -21,32 +23,32 @@ import (
 // hergy made even when no agent is running there (d-da92).
 
 // Down handles POST /api/hq/stop.
-func (h *hqRead) Down(teamName string) (HQDown, error) {
+func (h *hqRead) Down(teamName string) (display.HQDown, error) {
 	read := h.act.readActivity()
 	if read.Err != nil {
-		return HQDown{}, hqRefuse(http.StatusServiceUnavailable, read.Err.Error())
+		return display.HQDown{}, hqRefuse(http.StatusServiceUnavailable, read.Err.Error())
 	}
 	target, found, err := registeredTeamDown(read, teamName)
 	if err != nil {
-		return HQDown{}, hqRefuse(http.StatusServiceUnavailable, err.Error())
+		return display.HQDown{}, hqRefuse(http.StatusServiceUnavailable, err.Error())
 	}
 	one := target.team
 	project, visible := projectOf(one, h.act.projectViews())
 	if !found || !visible {
-		return HQDown{}, hqRefuse(http.StatusNotFound, i18n.Tf("error.team_not_running", teamName))
+		return display.HQDown{}, hqRefuse(http.StatusNotFound, i18n.Tf("error.team_not_running", teamName))
 	}
 	env, err := h.act.envAt(project.Path)
 	if err != nil {
-		return HQDown{}, hqError(err)
+		return display.HQDown{}, hqError(err)
 	}
 	result, err := DownTeam(context.Background(), h.stopInput(env, target))
 	if err != nil {
-		return HQDown{}, hqRefuse(http.StatusInternalServerError, err.Error())
+		return display.HQDown{}, hqRefuse(http.StatusInternalServerError, err.Error())
 	}
 	workspace := one.State.Launch().Workspace
-	return HQDown{Team: teamName, Definition: one.Definition, Project: project.Path,
-		Workspace: HQWorkspace{ID: workspace.ID, Label: workspace.Label},
-		Closed:    HQClosed{Members: result.Closed.Members, Workers: result.Closed.Workers},
+	return display.HQDown{Team: teamName, Definition: one.Definition, Project: project.Path,
+		Workspace: hqprogress.Workspace{ID: workspace.ID, Label: workspace.Label},
+		Closed:    display.HQClosed{Members: result.Closed.Members, Workers: result.Closed.Workers},
 		StoppedAt: time.Now().Format(time.RFC3339), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
 }
 
@@ -82,10 +84,10 @@ func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session)
 }
 
 // hqLeftoversOf is what a stopped team left in git, as the stop sheet reads it.
-func hqLeftoversOf(left worktree.Leftovers) HQLeftovers {
-	out := HQLeftovers{Worktrees: []HQWorktree{}, Stashes: left.Stashes}
+func hqLeftoversOf(left worktree.Leftovers) display.HQLeftovers {
+	out := display.HQLeftovers{Worktrees: []display.HQWorktree{}, Stashes: left.Stashes}
 	for _, one := range left.Worktrees {
-		out.Worktrees = append(out.Worktrees, HQWorktree(one))
+		out.Worktrees = append(out.Worktrees, display.HQWorktree(one))
 	}
 	return out
 }

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -26,7 +28,7 @@ func openFigure(t *testing.T, name string) RunTopology {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs := []PromptRun{{Team: fixtureRunningTeam(name), Project: env.ProjectRoot}}
+	runs := []display.PromptRun{{Team: fixtureRunningTeam(name), Project: env.ProjectRoot}}
 	r, bad := OpenTopology(resource.Scope{Catalog: cat}, ref, name, runs)
 	if bad != nil {
 		t.Fatal(bad)

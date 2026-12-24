@@ -126,9 +126,9 @@ func TestTurnWording(t *testing.T) {
 				t.Run(tc.name, func(t *testing.T) {
 					st := &turnfile.LegacyState{Holder: tc.holder, From: tc.from, Why: tc.why, Since: since,
 						Asked: map[string]turnfile.LegacyQuestion{tc.holder: {Seq: tc.asked}}}
-					assertTurnWording(t, st, tc.activity, []StatusField{{Label: "turn", Value: tc.status}})
+					assertTurnWording(t, st, tc.activity, []display.Field{{Label: "turn", Value: tc.status}})
 					st.Opened = map[string][]turnfile.LegacyOpening{"b": {{By: "a"}}, "c": {{By: "b"}}}
-					assertTurnWording(t, st, tc.activity+", awaiting: a → b, b → c", []StatusField{
+					assertTurnWording(t, st, tc.activity+", awaiting: a → b, b → c", []display.Field{
 						{Label: "turn", Value: tc.status}, {Label: "awaiting", Value: "a → b, b → c"},
 					})
 				})
@@ -142,7 +142,7 @@ func TestTurnWording(t *testing.T) {
 	}
 }
 
-func assertTurnWording(t *testing.T, st *turnfile.LegacyState, activityText string, statusFields []StatusField) {
+func assertTurnWording(t *testing.T, st *turnfile.LegacyState, activityText string, statusFields []display.Field) {
 	t.Helper()
 	var reading *turntaking.DisplayReading
 	if st != nil {
@@ -153,7 +153,7 @@ func assertTurnWording(t *testing.T, st *turnfile.LegacyState, activityText stri
 		if got != nil {
 			t.Errorf("Activity turn = %+v, want nil", got)
 		}
-	} else if want := (ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: activityText}); got == nil || *got != want {
+	} else if want := (display.ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: activityText}); got == nil || *got != want {
 		t.Errorf("Activity turn = %+v, want %+v", got, want)
 	}
 
@@ -209,13 +209,13 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 	if !watching || turn == nil {
 		t.Fatalf("recorded model turn missing: watching=%t, turn=%+v", watching, turn)
 	}
-	if got, want := display.ActivityTurnFrom(turn), (&ActivityTurn{
+	if got, want := display.ActivityTurnFrom(turn), (&display.ActivityTurn{
 		Holder: "b", From: "a", Text: "turn: b (handed by a), awaiting: a → b",
 	}); got == nil || *got != *want {
 		t.Errorf("Activity turn = %+v, want %+v", got, want)
 	}
 	fields, notice := display.StatusTurn(name, turn, watching)
-	want := []StatusField{{Label: "turn", Value: "b (handed by a)"}, {Label: "awaiting", Value: "a → b"}}
+	want := []display.Field{{Label: "turn", Value: "b (handed by a)"}, {Label: "awaiting", Value: "a → b"}}
 	if !slices.Equal(fields, want) || notice != "" {
 		t.Errorf("status turn = %+v, %q, want %+v and no notice", fields, notice, want)
 	}

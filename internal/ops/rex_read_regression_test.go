@@ -75,7 +75,7 @@ func TestRexRenameLooksOutsideTheProjectList(t *testing.T) {
 	r.now = fixedOpsTime
 	path := projectPath(filepath.Join(other, ".hergy", "teams", "ledger", "team.yaml"))
 	err := r.CheckDefinitionRename(path)
-	refusal, ok := errors.AsType[*HQError](err)
+	refusal, ok := errors.AsType[*display.HQError](err)
 	if !ok || refusal.Status != http.StatusConflict || !strings.Contains(refusal.Error(), "ledger") {
 		t.Fatalf("rename used project filtering: %v", err)
 	}

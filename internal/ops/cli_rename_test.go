@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/source"
@@ -51,10 +53,10 @@ func TestWebStartOnlyRefusesConflictingRenameLock(t *testing.T) {
 				defer release()
 			}
 
-			_, err := newActivityRead(env).StartLaunch(HQLaunchIn{
-				Project: domainplace.Input(env.ProjectRoot.String()), Definition: "wave", Place: "project", Workspace: HQWorkspaceIn{ID: "missing"},
+			_, err := newActivityRead(env).StartLaunch(display.HQLaunchIn{
+				Project: domainplace.Input(env.ProjectRoot.String()), Definition: "wave", Place: "project", Workspace: display.HQWorkspaceIn{ID: "missing"},
 			})
-			refusal, ok := errors.AsType[*HQError](err)
+			refusal, ok := errors.AsType[*display.HQError](err)
 			want := http.StatusUnprocessableEntity
 			switch state {
 			case "exclusive":

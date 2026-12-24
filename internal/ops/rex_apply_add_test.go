@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 	"github.com/aq2bq/hergy/internal/staffing"
 
@@ -155,7 +157,7 @@ func TestRexScreenApplyAddsAndResends(t *testing.T) {
 			reader := NewReader(ReaderInput{Env: env, Context: ctx, Launches: &hqprogress.Store{}, Now: fixedOpsTime})
 			defer reader.Close()
 			launch, err := reader.ApplyMembers([]string{"demo-builder", "demo-lead"})
-			if err != nil || launch.Action != ActionApply || launch.Phase != "starting" ||
+			if err != nil || launch.Action != display.ActionApply || launch.Phase != "starting" ||
 				launch.Team != "demo" || launch.Project != env.ProjectRoot {
 				t.Fatalf("accepted screen apply = %+v, %v", launch, err)
 			}
@@ -188,7 +190,7 @@ func TestRexScreenApplyAddsAndResends(t *testing.T) {
 	}
 }
 
-func waitForScreenApply(ctx context.Context, t *testing.T, reader *Reader, id string) HQLaunch {
+func waitForScreenApply(ctx context.Context, t *testing.T, reader *Reader, id string) hqprogress.Launch {
 	t.Helper()
 	for ctx.Err() == nil {
 		state, found := reader.LaunchState(id)
@@ -202,7 +204,7 @@ func waitForScreenApply(ctx context.Context, t *testing.T, reader *Reader, id st
 		runtime.Gosched()
 	}
 	t.Fatalf("screen apply %s did not finish: %v", id, ctx.Err())
-	return HQLaunch{}
+	return hqprogress.Launch{}
 }
 
 func checkApplyHistory(t *testing.T, env environment.Env, want ...string) {

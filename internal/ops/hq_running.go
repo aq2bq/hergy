@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/hqprogress"
+
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -21,12 +23,12 @@ import (
 // screen and the headquarters cannot disagree about a team (lead's addition 1).
 
 // Running is GET /api/hq/running.
-func (h *hqRead) Running(ctx context.Context) HQRunning {
+func (h *hqRead) Running(ctx context.Context) display.HQRunning {
 	now := h.act.clock()
 	read := h.act.readActivityAt(ctx)
-	out := HQRunning{Rex: ActivityNote{OK: true}, Teams: []HQRunningTeam{}}
+	out := display.HQRunning{Rex: display.ActivityNote{OK: true}, Teams: []display.HQRunningTeam{}}
 	if read.Err != nil {
-		out.Rex = ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
+		out.Rex = display.ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
 		return out
 	}
 	for _, one := range h.act.teamsOf(read) {
@@ -36,21 +38,21 @@ func (h *hqRead) Running(ctx context.Context) HQRunning {
 }
 
 // runningOf is one running team as the headquarters names it.
-func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) HQRunningTeam {
+func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) display.HQRunningTeam {
 	judged := judgeRead(one, read, now)
 	teamName := one.Name
-	out := HQRunningTeam{
+	out := display.HQRunningTeam{
 
 		Team:        domainname.TeamFromObservation(teamName),
 		Definition:  one.Definition,
 		Place:       one.Place.API(),
 		Project:     one.Project,
 		ProjectName: one.ProjectName,
-		Workspace:   HQWorkspace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
-		Tab:         HQTab{ID: one.TabID, Label: teamName.String()},
+		Workspace:   hqprogress.Workspace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
+		Tab:         hqprogress.Tab{ID: one.TabID, Label: teamName.String()},
 		Error:       one.Broken,
-		Members:     []HQMember{},
-		Workers:     []HQWorker{},
+		Members:     []display.HQMember{},
+		Workers:     []display.HQWorker{},
 		Waiting:     []string{},
 		NotUp:       []string{},
 	}
@@ -59,7 +61,7 @@ func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) HQRunni
 		out.Launch = id
 	}
 	for _, node := range judged.Nodes {
-		out.Members = append(out.Members, HQMember{
+		out.Members = append(out.Members, display.HQMember{
 			Name: node.Name, Agent: node.Agent.String(), Live: node.Agent.String() != "",
 			State: node.State.Slug(),
 		})
@@ -73,7 +75,7 @@ func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) HQRunni
 		}
 	}
 	for _, hired := range judged.Hired {
-		out.Workers = append(out.Workers, HQWorker{
+		out.Workers = append(out.Workers, display.HQWorker{
 			Name: domainname.ShortIn(hired.Agent, teamName).String(),
 			Tab:  protocolWorkerTab(teamName, domainname.ShortIn(hired.Agent, teamName)),
 			Live: hired.Agent.String() != "",
@@ -89,9 +91,9 @@ func protocolWorkerTab(teamName, worker domainname.Seen) string {
 
 // Workspaces is GET /api/hq/workspaces: Rex's workspaces, the team in each, and
 // the team that last ran there.
-func (h *hqRead) Workspaces(ctx context.Context) HQWorkspaces {
+func (h *hqRead) Workspaces(ctx context.Context) display.HQWorkspaces {
 	read := h.act.readLayout(ctx)
-	out := HQWorkspaces{Workspaces: []HQWorkspace{}}
+	out := display.HQWorkspaces{Workspaces: []hqprogress.Workspace{}}
 	if read.Err != nil {
 		return out
 	}
@@ -105,13 +107,13 @@ func (h *hqRead) Workspaces(ctx context.Context) HQWorkspaces {
 
 // visibleWorkspaceTeams projects Staffing's matching tab registrations into the
 // workspaces visible to this headquarters.
-func (h *hqRead) visibleWorkspaceTeams(read session) map[string]HQWorkspace {
-	teams := make(map[string]HQWorkspace)
+func (h *hqRead) visibleWorkspaceTeams(read session) map[string]hqprogress.Workspace {
+	teams := make(map[string]hqprogress.Workspace)
 	views := h.act.projectViews()
 	for _, run := range read.Runs {
 		workspace := run.State.Launch().Workspace.ID
 		if project, ok := projectOf(run, views); ok && workspace != "" {
-			teams[workspace] = HQWorkspace{Team: run.Team.String(), TeamProject: project.Path}
+			teams[workspace] = hqprogress.Workspace{Team: run.Team.String(), TeamProject: project.Path}
 		}
 	}
 	return teams
@@ -121,7 +123,7 @@ func (h *hqRead) visibleWorkspaceTeams(read session) map[string]HQWorkspace {
 // free: the start sheet offers it first (spec 5 章). A definition is told by the
 // team.yaml its launch read, so two projects' same-named definitions do not take
 // each other's launch (M1).
-func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *HQWorkspace {
+func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *hqprogress.Workspace {
 	record, ok, err := launchlog.Latest(teamYAML)
 	if err != nil || !ok {
 		return nil
@@ -136,7 +138,7 @@ func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *HQ
 	if squatter != "" {
 		return nil
 	}
-	return &HQWorkspace{ID: record.WorkspaceID, Label: record.Workspace}
+	return &hqprogress.Workspace{ID: record.WorkspaceID, Label: record.Workspace}
 }
 
 // projectNameIn is one project's name among the projects this serve shows.

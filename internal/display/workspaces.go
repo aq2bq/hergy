@@ -6,13 +6,14 @@ import (
 	"strings"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // WorkspaceFrom is one workspace with the team in it and the team that last ran
 // there.
-func WorkspaceFrom(space staffingrex.Workspace, running HQWorkspace, last string) HQWorkspace {
-	one := HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastTeam: last}
+func WorkspaceFrom(space staffingrex.Workspace, running hqprogress.Workspace, last string) hqprogress.Workspace {
+	one := hqprogress.Workspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastTeam: last}
 	one.Team = running.Team
 	one.TeamProject = running.TeamProject
 	return one
@@ -21,12 +22,12 @@ func WorkspaceFrom(space staffingrex.Workspace, running HQWorkspace, last string
 // WorkspaceChoices is the start sheet's workspaces in the order spec 5 章 gives:
 // the one it last ran in, the ones starting with the project's name, the other
 // free ones, and the ones with a team (which cannot be chosen).
-func WorkspaceChoices(workspaces []staffingrex.Workspace, occupied map[string]HQWorkspace, last *HQWorkspace, project domainplace.Project) []HQWorkspaceChoice {
+func WorkspaceChoices(workspaces []staffingrex.Workspace, occupied map[string]hqprogress.Workspace, last *hqprogress.Workspace, project domainplace.Project) []HQWorkspaceChoice {
 	prefix := filepath.Base(project.String())
 	choices := make([]HQWorkspaceChoice, 0, len(workspaces))
 	for _, space := range workspaces {
 		choice := HQWorkspaceChoice{
-			HQWorkspace: HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused},
+			Workspace: hqprogress.Workspace{ID: space.ID, Label: space.Label, Focused: space.Focused},
 		}
 		if one, taken := occupied[space.ID]; taken {
 			choice.Team, choice.TeamProject = one.Team, one.TeamProject

@@ -23,19 +23,13 @@ type Plan struct {
 	RexResumeWarnings []RexResumeWarning
 }
 
-// Progress describes one reported startup step.
-type Progress = display.Progress
-
-// Waiting is the startup question shown in Rex.
-type Waiting = display.Waiting
-
 // Event is the one stream for command output and screen operation state.
 // Only adapters choose where to display its text or warning.
 type Event struct {
 	Applied       *Applied
 	Plan          *Plan
 	Start         *StartPlan
-	Progress      *Progress
+	Progress      *display.Progress
 	Text, Warning string
 	Failure       error
 	Diagnostics   string
@@ -84,10 +78,10 @@ func operationLauncher(ctx context.Context, r *Resolved, timeout int, observe fu
 }
 
 // progressOf adapts the launcher while the remaining callers migrate.
-func progressOf(e launcher.Event) *Progress {
-	p := &Progress{Stage: e.Stage, Member: e.Member, State: e.State, Pane: e.Pane.String(), TabID: e.TabID, Workspace: e.Workspace, CreatedTab: e.CreatedTab, CreatedPanes: e.CreatedPanes}
+func progressOf(e launcher.Event) *display.Progress {
+	p := &display.Progress{Stage: e.Stage, Member: e.Member, State: e.State, Pane: e.Pane.String(), TabID: e.TabID, Workspace: e.Workspace, CreatedTab: e.CreatedTab, CreatedPanes: e.CreatedPanes}
 	if e.Waiting != nil {
-		p.Waiting = &Waiting{Member: e.Waiting.Member, Agent: e.Waiting.Agent, Workspace: e.Waiting.Workspace, Tab: e.Waiting.Tab, Pane: e.Waiting.Pane}
+		p.Waiting = &display.Waiting{Member: e.Waiting.Member, Agent: e.Waiting.Agent, Workspace: e.Waiting.Workspace, Tab: e.Waiting.Tab, Pane: e.Waiting.Pane}
 	}
 	return p
 }

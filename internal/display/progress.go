@@ -24,7 +24,7 @@ type Progress struct {
 type Waiting struct{ Member, Agent, Workspace, Tab, Pane string }
 
 // LaunchDoneText renders the final progress line.
-func LaunchDoneText(launch HQLaunch) string {
+func LaunchDoneText(launch hqprogress.Launch) string {
 	subject := launch.Team
 	if launch.Action == ActionRefresh || launch.Action == ActionApply {
 		subject = strings.Join(launch.Members, i18n.T("list.separator"))
@@ -33,7 +33,7 @@ func LaunchDoneText(launch HQLaunch) string {
 }
 
 // wayOn tells the user how to continue after answering a startup question.
-func wayOn(launch HQLaunch, member string) string {
+func wayOn(launch hqprogress.Launch, member string) string {
 	switch launch.Action {
 	case ActionRefresh:
 		return i18n.Tf("web.hq.raise_command", member)
@@ -45,13 +45,13 @@ func wayOn(launch HQLaunch, member string) string {
 
 // ObserveLaunch projects one startup event to the headquarters progress view.
 func ObserveLaunch(op *hqprogress.Operation, event Progress) {
-	op.Update(func(launch *HQLaunch, step func(string, string)) {
+	op.Update(func(launch *hqprogress.Launch, step func(string, string)) {
 		if event.TabID != "" && launch.Tab.ID != event.TabID {
 			launch.Tab.ID = event.TabID
 		}
 		if event.Waiting != nil {
 			launch.Phase = "awaiting"
-			launch.Waiting = &HQWaiting{
+			launch.Waiting = &hqprogress.Waiting{
 				Member: event.Waiting.Member, Agent: event.Waiting.Agent,
 				Workspace: event.Waiting.Workspace, Tab: event.Waiting.Tab,
 				Pane: event.Waiting.Pane, Command: wayOn(*launch, event.Waiting.Member),

@@ -41,16 +41,13 @@ func (r StatusRow) Text() string {
 	return r.Row.Text()
 }
 
-// StatusField is an already-resolved turn label and value.
-type StatusField = display.Field
-
 // TeamStatus contains every value a CLI or DTO needs to display one team.
 type TeamStatus struct {
 	Team              RunningTeam
 	Rows              []StatusRow
 	Members, Workers  int
 	Judgement         string
-	Turn              []StatusField
+	Turn              []display.Field
 	NoWatcher         string
 	Watching          bool
 	RexResumeWarnings []RexResumeWarning

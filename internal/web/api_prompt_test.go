@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops"
@@ -217,8 +219,8 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 			}
 		}
 		run := PromptRun{Team: fixtureTeam(team)}
-		built, failure := ops.PreviewResourcePrompts(resource.Scope{Catalog: cat}, ops.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]ops.PromptRun, error) {
-			return []ops.PromptRun{{Team: run.Team}}, nil
+		built, failure := ops.PreviewResourcePrompts(resource.Scope{Catalog: cat}, ops.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]display.PromptRun, error) {
+			return []display.PromptRun{{Team: run.Team}}, nil
 		}, Worker: &ops.ResourceWorkerPrompt{Name: "helper", From: "lead", Purpose: purpose, Task: "作る", Preview: true}})
 		if failure != nil || built.WorkerErr != nil {
 			t.Fatalf("%v %v", failure, built.WorkerErr)

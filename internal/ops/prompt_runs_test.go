@@ -1,9 +1,13 @@
 package ops
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/display"
+)
 
 func TestPromptRunsOfFiltersByDefinitionPlaceAndProject(t *testing.T) {
-	live := HQRunning{Teams: []HQRunningTeam{{Team: fixtureRunningTeam("core"), Definition: "core", Place: "project", Project: projectPath("/p/one")},
+	live := display.HQRunning{Teams: []display.HQRunningTeam{{Team: fixtureRunningTeam("core"), Definition: "core", Place: "project", Project: projectPath("/p/one")},
 		{Team: fixtureRunningTeam("core-hotfix"), Definition: "core", Place: "project", Project: projectPath("/p/one")},
 		{Team: fixtureRunningTeam("other"), Definition: "other", Place: "project", Project: projectPath("/p/one")},
 		{Team: fixtureRunningTeam("docs"), Definition: "core", Place: "global", Project: projectPath("/p/two")},
