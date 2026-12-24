@@ -33,3 +33,24 @@ func TestRexScreenUsesByteOffsetsAndCaptureLineEnding(t *testing.T) {
 		t.Fatalf("screen=%q err=%v methods=%v", screen, err, methods)
 	}
 }
+
+func TestRexScreenDiscardsChunksWhenBlockChanges(t *testing.T) {
+	current := true
+	calls := 0
+	screen, err := formatRex(func(method string, _ any, out any) error {
+		calls++
+		switch method {
+		case "format":
+			return json.Unmarshal([]byte(`{"content":"first","id":7}`), out)
+		case "blob_read":
+			current = false
+			return json.Unmarshal([]byte(`{"id":7,"data":"second","eof":true}`), out)
+		default:
+			t.Fatalf("unexpected method %q", method)
+			return nil
+		}
+	}, func() bool { return current })
+	if screen != "" || err != errRexLayout || calls != 2 {
+		t.Fatalf("screen=%q err=%v calls=%d", screen, err, calls)
+	}
+}
