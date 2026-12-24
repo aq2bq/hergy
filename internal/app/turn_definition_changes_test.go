@@ -61,14 +61,14 @@ func TestWatcherRestartAfterUnappliedMemberChange(t *testing.T) {
 				if hasAgent || builder.Agent().Ref().ID != "" || builder.Agent().Ref().Pane != "" {
 					t.Fatalf("unapplied member gained a placement: %+v", builder.Agent().Ref())
 				}
-				if !hasWatcherEdge(reopened, "builder", "lead") {
+				if !watcherRoutesBuilderToLead(reopened) {
 					t.Fatal("restarted watcher omitted the added definition edge")
 				}
 			} else {
 				if !hasAgent || builder.Agent().Ref() != before.Ref {
 					t.Fatalf("removed definition member lost its running invocation: %+v", builder.Agent().Ref())
 				}
-				if hasWatcherEdge(reopened, "builder", "lead") {
+				if watcherRoutesBuilderToLead(reopened) {
 					t.Fatal("restarted watcher kept an edge removed from the definition")
 				}
 			}
@@ -85,7 +85,7 @@ func TestWatcherKeepsItsDefinitionEdgesAfterApply(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "turns.json")
 	watcher := watcherFromCurrentDefinition(t, env, path)
 	watcher.tick()
-	if !hasWatcherEdge(watcher, "builder", "lead") {
+	if !watcherRoutesBuilderToLead(watcher) {
 		t.Fatal("watcher did not start with the builder-to-lead edge")
 	}
 
@@ -107,13 +107,13 @@ func TestWatcherKeepsItsDefinitionEdgesAfterApply(t *testing.T) {
 		t.Fatalf("apply did not record a new builder prompt: %q", receipt.Command)
 	}
 	watcher.tick()
-	if !hasWatcherEdge(watcher, "builder", "lead") {
+	if !watcherRoutesBuilderToLead(watcher) {
 		t.Fatal("apply changed the already-running watcher's edge")
 	}
 
 	reopened := watcherFromCurrentDefinition(t, env, path)
 	reopened.tick()
-	if hasWatcherEdge(reopened, "builder", "lead") {
+	if watcherRoutesBuilderToLead(reopened) {
 		t.Fatal("restarted watcher kept the edge from its old definition")
 	}
 }
@@ -128,8 +128,12 @@ func watcherFromCurrentDefinition(t *testing.T, env environment.Env, path string
 	w.generation = r.generation
 	w.clock = fixedOpsTime
 	w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
-		read := readNamedSession(t.Context(), "demo").forRun(teamState(t, "demo"))
-		return read.Tabs, read.Agents, read.AgentsRead, read.Err
+		read := readNamedSession(t.Context(), "demo")
+		if read.Err != nil {
+			return nil, nil, false, read.Err
+		}
+		run := read.forRun(teamState(t, "demo"))
+		return run.Tabs, run.Agents, run.AgentsRead, run.Err
 	}
 	if err := w.load(); err != nil {
 		t.Fatal(err)
@@ -137,9 +141,9 @@ func watcherFromCurrentDefinition(t *testing.T, env environment.Env, path string
 	return w
 }
 
-func hasWatcherEdge(w *turnWatcher, from, to string) bool {
+func watcherRoutesBuilderToLead(w *turnWatcher) bool {
 	return slices.ContainsFunc(w.watch.Team().Record().Edges, func(edge *turntaking.EdgeRecord) bool {
 		return edge.Kind == turntaking.DefinedEdge && edge.From.Member != nil && edge.To.Member != nil &&
-			edge.From.Member.Name == from && edge.To.Member.Name == to
+			edge.From.Member.Name == "builder" && edge.To.Member.Name == "lead"
 	})
 }
