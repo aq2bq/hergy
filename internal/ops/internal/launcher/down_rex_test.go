@@ -60,8 +60,13 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 					t.Errorf("dry output lacks %q: %s", want, &f.out)
 				}
 			}
-			if path != "stopped" && !strings.Contains(f.out.String(), i18n.Tf("down.would_skip", "demo-missing")) {
-				t.Errorf("dry output lacks skipped member: %s", &f.out)
+			absent := 0
+			if path != "stopped" {
+				absent = 1
+			}
+			if !strings.Contains(f.out.String(), i18n.Tf("down.dry_done", 4, absent)) ||
+				(absent == 1 && !strings.Contains(f.out.String(), i18n.Tf("down.would_skip", "demo-missing"))) {
+				t.Errorf("dry output has wrong plan totals: %s", &f.out)
 			}
 			f.closedPanes = nil
 			f.out.Reset()
@@ -79,8 +84,9 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			if strings.Contains(f.trace(t), "90b85942a5ff") || strings.Contains(f.trace(t), "90b85942a5fe") {
 				t.Fatal("closed a pane from the other team")
 			}
-			if path != "stopped" && !strings.Contains(f.out.String(), i18n.Tf("down.skipped", "demo-missing")) {
-				t.Errorf("down output lacks skipped member: %s", &f.out)
+			if !strings.Contains(f.out.String(), i18n.Tf("down.done", 4, absent)) ||
+				(absent == 1 && !strings.Contains(f.out.String(), i18n.Tf("down.skipped", "demo-missing"))) {
+				t.Errorf("down output has wrong totals: %s", &f.out)
 			}
 		})
 	}
@@ -143,7 +149,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 				if _, ok := errors.AsType[*TeamDownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
 					t.Fatalf("down = %d, %v after %s", count, err, elapsed)
 				}
-				if !strings.Contains(err.Error(), "demo-helper") || strings.Contains(err.Error(), "demo-builder") ||
+				if want := i18n.Tf("error.team_not_gone_self", "demo-helper", 350, f.team); err.Error() != want ||
 					strings.Contains(f.trace(t), "close "+lead.String()) {
 					t.Fatalf("timeout = %v, trace = %s", err, f.trace(t))
 				}
@@ -195,8 +201,13 @@ func TestRexWorkerDownPlansAndWaitsForRelease(t *testing.T) {
 			}
 			f.out.Reset()
 			count, err := f.DownWorker(tab, "", false)
+			for _, want := range []string{i18n.Tf("down.closing_worker", worker.Name, pane), i18n.Tf("down.closing_tab", worker.Name)} {
+				if !strings.Contains(f.out.String(), want) {
+					t.Errorf("down worker lacks %q: %s", want, &f.out)
+				}
+			}
 			if timeout {
-				if count != 1 || err == nil || !strings.Contains(err.Error(), worker.Name.String()) ||
+				if count != 1 || err == nil || err.Error() != i18n.Tf("error.worker_not_gone", worker.Name, 125, worker.Name) ||
 					strings.Contains(f.out.String(), i18n.Tf("down.done", 1, 0)) || f.now().Sub(start) != 125*time.Millisecond {
 					t.Fatalf("worker down = %d, %v, output = %s, elapsed = %s", count, err, &f.out, f.now().Sub(start))
 				}
@@ -320,9 +331,7 @@ func TestRexDownTimeoutWithoutCallerNamesEveryRemainingPane(t *testing.T) {
 	if _, ok := errors.AsType[*TeamDownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {
 		t.Fatalf("down = %d, %v, elapsed = %s", count, err, f.now().Sub(start))
 	}
-	for _, want := range []string{"demo-lead", "demo-builder", "250"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("error lacks %q: %v", want, err)
-		}
+	if want := i18n.Tf("error.team_not_gone", "demo-lead, demo-builder", 250, f.team); err.Error() != want {
+		t.Errorf("error = %q, want %q", err, want)
 	}
 }

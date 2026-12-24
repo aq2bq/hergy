@@ -152,18 +152,19 @@ func TestRexWatcherFailureLetsMembersStart(t *testing.T) {
 
 func TestRexWatcherSplitsFromMeasuredRowsAndWaitsForThemToSettle(t *testing.T) {
 	for _, tc := range []struct {
-		label, rootRows, ratio string
-		waits                  int
-		wantRows               bool
+		label, rootRows, watcherRows, ratio string
+		waits                               int
+		wantRows                            bool
 	}{
-		{"known", `{"rows":20}`, "25", 3, true},
-		{"unavailable", "unavailable", "15", 0, false},
+		{"known", `{"rows":20}`, `{"rows":8}`, "25", 3, true},
+		{"unknown root", "unavailable", `{"rows":8}`, "15", 0, false},
+		{"unknown strip", `{"rows":20}`, "unavailable", "25", 0, false},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			f := newRexLaunch(t)
 			f.WithWatcher([]string{"watcher-probe"})
 			f.set(t, "rows-demo-lead", tc.rootRows)
-			f.set(t, "rows-demo-turns", `{"rows":8}`)
+			f.set(t, "rows-demo-turns", tc.watcherRows)
 			waits := 0
 			f.WithWaitClock(nil, func(d time.Duration) {
 				waits++
@@ -177,7 +178,7 @@ func TestRexWatcherSplitsFromMeasuredRowsAndWaitsForThemToSettle(t *testing.T) {
 			}
 			ratio, err := os.ReadFile(filepath.Join(f.root, "ratio-demo-turns"))
 			if err != nil || strings.TrimSpace(string(ratio)) != tc.ratio || waits != tc.waits ||
-				strings.Contains(f.out.String(), "keeps 4 rows") != tc.wantRows {
+				strings.Contains(f.out.String(), "keeps 4 rows") != tc.wantRows || strings.Contains(f.out.String(), "keeps 0 rows") {
 				t.Fatalf("ratio = %q, %v, waits = %d, output = %s", ratio, err, waits, &f.out)
 			}
 		})

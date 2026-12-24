@@ -64,3 +64,28 @@ func TestMemberAgentsAndPanesRemainAvailableForCleanup(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestRunningTeamsRejectsSameLabelFromAnotherRexSession(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	const session = "session:01a27827-3a32-7de2-8311-7bab3356b0b3"
+	if err := teststate.Write(teststate.Team{Name: "demo", Definition: "demo", Project: t.TempDir(), WorkspaceID: session}); err != nil {
+		t.Fatal(err)
+	}
+	store, err := runningstate.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	states, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tab := Tab{ID: "one", Label: fixtureSeen("demo"), WorkspaceID: "session:01a27827-3a32-7de2-8311-7bab3356b0b4"}
+	if got := RunningTeams([]Tab{tab}, states); len(got) != 0 {
+		t.Fatalf("found registered run in another session: %+v", got)
+	}
+	tab.WorkspaceID = session
+	if got := RunningTeams([]Tab{tab}, states); len(got) != 1 || got[0].Team.String() != "demo" {
+		t.Fatalf("did not match registration in its own session: %+v", got)
+	}
+}

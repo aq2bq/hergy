@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -236,5 +237,34 @@ func TestRexQuestionWaitReportsReadFailure(t *testing.T) {
 	if err := f.Boot("hergy up demo"); err == nil || !strings.Contains(err.Error(), "session.view") ||
 		strings.Contains(f.trace(t), "prompt demo-lead") {
 		t.Fatalf("boot = %v, trace = %s", err, f.trace(t))
+	}
+}
+
+func TestRexBootRecordsCompletionOfResumedRun(t *testing.T) {
+	f := newRexLaunch(t)
+	f.starts = f.starts[:1]
+	f.starts[0].Resume = &definition.Resume{SessionKind: "id", SessionValue: "resume-session", Args: []string{"--resume", "resume-session"}}
+	f.boot(t)
+	records, err := f.log.Read(f.team)
+	if err != nil || len(records) != 4 || records[0].Phase != sessionlog.Began ||
+		records[0].PlannedResume["demo-lead"].Value != "resume-session" || records[3].Phase != sessionlog.Booted {
+		t.Fatalf("resumed run's history = %+v, %v", records, err)
+	}
+}
+
+func TestStartupTabNamedWithOnlyOneIdentifier(t *testing.T) {
+	if err := i18n.Init(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		label, id, want string
+	}{
+		{"", "window-id", "window-id"},
+		{"unavailable", "", ""},
+		{"demo", "window-id", i18n.Tf("launcher.tab_named", "demo", "window-id")},
+	} {
+		if got := tabNamed(tc.label, tc.id); got != tc.want {
+			t.Errorf("tabNamed(%q, %q) = %q, want %q", tc.label, tc.id, got, tc.want)
+		}
 	}
 }
