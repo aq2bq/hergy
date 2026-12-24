@@ -41,7 +41,7 @@ func TestRexHireOnlyOffersRehireForAnUnconfirmedBootstrap(t *testing.T) {
 		{label: "confirmed", confirmed: true},
 		{label: "unconfirmed", marker: "no-receipt-demo-helper", unconfirmed: true},
 		{label: "refused prompt", marker: "fail-prompt-demo-helper"},
-		{label: "refused placement", marker: "fail-run-demo-helper"},
+		{label: "refused placement"},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			f := newRexLaunch(t)
@@ -49,7 +49,9 @@ func TestRexHireOnlyOffersRehireForAnUnconfirmedBootstrap(t *testing.T) {
 			worker := f.member("helper")
 			worker.From, _ = name.ParseMemberName("lead")
 			worker.Purpose = "read the plan"
-			if tc.marker != "" {
+			if tc.label == "refused placement" {
+				f.set(t, "fail-run", worker.Name.String())
+			} else if tc.marker != "" {
 				f.set(t, tc.marker, "yes")
 			}
 			err := f.Hire(&worker, "review 'the plan'")

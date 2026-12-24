@@ -140,7 +140,7 @@ func TestRexBootKeepsCreatedTabWhenNamingFails(t *testing.T) {
 func TestRexWatcherFailureLetsMembersStart(t *testing.T) {
 	f := newRexLaunch(t)
 	f.WithWatcher([]string{"watcher-probe"})
-	f.set(t, "fail-run-demo-turns", "yes")
+	f.set(t, "fail-run", "demo-turns")
 	if err := f.Boot("hergy up demo"); err != nil {
 		t.Fatal(err)
 	}
@@ -176,10 +176,10 @@ func TestRexWatcherSplitsFromMeasuredRowsAndWaitsForThemToSettle(t *testing.T) {
 			if err := f.Boot("hergy up demo"); err != nil {
 				t.Fatal(err)
 			}
-			ratio, err := os.ReadFile(filepath.Join(f.root, "ratio-demo-turns"))
-			if err != nil || strings.TrimSpace(string(ratio)) != tc.ratio || waits != tc.waits ||
+			splits, err := os.ReadFile(filepath.Join(f.root, "splits"))
+			if err != nil || !strings.Contains(string(splits), "demo-turns below "+tc.ratio+"\n") || waits != tc.waits ||
 				strings.Contains(f.out.String(), "keeps 4 rows") != tc.wantRows || strings.Contains(f.out.String(), "keeps 0 rows") {
-				t.Fatalf("ratio = %q, %v, waits = %d, output = %s", ratio, err, waits, &f.out)
+				t.Fatalf("splits = %q, %v, waits = %d, output = %s", splits, err, waits, &f.out)
 			}
 		})
 	}

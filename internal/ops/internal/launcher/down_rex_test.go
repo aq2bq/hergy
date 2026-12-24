@@ -38,7 +38,7 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			lead := f.paneOf("demo-lead")
 			builder := f.paneOf("demo-builder")
 			workerPane := hire.paneOf("demo-helper")
-			f.set(t, "process-demo-builder", `{"last_exit":{"exit_code":0}}`)
+			f.set(t, f.paneOf("demo-builder").String()+".process", exitedRexProcess)
 			f.set(t, "window:01a27827-3a5c-74e5-a45d-90b85942a5ff", "demo-other")
 			f.set(t, "block:01a27827-3a5c-74e5-a45d-90b85942a5ff", "demo-other-lead window:01a27827-3a5c-74e5-a45d-90b85942a5ff")
 			f.set(t, "window:01a27827-3a5c-74e5-a45d-90b85942a5fe", "worker:template/helper")
@@ -124,8 +124,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 			}
 			f.set(t, "calls", "")
 			helper := f.paneOf("demo-helper")
-			f.set(t, "retain-"+builder.String(), "yes")
-			f.set(t, "retain-"+helper.String(), "yes")
+			f.set(t, "keep-block", builder.String()+"\n"+helper.String())
 			f.timeout = 350
 			start := f.now()
 			pause := f.pause
@@ -178,7 +177,7 @@ func TestRexWorkerDownPlansAndWaitsForRelease(t *testing.T) {
 			tab := observedname.Observe("worker:demo/helper")
 			f.set(t, "calls", "")
 			f.out.Reset()
-			f.set(t, "retain-"+pane.String(), "yes")
+			f.set(t, "keep-block", pane.String())
 			f.timeout = 125
 			start := f.now()
 			pause := f.pause
@@ -283,7 +282,7 @@ func TestRexDownReportsReadFailureInsteadOfAssumingRelease(t *testing.T) {
 	f.boot(t)
 	lead, builder := f.paneOf("demo-lead"), f.paneOf("demo-builder")
 	start := f.now()
-	f.set(t, "retain-"+builder.String(), "yes")
+	f.set(t, "keep-block", builder.String())
 	f.WithWaitClock(nil, func(d time.Duration) {
 		f.set(t, "fail-view", "yes")
 		f.now = func() time.Time { return start.Add(d) }
@@ -322,9 +321,7 @@ func TestRexDownDryReportsStandaloneMemberAndWorker(t *testing.T) {
 func TestRexDownTimeoutWithoutCallerNamesEveryRemainingPane(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
-	for _, member := range f.starts {
-		f.set(t, "retain-"+f.paneOf(member.Name.String()).String(), "yes")
-	}
+	f.set(t, "keep-block", "*")
 	f.timeout = 250
 	start := f.now()
 	count, err := f.DownByName([]name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, "", false)

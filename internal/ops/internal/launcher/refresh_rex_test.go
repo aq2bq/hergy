@@ -28,10 +28,10 @@ func TestRexRefreshChecksEveryMemberBeforeReplacingAny(t *testing.T) {
 			f := newRexLaunch(t)
 			f.boot(t)
 			if tc.process != "" {
-				f.set(t, "process-demo-builder", tc.process)
+				f.set(t, f.paneOf("demo-builder").String()+".process", tc.process)
 			}
 			if tc.status != "" {
-				f.set(t, "status-demo-builder", tc.status)
+				f.set(t, f.paneOf("demo-builder").String()+".status", tc.status)
 			}
 			var self name.PaneID
 			if tc.self {
@@ -54,7 +54,7 @@ func TestRexRefreshRechecksTheLiveMemberBeforeReplacing(t *testing.T) {
 	f.boot(t)
 	f.Observe(func(event Event) {
 		if event.Member == "demo-builder" && event.Pane != "" {
-			f.set(t, "status-demo-lead", "working")
+			f.set(t, f.paneOf("demo-lead").String()+".status", "working")
 		}
 	})
 	err := f.Refresh(f.starts, "")
@@ -67,19 +67,14 @@ func TestRexRefreshAcceptsExitedMemberAndReplacesInOrder(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	lead := f.paneOf("demo-lead")
-	f.set(t, "process-demo-lead", exitedRexProcess)
+	f.set(t, f.paneOf("demo-lead").String()+".process", exitedRexProcess)
 	if plan, err := f.RefreshDry(f.starts[:1], ""); err != nil || len(plan.Members) != 0 || strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("dry = %+v, %v, trace = %s", plan, err, f.trace(t))
 	}
-	f.Observe(func(event Event) {
-		if event.Member == "demo-lead" && event.State == i18n.T("progress.mark.start_requested") {
-			f.remove(t, "process-demo-lead")
-		}
-	})
 	if err := f.Refresh(f.starts[:1], ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Fields(strings.TrimSpace(f.trace(t))); !slices.Equal(got, []string{"run", "demo-lead", lead.String(), "close", lead.String(), "prompt", "demo-lead"}) {
+	if got := strings.Fields(strings.TrimSpace(f.trace(t))); !slices.Equal(got, []string{"run", "demo-lead", f.tabID(), lead.String(), "close", lead.String(), "prompt", "demo-lead"}) {
 		t.Fatalf("refresh placement and bootstrap: %s", f.trace(t))
 	}
 	if fresh := f.paneOf("demo-lead"); fresh == lead || fresh == "" || !strings.Contains(f.out.String(), strings.TrimSpace(i18n.Tf("launcher.refresh_restarted", "demo-lead"))) {
@@ -128,7 +123,7 @@ func TestRexRepromptStopsIfMemberStartsWorkingAfterPreflight(t *testing.T) {
 	f.boot(t)
 	f.Observe(func(event Event) {
 		if event.Member == "demo-builder" && event.Pane != "" {
-			f.set(t, "status-demo-lead", "working")
+			f.set(t, f.paneOf("demo-lead").String()+".status", "working")
 		}
 	})
 	if err := f.Reprompt(f.starts); err == nil || strings.TrimSpace(f.trace(t)) != "" {
@@ -174,11 +169,11 @@ func TestRexRefreshKeepsThePriorPaneWhenReplacementFails(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	old := f.paneOf("demo-lead")
-	f.set(t, "fail-run-demo-lead", "yes")
+	f.set(t, "fail-run", "demo-lead")
 	if err := f.Refresh(f.starts[:1], ""); err == nil {
 		t.Fatal("refresh succeeded after Rex rejected the replacement")
 	}
-	if got := strings.TrimSpace(f.trace(t)); got != "run demo-lead "+old.String() {
+	if got := strings.TrimSpace(f.trace(t)); got != "run demo-lead "+f.tabID()+" "+old.String() {
 		t.Fatalf("refresh trace = %s", got)
 	}
 	if agent, err := f.driver.Lookup(f.starts[0].Name); err != nil || agent.PaneID != old {

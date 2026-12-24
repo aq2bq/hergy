@@ -30,7 +30,7 @@ func TestRexStartupSettlesRepeatedQuestionsOrReportsExit(t *testing.T) {
 				}
 				switch {
 				case label == "exit" && len(waits) == 2:
-					f.set(t, "process-demo-lead", exitedRexProcess)
+					f.set(t, f.paneOf("demo-lead").String()+".process", exitedRexProcess)
 				case label == "repeated" && len(waits) == 2:
 					f.set(t, "status", "blocked")
 				default:
@@ -145,7 +145,7 @@ func TestRexSessionLogKeepsStartAndCloseBoundaries(t *testing.T) {
 		records[2].Reference == nil || records[2].Reference.Value != "first" {
 		t.Fatalf("history after receipt and dry close = %v, %v", records, err)
 	}
-	f.set(t, "fail-close-"+pane.String(), "yes")
+	f.set(t, "fail-close", pane.String())
 	if _, err := f.Down(f.starts, "", false); err == nil {
 		t.Fatal("down succeeded after Rex rejected the close")
 	}
@@ -204,7 +204,7 @@ func TestStartupNextNamesTheWayOnForEachCommand(t *testing.T) {
 
 func TestRexBootReportsExactlyWhatWasLeftAfterStartFailure(t *testing.T) {
 	f := newRexLaunch(t)
-	f.set(t, "process-demo-builder", exitedRexProcess)
+	f.set(t, "fail-start", "demo-builder")
 	err := f.Boot("hergy up demo")
 	if err == nil || IsUndelivered(err) {
 		t.Fatalf("boot = %v", err)
