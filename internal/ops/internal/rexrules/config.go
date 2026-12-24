@@ -103,21 +103,3 @@ func (f Config) EffectiveRules() []Rule {
 	}
 	return rules
 }
-
-func (f *Flag) UnmarshalJSON(raw []byte) error {
-	var action string
-	if err := json.Unmarshal(raw, &action); err == nil {
-		*f = Flag{Deny: action != "keep" && action != "drop"}
-		return nil
-	}
-	var spec struct {
-		Action string `json:"1"`
-		Values int
-	}
-	if err := json.Unmarshal(raw, &spec); err == nil {
-		*f = Flag{Values: spec.Values, Deny: spec.Action != "keep" && spec.Action != "drop"}
-		return nil
-	}
-	*f = Flag{Deny: true}
-	return nil
-}

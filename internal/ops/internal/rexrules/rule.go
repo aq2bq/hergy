@@ -3,75 +3,11 @@ package rexrules
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 )
-
-// Word is either a literal argument or one of Rex's argument matchers.
-type Word struct {
-	literal string
-	match   string
-}
-
-func Literal(value string) Word { return Word{literal: value} }
-func Name() Word                { return Word{match: "name"} }
-func UUID() Word                { return Word{match: "uuid"} }
-
-func (w *Word) UnmarshalJSON(data []byte) error {
-	var literal string
-	if len(data) > 0 && data[0] == '"' {
-		if err := json.Unmarshal(data, &literal); err != nil {
-			return err
-		}
-		*w = Literal(literal)
-		return nil
-	}
-	var match struct{ Match string }
-	if err := json.Unmarshal(data, &match); err != nil {
-		return err
-	}
-	*w = Word{match: match.Match}
-	return nil
-}
-
-var (
-	nameWord = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
-	uuidWord = regexp.MustCompile(`(?i)^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$`)
-)
-
-func (w Word) matches(value string) bool {
-	switch w.match {
-	case "name":
-		return nameWord.MatchString(value)
-	case "uuid":
-		return uuidWord.MatchString(value)
-	case "":
-		return value == w.literal
-	}
-	return false
-}
-
-// Flag describes how many argv words a Rex flag consumes.
-type Flag struct {
-	Values int
-	Deny   bool
-}
-
-// Flags lists supported flags by their declared names.
-type Flags map[string]Flag
-
-func Keep(withValue, switches string) Flags {
-	out := make(Flags)
-	for _, name := range strings.Fields(withValue) {
-		out[name] = Flag{Values: 1}
-	}
-	for _, name := range strings.Fields(switches) {
-		out[name] = Flag{}
-	}
-	return out
-}
 
 // Rule is a complete matcher, even when only its additions to a built-in rule
 // are written down.
@@ -82,8 +18,51 @@ type Rule struct {
 	Detect  bool
 	BuiltIn bool
 	Extend  bool
-	Dir     string
-	Except  []string
+	dirs    []string
+	unknown bool
+}
+
+// UnmarshalJSON keeps an unfamiliar rule from poisoning the whole config
+// check. Its executable can still identify which observation to defer.
+func (r *Rule) UnmarshalJSON(raw []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		r.unknown = true
+		return nil
+	}
+	for name, value := range fields {
+		var err error
+		switch name {
+		case "command":
+			err = json.Unmarshal(value, &r.Command)
+		case "flags":
+			err = json.Unmarshal(value, &r.Flags)
+		case "dir":
+			r.dirs, err = parseDirs(value)
+		case "detect":
+			err = json.Unmarshal(value, &r.Detect)
+		case "env", "except":
+			// Kept environment and exclusions for subcommands do not affect
+			// hergy's ordinary interactive launch.
+		default:
+			r.unknown = true
+		}
+		r.unknown = r.unknown || err != nil
+	}
+	return nil
+}
+
+func parseDirs(value json.RawMessage) ([]string, error) {
+	if string(value) == "false" || string(value) == "null" {
+		return nil, nil
+	}
+	var one string
+	if err := json.Unmarshal(value, &one); err == nil {
+		return []string{one}, nil
+	}
+	var dirs []string
+	err := json.Unmarshal(value, &dirs)
+	return dirs, err
 }
 
 // Reason is a Rex resume decision. Other reasons may be returned by Rex itself.
@@ -94,101 +73,158 @@ const (
 	FlagNotListed Reason = "flag_not_listed"
 	FlagValue     Reason = "flag_value"
 	ExtraArgument Reason = "extra_argument"
-	WrongDir      Reason = "dir_mismatch"
+	WrongDir      Reason = "dir_not_allowed"
 )
 
 // Mismatch contains only flag names and the reason, never argument values.
+// An uncertain file decision leaves the assessment to Rex's chosen record.
 type Mismatch struct {
-	Reason Reason
-	Flags  []string
+	Reason    Reason
+	Flags     []string
+	Uncertain bool
 }
 
-// Check tests a candidate resume command against the rule.
+func (m Mismatch) Fits() bool { return m.Reason == "" && !m.Uncertain }
+
+// Check tests a candidate resume report against the rule.
 func (r Rule) Check(argv []string, cwd string) Mismatch {
-	if len(r.Command) == 0 || len(argv) < len(r.Command) {
+	return r.check(argv, cwd, false)
+}
+
+func (r Rule) check(argv []string, cwd string, detected bool) Mismatch {
+	prefix := r.commandStart(argv, detected)
+	if !prefix.Fits() {
+		return prefix
+	}
+	if len(r.dirs) != 0 && !slices.ContainsFunc(r.dirs, func(dir string) bool {
+		return within(cwd, expandHome(dir))
+	}) {
+		return Mismatch{Reason: WrongDir}
+	}
+	if detected {
+		return r.checkDetected(argv[1:], cwd)
+	}
+	if len(argv) < len(r.Command) {
 		return Mismatch{Reason: NoRule}
 	}
-	for i, word := range r.Command {
-		if !word.matches(argv[i]) {
+	for i := 1; i < len(r.Command); i++ {
+		if !r.Command[i].matches(argv[i], cwd, false) {
 			return Mismatch{Reason: NoRule}
 		}
 	}
-	if !r.permitsDir(cwd) {
-		return Mismatch{Reason: WrongDir}
+	return r.checkReportedFlags(argv[len(r.Command):])
+}
+
+func (r Rule) commandStart(argv []string, detected bool) Mismatch {
+	if len(argv) == 0 {
+		return Mismatch{Reason: NoRule}
 	}
-	return r.checkFlags(argv[len(r.Command):])
-}
-
-func (r Rule) permitsDir(cwd string) bool {
-	if r.Dir != "" && !within(cwd, r.Dir) {
-		return false
+	if len(r.Command) == 0 {
+		if r.unknown {
+			return Mismatch{Uncertain: true}
+		}
+		return Mismatch{Reason: NoRule}
 	}
-	return !slices.ContainsFunc(r.Except, func(excluded string) bool { return within(cwd, excluded) })
-}
-
-func within(path, root string) bool {
-	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-}
-
-func (r Rule) checkFlags(args []string) Mismatch {
-	for len(args) != 0 {
-		arg := args[0]
-		args = args[1:]
-		key, _, inline := strings.Cut(arg, "=")
-		if key == "--" && len(args) == 0 {
-			continue
+	word := r.Command[0]
+	if detected && !r.Detect && !r.unknown {
+		return Mismatch{Reason: NoRule}
+	}
+	if !word.unknown && !word.matches(argv[0], "", false) && !matchesDetectedName(word, argv[0], detected) {
+		return Mismatch{Reason: NoRule}
+	}
+	if r.unknown || slices.ContainsFunc(r.Command, func(word Word) bool { return word.unknown }) {
+		return Mismatch{Uncertain: true}
+	}
+	for _, flag := range r.Flags {
+		if flag.unknown {
+			return Mismatch{Uncertain: true}
 		}
-		if !strings.HasPrefix(key, "-") || key == "-" || key == "--" {
-			return Mismatch{Reason: ExtraArgument}
-		}
-		flag, found := r.Flags[key]
-		if !found || flag.Deny {
-			// Without this flag's arity the next word could be its private value.
-			return flagMismatch(FlagNotListed, key)
-		}
-		need := flag.Values
-		if inline {
-			need--
-		}
-		if need < 0 || need > len(args) {
-			return flagMismatch(FlagValue, key)
-		}
-		args = args[need:]
 	}
 	return Mismatch{}
 }
 
-var longFlagName = regexp.MustCompile(`^--[a-zA-Z0-9][a-zA-Z0-9-]*$`)
-
-func flagName(key string) string {
-	if longFlagName.MatchString(key) {
-		return key
-	}
-	if len(key) >= 2 && key[0] == '-' && key[1] != '-' && strings.ContainsRune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", rune(key[1])) {
-		return key[:2]
-	}
-	return ""
+func matchesDetectedName(word Word, argv0 string, detected bool) bool {
+	return detected && filepath.IsAbs(argv0) && word.matches(filepath.Base(argv0), "", false)
 }
 
-func flagMismatch(reason Reason, key string) Mismatch {
-	problem := Mismatch{Reason: reason}
-	if name := flagName(key); name != "" {
-		problem.Flags = []string{name}
+func (r Rule) checkDetected(args []string, cwd string) Mismatch {
+	words := r.Command[1:]
+	for len(args) > 0 {
+		if strings.HasPrefix(args[0], "-") {
+			next, mismatch := r.Flags.consume(args)
+			if !mismatch.Fits() {
+				return mismatch
+			}
+			args = next
+			continue
+		}
+		if len(words) == 0 {
+			return Mismatch{Reason: ExtraArgument}
+		}
+		if !words[0].matches(args[0], cwd, true) {
+			return Mismatch{Reason: NoRule}
+		}
+		words, args = words[1:], args[1:]
 	}
-	return problem
+	if len(words) != 0 {
+		return Mismatch{Reason: NoRule}
+	}
+	return Mismatch{}
 }
 
-// CheckAny applies the effective file rules. A hand-written rule can make a
-// command restorable even when hergy's own rule is missing.
+func (r Rule) checkReportedFlags(args []string) Mismatch {
+	for len(args) > 0 {
+		if args[0] == "--" {
+			break
+		}
+		if !strings.HasPrefix(args[0], "-") || args[0] == "-" {
+			args = args[1:]
+			continue
+		}
+		next, mismatch := r.Flags.consume(args)
+		if !mismatch.Fits() {
+			return mismatch
+		}
+		args = next
+	}
+	return Mismatch{}
+}
+
+func expandHome(dir string) string {
+	if dir == "~" || strings.HasPrefix(dir, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, strings.TrimPrefix(dir[1:], "/"))
+		}
+	}
+	return dir
+}
+
+func within(path, root string) bool {
+	if !filepath.IsAbs(root) || !filepath.IsAbs(path) {
+		return false
+	}
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// CheckAny applies the effective rules to a program's resume report.
 func CheckAny(rules []Rule, argv []string, cwd string) Mismatch {
+	return checkAny(rules, argv, cwd, false)
+}
+
+// CheckWatcher applies the rules Rex uses to detect a running watcher.
+func CheckWatcher(rules []Rule, argv []string, cwd string) Mismatch {
+	return checkAny(rules, argv, cwd, true)
+}
+
+func checkAny(rules []Rule, argv []string, cwd string, detected bool) Mismatch {
 	problem := Mismatch{Reason: NoRule}
 	for _, rule := range rules {
-		match := rule.Check(argv, cwd)
-		if match.Reason == "" {
+		match := rule.check(argv, cwd, detected)
+		if match.Fits() {
 			return match
 		}
-		if match.Reason != NoRule && (problem.Reason == NoRule || problem.Reason == WrongDir) {
+		if match.Uncertain || !problem.Uncertain && match.Reason != NoRule && (problem.Reason == NoRule || problem.Reason == WrongDir) {
 			problem = match
 		}
 	}

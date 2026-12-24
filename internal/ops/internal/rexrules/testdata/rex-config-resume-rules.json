@@ -1,0 +1,32 @@
+{
+  "path": "/tmp/sample/init.lua",
+  "settings_incomplete": false,
+  "diagnostics": [],
+  "resume_rules": [
+    {
+      "name": "claude",
+      "built_in": true,
+      "source": "init.lua:1",
+      "rule": {
+        "command": ["claude", "--resume", {"match": "uuid"}],
+        "dir": ["~/sample", "/private/tmp/sample"],
+        "except": ["mcp", "ultrareview", "attach", "agents"],
+        "flags": {
+          "--add-dir": {"1": "keep", "values": "many"},
+          "--allowedTools": {"1": "keep", "values": "many"},
+          "--debug": {"1": "keep", "values": "optional"},
+          "--settings": {"1": "keep", "values": 1}
+        }
+      }
+    },
+    {
+      "name": "sample-watch",
+      "source": "init.lua:2",
+      "rule": {
+        "command": [["hergy", "sample-program"], "turns", {"match": "id", "prefix": "ses_"}, {"match": "any"}, {"dir": "~/sample", "match": "under"}],
+        "detect": true,
+        "flags": {"--single": {"1": "keep", "values": 1}, "--zero": "drop"}
+      }
+    }
+  ]
+}

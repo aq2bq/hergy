@@ -86,7 +86,7 @@ func (d Driver) rexResumeCommand(argv []string, session string) []string {
 	if d.entry.name != "" && len(argv) >= 4 && argv[1] == d.entry.name {
 		if d.entry.name == RexOpenCodeLauncher {
 			if session == "" {
-				session = "ses_fixture"
+				session = "ses_pending"
 			}
 			return openCodeResumeCommand(argv[0], argv[2], argv[3], session)
 		}
