@@ -322,7 +322,7 @@ func (t *Team) openings() []*handoff {
 }
 
 // Roster retains members even when their agent cannot be observed.
-func (t *Team) retainRoster(at time.Time, members ...*Member) bool {
+func (t *Team) retainParticipations(at time.Time, members ...*Member) bool {
 	if len(t.members) == len(members) && slices.Equal(t.members, members) {
 		return false
 	}

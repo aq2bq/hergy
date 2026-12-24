@@ -39,18 +39,18 @@ type Reason string
 
 // Waiting and failure reasons.
 const (
-	NoClassifier      Reason = ""
-	Resting           Reason = "resting"
-	Draft             Reason = "draft"
-	Background        Reason = "background-task"
-	Turn              Reason = "turn"
-	Question          Reason = "question"
-	Unknown           Reason = "unknown"
-	RecentInput       Reason = "recent-input"
-	NoObservation     Reason = "no-observation"
-	MissingSession    Reason = "missing-session"
-	NoSession         Reason = "no-session"
-	AttemptsExhausted Reason = "attempts-exhausted"
+	NoClassifier        Reason = ""
+	Resting             Reason = "resting"
+	UnsentText          Reason = "draft"
+	BackgroundTask      Reason = "background-task"
+	TurnRunning         Reason = "turn"
+	Question            Reason = "question"
+	CannotTellIdle      Reason = "unknown"
+	RecentInput         Reason = "recent-input"
+	NoObservation       Reason = "no-observation"
+	MissingConversation Reason = "missing-session"
+	NoConversation      Reason = "no-session"
+	AttemptsExhausted   Reason = "attempts-exhausted"
 )
 
 // RestingIntervalInference links consecutive resting observations of one process.
@@ -84,7 +84,7 @@ type Phase struct {
 	Try                int
 	On                 Reason
 	Previous           staffing.InvocationID
-	Session            staffing.ConversationRef
+	Conversation       staffing.ConversationRef
 	Alternatives       []string
 	Agent              staffing.AgentRef
 	AwaitingReport     staffing.AgentRef
@@ -95,7 +95,7 @@ type Phase struct {
 // ObservesLive reports whether another screen observation can advance the phase.
 func (p Phase) ObservesLive() bool {
 	return p.Kind == Checking || p.Kind == Waiting ||
-		p.Kind == NeedsPerson && (p.On == Unknown || p.On == NoObservation)
+		p.Kind == NeedsPerson && (p.On == CannotTellIdle || p.On == NoObservation)
 }
 
 // ServerInstance identifies the observed Rex server between restarts.
@@ -113,10 +113,10 @@ type Record struct {
 
 // Restart records which conversation a replacement attempted to resume.
 type Restart struct {
-	Member  string
-	Session staffing.ConversationRef
-	At      time.Time
-	Try     int
+	Member       string
+	Conversation staffing.ConversationRef
+	At           time.Time
+	Try          int
 }
 
 // PrepareConversation requires a known conversation, a driver that can resume
@@ -124,22 +124,22 @@ type Restart struct {
 func (r *Record) PrepareConversation(req Request, canResume bool, check staffing.ConversationCheck, alternatives []string) bool {
 	switch {
 	case !canResume || check.Ref() == "":
-		r.needsHelp(req, NoSession, check.Ref(), nil)
+		r.needsHelp(req, NoConversation, check.Ref(), nil)
 		return false
 	case !check.Stored():
-		r.needsHelp(req, MissingSession, check.Ref(), alternatives)
+		r.needsHelp(req, MissingConversation, check.Ref(), alternatives)
 		return false
 	default:
 		return true
 	}
 }
 
-// RecordRestart saves the session and time of a claimed replacement.
-func (r *Record) RecordRestart(member string, session staffing.ConversationRef) {
+// RecordRestart saves the conversation and time of a claimed replacement.
+func (r *Record) RecordRestart(member string, conversation staffing.ConversationRef) {
 	p := r.Members[member]
-	p.Session = session
+	p.Conversation = conversation
 	r.Members[member] = p
-	r.Restarts = append(r.Restarts, Restart{Member: member, Session: session, At: p.Since, Try: p.Try})
+	r.Restarts = append(r.Restarts, Restart{Member: member, Conversation: conversation, At: p.Since, Try: p.Try})
 }
 
 func (r *Record) cancelRestart(req Request) {
@@ -151,9 +151,9 @@ func (r *Record) cancelRestart(req Request) {
 	}
 }
 
-func (r *Record) needsHelp(req Request, reason Reason, session staffing.ConversationRef, alternatives []string) {
+func (r *Record) needsHelp(req Request, reason Reason, conversation staffing.ConversationRef, alternatives []string) {
 	p := r.Members[req.Member()]
-	p.Kind, p.On, p.Session, p.Alternatives = NeedsPerson, reason, session, alternatives
+	p.Kind, p.On, p.Conversation, p.Alternatives = NeedsPerson, reason, conversation, alternatives
 	r.Members[req.Member()] = p
 }
 
@@ -436,9 +436,9 @@ func advanceLive(p Phase, o Observation, now time.Time) Phase {
 		if now.Before(p.Since.Add(ReportGrace)) {
 			return p
 		}
-		return p.await(NeedsPerson, Unknown)
+		return p.await(NeedsPerson, CannotTellIdle)
 	}
-	if o.On == Unknown || o.On == NoObservation {
+	if o.On == CannotTellIdle || o.On == NoObservation {
 		return advanceUnclear(p, o, now)
 	}
 	p.Kind, p.On, p.UnclearSince = Waiting, o.On, time.Time{}

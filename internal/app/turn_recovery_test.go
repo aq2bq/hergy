@@ -153,7 +153,7 @@ func TestRecoveryPreparationErrorsHaveABoundedRetry(t *testing.T) {
 	}
 }
 
-func TestRecoveryMissingSessionNeedsHelpWithoutLaunching(t *testing.T) {
+func TestRecoveryMissingConversationNeedsHelpWithoutLaunching(t *testing.T) {
 	r, d, s, now := recoveryFixture(t)
 	d.found = false
 	if _, err := r.step(t.Context(), s, now, nil); err != nil {
@@ -163,7 +163,7 @@ func TestRecoveryMissingSessionNeedsHelpWithoutLaunching(t *testing.T) {
 	if err := recoveryfile.Load(r.watch.Path, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if p := saved.Members["demo-lead"]; p.Kind != recovery.NeedsPerson || p.On != recovery.MissingSession || p.Session != "saved-session" || d.starts != 0 {
+	if p := saved.Members["demo-lead"]; p.Kind != recovery.NeedsPerson || p.On != recovery.MissingConversation || p.Conversation != "saved-session" || d.starts != 0 {
 		t.Fatalf("missing session = %+v, starts=%d", p, d.starts)
 	}
 }
@@ -190,7 +190,7 @@ func TestRecoveryReloadDoesNotRepeatAClaimedReplacement(t *testing.T) {
 	if err := recoveryfile.Load(r.watch.Path, &r.watch.Record); err != nil {
 		t.Fatal(err)
 	}
-	if p := r.watch.Record.Members["demo-lead"]; p.Kind != recovery.Restarting || p.Session != "saved-session" {
+	if p := r.watch.Record.Members["demo-lead"]; p.Kind != recovery.Restarting || p.Conversation != "saved-session" {
 		t.Fatalf("lost claim across watcher restart: %+v", p)
 	}
 	if _, err := r.step(t.Context(), s, now.Add(time.Second), nil); err != nil || d.starts != 1 {
@@ -265,7 +265,7 @@ func liveRecoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservat
 }
 
 func TestLiveRecoveryDoesNotReplaceAnActivePane(t *testing.T) {
-	for _, reason := range []recovery.Reason{recovery.Draft, recovery.Background, recovery.Turn, recovery.RecentInput} {
+	for _, reason := range []recovery.Reason{recovery.UnsentText, recovery.BackgroundTask, recovery.TurnRunning, recovery.RecentInput} {
 		t.Run(string(reason), func(t *testing.T) {
 			r, d, s, now := liveRecoveryFixture(t)
 			if reason == recovery.RecentInput {
@@ -303,11 +303,11 @@ func TestLiveRecoveryObservesAgainAfterReadErrors(t *testing.T) {
 		t.Fatalf("read failure: phase=%+v, next=%v, starts=%d", p, next, d.starts)
 	}
 	d.readErr = nil
-	d.live.State = recovery.Draft
+	d.live.State = recovery.UnsentText
 	if _, err := r.step(t.Context(), s, next, nil); err != nil {
 		t.Fatal(err)
 	}
-	if p := r.watch.Record.Members[member]; p.Kind != recovery.Waiting || p.On != recovery.Draft || d.starts != 0 {
+	if p := r.watch.Record.Members[member]; p.Kind != recovery.Waiting || p.On != recovery.UnsentText || d.starts != 0 {
 		t.Fatalf("did not resume observation: phase=%+v, starts=%d", p, d.starts)
 	}
 }

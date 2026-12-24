@@ -81,8 +81,8 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 		{ID: "other-tab", Label: name.Observe("worker:demo-other/worker")},
 	}
 	var reads []string
-	roster := rexadapter.ObserveRoster(teamLabel, []staffing.MemberStart{lead, builder}, agents, tabs)
-	rows := status.FromRoster(roster, func(member name.Seen) (string, error) {
+	roster := rexadapter.ObserveStatusRows(teamLabel, []staffing.MemberStart{lead, builder}, agents, tabs)
+	rows := status.FromObservedRows(roster, func(member name.Seen) (string, error) {
 		reads = append(reads, member.String())
 		return "plan drawn", nil
 	})

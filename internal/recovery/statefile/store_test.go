@@ -19,7 +19,7 @@ func TestRecoveryRecordPersistsOnlyItsGeneration(t *testing.T) {
 	}
 	at := time.Unix(1000, 0).UTC()
 	record := recovery.Record{Generation: "first", Instance: "old", Members: map[string]recovery.Phase{
-		"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Session: "session"},
+		"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Conversation: "session"},
 	}}
 	path := Path(dir, "demo")
 	if err := Save(path, record); err != nil {
@@ -45,9 +45,9 @@ func TestRecoveryLegacyFileKeepsReleaseKeys(t *testing.T) {
 	record := recovery.Record{
 		Generation: "generation", Instance: "server", Since: at,
 		Members: map[string]recovery.Phase{
-			"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Previous: "original", Session: "conversation"},
+			"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Previous: "original", Conversation: "conversation"},
 		},
-		Restarts: []recovery.Restart{{Member: "demo-lead", Session: "conversation", At: at, Try: 2}},
+		Restarts: []recovery.Restart{{Member: "demo-lead", Conversation: "conversation", At: at, Try: 2}},
 	}
 	if err := Save(path, record); err != nil {
 		t.Fatal(err)
@@ -82,6 +82,32 @@ func TestRecoveryLegacyFileKeepsReleaseKeys(t *testing.T) {
 		}
 		if !reflect.DeepEqual(actual, expected) {
 			t.Errorf("%s = %s, want %s", key, got[key], value)
+		}
+	}
+	var model struct {
+		Members  map[string]map[string]json.RawMessage
+		Restarts []map[string]json.RawMessage
+	}
+	if err := json.Unmarshal(got["recovery_model"], &model); err != nil {
+		t.Fatal(err)
+	}
+	if session := model.Members["demo-lead"]["session"]; string(session) != `"conversation"` {
+		t.Errorf("model phase session = %s, want conversation", session)
+	}
+	if len(model.Restarts) != 1 || string(model.Restarts[0]["session"]) != `"conversation"` {
+		t.Errorf("model restarts = %s, want one restart with session conversation", got["recovery_model"])
+	}
+
+	for _, input := range [][]byte{[]byte(legacy), raw} {
+		loaded, err := Read(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := loaded.Members["demo-lead"].Conversation; got != "conversation" {
+			t.Errorf("restored phase session = %q, want conversation", got)
+		}
+		if len(loaded.Restarts) != 1 || loaded.Restarts[0].Conversation != "conversation" {
+			t.Errorf("restored restarts = %+v, want one restart with session conversation", loaded.Restarts)
 		}
 	}
 }

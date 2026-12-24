@@ -22,7 +22,6 @@ import (
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -172,7 +171,7 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 		}
 		watcher := turnWatcher{team: team, graph: &settings.Graph{}}
 		roster := watcher.turnRegistrations(current.Staffing(), nil)
-		if !slices.ContainsFunc(roster, func(row turntaking.Participation) bool {
+		if !slices.ContainsFunc(roster, func(row staffing.Participation) bool {
 			return row.Label == "helper" && row.Member.Hire.At.Equal(hired)
 		}) {
 			t.Fatalf("current worker missing from Turn-taking roster: %+v", roster)

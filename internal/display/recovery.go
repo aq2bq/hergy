@@ -12,17 +12,17 @@ import (
 )
 
 var recoveryFailureText = map[recovery.Reason]string{
-	recovery.NoSession:         "status.recovery_no_session",
+	recovery.NoConversation:    "status.recovery_no_session",
 	recovery.AttemptsExhausted: "status.recovery_exhausted",
-	recovery.Unknown:           "status.recovery_unknown",
+	recovery.CannotTellIdle:    "status.recovery_unknown",
 	recovery.NoObservation:     "status.recovery_unreadable",
 }
 
 var recoveryWaitingText = map[recovery.Reason]string{
-	recovery.Draft:       "status.recovery_waiting_draft",
-	recovery.Background:  "status.recovery_waiting_background",
-	recovery.Turn:        "status.recovery_waiting_turn",
-	recovery.RecentInput: "status.recovery_waiting_input",
+	recovery.UnsentText:     "status.recovery_waiting_draft",
+	recovery.BackgroundTask: "status.recovery_waiting_background",
+	recovery.TurnRunning:    "status.recovery_waiting_turn",
+	recovery.RecentInput:    "status.recovery_waiting_input",
 }
 
 // RecoveryPhaseText renders the phase and its reason for status and logs.
@@ -45,8 +45,8 @@ func RecoveryPhaseText(p recovery.Phase) string {
 		}
 		text = i18n.T(key)
 	case recovery.NeedsPerson:
-		if p.On == recovery.MissingSession {
-			text = i18n.Tf("status.recovery_missing_session", p.Session)
+		if p.On == recovery.MissingConversation {
+			text = i18n.Tf("status.recovery_missing_session", p.Conversation)
 			if len(p.Alternatives) > 0 {
 				text += i18n.Tf("status.recovery_alternatives", strings.Join(p.Alternatives, ", "))
 			}

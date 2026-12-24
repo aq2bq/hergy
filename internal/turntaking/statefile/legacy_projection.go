@@ -25,7 +25,7 @@ func projectLegacy(display turntaking.DisplayReading, record turntaking.TeamReco
 		name := partyLabel(h.To)
 		view.Opened[name] = append(view.Opened[name], LegacyOpening{By: partyLabel(h.From), At: openedAt})
 	}
-	for _, member := range record.Roster {
+	for _, member := range record.Participations {
 		projectLegacyMember(&view, member, record.Handoffs)
 	}
 	return view

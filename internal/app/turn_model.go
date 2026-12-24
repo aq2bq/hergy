@@ -13,12 +13,16 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []staffingrex.Agent) []turntaking.Participation {
+func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []staffingrex.Agent) []staffing.Participation {
 	configured := make([]domainname.MemberName, 0, len(w.graph.Members))
 	for _, member := range w.graph.Members {
 		configured = append(configured, member.Name)
 	}
-	return rexadapter.Participations(launch, configured, live)
+	observed := make([]staffing.PaneObservation, 0, len(live))
+	for _, agent := range live {
+		observed = append(observed, staffingrex.ObservedPane(agent.Name.String(), agent.PaneID.String()))
+	}
+	return launch.Participations(configured, observed)
 }
 
 func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, live []staffingrex.Agent, at time.Time) (bool, error) {

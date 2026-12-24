@@ -27,9 +27,9 @@ func TestRexStatusKeepsRecoveryReadinessAndReviewSchedule(t *testing.T) {
 		{"done", recovery.Settled, "", 0, false, recovery.Settled, ""},
 		{"working", recovery.Settled, "", 0, false, recovery.Settled, ""},
 		{"blocked", recovery.Waiting, recovery.Question, 0, false, recovery.Waiting, recovery.Question},
-		{"", recovery.Checking, "", time.Second, true, recovery.NeedsPerson, recovery.Unknown},
-		{"error", recovery.Checking, "", recovery.ReportGrace, false, recovery.NeedsPerson, recovery.Unknown},
-		{"future-status", recovery.Checking, "", recovery.ReportGrace, false, recovery.NeedsPerson, recovery.Unknown},
+		{"", recovery.Checking, "", time.Second, true, recovery.NeedsPerson, recovery.CannotTellIdle},
+		{"error", recovery.Checking, "", recovery.ReportGrace, false, recovery.NeedsPerson, recovery.CannotTellIdle},
+		{"future-status", recovery.Checking, "", recovery.ReportGrace, false, recovery.NeedsPerson, recovery.CannotTellIdle},
 	} {
 		t.Run(tc.raw, func(t *testing.T) {
 			o := recovery.Observation{Agent: agent, Presence: recovery.Live, Report: ReadinessReport(rexclient.ParseStatus(tc.raw))}

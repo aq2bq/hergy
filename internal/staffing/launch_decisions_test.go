@@ -100,13 +100,13 @@ func TestLaunchObservationsOnlyApplyToThePlacedInvocation(t *testing.T) {
 	if exit, ok := launch.ObserveAgentExit(current.Ref); !ok || !exit.Valid() || exit.Agent() != current.Ref {
 		t.Fatalf("exit for the current agent = %+v, %t", exit, ok)
 	}
-	if _, err := launch.ReportConversation(stale, "codex", "old"); !errors.Is(err, ErrRunChanged) {
+	if _, err := launch.ReportConversation(stale, agentkind.FromProfile("codex"), "old"); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("stale conversation = %v", err)
 	}
-	if changed, err := launch.ReportConversation(current.Ref, "codex", "reported"); err != nil || !changed {
+	if changed, err := launch.ReportConversation(current.Ref, current.Kind, "reported"); err != nil || !changed {
 		t.Fatalf("current conversation changed = %t, err = %v", changed, err)
 	}
-	if changed, err := launch.ReportConversation(current.Ref, "codex", "reported"); err != nil || changed {
+	if changed, err := launch.ReportConversation(current.Ref, current.Kind, "reported"); err != nil || changed {
 		t.Fatalf("unchanged conversation changed = %t, err = %v", changed, err)
 	}
 	current, ok = launch.CurrentAgent(current.Ref)

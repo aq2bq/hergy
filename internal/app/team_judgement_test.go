@@ -176,7 +176,7 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 	path := turnfile.Path(filepath.Join(stateHome, "hergy"), name.String())
 	at := time.Unix(42, 0)
 	team := turntaking.NewTeam("launch")
-	team.SetRoster([]turntaking.Participation{
+	team.SetParticipations([]staffing.Participation{
 		{Label: "a", Member: staffing.MemberRef{Launch: "launch", Name: "a"}},
 		{Label: "b", Member: staffing.MemberRef{Launch: "launch", Name: "b"}},
 	}, at)

@@ -26,13 +26,13 @@ func TestClaudeRecoveryClassifiesCapturedScreens(t *testing.T) {
 	}{
 		{"resting", false, recovery.Resting},
 		{"suggestion", true, recovery.Resting},
-		{"draft", false, recovery.Draft},
-		{"turn", true, recovery.Turn},
-		{"background", true, recovery.Background},
-		{"turn-60", true, recovery.Turn},
-		{"turn-40", true, recovery.Turn},
-		{"background-60", true, recovery.Background},
-		{"background-40", true, recovery.Unknown},
+		{"draft", false, recovery.UnsentText},
+		{"turn", true, recovery.TurnRunning},
+		{"background", true, recovery.BackgroundTask},
+		{"turn-60", true, recovery.TurnRunning},
+		{"turn-40", true, recovery.TurnRunning},
+		{"background-60", true, recovery.BackgroundTask},
+		{"background-40", true, recovery.CannotTellIdle},
 		{"background-40", false, recovery.Resting},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -50,7 +50,7 @@ func TestClaudeRecoveryClassifiesCapturedScreens(t *testing.T) {
 func TestClaudeRecoveryDoesNotTreatAnUnframedPromptAsIdle(t *testing.T) {
 	driver := agentcli.Lookup(agentkind.FromProfile("claude")).LiveRecovery()
 	for _, screen := range []string{"❯ typed earlier", "unknown screen", "❯\u00a0\x1b[7m "} {
-		if got := screenReason(driver.ObserveScreen(screen), false); got != recovery.Unknown {
+		if got := screenReason(driver.ObserveScreen(screen), false); got != recovery.CannotTellIdle {
 			t.Fatalf("state = %s for %q", got, screen)
 		}
 	}
@@ -72,8 +72,8 @@ func TestClaudeQuestionDetectionContract(t *testing.T) {
 		{"permission footer", "Press Enter to confirm  ·  Esc to cancel", rexclient.StatusAbsent, recovery.Question},
 		{"proceed prompt", "Would you like to proceed?", rexclient.StatusAbsent, recovery.Question},
 		{"styled trust", "Yes, I trust this \x1b[1mfolder\x1b[0m and its repository", rexclient.StatusAbsent, recovery.Question},
-		{"question in older history", "Allow external CLAUDE.md file imports?\n" + strings.Repeat("history\n", 16), rexclient.StatusBlocked, recovery.Unknown},
-		{"regular screen", "A plain output line", rexclient.StatusAbsent, recovery.Unknown},
+		{"question in older history", "Allow external CLAUDE.md file imports?\n" + strings.Repeat("history\n", 16), rexclient.StatusBlocked, recovery.CannotTellIdle},
+		{"regular screen", "A plain output line", rexclient.StatusAbsent, recovery.CannotTellIdle},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			driver := agentcli.Lookup(agentkind.FromProfile("claude"))

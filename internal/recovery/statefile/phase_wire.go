@@ -48,23 +48,23 @@ func savePhaseReason(value recovery.Reason) string {
 		return ""
 	case recovery.Resting:
 		return "resting"
-	case recovery.Draft:
+	case recovery.UnsentText:
 		return "draft"
-	case recovery.Background:
+	case recovery.BackgroundTask:
 		return "background-task"
-	case recovery.Turn:
+	case recovery.TurnRunning:
 		return "turn"
 	case recovery.Question:
 		return "question"
-	case recovery.Unknown:
+	case recovery.CannotTellIdle:
 		return "unknown"
 	case recovery.RecentInput:
 		return "recent-input"
 	case recovery.NoObservation:
 		return "no-observation"
-	case recovery.MissingSession:
+	case recovery.MissingConversation:
 		return "missing-session"
-	case recovery.NoSession:
+	case recovery.NoConversation:
 		return "no-session"
 	case recovery.AttemptsExhausted:
 		return "attempts-exhausted"
@@ -80,23 +80,23 @@ func readPhaseReason(value string) recovery.Reason {
 	case "resting":
 		return recovery.Resting
 	case "draft":
-		return recovery.Draft
+		return recovery.UnsentText
 	case "background-task":
-		return recovery.Background
+		return recovery.BackgroundTask
 	case "turn":
-		return recovery.Turn
+		return recovery.TurnRunning
 	case "question":
 		return recovery.Question
 	case "unknown":
-		return recovery.Unknown
+		return recovery.CannotTellIdle
 	case "recent-input":
 		return recovery.RecentInput
 	case "no-observation":
 		return recovery.NoObservation
 	case "missing-session":
-		return recovery.MissingSession
+		return recovery.MissingConversation
 	case "no-session":
-		return recovery.NoSession
+		return recovery.NoConversation
 	case "attempts-exhausted":
 		return recovery.AttemptsExhausted
 	default:

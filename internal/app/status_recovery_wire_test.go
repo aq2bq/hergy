@@ -31,7 +31,7 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 		{recovery.Checking, "", `{"phase":"checking"}`},
 		{recovery.Waiting, "", `{"phase":"waiting"}`},
 		{recovery.Restarting, "", `{"phase":"restarting"}`},
-		{recovery.NeedsPerson, recovery.NoSession, `{"phase":"needs-person","reason":"no-session"}`},
+		{recovery.NeedsPerson, recovery.NoConversation, `{"phase":"needs-person","reason":"no-session"}`},
 	} {
 		check(t, recovery.Phase{Kind: tc.kind, On: tc.on}, tc.want)
 	}
@@ -41,15 +41,15 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 	}{
 		{recovery.NoClassifier, ""},
 		{recovery.Resting, "resting"},
-		{recovery.Draft, "draft"},
-		{recovery.Background, "background-task"},
-		{recovery.Turn, "turn"},
+		{recovery.UnsentText, "draft"},
+		{recovery.BackgroundTask, "background-task"},
+		{recovery.TurnRunning, "turn"},
 		{recovery.Question, "question"},
-		{recovery.Unknown, "unknown"},
+		{recovery.CannotTellIdle, "unknown"},
 		{recovery.RecentInput, "recent-input"},
 		{recovery.NoObservation, "no-observation"},
-		{recovery.MissingSession, "missing-session"},
-		{recovery.NoSession, "no-session"},
+		{recovery.MissingConversation, "missing-session"},
+		{recovery.NoConversation, "no-session"},
 		{recovery.AttemptsExhausted, "attempts-exhausted"},
 		{"legacy-reason", "legacy-reason"},
 	} {
@@ -57,6 +57,6 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 		if tc.wire != "" {
 			want = `{"phase":"waiting","reason":"` + tc.wire + `","session_id":"native-id"}`
 		}
-		check(t, recovery.Phase{Kind: recovery.Waiting, On: tc.reason, Session: "native-id"}, want)
+		check(t, recovery.Phase{Kind: recovery.Waiting, On: tc.reason, Conversation: "native-id"}, want)
 	}
 }

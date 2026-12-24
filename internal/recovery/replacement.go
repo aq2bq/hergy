@@ -123,7 +123,7 @@ func (r *Record) ApproveReplacement(claim Request, current staffing.Agent, reque
 	if !request.Valid() || request.Agent() != claim.agent || !check.Stored() || p.Kind != Restarting ||
 		p.Try != claim.phase.Try+1 || p.Previous != claim.agent.ID || p.Agent != claim.agent ||
 		current.Ref != claim.agent || !claim.pane.valid() || pane != claim.pane.observed ||
-		pane.Pane != claim.agent.Pane || p.Session != check.Ref() {
+		pane.Pane != claim.agent.Pane || p.Conversation != check.Ref() {
 		return ReplacementApproval{}
 	}
 	if current.Conversation.Active() != registered {

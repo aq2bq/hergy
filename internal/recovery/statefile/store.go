@@ -43,6 +43,14 @@ type restart struct {
 	Try     int                      `json:"try"`
 }
 
+func (r restart) restore() recovery.Restart {
+	return recovery.Restart{Member: r.Member, Conversation: r.Session, At: r.At, Try: r.Try}
+}
+
+func projectRestart(r recovery.Restart) restart {
+	return restart{Member: r.Member, Session: r.Conversation, At: r.At, Try: r.Try}
+}
+
 const version = 1
 
 type model struct {
@@ -133,7 +141,7 @@ func readModel(raw []byte) (recovery.Record, error) {
 		return recovery.Record{}, fmt.Errorf("unsupported recovery_model version %d", saved.Version)
 	}
 	record := recovery.Record{Generation: saved.Launch, Instance: recovery.ServerInstance(saved.Instance), Since: saved.Since,
-		Restarts: convert(saved.Restarts, func(x restart) recovery.Restart { return recovery.Restart(x) })}
+		Restarts: convert(saved.Restarts, restart.restore)}
 	if saved.Members != nil {
 		record.Members = make(map[string]recovery.Phase, len(saved.Members))
 	}
@@ -155,7 +163,7 @@ func readModel(raw []byte) (recovery.Record, error) {
 // invocation ID do not provide a pane, hire, or replacement result.
 func importLegacy(old legacyRecord) recovery.Record {
 	record := recovery.Record{Generation: old.Generation, Instance: recovery.ServerInstance(old.Instance), Since: old.Since,
-		Restarts: convert(old.Restarts, func(x restart) recovery.Restart { return recovery.Restart(x) })}
+		Restarts: convert(old.Restarts, restart.restore)}
 	if old.Members != nil {
 		record.Members = make(map[string]recovery.Phase, len(old.Members))
 	}
@@ -169,13 +177,13 @@ func (p phaseFields) restore() recovery.Phase {
 	return recovery.Phase{
 		Kind: readPhaseKind(p.Kind), RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
 		UnclearSince: p.UnclearSince, Since: p.Since, Try: p.Try, On: readPhaseReason(p.On), Previous: p.Previous,
-		Session: p.Session, Alternatives: p.Alternatives,
+		Conversation: p.Session, Alternatives: p.Alternatives,
 	}
 }
 
 func projectPhase(p recovery.Phase) phaseFields {
 	return phaseFields{Kind: savePhaseKind(p.Kind), RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
-		Since: p.Since, Try: p.Try, On: savePhaseReason(p.On), Previous: p.Previous, Session: p.Session, Alternatives: p.Alternatives}
+		Since: p.Since, Try: p.Try, On: savePhaseReason(p.On), Previous: p.Previous, Session: p.Conversation, Alternatives: p.Alternatives}
 }
 
 func convert[T, U any](values []T, f func(T) U) []U {
@@ -196,7 +204,7 @@ func Save(path string, record recovery.Record) error {
 		Model model `json:"recovery_model"`
 	}{
 		legacyRecord: legacyRecord{Generation: record.Generation, Instance: string(record.Instance), Since: record.Since,
-			Restarts: convert(record.Restarts, func(x recovery.Restart) restart { return restart(x) })},
+			Restarts: convert(record.Restarts, projectRestart)},
 		Model: model{Version: version, Launch: record.Generation, Instance: string(record.Instance), Since: record.Since},
 	}
 	out.Model.Restarts = out.Restarts

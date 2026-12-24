@@ -248,20 +248,20 @@ func (f *fixture) place(t *testing.T, name string, at time.Time, closeOld bool) 
 	return s.ReplacementResult{}
 }
 
-func (f *fixture) roster() []tt.Participation {
+func (f *fixture) roster() []s.Participation {
 	hires := make(map[string]string)
 	for _, hire := range f.launch.Registration().Hires {
 		hires[hire.Name] = hire.From
 	}
-	var roster []tt.Participation
+	var roster []s.Participation
 	for name, ref := range f.refs {
-		row := tt.Participation{Label: name, Member: ref.Member, Agent: ref}
+		row := s.Participation{Label: name, Member: ref.Member, Agent: ref}
 		if hirer := hires[name]; hirer != "" {
 			row.Hirer = f.refs[hirer].Member
 		}
 		roster = append(roster, row)
 	}
-	slices.SortFunc(roster, func(a, b tt.Participation) int { return strings.Compare(a.Label, b.Label) })
+	slices.SortFunc(roster, func(a, b s.Participation) int { return strings.Compare(a.Label, b.Label) })
 	return roster
 }
 func (f *fixture) snapshot() []legacy.Agent {
@@ -348,7 +348,7 @@ func oldEngine() engine {
 
 func (f *fixture) newEngine() engine {
 	team := tt.NewTeam(f.launch.Ref())
-	team.SetRoster(f.roster(), epoch)
+	team.SetParticipations(f.roster(), epoch)
 	f.edges(team)
 	return engine{next: team}
 }
@@ -389,7 +389,7 @@ func (f *fixture) apply(r *engine, e event, step tick) {
 		}
 		return
 	}
-	r.next.SetRoster(f.roster(), e.At)
+	r.next.SetParticipations(f.roster(), e.At)
 	target := r.next.Member(f.refs[e.Member].Member)
 	switch e.Kind {
 	case "tell", "boxed tell":

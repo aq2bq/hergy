@@ -126,7 +126,7 @@ func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, so
 	err := s.mutateRex(team, staffing.LaunchRef(generation), func(l *staffing.Launch) error {
 		ref := staffing.AgentRef{Member: l.Member(label), ID: staffing.InvocationID(attempt), Pane: staffing.PaneRef(block.String())}
 		var err error
-		changed, err = l.ReportConversation(ref, source, staffing.ConversationRef(sessionID))
+		changed, err = l.ReportConversation(ref, agentkind.FromRecord(source), staffing.ConversationRef(sessionID))
 		return err
 	})
 	return changed && err == nil, err
@@ -142,7 +142,7 @@ func (s Store) RecordTurnDone(team name.TeamName, signal staffing.TurnDoneSignal
 			return nil
 		}
 		ref := staffing.AgentRef{Member: l.Member(signal.Label), ID: signal.ID, Pane: signal.Pane}
-		changed, err := l.ReportConversation(ref, signal.Source, signal.ReportedConversation())
+		changed, err := l.ReportConversation(ref, agentkind.FromRecord(signal.Source), signal.ReportedConversation())
 		if err != nil || !changed {
 			return err
 		}

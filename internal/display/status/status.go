@@ -43,10 +43,10 @@ type Row struct {
 	UnchangedMinutes *int
 }
 
-// FromRoster projects Staffing's observed roster and reads the live member screens.
-func FromRoster(roster []rexadapter.RosterMember, read func(domainname.Seen) (string, error)) []Row {
-	rows := make([]Row, 0, len(roster))
-	for _, member := range roster {
+// FromObservedRows projects Staffing's status rows and reads the live member screens.
+func FromObservedRows(observed []rexadapter.StatusRow, read func(domainname.Seen) (string, error)) []Row {
+	rows := make([]Row, 0, len(observed))
+	for _, member := range observed {
 		row := Row{Name: member.Name.String(), Role: member.Role, Kind: member.Kind.String(),
 			State: member.Agent.Status, Live: member.Live, Worker: member.Worker, Title: member.Agent.Title, PaneID: member.Agent.PaneID}
 		if member.Live && !member.Worker {

@@ -8,7 +8,7 @@ import (
 )
 
 func recordedMember(record tt.TeamRecord, ref staffing.MemberRef) *tt.MemberRecord {
-	for _, member := range record.Roster {
+	for _, member := range record.Participations {
 		if member.Ref == ref {
 			return member
 		}

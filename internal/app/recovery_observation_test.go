@@ -50,15 +50,15 @@ func TestRecoveryObservesCapturedScreensByPresenceAndTurnHistory(t *testing.T) {
 		before, after recovery.Reason
 		history       bool
 	}{
-		"background-40.vt": {recovery.Resting, recovery.Unknown, true},
-		"background-60.vt": {recovery.Resting, recovery.Background, true},
-		"background.vt":    {recovery.Resting, recovery.Background, true},
-		"draft.vt":         {recovery.Draft, recovery.Draft, false},
+		"background-40.vt": {recovery.Resting, recovery.CannotTellIdle, true},
+		"background-60.vt": {recovery.Resting, recovery.BackgroundTask, true},
+		"background.vt":    {recovery.Resting, recovery.BackgroundTask, true},
+		"draft.vt":         {recovery.UnsentText, recovery.UnsentText, false},
 		"resting.vt":       {recovery.Resting, recovery.Resting, true},
 		"suggestion.vt":    {recovery.Resting, recovery.Resting, true},
-		"turn-40.vt":       {recovery.Resting, recovery.Turn, true},
-		"turn-60.vt":       {recovery.Resting, recovery.Turn, true},
-		"turn.vt":          {recovery.Resting, recovery.Turn, true},
+		"turn-40.vt":       {recovery.Resting, recovery.TurnRunning, true},
+		"turn-60.vt":       {recovery.Resting, recovery.TurnRunning, true},
+		"turn.vt":          {recovery.Resting, recovery.TurnRunning, true},
 	}
 	dir := filepath.Join("..", "agentcli", "testdata", "recovery")
 	fixtures, err := filepath.Glob(filepath.Join(dir, "*.vt"))

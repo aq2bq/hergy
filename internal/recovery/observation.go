@@ -18,9 +18,9 @@ type ScreenFacts struct {
 func (s ScreenFacts) BeforeTurnHistory() (reason Reason, readHistory bool) {
 	reason = s.reason(true)
 	switch reason {
-	case Resting, Turn, Background:
+	case Resting, TurnRunning, BackgroundTask:
 		return reason, true
-	case Unknown:
+	case CannotTellIdle:
 		return reason, s.reason(false) == Resting
 	default:
 		return reason, false
@@ -41,15 +41,15 @@ func (s ScreenFacts) reason(hadTurn bool) Reason {
 	case s.Question:
 		return Question
 	case hadTurn && s.BackgroundHint:
-		return Background
+		return BackgroundTask
 	case hadTurn && s.InterruptHint:
-		return Turn
+		return TurnRunning
 	case s.InputDraft:
-		return Draft
+		return UnsentText
 	case s.InputEmpty && (!hadTurn || s.CompleteFooter):
 		return Resting
 	default:
-		return Unknown
+		return CannotTellIdle
 	}
 }
 

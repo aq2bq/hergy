@@ -20,6 +20,10 @@ export const terms = {
     "en": "bootstrap prompt",
     "ja": "初期プロンプト"
   },
+  "box": {
+    "en": "box",
+    "ja": "box"
+  },
   "cheatsheet": {
     "en": "cheatsheet",
     "ja": "チートシート"
@@ -27,6 +31,10 @@ export const terms = {
   "check": {
     "en": "check",
     "ja": "検証方法"
+  },
+  "conversation": {
+    "en": "conversation",
+    "ja": "会話"
   },
   "description": {
     "en": "description",
@@ -56,6 +64,10 @@ export const terms = {
     "en": "waiting for a reply",
     "ja": "人間の返事待ち"
   },
+  "handoff": {
+    "en": "handoff",
+    "ja": "handoff"
+  },
   "hands-the-turn-to": {
     "en": "hands the turn to",
     "ja": "ターンを渡す"
@@ -63,6 +75,14 @@ export const terms = {
   "headquarters": {
     "en": "headquarters",
     "ja": "本部"
+  },
+  "hire": {
+    "en": "hire",
+    "ja": "hire"
+  },
+  "holder": {
+    "en": "holder",
+    "ja": "holder"
   },
   "human": {
     "en": "human",
@@ -84,9 +104,17 @@ export const terms = {
     "en": "incident",
     "ja": "インシデント"
   },
+  "invocation": {
+    "en": "invocation",
+    "ja": "invocation"
+  },
   "kind": {
     "en": "kind",
     "ja": "kind"
+  },
+  "launch": {
+    "en": "launch",
+    "ja": "launch"
   },
   "launch-record": {
     "en": "launch record",
@@ -104,6 +132,10 @@ export const terms = {
     "en": "member name",
     "ja": "メンバー名"
   },
+  "message": {
+    "en": "message",
+    "ja": "メッセージ"
+  },
   "node": {
     "en": "node",
     "ja": "ノード"
@@ -116,9 +148,21 @@ export const terms = {
     "en": "origin",
     "ja": "由来"
   },
+  "outside": {
+    "en": "outside",
+    "ja": "outside"
+  },
+  "participation": {
+    "en": "participation",
+    "ja": "participation"
+  },
   "place": {
     "en": "place",
     "ja": "置き場所"
+  },
+  "plan": {
+    "en": "plan",
+    "ja": "plan"
   },
   "preferred": {
     "en": "preferred",
@@ -144,13 +188,29 @@ export const terms = {
     "en": "purpose",
     "ja": "目的"
   },
+  "question": {
+    "en": "question",
+    "ja": "質問"
+  },
   "reason": {
     "en": "reason",
     "ja": "理由"
   },
+  "receipt": {
+    "en": "receipt",
+    "ja": "receipt"
+  },
+  "recovery": {
+    "en": "recovery",
+    "ja": "recovery"
+  },
   "refresh": {
     "en": "refresh",
     "ja": "起動し直し"
+  },
+  "replacement": {
+    "en": "replacement",
+    "ja": "replacement"
   },
   "report-shape": {
     "en": "report shape",
@@ -180,6 +240,10 @@ export const terms = {
     "en": "role name",
     "ja": "ロール名"
   },
+  "roster": {
+    "en": "roster",
+    "ja": "名簿"
+  },
   "rule": {
     "en": "rule",
     "ja": "規則"
@@ -191,6 +255,10 @@ export const terms = {
   "running-column": {
     "en": "Running",
     "ja": "状態と操作"
+  },
+  "session": {
+    "en": "session",
+    "ja": "セッション"
   },
   "settings-check": {
     "en": "settings check",
@@ -263,6 +331,10 @@ export const terms = {
   "waiting-for-the-human": {
     "en": "waiting for the human",
     "ja": "人間を待っている"
+  },
+  "watcher": {
+    "en": "watcher",
+    "ja": "watcher"
   },
   "worker": {
     "en": "worker",

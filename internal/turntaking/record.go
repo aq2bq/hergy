@@ -12,13 +12,13 @@ import (
 // TeamRecord is a detached copy of the team's facts. Its references point to
 // records in this copy, independently of any storage format.
 type TeamRecord struct {
-	Launch   staffing.LaunchRef
-	Roster   []*MemberRecord
-	Handoffs []*HandoffRecord
-	Openings []*HandoffRecord
-	Edges    []*EdgeRecord
-	Log      []TurnLogRecord
-	Hooks    []HookRecord
+	Launch         staffing.LaunchRef
+	Participations []*MemberRecord
+	Handoffs       []*HandoffRecord
+	Openings       []*HandoffRecord
+	Edges          []*EdgeRecord
+	Log            []TurnLogRecord
+	Hooks          []HookRecord
 }
 
 // MemberRecord retains a participation and its obligations.
@@ -154,7 +154,7 @@ func (t *Team) Record() TeamRecord {
 		handoffs: map[*handoff]*HandoffRecord{}, questions: map[*question]*QuestionRecord{},
 		tells: map[*tell]*TellRecord{}, edges: map[*Edge]*EdgeRecord{},
 	}
-	record := TeamRecord{Launch: t.launch, Roster: related(t.members, w.member),
+	record := TeamRecord{Launch: t.launch, Participations: related(t.members, w.member),
 		Handoffs: related(t.handoffs, w.handoff), Edges: related(t.edges, w.edge), Openings: related(t.openings(), w.handoff)}
 	for _, entry := range t.turnsLog {
 		line := TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: w.turn(entry.Turn), Handoff: w.handoff(entry.Handoff),
@@ -306,7 +306,7 @@ func Restore(record TeamRecord) (*Team, error) {
 		handoffs: map[*HandoffRecord]*handoff{}, questions: map[*QuestionRecord]*question{},
 		tells: map[*TellRecord]*tell{}, edges: map[*EdgeRecord]*Edge{},
 	}
-	t.members, t.handoffs, t.edges = related(record.Roster, r.member), related(record.Handoffs, r.handoff), related(record.Edges, r.edge)
+	t.members, t.handoffs, t.edges = related(record.Participations, r.member), related(record.Handoffs, r.handoff), related(record.Edges, r.edge)
 	for _, entry := range record.Log {
 		line := turnLogEntry{Kind: entry.Kind, At: entry.At, Turn: r.turn(entry.Turn),
 			Handoff: r.handoff(entry.Handoff), Member: r.member(entry.Member), Resolution: entry.Resolution, Reason: entry.Reason}
