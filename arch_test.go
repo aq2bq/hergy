@@ -168,7 +168,16 @@ func TestImportDirection(t *testing.T) {
 
 	t.Run("package layers follow the import graph", checkLayerImports)
 	t.Run("registered driver names stay in agentcli", checkDriverKindLiterals)
-	t.Run("observation branches stay with their owners", checkObservationBranches)
+	var code *architectureCode
+	typedCode := func(t *testing.T) *architectureCode {
+		if code == nil {
+			code = readArchitectureCode(t)
+		}
+		return code
+	}
+	t.Run("observation branches stay with their owners", func(t *testing.T) {
+		checkObservationBranches(t, typedCode(t))
+	})
 
 	t.Run("the rules name real packages", func(t *testing.T) {
 		seen := map[string]bool{}

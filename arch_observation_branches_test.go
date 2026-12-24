@@ -27,15 +27,15 @@ type observationType struct {
 type observationPackage struct {
 	Dir, ImportPath, Export string
 	CompiledGoFiles         []string
-	DepOnly                 bool
+	DepOnly, Standard       bool
 }
 
 // Go selects the source files. Use the same build's export data as go/types'
 // imports so that comparisons with inferred types and aliased constants work.
-func observationPackages(t *testing.T) ([]observationPackage, types.Importer) {
+func observationPackages(t *testing.T) ([]observationPackage, []string, types.Importer) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-compiled", "-export",
-		"-json=Dir,ImportPath,Export,CompiledGoFiles,DepOnly", "./...")
+		"-json=Dir,ImportPath,Export,CompiledGoFiles,DepOnly,Standard", "./...")
 	out, err := cmd.Output()
 	if err != nil {
 		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
@@ -46,6 +46,7 @@ func observationPackages(t *testing.T) ([]observationPackage, types.Importer) {
 	decoder := json.NewDecoder(bytes.NewReader(out))
 	exports := make(map[string]string)
 	var packages []observationPackage
+	var standard []string
 	for {
 		var pkg observationPackage
 		err := decoder.Decode(&pkg)
@@ -56,6 +57,9 @@ func observationPackages(t *testing.T) ([]observationPackage, types.Importer) {
 			t.Fatalf("decode go list: %v", err)
 		}
 		exports[pkg.ImportPath] = pkg.Export
+		if pkg.Standard && pkg.Export != "" {
+			standard = append(standard, pkg.ImportPath)
+		}
 		if !pkg.DepOnly {
 			packages = append(packages, pkg)
 		}
@@ -63,24 +67,52 @@ func observationPackages(t *testing.T) ([]observationPackage, types.Importer) {
 	imports := importer.ForCompiler(token.NewFileSet(), "gc", func(path string) (io.ReadCloser, error) {
 		return os.Open(exports[path])
 	})
-	return packages, imports
+	return packages, standard, imports
 }
 
-func checkObservationBranches(t *testing.T) {
+// architecturePackage holds the production syntax and type information of one package.
+type architecturePackage struct {
+	path  string
+	files []*ast.File
+	info  types.Info
+}
+
+type architectureCode struct {
+	positions *token.FileSet
+	imports   types.Importer
+	packages  []architecturePackage
+	standard  []string
+}
+
+type architectureImporter struct {
+	fallback types.Importer
+	checked  map[string]*types.Package
+}
+
+func (i architectureImporter) Import(path string) (*types.Package, error) {
+	if pkg := i.checked[path]; pkg != nil {
+		return pkg, nil
+	}
+	return i.fallback.Import(path)
+}
+
+func readArchitectureCode(t *testing.T) *architectureCode {
 	t.Helper()
-	packages, imports := observationPackages(t)
+	packages, standard, exports := observationPackages(t)
 	root, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
-	positions := token.NewFileSet()
+	imports := architectureImporter{fallback: exports, checked: make(map[string]*types.Package)}
+	code := &architectureCode{positions: token.NewFileSet(), imports: imports, standard: standard}
 	conf := types.Config{Importer: imports}
-	hints := make(map[observationType][]string)
-	syntax := make(map[string][]*ast.File)
+	// go list -deps prints dependencies before their consumers. Reuse the
+	// checked package objects so a declaration and its uses share an identity.
 	for _, pkg := range packages {
-		if observationProjection(pkg.ImportPath) {
-			continue
-		}
+		current := architecturePackage{path: pkg.ImportPath, info: types.Info{
+			Types: make(map[ast.Expr]types.TypeAndValue), Defs: make(map[*ast.Ident]types.Object),
+			Uses: make(map[*ast.Ident]types.Object), Selections: make(map[*ast.SelectorExpr]*types.Selection),
+		}}
 		for _, name := range pkg.CompiledGoFiles {
 			if !filepath.IsAbs(name) {
 				name = filepath.Join(pkg.Dir, name)
@@ -88,42 +120,49 @@ func checkObservationBranches(t *testing.T) {
 			if relative, err := filepath.Rel(root, name); err == nil {
 				name = relative
 			}
-			file, err := parser.ParseFile(positions, name, nil, parser.ParseComments|parser.SkipObjectResolution)
+			file, err := parser.ParseFile(code.positions, name, nil, parser.ParseComments|parser.SkipObjectResolution)
 			if err != nil {
 				t.Fatal(err)
 			}
-			syntax[pkg.ImportPath] = append(syntax[pkg.ImportPath], file)
-			findObservationHints(t, imports, pkg.ImportPath, file, hints)
+			current.files = append(current.files, file)
+		}
+		if len(current.files) == 0 {
+			continue
+		}
+		checked, err := conf.Check(pkg.ImportPath, code.positions, current.files, &current.info)
+		if err != nil {
+			t.Fatalf("type check %s: %v", pkg.ImportPath, err)
+		}
+		imports.checked[pkg.ImportPath] = checked
+		code.packages = append(code.packages, current)
+	}
+	return code
+}
+
+func checkObservationBranches(t *testing.T, code *architectureCode) {
+	t.Helper()
+	hints := make(map[observationType][]string)
+	redefinitions := make(map[*types.TypeName]types.Type)
+	for _, pkg := range code.packages {
+		for _, file := range pkg.files {
+			findObservationHints(t, code.imports, pkg.path, file, hints)
+			for node := range ast.Preorder(file) {
+				spec, ok := node.(*ast.TypeSpec)
+				if ok && !spec.Assign.IsValid() {
+					redefinitions[pkg.info.Defs[spec.Name].(*types.TypeName)] = pkg.info.TypeOf(spec.Type)
+				}
+			}
 		}
 	}
 	if len(hints) == 0 {
 		t.Fatal("no domain observation types found")
 	}
-	redefinitions := make(map[*types.TypeName]types.Type)
-	typed := make(map[string]types.Info)
-	for _, pkg := range packages {
-		files := syntax[pkg.ImportPath]
-		if len(files) == 0 {
+	for _, pkg := range code.packages {
+		if observationProjection(pkg.path) {
 			continue
 		}
-		info := types.Info{Types: make(map[ast.Expr]types.TypeAndValue), Defs: make(map[*ast.Ident]types.Object)}
-		if _, err := conf.Check(pkg.ImportPath, positions, files, &info); err != nil {
-			t.Fatalf("type check %s: %v", pkg.ImportPath, err)
-		}
-		typed[pkg.ImportPath] = info
-		for _, file := range files {
-			for node := range ast.Preorder(file) {
-				spec, ok := node.(*ast.TypeSpec)
-				if !ok || spec.Assign.IsValid() {
-					continue
-				}
-				redefinitions[info.Defs[spec.Name].(*types.TypeName)] = info.TypeOf(spec.Type)
-			}
-		}
-	}
-	for _, pkg := range packages {
-		for _, file := range syntax[pkg.ImportPath] {
-			checkObservationFile(t, positions, pkg.ImportPath, file, typed[pkg.ImportPath], hints, redefinitions)
+		for _, file := range pkg.files {
+			checkObservationFile(t, code.positions, pkg.path, file, pkg.info, hints, redefinitions)
 		}
 	}
 }
