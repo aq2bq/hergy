@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -267,5 +268,63 @@ func TestWorkerPromptChecksShortNameOnlyOutsidePreview(t *testing.T) {
 		if !preview && (refusal == nil || refusal.Text != i18n.T("error.worker_name_pattern")) {
 			t.Fatalf("normal: %+v", refusal)
 		}
+	}
+}
+
+func TestPromptComparisonResponseJSON(t *testing.T) {
+	f := newFixture(t)
+	text := strings.ReplaceAll(readFile(t, f.teamYAML()), "role: lead", "role: absent")
+	f.write(t, "teams/demo/team.yaml", text)
+	payload := map[string]any{
+		"name": "demo", "place": "project", "hash": source.Hash(text), "member": "lead",
+		"doc": map[string]any{"ops": []any{}},
+	}
+
+	quoted := func(text string) string {
+		raw, err := json.Marshal(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	project := quoted(f.proj)
+	run := `{"team":"demo","project":` + project + `}`
+	roleProblem := "member lead has no document for the role absent (looked in: " +
+		filepath.Join(f.proj, ".hergy", "roles", "absent.md") + ", " +
+		filepath.Join(f.global, "roles", "absent.md") + "); write the role document as roles/<role>.yaml"
+	suffix := `,"segments":[],"current":null,"problems":[{"sev":"err","at":"members[0].role","field":"role","text":` +
+		quoted(roleProblem) + `}],"diff":[],"project":` + project + `,"executable":` + quoted(promptExecutable()) +
+		`,"language":"ja","team":"demo","member":"lead","draft":false}`
+
+	for _, tc := range []struct {
+		name   string
+		reader promptReaderFixture
+		want   string
+	}{
+		{
+			name: "recorded",
+			reader: promptReaderFixture{
+				runs: []PromptRun{{Team: fixtureTeam("demo"), Project: projectPath(f.proj)}},
+				history: PromptHistory{Status: "recorded", Recorded: &RecordedPrompt{
+					Text: "old\r\n \t<&", Command: "up", Time: "2026-11-04T00:00:00Z",
+				}},
+			},
+			want: `{"runs":[` + run + `],"selected":` + run + `,"status":"recorded","reason":"","recorded":` +
+				`{"text":"old\r\n \t\u003c\u0026","command":"up","time":"2026-11-04T00:00:00Z"}`,
+		},
+		{
+			name: "no runs",
+			want: `{"runs":[],"selected":null,"status":"stopped","reason":"There is no running team, so only the current text is shown.","recorded":null`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := f.server(t)
+			s.act = tc.reader
+			response, body := f.api(t, s, "POST", "/api/team/prompt-comparison", payload)
+			want := tc.want + suffix
+			if response.StatusCode != 200 || body != want {
+				t.Fatalf("status = %d\ngot:  %s\nwant: %s", response.StatusCode, body, want)
+			}
+		})
 	}
 }
