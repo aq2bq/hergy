@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -18,10 +17,6 @@ func TestDomainsLeaveJSONTagsToFileAdapters(t *testing.T) {
 		t.Run(domain, func(t *testing.T) {
 			dir := filepath.Join("internal", domain)
 			entries, err := os.ReadDir(dir)
-			if domain == "settings" && errors.Is(err, os.ErrNotExist) {
-				// Settings is delivered on a separate branch.
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
