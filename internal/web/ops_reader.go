@@ -10,8 +10,17 @@ import (
 	"github.com/aq2bq/hergy/internal/ops"
 )
 
-// FromOps is the sole adapter from operation read models to HTTP DTOs.
-func FromOps(read *ops.Reader) ReadAdapter { return &opsReader{read: read} }
+// ServeOps serves operation readings for one Web UI lifetime.
+func ServeOps(ctx context.Context, cat *catalog.Catalog, in ops.ReaderInput, port int, ready func(string)) error {
+	in.Context = ctx
+	read := ops.NewReader(in)
+	defer read.Close()
+	server, err := New(cat, &opsReader{read: read})
+	if err != nil {
+		return err
+	}
+	return server.Serve(ctx, port, ready)
+}
 
 type opsReader struct{ read *ops.Reader }
 
