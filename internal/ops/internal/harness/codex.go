@@ -71,7 +71,7 @@ func CodexConversationExists(ctx context.Context, id string) (bool, error) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if entry.Type().IsRegular() && transcript.CodexRolloutMatches(entry.Name(), id) {
+		if entry.Type().IsRegular() && transcript.CodexRolloutMatches(strings.TrimSuffix(entry.Name(), ".zst"), id) {
 			found = true
 			return fs.SkipAll
 		}

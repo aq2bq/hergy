@@ -104,6 +104,13 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 	}{
 		{"internal thread", func(*testing.T, string) {}, original, false},
 		{"ordinary turn", func(t *testing.T, home string) { writeCodexTurnRollout(t, home, current) }, current, true},
+		{"compressed rollout only", func(t *testing.T, home string) {
+			path := writeCodexTurnRollout(t, home, current)
+			// The hook checks file presence without opening the rollout.
+			if err := os.Rename(path, path+".zst"); err != nil {
+				t.Fatal(err)
+			}
+		}, current, true},
 		{"first turn after clear", func(t *testing.T, home string) { writeCodexTurnRollout(t, home, current) }, current, true},
 		{"unreadable storage", func(t *testing.T, _ string) {
 			codexHome := t.TempDir()
@@ -171,7 +178,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 	}
 }
 
-func writeCodexTurnRollout(t *testing.T, home, id string) {
+func writeCodexTurnRollout(t *testing.T, home, id string) string {
 	t.Helper()
 	dir := filepath.Join(home, "sessions", "2000", "01", "01")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -181,4 +188,5 @@ func writeCodexTurnRollout(t *testing.T, home, id string) {
 	if err := os.WriteFile(path, []byte(`{"type":"session_meta","payload":{"id":"`+id+`"}}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	return path
 }
