@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -129,21 +130,25 @@ func (callback afterWatcherDraw) Write(p []byte) (int, error) {
 }
 
 func TestWatcherLeavesUnsafeCleanupPendingPaneOpen(t *testing.T) {
-	f := newCleanupWatcherFixture(t)
-	oldPath := filepath.Join(f.root, f.old.BlockID)
-	writeFile(t, oldPath+".process", `{"foreground":{"pid":31,"name":"codex"}}`)
-	writeFile(t, oldPath+".status", `{"records":[{"app":"codex","owner":{"pid":31,"name":"codex"},"state":"working"}]}`)
-	f.watch(t, func() bool { return false })
-	saved := teamState(t, "demo").Staffing().Registration().Replacements[f.old.Label]
-	if got := calls(t, filepath.Join(f.root, "calls")); got != "" {
-		t.Fatalf("watcher made a Rex write for an unsafe old pane: %q", got)
-	}
-	if _, err := os.Stat(oldPath); err != nil || saved.Stage != staffing.CleanupPending || string(saved.Previous.Pane) != f.old.BlockID {
-		t.Fatalf("watcher lost the unsafe pane or its pending cleanup: %+v, %v", saved, err)
+	for _, status := range []string{"working", "idle", "done", "unrecognized"} {
+		t.Run(status, func(t *testing.T) {
+			f := newCleanupWatcherFixture(t)
+			oldPath := filepath.Join(f.root, f.old.BlockID)
+			writeFile(t, oldPath+".process", `{"foreground":{"pid":31,"name":"codex"}}`)
+			writeFile(t, oldPath+".status", fmt.Sprintf(`{"records":[{"app":"codex","owner":{"pid":31,"name":"codex"},"state":%q}]}`, status))
+			f.watch(t, func() bool { return false })
+			saved := teamState(t, "demo").Staffing().Registration().Replacements[f.old.Label]
+			if got := calls(t, filepath.Join(f.root, "calls")); got != "" {
+				t.Fatalf("watcher made a Rex write for a live old pane: %q", got)
+			}
+			if _, err := os.Stat(oldPath); err != nil || saved.Stage != staffing.CleanupPending || string(saved.Previous.Pane) != f.old.BlockID {
+				t.Fatalf("watcher lost the live pane or its pending cleanup: %+v, %v", saved, err)
+			}
+		})
 	}
 }
 
-func TestWatcherLogsCleanupChangesWithoutCountingTurnStarts(t *testing.T) {
+func TestWatcherLogsCleanupChangesWithOriginalError(t *testing.T) {
 	f := newCleanupWatcherFixture(t)
 	oldPath := filepath.Join(f.root, f.old.BlockID)
 	writeFile(t, oldPath+".process", `{"last_exit":{"exit_code":0}}`)
@@ -163,9 +168,6 @@ func TestWatcherLogsCleanupChangesWithoutCountingTurnStarts(t *testing.T) {
 		if current.Invocations[f.old.Label].ID != staffing.InvocationID(f.current.ID) {
 			t.Fatalf("cleanup changed the current invocation: %+v", current.Invocations[f.old.Label])
 		}
-		if strings.Contains(log, "started") {
-			t.Fatalf("cleanup log would be counted as a start: %q", log)
-		}
 		if got := calls(t, filepath.Join(f.root, "calls")); got != strings.Repeat(closeCall, min(ticks, 3)) {
 			t.Fatalf("observation %d made unexpected Rex calls: %q", ticks, got)
 		}
@@ -174,8 +176,8 @@ func TestWatcherLogsCleanupChangesWithoutCountingTurnStarts(t *testing.T) {
 			if saved := current.Replacements[f.old.Label]; saved.Stage != staffing.CleanupPending {
 				t.Fatalf("a failed close lost the pending replacement: %+v", saved)
 			}
-			if strings.Count(log, cleanupLine) != 1 || !strings.Contains(log, `process \x73tarted during close`) {
-				t.Fatalf("observation %d logged a duplicate or no failure: %q", ticks, log)
+			if strings.Count(log, cleanupLine) != 1 || !strings.Contains(log, "process started during close") {
+				t.Fatalf("observation %d did not log one failure with the original error text: %q", ticks, log)
 			}
 			if ticks == 2 {
 				if err := os.Remove(refusal); err != nil {
