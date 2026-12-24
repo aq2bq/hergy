@@ -1,8 +1,8 @@
 package web
 
 import (
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/ops"
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // ApplyDTO converts an operation plan to the HTTP response shape.
@@ -15,23 +15,9 @@ func ApplyDTO(in ops.ApplyList) ApplyList {
 			if changes == nil {
 				changes = []ops.Change{}
 			}
-			row.Members = append(row.Members, ApplyMember{Name: member.Name, Short: member.Short, Role: member.Role, State: member.State, How: applyHow(member.How), Changes: changes, CanApply: member.CanApply, WhyNot: member.WhyNot, ConversationLost: member.ConversationLost})
+			row.Members = append(row.Members, ApplyMember{Name: member.Name, Short: member.Short, Role: member.Role, State: member.State, How: display.ApplyHow(member.How), Changes: changes, CanApply: member.CanApply, WhyNot: member.WhyNot, ConversationLost: member.ConversationLost})
 		}
 		out.Teams = append(out.Teams, row)
 	}
 	return out
-}
-
-// applyHow projects a Staffing decision into the existing HTTP vocabulary.
-func applyHow(action staffing.Action) string {
-	switch action {
-	case staffing.Start:
-		return ApplyStart
-	case staffing.Refresh:
-		return ApplyRestart
-	case staffing.Reprompt:
-		return ApplyResend
-	default:
-		return ApplyCannot
-	}
 }

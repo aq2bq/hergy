@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 	"github.com/aq2bq/hergy/internal/staffing"
 
@@ -131,7 +133,7 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 			}
 			shown := jsonApplyMember{
 				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
-				State: member.State, How: string(member.How), Changes: member.Changes,
+				State: member.State, How: display.ApplyHow(member.How), Changes: member.Changes,
 				CanApply: member.CanApply(), WhyNot: member.WhyNot,
 				ConversationLost: member.How == staffing.Refresh,
 			}
