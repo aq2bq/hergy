@@ -19,7 +19,7 @@ const activityPresentation = {
 };
 const settingsChoices = ['profiles/state.ts', 'roles/state.ts', 'teams/state.ts'];
 const scoped = [...new Set([...Object.keys(scrollOwners), ...Object.keys(activityPresentation), ...settingsChoices,
-  'lib/address.ts', 'lib/editing.ts', 'lib/prose-transfer.ts', 'lib/danger.ts'])];
+  'activity/state.ts', 'lib/address.ts', 'lib/editing.ts', 'lib/prose-transfer.ts', 'lib/danger.ts'])];
 const restriction = (selector, message) => ({ selector, message });
 const activityPath = (file) => file.startsWith('activity/') || file.startsWith('lib/hq/');
 
@@ -32,9 +32,18 @@ function activityReadingRules(file) {
     `[${side}.property.name='state']`, `[${side}.property.value='state']`,
   ]).join(',');
   const message = 'Choose response targets and actions in Turn-taking and read its Activity/HQ API fields. Only format state in a display projection.';
+  const collectionMessage = 'Have Turn-taking choose and order the members or panes in the Activity/HQ reading. Render the returned targets in that order.';
+  const observationField = '/^(state|status|at|since|timestamp|status_at|statusAt|last_activity_at|lastActivityAt|long_permission_wait_since|longPermissionWaitSince)$/';
+  const callbackReading = `> :matches(ArrowFunctionExpression,FunctionExpression) :matches(MemberExpression[property.name=${observationField}],MemberExpression[property.value=${observationField}],ObjectPattern Property[key.name=${observationField}])`;
+  const outsideCounts = file === 'activity/board.tsx' ? ':not(FunctionDeclaration[id.name="countsLine"] *)' : '';
+  // The Activity screen preserves its existing team-card order. It does
+  // not use that order to choose members, actions, or reply targets.
+  const outsideTeamCards = file === 'activity/state.ts' ? ':not(FunctionDeclaration[id.name="sortTeams"] *)' : '';
   return [
     restriction(`BinaryExpression[operator=/^(===|!==|==|!=)$/]:matches(${comparisons})${outsidePresentation}`, message),
     restriction(`SwitchStatement:matches([discriminant.property.name='state'],[discriminant.property.value='state'])${outsidePresentation}`, message),
+    restriction(`CallExpression[callee.property.name='filter']${outsideCounts} ${callbackReading}`, collectionMessage),
+    restriction(`CallExpression[callee.property.name=/^(sort|toSorted)$/]${outsideTeamCards} ${callbackReading}`, collectionMessage),
   ];
 }
 
