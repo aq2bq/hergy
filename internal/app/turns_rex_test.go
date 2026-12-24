@@ -132,8 +132,13 @@ func TestTurnProcessesUseTheSubscribedRexSnapshot(t *testing.T) {
 	if observed.Run.Generation() != f.w.generation || observed.Instance != "turn-processes" || len(observed.Recovery) != 2 {
 		t.Fatalf("observation = %+v", observed)
 	}
-	if len(snapshot.Processes) != 2 || snapshot.Processes[0].Status != rexclient.StatusAbsent ||
-		snapshot.Processes[1].Status != rexclient.StatusDone {
+	statusByMember := make(map[string]rexclient.Status, len(snapshot.Processes))
+	for _, process := range snapshot.Processes {
+		statusByMember[process.Agent.Member.Name] = process.Status
+	}
+	builderStatus, hasBuilder := statusByMember["demo-builder"]
+	if len(snapshot.Processes) != 2 || !hasBuilder || builderStatus != rexclient.StatusAbsent ||
+		statusByMember["demo-lead"] != rexclient.StatusDone {
 		t.Fatalf("Rex program status observations = %+v", snapshot.Processes)
 	}
 	missing, live := observed.Recovery[0], observed.Recovery[1]
