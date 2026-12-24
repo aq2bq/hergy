@@ -28,7 +28,7 @@ func selectApply(plan DeliveryPlan, in staffing.ApplySelectionInput) (ApplySelec
 	for name, member := range plan.Members {
 		candidates[name] = staffing.ApplyCandidate{Team: member.Team.Name.String(),
 			Name: member.Start.Name.String(), Short: member.Start.Short.String(),
-			Changed: member.Changed, Applicable: member.CanApply()}
+			Plan: member.Plan}
 	}
 	listed := make([]staffing.ApplyListing, 0, len(plan.Apply.Teams))
 	for _, team := range plan.Apply.Teams {

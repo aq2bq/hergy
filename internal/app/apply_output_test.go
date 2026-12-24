@@ -188,14 +188,12 @@ func TestApplyReportsGenericPromptChangeWhenRebuildFails(t *testing.T) {
 	if err := os.Remove(filepath.Join(f.proj, ".hergy", "roles", "lead.md")); err != nil {
 		t.Fatal(err)
 	}
-	start, err := running.Built.Member("lead")
-	if err != nil {
-		t.Fatal(err)
-	}
-	recorded := running.state.ReceiptsByName()[start.Name.String()]
-	drift := readMemberDrift(running.Catalog, running, *start, staffingfile.ToReceipt(recorded), true)
-	if !drift.prompt || drift.Start || drift.env || len(drift.Changes) != 1 ||
-		drift.Changes[0].Kind != staffing.PromptChanged || drift.Changes[0].Text != "the prompt changed" {
-		t.Fatalf("rebuild failure = %+v", drift)
+	const label = "demo-lead"
+	comparison := compareDelivery(running, running.Catalog)[label]
+	plan := running.state.Staffing().PlanApply(label, comparison, true, staffing.MemberStopped)
+	changes := display.RenderDeliveryChanges(plan.Changes(), false)
+	if !plan.Changed() || plan.Action() != staffing.Reprompt || len(changes) != 1 ||
+		changes[0].Kind != staffing.PromptChanged || changes[0].Text != "the prompt changed" {
+		t.Fatalf("rebuild failure = %+v, changes = %+v", plan, changes)
 	}
 }

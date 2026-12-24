@@ -1,7 +1,6 @@
 package app
 
 import (
-	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/migrate"
@@ -19,7 +18,6 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
-	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/words"
@@ -35,22 +33,20 @@ type DeliveryPlan struct {
 
 // PlannedMember binds a member to its run, drift and execution choice.
 type PlannedMember struct {
-	Team             RunningTeam
-	Start            staffing.MemberStart
-	State            string
-	Changed          bool
-	ConversationLost bool
-	Changes          []Change
-	How              staffing.Action
-	WhyNot           string
-	Rule             words.RuleID
+	Team    RunningTeam
+	Start   staffing.MemberStart
+	State   string
+	Plan    staffing.Plan
+	Changes []Change
+	WhyNot  string
+	Rule    words.RuleID
 }
 
 // CanApply says whether hergy may apply the drift to this member now: a member
 // with no drift of its own is not in the plan, a start needs no waiting, and a
 // send or a restart needs a member that is not working (d-aacf).
 func (m PlannedMember) CanApply() bool {
-	return m.How.CanApply()
+	return m.Plan.Action().CanApply()
 }
 
 // byAgentOf is the judged members by the name Rex knows them by: the members
@@ -68,7 +64,7 @@ func byAgentOf(judged activity.Team) map[string]activity.Node {
 // planTeam adds one running team's drift to the plan: the members whose prompt,
 // start or env differs, the members the definition has and no agent is live for,
 // and the members the definition no longer has.
-func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, readiness map[string]staffing.MemberReadiness, compare func(RunningTeam) deliveryDrift) {
+func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, readiness map[string]staffing.MemberReadiness, compare func(RunningTeam) map[string]staffing.ApplyComparison) {
 	row := ApplyTeam{
 		Team: running.Name.String(), Definition: running.Definition,
 		Project: running.Project, ProjectName: running.ProjectName,
@@ -86,7 +82,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		return
 	}
 	comparison := compare(running)
-	recorded := comparison.receipts
+	launch := running.state.Staffing()
 	oldRecord := false
 	noted := map[string]bool{}
 	addNote := func(text string) {
@@ -99,54 +95,42 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 	for _, start := range running.Built.Starts {
 		label := start.Name.String()
 		node, live := byAgent[label]
-		record, hasRecord := recorded[label]
-		drift := comparison.members[label]
 		state := "absent"
-		shownChanges := []Change{}
 		if live {
 			state = node.State.Slug()
-			oldRecord = oldRecord || (hasRecord && !record.KnowsStart())
-			drift.Changes = slices.Clone(drift.Changes)
-			shownChanges = drift.Changes
-		} else {
-			drift = memberDrift{}
 		}
-		choice := staffing.PlanApply(staffing.ApplySituation{
-			Defined: true, Live: live, HasReceipt: hasRecord, Readiness: readiness[label],
-			PromptChanged: drift.prompt, StartChanged: drift.Start, EnvironmentChanged: drift.env,
-		})
-		planned := plannedMember(running, start, state, start.Short.String(), drift.Changes, choice)
+		choice := launch.PlanApply(label, comparison[label], live, readiness[label])
+		changes := display.RenderDeliveryChanges(choice.Changes(), false)
+		planned := plannedMember(running, start, state, start.Short.String(), changes, choice)
 		one.Members[label] = planned
-		for _, change := range drift.Changes {
-			if change.Kind == staffing.WorkerProfileChanged {
-				addNote(i18n.Tf("apply.note_worker", change.Worker))
-			}
+		oldRecord = oldRecord || choice.HasLegacyReceipt()
+		for _, purpose := range choice.ChangedWorkerProfiles() {
+			addNote(display.ApplyWorkerNote(purpose))
 		}
-		if planned.Changed {
-			row.Members = append(row.Members, applyMemberReading(planned, label, start.Short.String(), shownChanges))
+		if choice.Changed() {
+			row.Members = append(row.Members, applyMemberReading(planned, label, start.Short.String()))
 		}
 	}
-	for _, purpose := range running.state.Staffing().ChangedWorkerProfiles(workerProfiles(running.Built)) {
-		addNote(i18n.Tf("apply.note_worker", purpose))
+	for _, purpose := range launch.ChangedWorkerProfiles(workerProfiles(running.Built)) {
+		addNote(display.ApplyWorkerNote(purpose))
 	}
 
 	if oldRecord {
 		// Without a known process fingerprint a changed profile cannot be
 		// distinguished from the one still running.
-		addNote(i18n.T("apply.note_old_record"))
+		addNote(display.ApplyLegacyNote())
 	}
 	// Activity reports members outside the new definition alongside hired workers.
 	for _, hired := range judged.Hired {
 		label := hired.Agent.String()
-		_, hasReceipt := recorded[label]
-		choice := staffing.PlanApply(staffing.ApplySituation{Live: true, HasReceipt: hasReceipt})
+		choice := launch.PlanApply(label, staffing.ApplyComparison{}, true, readiness[label])
 		if !choice.Changed() {
 			continue
 		}
 		short := domainname.ShortIn(hired.Agent, running.Name.Observation()).String()
 		planned := plannedMember(running, staffing.MemberStart{}, hired.State.Slug(), short, nil, choice)
 		one.Members[label] = planned
-		row.Members = append(row.Members, applyMemberReading(planned, label, short, []Change{}))
+		row.Members = append(row.Members, applyMemberReading(planned, label, short))
 	}
 	if len(row.Members) > 0 {
 		one.Apply.Teams = append(one.Apply.Teams, row)
@@ -157,8 +141,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 func plannedMember(team RunningTeam, start staffing.MemberStart, state, short string, changes []Change, choice staffing.Plan) PlannedMember {
 	member := PlannedMember{
 		Team: team, Start: start, State: state,
-		Changed: choice.Changed(), Changes: changes,
-		How: choice.Action(), ConversationLost: choice.ConversationLost(),
+		Plan: choice, Changes: changes,
 	}
 	if !member.CanApply() {
 		member.Rule = display.ApplyBlockRule(choice.ApplyBlock())
@@ -167,33 +150,31 @@ func plannedMember(team RunningTeam, start staffing.MemberStart, state, short st
 	return member
 }
 
-func applyMemberReading(planned PlannedMember, label, short string, changes []Change) ApplyMember {
+func applyMemberReading(planned PlannedMember, label, short string) ApplyMember {
+	changes := planned.Changes
+	if changes == nil {
+		changes = []Change{}
+	}
 	return ApplyMember{
 		Name: label, Short: short, Role: planned.Start.Role,
-		State: planned.State, How: planned.How, Changes: changes,
-		CanApply: planned.CanApply(), ConversationLost: planned.ConversationLost,
+		State: planned.State, How: planned.Plan.Action(), Changes: changes,
+		CanApply: planned.CanApply(), ConversationLost: planned.Plan.ConversationLost(),
 		Rule: planned.Rule, WhyNot: planned.WhyNot,
 	}
 }
 
-type deliveryDrift struct {
-	receipts map[string]staffing.Receipt
-	members  map[string]memberDrift
-}
-
-// compareDelivery reads the received and current settings without consulting live status.
-func compareDelivery(running RunningTeam, cat *catalog.Catalog) deliveryDrift {
-	receipts := map[string]staffing.Receipt{}
-	if launch := running.state.Staffing(); launch != nil {
-		for _, receipt := range launch.ReceivedPrompts() {
-			receipts[receipt.Name] = receipt
-		}
-	}
-	out := deliveryDrift{receipts: receipts, members: make(map[string]memberDrift, len(receipts))}
+// compareDelivery reads settings and receipts without consulting live status.
+func compareDelivery(running RunningTeam, cat *catalog.Catalog) map[string]staffing.ApplyComparison {
+	launch := running.state.Staffing()
+	out := make(map[string]staffing.ApplyComparison, len(running.Built.Starts))
 	for _, start := range running.Built.Starts {
-		if receipt, ok := receipts[start.Name.String()]; ok {
-			out.members[start.Name.String()] = readMemberDrift(cat, running, start, receipt, true)
-		}
+		label := start.Name.String()
+		out[label] = launch.CompareApply(staffing.ApplySettings{
+			Name: label, Start: staffingfile.StartFingerprint(start.Kind.String(), start.Args),
+			Env: staffingfile.EnvFingerprint(start.Env),
+		}, func(command, language string) (*staffing.RebuiltPrompt, error) {
+			return rebuildDeliveryPrompt(cat, running, start, command, language)
+		}, readLegacyPromptRule)
 	}
 	return out
 }
@@ -215,77 +196,27 @@ func workerProfiles(r *Resolved) []staffing.WorkerProfileReading {
 	return out
 }
 
-// memberDrift is what one live member differs in: its prompt, how it is started,
-// and its environment. The start and the env come from the fingerprints the
-// running state keeps, so a changed profile is told from a changed prompt; a
-// receipt without known fingerprints leaves both false.
-type memberDrift struct {
-	prompt  bool
-	Start   bool
-	env     bool
-	Changes []Change
-}
-
-// memberDrift reads one live member's drift: the prompt comparison, and the
-// fingerprints the running state keeps of the start and the env.
-func readMemberDrift(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffing.Receipt, hasRecord bool) memberDrift {
-	var drift memberDrift
-	drift.prompt, drift.Changes = memberChanges(cat, running, start, recorded, hasRecord)
-
-	if hasRecord {
-		drift.Start, drift.env = recorded.ChangedStart(
-			staffingfile.StartFingerprint(start.Kind.String(), start.Args), staffingfile.EnvFingerprint(start.Env))
-	}
-	if drift.Start {
-		drift.Changes = append(drift.Changes, Change{Kind: staffing.StartChanged, Text: i18n.T("apply.start_changed")})
-	}
-	if drift.env {
-		drift.Changes = append(drift.Changes, Change{Kind: staffing.EnvironmentChanged, Text: i18n.T("apply.env_changed")})
-	}
-	return drift
-}
-
-// memberChanges says whether the prompt this member last read differs from the
-// prompt its current definition builds, and what changed. The old prompt and
-// documents come from the running state; the current prompt is built with the
-// facts recorded at that receipt, so the comparison is about the definition, not
-// about which hergy or project is reading it now.
-func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, recorded staffing.Receipt, hasRecord bool) (bool, []Change) {
-	if !hasRecord {
-		return false, nil
-	}
-	old := recorded.Prompt
+// rebuildDeliveryPrompt builds the current settings with the receipt's executable
+// and language and the running team's own project.
+func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, command, language string) (*staffing.RebuiltPrompt, error) {
 	node, ok := running.Built.Team.Definition.Graph.Member(start.Short.String())
 	if !ok {
-		return false, nil
+		return nil, nil
+	}
+	if command == "" {
+		command = executable()
 	}
 	run := prompt.Run{
-		Team: domainname.RunningNames(running.Built.Team.Name), Executable: recorded.Executable, Base: running.Project, Lang: recorded.Lang,
+		Team: domainname.RunningNames(running.Built.Team.Name), Executable: command, Base: running.Project, Lang: language,
 		Reader: cat.Reader(), Sources: cat, Display: cat.Display,
-	}
-	if run.Executable == "" {
-		run.Executable = executable()
-	}
-	if run.Base.IsZero() {
-		// The team's own project, not the one serve was started in: a team of
-		// another listed project is built from that project (r-2e49).
-		run.Base = running.Project
 	}
 	built, err := prompt.Member(running.Built.Team.Definition, &node, run)
 	if err != nil {
-		return true, []Change{{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
+		return nil, err
 	}
-	if string(old) == built.Text {
-		return false, nil
-	}
-	current := start
-	current.Prompt, current.Segments = built.Text, built.Segments
-	current.RoleDoc, current.HasRole, current.Read = built.Role, built.HasRole, built.Read
-	changes := readChanges(promptdiff.Compare(running.Built.ModelTeamName(), recorded, current, deliveryDocs(cat, built.Documents), readLegacyPromptRule))
-	if len(changes) == 0 {
-		changes = []Change{{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
-	}
-	return true, changes
+	start.Prompt, start.Segments = built.Text, built.Segments
+	start.RoleDoc, start.HasRole, start.Read = built.Role, built.HasRole, built.Read
+	return &staffing.RebuiltPrompt{Member: start, Documents: deliveryDocs(cat, built.Documents)}, nil
 }
 
 // readLegacyPromptRule passes Settings' YAML conversion to the receipt comparison.
@@ -295,10 +226,10 @@ func readLegacyPromptRule(text, path string) (string, error) {
 }
 
 // deliveryDocs projects the captured rule contents for comparison and display.
-func deliveryDocs(cat *catalog.Catalog, documents []document.ReadDocument) []promptdiff.Doc {
-	var out []promptdiff.Doc
+func deliveryDocs(cat *catalog.Catalog, documents []document.ReadDocument) []staffing.PromptDocument {
+	var out []staffing.PromptDocument
 	for _, doc := range documents {
-		out = append(out, promptdiff.Doc{Path: doc.Doc.Path, Display: cat.Display(doc.Doc.Path), Text: doc.Text})
+		out = append(out, staffing.PromptDocument{Path: doc.Doc.Path, Display: cat.Display(doc.Doc.Path), Text: doc.Text})
 	}
 	return out
 }
@@ -308,7 +239,7 @@ type deliveryInput struct {
 	Views   []ProjectView
 	Session session
 	build   teamBuild
-	compare func(RunningTeam) deliveryDrift
+	compare func(RunningTeam) map[string]staffing.ApplyComparison
 	Now     time.Time
 }
 
@@ -325,7 +256,9 @@ func computeDelivery(in deliveryInput) DeliveryPlan {
 	}
 	compare := in.compare
 	if compare == nil {
-		compare = func(running RunningTeam) deliveryDrift { return compareDelivery(running, running.Catalog) }
+		compare = func(running RunningTeam) map[string]staffing.ApplyComparison {
+			return compareDelivery(running, running.Catalog)
+		}
 	}
 	for _, running := range buildRunningTeams(in.Views, in.Session, build) {
 		read := in.Session.forRun(running.state)

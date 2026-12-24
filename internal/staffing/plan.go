@@ -1,5 +1,7 @@
 package staffing
 
+import "slices"
+
 // Action is a decision about applying configuration to one member.
 type Action uint8
 
@@ -28,9 +30,11 @@ const (
 // Plan chooses how to act on a member after observation. Environment drift
 // requires a separate down/up rather than silently reusing its old pane.
 type Plan struct {
-	action  Action
-	block   ApplyBlock
-	changed bool
+	action    Action
+	block     ApplyBlock
+	changed   bool
+	changes   []DeliveryChange
+	oldRecord bool
 }
 
 // Action returns the per-member decision.
@@ -44,6 +48,23 @@ func (p Plan) Changed() bool { return p.changed }
 
 // ConversationLost reports whether applying replaces this member's conversation.
 func (p Plan) ConversationLost() bool { return p.action == Refresh }
+
+// Changes returns the settings changes visible for the observed member.
+func (p Plan) Changes() []DeliveryChange { return slices.Clone(p.changes) }
+
+// HasLegacyReceipt reports whether this live member lacks a recorded fingerprint.
+func (p Plan) HasLegacyReceipt() bool { return p.oldRecord }
+
+// ChangedWorkerProfiles lists the worker profile changes in the member's prompt.
+func (p Plan) ChangedWorkerProfiles() []string {
+	var purposes []string
+	for _, change := range p.changes {
+		if change.Kind == WorkerProfileChanged {
+			purposes = append(purposes, change.Worker)
+		}
+	}
+	return purposes
+}
 
 // MemberReadiness is the terminal observation that affects a planned delivery.
 type MemberReadiness uint8
@@ -59,41 +80,41 @@ const (
 // AllowsApply reports whether an observed live member can accept an Apply action.
 func (r MemberReadiness) AllowsApply() bool { return r == MemberStopped }
 
-// ApplySituation is what Staffing knows about a candidate and its settings.
-type ApplySituation struct {
-	Defined, Live, HasReceipt                       bool
-	PromptChanged, StartChanged, EnvironmentChanged bool
-	Readiness                                       MemberReadiness
+// applySituation is what Staffing knows about a candidate and its settings.
+type applySituation struct {
+	defined, live, hasReceipt                       bool
+	promptChanged, startChanged, environmentChanged bool
+	readiness                                       MemberReadiness
 }
 
-// PlanApply chooses what to do about a roster or settings change.
-func PlanApply(s ApplySituation) Plan {
+// planApply chooses what to do about a roster or settings change.
+func planApply(s applySituation) Plan {
 	switch {
-	case !s.Defined:
-		if s.Live && s.HasReceipt {
+	case !s.defined:
+		if s.live && s.hasReceipt {
 			return Plan{block: ApplyMemberRemoved, changed: true}
 		}
 		return Plan{}
-	case !s.Live:
+	case !s.live:
 		return Plan{action: Start, changed: true}
-	case s.EnvironmentChanged:
+	case s.environmentChanged:
 		return Plan{block: ApplyEnvironmentChanged, changed: true}
-	case !s.Readiness.AllowsApply():
-		return Plan{block: ApplyMemberNotReady, changed: s.StartChanged || s.PromptChanged}
-	case s.StartChanged:
+	case !s.readiness.AllowsApply():
+		return Plan{block: ApplyMemberNotReady, changed: s.startChanged || s.promptChanged}
+	case s.startChanged:
 		return Plan{action: Refresh, changed: true}
 	default:
-		return Plan{action: Reprompt, changed: s.PromptChanged}
+		return Plan{action: Reprompt, changed: s.promptChanged}
 	}
 }
 
-// PlanPlacement selects replacement for an existing pane and allows creation only for apply.
-func PlanPlacement(pane PaneRef, allowStart bool) Plan {
+// PlacementAction selects replacement for an existing pane and allows creation only for apply.
+func PlacementAction(pane PaneRef, allowStart bool) Action {
 	if pane != "" {
-		return Plan{action: Refresh}
+		return Refresh
 	}
 	if allowStart {
-		return Plan{action: Start}
+		return Start
 	}
-	return Plan{action: Cannot}
+	return Cannot
 }

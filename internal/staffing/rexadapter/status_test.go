@@ -31,9 +31,11 @@ func TestApplyListAndLiveCheckRequireTheSameReadiness(t *testing.T) {
 	for _, reported := range []string{"error", "future-status", "", "working", "blocked", "idle", "done"} {
 		t.Run(reported, func(t *testing.T) {
 			agent := Agent{Name: name.Observe("demo-member"), Status: reported}
-			choice := staffing.PlanApply(staffing.ApplySituation{
-				Defined: true, Live: true, PromptChanged: true, Readiness: MemberReadiness(agent.RexStatus()),
-			})
+			launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Name: agent.Name.String(), Prompt: "before"}}})
+			comparison := launch.CompareApply(staffing.ApplySettings{Name: agent.Name.String()}, func(_, _ string) (*staffing.RebuiltPrompt, error) {
+				return &staffing.RebuiltPrompt{Member: staffing.MemberStart{Prompt: "after"}}, nil
+			}, nil)
+			choice := launch.PlanApply(agent.Name.String(), comparison, true, MemberReadiness(agent.RexStatus()))
 			action, block := staffing.Cannot, staffing.ApplyMemberNotReady
 			if reported == "idle" || reported == "done" {
 				action, block = staffing.Reprompt, staffing.ApplyUnblocked

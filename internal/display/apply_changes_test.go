@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
 )
 
 func TestApplyChangesKeepExistingCodesAndFields(t *testing.T) {
@@ -28,15 +27,15 @@ func TestApplyChangesKeepExistingCodesAndFields(t *testing.T) {
 			t.Errorf("no wire expectation for Apply change %d", kind)
 			continue
 		}
-		source := promptdiff.Change{Kind: kind, Document: "guide.md", Turn: "lead", Worker: "review",
+		source := DeliveryChange{Kind: kind, Document: "guide.md", Turn: "lead", Worker: "review",
 			Text: "changed", Diff: "delta", Handed: "agent text"}
-		got, err := json.Marshal(ApplyChanges([]promptdiff.Change{source}))
+		got, err := json.Marshal(ApplyChanges([]DeliveryChange{source}))
 		want := `[{"kind":"` + code + `","document":"guide.md","turn":"lead","worker":"review","text":"changed","diff":"delta"}]`
 		if err != nil || string(got) != want {
 			t.Errorf("Apply change %s = %s, %v, want %s", code, got, err, want)
 		}
 	}
-	if ApplyChanges(nil) != nil || ApplyChanges([]promptdiff.Change{}) == nil {
+	if ApplyChanges(nil) != nil || ApplyChanges([]DeliveryChange{}) == nil {
 		t.Error("Apply changes must preserve the distinction between a nil and an empty slice")
 	}
 }

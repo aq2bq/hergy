@@ -211,7 +211,13 @@ func TestApplyNamedRunDoesNotSelectItsSibling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)}, Start: staffing.MemberStart{Name: full, Short: a.Short()}, Changed: true, How: staffing.Reprompt, State: "idle"}
+		launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Name: full.String(), Prompt: "before"}}})
+		comparison := launch.CompareApply(staffing.ApplySettings{Name: full.String()}, func(_, _ string) (*staffing.RebuiltPrompt, error) {
+			return &staffing.RebuiltPrompt{Member: staffing.MemberStart{Prompt: "after"}}, nil
+		}, nil)
+		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)},
+			Start: staffing.MemberStart{Name: full, Short: a.Short()}, State: "idle",
+			Plan: launch.PlanApply(full.String(), comparison, true, staffing.MemberStopped)}
 		plan.Apply.Teams = append(plan.Apply.Teams, ApplyTeam{Team: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
 	}
 	if _, err := selectApply(plan, staffing.ApplySelectionInput{Names: []string{"a"}}); err == nil {

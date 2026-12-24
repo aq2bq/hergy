@@ -1,10 +1,53 @@
 package display
 
 import (
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
 	"github.com/aq2bq/hergy/internal/words"
 )
+
+// DeliveryChange carries a Staffing change in the reader's language, with
+// handed text when it will be used in a bootstrap preamble.
+type DeliveryChange struct {
+	Kind     staffing.ChangeKind
+	Document string
+	Turn     string
+	Worker   string
+	Text     string
+	Diff     string
+	Handed   i18n.AgentText
+}
+
+// RenderDeliveryChanges localizes the comparison for an Apply row or a resend.
+func RenderDeliveryChanges(changes []staffing.DeliveryChange, handed bool) []DeliveryChange {
+	if changes == nil {
+		return nil
+	}
+	out := make([]DeliveryChange, len(changes))
+	for i, change := range changes {
+		key, args := change.Message()
+		out[i] = DeliveryChange{Kind: change.Kind, Document: change.Document, Turn: change.Turn,
+			Worker: change.Worker, Diff: change.Diff}
+		if len(args) == 0 {
+			out[i].Text = i18n.T(key)
+			if handed {
+				out[i].Handed = i18n.Handed(key)
+			}
+			continue
+		}
+		out[i].Text = i18n.Tf(key, args...)
+		if handed {
+			out[i].Handed = i18n.Handedf(key, args...)
+		}
+	}
+	return out
+}
+
+// ApplyWorkerNote describes the launch-scoped effect of a worker profile change.
+func ApplyWorkerNote(purpose string) string { return i18n.Tf("apply.note_worker", purpose) }
+
+// ApplyLegacyNote explains why a launch can only compare known fingerprints.
+func ApplyLegacyNote() string { return i18n.T("apply.note_old_record") }
 
 // ApplyChange is a changed item as the CLI and Web Apply responses write it.
 type ApplyChange struct {
@@ -17,7 +60,7 @@ type ApplyChange struct {
 }
 
 // ApplyChanges projects the prompt comparison to the shared Apply response.
-func ApplyChanges(changes []promptdiff.Change) []ApplyChange {
+func ApplyChanges(changes []DeliveryChange) []ApplyChange {
 	if changes == nil {
 		return nil
 	}

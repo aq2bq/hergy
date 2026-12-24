@@ -102,7 +102,7 @@ func TestPlanApplyUsesEnvironmentReadinessAndStartInOrder(t *testing.T) {
 		{"stopped member with the same start", MemberStopped, false, false, Reprompt, ApplyUnblocked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			plan := PlanApply(ApplySituation{Defined: true, Live: true, Readiness: tc.readiness, StartChanged: tc.startChanged, EnvironmentChanged: tc.environmentChanged})
+			plan := planApply(applySituation{defined: true, live: true, readiness: tc.readiness, startChanged: tc.startChanged, environmentChanged: tc.environmentChanged})
 			if plan.Action() != tc.action || plan.ApplyBlock() != tc.block {
 				t.Fatalf("plan = %v / %v, want %v / %v", plan.Action(), plan.ApplyBlock(), tc.action, tc.block)
 			}

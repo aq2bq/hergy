@@ -80,7 +80,6 @@ var packageLayers = map[string]packageLayer{
 	"settings/ruleyaml":       settingsLayer,
 
 	"staffing/progress":     staffingLayer,
-	"staffing/promptdiff":   staffingLayer,
 	"staffing/rexadapter":   staffingLayer,
 	"staffing/startrequest": staffingLayer,
 	"staffing/statefile":    staffingLayer,
