@@ -1,6 +1,8 @@
 package app
 
 import (
+	"encoding/json"
+	"os"
 	"testing"
 	"time"
 
@@ -79,9 +81,9 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 				t.Fatal(err)
 			}
 			f.w.tick(witnessedTurnExits(notExit)...)
-			saved, view, err := turnfile.Read(f.w.watch.Path)
-			if err != nil {
-				t.Fatal(err)
+			saved, old, err := turnfile.ReadTeam(f.w.watch.Path)
+			if err != nil || saved == nil || old != nil {
+				t.Fatalf("restore after final exit: team=%v legacy=%v err=%v", saved, old, err)
 			}
 			handoffs = saved.Handoffs()
 			if len(handoffs) != 2 || handoffs[0].State() != turntaking.ReturnedToOutside || handoffs[1].State() != turntaking.ReturnedToOutside {
@@ -90,9 +92,20 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if msg := handoffs[1].Message(); msg.State() != turntaking.Undelivered || msg.Text() != "queued during recovery" {
 				t.Fatalf("boxed message after exit = %v", msg)
 			}
-			if view.Holder != "human" || view.Why != string(turntaking.RecipientExited) ||
-				len(view.Opened) != 0 || len(view.Pending) != 0 || len(saved.RollbackQuestions()) != 0 {
-				t.Fatalf("after final exit = %+v", view)
+			view, err := turnfile.ReadDisplay(f.w.watch.Path)
+			if err != nil || view == nil || view.Holder != "human" || view.Why != string(turntaking.RecipientExited) {
+				t.Fatalf("display after final exit = %+v, %v", view, err)
+			}
+			raw, err := os.ReadFile(f.w.watch.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var projected turnfile.LegacyState
+			if err := json.Unmarshal(raw, &projected); err != nil {
+				t.Fatal(err)
+			}
+			if len(projected.Opened) != 0 || len(projected.Pending) != 0 || len(saved.RollbackQuestions()) != 0 {
+				t.Fatalf("saved obligations after final exit = %+v", projected)
 			}
 			hook, _ := run.AcceptTurnDone(staffing.TurnDoneSignal{Label: agent.Ref.Member.Name, Launch: agent.Ref.Member.Launch,
 				ID: agent.Ref.ID, Pane: agent.Ref.Pane, At: written, Text: "finished before exit", Source: "codex"})

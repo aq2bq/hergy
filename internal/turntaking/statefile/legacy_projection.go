@@ -7,12 +7,6 @@ import (
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
-// ProjectLegacy supplies the keys a v0.17 watcher reads. New displays read the
-// model rather than interpreting this compatibility projection.
-func ProjectLegacy(team *turntaking.Team, name string) LegacyState {
-	return projectLegacy(team.DisplayReading(), team.Record(), name)
-}
-
 func projectLegacy(display turntaking.DisplayReading, record turntaking.TeamRecord, name string) LegacyState {
 	view := LegacyState{
 		Team: name, Holder: display.Holder, From: display.From, Why: display.Why, Since: display.Since,

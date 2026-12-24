@@ -59,7 +59,7 @@ func TestTurnsRollbackCompletes(t *testing.T) {
 func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 	t.Helper()
 	var legacy turnstore.LegacyState
-	must(t, json.Unmarshal(loaded.json(t), &legacy))
+	must(t, json.Unmarshal(loaded.json(t, f.projection), &legacy))
 
 	// Match each awaiting opening at most once, including same-sender repeats.
 	seen := make(map[[2]string]int)
@@ -154,7 +154,7 @@ func TestTurnsB1KeepsPersistedObligationsAtSwitch(t *testing.T) {
 		for i, e := range events {
 			if i == change {
 				loaded := f.switchEngine(t, writer)
-				for _, d := range differences(t, writer.json(t), loaded.json(t)) {
+				for _, d := range differences(t, writer.json(t, f.projection), loaded.json(t, f.projection)) {
 					if d.Key == "opened" || d.Key == "pending" || d.Key == "asked" {
 						mismatches++
 						logDifference(t, seed, change, events[:i], "B1 obligation at cut", []delta{d})
@@ -184,7 +184,7 @@ func TestPersistedObligationsResumeAfterSwitch(t *testing.T) {
 					f.apply(&watcher, e, f.advance(t, e))
 				}
 				var state turnstore.LegacyState
-				must(t, json.Unmarshal(watcher.json(t), &state))
+				must(t, json.Unmarshal(watcher.json(t, f.projection), &state))
 				return state
 			}
 			before := run(

@@ -289,7 +289,7 @@ func TestTurnsEqualityWithoutSection9(t *testing.T) {
 					if mode != "model-throughout" && i == cut {
 						trial = f.switchEngine(t, trial)
 						switched++
-						deltas := differences(t, main.json(t), trial.json(t))
+						deltas := differences(t, main.json(t, f.projection), trial.json(t, f.projection))
 						if len(deltas) == 0 {
 							cutEqual++
 						}
@@ -307,7 +307,7 @@ func TestTurnsEqualityWithoutSection9(t *testing.T) {
 					executed++
 					if !first {
 						compared++
-						record(i, false, differences(t, main.json(t), trial.json(t)))
+						record(i, false, differences(t, main.json(t, f.projection), trial.json(t, f.projection)))
 					}
 				}
 				if !first {

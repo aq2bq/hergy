@@ -274,8 +274,8 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 	if len(next.Workers()) != 1 || next.Workers()[0].Name != "demo-reader" || next.Generation() != state.Generation() || len(next.Members()) != len(state.Members()) {
 		t.Fatalf("worker stop changed the team: generation=%s, workers=%+v, members=%d", next.Generation(), next.Workers(), len(next.Members()))
 	}
-	_, saved, err := turnfile.Read(turn)
-	if err != nil || len(saved.Opened["helper"]) != 0 || len(saved.Opened["a"]) != 1 {
+	model, saved, err := turnfile.ReadTeam(turn)
+	if err != nil || model != nil || saved == nil || len(saved.Opened["helper"]) != 0 || len(saved.Opened["a"]) != 1 {
 		t.Fatalf("worker stop waits = %+v, %v", saved, err)
 	}
 	writeFile(t, definitionFile, definitionBody)

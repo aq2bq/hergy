@@ -30,9 +30,9 @@ func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 	if err := WriteLegacy(path, st); err != nil {
 		t.Fatal(err)
 	}
-	_, back, err := Read(path)
-	if err != nil || back.Holder != "lead" || back.Pending["spec"][0].Text != "x" || back.Opened["dev"][0].By != "lead" || back.Asked["spec"].Text != "y" || back.Handed["dev"] != 3 {
-		t.Errorf("Read after WriteLegacy = %+v, %v", back, err)
+	model, back, err := ReadTeam(path)
+	if err != nil || model != nil || back == nil || back.Holder != "lead" || back.Pending["spec"][0].Text != "x" || back.Opened["dev"][0].By != "lead" || back.Asked["spec"].Text != "y" || back.Handed["dev"] != 3 {
+		t.Errorf("ReadTeam after WriteLegacy = %+v, %v", back, err)
 	}
 	if err := WriteTell(TellDir(dir, "demo"), Tell{From: "lead", To: "dev", At: at}); err != nil {
 		t.Fatal(err)

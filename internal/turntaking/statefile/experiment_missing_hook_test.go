@@ -62,7 +62,7 @@ func TestMissingHookStartsAnotherTurn(t *testing.T) {
 					t.Fatalf("queued question missing from rollback notice: %v", list)
 				}
 				var old turnstore.LegacyState
-				must(t, json.Unmarshal(model.json(t), &old))
+				must(t, json.Unmarshal(model.json(t, f.projection), &old))
 				want := []turnstore.LegacyOpening{{By: "lead", At: atSecond(1, "", "", "", "").At}, {By: "spec", At: atSecond(8, "", "", "", "").At}}
 				if len(old.Asked) != 0 || len(old.Pending) != 0 || !slices.Equal(old.Opened["dev"], want) {
 					t.Fatalf("O1 should carry the original openings only: %+v", old)
@@ -76,12 +76,12 @@ func TestMissingHookStartsAnotherTurn(t *testing.T) {
 			do(atSecond(31, "idle", "dev", "", ""))
 			switch scenario {
 			case "A", "C":
-				if delta := differences(t, main.json(t), model.json(t)); len(delta) != 0 {
+				if delta := differences(t, main.json(t, f.projection), model.json(t, f.projection)); len(delta) != 0 {
 					t.Fatalf("scenario %s: legacy projection differs: %+v", scenario, delta)
 				}
 				var a, b turnstore.LegacyState
-				must(t, json.Unmarshal(main.json(t), &a))
-				must(t, json.Unmarshal(model.json(t), &b))
+				must(t, json.Unmarshal(main.json(t, f.projection), &a))
+				must(t, json.Unmarshal(model.json(t, f.projection), &b))
 				if a.Asked["dev"].Text != reply || b.Asked["dev"].Text != reply ||
 					!slices.Equal(a.Asked["dev"].Waiting, b.Asked["dev"].Waiting) {
 					t.Fatalf("scenario %s: old and new asked different senders: %+v / %+v", scenario, a.Asked["dev"], b.Asked["dev"])
