@@ -67,6 +67,8 @@ func (p Plan) ChangedWorkerProfiles() []string {
 }
 
 // MemberReadiness is the terminal observation that affects a planned delivery.
+//
+//hergy:observation MemberReadiness.AllowsApply Launch.PlanApply for deciding whether a planned prompt can be delivered
 type MemberReadiness uint8
 
 // Only a member observed stopped can take a planned prompt.

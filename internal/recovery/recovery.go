@@ -32,6 +32,9 @@ const (
 )
 
 // Reason identifies what keeps a member from settling.
+//
+//hergy:observation Record.ApproveReplacement ReplacementApproval.ConfirmPane for replacement authorization and final pane recheck
+//hergy:observation ScreenFacts.BeforeTurnHistory ScreenFacts.AfterTurnHistory for screen classification and history reads
 type Reason string
 
 // Waiting and failure reasons.
@@ -162,6 +165,10 @@ func (r Record) RestartInProgress() bool {
 }
 
 // Presence describes the process seen in a registered pane.
+//
+//hergy:observation Record.ApproveReplacement ReplacementApproval.ConfirmPane for replacement authorization and final pane recheck
+//hergy:observation Presence.NeedsShellCheck PaneObservation.NeedsLiveReplacementRecheck for requesting pane observations
+//hergy:observation Observation.WitnessedExit for interpreting exit evidence
 type Presence uint8
 
 // Process observations.

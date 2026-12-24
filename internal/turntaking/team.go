@@ -42,6 +42,9 @@ func (p Party) Label() string {
 }
 
 // Readiness describes whether the agent can receive watcher input.
+//
+//hergy:observation Team.ReadPanes for watcher decisions
+//hergy:observation display/BandReadinessMark for watcher band marks
 type Readiness uint8
 
 // Readiness values are observations supplied by the watcher.
