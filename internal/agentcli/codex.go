@@ -17,7 +17,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 const codexResumeOption = "resume"
@@ -181,7 +181,7 @@ func afterCodexTurn(saved SavedTurn) {
 
 func planCodex(in Invocation) (Program, error) {
 	delete(in.Env, EnvRexResumeToken)
-	dir, err := screenlog.DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return directProgram(in), nil
 	}

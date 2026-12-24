@@ -44,25 +44,9 @@ func Hash(screen string) string {
 // Log is one machine's record of member screens.
 type Log struct{ dir string }
 
-// DefaultDir is where this machine's record lives: $XDG_STATE_HOME/hergy, or
-// ~/.local/state/hergy when XDG_STATE_HOME is unset or not absolute. State is
-// not settings, so it is not put under the config directory, and it is not put
-// in the project: a screen hergy saw is a fact about this machine, shared by
-// every project's teams.
-func DefaultDir() (string, error) {
-	if xdg := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(xdg) {
-		return filepath.Join(xdg, "hergy"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".local", "state", "hergy"), nil
-}
-
 // Open is this machine's record.
 func Open() (Log, error) {
-	dir, err := DefaultDir()
+	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return Log{}, err
 	}
