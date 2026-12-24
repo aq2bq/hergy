@@ -94,20 +94,20 @@ func TestRecordRestoresQuestionBoxAndHookWithoutAliasing(t *testing.T) {
 	r.TurnDoneReceived(hook, nil, false)
 	r.recordTell(r.spec.Party(), r.lead.Party(), "wait", at.Add(3*time.Second), true)
 	record := r.Record()
-	copy, err := Restore(record)
+	restored, err := Restore(record)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev, lead := copy.NamedMember("dev"), copy.NamedMember("lead")
+	dev, lead := restored.NamedMember("dev"), restored.NamedMember("lead")
 	q := dev.Question()
 	if dev == r.dev || lead == r.lead || q == nil || q.Turn().Reply() != "reply" ||
-		q.Waiting()[0] != lead || q.Handoffs()[0] != copy.Handoffs()[0] || len(lead.Box()) != 1 {
+		q.Waiting()[0] != lead || q.Handoffs()[0] != restored.Handoffs()[0] || len(lead.Box()) != 1 {
 		t.Fatal("record restore lost relationships or reused pointers from the old team")
 	}
-	if disposition, kept := copy.HookReply(hook); !kept || disposition != ReplyUsedByQuestion {
+	if disposition, kept := restored.HookReply(hook); !kept || disposition != ReplyUsedByQuestion {
 		t.Fatalf("restored reply = %v, %v", disposition, kept)
 	}
-	copy.QuestionFailed(q, at.Add(time.Minute))
+	restored.QuestionFailed(q, at.Add(time.Minute))
 	if r.dev.Question() == nil {
 		t.Fatal("restored team changed its source")
 	}
