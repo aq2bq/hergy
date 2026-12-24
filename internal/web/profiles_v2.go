@@ -8,11 +8,8 @@ import (
 	"net/url"
 
 	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/ops"
-
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -67,8 +64,8 @@ func (s *Server) p2Page(w http.ResponseWriter, r *http.Request, tab string) {
 // layers, one row per place (r-ea17). A name both layers hold is two rows, so
 // the list's own すべて count is the same number as the rows (its audit).
 func (s *Server) p2RowCount() int {
-	return len(ops.ListResourceRows(s.cat, catalog.KindProfile, source.LayerLocal)) +
-		len(ops.ListResourceRows(s.cat, catalog.KindProfile, source.LayerGlobal))
+	return len(catalog.ListRows(s.cat, catalog.KindProfile, source.LayerLocal)) +
+		len(catalog.ListRows(s.cat, catalog.KindProfile, source.LayerGlobal))
 }
 
 // p2Data gathers one tab.
@@ -134,7 +131,7 @@ type p2FileDoc struct {
 // that does not read has no profile to name, and the answer still carries the
 // document with none in it.
 func p2FileDocOf(text, display string) p2FileDoc {
-	entries, _ := profileyaml.ReadAll(text, display)
+	entries, _ := profilecheck.ReadAll(text, display)
 	out := p2FileDoc{Profiles: make([]p2Draft, 0, len(entries))}
 	for _, entry := range entries {
 		env := make([]p2EnvJSON, 0, len(entry.Env))
@@ -147,13 +144,13 @@ func p2FileDocOf(text, display string) p2FileDoc {
 }
 
 // p2FindEntry is one name's entry in a file.
-func p2FindEntry(entries []profileyaml.Entry, name string) (profileyaml.Entry, bool) {
+func p2FindEntry(entries []profilecheck.Entry, name string) (profilecheck.Entry, bool) {
 	for _, entry := range entries {
 		if entry.Name == name {
 			return entry, true
 		}
 	}
-	return profileyaml.Entry{}, false
+	return profilecheck.Entry{}, false
 }
 
 // oldProfile moves a profile's old page link to the row it names, opened: the

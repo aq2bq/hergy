@@ -19,7 +19,7 @@ func (k apiTeam) topology(name, at, run string) (ops.RunTopology, *apiErr) {
 	if err != nil {
 		return empty, refuse(503, err.Error())
 	}
-	topology, failure := k.s.resources().OpenTopology(ref, run, modelRuns(runs))
+	topology, failure := ops.OpenTopology(k.s.resources(), ref, run, modelRuns(runs))
 	return topology, k.s.resourceFailure(failure, nil, false)
 }
 

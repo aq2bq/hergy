@@ -5,14 +5,12 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
-	"github.com/aq2bq/hergy/internal/ops"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -66,10 +64,10 @@ func (s *Server) p2ListLayers(layers []string) apiList {
 			continue
 		}
 		marks := map[string]catalog.ListedRow{}
-		for _, listed := range ops.ListResourceRows(s.cat, catalog.KindProfile, layer) {
+		for _, listed := range catalog.ListRows(s.cat, catalog.KindProfile, layer) {
 			marks[listed.Name] = listed
 		}
-		for _, listed := range ops.ListResourceRows(s.cat, catalog.KindProfile, layer) {
+		for _, listed := range catalog.ListRows(s.cat, catalog.KindProfile, layer) {
 			if listed.Problem != "" || listed.Path == "" {
 				why, state := s.unreadable(listed.Path, listed.Problem)
 				out.Items = append(out.Items, apiItem{
@@ -139,7 +137,7 @@ func (s *Server) p2FileOf(file p2File) apiFile {
 	if !file.ok && file.problem == "" {
 		text = "version: 1\n"
 	}
-	_, problems := profileyaml.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path))
 	if file.problem != "" {
 		problems = append(problems, settings.Problem{Sev: settings.Error, Line: 1, Text: file.problem})
 	}
@@ -171,12 +169,12 @@ func (k apiProfile) Get(name, place string) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	file, failure := k.s.resources().ReadResource(ops.ExistingResource(target), ops.ResourceMain)
+	file, failure := k.s.resources().ReadResource(resource.ExistingTarget(target), resource.Main)
 	if failure != nil {
 		return nil, refuse(404, t("web.error.not_found"))
 	}
 	text, hash := file.Text, file.Hash
-	entries, _ := profileyaml.ReadAll(text, display)
+	entries, _ := profilecheck.ReadAll(text, display)
 	entry, found := p2FindEntry(entries, name)
 	if !found {
 		return nil, refuse(http.StatusNotFound, t("web.error.not_found"))
@@ -210,7 +208,7 @@ func (s *Server) p2Effective(name, place string) (string, []string) {
 }
 
 // p2DocOf is one file entry as the screen's draft.
-func p2DocOf(entry profileyaml.Entry) p2Draft {
+func p2DocOf(entry profilecheck.Entry) p2Draft {
 	return p2Draft{Name: entry.Name, Kind: entry.Kind, Args: entry.Args, Env: p2EnvPairs(entry.Env)}
 }
 
@@ -220,7 +218,7 @@ func (k apiProfile) Check(in apiIn) (any, *apiErr) {
 	if _, ok := k.s.p2ProfilePath(in.Place.String()); !ok {
 		return nil, refuse(400, "unknown file")
 	}
-	query := ops.ResourceInspection{Kind: domainplace.Profile, Place: in.Place.At(k.s.cat.Base()), Text: in.Text, Original: in.Original}
+	query := resource.Inspection{Kind: domainplace.Profile, Place: in.Place.At(k.s.cat.Base()), Text: in.Text, Original: in.Original}
 	if len(in.Doc) > 0 {
 		var draft p2Draft
 		if err := json.Unmarshal(in.Doc, &draft); err != nil {
@@ -285,7 +283,7 @@ func (k apiProfile) savePanel(in apiIn) (any, *apiErr) {
 		return nil, bad
 	}
 	value := draft.profileOf()
-	edit := ops.ResourceEdit{Profile: &value, Hash: in.Hash, RenameUsers: in.RenameUsers}
+	edit := resource.Edit{Profile: &value, Hash: in.Hash, RenameUsers: in.RenameUsers}
 	if in.Original != "" {
 		old, bad := s.resourceSeen(domainplace.Profile, in.Place.String(), in.Original)
 		if bad != nil {
@@ -293,8 +291,8 @@ func (k apiProfile) savePanel(in apiIn) (any, *apiErr) {
 		}
 		edit.Original = &old
 	}
-	var saved ops.ResourceSaved
-	var failure *ops.ResourceFailure
+	var saved resource.Saved
+	var failure *resource.Failure
 	switch {
 	case edit.Original != nil && edit.Original.Name() != ref.Name():
 		saved, failure = s.resources().RenameResource(*edit.Original, ref, edit)
@@ -337,7 +335,7 @@ func (k apiProfile) Delete(name string, in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	if failure := s.resources().DeleteResource(ops.ExistingResource(target), ops.ResourceDelete{Hash: in.Hash}); failure != nil {
+	if failure := s.resources().DeleteResource(resource.ExistingTarget(target), resource.Delete{Hash: in.Hash}); failure != nil {
 		return nil, s.resourceFailure(failure, nil, true)
 	}
 	return k.listAnswer(), nil

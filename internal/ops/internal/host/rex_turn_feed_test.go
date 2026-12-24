@@ -15,7 +15,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -280,7 +279,7 @@ func TestRexAllUsesOneObservationAndInvalidatesScreen(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := got.Layout().Runs()[0]
-	target, ok := got.Target(run, observedname.Observe("demo-lead"))
+	target, ok := got.Target(run, name.Observe("demo-lead"))
 	if !ok {
 		t.Fatal("screen target missing")
 	}
@@ -329,7 +328,7 @@ func TestRexCurrentIncludesNextChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, ok := s.Target(s.Layout().Runs()[0], observedname.Observe("demo-lead"))
+	target, ok := s.Target(s.Layout().Runs()[0], name.Observe("demo-lead"))
 	if !ok {
 		t.Fatal("screen target missing")
 	}
@@ -383,7 +382,7 @@ func TestWatchRexReattachesAfterServerClosesLaggingConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, ok := initial.Target(initial.Layout().Runs()[0], observedname.Observe("demo-lead"))
+	old, ok := initial.Target(initial.Layout().Runs()[0], name.Observe("demo-lead"))
 	if !ok {
 		t.Fatal("initial target missing")
 	}

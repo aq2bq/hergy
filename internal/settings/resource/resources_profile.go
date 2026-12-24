@@ -1,16 +1,16 @@
-package ops
+package resource
 
 import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
-func editResourceProfile(text, display string, entries []profileyaml.Entry, draft settings.ProfileDraft, original string) (string, error) {
+func editResourceProfile(text, display string, entries []profilecheck.Entry, draft settings.ProfileDraft, original string) (string, error) {
 	if strings.TrimSpace(text) == "" {
 		text = "version: 1\n"
 	}
@@ -30,7 +30,7 @@ func editResourceProfile(text, display string, entries []profileyaml.Entry, draf
 }
 
 // resourceProfileOps is the ops a panel's save means.
-func resourceProfileOps(entries []profileyaml.Entry, draft settings.ProfileDraft, original string) ([]profileyaml.Op, error) {
+func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraft, original string) ([]profileyaml.Op, error) {
 	saved, found := resourceProfileEntry(entries, original)
 	switch {
 	case original == "":
@@ -64,13 +64,13 @@ func resourceProfileOps(entries []profileyaml.Entry, draft settings.ProfileDraft
 }
 
 // resourceProfileEntry is one name's entry in a file.
-func resourceProfileEntry(entries []profileyaml.Entry, name string) (profileyaml.Entry, bool) {
+func resourceProfileEntry(entries []profilecheck.Entry, name string) (profilecheck.Entry, bool) {
 	for _, entry := range entries {
 		if entry.Name == name {
 			return entry, true
 		}
 	}
-	return profileyaml.Entry{}, false
+	return profilecheck.Entry{}, false
 }
 
 // sameResourceEnv reports whether the pairs and the file's env are the same values,

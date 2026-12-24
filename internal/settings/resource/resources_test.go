@@ -1,4 +1,4 @@
-package ops
+package resource
 
 import (
 	"errors"
@@ -8,9 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings/catalog"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -29,43 +28,43 @@ func TestResourceSavingSequenceAcrossKinds(t *testing.T) {
 		} {
 			t.Run(kindLabel(kind)+"/"+tc.name, func(t *testing.T) {
 				var steps []string
-				failure := &ResourceFailure{Text: "refused"}
-				stage := func(name string) *ResourceFailure {
+				failure := &Failure{Text: "refused"}
+				stage := func(name string) *Failure {
 					steps = append(steps, name)
 					if tc.stop == name {
 						return failure
 					}
 					return nil
 				}
-				d := resourceDefinition{
-					read: func() (ResourceFile, *ResourceFailure) {
-						return ResourceFile{Path: "target", Text: "before", Hash: source.Hash("before"), Exists: true}, stage("read")
+				d := SaveOperation{
+					Read: func() (File, *Failure) {
+						return File{Path: "target", Text: "before", Hash: source.Hash("before"), Exists: true}, stage("read")
 					},
-					edit: func(before ResourceFile) (string, *ResourceFailure) {
+					Edit: func(before File) (string, *Failure) {
 						if before.Text != "before" {
 							t.Fatal("wrong file")
 						}
 						return "after", stage("edit")
 					},
-					check: func(before ResourceFile, text string) *ResourceFailure {
+					Check: func(before File, text string) *Failure {
 						if before.Text != "before" || text != "after" {
 							t.Fatal("wrong validation inputs")
 						}
 						return stage("check")
 					},
-					write: func(before ResourceFile, text string) *ResourceFailure {
+					Write: func(before File, text string) *Failure {
 						if before.Hash != source.Hash("before") || text != "after" {
 							t.Fatal("wrong conditional write inputs")
 						}
 						return stage("write")
 					},
-					after: func() *ResourceFailure { return stage("after") },
+					After: func() *Failure { return stage("after") },
 				}
 				hash := source.Hash("before")
 				if tc.stop == "hash" {
 					hash = "stale"
 				}
-				got, bad := saveResource(hash, false, d)
+				got, bad := Save(hash, false, d)
 				if !reflect.DeepEqual(steps, tc.expected) {
 					t.Fatalf("steps=%v want=%v", steps, tc.expected)
 				}
@@ -113,25 +112,25 @@ func TestResourceTargetsKeepObservedNamesSeparateFromDestinations(t *testing.T) 
 		t.Fatal(err)
 	}
 	at := domainplace.In(project)
-	observed, err := ObserveResource(domainplace.Role, at, "Upper.old")
+	observed, err := Observe(domainplace.Role, at, "Upper.old")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if observed.Name() != "Upper.old" {
 		t.Fatal("existing name was rewritten")
 	}
-	if _, err := NewResourceRef(domainplace.Role, at, observed.Name()); err == nil {
+	if _, err := NewRef(domainplace.Role, at, observed.Name()); err == nil {
 		t.Fatal("observed old name became a new destination")
 	}
 	for _, n := range []string{"", ".", "..", "a/b", "a\\b"} {
-		if _, err := ObserveResource(domainplace.Role, at, n); err == nil {
+		if _, err := Observe(domainplace.Role, at, n); err == nil {
 			t.Fatalf("unsafe component accepted: %q", n)
 		}
 	}
 	cat := catalog.New(dir, filepath.Join(dir, ".hergy"), project, source.Disk{}, func(p string) string { return p })
-	next, _ := NewResourceRef(domainplace.Role, at, "valid")
-	other, _ := ObserveResource(domainplace.Profile, at, "old")
-	if _, bad := (ResourceScope{Catalog: cat}).SaveResource(next, ResourceEdit{Original: &other}); bad == nil {
+	next, _ := NewRef(domainplace.Role, at, "valid")
+	other, _ := Observe(domainplace.Profile, at, "old")
+	if _, bad := (Scope{Catalog: cat}).SaveResource(next, Edit{Original: &other}); bad == nil {
 		t.Fatal("a role save accepted a profile source")
 	}
 }

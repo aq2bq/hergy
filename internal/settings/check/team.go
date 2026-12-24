@@ -1,17 +1,19 @@
 package check
 
 import (
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
 // TeamInput is what one team definition's check needs.
 type TeamInput struct {
-	Catalog *catalog.Catalog    // reads the two layers
-	Name    string              // the definition name (the teams/<name>/ directory)
-	Layer   string              // source.LayerLocal or source.LayerGlobal
-	Ops     []definitionyaml.Op // applied to the saved team.yaml, in order, before checking
+	Catalog *catalog.Catalog          // reads the two layers
+	Name    string                    // the definition name (the teams/<name>/ directory)
+	Layer   string                    // source.LayerLocal or source.LayerGlobal
+	Ops     []settings.DefinitionEdit // applied to the saved team.yaml, in order, before checking
 }
 
 // TeamNode is one node of the figure: the human or a member.
@@ -96,7 +98,7 @@ func Team(in TeamInput) TeamReport {
 // teamGraph is the figure's data: the draft (the ops applied), and the turns of
 // the saved file (the ops not applied), so a screen tells a turn the draft added
 // from one it took away.
-func teamGraph(draft, saved *definitionyaml.File) TeamGraph {
+func teamGraph(draft, saved *definitionfile.File) TeamGraph {
 	var g TeamGraph
 	if draft != nil {
 		g.Nodes = append(g.Nodes, TeamNode{ID: "human", Kind: "human"})
@@ -116,7 +118,7 @@ func teamGraph(draft, saved *definitionyaml.File) TeamGraph {
 
 // teamTurnPairs is one definition's turns: the ends as the short names a settings
 // file writes ("human" for the human), which is what a screen draws them by.
-func teamTurnPairs(def *definitionyaml.File) [][2]string {
+func teamTurnPairs(def *definitionfile.File) [][2]string {
 	out := make([][2]string, 0, len(def.Graph.DefinedEdges))
 	for _, edge := range def.Graph.DefinedEdges {
 		out = append(out, [2]string{edge.From.String(), edge.To.String()})
@@ -125,7 +127,7 @@ func teamTurnPairs(def *definitionyaml.File) [][2]string {
 }
 
 // teamCounts is the numbers a list row shows, from the definition's figure.
-func teamCounts(def *definitionyaml.File) TeamCounts {
+func teamCounts(def *definitionfile.File) TeamCounts {
 	if def == nil {
 		return TeamCounts{}
 	}

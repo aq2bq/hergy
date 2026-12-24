@@ -7,9 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
@@ -26,14 +25,14 @@ func humanNode() settings.NodeID {
 }
 
 // teamInput is the fixture's demo definition, checked in the project's layer.
-func teamInput(f *fixture, ops ...definitionyaml.Op) TeamInput {
+func teamInput(f *fixture, ops ...settings.DefinitionEdit) TeamInput {
 	return TeamInput{Catalog: f.cat, Name: "demo", Layer: source.LayerLocal, Ops: ops}
 }
 
 // overlayOfFixture applies one op to the fixture's saved team.yaml and lays it
 // over the catalog, the way Team does, so a test can ask check.Definition the
 // same question hergy validate would.
-func overlayOfFixture(t *testing.T, f *fixture, ops ...definitionyaml.Op) *catalog.Catalog {
+func overlayOfFixture(t *testing.T, f *fixture, ops ...settings.DefinitionEdit) *catalog.Catalog {
 	t.Helper()
 	text, err := os.ReadFile(f.teamPath())
 	if err != nil {
@@ -92,7 +91,7 @@ func TestTeamLosesATurnAnOpTookAway(t *testing.T) {
 	f.role("lead", "      - id: PAAF\n        text: 実装は spec に渡す（lead → spec）。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 
-	op := definitionyaml.RemoveTurn(memberNode("lead"), memberNode("spec"))
+	op := settings.RemoveEdge(memberNode("lead"), memberNode("spec"))
 	got := Team(teamInput(f, op))
 
 	want := Definition(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
@@ -122,7 +121,7 @@ func TestTeamStopsOnATurnTheDraftCannotHold(t *testing.T) {
 	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> lead\n")
 	f.roles()
 
-	op := definitionyaml.RemoveTurn(memberNode("lead"), humanNode())
+	op := settings.RemoveEdge(memberNode("lead"), humanNode())
 	got := Team(teamInput(f, op))
 
 	want := Definition(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
@@ -147,7 +146,7 @@ func TestTeamStopsOnAnOpTheFileCannotHold(t *testing.T) {
 	f.team("  - human -> lead\n  - lead -> human\n  - human -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := Team(teamInput(f, definitionyaml.RemoveTurn(memberNode("lead"), memberNode("spec"))))
+	got := Team(teamInput(f, settings.RemoveEdge(memberNode("lead"), memberNode("spec"))))
 	want := Finding{Stops: true, Text: i18n.Tf("error.edit_no_turn", "lead -> spec")}
 	if len(got.Problems) != 1 || got.Problems[0] != want {
 		t.Fatalf("problems = %+v, want the one refusal %+v", got.Problems, want)

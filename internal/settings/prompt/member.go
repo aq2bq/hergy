@@ -4,15 +4,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings/prompttext"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -142,7 +140,7 @@ type Built struct {
 // member's), the actor line, the role document, the team's rules, the roster,
 // the turns, the workers and the contact guide. Joining the segments' texts
 // gives Text exactly.
-func Member(def *definitionyaml.File, node *settings.MemberNode, run Run) (*Built, error) {
+func Member(def *definitionfile.File, node *settings.MemberNode, run Run) (*Built, error) {
 	template, origin := node.SelectTemplate(def.Prompt, string(MemberTemplate(run.Lang)))
 	templateOrigin := prompttext.Origin{Kind: "hergy"}
 	switch origin {
@@ -287,7 +285,7 @@ func promptPlace(layer string) string {
 // RosterOf is the team's members as the roster shows them: the agent name each
 // one answers to, and the role it reads. It is the roster the prompt and the
 // figure are both made of.
-func RosterOf(def *definitionyaml.File, team domainname.Naming, runs ...Run) []RosterEntry {
+func RosterOf(def *definitionfile.File, team domainname.Naming, runs ...Run) []RosterEntry {
 	out := make([]RosterEntry, len(def.Graph.Members))
 	for i, member := range def.Graph.Members {
 		title := member.Role
@@ -307,7 +305,7 @@ func RosterOf(def *definitionyaml.File, team domainname.Naming, runs ...Run) []R
 // (I13): the human, or another member with the role it reads. The order is the
 // order turns: writes them. It is the projection a member's prompt and the
 // "保存すると" line are both made from.
-func TurnsOf(def *definitionyaml.File, member string, team domainname.Naming) []TurnPart {
+func TurnsOf(def *definitionfile.File, member string, team domainname.Naming) []TurnPart {
 	var out []TurnPart
 	for _, to := range def.Graph.DefinedDestinations(member) {
 		switch to.Kind {
@@ -355,7 +353,7 @@ func shellQuote(s string) string {
 // own prompt still has to leave the two doors in (I4). The sentence names the
 // team.yaml it read and, when the template is a member's own, the member, so a
 // person knows which file to open (spec/32 D2).
-func checkTemplate(run Run, def *definitionyaml.File, node *settings.MemberNode, template string, origin settings.TemplateSource) error {
+func checkTemplate(run Run, def *definitionfile.File, node *settings.MemberNode, template string, origin settings.TemplateSource) error {
 	old := source.Doc{Path: filepath.Join(filepath.Dir(def.TeamYAML.String()), "agreement.yaml")}
 	if run.Reader.IsFile(old) {
 		return i18n.Errorf("error.legacy_prose", run.shown(old.Path))
@@ -385,7 +383,7 @@ func checkTemplate(run Run, def *definitionyaml.File, node *settings.MemberNode,
 // document: the team's own agreement (段 4). It may be missing, and a definition
 // that wrote none has none. The agreement every team of a layer used to share is
 // not read any more (d-31ad).
-func documentsOf(def *definitionyaml.File, _ Run) []source.Doc {
+func documentsOf(def *definitionfile.File, _ Run) []source.Doc {
 	if def.HasAgreement {
 		return []source.Doc{def.Agreement}
 	}

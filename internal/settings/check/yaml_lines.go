@@ -1,12 +1,11 @@
-package definitionyaml
+package check
 
 import (
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/aq2bq/hergy/internal/yamledit"
+	"go.yaml.in/yaml/v3"
 )
 
 // YAMLLine is one line of a team.yaml as the topology tab's preview shows it
@@ -46,17 +45,17 @@ func YAMLLines(text string) []YAMLLine {
 		if value := yamledit.MappingValue(root, "description"); value != nil {
 			mark(value.Line, yamledit.NodeEndLine(value), "description")
 		}
-		for _, item := range sequenceOf(root, "members") {
+		for _, item := range previewSequence(root, "members") {
 			name := ""
 			if value := yamledit.MappingValue(item, "name"); value != nil {
 				name = value.Value
 			}
 			mark(item.Line, yamledit.NodeEndLine(item), "node:"+name)
 		}
-		for i, item := range sequenceOf(root, "workers") {
+		for i, item := range previewSequence(root, "workers") {
 			mark(item.Line, yamledit.NodeEndLine(item), "worker:"+strconv.Itoa(i))
 		}
-		for _, item := range sequenceOf(root, "turns") {
+		for _, item := range previewSequence(root, "turns") {
 			turn := strings.ReplaceAll(strings.TrimSpace(item.Value), " -> ", "->")
 			mark(item.Line, yamledit.NodeEndLine(item), "turn:"+turn)
 		}
@@ -66,4 +65,12 @@ func YAMLLines(text string) []YAMLLine {
 		out[i] = YAMLLine{Text: line, At: at[i]}
 	}
 	return out
+}
+
+func previewSequence(root *yaml.Node, key string) []*yaml.Node {
+	value := yamledit.MappingValue(root, key)
+	if value == nil || value.Kind != yaml.SequenceNode {
+		return nil
+	}
+	return value.Content
 }

@@ -7,21 +7,23 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // RunTopology is one reading of a running team's figure. A failed merge still
 // has a version, so the person can explicitly return to the source definition.
 type RunTopology struct {
-	ResourceFile
-	Definition *definitionyaml.File
+	resource.File
+	Definition *definitionfile.File
 	Modified   bool
 	Problem    string
-	scope      ResourceScope
+	scope      resource.Scope
 	state      staffingfile.Reading
 	base       string
 }
@@ -53,13 +55,13 @@ func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog
 
 // OpenTopology checks both live membership and the exact registered source.
 // The running project matters even when the definition is global.
-func (s ResourceScope) OpenTopology(ref domainplace.Ref, team string, runs []PromptRun) (RunTopology, *ResourceFailure) {
+func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []PromptRun) (RunTopology, *resource.Failure) {
 	var out RunTopology
 	name, err := domainname.ParseTeamName(team)
 	if err != nil {
-		return out, &ResourceFailure{Text: err.Error()}
+		return out, &resource.Failure{Text: err.Error()}
 	}
-	missing := &ResourceFailure{Missing: true, Text: i18n.T("web.prompt.no_running")}
+	missing := &resource.Failure{Missing: true, Text: i18n.T("web.prompt.no_running")}
 	if ref.Kind() != domainplace.Definition || !slices.ContainsFunc(runs, func(run PromptRun) bool {
 		return run.Team.String() == team && run.Project.Compare(s.Catalog.Base()) == domainplace.Same
 	}) {
@@ -67,11 +69,11 @@ func (s ResourceScope) OpenTopology(ref domainplace.Ref, team string, runs []Pro
 	}
 	store, err := staffingfile.Open()
 	if err != nil {
-		return out, &ResourceFailure{Internal: true, Text: err.Error()}
+		return out, &resource.Failure{Internal: true, Text: err.Error()}
 	}
 	state, exists, err := store.Read(name)
 	if err != nil {
-		return out, &ResourceFailure{Internal: true, Text: err.Error()}
+		return out, &resource.Failure{Internal: true, Text: err.Error()}
 	}
 	launch := state.Launch()
 	layer := ref.Place().Layer()
@@ -80,14 +82,14 @@ func (s ResourceScope) OpenTopology(ref domainplace.Ref, team string, runs []Pro
 		launch.TeamYAML.Compare(s.Catalog.TeamPath(ref.Name(), layer)) != domainplace.Same {
 		return out, missing
 	}
-	file, bad := s.ReadResource(ModelResource(ref), ResourceMain)
+	file, bad := s.ReadResource(resource.ModelTarget(ref), resource.Main)
 	if bad != nil {
 		return out, bad
 	}
 	if !file.Exists {
 		return out, missing
 	}
-	out = RunTopology{ResourceFile: file, scope: s, base: file.Text, state: state, Modified: state.Topology().Edited != ""}
+	out = RunTopology{File: file, scope: s, base: file.Text, state: state, Modified: state.Topology().Edited != ""}
 	out.Hash = state.TopologyHash(file.Text)
 	text, err := topologyText(state, file.Text)
 	if err != nil {
@@ -103,40 +105,40 @@ func (s ResourceScope) OpenTopology(ref domainplace.Ref, team string, runs []Pro
 	return out, nil
 }
 
-func topologyChanged() *ResourceFailure {
-	return &ResourceFailure{Status: 409, Text: i18n.T("web.prompt.definition_changed")}
+func topologyChanged() *resource.Failure {
+	return &resource.Failure{Status: 409, Text: i18n.T("web.prompt.definition_changed")}
 }
 
 // Inspect checks an edit against the exact figure read by the editor.
-func (r RunTopology) Inspect(hash string, ops []definitionyaml.Op, effect *definitionyaml.Op) (ResourceChecked, *ResourceFailure) {
+func (r RunTopology) Inspect(hash string, ops []settings.DefinitionEdit, effect *settings.DefinitionEdit) (resource.Checked, *resource.Failure) {
 	if hash != r.Hash || r.Problem != "" {
-		return ResourceChecked{}, topologyChanged()
+		return resource.Checked{}, topologyChanged()
 	}
 	launch := r.state.Launch()
-	return r.scope.CheckResource(ResourceInspection{Kind: domainplace.Definition, Place: launch.Layer.At(launch.Project), Name: launch.Definition.String(), Ops: ops, Effect: effect})
+	return r.scope.CheckResource(resource.Inspection{Kind: domainplace.Definition, Place: launch.Layer.At(launch.Project), Name: launch.Definition.String(), Ops: ops, Effect: effect})
 }
 
 // Save writes only this run, never either layer of the definition.
-func (r RunTopology) Save(hash string, ops []definitionyaml.Op, reset bool) (RunTopology, *ResourceFailure) {
+func (r RunTopology) Save(hash string, ops []settings.DefinitionEdit, reset bool) (RunTopology, *resource.Failure) {
 	if hash != r.Hash || (r.Problem != "" && !reset) {
 		return r, topologyChanged()
 	}
 	launch := r.state.Launch()
 	name, layer := launch.Definition.String(), launch.Layer.Layer()
-	var def *definitionyaml.File
+	var def *definitionfile.File
 	var saved staffingfile.Reading
-	_, bad := saveResource(hash, false, resourceDefinition{
-		read: func() (ResourceFile, *ResourceFailure) { return r.ResourceFile, nil },
-		edit: func(before ResourceFile) (string, *ResourceFailure) {
+	_, bad := resource.Save(hash, false, resource.SaveOperation{
+		Read: func() (resource.File, *resource.Failure) { return r.File, nil },
+		Edit: func(before resource.File) (string, *resource.Failure) {
 			if reset {
 				return r.base, nil
 			}
-			if len(ops) == 0 || slices.ContainsFunc(ops, func(op definitionyaml.Op) bool { return op.Kind == definitionyaml.OpSetDescription }) {
-				return "", &ResourceFailure{Text: i18n.T("web.prompt.check_names")}
+			if len(ops) == 0 || slices.ContainsFunc(ops, func(op settings.DefinitionEdit) bool { return op.Kind == settings.OpSetDescription }) {
+				return "", &resource.Failure{Text: i18n.T("web.prompt.check_names")}
 			}
-			return r.scope.editResourceText(r.Path, before, ResourceEdit{Ops: ops})
+			return r.scope.ApplyEdit(r.Path, before, resource.Edit{Ops: ops})
 		},
-		check: func(before ResourceFile, text string) *ResourceFailure {
+		Check: func(before resource.File, text string) *resource.Failure {
 			cat := r.scope.Catalog.With(r.Path, text)
 			var err error
 			def, err = cat.Definition(name, layer)
@@ -144,11 +146,11 @@ func (r RunTopology) Save(hash string, ops []definitionyaml.Op, reset bool) (Run
 				return nil
 			}
 			if err != nil {
-				return &ResourceFailure{Text: err.Error()}
+				return &resource.Failure{Text: err.Error()}
 			}
 			return r.validate(cat, def, before, text)
 		},
-		write: func(_ ResourceFile, text string) *ResourceFailure {
+		Write: func(_ resource.File, text string) *resource.Failure {
 			store, err := staffingfile.Open()
 			if err == nil {
 				saved, err = store.SaveTopology(r.state, hash, text)
@@ -157,7 +159,7 @@ func (r RunTopology) Save(hash string, ops []definitionyaml.Op, reset bool) (Run
 				return topologyChanged()
 			}
 			if err != nil {
-				return &ResourceFailure{Internal: true, Text: err.Error()}
+				return &resource.Failure{Internal: true, Text: err.Error()}
 			}
 			r.Text = text
 			return nil
@@ -173,20 +175,20 @@ func (r RunTopology) Save(hash string, ops []definitionyaml.Op, reset bool) (Run
 	return r, nil
 }
 
-func (r RunTopology) validate(cat *catalog.Catalog, def *definitionyaml.File, before ResourceFile, text string) *ResourceFailure {
+func (r RunTopology) validate(cat *catalog.Catalog, def *definitionfile.File, before resource.File, text string) *resource.Failure {
 	launch := r.state.Launch()
 	ref := domainplace.DefinitionRef(launch.Layer.At(launch.Project), launch.Definition)
-	if bad := r.scope.checkResourceText(ref, ResourceMain, before, text); bad != nil {
+	if bad := r.scope.CheckUpdatedText(ref, resource.Main, before, text); bad != nil {
 		return bad
 	}
 	resolved, err := BuildResolved(cat, launch.Project, def, r.state.Name().String())
 	if err != nil {
-		return &ResourceFailure{Text: err.Error()}
+		return &resource.Failure{Text: err.Error()}
 	}
 	for _, worker := range r.state.Workers() {
 		for _, member := range resolved.Starts {
 			if member.Name.String() == worker.Name {
-				return &ResourceFailure{Text: i18n.Tf("error.worker_exists", worker.Name)}
+				return &resource.Failure{Text: i18n.Tf("error.worker_exists", worker.Name)}
 			}
 		}
 	}

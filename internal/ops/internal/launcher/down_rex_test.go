@@ -10,14 +10,13 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
 func downRex(f *rexLaunch, path string, self name.PaneID, dry bool) (int, error) {
 	switch path {
 	case "by name":
-		return f.DownByName([]name.Seen{observedname.Observe("demo-lead"), observedname.Observe("demo-builder"), observedname.Observe("demo-missing")}, self, dry)
+		return f.DownByName([]name.Seen{name.Observe("demo-lead"), name.Observe("demo-builder"), name.Observe("demo-missing")}, self, dry)
 	case "stopped":
 		return f.DownStopped(f.team.Observation(), self, dry)
 	default:
@@ -175,7 +174,7 @@ func TestRexWorkerDownPlansAndWaitsForRelease(t *testing.T) {
 				t.Fatal(err)
 			}
 			pane := f.paneOf(worker.Name.String())
-			tab := observedname.Observe("worker:demo/helper")
+			tab := name.Observe("worker:demo/helper")
 			f.set(t, "calls", "")
 			f.out.Reset()
 			f.set(t, "keep-block", pane.String())
@@ -238,7 +237,7 @@ func TestRexWorkerDownKeepsAnotherPaneInTheWindow(t *testing.T) {
 	}
 	f.out.Reset()
 	f.set(t, "calls", "")
-	tab := observedname.Observe("worker:demo/helper")
+	tab := name.Observe("worker:demo/helper")
 	if count, err := f.DownWorker(tab, "", true); count != 1 || err != nil {
 		t.Fatalf("dry worker down = %d, %v", count, err)
 	}
@@ -254,7 +253,7 @@ func TestRexWorkerDownKeepsAnotherPaneInTheWindow(t *testing.T) {
 	if _, err := f.driver.Lookup(neighbor.Name); err != nil {
 		t.Fatalf("neighbor did not survive: %v", err)
 	}
-	if _, err := f.DownWorker(observedname.Observe("worker:other/helper"), "", false); err == nil {
+	if _, err := f.DownWorker(name.Observe("worker:other/helper"), "", false); err == nil {
 		t.Fatal("accepted another team's worker")
 	}
 }

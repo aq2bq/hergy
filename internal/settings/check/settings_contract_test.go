@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -51,10 +51,10 @@ func TestDefinitionDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 	added := [2]string{"spec", "lead"}
-	ops := []definitionyaml.Op{
-		definitionyaml.AddTurn(memberNode("spec"), memberNode("lead")),
-		definitionyaml.AddTurn(memberNode("spec"), memberNode("lead")),
-		definitionyaml.RemoveTurn(memberNode("lead"), memberNode("spec")),
+	ops := []settings.DefinitionEdit{
+		settings.AddEdge(memberNode("spec"), memberNode("lead")),
+		settings.AddEdge(memberNode("spec"), memberNode("lead")),
+		settings.RemoveEdge(memberNode("lead"), memberNode("spec")),
 	}
 	got := Team(teamInput(f, ops...))
 	if len(got.Problems) != 1 || !got.Problems[0].Stops {

@@ -1,4 +1,4 @@
-package ops
+package resource
 
 import (
 	"os"
@@ -15,31 +15,32 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/newteam"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// ResourceDraft keeps the starter/copy basis separate from saved resources.
-type ResourceDraft struct {
+// Draft keeps the starter/copy basis separate from saved resources.
+type Draft struct {
 	Place, Layer                          string
 	Starter, StarterRoles, StarterProfile bool
 	Team, Agree                           string
 	AgreementExists                       bool
 }
 
-// ResourceDraftBase is the already selected source catalog of a definition copy.
-type ResourceDraftBase struct {
+// DraftBase is the already selected source catalog of a definition copy.
+type DraftBase struct {
 	Place   domainplace.Place
 	Name    string
 	Catalog *catalog.Catalog
 }
 
-// ResourceDraftInput is a draft's requested destination and chosen dependencies.
-type ResourceDraftInput struct {
+// DraftInput is a draft's requested destination and chosen dependencies.
+type DraftInput struct {
 	Place                             domainplace.Place
 	Name                              string
-	Base                              *ResourceDraftBase
+	Base                              *DraftBase
 	CarryRoles, CarryProfiles         []string
 	New, StarterRoles, StarterProfile bool
 }
@@ -53,13 +54,13 @@ type t2Chosen struct{ Roles, Profiles map[string]bool }
 var memberField = regexp.MustCompile(`^members\[(\d+)\]`)
 var t2WorkerField = regexp.MustCompile(`^workers\((\d+)\)$`)
 
-func (s ResourceScope) resourceGlobalCatalog() *catalog.Catalog {
+func (s Scope) resourceGlobalCatalog() *catalog.Catalog {
 	if s.Global != nil {
 		return s.Global
 	}
 	return s.Catalog
 }
-func (s ResourceScope) t2NameProblems(in ResourceDraftInput) []settings.Problem {
+func (s Scope) t2NameProblems(in DraftInput) []settings.Problem {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.T("error.team_name_needed")}}
@@ -74,7 +75,7 @@ func (s ResourceScope) t2NameProblems(in ResourceDraftInput) []settings.Problem 
 	return nil
 }
 
-func (s ResourceScope) t2DraftWrites(row ResourceDraft, in ResourceDraftInput, name, team string) []string {
+func (s Scope) t2DraftWrites(row Draft, in DraftInput, name, team string) []string {
 	// The team.yaml text is the row with its ops applied, so the starter roles
 	// and profile the save would write follow the members the row now has: a
 	// starter name no member uses is not one the person chose (r-54b8, d-86b1).
@@ -105,7 +106,7 @@ func (s ResourceScope) t2DraftWrites(row ResourceDraft, in ResourceDraftInput, n
 	return out
 }
 
-func (s ResourceScope) t2StarterFindings(row ResourceDraft, cat *catalog.Catalog, def *definitionyaml.File, findings []check.Finding) []check.Finding {
+func (s Scope) t2StarterFindings(row Draft, cat *catalog.Catalog, def *definitionfile.File, findings []check.Finding) []check.Finding {
 	roles := t2RoleNames(cat)
 	profiles := t2ProfileNames(cat)
 	out := make([]check.Finding, 0, len(findings))
@@ -175,7 +176,7 @@ func t2ChooseProfile(member string, profiles []string) string {
 	return i18n.Tf("error.profile_to_choose", member, strings.Join(profiles, i18n.T("list.separator")))
 }
 
-func t2MemberAt(def *definitionyaml.File, field string) *settings.MemberNode {
+func t2MemberAt(def *definitionfile.File, field string) *settings.MemberNode {
 	if def == nil || def.Graph == nil {
 		return nil
 	}
@@ -190,7 +191,7 @@ func t2MemberAt(def *definitionyaml.File, field string) *settings.MemberNode {
 	return &def.Graph.Members[i]
 }
 
-func t2ChosenOf(in ResourceDraftInput) t2Chosen {
+func t2ChosenOf(in DraftInput) t2Chosen {
 	out := t2Chosen{Roles: map[string]bool{}, Profiles: map[string]bool{}}
 	for _, name := range in.CarryRoles {
 		out.Roles[name] = true
@@ -201,11 +202,11 @@ func t2ChosenOf(in ResourceDraftInput) t2Chosen {
 	return out
 }
 
-func t2IsCopyToGlobal(in ResourceDraftInput, row ResourceDraft) bool {
+func t2IsCopyToGlobal(in DraftInput, row Draft) bool {
 	return in.Base != nil && row.Layer == source.LayerGlobal && in.Base.Place.Layer() == source.LayerLocal
 }
 
-func (s ResourceScope) t2CarryOf(in ResourceDraftInput, row ResourceDraft, def *definitionyaml.File) *t2Carry {
+func (s Scope) t2CarryOf(in DraftInput, row Draft, def *definitionfile.File) *t2Carry {
 	if !t2IsCopyToGlobal(in, row) {
 		return nil
 	}
@@ -271,7 +272,7 @@ func t2WorkerIndex(field string) (int, bool) {
 	return i, err == nil
 }
 
-func (s ResourceScope) carryIn(in ResourceDraftInput) *newteam.Carry {
+func (s Scope) carryIn(in DraftInput) *newteam.Carry {
 	chosen := t2ChosenOf(in)
 	if in.Base == nil || len(chosen.Roles)+len(chosen.Profiles) == 0 {
 		return nil
@@ -286,7 +287,7 @@ func (s ResourceScope) carryIn(in ResourceDraftInput) *newteam.Carry {
 	}
 }
 
-func (s ResourceScope) carryFindings(carry *t2Carry, chosen t2Chosen, def *definitionyaml.File, findings []check.Finding) []check.Finding {
+func (s Scope) carryFindings(carry *t2Carry, chosen t2Chosen, def *definitionfile.File, findings []check.Finding) []check.Finding {
 	if carry == nil || def == nil || def.Graph == nil {
 		return findings
 	}
@@ -322,31 +323,31 @@ func (s ResourceScope) carryFindings(carry *t2Carry, chosen t2Chosen, def *defin
 	return out
 }
 
-// ResourceDraftChecked contains the folder check and planned writes.
-type ResourceDraftChecked struct {
-	Row                   ResourceDraft
+// DraftChecked contains the folder check and planned writes.
+type DraftChecked struct {
+	Row                   Draft
 	Findings              []check.Finding
 	NameProblems          []settings.Problem
-	Definition            *definitionyaml.File
+	Definition            *definitionfile.File
 	Draft, Display        string
 	Writes                []string
 	HasRoles, HasProfiles bool
-	Carry                 *ResourceCopyCandidates
+	Carry                 *CopyCandidates
 }
 
-// ResourceCopyCandidates lists dependencies a definition copy can bring.
-type ResourceCopyCandidates struct{ Roles, Profiles []string }
+// CopyCandidates lists dependencies a definition copy can bring.
+type CopyCandidates struct{ Roles, Profiles []string }
 
 // CheckDefinitionDraft inspects the folder and its chosen dependencies together.
-func (s ResourceScope) CheckDefinitionDraft(in ResourceDraftInput, ops []definitionyaml.Op) (ResourceDraftChecked, *ResourceFailure) {
+func (s Scope) CheckDefinitionDraft(in DraftInput, ops []settings.DefinitionEdit) (DraftChecked, *Failure) {
 	row, bad := s.ReadResourceDraft(in)
 	if bad != nil {
-		return ResourceDraftChecked{}, bad
+		return DraftChecked{}, bad
 	}
 	return s.checkDefinitionDraft(in, row, ops)
 }
 
-func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceDraft, ops []definitionyaml.Op) (ResourceDraftChecked, *ResourceFailure) {
+func (s Scope) checkDefinitionDraft(in DraftInput, row Draft, ops []settings.DefinitionEdit) (DraftChecked, *Failure) {
 	name := in.Name
 	if name == "" {
 		name = "t2draft"
@@ -362,7 +363,7 @@ func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceD
 	def, _ := cat.Definition(name, row.Layer)
 	draft, err := definitionyaml.ApplyEdits(row.Team, display, ops)
 	if err != nil {
-		return ResourceDraftChecked{}, &ResourceFailure{Text: err.Error()}
+		return DraftChecked{}, &Failure{Text: err.Error()}
 	}
 	// The findings are about the draft with the screen's edits applied, so the
 	// members they are read against are that draft's members: a member rewritten
@@ -378,32 +379,32 @@ func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceD
 	carry := s.t2CarryOf(in, row, judged)
 	findings = s.carryFindings(carry, t2ChosenOf(in), judged, findings)
 	hasProfiles, _ := newteam.HasProfiles(cat)
-	out := ResourceDraftChecked{Row: row, Findings: findings, NameProblems: s.t2NameProblems(in), Definition: def, Draft: draft, Display: display, Writes: s.t2DraftWrites(row, in, in.Name, draft), HasRoles: newteam.HasRoles(cat), HasProfiles: hasProfiles}
+	out := DraftChecked{Row: row, Findings: findings, NameProblems: s.t2NameProblems(in), Definition: def, Draft: draft, Display: display, Writes: s.t2DraftWrites(row, in, in.Name, draft), HasRoles: newteam.HasRoles(cat), HasProfiles: hasProfiles}
 	if carry != nil {
-		out.Carry = &ResourceCopyCandidates{Roles: carry.Roles, Profiles: carry.Profiles}
+		out.Carry = &CopyCandidates{Roles: carry.Roles, Profiles: carry.Profiles}
 	}
 	return out, nil
 }
 
 // SaveDefinitionDraft saves the checked destination through the folder sequence.
-func (s ResourceScope) SaveDefinitionDraft(ref domainplace.Ref, in ResourceDraftInput, ops []definitionyaml.Op, agreement *string) (ResourceSaved, *ResourceFailure) {
+func (s Scope) SaveDefinitionDraft(ref domainplace.Ref, in DraftInput, ops []settings.DefinitionEdit, agreement *string) (Saved, *Failure) {
 	if ref.Place() != in.Place || ref.Name() != in.Name {
-		return ResourceSaved{}, &ResourceFailure{Text: "draft and destination identify different resources"}
+		return Saved{}, &Failure{Text: "draft and destination identify different resources"}
 	}
 	row, bad := s.ReadResourceDraft(in)
 	if bad != nil {
-		return ResourceSaved{}, bad
+		return Saved{}, bad
 	}
 	return s.createDefinition(ref, definitionFolder{Draft: row, Input: in, Ops: ops, Agreement: agreement})
 }
 
 // ReadResourceDraft reads the authoritative starter or copy basis.
-func (s ResourceScope) ReadResourceDraft(in ResourceDraftInput) (ResourceDraft, *ResourceFailure) {
-	out := ResourceDraft{Place: in.Place.API(), Layer: in.Place.Layer(), Starter: in.New, StarterRoles: in.StarterRoles, StarterProfile: in.StarterProfile}
+func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
+	out := Draft{Place: in.Place.API(), Layer: in.Place.Layer(), Starter: in.New, StarterRoles: in.StarterRoles, StarterProfile: in.StarterProfile}
 	if in.New {
 		files, err := scaffold.Team(i18n.HandedLanguage())
 		if err != nil {
-			return out, &ResourceFailure{Text: err.Error()}
+			return out, &Failure{Text: err.Error()}
 		}
 		out.AgreementExists = true
 		for _, file := range files {
@@ -417,13 +418,13 @@ func (s ResourceScope) ReadResourceDraft(in ResourceDraftInput) (ResourceDraft, 
 		return out, nil
 	}
 	if in.Base == nil {
-		return out, &ResourceFailure{Status: 400, Text: "team: a new definition needs new or base"}
+		return out, &Failure{Status: 400, Text: "team: a new definition needs new or base"}
 	}
-	from, err := ObserveResource(domainplace.Definition, in.Base.Place, in.Base.Name)
+	from, err := Observe(domainplace.Definition, in.Base.Place, in.Base.Name)
 	if err != nil {
-		return out, &ResourceFailure{Text: err.Error()}
+		return out, &Failure{Text: err.Error()}
 	}
-	draft, bad := ReadDefinitionDraft(in.Base.Catalog, ExistingResource(from))
+	draft, bad := ReadDefinitionDraft(in.Base.Catalog, ExistingTarget(from))
 	if bad != nil {
 		return out, bad
 	}
@@ -432,7 +433,7 @@ func (s ResourceScope) ReadResourceDraft(in ResourceDraftInput) (ResourceDraft, 
 }
 
 // CheckDefinitionDraftAgreement checks the rules beside the same copy/starter basis.
-func (s ResourceScope) CheckDefinitionDraftAgreement(in ResourceDraftInput, text string) (check.DocReport, *ResourceFailure) {
+func (s Scope) CheckDefinitionDraftAgreement(in DraftInput, text string) (check.DocReport, *Failure) {
 	row, bad := s.ReadResourceDraft(in)
 	if bad != nil {
 		return check.DocReport{}, bad
@@ -440,7 +441,7 @@ func (s ResourceScope) CheckDefinitionDraftAgreement(in ResourceDraftInput, text
 	return s.checkDefinitionDraftAgreement(in, row, text), nil
 }
 
-func (s ResourceScope) checkDefinitionDraftAgreement(in ResourceDraftInput, row ResourceDraft, text string) check.DocReport {
+func (s Scope) checkDefinitionDraftAgreement(in DraftInput, row Draft, text string) check.DocReport {
 	name := in.Name
 	if name == "" {
 		name = "t2draft"

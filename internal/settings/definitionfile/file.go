@@ -1,5 +1,5 @@
-// Package definitionyaml reads and edits the team definition files.
-package definitionyaml
+// Package definitionfile carries a Settings definition and its source locations.
+package definitionfile
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"

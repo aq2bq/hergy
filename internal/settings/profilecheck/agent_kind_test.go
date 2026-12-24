@@ -1,13 +1,15 @@
-package profileyaml
+package profilecheck
 
 import (
 	"reflect"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 func TestProfileAcceptsAnUnregisteredAgentKind(t *testing.T) {
 	const text = "version: 1\nprofiles:\n  custom:\n    kind: future-agent\n    args: [--local, \"3\"]\n    env: {MODE: plain}\n"
-	profiles, err := ParseProfiles(text, "profiles.yaml")
+	profiles, err := profileyaml.ParseProfiles(text, "profiles.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package profileyaml
+package profilecheck
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -42,7 +43,7 @@ func ReadAll(text, path string) ([]Entry, []settings.Problem) {
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
-		return nil, []settings.Problem{{Sev: settings.Error, Line: errorLine(err, text), Text: fmt.Sprintf("%s: %s", path, CleanError(err))}}
+		return nil, []settings.Problem{{Sev: settings.Error, Line: errorLine(err, text), Text: fmt.Sprintf("%s: %s", path, profileyaml.CleanError(err))}}
 	}
 	if len(doc.Content) == 0 {
 		return nil, []settings.Problem{{Sev: settings.Error, Line: 1, Text: i18n.Tf("error.file_empty", "profiles.yaml", path)}}

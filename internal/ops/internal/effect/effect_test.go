@@ -11,14 +11,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings/defdiff"
-
-	"github.com/aq2bq/hergy/internal/settings"
-
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/effect"
 	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/defdiff"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
@@ -85,7 +84,7 @@ func (l layer) profiles() map[string]settings.Profile {
 	}
 }
 
-func (l layer) read(t *testing.T, text string) *definitionyaml.File {
+func (l layer) read(t *testing.T, text string) *definitionfile.File {
 	t.Helper()
 	def, err := definitionyaml.Read(definitionyaml.Input{
 		YAML:         text,
@@ -102,7 +101,7 @@ func (l layer) read(t *testing.T, text string) *definitionyaml.File {
 	return def
 }
 
-func (l layer) view(t *testing.T, def *definitionyaml.File) defdiff.View {
+func (l layer) view(t *testing.T, def *definitionfile.File) defdiff.View {
 	t.Helper()
 	return defdiff.View{
 		Def:      def,
@@ -144,7 +143,7 @@ func teamText() string {
 func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.RemoveTurn(memberID("lead"), memberID("spec")))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", settings.RemoveEdge(memberID("lead"), memberID("spec")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +201,7 @@ func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 func TestOfProfileChangeMovesTheLaunch(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.MemberProfile("lead", "codex-default"))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", settings.MemberProfile("lead", "codex-default"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +220,7 @@ func TestOfProfileChangeMovesTheLaunch(t *testing.T) {
 func TestOfRoleChangeMovesTheRosterAndTheRoleDocument(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.MemberRole("spec", "lead"))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", settings.MemberRole("spec", "lead"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +483,7 @@ func TestOfLeavesOutAPartTheBuiltPromptDoesNotShow(t *testing.T) {
 	l := newLayer(t)
 	text := strings.Replace(teamText(), "team: demo\n", "team: demo\nprompt: \"%{role_doc}%{docs}\"\n", 1)
 	before := l.read(t, text)
-	edited, err := definitionyaml.EditYAML([]byte(text), "team.yaml", definitionyaml.RemoveTurn(memberID("lead"), memberID("spec")))
+	edited, err := definitionyaml.EditYAML([]byte(text), "team.yaml", settings.RemoveEdge(memberID("lead"), memberID("spec")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -623,7 +622,7 @@ func envChange(member string) []defdiff.Change {
 
 // launchedHashes is each member's prompt hash as one launch handed it, by the
 // member's short name.
-func launchedHashes(t *testing.T, l layer, def *definitionyaml.File) map[string]string {
+func launchedHashes(t *testing.T, l layer, def *definitionfile.File) map[string]string {
 	t.Helper()
 	run := l.run(t)
 	out := map[string]string{}
@@ -652,7 +651,7 @@ func TestUndeliveredNamesTheMembersWhosePromptMoved(t *testing.T) {
 		t.Errorf("Undelivered on an unchanged definition = %+v, want none", changes)
 	}
 
-	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", definitionyaml.MemberRole("spec", "lead"))
+	edited, err := definitionyaml.EditYAML([]byte(teamText()), "team.yaml", settings.MemberRole("spec", "lead"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,16 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
 // reportFor checks the fixture's lead role document. A screen hands Role the
 // draft it holds; the tests hand it the text the fixture wrote, which is what a
 // screen sends for a document it has not changed.
-func reportFor(f *fixture, in RoleInput) RoleReport {
+func reportFor(f *fixture, in RoleInput) DocReport {
 	in.Catalog = f.cat
 	if in.Place == "" {
 		in.Place = source.LayerLocal

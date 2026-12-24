@@ -18,11 +18,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
@@ -79,7 +78,7 @@ type dirResult struct {
 }
 
 type defResult struct {
-	def *definitionyaml.File
+	def *definitionfile.File
 	err error
 }
 
@@ -368,7 +367,7 @@ func (c *Catalog) Definitions() []Listing {
 // reads by name alone (Read). A definition whose turns cannot hold does not read
 // (I12a, I12b): it stops here, the way a file that does not read does.
 // DefinitionForEffect is the one reading that takes such a definition.
-func (c *Catalog) Definition(name, layer string) (*definitionyaml.File, error) {
+func (c *Catalog) Definition(name, layer string) (*definitionfile.File, error) {
 	return c.definition(name, layer, readStops)
 }
 
@@ -379,7 +378,7 @@ func (c *Catalog) Definition(name, layer string) (*definitionyaml.File, error) {
 // views of a change through this, so a card shows the line a change takes away
 // even when the change itself is what stops the definition. Every command, and
 // every other reading of a definition, goes through Definition, which refuses.
-func (c *Catalog) DefinitionForEffect(name, layer string) (*definitionyaml.File, error) {
+func (c *Catalog) DefinitionForEffect(name, layer string) (*definitionfile.File, error) {
 	return c.definition(name, layer, readForEffect)
 }
 
@@ -394,14 +393,14 @@ const (
 	readForEffect
 )
 
-func (c *Catalog) definition(name, layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) definition(name, layer string, mode readMode) (*definitionfile.File, error) {
 	if name == "" {
 		return c.defaultDefinition(layer, mode)
 	}
 	return c.definitionIn(name, layer, mode)
 }
 
-func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionfile.File, error) {
 	local := c.TeamYAML(name, source.LayerLocal)
 	global := c.TeamYAML(name, source.LayerGlobal)
 	hasLocal := c.hasFile(local)
@@ -434,7 +433,7 @@ func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionya
 
 // defaultDefinition is what a missing name does: the single local definition, or
 // a list of candidates to choose from.
-func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionfile.File, error) {
 	switch layer {
 	case source.LayerGlobal:
 		names := c.teamNames(c.globalDir)
@@ -459,7 +458,7 @@ func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionyam
 // reading is held under a hash of everything it stands on — the team.yaml, the
 // two profiles files, and whether the team's agreement is there — so the next
 // request with the same inputs parses nothing (d-e00b).
-func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*definitionfile.File, error) {
 	text, err := c.readText(path)
 	if err != nil {
 		return nil, &ReadError{Path: path, Err: err}
@@ -500,7 +499,7 @@ func (c *Catalog) definitionKey(name, path, layer string, mode readMode, text st
 }
 
 // parseDefinition reads one team.yaml with the profiles its layer reads.
-func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text string) (*definitionyaml.File, error) {
+func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text string) (*definitionfile.File, error) {
 	// profiles.yaml must read before a definition does, so a team file is not
 	// read against names a broken profiles file hides. The names a definition
 	// writes are the check's business, not the reading's (spec-teams 1.9).

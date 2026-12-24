@@ -7,11 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -79,7 +77,7 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 
 	// One turn away: impl-b's own line changes, and SAAA, which writes the
 	// turn, warns.
-	got := TeamEffect(in, definitionyaml.RemoveTurn(memberNode("impl-b"), memberNode("reviewer")))
+	got := TeamEffect(in, settings.RemoveEdge(memberNode("impl-b"), memberNode("reviewer")))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of impl-b", got.Lines)
 	}
@@ -113,12 +111,12 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 	// The last turn a member hands out: analyst keeps no turn, so the line that
 	// goes and the sentence that stops the definition both stand in the answer
 	// (the earlier two turns are the ops already applied).
-	ops := []definitionyaml.Op{
-		definitionyaml.RemoveTurn(memberNode("analyst"), memberNode("lead")),
-		definitionyaml.RemoveTurn(memberNode("analyst"), memberNode("impl-a")),
+	ops := []settings.DefinitionEdit{
+		settings.RemoveEdge(memberNode("analyst"), memberNode("lead")),
+		settings.RemoveEdge(memberNode("analyst"), memberNode("impl-a")),
 	}
 	last := TeamEffect(TeamInput{Catalog: cat, Name: "core", Layer: source.LayerLocal, Ops: ops},
-		definitionyaml.RemoveTurn(memberNode("analyst"), memberNode("impl-b")))
+		settings.RemoveEdge(memberNode("analyst"), memberNode("impl-b")))
 	if len(last.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of analyst", last.Lines)
 	}

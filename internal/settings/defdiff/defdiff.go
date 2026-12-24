@@ -9,11 +9,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -79,7 +77,7 @@ type Change struct {
 // built with (prompt.Run). Of compares two views of the same definition, before
 // and after an edit.
 type View struct {
-	Def      *definitionyaml.File
+	Def      *definitionfile.File
 	Profiles map[string]settings.Profile
 	Run      prompt.Run
 }

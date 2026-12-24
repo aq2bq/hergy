@@ -3,12 +3,10 @@ package check
 import (
 	"path/filepath"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
 // AgreementInput is what one team's agreement check needs (C6). It mirrors
@@ -56,7 +54,7 @@ func agreementPath(cat *catalog.Catalog, place, name string) string {
 
 // agreementReaders is the members that read this agreement, by name only: who
 // uses it, not how much each is handed (d-8bbf).
-func agreementReaders(def *definitionyaml.File) []RoleReader {
+func agreementReaders(def *definitionfile.File) []RoleReader {
 	out := make([]RoleReader, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		member := &def.Graph.Members[i]

@@ -13,11 +13,11 @@ import (
 	"strings"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
@@ -232,7 +232,7 @@ func BreakLine(display func(string) string, path string, err error) string {
 // shows the whole list at once (N1). Each prompt is built through the catalog, so
 // a text the screen is editing (C3b, With) is the text that is judged, rather
 // than the file on disk.
-func promptFindings(in Input, def *definitionyaml.File) []Finding {
+func promptFindings(in Input, def *definitionfile.File) []Finding {
 	run := prompt.Run{
 		Team: domainname.DefinitionNames(def.Name), Reader: in.Catalog.Reader(), Sources: in.Catalog,
 		Display: in.Catalog.Display, Base: in.Catalog.Base(),
@@ -275,7 +275,7 @@ func promptFindings(in Input, def *definitionyaml.File) []Finding {
 // check says it as the definition's own break rather than leaving the team
 // unbuildable and silent (r-fc16, d-841e). The sentence is the one the team's
 // save and the roles screen use, and it says how to fix the name.
-func roleNameFindings(in Input, def *definitionyaml.File) []Finding {
+func roleNameFindings(in Input, def *definitionfile.File) []Finding {
 	if def.Graph == nil {
 		return nil
 	}
@@ -297,7 +297,7 @@ func roleNameFindings(in Input, def *definitionyaml.File) []Finding {
 	return out
 }
 
-func profileFindings(in Input, def *definitionyaml.File) []Finding {
+func profileFindings(in Input, def *definitionfile.File) []Finding {
 	if def.Graph == nil {
 		return nil
 	}
@@ -314,7 +314,7 @@ func profileFindings(in Input, def *definitionyaml.File) []Finding {
 
 // memberPromptError is what stops one member's prompt from being built, and the
 // field it is about.
-func memberPromptError(def *definitionyaml.File, node *settings.MemberNode, run prompt.Run, i int) (string, error) {
+func memberPromptError(def *definitionfile.File, node *settings.MemberNode, run prompt.Run, i int) (string, error) {
 	if _, err := run.Team.MemberTarget(node.Name); err != nil {
 		return fmt.Sprintf("members[%d].name", i), i18n.Errorf("error.agent_name_pattern", run.Team.Member(node.Name))
 	}
@@ -387,7 +387,7 @@ func resolvedLayer(in Input) string {
 // descriptionPlaceholderFindings is the one warning a starter team gets: hergy
 // new writes an example description, and a definition that still writes it has
 // not said which case its team is meant for (d-3cae). It moves no exit code.
-func descriptionPlaceholderFindings(def *definitionyaml.File) []Finding {
+func descriptionPlaceholderFindings(def *definitionfile.File) []Finding {
 	if !scaffold.IsPlaceholderDescription(def.Description) {
 		return nil
 	}

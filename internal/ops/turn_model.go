@@ -7,7 +7,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -26,7 +25,7 @@ func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []staffing
 		names[short] = domainname.RunningNames(w.team.Ref()).Member(m.Name)
 	}
 	for _, worker := range launch.Hires() {
-		short := domainname.ShortIn(observedname.Observe(worker.Name), w.team.Observation()).String()
+		short := domainname.ShortIn(domainname.Observe(worker.Name), w.team.Observation()).String()
 		names[short], hirers[short] = worker.Name, worker.From
 	}
 	panes := map[string]staffing.PaneRef{}

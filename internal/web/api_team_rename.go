@@ -3,11 +3,9 @@ package web
 import (
 	"net/http"
 
-	"github.com/aq2bq/hergy/internal/ops"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 )
 
 type apiRenamePreview struct {
@@ -64,7 +62,7 @@ func (s *Server) renameTeam(old string, in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, refuseAt("name", i18n.T("web.rename.name"))
 	}
-	preview, failure := s.resources().RenameDefinition(from, to, ops.DefinitionRename{Hash: in.Hash, AgreementHash: in.AgreementHash, AgreementExists: *in.AgreementExists})
+	preview, failure := s.resources().RenameDefinition(from, to, resource.DefinitionRename{Hash: in.Hash, AgreementHash: in.AgreementHash, AgreementExists: *in.AgreementExists})
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}

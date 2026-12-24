@@ -1,4 +1,4 @@
-package ops
+package resource
 
 import (
 	"errors"
@@ -7,62 +7,63 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// SeenResource is an existing resource observed on disk, including old names
+// Observed is an existing resource observed on disk, including old names
 // which cannot be used for a new resource. It never converts to a writable Ref.
-type SeenResource struct {
+type Observed struct {
 	kind domainplace.Kind
 	at   domainplace.Place
 	name string
 }
 
-// ObserveResource checks only the safety of an existing path component.
-func ObserveResource(kind domainplace.Kind, at domainplace.Place, name string) (SeenResource, error) {
+// Observe checks only the safety of an existing path component.
+func Observe(kind domainplace.Kind, at domainplace.Place, name string) (Observed, error) {
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") {
-		return SeenResource{}, fmt.Errorf("invalid resource name: %q", name)
+		return Observed{}, fmt.Errorf("invalid resource name: %q", name)
 	}
 	switch kind {
 	case domainplace.Definition, domainplace.Role, domainplace.Profile:
 	default:
-		return SeenResource{}, errors.New("unknown resource kind")
+		return Observed{}, errors.New("unknown resource kind")
 	}
-	return SeenResource{kind: kind, at: at, name: name}, nil
+	return Observed{kind: kind, at: at, name: name}, nil
 }
 
 // Kind reads or changes the selected resource.
-func (r SeenResource) Kind() domainplace.Kind { return r.kind }
+func (r Observed) Kind() domainplace.Kind { return r.kind }
 
 // Place reads or changes the selected resource.
-func (r SeenResource) Place() domainplace.Place { return r.at }
+func (r Observed) Place() domainplace.Place { return r.at }
 
 // Name reads or changes the selected resource.
-func (r SeenResource) Name() string { return r.name }
+func (r Observed) Name() string { return r.name }
 
-// ResourceTarget is either a checked model reference or an existing observation.
+// Target is either a checked model reference or an existing observation.
 // Only SaveResource accepts the model reference alone.
-type ResourceTarget struct {
+type Target struct {
 	model *domainplace.Ref
-	seen  *SeenResource
+	seen  *Observed
 }
 
-// ModelResource reads or changes the selected resource.
-func ModelResource(ref domainplace.Ref) ResourceTarget { return ResourceTarget{model: &ref} }
+// ModelTarget reads or changes the selected resource.
+func ModelTarget(ref domainplace.Ref) Target { return Target{model: &ref} }
 
-// ExistingResource reads or changes the selected resource.
-func ExistingResource(ref SeenResource) ResourceTarget { return ResourceTarget{seen: &ref} }
-func (r ResourceTarget) values() (domainplace.Kind, domainplace.Place, string) {
+// ExistingTarget reads or changes the selected resource.
+func ExistingTarget(ref Observed) Target { return Target{seen: &ref} }
+
+// Values returns the kind, place, and name used to read the selected resource.
+func (r Target) Values() (domainplace.Kind, domainplace.Place, string) {
 	if r.model != nil {
 		return r.model.Kind(), r.model.Place(), r.model.Name()
 	}
@@ -72,17 +73,17 @@ func (r ResourceTarget) values() (domainplace.Kind, domainplace.Place, string) {
 	return domainplace.Kind(255), domainplace.Place{}, ""
 }
 
-// ResourcePart selects the independently versioned document of a definition.
-type ResourcePart uint8
+// Part selects the independently versioned document of a definition.
+type Part uint8
 
 // Resource parts have independent hashes.
 const (
-	ResourceMain ResourcePart = iota
-	ResourceAgreement
+	Main Part = iota
+	Agreement
 )
 
-// ResourceFailure describes a domain refusal. HTTP chooses its representation.
-type ResourceFailure struct {
+// Failure describes a domain refusal. HTTP chooses its representation.
+type Failure struct {
 	Text     string
 	Field    string
 	Path     string
@@ -93,40 +94,40 @@ type ResourceFailure struct {
 }
 
 // Error reads or changes the selected resource.
-func (e *ResourceFailure) Error() string { return e.Text }
+func (e *Failure) Error() string { return e.Text }
 
-// ResourceFile is the exact current text and the fingerprint of its whole file.
-type ResourceFile struct {
+// File is the exact current text and the fingerprint of its whole file.
+type File struct {
 	Path, Text, Hash string
 	Exists           bool
 }
 
-// ResourceScope supplies catalogs of the registered projects. Global references
+// Scope supplies catalogs of the registered projects. Global references
 // are read in all of them; no HTTP type or transport enters the operation.
-type ResourceScope struct {
+type Scope struct {
 	Catalog       *catalog.Catalog
 	Global        *catalog.Catalog
 	Registered    bool
-	RenameChecker func(domainplace.Project) error
+	RenameChecker func(domainplace.Project) *Failure
 	Projects      func() ([]*catalog.Catalog, error)
 }
 
-func (s ResourceScope) path(target ResourceTarget, part ResourcePart) (string, error) {
-	kind, at, name := target.values()
+func (s Scope) path(target Target, part Part) (string, error) {
+	kind, at, name := target.Values()
 	if name == "" && kind != domainplace.Profile {
 		return "", errors.New("resource name is empty")
 	}
 	if !at.IsGlobal() && at.Project().Compare(s.Catalog.Base()) != domainplace.Same {
 		return "", errors.New("resource belongs to another project")
 	}
-	if part != ResourceMain && (part != ResourceAgreement || kind != domainplace.Definition) {
+	if part != Main && (part != Agreement || kind != domainplace.Definition) {
 		return "", errors.New("unknown resource document")
 	}
 	layer := at.Layer()
 	switch kind {
 	case domainplace.Definition:
 		path := s.Catalog.TeamYAML(name, layer)
-		if part == ResourceAgreement {
+		if part == Agreement {
 			path = filepath.Join(filepath.Dir(path), "agreement.md")
 		}
 		return path, nil
@@ -139,10 +140,10 @@ func (s ResourceScope) path(target ResourceTarget, part ResourcePart) (string, e
 }
 
 // ReadResource preserves the distinction between missing and unreadable files.
-func (s ResourceScope) ReadResource(target ResourceTarget, part ResourcePart) (ResourceFile, *ResourceFailure) {
+func (s Scope) ReadResource(target Target, part Part) (File, *Failure) {
 	path, err := s.path(target, part)
 	if err != nil {
-		return ResourceFile{}, &ResourceFailure{Text: err.Error()}
+		return File{}, &Failure{Text: err.Error()}
 	}
 	there, readable, why := s.Catalog.FileState(path)
 	if !readable {
@@ -154,28 +155,28 @@ func (s ResourceScope) ReadResource(target ResourceTarget, part ResourcePart) (R
 				why = "file cannot be read: " + path
 			}
 		}
-		return ResourceFile{}, &ResourceFailure{Text: why, Path: path}
+		return File{}, &Failure{Text: why, Path: path}
 	}
-	out := ResourceFile{Path: path, Hash: source.Hash(""), Exists: there}
+	out := File{Path: path, Hash: source.Hash(""), Exists: there}
 	if !there {
 		return out, nil
 	}
 	text, err := s.Catalog.Reader().Read(source.Doc{Path: path})
 	if err != nil {
-		return out, &ResourceFailure{Text: err.Error(), Path: path}
+		return out, &Failure{Text: err.Error(), Path: path}
 	}
 	out.Text, out.Hash = text, source.Hash(text)
 	return out, nil
 }
 
-// ResourceEdit expresses the kind-specific change. Profile edits apply to the
+// Edit expresses the kind-specific change. Profile edits apply to the
 // complete containing file; definition operations preserve untouched lines.
-type ResourceEdit struct {
-	Part     ResourcePart
+type Edit struct {
+	Part     Part
 	Text     string
-	Ops      []definitionyaml.Op
+	Ops      []settings.DefinitionEdit
 	Profile  *settings.ProfileDraft
-	Original *SeenResource
+	Original *Observed
 	Hash     string
 	// MissingHash preserves the role panel's historical empty missing-file token.
 	MissingHash bool
@@ -183,105 +184,106 @@ type ResourceEdit struct {
 	Create      bool
 }
 
-// ResourceSaved is the shared resource model.
-type ResourceSaved struct {
-	ResourceFile
+// Saved is the shared resource model.
+type Saved struct {
+	File
 	PreviousPath string
 	References   []string
 }
 
-type resourceDefinition struct {
-	read  func() (ResourceFile, *ResourceFailure)
-	edit  func(ResourceFile) (string, *ResourceFailure)
-	check func(ResourceFile, string) *ResourceFailure
-	write func(ResourceFile, string) *ResourceFailure
-	after func() *ResourceFailure
+// SaveOperation supplies the resource-specific steps of a conditional save.
+type SaveOperation struct {
+	Read  func() (File, *Failure)
+	Edit  func(File) (string, *Failure)
+	Check func(File, string) *Failure
+	Write func(File, string) *Failure
+	After func() *Failure
 }
 
-// saveResource is the only saving sequence. Kind definitions cannot reorder
+// Save is the only saving sequence. Kind definitions cannot reorder
 // reading, unreadable refusal, conflict, validation, conditional write or cleanup.
-func saveResource(expected string, missingHash bool, d resourceDefinition) (ResourceSaved, *ResourceFailure) {
-	before, bad := d.read()
+func Save(expected string, missingHash bool, d SaveOperation) (Saved, *Failure) {
+	before, bad := d.Read()
 	if bad != nil {
-		return ResourceSaved{}, bad
+		return Saved{}, bad
 	}
 	hash := before.Hash
 	if !before.Exists && missingHash {
 		hash = ""
 	}
 	if expected != hash {
-		return ResourceSaved{}, &ResourceFailure{Text: "changed", Path: before.Path, Conflict: true}
+		return Saved{}, &Failure{Text: "changed", Path: before.Path, Conflict: true}
 	}
-	after, bad := d.edit(before)
+	after, bad := d.Edit(before)
 	if bad != nil {
-		return ResourceSaved{}, bad
+		return Saved{}, bad
 	}
-	if bad = d.check(before, after); bad != nil {
-		return ResourceSaved{}, bad
+	if bad = d.Check(before, after); bad != nil {
+		return Saved{}, bad
 	}
-	if bad = d.write(before, after); bad != nil {
-		return ResourceSaved{}, bad
+	if bad = d.Write(before, after); bad != nil {
+		return Saved{}, bad
 	}
-	if d.after != nil {
-		if bad = d.after(); bad != nil {
-			return ResourceSaved{}, bad
+	if d.After != nil {
+		if bad = d.After(); bad != nil {
+			return Saved{}, bad
 		}
 	}
-	return ResourceSaved{ResourceFile: ResourceFile{Path: before.Path, Text: after, Hash: source.Hash(after), Exists: true}}, nil
+	return Saved{File: File{Path: before.Path, Text: after, Hash: source.Hash(after), Exists: true}}, nil
 }
 
 // SaveResource writes a checked destination through the common resource sequence.
 // A rename preflights every reference before the first write and writes the
 // references before changing the resource's own name.
-func (s ResourceScope) SaveResource(ref domainplace.Ref, in ResourceEdit) (ResourceSaved, *ResourceFailure) {
+func (s Scope) SaveResource(ref domainplace.Ref, in Edit) (Saved, *Failure) {
 	if ref.Name() == "" {
-		return ResourceSaved{}, &ResourceFailure{Field: "name", Text: "resource name is empty"}
+		return Saved{}, &Failure{Field: "name", Text: "resource name is empty"}
 	}
 	return s.saveResourceRef(ref, in)
 }
-func (s ResourceScope) saveResourceRef(ref domainplace.Ref, in ResourceEdit) (ResourceSaved, *ResourceFailure) {
+func (s Scope) saveResourceRef(ref domainplace.Ref, in Edit) (Saved, *Failure) {
 	if in.Original != nil && (in.Original.Kind() != ref.Kind() || in.Original.Place() != ref.Place()) {
-		return ResourceSaved{}, &ResourceFailure{Text: "rename source and destination have different kinds or places"}
+		return Saved{}, &Failure{Text: "rename source and destination have different kinds or places"}
 	}
-	target := ModelResource(ref)
+	target := ModelTarget(ref)
 	old := target
 	if in.Original != nil {
-		old = ExistingResource(*in.Original)
+		old = ExistingTarget(*in.Original)
 	}
 	path, err := s.path(target, in.Part)
 	if err != nil {
-		return ResourceSaved{}, &ResourceFailure{Text: err.Error()}
+		return Saved{}, &Failure{Text: err.Error()}
 	}
 	oldPath, err := s.path(old, in.Part)
 	if err != nil {
-		return ResourceSaved{}, &ResourceFailure{Text: err.Error()}
+		return Saved{}, &Failure{Text: err.Error()}
 	}
 	if bad := s.layerReady(ref); bad != nil {
-		return ResourceSaved{}, bad
+		return Saved{}, bad
 	}
 	var refs []resourceRewrite
-	d := resourceDefinition{
-		read: func() (ResourceFile, *ResourceFailure) {
+	d := SaveOperation{
+		Read: func() (File, *Failure) {
 			return s.readResourceReplacement(ref, old, target, in, path, oldPath)
 		},
-		edit: func(before ResourceFile) (string, *ResourceFailure) { return s.editResourceText(path, before, in) },
-		check: func(before ResourceFile, text string) *ResourceFailure {
-			if bad := s.checkResourceText(ref, in.Part, before, text); bad != nil {
+		Edit: func(before File) (string, *Failure) { return s.ApplyEdit(path, before, in) },
+		Check: func(before File, text string) *Failure {
+			if bad := s.CheckUpdatedText(ref, in.Part, before, text); bad != nil {
 				// A complete YAML text historically omits its own file prefix;
 				// operation-based edits keep the checker's complete sentence.
-				if ref.Kind() == domainplace.Definition && in.Part == ResourceMain && in.Ops == nil {
+				if ref.Kind() == domainplace.Definition && in.Part == Main && in.Ops == nil {
 					bad.Text = strings.TrimPrefix(bad.Text, s.Catalog.Display(path)+": ")
 				}
 				return bad
 			}
 			if in.RenameUsers && in.Original != nil && in.Original.Name() != ref.Name() {
-				var bad *ResourceFailure
+				var bad *Failure
 				refs, bad = s.prepareResourceReferences(*in.Original, ref)
 				return bad
 			}
 			return nil
 		},
-		write: func(before ResourceFile, text string) *ResourceFailure {
+		Write: func(before File, text string) *Failure {
 			if bad := writeResourceReferences(refs); bad != nil {
 				return bad
 			}
@@ -294,7 +296,7 @@ func (s ResourceScope) saveResourceRef(ref domainplace.Ref, in ResourceEdit) (Re
 			}
 			return nil
 		},
-		after: func() *ResourceFailure {
+		After: func() *Failure {
 			if oldPath != path {
 				if err := os.Remove(oldPath); err != nil {
 					return resourceWriteFailure(err, oldPath, refs)
@@ -303,7 +305,7 @@ func (s ResourceScope) saveResourceRef(ref domainplace.Ref, in ResourceEdit) (Re
 			return nil
 		},
 	}
-	out, bad := saveResource(in.Hash, in.MissingHash, d)
+	out, bad := Save(in.Hash, in.MissingHash, d)
 	if bad == nil {
 		out.PreviousPath = oldPath
 		out.Path = path
@@ -314,7 +316,7 @@ func (s ResourceScope) saveResourceRef(ref domainplace.Ref, in ResourceEdit) (Re
 	return out, bad
 }
 
-func (s ResourceScope) layerReady(ref domainplace.Ref) *ResourceFailure {
+func (s Scope) layerReady(ref domainplace.Ref) *Failure {
 	dir := s.Catalog.LayerDir(ref.Place().Layer())
 	key := "error.teams_no_layer"
 	switch ref.Kind() {
@@ -325,23 +327,24 @@ func (s ResourceScope) layerReady(ref domainplace.Ref) *ResourceFailure {
 	default:
 	}
 	if _, err := os.Stat(dir); err != nil {
-		return &ResourceFailure{Text: i18n.Tf(key, s.Catalog.Display(dir))}
+		return &Failure{Text: i18n.Tf(key, s.Catalog.Display(dir))}
 	}
 	if ref.Kind() == domainplace.Role {
 		if err := os.MkdirAll(filepath.Join(dir, "roles"), 0755); err != nil {
-			return &ResourceFailure{Text: err.Error()}
+			return &Failure{Text: err.Error()}
 		}
 	}
 	return nil
 }
-func resourceWriteFailure(err error, path string, refs []resourceRewrite) *ResourceFailure {
+func resourceWriteFailure(err error, path string, refs []resourceRewrite) *Failure {
 	if len(refs) > 0 {
 		return referenceWriteFailure(err, refs, len(refs), path)
 	}
-	return &ResourceFailure{Text: err.Error(), Path: path, Conflict: errors.Is(err, resourcewrite.ErrChanged), Internal: !errors.Is(err, resourcewrite.ErrChanged)}
+	return &Failure{Text: err.Error(), Path: path, Conflict: errors.Is(err, resourcewrite.ErrChanged), Internal: !errors.Is(err, resourcewrite.ErrChanged)}
 }
 
-func (s ResourceScope) checkResourceText(ref domainplace.Ref, part ResourcePart, before ResourceFile, text string) *ResourceFailure {
+// CheckUpdatedText rejects new stopping problems in the edited resource.
+func (s Scope) CheckUpdatedText(ref domainplace.Ref, part Part, before File, text string) *Failure {
 	known := map[string]bool{}
 	// Profiles have always refused every error in the resulting whole file.
 	if before.Exists && ref.Kind() != domainplace.Profile {
@@ -351,15 +354,15 @@ func (s ResourceScope) checkResourceText(ref domainplace.Ref, part ResourcePart,
 	}
 	for _, p := range s.resourceProblems(ref, part, before.Path, text) {
 		if !known[p] {
-			return &ResourceFailure{Text: p}
+			return &Failure{Text: p}
 		}
 	}
 	return nil
 }
-func (s ResourceScope) resourceProblems(ref domainplace.Ref, part ResourcePart, path, text string) []string {
+func (s Scope) resourceProblems(ref domainplace.Ref, part Part, path, text string) []string {
 	switch ref.Kind() {
 	case domainplace.Definition:
-		if part == ResourceAgreement {
+		if part == Agreement {
 			return documentStops(check.Agreement(check.AgreementInput{Catalog: s.Catalog, Name: ref.Name(), Place: ref.Place().Layer(), Text: text}))
 		}
 		var out []string
@@ -372,7 +375,7 @@ func (s ResourceScope) resourceProblems(ref domainplace.Ref, part ResourcePart, 
 	case domainplace.Role:
 		return documentStops(check.Role(check.RoleInput{Catalog: s.Catalog, Name: ref.Name(), Place: ref.Place().Layer(), Text: text}))
 	case domainplace.Profile:
-		_, ps := profileyaml.ReadAll(text, s.Catalog.Display(path))
+		_, ps := profilecheck.ReadAll(text, s.Catalog.Display(path))
 		var out []string
 		for _, p := range ps {
 			if p.Sev == settings.Error {
@@ -393,8 +396,8 @@ func documentStops(report check.DocReport) []string {
 	return out
 }
 
-// NewResourceRef is the boundary parser for a new, checked destination.
-func NewResourceRef(kind domainplace.Kind, at domainplace.Place, n string) (domainplace.Ref, error) {
+// NewRef is the boundary parser for a new, checked destination.
+func NewRef(kind domainplace.Kind, at domainplace.Place, n string) (domainplace.Ref, error) {
 	switch kind {
 	case domainplace.Definition:
 		v, e := domainname.ParseDefinitionName(n)
@@ -413,28 +416,29 @@ func NewResourceRef(kind domainplace.Kind, at domainplace.Place, n string) (doma
 }
 
 // SaveProfilesFile saves the containing file, whose conflict unit is all profiles.
-func (s ResourceScope) SaveProfilesFile(at domainplace.Place, hash, text string) (ResourceSaved, *ResourceFailure) {
-	return s.saveResourceRef(domainplace.ProfileRef(at, domainname.ProfileName{}), ResourceEdit{Text: text, Hash: hash})
+func (s Scope) SaveProfilesFile(at domainplace.Place, hash, text string) (Saved, *Failure) {
+	return s.saveResourceRef(domainplace.ProfileRef(at, domainname.ProfileName{}), Edit{Text: text, Hash: hash})
 }
 
-func (s ResourceScope) editResourceText(path string, before ResourceFile, in ResourceEdit) (string, *ResourceFailure) {
+// ApplyEdit applies an edit to the resource snapshot read by the caller.
+func (s Scope) ApplyEdit(path string, before File, in Edit) (string, *Failure) {
 	text := in.Text
 	if in.Profile != nil {
-		entries, _ := profileyaml.ReadAll(before.Text, s.Catalog.Display(path))
+		entries, _ := profilecheck.ReadAll(before.Text, s.Catalog.Display(path))
 		original := ""
 		if in.Original != nil {
 			original = in.Original.Name()
 		}
 		out, err := editResourceProfile(before.Text, s.Catalog.Display(path), entries, *in.Profile, original)
 		if err != nil {
-			return "", &ResourceFailure{Text: err.Error()}
+			return "", &Failure{Text: err.Error()}
 		}
 		text = out
 	}
 	if in.Ops != nil {
 		edited, err := definitionyaml.ApplyEdits(before.Text, s.Catalog.Display(path), in.Ops)
 		if err != nil {
-			return "", &ResourceFailure{Text: err.Error()}
+			return "", &Failure{Text: err.Error()}
 		}
 		text = edited
 	}
@@ -443,32 +447,32 @@ func (s ResourceScope) editResourceText(path string, before ResourceFile, in Res
 
 // CopyResource saves the role/profile snapshot supplied by the caller. A
 // definition copy uses SaveDefinitionDraft and reads its source again.
-func (s ResourceScope) CopyResource(ref domainplace.Ref, in ResourceEdit) (ResourceSaved, *ResourceFailure) {
+func (s Scope) CopyResource(ref domainplace.Ref, in Edit) (Saved, *Failure) {
 	in.Original = nil
 	in.Create = true
 	return s.SaveResource(ref, in)
 }
 
 // RenameResource uses a checked new destination and an observed source.
-func (s ResourceScope) RenameResource(old SeenResource, next domainplace.Ref, in ResourceEdit) (ResourceSaved, *ResourceFailure) {
+func (s Scope) RenameResource(old Observed, next domainplace.Ref, in Edit) (Saved, *Failure) {
 	in.Original = &old
 	return s.SaveResource(next, in)
 }
 
-func (s ResourceScope) readResourceReplacement(ref domainplace.Ref, old, target ResourceTarget, in ResourceEdit, path, oldPath string) (ResourceFile, *ResourceFailure) {
+func (s Scope) readResourceReplacement(ref domainplace.Ref, old, target Target, in Edit, path, oldPath string) (File, *Failure) {
 	current, bad := s.ReadResource(old, in.Part)
 	if bad != nil {
 		return current, bad
 	}
 	if in.Create && ref.Kind() == domainplace.Role && current.Exists {
-		return current, &ResourceFailure{Field: "name", Text: i18n.Tf("error.role_name_taken", ref.Name(), s.Catalog.Display(path))}
+		return current, &Failure{Field: "name", Text: i18n.Tf("error.role_name_taken", ref.Name(), s.Catalog.Display(path))}
 	}
 	if oldPath != path {
 		if _, bad := s.ReadResource(target, in.Part); bad != nil {
 			return current, bad
 		}
 		if _, err := os.Stat(path); err == nil {
-			return current, &ResourceFailure{Field: "name", Text: i18n.Tf("error.role_name_taken", ref.Name(), s.Catalog.Display(path))}
+			return current, &Failure{Field: "name", Text: i18n.Tf("error.role_name_taken", ref.Name(), s.Catalog.Display(path))}
 		}
 	}
 	return current, nil

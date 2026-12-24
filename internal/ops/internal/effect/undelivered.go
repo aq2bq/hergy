@@ -5,7 +5,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/defdiff"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -47,7 +47,7 @@ func Undelivered(launched map[string]string, now defdiff.View) []defdiff.Change 
 
 // promptHash is the hash of one member's prompt as it reads now, or "" when it
 // cannot be built: a prompt that does not build has moved.
-func promptHash(def *definitionyaml.File, member *settings.MemberNode, run prompt.Run) string {
+func promptHash(def *definitionfile.File, member *settings.MemberNode, run prompt.Run) string {
 	built, err := prompt.Member(def, member, run)
 	if err != nil {
 		return ""

@@ -6,11 +6,10 @@ import (
 	"strings"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -82,10 +81,6 @@ type DocReport struct {
 	TemplateChars int `json:"template_chars"`
 }
 
-// RoleReport is the old name of DocReport, kept so a caller that reads one role
-// document keeps its name (spec-teams 7).
-type RoleReport = DocReport
-
 // Role checks the role name and document size, and returns the unchanged
 // Markdown preview, its diff from the saved document and its readers. Prose
 // content currently has no stopping findings; size remains a warning.
@@ -113,9 +108,9 @@ func rolePath(cat *catalog.Catalog, place, name string) string {
 
 // roleDefinitions is every readable team definition that plays one role, once
 // each, in the order a name is looked up (the project's own first).
-func roleDefinitions(cat *catalog.Catalog, role string) []*definitionyaml.File {
+func roleDefinitions(cat *catalog.Catalog, role string) []*definitionfile.File {
 	seen := map[string]bool{}
-	var out []*definitionyaml.File
+	var out []*definitionfile.File
 	for _, ref := range cat.RoleUsers(role) {
 		if seen[ref.Definition] {
 			continue
@@ -133,7 +128,7 @@ func roleDefinitions(cat *catalog.Catalog, role string) []*definitionyaml.File {
 // roleReaders is the members that read the document, by the definition they
 // play it in and their name: who uses the role, not how much each is handed
 // (d-8bbf).
-func roleReaders(def *definitionyaml.File, role string) []RoleReader {
+func roleReaders(def *definitionfile.File, role string) []RoleReader {
 	var out []RoleReader
 	for i := range def.Graph.Members {
 		member := &def.Graph.Members[i]

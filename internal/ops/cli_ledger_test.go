@@ -5,10 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog" // TestValidateWarnsWhenALedgerRuleIsBroken: a write a member of the team made
 
 	// that the rule gives to another member is one warning under the definition's
@@ -46,7 +47,7 @@ func TestValidateSaysNothingAboutALedgerNoDefinitionWrites(t *testing.T) {
 // it (--as). A record of another definition, or of no team, adds nothing.
 func TestTeamNamesAddsTheNamesTheRecordShows(t *testing.T) {
 	f := newFixture(t)
-	def := &definitionyaml.File{
+	def := &definitionfile.File{
 		Definition: settings.Definition{Name: fixtureDefinitionName()},
 		TeamYAML:   observedplace.Observe(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")),
 	}

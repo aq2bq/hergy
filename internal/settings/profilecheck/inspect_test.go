@@ -1,17 +1,25 @@
-package profileyaml
+package profilecheck
 
 import (
+	"os"
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 // TestReadAllCollectsEveryProblemAndItsLine: one pass reads the entries in the
 // file's order and gathers every problem with the line it stands on, rather
 // than stopping at the first (r-c683).
+func TestMain(m *testing.M) {
+	if err := i18n.Init(); err != nil {
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
+
 func TestReadAllCollectsEveryProblemAndItsLine(t *testing.T) {
 	text := "version: 1\n" +
 		"# 手で書いたファイル\n" +
@@ -153,7 +161,7 @@ func TestCheckDraftSaysTheScreensSentences(t *testing.T) {
 // were.
 func TestRenameKeepsEveryOtherLine(t *testing.T) {
 	text := "version: 1\nprofiles:\n  # 計画\n  planner:\n    kind: claude\n    args: [--x]  # 重い\n  coder:\n    kind: codex\n"
-	out, err := EditYAML([]byte(text), "profiles.yaml", Rename("planner", "plan"))
+	out, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.Rename("planner", "plan"))
 	if err != nil {
 		t.Fatalf("the rename was refused: %v", err)
 	}
@@ -161,10 +169,10 @@ func TestRenameKeepsEveryOtherLine(t *testing.T) {
 	if string(out) != want {
 		t.Errorf("the rename wrote:\n%s\nwant:\n%s", out, want)
 	}
-	if _, err := EditYAML([]byte(text), "profiles.yaml", Rename("coder", "planner")); err == nil {
+	if _, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.Rename("coder", "planner")); err == nil {
 		t.Errorf("a rename onto a name that is there was allowed")
 	}
-	if _, err := EditYAML([]byte(text), "profiles.yaml", Rename("nosuch", "x")); err == nil {
+	if _, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.Rename("nosuch", "x")); err == nil {
 		t.Errorf("a rename of a profile that is not there was allowed")
 	}
 }

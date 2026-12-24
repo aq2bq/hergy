@@ -1,34 +1,35 @@
-package ops
+package resource
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// ResourceInspection accepts draft names: checking never creates a model name.
-type ResourceInspection struct {
+// Inspection accepts draft names: checking never creates a model name.
+type Inspection struct {
 	Kind                 domainplace.Kind
 	Place                domainplace.Place
 	Name, Original, Text string
 	WholeText            bool
-	Ops                  []definitionyaml.Op
-	Effect               *definitionyaml.Op
+	Ops                  []settings.DefinitionEdit
+	Effect               *settings.DefinitionEdit
 	Profile              *settings.ProfileDraft
-	Part                 ResourcePart
+	Part                 Part
 }
 
-// ResourceChecked is the checker's complete result before transport projection.
-type ResourceChecked struct {
+// Checked is the checker's complete result before transport projection.
+type Checked struct {
 	Team                 check.TeamReport
 	Document             check.DocReport
 	Profiles             []settings.Problem
 	Effect               *check.EffectReport
-	Definition           *definitionyaml.File
+	Definition           *definitionfile.File
 	Before, Edited, Path string
 	Size, Limit          int
 	Catalog              *catalog.Catalog
@@ -36,10 +37,10 @@ type ResourceChecked struct {
 
 // CheckResource inspects a complete draft with the same kind-specific validators
 // saving uses. Input names can be incomplete while a person is typing.
-func (s ResourceScope) CheckResource(in ResourceInspection) (ResourceChecked, *ResourceFailure) {
+func (s Scope) CheckResource(in Inspection) (Checked, *Failure) {
 	switch in.Kind {
 	case domainplace.Role:
-		return ResourceChecked{Document: check.Role(check.RoleInput{Catalog: s.Catalog, Place: in.Place.Layer(), Name: in.Name, Original: in.Original, Text: in.Text})}, nil
+		return Checked{Document: check.Role(check.RoleInput{Catalog: s.Catalog, Place: in.Place.Layer(), Name: in.Name, Original: in.Original, Text: in.Text})}, nil
 	case domainplace.Profile:
 		path := s.Catalog.ProjectProfileFile()
 		if in.Place.IsGlobal() {
@@ -48,34 +49,34 @@ func (s ResourceScope) CheckResource(in ResourceInspection) (ResourceChecked, *R
 		var problems []settings.Problem
 		if in.Profile != nil {
 			text, _ := s.Catalog.Reader().Read(source.Doc{Path: path})
-			entries, _ := profileyaml.ReadAll(text, s.Catalog.Display(path))
-			problems = profileyaml.CheckDraft(*in.Profile, entries, in.Original)
+			entries, _ := profilecheck.ReadAll(text, s.Catalog.Display(path))
+			problems = profilecheck.CheckDraft(*in.Profile, entries, in.Original)
 		} else {
-			_, problems = profileyaml.ReadAll(in.Text, s.Catalog.Display(path))
+			_, problems = profilecheck.ReadAll(in.Text, s.Catalog.Display(path))
 		}
-		return ResourceChecked{Profiles: problems, Path: path}, nil
+		return Checked{Profiles: problems, Path: path}, nil
 	case domainplace.Definition:
 		return s.checkDefinition(in)
 	}
-	return ResourceChecked{}, &ResourceFailure{Text: "unknown resource kind"}
+	return Checked{}, &Failure{Text: "unknown resource kind"}
 }
-func (s ResourceScope) checkDefinition(in ResourceInspection) (ResourceChecked, *ResourceFailure) {
+func (s Scope) checkDefinition(in Inspection) (Checked, *Failure) {
 	path := s.Catalog.TeamYAML(in.Name, in.Place.Layer())
-	out := ResourceChecked{Path: path, Limit: check.TeamCharLimit}
+	out := Checked{Path: path, Limit: check.TeamCharLimit}
 	text, readErr := s.Catalog.Reader().Read(source.Doc{Path: path})
-	if readErr != nil && in.Part == ResourceAgreement && !in.WholeText {
-		return out, &ResourceFailure{Text: readErr.Error()}
+	if readErr != nil && in.Part == Agreement && !in.WholeText {
+		return out, &Failure{Text: readErr.Error()}
 	}
 	out.Before = text
 	edited, err := definitionyaml.ApplyEdits(text, s.Catalog.Display(path), in.Ops)
 	if err != nil {
-		return out, &ResourceFailure{Text: err.Error()}
+		return out, &Failure{Text: err.Error()}
 	}
 	cat := s.Catalog.With(path, edited)
 	out.Edited = edited
 	out.Catalog = cat
-	if in.Part == ResourceAgreement {
-		return ResourceChecked{Document: check.Agreement(check.AgreementInput{Catalog: cat, Name: in.Name, Place: in.Place.Layer(), Text: in.Text}), Catalog: cat}, nil
+	if in.Part == Agreement {
+		return Checked{Document: check.Agreement(check.AgreementInput{Catalog: cat, Name: in.Name, Place: in.Place.Layer(), Text: in.Text}), Catalog: cat}, nil
 	}
 	if in.WholeText {
 		cat = s.Catalog.With(path, in.Text)

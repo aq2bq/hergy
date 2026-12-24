@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -24,7 +24,7 @@ func TestPromptComparisonCurrentMatchesMemberAndNeverWrites(t *testing.T) {
 		t.Fatal(failure)
 	}
 	target, _ := s.resourceSeen(domainplace.Definition, "project", "demo")
-	reference, resourceFailure := s.resources().PreviewResourcePrompts(ops.ResourcePromptInput{Target: ops.ExistingResource(target), Hash: source.Hash(before), Member: "lead", Executable: promptExecutable()})
+	reference, resourceFailure := ops.PreviewResourcePrompts(s.resources(), ops.ResourcePromptInput{Target: resource.ExistingTarget(target), Hash: source.Hash(before), Member: "lead", Executable: promptExecutable()})
 	if resourceFailure != nil {
 		t.Fatal(resourceFailure)
 	}
@@ -208,7 +208,7 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 	}
 	want := func(t *testing.T, team, leadRole, purpose string) string {
 		t.Helper()
-		target, _ := ops.ObserveResource(domainplace.Definition, domainplace.In(f.catalog().Base()), "demo")
+		target, _ := resource.Observe(domainplace.Definition, domainplace.In(f.catalog().Base()), "demo")
 		cat := f.catalog()
 		def, _ := cat.Definition("demo", "local")
 		for i := range def.Graph.Members {
@@ -217,7 +217,7 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 			}
 		}
 		run := PromptRun{Team: fixtureTeam(team)}
-		built, failure := (ops.ResourceScope{Catalog: cat}).PreviewResourcePrompts(ops.ResourcePromptInput{Target: ops.ExistingResource(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]ops.PromptRun, error) {
+		built, failure := ops.PreviewResourcePrompts(resource.Scope{Catalog: cat}, ops.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]ops.PromptRun, error) {
 			return []ops.PromptRun{{Team: run.Team}}, nil
 		}, Worker: &ops.ResourceWorkerPrompt{Name: "helper", From: "lead", Purpose: purpose, Task: "作る", Preview: true}})
 		if failure != nil || built.WorkerErr != nil {

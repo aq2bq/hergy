@@ -15,7 +15,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/domain/name"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -167,10 +166,10 @@ func hirersIn(launch *staffing.Launch) (map[string]string, map[string]domainname
 		return out, names
 	}
 	for _, member := range launch.ReceivedPrompts() {
-		names[member.Short] = observedname.Observe(member.Name)
+		names[member.Short] = domainname.Observe(member.Name)
 	}
 	for _, worker := range launch.Hires() {
-		name := observedname.Observe(worker.Name)
+		name := domainname.Observe(worker.Name)
 		short := domainname.ShortIn(name, launch.Name().Observation()).String()
 		names[short] = name
 		out[short] = worker.From
@@ -299,7 +298,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.band.seen(readings)
 	effects := w.model.ReadPanes(turntaking.PaneReadings{Before: w.prev, Now: readings, At: at, Signals: signals,
 		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
-			return w.reportedReply(domainname.ShortIn(observedname.Observe(ref.Member.Name), w.team.Observation()).String(), agents)
+			return w.reportedReply(domainname.ShortIn(domainname.Observe(ref.Member.Name), w.team.Observation()).String(), agents)
 		}})
 	for _, effect := range effects {
 		w.act(effect)

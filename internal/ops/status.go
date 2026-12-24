@@ -10,7 +10,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	observedname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 	"github.com/aq2bq/hergy/internal/screenlog"
@@ -139,7 +138,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	input := activity.Input{Team: one.Name, Turn: turn, Watching: watching, Now: operationTime(in.Now)}
 	for _, row := range rows {
 		if row.Live {
-			input.Agents = append(input.Agents, activity.Agent{Agent: observedname.Observe(row.Name), Status: row.State})
+			input.Agents = append(input.Agents, activity.Agent{Agent: domainname.Observe(row.Name), Status: row.State})
 		}
 	}
 	out.Judgement = activity.Of(input).State.Text()

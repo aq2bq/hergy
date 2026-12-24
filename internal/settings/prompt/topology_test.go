@@ -4,10 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
 func TestPromptProjectsDefinitionTurnsAndWorkerSlotsInOrder(t *testing.T) {
@@ -26,7 +25,7 @@ func TestPromptProjectsDefinitionTurnsAndWorkerSlotsInOrder(t *testing.T) {
 		{From: members[1].ID(), To: (settings.Human{}).ID()},
 		{From: members[0].ID(), To: (settings.Human{}).ID()},
 	}
-	def := &definitionyaml.File{Definition: settings.Definition{Graph: settings.NewGraph(members, slots, turns)}}
+	def := &definitionfile.File{Definition: settings.Definition{Graph: settings.NewGraph(members, slots, turns)}}
 	name, _ := domainname.ParseDefinitionName("demo")
 	if got, want := TurnsOf(def, "lead", domainname.DefinitionNames(name)), []TurnPart{{Name: "demo-peer", Role: "builder"}, {}}; !slices.Equal(got, want) {
 		t.Errorf("turns = %v, want %v", got, want)

@@ -5,16 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
 // ledgerDef is a team definition with the two members a ledger: test names, and
 // the rules a test writes.
-func ledgerDef(rules ...settings.Ledger) *definitionyaml.File {
-	return &definitionyaml.File{Definition: settings.Definition{
+func ledgerDef(rules ...settings.Ledger) *definitionfile.File {
+	return &definitionfile.File{Definition: settings.Definition{
 		Name: fixtureDefinitionName("hergy-dev"),
 		Graph: &settings.Graph{
 			Members: []settings.MemberNode{{Name: fixtureMemberName("lead")}, {Name: fixtureMemberName("designer")}},

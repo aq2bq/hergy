@@ -9,17 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/startrequest"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/projectinput"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 // This file starts a team from the screens: the options the start sheet draws,
@@ -141,7 +139,7 @@ func (h *hqRead) shownProjects() []HQProject {
 }
 
 // memberOptions is a definition's members, as the start sheet names them.
-func memberOptions(def *definitionyaml.File) []HQMember {
+func memberOptions(def *definitionfile.File) []HQMember {
 	if def == nil || def.Graph == nil {
 		return []HQMember{}
 	}
