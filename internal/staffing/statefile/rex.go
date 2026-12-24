@@ -171,8 +171,8 @@ func (s Store) ReplacementClosed(team name.TeamName, gen staffing.LaunchRef, r R
 func (s Store) RecordPromptResult(team name.TeamName, gen staffing.LaunchRef, a RexAttempt, kind staffing.PromptKind, result staffing.ReceiptResult) error {
 	return s.WithGeneration(team, gen, func(state Reading) error {
 		l := state.model
-		_, err := l.RecordPromptResult(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID), kind, result)
-		if err != nil || kind != staffing.PromptBootstrap {
+		changed, err := l.RecordPromptResult(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID), kind, result)
+		if err != nil || !changed {
 			return err
 		}
 		return s.writeLaunch(team, l)
