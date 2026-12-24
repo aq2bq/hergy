@@ -61,7 +61,7 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			f.WithWatcher([]string{"watcher-probe"})
 			f.boot(t)
 			worker := f.member("helper")
-			if err := f.hire(&worker, "review"); err != nil {
+			if err := f.hire(&worker); err != nil {
 				t.Fatal(err)
 			}
 			workerPane := f.paneOf(worker.Name.String())
@@ -198,7 +198,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 			f.boot(t)
 			lead, builder := f.paneOf("demo-lead"), f.paneOf("demo-builder")
 			worker := f.member("helper")
-			if err := f.hire(&worker, "review"); err != nil {
+			if err := f.hire(&worker); err != nil {
 				t.Fatal(err)
 			}
 			f.set(t, "calls", "")
@@ -249,7 +249,7 @@ func TestRexWorkerDownPlansAndWaitsForRelease(t *testing.T) {
 			f := newRexLaunch(t)
 			f.boot(t)
 			worker := f.member("helper")
-			if err := f.hire(&worker, "review"); err != nil {
+			if err := f.hire(&worker); err != nil {
 				t.Fatal(err)
 			}
 			pane := f.paneOf(worker.Name.String())
@@ -305,7 +305,7 @@ func TestRexWorkerDownKeepsAnotherPaneInTheWindow(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	worker := f.member("helper")
-	if err := f.hire(&worker, "review"); err != nil {
+	if err := f.hire(&worker); err != nil {
 		t.Fatal(err)
 	}
 	workerPane := f.paneOf(worker.Name.String())
@@ -341,7 +341,7 @@ func TestRexTeamDownKeepsWorkerCallerUntilLast(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	worker := f.member("helper")
-	if err := f.hire(&worker, "review"); err != nil {
+	if err := f.hire(&worker); err != nil {
 		t.Fatal(err)
 	}
 	pane := f.paneOf(worker.Name.String())
@@ -382,7 +382,7 @@ func TestRexDownDryReportsStandaloneMemberAndWorker(t *testing.T) {
 	f.boot(t)
 	lead := f.paneOf("demo-lead")
 	worker := f.member("helper")
-	if err := f.hire(&worker, "review"); err != nil {
+	if err := f.hire(&worker); err != nil {
 		t.Fatal(err)
 	}
 	helper := f.paneOf(worker.Name.String())

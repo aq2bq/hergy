@@ -118,8 +118,8 @@ func (f *rexLaunch) Stop(member *staffing.MemberStart, selfPane name.PaneID) (bo
 	return turnrex.Stop(f.driver, member.Name, selfPane, &f.out, f.now, f.pause)
 }
 
-func (f *rexLaunch) hire(worker *staffing.MemberStart, task string) error {
-	if err := f.Launcher.Hire(worker, task); err != nil {
+func (f *rexLaunch) hire(worker *staffing.MemberStart) error {
+	if err := f.Hire(worker, "review"); err != nil {
 		return err
 	}
 	label := name.RunningNames(f.team.Ref()).WorkerTab(worker.Short.String())

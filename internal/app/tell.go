@@ -65,26 +65,9 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
 	} else if pane := CurrentPane(); !in.Dry && pane != "" {
-		for _, invocation := range read.state.Staffing().Invocations() {
-			if invocation.Pane == staffing.PaneRef(pane) {
-				if err := read.refuseMovedPane(invocation.Label); err != nil {
-					return out, err
-				}
-				break
-			}
+		if err := inferTellOrigin(&out, read, parties, pane); err != nil {
+			return out, err
 		}
-		observed := make([]staffing.PaneObservation, 0, len(read.Agents))
-		for _, agent := range read.Agents {
-			if slices.Contains(parties, agent.Name) {
-				observed = append(observed, rexadapter.ObservedPane(agent.Name.String(), agent.PaneID.String()))
-			}
-		}
-		origin, accepted := read.state.ResolveTellOrigin(staffing.PaneRef(pane), observed)
-		if !accepted {
-			return out, i18n.Errorf("error.tell_from_unknown", pane)
-		}
-		out.From = domainname.Observe(origin.Member().Name)
-		out.originPane, out.originMember = pane.String(), origin.Member()
 	}
 
 	if out.Human {
@@ -119,6 +102,30 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	err = sendTell(r, driver, &out, in, text)
 
 	return out, err
+}
+
+func inferTellOrigin(out *TellResult, read session, parties []domainname.Seen, pane domainname.PaneID) error {
+	for _, invocation := range read.state.Staffing().Invocations() {
+		if invocation.Pane == staffing.PaneRef(pane) {
+			if err := read.refuseMovedPane(invocation.Label); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	observed := make([]staffing.PaneObservation, 0, len(read.Agents))
+	for _, agent := range read.Agents {
+		if slices.Contains(parties, agent.Name) {
+			observed = append(observed, rexadapter.ObservedPane(agent.Name.String(), agent.PaneID.String()))
+		}
+	}
+	origin, accepted := read.state.ResolveTellOrigin(staffing.PaneRef(pane), observed)
+	if !accepted {
+		return i18n.Errorf("error.tell_from_unknown", pane)
+	}
+	out.From = domainname.Observe(origin.Member().Name)
+	out.originPane, out.originMember = pane.String(), origin.Member()
+	return nil
 }
 
 func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties []domainname.Seen, raw string) (domainname.Seen, error) {
