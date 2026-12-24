@@ -11,7 +11,22 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
+
+func registeredDown(t *testing.T, team name.TeamName) staffing.Down {
+	t.Helper()
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	launch, exists, err := store.ReadLaunch(team)
+	if err != nil || !exists {
+		t.Fatalf("read launch %s: exists %v, error %v", team, exists, err)
+	}
+	return launch.PlanDown()
+}
 
 func downRex(f *rexLaunch, path string, self name.PaneID, dry bool) (int, error) {
 	switch path {
@@ -65,6 +80,16 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 					t.Errorf("dry output lacks %q: %s", want, &f.out)
 				}
 			}
+			registered := registeredDown(t, f.team).Panes()
+			var planned []staffing.PaneRef
+			for _, closed := range f.ClosedPanes() {
+				planned = append(planned, staffing.PaneRef(closed.Pane))
+			}
+			slices.Sort(registered)
+			slices.Sort(planned)
+			if !slices.Equal(registered, planned) {
+				t.Fatalf("registered panes %v differ from planned panes %v", registered, planned)
+			}
 			absent := 0
 			if path != "stopped" {
 				absent = 1
@@ -92,6 +117,46 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			if !strings.Contains(f.out.String(), i18n.Tf("down.done", 4, absent)) ||
 				(absent == 1 && !strings.Contains(f.out.String(), i18n.Tf("down.skipped", "demo-missing"))) {
 				t.Errorf("down output has wrong totals: %s", &f.out)
+			}
+		})
+	}
+}
+
+func TestRexTeamDownProjectsRegisteredPanesThroughObservation(t *testing.T) {
+	for _, observation := range []string{"original tab", "renamed tab", "missing block"} {
+		t.Run(observation, func(t *testing.T) {
+			f := newRexLaunch(t, "lead")
+			f.boot(t)
+			pane := f.paneOf("demo-lead")
+			registration := registeredDown(t, f.team).Panes()
+			if !slices.Equal(registration, []staffing.PaneRef{staffing.PaneRef(pane)}) {
+				t.Fatalf("registered panes = %v, want %s", registration, pane)
+			}
+			switch observation {
+			case "renamed tab":
+				f.set(t, f.tabID(), "renamed")
+			case "missing block":
+				f.remove(t, pane.String())
+			}
+			for _, path := range []string{"members", "by name", "stopped"} {
+				t.Run(path, func(t *testing.T) {
+					f.useLauncher(3000)
+					count, err := downRex(f, path, "", true)
+					var want []staffing.PaneRef
+					if observation == "original tab" || observation == "renamed tab" && path != "stopped" {
+						want = registration
+					}
+					var got []staffing.PaneRef
+					for _, closed := range f.ClosedPanes() {
+						got = append(got, staffing.PaneRef(closed.Pane))
+					}
+					if err != nil || count != len(want) || !slices.Equal(got, want) {
+						t.Fatalf("closed %v (count %d, err %v), want %v from registration %v", got, count, err, want, registration)
+					}
+				})
+			}
+			if got := strings.TrimSpace(f.trace(t)); got != "" {
+				t.Fatalf("dry down changed Rex: %s", got)
 			}
 		})
 	}
