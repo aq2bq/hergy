@@ -110,13 +110,15 @@ const internalImportPrefix = modulePath + "/internal/"
 func layerOf(pkg string) packageLayer {
 	parts := strings.SplitN(pkg, "/", 3)
 	layer := packageLayers[parts[0]]
+	if len(parts) == 1 {
+		return layer
+	}
 	switch layer {
 	case settingsLayer, staffingLayer, recoveryLayer, turntakingLayer:
-		if len(parts) > 1 {
-			return packageLayers[parts[0]+"/"+parts[1]]
-		}
+		return packageLayers[parts[0]+"/"+parts[1]]
+	default:
+		return layer
 	}
-	return layer
 }
 
 type listedPackage struct {
@@ -131,8 +133,7 @@ func goListInternalPackages(t *testing.T) []listedPackage {
 	cmd := exec.CommandContext(t.Context(), "go", "list", "-json=ImportPath,Imports,TestImports,XTestImports", "./internal/...")
 	out, err := cmd.Output()
 	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 			t.Fatalf("go list: %v\n%s", err, exit.Stderr)
 		}
 		t.Fatalf("go list: %v", err)

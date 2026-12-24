@@ -85,6 +85,3 @@ func TestWriteReplacesTheWholeRecord(t *testing.T) {
 		t.Fatalf("Write dropped the member it was handed: %v", got)
 	}
 }
-
-// TestDefaultDirFollowsXDGStateHome: the record is state, so it sits under
-// $XDG_STATE_HOME/hergy, next to the launch record.
