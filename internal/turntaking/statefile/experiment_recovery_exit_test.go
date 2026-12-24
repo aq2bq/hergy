@@ -22,7 +22,7 @@ func TestReplacementKeepsAnExitedRecipientsBox(t *testing.T) {
 		t.Fatal("exit for the current registration was not recorded")
 	}
 
-	live := recovery.Observation{Agent: old, Presence: recovery.Live, Status: "working"}
+	live := recovery.Observation{Agent: old, Presence: recovery.Live, Report: recovery.ReadyReport}
 	ended := recovery.Observation{Agent: old, Presence: recovery.Exited}
 	var record recovery.Record
 	record.Step(old.Member.Launch, "before", start.At, []recovery.Observation{live})

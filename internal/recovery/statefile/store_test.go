@@ -132,13 +132,13 @@ func TestRecoveryStateRestoresKnownReportAndParticipant(t *testing.T) {
 	}
 	for _, unrelated := range []staffing.AgentRef{old, {Member: member, ID: "other", Pane: "other-pane"}} {
 		restored.Step(member.Launch, "new", at.Add(time.Second),
-			[]recovery.Observation{{Agent: unrelated, Presence: recovery.Live, Status: "idle"}})
+			[]recovery.Observation{{Agent: unrelated, Presence: recovery.Live, Report: recovery.ReadyReport}})
 		if restored.Members[member.Name].Kind != recovery.Restarting {
 			t.Fatal("a different invocation's ready report settled the stored claim")
 		}
 	}
 	restored.Step(member.Launch, "new", at.Add(2*time.Second),
-		[]recovery.Observation{{Agent: next, Presence: recovery.Live, Status: "idle"}})
+		[]recovery.Observation{{Agent: next, Presence: recovery.Live, Report: recovery.ReadyReport}})
 	if got := restored.Members[member.Name]; got.Kind != recovery.Settled || got.Outcome != recovery.Recovered {
 		t.Fatalf("ready replacement did not settle the stored claim: %+v", got)
 	}

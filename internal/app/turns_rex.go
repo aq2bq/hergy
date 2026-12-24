@@ -101,7 +101,8 @@ func observeTurnProcesses(snapshot rexdriver.RexTurnSnapshot) turnObservation {
 	for _, process := range snapshot.Processes {
 		observed := recovery.Observation{Agent: process.Agent}
 		if process.Observed {
-			observed.Presence, observed.Status = recoveryrex.Presence(process.Process), process.Status
+			observed.Presence = recoveryrex.Presence(process.Process)
+			observed.Report = recoveryrex.ReadinessReport(process.Status)
 		}
 		got.Recovery = append(got.Recovery, observed)
 	}

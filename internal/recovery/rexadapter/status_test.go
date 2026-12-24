@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/recovery"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -31,7 +32,7 @@ func TestRexStatusKeepsRecoveryReadinessAndReviewSchedule(t *testing.T) {
 		{"future-status", recovery.Checking, "", recovery.ReportGrace, false, recovery.NeedsPerson, recovery.Unknown},
 	} {
 		t.Run(tc.raw, func(t *testing.T) {
-			o := recovery.Observation{Agent: agent, Presence: recovery.Live, Status: tc.raw}
+			o := recovery.Observation{Agent: agent, Presence: recovery.Live, Report: ReadinessReport(rexclient.ParseStatus(tc.raw))}
 			observations := []recovery.Observation{o}
 			r := recovery.Record{Generation: generation, Instance: "before", Members: map[string]recovery.Phase{
 				member: {Kind: recovery.Settled, Agent: agent},
@@ -55,7 +56,7 @@ func TestRexStatusKeepsRecoveryReadinessAndReviewSchedule(t *testing.T) {
 				t.Fatalf("next review = %v, want %v", got, deadline)
 			}
 			view := recovery.Record{Members: map[string]recovery.Phase{member: {Kind: recovery.Checking}}}
-			if _, show := view.StatusFor(member, tc.raw); show != (tc.kind != recovery.Settled) {
+			if _, show := view.StatusFor(member, o.Report); show != (tc.kind != recovery.Settled) {
 				t.Fatalf("status visibility = %t for phase %s", show, tc.kind)
 			}
 			r.Step(generation, "after", at.Add(recovery.ReportGrace), observations)
@@ -83,7 +84,7 @@ func TestRexStatusSettlesAReplacementOnlyAfterAReadyReport(t *testing.T) {
 			r := recovery.Record{Generation: generation, Instance: "server", Members: map[string]recovery.Phase{
 				member: {Kind: recovery.Restarting, Since: at, Previous: "old", AwaitingReport: agent, Try: 1},
 			}}
-			o := recovery.Observation{Agent: agent, Presence: recovery.Live, Status: tc.raw}
+			o := recovery.Observation{Agent: agent, Presence: recovery.Live, Report: ReadinessReport(rexclient.ParseStatus(tc.raw))}
 			r.Step(generation, "server", at, []recovery.Observation{o})
 			p := r.Members[member]
 			if tc.ready {

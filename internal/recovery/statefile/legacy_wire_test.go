@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/recovery/statefile"
 	v017 "github.com/aq2bq/hergy/internal/recovery/statefile/internal/v017"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -120,7 +122,7 @@ func writeModel(path string, e observation) (bool, error) {
 	now := time.Unix(1000+int64(e.second), 0).UTC()
 	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: generation, Name: "lead"},
 		ID: staffing.InvocationID(e.id), Pane: staffing.PaneRef(e.id)}
-	o := recovery.Observation{Agent: ref, Status: e.status, Presence: presence(e.presence)}
+	o := recovery.Observation{Agent: ref, Report: recoveryrex.ReadinessReport(rexclient.ParseStatus(e.status)), Presence: presence(e.presence)}
 	req := r.Step(generation, e.instance, now, []recovery.Observation{o})
 	claimed := e.claim && req != nil && r.Begin(*req, now)
 	if claimed {

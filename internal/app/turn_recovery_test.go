@@ -113,7 +113,7 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation,
 
 		lookupResume: func(agentkind.Kind) (harness.Resume, bool) { return driver, true }}
 	t.Cleanup(r.watch.ReleaseRestart)
-	r.watch.Record.Step(run.Staffing().Ref(), "old", f.now, []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Live, Status: "idle"}})
+	r.watch.Record.Step(run.Staffing().Ref(), "old", f.now, []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Live, Report: recovery.ReadyReport}})
 	s := turnObservation{Run: run, Instance: "new", Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
 	if _, err := r.step(t.Context(), s, f.now, nil); err != nil {
 		t.Fatal(err)
@@ -198,7 +198,7 @@ func TestRecoveryReloadDoesNotRepeatAClaimedReplacement(t *testing.T) {
 	}
 	s.Recovery[0].Agent.ID = "new-attempt"
 	s.Recovery[0].Agent.Pane = "replacement"
-	s.Recovery[0].Status = "idle"
+	s.Recovery[0].Report = recovery.ReadyReport
 	if _, err := r.step(t.Context(), s, now.Add(2*time.Second), nil); err != nil ||
 		r.watch.Record.Members["demo-lead"].Kind != recovery.Settled || d.starts != 1 {
 		t.Fatalf("existing start did not settle: %v, starts=%d", err, d.starts)
@@ -220,7 +220,7 @@ func TestRecoveryWaitsForTheNewAgentWhenStaffingRecordsCleanupPending(t *testing
 	if p.Kind != recovery.Restarting || p.AwaitingReport.ID != "new-attempt" || d.starts != 1 {
 		t.Fatalf("recovery lost the placed invocation: %+v, starts=%d", p, d.starts)
 	}
-	o.Agent.ID, o.Agent.Pane, o.Presence, o.Status = "new-attempt", "replacement", recovery.Live, "idle"
+	o.Agent.ID, o.Agent.Pane, o.Presence, o.Report = "new-attempt", "replacement", recovery.Live, recovery.ReadyReport
 	if _, err := r.step(t.Context(), snapshot, now.Add(time.Second), nil); err != nil {
 		t.Fatal(err)
 	}

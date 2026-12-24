@@ -31,7 +31,7 @@ type RexTurnSnapshot struct {
 type RexProcessReading struct {
 	Agent    staffing.AgentRef
 	Process  rexclient.Process
-	Status   string
+	Status   rexclient.Status
 	Observed bool
 }
 
@@ -107,7 +107,7 @@ func (f *rexFeed) processReadings(run staffingfile.Reading) []RexProcessReading 
 		o := RexProcessReading{Agent: staffing.AgentRef{Member: launch.Member(a.Label), ID: staffing.InvocationID(a.ID), Pane: staffing.PaneRef(a.BlockID)}}
 		if a.BlockID != "" {
 			if block := f.blocks[rexBlockKey{session: run.Launch().Workspace.ID, block: a.BlockID}]; block != nil && block.err == nil {
-				o.Process, o.Status, o.Observed = rexclient.Process(block.process), block.status.State, true
+				o.Process, o.Status, o.Observed = rexclient.Process(block.process), rexclient.ParseStatus(block.status.State), true
 			}
 		}
 		result = append(result, o)

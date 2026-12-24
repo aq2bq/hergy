@@ -28,7 +28,7 @@ func TestRecoveryStartsOnlyOnDifferentInstance(t *testing.T) {
 		t.Fatal("restart was claimed more than once")
 	}
 	old := shell
-	old.Status = "idle"
+	old.Report = ReadyReport
 	rec.Step("generation", "second", now.Add(ShellGrace), []Observation{old})
 	if rec.Members[shell.Member()].Kind != Restarting {
 		t.Fatal("old attempt settled restart")
@@ -105,10 +105,10 @@ func TestRecoveryPicksUpLateObservation(t *testing.T) {
 
 func TestRecoveryRestartsMemberExitedAfterInstanceChanged(t *testing.T) {
 	start := time.Unix(1000, 0)
-	member := Observation{Agent: testAgent("old"), Presence: Live, Status: "idle"}
+	member := Observation{Agent: testAgent("old"), Presence: Live, Report: ReadyReport}
 	var rec Record
 	rec.Step("generation", "first", start, []Observation{member})
-	member.Presence, member.Status = Exited, ""
+	member.Presence, member.Report = Exited, NoReport
 	if req := rec.Step("generation", "second", start.Add(time.Second), []Observation{member}); req != nil {
 		t.Fatal("started before grace")
 	}
@@ -217,10 +217,10 @@ func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
 
 func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 	at := time.Unix(1000, 0)
-	o := Observation{Agent: testAgent("original"), Presence: Live, Status: "idle"}
+	o := Observation{Agent: testAgent("original"), Presence: Live, Report: ReadyReport}
 	var r Record
 	r.Step("generation", "old", at, []Observation{o})
-	o.Presence, o.Status = Exited, ""
+	o.Presence, o.Report = Exited, NoReport
 	step := func(offset time.Duration) *Request {
 		return r.Step("generation", "new", at.Add(offset), []Observation{o})
 	}
@@ -229,11 +229,11 @@ func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 	if first == nil || !r.Begin(*first, at.Add(ShellGrace)) {
 		t.Fatal("first replacement was not claimed")
 	}
-	o.Presence, o.Status = Live, "idle"
+	o.Presence, o.Report = Live, ReadyReport
 	if req := step(ShellGrace + time.Second); req != nil || !r.RestartInProgress() {
 		t.Fatal("the original invocation's report completed the replacement")
 	}
-	o.Agent.ID, o.Presence, o.Status = "first-replacement", Exited, ""
+	o.Agent.ID, o.Presence, o.Report = "first-replacement", Exited, NoReport
 	deadline := ShellGrace + ReportGrace
 	step(deadline)
 	if req := step(deadline + time.Minute - time.Second); req != nil {
@@ -244,7 +244,7 @@ func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 	if second == nil || second.Agent().ID != o.Agent.ID || !r.Begin(*second, at.Add(secondAt)) {
 		t.Fatal("second replacement did not address the current invocation")
 	}
-	o.Agent.ID, o.Presence, o.Status = "second-replacement", Live, "idle"
+	o.Agent.ID, o.Presence, o.Report = "second-replacement", Live, ReadyReport
 	if req := step(secondAt + time.Second); req != nil || r.Members[o.Member()].Kind != Settled {
 		t.Fatalf("the second replacement's report did not settle recovery: %+v", r.Members[o.Member()])
 	}
@@ -328,7 +328,7 @@ func TestExitDispositionRequiresStaffingExitForTheRegisteredAgent(t *testing.T) 
 	}
 
 	var interrupted Record
-	interrupted.Step(ref.Member.Launch, "original", at, []Observation{{Agent: ref, Presence: Live, Status: "working"}})
+	interrupted.Step(ref.Member.Launch, "original", at, []Observation{{Agent: ref, Presence: Live, Report: ReadyReport}})
 	interrupted.Step(ref.Member.Launch, "new", at.Add(time.Second), []Observation{{Agent: ref, Presence: Exited}})
 	if got, ok := interrupted.ExitDisposition(exit); !ok || !got.Valid() || !got.ReplacementPending() || got.Agent() != ref {
 		t.Fatalf("exit during recovery: %+v, %v", got, ok)

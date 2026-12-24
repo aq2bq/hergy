@@ -4,7 +4,9 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/statefile"
@@ -20,7 +22,8 @@ func readStatusRecovery(run staffingfile.Reading) recovery.Record {
 
 func withStatusRecovery(row status.Row, record recovery.Record, run staffingfile.Reading) StatusRow {
 	result := StatusRow{Row: row}
-	if p, ok := record.StatusFor(row.Name, row.State); ok {
+	readiness := recoveryrex.ReadinessReport(rexclient.ParseStatus(row.State))
+	if p, ok := record.StatusFor(row.Name, readiness); ok {
 		session := p.Session
 		if session == "" {
 			if attempt, ok := run.RexAttempt(row.Name); ok {

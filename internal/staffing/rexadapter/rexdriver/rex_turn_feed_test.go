@@ -666,7 +666,7 @@ func TestTurnRecoveryReusesTheConnectionAndCachedProcess(t *testing.T) {
 	for range 2 {
 		s, _, err := feed.CurrentWithProcesses(t.Context())
 		if err != nil || s.Instance != "example-instance" || len(s.Processes) != 1 ||
-			s.Processes[0].Agent.Member.Name != "demo-lead" || !s.Processes[0].Observed || s.Processes[0].Status != "done" {
+			s.Processes[0].Agent.Member.Name != "demo-lead" || !s.Processes[0].Observed || s.Processes[0].Status != rexclient.StatusDone {
 			t.Fatalf("snapshot = %+v, %v", s, err)
 		}
 	}

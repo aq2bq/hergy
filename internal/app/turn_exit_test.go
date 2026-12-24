@@ -35,7 +35,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			}
 			f.w.tick()
 			f.w.recovery.watch.Record.Step(agent.Ref.Member.Launch, "before", f.now, []recovery.Observation{
-				{Agent: agent.Ref, Presence: recovery.Live, Status: "working"},
+				{Agent: agent.Ref, Presence: recovery.Live, Report: recovery.ReadyReport},
 			})
 			f.agents = nil
 			f.now = f.now.Add(time.Second)
