@@ -14,14 +14,24 @@ import (
 // RexInstallation is the state of the managed Rex resume configuration.
 type RexInstallation = rexrules.Installation
 
-func managedRexRules() ([]byte, error) {
+func localRexRuleContext() (harness.Here, error) {
 	state, err := screenlog.DefaultDir()
 	if err != nil {
-		return nil, i18n.Errorf("install.error.check")
+		return harness.Here{}, i18n.Errorf("install.error.check")
 	}
-	bin := executable()
-	rules := harness.RexResumeRules(harness.Here{Bin: bin, StateDir: state})
-	return rexrules.Lua(append(rules, watcherRule(bin))), nil
+	return harness.Here{Bin: executable(), StateDir: state}, nil
+}
+
+func managedRexRuleSet(here harness.Here) []rexrules.Rule {
+	return append(harness.RexResumeRules(here), watcherRule(here.Bin))
+}
+
+func managedRexRules() ([]byte, error) {
+	here, err := localRexRuleContext()
+	if err != nil {
+		return nil, err
+	}
+	return rexrules.Lua(managedRexRuleSet(here)), nil
 }
 
 func rexInstaller() rexrules.Installer {

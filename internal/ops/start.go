@@ -46,6 +46,7 @@ type StartInput struct {
 	ProjectName      string
 	Command          string
 	Dry              bool
+	ReportRexResume  bool
 	Resume           bool
 	ResumeOverrides  []options.ResumeOverride
 	Timeout          int
@@ -88,7 +89,11 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	}
 	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: strings.TrimPrefix(command, "hergy ")}
 	if in.Dry {
-		return plan, prepareResume(ctx, in, plan)
+		err := prepareResume(ctx, in, plan)
+		if in.ReportRexResume && err == nil {
+			checkPlannedRexResume(ctx, plan)
+		}
+		return plan, err
 	}
 	release, err := source.LockTeamStart(r.Team.Definition.TeamYAML.String())
 	if err != nil {
@@ -128,6 +133,9 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		command = in.Command
 	}
 	launch := StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command}
+	if in.ReportRexResume {
+		checkPlannedRexResume(ctx, plan)
+	}
 	return plan, bootHere(ctx, in, plan, launch, start)
 }
 

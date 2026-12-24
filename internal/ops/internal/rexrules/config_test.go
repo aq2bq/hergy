@@ -83,3 +83,28 @@ func TestUnrestrictedDirectoryAndNoValueForms(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectMatchesLiteralFlagsInTheCommandBeforeLookingUpExtraFlags(t *testing.T) {
+	raw, err := os.ReadFile("testdata/rex-config-resume-rules.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := ReadConfig(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var watcher []Rule
+	for _, rule := range config.EffectiveRules() {
+		if rule.Name == "hergy-turns" {
+			watcher = append(watcher, rule)
+		}
+	}
+	command := []string{"/opt/bin/hergy", "turns", "sample", "-C", "/project", "--lang", "ja"}
+	if got := CheckWatcher(watcher, command, "/project"); !got.Fits() {
+		t.Fatalf("the hand-written watcher rule did not match: %+v", got)
+	}
+	command[len(command)-1] = "en"
+	if got := CheckWatcher(watcher, command, "/project"); got.Reason != NoRule {
+		t.Fatalf("an unmatched command word should not be reported as an unlisted flag: %+v", got)
+	}
+}

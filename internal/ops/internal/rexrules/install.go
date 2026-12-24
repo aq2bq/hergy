@@ -61,6 +61,18 @@ func (i Installer) Inspect(ctx context.Context, desired []byte) (Installation, e
 	return installation, nil
 }
 
+// InspectChecked reuses an effective configuration already read by status.
+func (i Installer) InspectChecked(ctx context.Context, config Config, desired []byte) InstallState {
+	if !filepath.IsAbs(config.Path) {
+		return ""
+	}
+	owned, err := readFile(filepath.Join(filepath.Dir(config.Path), "hergy.lua"))
+	if err != nil {
+		return ""
+	}
+	return i.state(ctx, config, owned, desired)
+}
+
 // Install validates both staged files, commits the pair and reloads a running Rex.
 func (i Installer) Install(ctx context.Context, desired []byte, dry bool) (Installation, error) {
 	before, installation, owned, err := i.read(ctx)

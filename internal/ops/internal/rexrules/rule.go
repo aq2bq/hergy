@@ -150,21 +150,20 @@ func matchesDetectedName(word Word, argv0 string, detected bool) bool {
 func (r Rule) checkDetected(args []string, cwd string) Mismatch {
 	words := r.Command[1:]
 	for len(args) > 0 {
-		if strings.HasPrefix(args[0], "-") {
+		switch {
+		case len(words) > 0 && words[0].matches(args[0], cwd, true):
+			words, args = words[1:], args[1:]
+		case strings.HasPrefix(args[0], "-"):
 			next, mismatch := r.Flags.consume(args)
 			if !mismatch.Fits() {
 				return mismatch
 			}
 			args = next
-			continue
-		}
-		if len(words) == 0 {
+		case len(words) == 0:
 			return Mismatch{Reason: ExtraArgument}
-		}
-		if !words[0].matches(args[0], cwd, true) {
+		default:
 			return Mismatch{Reason: NoRule}
 		}
-		words, args = words[1:], args[1:]
 	}
 	if len(words) != 0 {
 		return Mismatch{Reason: NoRule}

@@ -284,6 +284,7 @@ func (foreground rexProcessIdentity) owns(owner rexProcessIdentity) bool {
 type rexProcess struct {
 	Foreground rexProcessIdentity
 	Child      rexProcessIdentity
+	Ancestors  []rexProcessIdentity
 	LastExit   *struct {
 		Code int `json:"exit_code"`
 	} `json:"last_exit"`

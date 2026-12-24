@@ -103,3 +103,13 @@ func (f Config) EffectiveRules() []Rule {
 	}
 	return rules
 }
+
+// HasRule reports whether the configuration declares this named rule.
+func (f Config) HasRule(name string) bool {
+	for _, rule := range f.rules {
+		if rule.Name == name {
+			return true
+		}
+	}
+	return false
+}

@@ -19,6 +19,7 @@ type Driver struct {
 	transcript Transcript
 	resume     Resume
 	rule       func(Here) rexrules.Rule
+	rexCommand func(Here, Invocation) []string
 	kind       string
 	app        string
 	recovery   LiveRecovery

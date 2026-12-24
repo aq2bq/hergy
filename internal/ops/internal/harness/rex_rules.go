@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
 
@@ -62,6 +63,16 @@ func RexResumeRules(here Here) []rexrules.Rule {
 		}
 	}
 	return rules
+}
+
+// ForecastRexResume checks a prospective invocation without preparing any of
+// the per-attempt files. The same argv builder is used for the actual launch.
+func (d Driver) ForecastRexResume(here Here, member *definition.Start, rules, owned []rexrules.Rule) (rexrules.Mismatch, bool) {
+	if d.rexCommand == nil {
+		return rexrules.Mismatch{Reason: rexrules.NoRule}, false
+	}
+	cmd := d.rexCommand(here, Invocation{Member: member, Attempt: "pending", Env: make(map[string]string)})
+	return d.CheckRexResume(rules, cmd, member.Cwd, ""), d.CheckRexResume(owned, cmd, member.Cwd, "").Fits()
 }
 
 // CheckRexResume checks the shape Rex will restore. The plan may start a

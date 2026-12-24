@@ -19,8 +19,9 @@ const (
 )
 
 var agy = Driver{
-	rule: agyRexRule,
-	app:  "antigravity", doneReply: readAgyReply, ready: agyReady,
+	rule:       agyRexRule,
+	rexCommand: agyRexCommand,
+	app:        "antigravity", doneReply: readAgyReply, ready: agyReady,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{
@@ -88,19 +89,21 @@ func planAgy(in Invocation) (Program, error) {
 	command := shellWords(append(rexTurnEnv(stateDir, in.Generation, in.Attempt),
 		bin, "turn-done", in.Team, in.Member.Short.String())...)
 	dir := agyAttemptDir(stateDir, in.Attempt)
-	workspace, err := prepareAgyWorkspace(dir, command)
-	if err != nil {
+	if _, err := prepareAgyWorkspace(dir, command); err != nil {
 		return Program{}, err
 	}
-	args := []string{bin, rexAgyLauncher, stateDir, in.Attempt}
+	return Program{
+		Command: agyRexCommand(Here{Bin: bin, StateDir: stateDir}, in),
+		Discard: func() error { return forgetRexAttemptDir(dir) },
+	}, nil
+}
+
+func agyRexCommand(here Here, in Invocation) []string {
+	args := []string{here.Bin, rexAgyLauncher, here.StateDir, in.Attempt}
 	if in.Member.Resume != nil {
 		args = append(args, in.Member.Resume.Args...)
 	}
-	args = append(args, "--add-dir", workspace)
-	return Program{
-		Command: append(args, in.Member.Args...),
-		Discard: func() error { return forgetRexAttemptDir(dir) },
-	}, nil
+	return append(args, append([]string{"--add-dir", filepath.Join(agyAttemptDir(here.StateDir, in.Attempt), "workspace")}, in.Member.Args...)...)
 }
 
 func forgetAgy(stateDir, attempt string) error {

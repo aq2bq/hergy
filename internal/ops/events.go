@@ -13,11 +13,12 @@ import (
 
 // Plan is the resolved input shown before an operation starts, or as a dry plan.
 type Plan struct {
-	Resolved *Resolved
-	Members  []definition.Start
-	Mode     string
-	Next     string
-	Resume   []MemberResume
+	Resolved          *Resolved
+	Members           []definition.Start
+	Mode              string
+	Next              string
+	Resume            []MemberResume
+	RexResumeWarnings []RexResumeWarning
 }
 
 // Progress describes a launcher step without exposing the launcher to a UI.

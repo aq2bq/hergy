@@ -27,6 +27,14 @@
         "detect": true,
         "flags": {"--single": {"1": "keep", "values": 1}, "--zero": "drop"}
       }
+    },
+    {
+      "name": "hergy-turns",
+      "source": "init.lua:3",
+      "rule": {
+        "command": ["hergy", "turns", {"match": "name"}, "-C", {"match": "any"}, "--lang", "ja"],
+        "detect": true
+      }
     }
   ]
 }

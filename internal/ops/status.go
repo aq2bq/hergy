@@ -50,13 +50,14 @@ type StatusField struct{ Label, Value string }
 
 // TeamStatus contains every value a CLI or DTO needs to display one team.
 type TeamStatus struct {
-	Team             RunningTeam
-	Rows             []StatusRow
-	Members, Workers int
-	Judgement        string
-	Turn             []StatusField
-	NoWatcher        string
-	Watching         bool
+	Team              RunningTeam
+	Rows              []StatusRow
+	Members, Workers  int
+	Judgement         string
+	Turn              []StatusField
+	NoWatcher         string
+	Watching          bool
+	RexResumeWarnings []RexResumeWarning
 }
 
 // StatusInput gives status the same unresolved team selection and an injectable clock.
@@ -76,6 +77,10 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	if read.Err != nil {
 		return nil, read.Err
 	}
+	var assessment rexResumeAssessment
+	if len(read.Runs) > 0 {
+		assessment = readRexResumeAssessment(ctx)
+	}
 	if in.Team.String() != "" {
 		r, err := resolveObservedMember(in.MemberInput, read)
 		if err != nil {
@@ -86,7 +91,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 		}
 		state := read.ByTeam[r.Team.Name.String()].state
 		one := RunningTeam{Name: r.Team.Name.Observation(), Definition: r.Team.Definition.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
-		result, err := statusTeam(ctx, in, one, read.forRun(state), reader)
+		result, err := statusTeam(ctx, in, one, read.forRun(state), reader, assessment)
 		if err != nil {
 			return nil, err
 		}
@@ -96,7 +101,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	out := make([]TeamStatus, 0, len(running))
 	var unavailable []error
 	for _, one := range running {
-		result, err := statusTeam(ctx, in, one, read.forRun(one.state), reader)
+		result, err := statusTeam(ctx, in, one, read.forRun(one.state), reader, assessment)
 		if err != nil {
 			unavailable = append(unavailable, err)
 			continue
@@ -109,7 +114,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	return out, nil
 }
 
-func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader) (TeamStatus, error) {
+func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *host.RexReader, assessment rexResumeAssessment) (TeamStatus, error) {
 	out := TeamStatus{Team: one, Watching: read.watching}
 	if one.Built == nil {
 		return out, nil
@@ -130,6 +135,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 		out.Rows = append(out.Rows, withStatusRecovery(row, record, read.state))
 	}
 	out.Members, out.Workers = status.Counts(rows)
+	out.RexResumeWarnings = assessment.running(ctx, read, reader)
 	turn, watching := readTeamTurn(one.Name, read.watching)
 	input := activity.Input{Team: one.Name, Turn: turnInput(turn), Watching: watching, Now: operationTime(in.Now)}
 	for _, row := range rows {

@@ -800,7 +800,7 @@ func runUp(ctx context.Context, env ops.Environment, opts *options.Options, stdo
 	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Definition: opts.Definition.DefinitionName(), Name: opts.As,
 		Destination: opts.Destination, Command: hergyCommand(opts), Timeout: opts.Timeout, TimeoutSpecified: opts.TimeoutSpecified(),
 		RemoteDir: opts.Dir, Lang: opts.Lang,
-		Dry: opts.Dry, Resume: opts.Resume, ResumeOverrides: opts.ResumeOverrides,
+		Dry: opts.Dry, Resume: opts.Resume, ResumeOverrides: opts.ResumeOverrides, ReportRexResume: true,
 		Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
 		return dryPlan(stdout, env, plan, opts)
@@ -831,6 +831,7 @@ func cliEvents(stdout, stderr io.Writer, env ops.Environment) func(ops.Event) {
 		if event.Plan != nil {
 			printHeader(stdout, event.Plan.Resolved, env, true)
 			printResumePlan(stdout, event.Plan.Resume)
+			printRexResumeWarnings(stderr, event.Plan.RexResumeWarnings)
 		}
 		if event.Text != "" {
 			fmt.Fprint(stdout, event.Text)
@@ -956,7 +957,7 @@ func runStatus(env ops.Environment, opts *options.Options, stdout io.Writer) err
 		one := rows[0]
 		r := one.Team.Built
 		if opts.JSON {
-			return writeStatusJSON(stdout, statusJSONTeam{Team: one.Team.Name.String(), Definition: one.Team.Definition, Watching: one.Watching, Members: statusJSONRows(one.Rows)})
+			return writeStatusJSON(stdout, statusJSONTeam{Team: one.Team.Name.String(), Definition: one.Team.Definition, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
 		}
 		printHeader(stdout, r, env, true)
 		for _, row := range one.Rows {
@@ -966,6 +967,7 @@ func runStatus(env ops.Environment, opts *options.Options, stdout io.Writer) err
 			field(stdout, row.Label, row.Value)
 		}
 		fmt.Fprint(stdout, one.NoWatcher)
+		printRexResumeWarnings(stdout, one.RexResumeWarnings)
 		if one.Judgement != "" {
 			fmt.Fprintln(stdout, one.Judgement)
 		}
@@ -989,7 +991,7 @@ func printStatusTeams(stdout io.Writer, rows []ops.TeamStatus, asJSON bool) erro
 				teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Watching: one.Watching})
 				continue
 			}
-			teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows)})
+			teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
 			continue
 		}
 		if i > 0 {
@@ -1006,6 +1008,7 @@ func printStatusTeams(stdout io.Writer, rows []ops.TeamStatus, asJSON bool) erro
 		}
 		indentField(stdout, 1, label("members"), strconv.Itoa(one.Members))
 		indentField(stdout, 1, label("workers"), strconv.Itoa(one.Workers))
+		printRexResumeWarnings(stdout, one.RexResumeWarnings)
 		if one.Judgement != "" {
 			fmt.Fprintf(stdout, "  %s\n", one.Judgement)
 		}
@@ -1047,11 +1050,12 @@ func statusJSONRows(rows []ops.StatusRow) []statusRowJSON {
 // statusJSONTeam is one team's rows: the team name, the definition it was
 // booted from (empty when that cannot be read, with the reason in Error).
 type statusJSONTeam struct {
-	Team       string          `json:"team"`
-	Definition string          `json:"definition,omitempty"`
-	Error      string          `json:"error,omitempty"`
-	Members    []statusRowJSON `json:"members"`
-	Watching   bool            `json:"watching"`
+	Team              string                 `json:"team"`
+	Definition        string                 `json:"definition,omitempty"`
+	Error             string                 `json:"error,omitempty"`
+	Members           []statusRowJSON        `json:"members"`
+	Watching          bool                   `json:"watching"`
+	RexResumeWarnings []ops.RexResumeWarning `json:"rex_resume_warnings,omitempty"`
 }
 
 // statusJSONList is status --json with no team name: every running team.
@@ -1126,6 +1130,7 @@ func dryPlan(stdout io.Writer, env ops.Environment, plan *ops.Plan, opts *option
 	printHeader(stdout, plan.Resolved, env, true)
 	field(stdout, label("timeout"), strconv.Itoa(opts.Timeout))
 	printResumePlan(stdout, plan.Resume)
+	printRexResumeWarnings(stdout, plan.RexResumeWarnings)
 	for i := range plan.Members {
 		printMember(stdout, plan.Resolved, &plan.Members[i], env, true)
 	}
@@ -1141,6 +1146,12 @@ func printResumePlan(w io.Writer, members []ops.MemberResume) {
 		for _, command := range member.Alternatives {
 			fmt.Fprintln(w, command)
 		}
+	}
+}
+
+func printRexResumeWarnings(w io.Writer, warnings []ops.RexResumeWarning) {
+	for _, warning := range warnings {
+		fmt.Fprintln(w, warning.Text())
 	}
 }
 
@@ -1256,6 +1267,9 @@ func printPlanJSON(w io.Writer, dry *ops.Plan, timeout int) error {
 		"team":               dry.Resolved.Team.Name,
 		"startup_timeout_ms": timeout,
 		"members":            plans,
+	}
+	if len(dry.RexResumeWarnings) != 0 {
+		plan["rex_resume_warnings"] = dry.RexResumeWarnings
 	}
 	if def := dry.Resolved.Team.Definition; def != nil && len(def.Graph.Turns) > 0 {
 		turns := make([]string, len(def.Graph.Turns))
