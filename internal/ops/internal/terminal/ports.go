@@ -50,3 +50,13 @@ func Is(err error, kind FailureKind) bool {
 	f, ok := errors.AsType[*Failure](err)
 	return ok && (f.Kind == kind || kind == NotReady && f.Kind == NoStatus)
 }
+
+// Optional reports whether an observation exists. Only authoritative absence
+// becomes a missing value; a failed read still returns its error.
+func Optional[T any](value T, err error) (T, bool, error) {
+	if Is(err, Gone) {
+		var absent T
+		return absent, false, nil
+	}
+	return value, err == nil, err
+}

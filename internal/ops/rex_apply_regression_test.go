@@ -436,7 +436,8 @@ func TestRexApplyDryNamesChangedDocumentsAndOnlyAvailableMembersRun(t *testing.T
 func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
-	seedTopologyRun(t, "demo")
+	teststate.RexLaunch(t)
+	startRexTestTeam(t, serveEnv(t), "demo")
 	original := openFigure(t, "demo")
 	a, b, helper := memberNodeID("a"), memberNodeID("b"), memberNodeID("helper")
 	edits := []definition.Op{definition.AddMember("helper", "lead", "claude-default"),
@@ -460,6 +461,14 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 	member := plan.Teams[0].Members
 	if !slices.ContainsFunc(member, func(m ApplyMember) bool { return m.Name == "demo-helper" && m.How == ApplyStart }) {
 		t.Fatalf("edited topology not in apply plan: %+v", plan)
+	}
+	result, err := Apply(t.Context(), ApplyInput{Env: serveEnv(t), Now: fixedOpsTime, Timeout: 2000,
+		Selection: ApplySelectionInput{Team: "demo", Names: []string{"demo-helper"}}})
+	if err != nil || result.FinalError != nil {
+		t.Fatalf("apply edited topology = %v, %v", err, result.FinalError)
+	}
+	if receipt := memberReceipts(teamState(t, "demo"))["demo-helper"]; !strings.Contains(receipt.Prompt, "demo-b") {
+		t.Fatal("added member's receipt omitted its turn to demo-b")
 	}
 	state := teamState(t, "demo")
 	store, err := runningstate.Open()

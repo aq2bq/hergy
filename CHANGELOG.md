@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Add members to a running team with `hergy apply` and show that command when `hergy refresh --dry` finds a member without a pane.
+
 ## 0.16.0 - 2026-12-24
 
 ### Changed

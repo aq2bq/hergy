@@ -659,14 +659,12 @@ func (e StopNotStopped) Error() string {
 func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 	deadline := time.Now().Add(stopWatchFor)
 	for {
-		agent, err := l.driver.Lookup(name)
-		switch {
-		case err == nil && agent.Status != "working":
-			return true, nil
-		case err != nil && terminal.Is(err, terminal.Gone):
-			return true, nil
-		case err != nil:
+		agent, found, err := terminal.Optional(l.driver.Lookup(name))
+		if err != nil {
 			return false, err
+		}
+		if !found || agent.Status != "working" {
+			return true, nil
 		}
 		if !time.Now().Before(deadline) {
 			return false, nil
@@ -710,11 +708,11 @@ func (l *Launcher) checkTargets(members []definition.Start, selfPane domainname.
 	for i := range members {
 		member := &members[i]
 		l.stage(i18n.Tf("progress.stage.checking", member.Name.String()))
-		agent, err := l.driver.Lookup(member.Name)
+		agent, found, err := terminal.Optional(l.driver.Lookup(member.Name))
 		if err != nil {
-			if !terminal.Is(err, terminal.Gone) {
-				return nil, teamTab{}, err
-			}
+			return nil, teamTab{}, err
+		}
+		if !found {
 			target, err := l.deadTarget(member, selfPane)
 			if err != nil {
 				return nil, teamTab{}, err
@@ -844,14 +842,13 @@ func (l *Launcher) waitGone(names []domainname.Seen, timeoutError func([]domainn
 	for len(remaining) > 0 {
 		next := remaining[:0]
 		for _, name := range remaining {
-			_, err := l.driver.Lookup(name)
+			_, found, err := terminal.Optional(l.driver.Lookup(name))
 			if err != nil {
-				if terminal.Is(err, terminal.Gone) {
-					continue
-				}
 				return err
 			}
-			next = append(next, name)
+			if found {
+				next = append(next, name)
+			}
 		}
 		remaining = next
 		if len(remaining) == 0 {
