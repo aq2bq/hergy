@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -56,7 +59,56 @@ func checkDriverKindLiterals(t *testing.T) {
 				return err
 			}
 			if names[value] {
-				t.Errorf("%s: registered agent kind %q belongs to the agent CLI driver", positions.Position(lit.Pos()), value)
+				t.Errorf("%s: registered agent kind %q. %s", positions.Position(lit.Pos()), value, kindOwnership)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkWebDriverKindLiterals(t, names)
+}
+
+const kindOwnership = "種類ごとの事実は agentcli の Driver に置き、画面には KindChoices で渡す"
+
+// Match comments and quoted tokens as units so a quote in either cannot start
+// a second match. The three alternatives cover quoted keys and literal values.
+var webKindTokens = regexp.MustCompile(`//[^\r\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\r\n]|\\[\s\S])*"|'(?:[^'\\\r\n]|\\[\s\S])*'|\x60(?:[^\x60\\]|\\[\s\S])*\x60`)
+
+func checkWebDriverKindLiterals(t *testing.T, names map[string]bool) {
+	t.Helper()
+	err := filepath.WalkDir("internal/web/src", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if entry.Name() == "testdata" || entry.Name() == "__tests__" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		ext := filepath.Ext(path)
+		stem := strings.TrimSuffix(entry.Name(), ext)
+		if ext != ".ts" && ext != ".tsx" || strings.HasSuffix(stem, ".typecheck") ||
+			strings.HasSuffix(stem, ".test") || strings.HasSuffix(stem, ".spec") {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, span := range webKindTokens.FindAllIndex(src, -1) {
+			start, end := span[0], span[1]
+			if src[start] == '/' {
+				continue
+			}
+			value := string(src[start+1 : end-1])
+			if raw, err := strconv.Unquote("\"" + value + "\""); err == nil {
+				value = raw
+			}
+			if names[value] {
+				t.Errorf("%s:%d: registered agent kind %q. %s", filepath.ToSlash(path), bytes.Count(src[:start], []byte("\n"))+1, value, kindOwnership)
 			}
 		}
 		return nil
