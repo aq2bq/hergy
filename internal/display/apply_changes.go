@@ -32,6 +32,8 @@ func ApplyChanges(changes []promptdiff.Change) []ApplyChange {
 
 func applyChangeCode(kind staffing.ChangeKind) string {
 	switch kind {
+	case staffing.NoChange:
+		return ""
 	case staffing.NoPromptReceipt:
 		return "no_record"
 	case staffing.PromptChanged:

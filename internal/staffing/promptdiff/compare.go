@@ -20,15 +20,15 @@ import (
 // Change is one thing a member would read differently. Document, Turn, and
 // Worker identify what changed. Text is the sentence a person reads.
 type Change struct {
-	Kind     staffing.ChangeKind `json:"kind"`
-	Document string              `json:"document,omitempty"`
-	Turn     string              `json:"turn,omitempty"`
-	Worker   string              `json:"worker,omitempty"`
-	Text     string              `json:"text"`
-	Diff     string              `json:"diff,omitempty"`
+	Kind     staffing.ChangeKind
+	Document string
+	Turn     string
+	Worker   string
+	Text     string
+	Diff     string
 	// Handed is Text in the handed language: the line the member reads in the
 	// preamble of the prompt it is handed again. Text is what a person reads.
-	Handed i18n.AgentText `json:"-"`
+	Handed i18n.AgentText
 }
 
 // Doc is one rule document as the comparison reads it. Path is the file's own

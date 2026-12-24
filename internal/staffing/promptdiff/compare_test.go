@@ -45,14 +45,18 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 	}, current, []Doc{{
 		Path: ".hergy/teams/demo/agreement.md", Display: "demo/agreement.md", Text: nowDoc,
 	}})
-	var kinds []string
-	for _, change := range changes {
-		kinds = append(kinds, string(change.Kind)+":"+change.Turn+change.Worker)
-	}
-	joined := strings.Join(kinds, ",")
-	for _, want := range []string{"document:", "turn:lead → builder", "worker:校正"} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("changes = %+v, want %s", changes, want)
+	for _, want := range []struct {
+		kind         staffing.ChangeKind
+		turn, worker string
+	}{
+		{kind: staffing.DocumentChanged},
+		{kind: staffing.TurnChanged, turn: "lead → builder"},
+		{kind: staffing.WorkerChanged, worker: "校正"},
+	} {
+		if !slices.ContainsFunc(changes, func(change Change) bool {
+			return change.Kind == want.kind && change.Turn == want.turn && change.Worker == want.worker
+		}) {
+			t.Errorf("changes = %+v, want %+v", changes, want)
 		}
 	}
 	for _, change := range changes {
@@ -67,7 +71,7 @@ func TestCompareIsEmptyForTheSamePrompt(t *testing.T) {
 	if changes := compareFixture("same", nil, current, nil); len(changes) != 0 {
 		t.Errorf("changes = %+v, want none", changes)
 	}
-	if changes := compareFixture("", nil, current, nil); len(changes) != 1 || changes[0].Kind != "no_record" {
+	if changes := compareFixture("", nil, current, nil); len(changes) != 1 || changes[0].Kind != staffing.NoPromptReceipt {
 		t.Errorf("no record = %+v, want the no_record change", changes)
 	}
 }
@@ -79,7 +83,7 @@ func TestPreambleSaysWhatChangedAndWhatToDo(t *testing.T) {
 	if got := Preamble(nil); got != "" {
 		t.Errorf("a send with no change is headed with %q, want nothing", got)
 	}
-	got := Preamble([]Change{{Kind: "rule", Handed: "L1 を直した"}, {Kind: "roster", Handed: "名簿が変わった"}})
+	got := Preamble([]Change{{Kind: staffing.DocumentChanged, Handed: "L1 を直した"}, {Kind: staffing.RosterChanged, Handed: "名簿が変わった"}})
 	for _, want := range []string{
 		string(i18n.Handed("apply.preamble_lead")),
 		"- L1 を直した",
@@ -112,7 +116,7 @@ func TestCompareReadsOnlyTheTurnItemsOfTheOldNote(t *testing.T) {
 	changes := compareFixture(oldPrompt, nil, current, nil)
 	var turns []string
 	for _, change := range changes {
-		if change.Kind == "turn" {
+		if change.Kind == staffing.TurnChanged {
 			turns = append(turns, change.Turn)
 		}
 	}
@@ -130,7 +134,7 @@ func TestAChangedWorkerProfileIsNotAnAddedWorker(t *testing.T) {
 	old := "## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: 校正 → cheap\n"
 	current := staffing.MemberStart{Workers: []settings.WorkerSlot{{Purpose: testPurpose("校正"), Profile: "good"}}}
 	changes := workerChanges(current, segment, old)
-	if len(changes) != 1 || changes[0].Kind != "worker_profile" {
+	if len(changes) != 1 || changes[0].Kind != staffing.WorkerProfileChanged {
 		t.Fatalf("changes = %+v, want one worker_profile change", changes)
 	}
 	if !strings.Contains(changes[0].Text, "校正") {
@@ -158,7 +162,7 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 			received := receiptFixture("previous prompt", tc.old)
 			before := slices.Clone(received.Docs)
 			got := Compare(fixtureDemoTeam(), received, staffing.MemberStart{Prompt: "next prompt"}, tc.docs, readLegacyRuleFixture)
-			if len(got) != 1 || got[0].Kind != "document" {
+			if len(got) != 1 || got[0].Kind != staffing.DocumentChanged {
 				t.Fatalf("changes: %+v", got)
 			}
 			if tc.diff != "" && !strings.Contains(got[0].Diff, tc.diff) {

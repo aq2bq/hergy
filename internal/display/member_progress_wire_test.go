@@ -12,17 +12,23 @@ func TestMemberProgressKeepsItsFailureReportText(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	report := progress.Start([]string{"a", "b", "c", "d", "e", "f", "g", "h", "i"})
+	names := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}
+	states := []progress.MemberState{
+		progress.NotStarted, progress.PaneCreated, progress.StartRequested,
+		progress.Ready, progress.PromptRequested, progress.StartupPromptReceived,
+		progress.PromptUndelivered, progress.PromptResent, progress.Blocked, progress.Unmarked,
+	}
+	for state := range progress.MemberStateCount {
+		if !slices.Contains(states, state) {
+			t.Errorf("no failure report expectation for member state %d", state)
+		}
+	}
+	report := progress.Start(names)
 	report.TabID = "tab-1"
 	report.Place("b", "pane-2")
-	report.Mark("b", progress.PaneCreated)
-	report.Mark("c", progress.StartRequested)
-	report.Mark("d", progress.Ready)
-	report.Mark("e", progress.PromptRequested)
-	report.Mark("f", progress.StartupPromptReceived)
-	report.Mark("g", progress.PromptUndelivered)
-	report.Mark("h", progress.PromptResent)
-	report.Mark("i", progress.Blocked)
+	for i, state := range states[1:] {
+		report.Mark(names[i+1], state)
+	}
 	want := []string{
 		"stopped: preflight",
 		"tab: tab-1",
@@ -35,10 +41,11 @@ func TestMemberProgressKeepsItsFailureReportText(t *testing.T) {
 		"  member: g (pane -, bootstrap not received)",
 		"  member: h (pane -, bootstrap received)",
 		"  member: i (pane -, waiting for permission (a question while starting))",
+		"  member: j (pane -, [[]])",
 		"note: existing panes/processes are kept. A failed request may already have taken effect.",
 		"note: inspect live state before retrying; bootstrap prompts are never retried automatically.",
 	}
-	if got := report.Report(); !slices.Equal(got, want) {
+	if got := MemberProgressReport(report.Reading()); !slices.Equal(got, want) {
 		t.Fatalf("progress report = %q, want %q", got, want)
 	}
 }

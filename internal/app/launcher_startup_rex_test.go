@@ -11,6 +11,7 @@ import (
 
 	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -98,7 +99,7 @@ func TestRexRefreshStartupReportsWhereToAnswer(t *testing.T) {
 		if waits > 2 {
 			t.Fatal("refresh stayed blocked after answering")
 		}
-		f.ReportInterrupted(&interrupted)
+		app.WriteMemberProgressForTest(&interrupted, f.Launcher, true)
 		f.set(t, "status", "idle")
 	})
 	if err := f.Refresh(f.starts[:1], ""); err != nil {

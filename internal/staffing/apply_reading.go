@@ -1,20 +1,22 @@
 package staffing
 
 // ChangeKind identifies an Apply difference from the member's last receipt.
-type ChangeKind string
+type ChangeKind uint8
 
 // The spellings are also the Apply output keys.
 const (
-	NoPromptReceipt      ChangeKind = "no_record"
-	PromptChanged        ChangeKind = "prompt"
-	RosterChanged        ChangeKind = "roster"
-	TemplateChanged      ChangeKind = "template"
-	TurnChanged          ChangeKind = "turn"
-	WorkerChanged        ChangeKind = "worker"
-	WorkerProfileChanged ChangeKind = "worker_profile"
-	DocumentChanged      ChangeKind = "document"
-	StartChanged         ChangeKind = "start"
-	EnvironmentChanged   ChangeKind = "env"
+	NoChange ChangeKind = iota
+	NoPromptReceipt
+	PromptChanged
+	RosterChanged
+	TemplateChanged
+	TurnChanged
+	WorkerChanged
+	WorkerProfileChanged
+	DocumentChanged
+	StartChanged
+	EnvironmentChanged
+	ChangeKindCount
 )
 
 // WorkerProfileReading identifies the configured worker and its current profile.
