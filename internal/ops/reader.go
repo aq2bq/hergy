@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/source"
@@ -11,10 +12,11 @@ import (
 
 // ReaderInput supplies one serve lifetime, its sources and clock.
 type ReaderInput struct {
-	Env     Environment
-	Source  source.Reader
-	Now     func() time.Time
-	Context context.Context
+	Env      Environment
+	Source   source.Reader
+	Now      func() time.Time
+	Context  context.Context
+	Launches *hqprogress.Store
 }
 
 // NewReader builds the shared project, activity and operation reading.
@@ -23,7 +25,7 @@ func NewReader(in ReaderInput) *Reader {
 	if reader == nil {
 		reader = source.Disk{}
 	}
-	r := newActivityReadWith(in.Env, reader)
+	r := newActivityReadWith(in.Env, reader, in.Launches)
 	r.now = in.Now
 	r.ctx = in.Context
 	if store, err := runningstate.Open(); err == nil {

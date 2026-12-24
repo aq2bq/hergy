@@ -116,12 +116,12 @@ func TestTurnWording(t *testing.T) {
 				{"asked agent from the human", "a", turns.Human, "", 2, "turn: a (handed by the human); asked who it is for", "a (handed by human); asked who it is for"},
 				{"human without reason", turns.Human, "a", "", 0, "turn: the human (from a)", "the human (from a)"},
 				{"human with an ask entry", turns.Human, turns.Human, "", 2, "turn: the human (from the human)", "the human (from human)"},
-				{"human after silence", turns.Human, "a", turns.WhySilent, 0, "turn: the human (from a): it stopped without writing a line", "the human (from a): it stopped without writing a line"},
-				{"human after nobody", turns.Human, "a", turns.WhyNobody, 0, "turn: the human (from a): it answered nobody", "the human (from a): it answered nobody"},
-				{"human after unclear answer", turns.Human, "a", turns.WhyUnclear, 0, "turn: the human (from a): its answer names no one party", "the human (from a): its answer names no one party"},
-				{"human after unanswered question", turns.Human, "a", turns.WhyUnanswered, 0, "turn: the human (from a): it could not be asked", "the human (from a): it could not be asked"},
-				{"human after undelivered message", turns.Human, "a", turns.WhyUndelivered, 0, "turn: the human (from a): the recipient never started", "the human (from a): the recipient never started"},
-				{"agent ignores human reason", "a", "b", turns.WhySilent, 0, "turn: a (handed by b)", "a (handed by b)"},
+				{"human after silence", turns.Human, "a", string(turntaking.Silent), 0, "turn: the human (from a): it stopped without writing a line", "the human (from a): it stopped without writing a line"},
+				{"human after nobody", turns.Human, "a", string(turntaking.Nobody), 0, "turn: the human (from a): it answered nobody", "the human (from a): it answered nobody"},
+				{"human after unclear answer", turns.Human, "a", string(turntaking.Unclear), 0, "turn: the human (from a): its answer names no one party", "the human (from a): its answer names no one party"},
+				{"human after unanswered question", turns.Human, "a", string(turntaking.Unanswered), 0, "turn: the human (from a): it could not be asked", "the human (from a): it could not be asked"},
+				{"human after undelivered message", turns.Human, "a", string(turntaking.DeliveryUndelivered), 0, "turn: the human (from a): the recipient never started", "the human (from a): the recipient never started"},
+				{"agent ignores human reason", "a", "b", string(turntaking.Silent), 0, "turn: a (handed by b)", "a (handed by b)"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					st := &turns.State{Holder: tc.holder, From: tc.from, Why: tc.why, Since: since,
@@ -135,7 +135,7 @@ func TestTurnWording(t *testing.T) {
 			}
 			t.Run("nil state", func(t *testing.T) { assertTurnWording(t, nil, "", nil) })
 			t.Run("zero since", func(t *testing.T) {
-				assertTurnWording(t, &turns.State{Holder: turns.Human, From: "a", Why: turns.WhySilent,
+				assertTurnWording(t, &turns.State{Holder: turns.Human, From: "a", Why: string(turntaking.Silent),
 					Opened: map[string][]turns.Opening{"b": {{By: "a"}}}}, "", nil)
 			})
 		})

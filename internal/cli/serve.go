@@ -53,14 +53,8 @@ func runServe(ctx context.Context, env ops.Environment, opts *options.Serve, std
 	// the activity reading open a file once, and read it again only when the
 	// file's version moved (d-e00b).
 	memo := source.NewMemo()
-	cat := env.Catalog(memo)
-	read := ops.NewReader(ops.ReaderInput{Env: env, Source: memo, Context: ctx, Now: serveClock})
-	defer read.Close()
-	server, err := web.New(cat, web.FromOps(read))
-	if err != nil {
-		return err
-	}
-	return server.Serve(ctx, opts.Port, func(url string) {
+	input := ops.ReaderInput{Env: env, Source: memo, Now: serveClock}
+	return web.ServeOps(ctx, env.Catalog(memo), input, opts.Port, func(url string) {
 		fmt.Fprintln(stdout, i18n.Tf("serve.url", url))
 		if opts.NoOpen {
 			return

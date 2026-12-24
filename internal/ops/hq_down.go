@@ -79,19 +79,9 @@ func (h *hqRead) stopTargets(env Environment, one runningTeam, read session) sto
 // visitPendingLaunches adapts locked UI state to the operation's view. It makes
 // no decision about which launch to cancel or which stop outcome permits it.
 func (h *hqRead) visitPendingLaunches(visit func(PendingLaunch)) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for _, id := range h.order {
-		op := h.ops[id]
-		op.mu.Lock()
-		visit(PendingLaunch{Team: op.launch.Team, Teams: op.teams, Phase: op.launch.Phase, Cancel: op.cancel,
-			Finish: func(phase string, at time.Time) {
-				op.launch.Phase = phase
-				op.launch.Waiting = nil
-				op.finished = at
-			}})
-		op.mu.Unlock()
-	}
+	h.launches.Visit(func(launch HQLaunch, teams []string, cancel func(), finish func(string, time.Time)) {
+		visit(PendingLaunch{Team: launch.Team, Teams: teams, Phase: launch.Phase, Cancel: cancel, Finish: finish})
+	})
 }
 
 // hqLeftoversOf is what a stopped team left in git, as the stop sheet reads it.

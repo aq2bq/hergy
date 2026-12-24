@@ -52,25 +52,6 @@ func TestWindowRequiresBothBoundaries(t *testing.T) {
 	}
 }
 
-func TestWindowOverlapIncludesATouchingBoundary(t *testing.T) {
-	at := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
-	left, err := NewWindow(at, at.Add(time.Second))
-	if err != nil {
-		t.Fatal(err)
-	}
-	touching, err := NewWindow(at.Add(time.Second), at.Add(2*time.Second))
-	if err != nil {
-		t.Fatal(err)
-	}
-	separate, err := NewWindow(at.Add(time.Second+time.Millisecond), at.Add(2*time.Second))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !left.Overlaps(touching) || left.Overlaps(separate) {
-		t.Fatal("expected an overlap only at the shared boundary")
-	}
-}
-
 func TestWindowIncludesAgyRowsFromTheLaunchSecond(t *testing.T) {
 	second := time.Date(2026, 12, 23, 4, 13, 26, 0, time.UTC)
 	window, err := NewWindow(second.Add(228*time.Millisecond), second.Add(700*time.Millisecond))

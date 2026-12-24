@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -105,22 +106,9 @@ type HQRunningTeam struct {
 	Error string
 }
 
-// HQWorkspace is one Rex workspace: its id, its label, and the team that is in
-// it (one team to a workspace, d-73fc).
-type HQWorkspace struct {
-	ID          string
-	Label       string
-	Focused     bool
-	Team        string
-	TeamProject domainplace.Project
-	LastTeam    string
-}
+type HQWorkspace = hqprogress.Workspace
 
-// HQTab is one team's tab.
-type HQTab struct {
-	ID    string
-	Label string
-}
+type HQTab = hqprogress.Tab
 
 // HQMember is one member of a running team: its short name, the name Rex knows
 // it by, whether an agent is live there, and its state.
@@ -199,43 +187,11 @@ type HQWorkspaceIn struct {
 	New string
 }
 
-// HQLaunch is one start, as it is now.
-type HQLaunch struct {
-	ID          string
-	Action      string
-	Team        string
-	Definition  string
-	Place       string
-	Project     domainplace.Project
-	ProjectName string
-	Workspace   HQWorkspace
-	Tab         HQTab
-	Phase       string
-	Steps       []HQLaunchStep
-	Waiting     *HQWaiting
-	Error       string
-	// Members are the members a refresh starts, by short name: empty for a start,
-	// whose members the start sheet reads from the definition.
-	Members []string
-}
+type HQLaunch = hqprogress.Launch
 
-// HQLaunchStep is one line of the start's progress.
-type HQLaunchStep struct {
-	At   string
-	Kind string
-	Text string
-}
+type HQLaunchStep = hqprogress.Step
 
-// HQWaiting is where a person answers the question an agent asks while it starts
-// (d-d589).
-type HQWaiting struct {
-	Member    string
-	Agent     string
-	Workspace string
-	Tab       string
-	Pane      string
-	Command   string
-}
+type HQWaiting = hqprogress.Waiting
 
 // HQDown is POST /api/hq/stop's answer.
 type HQDown struct {

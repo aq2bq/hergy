@@ -17,11 +17,13 @@ import (
 	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/progress"
+	"github.com/aq2bq/hergy/internal/source"
 )
 
 const (
@@ -416,34 +418,34 @@ func TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject(t *testing.T) {
 // names the member, the place and the command while a member asks a question at
 // startup, and goes back to starting when the answer is in (d-d589).
 func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
-	h := &hqRead{act: &activityRead{}}
-	op := &launchOp{launch: HQLaunch{
-		ID: "l-1", Team: "core", Definition: "core", Project: projectPath("/p"), ProjectName: "p",
+	var launches hqprogress.Store
+	op := launches.Start(HQLaunch{
+		Team: "core", Definition: "core", Project: projectPath("/p"), ProjectName: "p",
 		Phase: "starting", Steps: []HQLaunchStep{},
-	}}
-	h.observe(op, Progress{Stage: "起動しています"})
-	h.observe(op, Progress{
+	}, nil, nil, "")
+	observeLaunch(op, Progress{Stage: "起動しています"})
+	observeLaunch(op, Progress{
 		Stage: "待っています",
 		Waiting: &Waiting{
 			Member: "lead", Agent: "core-lead", Workspace: "p-dev", Tab: "core", Pane: "core-lead",
 		},
 	})
-	state := op.snapshot()
+	state := op.Snapshot()
 	if state.Phase != "awaiting" || state.Waiting == nil {
 		t.Fatalf("the launch = %+v, want awaiting with a waiting member", state)
 	}
 	if state.Waiting.Agent != "core-lead" || state.Waiting.Pane != "core-lead" || state.Waiting.Command != "hergy up core" {
 		t.Errorf("waiting = %+v", state.Waiting)
 	}
-	h.observe(op, Progress{State: progress.StartupPromptReceived, Member: "lead"})
-	h.observe(op, Progress{Stage: "送っています"})
-	h.observe(op, Progress{Waiting: nil})
-	state = op.snapshot()
+	observeLaunch(op, Progress{State: progress.StartupPromptReceived, Member: "lead"})
+	observeLaunch(op, Progress{Stage: "送っています"})
+	observeLaunch(op, Progress{Waiting: nil})
+	state = op.Snapshot()
 	if state.Phase != "starting" || state.Waiting != nil {
 		t.Errorf("after the answer the launch = %+v, want starting", state)
 	}
-	h.finish(op, "done", "")
-	if state = op.snapshot(); state.Phase != "done" {
+	op.Finish("done", "", launchDoneText)
+	if state = op.Snapshot(); state.Phase != "done" {
 		t.Errorf("the finished launch = %+v", state)
 	}
 }
@@ -547,4 +549,8 @@ func TestAProjectListedByASubdirectoryIsTheRepository(t *testing.T) {
 	if _, err := read.ProjectCatalog(listed.Path); err != nil {
 		t.Errorf("the screen's read of the listed project was refused: %v", err)
 	}
+}
+
+func newActivityRead(env Environment) *Reader {
+	return newActivityReadWith(env, source.Disk{}, &hqprogress.Store{})
 }

@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"encoding/json"
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -147,7 +148,7 @@ func TestRexScreenApplyAddsAndResends(t *testing.T) {
 			before := readFile(t, trace)
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
-			reader := NewReader(ReaderInput{Env: env, Context: ctx, Now: fixedOpsTime})
+			reader := NewReader(ReaderInput{Env: env, Context: ctx, Launches: &hqprogress.Store{}, Now: fixedOpsTime})
 			defer reader.Close()
 			launch, err := reader.ApplyMembers([]string{"demo-builder", "demo-lead"})
 			if err != nil || launch.Action != ActionApply || launch.Phase != "starting" ||

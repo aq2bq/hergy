@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -26,26 +27,22 @@ func (h *hqRead) ApplyMembers(names []string) (HQLaunch, error) {
 	ready := make(chan answer, 1)
 	go func() {
 		defer cancel()
-		var op *launchOp
+		var op *hqprogress.Operation
 		input := h.applyInput(names, func(event Event) {
 			if op != nil {
-				h.observeApply(op, event)
+				observeApply(op, event)
 			}
 		})
 		input.Accepted = func(selection ApplySelection) {
-			op = h.newOp(applyLaunch(selection.Selected))
-			op.mu.Lock()
-			op.cancel = cancel
-			op.teams = selection.Teams()
-			op.mu.Unlock()
-			ready <- answer{launch: op.snapshot()}
+			op = h.launches.Start(applyLaunch(selection.Selected), selection.Teams(), cancel, "")
+			ready <- answer{launch: op.Snapshot()}
 		}
 		_, err := Apply(ctx, input)
 		if op == nil {
 			ready <- answer{err: hqOperationError(err)}
 			return
 		}
-		h.finishOperation(ctx, op, err)
+		finishOperation(ctx, op, err)
 	}()
 	result := <-ready
 	return result.launch, result.err
@@ -55,12 +52,12 @@ func (h *hqRead) applyInput(names []string, observe func(Event)) ApplyInput {
 	return ApplyInput{Now: h.act.clock, Env: h.act.env, Views: h.act.projectViews(), read: func() session { return h.act.readActivity() },
 		Selection: ApplySelectionInput{Names: names, Policy: RequireWholeSelection}, Timeout: 30000, Observe: observe, Locks: h.locks}
 }
-func (h *hqRead) observeApply(op *launchOp, event Event) {
+func observeApply(op *hqprogress.Operation, event Event) {
 	if event.Progress != nil {
-		h.observe(op, *event.Progress)
+		observeLaunch(op, *event.Progress)
 	}
 	if event.Applied != nil {
-		h.stepApplied(op, event.Applied.Member)
+		stepApplied(op, event.Applied.Member)
 	}
 }
 
@@ -103,7 +100,7 @@ func shortsOfStarts(members []plannedMember) []string {
 }
 
 // stepApplied is one member's line of the apply's progress.
-func (h *hqRead) stepApplied(op *launchOp, member plannedMember) {
+func stepApplied(op *hqprogress.Operation, member plannedMember) {
 	key := "apply.progress_resend"
 	switch member.How {
 	case ApplyResend, ApplyCannot:
@@ -112,15 +109,13 @@ func (h *hqRead) stepApplied(op *launchOp, member plannedMember) {
 	case ApplyRestart:
 		key = "apply.progress_restart"
 	}
-	op.mu.Lock()
-	op.stepLocked("member", i18n.Tf(key, member.Start.Short.String()))
-	op.mu.Unlock()
+	op.AddStep("member", i18n.Tf(key, member.Start.Short.String()))
 }
 
 // ApplyMembers is POST /api/apply on the activity reading: the headquarters
 // keeps the progress, as it does for a start.
 func (a *Reader) ApplyMembers(names []string) (HQLaunch, error) {
-	if a.hq == nil {
+	if a.hq == nil || a.hq.launches == nil {
 		return HQLaunch{}, errors.New(i18n.T("web.error.no_hq"))
 	}
 	return a.hq.ApplyMembers(names)

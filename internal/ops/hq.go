@@ -13,6 +13,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
+	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
@@ -30,37 +31,23 @@ import (
 
 // hqRead is one serve's headquarters reading.
 type hqRead struct {
-	act     *Reader
-	history launchlog.Readings
-	counts  catalog.Counts
-	locks   *OperationLocks
-	// mu guards the starts: an HTTP request reads one while its goroutine
-	// writes it.
-	mu sync.Mutex
+	act      *Reader
+	history  launchlog.Readings
+	counts   catalog.Counts
+	locks    *OperationLocks
+	launches *hqprogress.Store
+	mu       sync.Mutex
 	// removed holds the lines a project's removal took, by path, so 取り消す puts
 	// config.yaml back as it was (d-2cce). A serve's memory only.
 	removed map[string]removedProject
-	ops     map[string]*launchOp
-	order   []string
-	seq     int
-	started time.Time
 	// The name-release wait uses real time unless a test supplies a clock.
 	stopNow   func() time.Time
 	stopPause func(time.Duration)
 }
 
-// launchOp is one start from the screens, with the state the polling reads.
-type launchOp struct {
-	mu       sync.Mutex
-	teams    []string
-	launch   HQLaunch
-	cancel   func()
-	finished time.Time
-}
-
 // newHQRead builds the headquarters reading on one activity reading.
-func newHQRead(act *Reader) *hqRead {
-	return &hqRead{act: act, locks: &OperationLocks{}, ops: map[string]*launchOp{}, started: time.Now()}
+func newHQRead(act *Reader, launches *hqprogress.Store) *hqRead {
+	return &hqRead{act: act, locks: &OperationLocks{}, launches: launches}
 }
 
 // Projects reads the listed projects and their current state.

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
-	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestTranscriptDoesNotAttributeTheSameAgySecondToTwoOwners(t *testing.T) {
@@ -22,19 +22,22 @@ func TestTranscriptDoesNotAttributeTheSameAgySecondToTwoOwners(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 12, 23, 4, 13, 26, 0, time.UTC)
-	ref := sessionlog.SessionID{Agent: "agy", Kind: "id", Value: id}
+	ref := staffing.ConversationKey{Agent: "agy", Kind: "id", Value: id}
 	candidate := func(team string, start, end time.Duration) transcriptCandidate {
 		t.Helper()
 		window, err := transcript.NewWindow(at.Add(start), at.Add(end))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return transcriptCandidate{team: team, agent: "lead", ref: ref, start: at.Add(start), end: at.Add(end), window: window}
+		return transcriptCandidate{window: window, use: staffing.ConversationUse{
+			Key: ref, Owner: staffing.ConversationOwnerInference{Team: team, Agent: "lead"},
+			Start: at.Add(start), End: at.Add(end), Complete: true,
+		}}
 	}
 	first := candidate("one", 100*time.Millisecond, 200*time.Millisecond)
 	second := candidate("two", 300*time.Millisecond, 400*time.Millisecond)
 	var result TranscriptResult
-	result.read(t.Context(), []transcriptCandidate{second}, transcriptCompetition{candidates: []transcriptCandidate{first}})
+	result.read(t.Context(), []transcriptCandidate{second}, transcriptCompetition{uses: []staffing.ConversationUse{first.use}})
 	if len(result.Rows) != 0 || len(result.Sessions) != 1 || result.Sessions[0].Reason != "overlap" {
 		t.Fatalf("ambiguous transcript attribution: %+v", result)
 	}
