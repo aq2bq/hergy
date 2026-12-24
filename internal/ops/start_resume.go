@@ -12,9 +12,6 @@ import (
 	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
-// MemberResume is the launch-plan presentation of a checked Staffing choice.
-type MemberResume = display.MemberResume
-
 func resumeOverrides(r *Resolved, selections []startrequest.ResumeOverride) (map[string]staffing.ConversationSelection, error) {
 	out := make(map[string]staffing.ConversationSelection, len(selections))
 	for _, selection := range selections {
@@ -32,7 +29,7 @@ func resumeOverrides(r *Resolved, selections []startrequest.ResumeOverride) (map
 	return out, nil
 }
 
-func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume, error) {
+func planResume(ctx context.Context, in StartInput, r *Resolved) ([]display.MemberResume, error) {
 	overrides, err := resumeOverrides(r, in.ResumeOverrides)
 	if err != nil {
 		return nil, refuse("invalid", err)
@@ -45,7 +42,7 @@ func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume
 	if err != nil {
 		return nil, i18n.Errorf("up.resume.read_failed", err)
 	}
-	plan := make([]MemberResume, 0, len(r.Starts))
+	plan := make([]display.MemberResume, 0, len(r.Starts))
 	for _, start := range r.Starts {
 		latest, observed := previous.Latest[start.Name.String()]
 		resume, supported := harness.Lookup(start.Kind).Resume()
@@ -60,7 +57,7 @@ func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume
 }
 
 func checkResumeChoice(ctx context.Context, in StartInput, start staffing.MemberStart, choice staffing.StartConversation,
-	resume harness.Resume, prior []sessionlog.SessionID) MemberResume {
+	resume harness.Resume, prior []sessionlog.SessionID) display.MemberResume {
 	var alternatives []string
 	if selected, resumes, needed := choice.ResumeLookupTarget(); resume != nil && needed {
 		var check staffing.ConversationCheck

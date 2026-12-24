@@ -11,18 +11,15 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-// RexResumeWarning is the status and launch-plan presentation of a Rex diagnostic.
-type RexResumeWarning = display.RexResumeWarning
-
 func assessRexResumeFile(ctx context.Context, file rexrules.Config, here harness.Here) rexadapter.ResumeAssessment {
 	managed := managedRexRuleSet(here)
 	install := rexInstaller().InspectChecked(ctx, file, rexrules.Lua(managed))
 	return rexadapter.AssessResume(file, here, managed, install)
 }
 
-func rexResumeWarning(assessment rexadapter.ResumeAssessment, observed rexadapter.ResumeStatus) (RexResumeWarning, bool) {
+func rexResumeWarning(assessment rexadapter.ResumeAssessment, observed rexadapter.ResumeStatus) (display.RexResumeWarning, bool) {
 	reason, flags := assessment.Warning(observed)
-	return RexResumeWarning{Member: observed.Label, Reason: reason, Flags: flags}, reason != ""
+	return display.RexResumeWarning{Member: observed.Label, Reason: reason, Flags: flags}, reason != ""
 }
 
 func readRexResumeAssessment(ctx context.Context) rexadapter.ResumeAssessment {
@@ -37,7 +34,7 @@ func readRexResumeAssessment(ctx context.Context) rexadapter.ResumeAssessment {
 	return assessRexResumeFile(ctx, file, here)
 }
 
-func runningRexResume(ctx context.Context, a rexadapter.ResumeAssessment, read session, reader *host.RexReader) []RexResumeWarning {
+func runningRexResume(ctx context.Context, a rexadapter.ResumeAssessment, read session, reader *host.RexReader) []display.RexResumeWarning {
 	if !a.Available() {
 		return nil
 	}
@@ -47,7 +44,7 @@ func runningRexResume(ctx context.Context, a rexadapter.ResumeAssessment, read s
 	if err != nil {
 		return nil
 	}
-	var warnings []RexResumeWarning
+	var warnings []display.RexResumeWarning
 	for _, observed := range observations {
 		if warning, ok := rexResumeWarning(a, observed); ok {
 			warnings = append(warnings, warning)
