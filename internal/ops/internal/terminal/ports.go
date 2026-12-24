@@ -1,62 +1,31 @@
-// Package terminal defines terminal observations and operation outcomes.
+// Package terminal keeps the operations projections during the boundary split.
 package terminal
 
-import (
-	"errors"
+import "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
-)
+// Sessions is the lookup required for recording an invocation.
+type Sessions = rexadapter.Sessions
 
-// Sessions is all that recording a start or a close requires. A watcher
-// already has a batch of Agent observations and needs no second lookup.
-type Sessions interface {
-	Lookup(name.Target) (Agent, error)
-	RetainedSession(name.Target) (Agent, error)
-}
+// WatchStrip holds one watcher block's placement inputs.
+type WatchStrip = rexadapter.WatchStrip
 
-// WatchStrip gives direct-exec terminals the command at block creation.
-type WatchStrip struct {
-	Name    name.PaneName
-	Command []string
-	Cwd     string
-	Env     map[string]string
-	Share   float64 // share kept by the members
-}
+// Failure reports a native terminal operation's outcome.
+type Failure = rexadapter.Failure
 
-// Failure classifies only outcomes that change the caller's next action.
-// Keep the original diagnostic and cause, including context cancellation.
-type Failure struct {
-	Kind  FailureKind
-	Cause error
-}
+// FailureKind classifies the outcome for the caller.
+type FailureKind = rexadapter.FailureKind
 
-// FailureKind identifies outcomes that change the operation’s next action.
-type FailureKind uint8
-
-// Failures with distinct recovery paths.
+// Terminal operation outcomes that lead to distinct next actions.
 const (
-	Gone FailureKind = iota + 1 // authoritative absence, never a read failure
-	StartupQuestion
-	Unconfirmed
-	NotReady // input was refused before submission
-	NoStatus // the intended process had no status before submission
+	Gone            = rexadapter.Gone
+	StartupQuestion = rexadapter.StartupQuestion
+	Unconfirmed     = rexadapter.Unconfirmed
+	NotReady        = rexadapter.NotReady
+	NoStatus        = rexadapter.NoStatus
 )
 
-func (e *Failure) Error() string { return e.Cause.Error() }
-func (e *Failure) Unwrap() error { return e.Cause }
+// Is compares a terminal error with the classified outcome.
+func Is(err error, kind FailureKind) bool { return rexadapter.Is(err, kind) }
 
-// Is reports whether the driver classified an error as kind.
-func Is(err error, kind FailureKind) bool {
-	f, ok := errors.AsType[*Failure](err)
-	return ok && (f.Kind == kind || kind == NotReady && f.Kind == NoStatus)
-}
-
-// Optional reports whether an observation exists. Only authoritative absence
-// becomes a missing value; a failed read still returns its error.
-func Optional[T any](value T, err error) (T, bool, error) {
-	if Is(err, Gone) {
-		var absent T
-		return absent, false, nil
-	}
-	return value, err == nil, err
-}
+// Optional turns an authoritative absence into an optional result.
+func Optional[T any](value T, err error) (T, bool, error) { return rexadapter.Optional(value, err) }

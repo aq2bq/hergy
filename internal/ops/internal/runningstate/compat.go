@@ -3,9 +3,6 @@
 package runningstate
 
 import (
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
@@ -43,8 +40,8 @@ type Topology = statefile.Topology
 // Registrations caches immutable readings of unchanged registrations.
 type Registrations = statefile.Registrations
 
-// Store provides the Staffing statefile and its transitional Recovery wiring.
-type Store struct{ statefile.Store }
+// Store provides the Staffing statefile.
+type Store = statefile.Store
 
 // ErrReserved means the team name is reserved by another launch.
 var ErrReserved = statefile.ErrReserved
@@ -56,13 +53,10 @@ var ErrRunChanged = statefile.ErrRunChanged
 var ErrTopologyChanged = statefile.ErrTopologyChanged
 
 // Open selects the machine's state directory.
-func Open() (Store, error) {
-	store, err := statefile.Open()
-	return Store{store}, err
-}
+func Open() (Store, error) { return statefile.Open() }
 
 // At selects the state directory.
-func At(dir string) Store { return Store{statefile.At(dir)} }
+func At(dir string) Store { return statefile.At(dir) }
 
 // StartFingerprint computes the persisted fingerprint for one startup command.
 func StartFingerprint(kind string, args []string) string {
@@ -71,16 +65,3 @@ func StartFingerprint(kind string, args []string) string {
 
 // EnvFingerprint computes the persisted fingerprint for a startup environment.
 func EnvFingerprint(env map[string]string) string { return statefile.EnvFingerprint(env) }
-
-// ReplaceRecoveryAttempt starts the replacement if Recovery approves the
-// matching registration under the Staffing lock.
-func (s Store) ReplaceRecoveryAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind,
-	approve func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (RexAttempt, error) {
-	if approve == nil {
-		return RexAttempt{}, ErrRunChanged
-	}
-	return s.ReplaceAttempt(team, gen, previous, kind, func(l *staffing.Launch, current staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) error {
-		_, err := approve(current, request).Begin(l, id, kind)
-		return err
-	})
-}

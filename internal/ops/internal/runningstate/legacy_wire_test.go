@@ -97,7 +97,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 
 func legacyRegistration(t *testing.T, launch Launch) (Store, domainname.TeamName, Generation, time.Time) {
 	t.Helper()
-	store := Store{statefile.AtWithIDs(t.TempDir(), func() string { return "generation" }, cryptorand.Text)}
+	store := statefile.AtWithIDs(t.TempDir(), func() string { return "generation" }, cryptorand.Text)
 	name := testName(t, "demo")
 	gen, err := store.Begin(name, launch)
 	requireWire(t, err)
@@ -280,7 +280,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	mixedGen := requireState(t, mixed, name).Generation()
 	next, err := against.ReplaceRexAttempt(name, gen, old, kind)
 	requireWire(t, err)
-	mixed = Store{statefile.AtWithIDs(dir, cryptorand.Text, func() string { return next.ID })}
+	mixed = statefile.AtWithIDs(dir, cryptorand.Text, func() string { return next.ID })
 	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, RexAttempt(old), kind)
 	requireWire(t, err)
 	requireWire(t, against.PlaceRexAttempt(name, gen, next, window, newBlock))
