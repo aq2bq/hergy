@@ -1,4 +1,5 @@
-package teststate
+// Package rexfixture provides scripted Rex control replies for tests.
+package rexfixture
 
 import (
 	"encoding/json"

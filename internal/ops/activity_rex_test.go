@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
+
 	"github.com/aq2bq/hergy/internal/display"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/teststate"
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -151,7 +152,7 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 	log := filepath.Join(bin, "focus.json")
 	t.Setenv("REX_BIN_DIR", bin)
 	t.Setenv("REX_TEST_FOCUS_LOG", log)
-	teststate.RexSocket(t, func(request teststate.RexRequest) string {
+	rexfixture.RexSocket(t, func(request rexfixture.RexRequest) string {
 		switch request.Method {
 		case "session.attach_all", "session.list":
 			return fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"Rex"}]}`, testRexSession)

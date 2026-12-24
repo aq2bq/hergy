@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 )
 
 func queryFromCommands(run rexCommand) func(context.Context, string, any, any) error {
 	return func(ctx context.Context, method string, input, out any) error {
-		request := teststate.RexRequest{Method: method}
+		request := rexfixture.RexRequest{Method: method}
 		raw, err := json.Marshal(input)
 		if err != nil {
 			return err

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 )
 
 // LaunchSession is the session returned by RexLaunch.
@@ -41,7 +43,7 @@ func RexLaunch(t *testing.T) string {
 		t.Fatal(err)
 	}
 
-	RexSocket(t, func(request RexRequest) string {
+	rexfixture.RexSocket(t, func(request rexfixture.RexRequest) string {
 		return launchReply(root, request)
 	})
 	return root
@@ -62,7 +64,7 @@ type launchWindow struct {
 	Layers []launchLayer `json:"layers"`
 }
 
-func launchReply(root string, request RexRequest) string {
+func launchReply(root string, request rexfixture.RexRequest) string {
 	switch request.Method {
 	case "session.attach_all", "session.list":
 		return launchSessions
@@ -127,7 +129,7 @@ func launchView(root, session string) string {
 	return fmt.Sprintf(`{"session_id":%q,"label":%q,"windows":%s}`, session, label, encoded)
 }
 
-func launchBlockReply(root string, request RexRequest) string {
+func launchBlockReply(root string, request rexfixture.RexRequest) string {
 	block := request.Payload.Block
 	if !strings.HasPrefix(block, "block:") || filepath.Base(block) != block {
 		return ""

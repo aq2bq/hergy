@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -52,7 +54,7 @@ func hqRexFixture(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	teststate.RexSocket(t, func(request teststate.RexRequest) string {
+	rexfixture.RexSocket(t, func(request rexfixture.RexRequest) string {
 		switch request.Method {
 		case "session.attach_all", "session.list":
 			return fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"proj-dev"},{"session_id":%q,"label":"ledger-dev"},{"session_id":%q,"label":"scratch"}]}`, hqProjectSession, hqLedgerSession, hqScratchSession)
