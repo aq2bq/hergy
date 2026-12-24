@@ -90,20 +90,20 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 				r := newRing()
 				dev := r.dev
 				reading := PaneReading{Agent: dev.Agent().Ref(), Readiness: Idle}
-				var seenTurns []Turn
-				byRequest := map[string]Handoff{}
+				var seenTurns []*turn
+				byRequest := map[string]*handoff{}
 				earlierQuestion := map[string]string{}
 				for _, e := range events {
 					if e.Kind == "delayed turn-done" {
-						if q := dev.Question(); q != nil {
-							for _, h := range q.Handoffs() {
-								if h.Message() != nil && q.Turn().Reply() != e.Text {
-									earlierQuestion[h.Message().Text()+"|"+e.Text] = q.Turn().Reply()
+						if q := dev.question; q != nil {
+							for _, h := range q.handoffs {
+								if h.message != nil && q.turn.reply != e.Text {
+									earlierQuestion[h.message.text+"|"+e.Text] = q.turn.reply
 								}
 							}
 						}
 					}
-					before := len(r.Handoffs())
+					before := len(r.handoffs)
 					input := PaneReadings{At: e.At, Before: []PaneReading{reading}}
 					var hook staffing.AcceptedTurnDone
 					switch e.Kind {
@@ -119,7 +119,7 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 					}
 					input.Now = []PaneReading{reading}
 					r.ReadPanes(input)
-					handoffs := r.Handoffs()
+					handoffs := r.handoffs
 					if e.Kind == "tell" {
 						if len(handoffs) != before+1 || handoffs[before].From().Label() != e.From ||
 							handoffs[before].To() != dev.Party() {
@@ -128,7 +128,7 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 						byRequest[e.Text] = handoffs[before]
 					}
 					if hook.Valid() {
-						if _, kept := r.HookReply(hook); !kept {
+						if _, kept := r.hookReplies[keyForHook(hook)]; !kept {
 							t.Fatalf("seed=%d accepted hook text was lost: %s", seed, e)
 						}
 					}
@@ -138,12 +138,12 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 							t.Fatalf("seed=%d handoff outside the fixed roster or to itself: %s", seed, e)
 						}
 					}
-					if current := dev.Agent().CurrentTurn(); current != nil && !slices.Contains(seenTurns, current) {
+					if current := dev.Agent().current; current != nil && !slices.Contains(seenTurns, current) {
 						seenTurns = append(seenTurns, current)
 					}
 					open := 0
 					for _, turn := range seenTurns {
-						if turn.State() == TurnOpen {
+						if isOpenTurn(turn) {
 							open++
 						}
 					}
@@ -151,9 +151,9 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 						t.Fatalf("seed=%d an invocation has multiple open turns: %s", seed, e)
 					}
 				}
-				if len(dev.Box()) == 0 && dev.Question() == nil && len(dev.BoxedQuestions()) == 0 {
-					for _, h := range r.Handoffs() {
-						if h.To() == dev.Party() && h.State() == Awaiting {
+				if len(dev.Box()) == 0 && dev.Question() == nil && len(dev.waitingQuestions) == 0 {
+					for _, h := range r.handoffs {
+						if h.To() == dev.Party() && h.state == Awaiting {
 							t.Fatalf("seed=%d handoff stayed open after the final idle grace", seed)
 						}
 					}
@@ -165,13 +165,13 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 					checked++
 					request := p.events[0].Text
 					h := byRequest[request]
-					if h.Turn() != nil && h.Turn().Reply() == p.hook.Text {
+					if h.turn != nil && h.turn.reply == p.hook.Text {
 						continue
 					}
 					misplaced++
 					actual := "(no turn)"
-					if turn := h.Turn(); turn != nil {
-						actual = turn.Reply()
+					if turn := h.turn; turn != nil {
+						actual = turn.reply
 					}
 					askedBefore := earlierQuestion[request+"|"+p.hook.Text] == actual && actual != ""
 					if askedBefore {

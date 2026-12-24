@@ -27,7 +27,10 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	if tell == nil {
 		t.Fatal("fixture did not create handoff")
 	}
-	team.WorkingStarted(team.Member(dev).Agent(), at.Add(time.Second), false)
+	team.ReadPanes(turntaking.PaneReadings{
+		Before: []turntaking.PaneReading{{Agent: devAgent, Readiness: turntaking.Idle}},
+		Now:    []turntaking.PaneReading{{Agent: devAgent, Readiness: turntaking.Working}}, At: at.Add(time.Second),
+	})
 	path := filepath.Join(t.TempDir(), "turns.json")
 	if err := Write(path, "demo", team); err != nil {
 		t.Fatal(err)
@@ -78,9 +81,16 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 		!display.Since.Equal(at) || !reflect.DeepEqual(display.Waits, []string{"lead → dev"}) {
 		t.Fatalf("model display after reload = %+v", display)
 	}
-	h := loaded.Handoffs()[0]
-	if h.Turn() == nil || h.Turn() != loaded.Member(dev).Agent().CurrentTurn() ||
-		h.Message().Handoff() != h || h.Message().Text() != "body" {
+	record := loaded.Record()
+	h := record.Handoffs[0]
+	var current *turntaking.TurnRecord
+	for _, member := range record.Roster {
+		if member.Ref == dev {
+			current = member.Agent.Current
+		}
+	}
+	if h.Turn == nil || h.Turn != current || len(current.Handoffs) != 1 ||
+		current.Handoffs[0] != h || h.Message == nil || h.Message.Text != "body" {
 		t.Fatal("checkpoint lost the message or its turn identity")
 	}
 	wire["turntaking"] = json.RawMessage("null")

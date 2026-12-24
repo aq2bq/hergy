@@ -111,9 +111,9 @@ func (f cleanupWatcherFixture) watch(t *testing.T, afterDraw func() bool) {
 	if team == nil {
 		t.Fatalf("watcher did not read the team: %s", f.out)
 	}
-	member := team.NamedMember("lead")
-	if member == nil || member.Agent() == nil || member.Agent().Ref().ID != staffing.InvocationID(f.current.ID) ||
-		member.Agent().Readiness() != turntaking.Idle {
+	member := recordedTurnMember(team.Record(), "lead")
+	if member == nil || member.Agent == nil || member.Agent.Ref.ID != staffing.InvocationID(f.current.ID) ||
+		member.Agent.Readiness != turntaking.Idle {
 		t.Fatalf("watcher did not read the replacement: %s", f.out)
 	}
 }

@@ -277,14 +277,14 @@ func TestTurnsEqualityWithoutSection9(t *testing.T) {
 					if kinds[kind] == 1 {
 						logDifference(t, seed, cut, history, kind, deltas)
 						if trial.next != nil {
-							if member := trial.next.Member(f.refs[events[i].Member].Member); member != nil {
-								reading := member.Agent().ReadingState()
+							if member := recordedMember(trial.next.Record(), f.refs[events[i].Member].Member); member != nil {
+								reading := member.Agent
 								if reading.Current != nil {
-									t.Logf("model %s current start=%v at %.0fs", member.Name, reading.Current.Start(),
-										reading.Current.StartedAt().Sub(epoch).Seconds())
+									t.Logf("model %s current start=%v at %.0fs", member.Name, reading.Current.Start,
+										reading.Current.StartedAt.Sub(epoch).Seconds())
 								}
 								t.Logf("model %s waiting stop=%t",
-									member.Name, reading.PendingStop != nil)
+									member.Name, reading.Stop != nil)
 							}
 						}
 					}

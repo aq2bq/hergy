@@ -66,15 +66,16 @@ func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 
 	// Match each awaiting opening at most once, including same-sender repeats.
 	seen := make(map[[2]string]int)
-	for _, h := range writer.next.Handoffs() {
-		if h.State() != tt.Awaiting {
+	record := writer.next.Record()
+	for _, h := range record.Handoffs {
+		if h.State != tt.Awaiting {
 			continue
 		}
-		msg := h.Message()
-		if msg != nil && msg.State() == tt.Boxed {
+		msg := h.Message
+		if msg != nil && msg.State == tt.Boxed {
 			continue // verified as a message, in order, below
 		}
-		seen[[2]string{h.From().Label(), h.To().Label()}]++
+		seen[[2]string{partyLabel(h.From), partyLabel(h.To)}]++
 	}
 	var loss []string
 	for pair, want := range seen {
@@ -89,26 +90,25 @@ func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 		}
 	}
 	for name, ref := range f.refs {
-		member := writer.next.Member(ref.Member)
+		member := recordedMember(record, ref.Member)
 		if member == nil {
 			continue
 		}
 		var box []turnstore.LegacyMessage
-		for _, msg := range member.Box() {
-			box = append(box, turnstore.LegacyMessage{From: msg.From().Label(), At: msg.At(), Text: msg.Text(), Direct: msg.Delivery() == tt.DirectTell})
+		for _, h := range member.Box {
+			msg := h.Message
+			box = append(box, turnstore.LegacyMessage{From: partyLabel(msg.From), At: msg.At, Text: msg.Text, Direct: msg.Delivery == tt.DirectTell})
 		}
 		if !slices.Equal(box, legacy.Pending[name]) {
 			loss = append(loss, "Pending "+name)
 		}
-		if q := member.Question(); q != nil {
+		if q := member.Question; q != nil {
 			var waiting, candidates []string
-			for _, m := range q.Waiting() {
-				waiting = append(waiting, m.Name)
-			}
-			for _, m := range q.Candidates() {
+			waiting = recordedWaiting(q)
+			for _, m := range q.Candidates {
 				candidates = append(candidates, m.Name)
 			}
-			if saved, ok := legacy.Asked[name]; !ok || saved.Text != q.Turn().Reply() ||
+			if saved, ok := legacy.Asked[name]; !ok || saved.Text != q.Turn.Reply ||
 				!slices.Equal(waiting, saved.Waiting) || !slices.Equal(candidates, saved.Candidates) {
 				loss = append(loss, "Asked "+name)
 			}
@@ -119,22 +119,19 @@ func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 				notices = append(notices, notice)
 			}
 		}
-		boxedQuestions := member.BoxedQuestions()
+		boxedQuestions := member.WaitingQuestions
 		if len(notices) != len(boxedQuestions) {
 			loss = append(loss, "O1 notice count "+name)
 			continue
 		}
 		for i, question := range boxedQuestions {
-			var waiting []string
-			for _, sender := range question.Waiting() {
-				waiting = append(waiting, sender.Name)
-			}
-			if notice := notices[i]; notice.Reply != question.Turn().Reply() || !slices.Equal(notice.Waiting, waiting) {
+			waiting := recordedWaiting(question)
+			if notice := notices[i]; notice.Reply != question.Turn.Reply || !slices.Equal(notice.Waiting, waiting) {
 				loss = append(loss, "O1 notice text or waiting parties "+name)
 			}
-			for _, h := range question.Handoffs() {
-				if h.From().Label() != "human" && h.Message() != nil &&
-					!slices.ContainsFunc(legacy.Opened[name], func(o turnstore.LegacyOpening) bool { return o.By == h.From().Label() }) {
+			for _, h := range question.Handoffs {
+				if partyLabel(h.From) != "human" && h.Message != nil &&
+					!slices.ContainsFunc(legacy.Opened[name], func(o turnstore.LegacyOpening) bool { return o.By == partyLabel(h.From) }) {
 					loss = append(loss, "O1 original opening "+name)
 				}
 			}

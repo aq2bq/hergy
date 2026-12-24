@@ -34,8 +34,8 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(1, "working", "dev", "", ""), atSecond(2, "boxed tell", "dev", "lead", "x"),
 			atSecond(3, "boxed tell", "dev", "spec", "y"), atSecond(4, "idle", "dev", "", ""),
 		}, func(_ *fixture, m engine) bool {
-			h := m.next.Handoffs()
-			return len(h) == 2 && h[0].Message().State() == tt.Delivered && h[1].Message().State() == tt.Delivered
+			h := m.next.Record().Handoffs
+			return len(h) == 2 && h[0].Message.State == tt.Delivered && h[1].Message.State == tt.Delivered
 		}},
 		{4, []event{
 			atSecond(1, "tell", "dev", "lead", "x"), atSecond(2, "working", "dev", "", ""),
@@ -43,29 +43,29 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(5, "idle", "dev", "", ""), atSecond(6, "turn-done", "dev", "", "both"),
 			atSecond(7, "working", "lead", "", ""), atSecond(17, "pulse", "dev", "", ""),
 		}, func(_ *fixture, m engine) bool {
-			h := m.next.Handoffs()
-			return h[0].Turn() == h[1].Turn() && h[1].State() == tt.Passed
+			h := m.next.Record().Handoffs
+			return h[0].Turn == h[1].Turn && h[1].State == tt.Passed
 		}},
 		{5, []event{{Kind: "boxed tell", Member: "dev", From: "lead", Text: "x", At: atSecond(1, "", "", "", "").At, FailDeliveryTo: "dev"}},
 			func(_ *fixture, m engine) bool {
-				return m.failed != nil && m.next.Handoffs()[0].Message().State() == tt.Undelivered &&
-					m.next.Handoffs()[0].State() == tt.ReturnedToOutside
+				return m.failed != nil && m.next.Record().Handoffs[0].Message.State == tt.Undelivered &&
+					m.next.Record().Handoffs[0].State == tt.ReturnedToOutside
 			}},
 		{6, []event{atSecond(1, "tell", "dev", "dev", "self")},
-			func(_ *fixture, m engine) bool { return len(m.next.Handoffs()) == 0 }},
+			func(_ *fixture, m engine) bool { return len(m.next.Record().Handoffs) == 0 }},
 		{7, []event{atSecond(1, "tell", "human", "dev", "")}, func(_ *fixture, m engine) bool {
-			h := m.next.Handoffs()
-			return len(h) == 1 && h[0].State() == tt.ReturnedToOutside && h[0].Message() == nil
+			h := m.next.Record().Handoffs
+			return len(h) == 1 && h[0].State == tt.ReturnedToOutside && h[0].Message == nil
 		}},
 		{8, []event{
 			atSecond(1, "hire", "scroll", "lead", ""), atSecond(2, "tell", "scroll", "lead", "old"),
 			atSecond(3, "down", "scroll", "", ""), atSecond(4, "hire", "scroll", "lead", ""),
 		}, func(f *fixture, m engine) bool {
-			h := m.next.Handoffs()[0]
-			return h.State() == tt.Removed && h.To() != m.next.Member(f.refs["scroll"].Member).Party()
+			h := m.next.Record().Handoffs[0]
+			return h.State == tt.Removed && h.To.Member.Ref != f.refs["scroll"].Member
 		}},
 		{9, []event{atSecond(1, "working", "dev", "", "")}, func(f *fixture, m engine) bool {
-			return m.next.Member(f.refs["dev"].Member).Agent().CurrentTurn().Start() == tt.SeenMidTurnInference &&
+			return recordedMember(m.next.Record(), f.refs["dev"].Member).Agent.Current.Start == tt.SeenMidTurnInference &&
 				m.next.DisplayTurn().Since.IsZero()
 		}},
 		{16, nil, func(f *fixture, m engine) bool {
@@ -92,8 +92,8 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(5, "done", "spec", "", "agy fallback"), atSecond(10, "pulse", "spec", "", ""),
 			atSecond(15, "pulse", "spec", "", ""),
 		}, func(f *fixture, m engine) bool {
-			q := m.next.Member(f.refs["spec"].Member).Question()
-			return q != nil && q.Turn().Reply() == "agy fallback" && m.next.DisplayTurn().Since.Equal(atSecond(15, "", "", "", "").At)
+			q := recordedMember(m.next.Record(), f.refs["spec"].Member).Question
+			return q != nil && q.Turn.Reply == "agy fallback" && m.next.DisplayTurn().Since.Equal(atSecond(15, "", "", "", "").At)
 		}},
 		{21, []event{
 			atSecond(1, "tell", "spec", "lead", "x"), atSecond(2, "working", "spec", "", ""),
@@ -109,8 +109,9 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(3, "turn-done", "spec", "", ""), atSecond(4, "tell", "spec", "lead", "new request"),
 			atSecond(5, "working", "spec", "", ""), atSecond(6, "done", "spec", "", ""),
 			atSecond(7, "turn-done", "spec", "", "new reply"),
-		}, func(_ *fixture, m engine) bool {
-			return m.hook != nil && m.hook.Kind == tt.TurnAsked && m.hook.Turn.Reply() == "new reply"
+		}, func(f *fixture, m engine) bool {
+			q := recordedMember(m.next.Record(), f.refs["spec"].Member).Question
+			return m.hook != nil && m.hook.Kind == tt.TurnAsked && q != nil && q.Turn.Reply == "new reply"
 		}},
 		{22, []event{
 			atSecond(1, "working", "lead", "", ""),
@@ -121,9 +122,10 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(6, "working", "lead", "", ""),
 			atSecond(7, "internal-thread turn-done", "lead", "", "internal during next turn"),
 		}, func(f *fixture, m engine) bool {
-			current := m.next.Member(f.refs["lead"].Member).Agent().CurrentTurn()
-			h := m.next.Handoffs()
-			return current != nil && current.End() == nil && len(h) == 1 && h[0].Turn() == current && h[0].State() == tt.Awaiting
+			record := m.next.Record()
+			current := recordedMember(record, f.refs["lead"].Member).Agent.Current
+			h := record.Handoffs
+			return current != nil && current.End == nil && len(h) == 1 && h[0].Turn == current && h[0].State == tt.Awaiting
 		}},
 	}
 	counts := make(map[int]int)
@@ -157,12 +159,12 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 				}
 				f.apply(&model, e, step)
 				if step.signal.Valid() {
-					if _, ok := model.next.HookReply(step.signal); !ok {
+					if !recordedHook(model.next.Record(), step.signal) {
 						t.Fatalf("lost accepted reply: %s", e)
 					}
 				}
-				for _, h := range model.next.Handoffs() {
-					if h.From() == h.To() {
+				for _, h := range model.next.Record().Handoffs {
+					if h.From == h.To {
 						t.Fatalf("self handoff: %s", e)
 					}
 				}

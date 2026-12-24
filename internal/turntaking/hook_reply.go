@@ -29,12 +29,6 @@ func keyForHook(receipt staffing.AcceptedTurnDone) hookKey {
 	return hookKey{Agent: receipt.Agent(), Fact: fact}
 }
 
-// HookReply reports where an accepted completion's text was retained.
-func (t *Team) HookReply(receipt staffing.AcceptedTurnDone) (HookReplyDestination, bool) {
-	destination, ok := t.hookReplies[keyForHook(receipt)]
-	return destination, ok
-}
-
 func containsReply(text []string, reply string) bool { return slices.Contains(text, reply) }
 
 // The adapter knows when a hook was written, but the CLI has no turn ID.

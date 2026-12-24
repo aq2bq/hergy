@@ -160,7 +160,7 @@ func checkEventSequence(t *testing.T, seed int64) {
 		case 14:
 			var oldWorker *Member
 			for _, member := range r.members {
-				if member.HireRef() != (staffing.HireRef{}) {
+				if member.Ref().Hire != (staffing.HireRef{}) {
 					oldWorker = member
 					break
 				}
@@ -182,7 +182,7 @@ func checkEventSequence(t *testing.T, seed int64) {
 				hirer = r.members[1]
 			}
 			oldAgent := oldWorker.Agent()
-			oldRef := oldWorker.HireRef()
+			oldRef := oldWorker.Ref().Hire
 			keep := slices.DeleteFunc(slices.Clone(r.members), func(member *Member) bool { return member == oldWorker })
 			r.Roster(now, keep...)
 			hireRef++
@@ -212,7 +212,7 @@ func checkEventSequence(t *testing.T, seed int64) {
 
 		open := map[*Agent]int{}
 		for _, turn := range seenTurns {
-			if turn.State() == TurnOpen {
+			if isOpenTurn(turn) {
 				open[turn.agent]++
 				if open[turn.agent] > 1 || turn.agent.member.Agent() != turn.agent {
 					fail("agent %s has multiple or stale open turns", turn.agent.member.Name)
@@ -232,12 +232,12 @@ func checkEventSequence(t *testing.T, seed int64) {
 		}
 		for _, h := range r.handoffs {
 			from, to := h.From().member, h.To().member
-			if to != nil && to.HireRef() != (staffing.HireRef{}) {
-				if prior, recorded := hireTargets[h]; recorded && prior != to.HireRef() {
-					fail("worker handoff rebound from hire %v to %v", prior, to.HireRef())
+			if to != nil && to.Ref().Hire != (staffing.HireRef{}) {
+				if prior, recorded := hireTargets[h]; recorded && prior != to.Ref().Hire {
+					fail("worker handoff rebound from hire %v to %v", prior, to.Ref().Hire)
 				}
-				hireTargets[h] = to.HireRef()
-				if h.edge != nil && h.edge.Hire != to.HireRef() {
+				hireTargets[h] = to.Ref().Hire
+				if h.edge != nil && h.edge.Hire != to.Ref().Hire {
 					fail("hire edge and handoff disagree")
 				}
 				if h.turn != nil && h.turn.agent.member != to {
@@ -257,7 +257,7 @@ func checkEventSequence(t *testing.T, seed int64) {
 			if h.message.state == Undelivered || h.message.state == MessageRemoved {
 				fail("final message retained Awaiting")
 			}
-			if to.Agent().Readiness().acceptsBox() && len(to.box) == 0 && to.question == nil &&
+			if to.Agent().readiness.acceptsBox() && len(to.box) == 0 && to.question == nil &&
 				now.Sub(to.Agent().stoppedAt) >= OpenGrace && now.Sub(h.message.at) >= OpenGrace &&
 				now.Sub(h.message.lastAttempt) >= OpenGrace {
 				fail("eligible awaiting handoff did not end")

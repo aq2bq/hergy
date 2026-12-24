@@ -214,7 +214,7 @@ func TestUnseenEndAcceptsALateCompletionForTheSameTurn(t *testing.T) {
 	stopped := at.Add(time.Minute)
 	r.dev.Agent().ReadStatus(Done, stopped)
 	r.settleHandoffs(r.dev.Agent(), stopped.Add(OpenGrace))
-	if turn.State() != TurnEndedUnseen || h.state != ReturnedToOutside {
+	if (turn.end == nil || turn.end.Route != UnseenEndInference) || h.state != ReturnedToOutside {
 		t.Fatal("unseen end not settled")
 	}
 	if got, dropped := r.turnDone(r.dev.Agent(), stopped.Add(time.Second), "claude", "late", nil, true); dropped ||
@@ -249,20 +249,24 @@ func TestDisplayFollowsLogOrderAtTheSameTimestamp(t *testing.T) {
 
 func TestTeamActivityKeepsLegacyPriority(t *testing.T) {
 	r := newRing()
-	if r.Activity(false) != Stalled || r.Activity(true) != WaitingTurn {
+	display := r.DisplayReading()
+	if display.Activity(false, false, false) != Stalled || display.Activity(true, false, false) != WaitingTurn {
 		t.Fatal("only a watching team recognizes the fresh outside holder")
 	}
 	r.start(r.spec, at)
-	if r.Activity(true) != TeamWorking {
+	display = r.DisplayReading()
+	if display.Activity(true, false, true) != TeamWorking {
 		t.Fatal("working agent must be visible")
 	}
 	r.start(r.dev, at)
 	r.stop(r.dev, 1, at.Add(time.Minute), "")
-	if r.Activity(true) != WaitingTurn || r.Activity(false) != TeamWorking {
+	display = r.DisplayReading()
+	if display.Activity(true, false, true) != WaitingTurn || display.Activity(false, false, true) != TeamWorking {
 		t.Fatal("watcher outside holder must take priority over spec working")
 	}
 	r.spec.Agent().ReadStatus(WaitingForPermission, at.Add(2*time.Minute))
-	if r.Activity(true) != WaitingAnswer {
+	display = r.DisplayReading()
+	if display.Activity(true, true, false) != WaitingAnswer {
 		t.Fatal("permission must take priority over outside holder")
 	}
 }
@@ -300,11 +304,11 @@ func TestWorkerRehireKeepsPriorHireOutOfTheNewTurn(t *testing.T) {
 		t.Fatal("old worker's signal reached the new hire")
 	}
 
-	if h.state != Removed || h.To().member != old || len(nextTurn.handoffs) != 0 || nextTurn.State() != TurnOpen {
+	if h.state != Removed || h.To().member != old || len(nextTurn.handoffs) != 0 || !isOpenTurn(nextTurn) {
 		t.Fatal("the old hire's handoff attached to the new hire")
 	}
 	got := requireResult(t, r.stop(next, 1, at.Add(time.Minute), "new result"), TurnAsked)
-	if final := got.Question.handoffs[0]; final.To().member != next || final.edge.Hire != next.HireRef() {
+	if final := got.Question.handoffs[0]; final.To().member != next || final.edge.Hire != next.Ref().Hire {
 		t.Fatal("new worker did not use its own HireEdge")
 	}
 }

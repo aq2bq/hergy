@@ -163,27 +163,3 @@ func (input PaneReadings) reply(agent staffing.AgentRef, kind StopKind) func() s
 		return input.Reply(agent, kind)
 	}
 }
-
-// AgentReadingState projects the evidence needed by readers of the older
-// watcher state. It does not infer a turn or associate a new notice.
-type AgentReadingState struct {
-	Current      Turn
-	Last         Turn
-	PendingStop  *ObservedStop
-	AwaitingFold bool
-}
-
-// ReadingState exposes the work and stop evidence without changing it.
-func (a *Agent) ReadingState() AgentReadingState {
-	state := AgentReadingState{Current: a.current.view(), Last: a.last.view(), PendingStop: copyStop(a.stop)}
-	if a.last != nil {
-		for _, handoff := range a.member.team.handoffs {
-			if a.member.question == nil && a.last.tell == nil && handoff.state == Awaiting &&
-				handoff.turn == nil && foldedTellInference(handoff, a.last) {
-				state.AwaitingFold = true
-				break
-			}
-		}
-	}
-	return state
-}

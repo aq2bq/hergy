@@ -22,7 +22,7 @@ func TestHookCorrectsAnInferredEnd(t *testing.T) {
 			agent := r.dev.Agent()
 			agent.ReadStatus(Idle, at.Add(6*time.Second))
 			r.settleHandoffs(agent, at.Add(17*time.Second))
-			if old.State() != TurnEndedUnseen || h.state != ReturnedToOutside {
+			if (old.end == nil || old.end.Route != UnseenEndInference) || h.state != ReturnedToOutside {
 				t.Fatal("precondition: grace did not close the old turn")
 			}
 			var next *turn
@@ -69,9 +69,9 @@ func TestAcceptedHookFromAReplacedInvocationKeepsOutsideReply(t *testing.T) {
 	ref := a.Ref()
 	ref.ID += "-replaced"
 	next := r.placeAgent(member, ref)
-	got, dropped := r.TurnDoneReceived(notice, nil, false)
+	got, dropped := readHook(r.Team, notice, false)
 	if dropped || got == nil || got.Kind != TurnReturnedToOutside || len(got.Text) != 1 || got.Text[0] != notice.Signal().Text ||
-		next.CurrentTurn() != nil {
+		next.current != nil {
 		t.Fatalf("unmatched accepted hook did not retain the reply outside: %+v", got)
 	}
 }

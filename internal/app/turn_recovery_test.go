@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/turntaking"
-
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
@@ -401,11 +399,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		}
 		member := f.w.watch.Team().NamedMember("lead")
 		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, true)
-		member.Agent().ReadStatus(turntaking.Idle, f.now)
-		batch := f.w.watch.Team().DrainBox(member, f.now)
-		if batch == nil {
-			t.Fatal("expected one box delivery")
-		}
+		batch := readBoxDelivery(t, f.w.watch.Team(), member.Agent().Ref(), f.now)
 		f.w.effects(nil).Deliver(batch, "")
 		if repairing {
 			if len(member.Box()) != 1 {
