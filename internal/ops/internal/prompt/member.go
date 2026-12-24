@@ -307,28 +307,16 @@ func RosterOf(def *definition.Definition, team domainname.Naming, runs ...Run) [
 // "保存すると" line are both made from.
 func TurnsOf(def *definition.Definition, member string, team domainname.Naming) []TurnPart {
 	var out []TurnPart
-	for _, edge := range def.Graph.Out(definition.NodeID{Kind: definition.KindMember, Name: member}) {
-		// A worker's edge is made by workers: and is not a turn the member
-		// writes or is told about (I12c); the worker note covers it.
-		if edge.To.Kind != definition.KindHuman && edge.To.Kind != definition.KindMember {
-			continue
-		}
-		node, ok := def.Graph.Node(edge.To)
-		if !ok {
-			continue
-		}
-		switch edge.To.Kind {
+	for _, to := range def.Graph.TurnsFrom(member) {
+		switch to.Kind {
 		case definition.KindHuman:
 			out = append(out, TurnPart{})
 		case definition.KindMember:
+			node, _ := def.Graph.Node(to)
 			peer, ok := node.(definition.MemberNode)
-			if !ok {
-				continue
+			if ok {
+				out = append(out, TurnPart{Name: team.Member(peer.Name), Role: peer.Role})
 			}
-			out = append(out, TurnPart{Name: team.Member(peer.Name), Role: peer.Role})
-		case definition.KindWorker:
-			// A worker's edge back is made by workers: (I12c); the worker note
-			// covers it, so it is not a turn the member is told about.
 		}
 	}
 	return out
@@ -337,19 +325,8 @@ func TurnsOf(def *definition.Definition, member string, team domainname.Naming) 
 // WorkersOf is what a member may hire, from the graph's edges out of it (I12c).
 func WorkersOf(def *definition.Definition, member string) []WorkerPair {
 	var out []WorkerPair
-	for _, edge := range def.Graph.Out(definition.NodeID{Kind: definition.KindMember, Name: member}) {
-		if edge.To.Kind != definition.KindWorker {
-			continue
-		}
-		node, ok := def.Graph.Node(edge.To)
-		if !ok {
-			continue
-		}
-		worker, ok := node.(definition.WorkerNode)
-		if !ok {
-			continue
-		}
-		out = append(out, WorkerPair{Purpose: worker.Purpose.String(), Profile: worker.Profile})
+	for _, slot := range def.Graph.WorkersFor(member) {
+		out = append(out, WorkerPair{Purpose: slot.Purpose.String(), Profile: slot.Profile})
 	}
 	return out
 }

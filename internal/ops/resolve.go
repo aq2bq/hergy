@@ -3,7 +3,6 @@ package ops
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -122,13 +121,9 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 		if err != nil {
 			return nil, err
 		}
-		value, ok := profiles[node.Profile]
-		if !ok {
-			// A definition reads with a profile profiles.yaml does not hold, so
-			// a screen can draw it and the name can be fixed (spec-teams 1.9):
-			// this is where the name stops a run, since the member has no engine
-			// to start with.
-			return nil, i18n.Errorf("error.no_profile", fmt.Sprintf("members[%d]", i), node.Profile)
+		value, problem := def.Graph.MemberProfile(i, profiles)
+		if problem != nil {
+			return nil, i18n.Errorf(problem.Key, problem.Args...)
 		}
 		starts = append(starts, staffing.MemberStart{
 			Name:      agent,
@@ -145,7 +140,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 			HasRole:   built.HasRole,
 			Read:      built.Read,
 			Documents: built.Documents,
-			Workers:   workersOf(def, node.Name.String()),
+			Workers:   def.Graph.WorkersFor(node.Name.String()),
 			Turns:     turnsOf(def, node.Name.String()),
 		})
 		wireStart(&starts[len(starts)-1], runName)
@@ -153,27 +148,11 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 	return starts, nil
 }
 
-// turnsOf is who one member hands the turn to, from the graph's edges out of it
-// (I13): the human or another member, in the order turns: writes them. A
-// worker's edge is made by workers: and is not a turn out of the member (I12c).
+// turnsOf projects definition destinations to the short names used by Staffing.
 func turnsOf(def *definition.Definition, member string) []string {
 	var out []string
-	for _, edge := range def.Graph.Out(definition.NodeID{Kind: definition.KindMember, Name: member}) {
-		if edge.To.Kind != definition.KindHuman && edge.To.Kind != definition.KindMember {
-			continue
-		}
-		out = append(out, edge.To.String())
-	}
-	return out
-}
-
-// workersOf is what one member may hire, from the graph's worker nodes.
-func workersOf(def *definition.Definition, member string) []definition.WorkerNode {
-	var out []definition.WorkerNode
-	for _, worker := range def.Graph.Workers {
-		if worker.From == member {
-			out = append(out, worker)
-		}
+	for _, to := range def.Graph.TurnsFrom(member) {
+		out = append(out, to.String())
 	}
 	return out
 }

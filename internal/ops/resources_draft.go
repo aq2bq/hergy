@@ -362,7 +362,7 @@ func (s ResourceScope) checkDefinitionDraft(in ResourceDraftInput, row ResourceD
 	cat := base.With(path, row.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), row.Agree)
 	report := check.Team(check.TeamInput{Catalog: cat, Name: name, Layer: row.Layer, Ops: ops})
 	def, _ := cat.Definition(name, row.Layer)
-	draft, err := editDefinitionText(row.Team, display, ops)
+	draft, err := definition.ApplyEdits(row.Team, display, ops)
 	if err != nil {
 		return ResourceDraftChecked{}, &ResourceFailure{Text: err.Error()}
 	}

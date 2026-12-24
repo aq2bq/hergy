@@ -20,6 +20,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 )
 
 // kindPattern is the shape of a profile's kind: the agent hergy starts.
@@ -28,14 +29,8 @@ var kindPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 // envPattern is the shape of one environment variable's name.
 var envPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// Profile is one engine choice, named, kept in a profiles.yaml.
-type Profile struct {
-	Name domainname.ProfileName
-	Kind string
-	Args []string
-	Env  map[string]string
-	Path string // the profiles.yaml it came from
-}
+// Profile is the Settings engine choice decoded from profiles.yaml.
+type Profile = settings.Profile
 
 type rawProfiles struct {
 	Version  *int                  `yaml:"version"`

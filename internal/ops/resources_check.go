@@ -66,7 +66,7 @@ func (s ResourceScope) checkDefinition(in ResourceInspection) (ResourceChecked, 
 		return out, &ResourceFailure{Text: readErr.Error()}
 	}
 	out.Before = text
-	edited, err := editDefinitionText(text, s.Catalog.Display(path), in.Ops)
+	edited, err := definition.ApplyEdits(text, s.Catalog.Display(path), in.Ops)
 	if err != nil {
 		return out, &ResourceFailure{Text: err.Error()}
 	}
@@ -91,14 +91,4 @@ func (s ResourceScope) checkDefinition(in ResourceInspection) (ResourceChecked, 
 		out.Effect = &report
 	}
 	return out, nil
-}
-func editDefinitionText(text, display string, ops []definition.Op) (string, error) {
-	for _, op := range ops {
-		out, err := definition.EditYAML([]byte(text), display, op)
-		if err != nil {
-			return "", err
-		}
-		text = string(out)
-	}
-	return text, nil
 }

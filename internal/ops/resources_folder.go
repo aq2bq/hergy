@@ -73,7 +73,7 @@ func (s ResourceScope) createDefinition(ref domainplace.Ref, in definitionFolder
 			return ResourceFile{Path: filepath.Join(dir, "team.yaml"), Hash: source.Hash("")}, nil
 		},
 		edit: func(before ResourceFile) (string, *ResourceFailure) {
-			text, err := editDefinitionText(in.Draft.Team, s.Catalog.Display(before.Path), in.Ops)
+			text, err := definition.ApplyEdits(in.Draft.Team, s.Catalog.Display(before.Path), in.Ops)
 			if err != nil {
 				return "", &ResourceFailure{Text: err.Error()}
 			}

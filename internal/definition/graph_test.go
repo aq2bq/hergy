@@ -10,6 +10,8 @@ import (
 // out the kinds.
 func turn(from, to NodeID) Edge { return Edge{From: from, To: to} }
 
+func memberID(name string) NodeID { return NodeID{Kind: KindMember, Name: name} }
+
 func humanID() NodeID { return Human{}.ID() }
 
 // TestNewGraphMakesTheWorkerEdges: a settings file writes the turns and the

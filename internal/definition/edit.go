@@ -139,6 +139,19 @@ func MoveWorker(from, purpose, to string) Op {
 	return Op{Kind: OpMoveWorker, From: strings.TrimSpace(from), Purpose: strings.TrimSpace(purpose), To: strings.TrimSpace(to)}
 }
 
+// ApplyEdits applies operations in order. On failure it returns the draft
+// after the last successful operation and the first error.
+func ApplyEdits(text, path string, ops []Op) (string, error) {
+	for _, op := range ops {
+		edited, err := EditYAML([]byte(text), path, op)
+		if err != nil {
+			return text, err
+		}
+		text = string(edited)
+	}
+	return text, nil
+}
+
 // EditYAML changes one place in a team.yaml and writes the file back (C3).
 //
 // It reads the yaml.Node tree to find the node the op names, and the tree edit
@@ -571,7 +584,7 @@ func checkTurnEnds(root *yaml.Node, turn Edge) error {
 func knownEnd(root *yaml.Node, id NodeID) bool {
 	switch id.Kind {
 	case KindHuman:
-		return id.Name == nodeKinds[KindHuman].fixedName
+		return id == (Human{}).ID()
 	case KindMember:
 		_, ok := findMember(root, id.Name)
 		return ok

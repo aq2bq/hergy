@@ -400,10 +400,10 @@ func parseTurnName(name string) (NodeID, error) {
 	if strings.Contains(name, ":") {
 		return NodeID{}, i18n.Errorf("error.turns_kind_prefix", name)
 	}
-	if name == nodeKinds[KindHuman].fixedName {
-		return NodeID{Kind: KindHuman, Name: name}, nil
+	if human := (Human{}).ID(); name == human.Name {
+		return human, nil
 	}
-	return memberID(name), nil
+	return NodeID{Kind: KindMember, Name: name}, nil
 }
 
 // memberPrompt is the prompt the member writes over the team's own: an

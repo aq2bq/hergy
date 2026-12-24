@@ -72,7 +72,7 @@ func Team(in TeamInput) TeamReport {
 	var opErr error
 	if saved, err := cat.Reader().Read(source.Doc{Path: path}); err == nil {
 		var applied string
-		applied, opErr = applyTeamOps(cat, path, saved, in.Ops)
+		applied, opErr = definition.ApplyEdits(saved, cat.Display(path), in.Ops)
 		overlay = cat.With(path, applied)
 	}
 
@@ -91,21 +91,6 @@ func Team(in TeamInput) TeamReport {
 	// definition, whatever its own file says (d-31ad, T13 R1).
 	report.Problems = append(sharedAgreementFindings(cat), report.Problems...)
 	return report
-}
-
-// applyTeamOps applies every op to the saved text in order, so the check reads
-// what a screen's draft stands for. It stops at the first op the file cannot
-// hold, and answers the text as far as it got.
-func applyTeamOps(cat *catalog.Catalog, path, text string, ops []definition.Op) (string, error) {
-	display := cat.Display(path)
-	for _, op := range ops {
-		out, err := definition.EditYAML([]byte(text), display, op)
-		if err != nil {
-			return text, err
-		}
-		text = string(out)
-	}
-	return text, nil
 }
 
 // teamGraph is the figure's data: the draft (the ops applied), and the turns of

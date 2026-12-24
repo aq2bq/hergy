@@ -430,7 +430,7 @@ func (s ResourceScope) editResourceText(path string, before ResourceFile, in Res
 		text = out
 	}
 	if in.Ops != nil {
-		edited, err := editDefinitionText(before.Text, s.Catalog.Display(path), in.Ops)
+		edited, err := definition.ApplyEdits(before.Text, s.Catalog.Display(path), in.Ops)
 		if err != nil {
 			return "", &ResourceFailure{Text: err.Error()}
 		}

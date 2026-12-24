@@ -181,7 +181,7 @@ func breakFindings(in Input, err error) []Finding {
 		for _, problem := range gerr.Problems {
 			out = append(out, Finding{
 				Field: problem.Field,
-				Text:  BreakLine(in.Catalog.Display, gerr.Path, errors.New(problem.Message())),
+				Text:  BreakLine(in.Catalog.Display, gerr.Path, i18n.Errorf(problem.Key, problem.Args...)),
 				Kind:  KindGraph,
 				Stops: true,
 			})
@@ -300,28 +300,10 @@ func profileFindings(in Input, def *definition.Definition) []Finding {
 		return nil
 	}
 	var out []Finding
-	for i := range def.Graph.Members {
-		node := &def.Graph.Members[i]
-		if _, ok := profiles[node.Profile]; ok {
-			continue
-		}
-		label := fmt.Sprintf("members[%d]", i)
+	for _, problem := range def.Graph.ProfileProblems(profiles) {
 		out = append(out, Finding{
-			Field: label + ".profile",
-			Text:  BreakLine(in.Catalog.Display, def.TeamYAML.String(), i18n.Errorf("error.no_profile", label, node.Profile)),
-			Kind:  KindRead,
-			Stops: true,
-		})
-	}
-	for i := range def.Graph.Workers {
-		worker := &def.Graph.Workers[i]
-		if _, ok := profiles[worker.Profile]; ok {
-			continue
-		}
-		label := fmt.Sprintf("workers[%d]", i)
-		out = append(out, Finding{
-			Field: label,
-			Text:  BreakLine(in.Catalog.Display, def.TeamYAML.String(), i18n.Errorf("error.workers_no_profile", label, worker.Profile)),
+			Field: problem.Field,
+			Text:  BreakLine(in.Catalog.Display, def.TeamYAML.String(), i18n.Errorf(problem.Key, problem.Args...)),
 			Kind:  KindRead,
 			Stops: true,
 		})

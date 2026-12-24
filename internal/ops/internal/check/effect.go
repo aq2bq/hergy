@@ -71,7 +71,7 @@ func teamView(cat *catalog.Catalog, in TeamInput) (effect.View, error) {
 	if err != nil {
 		return effect.View{}, err
 	}
-	text, err = applyTeamOps(cat, path, text, in.Ops)
+	text, err = definition.ApplyEdits(text, cat.Display(path), in.Ops)
 	if err != nil {
 		return effect.View{}, err
 	}
