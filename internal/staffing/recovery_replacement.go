@@ -8,6 +8,8 @@ import (
 
 // ReplacementObservation carries the facts that Recovery compares before
 // placing the new pane. Presence and State are Recovery's classifications.
+//
+//hergy:observation recovery/Record.ApproveReplacement recovery/ReplacementApproval.ConfirmPane for replacement authorization and final pane recheck
 type ReplacementObservation struct {
 	Pane      PaneRef
 	Presence  uint8

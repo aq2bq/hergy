@@ -10,6 +10,8 @@ import (
 
 // PaneObservation is a read of the registered pane. Capture and process
 // identity let a second read establish whether the pane changed.
+//
+//hergy:observation Record.ApproveReplacement ReplacementApproval.ConfirmPane for replacement authorization and final pane recheck
 type PaneObservation struct {
 	Pane      staffing.PaneRef
 	Presence  Presence
