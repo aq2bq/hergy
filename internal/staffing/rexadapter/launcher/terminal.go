@@ -36,8 +36,7 @@ type Terminal interface {
 
 	Focus(name.Target) error
 	Prompt(name.Target, i18n.AgentText) error
-	ConfirmPrompt(name.Target, i18n.AgentText) error
-	Bootstrap(name.Target, i18n.AgentText) error
+	SubmitMemberPrompt(name.Target, i18n.AgentText, staffing.PromptKind) (staffing.ReceiptResult, error)
 	ClosePane(name.PaneID) error
 	CloseTab(string) error
 	CloseWorkerDownPane(name.PaneID, staffing.Down) error

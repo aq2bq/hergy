@@ -11,35 +11,9 @@ const (
 	StartupCancelled StartupResult = "cancelled"
 )
 
-// ReceiptResult is the outcome of one bootstrap prompt on a placed invocation.
-type ReceiptResult string
-
-// Outcomes reported by the terminal for one bootstrap.
-const (
-	ReceiptConfirmed   ReceiptResult = "confirmed"
-	ReceiptUnconfirmed ReceiptResult = "unconfirmed"
-	ReceiptRefused     ReceiptResult = "refused"
-)
-
-// PromptOutcome records a bootstrap result against the addressed agent.
-type PromptOutcome struct {
-	Agent  AgentRef
-	Result ReceiptResult
-}
-
 // RecordStartup records how the up operation ended.
 func (l *Launch) RecordStartup(result StartupResult) {
 	l.registration.Startup = result
-}
-
-// RecordBootstrap accepts a receipt for the agent that received the prompt.
-func (l *Launch) RecordBootstrap(label string, id InvocationID, pane PaneRef, result ReceiptResult) error {
-	agent, ok := l.Agent(label)
-	if !ok || agent.Ref.ID != id || agent.Ref.Pane != pane {
-		return ErrRunChanged
-	}
-	l.registration.Bootstrap = append(l.registration.Bootstrap, PromptOutcome{Agent: agent.Ref, Result: result})
-	return nil
 }
 
 // LaunchTabObservation is the result of looking for a registered launch's tab.

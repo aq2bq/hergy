@@ -166,10 +166,16 @@ func (s Store) ReplacementClosed(team name.TeamName, gen staffing.LaunchRef, r R
 	return result, nil
 }
 
-// RecordBootstrap appends the terminal's outcome against the current invocation.
-func (s Store) RecordBootstrap(team name.TeamName, gen staffing.LaunchRef, a RexAttempt, result staffing.ReceiptResult) error {
-	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
-		return l.RecordBootstrap(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID), result)
+// RecordPromptResult passes a terminal report to the matching launch. Resends
+// do not write bootstrap history. Their confirmed bodies still use Resend.
+func (s Store) RecordPromptResult(team name.TeamName, gen staffing.LaunchRef, a RexAttempt, kind staffing.PromptKind, result staffing.ReceiptResult) error {
+	return s.WithGeneration(team, gen, func(state Reading) error {
+		l := state.model
+		_, err := l.RecordPromptResult(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID), kind, result)
+		if err != nil || kind != staffing.PromptBootstrap {
+			return err
+		}
+		return s.writeLaunch(team, l)
 	})
 }
 

@@ -114,7 +114,10 @@ type Registration struct {
 }
 
 // Launch owns the team's registration for one up-to-down lifetime.
-type Launch struct{ registration Registration }
+type Launch struct {
+	registration     Registration
+	confirmedResends map[MemberRef]struct{}
+}
 
 // Restore rebuilds a launch from detached registration facts.
 func Restore(reg Registration) *Launch { return &Launch{registration: reg.clone()} }

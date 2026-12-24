@@ -76,7 +76,7 @@ func TestLaunchObservationsOnlyApplyToThePlacedInvocation(t *testing.T) {
 	if _, err := launch.Stage("lead", "second", kind, ConversationSelection{}); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("duplicate start = %v", err)
 	}
-	if err := launch.RecordBootstrap("lead", "id", "pane", ReceiptConfirmed); !errors.Is(err, ErrRunChanged) {
+	if _, err := launch.RecordPromptResult("lead", "id", "pane", PromptBootstrap, ReceiptConfirmed); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("bootstrap before placement = %v", err)
 	}
 	if err := launch.Place(start, "window", "pane", "hint"); err != nil {
@@ -114,7 +114,7 @@ func TestLaunchObservationsOnlyApplyToThePlacedInvocation(t *testing.T) {
 		t.Fatalf("reported conversation = %+v, %t", current.Conversation, ok)
 	}
 	for _, result := range []ReceiptResult{ReceiptUnconfirmed, ReceiptRefused, ReceiptConfirmed} {
-		if err := launch.RecordBootstrap("lead", "id", "pane", result); err != nil {
+		if _, err := launch.RecordPromptResult("lead", "id", "pane", PromptBootstrap, result); err != nil {
 			t.Fatal(err)
 		}
 	}

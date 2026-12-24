@@ -401,7 +401,7 @@ func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
 		if err := agent.Check(member.Name.String(), member.Kind); err != nil {
 			return err
 		}
-		if err := l.submit(member, pane, progress.PromptResent); err != nil {
+		if err := l.submit(member, pane, staffing.PromptResend); err != nil {
 			if !IsUndelivered(err) {
 				return err
 			}
@@ -1480,7 +1480,7 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 	}
 	reason = sessionlog.Undelivered
 	l.mark(member.Name.String(), progress.Ready)
-	if err := l.submit(member, member.Name, progress.StartupPromptReceived); err != nil {
+	if err := l.submit(member, member.Name, staffing.PromptBootstrap); err != nil {
 		return err
 	}
 	reason = sessionlog.NoReason
@@ -1490,23 +1490,37 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 	return nil
 }
 
-func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, received progress.MemberState) error {
-	l.stage(i18n.Tf("progress.stage.submitting", member.Name.String()))
-	l.mark(member.Name.String(), progress.PromptRequested)
-	deliver := l.driver.ConfirmPrompt
-	if received == progress.StartupPromptReceived {
-		deliver = l.driver.Bootstrap
+func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, kind staffing.PromptKind) error {
+	label := member.Name.String()
+	l.stage(i18n.Tf("progress.stage.submitting", label))
+	l.markPromptReceipt(label, kind, staffing.ReceiptPending)
+	result, err := l.driver.SubmitMemberPrompt(target, i18n.AgentText(member.Prompt), kind)
+	l.markPromptReceipt(label, kind, result)
+	if result == staffing.ReceiptUnconfirmed {
+		return &Undelivered{Name: label, Pane: l.paneOf(label), Recovery: repromptRetry(l.project.String(), l.team.String(), label), Cause: err}
 	}
-	if err := deliver(target, i18n.AgentText(member.Prompt)); err != nil {
-		if rexadapter.Is(err, rexadapter.Unconfirmed) {
-			l.mark(member.Name.String(), progress.PromptUndelivered)
-			return &Undelivered{Name: member.Name.String(), Pane: l.paneOf(member.Name.String()), Recovery: repromptRetry(l.project.String(), l.team.String(), member.Name.String()), Cause: err}
-		}
+	if err != nil {
 		return err
 	}
-	l.mark(member.Name.String(), received)
-	fmt.Fprintf(l.out, i18n.T("launcher.submitted"), member.Name.String(), l.paneOf(member.Name.String()))
+	fmt.Fprintf(l.out, i18n.T("launcher.submitted"), label, l.paneOf(label))
 	return nil
+}
+
+func (l *Launcher) markPromptReceipt(label string, kind staffing.PromptKind, result staffing.ReceiptResult) {
+	switch result {
+	case staffing.ReceiptPending:
+		l.mark(label, progress.PromptRequested)
+	case staffing.ReceiptConfirmed:
+		if kind == staffing.PromptBootstrap {
+			l.mark(label, progress.StartupPromptReceived)
+		} else {
+			l.mark(label, progress.PromptResent)
+		}
+	case staffing.ReceiptUnconfirmed:
+		l.mark(label, progress.PromptUndelivered)
+	case staffing.ReceiptRefused:
+		// A refusal leaves progress at the request and is reported by the error.
+	}
 }
 
 func (l *Launcher) stage(stage string) {
