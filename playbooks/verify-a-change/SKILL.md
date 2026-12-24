@@ -41,7 +41,7 @@ gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は
    - **動きは残り、別のテストが確かめている**　そのテストの名前を書いて消す。
    - **動きは残り、ほかに確かめるテストが無い**　先に新しい形へ移す。移せないなら消さず、依頼者に相談する。
 3. PR の説明に、消した数と、名前ごとの分類と理由を書く。同じ理由のものはまとめてよい。レビューする人は、1 の出力と突き合わせ、理由の無い名前があれば merge しない。
-4. 対象のパッケージが `tools/check/nightly.yml` にあれば、merge の前に `gh workflow run nightly.yml --ref <branch>` を実行する（GitHub Actions で 30 分ほど）。efficacy がしきい値を下回ったら merge しない。main でもう下回っている対象は、直前の nightly より下がったら merge しない。
+4. リファクタリングの PR では nightly を実行せず、毎日 03:00 JST の定期実行の結果を見る。失敗したら「nightly が失敗したとき」に従う。それ以外の PR では、対象のパッケージが `tools/check/nightly.yml` にあれば、merge の前に `gh workflow run nightly.yml --ref <branch>` を実行する（GitHub Actions で 30 分ほど）。efficacy がしきい値を下回ったら merge しない。main でもう下回っている対象は、直前の nightly より下がったら merge しない。
 
 ## 失敗したテスト
 
