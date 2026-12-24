@@ -253,13 +253,20 @@ func startName(in StartInput) (string, error) {
 
 func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) error {
 	runs, err := discoverTeams(ctx, r.Team.Name.String())
+	observation := staffing.LaunchTabAbsent
+	switch {
+	case err != nil:
+		observation = staffing.LaunchTabUnreadable
+	case len(runs) != 0:
+		observation = staffing.LaunchTabVisible
+	}
+	if staffing.CanUpWithTeamName(observation) {
+		return nil
+	}
 	if err != nil {
 		return refuse("unavailable", err)
 	}
-	if len(runs) > 0 {
-		return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
-	}
-	return nil
+	return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.

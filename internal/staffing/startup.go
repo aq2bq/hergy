@@ -36,3 +36,16 @@ func (l *Launch) RecordBootstrap(label string, id InvocationID, pane PaneRef, re
 	l.registration.Bootstrap = append(l.registration.Bootstrap, PromptOutcome{Agent: agent.Ref, Result: result})
 	return nil
 }
+
+// LaunchTabObservation is the result of looking for a registered launch's tab.
+type LaunchTabObservation uint8
+
+// An unreadable inventory cannot establish that a name is free.
+const (
+	LaunchTabUnreadable LaunchTabObservation = iota
+	LaunchTabAbsent
+	LaunchTabVisible
+)
+
+// CanUpWithTeamName lets up replace the registration after observing the tab absent.
+func CanUpWithTeamName(tab LaunchTabObservation) bool { return tab == LaunchTabAbsent }
