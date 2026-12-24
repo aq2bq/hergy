@@ -10,6 +10,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
 	"github.com/aq2bq/hergy/internal/source"
@@ -242,6 +243,19 @@ type apiProblem struct {
 	Definition string `json:"definition,omitempty"`
 	// Role names the role whose document the finding concerns.
 	Role string `json:"role,omitempty"`
+}
+
+// problemSeverity writes the severity used by problem JSON and editor marks.
+func problemSeverity(sev settings.Severity) string {
+	switch sev {
+	case settings.Error:
+		return "err"
+	case settings.Warning:
+		return "warn"
+	default:
+		// Problems without a recognized severity have always shown as errors.
+		return "err"
+	}
 }
 
 // apiCheckDraft is what a check of a definition that is not there yet knows
