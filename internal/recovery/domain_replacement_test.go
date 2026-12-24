@@ -274,15 +274,15 @@ func TestChangedPaneUsesTheAttemptBudgetOnlyForShellAndExited(t *testing.T) {
 			if !errors.Is(failure, ErrPaneChanged) {
 				t.Fatalf("changed pane = %v", failure)
 			}
-			canceled := record.ReplacementFailed(claim, failure, now)
+			decision := record.ReplacementFailed(claim, failure, now)
 			p := record.Members[claim.Member()]
 			if tc.presence == Live {
-				if !canceled || p.Kind != Waiting || p.On != RecentInput || !p.RestingSince.IsZero() || p.Try != 0 || len(record.Restarts) != 0 {
+				if decision != ReplacementCanceled || p.Kind != Waiting || p.On != RecentInput || !p.RestingSince.IsZero() || p.Try != 0 || len(record.Restarts) != 0 {
 					t.Fatalf("changed live pane spent a try or kept rest evidence: %+v, restarts = %v", p, record.Restarts)
 				}
 				return
 			}
-			if canceled || p.Kind != Checking || p.Try != 1 || len(record.Restarts) != 1 {
+			if decision != ReplacementRetry || p.Kind != Checking || p.Try != 1 || len(record.Restarts) != 1 {
 				t.Fatalf("changed non-live pane did not use retry: %+v, restarts = %v", p, record.Restarts)
 			}
 			observed := []Observation{{Agent: claim.Agent(), Presence: tc.presence}}

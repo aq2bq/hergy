@@ -123,7 +123,7 @@ func writeModel(path string, e observation) (bool, error) {
 	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: generation, Name: "lead"},
 		ID: staffing.InvocationID(e.id), Pane: staffing.PaneRef(e.id)}
 	o := recovery.Observation{Agent: ref, Report: recoveryrex.ReadinessReport(rexclient.ParseStatus(e.status)), Presence: presence(e.presence)}
-	req := r.Step(generation, e.instance, now, []recovery.Observation{o})
+	req := r.Step(generation, recovery.ServerInstance(e.instance), now, []recovery.Observation{o})
 	claimed := e.claim && req != nil && r.Begin(*req, now)
 	if claimed {
 		r.RecordRestart("lead", "conversation")

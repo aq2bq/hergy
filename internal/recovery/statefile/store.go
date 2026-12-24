@@ -132,7 +132,7 @@ func readModel(raw []byte) (recovery.Record, error) {
 	if saved.Version != version {
 		return recovery.Record{}, fmt.Errorf("unsupported recovery_model version %d", saved.Version)
 	}
-	record := recovery.Record{Generation: saved.Launch, Instance: saved.Instance, Since: saved.Since,
+	record := recovery.Record{Generation: saved.Launch, Instance: recovery.ServerInstance(saved.Instance), Since: saved.Since,
 		Restarts: convert(saved.Restarts, func(x restart) recovery.Restart { return recovery.Restart(x) })}
 	if saved.Members != nil {
 		record.Members = make(map[string]recovery.Phase, len(saved.Members))
@@ -154,7 +154,7 @@ func readModel(raw []byte) (recovery.Record, error) {
 // importLegacy is the sole fallback for older writers. A label and an old
 // invocation ID do not provide a pane, hire, or replacement result.
 func importLegacy(old legacyRecord) recovery.Record {
-	record := recovery.Record{Generation: old.Generation, Instance: old.Instance, Since: old.Since,
+	record := recovery.Record{Generation: old.Generation, Instance: recovery.ServerInstance(old.Instance), Since: old.Since,
 		Restarts: convert(old.Restarts, func(x restart) recovery.Restart { return recovery.Restart(x) })}
 	if old.Members != nil {
 		record.Members = make(map[string]recovery.Phase, len(old.Members))
@@ -195,9 +195,9 @@ func Save(path string, record recovery.Record) error {
 		legacyRecord
 		Model model `json:"recovery_model"`
 	}{
-		legacyRecord: legacyRecord{Generation: record.Generation, Instance: record.Instance, Since: record.Since,
+		legacyRecord: legacyRecord{Generation: record.Generation, Instance: string(record.Instance), Since: record.Since,
 			Restarts: convert(record.Restarts, func(x recovery.Restart) restart { return restart(x) })},
-		Model: model{Version: version, Launch: record.Generation, Instance: record.Instance, Since: record.Since},
+		Model: model{Version: version, Launch: record.Generation, Instance: string(record.Instance), Since: record.Since},
 	}
 	out.Model.Restarts = out.Restarts
 	if record.Members != nil {

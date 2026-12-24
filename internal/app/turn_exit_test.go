@@ -45,7 +45,7 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if len(witnessedTurnExits(notExit)) != 0 {
 				t.Fatal("missing observation was treated as an exit")
 			}
-			instance := "before"
+			instance := recovery.ServerInstance("before")
 			if mode == "no conversation after restart" {
 				instance = "after"
 			}

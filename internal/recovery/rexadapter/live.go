@@ -17,7 +17,7 @@ type LivePaneReader interface {
 
 // ObserveLive adds detailed pane observations when Recovery needs them. A
 // failed detailed read stays unknown, with any observed process ID retained.
-func ObserveLive(reader LivePaneReader, record recovery.Record, launch *staffing.Launch, instance string,
+func ObserveLive(reader LivePaneReader, record recovery.Record, launch *staffing.Launch, instance recovery.ServerInstance,
 	observations []recovery.Observation, startFor func(string) (staffing.MemberStart, bool)) ([]recovery.Observation, map[string]recovery.PaneObservation) {
 	observations = slices.Clone(observations)
 	var seen map[string]recovery.PaneObservation

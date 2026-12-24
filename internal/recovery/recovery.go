@@ -98,10 +98,13 @@ func (p Phase) ObservesLive() bool {
 		p.Kind == NeedsPerson && (p.On == Unknown || p.On == NoObservation)
 }
 
+// ServerInstance identifies the observed Rex server between restarts.
+type ServerInstance string
+
 // Record holds one team's observations for the current run generation.
 type Record struct {
 	Generation  staffing.LaunchRef
-	Instance    string
+	Instance    ServerInstance
 	Since       time.Time
 	Members     map[string]Phase
 	Restarts    []Restart
@@ -220,14 +223,14 @@ func (r Request) Member() string { return r.agent.Member.Name }
 func (r Request) Agent() staffing.AgentRef { return r.agent }
 
 // NeedsLivePane tells the reader when a detailed observation might advance recovery.
-func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance string, observed Observation) bool {
+func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance ServerInstance, observed Observation) bool {
 	return r.Instance != "" && r.Generation == launch && observed.Presence == Live && observed.Report == NoReport &&
 		(r.Instance != instance || r.Members[observed.Member()].ObservesLive())
 }
 
 // Step updates the observed phases and offers at most one restart. Begin
 // claims that request only once the caller has obtained the machine lock.
-func (r *Record) Step(generation staffing.LaunchRef, instance string, now time.Time, observed []Observation) *Request {
+func (r *Record) Step(generation staffing.LaunchRef, instance ServerInstance, now time.Time, observed []Observation) *Request {
 	if generation == "" || instance == "" {
 		return nil
 	}
@@ -492,7 +495,7 @@ func (r Record) Snapshot() Record {
 }
 
 // Pending reports whether delivery should hold this member's messages.
-func (r Record) Pending(generation staffing.LaunchRef, instance, member string) bool {
+func (r Record) Pending(generation staffing.LaunchRef, instance ServerInstance, member string) bool {
 	if generation != r.Generation || r.Instance == "" || instance == "" {
 		return false
 	}

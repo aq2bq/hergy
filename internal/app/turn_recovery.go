@@ -176,7 +176,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		}
 	}
 	if err != nil {
-		if r.watch.Record.ReplacementFailed(req, err, now) {
+		if r.watch.Record.ReplacementFailed(req, err, now) == recovery.ReplacementCanceled {
 			err = nil
 		}
 		return errors.Join(err, r.save(run))

@@ -166,15 +166,23 @@ func (a ReplacementApproval) ConfirmPane(after PaneObservation, now time.Time) e
 	return nil
 }
 
+// ReplacementFailure is Recovery's response to a failed placement.
+type ReplacementFailure uint8
+
+const (
+	ReplacementRetry ReplacementFailure = iota + 1
+	ReplacementCanceled
+)
+
 // ReplacementFailed cancels a changed live-pane check without spending a
 // try. A failed read or a changed shell or exited pane uses the retry budget.
-func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) (canceled bool) {
+func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) ReplacementFailure {
 	if claim.pane.observed.Presence == Live && errors.Is(cause, ErrPaneChanged) {
 		r.cancelRestart(claim)
-		return true
+		return ReplacementCanceled
 	}
 	r.Retry(claim.Member(), now)
-	return false
+	return ReplacementRetry
 }
 
 // AcceptReplacement records the invocation whose ready report we are waiting for.

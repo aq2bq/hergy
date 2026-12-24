@@ -102,7 +102,7 @@ func TestRecoveryStateReadsEitherModelOrLegacy(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := Read([]byte(test.json))
-			if (err != nil) != test.invalid || got.Generation != test.launch || got.Instance != test.instance {
+			if (err != nil) != test.invalid || got.Generation != test.launch || string(got.Instance) != test.instance {
 				t.Fatalf("read %+v, err %v", got, err)
 			}
 			p := got.Members["lead"]
