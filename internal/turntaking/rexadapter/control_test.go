@@ -1,4 +1,4 @@
-package launcher
+package rexadapter
 
 import (
 	"bytes"
@@ -9,9 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
@@ -21,7 +19,6 @@ type controlReading struct {
 }
 
 type controlTerminal struct {
-	Terminal
 	t            *testing.T
 	target       string
 	readings     []controlReading
@@ -58,7 +55,7 @@ func (r *controlTerminal) record(target name.Target, action string) {
 	r.calls = append(r.calls, action)
 }
 
-func newControlTest(t *testing.T) *staffing.MemberStart {
+func controlTestMember(t *testing.T) name.AgentName {
 	t.Helper()
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
@@ -66,11 +63,11 @@ func newControlTest(t *testing.T) *staffing.MemberStart {
 	team, _ := name.ParseTeamName("demo")
 	short, _ := name.ParseMemberName("lead")
 	member, _ := team.Member(short)
-	return &staffing.MemberStart{Name: member}
+	return member
 }
 
 func TestStopSucceedsWhenTheAgentIsNoLongerWorking(t *testing.T) {
-	member := newControlTest(t)
+	member := controlTestMember(t)
 	for _, after := range []controlReading{
 		{status: "idle"}, {status: "done"}, {status: "blocked"},
 		{status: "unknown"}, {status: "error"}, {}, {status: "new-rex-status"},
@@ -82,13 +79,12 @@ func TestStopSucceedsWhenTheAgentIsNoLongerWorking(t *testing.T) {
 		}
 		t.Run(label, func(t *testing.T) {
 			var out bytes.Buffer
-			driver := &controlTerminal{t: t, target: member.Name.String(), readings: []controlReading{{status: "working"}, {status: "working"}, after}}
+			driver := &controlTerminal{t: t, target: member.String(), readings: []controlReading{{status: "working"}, {status: "working"}, after}}
 			now := time.Unix(100, 0)
-			l := On(nil, name.Seen{}, place.Project{}, driver, 0, &out).WithWaitClock(func() time.Time { return now }, func(step time.Duration) {
+			stopped, err := Stop(driver, member, "", &out, func() time.Time { return now }, func(step time.Duration) {
 				driver.calls = append(driver.calls, step.String())
 				now = now.Add(3 * time.Second)
 			})
-			stopped, err := l.Stop(member, "")
 			if !stopped || err != nil || out.String() != "stopped demo-lead\n" {
 				t.Fatalf("stop = %t, %v, output = %q", stopped, err, &out)
 			}
@@ -100,7 +96,7 @@ func TestStopSucceedsWhenTheAgentIsNoLongerWorking(t *testing.T) {
 }
 
 func TestStopPreservesRefusalsAndTerminalErrors(t *testing.T) {
-	member := newControlTest(t)
+	member := controlTestMember(t)
 	gone := &staffingrex.Failure{Kind: staffingrex.Gone, Cause: errors.New("agent gone")}
 	readFailed := errors.New("read failed")
 	interruptFailed := errors.New("interrupt failed")
@@ -123,9 +119,8 @@ func TestStopPreservesRefusalsAndTerminalErrors(t *testing.T) {
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			var out bytes.Buffer
-			driver := &controlTerminal{t: t, target: member.Name.String(), readings: tc.readings, interruptErr: tc.interruptErr}
-			l := On(nil, name.Seen{}, place.Project{}, driver, 0, &out).WithWaitClock(nil, func(time.Duration) { t.Fatal("unexpected wait") })
-			stopped, err := l.Stop(member, tc.self)
+			driver := &controlTerminal{t: t, target: member.String(), readings: tc.readings, interruptErr: tc.interruptErr}
+			stopped, err := Stop(driver, member, tc.self, &out, time.Now, func(time.Duration) { t.Fatal("unexpected wait") })
 			if stopped || strings.Join(driver.calls, ", ") != tc.wantCalls {
 				t.Fatalf("stop = %t, calls = %v", stopped, driver.calls)
 			}
@@ -133,7 +128,7 @@ func TestStopPreservesRefusalsAndTerminalErrors(t *testing.T) {
 				if err == nil || err.Error() != tc.wantText || out.Len() != 0 {
 					t.Fatalf("stop = %v, output = %q", err, &out)
 				}
-			} else if err != tc.wantErr || out.String() != tc.wantText {
+			} else if err != tc.wantErr || out.String() != tc.wantText { //nolint:errorlint // The terminal error must pass through unchanged.
 				t.Fatalf("stop = %v, output = %q", err, &out)
 			}
 		})
@@ -141,7 +136,7 @@ func TestStopPreservesRefusalsAndTerminalErrors(t *testing.T) {
 }
 
 func TestNudgeOnlyPromptsIdleOrDoneAndPreservesTerminalErrors(t *testing.T) {
-	member := newControlTest(t)
+	member := controlTestMember(t)
 	failure := errors.New("terminal failure")
 	for _, tc := range []struct {
 		label, status string
@@ -159,9 +154,8 @@ func TestNudgeOnlyPromptsIdleOrDoneAndPreservesTerminalErrors(t *testing.T) {
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			var out bytes.Buffer
-			driver := &controlTerminal{t: t, target: member.Name.String(), readings: []controlReading{{tc.status, tc.readErr}}, promptErr: tc.promptErr}
-			l := On(nil, name.Seen{}, place.Project{}, driver, 0, &out)
-			err := l.Nudge(member, "Continue.")
+			driver := &controlTerminal{t: t, target: member.String(), readings: []controlReading{{tc.status, tc.readErr}}, promptErr: tc.promptErr}
+			err := Nudge(driver, member, "Continue.", &out)
 			wantCalls := "lookup"
 			if tc.wantPrompt {
 				wantCalls += ", prompt Continue."
@@ -171,7 +165,7 @@ func TestNudgeOnlyPromptsIdleOrDoneAndPreservesTerminalErrors(t *testing.T) {
 			}
 			switch {
 			case tc.readErr != nil || tc.promptErr != nil:
-				if err != failure || out.Len() != 0 {
+				if err != failure || out.Len() != 0 { //nolint:errorlint // The terminal error must pass through unchanged.
 					t.Fatalf("nudge = %v, output = %q", err, &out)
 				}
 			case tc.wantPrompt:

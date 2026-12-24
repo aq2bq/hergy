@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
-	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 )
 
 func TestRexStopSendsASecondEscWhenTheMemberKeepsWorking(t *testing.T) {
@@ -61,7 +61,7 @@ func checkRexSecondEscape(t *testing.T, stopsOnSecond bool) {
 		}
 		return
 	}
-	failure, ok := errors.AsType[launcher.StopNotStopped](err)
+	failure, ok := errors.AsType[turnrex.StopNotStopped](err)
 	if !ok || failure.Member != "demo-lead" || !strings.Contains(err.Error(), "demo-lead") ||
 		now.Sub(start) != 6*time.Second || strings.Contains(output.String(), "stopped demo-lead") {
 		t.Fatalf("stop still working = %v after %s: %s", err, now.Sub(start), output.String())

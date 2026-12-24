@@ -13,8 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/rexclient"
-
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
@@ -547,108 +545,6 @@ func (l *Launcher) Focus(member *staffing.MemberStart) error {
 	return nil
 }
 
-// Nudge sends one member a short push to carry on, only when it is idle or done:
-// a member that is working or blocked is left alone, and the whole command
-// errors. text is the message to send, already carrying who it is from.
-func (l *Launcher) Nudge(member *staffing.MemberStart, text i18n.AgentText) error {
-	agent, err := l.driver.Lookup(member.Name)
-	if err != nil {
-		return err
-	}
-	if agent.RexStatus() != rexclient.StatusIdle && agent.RexStatus() != rexclient.StatusDone {
-		return words.Errorf("control.nudge-state", i18n.English, member.Name.String(), agent.Status)
-	}
-	if err := l.driver.Prompt(member.Name, text); err != nil {
-		return err
-	}
-	fmt.Fprintf(l.out, i18n.T("send.sent"), member.Name.String(), text)
-	return nil
-}
-
-// Stop interrupts one member's current turn with esc, keeping its conversation.
-// An agent that is not working is left alone, and the command still succeeds:
-// there is nothing to stop. A member running in hergy's own pane (selfPane) is
-// refused, because hergy itself runs there. stopped is whether esc was sent, so
-// the caller names refresh as the next step only when something actually stopped.
-//
-// Some agents need esc twice: the first only asks them to interrupt and they
-// carry on (opencode answers "esc interrupt"), the second ends the turn. hergy
-// keeps no rule per harness (d-bd76): it sends esc, watches the member's state,
-// and sends a second esc only while the member is still working. An agent that
-// stopped on the first esc is never sent a second, because on some harnesses the
-// second esc does something else. A member that is still working after two escs
-// is StopNotStopped: the turn did not end.
-func (l *Launcher) Stop(member *staffing.MemberStart, selfPane domainname.PaneID) (stopped bool, err error) {
-	agent, err := l.driver.Lookup(member.Name)
-	if err != nil {
-		return false, err
-	}
-	if selfPane != "" && agent.PaneID == selfPane {
-		return false, words.Errorf("control.stop-self", i18n.English, member.Name.String())
-	}
-	if agent.RexStatus() != rexclient.StatusWorking {
-		fmt.Fprintf(l.out, i18n.T("stop.not_working"), member.Name.String(), agent.Status)
-		return false, nil
-	}
-	for range stopTries {
-		if err := l.driver.Interrupt(member.Name); err != nil {
-			return false, err
-		}
-		stopped, err := l.stoppedByNow(member.Name)
-		if err != nil {
-			return false, err
-		}
-		if stopped {
-			fmt.Fprintf(l.out, i18n.T("stop.stopped"), member.Name.String())
-			return true, nil
-		}
-	}
-	return false, StopNotStopped{Member: member.Name.String()}
-}
-
-// stopTries is how many escs Stop sends at most before it says the turn did not
-// end: the first, and one more for a harness that asks twice.
-const stopTries = 2
-
-const (
-	// stopWatchStep is how long Stop waits between two readings of a member's
-	// state, and stopWatchFor how long it watches after one esc before it sends
-	// the next. An agent that ends its turn at once is not made to wait for a
-	// second esc, and one that needs it is not made to wait long either.
-	stopWatchStep = 300 * time.Millisecond
-	stopWatchFor  = 3 * time.Second
-)
-
-// StopNotStopped is what Stop returns when the member is still working after
-// esc was sent twice: the turn did not end, and starting the member again
-// (refresh) is the next step. It is told apart from the other failures so the
-// caller can name that step.
-type StopNotStopped struct{ Member string }
-
-func (e StopNotStopped) Error() string {
-	return i18n.Tf("error.stop_not_stopped", e.Member)
-}
-
-// stoppedByNow watches the member's state after one esc, up to stopWatchFor, and
-// answers whether it is no longer working. An agent Agent no longer knows is
-// stopped: its turn ended with the agent.
-func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
-	deadline := l.now().Add(stopWatchFor)
-	for {
-		agent, found, err := rexadapter.Optional(l.driver.Lookup(name))
-		if err != nil {
-			return false, err
-		}
-		if !found || agent.RexStatus() != rexclient.StatusWorking {
-			return true, nil
-		}
-		if !l.now().Before(deadline) {
-			return false, nil
-		}
-		l.pause(stopWatchStep)
-	}
-}
-
 // refreshTarget is one member the shared launcher acts on: its pane, and whether
 // an agent is live there. A member with no live agent is started again in the
 // pane hergy named for it, when that pane is at its shell. A member with no pane
@@ -860,7 +756,7 @@ func (l *Launcher) WithDownClock(now func() time.Time, pause func(time.Duration)
 	return l.WithWaitClock(now, pause)
 }
 
-// WithWaitClock supplies the clock for name-release and turn-stop waits.
+// WithWaitClock supplies the clock for name-release waits.
 // Nil functions retain the real clock and wait.
 func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)) *Launcher {
 	if now != nil {

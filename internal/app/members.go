@@ -20,6 +20,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -240,11 +241,12 @@ func Nudge(ctx context.Context, in MemberInput, body string) error {
 		emit(in.Observe, Event{Text: i18n.Tf("send.dry", member.Name.String(), text)})
 		return nil
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	driver, err := operationDriver(ctx, r)
 	if err != nil {
 		return err
 	}
-	return l.Nudge(member, text)
+	emit(in.Observe, Event{Text: pluginNote()})
+	return turnrex.Nudge(driver, member.Name, text, eventWriter{in.Observe})
 }
 
 // StopMember interrupts a turn while retaining its conversation and turn record.
@@ -262,15 +264,20 @@ func StopMember(ctx context.Context, in MemberInput) (MemberResult, error) {
 		emit(in.Observe, Event{Text: i18n.Tf("stop.dry", member.Name.String())})
 		return out, nil
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	driver, err := operationDriver(ctx, r)
 	if err != nil {
 		return out, err
 	}
+	emit(in.Observe, Event{Text: pluginNote()})
+	now, pause := time.Now, time.Sleep
 	if in.Pause != nil {
-		l.WithWaitClock(in.Now, in.Pause)
+		pause = in.Pause
+		if in.Now != nil {
+			now = in.Now
+		}
 	}
-	stopped, err := l.Stop(member, CurrentPane())
-	_, notStopped := errors.AsType[launcher.StopNotStopped](err)
+	stopped, err := turnrex.Stop(driver, member.Name, CurrentPane(), eventWriter{in.Observe}, now, pause)
+	_, notStopped := errors.AsType[turnrex.StopNotStopped](err)
 	if stopped || notStopped {
 		out.Next = "refresh " + member.Name.String() + " --team " + r.Team.Name.String()
 	}

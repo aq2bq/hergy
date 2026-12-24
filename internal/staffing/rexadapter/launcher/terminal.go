@@ -35,7 +35,6 @@ type Terminal interface {
 	ReplaceBlock(name.PaneID, *staffing.MemberStart, bool) (name.PaneID, error)
 
 	Focus(name.Target) error
-	Interrupt(name.Target) error
 	Prompt(name.Target, i18n.AgentText) error
 	ConfirmPrompt(name.Target, i18n.AgentText) error
 	Bootstrap(name.Target, i18n.AgentText) error
