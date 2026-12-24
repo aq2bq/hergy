@@ -54,7 +54,9 @@ def write_json(path, value):
 
 
 def process_identity(pid):
-    result = sp.run(["ps", "-p", str(pid), "-o", "stat=,lstart="], text=True, capture_output=True)
+    # lstart follows the locale, and a member's shell may not have the controller's.
+    result = sp.run(["ps", "-p", str(pid), "-o", "stat=,lstart="], text=True, capture_output=True,
+                    env=os.environ | {"LC_ALL": "C"})
     fields = result.stdout.split(maxsplit=1)
     return fields[1].strip() if len(fields) == 2 and not fields[0].startswith("Z") else None
 
