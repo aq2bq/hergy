@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,9 +88,18 @@ func launchReply(root string, request rexfixture.RexRequest) string {
 		if !strings.HasPrefix(block, "block:") || filepath.Base(block) != block {
 			return ""
 		}
-		_, window, _ := strings.Cut(launchFile(filepath.Join(root, block)), " ")
+		if launchFile(filepath.Join(root, "fail-resolve")) == block {
+			return ""
+		}
+		_, window, found := strings.Cut(launchFile(filepath.Join(root, block)), " ")
+		if !found && block != LaunchCaller {
+			return `{"results":[{"status":"not_found"}]}`
+		}
 		session := launchWindowSession(root, window)
-		return fmt.Sprintf(`{"results":[{"status":"resolved","target":{"session_id":%q}}]}`, session)
+		if slices.Contains(request.Payload.Kinds, "block") {
+			return fmt.Sprintf(`{"results":[{"status":"resolved","target":{"kind":"block","id":%q,"session_id":%q,"window_id":%q}}]}`, block, session, window)
+		}
+		return fmt.Sprintf(`{"results":[{"status":"resolved","target":{"kind":"session","id":%q,"session_id":%q}}]}`, session, session)
 	case "session.view":
 		if _, err := os.Stat(filepath.Join(root, "fail-view")); err == nil {
 			return ""
@@ -146,12 +156,15 @@ func launchBlockReply(root string, request rexfixture.RexRequest) string {
 		return ""
 	}
 	path := filepath.Join(root, block)
+	label, window, found := strings.Cut(launchFile(path), " ")
+	if found && request.Payload.Session != launchWindowSession(root, window) {
+		return ""
+	}
 	if request.Method == "com.superlogical.terminal.process" {
 		if reply := launchFile(path + ".process"); reply != "" {
 			return reply
 		}
 	}
-	label, _, found := strings.Cut(launchFile(path), " ")
 	if !found {
 		return ""
 	}
@@ -310,6 +323,14 @@ api)
       exit 0
     fi
     read -r label window < "$block"
+    block_session=` + LaunchSession + `
+    if [ -f "session.$window" ]; then
+      read -r block_session < "session.$window"
+    fi
+    if [ "$4" != "$block_session" ]; then
+      printf 'fixture block belongs to a different session\n' >&2
+      exit 1
+    fi
     rm -- "$block"
     rm -f -- "$block".*
     for candidate in block:*; do

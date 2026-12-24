@@ -19,6 +19,7 @@ type RexRequest struct {
 	ID      string
 	Method  string
 	Payload struct {
+		Kinds   []string `json:"kinds"`
 		Queries []string `json:"queries"`
 		Session string   `json:"session_id"`
 		Block   string   `json:"block_id"`
