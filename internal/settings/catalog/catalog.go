@@ -332,6 +332,11 @@ type Listing struct {
 	GlobalPath string
 }
 
+// EffectiveLayer resolves the listed definition in its available layers.
+func (r Listing) EffectiveLayer() domainplace.Selection {
+	return (settings.LayerPresence{Project: r.Local, Global: r.Global}).Resolve("global").Effective
+}
+
 // Definitions returns the visible team definitions, local and global, by name.
 func (c *Catalog) Definitions() []Listing {
 	byName := map[string]*Listing{}

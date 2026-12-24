@@ -161,10 +161,7 @@ func r2PlaceDoc(row r2Row, place string) *r2Doc {
 // r2Effective is the place in effect for a row: the project's document when it
 // has one, the shared one otherwise, the place a new document would go.
 func r2Effective(row r2Row) string {
-	if row.Global != nil && row.Project == nil {
-		return catalog.PlaceGlobal
-	}
-	return catalog.PlaceProject
+	return (settings.LayerPresence{Project: row.Project != nil, Global: row.Global != nil}).Resolve("project").Effective.API()
 }
 
 // r2EffectiveDoc is the document in effect for a row.

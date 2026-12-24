@@ -151,21 +151,30 @@ func markWord(row catalog.ListedRow) string {
 // hidden: the owner's rows answer it (ListedRow.InEffect/Hidden, r-ea17), so a
 // file that cannot be read does not change the answer.
 func (s *Server) effectiveOf(kind, name string) (string, []string) {
+	var presence settings.LayerPresence
 	for _, one := range catalog.ListRows(s.cat, kind, source.LayerLocal) {
-		if one.Name != name {
-			continue
-		}
-		if one.InEffect {
-			return catalog.PlaceProject, []string{catalog.PlaceGlobal}
-		}
-		return catalog.PlaceProject, nil
-	}
-	for _, one := range catalog.ListRows(s.cat, kind, source.LayerGlobal) {
 		if one.Name == name {
-			return catalog.PlaceGlobal, nil
+			presence.Project, presence.Global = true, one.InEffect
+			break
 		}
 	}
-	return catalog.PlaceProject, nil
+	if !presence.Project {
+		for _, one := range catalog.ListRows(s.cat, kind, source.LayerGlobal) {
+			if one.Name == name {
+				presence.Global = true
+				break
+			}
+		}
+	}
+	return layerWords(presence.Resolve("project"))
+}
+
+func layerWords(resolved settings.LayerResolution) (string, []string) {
+	var hidden []string
+	if resolved.Hidden != "" {
+		hidden = append(hidden, resolved.Hidden.API())
+	}
+	return resolved.Effective.String(), hidden
 }
 
 // unreadable is the one place web names a file that cannot be read: the owner

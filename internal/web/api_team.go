@@ -281,11 +281,7 @@ func (s *Server) t2DocWithAgree(def *definitionfile.File, agree *apiTeamAgree) a
 // process is the same binary the command line is, so a prompt the screen shows
 // names what a real hire would.
 func promptExecutable() string {
-	path, err := os.Executable()
-	if err != nil || path == "" {
-		return "hergy"
-	}
-	return path
+	return settings.PromptExecutable(os.Executable())
 }
 
 // t2SummaryOf is the list's columns for one definition.

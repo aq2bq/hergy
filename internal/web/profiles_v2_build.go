@@ -90,17 +90,15 @@ func p2Entries(project, shared p2File) []profilecheck.Entry {
 func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip, open bool) p2Row {
 	projectEntry, hasProject := p2Find(project, name)
 	sharedEntry, hasShared := p2Find(shared, name)
-	effective := projectEntry
-	if !hasProject {
-		effective = sharedEntry
-	}
+	resolved := (settings.LayerPresence{Project: hasProject, Global: hasShared}).Resolve("global")
+	effective := map[domainplace.Selection]profilecheck.Entry{"project": projectEntry, "global": sharedEntry}[resolved.Effective]
 	row := p2Row{Name: name, Kind: effective.Kind, KindClass: p2KindClass(effective.Kind), Open: open}
 	if hasProject {
 		row.Places = append(row.Places, p2Place{Label: p2Label(p2Project), State: "on"})
 	}
 	if hasShared {
 		state := "on"
-		if hasProject {
+		if resolved.Hidden == "global" {
 			state = "shadow"
 		}
 		row.Places = append(row.Places, p2Place{Label: p2Label(p2Shared), State: state})
@@ -345,22 +343,27 @@ type p2Option struct {
 // written (the project's file first, then the shared one), and their kinds. A
 // definition outside the project reads the shared file alone.
 func p2Resolved(def p2Def, project, shared p2File) ([]p2Option, map[string]string) {
+	layers := [][]profilecheck.Entry{nil, shared.entries}
+	if def.local {
+		layers[0] = project.entries
+	}
+	var names [2][]string
+	var entries [2]map[string]profilecheck.Entry
+	for i, layer := range layers {
+		entries[i] = make(map[string]profilecheck.Entry, len(layer))
+		for _, entry := range layer {
+			if _, exists := entries[i][entry.Name]; !exists {
+				entries[i][entry.Name] = entry
+			}
+			names[i] = append(names[i], entry.Name)
+		}
+	}
 	var out []p2Option
 	kinds := map[string]string{}
-	add := func(entry profilecheck.Entry) {
-		if _, ok := kinds[entry.Name]; ok {
-			return
-		}
-		kinds[entry.Name] = entry.Kind
+	for _, choice := range settings.ResolveNames(names[0], names[1]) {
+		entry := entries[choice.Layer][choice.Name]
 		out = append(out, p2Option{Name: entry.Name, Kind: entry.Kind})
-	}
-	if def.local {
-		for _, entry := range project.entries {
-			add(entry)
-		}
-	}
-	for _, entry := range shared.entries {
-		add(entry)
+		kinds[entry.Name] = entry.Kind
 	}
 	return out, kinds
 }
