@@ -88,7 +88,7 @@ func TestOfStates(t *testing.T) {
 		{
 			name: "waiting for the human's turn",
 			in: Input{
-				Watching: true, Turn: &Turn{Holder: "human", From: "lead"},
+				Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}),
 				Graph:  twoWay,
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 9}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 3}},
 				Seen:   map[string]Watch{"demo-lead": ago(12 * time.Minute)},
@@ -159,7 +159,7 @@ func TestOfStates(t *testing.T) {
 // stopped for hours (5.2). The node waiting for the human comes first.
 func TestOfLowerBound(t *testing.T) {
 	in := Input{
-		Watching: true, Turn: &Turn{Holder: "human", From: "lead"}, Team: fixtureSeen("demo"),
+		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Team: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Seen:   map[string]Watch{"demo-lead": watchedAgo(9 * time.Minute)},
@@ -210,7 +210,7 @@ func TestOfNoAgents(t *testing.T) {
 // second. There is no lower bound either, because nothing was watched.
 func TestOfUnknownLength(t *testing.T) {
 	got := Of(Input{
-		Watching: true, Turn: &Turn{Holder: "human", From: "lead"}, Team: fixtureSeen("demo"),
+		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Team: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Now:    now,
@@ -224,53 +224,6 @@ func TestOfUnknownLength(t *testing.T) {
 	}
 	if got.Stalled != 0 || got.Lower {
 		t.Errorf("Stalled = %v (lower %v), want no length", got.Stalled, got.Lower)
-	}
-}
-
-// TestWatcher: the watcher remembers when each agent's current state was first
-// seen (N5), which is the part of 5.2 a screen must not have to keep itself. The
-// agents of the first read were already there (a lower bound); an agent that
-// appears later, or whose state_change_seq moved, is taken from that call on; an
-// agent that is gone is forgotten.
-func TestWatcher(t *testing.T) {
-	watcher := NewWatcher()
-	lead := Agent{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}
-	spec := Agent{Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1}
-
-	first := watcher.Observe([]Agent{lead, spec}, now)
-	if got, want := first["demo-lead"], (Watch{At: now, Lower: true}); got != want {
-		t.Errorf("the first read = %+v, want %+v", got, want)
-	}
-	if got, want := first["demo-spec"], (Watch{At: now, Lower: true}); got != want {
-		t.Errorf("the second agent of the first read = %+v, want %+v", got, want)
-	}
-
-	// Five minutes on, lead is in the same state: the watch it was given holds.
-	later := now.Add(5 * time.Minute)
-	held := watcher.Observe([]Agent{lead}, later)
-	if got, want := held["demo-lead"], (Watch{At: now, Lower: true}); got != want {
-		t.Errorf("a state that did not move = %+v, want %+v", got, want)
-	}
-
-	// lead moved, spec went away, and a worker appeared.
-	moved := lead
-	moved.Seq = 9
-	worker := Agent{Agent: fixtureSeen("demo-coder"), Status: "working", Seq: 1}
-	next := watcher.Observe([]Agent{moved, worker}, later)
-	if got, want := next["demo-lead"], (Watch{At: later}); got != want {
-		t.Errorf("a state that moved = %+v, want %+v (not a lower bound)", got, want)
-	}
-	if _, ok := next["demo-spec"]; ok {
-		t.Errorf("demo-spec is gone and still watched: %+v", next)
-	}
-	if got, want := next["demo-coder"], (Watch{At: later}); got != want {
-		t.Errorf("an agent that appeared = %+v, want %+v", got, want)
-	}
-
-	// The one that is gone comes back: it is taken from this call on.
-	back := watcher.Observe([]Agent{lead, spec}, later)
-	if got, want := back["demo-spec"], (Watch{At: later}); got != want {
-		t.Errorf("an agent that came back = %+v, want %+v", got, want)
 	}
 }
 
@@ -386,7 +339,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 		{
 			name: "waiting for the human's turn",
 			in: Input{
-				Watching: true, Turn: &Turn{Holder: "human", From: "lead"},
+				Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}),
 				Graph:  twoWay,
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 2}},
 				Seen:   map[string]Watch{"demo-lead": ago(12 * time.Minute)},

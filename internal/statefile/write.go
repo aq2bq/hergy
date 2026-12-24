@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 )
 
-// Write replaces path with a private file in the same directory.
-func Write(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".team-*")
+// Write replaces path via a private file matching pattern in the same directory.
+func Write(path, pattern string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), pattern)
 	if err != nil {
 		return err
 	}

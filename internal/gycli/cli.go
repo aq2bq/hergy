@@ -1,8 +1,5 @@
-// Package gycli runs the gy binary. It is the only place that starts a gy
-// process, so a fake gy can be substituted with HERGY_GY, and the activity's
-// questions come from gy's own output rather than from hergy holding a ledger
-// (I17, 設計 5.3). It sits beside rexcmd: both are the top layer, reached from
-// the app only.
+// Package gycli runs the gy binary and decodes responses from the project's
+// ledger. HERGY_GY can select another executable.
 package gycli
 
 import (
@@ -14,8 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/aq2bq/hergy/internal/activity"
 )
 
 // configName is the file whose presence at a project root says gy is used here
@@ -31,6 +26,16 @@ type CLI struct {
 	Bin string
 }
 
+// Question is one open question read from the gy project ledger.
+type Question struct {
+	ID      string
+	Title   string
+	Options []string
+	Decider string
+	At      time.Time
+	Writer  string
+}
+
 // OpenQuestions reads the open questions of one project, as the activity shows
 // them: the title, the options, the decider and when it was asked, and the
 // writer that asked it (設計 5.3).
@@ -39,7 +44,7 @@ type CLI struct {
 // the answer is no questions and no error, so the activity is made from Rex
 // alone (I17). A gy that is there and cannot be read is an error, told apart
 // from the absent case.
-func OpenQuestions(dir string) ([]activity.Question, error) {
+func OpenQuestions(dir string) ([]Question, error) {
 	return OpenQuestionsBy(dir, nil)
 }
 
@@ -53,7 +58,7 @@ func OpenQuestions(dir string) ([]activity.Question, error) {
 // first and only the questions that are left are read one by one — a project
 // with 55 open questions asked by 20 people reads 3 of them for one team rather
 // than 55.
-func OpenQuestionsBy(dir string, writers []string) ([]activity.Question, error) {
+func OpenQuestionsBy(dir string, writers []string) ([]Question, error) {
 	cli, ok := open(dir)
 	if !ok {
 		return nil, nil
@@ -149,7 +154,7 @@ func (l Ledger) Decider(node string) (string, error) {
 // where gy records who asked; a project with no open question reads none of
 // them, and one where writers is not empty reads the details of the questions
 // those writers asked and no others (6 A5).
-func (c CLI) questions(writers []string) ([]activity.Question, error) {
+func (c CLI) questions(writers []string) ([]Question, error) {
 	listed, err := c.list()
 	if err != nil {
 		return nil, err
@@ -174,13 +179,13 @@ func (c CLI) questions(writers []string) ([]activity.Question, error) {
 		}
 		listed = kept
 	}
-	out := make([]activity.Question, 0, len(listed))
+	out := make([]Question, 0, len(listed))
 	for _, row := range listed {
 		detail, err := c.show(row.ID)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, activity.Question{
+		out = append(out, Question{
 			ID:      row.ID,
 			Title:   row.Title,
 			Options: detail.Options,

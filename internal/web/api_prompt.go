@@ -5,18 +5,17 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/aq2bq/hergy/internal/settings/prompttext"
+	"github.com/aq2bq/hergy/internal/display"
 
-	"github.com/aq2bq/hergy/internal/ops"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
+	"github.com/aq2bq/hergy/internal/app"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
-	"github.com/aq2bq/hergy/internal/catalog"
-	"github.com/aq2bq/hergy/internal/check"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/check"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 )
 
 // PromptReader reads recorded bodies and the live teams of one definition. It
@@ -105,7 +104,7 @@ type promptAsk struct {
 	// Cat and Def are what the caller already built (the check's overlay): the
 	// owner assembles with them instead of reading the definition again.
 	Cat *catalog.Catalog
-	Def *definitionyaml.File
+	Def *definitionfile.File
 	// Worker asks for one worker's preview (a hire's text) instead of members.
 	Worker *apiWorkerIn
 }
@@ -143,7 +142,7 @@ type promptBuilt struct {
 	Problems  []apiProblem
 	Project   domainplace.Project
 	Cat       *catalog.Catalog
-	Def       *definitionyaml.File
+	Def       *definitionfile.File
 	DefErr    error
 	Errors    map[string]error
 }
@@ -160,19 +159,19 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	query := ops.ResourcePromptInput{Run: in.Run, Target: ops.ExistingResource(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningTeam, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Definition: ask.Def, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
+	query := app.ResourcePromptInput{Run: in.Run, Target: resource.ExistingTarget(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningTeam, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Definition: ask.Def, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
 	if in.New || in.Base != nil {
 		row, bad := s.t2DraftRowOf(in.apiIn)
 		if bad != nil {
 			return nil, bad
 		}
-		query.Draft = &ops.DefinitionDraft{Team: row.Team, Agreement: row.Agree, AgreementExists: row.AgreementExists}
+		query.Draft = &resource.DefinitionDraft{Team: row.Team, Agreement: row.Agree, AgreementExists: row.AgreementExists}
 	}
 	if ask.Worker != nil {
 		w := ask.Worker
-		query.Worker = &ops.ResourceWorkerPrompt{Name: w.Name, Purpose: w.Purpose, Task: w.Task, From: w.From, Preview: w.Preview}
+		query.Worker = &app.ResourceWorkerPrompt{Name: w.Name, Purpose: w.Purpose, Task: w.Task, From: w.From, Preview: w.Preview}
 	}
-	query.Runs = func(project domainplace.Project, definition, place string) ([]ops.PromptRun, error) {
+	query.Runs = func(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
 		runs, err := s.promptRuns(project, definition, place)
 		return modelRuns(runs), err
 	}
@@ -183,7 +182,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 		}
 		return cat, nil
 	}
-	out, failure := s.resources().PreviewResourcePrompts(query)
+	out, failure := app.PreviewResourcePrompts(s.resources(), query)
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
@@ -197,7 +196,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	}
 	return built, nil
 }
-func promptNamesOf(in ops.ResourcePromptNames) promptNames {
+func promptNamesOf(in app.ResourcePromptNames) promptNames {
 	out := promptNames{Team: in.Team, Naming: in.Naming, Kind: in.Kind, Status: in.Status, Reason: in.Reason, Runs: []PromptRun{}}
 	for _, run := range in.Runs {
 		out.Runs = append(out.Runs, PromptRun{Team: run.Team, Project: run.Project})

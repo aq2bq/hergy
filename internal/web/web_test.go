@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/apicontract"
-	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 	"go.uber.org/goleak"
 )

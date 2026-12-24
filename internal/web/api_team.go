@@ -10,19 +10,18 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/ops"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/domain/document"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-
-	"go.yaml.in/yaml/v3"
-
-	"github.com/aq2bq/hergy/internal/catalog"
-	"github.com/aq2bq/hergy/internal/check"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/check"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
+	"go.yaml.in/yaml/v3"
 )
 
 // This file is the team kind (spec-boundary 4, 5, 8): the team definitions the
@@ -174,7 +173,7 @@ func (s *Server) t2ListLayers(layers []string) apiList {
 		if !slices.Contains(layers, layer) {
 			continue
 		}
-		for _, listed := range ops.ListResourceRows(s.cat, catalog.KindTeam, layer) {
+		for _, listed := range catalog.ListRows(s.cat, catalog.KindTeam, layer) {
 			item := s.t2ItemAt(listed.Name, place, ver)
 			item.Mark = markWord(listed)
 			out.Items = append(out.Items, item)
@@ -205,7 +204,7 @@ func (s *Server) t2ItemAt(name, place, ver string) apiItem {
 		item.Summary = s.t2SummaryOf(name, layer, nil, ver)
 		return item
 	}
-	text, _ := s.cat.Reader().Read(source.Doc{Path: path})
+	text, _ := s.cat.Reader().Read(document.Doc{Path: path})
 	def, _ := s.cat.Definition(name, layer)
 	item.Places[place] = apiPlace{
 		Doc: s.t2DocOf(name, layer, def), Text: text, Hash: source.Hash(text),
@@ -221,7 +220,7 @@ func (s *Server) t2ItemAt(name, place, ver string) apiItem {
 // YAML tab's badge is not the file's layer (r-ea17).
 func (s *Server) fileMark(name, place string) string {
 	layer := domainplace.Selection(place).Layer()
-	for _, row := range ops.ListResourceRows(s.cat, catalog.KindTeam, layer) {
+	for _, row := range catalog.ListRows(s.cat, catalog.KindTeam, layer) {
 		if row.Name == name {
 			return markWord(row)
 		}
@@ -253,14 +252,14 @@ func (s *Server) t2FilesAt(name, place string) []apiFile {
 }
 
 // t2DocOf is one place's team definition in the screen's shape.
-func (s *Server) t2DocOf(name, layer string, def *definitionyaml.File) apiTeamDoc {
+func (s *Server) t2DocOf(name, layer string, def *definitionfile.File) apiTeamDoc {
 	return s.t2DocWithAgree(def, s.t2AgreeOf(name, layer))
 }
 
 // t2DocWithAgree is t2DocOf with the agreement given rather than read: a
 // definition that is not there yet has no agreement.md to read, so its rules
 // come from the text the row stands on (spec-teams B2).
-func (s *Server) t2DocWithAgree(def *definitionyaml.File, agree *apiTeamAgree) apiTeamDoc {
+func (s *Server) t2DocWithAgree(def *definitionfile.File, agree *apiTeamAgree) apiTeamDoc {
 	out := apiTeamDoc{Agreement: agree}
 	if def == nil || def.Graph == nil {
 		out.Broken = true
@@ -290,14 +289,14 @@ func promptExecutable() string {
 }
 
 // t2SummaryOf is the list's columns for one definition.
-func (s *Server) t2SummaryOf(name, layer string, def *definitionyaml.File, ver string) apiTeamSummary {
+func (s *Server) t2SummaryOf(name, layer string, def *definitionfile.File, ver string) apiTeamSummary {
 	key := "team.summary|" + s.cat.Base().String() + "|" + name + "|" + layer + "|" + ver
 	return s.cached(key, func() any { return s.buildSummaryOf(name, layer, def) }).(apiTeamSummary)
 }
 
 // buildSummaryOf is one team's columns, built when no held answer stands for the
 // version of its files.
-func (s *Server) buildSummaryOf(name, layer string, def *definitionyaml.File) apiTeamSummary {
+func (s *Server) buildSummaryOf(name, layer string, def *definitionfile.File) apiTeamSummary {
 	out := apiTeamSummary{}
 	if def == nil || def.Graph == nil {
 		// The team screen draws 説明 — and no numbers for a file that does not
@@ -305,7 +304,7 @@ func (s *Server) buildSummaryOf(name, layer string, def *definitionyaml.File) ap
 		// the people the file names: the roles a member plays stand in the text
 		// whether or not the definition reads (roles_v2_data.go did the same).
 		out.Broken = true
-		if text, err := s.cat.Reader().Read(source.Doc{Path: s.cat.TeamYAML(name, layer)}); err == nil {
+		if text, err := s.cat.Reader().Read(document.Doc{Path: s.cat.TeamYAML(name, layer)}); err == nil {
 			out.Members = t2MembersOfText(text)
 		}
 	} else {
@@ -350,7 +349,7 @@ func t2MembersOfText(text string) []apiTeamMember {
 func (s *Server) t2AgreeOf(name, layer string) *apiTeamAgree {
 	path := s.t2AgreeFile(name, layer)
 	out := &apiTeamAgree{Path: s.cat.Display(path)}
-	text, err := s.cat.Reader().Read(source.Doc{Path: path})
+	text, err := s.cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return out
 	}
@@ -391,7 +390,7 @@ func (s *Server) buildCountsOf(name, layer string) apiCounts {
 // A team.yaml finding carries a field rather than a line, so the line of the
 // key it names travels beside it (spec-teams 1.8).
 func (s *Server) t2FileOf(place, kind, name, path string) apiFile {
-	text, _ := s.cat.Reader().Read(source.Doc{Path: path})
+	text, _ := s.cat.Reader().Read(document.Doc{Path: path})
 	key := "team.file|" + s.cat.Base().String() + "|" + place + "|" + kind + "|" + name + "|" + path + "|" + source.Hash(text) + "|" + s.fileMark(name, place)
 	return s.cached(key, func() any { return s.buildFileOf(place, kind, name, path, text) }).(apiFile)
 }
@@ -500,7 +499,7 @@ func (k apiTeam) Get(name, place string) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	file, failure := s.resources().ReadResource(ops.ExistingResource(target), ops.ResourceMain)
+	file, failure := s.resources().ReadResource(resource.ExistingTarget(target), resource.Main)
 	if failure != nil || !file.Exists {
 		return nil, refuse(404, t("web.error.not_found"))
 	}
@@ -608,7 +607,7 @@ func (k apiTeam) checkFigure(in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	query := ops.ResourceInspection{Kind: domainplace.Definition, Place: in.Place.At(k.s.cat.Base()), Name: in.Name, Ops: body.ops}
+	query := resource.Inspection{Kind: domainplace.Definition, Place: in.Place.At(k.s.cat.Base()), Name: in.Name, Ops: body.ops}
 	if body.in.Op != nil {
 		op, err := body.in.Op.op()
 		if err != nil {
@@ -616,8 +615,8 @@ func (k apiTeam) checkFigure(in apiIn) (any, *apiErr) {
 		}
 		query.Effect = &op
 	}
-	var checked ops.ResourceChecked
-	var failure *ops.ResourceFailure
+	var checked resource.Checked
+	var failure *resource.Failure
 	if in.Part == "topology" || in.Run != "" {
 		t, bad := k.topology(in.Name, in.Place.String(), in.Run)
 		if bad != nil {
@@ -632,7 +631,7 @@ func (k apiTeam) checkFigure(in apiIn) (any, *apiErr) {
 	}
 	own := k.s.cat.Display(checked.Path)
 	out := apiCheck{Problems: t2FigureProblems(checked.Team.Problems, own), Limit: checked.Limit, Size: checked.Size}
-	out.Preview = apiTeamPreview{Lines: definitionyaml.YAMLLines(checked.Edited), Diff: check.LineDiff(t2LineTexts(definitionyaml.YAMLLines(checked.Before)), t2LineTexts(definitionyaml.YAMLLines(checked.Edited)))}
+	out.Preview = apiTeamPreview{Lines: check.YAMLLines(checked.Edited), Diff: check.LineDiff(t2LineTexts(check.YAMLLines(checked.Before)), t2LineTexts(check.YAMLLines(checked.Edited)))}
 	if checked.Effect != nil {
 		out.Effect = apiTeamEffect{Lines: checked.Effect.Lines, Problems: t2FigureProblems(checked.Effect.Problems, own)}
 	}
@@ -649,7 +648,7 @@ func (k apiTeam) checkAgreement(in apiIn) (any, *apiErr) {
 	if body.in.Doc == nil {
 		return nil, refuse(422, "agreement: one document is needed")
 	}
-	checked, failure := k.s.resources().CheckResource(ops.ResourceInspection{Kind: domainplace.Definition, Place: in.Place.At(k.s.cat.Base()), Name: in.Name, Ops: body.ops, Part: ops.ResourceAgreement, Text: body.in.Doc.Text})
+	checked, failure := k.s.resources().CheckResource(resource.Inspection{Kind: domainplace.Definition, Place: in.Place.At(k.s.cat.Base()), Name: in.Name, Ops: body.ops, Part: resource.Agreement, Text: body.in.Doc.Text})
 	if failure != nil {
 		return nil, k.s.resourceFailure(failure, nil, false)
 	}
@@ -660,7 +659,7 @@ func (k apiTeam) checkAgreement(in apiIn) (any, *apiErr) {
 // the one op a card is trying, in the model's words.
 type t2Body struct {
 	in  apiTeamIn
-	ops []definitionyaml.Op
+	ops []settings.DefinitionEdit
 }
 
 func t2DecodeOps(in apiIn) (t2Body, *apiErr) {
@@ -736,11 +735,11 @@ func (k apiTeam) checkYAML(in apiIn) (any, *apiErr) {
 	if !ok {
 		return nil, refuse(404, t("web.error.not_found"))
 	}
-	part := ops.ResourceMain
+	part := resource.Main
 	if kind == "agreement" {
-		part = ops.ResourceAgreement
+		part = resource.Agreement
 	}
-	checked, failure := k.s.resources().CheckResource(ops.ResourceInspection{Kind: domainplace.Definition, Place: domainplace.Selection(place).At(k.s.cat.Base()), Name: in.Name, Text: in.Text, WholeText: true, Part: part})
+	checked, failure := k.s.resources().CheckResource(resource.Inspection{Kind: domainplace.Definition, Place: domainplace.Selection(place).At(k.s.cat.Base()), Name: in.Name, Text: in.Text, WholeText: true, Part: part})
 	if failure != nil {
 		return nil, k.s.resourceFailure(failure, nil, false)
 	}
@@ -804,7 +803,7 @@ func (k apiTeam) saveFigure(name string, in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	_, failure := k.s.resources().SaveResource(ref, ops.ResourceEdit{Ops: body.ops, Hash: in.Hash})
+	_, failure := k.s.resources().SaveResource(ref, resource.Edit{Ops: body.ops, Hash: in.Hash})
 	if failure != nil {
 		return nil, k.s.resourceFailure(failure, k.s.teamDoc(name, in.Place.Layer()), false)
 	}
@@ -826,7 +825,7 @@ func (k apiTeam) saveAgreement(name string, in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	saved, failure := s.resources().SaveResource(ref, ops.ResourceEdit{Part: ops.ResourceAgreement, Text: body.in.Doc.Text, Hash: in.Hash})
+	saved, failure := s.resources().SaveResource(ref, resource.Edit{Part: resource.Agreement, Text: body.in.Doc.Text, Hash: in.Hash})
 	if failure != nil {
 		return nil, s.resourceFailure(failure, ruleDoc(s.cat.Display(failure.Path)), false)
 	}
@@ -850,11 +849,11 @@ func (k apiTeam) saveYAML(name string, in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	part := ops.ResourceMain
+	part := resource.Main
 	if kind == "agreement" {
-		part = ops.ResourceAgreement
+		part = resource.Agreement
 	}
-	saved, failure := s.resources().SaveResource(ref, ops.ResourceEdit{Part: part, Text: in.Text, Hash: in.Hash})
+	saved, failure := s.resources().SaveResource(ref, resource.Edit{Part: part, Text: in.Text, Hash: in.Hash})
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
@@ -889,7 +888,7 @@ func (k apiTeam) Delete(name string, in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	if failure := k.s.resources().DeleteResource(ops.ExistingResource(target), ops.ResourceDelete{Hash: in.Hash, AgreementHash: in.AgreementHash}); failure != nil {
+	if failure := k.s.resources().DeleteResource(resource.ExistingTarget(target), resource.Delete{Hash: in.Hash, AgreementHash: in.AgreementHash}); failure != nil {
 		return nil, k.s.resourceFailure(failure, nil, true)
 	}
 	return k.List()
@@ -914,19 +913,19 @@ func (s *Server) t2SortedNames() []string {
 // sends rows writes the picks it names, one line each (spec-boundary 6, r-8e85).
 // A row leaves a pick out when it did not move, so a card that only changed
 // roles does not blank the profiles.
-func apiTeamRowOps(doc apiTeamDraft) []definitionyaml.Op {
-	var ops []definitionyaml.Op
+func apiTeamRowOps(doc apiTeamDraft) []settings.DefinitionEdit {
+	var ops []settings.DefinitionEdit
 	for _, row := range doc.Members {
 		if row.Profile != nil {
-			ops = append(ops, definitionyaml.MemberProfile(row.Name, *row.Profile))
+			ops = append(ops, settings.MemberProfile(row.Name, *row.Profile))
 		}
 		if row.Role != nil {
-			ops = append(ops, definitionyaml.MemberRole(row.Name, *row.Role))
+			ops = append(ops, settings.MemberRole(row.Name, *row.Role))
 		}
 	}
 	for _, row := range doc.Workers {
 		if row.Profile != nil {
-			ops = append(ops, definitionyaml.WorkerProfile(row.From, row.Purpose, *row.Profile))
+			ops = append(ops, settings.WorkerProfile(row.From, row.Purpose, *row.Profile))
 		}
 	}
 	return ops

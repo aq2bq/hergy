@@ -190,3 +190,26 @@ func (t *Team) deliverAnswer(q *question, to *Member, at time.Time) (*boxDeliver
 	}
 	return t.deliverBox(to, at), msg
 }
+
+// legacyMessageTime retains an actual wire timestamp, without assigning a
+// delivery time to an old opening whose text is unknown.
+func (h *handoff) legacyMessageTime() (time.Time, bool) {
+	if h.legacyOpenedAt != nil {
+		return *h.legacyOpenedAt, true
+	}
+	if h.message == nil {
+		return time.Time{}, false
+	}
+	return h.message.at, true
+}
+
+func (h *handoff) projectionOpeningAt() (time.Time, bool) {
+	if h.legacyOpenedAt != nil {
+		return *h.legacyOpenedAt, true
+	}
+	if h.message == nil || h.message.state == Boxed || h.message.state == Undelivered {
+		return time.Time{}, false
+	}
+	// The old opening marks input, not when a boxed message was written.
+	return h.message.lastAttempt, true
+}

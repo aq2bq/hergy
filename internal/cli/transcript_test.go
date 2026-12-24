@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/app"
 )
 
 const (
@@ -243,9 +243,9 @@ func writeTranscriptLog(t *testing.T, f *fixture, team, content string) {
 	writeFile(t, filepath.Join(f.state, "hergy", "sessions", team+".jsonl"), content+"\n")
 }
 
-func parseTranscriptResult(t *testing.T, text string) ops.TranscriptResult {
+func parseTranscriptResult(t *testing.T, text string) app.TranscriptResult {
 	t.Helper()
-	var result ops.TranscriptResult
+	var result app.TranscriptResult
 	if err := json.Unmarshal([]byte(text), &result); err != nil {
 		t.Fatalf("decode transcript: %v, output %q", err, text)
 	}

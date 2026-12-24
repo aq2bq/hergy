@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/aq2bq/hergy/internal/catalog"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // This file draws the team-definition screen's two pages (r-0f8c): the list,

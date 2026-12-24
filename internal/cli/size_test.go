@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/check"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings/check"
 )
 
 // sizedTeam is what writeSizedTeam wrote, so a test can build the lines validate

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/app/teststate"
 )
 
 func TestTeamTopologyAPI(t *testing.T) {

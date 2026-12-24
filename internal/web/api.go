@@ -8,14 +8,10 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/aq2bq/hergy/internal/settings/prompttext"
-
-	"github.com/aq2bq/hergy/internal/ops"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -154,7 +150,7 @@ func markWord(row catalog.ListedRow) string {
 // hidden: the owner's rows answer it (ListedRow.InEffect/Hidden, r-ea17), so a
 // file that cannot be read does not change the answer.
 func (s *Server) effectiveOf(kind, name string) (string, []string) {
-	for _, one := range ops.ListResourceRows(s.cat, kind, source.LayerLocal) {
+	for _, one := range catalog.ListRows(s.cat, kind, source.LayerLocal) {
 		if one.Name != name {
 			continue
 		}
@@ -163,7 +159,7 @@ func (s *Server) effectiveOf(kind, name string) (string, []string) {
 		}
 		return catalog.PlaceProject, nil
 	}
-	for _, one := range ops.ListResourceRows(s.cat, kind, source.LayerGlobal) {
+	for _, one := range catalog.ListRows(s.cat, kind, source.LayerGlobal) {
 		if one.Name == name {
 			return catalog.PlaceGlobal, nil
 		}

@@ -7,10 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
+	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
-	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
 func TestRexHQLaunchReturnsItsFirstStepThenReportsPartialFailure(t *testing.T) {
@@ -19,12 +22,12 @@ func TestRexHQLaunchReturnsItsFirstStepThenReportsPartialFailure(t *testing.T) {
 	writeFile(t, filepath.Join(root, "fail-start"), "demo-builder\n")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	reader := ops.NewReader(ops.ReaderInput{Env: serveEnv(t), Context: ctx})
+	reader := app.NewReader(app.ReaderInput{Env: serveEnv(t), Context: ctx, Launches: &hqprogress.Store{}})
 	defer reader.Close()
 
-	launch, err := reader.StartLaunch(ops.HQLaunchIn{
+	launch, err := reader.StartLaunch(display.HQLaunchIn{
 		Project: domainplace.Input(f.proj), Definition: "demo", Place: "project",
-		Workspace: ops.HQWorkspaceIn{ID: teststate.LaunchSession},
+		Workspace: display.HQWorkspaceIn{ID: teststate.LaunchSession},
 	})
 	if err != nil {
 		t.Fatal(err)

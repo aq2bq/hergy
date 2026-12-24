@@ -12,50 +12,76 @@ import (
 )
 
 type savedTeam struct {
-	turntaking.Checkpoint
-	Team              string                        `json:"team"`
-	RollbackQuestions []turntaking.RollbackQuestion `json:"rollback_questions,omitempty"`
+	Checkpoint
+	Team              string                  `json:"team"`
+	RollbackQuestions []savedRollbackQuestion `json:"rollback_questions,omitempty"`
 }
 
-// Read reads the model if present. The legacy keys are used only when there
-// is no model field, including when an old watcher has rewritten the file.
-func Read(path string) (*turntaking.Team, turntaking.LegacyState, error) {
+// ReadTeam reads the model or exposes the old facts for a one-time import.
+func ReadTeam(path string) (*turntaking.Team, *LegacyState, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, turntaking.LegacyState{}, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, turntaking.LegacyState{}, err
+		return nil, nil, err
 	}
 	var header struct {
 		Model json.RawMessage `json:"turntaking"`
 	}
 	if err := json.Unmarshal(raw, &header); err != nil {
-		return nil, turntaking.LegacyState{}, err
+		return nil, nil, err
 	}
 	if len(header.Model) != 0 {
 		var checkpoint savedTeam
 		if err := json.Unmarshal(header.Model, &checkpoint); err != nil {
-			return nil, turntaking.LegacyState{}, err
+			return nil, nil, err
 		}
-		team, err := turntaking.RestoreCheckpoint(checkpoint.Checkpoint)
-		if err != nil {
-			return nil, turntaking.LegacyState{}, err
-		}
-		return team, team.LegacyProjection(checkpoint.Team), nil
+		team, err := restoreCheckpoint(checkpoint.Checkpoint)
+		return team, nil, err
 	}
-	var legacy turntaking.LegacyState
-	err = json.Unmarshal(raw, &legacy)
-	return nil, legacy, err
+	var legacy LegacyState
+	if err := json.Unmarshal(raw, &legacy); err != nil || legacy.Team == "" {
+		return nil, nil, err
+	}
+	return nil, &legacy, nil
+}
+
+// ReadDisplay reads the model's display facts or their legacy equivalents.
+// A missing turns file has no display reading.
+func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
+	team, legacy, err := ReadTeam(path)
+	if err != nil {
+		return nil, err
+	}
+	if team != nil {
+		display := team.DisplayReading()
+		return &display, nil
+	}
+	if legacy == nil {
+		return nil, nil
+	}
+	display := legacy.DisplayReading()
+	return &display, nil
 }
 
 // Write publishes both representations together. Only the legacy view is
 // read by an older watcher.
 func Write(path, name string, team *turntaking.Team) error {
+	record := team.Record()
 	value := struct {
-		turntaking.LegacyState
+		LegacyState
 		Model savedTeam `json:"turntaking"`
-	}{team.LegacyProjection(name), savedTeam{Checkpoint: team.Checkpoint(), Team: name, RollbackQuestions: team.RollbackQuestions()}}
+	}{projectLegacy(team.DisplayReading(), record, name), savedTeam{Checkpoint: captureCheckpoint(record), Team: name, RollbackQuestions: rollbackWire(team)}}
+	return writeTurns(path, value)
+}
+
+// WriteLegacy writes only the v0.17 keys for a caller that read a legacy file.
+func WriteLegacy(path string, old *LegacyState) error {
+	return writeTurns(path, old)
+}
+
+func writeTurns(path string, value any) error {
 	raw, err := json.MarshalIndent(value, "", " ")
 	if err != nil {
 		return err
@@ -63,5 +89,19 @@ func Write(path, name string, team *turntaking.Team) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return statefile.Write(path, append(raw, '\n'))
+	return statefile.Write(path, ".turns-*", append(raw, '\n'))
+}
+
+type savedRollbackQuestion struct {
+	Member  string   `json:"member"`
+	Reply   string   `json:"reply"`
+	Waiting []string `json:"waiting"`
+}
+
+func rollbackWire(team *turntaking.Team) []savedRollbackQuestion {
+	var rows []savedRollbackQuestion
+	for _, question := range team.RollbackQuestions() {
+		rows = append(rows, savedRollbackQuestion(question))
+	}
+	return rows
 }

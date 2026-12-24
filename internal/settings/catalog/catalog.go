@@ -18,11 +18,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/domain/document"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
@@ -39,7 +40,7 @@ type Catalog struct {
 	display    func(string) string
 	// inRepo says the project root is a git repository, which is what tells
 	// NewPlace where something new goes (K2). It is the environment's fact
-	// (team.Env), not something a path can be read back from, so the catalog is
+	// (environment.Env), not something a path can be read back from, so the catalog is
 	// told once, when it is built. inRepoKnown says whether it was told at all:
 	// a catalog nobody told answers no place, rather than writing outside the
 	// project by default (spec/38 T3).
@@ -79,7 +80,7 @@ type dirResult struct {
 }
 
 type defResult struct {
-	def *definitionyaml.File
+	def *definitionfile.File
 	err error
 }
 
@@ -99,7 +100,7 @@ func New(globalDir, localDir string, base domainplace.Project, reader source.Rea
 
 // InRepo returns a catalog that knows whether the project root is a git
 // repository, which is the fact K2 reads: something new goes into the project's
-// own layer inside one, and into the global layer outside one (team.Env.Catalog
+// own layer inside one, and into the global layer outside one (environment.Env.Catalog
 // hands it the environment's answer). The receiver is left as it was; NewPlace
 // answers nothing until a catalog has been told.
 func (c *Catalog) InRepo(inRepo bool) *Catalog {
@@ -207,7 +208,7 @@ func (r overlayReader) text(path string) (string, bool) {
 // gone reports whether a path reads as absent (C5).
 func (r overlayReader) gone(path string) bool { return r.hidden[filepath.Clean(path)] }
 
-func (r overlayReader) Read(d source.Doc) (string, error) {
+func (r overlayReader) Read(d document.Doc) (string, error) {
 	if r.gone(d.Path) {
 		return "", os.ErrNotExist
 	}
@@ -217,7 +218,7 @@ func (r overlayReader) Read(d source.Doc) (string, error) {
 	return r.base.Read(d)
 }
 
-func (r overlayReader) IsFile(d source.Doc) bool {
+func (r overlayReader) IsFile(d document.Doc) bool {
 	if r.gone(d.Path) {
 		return false
 	}
@@ -227,7 +228,7 @@ func (r overlayReader) IsFile(d source.Doc) bool {
 	return r.base.IsFile(d)
 }
 
-func (r overlayReader) IsDir(d source.Doc) bool {
+func (r overlayReader) IsDir(d document.Doc) bool {
 	if r.gone(d.Path) {
 		return false
 	}
@@ -237,7 +238,7 @@ func (r overlayReader) IsDir(d source.Doc) bool {
 	return r.base.IsDir(d)
 }
 
-func (r overlayReader) YAMLIn(d source.Doc) ([]source.Doc, error) {
+func (r overlayReader) YAMLIn(d document.Doc) ([]document.Doc, error) {
 	if r.gone(d.Path) {
 		return nil, nil
 	}
@@ -247,7 +248,7 @@ func (r overlayReader) YAMLIn(d source.Doc) ([]source.Doc, error) {
 	return r.base.YAMLIn(d)
 }
 
-func (r overlayReader) MarkdownIn(d source.Doc) ([]source.Doc, error) {
+func (r overlayReader) MarkdownIn(d document.Doc) ([]document.Doc, error) {
 	if r.gone(d.Path) {
 		return nil, nil
 	}
@@ -267,7 +268,7 @@ func (c *Catalog) readText(path string) (string, error) {
 	if text, ok := c.readThrough(path); ok {
 		return text, nil
 	}
-	return c.reader.Read(source.Doc{Path: path})
+	return c.reader.Read(document.Doc{Path: path})
 }
 
 // hasFile reports whether a settings file is there to read: on disk, or as a
@@ -279,7 +280,7 @@ func (c *Catalog) hasFile(path string) bool {
 	if _, ok := c.readThrough(path); ok {
 		return true
 	}
-	return c.reader.IsFile(source.Doc{Path: path})
+	return c.reader.IsFile(document.Doc{Path: path})
 }
 
 // ErrNotFound says a team definition name has none: in the layer asked for, or
@@ -368,7 +369,7 @@ func (c *Catalog) Definitions() []Listing {
 // reads by name alone (Read). A definition whose turns cannot hold does not read
 // (I12a, I12b): it stops here, the way a file that does not read does.
 // DefinitionForEffect is the one reading that takes such a definition.
-func (c *Catalog) Definition(name, layer string) (*definitionyaml.File, error) {
+func (c *Catalog) Definition(name, layer string) (*definitionfile.File, error) {
 	return c.definition(name, layer, readStops)
 }
 
@@ -379,7 +380,7 @@ func (c *Catalog) Definition(name, layer string) (*definitionyaml.File, error) {
 // views of a change through this, so a card shows the line a change takes away
 // even when the change itself is what stops the definition. Every command, and
 // every other reading of a definition, goes through Definition, which refuses.
-func (c *Catalog) DefinitionForEffect(name, layer string) (*definitionyaml.File, error) {
+func (c *Catalog) DefinitionForEffect(name, layer string) (*definitionfile.File, error) {
 	return c.definition(name, layer, readForEffect)
 }
 
@@ -394,14 +395,14 @@ const (
 	readForEffect
 )
 
-func (c *Catalog) definition(name, layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) definition(name, layer string, mode readMode) (*definitionfile.File, error) {
 	if name == "" {
 		return c.defaultDefinition(layer, mode)
 	}
 	return c.definitionIn(name, layer, mode)
 }
 
-func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionfile.File, error) {
 	local := c.TeamYAML(name, source.LayerLocal)
 	global := c.TeamYAML(name, source.LayerGlobal)
 	hasLocal := c.hasFile(local)
@@ -434,7 +435,7 @@ func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionya
 
 // defaultDefinition is what a missing name does: the single local definition, or
 // a list of candidates to choose from.
-func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionfile.File, error) {
 	switch layer {
 	case source.LayerGlobal:
 		names := c.teamNames(c.globalDir)
@@ -459,7 +460,7 @@ func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionyam
 // reading is held under a hash of everything it stands on — the team.yaml, the
 // two profiles files, and whether the team's agreement is there — so the next
 // request with the same inputs parses nothing (d-e00b).
-func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*definitionyaml.File, error) {
+func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*definitionfile.File, error) {
 	text, err := c.readText(path)
 	if err != nil {
 		return nil, &ReadError{Path: path, Err: err}
@@ -495,12 +496,12 @@ func (c *Catalog) definitionKey(name, path, layer string, mode readMode, text st
 		fmt.Fprintf(&b, "%s\x00%t\x00%v\x00%s\x00", profiles, ok, err, ptext)
 	}
 	agree := filepath.Join(filepath.Dir(path), "agreement.md")
-	fmt.Fprintf(&b, "%s\x00%t", agree, c.reader.IsFile(source.Doc{Path: agree}))
+	fmt.Fprintf(&b, "%s\x00%t", agree, c.reader.IsFile(document.Doc{Path: agree}))
 	return sha256.Sum256([]byte(b.String()))
 }
 
 // parseDefinition reads one team.yaml with the profiles its layer reads.
-func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text string) (*definitionyaml.File, error) {
+func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text string) (*definitionfile.File, error) {
 	// profiles.yaml must read before a definition does, so a team file is not
 	// read against names a broken profiles file hides. The names a definition
 	// writes are the check's business, not the reading's (spec-teams 1.9).
@@ -715,10 +716,10 @@ func (c *Catalog) fileText(path string) (text string, ok bool, err error) {
 	if text, carried := c.readThrough(path); carried {
 		return text, true, nil
 	}
-	if !c.reader.IsFile(source.Doc{Path: path}) {
+	if !c.reader.IsFile(document.Doc{Path: path}) {
 		return "", false, nil
 	}
-	text, err = c.reader.Read(source.Doc{Path: path})
+	text, err = c.reader.Read(document.Doc{Path: path})
 	if err != nil {
 		return "", false, err
 	}
@@ -752,12 +753,12 @@ func (c *Catalog) LayerProfiles(layer string) (map[string]settings.Profile, erro
 // alone, not the document a name resolves to across both (K1). A copy into the
 // global layer asks whether the global layer holds the document itself
 // (r-7e4a).
-func (c *Catalog) LayerRole(layer, name string) (source.Doc, bool) {
-	doc := source.Doc{Layer: layer, Path: filepath.Join(c.LayerDir(layer), "roles", name+".md")}
+func (c *Catalog) LayerRole(layer, name string) (document.Doc, bool) {
+	doc := document.Doc{Layer: layer, Path: filepath.Join(c.LayerDir(layer), "roles", name+".md")}
 	if c.reader.IsFile(doc) {
 		return doc, true
 	}
-	return source.Doc{}, false
+	return document.Doc{}, false
 }
 
 // Profile returns the named profile, and whether a team definition sees it.
@@ -774,14 +775,14 @@ func (c *Catalog) Profile(name string) (settings.Profile, bool) {
 // project's layer, else in the global layer's. It is the one way to a name (K1),
 // the same one a profile takes. The second return is whether a layer has one; a
 // run stops when it has none, and prompt.Member says so with the member's name.
-func (c *Catalog) Role(name string) (source.Doc, bool) {
+func (c *Catalog) Role(name string) (document.Doc, bool) {
 	return c.firstFile(filepath.Join("roles", name+".md"))
 }
 
 // LegacyRole is a role document still left as YAML (roles/<name>.yaml): it
 // is what the sentence that says how to move the file over names. It is asked
 // only when Role found nothing.
-func (c *Catalog) LegacyRole(name string) (source.Doc, bool) {
+func (c *Catalog) LegacyRole(name string) (document.Doc, bool) {
 	return c.firstFile(filepath.Join("roles", name+".yaml"))
 }
 
@@ -809,10 +810,10 @@ func (c *Catalog) Display(path string) string { return c.display(path) }
 // commands that build prompts, and hergy validate names it, so a person moves
 // its rules to the teams or the roles before the file goes. The project's layer
 // comes first, then the global one, the order every name is looked up in (K1).
-func (c *Catalog) SharedAgreements() []source.Doc {
-	var out []source.Doc
+func (c *Catalog) SharedAgreements() []document.Doc {
+	var out []document.Doc
 	for _, one := range c.layers() {
-		doc := source.Doc{Layer: one.name, Path: filepath.Join(one.dir, "agreement.yaml")}
+		doc := document.Doc{Layer: one.name, Path: filepath.Join(one.dir, "agreement.yaml")}
 		if c.reader.IsFile(doc) {
 			out = append(out, doc)
 		}
@@ -822,14 +823,14 @@ func (c *Catalog) SharedAgreements() []source.Doc {
 
 // firstFile is the first layer that holds one file, in the one order a name is
 // looked up: the project's layer first, then the global one (K1).
-func (c *Catalog) firstFile(rel string) (source.Doc, bool) {
+func (c *Catalog) firstFile(rel string) (document.Doc, bool) {
 	for _, one := range c.layers() {
-		doc := source.Doc{Layer: one.name, Path: filepath.Join(one.dir, rel)}
+		doc := document.Doc{Layer: one.name, Path: filepath.Join(one.dir, rel)}
 		if c.reader.IsFile(doc) {
 			return doc, true
 		}
 	}
-	return source.Doc{}, false
+	return document.Doc{}, false
 }
 
 // layerDir is one layer with its name, as the one order of a lookup walks them.

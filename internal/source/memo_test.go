@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/document"
 )
 
 func writeMemoFile(t *testing.T, path, text string) {
@@ -21,7 +23,7 @@ func TestMemoReadsAFileOnceAndAgainWhenItChanges(t *testing.T) {
 	path := filepath.Join(dir, "a.yaml")
 	writeMemoFile(t, path, "one")
 	m := NewMemo()
-	doc := Doc{Path: path}
+	doc := document.Doc{Path: path}
 	if got, err := m.Read(doc); err != nil || got != "one" {
 		t.Fatalf("Read = %q, %v", got, err)
 	}
@@ -48,7 +50,7 @@ func TestMemoListsADirectoryOnceAndAgainWhenItChanges(t *testing.T) {
 	writeMemoFile(t, filepath.Join(dir, "a.yaml"), "one")
 	writeMemoFile(t, filepath.Join(dir, "b.md"), "two")
 	m := NewMemo()
-	doc := Doc{Path: dir}
+	doc := document.Doc{Path: dir}
 	if docs, err := m.YAMLIn(doc); err != nil || len(docs) != 1 {
 		t.Fatalf("YAMLIn = %v, %v", docs, err)
 	}
@@ -76,7 +78,7 @@ func TestMemoListsADirectoryOnceAndAgainWhenItChanges(t *testing.T) {
 func TestMemoSaysAFileIsNotThere(t *testing.T) {
 	dir := t.TempDir()
 	m := NewMemo()
-	doc := Doc{Path: filepath.Join(dir, "later.yaml")}
+	doc := document.Doc{Path: filepath.Join(dir, "later.yaml")}
 	if _, err := m.Read(doc); err == nil {
 		t.Fatal("a file that is not there read")
 	}

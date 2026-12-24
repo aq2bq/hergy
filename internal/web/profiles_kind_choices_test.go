@@ -6,15 +6,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
 	f := newFixture(t)
 	kinds := f.islandOf(t, f.server(t), "/profiles").KindChoices
-	if !slices.Equal(kinds, ops.IntegratedAgentKinds()) || len(kinds) == 0 {
+	if !slices.Equal(kinds, app.IntegratedAgentKinds()) || len(kinds) == 0 {
 		t.Fatalf("profile choices = %q, want the integrated kinds in order", kinds)
 	}
 	seen := map[string]bool{}
@@ -50,14 +51,14 @@ func TestAssignmentChoicesKeepAProfileWithAnUnreadableKind(t *testing.T) {
 func TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt(t *testing.T) {
 	f := newFixture(t)
 	kinds := f.islandOf(t, f.server(t), "/profiles").KindChoices
-	for _, kind := range ops.IntegratedAgentKinds() {
+	for _, kind := range app.IntegratedAgentKinds() {
 		t.Run(kind, func(t *testing.T) {
 			if !slices.Contains(kinds, kind) {
 				t.Fatalf("profile editor omitted registered kind %q", kind)
 			}
 			settings := fmt.Sprintf("version: 1\nprofiles:\n  coder:\n    kind: %q\n    args: [--sample]\n    env: {MODE: sample}\n  planner:\n    kind: %q\n", kind, kind)
 			f.write(t, "profiles.yaml", settings)
-			if _, problems := profileyaml.ReadAll(settings, "profiles.yaml"); len(problems) != 0 {
+			if _, problems := profilecheck.ReadAll(settings, "profiles.yaml"); len(problems) != 0 {
 				t.Fatalf("profile check = %+v", problems)
 			}
 			cat := f.catalog()
@@ -65,7 +66,7 @@ func TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			resolved, err := ops.BuildResolved(cat, cat.Base(), def, "demo")
+			resolved, err := app.BuildResolved(cat, cat.Base(), def, "demo")
 			if err != nil {
 				t.Fatal(err)
 			}

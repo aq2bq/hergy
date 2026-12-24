@@ -5,19 +5,19 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/options"
 )
 
 func runInstall(ctx context.Context, opts *options.Install, stdout io.Writer) error {
-	var result ops.RexInstallation
+	var result app.RexInstallation
 	var err error
 	switch opts.Target {
 	case options.InstallRex:
-		result, err = ops.InstallRex(ctx, opts.Dry)
+		result, err = app.InstallRex(ctx, opts.Dry)
 	case "":
-		result, err = ops.InstalledRex(ctx)
+		result, err = app.InstalledRex(ctx)
 	}
 	if err != nil {
 		return err

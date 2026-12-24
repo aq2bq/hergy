@@ -52,12 +52,6 @@ func SetKind(name, kind string) Op { return Op{Kind: OpSetKind, Name: name, Kind
 // SetArgs is the op that writes one profile's args, in the order given.
 func SetArgs(name string, args []string) Op { return Op{Kind: OpSetArgs, Name: name, Args: args} }
 
-// SetEnv is the op that writes one profile's env, keeping the order the file
-// already wrote and putting the names it does not have after them.
-func SetEnv(name string, env map[string]string) Op {
-	return Op{Kind: OpSetEnv, Name: name, Env: env}
-}
-
 // SetEnvInOrder is the op that writes one profile's env in the order the screen
 // shows it, so a person's rows come back the way they wrote them (r-c683 R7).
 func SetEnvInOrder(name string, pairs []settings.EnvPair) Op {

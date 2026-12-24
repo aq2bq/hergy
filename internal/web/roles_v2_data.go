@@ -3,12 +3,11 @@ package web
 import (
 	"path/filepath"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/domain/document"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	"github.com/aq2bq/hergy/internal/catalog"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -77,9 +76,9 @@ func (s *Server) r2ReadingOf() r2Reading {
 		order = append(order, name)
 		return row
 	}
-	for _, listed := range ops.ListResourceRows(s.cat, catalog.KindRole, source.LayerLocal) {
+	for _, listed := range catalog.ListRows(s.cat, catalog.KindRole, source.LayerLocal) {
 		row := get(listed.Name)
-		if ok, why := ops.ResourceRowReadable(s.cat, listed); !ok {
+		if ok, why := catalog.RowReadable(s.cat, listed); !ok {
 			// The row keeps its name and its reason: the list draws it and
 			// counts it (r-ea17, d-17ab).
 			row.Name = listed.Name
@@ -98,9 +97,9 @@ func (s *Server) r2ReadingOf() r2Reading {
 			row.Project = s.r2Read(listed.Path)
 		}
 	}
-	for _, listed := range ops.ListResourceRows(s.cat, catalog.KindRole, source.LayerGlobal) {
+	for _, listed := range catalog.ListRows(s.cat, catalog.KindRole, source.LayerGlobal) {
 		row := get(listed.Name)
-		if ok, why := ops.ResourceRowReadable(s.cat, listed); !ok {
+		if ok, why := catalog.RowReadable(s.cat, listed); !ok {
 			row.Name = listed.Name
 			row.GlobalProblem = why
 			continue
@@ -144,7 +143,7 @@ func (s *Server) r2PageIsland() r2Island {
 // edits, and the text the YAML tab writes. A document that does not read keeps
 // the fields the parser got as far as, and its own text for the YAML tab.
 func (s *Server) r2Read(path string) *r2Doc {
-	text, err := s.cat.Reader().Read(source.Doc{Path: path})
+	text, err := s.cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return nil
 	}

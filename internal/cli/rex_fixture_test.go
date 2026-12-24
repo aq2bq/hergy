@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"golang.org/x/sys/unix"
 )
 

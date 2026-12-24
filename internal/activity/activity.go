@@ -7,9 +7,6 @@ package activity
 
 import (
 	"cmp"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -80,17 +77,6 @@ type Watch struct {
 	Lower bool
 }
 
-// Question is one open question returned by the gy command client. The
-// activity screen does not expose it, but gycli uses the shape for its read.
-type Question struct {
-	ID      string
-	Title   string
-	Options []string
-	Decider string
-	At      time.Time
-	Writer  string
-}
-
 // Input is everything the judgement reads (設計 5.2).
 type Input struct {
 	// Team is the team's name.
@@ -105,14 +91,8 @@ type Input struct {
 	Seen map[string]Watch
 	// Now is when the judgement is made.
 	Now      time.Time
-	Turn     *Turn
+	Turn     *turntaking.DisplayReading
 	Watching bool
-}
-
-// Turn is the caller's reading of the current turn, absent when no state exists.
-type Turn struct {
-	Holder, From string
-	Since        time.Time
 }
 
 // Node is one node of the team, with its live state.
@@ -168,8 +148,7 @@ func Of(in Input) Team {
 	blocked := filter(lives, Blocked)
 	stopped := filter(lives, Idle)
 
-	state := turntaking.JudgeActivity(len(blocked) > 0, len(working) > 0, in.Watching,
-		in.Turn != nil && in.Turn.Holder == (settings.Human{}).ID().Name)
+	state := in.Turn.Activity(in.Watching, len(blocked) > 0, len(working) > 0)
 	switch state {
 	case turntaking.WaitingAnswer:
 		// A node that waits for the human is what the human is asked for, even
@@ -229,132 +208,6 @@ func Of(in Input) Team {
 	team.Nodes = nodesOf(in, lives)
 	team.Hired = hiredOf(lives)
 	return team
-}
-
-// Watcher remembers when each agent's current state was first seen: the part of
-// 5.2 that has to be remembered between two reads, so a screen only reads Rex
-// and hands the agents over (N5). It holds nothing across a program's life
-// except what it was told — and the one file NewWatcherAt was given — and it
-// uses no goroutine: the caller calls Observe whenever it has read the agents
-// (every 5 seconds on the team screen).
-type Watcher struct {
-	seen map[string]watcherEntry
-	// began says Observe has been called before, or the file this watcher was
-	// given held agents, so the agents of the first read are the ones that were
-	// already there.
-	began bool
-	// path is the file the memory is kept in, empty when the memory is this
-	// process's only (6 A2).
-	path string
-}
-
-// watcherEntry is one agent as the watcher last saw it.
-type watcherEntry struct {
-	seq   int
-	watch Watch
-}
-
-// watcherRecord is one agent as the file writes it: the seq and the watch, so a
-// serve that is started again can pick the state up (6 A2).
-type watcherRecord struct {
-	Seq   int    `json:"seq"`
-	At    string `json:"at"`
-	Lower bool   `json:"lower"`
-}
-
-// NewWatcher makes a watcher that has seen nothing yet.
-func NewWatcher() *Watcher {
-	return NewWatcherAt("")
-}
-
-// NewWatcherAt makes a watcher whose memory is kept in one file, so a serve that
-// is started again remembers when an agent stopped: an agent whose seq did not
-// move keeps the moment the earlier serve saw (6 A2). An empty path keeps the
-// memory in this process only.
-//
-// A file that cannot be read is forgotten — the watcher begins with what it
-// sees, the way a first read does — and a file that cannot be written leaves the
-// memory as it is: the screen keeps working, it only forgets across a restart.
-func NewWatcherAt(path string) *Watcher {
-	w := &Watcher{seen: map[string]watcherEntry{}, path: path}
-	w.load()
-	return w
-}
-
-// load reads the file the watcher keeps its memory in, if there is one.
-func (w *Watcher) load() {
-	if w.path == "" {
-		return
-	}
-	data, err := os.ReadFile(w.path)
-	if err != nil {
-		return
-	}
-	var file map[string]watcherRecord
-	if err := json.Unmarshal(data, &file); err != nil {
-		return
-	}
-	for name, record := range file {
-		at, err := time.Parse(time.RFC3339, record.At)
-		if err != nil {
-			continue
-		}
-		w.seen[name] = watcherEntry{seq: record.Seq, watch: Watch{At: at, Lower: record.Lower}}
-	}
-	// Agents from before say this is not the first watching: an agent that is
-	// not in the file appeared while nobody was watching it, so its state is
-	// taken from now on rather than called a lower bound.
-	w.began = len(w.seen) > 0
-}
-
-// save writes the memory, so the next serve starts with it. Failing is not an
-// error: the memory still holds for this process (6 A2).
-func (w *Watcher) save() {
-	if w.path == "" {
-		return
-	}
-	file := make(map[string]watcherRecord, len(w.seen))
-	for name, entry := range w.seen {
-		file[name] = watcherRecord{Seq: entry.seq, At: entry.watch.At.Format(time.RFC3339), Lower: entry.watch.Lower}
-	}
-	data, err := json.Marshal(file)
-	if err != nil {
-		return
-	}
-	if err := os.MkdirAll(filepath.Dir(w.path), 0o755); err != nil {
-		return
-	}
-	_ = os.WriteFile(w.path, data, 0o644)
-}
-
-// Observe takes the agents as they were just read and returns, for each of them,
-// when its current state was first seen. An agent the first read saw was already
-// in its state when the watching began, so its length is a lower bound; an agent
-// that appeared later, or whose state_change_seq moved, is taken from now on. An
-// agent that is gone is forgotten. When the memory changes it is written to the
-// watcher's file, so the next serve remembers it.
-func (w *Watcher) Observe(agents []Agent, now time.Time) map[string]Watch {
-	next := make(map[string]watcherEntry, len(agents))
-	out := make(map[string]Watch, len(agents))
-	changed := len(agents) != len(w.seen)
-	for _, agent := range agents {
-		seen, ok := w.seen[agent.Agent.String()]
-		switch {
-		case ok && seen.seq == agent.Seq:
-			next[agent.Agent.String()] = seen
-			out[agent.Agent.String()] = seen.watch
-		default:
-			watch := Watch{At: now, Lower: !w.began}
-			next[agent.Agent.String()] = watcherEntry{seq: agent.Seq, watch: watch}
-			out[agent.Agent.String()] = watch
-			changed = true
-		}
-	}
-	w.seen, w.began = next, true
-	if changed {
-		w.save()
-	}
-	return out
 }
 
 // Sort puts teams in the order of 5.2: the teams waiting for a human first, the

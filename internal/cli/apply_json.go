@@ -1,8 +1,8 @@
 package cli
 
 import (
+	"github.com/aq2bq/hergy/internal/app"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops"
 )
 
 type jsonApplyList struct {
@@ -29,7 +29,7 @@ type jsonApplyMember struct {
 	Role             string       `json:"role"`
 	State            string       `json:"state"`
 	How              string       `json:"how"`
-	Changes          []ops.Change `json:"changes"`
+	Changes          []app.Change `json:"changes"`
 	CanApply         bool         `json:"can_apply"`
 	WhyNot           string       `json:"why_not,omitempty"`
 	ConversationLost bool         `json:"conversation_lost"`

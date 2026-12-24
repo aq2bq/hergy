@@ -221,7 +221,7 @@ func Save(path string, record recovery.Record) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return atomicfile.Write(path, append(raw, '\n'))
+	return atomicfile.Write(path, ".recovery-*", append(raw, '\n'))
 }
 
 // Clear removes the record when the team stops.

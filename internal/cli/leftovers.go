@@ -6,7 +6,7 @@ import (
 	"io"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/staffing/worktree"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
@@ -37,7 +37,7 @@ func writeDownPlan(w io.Writer, plan downPlan) error {
 
 // leftoverHeading is the list's first line: it says when the worktrees were
 // made, because hergy cannot say which of them the team made (d-970c).
-func leftoverHeading(owner ops.LeftoverOwner, dry bool) string {
+func leftoverHeading(owner worktree.LeftoverOwner, dry bool) string {
 	switch {
 	case !owner.Known && dry:
 		return i18n.Tf("leftovers.heading_unrecorded_dry", owner.Name)
@@ -58,7 +58,7 @@ func leftoverHeading(owner ops.LeftoverOwner, dry bool) string {
 // the project's stashes, and the commands that remove them. hergy removes
 // nothing (d-778e), and says nothing when nothing is left. dry shows the same
 // list as a plan.
-func printLeftovers(w io.Writer, left ops.Leftovers, owner ops.LeftoverOwner, dry bool) {
+func printLeftovers(w io.Writer, left worktree.Leftovers, owner worktree.LeftoverOwner, dry bool) {
 	if left.Empty() {
 		return
 	}
@@ -107,7 +107,7 @@ type jsonWorktree struct {
 	PaneCwd bool `json:"pane_cwd"`
 }
 
-func hqLeftoversOf(left ops.Leftovers) jsonLeftovers {
+func hqLeftoversOf(left worktree.Leftovers) jsonLeftovers {
 	out := jsonLeftovers{Worktrees: []jsonWorktree{}, Stashes: left.Stashes}
 	for _, one := range left.Worktrees {
 		out.Worktrees = append(out.Worktrees, jsonWorktree{

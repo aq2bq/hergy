@@ -6,12 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/domain/document"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"go.yaml.in/yaml/v3"
@@ -141,7 +142,7 @@ type rawMember struct {
 // A definition whose turns cannot hold comes back with a GraphError and with
 // the definition itself: a caller that reads the parts of a prompt a change
 // moves may use it (監査 R11), and every other caller stops on the error.
-func Read(in Input) (*File, error) {
+func Read(in Input) (*definitionfile.File, error) {
 	version, err := profileyaml.ReadVersion(in.YAML, "team.yaml", in.TeamYAMLPath)
 	if err != nil {
 		return nil, err
@@ -196,7 +197,7 @@ func Read(in Input) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
-	def := &File{
+	def := &definitionfile.File{
 		Definition: settings.Definition{
 			Name: definitionName, Description: description, Graph: graph, Prompt: prompt, Ledger: ledger,
 		},
@@ -223,8 +224,8 @@ func Read(in Input) (*File, error) {
 // teamAgreement is where a team's own agreement sits: agreement.md in the
 // definition's own folder. It is not read here; the reader is asked whether it
 // is there, and prompt.Member reads it when it builds a member's prompt.
-func teamAgreement(in Input) source.Doc {
-	return source.Doc{Layer: in.Layer, Path: filepath.Join(in.TeamDir, "agreement.md")}
+func teamAgreement(in Input) document.Doc {
+	return document.Doc{Layer: in.Layer, Path: filepath.Join(in.TeamDir, "agreement.md")}
 }
 
 // promptOf is the team's own prompt template: the text it wrote, or "" when it

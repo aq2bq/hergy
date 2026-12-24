@@ -23,7 +23,7 @@ import (
 //     were 2.5 hours of one developer's 29-hour task, run 116 times. CI runs
 //     them on every push; a laptop runs them on demand (go run ./tools/check e2e
 //     tests/<spec>...), and diff prints which walks the change selects.
-//   - coverage, vuln: a ratchet over the whole profile, and a network call.
+//   - coverage, vuln: a second full Go test run plus domain-only runs, and a network call.
 //   - test's -race and -coverprofile: internal/cli's 259 serial tests take 75s
 //     under -race and 54s without; both flags are CI's. The diff run tests only
 //     the packages that changed, with go test's cache; the packages that depend
@@ -159,14 +159,14 @@ func gatesFor(paths []string) []gate {
 func rexlabPath(p string) bool {
 	return strings.HasPrefix(p, "tools/rexlab/") ||
 		strings.HasPrefix(p, "internal/recovery/") ||
-		strings.HasPrefix(p, "internal/ops/") && strings.Contains(p, "recovery") ||
-		p == "internal/ops/turns.go" || p == "internal/ops/turns_rex.go"
+		strings.HasPrefix(p, "internal/app/") && strings.Contains(p, "recovery") ||
+		p == "internal/app/turns.go" || p == "internal/app/turns_rex.go"
 }
 
 // wordsPath covers the catalog, its renderers and generated outputs. Changes to
 // screen text also check the vocabulary artifact before a future TermID migration.
 func wordsPath(p string) bool {
-	for _, prefix := range []string{"internal/words/", "internal/options/", "internal/cheat/", "internal/i18n/", "internal/ops/", "internal/web/src/", "tools/check/"} {
+	for _, prefix := range []string{"internal/words/", "internal/options/", "internal/cheat/", "internal/i18n/", "internal/app/", "internal/web/src/", "tools/check/"} {
 		if strings.HasPrefix(p, prefix) {
 			return true
 		}

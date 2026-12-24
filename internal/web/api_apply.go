@@ -6,7 +6,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/app"
 )
 
 // This file is GET /api/apply: the drift between a saved definition and the
@@ -79,7 +79,7 @@ type ApplyMember struct {
 	Role             string       `json:"role"`
 	State            string       `json:"state"`
 	How              string       `json:"how"`
-	Changes          []ops.Change `json:"changes"`
+	Changes          []app.Change `json:"changes"`
 	CanApply         bool         `json:"can_apply"`
 	WhyNot           string       `json:"why_not,omitempty"`
 	ConversationLost bool         `json:"conversation_lost"`

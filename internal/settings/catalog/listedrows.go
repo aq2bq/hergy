@@ -6,11 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -254,7 +252,7 @@ func (c *Catalog) profileRows(layer string) []ListedRow {
 	if !ok {
 		return nil
 	}
-	entries, problems := profileyaml.ReadAll(text, c.Display(path))
+	entries, problems := profilecheck.ReadAll(text, c.Display(path))
 	if len(entries) == 0 {
 		for _, problem := range problems {
 			if problem.Sev == settings.Error {

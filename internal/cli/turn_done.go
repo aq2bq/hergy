@@ -4,7 +4,7 @@ import (
 	"context"
 	"io"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/options"
 )
 
@@ -17,5 +17,5 @@ func runTurnDone(ctx context.Context, opts *options.TurnDone, stdin io.Reader, s
 			return err
 		}
 	}
-	return ops.TurnDone(ops.TurnDoneInput{Team: opts.Team.String(), Member: opts.Member, Payload: opts.Body, Raw: raw, Context: ctx, Stdout: stdout})
+	return app.TurnDone(app.TurnDoneInput{Team: opts.Team.String(), Member: opts.Member, Payload: opts.Body, Raw: raw, Context: ctx, Stdout: stdout})
 }

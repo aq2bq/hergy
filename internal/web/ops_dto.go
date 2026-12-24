@@ -1,8 +1,11 @@
 package web
 
-import "github.com/aq2bq/hergy/internal/ops"
+import (
+	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
+)
 
-func dtoHQProjects(in ops.HQProjects) HQProjects {
+func dtoHQProjects(in display.HQProjects) HQProjects {
 	out := HQProjects{}
 	out.RemovedAt = in.RemovedAt
 	out.Config = in.Config
@@ -17,7 +20,7 @@ func dtoHQProjects(in ops.HQProjects) HQProjects {
 	out.Global = dtoHQGlobal(in.Global)
 	return out
 }
-func dtoHQProject(in ops.HQProject) HQProject {
+func dtoHQProject(in display.HQProject) HQProject {
 	out := HQProject{}
 	out.Path = in.Path
 	out.Name = in.Name
@@ -38,7 +41,7 @@ func dtoHQProject(in ops.HQProject) HQProject {
 	out.Source = in.Source
 	return out
 }
-func dtoHQGlobal(in ops.HQGlobal) HQGlobal {
+func dtoHQGlobal(in display.HQGlobal) HQGlobal {
 	out := HQGlobal{}
 	out.Path = in.Path
 	out.Display = in.Display
@@ -47,14 +50,14 @@ func dtoHQGlobal(in ops.HQGlobal) HQGlobal {
 	out.Profiles = in.Profiles
 	return out
 }
-func dtoHQRef(in ops.HQRef) HQRef {
+func dtoHQRef(in display.HQRef) HQRef {
 	out := HQRef{}
 	out.Path = in.Path
 	out.Name = in.Name
 	out.Display = in.Display
 	return out
 }
-func dtoHQRunning(in ops.HQRunning) HQRunning {
+func dtoHQRunning(in display.HQRunning) HQRunning {
 	out := HQRunning{}
 	out.Rex = dtoActivityNote(in.Rex)
 	if in.Teams != nil {
@@ -65,7 +68,7 @@ func dtoHQRunning(in ops.HQRunning) HQRunning {
 	}
 	return out
 }
-func dtoHQRunningTeam(in ops.HQRunningTeam) HQRunningTeam {
+func dtoHQRunningTeam(in display.HQRunningTeam) HQRunningTeam {
 	out := HQRunningTeam{}
 	out.Team = in.Team
 	out.Definition = in.Definition
@@ -93,7 +96,7 @@ func dtoHQRunningTeam(in ops.HQRunningTeam) HQRunningTeam {
 	out.Error = in.Error
 	return out
 }
-func dtoHQWorkspace(in ops.HQWorkspace) HQWorkspace {
+func dtoHQWorkspace(in hqprogress.Workspace) HQWorkspace {
 	out := HQWorkspace{}
 	out.ID = in.ID
 	out.Label = in.Label
@@ -103,13 +106,13 @@ func dtoHQWorkspace(in ops.HQWorkspace) HQWorkspace {
 	out.LastTeam = in.LastTeam
 	return out
 }
-func dtoHQTab(in ops.HQTab) HQTab {
+func dtoHQTab(in hqprogress.Tab) HQTab {
 	out := HQTab{}
 	out.ID = in.ID
 	out.Label = in.Label
 	return out
 }
-func dtoHQMember(in ops.HQMember) HQMember {
+func dtoHQMember(in display.HQMember) HQMember {
 	out := HQMember{}
 	out.Name = in.Name
 	out.Agent = in.Agent
@@ -117,14 +120,14 @@ func dtoHQMember(in ops.HQMember) HQMember {
 	out.State = in.State
 	return out
 }
-func dtoHQWorker(in ops.HQWorker) HQWorker {
+func dtoHQWorker(in display.HQWorker) HQWorker {
 	out := HQWorker{}
 	out.Name = in.Name
 	out.Tab = in.Tab
 	out.Live = in.Live
 	return out
 }
-func dtoHQWorkspaces(in ops.HQWorkspaces) HQWorkspaces {
+func dtoHQWorkspaces(in display.HQWorkspaces) HQWorkspaces {
 	out := HQWorkspaces{}
 	if in.Workspaces != nil {
 		out.Workspaces = make([]HQWorkspace, len(in.Workspaces))
@@ -134,7 +137,7 @@ func dtoHQWorkspaces(in ops.HQWorkspaces) HQWorkspaces {
 	}
 	return out
 }
-func dtoHQLaunchOptions(in ops.HQLaunchOptions) HQLaunchOptions {
+func dtoHQLaunchOptions(in display.HQLaunchOptions) HQLaunchOptions {
 	out := HQLaunchOptions{}
 	out.Definition = in.Definition
 	out.Description = in.Description
@@ -175,7 +178,7 @@ func dtoHQLaunchOptions(in ops.HQLaunchOptions) HQLaunchOptions {
 	}
 	return out
 }
-func dtoHQLaunchProject(in ops.HQLaunchProject) HQLaunchProject {
+func dtoHQLaunchProject(in display.HQLaunchProject) HQLaunchProject {
 	out := HQLaunchProject{}
 	out.Path = in.Path
 	out.Name = in.Name
@@ -183,21 +186,21 @@ func dtoHQLaunchProject(in ops.HQLaunchProject) HQLaunchProject {
 	out.Reason = in.Reason
 	return out
 }
-func dtoHQClash(in ops.HQClash) HQClash {
+func dtoHQClash(in display.HQClash) HQClash {
 	out := HQClash{}
 	out.Team = in.Team
 	out.Project = in.Project
 	return out
 }
-func dtoHQWorkspaceChoice(in ops.HQWorkspaceChoice) HQWorkspaceChoice {
+func dtoHQWorkspaceChoice(in display.HQWorkspaceChoice) HQWorkspaceChoice {
 	out := HQWorkspaceChoice{}
-	out.HQWorkspace = dtoHQWorkspace(in.HQWorkspace)
+	out.HQWorkspace = dtoHQWorkspace(in.Workspace)
 	out.Selectable = in.Selectable
 	out.Why = in.Why
 	return out
 }
 
-func dtoHQLaunch(in ops.HQLaunch) HQLaunch {
+func dtoHQLaunch(in hqprogress.Launch) HQLaunch {
 	out := HQLaunch{}
 	out.ID = in.ID
 	out.Action = in.Action
@@ -223,14 +226,14 @@ func dtoHQLaunch(in ops.HQLaunch) HQLaunch {
 	out.Members = in.Members
 	return out
 }
-func dtoHQLaunchStep(in ops.HQLaunchStep) HQLaunchStep {
+func dtoHQLaunchStep(in hqprogress.Step) HQLaunchStep {
 	out := HQLaunchStep{}
 	out.At = in.At
 	out.Kind = in.Kind
 	out.Text = in.Text
 	return out
 }
-func dtoHQWaiting(in ops.HQWaiting) HQWaiting {
+func dtoHQWaiting(in hqprogress.Waiting) HQWaiting {
 	out := HQWaiting{}
 	out.Member = in.Member
 	out.Agent = in.Agent
@@ -240,7 +243,7 @@ func dtoHQWaiting(in ops.HQWaiting) HQWaiting {
 	out.Command = in.Command
 	return out
 }
-func dtoHQStopped(in ops.HQDown) HQStopped {
+func dtoHQStopped(in display.HQDown) HQStopped {
 	out := HQStopped{}
 	out.Team = in.Team
 	out.Definition = in.Definition
@@ -251,7 +254,7 @@ func dtoHQStopped(in ops.HQDown) HQStopped {
 	out.Leftovers = dtoHQLeftovers(in.Leftovers)
 	return out
 }
-func dtoHQLeftovers(in ops.HQLeftovers) HQLeftovers {
+func dtoHQLeftovers(in display.HQLeftovers) HQLeftovers {
 	out := HQLeftovers{}
 	if in.Worktrees != nil {
 		out.Worktrees = make([]HQWorktree, len(in.Worktrees))
@@ -262,7 +265,7 @@ func dtoHQLeftovers(in ops.HQLeftovers) HQLeftovers {
 	out.Stashes = in.Stashes
 	return out
 }
-func dtoHQWorktree(in ops.HQWorktree) HQWorktree {
+func dtoHQWorktree(in display.HQWorktree) HQWorktree {
 	out := HQWorktree{}
 	out.Path = in.Path
 	out.Branch = in.Branch
@@ -272,13 +275,13 @@ func dtoHQWorktree(in ops.HQWorktree) HQWorktree {
 	out.PaneCwd = in.PaneCwd
 	return out
 }
-func dtoHQClosed(in ops.HQClosed) HQClosed {
+func dtoHQClosed(in display.HQClosed) HQClosed {
 	out := HQClosed{}
 	out.Members = in.Members
 	out.Workers = in.Workers
 	return out
 }
-func dtoActivityList(in ops.ActivityList) ActivityList {
+func dtoActivityList(in display.ActivityList) ActivityList {
 	out := ActivityList{}
 	if in.Items != nil {
 		out.Items = make([]ActivityItem, len(in.Items))
@@ -291,7 +294,7 @@ func dtoActivityList(in ops.ActivityList) ActivityList {
 	out.Rex = dtoActivityNote(in.Rex)
 	return out
 }
-func dtoActivityItem(in ops.ActivityItem) ActivityItem {
+func dtoActivityItem(in display.ActivityItem) ActivityItem {
 	out := ActivityItem{}
 	out.Name = in.Name
 	out.Summary = dtoActivitySummary(in.Summary)
@@ -302,13 +305,13 @@ func dtoActivityItem(in ops.ActivityItem) ActivityItem {
 	out.Workspace = dtoActivitySpace(in.Workspace)
 	return out
 }
-func dtoActivitySpace(in ops.ActivitySpace) ActivitySpace {
+func dtoActivitySpace(in display.ActivitySpace) ActivitySpace {
 	out := ActivitySpace{}
 	out.ID = in.ID
 	out.Label = in.Label
 	return out
 }
-func dtoActivitySummary(in ops.ActivitySummary) ActivitySummary {
+func dtoActivitySummary(in display.ActivitySummary) ActivitySummary {
 	out := ActivitySummary{}
 	out.Definition = in.Definition
 	out.State = string(in.State)
@@ -322,7 +325,7 @@ func dtoActivitySummary(in ops.ActivitySummary) ActivitySummary {
 	}
 	return out
 }
-func dtoActivityTurn(in ops.ActivityTurn) ActivityTurn {
+func dtoActivityTurn(in display.ActivityTurn) ActivityTurn {
 	out := ActivityTurn{}
 	out.Holder = in.Holder
 	out.From = in.From
@@ -330,20 +333,20 @@ func dtoActivityTurn(in ops.ActivityTurn) ActivityTurn {
 	out.Text = in.Text
 	return out
 }
-func dtoActivitySince(in ops.ActivitySince) ActivitySince {
+func dtoActivitySince(in display.ActivitySince) ActivitySince {
 	out := ActivitySince{}
 	out.Seconds = int64(in.Duration.Seconds())
 	out.At = in.At.UnixMilli()
 	out.Lower = in.Lower
 	return out
 }
-func dtoActivityNote(in ops.ActivityNote) ActivityNote {
+func dtoActivityNote(in display.ActivityNote) ActivityNote {
 	out := ActivityNote{}
 	out.OK = in.OK
 	out.Text = in.Text
 	return out
 }
-func dtoActivityDoc(in ops.ActivityDoc) ActivityDoc {
+func dtoActivityDoc(in display.ActivityDoc) ActivityDoc {
 	out := ActivityDoc{}
 	if in.Nodes != nil {
 		out.Nodes = make([]ActivityNode, len(in.Nodes))
@@ -360,7 +363,7 @@ func dtoActivityDoc(in ops.ActivityDoc) ActivityDoc {
 	out.Question = in.Question
 	return out
 }
-func dtoActivityNode(in ops.ActivityNode) ActivityNode {
+func dtoActivityNode(in display.ActivityNode) ActivityNode {
 	out := ActivityNode{}
 	out.Question = in.Question
 	out.Name = in.Name
@@ -375,20 +378,20 @@ func dtoActivityNode(in ops.ActivityNode) ActivityNode {
 	out.From = in.From
 	return out
 }
-func dtoPromptRun(in ops.PromptRun) PromptRun {
+func dtoPromptRun(in display.PromptRun) PromptRun {
 	out := PromptRun{}
 	out.Team = in.Team
 	out.Project = in.Project
 	return out
 }
-func dtoRecordedPrompt(in ops.RecordedPrompt) RecordedPrompt {
+func dtoRecordedPrompt(in display.RecordedPrompt) RecordedPrompt {
 	out := RecordedPrompt{}
 	out.Text = in.Text
 	out.Command = in.Command
 	out.Time = in.Time
 	return out
 }
-func dtoPromptHistory(in ops.PromptHistory) PromptHistory {
+func dtoPromptHistory(in display.PromptHistory) PromptHistory {
 	out := PromptHistory{}
 	if in.Runs != nil {
 		out.Runs = make([]PromptRun, len(in.Runs))

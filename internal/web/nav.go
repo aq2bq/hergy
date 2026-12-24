@@ -5,12 +5,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-
-	"github.com/aq2bq/hergy/internal/ops"
-
 	"net/http"
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -75,8 +73,8 @@ func hqNavOf(projects HQProjects) *navHQ {
 // from here, so they cannot count the same thing differently.
 func (s *Server) navOf(current string) navData {
 	list := s.activity().List(context.Background())
-	teams, roles, profiles := ops.ResourceCounts(s.cat, source.LayerLocal)
-	globalTeams, globalRoles, globalProfiles := ops.ResourceCounts(s.cat, source.LayerGlobal)
+	teams, roles, profiles := catalog.CountRows(s.cat, source.LayerLocal)
+	globalTeams, globalRoles, globalProfiles := catalog.CountRows(s.cat, source.LayerGlobal)
 	nav := navData{
 		Current:  current,
 		Project:  filepath.Base(s.cat.Base().String()),

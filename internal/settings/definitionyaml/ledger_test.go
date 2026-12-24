@@ -25,8 +25,8 @@ func ledgerTeam(ledger string) string {
 // rule per line, each a write and the members it names. A definition that writes
 // no ledger: carries none (the key is optional).
 func TestLedgerReadsRules(t *testing.T) {
-	l := newLayer(t, "")
-	got, err := parseTeam(t, l, ledgerTeam("ledger:\n  - req approve by a\n  - question to human by a, b\n"))
+	l := newLayer(t)
+	got, err := readTeam(l, ledgerTeam("ledger:\n  - req approve by a\n  - question to human by a, b\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,21 +34,21 @@ func TestLedgerReadsRules(t *testing.T) {
 		{Write: "req approve", Members: []string{"a"}},
 		{Write: settings.QuestionToHuman, Members: []string{"a", "b"}},
 	}
-	if len(got.def.Ledger) != len(want) {
-		t.Fatalf("Ledger = %v, want %v", got.def.Ledger, want)
+	if len(got.Ledger) != len(want) {
+		t.Fatalf("Ledger = %v, want %v", got.Ledger, want)
 	}
 	for i := range want {
-		if got.def.Ledger[i].Write != want[i].Write || strings.Join(got.def.Ledger[i].Members, ",") != strings.Join(want[i].Members, ",") {
-			t.Errorf("Ledger[%d] = %v, want %v", i, got.def.Ledger[i], want[i])
+		if got.Ledger[i].Write != want[i].Write || strings.Join(got.Ledger[i].Members, ",") != strings.Join(want[i].Members, ",") {
+			t.Errorf("Ledger[%d] = %v, want %v", i, got.Ledger[i], want[i])
 		}
 	}
 
-	none, err := parseTeam(t, newLayer(t, ""), ledgerTeam(""))
+	none, err := readTeam(newLayer(t), ledgerTeam(""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(none.def.Ledger) != 0 {
-		t.Errorf("a definition with no ledger: carries %v, want none", none.def.Ledger)
+	if len(none.Ledger) != 0 {
+		t.Errorf("a definition with no ledger: carries %v, want none", none.Ledger)
 	}
 }
 
@@ -66,7 +66,7 @@ func TestLedgerBrokenLineStops(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := parseTeam(t, newLayer(t, ""), ledgerTeam("ledger:\n  - "+tc.line+"\n"))
+			_, err := readTeam(newLayer(t), ledgerTeam("ledger:\n  - "+tc.line+"\n"))
 			if err == nil {
 				t.Fatal("a broken ledger: line did not stop the parse")
 			}
@@ -80,7 +80,7 @@ func TestLedgerBrokenLineStops(t *testing.T) {
 // TestLedgerBrokenLineNamesTheLine: a broken ledger: line is reported by the line
 // a person counts, the way turns: is (段 7).
 func TestLedgerBrokenLineNamesTheLine(t *testing.T) {
-	_, err := parseTeam(t, newLayer(t, ""),
+	_, err := readTeam(newLayer(t),
 		ledgerTeam("ledger:\n  - req approve by a\n  - req approve c\n"))
 	if err == nil {
 		t.Fatal("a broken ledger: line did not stop the parse")
@@ -95,14 +95,13 @@ func TestLedgerBrokenLineNamesTheLine(t *testing.T) {
 // the parse, with a ledger: line beside it or without one (spec-teams 1.9): the
 // check reports the name, and the ledger is read.
 func TestLedgerReadsTheUnknownProfile(t *testing.T) {
-	l := newLayer(t, "")
-	profiles := map[string]settings.Profile{"claude-default": {Name: testProfileName("claude-default"), Kind: "claude"}}
-	got, err := parse("version: 1\ndescription: a description for the test\nteam: t\nprompt: \"%{role_doc}%{docs}\"\nmembers:\n  - name: a\n    role: r\n    profile: absent\n"+
-		"turns:\n  - human -> a\n  - a -> human\nledger:\n  - req approve by a\n", "t", "", l, profiles)
+	l := newLayer(t)
+	got, err := readTeam(l, "version: 1\ndescription: a description for the test\nteam: t\nprompt: \"%{role_doc}%{docs}\"\nmembers:\n  - name: a\n    role: r\n    profile: absent\n"+
+		"turns:\n  - human -> a\n  - a -> human\nledger:\n  - req approve by a\n")
 	if err != nil {
 		t.Fatalf("a profile that does not exist stopped the parse: %v", err)
 	}
-	if got := got.def.Graph.Members[0].Profile; got != "absent" {
+	if got := got.Graph.Members[0].Profile; got != "absent" {
 		t.Errorf("the member's profile reads %q, want the name as it is written", got)
 	}
 }

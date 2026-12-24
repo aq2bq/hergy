@@ -1,151 +1,353 @@
-// Package name exposes checked values; raw observations stay in ops/internal.
+// Package name owns the shape and composition of hergy's names. It depends only
+// on the standard library; callers translate Problem into their own sentences.
 package name
 
-import inner "github.com/aq2bq/hergy/internal/ops/model/name"
+import (
+	"fmt"
+	"strings"
+)
 
-// Kind is the shared domain value.
-type Kind = inner.Kind
+// Kind identifies which naming rule refused a value.
+type Kind string
 
-// Team identifies the domain case.
-const Team = inner.Team
+// The kinds of name whose validation can fail.
+const (
+	Team        Kind = "team"
+	Definition  Kind = "definition"
+	Member      Kind = "member"
+	Worker      Kind = "worker"
+	Role        Kind = "role"
+	Profile     Kind = "profile"
+	PurposeKind Kind = "purpose"
+	Agent       Kind = "agent"
+)
 
-// Definition identifies the domain case.
-const Definition = inner.Definition
+// Rule identifies a purpose error without embedding a translated sentence.
+type Rule string
 
-// Member identifies the domain case.
-const Member = inner.Member
+// The reasons a purpose can be refused.
+const (
+	EmptyPurpose     Rule = "empty-purpose"
+	MultiplePurposes Rule = "multiple-purposes"
+)
 
-// Worker identifies the domain case.
-const Worker = inner.Worker
+// Problem reports a refused value without choosing a language or a message.
+type Problem struct {
+	Kind  Kind
+	Value string
+	Max   int
+	Rule  Rule
+}
 
-// Role identifies the domain case.
-const Role = inner.Role
+func (p *Problem) Error() string { return fmt.Sprintf("invalid %s name %q", p.Kind, p.Value) }
 
-// Profile identifies the domain case.
-const Profile = inner.Profile
+func plain(s string, limit int, kind Kind) error {
+	if len(s) == 0 || len(s) > limit || s[0] < 'a' || s[0] > 'z' {
+		return &Problem{Kind: kind, Value: s, Max: limit}
+	}
+	for _, c := range s[1:] {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' && c != '-' {
+			return &Problem{Kind: kind, Value: s, Max: limit}
+		}
+	}
+	return nil
+}
 
-// PurposeKind identifies the domain case.
-const PurposeKind = inner.PurposeKind
+// TeamName is a validated team name. Its zero value denotes no name.
+type TeamName struct{ s string }
 
-// Agent identifies the domain case.
-const Agent = inner.Agent
+// NewTeamName checks a newly assigned name (at most 25 characters).
+func NewTeamName(s string) (TeamName, error) {
+	if err := plain(s, 25, Team); err != nil {
+		return TeamName{}, err
+	}
+	return TeamName{s: s}, nil
+}
 
-// Rule is the shared domain value.
-type Rule = inner.Rule
+// ParseTeamName reads an existing name (at most 32 characters).
+func ParseTeamName(s string) (TeamName, error) {
+	if err := plain(s, 32, Team); err != nil {
+		return TeamName{}, err
+	}
+	return TeamName{s: s}, nil
+}
 
-// EmptyPurpose identifies the domain case.
-const EmptyPurpose = inner.EmptyPurpose
+// String returns the unchanged stored spelling.
+func (n TeamName) String() string { return n.s }
 
-// MultiplePurposes identifies the domain case.
-const MultiplePurposes = inner.MultiplePurposes
+// MarshalText preserves the string representation in saved records and JSON.
+func (n TeamName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// Problem is the shared domain value.
-type Problem = inner.Problem
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *TeamName) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = TeamName{}
+		return nil
+	}
+	parsed, err := ParseTeamName(s)
+	if err != nil {
+		return err
+	}
+	*n = parsed
+	return nil
+}
 
-// TeamName is the shared domain value.
-type TeamName = inner.TeamName
+// DefinitionName identifies an existing definition directory. Its zero value denotes no name.
+type DefinitionName struct{ s string }
 
-// NewTeamName uses the domain constructor or derivation.
-func NewTeamName(s string) (TeamName, error) { return inner.NewTeamName(s) }
+// NewDefinitionName checks a newly assigned name (at most 25 characters).
+func NewDefinitionName(s string) (DefinitionName, error) {
+	if err := plain(s, 25, Definition); err != nil {
+		return DefinitionName{}, err
+	}
+	return DefinitionName{s: s}, nil
+}
 
-// ParseTeamName uses the domain constructor or derivation.
-func ParseTeamName(s string) (TeamName, error) { return inner.ParseTeamName(s) }
+// ParseDefinitionName preserves an existing directory name, without narrowing the reader's accepted names.
+func ParseDefinitionName(s string) (DefinitionName, error) {
+	return DefinitionName{s: s}, nil
+}
 
-// DefinitionName is the shared domain value.
-type DefinitionName = inner.DefinitionName
+// String returns the unchanged stored spelling.
+func (n DefinitionName) String() string { return n.s }
 
-// NewDefinitionName uses the domain constructor or derivation.
-func NewDefinitionName(s string) (DefinitionName, error) { return inner.NewDefinitionName(s) }
+// MarshalText preserves the string representation in saved records and JSON.
+func (n DefinitionName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// ParseDefinitionName uses the domain constructor or derivation.
-func ParseDefinitionName(s string) (DefinitionName, error) { return inner.ParseDefinitionName(s) }
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *DefinitionName) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = DefinitionName{}
+		return nil
+	}
+	parsed, err := ParseDefinitionName(s)
+	if err != nil {
+		return err
+	}
+	*n = parsed
+	return nil
+}
 
-// MemberName is the shared domain value.
-type MemberName = inner.MemberName
+// MemberName is a validated member name. Its zero value denotes no name.
+type MemberName struct{ s string }
 
-// ParseMemberName uses the domain constructor or derivation.
-func ParseMemberName(s string) (MemberName, error) { return inner.ParseMemberName(s) }
+// ParseMemberName reads an existing name (at most 32 characters).
+func ParseMemberName(s string) (MemberName, error) {
+	if err := plain(s, 32, Member); err != nil {
+		return MemberName{}, err
+	}
+	return MemberName{s: s}, nil
+}
 
-// WorkerName is the shared domain value.
-type WorkerName = inner.WorkerName
+// String returns the unchanged stored spelling.
+func (n MemberName) String() string { return n.s }
 
-// ParseWorkerName uses the domain constructor or derivation.
-func ParseWorkerName(s string) (WorkerName, error) { return inner.ParseWorkerName(s) }
+// MarshalText preserves the string representation in saved records and JSON.
+func (n MemberName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// RoleName is the shared domain value.
-type RoleName = inner.RoleName
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *MemberName) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = MemberName{}
+		return nil
+	}
+	parsed, err := ParseMemberName(s)
+	if err != nil {
+		return err
+	}
+	*n = parsed
+	return nil
+}
 
-// ParseRoleName uses the domain constructor or derivation.
-func ParseRoleName(s string) (RoleName, error) { return inner.ParseRoleName(s) }
+// WorkerName is a validated worker name. Its zero value denotes no name.
+type WorkerName struct{ s string }
 
-// ProfileName is the shared domain value.
-type ProfileName = inner.ProfileName
+// ParseWorkerName reads an existing name (at most 32 characters).
+func ParseWorkerName(s string) (WorkerName, error) {
+	if err := plain(s, 32, Worker); err != nil {
+		return WorkerName{}, err
+	}
+	return WorkerName{s: s}, nil
+}
 
-// ParseProfileName uses the domain constructor or derivation.
-func ParseProfileName(s string) (ProfileName, error) { return inner.ParseProfileName(s) }
+// String returns the unchanged stored spelling.
+func (n WorkerName) String() string { return n.s }
 
-// Purpose is the shared domain value.
-type Purpose = inner.Purpose
+// MarshalText preserves the string representation in saved records and JSON.
+func (n WorkerName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// ParsePurpose uses the domain constructor or derivation.
-func ParsePurpose(s string) (Purpose, error) { return inner.ParsePurpose(s) }
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *WorkerName) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = WorkerName{}
+		return nil
+	}
+	parsed, err := ParseWorkerName(s)
+	if err != nil {
+		return err
+	}
+	*n = parsed
+	return nil
+}
 
-// AgentName is the shared domain value.
-type AgentName = inner.AgentName
+// RoleName is a validated role name. Its zero value denotes no name.
+type RoleName struct{ s string }
 
-// ParseWorkerTab uses the domain constructor or derivation.
-func ParseWorkerTab(label string) (TeamName, WorkerName, bool) { return inner.ParseWorkerTab(label) }
+// ParseRoleName reads an existing name (at most 32 characters).
+func ParseRoleName(s string) (RoleName, error) {
+	if err := plain(s, 32, Role); err != nil {
+		return RoleName{}, err
+	}
+	return RoleName{s: s}, nil
+}
 
-// Naming is the shared domain value.
-type Naming = inner.Naming
+// String returns the unchanged stored spelling.
+func (n RoleName) String() string { return n.s }
 
-// RunningNames uses the domain constructor or derivation.
-func RunningNames(team TeamRef) Naming { return inner.RunningNames(team) }
+// MarshalText preserves the string representation in saved records and JSON.
+func (n RoleName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// DefinitionNames uses the domain constructor or derivation.
-func DefinitionNames(definition DefinitionName) Naming { return inner.DefinitionNames(definition) }
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *RoleName) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = RoleName{}
+		return nil
+	}
+	parsed, err := ParseRoleName(s)
+	if err != nil {
+		return err
+	}
+	*n = parsed
+	return nil
+}
 
-// NamingSet is the shared domain value.
-type NamingSet = inner.NamingSet
+// ProfileName is a validated profile name. Its zero value denotes no name.
+type ProfileName struct{ s string }
 
-// Target is the shared domain value.
-type Target = inner.Target
+// ParseProfileName reads an existing name (at most 32 characters).
+func ParseProfileName(s string) (ProfileName, error) {
+	if err := plain(s, 32, Profile); err != nil {
+		return ProfileName{}, err
+	}
+	return ProfileName{s: s}, nil
+}
 
-// Seen is the shared domain value.
-type Seen = inner.Seen
+// String returns the unchanged stored spelling.
+func (n ProfileName) String() string { return n.s }
 
-// PaneName is the shared domain value.
-type PaneName = inner.PaneName
+// MarshalText preserves the string representation in saved records and JSON.
+func (n ProfileName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// Resolve uses the domain constructor or derivation.
-func Resolve(raw Seen, teams []Seen) (team, short Seen, ok bool) { return inner.Resolve(raw, teams) }
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *ProfileName) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = ProfileName{}
+		return nil
+	}
+	parsed, err := ParseProfileName(s)
+	if err != nil {
+		return err
+	}
+	*n = parsed
+	return nil
+}
 
-// ObservedWorker is the shared domain value.
-type ObservedWorker = inner.ObservedWorker
+// Purpose is a validated purposekind name. Its zero value denotes no name.
+type Purpose struct{ s string }
 
-// PaneLabel is the shared domain value.
-type PaneLabel = inner.PaneLabel
+// ParsePurpose reads an existing name.
+func ParsePurpose(s string) (Purpose, error) {
+	if err := purposeProblem(s); err != nil {
+		return Purpose{}, err
+	}
+	return Purpose{s: s}, nil
+}
 
-// ShortIn uses the domain constructor or derivation.
-func ShortIn(raw, team Seen) Seen { return inner.ShortIn(raw, team) }
+// String returns the unchanged stored spelling.
+func (n Purpose) String() string { return n.s }
 
-// BelongsTo uses the domain constructor or derivation.
-func BelongsTo(raw, team Seen) bool { return inner.BelongsTo(raw, team) }
+// MarshalText preserves the string representation in saved records and JSON.
+func (n Purpose) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// IsWorkerTab uses the domain constructor or derivation.
-func IsWorkerTab(label, team Seen) bool { return inner.IsWorkerTab(label, team) }
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *Purpose) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = Purpose{}
+		return nil
+	}
+	parsed, err := ParsePurpose(s)
+	if err != nil {
+		return err
+	}
+	*n = parsed
+	return nil
+}
 
-// TeamRef is the shared domain value.
-type TeamRef = inner.TeamRef
+// AgentName is a validated agent name. Its zero value denotes no name.
+type AgentName struct{ s string }
 
-// TeamFromObservation uses the domain constructor or derivation.
-func TeamFromObservation(seen Seen) TeamRef { return inner.TeamFromObservation(seen) }
+// String returns the unchanged stored spelling.
+func (n AgentName) String() string { return n.s }
 
-// ShortName is the shared domain value.
-type ShortName = inner.ShortName
+// MarshalText preserves the string representation in saved records and JSON.
+func (n AgentName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
-// CheckRenameSource uses the domain constructor or derivation.
-func CheckRenameSource(raw string) error { return inner.CheckRenameSource(raw) }
+// UnmarshalText reads the stored spelling. An empty stored value denotes absence.
+func (n *AgentName) UnmarshalText(text []byte) error {
+	s := string(text)
+	if s == "" {
+		*n = AgentName{}
+		return nil
+	}
+	if err := plain(s, 32, Agent); err != nil {
+		return err
+	}
+	*n = AgentName{s: s}
+	return nil
+}
 
-// PaneID is the shared domain value.
-type PaneID = inner.PaneID
+// A purpose keeps its spelling, including spaces. Commas mean more than one
+// purpose (d-37ac, n-b7de); the definition reader has always refused those.
+func purposeProblem(s string) error {
+	if strings.TrimSpace(s) == "" {
+		return &Problem{Kind: PurposeKind, Value: s, Rule: EmptyPurpose}
+	}
+	if strings.ContainsAny(s, ",、") {
+		return &Problem{Kind: PurposeKind, Value: s, Rule: MultiplePurposes}
+	}
+	return nil
+}
+
+// Member constructs the agent name of a member, checking the composed length.
+func (n TeamName) Member(member MemberName) (AgentName, error) {
+	return n.compose(member.s)
+}
+
+// Worker constructs the agent name of a hired worker.
+func (n TeamName) Worker(worker WorkerName) (AgentName, error) {
+	return n.compose(worker.s)
+}
+
+// Watcher constructs the name of the team's turn watcher.
+func (n TeamName) Watcher() PaneName { return PaneName{s: targetSpelling(n.s, "turns")} }
+
+func (n TeamName) compose(short string) (AgentName, error) {
+	s := targetSpelling(n.s, short)
+	if err := plain(s, 32, Agent); err != nil {
+		return AgentName{}, err
+	}
+	if n.s == "" || short == "" {
+		return AgentName{}, &Problem{Kind: Agent, Value: s, Max: 32}
+	}
+	return AgentName{s: s}, nil
+}
+
+// WorkerTab labels the separate tab of one hired worker.
+func (n TeamName) WorkerTab(worker WorkerName) Seen { return Seen{s: workerLabel(n.s, worker.s)} }

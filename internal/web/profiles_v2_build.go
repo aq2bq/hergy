@@ -7,17 +7,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings"
-
+	"github.com/aq2bq/hergy/internal/app"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	"github.com/aq2bq/hergy/internal/ops"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 )
 
 // This file builds the three tabs' parts out of one reading (profiles_v2_view.go).
 
-var p2IntegratedKinds = ops.IntegratedAgentKinds()
+var p2IntegratedKinds = app.IntegratedAgentKinds()
 
 func p2KindClass(kind string) string {
 	if slices.Contains(p2IntegratedKinds, kind) {
@@ -76,8 +74,8 @@ func p2KindList(counts map[string]int) []string {
 
 // p2Effective is every name with the entry that is in effect: the project's own
 // when it has one, the shared one otherwise.
-func p2Entries(project, shared p2File) []profileyaml.Entry {
-	out := append([]profileyaml.Entry{}, project.entries...)
+func p2Entries(project, shared p2File) []profilecheck.Entry {
+	out := append([]profilecheck.Entry{}, project.entries...)
 	for _, entry := range shared.entries {
 		if _, ok := p2Find(project, entry.Name); !ok {
 			out = append(out, entry)
@@ -131,7 +129,7 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 
 // p2Panels is one row's open panels: the project's file on the left, the shared
 // one on the right, either of them alone when only one holds the profile.
-func p2Panels(projectEntry profileyaml.Entry, hasProject bool, sharedEntry profileyaml.Entry, hasShared bool, users, projectReaders, sharedReaders int, project, shared p2File) []p2Panel {
+func p2Panels(projectEntry profilecheck.Entry, hasProject bool, sharedEntry profilecheck.Entry, hasShared bool, users, projectReaders, sharedReaders int, project, shared p2File) []p2Panel {
 	var out []p2Panel
 	if hasProject {
 		shown := users
@@ -170,7 +168,7 @@ func p2Readers(users []p2UserChip, hasProject bool) (project, shared int) {
 // p2PanelOf is one file's panel. shadowed says the project's file hides this one;
 // users is the number of people shown on the panel, which only a file that is
 // the only one holding the name shows.
-func p2PanelOf(file string, entry profileyaml.Entry, users, renameUsers int, hash, path string) p2Panel {
+func p2PanelOf(file string, entry profilecheck.Entry, users, renameUsers int, hash, path string) p2Panel {
 	errs, warns := p2Counts(entry.Problems)
 	var env []p2EnvJSON
 	if entry.Env != nil {
@@ -223,7 +221,7 @@ func (s *Server) p2Yed(file p2File) p2Yed {
 	if missing {
 		text = "version: 1\n"
 	}
-	_, problems := profileyaml.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path))
 	if file.problem != "" {
 		// The file is there but cannot be read: say why, and do not let an empty
 		// text stand for it (d-0bf1).
@@ -347,7 +345,7 @@ type p2Option struct {
 func p2Resolved(def p2Def, project, shared p2File) ([]p2Option, map[string]string) {
 	var out []p2Option
 	kinds := map[string]string{}
-	add := func(entry profileyaml.Entry) {
+	add := func(entry profilecheck.Entry) {
 		if _, ok := kinds[entry.Name]; ok {
 			return
 		}

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/web"
 )
 
@@ -14,7 +14,7 @@ func TestRexApplyNamesAStartWithAnEmptyChangesList(t *testing.T) {
 	window := cliWindow(1, "demo", cliBlock(1, "demo-lead", "idle"))
 	registerCLIRun(t, f.proj, "demo", "demo", window)
 	placeCLIWindows(t, root, window)
-	read := ops.NewReader(ops.ReaderInput{Env: serveEnv(t), Context: t.Context()})
+	read := app.NewReader(app.ReaderInput{Env: serveEnv(t), Context: t.Context()})
 	defer read.Close()
 	out := web.ApplyDTO(read.Apply(t.Context()))
 	if out.Count == 0 || len(out.Teams) != 1 {

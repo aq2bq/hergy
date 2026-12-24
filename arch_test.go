@@ -12,15 +12,11 @@ import (
 	"testing"
 )
 
-// The direction of imports between hergy's packages, read from the files
-// themselves (not from the go tool, so this test needs no subprocess).
-// The rules are the graph as it stood when the gates were introduced (d-ddd2
-// D2); go run ./tools/check runs this test as the "arch" gate.
+// The file-specific rules read source directly. The layer check uses the Go
+// package graph, including tests. go run ./tools/check runs both as the "arch"
+// gate.
 
 const modulePath = "github.com/aq2bq/hergy"
-
-// leaves have no operational dependencies; source uses place, which uses name.
-var leaves = []string{"browser", "domain/name", "domain/place", "i18n", "layout", "scaffold", "source", "version", "words"}
 
 // importsOf maps each non-test Go file to the module packages it imports, as
 // package names under internal/ ("cli", "i18n", …); main.go is "main".
@@ -91,30 +87,70 @@ func TestImportDirection(t *testing.T) {
 	}
 	sort.Strings(files)
 
-	t.Run("leaves import nothing of the module", func(t *testing.T) {
+	t.Run("app does not import boundary packages", func(t *testing.T) {
 		for _, f := range files {
-			pkg := packageOf(f)
-			if !slices.Contains(leaves, pkg) {
-				continue
-			}
-			for _, imp := range imports[f] {
-				// The model's place depends only on typed names. The source
-				// boundary uses place to give locks the same project identity.
-				if (pkg == "domain/place" && imp == "domain/name") || (pkg == "source" && imp == "domain/place") || (strings.HasPrefix(pkg, "domain/") && imp == "ops/model/"+strings.TrimPrefix(pkg, "domain/")) {
-					continue
+			if packageOf(f) == "app" || strings.HasPrefix(packageOf(f), "app/") {
+				for _, imp := range imports[f] {
+					if imp == "cli" || imp == "web" {
+						t.Errorf("%s: app must not import %s", f, imp)
+					}
 				}
-				t.Errorf("%s: %s is a leaf but imports internal/%s", f, pkg, imp)
 			}
 		}
 	})
 
-	t.Run("ops does not import boundary packages", func(t *testing.T) {
-		for _, f := range files {
-			if packageOf(f) == "ops" || strings.HasPrefix(packageOf(f), "ops/") {
-				for _, imp := range imports[f] {
-					if imp == "cli" || imp == "web" {
-						t.Errorf("%s: ops must not import %s", f, imp)
+	t.Run("settings has canonical packages", func(t *testing.T) {
+		retired := []string{
+			"catalog", "check", "definition", "effect", "migrate", "profile", "rules", "app/model",
+			"app/internal/catalog", "app/internal/check", "app/internal/effect", "app/internal/name",
+			"app/internal/newteam", "app/internal/place", "app/internal/prompt",
+			"app/internal/migrate", "app/internal/resourcewrite",
+		}
+		for _, file := range files {
+			for _, pkg := range append([]string{packageOf(file)}, imports[file]...) {
+				for _, old := range retired {
+					if pkg == old || strings.HasPrefix(pkg, old+"/") {
+						t.Errorf("%s uses retired package internal/%s", file, pkg)
 					}
+				}
+			}
+			if strings.HasPrefix(file, "internal/app/resources") &&
+				file != "internal/app/resources_prompt.go" && file != "internal/app/resources_topology.go" {
+				t.Errorf("%s: configuration resource operations belong in internal/settings/resource", file)
+			}
+		}
+	})
+
+	t.Run("settings decisions do not depend on runtime contexts", func(t *testing.T) {
+		runtime := []string{"main", "app", "cli", "web", "display", "staffing", "recovery", "turntaking", "agentcli", "rexclient"}
+		for _, file := range files {
+			pkg := packageOf(file)
+			if pkg != "settings" && !strings.HasPrefix(pkg, "settings/") {
+				continue
+			}
+			for _, imp := range imports[file] {
+				root, _, _ := strings.Cut(imp, "/")
+				if slices.Contains(runtime, root) {
+					t.Errorf("%s: settings must not import internal/%s", file, imp)
+				}
+			}
+		}
+	})
+
+	t.Run("app and web use settings entry points", func(t *testing.T) {
+		yaml := []string{"settings/definitionyaml", "settings/profileyaml", "settings/ruleyaml"}
+		for _, file := range files {
+			root, _, _ := strings.Cut(packageOf(file), "/")
+			if root != "app" && root != "web" {
+				continue
+			}
+			for _, imp := range imports[file] {
+				// The running topology combines Staffing's registered edit with the current YAML.
+				if file == "internal/app/resources_topology.go" && imp == "settings/definitionyaml" {
+					continue
+				}
+				if slices.Contains(yaml, imp) {
+					t.Errorf("%s: use a settings entry point in place of internal/%s", file, imp)
 				}
 			}
 		}
@@ -128,12 +164,14 @@ func TestImportDirection(t *testing.T) {
 		}
 	})
 
+	t.Run("package layers follow the import graph", checkLayerImports)
+
 	t.Run("the rules name real packages", func(t *testing.T) {
 		seen := map[string]bool{}
 		for _, f := range files {
 			seen[packageOf(f)] = true
 		}
-		for _, pkg := range append(append([]string{}, leaves...), "cli", "ops", "web") {
+		for _, pkg := range []string{"cli", "app", "web"} {
 			if !seen[pkg] {
 				t.Errorf("internal/%s is in the rules but has no Go file", pkg)
 			}

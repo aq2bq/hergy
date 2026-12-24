@@ -53,14 +53,49 @@ linters:
           allow:
             - $gostd
             - github.com/aq2bq/hergy/internal/domain/name$
+        contexts-no-app:
+          files:
+            - "**/internal/settings/**"
+            - "**/internal/staffing/**"
+            - "**/internal/recovery/**"
+            - "**/internal/turntaking/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/app
+              desc: Contexts and their tests do not depend on application orchestration
+        settings-adapters:
+          files:
+            - "**/internal/settings/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/cli
+              desc: CLI uses Settings
+            - pkg: github.com/aq2bq/hergy/internal/web
+              desc: Web uses Settings
+            - pkg: github.com/aq2bq/hergy/internal/staffing
+              desc: Staffing uses Settings
+            - pkg: github.com/aq2bq/hergy/internal/recovery
+              desc: Settings does not depend on Recovery
+            - pkg: github.com/aq2bq/hergy/internal/turntaking
+              desc: Settings does not depend on Turn-taking
+        staffing-adapters:
+          files:
+            - "**/internal/staffing/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/recovery
+              desc: Recovery uses Staffing
+            - pkg: github.com/aq2bq/hergy/internal/turntaking
+              desc: Turn-taking uses Staffing
+        recovery-adapters:
+          files:
+            - "**/internal/recovery/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/turntaking
+              desc: Turn-taking uses Recovery
         staffing-domain:
           files:
             - "**/internal/staffing/*.go"
             - "!**/internal/staffing/statefile/**"
             - "!**/internal/staffing/rexadapter/**"
           deny:
-            - pkg: github.com/aq2bq/hergy/internal/ops
-              desc: Staffing does not depend on command orchestration or host drivers
             - pkg: github.com/aq2bq/hergy/internal/cli
               desc: Staffing does not depend on CLI
             - pkg: github.com/aq2bq/hergy/internal/web
@@ -73,21 +108,15 @@ linters:
               desc: Staffing does not write files
             - pkg: github.com/aq2bq/hergy/internal/rexclient
               desc: Staffing does not call Rex
-            - pkg: github.com/aq2bq/hergy/internal/recovery
-              desc: Recovery depends on Staffing
         recovery-domain:
           files:
             - "**/internal/recovery/*.go"
             - "!**/internal/recovery/statefile/**"
           deny:
-            - pkg: github.com/aq2bq/hergy/internal/ops
-              desc: Operations and terminal drivers depend on Recovery
             - pkg: github.com/aq2bq/hergy/internal/cli
               desc: Recovery does not depend on the CLI
             - pkg: github.com/aq2bq/hergy/internal/web
               desc: Recovery does not depend on the web UI
-            - pkg: github.com/aq2bq/hergy/internal/turntaking
-              desc: Turn-taking depends on Recovery
             - pkg: github.com/aq2bq/hergy/internal/staffing/statefile
               desc: Recovery receives Staffing facts
             - pkg: github.com/aq2bq/hergy/internal/staffing/rexadapter
@@ -117,19 +146,50 @@ linters:
               desc: Turn-taking only uses Recovery domain facts
             - pkg: github.com/aq2bq/hergy/internal/recovery/rexadapter
               desc: Rex observations enter through an adapter
+        rex-client:
+          list-mode: strict
+          files:
+            - "**/internal/rexclient/**"
+            - "!**/internal/rexclient/rexrules/**"
+          allow:
+            - $gostd
+            - github.com/gorilla/websocket
+            - golang.org/x/sys/unix
+            - github.com/aq2bq/hergy/internal/rexclient/rexid
+        rex-rules:
+          list-mode: strict
+          files:
+            - "**/internal/rexclient/rexrules/**"
+          allow:
+            - $gostd
+            - golang.org/x/sys/unix$
+            - github.com/aq2bq/hergy/internal/rexclient$
+        frozen-writers:
+          files:
+            - "**/*.go"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/staffing/statefile/internal/v017
+              desc: the frozen v0.17 Staffing writer may only be imported by compatibility tests
+            - pkg: github.com/aq2bq/hergy/internal/turntaking/statefile/internal/v017
+              desc: the frozen v0.17 Turn-taking writer may only be imported by compatibility tests
+            - pkg: github.com/aq2bq/hergy/internal/recovery/statefile/internal/v017
+              desc: the frozen v0.17 Recovery writer may only be imported by compatibility tests
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ
           # （d-b28a 4、d-fb89、段 6）。
           files:
-            - "!**/internal/ops/internal/host/internal/rexcmd/**"
+            - "!**/*_test.go"
+            - "!**/internal/rexclient/command.go"
+            - "!**/internal/rexclient/local_processes.go"
             - "!**/internal/gycli/**"
             - "!**/internal/browser/**"
-            - "!**/internal/ops/internal/harness/**"
+            - "!**/internal/agentcli/**"
             - "!**/tools/check/**"
           deny:
             - pkg: os/exec
-              desc: os/exec is for internal/ops/internal/host/internal/rexcmd (Rex), internal/gycli (gy), internal/browser (the person's browser), internal/ops/internal/harness (the person's own Codex notify) and tools/check (the gates) only
+              desc: os/exec is for internal/rexclient (Rex), internal/gycli (gy), internal/browser (the person's browser), internal/agentcli (the person's own Codex notify) and tools/check (the gates) only
     # 複雑さは Ratchet。しきい値は導入時（2026-10-15）のテスト以外の最大値
     # （gocognit 33 の runLs、cyclop 25 の validate）。下げる向きにだけ動かしてよい。
     gocognit:
@@ -145,7 +205,3 @@ linters:
           - gocognit
           - cyclop
           - gosec
-      # テストは、端末の観測を模したり git init したりするために子プロセスを使う。
-      - path: _test\.go
-        linters:
-          - depguard

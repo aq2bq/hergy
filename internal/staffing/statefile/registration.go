@@ -287,14 +287,10 @@ func fromAttempt(a RexAttempt) staffing.Invocation {
 
 // FromAttempt projects the original terminal invocation fields.
 func FromAttempt(a staffing.Invocation) RexAttempt {
-	session := a.Conversation.ResumeHint
-	if a.Conversation.SeenPane != "" {
-		session = a.Conversation.Reported
-	}
 	return RexAttempt{
 		ID: string(a.ID), Label: a.Label, Kind: a.Kind,
 		BlockID: string(a.Pane), WindowID: a.Window,
-		SeenBlockID: string(a.Conversation.SeenPane), SessionID: string(session),
+		SeenBlockID: string(a.Conversation.SeenPane), SessionID: string(a.Conversation.RexRecorded()),
 	}
 }
 

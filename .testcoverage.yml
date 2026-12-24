@@ -1,10 +1,16 @@
-# go-test-coverage の設定。走らせるのは go run ./tools/check（coverage ゲート）。
-# Ratchet: 合計のしきい値は上げる向きにだけ動かしてよい。
-# 導入時（2026-10-15）の実測 62.2% に対して 60（d-b28a 6）。
-# パッケージごとのしきい値は置かない（テストの無いパッケージが大改修で変わる）。
+# coverage ゲートの下限。しきい値は上げる向きにだけ動かす。
+# 2026-12-25: context をまたぐ結合テストも数えるため -coverpkg=./... に変更した。
+# 旧方式の main (63a6b85a) は 61.3%。新方式では main 82.61%、S4 82.79%。
+# 全体とは別に、4 つのドメインを直下のテストだけでも測る。
 profile: .bin/cover.out
 threshold:
-  total: 60
+  total: 80
+# tools/check が -coverpkg なしで測る各ドメイン直下の下限。
+domain-thresholds:
+  settings: 87
+  staffing: 84
+  recovery: 95
+  turntaking: 88
 exclude:
   paths:
     # ゲートの道具そのもの。テストで測る物ではない。

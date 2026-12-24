@@ -6,7 +6,12 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/aq2bq/hergy/internal/ops"
+	"github.com/aq2bq/hergy/internal/display"
+
+	"github.com/aq2bq/hergy/internal/settings/environment"
+	"github.com/aq2bq/hergy/internal/staffing"
+
+	"github.com/aq2bq/hergy/internal/app"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/options"
@@ -18,11 +23,11 @@ import (
 // differs or about the way hergy would put each member right.
 
 // runApply is hergy apply [<member>...] [--team <team>] [--dry] [--json].
-func runApply(ctx context.Context, env ops.Environment, opts *options.Apply, stdout, stderr io.Writer) error {
+func runApply(ctx context.Context, env environment.Env, opts *options.Apply, stdout, stderr io.Writer) error {
 	printed := false
-	result, err := ops.Apply(ctx, ops.ApplyInput{Env: env, Selection: ops.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: ops.ContinueAvailable},
+	result, err := app.Apply(ctx, app.ApplyInput{Env: env, Selection: staffing.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: staffing.ContinueAvailable},
 		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, Observe: cliEvents(stdout, stderr, env),
-		Accepted: func(selection ops.ApplySelection) { printBroken(stdout, selection.Broken); printed = true }})
+		Accepted: func(selection app.ApplySelection) { printBroken(stdout, selection.Broken); printed = true }})
 	if !printed {
 		printBroken(stdout, result.Selection.Broken)
 	}
@@ -45,7 +50,7 @@ func runApply(ctx context.Context, env ops.Environment, opts *options.Apply, std
 
 // printBroken says why a team's definition cannot be built, and what to do: the
 // reason hergy status writes, then hergy validate.
-func printBroken(stdout io.Writer, broken []ops.ApplyTeam) {
+func printBroken(stdout io.Writer, broken []app.ApplyTeam) {
 	for _, team := range broken {
 		fmt.Fprintln(stdout, i18n.Tf("apply.broken_team", team.Team, team.Error))
 	}
@@ -54,20 +59,20 @@ func printBroken(stdout io.Writer, broken []ops.ApplyTeam) {
 	}
 }
 
-type chosen = ops.ApplyLeft
+type chosen = app.ApplyLeft
 
 func groupByTeam(members []plannedMember) [][]plannedMember {
-	return (ops.ApplySelection{Selected: members}).Groups()
+	return (app.ApplySelection{Selected: members}).Groups()
 }
 
 // applyHowWord is one way of applying, as a person reads it after it was done.
-func applyHowWord(how ops.ApplyHow) string {
+func applyHowWord(how staffing.Action) string {
 	switch how {
-	case ops.ApplyStart:
+	case staffing.Start:
 		return i18n.T("apply.how_start")
-	case ops.ApplyRestart:
+	case staffing.Refresh:
 		return i18n.T("apply.how_restart")
-	case ops.ApplyCannot:
+	case staffing.Cannot:
 		return i18n.T("apply.how_cannot")
 	default:
 		return i18n.T("apply.how_resend")
@@ -77,13 +82,13 @@ func applyHowWord(how ops.ApplyHow) string {
 // applyPlanWord is one way of applying, as the plan says it: the words the
 // sheet's mark uses (送り直し・起動・起動し直し), because nothing is done yet
 // (d-3d30, d-7b45).
-func applyPlanWord(how ops.ApplyHow) string {
+func applyPlanWord(how staffing.Action) string {
 	switch how {
-	case ops.ApplyStart:
+	case staffing.Start:
 		return i18n.T("apply.plan_start")
-	case ops.ApplyRestart:
+	case staffing.Refresh:
 		return i18n.T("apply.plan_restart")
-	case ops.ApplyCannot:
+	case staffing.Cannot:
 		return i18n.T("apply.plan_cannot")
 	default:
 		return i18n.T("apply.plan_resend")
@@ -93,7 +98,7 @@ func applyPlanWord(how ops.ApplyHow) string {
 // teamNotes is each team's own notes, by team name: a worker's changed profile
 // is the team's note, not a member's change (d-36ef), and the command line says
 // it where the sheet does (r-7aad).
-func teamNotes(teams []ops.ApplyTeam) map[string][]string {
+func teamNotes(teams []app.ApplyTeam) map[string][]string {
 	out := map[string][]string{}
 	for _, team := range teams {
 		if len(team.Notes) > 0 {
@@ -128,9 +133,9 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 			}
 			shown := jsonApplyMember{
 				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
-				State: member.State, How: string(member.How), Changes: member.Changes,
+				State: member.State, How: display.ApplyHow(member.How), Changes: member.Changes,
 				CanApply: member.CanApply(), WhyNot: member.WhyNot,
-				ConversationLost: member.How == ops.ApplyRestart,
+				ConversationLost: member.How == staffing.Refresh,
 			}
 			list.Teams[index].Members = append(list.Teams[index].Members, shown)
 		}

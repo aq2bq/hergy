@@ -1,0 +1,85 @@
+package rexadapter
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/recovery"
+)
+
+func TestClaudeRecoveryClassifiesCapturedScreens(t *testing.T) {
+	driver := agentcli.Lookup(agentkind.FromProfile("claude")).LiveRecovery()
+	for _, tc := range []struct {
+		name    string
+		hadTurn bool
+		want    recovery.Reason
+	}{
+		{"resting", false, recovery.Resting},
+		{"suggestion", true, recovery.Resting},
+		{"draft", false, recovery.Draft},
+		{"turn", true, recovery.Turn},
+		{"background", true, recovery.Background},
+		{"turn-60", true, recovery.Turn},
+		{"turn-40", true, recovery.Turn},
+		{"background-60", true, recovery.Background},
+		{"background-40", true, recovery.Unknown},
+		{"background-40", false, recovery.Resting},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join("..", "..", "agentcli", "testdata", "recovery", tc.name+".vt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := screenReason(driver.ObserveScreen(string(raw)), tc.hadTurn); got != tc.want {
+				t.Fatalf("state = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestClaudeRecoveryDoesNotTreatAnUnframedPromptAsIdle(t *testing.T) {
+	driver := agentcli.Lookup(agentkind.FromProfile("claude")).LiveRecovery()
+	for _, screen := range []string{"❯ typed earlier", "unknown screen", "❯\u00a0\x1b[7m "} {
+		if got := screenReason(driver.ObserveScreen(screen), false); got != recovery.Unknown {
+			t.Fatalf("state = %s for %q", got, screen)
+		}
+	}
+	if got := screenReason(driver.ObserveScreen("Allow external CLAUDE.md file imports?\nNo\n"), false); got != recovery.Question {
+		t.Fatalf("question state = %s", got)
+	}
+}
+
+func TestClaudeQuestionDetectionContract(t *testing.T) {
+	for _, tt := range []struct {
+		name, screen string
+		ready        string
+		live         recovery.Reason
+	}{
+		{"external imports", "Allow external CLAUDE.md file imports?", "blocked", recovery.Question},
+		{"full folder trust", "Yes, I trust this folder and its repository", "blocked", recovery.Question},
+		{"short folder trust", "Yes, I trust this folder", "", recovery.Question},
+		{"folder title", "Trust this folder?", "", recovery.Question},
+		{"permission footer", "Press Enter to confirm  ·  Esc to cancel", "", recovery.Question},
+		{"proceed prompt", "Would you like to proceed?", "", recovery.Question},
+		{"styled trust", "Yes, I trust this \x1b[1mfolder\x1b[0m and its repository", "", recovery.Question},
+		{"question in older history", "Allow external CLAUDE.md file imports?\n" + strings.Repeat("history\n", 16), "blocked", recovery.Unknown},
+		{"regular screen", "A plain output line", "", recovery.Unknown},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			driver := agentcli.Lookup(agentkind.FromProfile("claude"))
+			got, err := driver.Ready("", func() (string, error) { return tt.screen, nil })
+			if got != tt.ready || err != nil {
+				t.Errorf("Ready = %q, %v, want %q", got, err, tt.ready)
+			}
+			for _, hadTurn := range []bool{false, true} {
+				if got := screenReason(driver.LiveRecovery().ObserveScreen(tt.screen), hadTurn); got != tt.live {
+					t.Errorf("ScreenState(hadTurn=%t) = %q, want %q", hadTurn, got, tt.live)
+				}
+			}
+		})
+	}
+}

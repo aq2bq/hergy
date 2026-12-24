@@ -13,6 +13,8 @@ import (
 // LaunchRef identifies one up-to-down lifetime by its saved generation.
 type LaunchRef string
 
+func (r LaunchRef) String() string { return string(r) }
+
 // InvocationID identifies one invocation across process restarts.
 type InvocationID string
 
@@ -259,6 +261,14 @@ func (c Conversation) Active() ConversationRef {
 	return c.Selected.Ref
 }
 
+// RexRecorded is the conversation projected in the original invocation record.
+func (c Conversation) RexRecorded() ConversationRef {
+	if c.SeenPane != "" {
+		return c.Reported
+	}
+	return c.ResumeHint
+}
+
 // ResumeObservation distinguishes a chosen resume record, a successful read
 // without a chosen conversation, and a failed read.
 type ResumeObservation struct {
@@ -310,6 +320,25 @@ func (l *Launch) Agent(name string) (Agent, bool) {
 		return Agent{}, false
 	}
 	return Agent{AgentRef{l.Member(name), i.ID, i.Pane}, i.Kind, i.Conversation}, true
+}
+
+// CurrentAgent resolves a reference against the current launch and placement.
+func (l *Launch) CurrentAgent(ref AgentRef) (Agent, bool) {
+	agent, ok := l.Agent(ref.Member.Name)
+	if !ok || agent.Ref != ref {
+		return Agent{}, false
+	}
+	return agent, true
+}
+
+// HiredWorker reads the hire recorded for the given label.
+func (l *Launch) HiredWorker(label string) (Hire, bool) {
+	for _, hire := range l.registration.Hires {
+		if hire.Name == label {
+			return hire, true
+		}
+	}
+	return Hire{}, false
 }
 
 // AgentAt matches a terminal observation to the currently placed invocation.

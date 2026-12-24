@@ -9,8 +9,7 @@ import (
 // defaultLevel is how deep a heading is when the section does not say.
 const defaultLevel = 2
 
-// Part says what one line of the Markdown a member reads stands for. The screen
-// draws the preview from these, so the parts are the web's words too.
+// Each part identifies what a line of the rendered Markdown contains.
 const (
 	// PartTitle is the "# title" line.
 	PartTitle = "title"
@@ -22,11 +21,6 @@ const (
 	PartRule = "rule"
 	// PartBlank is a blank line between two blocks.
 	PartBlank = "blank"
-	// PartExcluded is a rule the file keeps out of the prompt (in_prompt:
-	// false), as a screen's preview draws it: it stands where the rule stands,
-	// with no line number, and is in no prompt and in no line count
-	// (spec-teams C1).
-	PartExcluded = "excluded"
 )
 
 // MDLine is one physical line of the document as a member reads it: the line's
@@ -47,22 +41,6 @@ func Lines(d *settings.RuleDocument) []MDLine {
 	blocks := mdBlocks(d)
 	var out []MDLine
 	for i, block := range blocks {
-		if i > 0 {
-			out = append(out, MDLine{Part: PartBlank, Section: -1, Rule: -1})
-		}
-		out = append(out, block...)
-	}
-	return out
-}
-
-// PreviewLines is the document as a screen draws it: Lines(), with the rules the
-// file keeps out of the prompt added back where they stand, each as one
-// PartExcluded line ("<id> <first line of the body>"). Lines() and Markdown()
-// are not changed: an excluded rule is in no prompt and in no line count
-// (spec-teams C1, spec-roles A1).
-func PreviewLines(d *settings.RuleDocument) []MDLine {
-	var out []MDLine
-	for i, block := range mdPreviewBlocks(d) {
 		if i > 0 {
 			out = append(out, MDLine{Part: PartBlank, Section: -1, Rule: -1})
 		}
@@ -97,19 +75,6 @@ func mdBlocks(d *settings.RuleDocument) [][]MDLine {
 	return out
 }
 
-// mdPreviewBlocks is mdBlocks with the rules the file keeps out of the prompt
-// still in their place, so a screen can draw them (spec-teams C1).
-func mdPreviewBlocks(d *settings.RuleDocument) [][]MDLine {
-	var out [][]MDLine
-	if d.Title != "" {
-		out = append(out, []MDLine{{Text: "# " + d.Title, Part: PartTitle, Section: -1, Rule: -1}})
-	}
-	for i, section := range d.Sections {
-		out = append(out, sectionPreviewBlocks(section, i)...)
-	}
-	return out
-}
-
 // sectionBlocks returns one section as its blocks: the heading, the intro and the rules
 // as one list.
 func sectionBlocks(s settings.RuleSection, index int) [][]MDLine {
@@ -131,49 +96,6 @@ func sectionBlocks(s settings.RuleSection, index int) [][]MDLine {
 		}
 	}
 	return out
-}
-
-// sectionPreviewBlocks keeps the rules the file leaves out of the prompt
-// in their place: an excluded rule is one PartExcluded line, so a screen
-// draws it where the rule stands (spec-teams C1).
-func sectionPreviewBlocks(s settings.RuleSection, index int) [][]MDLine {
-	var out [][]MDLine
-	if s.Heading != "" {
-		out = append(out, []MDLine{{
-			Text: strings.Repeat("#", sectionLevel(s)) + " " + s.Heading,
-			Part: PartHeading, Section: index, Rule: -1,
-		}})
-	}
-	if intro := strings.TrimSpace(s.Intro); intro != "" {
-		out = append(out, textLines(intro, PartIntro, index, -1))
-	}
-	var lines []MDLine
-	for i, rule := range s.Rules {
-		if !rule.Included() {
-			lines = append(lines, excludedLine(rule, index, i))
-			continue
-		}
-		lines = append(lines, mdRuleLines(item(rule), index, i, rule)...)
-	}
-	if blockText(lines) != "" {
-		out = append(out, lines)
-	}
-	return out
-}
-
-// excludedLine is one rule the file keeps out of the prompt, as a screen's
-// preview draws it: the rule's id and the first line of its body, so a person
-// still sees what the rule says without it counting as a line a member reads
-// (spec-teams C1, spec-roles A1).
-func excludedLine(rule settings.Rule, section, index int) MDLine {
-	text := strings.TrimSpace(rule.Text)
-	if at := strings.IndexByte(text, '\n'); at >= 0 {
-		text = strings.TrimSpace(text[:at])
-	}
-	if rule.ID != "" {
-		text = rule.ID + " " + text
-	}
-	return MDLine{Text: text, Part: PartExcluded, Section: section, Rule: index}
 }
 
 func sectionLevel(s settings.RuleSection) int {

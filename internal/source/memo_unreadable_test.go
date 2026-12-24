@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/document"
 )
 
 // TestAMemoStopsAnsweringAFileThatStopsOpening: a permission change moves
@@ -16,7 +18,7 @@ func TestAMemoStopsAnsweringAFileThatStopsOpening(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := NewMemo()
-	doc := Doc{Path: path}
+	doc := document.Doc{Path: path}
 	if text, err := m.Read(doc); err != nil || text != "version: 1\n" {
 		t.Fatalf("the first read = %q, %v", text, err)
 	}

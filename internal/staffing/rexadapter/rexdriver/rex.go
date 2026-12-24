@@ -1,0 +1,132 @@
+// Package rexdriver binds a Staffing launch to Rex sessions and panes.
+package rexdriver
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	staffing "github.com/aq2bq/hergy/internal/staffing"
+
+	harness "github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/name"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+)
+
+// Rex knows the session and generation that own a team operation.
+type Rex struct {
+	ctx        context.Context
+	caller     rexid.Block
+	team       name.TeamName
+	generation staffing.LaunchRef
+	session    rexid.Session
+	store      staffingfile.Store
+	run        rexCommand
+	query      func(context.Context, string, any, any) error
+}
+
+func (r *Rex) bind(team name.TeamName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {
+	r.team, r.generation, r.session, r.store = team, gen, session, store
+}
+
+func (r *Rex) resolveCallerSession() (string, error) {
+	if r.session.String() != "" {
+		return r.session.String(), nil
+	}
+	id, err := rexBlockSession(r.caller, r.call)
+	if err != nil {
+		return "", err
+	}
+	r.session = id
+	return id.String(), nil
+}
+
+func rexBlockSession(block rexid.Block, call func(string, any, any) error) (rexid.Session, error) {
+	if block.String() == "" {
+		return rexid.Session{}, ErrUnbound
+	}
+	var res struct {
+		Results []struct {
+			Status string
+			Target struct {
+				Session string `json:"session_id"`
+			}
+		}
+	}
+	req := map[string]any{"kinds": []string{"session"}, "queries": []string{block.String()}}
+	if err := call("target.resolve", req, &res); err != nil {
+		return rexid.Session{}, err
+	}
+	if len(res.Results) != 1 || res.Results[0].Status != "resolved" {
+		return rexid.Session{}, ErrUnbound
+	}
+	return rexid.ParseSession(res.Results[0].Target.Session)
+}
+
+// Workspace resolves a Rex session by ID.
+func (s Start) Workspace(raw string) (staffingrex.Workspace, error) {
+	r := s.driver
+	id, err := rexid.ParseSession(raw)
+	if err != nil || id != r.session {
+		return staffingrex.Workspace{}, ErrUnbound
+	}
+	v, err := r.readView(id)
+	return staffingrex.Workspace{ID: id.String(), Label: v.Label}, err
+}
+
+// Begin waits for the pane to report an agent owner.
+func (r *Rex) Begin(pane name.PaneID, timeout int) error {
+	block, err := rexid.ParseBlock(pane.String())
+	if err != nil {
+		return err
+	}
+	a, err := r.placement(pane)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(r.ctx, time.Duration(timeout)*time.Millisecond)
+	defer cancel()
+	check := *r
+	check.ctx = ctx
+	tick := time.NewTicker(150 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		state, err := check.readiness(block, a.Kind)
+		if err != nil {
+			return err
+		}
+		switch state {
+		case "idle", "done":
+			return nil
+		case "blocked":
+			return &staffingrex.Failure{Kind: staffingrex.StartupQuestion, Cause: errors.New("blocked during startup")}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-tick.C:
+		}
+	}
+}
+
+func (r *Rex) readiness(block rexid.Block, kind agentkind.Kind) (string, error) {
+	proc, err := r.process(block)
+	if err != nil {
+		return "", err
+	}
+	if proc.LastExit != nil {
+		return "", fmt.Errorf("rex program exited: %d", proc.LastExit.Code)
+	}
+	states, err := r.statuses(block)
+	if err != nil {
+		return "", err
+	}
+	s := matchRexStatus(proc, states, kind)
+	return harness.Lookup(kind).Ready(s.State, func() (string, error) { return r.capture(block) })
+}

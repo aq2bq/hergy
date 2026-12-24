@@ -16,24 +16,26 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/domain/document"
 
-	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/settings/environment"
 
-	"github.com/aq2bq/hergy/internal/ops"
-
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-
-	"github.com/aq2bq/hergy/internal/catalog"
+	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/cheat"
-	"github.com/aq2bq/hergy/internal/check"
+	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/check"
 	"github.com/aq2bq/hergy/internal/settings/config"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
+	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/version"
 )
 
@@ -50,7 +52,7 @@ func (e reportedError) Unwrap() error { return e.err }
 
 // Run executes one command line and returns the process exit code.
 func Run(argv []string, stdout, stderr io.Writer) int {
-	if handled, code, err := ops.RunInternal(argv); handled {
+	if handled, code, err := app.RunInternal(argv); handled {
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 		}
@@ -127,18 +129,18 @@ func isRemoteUp(command options.Command) bool {
 	return ok && up.RemoteUp()
 }
 
-func localEnvironment(command options.Command) (ops.Environment, error) {
+func localEnvironment(command options.Command) (environment.Env, error) {
 	if isRemoteUp(command) {
-		return ops.Environment{}, nil
+		return environment.Env{}, nil
 	}
-	env, err := ops.NewEnvironment()
+	env, err := environment.NewEnv()
 	override, ok := command.(interface{ ProjectDir() string })
 	if err != nil || !ok || override.ProjectDir() == "" {
 		return env, err
 	}
 	project, err := domainplace.NewProject(override.ProjectDir())
 	if err != nil {
-		return ops.Environment{}, err
+		return environment.Env{}, err
 	}
 	return env.WithProject(project)
 }
@@ -149,7 +151,7 @@ func localEnvironment(command options.Command) (ops.Environment, error) {
 // then English (d-dfdd). An unknown --lang is a command-line mistake and stops
 // the run: ok is false and the reason is already on stderr.
 func chooseLanguage(explicit string, stderr io.Writer) (ok bool, problem error) {
-	configured, configErr := ops.ConfiguredLanguage()
+	configured, configErr := environment.Lang()
 	lang, err := i18n.Resolve(explicit, configured)
 	if err != nil && explicit != "" {
 		fmt.Fprintf(stderr, "error: %v\n", err)
@@ -171,7 +173,7 @@ func chooseLanguage(explicit string, stderr io.Writer) (ok bool, problem error) 
 	// The reads above happen before a language is chosen, so their sentences are
 	// in the default one. Read them again, so the line a person reads speaks the
 	// same language as the usage it stands under.
-	if _, configErr = ops.ConfiguredLanguage(); configErr != nil {
+	if _, configErr = environment.Lang(); configErr != nil {
 		return true, configErr
 	}
 	return true, err
@@ -182,7 +184,7 @@ func fail(stderr io.Writer, err error) {
 	fmt.Fprintln(stderr, i18n.Tf("error.prefix", err))
 }
 
-func dispatch(ctx context.Context, env ops.Environment, command options.Command, stdout, stderr io.Writer) error {
+func dispatch(ctx context.Context, env environment.Env, command options.Command, stdout, stderr io.Writer) error {
 	switch opts := command.(type) {
 	case *options.Install:
 		return runInstall(ctx, opts, stdout)
@@ -233,10 +235,10 @@ func dispatch(ctx context.Context, env ops.Environment, command options.Command,
 	}
 }
 
-func runLs(env ops.Environment, stdout io.Writer) error {
+func runLs(env environment.Env, stdout io.Writer) error {
 	// The running teams, grouped by the team definition they were booted from.
 	// Outside Rex the tabs cannot be read; then only the definitions show.
-	running := ops.RunningDefinitions()
+	running := app.RunningDefinitions()
 	shown := 0
 	for _, row := range env.Catalog(source.Disk{}).Definitions() {
 		var path, other string
@@ -264,9 +266,9 @@ func runLs(env ops.Environment, stdout io.Writer) error {
 	return nil
 }
 
-func runShow(env ops.Environment, opts *options.Show, stdout io.Writer) error {
+func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 	cat := env.Catalog(source.Disk{})
-	r, err := ops.ReadDefinition(cat, env.ProjectRoot, opts.Definition.DefinitionName().String(), "")
+	r, err := app.ReadDefinition(cat, env.ProjectRoot, opts.Definition.DefinitionName().String(), "")
 	if err != nil {
 		return err
 	}
@@ -293,8 +295,8 @@ func runShow(env ops.Environment, opts *options.Show, stdout io.Writer) error {
 // document: the team's own agreement (段 4). It is read off the built prompts, so
 // the list a person sees cannot disagree with what the members were handed. A
 // document two members read stands once.
-func agreementDocs(r *ops.Resolved) []source.Doc {
-	var docs []source.Doc
+func agreementDocs(r *app.Resolved) []document.Doc {
+	var docs []document.Doc
 	seen := map[string]bool{}
 	for i := range r.Starts {
 		for _, doc := range r.Starts[i].Read {
@@ -312,7 +314,7 @@ func agreementDocs(r *ops.Resolved) []source.Doc {
 // directory stops it before anything is written, and a role document that is
 // already in the layer is left as it is. The files themselves come from the
 // embedded scaffold for the language in use.
-func runNew(env ops.Environment, opts *options.New, stdout io.Writer) error {
+func runNew(env environment.Env, opts *options.New, stdout io.Writer) error {
 	name := opts.Definition.String()
 	if _, err := domainname.NewDefinitionName(name); err != nil {
 		return i18n.Errorf("error.new_name_pattern", name)
@@ -328,7 +330,7 @@ func runNew(env ops.Environment, opts *options.New, stdout io.Writer) error {
 	cat := env.Catalog(source.Disk{})
 	dir := cat.NewPlace(catalog.NewTeam, name)
 	checkedName, _ := domainname.NewDefinitionName(name)
-	result, err := ops.CreateStarterDefinition(cat, checkedName, layer, i18n.HandedLanguage())
+	result, err := resource.CreateStarterDefinition(cat, checkedName, layer, i18n.HandedLanguage())
 	if err != nil {
 		return err
 	}
@@ -436,7 +438,7 @@ func teamFindingsFor(row catalog.Listing, layer string, findings []check.Finding
 // validate: the effective place's file, once per name. A definition whose check
 // stops still has a size when its team.yaml reads (a missing profile does not
 // hide it), and the hidden place of a name is not listed (T13 R1).
-func effectiveTeamSize(cat *catalog.Catalog, env ops.Environment, row catalog.Listing, layer, path string) (teamSize, bool) {
+func effectiveTeamSize(cat *catalog.Catalog, env environment.Env, row catalog.Listing, layer, path string) (teamSize, bool) {
 	if layer != effectiveLayer(row) {
 		return teamSize{}, false
 	}
@@ -452,9 +454,9 @@ func effectiveTeamSize(cat *catalog.Catalog, env ops.Environment, row catalog.Li
 // whether that line is the list's. A document of a name that the other place
 // holds is still checked (the screen can open that place), but it is not in the
 // size list: the list names the effective document once (T13 R1).
-func validateRoleFile(stdout io.Writer, env ops.Environment, cat *catalog.Catalog, layer, path string) (int, roleSize, bool) {
+func validateRoleFile(stdout io.Writer, env environment.Env, cat *catalog.Catalog, layer, path string) (int, roleSize, bool) {
 	name := strings.TrimSuffix(filepath.Base(path), ".md")
-	text, err := cat.Reader().Read(source.Doc{Path: path})
+	text, err := cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		reportFile(stdout, env, path, err)
 		return 1, roleSize{}, false
@@ -486,7 +488,7 @@ func validateRoleFile(stdout io.Writer, env ops.Environment, cat *catalog.Catalo
 // files, it counts what the rules carry: where they came from, why they are
 // there, and whether anything shows they were kept. That count is not a break:
 // it changes no exit code.
-func runValidate(env ops.Environment, stdout io.Writer) error {
+func runValidate(env environment.Env, stdout io.Writer) error {
 	cat := env.Catalog(source.Disk{})
 	checked, problems := 0, 0
 	var teams []teamSize
@@ -510,7 +512,7 @@ func runValidate(env ops.Environment, stdout io.Writer) error {
 	}
 	reportLegacyProse(env, cat, report)
 	for _, doc := range cat.SharedAgreements() {
-		report(doc.Path, sharedAgreementError(cat, []source.Doc{doc}))
+		report(doc.Path, sharedAgreementError(cat, []document.Doc{doc}))
 	}
 	for _, layer := range []string{source.LayerGlobal, source.LayerLocal} {
 		reportOldCommon(stdout, env, cat.LayerDir(layer))
@@ -574,7 +576,7 @@ func runValidate(env ops.Environment, stdout io.Writer) error {
 // reportFile writes one settings file's own line: where it is, as a person
 // writes it, whether it reads, and why it does not. A team definition's findings
 // come from internal/check; this is the config.yaml and profiles.yaml line.
-func reportFile(stdout io.Writer, env ops.Environment, path string, err error) {
+func reportFile(stdout io.Writer, env environment.Env, path string, err error) {
 	field(stdout, label("file"), env.Display(path))
 	if err == nil {
 		indentField(stdout, 1, label("result"), i18n.T("value.ok"))
@@ -588,7 +590,7 @@ func reportFile(stdout io.Writer, env ops.Environment, path string, err error) {
 // hergy validate has always written them: the result, then the sentences that
 // stop it, then the warnings. It returns how many stop the definition, which is
 // what the problems count adds.
-func printFindings(stdout io.Writer, env ops.Environment, path string, findings []check.Finding) int {
+func printFindings(stdout io.Writer, env environment.Env, path string, findings []check.Finding) int {
 	field(stdout, label("file"), env.Display(path))
 	printed := cliFindings(findings)
 	stops := 0
@@ -628,7 +630,7 @@ func cliFindingText(finding check.Finding) string {
 // the section for role definitions: the result, then what stops it, then the
 // warnings (d-a575). The sentences are the role check's own and name no team:
 // a problem a team's turns cause belongs to that team definition's section.
-func printRoleFindings(stdout io.Writer, env ops.Environment, path string, problems []settings.Problem) int {
+func printRoleFindings(stdout io.Writer, env environment.Env, path string, problems []settings.Problem) int {
 	field(stdout, label("file"), env.Display(path))
 	stops := 0
 	for _, problem := range problems {
@@ -681,7 +683,7 @@ func cliFindings(findings []check.Finding) []check.Finding {
 // team's own agreement or a role document now (段 4, spec/32 D1). It is asked
 // once for the layer rather than once per team, because the directory is the
 // layer's, and it moves no exit code.
-func reportOldCommon(w io.Writer, env ops.Environment, dir string) {
+func reportOldCommon(w io.Writer, env environment.Env, dir string) {
 	matches, _ := filepath.Glob(filepath.Join(dir, "common", "*.yaml"))
 	if len(matches) == 0 {
 		return
@@ -694,13 +696,13 @@ func reportOldCommon(w io.Writer, env ops.Environment, dir string) {
 // same reading the WebUI shows: ReadAll gathers every problem in one pass, and
 // the command line keeps its own output — the first thing that stops the file
 // under the result, and the name warnings under it.
-func reportProfileFile(stdout io.Writer, env ops.Environment, path string, report func(string, error)) {
+func reportProfileFile(stdout io.Writer, env environment.Env, path string, report func(string, error)) {
 	text, err := os.ReadFile(path)
 	if err != nil {
 		report(path, err)
 		return
 	}
-	_, problems := profileyaml.ReadAll(string(text), env.Display(path))
+	_, problems := profilecheck.ReadAll(string(text), env.Display(path))
 	var stop error
 	for _, problem := range problems {
 		if problem.Sev == settings.Error {
@@ -761,12 +763,12 @@ func printSize(w io.Writer, teams []teamSize, roles []roleSize) {
 }
 
 // validateTeam builds one team from one layer the way up does.
-func validateTeam(cat *catalog.Catalog, base domainplace.Project, name, layer string) (*ops.Resolved, error) {
+func validateTeam(cat *catalog.Catalog, base domainplace.Project, name, layer string) (*app.Resolved, error) {
 	def, err := cat.Definition(name, layer)
 	if err != nil {
 		return nil, err
 	}
-	return ops.BuildResolved(cat, base, def, def.Name.String())
+	return app.BuildResolved(cat, base, def, def.Name.String())
 }
 
 func isFile(path string) bool {
@@ -777,18 +779,18 @@ func isFile(path string) bool {
 // sharedAgreementError is the sentence for one or more leftover shared
 // agreements: the paths, and the two places a rule goes now, in the layer the
 // first file was found in.
-func sharedAgreementError(cat *catalog.Catalog, docs []source.Doc) error {
+func sharedAgreementError(cat *catalog.Catalog, docs []document.Doc) error {
 	return errors.New(check.SharedAgreementText(cat, docs))
 }
 
-func runUp(ctx context.Context, env ops.Environment, opts *options.Up, stdout, stderr io.Writer) error {
-	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Request: opts.Request,
+func runUp(ctx context.Context, env environment.Env, opts *options.Up, stdout, stderr io.Writer) error {
+	plan, err := app.StartTeam(ctx, app.StartInput{Env: env, Request: opts.Request,
 		Command: hergyCommand(opts.Argv), RemoteDir: opts.Dir, Lang: opts.Lang,
 		ReportRexResume: true, Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
 		return dryPlan(stdout, env, plan, opts.JSON, opts.Timeout)
 	}
-	if child, ok := errors.AsType[*ops.StartExit](err); ok {
+	if child, ok := errors.AsType[*app.StartExit](err); ok {
 		fail(stderr, err)
 		return reportedError{err: err, code: child.Code}
 	}
@@ -796,8 +798,8 @@ func runUp(ctx context.Context, env ops.Environment, opts *options.Up, stdout, s
 }
 
 // runProjects lists one directory's project in config.yaml and prints the entry.
-func runProjects(env ops.Environment, opts *options.Projects, stdout io.Writer) error {
-	added, err := ops.AddProject(env, opts.Path)
+func runProjects(env environment.Env, opts *options.Projects, stdout io.Writer) error {
+	added, err := environment.AddProject(env, opts.Path)
 	if err != nil {
 		return err
 	}
@@ -809,8 +811,8 @@ func runProjects(env ops.Environment, opts *options.Projects, stdout io.Writer) 
 	return nil
 }
 
-func cliEvents(stdout, stderr io.Writer, env ops.Environment) func(ops.Event) {
-	return func(event ops.Event) {
+func cliEvents(stdout, stderr io.Writer, env environment.Env) func(app.Event) {
+	return func(event app.Event) {
 		if event.Plan != nil {
 			printHeader(stdout, event.Plan.Resolved, env, true)
 			printResumePlan(stdout, event.Plan.Resume)
@@ -839,7 +841,7 @@ func cliEvents(stdout, stderr io.Writer, env ops.Environment) func(ops.Event) {
 }
 
 func operationError(err error) error {
-	if op, ok := errors.AsType[*ops.OperationError](err); ok {
+	if op, ok := errors.AsType[*app.OperationError](err); ok {
 		code := 1
 		if op.Cancelled {
 			code = 130
@@ -850,14 +852,14 @@ func operationError(err error) error {
 }
 
 // runDown turns the CLI word into an operation input and displays its result.
-func runDown(ctx context.Context, env ops.Environment, opts *options.Down, timeout int, stdout, stderr io.Writer) error {
-	target, err := ops.ResolveDown(opts.Target)
+func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeout int, stdout, stderr io.Writer) error {
+	target, err := app.ResolveDown(opts.Target)
 	if err != nil {
 		return err
 	}
-	in := ops.DownInput{Env: env, Target: target, Timeout: timeout, SelfPane: ops.CurrentPane(),
+	in := app.DownInput{Env: env, Target: target, Timeout: timeout, SelfPane: app.CurrentPane(),
 		RequirePane: true, Dry: opts.Dry, PlanOnly: opts.JSON}
-	in.Observe = func(event ops.DownEvent) {
+	in.Observe = func(event app.DownEvent) {
 		if event.Plan != nil {
 			printStopPlan(stdout, *event.Plan, env)
 		}
@@ -868,11 +870,11 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Down, timeo
 			fail(stderr, event.Failure)
 		}
 	}
-	var result ops.DownResult
+	var result app.DownResult
 	if target.IsWorker() {
-		result, err = ops.DownWorker(ctx, in)
+		result, err = app.DownWorker(ctx, in)
 	} else {
-		result, err = ops.DownTeam(ctx, in)
+		result, err = app.DownTeam(ctx, in)
 	}
 	plan := result.Plan
 	if opts.JSON && err == nil {
@@ -907,7 +909,7 @@ func runDown(ctx context.Context, env ops.Environment, opts *options.Down, timeo
 	return nil
 }
 
-func printStopPlan(stdout io.Writer, plan ops.DownPlan, env ops.Environment) {
+func printStopPlan(stdout io.Writer, plan app.DownPlan, env environment.Env) {
 	switch {
 	case plan.Worker != nil:
 		field(stdout, label("worker"), plan.Worker.Agent.String())
@@ -931,8 +933,8 @@ func printStopPlan(stdout io.Writer, plan ops.DownPlan, env ops.Environment) {
 // line each, then the judgement: who is waiting on the human, or that nobody is
 // working. It only reads Agent, so it runs outside a Rex-managed pane too.
 // With no team name it lists every running team, one block each.
-func runStatus(env ops.Environment, opts *options.Status, stdout io.Writer) error {
-	rows, err := ops.Status(context.Background(), ops.StatusInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team}, stdout, io.Discard), Now: screenClock})
+func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) error {
+	rows, err := app.Status(context.Background(), app.StatusInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team}, stdout, io.Discard), Now: screenClock})
 	if err != nil {
 		return err
 	}
@@ -958,7 +960,7 @@ func runStatus(env ops.Environment, opts *options.Status, stdout io.Writer) erro
 	}
 	return printStatusTeams(stdout, rows, opts.JSON)
 }
-func printStatusTeams(stdout io.Writer, rows []ops.TeamStatus, asJSON bool) error {
+func printStatusTeams(stdout io.Writer, rows []app.TeamStatus, asJSON bool) error {
 	if len(rows) == 0 {
 		if asJSON {
 			return printStatusJSONList(stdout, nil)
@@ -1011,10 +1013,10 @@ type statusRowJSON struct {
 	UnchangedMinutes *int                `json:"unchanged_minutes,omitempty"`
 	Live             bool                `json:"live"`
 	Worker           bool                `json:"worker,omitempty"`
-	Recovery         *ops.MemberRecovery `json:"recovery,omitempty"`
+	Recovery         *app.MemberRecovery `json:"recovery,omitempty"`
 }
 
-func statusJSONRows(rows []ops.StatusRow) []statusRowJSON {
+func statusJSONRows(rows []app.StatusRow) []statusRowJSON {
 	out := make([]statusRowJSON, 0, len(rows))
 	for _, row := range rows {
 		state := row.State
@@ -1033,12 +1035,12 @@ func statusJSONRows(rows []ops.StatusRow) []statusRowJSON {
 // statusJSONTeam is one team's rows: the team name, the definition it was
 // booted from (empty when that cannot be read, with the reason in Error).
 type statusJSONTeam struct {
-	Team              string                 `json:"team"`
-	Definition        string                 `json:"definition,omitempty"`
-	Error             string                 `json:"error,omitempty"`
-	Members           []statusRowJSON        `json:"members"`
-	Watching          bool                   `json:"watching"`
-	RexResumeWarnings []ops.RexResumeWarning `json:"rex_resume_warnings,omitempty"`
+	Team              string                     `json:"team"`
+	Definition        string                     `json:"definition,omitempty"`
+	Error             string                     `json:"error,omitempty"`
+	Members           []statusRowJSON            `json:"members"`
+	Watching          bool                       `json:"watching"`
+	RexResumeWarnings []display.RexResumeWarning `json:"rex_resume_warnings,omitempty"`
 }
 
 // statusJSONList is status --json with no team name: every running team.
@@ -1063,21 +1065,21 @@ func writeStatusJSON(w io.Writer, value any) error {
 var screenClock = time.Now
 
 // runFocus moves the focus to one member's pane.
-func runFocus(env ops.Environment, opts *options.Focus, stdout io.Writer) error {
-	return ops.Focus(context.Background(), ops.FocusInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member}, stdout, io.Discard), Policy: ops.FocusConfigured})
+func runFocus(env environment.Env, opts *options.Focus, stdout io.Writer) error {
+	return app.Focus(context.Background(), app.FocusInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member}, stdout, io.Discard), Policy: app.FocusConfigured})
 }
-func runNudge(env ops.Environment, opts *options.Nudge, stdout io.Writer) error {
-	return ops.Nudge(context.Background(), memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard), opts.Body)
+func runNudge(env environment.Env, opts *options.Nudge, stdout io.Writer) error {
+	return app.Nudge(context.Background(), memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard), opts.Body)
 }
-func runStop(env ops.Environment, opts *options.Stop, stdout io.Writer) error {
-	out, err := ops.StopMember(context.Background(), memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard))
+func runStop(env environment.Env, opts *options.Stop, stdout io.Writer) error {
+	out, err := app.StopMember(context.Background(), memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard))
 	if out.Next != "" {
 		printNext(stdout, out.Next)
 	}
 	return err
 }
 
-func memberInput(env ops.Environment, in ops.MemberInput, stdout, stderr io.Writer) ops.MemberInput {
+func memberInput(env environment.Env, in app.MemberInput, stdout, stderr io.Writer) app.MemberInput {
 	in.Env = env
 	in.RequirePane = true
 	in.Observe = cliEvents(stdout, stderr, env)
@@ -1086,7 +1088,7 @@ func memberInput(env ops.Environment, in ops.MemberInput, stdout, stderr io.Writ
 	}
 	return in
 }
-func displayMemberResult(out ops.MemberResult, err error, env ops.Environment, dry, json bool, timeout int, stdout io.Writer) error {
+func displayMemberResult(out app.MemberResult, err error, env environment.Env, dry, json bool, timeout int, stdout io.Writer) error {
 	if err == nil && dry && out.Plan != nil {
 		return dryPlan(stdout, env, out.Plan, json, timeout)
 	}
@@ -1095,23 +1097,23 @@ func displayMemberResult(out ops.MemberResult, err error, env ops.Environment, d
 	}
 	return operationError(err)
 }
-func runRefresh(ctx context.Context, env ops.Environment, opts *options.Refresh, stdout, stderr io.Writer) error {
-	out, err := ops.Refresh(ctx, memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr))
+func runRefresh(ctx context.Context, env environment.Env, opts *options.Refresh, stdout, stderr io.Writer) error {
+	out, err := app.Refresh(ctx, memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr))
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
-func runReprompt(ctx context.Context, env ops.Environment, opts *options.Reprompt, stdout, stderr io.Writer) error {
-	out, err := ops.Reprompt(ctx, memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry}, stdout, stderr))
+func runReprompt(ctx context.Context, env environment.Env, opts *options.Reprompt, stdout, stderr io.Writer) error {
+	out, err := app.Reprompt(ctx, memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry}, stdout, stderr))
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, options.DefaultTimeoutMS, stdout)
 }
-func runHire(ctx context.Context, env ops.Environment, opts *options.Hire, stdout, stderr io.Writer) error {
-	out, err := ops.Hire(ctx, ops.HireInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
+func runHire(ctx context.Context, env environment.Env, opts *options.Hire, stdout, stderr io.Writer) error {
+	out, err := app.Hire(ctx, app.HireInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
 
 // dryPlan is the --dry output: the same plan as JSON with --json, and a
 // readable form (the prompt verbatim) by default. next, when not empty, is the
 // command the plan moves on to, printed last and only in the readable form.
-func dryPlan(stdout io.Writer, env ops.Environment, plan *ops.Plan, json bool, timeout int) error {
+func dryPlan(stdout io.Writer, env environment.Env, plan *app.Plan, json bool, timeout int) error {
 	if json {
 		return printPlanJSON(stdout, plan, timeout)
 	}
@@ -1129,7 +1131,7 @@ func dryPlan(stdout io.Writer, env ops.Environment, plan *ops.Plan, json bool, t
 	return nil
 }
 
-func printResumePlan(w io.Writer, members []ops.MemberResume) {
+func printResumePlan(w io.Writer, members []display.MemberResume) {
 	for _, member := range members {
 		field(w, member.Name, member.Description())
 		for _, command := range member.Alternatives {
@@ -1138,7 +1140,7 @@ func printResumePlan(w io.Writer, members []ops.MemberResume) {
 	}
 }
 
-func printRexResumeWarnings(w io.Writer, warnings []ops.RexResumeWarning) {
+func printRexResumeWarnings(w io.Writer, warnings []display.RexResumeWarning) {
 	for _, warning := range warnings {
 		fmt.Fprintln(w, warning.Text())
 	}
@@ -1150,7 +1152,7 @@ func printRexResumeWarnings(w io.Writer, warnings []ops.RexResumeWarning) {
 // definition behind it only when the two differ (I2). The description is not
 // here: a team command shows a running team, and the description is read where
 // a person picks or reads a definition (d-5f55).
-func printHeader(w io.Writer, r *ops.Resolved, env ops.Environment, withTeam bool) {
+func printHeader(w io.Writer, r *app.Resolved, env environment.Env, withTeam bool) {
 	def := r.Team.Definition
 	if withTeam {
 		// A team is called by its name. The definition it was booted from is
@@ -1186,7 +1188,7 @@ func startedFrom(team, definition string) string {
 // printMember is one member: what it runs, where it runs, and the files its
 // prompt was built from. With prompt, the expanded prompt is printed verbatim
 // after the fields, so up --dry shows exactly what the agent would receive.
-func printMember(w io.Writer, r *ops.Resolved, member *staffing.MemberStart, env ops.Environment, prompt bool) {
+func printMember(w io.Writer, r *app.Resolved, member *staffing.MemberStart, env environment.Env, prompt bool) {
 	field(w, label("member"), member.Name.String())
 	indentField(w, 1, label("role"), member.Role)
 	indentField(w, 1, label("kind"), member.Kind.String())
@@ -1240,7 +1242,7 @@ func printPrompt(w io.Writer, prompt string) {
 }
 
 // printPlanJSON is the --dry output with --json: the expanded members as JSON.
-func printPlanJSON(w io.Writer, dry *ops.Plan, timeout int) error {
+func printPlanJSON(w io.Writer, dry *app.Plan, timeout int) error {
 	plans := make([]map[string]any, len(dry.Members))
 	for i := range dry.Members {
 		plans[i] = dry.Members[i].ToPlan()
@@ -1298,7 +1300,7 @@ func indentField(w io.Writer, depth int, name, value string) {
 func label(key string) string { return i18n.T("label." + key) }
 
 // displayPaths shows a comma-joined list of paths, each in its short form.
-func displayPaths(joined string, env ops.Environment) string {
+func displayPaths(joined string, env environment.Env) string {
 	paths := strings.Split(joined, ", ")
 	for i := range paths {
 		paths[i] = env.Display(paths[i])
@@ -1330,7 +1332,7 @@ func envSummary(env map[string]string) string {
 	return strings.Join(keys, ", ")
 }
 
-func reportLegacyProse(env ops.Environment, cat *catalog.Catalog, report func(string, error)) {
+func reportLegacyProse(env environment.Env, cat *catalog.Catalog, report func(string, error)) {
 	for _, dir := range []string{env.GlobalDir, env.LocalDir} {
 		for _, pattern := range []string{"roles/*.yaml", "teams/*/agreement.yaml"} {
 			paths, _ := filepath.Glob(filepath.Join(dir, pattern))

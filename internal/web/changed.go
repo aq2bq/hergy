@@ -6,7 +6,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/domain/document"
+
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -53,7 +55,7 @@ type apiChanged struct {
 // says it was deleted, because the draft can still be written as a new file.
 func (s *Server) refuseChanged(display, path string, doc func(text string) any, deleting bool) *apiErr {
 	out := &apiChanged{Path: display}
-	if text, err := s.cat.Reader().Read(source.Doc{Path: path}); err == nil {
+	if text, err := s.cat.Reader().Read(document.Doc{Path: path}); err == nil {
 		out.Exists, out.Text, out.Hash = true, text, source.Hash(text)
 		out.Changed = changedClock(writtenAt(path))
 		if doc != nil {
@@ -119,7 +121,7 @@ func (s *Server) teamDoc(name, layer string) func(text string) any {
 // draft in: the name, the kind, the arguments and the environment.
 func profileDoc(name, display string) func(text string) any {
 	return func(text string) any {
-		entries, _ := profileyaml.ReadAll(text, display)
+		entries, _ := profilecheck.ReadAll(text, display)
 		entry, ok := p2FindEntry(entries, name)
 		if !ok {
 			return nil

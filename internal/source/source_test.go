@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/document"
 )
 
 func write(t *testing.T, path, text string) {
@@ -16,31 +18,6 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
-func TestEntryDoc(t *testing.T) {
-	cases := []struct {
-		name  string
-		entry string
-		base  string
-		layer string
-		want  string
-	}{
-		{"relative entry is joined to base", "roles", "/team", LayerLocal, "/team/roles"},
-		{"nested relative entry", filepath.Join("docs", "guide.md"), "/team", LayerGlobal, "/team/docs/guide.md"},
-		{"absolute entry is kept", "/elsewhere/doc.md", "/team", LayerLocal, "/elsewhere/doc.md"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := EntryDoc(tc.entry, tc.base, tc.layer)
-			if got.Path != tc.want {
-				t.Errorf("Path = %q, want %q", got.Path, tc.want)
-			}
-			if got.Layer != tc.layer {
-				t.Errorf("Layer = %q, want %q", got.Layer, tc.layer)
-			}
-		})
-	}
-}
-
 func TestYAMLInReadsTopLevelByName(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "b.yaml"), "b")
@@ -49,7 +26,7 @@ func TestYAMLInReadsTopLevelByName(t *testing.T) {
 	write(t, filepath.Join(dir, "team.yaml.bak"), "not a .yaml file")
 	write(t, filepath.Join(dir, "sub", "d.yaml"), "deeper")
 
-	got, err := Disk{}.YAMLIn(Doc{Path: dir, Layer: LayerLocal})
+	got, err := Disk{}.YAMLIn(document.Doc{Path: dir, Layer: LayerLocal})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +49,7 @@ func TestMarkdownInReadsTopLevelByName(t *testing.T) {
 	write(t, filepath.Join(dir, "note.txt"), "not markdown")
 	write(t, filepath.Join(dir, "sub", "d.md"), "deeper")
 
-	got, err := Disk{}.MarkdownIn(Doc{Path: dir, Layer: LayerGlobal})
+	got, err := Disk{}.MarkdownIn(document.Doc{Path: dir, Layer: LayerGlobal})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +68,7 @@ func TestMarkdownInReadsTopLevelByName(t *testing.T) {
 }
 
 func TestMarkdownInMissingDirectory(t *testing.T) {
-	if _, err := (Disk{}).MarkdownIn(Doc{Path: filepath.Join(t.TempDir(), "absent")}); err == nil {
+	if _, err := (Disk{}).MarkdownIn(document.Doc{Path: filepath.Join(t.TempDir(), "absent")}); err == nil {
 		t.Fatal("MarkdownIn of a missing directory succeeded, want an error")
 	}
 }
@@ -114,7 +91,7 @@ func TestDiskIsFileAndIsDir(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			doc := Doc{Path: tc.path}
+			doc := document.Doc{Path: tc.path}
 			if got := disk.IsFile(doc); got != tc.wantFile {
 				t.Errorf("IsFile = %v, want %v", got, tc.wantFile)
 			}
@@ -128,7 +105,7 @@ func TestDiskIsFileAndIsDir(t *testing.T) {
 func TestDiskRead(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "doc.md")
 	write(t, path, "hello\n")
-	text, err := Disk{}.Read(Doc{Path: path})
+	text, err := Disk{}.Read(document.Doc{Path: path})
 	if err != nil {
 		t.Fatal(err)
 	}
