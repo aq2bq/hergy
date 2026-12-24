@@ -9,6 +9,8 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
@@ -180,7 +182,7 @@ func documentParts(before, after View, bb *prompt.Built, bErr error, ab *prompt.
 // sameDocText is whether two reads of one document carry the same text. A view
 // with no reader is not compared: the paths stand for the reading, as they did
 // before the texts were read.
-func sameDocText(before source.Reader, bDoc source.Doc, after source.Reader, aDoc source.Doc) bool {
+func sameDocText(before source.Reader, bDoc document.Doc, after source.Reader, aDoc document.Doc) bool {
 	if before == nil || after == nil {
 		return true
 	}
@@ -189,7 +191,7 @@ func sameDocText(before source.Reader, bDoc source.Doc, after source.Reader, aDo
 
 // sameDocListText is whether two lists of documents carry the same texts, in the
 // same order.
-func sameDocListText(before source.Reader, bDocs []source.Doc, after source.Reader, aDocs []source.Doc) bool {
+func sameDocListText(before source.Reader, bDocs []document.Doc, after source.Reader, aDocs []document.Doc) bool {
 	if before == nil || after == nil || len(bDocs) != len(aDocs) {
 		return len(bDocs) == len(aDocs)
 	}
@@ -202,7 +204,7 @@ func sameDocListText(before source.Reader, bDocs []source.Doc, after source.Read
 }
 
 // docText is one document's text, or nothing when it cannot be read.
-func docText(reader source.Reader, doc source.Doc) string {
+func docText(reader source.Reader, doc document.Doc) string {
 	if doc.Path == "" {
 		return ""
 	}
@@ -215,7 +217,7 @@ func docText(reader source.Reader, doc source.Doc) string {
 
 // sameDocs is whether two prompt builds read the same documents, in the same
 // order.
-func sameDocs(before, after []source.Doc) bool { return slices.Equal(before, after) }
+func sameDocs(before, after []document.Doc) bool { return slices.Equal(before, after) }
 
 // profileParts is the parts that come from the profile a member names: how it is
 // started (kind and args) and the environment its pane is made with. A profile

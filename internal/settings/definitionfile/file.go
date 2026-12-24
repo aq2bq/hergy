@@ -2,9 +2,9 @@
 package definitionfile
 
 import (
+	"github.com/aq2bq/hergy/internal/domain/document"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/source"
 )
 
 // File is a team definition with its YAML and agreement locations.
@@ -25,6 +25,6 @@ type File struct {
 	// optional. A member's role document is not the definition's to carry: the
 	// catalog looks it up (catalog.Role), because a name is looked up in one
 	// place (K1).
-	Agreement    source.Doc
+	Agreement    document.Doc
 	HasAgreement bool
 }

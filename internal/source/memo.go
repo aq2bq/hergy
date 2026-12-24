@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/aq2bq/hergy/internal/domain/document"
 )
 
 // Memo keeps a document's text under the identity and version of its opened file.
@@ -37,7 +39,7 @@ func NewMemo() *Memo {
 }
 
 // Read returns this version's text, checking the opened file's identity.
-func (m *Memo) Read(d Doc) (string, error) {
+func (m *Memo) Read(d document.Doc) (string, error) {
 	file, err := os.Open(d.Path)
 	if err != nil {
 		m.mu.Lock()
@@ -68,31 +70,31 @@ func (m *Memo) Read(d Doc) (string, error) {
 
 // IsFile reports whether the document names a regular file, asking the disk
 // rather than a held copy: a file made or taken away is there on this answer.
-func (m *Memo) IsFile(d Doc) bool {
+func (m *Memo) IsFile(d document.Doc) bool {
 	info, err := os.Stat(d.Path)
 	return err == nil && !info.IsDir()
 }
 
 // IsDir reports whether the document names a directory.
-func (m *Memo) IsDir(d Doc) bool {
+func (m *Memo) IsDir(d document.Doc) bool {
 	info, err := os.Stat(d.Path)
 	return err == nil && info.IsDir()
 }
 
 // YAMLIn lists the *.yaml files directly inside a directory, by name.
-func (m *Memo) YAMLIn(d Doc) ([]Doc, error) {
+func (m *Memo) YAMLIn(d document.Doc) ([]document.Doc, error) {
 	return m.filesIn(d, ".yaml")
 }
 
 // MarkdownIn lists the *.md files directly inside a directory, by name.
-func (m *Memo) MarkdownIn(d Doc) ([]Doc, error) {
+func (m *Memo) MarkdownIn(d document.Doc) ([]document.Doc, error) {
 	return m.filesIn(d, ".md")
 }
 
 // filesIn lists one directory's files of an extension, under the directory's
 // own version: a file added or taken away moves it, and a file whose text
 // changed does not (its name did not move).
-func (m *Memo) filesIn(d Doc, ext string) ([]Doc, error) {
+func (m *Memo) filesIn(d document.Doc, ext string) ([]document.Doc, error) {
 	info, err := os.Stat(d.Path)
 	if err != nil {
 		return nil, err
@@ -127,10 +129,10 @@ func (m *Memo) filesIn(d Doc, ext string) ([]Doc, error) {
 }
 
 // docsOf is one directory's names as documents.
-func docsOf(names []string, d Doc) []Doc {
-	out := make([]Doc, 0, len(names))
+func docsOf(names []string, d document.Doc) []document.Doc {
+	out := make([]document.Doc, 0, len(names))
 	for _, name := range names {
-		out = append(out, Doc{Layer: d.Layer, Path: filepath.Join(d.Path, name)})
+		out = append(out, document.Doc{Layer: d.Layer, Path: filepath.Join(d.Path, name)})
 	}
 	return out
 }

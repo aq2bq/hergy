@@ -3,6 +3,8 @@ package resource
 import (
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -17,7 +19,7 @@ func PromptOverlay(cat *catalog.Catalog, name string, at domainplace.Place, hash
 	if draft != nil {
 		cat = cat.With(path, draft.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), draft.Agreement)
 	}
-	text, err := cat.Reader().Read(source.Doc{Path: path})
+	text, err := cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return nil, &Failure{Text: err.Error()}
 	}

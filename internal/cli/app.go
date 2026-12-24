@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/cheat"
@@ -293,8 +295,8 @@ func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 // document: the team's own agreement (段 4). It is read off the built prompts, so
 // the list a person sees cannot disagree with what the members were handed. A
 // document two members read stands once.
-func agreementDocs(r *ops.Resolved) []source.Doc {
-	var docs []source.Doc
+func agreementDocs(r *ops.Resolved) []document.Doc {
+	var docs []document.Doc
 	seen := map[string]bool{}
 	for i := range r.Starts {
 		for _, doc := range r.Starts[i].Read {
@@ -454,7 +456,7 @@ func effectiveTeamSize(cat *catalog.Catalog, env environment.Env, row catalog.Li
 // size list: the list names the effective document once (T13 R1).
 func validateRoleFile(stdout io.Writer, env environment.Env, cat *catalog.Catalog, layer, path string) (int, roleSize, bool) {
 	name := strings.TrimSuffix(filepath.Base(path), ".md")
-	text, err := cat.Reader().Read(source.Doc{Path: path})
+	text, err := cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		reportFile(stdout, env, path, err)
 		return 1, roleSize{}, false
@@ -510,7 +512,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 	}
 	reportLegacyProse(env, cat, report)
 	for _, doc := range cat.SharedAgreements() {
-		report(doc.Path, sharedAgreementError(cat, []source.Doc{doc}))
+		report(doc.Path, sharedAgreementError(cat, []document.Doc{doc}))
 	}
 	for _, layer := range []string{source.LayerGlobal, source.LayerLocal} {
 		reportOldCommon(stdout, env, cat.LayerDir(layer))
@@ -777,7 +779,7 @@ func isFile(path string) bool {
 // sharedAgreementError is the sentence for one or more leftover shared
 // agreements: the paths, and the two places a rule goes now, in the layer the
 // first file was found in.
-func sharedAgreementError(cat *catalog.Catalog, docs []source.Doc) error {
+func sharedAgreementError(cat *catalog.Catalog, docs []document.Doc) error {
 	return errors.New(check.SharedAgreementText(cat, docs))
 }
 

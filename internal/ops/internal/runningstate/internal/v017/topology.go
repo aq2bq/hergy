@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -45,7 +46,7 @@ func (s Store) SaveTopology(before State, hash, edited string) (State, error) {
 		if !exists || state.Generation() != before.Generation() {
 			return ErrTopologyChanged
 		}
-		text, err := (source.Disk{}).Read(source.Doc{Path: state.Launch().TeamYAML.String()})
+		text, err := (source.Disk{}).Read(document.Doc{Path: state.Launch().TeamYAML.String()})
 		if err != nil {
 			return err
 		}

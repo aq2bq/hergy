@@ -4,10 +4,11 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
 
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/source"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -39,12 +40,12 @@ type MemberStart struct {
 	Prompt  string
 	// RoleDoc is the role document the prompt read, with HasRole saying whether
 	// there was one.
-	RoleDoc source.Doc
+	RoleDoc document.Doc
 	HasRole bool
 	// Read is the documents the prompt read, in order.
-	Read []source.Doc
+	Read []document.Doc
 	// Documents holds the exact rule text read while this prompt was built.
-	Documents []source.ReadDocument
+	Documents []document.ReadDocument
 	// Turns is who this member hands the turn to, in the order turns: writes
 	// them: "human" or another member's short name (段 5).
 	Turns []string

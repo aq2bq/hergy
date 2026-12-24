@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+
+	"github.com/aq2bq/hergy/internal/domain/document"
 )
 
 type fileDependency struct {
@@ -23,7 +25,7 @@ func Track(reader Reader) *Dependencies {
 	return &Dependencies{Reader: reader, files: make(map[string]fileDependency)}
 }
 
-func (d *Dependencies) record(doc Doc, readable bool) {
+func (d *Dependencies) record(doc document.Doc, readable bool) {
 	dep, ok := d.files[doc.Path]
 	if !ok {
 		info, err := os.Stat(doc.Path)
@@ -35,7 +37,7 @@ func (d *Dependencies) record(doc Doc, readable bool) {
 }
 
 // Read records the file and delegates the read.
-func (d *Dependencies) Read(doc Doc) (string, error) {
+func (d *Dependencies) Read(doc document.Doc) (string, error) {
 	d.record(doc, true)
 	text, err := d.Reader.Read(doc)
 	d.failed = d.failed || (err != nil && !errors.Is(err, fs.ErrNotExist))
@@ -43,19 +45,19 @@ func (d *Dependencies) Read(doc Doc) (string, error) {
 }
 
 // IsFile records a path inspected during file selection.
-func (d *Dependencies) IsFile(doc Doc) bool {
+func (d *Dependencies) IsFile(doc document.Doc) bool {
 	d.record(doc, false)
 	return d.Reader.IsFile(doc)
 }
 
 // IsDir records a path inspected during directory selection.
-func (d *Dependencies) IsDir(doc Doc) bool {
+func (d *Dependencies) IsDir(doc document.Doc) bool {
 	d.record(doc, false)
 	return d.Reader.IsDir(doc)
 }
 
 // YAMLIn records the directory that supplied the document names.
-func (d *Dependencies) YAMLIn(doc Doc) ([]Doc, error) {
+func (d *Dependencies) YAMLIn(doc document.Doc) ([]document.Doc, error) {
 	d.record(doc, true)
 	docs, err := d.Reader.YAMLIn(doc)
 	d.failed = d.failed || (err != nil && !errors.Is(err, fs.ErrNotExist))
@@ -63,7 +65,7 @@ func (d *Dependencies) YAMLIn(doc Doc) ([]Doc, error) {
 }
 
 // MarkdownIn records the directory that supplied the legacy document names.
-func (d *Dependencies) MarkdownIn(doc Doc) ([]Doc, error) {
+func (d *Dependencies) MarkdownIn(doc document.Doc) ([]document.Doc, error) {
 	d.record(doc, true)
 	docs, err := d.Reader.MarkdownIn(doc)
 	d.failed = d.failed || (err != nil && !errors.Is(err, fs.ErrNotExist))
@@ -72,7 +74,7 @@ func (d *Dependencies) MarkdownIn(doc Doc) ([]Doc, error) {
 
 // ReadDir records the native directory listing used to discover settings.
 func (d *Dependencies) ReadDir(path string) ([]os.DirEntry, error) {
-	d.record(Doc{Path: path}, true)
+	d.record(document.Doc{Path: path}, true)
 	entries, err := os.ReadDir(path)
 	d.failed = d.failed || (err != nil && !errors.Is(err, fs.ErrNotExist))
 	return entries, err

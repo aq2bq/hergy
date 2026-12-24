@@ -6,7 +6,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/migrate"
 
-	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/domain/document"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -309,7 +309,7 @@ func readLegacyPromptRule(text, path string) (string, error) {
 }
 
 // deliveryDocs projects the captured rule contents for comparison and display.
-func deliveryDocs(cat *catalog.Catalog, documents []source.ReadDocument) []promptdiff.Doc {
+func deliveryDocs(cat *catalog.Catalog, documents []document.ReadDocument) []promptdiff.Doc {
 	var out []promptdiff.Doc
 	for _, doc := range documents {
 		out = append(out, promptdiff.Doc{Path: doc.Doc.Path, Display: cat.Display(doc.Doc.Path), Text: doc.Text})

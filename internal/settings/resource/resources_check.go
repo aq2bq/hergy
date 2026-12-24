@@ -1,6 +1,7 @@
 package resource
 
 import (
+	"github.com/aq2bq/hergy/internal/domain/document"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -8,7 +9,6 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
-	"github.com/aq2bq/hergy/internal/source"
 )
 
 // Inspection accepts draft names: checking never creates a model name.
@@ -48,7 +48,7 @@ func (s Scope) CheckResource(in Inspection) (Checked, *Failure) {
 		}
 		var problems []settings.Problem
 		if in.Profile != nil {
-			text, _ := s.Catalog.Reader().Read(source.Doc{Path: path})
+			text, _ := s.Catalog.Reader().Read(document.Doc{Path: path})
 			entries, _ := profilecheck.ReadAll(text, s.Catalog.Display(path))
 			problems = profilecheck.CheckDraft(*in.Profile, entries, in.Original)
 		} else {
@@ -63,7 +63,7 @@ func (s Scope) CheckResource(in Inspection) (Checked, *Failure) {
 func (s Scope) checkDefinition(in Inspection) (Checked, *Failure) {
 	path := s.Catalog.TeamYAML(in.Name, in.Place.Layer())
 	out := Checked{Path: path, Limit: check.TeamCharLimit}
-	text, readErr := s.Catalog.Reader().Read(source.Doc{Path: path})
+	text, readErr := s.Catalog.Reader().Read(document.Doc{Path: path})
 	if readErr != nil && in.Part == Agreement && !in.WholeText {
 		return out, &Failure{Text: readErr.Error()}
 	}

@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/scaffold"
@@ -122,7 +124,7 @@ type Input struct {
 // commands stop with, while a layer still holds agreement.yaml at its top — the
 // agreement every team used to share (d-31ad). It names the files, and the two
 // places a rule goes now, in the layer the first file was found in.
-func SharedAgreementText(cat *catalog.Catalog, docs []source.Doc) string {
+func SharedAgreementText(cat *catalog.Catalog, docs []document.Doc) string {
 	paths := make([]string, 0, len(docs))
 	for _, doc := range docs {
 		paths = append(paths, cat.Display(doc.Path))

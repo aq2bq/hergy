@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -63,10 +65,10 @@ func (r Run) shown(path string) string {
 // implements it; a prompt reads through it and never sees a layer.
 type Sources interface {
 	// Role is the role document for a role name, and whether a layer has one.
-	Role(name string) (source.Doc, bool)
+	Role(name string) (document.Doc, bool)
 	// RoleMarkdown is a role document still left as Markdown, for the sentence
 	// that says how to move it over. It is asked only when Role found none.
-	LegacyRole(name string) (source.Doc, bool)
+	LegacyRole(name string) (document.Doc, bool)
 	// RolePlaces is every path a role document is looked for, in the one order a
 	// name is looked up. It is what the sentence a missing role document gets
 	// names, so a person sees the whole list.
@@ -120,13 +122,13 @@ type Built struct {
 	Segments []prompttext.Segment
 	// Role is the role document the prompt read, with HasRole saying whether
 	// there was one.
-	Role    source.Doc
+	Role    document.Doc
 	HasRole bool
 	// Read is the documents the prompt read besides the role document, in the
 	// order they appear: the agreement every team of the layer shares, then the
 	// team's own.
-	Read      []source.Doc
-	Documents []source.ReadDocument
+	Read      []document.Doc
+	Documents []document.ReadDocument
 }
 
 // Member builds the bootstrap prompt of one member of a definition (this is the
@@ -155,20 +157,20 @@ func Member(def *definitionfile.File, node *settings.MemberNode, run Run) (*Buil
 	}
 
 	var buildErr error
-	var roleDoc *source.Doc
-	var read []source.Doc
-	var documents []source.ReadDocument
+	var roleDoc *document.Doc
+	var read []document.Doc
+	var documents []document.ReadDocument
 
-	readDoc := func(doc source.Doc, what Where) (string, bool) {
-		document, err := run.Reader.Read(doc)
+	readDoc := func(doc document.Doc, what Where) (string, bool) {
+		text, err := run.Reader.Read(doc)
 		if err != nil {
 			if buildErr == nil {
 				buildErr = withWhere(what, err)
 			}
 			return "", false
 		}
-		documents = append(documents, source.ReadDocument{Doc: doc, Text: document})
-		return document, true
+		documents = append(documents, document.ReadDocument{Doc: doc, Text: text})
+		return text, true
 	}
 
 	memberName := run.Team.Member(node.Name)
@@ -354,7 +356,7 @@ func shellQuote(s string) string {
 // team.yaml it read and, when the template is a member's own, the member, so a
 // person knows which file to open (spec/32 D2).
 func checkTemplate(run Run, def *definitionfile.File, node *settings.MemberNode, template string, origin settings.TemplateSource) error {
-	old := source.Doc{Path: filepath.Join(filepath.Dir(def.TeamYAML.String()), "agreement.yaml")}
+	old := document.Doc{Path: filepath.Join(filepath.Dir(def.TeamYAML.String()), "agreement.yaml")}
 	if run.Reader.IsFile(old) {
 		return i18n.Errorf("error.legacy_prose", run.shown(old.Path))
 	}
@@ -383,9 +385,9 @@ func checkTemplate(run Run, def *definitionfile.File, node *settings.MemberNode,
 // document: the team's own agreement (段 4). It may be missing, and a definition
 // that wrote none has none. The agreement every team of a layer used to share is
 // not read any more (d-31ad).
-func documentsOf(def *definitionfile.File, _ Run) []source.Doc {
+func documentsOf(def *definitionfile.File, _ Run) []document.Doc {
 	if def.HasAgreement {
-		return []source.Doc{def.Agreement}
+		return []document.Doc{def.Agreement}
 	}
 	return nil
 }
@@ -393,13 +395,13 @@ func documentsOf(def *definitionfile.File, _ Run) []source.Doc {
 // memberRole is one member's role document, from the catalog: the one way a name
 // is looked up (K1). It is an error when there is none, and missingRole says
 // which kind of missing it is.
-func memberRole(node *settings.MemberNode, run Run) (source.Doc, error) {
+func memberRole(node *settings.MemberNode, run Run) (document.Doc, error) {
 	if run.Sources != nil {
 		if doc, ok := run.Sources.Role(node.Role); ok {
 			return doc, nil
 		}
 	}
-	return source.Doc{}, missingRole(node, run)
+	return document.Doc{}, missingRole(node, run)
 }
 
 // missingRole says which it is: a role document still left as Markdown, or none

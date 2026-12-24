@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"sync"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/config"
@@ -64,7 +66,7 @@ func (r *Readings) Projects(base Env, reader source.Reader) ProjectList {
 	r.projectsMu.Lock()
 	defer r.projectsMu.Unlock()
 	path := base.ConfigPath()
-	text, err := reader.Read(source.Doc{Path: path})
+	text, err := reader.Read(document.Doc{Path: path})
 	missing := errors.Is(err, fs.ErrNotExist)
 	if err != nil && !missing {
 		return ProjectList{Err: err, Projects: []ProjectReading{{Env: base, Cat: base.Catalog(reader)}}}

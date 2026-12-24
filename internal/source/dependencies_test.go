@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/document"
 )
 
 func TestDependenciesIncludePathsThatDidNotExist(t *testing.T) {
-	role := Doc{Path: filepath.Join(t.TempDir(), "role.yaml")}
+	role := document.Doc{Path: filepath.Join(t.TempDir(), "role.yaml")}
 	trace := Track(Disk{})
 	if trace.IsFile(role) || !trace.Current(make(FileChecks)) {
 		t.Fatal("an unchanged missing role should be reusable")

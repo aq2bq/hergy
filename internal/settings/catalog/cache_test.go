@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -96,7 +98,7 @@ func TestASavedFileShowsOnTheNextAnswer(t *testing.T) {
 	cat, _ := cacheCatalog(t)
 	rolePath := filepath.Join(cat.LayerDir(source.LayerLocal), "roles", "lead.md")
 	cacheWrite(t, rolePath, "- written by a save.\n")
-	text, err := cat.Reader().Read(source.Doc{Path: rolePath})
+	text, err := cat.Reader().Read(document.Doc{Path: rolePath})
 	if err != nil {
 		t.Fatal(err)
 	}

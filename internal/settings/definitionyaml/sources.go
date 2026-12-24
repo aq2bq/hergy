@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -222,8 +224,8 @@ func Read(in Input) (*definitionfile.File, error) {
 // teamAgreement is where a team's own agreement sits: agreement.md in the
 // definition's own folder. It is not read here; the reader is asked whether it
 // is there, and prompt.Member reads it when it builds a member's prompt.
-func teamAgreement(in Input) source.Doc {
-	return source.Doc{Layer: in.Layer, Path: filepath.Join(in.TeamDir, "agreement.md")}
+func teamAgreement(in Input) document.Doc {
+	return document.Doc{Layer: in.Layer, Path: filepath.Join(in.TeamDir, "agreement.md")}
 }
 
 // promptOf is the team's own prompt template: the text it wrote, or "" when it

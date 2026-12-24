@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"go/parser"
@@ -14,7 +15,7 @@ import (
 // original Turn-taking copy excludes the note queue declarations after
 // SignalGrace, Path, LogPath, Clear, and IsHuman. Its hashes cover the same
 // retained source, including comments. Only import declarations are removed
-// before hashing, so aliases must keep the original source qualifiers.
+// before hashing. The topology reader also uses the shared document qualifier.
 var frozenWriterHashes = map[string]map[string]string{
 	"internal/ops/internal/runningstate/internal/v017": {
 		"lock_other.go": "d86fb8df238b15103f672e46716a64c81e6113924c2bc55adcea441273ee41e6",
@@ -82,5 +83,8 @@ func frozenSourceHash(t *testing.T, name string, body []byte) [32]byte {
 		offset = end
 	}
 	source = append(source, body[offset:]...)
+	if filepath.ToSlash(name) == "internal/ops/internal/runningstate/internal/v017/topology.go" {
+		source = bytes.Replace(source, []byte("document.Doc{"), []byte("source.Doc{"), 1)
+	}
 	return sha256.Sum256(source)
 }

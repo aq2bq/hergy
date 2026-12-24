@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -99,7 +101,7 @@ func (s *Server) r2ListOf(reading r2Reading, layers []string) apiList {
 				item.Problems.Err++
 			} else {
 				path := s.cat.RolePath(place, doc.Name)
-				text, _ := s.cat.Reader().Read(source.Doc{Path: path})
+				text, _ := s.cat.Reader().Read(document.Doc{Path: path})
 				item.Places[place] = apiPlace{
 					Doc: *doc, Text: text, Hash: source.Hash(text),
 					Path: s.cat.Display(path), Problems: r2DocCounts(text),

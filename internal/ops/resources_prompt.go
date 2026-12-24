@@ -2,6 +2,7 @@ package ops
 
 import (
 	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/domain/document"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -27,9 +28,9 @@ type ResourcePromptNames struct {
 type ResourcePromptText struct {
 	Name, Text string
 	Segments   []prompttext.Segment
-	Role       source.Doc
+	Role       document.Doc
 	HasRole    bool
-	Read       []source.Doc
+	Read       []document.Doc
 }
 
 // ResourceWorkerPrompt is the shared resource model.

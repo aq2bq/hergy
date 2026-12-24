@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -148,7 +150,7 @@ func (s Scope) ReadResource(target Target, part Part) (File, *Failure) {
 	there, readable, why := s.Catalog.FileState(path)
 	if !readable {
 		if why == "" {
-			_, err := s.Catalog.Reader().Read(source.Doc{Path: path})
+			_, err := s.Catalog.Reader().Read(document.Doc{Path: path})
 			if err != nil {
 				why = err.Error()
 			} else {
@@ -161,7 +163,7 @@ func (s Scope) ReadResource(target Target, part Part) (File, *Failure) {
 	if !there {
 		return out, nil
 	}
-	text, err := s.Catalog.Reader().Read(source.Doc{Path: path})
+	text, err := s.Catalog.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return out, &Failure{Text: err.Error(), Path: path}
 	}

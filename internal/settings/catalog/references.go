@@ -3,6 +3,8 @@ package catalog
 import (
 	"errors"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
@@ -85,7 +87,7 @@ func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string
 	if _, ok, why := c.FileState(path); !ok {
 		return nil, errors.New(why)
 	}
-	text, err := c.Reader().Read(source.Doc{Path: path})
+	text, err := c.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package check
 
 import (
+	"github.com/aq2bq/hergy/internal/domain/document"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -8,7 +9,6 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/defdiff"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
-	"github.com/aq2bq/hergy/internal/source"
 )
 
 // EffectLine is one member's part that a change moves, as the lines the prompt
@@ -67,7 +67,7 @@ func TeamEffect(in TeamInput, op settings.DefinitionEdit) EffectReport {
 // R11); the sentence itself is the problem the same change adds.
 func teamView(cat *catalog.Catalog, in TeamInput) (defdiff.View, error) {
 	path := cat.TeamYAML(in.Name, in.Layer)
-	text, err := cat.Reader().Read(source.Doc{Path: path})
+	text, err := cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return defdiff.View{}, err
 	}

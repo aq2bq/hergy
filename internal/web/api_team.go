@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -202,7 +204,7 @@ func (s *Server) t2ItemAt(name, place, ver string) apiItem {
 		item.Summary = s.t2SummaryOf(name, layer, nil, ver)
 		return item
 	}
-	text, _ := s.cat.Reader().Read(source.Doc{Path: path})
+	text, _ := s.cat.Reader().Read(document.Doc{Path: path})
 	def, _ := s.cat.Definition(name, layer)
 	item.Places[place] = apiPlace{
 		Doc: s.t2DocOf(name, layer, def), Text: text, Hash: source.Hash(text),
@@ -302,7 +304,7 @@ func (s *Server) buildSummaryOf(name, layer string, def *definitionfile.File) ap
 		// the people the file names: the roles a member plays stand in the text
 		// whether or not the definition reads (roles_v2_data.go did the same).
 		out.Broken = true
-		if text, err := s.cat.Reader().Read(source.Doc{Path: s.cat.TeamYAML(name, layer)}); err == nil {
+		if text, err := s.cat.Reader().Read(document.Doc{Path: s.cat.TeamYAML(name, layer)}); err == nil {
 			out.Members = t2MembersOfText(text)
 		}
 	} else {
@@ -347,7 +349,7 @@ func t2MembersOfText(text string) []apiTeamMember {
 func (s *Server) t2AgreeOf(name, layer string) *apiTeamAgree {
 	path := s.t2AgreeFile(name, layer)
 	out := &apiTeamAgree{Path: s.cat.Display(path)}
-	text, err := s.cat.Reader().Read(source.Doc{Path: path})
+	text, err := s.cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return out
 	}
@@ -388,7 +390,7 @@ func (s *Server) buildCountsOf(name, layer string) apiCounts {
 // A team.yaml finding carries a field rather than a line, so the line of the
 // key it names travels beside it (spec-teams 1.8).
 func (s *Server) t2FileOf(place, kind, name, path string) apiFile {
-	text, _ := s.cat.Reader().Read(source.Doc{Path: path})
+	text, _ := s.cat.Reader().Read(document.Doc{Path: path})
 	key := "team.file|" + s.cat.Base().String() + "|" + place + "|" + kind + "|" + name + "|" + path + "|" + source.Hash(text) + "|" + s.fileMark(name, place)
 	return s.cached(key, func() any { return s.buildFileOf(place, kind, name, path, text) }).(apiFile)
 }

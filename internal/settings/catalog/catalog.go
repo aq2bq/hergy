@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -206,7 +208,7 @@ func (r overlayReader) text(path string) (string, bool) {
 // gone reports whether a path reads as absent (C5).
 func (r overlayReader) gone(path string) bool { return r.hidden[filepath.Clean(path)] }
 
-func (r overlayReader) Read(d source.Doc) (string, error) {
+func (r overlayReader) Read(d document.Doc) (string, error) {
 	if r.gone(d.Path) {
 		return "", os.ErrNotExist
 	}
@@ -216,7 +218,7 @@ func (r overlayReader) Read(d source.Doc) (string, error) {
 	return r.base.Read(d)
 }
 
-func (r overlayReader) IsFile(d source.Doc) bool {
+func (r overlayReader) IsFile(d document.Doc) bool {
 	if r.gone(d.Path) {
 		return false
 	}
@@ -226,7 +228,7 @@ func (r overlayReader) IsFile(d source.Doc) bool {
 	return r.base.IsFile(d)
 }
 
-func (r overlayReader) IsDir(d source.Doc) bool {
+func (r overlayReader) IsDir(d document.Doc) bool {
 	if r.gone(d.Path) {
 		return false
 	}
@@ -236,7 +238,7 @@ func (r overlayReader) IsDir(d source.Doc) bool {
 	return r.base.IsDir(d)
 }
 
-func (r overlayReader) YAMLIn(d source.Doc) ([]source.Doc, error) {
+func (r overlayReader) YAMLIn(d document.Doc) ([]document.Doc, error) {
 	if r.gone(d.Path) {
 		return nil, nil
 	}
@@ -246,7 +248,7 @@ func (r overlayReader) YAMLIn(d source.Doc) ([]source.Doc, error) {
 	return r.base.YAMLIn(d)
 }
 
-func (r overlayReader) MarkdownIn(d source.Doc) ([]source.Doc, error) {
+func (r overlayReader) MarkdownIn(d document.Doc) ([]document.Doc, error) {
 	if r.gone(d.Path) {
 		return nil, nil
 	}
@@ -266,7 +268,7 @@ func (c *Catalog) readText(path string) (string, error) {
 	if text, ok := c.readThrough(path); ok {
 		return text, nil
 	}
-	return c.reader.Read(source.Doc{Path: path})
+	return c.reader.Read(document.Doc{Path: path})
 }
 
 // hasFile reports whether a settings file is there to read: on disk, or as a
@@ -278,7 +280,7 @@ func (c *Catalog) hasFile(path string) bool {
 	if _, ok := c.readThrough(path); ok {
 		return true
 	}
-	return c.reader.IsFile(source.Doc{Path: path})
+	return c.reader.IsFile(document.Doc{Path: path})
 }
 
 // ErrNotFound says a team definition name has none: in the layer asked for, or
@@ -494,7 +496,7 @@ func (c *Catalog) definitionKey(name, path, layer string, mode readMode, text st
 		fmt.Fprintf(&b, "%s\x00%t\x00%v\x00%s\x00", profiles, ok, err, ptext)
 	}
 	agree := filepath.Join(filepath.Dir(path), "agreement.md")
-	fmt.Fprintf(&b, "%s\x00%t", agree, c.reader.IsFile(source.Doc{Path: agree}))
+	fmt.Fprintf(&b, "%s\x00%t", agree, c.reader.IsFile(document.Doc{Path: agree}))
 	return sha256.Sum256([]byte(b.String()))
 }
 
@@ -714,10 +716,10 @@ func (c *Catalog) fileText(path string) (text string, ok bool, err error) {
 	if text, carried := c.readThrough(path); carried {
 		return text, true, nil
 	}
-	if !c.reader.IsFile(source.Doc{Path: path}) {
+	if !c.reader.IsFile(document.Doc{Path: path}) {
 		return "", false, nil
 	}
-	text, err = c.reader.Read(source.Doc{Path: path})
+	text, err = c.reader.Read(document.Doc{Path: path})
 	if err != nil {
 		return "", false, err
 	}
@@ -751,12 +753,12 @@ func (c *Catalog) LayerProfiles(layer string) (map[string]settings.Profile, erro
 // alone, not the document a name resolves to across both (K1). A copy into the
 // global layer asks whether the global layer holds the document itself
 // (r-7e4a).
-func (c *Catalog) LayerRole(layer, name string) (source.Doc, bool) {
-	doc := source.Doc{Layer: layer, Path: filepath.Join(c.LayerDir(layer), "roles", name+".md")}
+func (c *Catalog) LayerRole(layer, name string) (document.Doc, bool) {
+	doc := document.Doc{Layer: layer, Path: filepath.Join(c.LayerDir(layer), "roles", name+".md")}
 	if c.reader.IsFile(doc) {
 		return doc, true
 	}
-	return source.Doc{}, false
+	return document.Doc{}, false
 }
 
 // Profile returns the named profile, and whether a team definition sees it.
@@ -773,14 +775,14 @@ func (c *Catalog) Profile(name string) (settings.Profile, bool) {
 // project's layer, else in the global layer's. It is the one way to a name (K1),
 // the same one a profile takes. The second return is whether a layer has one; a
 // run stops when it has none, and prompt.Member says so with the member's name.
-func (c *Catalog) Role(name string) (source.Doc, bool) {
+func (c *Catalog) Role(name string) (document.Doc, bool) {
 	return c.firstFile(filepath.Join("roles", name+".md"))
 }
 
 // LegacyRole is a role document still left as YAML (roles/<name>.yaml): it
 // is what the sentence that says how to move the file over names. It is asked
 // only when Role found nothing.
-func (c *Catalog) LegacyRole(name string) (source.Doc, bool) {
+func (c *Catalog) LegacyRole(name string) (document.Doc, bool) {
 	return c.firstFile(filepath.Join("roles", name+".yaml"))
 }
 
@@ -808,10 +810,10 @@ func (c *Catalog) Display(path string) string { return c.display(path) }
 // commands that build prompts, and hergy validate names it, so a person moves
 // its rules to the teams or the roles before the file goes. The project's layer
 // comes first, then the global one, the order every name is looked up in (K1).
-func (c *Catalog) SharedAgreements() []source.Doc {
-	var out []source.Doc
+func (c *Catalog) SharedAgreements() []document.Doc {
+	var out []document.Doc
 	for _, one := range c.layers() {
-		doc := source.Doc{Layer: one.name, Path: filepath.Join(one.dir, "agreement.yaml")}
+		doc := document.Doc{Layer: one.name, Path: filepath.Join(one.dir, "agreement.yaml")}
 		if c.reader.IsFile(doc) {
 			out = append(out, doc)
 		}
@@ -821,14 +823,14 @@ func (c *Catalog) SharedAgreements() []source.Doc {
 
 // firstFile is the first layer that holds one file, in the one order a name is
 // looked up: the project's layer first, then the global one (K1).
-func (c *Catalog) firstFile(rel string) (source.Doc, bool) {
+func (c *Catalog) firstFile(rel string) (document.Doc, bool) {
 	for _, one := range c.layers() {
-		doc := source.Doc{Layer: one.name, Path: filepath.Join(one.dir, rel)}
+		doc := document.Doc{Layer: one.name, Path: filepath.Join(one.dir, rel)}
 		if c.reader.IsFile(doc) {
 			return doc, true
 		}
 	}
-	return source.Doc{}, false
+	return document.Doc{}, false
 }
 
 // layerDir is one layer with its name, as the one order of a lookup walks them.

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -43,7 +45,7 @@ func (s Scope) prepareResourceReferences(old Observed, next domainplace.Ref) ([]
 	refs, failures := s.referenceDefinitions(old)
 	var writes []resourceRewrite
 	for _, ref := range refs {
-		text, err := ref.Catalog.Reader().Read(source.Doc{Path: ref.Path})
+		text, err := ref.Catalog.Reader().Read(document.Doc{Path: ref.Path})
 		if err != nil {
 			failures = append(failures, ref.Path+": "+err.Error())
 			continue

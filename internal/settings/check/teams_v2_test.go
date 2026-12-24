@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -157,7 +159,7 @@ func TestTEAMS_M4_ThePreviewIsThePromptsAgreementPart(t *testing.T) {
 	// The team's own agreement, parsed the way a screen's preview parses it.
 	path := cat.TeamYAML("core", source.LayerLocal)
 	agreePath := filepath.Join(filepath.Dir(path), "agreement.md")
-	text, err := cat.Reader().Read(source.Doc{Path: agreePath})
+	text, err := cat.Reader().Read(document.Doc{Path: agreePath})
 	if err != nil {
 		t.Fatal(err)
 	}

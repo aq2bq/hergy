@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/source"
@@ -275,7 +277,7 @@ func (s *Server) p2ReadFile(file, path string) p2File {
 		// Not there is the empty file a save would make.
 		return out
 	}
-	text, err := s.cat.Reader().Read(source.Doc{Path: path})
+	text, err := s.cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		out.problem = err.Error()
 		return out
@@ -308,7 +310,7 @@ func (s *Server) p2Defs() []p2Def {
 			path, local = row.LocalPath, true
 		}
 		def := p2Def{name: row.Name, path: path, display: s.cat.Display(path), local: local}
-		text, err := s.cat.Reader().Read(source.Doc{Path: path})
+		text, err := s.cat.Reader().Read(document.Doc{Path: path})
 		if err != nil {
 			out = append(out, def)
 			continue

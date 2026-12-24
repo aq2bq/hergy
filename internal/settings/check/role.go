@@ -5,12 +5,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-	"github.com/aq2bq/hergy/internal/source"
 )
 
 // RoleInput is what one role document's check needs (C6): the catalog to read
@@ -232,7 +233,7 @@ func lcsLengths(saved, draft []string) [][]int {
 
 // proseReport compares the exact saved and drafted lines without interpreting prose.
 func proseReport(cat *catalog.Catalog, path, text string) DocReport {
-	saved, _ := cat.Reader().Read(source.Doc{Path: path})
+	saved, _ := cat.Reader().Read(document.Doc{Path: path})
 	var lines []ProseLine
 	for line := range strings.SplitSeq(text, "\n") {
 		lines = append(lines, ProseLine{Text: line, Part: "text"})

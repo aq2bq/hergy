@@ -3,6 +3,8 @@ package web
 import (
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -141,7 +143,7 @@ func (s *Server) r2PageIsland() r2Island {
 // edits, and the text the YAML tab writes. A document that does not read keeps
 // the fields the parser got as far as, and its own text for the YAML tab.
 func (s *Server) r2Read(path string) *r2Doc {
-	text, err := s.cat.Reader().Read(source.Doc{Path: path})
+	text, err := s.cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return nil
 	}

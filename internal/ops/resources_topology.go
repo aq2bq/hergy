@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	"github.com/aq2bq/hergy/internal/display"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -14,7 +16,6 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/resource"
-	"github.com/aq2bq/hergy/internal/source"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
@@ -44,7 +45,7 @@ func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog
 	}
 	launch := state.Launch()
 	path := cat.TeamYAML(launch.Definition.String(), launch.Layer.Layer())
-	base, err := cat.Reader().Read(source.Doc{Path: path})
+	base, err := cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return nil, err
 	}

@@ -1,11 +1,11 @@
 package check
 
 import (
+	"github.com/aq2bq/hergy/internal/domain/document"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
-	"github.com/aq2bq/hergy/internal/source"
 )
 
 // TeamInput is what one team definition's check needs.
@@ -72,7 +72,7 @@ func Team(in TeamInput) TeamReport {
 
 	overlay := cat
 	var opErr error
-	if saved, err := cat.Reader().Read(source.Doc{Path: path}); err == nil {
+	if saved, err := cat.Reader().Read(document.Doc{Path: path}); err == nil {
 		var applied string
 		applied, opErr = definitionyaml.ApplyEdits(saved, cat.Display(path), in.Ops)
 		overlay = cat.With(path, applied)

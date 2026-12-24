@@ -19,8 +19,8 @@ import (
 
 const modulePath = "github.com/aq2bq/hergy"
 
-// leaves have no operational dependencies; source uses place, which uses name.
-var leaves = []string{"browser", "domain/name", "domain/place", "i18n", "layout", "scaffold", "source", "version", "words"}
+// Shared values and source readers have no operational dependencies.
+var leaves = []string{"browser", "domain/document", "domain/name", "domain/place", "i18n", "layout", "scaffold", "source", "version", "words"}
 
 // importsOf maps each non-test Go file to the module packages it imports, as
 // package names under internal/ ("cli", "i18n", …); main.go is "main".
@@ -98,9 +98,9 @@ func TestImportDirection(t *testing.T) {
 				continue
 			}
 			for _, imp := range imports[f] {
-				// The model's place depends only on typed names. The source
-				// boundary uses place to give locks the same project identity.
-				if (pkg == "domain/place" && imp == "domain/name") || (pkg == "source" && imp == "domain/place") {
+				// Source readers use shared documents and project identity.
+				if (pkg == "domain/place" && imp == "domain/name") ||
+					(pkg == "source" && (imp == "domain/place" || imp == "domain/document")) {
 					continue
 				}
 				t.Errorf("%s: %s is a leaf but imports internal/%s", f, pkg, imp)
@@ -143,7 +143,7 @@ func TestImportDirection(t *testing.T) {
 	})
 
 	t.Run("settings decisions do not depend on runtime contexts", func(t *testing.T) {
-		runtime := []string{"main", "ops", "cli", "web", "staffing", "recovery", "turntaking", "agentcli", "rexclient"}
+		runtime := []string{"main", "ops", "app", "cli", "web", "display", "staffing", "recovery", "turntaking", "agentcli", "rexclient"}
 		for _, file := range files {
 			pkg := packageOf(file)
 			if pkg != "settings" && !strings.HasPrefix(pkg, "settings/") {

@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/document"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	"github.com/aq2bq/hergy/internal/source"
@@ -138,7 +140,7 @@ func (l Log) Read() ([]Record, error) {
 }
 
 func (l Log) read(reader source.Reader) (string, error) {
-	text, err := reader.Read(source.Doc{Path: filepath.Join(l.dir, logName)})
+	text, err := reader.Read(document.Doc{Path: filepath.Join(l.dir, logName)})
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
