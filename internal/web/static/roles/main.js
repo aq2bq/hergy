@@ -705,24 +705,26 @@ async function doDelete(id, l) {
   if (!r || !e?.saved)
     return;
   const answer = await e.editing.remove();
-  if (!answer || byUid(id)?.[l]?.editing !== e.editing) {
+  const current = byUid(id);
+  if (!answer || current?.[l]?.editing !== e.editing) {
     touch();
     return;
   }
-  clearTimer(r, l);
+  clearTimer(current, l);
   e.editing.dispose();
-  withRow(id, (row) => ({ ...row, effective: other(l), [l]: null }));
-  await refreshRoleChoices();
-  const after = byUid(id);
-  if (after && !after.project && !after.global) {
-    roles.value = roles.value.filter((x) => x.uid !== Number(id));
-    const open = new Set(state.value.open);
-    open.delete(Number(id));
-    patch({ open, tab: "roles" });
-  } else
+  const remaining = other(l);
+  if (current[remaining]) {
+    withRow(id, (row) => ({ ...row, effective: remaining, [l]: null }));
     patch({ tab: "roles" });
+  } else {
+    roles.value = roles.value.filter((row) => row.uid !== current.uid);
+    const open = new Set(state.value.open);
+    open.delete(current.uid);
+    patch({ open, tab: "roles" });
+  }
   touch();
   syncURL(false);
+  await refreshRoleChoices();
 }
 async function doAssignSave(id) {
   const team = teams.value.find((t) => t.id === id);

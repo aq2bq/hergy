@@ -739,16 +739,21 @@ export async function doDelete(id: number | string, l: Place): Promise<void> {
   const r = byUid(id), e = r?.[l];
   if (!r || !e?.saved) return;
   const answer = await e.editing.remove();
-  if (!answer || byUid(id)?.[l]?.editing !== e.editing) { touch(); return; }
-  clearTimer(r, l); e.editing.dispose();
-  withRow(id, (row) => ({ ...row, effective: other(l), [l]: null }));
-  await refreshRoleChoices();
-  const after = byUid(id);
-  if (after && !after.project && !after.global) {
-    roles.value = roles.value.filter((x) => x.uid !== Number(id));
-    const open = new Set(state.value.open); open.delete(Number(id)); patch({ open, tab: 'roles' });
-  } else patch({ tab: 'roles' });
+  const current = byUid(id);
+  if (!answer || current?.[l]?.editing !== e.editing) { touch(); return; }
+  clearTimer(current, l); e.editing.dispose();
+  const remaining = other(l);
+  if (current[remaining]) {
+    withRow(id, (row) => ({ ...row, effective: remaining, [l]: null }));
+    patch({ tab: 'roles' });
+  } else {
+    roles.value = roles.value.filter((row) => row.uid !== current.uid);
+    const open = new Set(state.value.open);
+    open.delete(current.uid);
+    patch({ open, tab: 'roles' });
+  }
   touch(); syncURL(false);
+  await refreshRoleChoices();
 }
 export async function doAssignSave(id: string): Promise<void> {
   const team = teams.value.find((t) => t.id === id);
