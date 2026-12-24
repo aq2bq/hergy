@@ -65,3 +65,14 @@ test('team editors use the resolved Settings choices for roles and profiles', as
     }
   `)).toEqual([]);
 });
+
+test('Activity and HQ array operations read the returned order and targets', async () => {
+  expect(await errors('activity/state.ts', `
+    const waiters = rows.filter((row) => waitingStates.includes(row.state));
+    const oldest = rows.toSorted((a, b) => a.last_activity_at - b.last_activity_at);
+  `)).toEqual([]);
+  expect(await errors('lib/hq/state.ts', `
+    const waiters = rows.filter((row) => row.long_permission_wait_since);
+    const targets = team.reply_targets.map((target) => target.agent);
+  `)).toEqual([]);
+});
