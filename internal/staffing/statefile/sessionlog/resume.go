@@ -15,12 +15,6 @@ type ResumeHistory struct {
 	Previous map[string][]SessionID
 }
 
-// LatestMemberSessions returns the references used when resuming the latest run.
-func (l Log) LatestMemberSessions(team domainname.TeamName, project domainplace.Project) (map[string]SessionID, error) {
-	history, err := l.ResumeSessions(team, project)
-	return history.Latest, err
-}
-
 // ResumeSessions reads one project's history. An interrupted resume retains
 // every selection made before boot, even for members it did not reach.
 func (l Log) ResumeSessions(team domainname.TeamName, project domainplace.Project) (ResumeHistory, error) {

@@ -36,19 +36,19 @@ func TestLatestMemberSessions(t *testing.T) {
 	record(project, "old", "core-old", Observed, "%0", false, "late-old-observation")
 	record(other, "elsewhere", "core-lead", Started, "%7", false, "different-project")
 
-	got, err := log.LatestMemberSessions(team, project)
+	history, err := log.ResumeSessions(team, project)
 	want := map[string]SessionID{
 		"core-lead":     {Agent: "codex", Kind: "session_id", Value: "closing"},
 		"core-builder":  {},
 		"core-verifier": {},
 	}
-	if err != nil || !maps.Equal(got, want) {
-		t.Fatalf("LatestMemberSessions = %v, %v; want %v", got, err, want)
+	if err != nil || !maps.Equal(history.Latest, want) {
+		t.Fatalf("ResumeSessions.Latest = %v, %v; want %v", history.Latest, err, want)
 	}
 
 	record(project, "empty", "", Began, "", false, "")
-	got, err = log.LatestMemberSessions(team, project)
-	if err != nil || len(got) != 0 {
-		t.Fatalf("LatestMemberSessions after an empty run = %v, %v; want no sessions", got, err)
+	history, err = log.ResumeSessions(team, project)
+	if err != nil || len(history.Latest) != 0 {
+		t.Fatalf("ResumeSessions.Latest after an empty run = %v, %v; want no sessions", history.Latest, err)
 	}
 }

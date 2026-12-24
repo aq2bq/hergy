@@ -151,7 +151,7 @@ func checkResumeHistory(t *testing.T, rows []resumeLogRow, want map[string]strin
 		}
 	}
 
-	got, err := At(dir).LatestMemberSessions(team, project)
+	history, err := At(dir).ResumeSessions(team, project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func checkResumeHistory(t *testing.T, rows []resumeLogRow, want map[string]strin
 		}
 		wantIDs[member] = id
 	}
-	if !maps.Equal(got, wantIDs) {
-		t.Fatalf("LatestMemberSessions = %+v; want %+v", got, wantIDs)
+	if !maps.Equal(history.Latest, wantIDs) {
+		t.Fatalf("ResumeSessions.Latest = %+v; want %+v", history.Latest, wantIDs)
 	}
 }
