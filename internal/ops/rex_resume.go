@@ -20,7 +20,7 @@ type RexResumeWarning struct {
 	Flags  []string        `json:"flags,omitempty"`
 }
 
-// Text renders a warning with only the member, reason and flag names.
+// Text renders a warning with the member, reason and applicable details.
 func (w RexResumeWarning) Text() string {
 	reason := string(w.Reason)
 	switch w.Reason {
@@ -28,11 +28,13 @@ func (w RexResumeWarning) Text() string {
 		"config_incomplete", "rules_missing", "rules_broken", "rules_outdated", "rules_unloaded":
 		reason = i18n.T("rex.resume.reason." + reason)
 	}
-	if len(w.Flags) > 0 {
-		reason = i18n.Tf("rex.resume.reason_flags", reason, strings.Join(w.Flags, ", "))
-	}
-	if slices.Contains([]rexrules.Reason{"rules_missing", "rules_outdated", "rules_unloaded", "rules_broken"}, w.Reason) {
+	switch w.Reason {
+	case "rules_missing", "rules_broken", "rules_outdated", "rules_unloaded":
 		reason = i18n.Tf("rex.resume.install_hint", reason)
+	default:
+		if len(w.Flags) > 0 {
+			reason = i18n.Tf("rex.resume.reason_flags", reason, strings.Join(w.Flags, ", "))
+		}
 	}
 	return i18n.Tf("rex.resume.warning", w.Member, reason)
 }
