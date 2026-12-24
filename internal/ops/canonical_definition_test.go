@@ -6,9 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
-	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 // Decision 5: new display/records use one canonical definition path. Old lines
@@ -38,7 +37,7 @@ func TestCanonicalDefinitionPathKeepsOldRecordsAndNormalizesNewOnes(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := launchlog.Record{Command: launchlog.CommandUp, Workspace: "workspace", WorkspaceID: "w1", Team: fixtureSeen("demo"), Project: env.ProjectRoot.Seen(), TeamYAML: observedplace.Observe(filepath.Join(alias, "teams", "demo", "team.yaml"))}
+	old := launchlog.Record{Command: launchlog.CommandUp, Workspace: "workspace", WorkspaceID: "w1", Team: "demo", Project: env.ProjectRoot.String(), TeamYAML: filepath.Join(alias, "teams", "demo", "team.yaml")}
 	if err := log.Append(old); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +62,7 @@ func TestCanonicalDefinitionPathKeepsOldRecordsAndNormalizesNewOnes(t *testing.T
 	if err != nil || len(records) != 2 {
 		t.Fatalf("records=%+v %v", records, err)
 	}
-	if records[0].TeamYAML.String() != old.TeamYAML.String() || records[1].TeamYAML.String() != canonical {
+	if records[0].TeamYAML != old.TeamYAML || records[1].TeamYAML != canonical {
 		t.Fatalf("record spellings: %+v", records)
 	}
 }

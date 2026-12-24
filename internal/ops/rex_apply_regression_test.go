@@ -19,10 +19,10 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 func TestRexApplyDrift(t *testing.T) {
@@ -129,7 +129,7 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 		}
 	}
 	records, err := log.Read()
-	if err != nil || len(records) != 1 || records[0].Command != launchlog.CommandReprompt || records[0].Team.String() != "demo" {
+	if err != nil || len(records) != 1 || records[0].Command != launchlog.CommandReprompt || records[0].Team != "demo" {
 		t.Fatalf("reprompt history = %+v, %v", records, err)
 	}
 	if err := os.RemoveAll(log.Dir()); err != nil {
@@ -291,7 +291,7 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 	}
 	records, err := log.Read()
 	if err != nil || len(records) != 2 || records[0].Command != launchlog.CommandUp || records[1].Command != launchlog.CommandReprompt ||
-		records[0].Team.String() != "alias" || records[1].Team.String() != "alias" {
+		records[0].Team != "alias" || records[1].Team != "alias" {
 		t.Fatalf("alias launch history = %+v, %v", records, err)
 	}
 }

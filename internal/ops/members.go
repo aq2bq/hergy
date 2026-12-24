@@ -12,11 +12,11 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/words"
 )
 

@@ -13,10 +13,10 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 func TestRexTellFromAnAgentOrTheHuman(t *testing.T) {

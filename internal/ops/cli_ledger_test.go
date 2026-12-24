@@ -7,7 +7,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog" // TestValidateWarnsWhenALedgerRuleIsBroken: a write a member of the team made
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog" // TestValidateWarnsWhenALedgerRuleIsBroken: a write a member of the team made
 
 	// that the rule gives to another member is one warning under the definition's
 	// file line, and it does not make a problem (spec-ledger, d-db1b).
@@ -53,10 +53,10 @@ func TestTeamNamesAddsTheNamesTheRecordShows(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, record := range []launchlog.Record{
-		{Command: launchlog.CommandUp, Team: fixtureSeen("demo-2"), TeamYAML: def.TeamYAML},
-		{Command: launchlog.CommandUp, Team: fixtureSeen("demo"), TeamYAML: def.TeamYAML},
-		{Command: launchlog.CommandUp, Team: fixtureSeen("other"), TeamYAML: observedplace.Observe(filepath.Join(f.proj, ".hergy", "teams", "other", "team.yaml"))},
-		{Command: launchlog.CommandUp, Team: fixtureSeen(""), TeamYAML: def.TeamYAML},
+		{Command: launchlog.CommandUp, Team: "demo-2", TeamYAML: def.TeamYAML.String()},
+		{Command: launchlog.CommandUp, Team: "demo", TeamYAML: def.TeamYAML.String()},
+		{Command: launchlog.CommandUp, Team: "other", TeamYAML: filepath.Join(f.proj, ".hergy", "teams", "other", "team.yaml")},
+		{Command: launchlog.CommandUp, Team: "", TeamYAML: def.TeamYAML.String()},
 	} {
 		if err := log.Append(record); err != nil {
 			t.Fatal(err)

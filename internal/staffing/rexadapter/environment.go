@@ -2,8 +2,6 @@ package rexadapter
 
 import "os"
 
-// Only a path to a single-use environment file is saved with a Rex block.
-// The shell unlinks it before exec, so profile secrets never reach Rex's env or argv.
 // PlacementEnv carries the launch environment and keeps its Rex server fixed.
 func PlacementEnv(values map[string]string) map[string]string {
 	env := make(map[string]string)

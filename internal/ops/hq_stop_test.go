@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 func TestRexDryWorkerStopAndStoppedTeamCleanup(t *testing.T) {

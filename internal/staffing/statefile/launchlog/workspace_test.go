@@ -2,8 +2,6 @@ package launchlog
 
 import (
 	"testing"
-
-	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
 )
 
 func TestLatestWorkspaceSurvivesLaterOperations(t *testing.T) {
@@ -11,11 +9,11 @@ func TestLatestWorkspaceSurvivesLaterOperations(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			log := testLog(t)
 			path := projectPath("/project/.hergy/teams/demo/team.yaml")
-			up := Record{Command: CommandUp, TeamYAML: path.Seen(), Team: fixtureSeen("demo"), Workspace: "workspace", WorkspaceID: "w1"}
+			up := Record{Command: CommandUp, TeamYAML: path.String(), Team: "demo", Workspace: "workspace", WorkspaceID: "w1"}
 			if err := log.Append(up); err != nil {
 				t.Fatal(err)
 			}
-			later := Record{Command: command, TeamYAML: observedplace.Observe(path.String()), Team: fixtureSeen("demo")}
+			later := Record{Command: command, TeamYAML: path.String(), Team: "demo"}
 			if err := log.Append(later); err != nil {
 				t.Fatal(err)
 			}
@@ -37,14 +35,14 @@ func TestLatestRequiresAWorkspaceStart(t *testing.T) {
 	} {
 		t.Run(later.Command+later.Workspace+later.WorkspaceID, func(t *testing.T) {
 			log := testLog(t)
-			later.TeamYAML = path.Seen()
+			later.TeamYAML = path.String()
 			if err := log.Append(later); err != nil {
 				t.Fatal(err)
 			}
 			if got, found, err := log.Latest(path); err != nil || found {
 				t.Fatalf("non-start used as workspace history: %+v found=%t err=%v", got, found, err)
 			}
-			up := Record{Command: CommandUp, TeamYAML: path.Seen(), Workspace: "original", WorkspaceID: "w1"}
+			up := Record{Command: CommandUp, TeamYAML: path.String(), Workspace: "original", WorkspaceID: "w1"}
 			if err := log.Append(up); err != nil {
 				t.Fatal(err)
 			}

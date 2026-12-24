@@ -7,7 +7,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 // recordReceivedLaunch owns which confirmed recipients enter a launch and when
@@ -48,8 +48,8 @@ func recordLaunchIn(env Environment, r *Resolved, command string, workspace laun
 func writeLaunch(log launchlog.Log, env Environment, r *Resolved, command string, workspace launchlog.Workspace) error {
 	return log.Append(launchlog.Record{
 		Time: time.Now().Format(time.RFC3339), Command: command,
-		Project: env.ProjectRoot.Seen(), Team: r.Team.Name.Observation(),
-		TeamYAML:  r.Team.Definition.TeamYAML.Project().Seen(),
+		Project: env.ProjectRoot.String(), Team: r.Team.Name.String(),
+		TeamYAML:  r.Team.Definition.TeamYAML.Project().String(),
 		Workspace: workspace.Label, WorkspaceID: workspace.ID,
 	})
 }

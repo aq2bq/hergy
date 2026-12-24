@@ -131,8 +131,8 @@ func (h *hqRead) workspaceOf(space terminal.Workspace, running RunningTeam, last
 func (h *hqRead) lastTeamsByWorkspace() map[string]string {
 	out := map[string]string{}
 	for _, record := range h.launchRecords() {
-		if record.StartedInWorkspace() && record.Team.String() != "" {
-			out[record.Workspace] = record.Team.String()
+		if record.StartedInWorkspace() && record.Team != "" {
+			out[record.Workspace] = record.Team
 		}
 	}
 	return out

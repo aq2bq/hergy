@@ -13,9 +13,9 @@ import (
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 func TestRexApplySendsAndStartsInOneOperation(t *testing.T) {
@@ -209,8 +209,8 @@ func checkApplyHistory(t *testing.T, env Environment, want ...string) {
 	}
 	records, err := log.Read()
 	if err != nil || len(records) != 2 || records[0].Command != launchlog.CommandUp ||
-		records[1].Command != launchlog.CommandApply || records[1].Team.String() != "demo" ||
-		records[1].Project.String() != env.ProjectRoot.String() {
+		records[1].Command != launchlog.CommandApply || records[1].Team != "demo" ||
+		records[1].Project != env.ProjectRoot.String() {
 		t.Fatalf("expected up followed by apply in the launch history of demo: %+v, %v", records, err)
 	}
 	var applied []string

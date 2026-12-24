@@ -4,6 +4,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 )
 
 // RecordedTeamNames reads every team name this definition has been run under.
@@ -15,11 +16,11 @@ func RecordedTeamNames(def *definition.Definition) []domainname.Naming {
 		return names
 	}
 	for _, record := range records {
-		if (record.TeamYAML.Project().Compare(def.TeamYAML.Project()) != domainplace.Same && (record.TeamYAML.String() != "" || def.TeamYAML.String() != "")) || record.Team.String() == "" || seen[record.Team.String()] {
+		if (record.DefinitionPath().Compare(def.TeamYAML.Project()) != domainplace.Same && (record.TeamYAML != "" || def.TeamYAML.String() != "")) || record.Team == "" || seen[record.Team] {
 			continue
 		}
-		seen[record.Team.String()] = true
-		names = append(names, domainname.RunningNames(domainname.TeamFromObservation(record.Team)))
+		seen[record.Team] = true
+		names = append(names, domainname.RunningNames(domainname.TeamFromObservation(observedname.Observe(record.Team))))
 	}
 	return names
 }

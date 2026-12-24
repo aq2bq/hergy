@@ -14,7 +14,6 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -32,15 +31,16 @@ const (
 )
 
 // Record is the identity and workspace of a past launch. Current members,
-// prompts and workers belong to runningstate rather than launch history.
+// prompts and workers are facts of the current Staffing registration.
 type Record struct {
-	Time        string           `json:"time"`
-	Command     string           `json:"command"`
-	Project     domainplace.Seen `json:"project"`
-	Team        domainname.Seen  `json:"team"`
-	TeamYAML    domainplace.Seen `json:"team_yaml"`
-	Workspace   string           `json:"workspace,omitempty"`
-	WorkspaceID string           `json:"workspace_id,omitempty"`
+	Time                        string `json:"time"`
+	Command                     string `json:"command"`
+	Project                     string `json:"project"`
+	Team                        string `json:"team"`
+	TeamYAML                    string `json:"team_yaml"`
+	Workspace                   string `json:"workspace,omitempty"`
+	WorkspaceID                 string `json:"workspace_id,omitempty"`
+	projectPath, definitionPath domainplace.Project
 }
 
 // StartedInWorkspace reports a team start with both workspace identifiers.
@@ -168,7 +168,8 @@ func (l Log) Latest(teamYAML domainplace.Project) (Record, bool, error) {
 		if !record.StartedInWorkspace() {
 			continue
 		}
-		if record.TeamYAML.Project().Compare(teamYAML) == domainplace.Same || (record.TeamYAML.Project().IsZero() && teamYAML.IsZero()) {
+		path := record.DefinitionPath()
+		if path.Compare(teamYAML) == domainplace.Same || (path.IsZero() && teamYAML.IsZero()) {
 			return record, true, nil
 		}
 	}

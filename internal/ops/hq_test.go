@@ -14,16 +14,14 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 
-	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
-
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 const (
@@ -120,8 +118,8 @@ func hqFixture(t *testing.T) (*fixture, Environment, string) {
 		}
 		if err := log.Append(launchlog.Record{
 			Time: "2026-10-24T09:00:00+09:00", Command: launchlog.CommandUp,
-			Project: observedplace.Observe(one.project), Team: fixtureSeen(one.teamName),
-			TeamYAML:    observedplace.Observe(filepath.Join(one.project, ".hergy", "teams", one.teamName, "team.yaml")),
+			Project: one.project, Team: one.teamName,
+			TeamYAML:    filepath.Join(one.project, ".hergy", "teams", one.teamName, "team.yaml"),
 			Workspace:   map[string]string{f.proj: "proj-dev", other: "ledger-dev"}[one.project],
 			WorkspaceID: map[string]string{f.proj: hqProjectSession, other: hqLedgerSession}[one.project],
 		}); err != nil {

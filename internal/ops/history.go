@@ -2,7 +2,7 @@ package ops
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 // readLaunchRecords reads the machine's history, oldest first.

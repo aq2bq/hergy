@@ -5,9 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
-	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
@@ -16,7 +15,7 @@ func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
 			f, env, _ := hqFixture(t)
 			log := launchlog.At(filepath.Join(f.state, "hergy", "launches"))
 			path := projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml"))
-			if err := log.Append(launchlog.Record{Command: command, Team: fixtureSeen("core"), Project: env.ProjectRoot.Seen(), TeamYAML: observedplace.Observe(path.String())}); err != nil {
+			if err := log.Append(launchlog.Record{Command: command, Team: "core", Project: env.ProjectRoot.String(), TeamYAML: path.String()}); err != nil {
 				t.Fatal(err)
 			}
 			h := newActivityRead(env).hq
@@ -51,14 +50,14 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	for _, project := range []string{f.proj, t.TempDir()} {
 		// These old entries carry real launch identity fields. Skipping empty team
 		// or definition names is insufficient to keep them out of history.
-		if err := log.Append(launchlog.Record{Command: "hire", Team: fixtureSeen("legacy-alias"), Project: observedplace.Observe(project), TeamYAML: path.Seen(), Workspace: "proj-dev", WorkspaceID: hqProjectSession}); err != nil {
+		if err := log.Append(launchlog.Record{Command: "hire", Team: "legacy-alias", Project: project, TeamYAML: path.String(), Workspace: "proj-dev", WorkspaceID: hqProjectSession}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if got, _ := projectHistory(h.launchRecords()); !reflect.DeepEqual(got, before) {
 		t.Fatalf("hire introduced a project: got=%v want=%v", got, before)
 	}
-	if got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]; !found || got.Team.String() != "core" {
+	if got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]; !found || got.Team != "core" {
 		t.Fatalf("hire replaced project history: %+v %t", got, found)
 	}
 	if got := h.lastTeamsByWorkspace()["proj-dev"]; got != "core" {

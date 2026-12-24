@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	observedplace "github.com/aq2bq/hergy/internal/ops/internal/place"
 )
 
 // testLog is a log in a working directory, with XDG_STATE_HOME pointing at it,
@@ -52,8 +50,8 @@ func TestDefaultDirFollowsXDGStateHome(t *testing.T) {
 func TestAppendAndRead(t *testing.T) {
 	log := testLog(t)
 	for _, rec := range []Record{
-		{Time: "2026-10-15T22:10:03+09:00", Command: CommandUp, Project: observedplace.Observe("/tmp/project"), Team: fixtureSeen("demo"), TeamYAML: observedplace.Observe("/tmp/project/team.yaml"), Workspace: "workspace", WorkspaceID: "w1"},
-		{Time: "2026-10-15T22:20:00+09:00", Command: CommandReprompt, Team: fixtureSeen("demo")},
+		{Time: "2026-10-15T22:10:03+09:00", Command: CommandUp, Project: "/tmp/project", Team: "demo", TeamYAML: "/tmp/project/team.yaml", Workspace: "workspace", WorkspaceID: "w1"},
+		{Time: "2026-10-15T22:20:00+09:00", Command: CommandReprompt, Team: "demo"},
 	} {
 		if err := log.Append(rec); err != nil {
 			t.Fatal(err)
@@ -63,7 +61,7 @@ func TestAppendAndRead(t *testing.T) {
 	if err != nil || len(records) != 2 {
 		t.Fatalf("records=%+v err=%v", records, err)
 	}
-	if records[0].Command != CommandUp || records[1].Command != CommandReprompt || records[0].Team.String() != "demo" || records[0].WorkspaceID != "w1" {
+	if records[0].Command != CommandUp || records[1].Command != CommandReprompt || records[0].Team != "demo" || records[0].WorkspaceID != "w1" {
 		t.Fatalf("metadata changed: %+v", records)
 	}
 	if _, err := os.Stat(filepath.Join(log.Dir(), "blobs")); !os.IsNotExist(err) {
@@ -121,14 +119,14 @@ func TestLatestPicksTheNewestOfOneDefinition(t *testing.T) {
 		global = "/cfg/hergy/teams/demo/team.yaml"
 	)
 	for _, rec := range []Record{
-		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: observedplace.Observe(demo)},
-		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: observedplace.Observe(global)},
-		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: observedplace.Observe(other)},
+		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: demo},
+		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: global},
+		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: other},
 		// The same definition name in another project: the team.yaml tells them
 		// apart, so this one is not the launch of the definition above (M1).
-		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: observedplace.Observe("/elsewhere/.hergy/teams/demo/team.yaml")},
-		{Command: CommandUp, Workspace: "next-workspace", WorkspaceID: "w2", TeamYAML: observedplace.Observe(demo)},
-		{Command: CommandReprompt, TeamYAML: observedplace.Observe(demo)},
+		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: "/elsewhere/.hergy/teams/demo/team.yaml"},
+		{Command: CommandUp, Workspace: "next-workspace", WorkspaceID: "w2", TeamYAML: demo},
+		{Command: CommandReprompt, TeamYAML: demo},
 	} {
 		if err := log.Append(rec); err != nil {
 			t.Fatal(err)
@@ -166,11 +164,11 @@ func TestLatestMatchesCanonicalDefinitionPath(t *testing.T) {
 	}
 	log := At(filepath.Join(root, "launches"))
 	recorded := filepath.Join(alias, "team.yaml")
-	if err := log.Append(Record{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: observedplace.Observe(recorded)}); err != nil {
+	if err := log.Append(Record{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: recorded}); err != nil {
 		t.Fatal(err)
 	}
 	got, ok, err := log.Latest(projectPath(realFile))
-	if err != nil || !ok || got.TeamYAML.String() != recorded {
+	if err != nil || !ok || got.TeamYAML != recorded {
 		t.Fatalf("latest=%+v, found=%t, err=%v", got, ok, err)
 	}
 }

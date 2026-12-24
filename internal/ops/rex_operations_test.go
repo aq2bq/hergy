@@ -17,11 +17,11 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/words"
 	"golang.org/x/sys/unix"
 )
@@ -84,7 +84,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, err := log.Read()
-	if err != nil || len(records) != 1 || records[0].Team.String() != "alpha" || records[0].Command != launchlog.CommandUp || records[0].Project.String() != f.proj || records[0].WorkspaceID != teststate.LaunchSession {
+	if err != nil || len(records) != 1 || records[0].Team != "alpha" || records[0].Command != launchlog.CommandUp || records[0].Project != f.proj || records[0].WorkspaceID != teststate.LaunchSession {
 		t.Fatalf("launch history = %+v, %v", records, err)
 	}
 	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
@@ -531,7 +531,7 @@ func TestRexCLIStartAndDownHaveNoPerMemberProvenance(t *testing.T) {
 				t.Fatal(err)
 			}
 			records, err := log.Read()
-			if err != nil || len(records) != 1 || records[0].TeamYAML.String() != filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml") {
+			if err != nil || len(records) != 1 || records[0].TeamYAML != filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml") {
 				t.Fatalf("launch definition was not recorded: %+v, %v", records, err)
 			}
 			for _, operation := range []string{out, mustRun(t, "down", "demo")} {

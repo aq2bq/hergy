@@ -16,8 +16,8 @@ import (
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
-	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
 // This file is the headquarters reading (d-73fc, r-b7e1): the projects a global
@@ -383,16 +383,11 @@ func (h *hqRead) launchRecords() []launchlog.Record {
 
 // projectHistory collects project candidates and their latest workspace launch.
 func projectHistory(records []launchlog.Record) ([]domainplace.Project, map[domainplace.Project]launchlog.Record) {
-	paths := make(map[domainplace.Seen]domainplace.Project)
 	seen := make(map[domainplace.Project]bool)
 	last := make(map[domainplace.Project]launchlog.Record)
 	var candidates []domainplace.Project
 	for _, record := range slices.Backward(records) {
-		project, ok := paths[record.Project]
-		if !ok {
-			project = record.Project.Project()
-			paths[record.Project] = project
-		}
+		project := record.ProjectPath()
 		if project.IsZero() {
 			continue
 		}
