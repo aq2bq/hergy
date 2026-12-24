@@ -55,10 +55,10 @@ var gates = []gate{
 	{"arch", Hard, "the direction of imports (arch_test.go); lint restricts os/exec to rexclient, gycli, browser, agentcli and tools/check (test files excepted)", (*runner).archGate},
 	{"release", Hard, "the release tools Python unit tests", (*runner).releaseGate},
 	{"rexlab", Hard, "the rexlab Python unit tests, including recovery source detection", (*runner).rexlabGate},
-	{"test", Hard, "go test -race -count=1 ./... with a coverage profile; diff runs go test over the changed packages alone, with the cache and without -race or the profile", (*runner).testGate},
+	{"test", Hard, "go test -race -count=1 ./...; diff runs go test over the changed packages alone, with the cache and without -race", (*runner).testGate},
 	{"reading", Hard, "no walk compares what the page said once: an expect( never takes an awaited read, a reading is read again until it matches (e2e/tests/*.spec.ts, r-291a)", (*runner).readingGate},
 	{"e2e", Hard, "the browser walks of e2e/tests (*.spec.ts) in Playwright, run by bun: e2e/bun.lock's dependency and Playwright's pinned chromium are fetched into .bin/ and e2e/.bin/ when missing (d-bb0d)", (*runner).e2eGate},
-	{"coverage", Ratchet, "go-test-coverage against .testcoverage.yml; the total threshold moves up only", (*runner).coverageGate},
+	{"coverage", Ratchet, "cross-package and domain-only coverage against .testcoverage.yml; thresholds move up only", (*runner).coverageGate},
 	{"deadcode", Ratchet, "deadcode -test ./... reports nothing and production-only findings stay within each package limit", (*runner).deadcodeGate},
 	{"vuln", Hard, "govulncheck ./... finds no vulnerability", (*runner).vulnGate},
 }
@@ -169,25 +169,15 @@ func splitWrite(args []string) ([]string, bool) {
 }
 
 // runGates runs every selected gate, even after one fails, so that one run
-// shows everything there is to fix. coverage is skipped when test failed:
-// its profile would be incomplete.
+// shows everything there is to fix.
 func (r *runner) runGates(selected []gate) error {
 	var failed []string
-	testFailed := false
 	for _, g := range selected {
 		fmt.Printf("\n== %s (%s) %s\n", g.name, g.rule, g.about)
-		if g.name == "coverage" && testFailed {
-			fmt.Println("-- skipped: test failed")
-			failed = append(failed, g.name)
-			continue
-		}
 		started := time.Now()
 		if err := g.run(r); err != nil {
 			fmt.Printf("-- %s FAILED (%s): %v\n", g.name, time.Since(started).Round(time.Millisecond), err)
 			failed = append(failed, g.name)
-			if g.name == "test" {
-				testFailed = true
-			}
 			continue
 		}
 		fmt.Printf("-- %s ok (%s)\n", g.name, time.Since(started).Round(time.Millisecond))
@@ -205,7 +195,7 @@ func usage() string {
 	b.WriteString("go run ./tools/check [gate ...]   run every gate, or the named ones, in this order\n")
 	b.WriteString("go run ./tools/check -<gate> ...   every gate but the named ones (CI runs the browser walks in jobs of their own)\n")
 	b.WriteString("go run ./tools/check diff         the gates a change can fail here, picked from the files that differ from the upstream (tools/check/diff.go);\n")
-	b.WriteString("                                 e2e, coverage and vuln are CI's: diff names the browser walks the change selects and the command to run them;\n")
+	b.WriteString("                                 diff leaves e2e, coverage and vuln to explicit runs or CI; it names the browser walks the change selects and the command to run them;\n")
 	b.WriteString("                                 test runs over the changed packages with go test's cache; webbuild and apitypes write their files\n")
 	b.WriteString("go run ./tools/check e2e tests/<name>.spec.ts ...   only those browser walks\n")
 	b.WriteString("go run ./tools/check nightly      the daily run: gremlins mutation testing and go test -fuzz (tools/check/nightly.yml)\n")
@@ -264,7 +254,7 @@ func (r *runner) rexlabGate() error {
 
 func (r *runner) testGate() error {
 	if r.local {
-		// The diff run: go test's cache, no -race and no profile (both CI's; see
+		// The diff run: go test's cache and no -race (see
 		// diff.go), over the packages that changed.
 		if len(r.testPackages) == 0 {
 			fmt.Fprintln(r.stdout, "-- nothing a Go test reads changed")
@@ -272,15 +262,7 @@ func (r *runner) testGate() error {
 		}
 		return r.exec("go", append([]string{"test"}, r.testPackages...)...)
 	}
-	return r.exec("go", "test", "-race", "-count=1", "-coverprofile="+r.coverProfile(), "./...")
-}
-
-func (r *runner) coverageGate() error {
-	cov, err := r.tool("go-test-coverage")
-	if err != nil {
-		return err
-	}
-	return r.exec(cov, "--config", ".testcoverage.yml")
+	return r.exec("go", "test", "-race", "-count=1", "./...")
 }
 
 func (r *runner) vulnGate() error {

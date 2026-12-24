@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 jobs:
-  # Every gate but the browser walks. The gates and the tool versions are in
+  # Run the gates other than browser walks and coverage. The gates and the tool versions are in
   # tools/check; go run ./tools/check -h lists them. CI holds no list of its own:
   # it names only the gate that runs in jobs of its own.
   gates:
@@ -44,8 +44,25 @@ jobs:
             e2e/.bin/browsers
           key: gates-${{ runner.os }}-${{ hashFiles('go.sum', 'e2e/bun.lock', 'tools/webvendor/bun.lock', 'tools/webtools/bun.lock', 'tools/check/*.go') }}
 
-      - name: go run ./tools/check -e2e
-        run: go run ./tools/check -e2e
+      - name: go run ./tools/check -e2e -coverage
+        run: go run ./tools/check -e2e -coverage
+
+  # Collect coverage without race instrumentation. The gates job still runs
+  # every Go test with the race detector.
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: stable
+          cache-dependency-path: go.sum
+
+      - name: go run ./tools/check coverage
+        run: go run ./tools/check coverage
 
   # The browser walks, spread over four jobs (e2e/playwright.config.ts reads
   # E2E_SHARD), so their six minutes do not stand in front of every merge.

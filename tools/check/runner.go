@@ -45,7 +45,7 @@ type runner struct {
 	bin    string // root/.bin
 	stdout io.Writer
 	// local is the diff run: the test gate keeps go test's cache and leaves
-	// -race and the coverage profile to CI, and tests testPackages.
+	// -race and the independent coverage run to CI, and tests testPackages.
 	local bool
 	// testPackages is what the diff run's test gate tests (testPackagesFor).
 	testPackages []string
