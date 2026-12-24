@@ -27,7 +27,6 @@ const envNewRexSession = "HERGY_UP_NEW_REX_SESSION"
 func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.RexSession, local *Resolved) error {
 	req := rexdriver.RexSessionRequest{Label: dest.Label(), Server: dest.Server(), Dir: in.RemoteDir, Env: []string{envNewRexSession + "=1"}}
 	bin, definition, name, lang := "hergy", in.Definition.String(), strings.TrimSpace(in.Name), in.Lang
-	var preflight func() error
 	if local != nil {
 		var err error
 		bin, err = os.Executable()
@@ -41,13 +40,6 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 			}
 		}
 		definition, name, lang = local.Team.Definition.Name.String(), local.Team.Name.String(), i18n.HandedLanguage()
-		preflight = func() error {
-			if err := checkStartNameAvailable(ctx, in, local); err != nil {
-				return err
-			}
-			plan := &Plan{Resolved: local, Members: slices.Clone(local.Starts), Mode: "boot"}
-			return prepareResume(ctx, in, plan)
-		}
 	}
 	req.Command = rexUpCommand(bin, definition, name, lang, in)
 	req.Output = func(screen string, failed bool) {
@@ -57,7 +49,7 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 			emit(in.Observe, Event{Text: screen})
 		}
 	}
-	result, err := rexdriver.StartRexSession(ctx, req, preflight)
+	result, err := startRexSession(ctx, req, in, local)
 	if errors.Is(err, rexdriver.ErrRexSessionTaken) {
 		return i18n.Errorf("up.destination.session_taken", dest.Label())
 	}
@@ -73,6 +65,26 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 		return &OperationError{Err: err, Cancelled: true}
 	}
 	return err
+}
+
+func startRexSession(ctx context.Context, req rexdriver.RexSessionRequest, in StartInput, local *Resolved) (rexdriver.RexSessionResult, error) {
+	if req.Server != "" {
+		return rexdriver.StartRemoteRexSession(ctx, req)
+	}
+	session, err := rexdriver.CheckLocalRexSession(ctx, req)
+	if err != nil {
+		return rexdriver.RexSessionResult{}, err
+	}
+	if local != nil {
+		if err := checkStartNameAvailable(ctx, in, local); err != nil {
+			return rexdriver.RexSessionResult{}, err
+		}
+		plan := &Plan{Resolved: local, Members: slices.Clone(local.Starts), Mode: "boot"}
+		if err := prepareResume(ctx, in, plan); err != nil {
+			return rexdriver.RexSessionResult{}, err
+		}
+	}
+	return session.Start(ctx)
 }
 
 func rexUpCommand(bin, definition, name, lang string, in StartInput) []string {

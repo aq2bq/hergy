@@ -29,15 +29,15 @@ var ErrSessionTaken = errors.New("rex session label taken")
 
 // StartRemote creates a session on the selected server and waits for the
 // command in its initial block. A failed start closes the session it created.
-func StartRemote(ctx context.Context, req SessionRequest, preflight func() error) (SessionResult, error) {
-	return startRexSession(ctx, run, req, preflight)
+func StartRemote(ctx context.Context, req SessionRequest) (SessionResult, error) {
+	return startRexSession(ctx, run, req)
 }
 
 type rexCommand func(context.Context, []byte, ...string) ([]byte, error)
 
 var errSession = errors.New("rex session is not bound")
 
-func startRexSession(ctx context.Context, run rexCommand, req SessionRequest, preflight func() error) (SessionResult, error) {
+func startRexSession(ctx context.Context, run rexCommand, req SessionRequest) (SessionResult, error) {
 	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
 		return SessionResult{}, errSession
 	}
@@ -55,11 +55,6 @@ func startRexSession(ctx context.Context, run rexCommand, req SessionRequest, pr
 	for _, session := range list {
 		if session.Label == req.Label {
 			return SessionResult{}, ErrSessionTaken
-		}
-	}
-	if preflight != nil {
-		if err := preflight(); err != nil {
-			return SessionResult{}, err
 		}
 	}
 	if err := ctx.Err(); err != nil {

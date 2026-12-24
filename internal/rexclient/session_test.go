@@ -46,7 +46,7 @@ func TestNewRexSessionUsesSelectedServerAndReturnsChildFailure(t *testing.T) {
 		}
 		return []byte(step.out), step.err
 	}
-	result, err := startRexSession(ctx, run, req, nil)
+	result, err := startRexSession(ctx, run, req)
 	if err != nil || calls != len(steps) || result.ExitCode != 23 || output != "child failed\n" {
 		t.Fatalf("result = %+v, err = %v, calls = %d", result, err, calls)
 	}
@@ -61,25 +61,8 @@ func TestNewRexSessionRejectsDuplicateBeforeCreation(t *testing.T) {
 		}
 		return []byte(`{"sessions":[{"label":"test"}]}`), nil
 	}
-	_, err := startRexSession(t.Context(), run, SessionRequest{Label: "test"}, func() error {
-		t.Fatal("local preflight ran for a duplicate label")
-		return nil
-	})
+	_, err := startRexSession(t.Context(), run, SessionRequest{Label: "test"})
 	if !errors.Is(err, ErrSessionTaken) || calls != 1 {
 		t.Fatalf("duplicate = %v, calls = %d", err, calls)
-	}
-}
-
-func TestNewRexSessionChecksLocalTeamBeforeCreation(t *testing.T) {
-	want := errors.New("missing team definition")
-	run := func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
-		if !slices.Equal(args, []string{"ls", "--json"}) {
-			t.Fatalf("preflight failure mutated Rex: %q", args)
-		}
-		return []byte(`{"sessions":[]}`), nil
-	}
-	_, err := startRexSession(t.Context(), run, SessionRequest{Label: "test"}, func() error { return want })
-	if !errors.Is(err, want) {
-		t.Fatalf("preflight failure: %v", err)
 	}
 }

@@ -223,7 +223,7 @@ func (r *Rex) ClosePane(pane name.PaneID) error {
 // CloseWorkerDownPane rechecks the saved hire under the same lock used to close
 // its pane. A stale down must not follow a rehire or a replacement.
 func (r *Rex) CloseWorkerDownPane(pane name.PaneID, plan staffing.Down) error {
-	return r.closeWorkerDown(plan, func(a staffingfile.RexAttempt) bool { return a.BlockID == pane.String() })
+	return r.closeWorkerDown(plan, workerDownLocation{pane: pane})
 }
 
 // CloseWorkerDownTab applies the original pane list even if the tab gained a
@@ -233,10 +233,22 @@ func (r *Rex) CloseWorkerDownTab(tab string, plan staffing.Down) error {
 	if err != nil {
 		return err
 	}
-	return r.closeWorkerDown(plan, func(a staffingfile.RexAttempt) bool { return a.WindowID == window.String() })
+	return r.closeWorkerDown(plan, workerDownLocation{window: window})
 }
 
-func (r *Rex) closeWorkerDown(plan staffing.Down, match func(staffingfile.RexAttempt) bool) error {
+type workerDownLocation struct {
+	pane   name.PaneID
+	window rexid.Window
+}
+
+func (l workerDownLocation) matches(a staffingfile.RexAttempt) bool {
+	if l.window.String() != "" {
+		return a.WindowID == l.window.String()
+	}
+	return a.BlockID == l.pane.String()
+}
+
+func (r *Rex) closeWorkerDown(plan staffing.Down, location workerDownLocation) error {
 	confirmed := false
 	err := r.store.WithGeneration(r.team, r.generation, func(state staffingfile.Reading) error {
 		if !state.OwnsWorkerDown(plan) {
@@ -249,7 +261,7 @@ func (r *Rex) closeWorkerDown(plan staffing.Down, match func(staffingfile.RexAtt
 		}
 		panes := plan.Panes()
 		for _, a := range state.OwnedRexPanes() {
-			if slices.Contains(panes, staffing.PaneRef(a.BlockID)) && match(a) && view.owns(a) {
+			if slices.Contains(panes, staffing.PaneRef(a.BlockID)) && location.matches(a) && view.owns(a) {
 				if err := r.closeAttempt(a); err != nil {
 					return err
 				}
