@@ -10,14 +10,12 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/source"
 	stafffile "github.com/aq2bq/hergy/internal/staffing/statefile"
-	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // Reader is the shared reading behind a headquarters and activity screen. Agent is read for each
@@ -115,115 +113,18 @@ func (a *Reader) List(ctx context.Context) ActivityList {
 		return list
 	}
 	teams := a.teamsOf(read)
-	rows := make([]activityRow, 0, len(teams))
+	rows := make([]display.ActivityRow, 0, len(teams))
 	for _, one := range teams {
-		rows = append(rows, activityRow{
-			team: judgeRead(one, read, now),
-
-			definition:  one.Definition,
-			broken:      one.Broken,
-			project:     one.Project,
-			projectName: one.ProjectName,
-			place:       one.Place,
-			workspace:   ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
+		judged := judgeRead(one, read, now)
+		rows = append(rows, display.ActivityRow{
+			Team: judged.Team, Turn: judged.turn,
+			Definition: one.Definition, Error: one.Broken, Project: one.Project,
+			ProjectName: one.ProjectName, Place: one.Place,
+			Workspace: ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
 		})
 	}
-	list.Items, list.Running, list.Waiting = orderedRows(rows)
+	list.Items, list.Running, list.Waiting = display.ActivityItems(rows)
 	return list
-}
-
-// activityRow is one row of the list: the judgement of one team and what the wire
-// needs beside it.
-type activityRow struct {
-	team judgedTeam
-
-	definition  string
-	broken      string
-	project     domainplace.Project
-	projectName string
-	place       domainplace.Place
-	workspace   ActivitySpace
-}
-
-// orderedRows sorts the rows the way the screen lists them (2.2: the teams
-// waiting for a human first, then the stopped ones, then the working ones) and
-// turns them into the list's items, counting the band's two numbers on the way:
-// the running teams, and the members that are waiting for the human.
-func orderedRows(rows []activityRow) ([]ActivityItem, int, int) {
-	judged := make([]activity.Team, len(rows))
-	byName := make(map[string]activityRow, len(rows))
-	for i, row := range rows {
-		judged[i] = row.team.Team
-		byName[row.team.Name.String()] = row
-	}
-	activity.Sort(judged)
-	items := make([]ActivityItem, 0, len(judged))
-	waiting := 0
-	for _, judged := range judged {
-		row := byName[judged.Name.String()]
-		items = append(items, itemOf(row))
-		waiting += waitingMembers(judged)
-	}
-	return items, len(items), waiting
-}
-
-// waitingMembers is how many of a team's members are waiting for the human: the
-// ones Rex reports blocked, and the member that handed the turn over (2.1).
-// Workers are not members: a worker that is blocked is not counted.
-func waitingMembers(t activity.Team) int {
-	count := 0
-	for _, node := range t.Nodes {
-		if node.State.WaitsForHuman() {
-			count++
-		}
-	}
-	return count
-}
-
-// judgeOf judges one team: how it is doing, who the line is about, and the members
-// and workers in it (6 A2, A3). A definition that does not read leaves the live
-// agents as the only members known, as 2.2 says.
-// itemOf is one row of the list as the boundary writes it (spec-activity 3).
-func itemOf(row activityRow) ActivityItem {
-	t := row.team.Team
-	item := ActivityItem{
-		Name: t.Name.String(),
-
-		Summary: ActivitySummary{
-			Definition: row.definition,
-			State:      t.State.Term(),
-		},
-		Error:       row.broken,
-		Project:     row.project,
-		ProjectName: row.projectName,
-		Place:       row.place.API(),
-		Workspace:   row.workspace,
-	}
-	// いつから is left out for a working team and for one with no live agent
-	// (2.2): a working node has no moment to read, and there is no last turn.
-	if since := sinceOf(t); since != nil {
-		item.Summary.Since = since
-	}
-	item.Summary.Turn = turnOf(row.team.turn)
-	return item
-}
-
-// turnOf is the tile's turn: the holder hergy's watcher keeps for this team
-// (r-bc26), or nil for a team the watcher has not seen.
-func turnOf(st *turntaking.DisplayReading) *ActivityTurn {
-	turn, ok := st.Meaning()
-	if !ok {
-		return nil
-	}
-	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: display.ActivityTurnText(turn)}
-}
-
-// sinceOf omits the time for a working team or when the start is unknown.
-func sinceOf(t activity.Team) *ActivitySince {
-	if t.Last == "" || t.State == activity.Working || t.At.IsZero() {
-		return nil
-	}
-	return &ActivitySince{Duration: t.Stalled, At: t.At, Lower: t.Lower}
 }
 
 // DownTargets describes the panes the down operation would close.
@@ -287,25 +188,6 @@ func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
 	}
 	now := a.clock()
 	t := judgeOf(one, inventory, now).Team
-	// Keep the one line the waiting row already shows, without returning the
-	// pane's tail to the screen. The opened tile itself needs no pane content.
-	main := mainAgent(t, agentsOf(inventory, one.Name))
-	question := ""
-	if main.String() != "" && (t.State == activity.WaitingAnswer || t.State == activity.WaitingTurn) {
-		if text, err := pane(main); err == nil {
-			question = display.AskingLine(text)
-			if t.State == activity.WaitingAnswer {
-				question = display.PermissionQuestion(text)
-			}
-		}
-	}
-	// A member waiting for an answer whose screen Rex cannot read, or whose
-	// screen holds no line, still has a question: the row says the answer is not
-	// on this screen rather than leaving the field empty (r-1db7 L5). The screen
-	// writes no sentence of its own (spec-activity 3).
-	if question == "" && t.State == activity.WaitingAnswer {
-		question = i18n.T("web.activity.question_unread")
-	}
 
 	// What each agent's terminal says it is doing, and which member added a
 	// worker: the title Rex strips for us (d-b4b9), and the hire lines of the
@@ -316,74 +198,7 @@ func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
 			titles[agent.Name.String()] = agent.Title
 		}
 	}
-	return ActivityDoc{
-		Nodes:    docNodes(t, titles, pane),
-		Hired:    docHired(t, one.Name, titles, hireSources(one.state)),
-		Question: question,
-	}, true
-}
-
-// mainAgent is the agent name of the member the line is about: the one the
-// judgement named last, as Rex knows it. Empty when the team has no such
-// member (a working team, or no live agent at all).
-func mainAgent(t activity.Team, agents []activity.Agent) domainname.Seen {
-	if t.Last == "" {
-		return domainname.Seen{}
-	}
-	for _, agent := range agents {
-		if agent.Node.String() == t.Last && agent.Agent.String() != "" {
-			return agent.Agent
-		}
-	}
-	return domainname.Seen{}
-}
-
-// docNodes shapes the members for the opened tile, reading questions only for nodes waiting for the human.
-func docNodes(t activity.Team, titles map[string]string, pane func(domainname.Seen) (string, error)) []ActivityNode {
-	out := make([]ActivityNode, 0, len(t.Nodes))
-	for _, node := range t.Nodes {
-		row := ActivityNode{
-			Name: node.Name, Agent: node.Agent, State: node.State.Term(), At: node.At,
-			Lower: node.Lower,
-			Doing: titles[node.Agent.String()],
-		}
-		if node.State.WaitsForHuman() {
-			row.Question = memberQuestion(node, pane)
-		}
-		out = append(out, row)
-	}
-	return out
-}
-
-func memberQuestion(node activity.Node, pane func(domainname.Seen) (string, error)) string {
-	if text, err := pane(node.Agent); err == nil {
-		question := display.AskingLine(text)
-		if node.State == activity.Blocked {
-			question = display.PermissionQuestion(text)
-		}
-		if question != "" {
-			return question
-		}
-	}
-	return i18n.T("web.activity.question_unread")
-}
-
-// docHired is a team's workers as the opened part shows them: the name without
-// the team's own prefix (X1, 2.5), the member that added it, and its title.
-func docHired(t activity.Team, teamName domainname.Seen, titles, from map[string]string) []ActivityNode {
-	out := make([]ActivityNode, 0, len(t.Hired))
-	for _, hired := range t.Hired {
-		out = append(out, ActivityNode{
-			Name:  domainname.ShortIn(hired.Agent, teamName).String(),
-			Agent: hired.Agent,
-			State: hired.State.Term(),
-			At:    hired.At,
-			Lower: hired.Lower,
-			Doing: titles[hired.Agent.String()],
-			From:  from[hired.Agent.String()],
-		})
-	}
-	return out
+	return display.ActivityDetails(t, agentsOf(inventory, one.Name), titles, hireSources(one.state), pane), true
 }
 
 // hireSources is the member that added each worker in the current run.
