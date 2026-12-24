@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -161,7 +162,7 @@ func assertTurnWording(t *testing.T, st *turnfile.LegacyState, activityText stri
 		if !watching {
 			wantNotice = "no watcher is running; hergy turns demo starts it\n"
 		}
-		fields, notice := turnStatus(fixtureSeen("demo"), reading, watching)
+		fields, notice := display.StatusTurn(fixtureSeen("demo"), reading, watching)
 		if !slices.Equal(fields, statusFields) || notice != wantNotice {
 			t.Errorf("Status turn (watching %t) = %+v, %q, want %+v, %q", watching, fields, notice, statusFields, wantNotice)
 		}
@@ -213,7 +214,7 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 	}); got == nil || *got != *want {
 		t.Errorf("Activity turn = %+v, want %+v", got, want)
 	}
-	fields, notice := turnStatus(name, turn, watching)
+	fields, notice := display.StatusTurn(name, turn, watching)
 	want := []StatusField{{Label: "turn", Value: "b (handed by a)"}, {Label: "awaiting", Value: "a → b"}}
 	if !slices.Equal(fields, want) || notice != "" {
 		t.Errorf("status turn = %+v, %q, want %+v and no notice", fields, notice, want)

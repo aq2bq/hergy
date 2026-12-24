@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/team" // activityNow is the clock the tests read the screen at: a fixed moment, so
 	// every length and every time is one a test can write down.
@@ -105,8 +106,8 @@ func TestAskingLineKeepsOnlyOneUsefulLine(t *testing.T) {
 		{"empty", " \n \n", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := askingLine(tc.text); got != tc.want {
-				t.Errorf("askingLine(%q) = %q, want %q", tc.text, got, tc.want)
+			if got := display.AskingLine(tc.text); got != tc.want {
+				t.Errorf("display.AskingLine(%q) = %q, want %q", tc.text, got, tc.want)
 			}
 		})
 	}
@@ -139,7 +140,7 @@ rm -rf /data && \
 		{"claude", "history\nBash command\n  git status\nDo you want to proceed?\n1. Yes\n3. No", "Bash command\n  git status\nDo you want to proceed?\n1. Yes\n3. No"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := permissionQuestion(tt.text); got != tt.want {
+			if got := display.PermissionQuestion(tt.text); got != tt.want {
 				t.Fatalf("got %q, want %q", got, tt.want)
 			}
 		})

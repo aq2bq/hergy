@@ -1,11 +1,8 @@
 package ops
 
 import (
-	"strings"
-
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -27,16 +24,4 @@ func readTeamTurn(name domainname.Seen, watching bool) (*turntaking.DisplayReadi
 	}
 	st, _ := turnfile.ReadDisplay(turnfile.Path(dir, name.String()))
 	return st, watching
-}
-
-// turnReasonText is the explanation Activity and Status append when the human holds the turn.
-func turnReasonText(reason string) string {
-	if reason == "" {
-		return ""
-	}
-	return i18n.T("status.turn_why_" + reason)
-}
-
-func turnWaitsText(waits []string) string {
-	return strings.Join(waits, i18n.T("list.separator"))
 }

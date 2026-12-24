@@ -2,8 +2,6 @@ package ops
 
 import (
 	"context"
-	"regexp"
-	"strings"
 	"sync"
 	"time"
 
@@ -12,6 +10,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
@@ -238,28 +237,7 @@ func turnOf(st *turntaking.DisplayReading) *ActivityTurn {
 	if !ok {
 		return nil
 	}
-	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: turnText(turn)}
-}
-
-// turnText renders the Activity line for a known turn.
-func turnText(turn turntaking.Meaning) string {
-	from := turn.From
-	if turn.FromOutside {
-		from = i18n.T("activity.turn_the_human")
-	}
-	var text string
-	switch turn.Kind {
-	case turntaking.OutsideHolding:
-		text = i18n.Tf("activity.turn_human", from, turnReasonText(turn.Why))
-	case turntaking.AskedMemberHolding:
-		text = i18n.Tf("activity.turn_holder_asked", turn.Holder, from)
-	default:
-		text = i18n.Tf("activity.turn_holder", turn.Holder, from)
-	}
-	if waits := turnWaitsText(turn.Waits); waits != "" {
-		text += i18n.T("list.separator") + i18n.Tf("activity.turn_waits", waits)
-	}
-	return text
+	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: display.ActivityTurnText(turn)}
 }
 
 // sinceOf omits the time for a working team or when the start is unknown.
@@ -337,9 +315,9 @@ func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
 	question := ""
 	if main.String() != "" && (t.State == activity.WaitingAnswer || t.State == activity.WaitingTurn) {
 		if text, err := pane(main); err == nil {
-			question = askingLine(text)
+			question = display.AskingLine(text)
 			if t.State == activity.WaitingAnswer {
-				question = permissionQuestion(text)
+				question = display.PermissionQuestion(text)
 			}
 		}
 	}
@@ -365,85 +343,6 @@ func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
 		Hired:    docHired(t, one.Name, titles, hireSources(one.state)),
 		Question: question,
 	}, true
-}
-
-// askingLine keeps the legacy team-level summary. Each waiting member also
-// carries a focused question or permission block, without terminal history.
-func askingLine(text string) string {
-	var lines []string
-	for line := range strings.SplitSeq(text, "\n") {
-		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "●"))
-		if line != "" {
-			lines = append(lines, line)
-		}
-	}
-	for _, line := range lines {
-		for _, mark := range []string{"よいか", "ますか", "ですか", "?", "？"} {
-			if strings.Contains(line, mark) {
-				return line
-			}
-		}
-	}
-	if len(lines) > 0 {
-		return lines[0]
-	}
-	return ""
-}
-
-// permissionQuestion exposes only a recognized approval block, never the preceding
-// terminal history. Unknown or oversized prompts stay in the terminal.
-var permissionYes = regexp.MustCompile(`(?i)^(?:[›❯>]\s*)?1\.\s+Yes(?:$|[, .].*)`)
-var permissionAgain = regexp.MustCompile(`(?i)^(?:[›❯>]\s*)?2\.\s+Yes(?:$|[, .].*)`)
-var permissionNo = regexp.MustCompile(`(?i)^(?:[›❯>]\s*)?3\.\s+No(?:$|[, .].*)`)
-
-func permissionQuestion(text string) string {
-	var lines []string
-	start, yes, no := -1, -1, -1
-	for line := range strings.SplitSeq(strings.TrimSpace(text), "\n") {
-		// Here-documents can contain literal headings and menu choices. Text alone
-		// cannot distinguish those from the terminal UI, so leave them in the terminal.
-		if strings.Contains(line, "<<") {
-			return ""
-		}
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		i := len(lines)
-		lines = append(lines, strings.TrimRight(line, " \t"))
-		lower := strings.ToLower(trimmed)
-		if lower == "would you like to run the following command?" || lower == "bash command" || lower == "permission required" {
-			if start >= 0 {
-				return ""
-			}
-			start = i
-		}
-		if permissionYes.MatchString(trimmed) {
-			if yes >= 0 {
-				return ""
-			}
-			yes = i
-		}
-		if permissionNo.MatchString(trimmed) {
-			if no >= 0 {
-				return ""
-			}
-			no = i
-		}
-	}
-	if start < 0 || yes <= start+1 || no != len(lines)-1 || no <= yes {
-		return ""
-	}
-	// The choices must be consecutive at the tail, never separated by command text
-	// or output from an earlier answered prompt.
-	if no != yes+1 && (no != yes+2 || !permissionAgain.MatchString(strings.TrimSpace(lines[yes+1]))) {
-		return ""
-	}
-	result := strings.Join(lines[start:], "\n")
-	if len(lines)-start > 24 || len(result) > 4000 {
-		return ""
-	}
-	return result
 }
 
 // mainAgent is the agent name of the member the line is about: the one the
@@ -480,9 +379,9 @@ func docNodes(t activity.Team, titles map[string]string, pane func(domainname.Se
 
 func memberQuestion(node activity.Node, pane func(domainname.Seen) (string, error)) string {
 	if text, err := pane(node.Agent); err == nil {
-		question := askingLine(text)
+		question := display.AskingLine(text)
 		if node.State == activity.Blocked {
-			question = permissionQuestion(text)
+			question = display.PermissionQuestion(text)
 		}
 		if question != "" {
 			return question

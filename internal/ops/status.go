@@ -3,18 +3,16 @@ package ops
 import (
 	"context"
 	"errors"
-	"maps"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
-	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
-	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // StatusRow is one member or worker observed by the status operation.
@@ -43,7 +41,7 @@ func (r StatusRow) Text() string {
 }
 
 // StatusField is an already-resolved turn label and value.
-type StatusField struct{ Label, Value string }
+type StatusField = display.Field
 
 // TeamStatus contains every value a CLI or DTO needs to display one team.
 type TeamStatus struct {
@@ -127,7 +125,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	rows := status.FromRoster(roster, func(member domainname.Seen) (string, error) {
 		return reader.Screen(ctx, read.targets[member.String()])
 	})
-	markStatusScreens(rows, in.Now)
+	status.ObserveScreens(rows, in.Now)
 	record := readStatusRecovery(read.state)
 	for _, row := range rows {
 		out.Rows = append(out.Rows, withStatusRecovery(row, record, read.state))
@@ -143,61 +141,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	}
 	out.Judgement = activity.Of(input).State.Text()
 	if in.Team.String() != "" {
-		out.Turn, out.NoWatcher = turnStatus(one.Name, turn, watching)
+		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
 	}
 	return out, nil
-}
-func markStatusScreens(rows []status.Row, now func() time.Time) {
-	log, err := screenlog.Open()
-	if err != nil {
-		return
-	}
-	prev, err := log.Read()
-	if err != nil {
-		return
-	}
-	if now == nil {
-		now = time.Now
-	}
-	at := now()
-	next := make(map[string]screenlog.Entry, len(prev))
-	maps.Copy(next, prev)
-	for i := range rows {
-		row := &rows[i]
-		if row.Screen == "" {
-			continue
-		}
-		entry, seen := prev[row.Name]
-		if seen && entry.Hash == row.Screen {
-			if row.Live && row.State == "working" {
-				minutes := int(at.Sub(entry.At).Minutes())
-				row.UnchangedMinutes = &minutes
-			}
-			continue
-		}
-		next[row.Name] = screenlog.Entry{Hash: row.Screen, At: at}
-	}
-	_ = log.Write(next)
-}
-func turnStatus(name domainname.Seen, st *turntaking.DisplayReading, watching bool) ([]StatusField, string) {
-	var fields []StatusField
-	if turn, ok := st.Meaning(); ok {
-		var text string
-		switch turn.Kind {
-		case turntaking.OutsideHolding:
-			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(turn.Why))
-		case turntaking.AskedMemberHolding:
-			text = i18n.Tf("status.turn_holder_asked", turn.Holder, turn.From)
-		default:
-			text = i18n.Tf("status.turn_holder", turn.Holder, turn.From)
-		}
-		fields = append(fields, StatusField{Label: i18n.T("status.turn"), Value: text})
-		if waits := turnWaitsText(turn.Waits); waits != "" {
-			fields = append(fields, StatusField{Label: i18n.T("status.turn_waits"), Value: waits})
-		}
-	}
-	if watching {
-		return fields, ""
-	}
-	return fields, i18n.Tf("status.no_watcher", name)
 }

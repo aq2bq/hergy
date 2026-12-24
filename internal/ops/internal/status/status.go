@@ -4,6 +4,9 @@
 package status
 
 import (
+	"maps"
+	"time"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -85,4 +88,38 @@ func Counts(rows []Row) (members, workers int) {
 		}
 	}
 	return members, workers
+}
+
+// ObserveScreens supplies the unchanged duration for live working members.
+func ObserveScreens(rows []Row, now func() time.Time) {
+	log, err := screenlog.Open()
+	if err != nil {
+		return
+	}
+	prev, err := log.Read()
+	if err != nil {
+		return
+	}
+	if now == nil {
+		now = time.Now
+	}
+	at := now()
+	next := make(map[string]screenlog.Entry, len(prev))
+	maps.Copy(next, prev)
+	for i := range rows {
+		row := &rows[i]
+		if row.Screen == "" {
+			continue
+		}
+		entry, seen := prev[row.Name]
+		if seen && entry.Hash == row.Screen {
+			if row.Live && row.State == "working" {
+				minutes := int(at.Sub(entry.At).Minutes())
+				row.UnchangedMinutes = &minutes
+			}
+			continue
+		}
+		next[row.Name] = screenlog.Entry{Hash: row.Screen, At: at}
+	}
+	_ = log.Write(next)
 }
