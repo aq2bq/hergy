@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
@@ -92,5 +93,37 @@ func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
 				t.Fatalf("missing session reason = %q, want %q", p.On, recovery.MissingSession)
 			}
 		})
+	}
+}
+
+func TestResumeAndRecoveryHistoryUseTheMemberWorkingDirectory(t *testing.T) {
+	const session = "11111111-2222-4333-8444-555555555555"
+	cwd := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	start := staffing.MemberStart{
+		Kind: agentkind.FromProfile("claude"), Cwd: cwd,
+		Env: map[string]string{"CLAUDE_CONFIG_DIR": "member-config"},
+	}
+	started := time.Date(2026, 12, 23, 10, 20, 30, 0, time.UTC)
+	path := filepath.Join(cwd, "member-config", "projects", "workspace", session+".jsonl")
+	writeFile(t, path, `{"type":"user","sessionId":"`+session+`","timestamp":"`+started.Format(time.RFC3339)+`","message":{"content":"current turn"}}`+"\n")
+
+	driver := harness.Lookup(start.Kind)
+	resume, ok := driver.Resume()
+	if !ok {
+		t.Fatal("Claude has no native resume")
+	}
+	_, check, err := readResumeStorage(t.Context(), start, resume, nil, session, true)
+	if err != nil || !check.Stored() {
+		t.Fatalf("resume storage = %+v, %v", check, err)
+	}
+	for _, tc := range []struct {
+		start time.Time
+		want  bool
+	}{{started, true}, {started.Add(time.Second), false}} {
+		history := driver.LiveRecovery().History(start, session, tc.start)
+		if got, err := history.HadTurn(t.Context()); got != tc.want || err != nil {
+			t.Fatalf("history at %s: had turn = %t, %v, want %t", tc.start, got, err, tc.want)
+		}
 	}
 }
