@@ -14,7 +14,9 @@ import (
 )
 
 var claudeDriver = Driver{
-	app: "claude-code", ready: claudeReady, plan: planClaude,
+	rule:       claudeRexRule,
+	rexCommand: claudeRexCommand,
+	app:        "claude-code", ready: claudeReady, plan: planClaude,
 	recovery:   LiveRecovery{process: "claude", screen: claudeScreenState, history: claudeHistory},
 	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
 	transcript: readClaudeTranscript, resume: nativeResume{"--resume", findClaudeSessions},
@@ -117,6 +119,9 @@ func planClaude(in Invocation) (Program, error) {
 	if err != nil {
 		return directProgram(in), nil
 	}
-	args := rexClaudeArgs(in.Member, dir, in.Generation, in.Attempt)
-	return Program{Command: append([]string{in.Member.Kind}, args...)}, nil
+	return Program{Command: claudeRexCommand(Here{StateDir: dir}, in)}, nil
+}
+
+func claudeRexCommand(here Here, in Invocation) []string {
+	return append([]string{in.Member.Kind}, rexClaudeArgs(in.Member, here.StateDir, in.Generation, in.Attempt)...)
 }

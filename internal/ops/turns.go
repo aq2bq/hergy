@@ -24,6 +24,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/source"
@@ -114,6 +115,14 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	defer func() { _ = lock.Close() }()
+	if pane := CurrentPane(); pane.String() != "" {
+		registered, _ := run.RexAttempt(w.team.Observation().Watcher().String())
+		if pane.String() != registered.BlockID {
+			if block, err := rexid.ParseBlock(pane.String()); err == nil {
+				defer turns.HoldWatcherPane(dir, w.team, block)()
+			}
+		}
+	}
 	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, "Rex", w.state.Holder))
 	if len(wired) > 0 {
 		slices.Sort(wired)

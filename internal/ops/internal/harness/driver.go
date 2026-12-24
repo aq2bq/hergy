@@ -6,6 +6,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 )
 
 // Driver owns how one kind starts and reports its state in Rex.
@@ -17,6 +18,8 @@ type Driver struct {
 	hook       Hook
 	transcript Transcript
 	resume     Resume
+	rule       func(Here) rexrules.Rule
+	rexCommand func(Here, Invocation) []string
 	kind       string
 	app        string
 	recovery   LiveRecovery

@@ -270,6 +270,12 @@ var specs = []Spec{
 		},
 	},
 	{
+		Kind: Install, Name: "install",
+		Summary: words.Label("install.summary"),
+		Args:    []Arg{{Name: words.Label("install.argument"), Desc: words.Label("install.argument.desc"), Optional: true, Word: true}},
+		Flags:   []Use{use(flagDry, words.Label("install.dry"))},
+	},
+	{
 		Kind: Ls, Name: "ls",
 		Summary: words.Label("ls.summary"),
 		Flags: []Use{

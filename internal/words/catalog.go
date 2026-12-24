@@ -1,6 +1,10 @@
 package words
 
 var labels = map[string]Text{
+	"install.summary":             english("List or install integration settings"),
+	"install.argument":            english("rex"),
+	"install.argument.desc":       english("Install Rex resume rules"),
+	"install.dry":                 english("Show which files would be written"),
 	"flag.aliases":                english("Aliases: %s."),
 	"value.profile":               english("<{{profile}}>"),
 	"value.name":                  bilingual("<name>", "<名前>"),

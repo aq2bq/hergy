@@ -64,6 +64,9 @@ const (
 	// Cheat prints a cheatsheet: for people, or, with --ai, for an agent.
 	Cheat
 
+	// Install manages integration settings.
+	Install
+
 	// kindEnd is not a command: it ends the list, so a test can count the kinds.
 	kindEnd
 )
@@ -71,6 +74,8 @@ const (
 // Options is a parsed command line.
 type Options struct {
 	Kind Kind
+
+	InstallRex bool
 
 	Definition Input  // up/show/new: an unresolved definition word
 	Team       Input  // an unresolved team word
@@ -265,6 +270,11 @@ func assignPositionals(o *Options, positionals []string) error {
 		if len(positionals) == 3 {
 			o.Body = positionals[2]
 		}
+	case Install:
+		if len(positionals) > 1 || len(positionals) == 1 && positionals[0] != "rex" {
+			return i18n.Errorf("install.error.syntax")
+		}
+		o.InstallRex = len(positionals) == 1
 	case Ls, Validate, Migrate, Serve, Cheat:
 		if len(positionals) != 0 {
 			return i18n.Errorf(noArgsError[o.Kind], positionals)
@@ -365,6 +375,10 @@ func validateValues(o *Options) error {
 // reprompt acts on, the flags hire needs, and the name a show or a new needs.
 func validateKind(o *Options) error {
 	switch o.Kind {
+	case Install:
+		if o.Dry && !o.InstallRex {
+			return i18n.Errorf("install.error.syntax")
+		}
 	case Up:
 		if !o.Resume && len(o.ResumeOverrides) > 0 {
 			return i18n.Errorf("up.resume.override_needs_resume", o.ResumeOverrides[0].flag())

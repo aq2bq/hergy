@@ -26,7 +26,9 @@ import (
 )
 
 var openCode = Driver{
-	ready: openCodeReady, plan: planOpenCode, forget: ForgetRexOpenCode,
+	rule:       opencodeRexRule,
+	rexCommand: opencodeRexCommand,
+	ready:      openCodeReady, plan: planOpenCode, forget: ForgetRexOpenCode,
 	entry:      launchEntry{name: RexOpenCodeLauncher, run: RunRexOpenCode},
 	hook:       Hook{wire: opencode, decode: decodeOpenCodeHook},
 	transcript: readOpenCodeTranscript, resume: nativeResume{"--session", findOpenCodeSessions},
@@ -220,7 +222,7 @@ func planOpenCode(in Invocation) (Program, error) {
 		return Program{}, err
 	}
 	return Program{
-		Command: RexOpenCodeProgram(launcherExecutable(), dir, in.Attempt, in.Member, in.Env),
+		Command: opencodeRexCommand(Here{Bin: launcherExecutable(), StateDir: dir}, in),
 		Discard: func() error { return ForgetRexOpenCode(dir, in.Attempt) },
 	}, nil
 }
@@ -376,7 +378,7 @@ func reportRexOpenCode(bin, stateDir, attempt, id, cwd, token string, pid int, a
 	if token == "" || !openCodeID.MatchString(id) {
 		return
 	}
-	send(rexResumeFrame([]string{bin, RexOpenCodeLauncher, stateDir, attempt, id}, cwd, token, pid, at))
+	send(rexResumeFrame(openCodeResumeCommand(bin, stateDir, attempt, id), cwd, token, pid, at))
 }
 
 func runOpenCodeChild(cmd *exec.Cmd, dir, current string, report func(string)) (int, error) {
@@ -460,4 +462,8 @@ func openCodeExit(err error) (int, error) {
 		return exit.ExitCode(), nil
 	}
 	return 1, err
+}
+
+func opencodeRexCommand(here Here, in Invocation) []string {
+	return RexOpenCodeProgram(here.Bin, here.StateDir, in.Attempt, in.Member, in.Env)
 }

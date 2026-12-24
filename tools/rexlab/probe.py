@@ -86,7 +86,6 @@ class Probe:
         self.proj = root / "p"
         self.sock = root / "r.sock"
         self.endpoint = endpoint_for(self.sock)
-        self.config = root / "init.lua"
         self.meta = read(root / "lab.json")
         if self.meta:
             if self.meta["endpoint"] != self.endpoint or self.meta["name"] != root.name:
@@ -103,6 +102,14 @@ class Probe:
                 raise RuntimeError("lab endpoint is the caller's Rex endpoint")
         self.log = None
         self.server = None
+
+    @property
+    def installed_rules(self):
+        return self.meta.get("installed_rules", False)
+
+    @property
+    def config(self):
+        return self.root / ("config/rex/init.lua" if self.installed_rules else "init.lua")
 
     @property
     def binary(self):
@@ -146,7 +153,7 @@ class Probe:
             row = {"ns": time.time_ns(), "event": event, "data": value}
             print(ACCOUNT.sub("[account]", json.dumps(row, ensure_ascii=False)), file=file)
 
-    def prepare(self, source, commit):
+    def prepare(self, source, commit, installed_rules=False):
         if self.root.exists() or self.root.is_symlink():
             raise RuntimeError(f"lab directory already exists: {self.root}; run down first")
         if not os.environ.get("HOME"):
@@ -164,6 +171,8 @@ class Probe:
             "dirty": bool(sp.check_output(["git", "-C", str(source), "status", "--porcelain"], text=True).strip()),
             "hergy": str(self.binary), "version": "", "teams": [], "evidence": str(self.log),
         }
+        if installed_rules:
+            self.meta["installed_rules"] = True
         self.save()
         sp.run(["go", "build", "-o", str(self.binary), "."], cwd=source, check=True, timeout=180)
         self.meta["version"] = sp.check_output([self.binary, "--version"], text=True).strip()
@@ -176,7 +185,10 @@ class Probe:
             )) + "unset GY_ACTOR\n"
         )
         (self.root / "zsh/.zprofile").write_text(f"export PATH={shlex.quote(env['PATH'])}\n")
-        self.write_config()
+        if self.installed_rules:
+            self.config.parent.mkdir()
+        else:
+            self.write_config()
         wrapper = self.root / "bin/rex"
         entry = shlex.join([sys.executable, str(HERE / "probe.py"), str(self.root)])
         wrapper.write_text(f'#!/bin/sh\nexec {entry} "$@"\n')

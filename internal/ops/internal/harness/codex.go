@@ -18,7 +18,9 @@ import (
 )
 
 var codexDriver = Driver{
-	plan: planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},
+	rule:       codexRexRule,
+	rexCommand: codexRexCommand,
+	plan:       planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},
 	transcript: readCodexTranscript, resume: nativeResume{"resume", findCodexSessions},
 	hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn},
 }
@@ -158,7 +160,7 @@ func planCodex(in Invocation) (Program, error) {
 	if err != nil {
 		return directProgram(in), nil
 	}
-	return Program{Command: RexCodexProgram(launcherExecutable(), dir, in.Generation, in.Attempt, in.Member)}, nil
+	return Program{Command: codexRexCommand(Here{Bin: launcherExecutable(), StateDir: dir}, in)}, nil
 }
 
 const codexUpdateSetting = "check_for_update_on_startup"
@@ -238,4 +240,8 @@ func codexResumeFlags(args []string) []string {
 
 func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, send func([]byte) bool) {
 	reportExecResume(stateDir, attempt, []string{"codex", "resume"}, id, pid, at, send)
+}
+
+func codexRexCommand(here Here, in Invocation) []string {
+	return RexCodexProgram(here.Bin, here.StateDir, in.Generation, in.Attempt, in.Member)
 }

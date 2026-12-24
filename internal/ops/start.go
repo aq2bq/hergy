@@ -16,6 +16,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/source"
@@ -45,6 +46,7 @@ type StartInput struct {
 	ProjectName      string
 	Command          string
 	Dry              bool
+	ReportRexResume  bool
 	Resume           bool
 	ResumeOverrides  []options.ResumeOverride
 	Timeout          int
@@ -87,7 +89,11 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	}
 	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: strings.TrimPrefix(command, "hergy ")}
 	if in.Dry {
-		return plan, prepareResume(ctx, in, plan)
+		err := prepareResume(ctx, in, plan)
+		if in.ReportRexResume && err == nil {
+			checkPlannedRexResume(ctx, plan)
+		}
+		return plan, err
 	}
 	release, err := source.LockTeamStart(r.Team.Definition.TeamYAML.String())
 	if err != nil {
@@ -127,6 +133,9 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		command = in.Command
 	}
 	launch := StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command}
+	if in.ReportRexResume {
+		checkPlannedRexResume(ctx, plan)
+	}
 	return plan, bootHere(ctx, in, plan, launch, start)
 }
 
@@ -294,6 +303,14 @@ func resumeCommand(definition, name string) string {
 
 func watcherCommand(name string, project domainplace.Project) []string {
 	return []string{executable(), "turns", name, "-C", project.String(), "--lang", i18n.HandedLanguage()}
+}
+
+func watcherRule(bin string) rexrules.Rule {
+	return rexrules.Rule{
+		Name: "hergy-turns", Detect: true,
+		Command: []rexrules.Word{rexrules.Literal(bin), rexrules.Literal("turns"), rexrules.Name()},
+		Flags:   rexrules.Keep("-C --lang", ""),
+	}
 }
 
 // WorkspaceInfo is the selected workspace as an operation result.

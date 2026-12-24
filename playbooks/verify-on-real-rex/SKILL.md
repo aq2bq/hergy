@@ -11,6 +11,8 @@ lab（専用の Rex Server とその上のチーム）への操作は、すべ�
 
 ## 立ち上げと往復
 
+hergy 自身の復帰を測るときは普段の lab を使う。`hergy install rex` の規則や `hergy status` の再起動の警告を測るときは、`up --installed-rules` を使う。
+
 `tools/rexlab/lab.py` を含む hergy の checkout を作業場所にする。検証対象の hergy を別の worktree から作るときは、その絶対パスを `--source` に渡す。同じ checkout を対象にするなら `--source` は省ける。
 
 ```sh
@@ -27,7 +29,7 @@ python3 "$tool" --lab trial tell codex 'Reply with TRIAL_CODEX only. Do not use 
 
 かかる時間の目安は、`up` が約 10 秒（初めてのビルドはもっと長い）、`check normal` が約 4 分 20 秒、`check two-teams` が約 1 分、`check no-status` が約 4 分 30 秒。コマンドを実行する道具に時間の上限があれば、`check` には 10 分を指定する。
 
-`doctor` は exit 0 と5項目すべての `true` を確かめる。項目が偽なら、その lab への入力はここで止める。
+`doctor` は exit 0 と、`checks` の全項目が `true` であることを確かめる。項目が偽なら、その lab への入力はここで止める。`language_and_rules` は普段の lab で確認する。`rules_source` には設定のパス、`settings_incomplete`、エラー数、規則の出どころが出る。
 
 | 項目 | 確かめていること |
 | --- | --- |
@@ -50,11 +52,34 @@ python3 "$tool" --lab trial tell claude 'Reply with RESTORED_CLAUDE only. Do not
 python3 "$tool" --lab trial tell codex 'Reply with RESTORED_CODEX only. Do not use tools.'
 ```
 
-`run` は専用の block でコマンドを実行し、その出力と終了コードを返す。`hergy hire` など、block の中で実行する必要がある操作もここから行う。チームを指定する場合は `run --team <name> -- <command>` の順に渡す。
+`run` は専用の block でコマンドを実行し、その出力と終了コードを返す。チームを指定する場合は `run --team <name> -- <command>` の順に渡す。
 
-規則ありの `restart-server` は専用のサーバーだけを起動し直す。再起動後の `doctor` では `witness_origin` が `restored login shell`、5項目が `true` であることを確認する。復元の検証では、再起動前後の会話 ID を比べ、見張りのログに Claude Code と Codex の `[signal: …]` が各伝言のあとに出ることを見る。Rex 自身が会話を戻した場合は、hergy は起動し直さないので、`status` の復帰の記録に `restarts` がない。
+```sh
+python3 "$tool" --lab trial run -- hergy hire resume-worker --from codex --purpose 'resume trust verification' --task 'Reply with WORKER_READY only. Do not use tools.' --team probe --lang en
+python3 "$tool" --lab trial run -- hergy tell resume-worker 'Reply with WORKER_HELLO only. Do not use tools.' --team probe --lang en
+```
+
+lab の `tell` は Claude Code と Codex 用。ワーカーへの伝言は上の `run -- hergy tell` で送る。
+
+- ワーカーの会話 ID は lab の `status` に出ない。`<lab>/state-hergy/hergy/teams/<team>.json` の `rex_attempts["<team>-<worker>"].session_id` を再起動の前後で比べる。
+- ワーカーの画面は `run -- rex capture --session <session-id> --block <block-id>` で読む。同じ JSON の `workspace.id` とワーカーの `block_id` を使う。
+
+`restart-server` は専用のサーバーだけを起動し直す。再起動後の `doctor` では `witness_origin` が `restored login shell`、`checks` の全項目が `true` であることを確認する。復元の検証では、前後の会話 ID を比べ、見張りのログに Claude Code と Codex の `[signal: …]` が各伝言のあとに出ることを見る。`server.log` の `resuming saved program` は Rex が復元した記録。`not resuming saved program … trust_reason=…` は Rex が復元しなかった理由を示す。hergy が起動し直した場合は `status` の復帰の記録に `restarts` が入る。
 
 シェルだけを残す試験では `restart-server --no-resume claude,codex` を使う。`restart-turns` は古い見張りのペインを閉じ、新しい block で `hergy turns` を起動する。チームが作ったペインでも、Rex が復元したペインでも使える。
+
+## インストールした規則での検証
+
+```sh
+python3 "$tool" --lab trial up --installed-rules --source "$source_tree"
+python3 "$tool" --lab trial doctor
+```
+
+`up` はチームを立ち上げる前に `hergy install rex --dry` と `hergy install rex` 2 回を実行し、終了コード、設定の generation の差、`hergy.lua` の有無を記録する。この lab の `restart-server` は設定を保存したまま起動し直す。`--no-resume` は普段の lab で使う。
+
+手書きの規則は `<lab>/config/rex/init.lua` に書く。手書きの規則だけを試すときは `hergy.lua` の読み込みを外す。管理ファイルの破損を試すときは `<lab>/config/rex/hergy.lua` を編集する。判定の前に `doctor` の `rules_source` を読み、どの規則がどのファイルから読まれたか、エラーが意図したものかを確かめる。
+
+lab の見張りは `--lang en` で動くので、手書きの resume rule も `--lang en` に合わせる。
 
 ## 復帰の判定
 
@@ -86,7 +111,7 @@ python3 "$tool" --lab trial down
 - 結果は JSON の `verdict` と終了コードで読む。合格は `pass` と 0、不合格は `fail` と 1、環境などの理由で測れなかった場合は `unverified` と 2。判定には `events.jsonl` の観測と理由を添える。
 - `fail` は製品の不合格である。直し始める前に、証拠の場所と一緒に依頼者へ知らせる。`unverified` は合格として扱わない。
 
-この検証では、利用者の普段の `resume-rules.lua` で戻るかは分からない。lab は、英語の見張りに合わせた専用の規則を作って使う。
+この検証では、利用者の普段の `resume-rules.lua` で戻るかは分からない。
 
 ## 証拠と片付け
 
@@ -104,6 +129,10 @@ HOME が普段のままなので、`down` のあとも、Claude Code と Codex �
 | 復元したシェルから本番へつながりうる | 起動環境、専用の `.zshenv`、rex の wrapper で接続先を固定し、操作前にソケットの PID を確かめる |
 | PATH から別の hergy が選ばれた | `up` で対象をビルドし、絶対パスとバージョンを doctor で読む |
 | 実行ファイルの名前や言語が規則に合わなかった | 名前を `hergy`、言語を `en` にして専用の復元規則を生成する |
+| 手書きの規則が再起動で消えた | 普段の `restart-server` は lab の規則を書き直す。手書きの規則を使う試験は `up --installed-rules` で始める |
+| ワーカーの設定がなく雇えなかった | lab のチームに Codex から雇えるワーカーを 1 種類入れる |
+| 設定にエラーがあり `rex config check` が exit 1 になった | `doctor` はその JSON を読み、エラー数と規則の出どころを残す |
+| `run` で相対パスが違う場所を指した | lab の作業フォルダから解決される。設定を調べるときは `rules_source.config` の絶対パスを渡す |
 | 信頼の問いで止まった、画面の path が折り返された | lab の作業フォルダを固定し、既知の問いだけを表示文と選択肢で判定する |
 | 自分のペインでチーム操作をした | `run` が専用の block で実行する |
 | 閉じた古い block を読み続けた | member 名から現在の block を引く |
