@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
 	"golang.org/x/sys/unix"
@@ -61,11 +62,11 @@ const (
 // terminal may display only the model.
 var openCodeModelRow = regexp.MustCompile(`(?m)^[ 	]*┃[ 	]+\S[^\n]*\n[ 	]*╹▀`)
 
-func openCodeReady(state string, capture func() (string, error)) (string, error) {
-	if state == "idle" || state == "done" {
+func openCodeReady(state rexclient.Status, capture func() (string, error)) (rexclient.Status, error) {
+	if state == rexclient.StatusIdle || state == rexclient.StatusDone {
 		screen, err := capture()
 		if err != nil || !openCodeModelRow.MatchString(screen) {
-			return "", err
+			return rexclient.StatusAbsent, err
 		}
 	}
 	return state, nil

@@ -10,6 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
 )
@@ -39,13 +40,13 @@ func agyRexRule(Here) rexrules.Rule {
 	}
 }
 
-func agyReady(state string, capture func() (string, error)) (string, error) {
-	if state != "blocked" {
+func agyReady(state rexclient.Status, capture func() (string, error)) (rexclient.Status, error) {
+	if state != rexclient.StatusBlocked {
 		return state, nil
 	}
 	screen, err := capture()
 	if err == nil && strings.Contains(screen, "Signing in...") {
-		return "", nil
+		return rexclient.StatusAbsent, nil
 	}
 	return state, nil
 }

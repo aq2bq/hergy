@@ -102,7 +102,7 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 		if err != nil {
 			return err
 		}
-		switch rexclient.ParseStatus(state) {
+		switch state {
 		case rexclient.StatusIdle, rexclient.StatusDone:
 			return nil
 		case rexclient.StatusBlocked:
@@ -118,18 +118,18 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 	}
 }
 
-func (r *Rex) readiness(block rexid.Block, kind agentkind.Kind) (string, error) {
+func (r *Rex) readiness(block rexid.Block, kind agentkind.Kind) (rexclient.Status, error) {
 	proc, err := r.process(block)
 	if err != nil {
-		return "", err
+		return rexclient.StatusAbsent, err
 	}
 	if proc.LastExit != nil {
-		return "", fmt.Errorf("rex program exited: %d", proc.LastExit.Code)
+		return rexclient.StatusAbsent, fmt.Errorf("rex program exited: %d", proc.LastExit.Code)
 	}
 	states, err := r.statuses(block)
 	if err != nil {
-		return "", err
+		return rexclient.StatusAbsent, err
 	}
 	s := matchRexStatus(proc, states, kind)
-	return harness.Lookup(kind).Ready(s.State, func() (string, error) { return r.capture(block) })
+	return harness.Lookup(kind).Ready(s.status, func() (string, error) { return r.capture(block) })
 }

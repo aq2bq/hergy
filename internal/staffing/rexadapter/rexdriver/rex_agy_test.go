@@ -11,6 +11,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
@@ -79,9 +80,12 @@ func TestRexAgyStartupDistinguishesSigningInFromATrustQuestion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ screen, want string }{
-		{"Welcome to the Antigravity CLI.\nSigning in...", ""},
-		{"Trust this folder?", "blocked"},
+	for _, tc := range []struct {
+		screen string
+		want   rexclient.Status
+	}{
+		{"Welcome to the Antigravity CLI.\nSigning in...", rexclient.StatusAbsent},
+		{"Trust this folder?", rexclient.StatusBlocked},
 	} {
 		t.Run(tc.screen, func(t *testing.T) {
 			r := Rex{ctx: t.Context(), run: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
@@ -101,7 +105,7 @@ func TestRexAgyStartupDistinguishesSigningInFromATrustQuestion(t *testing.T) {
 			}}
 			r.query = queryFromCommands(r.run)
 			if got, err := r.readiness(block, agentkind.FromProfile("agy")); err != nil || got != tc.want {
-				t.Fatalf("readiness = %q, %v; want %q", got, err, tc.want)
+				t.Fatalf("readiness = %v, %v; want %v", got, err, tc.want)
 			}
 		})
 	}

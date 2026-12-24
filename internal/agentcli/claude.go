@@ -10,6 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
 )
@@ -31,18 +32,18 @@ func claudeRexRule(Here) rexrules.Rule {
 	}
 }
 
-func claudeReady(state string, capture func() (string, error)) (string, error) {
-	if state != "" {
+func claudeReady(state rexclient.Status, capture func() (string, error)) (rexclient.Status, error) {
+	if state != rexclient.StatusAbsent {
 		return state, nil
 	}
 	screen, err := capture()
 	if err != nil {
-		return "", err
+		return rexclient.StatusAbsent, err
 	}
 	if claudeQuestion(screen, claudeStartupQuestion) {
-		return "blocked", nil
+		return rexclient.StatusBlocked, nil
 	}
-	return "", nil
+	return rexclient.StatusAbsent, nil
 }
 
 func findClaudeSessions(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {

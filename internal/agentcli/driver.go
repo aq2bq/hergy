@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // Driver owns how one kind starts and reports its state in Rex.
@@ -23,7 +24,7 @@ type Driver struct {
 	kind              agentkind.Kind
 	app               agentkind.RexName
 	recovery          LiveRecovery
-	ready             func(string, func() (string, error)) (string, error)
+	ready             func(rexclient.Status, func() (string, error)) (rexclient.Status, error)
 }
 
 // drivers is ordered for presentation. Each entry owns one integrated kind.
@@ -72,7 +73,7 @@ func (d Driver) App() agentkind.RexName {
 }
 
 // Ready interprets the matching Rex state, reading the screen only if needed.
-func (d Driver) Ready(state string, capture func() (string, error)) (string, error) {
+func (d Driver) Ready(state rexclient.Status, capture func() (string, error)) (rexclient.Status, error) {
 	if d.ready != nil {
 		return d.ready(state, capture)
 	}
