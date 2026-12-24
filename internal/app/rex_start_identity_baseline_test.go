@@ -1,0 +1,206 @@
+package app
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+)
+
+func TestRexCommandsAfterInterruptedUp(t *testing.T) {
+	for _, tc := range []struct {
+		checkpoint, status, up string
+		closed                 int
+	}{
+		{"reserved", "no teams are running", "team already reserved", 0},
+		{"block created but not registered", "no teams are running", "live agent names already in use", 0},
+		{"block registered before tab name", "no teams are running", "live agent names already in use", 1},
+		{"tab named before publish", "team: demo", "is already running", 1},
+	} {
+		t.Run(tc.checkpoint, func(t *testing.T) {
+			newFixture(t)
+			mustRun(t, "new", "demo")
+			root := teststate.RexLaunch(t)
+			in := rexIdentityStartInput(t)
+			r, err := resolveStart(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store, err := staffingfile.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			start, err := rexdriver.InSession(t.Context(), teststate.LaunchSession)
+			if err != nil {
+				t.Fatal(err)
+			}
+			workspace := staffingfile.Workspace{ID: teststate.LaunchSession}
+			driver, generation, err := start.Begin(store, r.ModelTeamName(), launchFacts(in.Env, r, workspace, in.Now), "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			first := &r.Starts[0]
+			var block, window string
+			// Leave the registration at the checkpoint an abrupt interruption
+			// would leave behind, before the normal startup finalizer runs.
+			switch tc.checkpoint {
+			case "block created but not registered":
+				if _, err := store.StageMemberStart(r.ModelTeamName(), generation, first.Name.String(), first.Kind, staffing.ConversationSelection{}); err != nil {
+					t.Fatal(err)
+				}
+				window, block = startUnregisteredRexIdentityBlock(t, root, first)
+			case "block registered before tab name", "tab named before publish":
+				refuseName := tc.checkpoint == "block registered before tab name"
+				if refuseName {
+					writeFile(t, filepath.Join(root, "fail-window-label"), "yes\n")
+				}
+				pane, err := driver.OpenTab(teststate.LaunchSession, "demo", first, func(id string) { window = id })
+				if (err != nil) != refuseName || window == "" || pane.String() == "" {
+					t.Fatalf("OpenTab = %s, %s, %v", window, pane, err)
+				}
+				block = pane.String()
+			}
+			if block != "" && tc.checkpoint != "tab named before publish" {
+				// The fake lists a created window once its title file exists.
+				writeFile(t, filepath.Join(root, window), "untitled\n")
+			}
+			saved := teamState(t, "demo")
+			attempt, attempted := saved.RexAttempt(first.Name.String())
+			if saved.Generation() != generation || !saved.Staffing().Registration().Reserved ||
+				attempted != (block != "") || len(saved.Staffing().PlanDown().Panes()) != tc.closed ||
+				(tc.closed == 0 && attempt.BlockID != "") || (tc.closed == 1 && attempt.BlockID != block) {
+				t.Fatalf("reservation at checkpoint = %+v, attempt = %+v", saved.Staffing().Registration(), attempt)
+			}
+			trace := filepath.Join(root, "calls")
+			before := calls(t, trace)
+			if out := mustRun(t, "status", "--lang", "en"); !strings.Contains(out, tc.status) {
+				t.Fatalf("status = %s, want %q", out, tc.status)
+			}
+			_, err = StartTeam(t.Context(), in)
+			if err == nil || !strings.Contains(err.Error(), tc.up) || calls(t, trace) != before {
+				t.Fatalf("retry up = %v, want %q; Rex calls = %s", err, tc.up, calls(t, trace))
+			}
+			if current := teamState(t, "demo"); current.Generation() != generation {
+				t.Fatalf("retry displaced reservation %s with %s", generation, current.Generation())
+			}
+			downRexIdentityBaseline(t, in, tc.closed)
+			if block != "" {
+				_, err := os.Stat(filepath.Join(root, block))
+				if (tc.closed == 1 && !os.IsNotExist(err)) || (tc.closed == 0 && err != nil) {
+					t.Fatalf("pane after down = %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestRexConcurrentUpCannotDisplaceReservedLaunch(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	retry := rexIdentityStartInput(t)
+	first := retry
+	var reserved staffing.LaunchRef
+	var retryErr error
+	first.Observe = func(e Event) {
+		if reserved != "" || e.Progress == nil || e.Progress.Stage != i18n.T("progress.stage.creating_tab") {
+			return
+		}
+		saved := teamState(t, "demo")
+		reserved = saved.Generation()
+		if !saved.Staffing().Registration().Reserved || len(saved.RexAttempts()) != 0 ||
+			calls(t, filepath.Join(root, "calls")) != "" {
+			t.Fatalf("up before placing the first pane = %+v", saved.Staffing().Registration())
+		}
+		_, retryErr = StartTeam(t.Context(), retry)
+	}
+	if _, err := StartTeam(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	if reserved == "" || retryErr == nil || !strings.Contains(retryErr.Error(), "team already reserved") {
+		t.Fatalf("overlapping up: reserved %q, retry = %v", reserved, retryErr)
+	}
+	saved := teamState(t, "demo")
+	if saved.Generation() != reserved || saved.Staffing().Registration().Reserved || len(saved.Staffing().PlanDown().Panes()) != 3 {
+		t.Fatalf("completed launch = %+v", saved.Staffing().Registration())
+	}
+	if out := mustRun(t, "status", "demo", "--lang", "en"); !strings.Contains(out, "demo-lead: idle") {
+		t.Fatalf("status after the first up completed = %s", out)
+	}
+	if _, err := StartTeam(t.Context(), retry); err == nil || !strings.Contains(err.Error(), "is already running") {
+		t.Fatalf("up after the first launch completed = %v", err)
+	}
+	downRexIdentityBaseline(t, retry, 2)
+}
+
+func TestRexDownCanEndAReservedUpBeforeItsFirstPane(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	in := rexIdentityStartInput(t)
+	stopped := false
+	in.Observe = func(e Event) {
+		if stopped || e.Progress == nil || e.Progress.Stage != i18n.T("progress.stage.creating_tab") {
+			return
+		}
+		downRexIdentityBaseline(t, in, 0)
+		stopped = true
+	}
+	_, err := StartTeam(t.Context(), in)
+	if !stopped || err == nil || !strings.Contains(err.Error(), "team run changed") {
+		t.Fatalf("interrupted up = %v, down ran = %v", err, stopped)
+	}
+	if trace := calls(t, filepath.Join(root, "calls")); trace != "" {
+		t.Fatalf("up reached Rex after losing its reservation: %s", trace)
+	}
+}
+
+func rexIdentityStartInput(t *testing.T) StartInput {
+	t.Helper()
+	return StartInput{Env: serveEnv(t), Now: fixedOpsTime, Request: startrequest.Request{
+		Definition: fixtureDefinitionName(), Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
+}
+
+// Call the same Rex start adapter with the test executable, then leave its
+// returned identifiers unwritten to reproduce an interruption before placement.
+func startUnregisteredRexIdentityBlock(t *testing.T, root string, member *staffing.MemberStart) (string, string) {
+	t.Helper()
+	window, block, err := rexclient.StartBlock(rexclient.BlockStart{Cwd: member.Cwd, Label: member.Name.String()},
+		[]string{"fixture-agent"}, nil, func(cwd, label, _, _ string, _ float64, program []string) ([]byte, error) {
+			args := []string{"-S", "fixture", "run", "-s", teststate.LaunchSession, "-c", cwd, "--label", label, "--json", "--"}
+			return exec.CommandContext(t.Context(), filepath.Join(root, "rex"), append(args, program...)...).CombinedOutput()
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return window.String(), block.String()
+}
+
+func downRexIdentityBaseline(t *testing.T, in StartInput, members int) {
+	t.Helper()
+	target, err := ResolveDown(downInput("demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := DownTeam(t.Context(), DownInput{Env: in.Env, Target: target, Timeout: 2000})
+	if err != nil || result.Closed.Members != members {
+		t.Fatalf("down closed %+v, err = %v", result.Closed, err)
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := store.Read(fixtureDemoTeam()); err != nil || found {
+		t.Fatalf("registration after down: found=%t, err=%v", found, err)
+	}
+}
