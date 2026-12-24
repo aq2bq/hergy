@@ -33,7 +33,7 @@ func TestOutsideReasonsKeepWatcherLogAndMarks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var log bytes.Buffer
-			band := NewBand("fixture", nil, nil)
+			band := NewBand("fixture", nil, nil, nil)
 			effects := Effects{Log: &log, Band: band, Clock: func() time.Time { return at }}
 			effects.toHuman("recipient", tc.reason, []string{"sender"}, " (via codex)")
 			if got := log.String(); got != tc.log {

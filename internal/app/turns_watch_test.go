@@ -17,7 +17,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
-	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -51,7 +50,7 @@ func newTurnsFixture(t *testing.T) *turnsFixture {
 	f := &turnsFixture{out: &bytes.Buffer{}, scr: &bytes.Buffer{}, now: time.Date(2026, 11, 6, 21, 20, 0, 0, time.UTC)}
 	dir := t.TempDir()
 	f.w = newTurnWatcher(fixtureDemoTeam(), starterGraph(), nil, filepath.Join(dir, "demo.json"), f.out)
-	f.w.band = turnrex.NewBand(f.w.team.String(), func() int { return 120 }, f.scr)
+	f.w.band = newTurnBand(f.w.team.String(), func() int { return 120 }, f.scr)
 	f.w.tells = turnfile.TellDir(dir, "demo")
 	f.w.signals = turnfile.SignalDir(dir, "demo")
 	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {

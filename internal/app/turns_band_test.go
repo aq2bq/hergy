@@ -7,7 +7,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
-	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -74,7 +73,7 @@ func TestWatcherBandDisplaysReadinessAndPending(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer
-			band := turnrex.NewBand("demo", func() int { return tc.width }, &out)
+			band := newTurnBand("demo", func() int { return tc.width }, &out)
 			band.Seen(tc.members)
 			band.Draw(turntaking.DisplayReading{Holder: "human"}, tc.pending)
 			want := "\x1b[?25l\x1b[2J\x1b[H" + tc.wantFirst + "\x1b[K\r\n \x1b[K\r\n" + tc.wantThird + "\x1b[K"

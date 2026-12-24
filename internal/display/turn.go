@@ -100,3 +100,18 @@ func StatusTurn(name domainname.Seen, st *turntaking.DisplayReading, watching bo
 	}
 	return fields, i18n.Tf("status.no_watcher", name)
 }
+
+// BandReadinessMark renders a readiness observation for the watcher band.
+func BandReadinessMark(status turntaking.Readiness) string {
+	switch status {
+	case turntaking.Working:
+		return "●"
+	case turntaking.WaitingForPermission:
+		return "◐"
+	case turntaking.Idle, turntaking.Done:
+		return "○"
+	case turntaking.Unknown:
+		return "·"
+	}
+	return "·"
+}

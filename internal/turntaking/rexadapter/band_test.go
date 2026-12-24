@@ -17,7 +17,8 @@ import (
 // being asked (r-4e04, ac-3d07).
 func TestBandRendersStateHandoffsAndWhatIsAsked(t *testing.T) {
 	bandInJapanese(t)
-	b := NewBand("demo", nil, nil)
+	marks := map[turntaking.Readiness]string{turntaking.Idle: "○", turntaking.Working: "●"}
+	b := NewBand("demo", nil, nil, func(readiness turntaking.Readiness) string { return marks[readiness] })
 	b.Seen([]turntaking.PaneReading{
 		{Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: "demo-lead"}}, Readiness: turntaking.Idle},
 		{Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: "demo-builder"}}, Readiness: turntaking.Working},
@@ -58,7 +59,7 @@ func TestBandRendersStateHandoffsAndWhatIsAsked(t *testing.T) {
 // width in cells (Japanese counts two).
 func TestBandKeepsTheNewestHandoffsThatFit(t *testing.T) {
 	bandInJapanese(t)
-	b := NewBand("demo", nil, nil)
+	b := NewBand("demo", nil, nil, nil)
 	at := time.Date(2026, 11, 9, 9, 0, 0, 0, time.Local)
 	for i := range 5 {
 		b.Note("lead", "dev", "→", at.Add(time.Duration(i)*time.Minute))
@@ -84,7 +85,7 @@ func TestBandKeepsTheNewestHandoffsThatFit(t *testing.T) {
 // last line, so the pane never scrolls; end shows the cursor again.
 func TestScreenDrawsInPlace(t *testing.T) {
 	var out bytes.Buffer
-	band := NewBand("demo", nil, &out)
+	band := NewBand("demo", nil, &out, nil)
 	s := &band.screen
 	s.draw([]string{"a", "b", "c"})
 	if got := out.String(); got != "\x1b[?25l\x1b[2J\x1b[Ha\x1b[K\r\nb\x1b[K\r\nc\x1b[K" {

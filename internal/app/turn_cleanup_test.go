@@ -17,7 +17,6 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
-	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -87,7 +86,7 @@ func (f cleanupWatcherFixture) watch(t *testing.T, afterDraw func() bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	f.w.band = turnrex.NewBand(f.w.team.String(), func() int { return 120 }, afterWatcherDraw(func() {
+	f.w.band = newTurnBand(f.w.team.String(), func() int { return 120 }, afterWatcherDraw(func() {
 		if !afterDraw() {
 			cancel()
 			return
