@@ -1,0 +1,26 @@
+{
+  "backend": "rex",
+  "generation": "generation",
+  "team": "demo",
+  "definition": "definition",
+  "project": "",
+  "layer": "local",
+  "team_yaml": "",
+  "workspace": {"id": "session:01a27827-3a32-7de2-8311-7bab3356b0bd", "label": "work"},
+  "started_at": "2026-11-13T00:00:00Z",
+  "executable": "/bin/hergy",
+  "lang": "en",
+  "members": [{
+    "name": "demo-lead", "short": "lead", "prompt": "prompt", "command": "up", "time": "2026-11-13T00:00:00Z",
+    "docs": [{"path": "role.md", "layer": "local", "text": "role"}],
+    "start": "start", "env": "env", "executable": "/bin/hergy", "lang": "en"
+  }],
+  "workers": [{"name": "demo-helper", "from": "lead", "purpose": "research", "tab": "worker:demo/helper", "time": "2026-11-13T00:00:00Z"}],
+  "worker_definitions": [{"from": "lead", "purpose": "research", "profile": "engine", "start": "start", "env": "env"}],
+  "rex_attempts": {
+    "demo-lead": {
+      "id": "", "label": "demo-lead", "kind": "codex", "block_id": "block:01a27827-3a33-7c5c-b1d2-efc82d98023c",
+      "window_id": "window:01a27827-3a33-7c5c-b1d2-efc82d98023c", "seen_block_id": "block:01a27827-3a33-7c5c-b1d2-efc82d98023c", "session_id": "conversation"
+    }
+  }
+}
