@@ -111,7 +111,14 @@ func (r *Rex) DownInventory() (staffing.Down, []rexadapter.Pane, error) {
 		return staffing.Down{}, nil, err
 	}
 	plan := state.Staffing().PlanDown()
-	return plan, visiblePanes(view, plan.Placements()), nil
+	var panes []rexadapter.Pane
+	for _, placement := range plan.Placements() {
+		window := rexadapter.PaneWindow(rexclient.SessionView(view), placement.Pane)
+		if window != "" {
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: window})
+		}
+	}
+	return plan, panes, nil
 }
 
 func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/recovery"
@@ -114,8 +115,15 @@ func TestRexMemberReadsAfterPaneLayoutChanges(t *testing.T) {
 }
 
 func TestRexTeamDownAfterPaneLayoutChanges(t *testing.T) {
-	for _, edit := range []string{"rename", "move"} {
-		t.Run(edit, func(t *testing.T) {
+	for _, tc := range []struct {
+		name, edit string
+		retained   bool
+	}{
+		{name: "rename", edit: "rename"},
+		{name: "move", edit: "move"},
+		{name: "move and keep the pane visible", edit: "move", retained: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			newFixture(t)
 			mustRun(t, "new", "demo")
 			root := teststate.RexLaunch(t)
@@ -126,31 +134,90 @@ func TestRexTeamDownAfterPaneLayoutChanges(t *testing.T) {
 			if !ok {
 				t.Fatal("missing lead invocation")
 			}
-			changeRexPane(t, root, lead, edit)
+			changeRexPane(t, root, lead, tc.edit)
+			neighborWindow := lead.WindowID
+			if tc.edit == "move" {
+				neighborWindow = movedRexWindow
+			}
+			neighborPath := filepath.Join(root, teststate.LaunchCaller)
+			writeFile(t, neighborPath, lead.Label+" "+neighborWindow+"\n")
+
 			out := mustRun(t, "down", "demo", "--dry", "--lang", "en")
-			if !strings.Contains(out, "demo-lead: would skip (not present)") {
+			if !strings.Contains(out, "demo-lead: would close") {
 				t.Fatalf("dry down = %s", out)
 			}
 			target, err := ResolveDown(downInput("demo"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
-			if err != nil || result.Closed.Members != 1 || !strings.Contains(result.Output, "demo-lead") {
+			if tc.retained {
+				writeFile(t, filepath.Join(root, "keep-block"), lead.BlockID+"\n")
+			}
+			now := activityNow
+			result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 200,
+				Now: func() time.Time { return now }, Pause: func(d time.Duration) { now = now.Add(d) }})
+			if (err != nil) != tc.retained || result.Closed.Members != 2 || !strings.Contains(result.Output, "demo-lead") {
 				t.Fatalf("down = %+v, %v", result, err)
 			}
 			trace := calls(t, filepath.Join(root, "calls"))
-			if _, err := os.Stat(filepath.Join(root, lead.BlockID)); err != nil || strings.Contains(trace, "close "+lead.BlockID) {
-				t.Fatalf("changed pane was closed: stat = %v; Rex calls = %s", err, trace)
+			_, statErr := os.Stat(filepath.Join(root, lead.BlockID))
+			if !strings.Contains(trace, "close "+lead.BlockID) || (tc.retained && statErr != nil) ||
+				(!tc.retained && !os.IsNotExist(statErr)) {
+				t.Fatalf("unexpected state of changed pane after down: stat = %v; Rex calls = %s", statErr, trace)
+			}
+			if _, err := os.Stat(neighborPath); err != nil || strings.Contains(trace, "close "+teststate.LaunchCaller) {
+				t.Fatalf("unregistered pane was closed: stat = %v; Rex calls = %s", err, trace)
 			}
 			store, err := staffingfile.Open()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, found, err := store.Read(saved.Name()); err != nil || found {
-				t.Fatalf("registration after down: found=%t, err=%v", found, err)
+			if current, found, err := store.Read(saved.Name()); err != nil || found != tc.retained ||
+				(found && current.Generation() != saved.Generation()) {
+				t.Fatalf("registration after down: found=%t, generation=%s, err=%v", found, current.Generation(), err)
 			}
 		})
+	}
+}
+
+func TestRexWorkerDownTabUsesTheObservedWindow(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a",
+		Purpose: "research", Task: "Check the outline."}); err != nil {
+		t.Fatal(err)
+	}
+	saved := teamState(t, "demo")
+	worker, ok := saved.RexAttempt("demo-helper")
+	if !ok {
+		t.Fatal("missing worker invocation")
+	}
+	plan, ok := saved.Staffing().PlanWorkerDown(worker.Label)
+	if !ok {
+		t.Fatal("missing worker plan")
+	}
+	changeRexPane(t, root, worker, "move")
+	neighbor := filepath.Join(root, teststate.LaunchCaller)
+	writeFile(t, neighbor, worker.Label+" "+movedRexWindow+"\n")
+
+	driver, err := rexdriver.OpenLaunch(t.Context(), saved.Staffing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	trace := filepath.Join(root, "calls")
+	before := calls(t, trace)
+	if err := driver.CloseWorkerDownTab(worker.WindowID, plan); err != nil || calls(t, trace) != before {
+		t.Fatalf("close of old window followed the moved pane: %v; Rex calls = %s", err, calls(t, trace))
+	}
+	if err := driver.CloseWorkerDownTab(movedRexWindow, plan); err != nil || calls(t, trace) != before+"close "+worker.BlockID+"\n" {
+		t.Fatalf("close of the observed window did not close the worker: %v; Rex calls = %s", err, calls(t, trace))
+	}
+	if _, err := os.Stat(neighbor); err != nil {
+		t.Fatalf("unregistered neighbor was closed: %v", err)
 	}
 }
 

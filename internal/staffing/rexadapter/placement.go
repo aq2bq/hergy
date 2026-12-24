@@ -5,6 +5,21 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+// PaneWindow returns the observed window of a Rex block, or an empty string if
+// the block is absent. Rex block IDs are stable across moves and renames.
+func PaneWindow(view rexclient.SessionView, pane staffing.PaneRef) string {
+	for _, window := range view.Windows {
+		for _, layer := range window.Layers {
+			for _, block := range layer.Blocks {
+				if block.ID == string(pane) {
+					return window.ID
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // HasInvocation reports whether Rex still shows the recorded invocation at
 // its window, block and label. Each is required even when the process exited.
 func HasInvocation(view rexclient.SessionView, recorded staffing.Invocation) bool {

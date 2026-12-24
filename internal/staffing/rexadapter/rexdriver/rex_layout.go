@@ -207,8 +207,11 @@ func (r *Rex) ClosePane(pane name.PaneID) error {
 		if err != nil {
 			return err
 		}
+		if rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(pane)) == "" {
+			return nil
+		}
 		for _, owned := range state.OwnedRexPanes() {
-			if owned.BlockID == pane.String() && view.owns(owned) {
+			if owned.BlockID == pane.String() {
 				return r.closeAttempt(owned)
 			}
 		}
@@ -241,11 +244,11 @@ type workerDownLocation struct {
 	window rexid.Window
 }
 
-func (l workerDownLocation) matches(a staffingfile.RexAttempt) bool {
+func (l workerDownLocation) matches(pane staffing.PaneRef, observedWindow string) bool {
 	if l.window.String() != "" {
-		return a.WindowID == l.window.String()
+		return observedWindow == l.window.String()
 	}
-	return a.BlockID == l.pane.String()
+	return string(pane) == l.pane.String()
 }
 
 func (r *Rex) closeWorkerDown(plan staffing.Down, location workerDownLocation) error {
@@ -261,7 +264,12 @@ func (r *Rex) closeWorkerDown(plan staffing.Down, location workerDownLocation) e
 		}
 		panes := plan.Panes()
 		for _, a := range state.OwnedRexPanes() {
-			if slices.Contains(panes, staffing.PaneRef(a.BlockID)) && location.matches(a) && view.owns(a) {
+			pane := staffing.PaneRef(a.BlockID)
+			if !slices.Contains(panes, pane) {
+				continue
+			}
+			window := rexadapter.PaneWindow(rexclient.SessionView(view), pane)
+			if window != "" && location.matches(pane, window) {
 				if err := r.closeAttempt(a); err != nil {
 					return err
 				}
