@@ -86,6 +86,8 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 			if block.String() != old.BlockID {
 				t.Fatalf("checking block %v instead of %v", block, old.BlockID)
 			}
+			requireReservedReplacement(t, r, old.Label, old.ID)
+			changes = append(changes, "confirm")
 			return nil
 		})
 	if err == nil && !result.Valid() {
@@ -94,7 +96,7 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 	if err != nil || newPane.String() == old.BlockID {
 		t.Fatalf("replacement = %v, %v", newPane, err)
 	}
-	if !slices.Equal(changes, []string{"run", "focus", "close"}) {
+	if !slices.Equal(changes, []string{"confirm", "run", "focus", "close"}) {
 		t.Fatalf("changes = %v", changes)
 	}
 	if len(*commands) != 1 || !slices.Contains((*commands)[0], session) {
@@ -119,6 +121,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 			if block.String() != old.BlockID {
 				t.Fatalf("checking block %v instead of %v", block, old.BlockID)
 			}
+			requireReservedReplacement(t, r, old.Label, old.ID)
 			return changed
 		})
 	if got != "" || !errors.Is(err, changed) || len(*commands) != 0 {
@@ -146,4 +149,16 @@ func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
 func beginTestReplacement(launch *staffing.Launch, _ staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) error {
 	_, err := launch.BeginReplacement(request, id, kind)
 	return err
+}
+
+func requireReservedReplacement(t *testing.T, r *Rex, label, previous string) {
+	t.Helper()
+	state, _, err := r.store.Read(r.team)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempt, ok := state.RexAttempt(label)
+	if !ok || attempt.ID == "" || attempt.ID == previous || attempt.BlockID != "" {
+		t.Fatalf("confirmation did not observe an unplaced reserved attempt: %+v", attempt)
+	}
 }
