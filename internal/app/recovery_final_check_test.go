@@ -35,6 +35,8 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 		{"live screen state changed", recovery.Live, "question"},
 		{"live last input changed", recovery.Live, "input"},
 		{"live process exited", recovery.Live, "exit"},
+		{"live process moved outside the project", recovery.Live, "cwd"},
+		{"live process reported idle", recovery.Live, "status"},
 		{"unchanged live", recovery.Live, ""},
 		{"unchanged exited", recovery.Exited, ""},
 		{"unchanged childless shell", recovery.Shell, ""},
@@ -56,13 +58,14 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 			}
 			writeFile(t, filepath.Join(root, window), "team:demo")
 			writeFile(t, filepath.Join(root, block), label+" "+window+"\n")
-			writeFile(t, filepath.Join(root, block+".status"), `{"records":[]}`)
+			statusPath := filepath.Join(root, block+".status")
+			writeFile(t, statusPath, `{"records":[]}`)
 			writeFile(t, filepath.Join(root, block+".screen"), readFile(t, filepath.Join("..", "agentcli", "testdata", "recovery", "resting.vt")))
 			writeFile(t, filepath.Join(root, "claude", "projects", "project", session+".jsonl"),
 				`{"type":"user","sessionId":"`+session+`","timestamp":"2000-01-01T00:00:00Z","message":{"content":"previous turn"}}`+"\n")
 			processPath := filepath.Join(root, block+".process")
-			liveProcess := func(pid int) string {
-				return fmt.Sprintf(`{"foreground":{"pid":%d,"name":"claude","cwd":%q}}`, pid, project)
+			liveProcess := func(pid int, cwd string) string {
+				return fmt.Sprintf(`{"foreground":{"pid":%d,"name":"claude","cwd":%q}}`, pid, cwd)
 			}
 			const exited = `{"last_exit":{"exit_code":0}}`
 			switch tc.presence {
@@ -71,7 +74,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 			case recovery.Shell:
 				writeFile(t, processPath, fmt.Sprintf(`{"foreground":{"pid":%d,"name":"sh"},"child":{"pid":%d,"path":"/bin/sh"}}`, pid, pid))
 			default:
-				writeFile(t, processPath, liveProcess(pid))
+				writeFile(t, processPath, liveProcess(pid, project))
 			}
 			quietAt := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
 			for _, path := range []string{tty, otherTTY} {
@@ -130,7 +133,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 
 			switch tc.change {
 			case "pid":
-				writeFile(t, processPath, liveProcess(otherPID))
+				writeFile(t, processPath, liveProcess(otherPID, project))
 			case "question":
 				writeFile(t, filepath.Join(root, block+".screen"), "Allow external CLAUDE.md file imports?\nNo\n")
 			case "input":
@@ -140,6 +143,10 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 				}
 			case "exit":
 				writeFile(t, processPath, exited)
+			case "cwd":
+				writeFile(t, processPath, liveProcess(pid, t.TempDir()))
+			case "status":
+				writeFile(t, statusPath, fmt.Sprintf(`{"records":[{"state":"idle","owner":{"pid":%d,"name":"claude"}}]}`, pid))
 			}
 
 			authorize := func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
