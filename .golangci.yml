@@ -124,6 +124,7 @@ linters:
           allow:
             - $gostd
             - github.com/gorilla/websocket
+            - golang.org/x/sys/unix
             - github.com/aq2bq/hergy/internal/rexclient/rexid
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、

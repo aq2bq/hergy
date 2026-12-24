@@ -163,7 +163,7 @@ func (c *Control) read(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
-			return errors.New("Rex receive queue overflow")
+			return errors.New("Rex receive queue overflow") //nolint:staticcheck // ST1005: preserve Rex as a proper name in the diagnostic.
 		}
 	}
 }

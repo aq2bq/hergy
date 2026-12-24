@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/aq2bq/hergy/internal/rexclient"
 	"slices"
 	"strings"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // Layout records workspace and window placement for one read.

@@ -25,7 +25,7 @@ func CheckResumeConfig(ctx context.Context, path string) ([]byte, error) {
 	return raw, nil
 }
 
-var errRexReload = errors.New("Rex configuration reload unavailable")
+var errRexReload = errors.New("Rex configuration reload unavailable") //nolint:staticcheck // ST1005: preserve Rex as a proper name in the diagnostic.
 
 // RexConfigGeneration reads the local server's generation, or zero when Rex is stopped.
 func RexConfigGeneration(ctx context.Context) (uint64, error) {

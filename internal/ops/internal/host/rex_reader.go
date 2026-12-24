@@ -3,12 +3,12 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/aq2bq/hergy/internal/rexclient"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 // RexReader owns the lifetime and request queue of a control subscription.

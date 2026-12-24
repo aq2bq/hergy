@@ -9,6 +9,7 @@ import (
 // EventKind identifies the Rex resource affected by an event.
 type EventKind uint8
 
+// Event kinds used to update observations of Rex.
 const (
 	rexIgnored EventKind = iota
 	EventDropped
@@ -104,7 +105,7 @@ func (s *rexEventSequence) observe(event Event) (bool, error) {
 	s.seen, s.last = true, event.Seq
 	if event.Kind != rexIgnored {
 		if len(s.early) == pendingLimit {
-			return false, errors.New("Rex subscription overflow")
+			return false, errors.New("Rex subscription overflow") //nolint:staticcheck // ST1005: preserve Rex as a proper name in the diagnostic.
 		}
 		s.early = append(s.early, event)
 	}
@@ -128,8 +129,10 @@ func sequenceError(expected, received uint64) error {
 	return fmt.Errorf("Rex event sequence: expected %d, received %d", expected, received)
 }
 
+// BlockChange identifies the native facts invalidated by a terminal event.
 type BlockChange uint8
 
+// Change flags for the process and its status records.
 const (
 	StatusChanged BlockChange = 1 << iota
 	ProcessChanged

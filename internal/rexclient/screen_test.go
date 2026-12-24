@@ -2,6 +2,7 @@ package rexclient
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
@@ -50,7 +51,7 @@ func TestRexScreenDiscardsChunksWhenBlockChanges(t *testing.T) {
 			return nil
 		}
 	}, func() bool { return current })
-	if screen != "" || err != ErrScreenChanged || calls != 2 {
+	if screen != "" || !errors.Is(err, ErrScreenChanged) || calls != 2 {
 		t.Fatalf("screen=%q err=%v calls=%d", screen, err, calls)
 	}
 }

@@ -8,10 +8,12 @@ import (
 // ErrScreenChanged means the captured text could not be read as one observation.
 var ErrScreenChanged = errors.New("rex placement changed")
 
+// Format reads the native screen as text.
 func Format(call func(string, any, any) error, current func() bool) (string, error) {
 	return FormatAs(call, current, "text")
 }
 
+// FormatAs reads all chunks of one screen in the requested native format.
 func FormatAs(call func(string, any, any) error, current func() bool, format string) (string, error) {
 	const maxBytes = 960 * 1024
 	var first struct {
