@@ -39,4 +39,8 @@ func TestRexCLIAndScreenRejectANameThatIsRunning(t *testing.T) {
 		readFile(t, trace) != before {
 		t.Fatalf("screen name conflict = %v", err)
 	}
+	rule, ok := errors.AsType[*words.Refusal](err)
+	if !ok || rule.Rule != "up.name-taken" {
+		t.Fatalf("screen name conflict rule = %+v, want up.name-taken (error %v)", rule, err)
+	}
 }

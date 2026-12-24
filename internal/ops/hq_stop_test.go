@@ -6,11 +6,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
 func TestRexDryWorkerStopAndStoppedTeamCleanup(t *testing.T) {
+	t.Run("with launch history", func(t *testing.T) { checkEmptyTeamStop(t, true) })
+	t.Run("without launch history", func(t *testing.T) { checkEmptyTeamStop(t, false) })
+}
+
+func checkEmptyTeamStop(t *testing.T, withHistory bool) {
+	t.Helper()
 	f := newFixture(t)
 	receiptTeam(t, f)
 	root := teststate.RexLaunch(t)
@@ -45,15 +53,50 @@ func TestRexDryWorkerStopAndStoppedTeamCleanup(t *testing.T) {
 	if member.WindowID != watcher.WindowID {
 		t.Fatal("fixture watcher moved to another window")
 	}
+	log, err := launchlog.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if records, err := log.Read(); err != nil || len(records) == 0 {
+		t.Fatalf("no fixture launch history: %v, %v", records, err)
+	}
+	if !withHistory {
+		if err := os.RemoveAll(log.Dir()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
+	turn := turns.Path(dir, "demo")
+	if err := turns.Save(turn, &turns.State{Team: fixtureSeen("demo"), Holder: "a", Since: activityNow}); err != nil {
+		t.Fatal(err)
+	}
+	signal := filepath.Join(turns.SignalDir(dir, "demo"), "pending.json")
+	tell := filepath.Join(turns.TellDir(dir, "demo"), "pending.json")
+	writeFile(t, signal, "{}")
+	writeFile(t, tell, "{}")
+	paths := []string{turn, signal, tell}
 	out = mustRun(t, "down", "demo", "--dry")
 	if strings.Contains(out, "next:") || !strings.Contains(out, "nothing to close") || readFile(t, trace) != before {
 		t.Fatalf("empty registered team dry stop = %s", out)
+	}
+	for _, path := range paths {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("dry stop changed turn file %s: %v", path, err)
+		}
 	}
 	r := newActivityRead(env)
 	r.now = fixedOpsTime
 	result, err := r.Stop("demo")
 	if err != nil || result.Closed.Members != 0 || result.Closed.Workers != 0 || readFile(t, trace) != before {
 		t.Fatalf("empty registered team stop = %+v, %v", result.Closed, err)
+	}
+	if tab := filepath.Join(root, member.WindowID); readFile(t, tab) != "demo\n" {
+		t.Fatalf("empty team's window was changed: %s", tab)
+	}
+	for _, path := range paths {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Errorf("turn file %s after screen stop: stat returned %v, want not exist", path, err)
+		}
 	}
 	store, err := runningstate.Open()
 	if err != nil {

@@ -20,13 +20,16 @@ func TestRexRefreshRestartsMembersAndUsesTheReplacementAsSplitSource(t *testing.
 	if replacement == "" || replacement == lead || !f.Received("demo-newcomer") {
 		t.Fatalf("lead = %s (old %s), trace = %s", replacement, lead, f.trace(t))
 	}
+	if want := "run demo-newcomer " + f.tabID() + " " + replacement.String(); !strings.Contains(f.trace(t), want) {
+		t.Errorf("refresh trace omitted %q: %s", want, f.trace(t))
+	}
 	for _, want := range []string{
-		"run demo-newcomer " + f.tabID() + " " + replacement.String(),
 		i18n.Tf("launcher.refresh_restarted", "demo-lead"),
+		"started: demo-newcomer (tab demo (" + f.tabID() + "))\n",
 		i18n.Tf("launcher.refresh_added_next", f.team.Observation()),
 	} {
-		if !strings.Contains(f.trace(t)+f.out.String(), want) {
-			t.Errorf("refresh omitted %q: %s\n%s", want, f.trace(t), &f.out)
+		if !strings.Contains(f.out.String(), want) {
+			t.Errorf("refresh output omitted %q: %s", want, &f.out)
 		}
 	}
 }

@@ -47,8 +47,21 @@ func TestRexRefreshPlansNewMembersInTheExistingTab(t *testing.T) {
 	}
 	if !slices.Equal(waits, []time.Duration{startupWatchStep, startupSettleFor}) ||
 		f.paneOf("demo-lead") != oldLead || !f.Received(added.Name.String()) || !f.CreatedPane(added.Name.String()) ||
-		strings.Contains(f.out.String(), "hergy reprompt") {
+		strings.Contains(f.out.String(), "hergy reprompt") || strings.Contains(f.out.String(), "next:") {
 		t.Fatalf("refresh add output = %s, trace = %s", &f.out, f.trace(t))
+	}
+	tab := "demo (" + f.tabID() + ")"
+	text := f.out.String()
+	for _, line := range []string{
+		"waiting for permission: demo-newcomer is asking a question while it starts (tab " + tab + ", pane " + f.paneOf("demo-newcomer").String() + ")\n",
+		"demo-newcomer answered and started; going on\n",
+		"started: demo-newcomer (tab " + tab + ")\n",
+	} {
+		_, remaining, found := strings.Cut(text, line)
+		if !found {
+			t.Fatalf("refresh add output is missing or misplaced line %q:\n%s", line, &f.out)
+		}
+		text = remaining
 	}
 }
 
