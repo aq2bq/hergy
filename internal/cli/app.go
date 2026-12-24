@@ -177,6 +177,8 @@ func fail(stderr io.Writer, err error) {
 
 func dispatch(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
 	switch opts.Kind {
+	case options.Install:
+		return runInstall(ctx, opts, stdout)
 	case options.Ls:
 		return runLs(env, stdout)
 	case options.Show:

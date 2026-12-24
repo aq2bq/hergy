@@ -55,10 +55,10 @@ func argWords(s *Spec, lang string) []string {
 // when it may be left out, and the bare word when it is typed as it stands.
 func argLabel(a Arg, lang string) string {
 	switch {
-	case a.Word:
-		return a.Name[lang]
 	case a.Optional:
 		return "[" + a.Name[lang] + "]"
+	case a.Word:
+		return a.Name[lang]
 	}
 	return "<" + a.Name[lang] + ">"
 }
@@ -140,7 +140,7 @@ func CommandHelp(kind Kind) string {
 
 	var argRows, flagRows []row
 	for _, a := range s.Args {
-		if a.Word {
+		if a.Word && !a.Optional {
 			continue
 		}
 		argRows = append(argRows, row{argLabel(a, lang), a.Desc[lang]})
