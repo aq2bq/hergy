@@ -210,8 +210,14 @@ func TestReviewOffersTheNextMemberAfterThePaneIsRuledOut(t *testing.T) {
 	r.Step(first.Member.Launch, "old", start, observed)
 	r.Step(first.Member.Launch, "new", start, observed)
 	now := start.Add(ShellGrace)
+	launch := staffing.Restore(staffing.Registration{Ref: first.Member.Launch, Invocations: map[string]staffing.Invocation{
+		first.Member.Name: {ID: first.ID, Pane: first.Pane}, second.Member.Name: {ID: second.ID, Pane: second.Pane},
+	}})
 	var offered []staffing.AgentRef
-	for offer := range r.ReviewRequests(r.Step(first.Member.Launch, "new", now, observed), observed, now) {
+	for offer, agent := range r.ReviewCandidates(launch, r.Step(first.Member.Launch, "new", now, observed), observed, now) {
+		if agent.Ref != offer.Agent() {
+			t.Fatalf("offer %+v resolved to %+v", offer.Agent(), agent.Ref)
+		}
 		offered = append(offered, offer.Agent())
 	}
 	if !slices.Equal(offered, []staffing.AgentRef{first, second}) || observed[0].Busy || observed[1].Busy {

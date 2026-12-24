@@ -69,3 +69,11 @@ func (r Record) Changes(previous Record, at time.Time, before, now map[staffing.
 	}
 	return changes
 }
+
+// StatusConversation prefers the conversation recorded by this recovery phase.
+func (p Phase) StatusConversation(registered staffing.ConversationRef) staffing.ConversationRef {
+	if p.Conversation != "" {
+		return p.Conversation
+	}
+	return registered
+}

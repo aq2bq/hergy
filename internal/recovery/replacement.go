@@ -205,7 +205,10 @@ func (r *Record) AcceptReplacement(claim Request, result staffing.ReplacementRes
 
 // ObservationInterrupted ends rest and shell checks when the terminal feed
 // disconnects, even when it later reconnects to the same server instance.
-func (r *Record) ObservationInterrupted() bool {
+func (r *Record) ObservationInterrupted(launch staffing.LaunchRef) bool {
+	if !r.BelongsTo(launch) {
+		return false
+	}
 	clear(r.shellChecks)
 	changed := false
 	for label, phase := range r.Members {

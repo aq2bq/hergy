@@ -4,6 +4,8 @@ import (
 	"iter"
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // NextReview is the next time a watcher can advance any observed phase.
@@ -51,19 +53,22 @@ func earlierDeadline(a, b time.Time) time.Time {
 	return a
 }
 
-// ReviewRequests offers the initial request and the next candidate whenever
-// the caller continues after a fresh pane read rules out the current request.
-func (record *Record) ReviewRequests(initial *Request, observed []Observation, now time.Time) iter.Seq[*Request] {
-	return func(yield func(*Request) bool) {
+// ReviewCandidates offers the next candidate whenever a fresh pane read
+// rules out the current request. A stale registration ends the whole review.
+func (record *Record) ReviewCandidates(launch *staffing.Launch, initial *Request, observed []Observation, now time.Time) iter.Seq2[*Request, staffing.Agent] {
+	return func(yield func(*Request, staffing.Agent) bool) {
 		remaining := slices.Clone(observed)
-		for req := initial; req != nil && yield(req); {
+		for req := initial; req != nil; req = record.Step(record.Generation, record.Instance, now, remaining) {
+			agent, ok := launch.CurrentAgent(req.Agent())
+			if !ok || !yield(req, agent) {
+				return
+			}
 			for i := range remaining {
 				if remaining[i].Member() == req.Member() {
 					remaining[i].Busy = true
 					break
 				}
 			}
-			req = record.Step(record.Generation, record.Instance, now, remaining)
 		}
 	}
 }

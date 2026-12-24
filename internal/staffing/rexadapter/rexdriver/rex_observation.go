@@ -227,6 +227,7 @@ func (block *rexBlock) read(call func(string, any) error) {
 	if change&rexclient.ProcessChanged != 0 {
 		process, err := rexclient.ReadProcess(call)
 		block.process, block.err = rexProcess(process), err
+		block.processRead = err == nil
 	}
 	if block.err != nil || block.process.LastExit != nil || block.attempt.Watcher {
 		return

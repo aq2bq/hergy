@@ -120,15 +120,15 @@ func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, st
 	}
 	fg := process.Foreground
 	driver := agentcli.Lookup(start.Kind).LiveRecovery()
-	if process.LastExit != nil || fg.PID <= 0 || !driver.MatchesProcess(fg.Name) {
+	if !p.ObserveLiveProcess(process.LastExit != nil, fg.PID, driver.MatchesProcess(fg.Name)) {
 		return p, nil
 	}
-	p.Presence, p.PID = recovery.Live, fg.PID
-	if same, err := sameDirectory(fg.Cwd, start.Cwd); err != nil || !same {
+	same, err := sameDirectory(fg.Cwd, start.Cwd)
+	if !p.ReadLiveStatus(same, err) {
 		return p, err
 	}
 	reports, err := rexclient.ReadProgramStatuses(read)
-	if err != nil || len(reports) != 0 {
+	if !p.ReadLiveScreen(len(reports), err) {
 		return p, err
 	}
 	vt, err := capture()

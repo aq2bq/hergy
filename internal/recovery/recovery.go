@@ -232,10 +232,10 @@ func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance ServerInstance
 // Step updates the observed phases and offers at most one restart. Begin
 // claims that request only once the caller has obtained the machine lock.
 func (r *Record) Step(generation staffing.LaunchRef, instance ServerInstance, now time.Time, observed []Observation) *Request {
-	if generation == "" || instance == "" {
+	if generation == "" || !r.CanReview(instance) {
 		return nil
 	}
-	if r.Generation != generation || r.Instance == "" {
+	if !r.BelongsTo(generation) || r.Instance == "" {
 		*r = Record{Generation: generation, Instance: instance}
 	}
 	if r.Members == nil {

@@ -46,7 +46,7 @@ func (r *turnRecovery) save(run staffingfile.Reading) error {
 }
 
 func (r *turnRecovery) interrupted(team name.TeamName, generation staffing.LaunchRef) error {
-	if r.watch.Record.Generation != generation || !r.watch.Record.ObservationInterrupted() {
+	if !r.watch.Record.ObservationInterrupted(generation) {
 		return nil
 	}
 	return r.saveGeneration(team, generation)
@@ -59,7 +59,7 @@ func (r *turnRecovery) saveGeneration(team name.TeamName, generation staffing.La
 }
 
 func (r *turnRecovery) step(ctx context.Context, s turnObservation, now time.Time, recorder *sessionlog.Recorder) (deadline time.Time, err error) {
-	if s.Instance == "" {
+	if !r.watch.Record.CanReview(s.Instance) {
 		return deadline, nil
 	}
 	before := r.watch.Record.Snapshot()
@@ -70,9 +70,7 @@ func (r *turnRecovery) step(ctx context.Context, s turnObservation, now time.Tim
 	})
 	s.Recovery = observations
 	req := r.watch.Record.Step(launch.Ref(), s.Instance, now, s.Recovery)
-	if !r.watch.Record.RestartInProgress() {
-		r.watch.ReleaseRestart()
-	}
+	r.watch.ReleaseWhenIdle()
 	defer func() { deadline = r.watch.Record.NextReview(s.Recovery, now) }()
 	if r.watch.ChangedSince(before) {
 		if err := r.save(s.Run); err != nil {
@@ -102,23 +100,15 @@ func (r *turnRecovery) restart(ctx context.Context, s turnObservation, req *reco
 	if err != nil || !locked {
 		return err
 	}
-	defer func() {
-		if !r.watch.Record.RestartInProgress() {
-			r.watch.ReleaseRestart()
-		}
-	}()
-	for req := range r.watch.Record.ReviewRequests(req, s.Recovery, now) {
-		a, ok := s.Run.Staffing().CurrentAgent(req.Agent())
-		if !ok {
-			return nil
-		}
+	defer r.watch.ReleaseWhenIdle()
+	for req, a := range r.watch.Record.ReviewCandidates(s.Run.Staffing(), req, s.Recovery, now) {
 		observed, ready := live[req.Member()]
 		if !ready {
 			observed, err = r.driver.ReadRecoveryPane(name.PaneID(a.Ref.Pane))
 		}
 		if err != nil {
-			if r.watch.Record.Begin(*req, now) {
-				return r.preparationFailed(s.Run, req.Member(), now, err)
+			if r.watch.Record.ObservationFailed(*req, now) {
+				return errors.Join(err, r.save(s.Run))
 			}
 			return err
 		}
@@ -136,7 +126,7 @@ func (r *turnRecovery) preparationFailed(run staffingfile.Reading, member string
 
 func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading, req recovery.Request, a staffing.Agent, observed recovery.PaneObservation, now time.Time, recorder *sessionlog.Recorder) error {
 	start, ok := r.startFor(run.Name(), run.Staffing(), a.Ref.Member.Name)
-	if !ok || start.Kind != a.Kind {
+	if !a.MatchesRecoveryStart(start, ok) {
 		r.watch.Record.PrepareConversation(req, false, staffing.ConversationCheck{}, nil)
 		return r.save(run)
 	}
@@ -152,8 +142,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		return r.preparationFailed(run, req.Member(), now, err)
 	}
 	resume, ok := r.lookupResume(start.Kind)
-	if !ok || id == "" {
-		r.watch.Record.PrepareConversation(req, ok, staffing.CheckConversation(selected, staffing.ConversationMissing), nil)
+	if !r.watch.Record.ReviewConversation(req, selected, ok) {
 		return r.save(run)
 	}
 	_, check, err := readResumeStorage(ctx, start, resume, nil, selected, true)
@@ -174,19 +163,14 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 	}
 	approval := r.watch.Record.PrepareReplacement(req, observed, check, a.Conversation.Active())
 	pane, result, err := r.driver.ReplaceRecoveryPane(observed, &start, true, approval)
-	if r.watch.Record.AcceptReplacement(req, result) {
+	completion := r.watch.Record.CompletePlacement(req, result, err, now)
+	if completion.Save {
 		if saveErr := r.save(run); saveErr != nil {
-			return errors.Join(err, saveErr)
-		}
-		if err != nil {
-			return err
+			return errors.Join(completion.Err, saveErr)
 		}
 	}
-	if err != nil {
-		if r.watch.Record.ReplacementFailed(req, err, now) == recovery.ReplacementCanceled {
-			err = nil
-		}
-		return errors.Join(err, r.save(run))
+	if !completion.Announce {
+		return completion.Err
 	}
 	if r.out != nil {
 		display.WriteRecoveryRestarted(r.out, req.Member(), id, r.watch.Record.Members[req.Member()].Try)
@@ -198,17 +182,15 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 }
 
 func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, member string) (staffing.MemberStart, bool) {
-	for _, start := range r.resolved.Starts {
-		if start.Name.String() == member {
-			return start, true
-		}
+	plan := launch.RecoveryStart(team, r.resolved.Starts, member)
+	if plan.Configured != nil {
+		return *plan.Configured, true
 	}
-	worker, found := launch.HiredWorker(member)
-	if !found {
+	if plan.Hired == nil {
 		return staffing.MemberStart{}, false
 	}
-	short := name.ShortIn(name.Observe(member), team.Observation()).String()
-	start, err := launcher.PrepareHire(team, r.resolved.Starts, r.resolved.Profiles, short, worker.Purpose, "", worker.From)
+	start, err := launcher.PrepareHire(team, r.resolved.Starts, r.resolved.Profiles,
+		plan.Hired.Short, plan.Hired.Purpose, "", plan.Hired.From)
 	if err != nil {
 		return staffing.MemberStart{}, false
 	}

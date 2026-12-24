@@ -116,7 +116,7 @@ func TestRecoveryFeedDoesNotUseProcessFromAnUnreadableBlock(t *testing.T) {
 	_, driver, snapshot, _ := recoveryFixture(t)
 	process := rexclient.Process{Foreground: rexclient.ProcessIdentity{PID: 4321, Name: "claude"}}
 	got := observeTurnProcesses(rexdriver.RexTurnSnapshot{
-		Processes: []rexdriver.RexProcessReading{{Agent: driver.ref, Process: process, Status: rexclient.StatusDone}},
+		Processes: []rexdriver.RexProcessReading{{Agent: driver.ref, Process: process, ProcessRead: true, Status: rexclient.StatusDone}},
 		Run:       snapshot.Run, Instance: string(snapshot.Instance),
 	})
 	want := recovery.Observation{Agent: driver.ref}

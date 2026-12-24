@@ -403,14 +403,15 @@ func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.La
 	if err != nil {
 		return err
 	}
-	if launch == nil || launch.Ref() == "" {
-		team, err := domainname.ParseTeamName(teamName)
-		if err != nil {
-			return clearTurn(teamName)
-		}
+	scope, team := launch.DownRecords(teamName)
+	switch scope {
+	case staffing.RegisteredDownRecords:
+		return store.Finish(team, launch.Ref(), outcome, func() error {
+			return errors.Join(clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
+		})
+	case staffing.UnregisteredDownRecords:
 		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
+	default:
+		return clearTurn(teamName)
 	}
-	return store.Finish(launch.Name(), launch.Ref(), outcome, func() error {
-		return errors.Join(clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
-	})
 }
