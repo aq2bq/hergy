@@ -2,15 +2,11 @@ package host
 
 import (
 	"errors"
-	"fmt"
-	"maps"
-	"os"
-	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -77,7 +73,7 @@ func (r *Rex) placeBlock(a, old runningstate.RexAttempt, anchor, window, directi
 }
 
 func (r *Rex) planMember(member *staffing.MemberStart, a runningstate.RexAttempt) (harness.Program, map[string]string, error) {
-	env := frameEnv(member.PaneEnv())
+	env := rexadapter.PlacementEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
 	program, err := harness.Lookup(member.Kind).Plan(harness.Invocation{
 		Member: member, Team: r.team.String(), Generation: r.generation.String(), Attempt: a.ID, Env: env,
@@ -85,119 +81,24 @@ func (r *Rex) planMember(member *staffing.MemberStart, a runningstate.RexAttempt
 	return program, env, err
 }
 
-// Only a path to a single-use environment file is saved with a Rex block.
-// The shell unlinks it before exec, so profile secrets never reach Rex's env or argv.
-func frameEnv(values map[string]string) map[string]string {
-	env := make(map[string]string)
-	for _, key := range []string{"PATH", "LANG", "REX_SERVER", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "HERGY_RELEASE", "HERGY_BIN"} {
-		if val, ok := os.LookupEnv(key); ok && (key != "REX_SERVER" || val != "") {
-			env[key] = val
-		}
-	}
-	// Members and the watcher use the launcher's server to find their team.
-	for key, val := range values {
-		if key != "REX_SERVER" {
-			env[key] = val
-		}
-	}
-	return env
-}
-
-var envKey = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*$`)
-
-func rexEnvFile(env map[string]string) (string, error) {
-	file, err := os.CreateTemp("", "hergy-rex-env-*")
-	if err != nil {
-		return "", err
-	}
-	writeErr := writeRexEnv(file, env)
-	if err := errors.Join(writeErr, file.Close()); err != nil {
-		_ = os.Remove(file.Name())
-		return "", err
-	}
-	return file.Name(), nil
-}
-
-func writeRexEnv(file *os.File, env map[string]string) error {
-	for _, key := range slices.Sorted(maps.Keys(env)) {
-		if !envKey.MatchString(key) || strings.ContainsRune(env[key], 0) || key == "REX_BLOCK" {
-			return fmt.Errorf("invalid Rex environment entry %q", key)
-		}
-		value := strings.ReplaceAll(env[key], "'", "'\"'\"'")
-		if _, err := fmt.Fprintf(file, "%s='%s'\n", key, value); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-const readRexEnv = `set -a
-. "$1" || exit 125
-set +a
-/bin/rm -f -- "$1" || exit 125
-shift
-exec "$@"`
-
 func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction string, share float64, cwd string, plan harness.Program, env map[string]string) (runningstate.RexAttempt, error) {
-	placedOK := false
-	defer func() {
-		if !placedOK && plan.Discard != nil {
+	start := rexclient.BlockStart{Cwd: cwd, Label: a.Label, Anchor: anchor, Window: window, Direction: direction, Share: share}
+	windowID, blockID, err := rexclient.StartBlock(start, plan.Command, env, r.runPane)
+	if err != nil {
+		if plan.Discard != nil {
 			_ = plan.Discard()
 		}
-	}()
-	if len(plan.Command) == 0 {
-		return a, errors.New("rex program is empty")
-	}
-	file, err := rexEnvFile(env)
-	if err != nil {
-		return a, err
-	}
-	defer func() {
-		if !placedOK {
-			_ = os.Remove(file)
+		if errors.Is(err, rexclient.ErrMultipleBlocks) {
+			err = errRexLayout
 		}
-	}()
-	if direction == "down" {
-		direction = "below"
-	}
-	if direction == "up" {
-		direction = "above"
-	}
-	program := append([]string{"/bin/sh", "-c", readRexEnv, "hergy-rex", file}, plan.Command...)
-	raw, err := r.runPane(cwd, a.Label, anchor, direction, share, program)
-	if err != nil {
 		return a, err
 	}
-	windowID, blockID, err := readPlacement(raw, window)
-	if err != nil {
-		return a, err
-	}
-	placedOK = true
 	a.BlockID, a.WindowID = blockID.String(), windowID.String()
 	err = r.store.PlaceRexAttempt(r.team, r.generation, a, windowID, blockID)
 	if err != nil {
 		_ = r.closeAttempt(a)
 	}
 	return a, err
-}
-
-func readPlacement(raw []byte, window string) (rexid.Window, rexid.Block, error) {
-	placed, err := rexclient.DecodePlacement(raw)
-	if err != nil {
-		return rexid.Window{}, rexid.Block{}, err
-	}
-	if len(placed.Blocks) != 1 {
-		return rexid.Window{}, rexid.Block{}, errRexLayout
-	}
-	blockID, err := rexid.ParseBlock(placed.Blocks[0])
-	if err != nil {
-		return rexid.Window{}, rexid.Block{}, err
-	}
-	if placed.Window != "" {
-		window = placed.Window
-	}
-	windowID, err := rexid.ParseWindow(window)
-	return windowID, blockID, err
 }
 
 // Rename sets the Rex pane label.
@@ -222,7 +123,7 @@ func (r *Rex) StartWatcher(root name.PaneID, strip terminal.WatchStrip, placed f
 	if err != nil {
 		return err
 	}
-	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, harness.Program{Command: strip.Command}, frameEnv(strip.Env))
+	a, err = r.placeBlock(a, runningstate.RexAttempt{}, anchor.BlockID, anchor.WindowID, "down", 100*(1-strip.Share), strip.Cwd, harness.Program{Command: strip.Command}, rexadapter.PlacementEnv(strip.Env))
 	if a.BlockID != "" {
 		placed(name.PaneID(a.BlockID))
 	}
