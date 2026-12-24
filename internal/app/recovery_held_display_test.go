@@ -30,7 +30,7 @@ func TestRexRecoveryStatusAndWatcherLogForARecipientNeedingHelp(t *testing.T) {
 				t.Fatalf("status: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 			}
 			var row string
-			for _, line := range strings.Split(stdout, "\n") {
+			for line := range strings.SplitSeq(stdout, "\n") {
 				if strings.Contains(line, "demo-lead") {
 					row = line
 					break
