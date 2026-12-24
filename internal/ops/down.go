@@ -173,7 +173,7 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	}
 	out.Leftovers = readLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	cleanupErr := finishStoppedRun(in.Target.team.State, plan.Team.Team.String())
+	cleanupErr := finishDownRun(in.Target.team.State, plan.Team.Team.String())
 	in.Locks.CancelTeam(plan.Team.Team.String())
 	finishLaunchFor(plan.Team.Team.Observation(), in.PendingLaunches, in.Now)
 	if cleanupErr != nil {
@@ -313,7 +313,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 					stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
 				}
 				if stateErr == nil {
-					stateErr = errors.Join(forgetStoppedWorker(in, worker), forgetStoppedRex(in.Target.team.State, worker.Agent.String()))
+					stateErr = errors.Join(forgetDownWorker(in, worker), forgetDownRex(in.Target.team.State, worker.Agent.String()))
 				}
 			}
 		}
@@ -395,7 +395,7 @@ func (w *downText) Write(text []byte) (int, error) {
 
 func (w *downText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
 
-func finishStoppedRun(state runningstate.State, teamName string) error {
+func finishDownRun(state runningstate.State, teamName string) error {
 	store, err := runningstate.Open()
 	if err != nil {
 		return err
@@ -408,6 +408,6 @@ func finishStoppedRun(state runningstate.State, teamName string) error {
 		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
 	}
 	return store.Finish(state.Name(), state.Generation(), func() error {
-		return errors.Join(clearTurn(teamName), forgetStoppedRex(state, ""))
+		return errors.Join(clearTurn(teamName), forgetDownRex(state, ""))
 	})
 }

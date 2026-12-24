@@ -1,5 +1,5 @@
-// Package runningstate owns the facts of one running team. Launch history is
-// independent: ending a run removes its state, and beginning another replaces it.
+// Package runningstate is the storage and inspection adapter for Staffing's
+// launch registration. Historical launch records have their own store.
 package runningstate
 
 import (

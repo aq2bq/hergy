@@ -89,7 +89,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	}
 	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
 	t.Cleanup(reader.Close)
-	labels, workers, ok := reader.StopTargets("alpha")
+	labels, workers, ok := reader.DownTargets("alpha")
 	if !ok || len(labels) == 0 || workers != 0 {
 		t.Fatalf("stop preview = %v, %d, %t", labels, workers, ok)
 	}
@@ -116,7 +116,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	if _, ok := reader.One(t.Context(), "alpha"); !ok {
 		t.Fatal("dry stop closed the team")
 	}
-	result, err := reader.Stop("alpha")
+	result, err := reader.Down("alpha")
 	if err != nil {
 		t.Fatalf("stop alpha: %v", err)
 	}
@@ -299,11 +299,11 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 
 	reader := newActivityRead(env)
 	reader.now = fixedOpsTime
-	preview, workerCount, ok := reader.StopTargets("demo")
+	preview, workerCount, ok := reader.DownTargets("demo")
 	if !ok || len(preview) != 3 || workerCount != 2 {
 		t.Fatalf("stop preview = %v, workers=%d, found=%t", preview, workerCount, ok)
 	}
-	stopped, err := reader.Stop("demo")
+	stopped, err := reader.Down("demo")
 	if err != nil || stopped.Closed.Members != len(preview) || stopped.Closed.Workers != workerCount {
 		t.Fatalf("stop preview did not match closed members and workers: %+v, %v", stopped.Closed, err)
 	}
@@ -657,7 +657,7 @@ func TestRexStopsOnlyTheNamedAliasInItsWorkspace(t *testing.T) {
 	if view := reader.List(t.Context()); len(view.Items) != 1 || view.Items[0].Name != "beta" {
 		t.Fatalf("activity did not drop the stopped alias: %+v", view)
 	}
-	if _, err := reader.Stop("alpha"); err == nil {
+	if _, err := reader.Down("alpha"); err == nil {
 		t.Fatal("screen stop used an earlier observation of alpha")
 	}
 	options, err := reader.LaunchOptions(place.Input(env.ProjectRoot.String()), "demo", "project")
@@ -759,7 +759,7 @@ func TestRexCLIAndScreenStopCloseTheCallingBlockLast(t *testing.T) {
 			} else {
 				r := newActivityRead(env)
 				r.now = fixedOpsTime
-				if _, err := r.Stop("demo"); err != nil {
+				if _, err := r.Down("demo"); err != nil {
 					t.Fatal(err)
 				}
 			}

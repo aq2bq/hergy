@@ -376,7 +376,7 @@ func (r *Rex) CloseWorkerDownTab(tab string, plan staffing.Down) error {
 func (r *Rex) closeWorkerDown(plan staffing.Down, match func(runningstate.RexAttempt) bool) error {
 	confirmed := false
 	err := r.store.WithGeneration(r.team, r.generation, func(state runningstate.State) error {
-		if !state.Staffing().OwnsWorkerDown(plan) {
+		if !state.OwnsWorkerDown(plan) {
 			return staffing.ErrRunChanged
 		}
 		confirmed = true
