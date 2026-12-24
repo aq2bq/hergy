@@ -97,15 +97,15 @@ func NewReader(in ReaderInput) *Reader {
 }
 
 // Close releases the serve subscription.
-func (r *Reader) Close() {
-	if r.rex != nil {
-		r.rex.Close()
+func (a *Reader) Close() {
+	if a.rex != nil {
+		a.rex.Close()
 	}
 }
 
-func (r *Reader) context() context.Context {
-	if r.ctx != nil {
-		return r.ctx
+func (a *Reader) context() context.Context {
+	if a.ctx != nil {
+		return a.ctx
 	}
 	return context.Background()
 }
@@ -118,12 +118,12 @@ func openRex(ctx context.Context) (*host.RexReader, error) {
 	return host.OpenRex(ctx, store)
 }
 
-func (r *Reader) rexReader(ctx context.Context) (*host.RexReader, func(), error) {
-	if r.rexErr != nil {
-		return nil, nil, r.rexErr
+func (a *Reader) rexReader(ctx context.Context) (*host.RexReader, func(), error) {
+	if a.rexErr != nil {
+		return nil, nil, a.rexErr
 	}
-	if r.rex != nil {
-		return r.rex, func() {}, nil
+	if a.rex != nil {
+		return a.rex, func() {}, nil
 	}
 	read, err := openRex(ctx)
 	if err != nil {
