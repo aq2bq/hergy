@@ -289,8 +289,8 @@ func (r *Rex) ttyAccess(pid int) (time.Time, error) {
 	return time.Unix(0, stat.Atim.Nano()), nil
 }
 
-// RecoverySession uses the invocation's report or its selected conversation.
-// Older registrations can supply a Rex resume observation when both are absent.
+// RecoverySession prefers the resume record Rex chose. Without a chosen record,
+// it uses the invocation's reported or selected conversation.
 func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 	state, err := r.current()
 	if err != nil {
@@ -299,9 +299,6 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 	agent, exists := state.Staffing().Agent(a.Label)
 	if !exists || agent.Ref.ID != staffing.InvocationID(a.ID) || agent.Ref.Pane != staffing.PaneRef(a.BlockID) {
 		return "", staffing.ErrRunChanged
-	}
-	if id := agent.Conversation.Active(); id != "" {
-		return string(id), nil
 	}
 	block, err := rexid.ParseBlock(a.BlockID)
 	if err != nil {
@@ -323,7 +320,7 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 			}
 		}
 	}
-	return "", nil
+	return string(agent.Conversation.Active()), nil
 }
 
 // ErrRecoveryChanged reports that the last check did not match the observed pane.

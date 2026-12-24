@@ -9,7 +9,7 @@
 - Keep `hergy refresh` from creating a new pane if the existing pane disappears after its initial check.
 - Let `hergy down` find a registered worker even after its Rex tab disappears.
 - Reject `hergy tell` from a replaced pane that is still open when the sender is inferred from the calling pane.
-- When recovery replaces a member again, resume the conversation the member reported, or keep the conversation selected for it until it reports one.
+- When Rex has no chosen conversation, keep the conversation selected for a recovery retry until the replacement reports one.
 - These fixes have unit test coverage. They have yet to be verified on a live Rex server.
 
 ## 0.17.0 - 2026-12-24
