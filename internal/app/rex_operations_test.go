@@ -865,3 +865,32 @@ func TestRexDownUsesRegisteredHireAfterItsTabDisappears(t *testing.T) {
 		t.Fatalf("down changed more than the disappeared hire: %+v", final.Workers())
 	}
 }
+
+func TestRexOnlyVisibleWatcherKeepsTheLaunchVisible(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	root := teststate.RexLaunch(t)
+	startRexTestTeam(t, serveEnv(t), "demo")
+	state := teamState(t, "demo")
+	for _, label := range []string{"demo-a", "demo-b", "demo-c"} {
+		a, ok := state.RexAttempt(label)
+		if !ok {
+			t.Fatalf("missing attempt %s", label)
+		}
+		if err := os.Remove(filepath.Join(root, a.BlockID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := mustRun(t, "status")
+	if !strings.Contains(out, "team: demo") || strings.Contains(out, "demo-turns:") {
+		t.Fatalf("status with only the watcher pane: %s", out)
+	}
+	watcher, ok := state.RexAttempt("demo-turns")
+	if !ok {
+		t.Fatal("missing watcher")
+	}
+	down := mustRun(t, "down", "demo", "--dry")
+	if !strings.Contains(down, watcher.BlockID) || strings.Contains(down, "nothing to close") {
+		t.Fatalf("down with only the watcher pane: %s", down)
+	}
+}

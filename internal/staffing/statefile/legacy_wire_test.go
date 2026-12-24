@@ -417,3 +417,49 @@ func requireState(t *testing.T, store statefile.Store, name domainname.TeamName)
 	}
 	return state
 }
+
+func TestLegacyWatcherPlacementSurvivesANewWriter(t *testing.T) {
+	input := testLaunch(t)
+	dir := t.TempDir()
+	old, current := v017.At(dir), statefile.At(dir)
+	team := testName(t)
+	gen, err := old.Reserve(team, v017.Launch{
+		Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
+		Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt, Executable: input.Executable, Lang: input.Lang,
+	}, v017.Generation{})
+	requireWire(t, err)
+	window, err := rexid.ParseWindow("window:01a27827-3a33-7c5c-b1d2-efc82d98023c")
+	requireWire(t, err)
+	block, err := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
+	requireWire(t, err)
+	label := team.Observation().Watcher().String()
+	watcher, err := old.NewRexAttempt(team, gen, label, agentkind.Kind{})
+	requireWire(t, err)
+	requireWire(t, old.PlaceRexAttempt(team, gen, watcher, window, block))
+	before := readLegacyKeys(t, current.Path(team))["rex_attempts"]
+
+	state, exists, err := current.Read(team)
+	requireWire(t, err)
+	if !exists {
+		t.Fatal("old writer's registration was not read")
+	}
+	placed, ok := state.RexAttempt(label)
+	if !ok || placed.ID != watcher.ID || placed.BlockID != block.String() || placed.WindowID != window.String() {
+		t.Fatalf("watcher placement = %+v", placed)
+	}
+	if panes := state.Staffing().PlanDown().Panes(); len(panes) != 1 || panes[0] != staffing.PaneRef(block.String()) {
+		t.Fatalf("down with only the watcher = %v", panes)
+	}
+
+	requireWire(t, current.Receive(team, state.Generation(), []statefile.Receipt{{Name: "demo-lead", Prompt: "prompt"}}))
+	after := readLegacyKeys(t, current.Path(team))["rex_attempts"]
+	if !reflect.DeepEqual(after, before) {
+		t.Fatalf("watcher wire value changed: %+v -> %+v", before, after)
+	}
+	saved, exists, err := old.Read(team)
+	requireWire(t, err)
+	placedByOld, ok := saved.RexAttempt(label)
+	if !exists || !ok || placedByOld.BlockID != block.String() {
+		t.Fatalf("old writer could not read the saved watcher: %+v", placedByOld)
+	}
+}
