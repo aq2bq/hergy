@@ -49,8 +49,8 @@ type launchRex struct {
 	createdTab string
 }
 
-func (r *launchRex) OpenTab(workspace, label string, member *staffing.MemberStart, onTab func(string)) (name.PaneID, error) {
-	return r.Rex.OpenTab(workspace, label, member, func(id string) {
+func (r *launchRex) OpenTab(workspace, label string, member *staffing.MemberStart, hire *staffing.Hire, onTab func(string)) (name.PaneID, error) {
+	return r.Rex.OpenTab(workspace, label, member, hire, func(id string) {
 		r.createdTab = id
 		onTab(id)
 	})
@@ -119,13 +119,7 @@ func (f *rexLaunch) Stop(member *staffing.MemberStart, selfPane name.PaneID) (bo
 }
 
 func (f *rexLaunch) hire(worker *staffing.MemberStart) error {
-	if err := f.Hire(worker, "review"); err != nil {
-		return err
-	}
-	label := name.RunningNames(f.team.Ref()).WorkerTab(worker.Short.String())
-	return teststate.Hire(f.team.String(), teststate.Worker{
-		Name: worker.Name.String(), From: worker.From.String(), Tab: label, Time: f.now(),
-	})
+	return f.Hire(worker, "review", f.now)
 }
 
 func (f *rexLaunch) paneOf(member string) name.PaneID { return f.panes[member] }
@@ -256,7 +250,7 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 	worker.From, _ = name.ParseMemberName("lead")
 	worker.Purpose = "review"
 	workerLauncher := launch.On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out).WithSessions(f.sessions)
-	if err := workerLauncher.Hire(&worker, "Read the plan."); err != nil {
+	if err := workerLauncher.Hire(&worker, "Read the plan.", f.now); err != nil {
 		t.Fatal(err)
 	}
 	label := name.Observe("worker:demo/helper")

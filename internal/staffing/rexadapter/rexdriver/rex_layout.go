@@ -21,12 +21,20 @@ import (
 )
 
 // OpenTab opens a tab and returns its first pane.
-func (r *Rex) OpenTab(workspace, label string, member *staffing.MemberStart, onTab func(string)) (name.PaneID, error) {
+func (r *Rex) OpenTab(workspace, label string, member *staffing.MemberStart, hire *staffing.Hire, onTab func(string)) (name.PaneID, error) {
 	session, err := rexid.ParseSession(workspace)
 	if err != nil || session != r.session {
 		return "", ErrUnbound
 	}
-	a, err := r.startRex(member, "", "", "", 0)
+	var a staffingfile.RexAttempt
+	if hire == nil {
+		a, err = r.startRex(member, "", "", "", 0)
+	} else {
+		a, err = r.store.StageHire(r.team, r.generation, *hire, member.Kind)
+		if err == nil {
+			a, err = r.startStagedRex(a, member, "", "", "", 0)
+		}
+	}
 	if a.WindowID != "" {
 		onTab(a.WindowID)
 	}
@@ -140,7 +148,10 @@ func (r *Rex) runBlock(a staffingfile.RexAttempt, anchor, window, direction stri
 	a.BlockID, a.WindowID = blockID.String(), windowID.String()
 	err = r.store.PlaceRexAttempt(r.team, r.generation, a, windowID, blockID)
 	if err != nil {
-		_ = r.closeAttempt(a)
+		closeErr := r.closeAttempt(a)
+		if closeErr == nil && a.InitialHire != (staffing.HireRef{}) {
+			err = errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, staffingfile.RexAttempt{}))
+		}
 	}
 	return a, err
 }

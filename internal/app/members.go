@@ -228,10 +228,9 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	err = execute(ctx, l, in.Observe, nil, func() error { return l.Hire(worker, in.Task) })
-	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
-		warning(in.Observe, runningStateWarning(hireRunningState(r, *worker, in.Now)))
-	}
+	err = execute(ctx, l, in.Observe, nil, func() error {
+		return l.Hire(worker, in.Task, func() time.Time { return operationTime(in.Now) })
+	})
 	return out, err
 }
 

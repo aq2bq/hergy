@@ -88,13 +88,14 @@ type Topology struct {
 
 // RexAttempt is an invocation staged before Rex starts its process.
 type RexAttempt struct {
-	ID          string         `json:"id"`
-	Label       string         `json:"label"`
-	Kind        agentkind.Kind `json:"kind"`
-	BlockID     string         `json:"block_id,omitempty"`
-	WindowID    string         `json:"window_id,omitempty"`
-	SeenBlockID string         `json:"seen_block_id,omitempty"`
-	SessionID   string         `json:"session_id,omitempty"`
+	ID          string           `json:"id"`
+	Label       string           `json:"label"`
+	Kind        agentkind.Kind   `json:"kind"`
+	BlockID     string           `json:"block_id,omitempty"`
+	WindowID    string           `json:"window_id,omitempty"`
+	SeenBlockID string           `json:"seen_block_id,omitempty"`
+	SessionID   string           `json:"session_id,omitempty"`
+	InitialHire staffing.HireRef `json:"-"`
 }
 
 // File writes the public projection alongside the authoritative Staffing facts.

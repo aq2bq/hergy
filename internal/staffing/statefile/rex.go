@@ -45,6 +45,15 @@ func (s Store) StageMemberStart(team name.TeamName, gen staffing.LaunchRef, labe
 	return attempt, err
 }
 
+// StageHire saves a hire and its first Rex request in one generation-checked write.
+func (s Store) StageHire(team name.TeamName, gen staffing.LaunchRef, hire staffing.Hire, kind agentkind.Kind) (RexAttempt, error) {
+	attempt := RexAttempt{ID: s.newInvocation(), Label: hire.Name, Kind: kind, InitialHire: hire.Ref()}
+	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
+		return l.StageHire(hire, staffing.InvocationID(attempt.ID), kind)
+	})
+	return attempt, err
+}
+
 // StageMemberAfterPaneLoss starts a fresh invocation after the matching pane is
 // confirmed gone. The latest registration is checked under the generation lock.
 func (s Store) StageMemberAfterPaneLoss(team name.TeamName, previous staffing.AgentRef, observed staffing.PaneClose, kind agentkind.Kind) (RexAttempt, error) {
@@ -107,6 +116,9 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen staffing.LaunchRef, lab
 // CancelRexAttempt discards a request that did not place a pane.
 func (s Store) CancelRexAttempt(team name.TeamName, gen staffing.LaunchRef, a, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
+		if a.InitialHire != (staffing.HireRef{}) {
+			return l.CancelHire(a.InitialHire, staffing.InvocationID(a.ID))
+		}
 		return l.Cancel(startRequest(l, a), ToAttempt(previous))
 	})
 }

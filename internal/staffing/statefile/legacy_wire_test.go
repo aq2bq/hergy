@@ -280,11 +280,16 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	base, err := os.ReadFile(against.Path(name))
 	requireWire(t, err)
 	requireWire(t, os.WriteFile(mixed.Path(name), base, 0o600))
-	mixedGen := requireState(t, mixed, name).Generation()
+	mixedState := requireState(t, mixed, name)
+	mixedGen := mixedState.Generation()
+	mixedOld, ok := mixedState.RexAttempt(old.Label)
+	if !ok {
+		t.Fatal("mixed writer did not read the original attempt")
+	}
 	next, err := against.ReplaceRexAttempt(name, gen, old, kind)
 	requireWire(t, err)
 	mixed = statefile.AtWithIDs(dir, cryptorand.Text, func() string { return next.ID })
-	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, statefile.RexAttempt(old), "", kind)
+	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, mixedOld, "", kind)
 	requireWire(t, err)
 	requireWire(t, against.PlaceRexAttempt(name, gen, next, window, newBlock))
 	requireWire(t, mixed.PlaceRexAttempt(name, mixedGen, mixedNext, window, newBlock))
@@ -316,7 +321,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	next.BlockID, next.WindowID = newBlock.String(), window.String()
 	mixedNext.BlockID, mixedNext.WindowID = next.BlockID, next.WindowID
 	requireWire(t, against.RestoreRexAttempt(name, gen, next, old))
-	_, err = mixed.RollBackReplacement(name, mixedGen, mixedNext, statefile.RexAttempt(old), staffing.CloseRefused, staffing.Closed)
+	_, err = mixed.RollBackReplacement(name, mixedGen, mixedNext, mixedOld, staffing.CloseRefused, staffing.Closed)
 	requireWire(t, err)
 	if got, want := readLegacyKeys(t, mixed.Path(name)), readLegacyKeys(t, against.Path(name)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("mixed-writer rollback: got %+v, want %+v", got, want)

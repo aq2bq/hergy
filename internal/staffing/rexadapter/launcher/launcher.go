@@ -204,7 +204,7 @@ func (l *Launcher) BootIn(workspace, up string) error {
 		}
 		l.driver = driver
 	}
-	root, err := l.createTab(workspace, &members[0], l.teamTabLabel())
+	root, err := l.createTab(workspace, &members[0], l.teamTabLabel(), nil)
 	if err != nil {
 		return err
 	}
@@ -792,14 +792,15 @@ func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)
 }
 
 // Hire starts one worker in a tab of its own, so the team layout stays as booted.
-func (l *Launcher) Hire(worker *staffing.MemberStart, task string) error {
+func (l *Launcher) Hire(worker *staffing.MemberStart, task string, now func() time.Time) error {
 	l.progress = progress.Start([]string{worker.Name.String()})
 	workspace := l.driver.SessionID()
 	if err := l.preflightIn(workspace, []staffing.MemberStart{*worker}, l.driver.PaneLabels); err != nil {
 		return err
 	}
 	label := domainname.RunningNames(domainname.TeamFromObservation(l.team)).WorkerTab(worker.Short.String())
-	pane, err := l.createTab(workspace, worker, label)
+	hire := staffing.Hire{Name: worker.Name.String(), From: worker.From.String(), Purpose: worker.Purpose, Tab: label, Time: now()}
+	pane, err := l.createTab(workspace, worker, label, &hire)
 	if err != nil {
 		return err
 	}
@@ -1312,9 +1313,9 @@ func (l *Launcher) preflightIn(workspace string, members []staffing.MemberStart,
 }
 
 // createTab makes the new tab whose root pane the first member holds.
-func (l *Launcher) createTab(workspace string, first *staffing.MemberStart, label string) (domainname.PaneID, error) {
+func (l *Launcher) createTab(workspace string, first *staffing.MemberStart, label string, hire *staffing.Hire) (domainname.PaneID, error) {
 	l.stage(i18n.T("progress.stage.creating_tab"))
-	root, err := l.driver.OpenTab(workspace, label, first, func(id string) {
+	root, err := l.driver.OpenTab(workspace, label, first, hire, func(id string) {
 		l.mu.Lock()
 		l.progress.TabID = id
 		l.mu.Unlock()

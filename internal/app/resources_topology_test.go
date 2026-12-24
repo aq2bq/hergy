@@ -180,7 +180,13 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := hireRunningState(run, *worker, nil); err != nil {
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hire := staffing.Hire{Name: worker.Name.String(), From: worker.From.String(), Purpose: worker.Purpose,
+		Tab: "worker:demo/reader", Time: fixedOpsTime()}
+	if _, err := store.StageHire(run.ModelTeamName(), run.generation, hire, worker.Kind); err != nil {
 		t.Fatal(err)
 	}
 	withWorker := openFigure(t, "demo")

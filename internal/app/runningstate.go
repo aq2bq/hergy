@@ -49,10 +49,6 @@ func receiveRunningState(r *Resolved, command string, members []staffing.MemberS
 	})
 }
 
-func hireRunningState(r *Resolved, worker staffing.MemberStart, now func() time.Time) error {
-	return staffingfile.SaveHire(r.ModelTeamName(), r.generation, worker, func() time.Time { return operationTime(now) })
-}
-
 func runningStateWarning(err error) string {
 	if err != nil {
 		return i18n.Tf("state.not_recorded", err)

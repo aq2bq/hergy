@@ -266,7 +266,7 @@ func TestRexMemberOperationsCancelThroughTheirSharedContext(t *testing.T) {
 	}
 }
 
-func TestRexHireWarnsWhenCurrentStateCannotBeSaved(t *testing.T) {
+func TestRexHireSavesTheWorkerBeforeReportingSuccess(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
 	root := teststate.RexLaunch(t)
@@ -293,10 +293,16 @@ func TestRexHireWarnsWhenCurrentStateCannotBeSaved(t *testing.T) {
 		}
 	}}
 	_, err = Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Read the outline."})
-	prefix, _, _ := strings.Cut(i18n.T("state.not_recorded"), "%v")
-	if err != nil || len(warnings) != 1 || !strings.HasPrefix(warnings[0], prefix) ||
+	if err != nil || len(warnings) != 0 ||
 		!strings.Contains(readFile(t, filepath.Join(root, "last-prompt.json")), "Read the outline.") {
-		t.Fatalf("hire and state warning = %v, %q", err, warnings)
+		t.Fatalf("hire and state warnings = %v, %q", err, warnings)
+	}
+	var saved staffingfile.LegacyRegistration
+	if err := json.Unmarshal([]byte(readFile(t, point+".backup")), &saved); err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Workers) != 1 || saved.Workers[0].Name != "demo-helper" || saved.RexAttempts["demo-helper"].BlockID == "" {
+		t.Fatalf("success was reported before registration: %+v, %+v", saved.Workers, saved.RexAttempts["demo-helper"])
 	}
 }
 

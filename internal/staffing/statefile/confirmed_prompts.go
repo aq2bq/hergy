@@ -55,14 +55,3 @@ func SaveConfirmedPrompts(team domainname.TeamName, run staffing.LaunchRef, memb
 	}
 	return store.Resend(team, run, resends)
 }
-
-// SaveHire records a worker start as a hire for this launch.
-func SaveHire(team domainname.TeamName, run staffing.LaunchRef, worker staffing.MemberStart, now func() time.Time) error {
-	store, err := Open()
-	if err != nil {
-		return err
-	}
-	workerName, _ := domainname.ParseWorkerName(worker.Short.String())
-	return store.Hire(team, run, Worker{Name: worker.Name.String(), From: worker.From.String(),
-		Purpose: worker.Purpose, Tab: team.WorkerTab(workerName).String(), Time: now()})
-}

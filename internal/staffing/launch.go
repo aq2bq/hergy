@@ -432,6 +432,34 @@ func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind, resum
 	return l.stage(label, id, kind, "", resume)
 }
 
+// StageHire registers the hire and its first invocation together.
+func (l *Launch) StageHire(hire Hire, id InvocationID, kind agentkind.Kind) error {
+	if hire.Ref() == (HireRef{}) || id == "" {
+		return ErrRunChanged
+	}
+	if _, exists := l.HiredWorker(hire.Name); exists {
+		return ErrRunChanged
+	}
+	if _, err := l.Stage(hire.Name, id, kind, ConversationSelection{}); err != nil {
+		return err
+	}
+	l.Hire(hire)
+	return nil
+}
+
+// CancelHire cancels the first invocation and its matching hire before placement.
+func (l *Launch) CancelHire(hire HireRef, id InvocationID) error {
+	member := l.Member(hire.Name)
+	if hire == (HireRef{}) || member.Hire != hire {
+		return ErrRunChanged
+	}
+	if err := l.Cancel(StartRequest{Member: member, ID: id}, Invocation{}); err != nil {
+		return err
+	}
+	l.RemoveHire(hire.Name)
+	return nil
+}
+
 // StageAfterPaneLoss starts a fresh invocation for the same participation after
 // a terminal read confirms that its exact registered pane has disappeared.
 func (l *Launch) StageAfterPaneLoss(previous AgentRef, observed PaneClose, id InvocationID, kind agentkind.Kind) (StartRequest, error) {

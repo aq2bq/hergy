@@ -64,7 +64,7 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 				if refuseName {
 					writeFile(t, filepath.Join(root, "fail-window-label"), "yes\n")
 				}
-				pane, err := driver.OpenTab(teststate.LaunchSession, "demo", first, func(id string) { window = id })
+				pane, err := driver.OpenTab(teststate.LaunchSession, "demo", first, nil, func(id string) { window = id })
 				if (err != nil) != refuseName || window == "" || pane.String() == "" {
 					t.Fatalf("OpenTab = %s, %s, %v", window, pane, err)
 				}
