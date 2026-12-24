@@ -53,17 +53,25 @@ type Definition struct {
 	Ledger []Ledger
 }
 
-// Graph and its node types are the Settings topology used by the YAML reader.
 type (
-	Graph      = settings.Graph
+	// Graph is the Settings topology read from YAML.
+	Graph = settings.Graph
+	// MemberNode is the configured frame of one member.
 	MemberNode = settings.MemberNode
+	// WorkerNode is the worker slot described by a workers: entry.
 	WorkerNode = settings.WorkerSlot
-	Human      = settings.Human
-	NodeKind   = settings.NodeKind
-	NodeID     = settings.NodeID
-	Node       = settings.Node
-	Edge       = settings.Edge
-	Problem    = settings.Problem
+	// Human is the human endpoint of the graph.
+	Human = settings.Human
+	// NodeKind identifies the kind of an endpoint.
+	NodeKind = settings.NodeKind
+	// NodeID identifies a named endpoint.
+	NodeID = settings.NodeID
+	// Node is an endpoint with an identity.
+	Node = settings.Node
+	// Edge connects two endpoints.
+	Edge = settings.Edge
+	// Problem identifies a Settings diagnostic.
+	Problem = settings.Problem
 )
 
 // The node kinds used in a team definition.

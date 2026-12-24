@@ -47,11 +47,13 @@ var (
 	oldRuleKeys = []string{"why", "send_why", "origin", "report", "tests"}
 )
 
-// Document and its sections and rules are decoded from legacy YAML.
 type (
+	// Document is the Settings value decoded from a legacy YAML document.
 	Document = settings.RuleDocument
-	Section  = settings.RuleSection
-	Rule     = settings.Rule
+	// Section is one group of rules in the document.
+	Section = settings.RuleSection
+	// Rule is one entry of a section.
+	Rule = settings.Rule
 )
 
 // Parse reads one rule file. path is where the text came from, and it is what
