@@ -58,6 +58,10 @@ type RestingIntervalInference struct {
 	PID            int
 }
 
+func (r RestingIntervalInference) reachedGrace(now time.Time) bool {
+	return !r.RestingSince.IsZero() && !now.Before(r.RestingSince.Add(RestingGrace))
+}
+
 // Outcome records how the member returned after the server restarted.
 type Outcome string
 
@@ -197,7 +201,7 @@ func (o Observation) Member() string { return o.Agent.Member.Name }
 
 // Request is eligible to run only while the phase that produced it still holds.
 type Request struct {
-	pane  PaneObservation
+	pane  replacementPane
 	agent staffing.AgentRef
 	phase Phase
 }
@@ -289,8 +293,7 @@ func eligible(p Phase, o Observation, now time.Time) bool {
 		return false
 	}
 	if o.Presence == Live {
-		return p.Kind == Waiting && p.On == Resting && !p.RestingSince.IsZero() &&
-			!now.Before(p.RestingSince.Add(RestingGrace)) &&
+		return p.Kind == Waiting && p.On == Resting && p.reachedGrace(now) &&
 			(p.Try == 0 || !now.Before(p.Since.Add(ShellGrace)))
 	}
 	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && !now.Before(p.Since.Add(ShellGrace))
@@ -459,7 +462,11 @@ func advanceUnclear(p Phase, o Observation, now time.Time) Phase {
 
 // TerminalQuiet reports whether the last known tty access is old enough for replacement.
 func TerminalQuiet(last, now time.Time) bool {
-	return !last.IsZero() && !now.Before(last.Add(QuietTerminal))
+	return terminalQuietFor(last, now, QuietTerminal)
+}
+
+func terminalQuietFor(last, now time.Time, grace time.Duration) bool {
+	return !last.IsZero() && !now.Before(last.Add(grace))
 }
 
 // Snapshot copies the observations that are visible in status and storage.
