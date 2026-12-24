@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/turntaking"
-
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
@@ -48,7 +46,7 @@ func (d *recoveryIO) RecoverySession(staffing.AgentRef) (staffing.ConversationRe
 	return "saved-session", d.sessionErr
 }
 func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staffing.MemberStart, focus bool,
-	approve func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error) {
+	approval staffing.RecoveryReplacement) (name.PaneID, staffing.ReplacementResult, error) {
 	if d.replaceErr != nil {
 		return "", staffing.ReplacementResult{}, d.replaceErr
 	}
@@ -65,10 +63,12 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 	if !ok {
 		return "", staffing.ReplacementResult{}, errors.New("wrong recovery agent")
 	}
-	next, err := approve(old, request).Begin(launch, "new-attempt", start.Kind)
+	const id = "new-attempt"
+	_, err := approval.Begin(launch, old, request, id, start.Kind)
 	if err != nil {
 		return "", staffing.ReplacementResult{}, err
 	}
+	next := staffing.StartRequest{Member: ref.Member, ID: id, Kind: start.Kind}
 	if err := launch.Place(next, "window", "replacement", "saved-session"); err != nil {
 		return "", staffing.ReplacementResult{}, err
 	}
@@ -401,11 +401,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		}
 		member := f.w.watch.Team().NamedMember("lead")
 		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, true)
-		member.Agent().ReadStatus(turntaking.Idle, f.now)
-		batch := f.w.watch.Team().DrainBox(member, f.now)
-		if batch == nil {
-			t.Fatal("expected one box delivery")
-		}
+		batch := readBoxDelivery(t, f.w.watch.Team(), member.Agent().Ref(), f.now)
 		f.w.effects(nil).Deliver(batch, "")
 		if repairing {
 			if len(member.Box()) != 1 {

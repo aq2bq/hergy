@@ -21,6 +21,7 @@ type Terminal interface {
 	PaneLabels() ([]string, error)
 	Tabs() ([]rexadapter.Tab, error)
 	Panes() ([]rexadapter.Pane, error)
+	DownInventory() (staffing.Down, []rexadapter.Pane, error)
 	LiveAgents() ([]rexadapter.Agent, error)
 	FindPane(name.Target) (name.PaneID, error)
 	Vacant(name.PaneID) (bool, error)
@@ -35,10 +36,8 @@ type Terminal interface {
 	ReplaceBlock(name.PaneID, *staffing.MemberStart, bool) (name.PaneID, error)
 
 	Focus(name.Target) error
-	Interrupt(name.Target) error
 	Prompt(name.Target, i18n.AgentText) error
-	ConfirmPrompt(name.Target, i18n.AgentText) error
-	Bootstrap(name.Target, i18n.AgentText) error
+	SubmitMemberPrompt(name.Target, i18n.AgentText, staffing.PromptKind) (staffing.ReceiptResult, error)
 	ClosePane(name.PaneID) error
 	CloseTab(string) error
 	CloseWorkerDownPane(name.PaneID, staffing.Down) error

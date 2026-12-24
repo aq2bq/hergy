@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -44,15 +45,15 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if len(witnessedTurnExits(notExit)) != 0 {
 				t.Fatal("missing observation was treated as an exit")
 			}
-			instance := "before"
+			instance := recovery.ServerInstance("before")
 			if mode == "no conversation after restart" {
 				instance = "after"
 			}
 			record := &f.w.recovery.watch.Record
 			record.Step(agent.Ref.Member.Launch, instance, f.now, exit.Recovery)
 			f.w.tick(witnessedTurnExits(exit)...)
-			handoffs := f.w.watch.Team().Handoffs()
-			if len(handoffs) != 2 || handoffs[0].State() != turntaking.Awaiting || handoffs[1].Message().State() != turntaking.Boxed {
+			handoffs := f.w.watch.Team().Record().Handoffs
+			if len(handoffs) != 2 || handoffs[0].State != turntaking.Awaiting || handoffs[1].Message.State != turntaking.Boxed {
 				t.Fatalf("exit before final decision consumed pending work: %v", handoffs)
 			}
 
@@ -85,11 +86,11 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			if err != nil || saved == nil || old != nil {
 				t.Fatalf("restore after final exit: team=%v legacy=%v err=%v", saved, old, err)
 			}
-			handoffs = saved.Handoffs()
-			if len(handoffs) != 2 || handoffs[0].State() != turntaking.ReturnedToOutside || handoffs[1].State() != turntaking.ReturnedToOutside {
+			handoffs = saved.Record().Handoffs
+			if len(handoffs) != 2 || handoffs[0].State != turntaking.ReturnedToOutside || handoffs[1].State != turntaking.ReturnedToOutside {
 				t.Fatalf("handoffs after final exit = %v", handoffs)
 			}
-			if msg := handoffs[1].Message(); msg.State() != turntaking.Undelivered || msg.Text() != "queued during recovery" {
+			if msg := handoffs[1].Message; msg.State != turntaking.Undelivered || msg.Text != "queued during recovery" {
 				t.Fatalf("boxed message after exit = %v", msg)
 			}
 			view, err := turnfile.ReadDisplay(f.w.watch.Path)
@@ -109,7 +110,11 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			}
 			hook, _ := run.AcceptTurnDone(staffing.TurnDoneSignal{Label: agent.Ref.Member.Name, Launch: agent.Ref.Member.Launch,
 				ID: agent.Ref.ID, Pane: agent.Ref.Pane, At: written, Text: "finished before exit", Source: "codex"})
-			if destination, ok := saved.HookReply(hook); !ok || destination != turntaking.ReplyOutside {
+			signal := hook.Signal()
+			signal.At = signal.At.UTC()
+			if !slices.ContainsFunc(saved.Record().Hooks, func(row turntaking.HookRecord) bool {
+				return row.Agent == hook.Agent() && row.Signal == signal && row.Destination == turntaking.ReplyOutside
+			}) {
 				t.Fatal("the accepted reply was not kept outside after the question became undeliverable")
 			}
 			count := saved.LogLength()
@@ -121,9 +126,9 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 				t.Fatal(err)
 			}
 			f.w.tick()
-			handoffs = f.w.watch.Team().Handoffs()
-			if len(handoffs) != 3 || handoffs[2].State() != turntaking.ReturnedToOutside ||
-				handoffs[2].Message().State() != turntaking.Undelivered {
+			handoffs = f.w.watch.Team().Record().Handoffs
+			if len(handoffs) != 3 || handoffs[2].State != turntaking.ReturnedToOutside ||
+				handoffs[2].Message.State != turntaking.Undelivered {
 				t.Fatal("an accepted tell arriving after the exit decision was lost")
 			}
 		})

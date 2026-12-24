@@ -26,7 +26,7 @@ func TestDeliveryObservationControlsBoxAndHandoff(t *testing.T) {
 		r := newRing()
 		note := r.recordTell(r.lead.Party(), r.dev.Party(), "work", at, true)
 		r.dev.Agent().ReadStatus(Idle, at)
-		batch := r.DrainBox(r.dev, at)
+		batch := readDelivery(r.Team, r.dev, Idle, at)
 		got := r.ObserveDelivery(batch, tc.observation, tc.recovering, at)
 		wantHandoff := Awaiting
 		if tc.want == Undelivered {
@@ -91,7 +91,7 @@ func TestRecordRestoresQuestionBoxAndHookWithoutAliasing(t *testing.T) {
 	r.start(r.dev, at)
 	r.dev.Agent().ReadStatus(Idle, at.Add(time.Second))
 	hook := acceptedHook(t, r.dev.Agent(), at.Add(2*time.Second), "reply")
-	r.TurnDoneReceived(hook, nil, false)
+	readHook(r.Team, hook, false)
 	r.recordTell(r.spec.Party(), r.lead.Party(), "wait", at.Add(3*time.Second), true)
 	record := r.Record()
 	restored, err := Restore(record)
@@ -100,11 +100,11 @@ func TestRecordRestoresQuestionBoxAndHookWithoutAliasing(t *testing.T) {
 	}
 	dev, lead := restored.NamedMember("dev"), restored.NamedMember("lead")
 	q := dev.Question()
-	if dev == r.dev || lead == r.lead || q == nil || q.Turn().Reply() != "reply" ||
-		q.Waiting()[0] != lead || q.Handoffs()[0] != restored.Handoffs()[0] || len(lead.Box()) != 1 {
+	if dev == r.dev || lead == r.lead || q == nil || dev.question.turn.reply != "reply" ||
+		q.Waiting()[0] != lead || dev.question.handoffs[0] != restored.handoffs[0] || len(lead.Box()) != 1 {
 		t.Fatal("record restore lost relationships or reused pointers from the old team")
 	}
-	if disposition, kept := restored.HookReply(hook); !kept || disposition != ReplyUsedByQuestion {
+	if disposition, kept := restored.hookReplies[keyForHook(hook)]; !kept || disposition != ReplyUsedByQuestion {
 		t.Fatalf("restored reply = %v, %v", disposition, kept)
 	}
 	restored.QuestionFailed(q, at.Add(time.Minute))
@@ -147,24 +147,41 @@ func TestSetRosterPreservesHandoffsAndDownRemovesOnlyItsHire(t *testing.T) {
 func TestReadingStateCopiesThePendingReportAndRecognizesFold(t *testing.T) {
 	r := newRing()
 	a := r.dev.Agent()
-	r.start(r.dev, at)
-	r.tell(r.lead, r.dev, at.Add(time.Second))
+	start := PaneReading{Agent: a.Ref(), Readiness: Working, ReportedAt: at}
+	r.ReadPanes(PaneReadings{Now: []PaneReading{start}, At: at})
+	tell := r.tell(r.lead, r.dev, at.Add(time.Second))
 	stopAt := at.Add(2 * time.Second)
-	a.ReadStatus(Done, stopAt)
-	report := ObservedStop{Kind: ReportedDone, Seq: 3, SeenAt: stopAt, ReportedAt: stopAt}
-	r.observeStop(a, report)
-	got := a.ReadingState()
-	if got.Current == nil || got.Last != nil || got.PendingStop == nil || got.AwaitingFold {
+	report := PaneReading{Agent: a.Ref(), Readiness: Done, ReportsDone: true, Sequence: 3, ReportedAt: stopAt}
+	r.ReadPanes(PaneReadings{Before: []PaneReading{start}, Now: []PaneReading{report}, At: stopAt})
+	recordedAgent := func() *AgentRecord {
+		for _, member := range r.Record().Roster {
+			if member.Ref == r.dev.Ref() {
+				return member.Agent
+			}
+		}
+		t.Fatal("record lost the member")
+		return nil
+	}
+	got := recordedAgent()
+	if got.Current == nil || got.Last != nil || got.Stop == nil || tell.handoff.turn != nil {
 		t.Fatalf("reading before report settled = %+v", got)
 	}
-	got.PendingStop.Seq++
-	if a.ReadingState().PendingStop.Seq != report.Seq {
+	got.Stop.Seq++
+	if recordedAgent().Stop.Seq != report.Sequence {
 		t.Fatal("readout exposed the mutable report")
 	}
-	r.checkStop(a, report, stopAt.Add(SignalGrace), "reply")
-	got = a.ReadingState()
-	if got.Current != nil || got.Last == nil || got.PendingStop != nil || !got.AwaitingFold {
+	stillDone := PaneReadings{Before: []PaneReading{report}, Now: []PaneReading{report},
+		At: stopAt.Add(SignalGrace), Reply: func(staffing.AgentRef, StopKind) string { return "reply" }}
+	r.ReadPanes(stillDone)
+	got = recordedAgent()
+	if got.Current != nil || got.Last == nil || got.Stop != nil || tell.handoff.turn != nil {
 		t.Fatalf("reading after report settled = %+v", got)
+	}
+	stillDone.At = stopAt.Add(OpenGrace)
+	r.ReadPanes(stillDone)
+	if q := r.dev.question; q == nil || q.turn != a.last || q.turn.reply != "reply" ||
+		len(q.handoffs) != 1 || q.handoffs[0] != tell.handoff || tell.handoff.turn != q.turn {
+		t.Fatal("settling did not fold the delivered handoff into the reported turn")
 	}
 }
 
@@ -189,17 +206,17 @@ func TestCorrectedReplyAppearsInRollbackOnlyUntilItsQuestionIsAsked(t *testing.T
 	r.tell(r.spec, r.dev, stopped.Add(time.Second))
 	r.start(r.dev, stopped.Add(2*time.Second))
 	hook := acceptedHook(t, a, stopped, "first reply")
-	r.TurnDoneReceived(hook, nil, false)
+	readHook(r.Team, hook, false)
 	want := []RollbackQuestion{{Member: "dev", Reply: "first reply", Waiting: []string{"lead"}}}
 	if got := r.RollbackQuestions(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("rollback questions = %+v", got)
 	}
 	// Receipt of the second reply makes room for the earlier question.
-	r.TurnDoneReceived(acceptedHook(t, a, stopped.Add(3*time.Second), "second reply"), nil, false)
+	readHook(r.Team, acceptedHook(t, a, stopped.Add(3*time.Second), "second reply"), false)
 	r.questionFailed(r.dev.question, stopped.Add(4*time.Second))
 	a.ReadStatus(Idle, stopped.Add(5*time.Second))
 	r.startQueuedQuestion(a, stopped.Add(5*time.Second))
-	if r.dev.Question() == nil || r.dev.Question().Turn().Reply() != "first reply" || len(r.RollbackQuestions()) != 0 {
+	if r.dev.Question() == nil || r.dev.question.turn.reply != "first reply" || len(r.RollbackQuestions()) != 0 {
 		t.Fatal("question stayed on the rollback list after being asked")
 	}
 }

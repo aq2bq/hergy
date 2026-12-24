@@ -37,7 +37,7 @@ func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 			if display := f.w.watch.Team().DisplayReading(); display.Holder != "human" || display.Asked {
 				t.Fatalf("orphaned turn = %+v", display)
 			}
-			if len(f.w.watch.Team().Handoffs()) != 0 {
+			if len(f.w.watch.Team().Record().Handoffs) != 0 {
 				t.Fatal("an invalid recipient remained in the model")
 			}
 		})
@@ -64,12 +64,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	box := func() turntaking.BoxDelivery {
 		t.Helper()
 		f.w.watch.Team().RecordLegacyTell("builder", "lead", "The outline is ready.", f.now, true)
-		member.Agent().ReadStatus(turntaking.Idle, f.now)
-		batch := f.w.watch.Team().DrainBox(member, f.now)
-		if batch == nil {
-			t.Fatal("missing delivery batch")
-		}
-		return batch
+		return readBoxDelivery(t, f.w.watch.Team(), member.Agent().Ref(), f.now)
 	}
 	before := calls(t, filepath.Join(root, "calls"))
 	batch := box()
@@ -84,7 +79,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	lead, ok := run.RexAttempt("demo-lead")
 	display := f.w.watch.Team().DisplayReading()
 	if !ok || sent.Block != lead.BlockID || !sent.Wait || !strings.Contains(sent.Text, "The outline is ready.") ||
-		display.Holder != "lead" || batch.Messages()[0].State() != turntaking.Delivered {
+		display.Holder != "lead" || f.w.watch.Team().Record().Handoffs[0].Message.State != turntaking.Delivered {
 		t.Fatalf("confirmed delivery = %+v; display = %+v", sent, display)
 	}
 	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
@@ -100,19 +95,26 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	// Complete work requested by a member to obtain a live question.
 	f.w.watch.Team().RecordLegacyTell("builder", "lead", "", f.now, false)
 	agent := member.Agent()
-	f.w.watch.Team().WorkingStarted(agent, f.now, false)
-	agent.ReadStatus(turntaking.Idle, f.now)
+	readWorkingTurn(f.w.watch.Team(), agent.Ref(), f.now)
 	ref := agent.Ref()
 	receipt, accepted := run.AcceptTurnDone(staffing.TurnDoneSignal{Launch: ref.Member.Launch,
 		Label: ref.Member.Name, ID: ref.ID, Pane: ref.Pane, At: f.now, Text: "reply for a member"})
 	if accepted != staffing.SignalAccepted {
 		t.Fatal("fixture did not accept the registered hook")
 	}
-	result, _ := f.w.watch.Team().TurnDoneReceived(receipt, nil, false)
-	if result == nil || result.Question == nil {
+	var question turntaking.Question
+	for _, effect := range f.w.watch.Team().ReadPanes(turntaking.PaneReadings{
+		Now: []turntaking.PaneReading{{Agent: ref, Readiness: turntaking.Idle}}, At: f.now,
+		Signals: []staffing.AcceptedTurnDone{receipt},
+	}) {
+		if result := effect.Completion; result != nil && result.Question != nil {
+			question = result.Question
+		}
+	}
+	if question == nil {
 		t.Fatal("fixture did not start a handoff question")
 	}
-	f.w.effects(nil).Ask("lead", result.Question, "")
+	f.w.effects(nil).Ask("lead", question, "")
 	if display := f.w.watch.Team().DisplayReading(); display.Holder != "human" || member.Question() != nil {
 		t.Fatalf("unconfirmed question stayed open: %+v", display)
 	}
@@ -137,7 +139,7 @@ func TestWatcherSendsOnlyTheTailOfAHandoffReplyToRex(t *testing.T) {
 	lead, builder := team.NamedMember("lead"), team.NamedMember("builder")
 	agent := lead.Agent()
 	team.RecordLegacyTell("builder", "lead", "", f.now, false)
-	team.WorkingStarted(agent, f.now, false)
+	readWorkingTurn(team, agent.Ref(), f.now)
 	builder.Agent().ReadStatus(turntaking.Idle, f.now)
 	complete := func(reply string) {
 		t.Helper()
@@ -163,7 +165,7 @@ func TestWatcherSendsOnlyTheTailOfAHandoffReplyToRex(t *testing.T) {
 	if lead.Question() == nil {
 		t.Fatal("the first hook did not ask where to hand off the reply")
 	}
-	team.WorkingStarted(agent, f.now.Add(time.Second), false)
+	readWorkingTurn(team, agent.Ref(), f.now.Add(time.Second))
 	complete("builder")
 	var sent struct {
 		Block, Text string

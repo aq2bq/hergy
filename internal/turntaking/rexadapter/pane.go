@@ -20,7 +20,7 @@ func readiness(status rexclient.Status) turntaking.Readiness {
 	case rexclient.StatusDone:
 		return turntaking.Done
 	case rexclient.StatusAbsent, rexclient.StatusUnknown, rexclient.StatusError:
-		// None establishes that the agent stopped or can receive boxed input.
+		// None establishes a watcher stop or allows boxed input.
 		return turntaking.Unknown
 	}
 	return turntaking.Unknown

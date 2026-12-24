@@ -25,16 +25,43 @@ type RexSessionResult = rexclient.SessionResult
 // ErrRexSessionTaken reports a duplicate label on the selected server.
 var ErrRexSessionTaken = rexclient.ErrSessionTaken
 
-// StartRexSession starts a command and waits for it to finish.
-func StartRexSession(ctx context.Context, req RexSessionRequest, preflight func() error) (RexSessionResult, error) {
+// StartRemoteRexSession starts the command on the selected Rex server.
+func StartRemoteRexSession(ctx context.Context, req RexSessionRequest) (RexSessionResult, error) {
 	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
 		return RexSessionResult{}, i18n.Errorf("error.flag_needs_value", "session")
 	}
-	if req.Server != "" {
-		return rexclient.StartRemote(ctx, req, preflight)
+	return rexclient.StartRemote(ctx, req)
+}
+
+// LocalRexSession is a launch whose Rex session label was available.
+type LocalRexSession struct {
+	request RexSessionRequest
+}
+
+// CheckLocalRexSession reads Rex before the caller prepares the team.
+func CheckLocalRexSession(ctx context.Context, req RexSessionRequest) (LocalRexSession, error) {
+	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
+		return LocalRexSession{}, i18n.Errorf("error.flag_needs_value", "session")
 	}
-	if err := availableSession(ctx, req.Label, preflight); err != nil {
-		return RexSessionResult{}, err
+	var result rexclient.SessionList
+	if err := rexQuery(ctx, "session.list", struct{}{}, &result); err != nil {
+		return LocalRexSession{}, err
+	}
+	spaces, err := sessionWorkspaces(result)
+	if err != nil {
+		return LocalRexSession{}, err
+	}
+	if slices.ContainsFunc(spaces, func(space staffingrex.Workspace) bool { return space.Label == req.Label }) {
+		return LocalRexSession{}, ErrRexSessionTaken
+	}
+	return LocalRexSession{request: req}, nil
+}
+
+// Start creates the checked local session and waits for the command.
+func (s LocalRexSession) Start(ctx context.Context) (RexSessionResult, error) {
+	req := s.request
+	if req.Label == "" {
+		return RexSessionResult{}, i18n.Errorf("error.flag_needs_value", "session")
 	}
 	if err := ctx.Err(); err != nil {
 		return RexSessionResult{}, err
@@ -48,24 +75,6 @@ func StartRexSession(ctx context.Context, req RexSessionRequest, preflight func(
 		return RexSessionResult{}, err
 	}
 	return finishLocalSession(ctx, id, block, req.Output)
-}
-
-func availableSession(ctx context.Context, label string, preflight func() error) error {
-	var result rexclient.SessionList
-	if err := rexQuery(ctx, "session.list", struct{}{}, &result); err != nil {
-		return err
-	}
-	spaces, err := sessionWorkspaces(result)
-	if err != nil {
-		return err
-	}
-	if slices.ContainsFunc(spaces, func(space staffingrex.Workspace) bool { return space.Label == label }) {
-		return ErrRexSessionTaken
-	}
-	if preflight != nil {
-		return preflight()
-	}
-	return nil
 }
 
 // CreateSession opens a local session for an HQ launch.

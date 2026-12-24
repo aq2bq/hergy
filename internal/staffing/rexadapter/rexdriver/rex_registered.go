@@ -3,13 +3,13 @@ package rexdriver
 import (
 	"context"
 
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"errors"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
-	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // Context is the context of the attached launch operation.
@@ -47,11 +47,13 @@ func (r *Rex) RegisteredAgent(ref staffing.AgentRef) (staffing.Agent, error) {
 	return agent, nil
 }
 
-// ReplaceApprovedPane executes a registered replacement, with the caller
-// authorizing reservation and checking the old pane before placing its replacement.
+// ReplaceApprovedPane reserves the invocation under Recovery's approval and
+// confirms a fresh observation before placing its replacement.
+//
+//hergy:reference internal/recovery/rexadapter
 func (r *Rex) ReplaceApprovedPane(pane name.PaneID, member *staffing.MemberStart, inheritFocus bool,
-	begin func(*staffing.Launch, staffing.Agent, staffing.ReplacementRequest, staffing.InvocationID, agentkind.Kind) error,
-	verify func(rexid.Block) error) (name.PaneID, staffing.ReplacementResult, error) {
+	approval staffing.RecoveryReplacement,
+	observe func(rexid.Block) (staffing.ReplacementObservation, error)) (name.PaneID, staffing.ReplacementResult, error) {
 	view, run, err := r.observation()
 	if err != nil {
 		return "", staffing.ReplacementResult{}, err
@@ -64,12 +66,28 @@ func (r *Rex) ReplaceApprovedPane(pane name.PaneID, member *staffing.MemberStart
 	if err != nil {
 		return "", staffing.ReplacementResult{}, err
 	}
-	if member.Resume == nil || member.Resume.SessionValue == "" || old.Label != member.Name.String() || begin == nil || verify == nil {
+	if member.Resume == nil || member.Resume.SessionValue == "" || old.Label != member.Name.String() || !approval.Valid() || observe == nil {
 		return "", staffing.ReplacementResult{}, errRexLayout
 	}
-	return r.replaceBlock(old, member, inheritFocus && view.focuses(old.BlockID), func() (statefile.RexAttempt, error) {
-		return r.store.ReplaceAttempt(r.team, r.generation, old, member.Kind, begin)
-	}, func() error {
-		return verify(block)
-	})
+	focus := inheritFocus && view.focuses(old.BlockID)
+	attempt, confirmation, err := r.store.ReplaceAttempt(r.team, r.generation, old, member.Kind, approval)
+	if err != nil {
+		return "", staffing.ReplacementResult{}, err
+	}
+	program, env, err := r.planReplacement(old, member, attempt)
+	if err != nil {
+		return "", staffing.ReplacementResult{}, err
+	}
+	fresh, err := observe(block)
+	if err == nil {
+		err = confirmation.ConfirmPane(fresh, time.Now())
+	}
+	if err != nil {
+		if program.Discard != nil {
+			_ = program.Discard()
+		}
+		return "", staffing.ReplacementResult{}, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, attempt, old))
+	}
+	attempt.SessionID = member.Resume.SessionValue
+	return r.placeReplacement(old, member, attempt, focus, program, env)
 }

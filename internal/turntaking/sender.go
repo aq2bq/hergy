@@ -26,9 +26,6 @@ func (t *Team) tellParty(origin staffing.AcceptedTellOrigin) (Party, bool) {
 	return member.Party(), true
 }
 
-// OutsideMember returns a known participation from another launch.
-func (p Party) OutsideMember() staffing.MemberRef { return p.outsideMember }
-
 // RecordLegacyTell consumes a v0.17 note or the explicit --from spelling.
 // The older wire format has no sender verification evidence.
 func (t *Team) RecordLegacyTell(from, to, body string, at time.Time, recovering bool) *Tell {

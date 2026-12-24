@@ -2,16 +2,20 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 
 	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/options"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestRexRefreshReplacesAStoppedBlockWithTheSameActor(t *testing.T) {
@@ -108,15 +112,138 @@ func TestRexDownKeepsTheCallersBlockOnFailure(t *testing.T) {
 			}
 			for _, path := range paths {
 				_, err := os.Stat(path)
-				if scenario == "keep-block" && !os.IsNotExist(err) {
-					t.Errorf("down timeout left turn data at %s: %v", path, err)
-				}
-				if scenario == "fail-close" && err != nil {
-					t.Errorf("close error invalidated turn data at %s: %v", path, err)
+				if err != nil {
+					t.Errorf("failed close removed turn data at %s: %v", path, err)
 				}
 			}
 		})
 	}
+}
+
+func TestRexDownRegistrationAfterReleaseOutcomes(t *testing.T) {
+	for _, tc := range []struct {
+		label, status, marker, stderr string
+		code                          int
+		registered, visible           bool
+	}{
+		{label: "close refused", status: "idle", marker: "fail-close", stderr: "fixture close refused", code: 1, registered: true, visible: true},
+		{label: "name release deadline", status: "idle", marker: "keep-block", stderr: "demo-lead: still visible in Rex", code: 1, registered: true, visible: true},
+		{label: "release read failed", status: "idle", marker: "fail-view-after-close", stderr: "session.view", code: 1, registered: true},
+		{label: "close acknowledged with exited pane remaining", status: "exited", marker: "keep-block", stderr: "demo-lead: still visible in Rex", code: 1, registered: true, visible: true},
+		{label: "closed and released", status: "idle"},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			f, root := newCLIRex(t)
+			mustRun(t, "new", "demo")
+			lead := cliBlock(1, "demo-lead", tc.status)
+			window := cliWindow(1, "demo", lead)
+			registerCLIRun(t, f.proj, "demo", "demo", window)
+			placeCLIWindows(t, root, window)
+			cliRexCaller(t, root)
+			if tc.marker != "" {
+				writeFile(t, filepath.Join(root, tc.marker), lead.ID+"\n")
+			}
+			opts, err := options.Parse([]string{"down", "demo"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			err = runDown(t.Context(), serveEnv(t), opts.(*options.Down), 0, &stdout, &stderr)
+			var code int
+			if err != nil {
+				reported, ok := errors.AsType[reportedError](err)
+				if !ok {
+					t.Fatalf("unreported error: %v", err)
+				}
+				code = reported.code
+			}
+			if code != tc.code || !strings.Contains(stdout.String(), "closing") ||
+				(tc.stderr == "" && stderr.Len() != 0) || !strings.Contains(stderr.String(), tc.stderr) {
+				t.Fatalf("down exit %d, stdout %q, stderr %q (%v)", code, &stdout, &stderr, err)
+			}
+			t.Logf("exit %d, stdout %q, stderr %q", code, &stdout, &stderr)
+			for path, exists := range map[string]bool{
+				filepath.Join(root, lead.ID):                          tc.visible,
+				filepath.Join(f.state, "hergy", "teams", "demo.json"): tc.registered,
+			} {
+				_, err := os.Stat(path)
+				if (exists && err != nil) || (!exists && !os.IsNotExist(err)) {
+					t.Errorf("%s exists, want %v (stat: %v)", filepath.Base(path), exists, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRexWorkerDownKeepsTheHireUntilItsPaneDisappears(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "demo")
+	lead, worker := cliBlock(1, "demo-lead", "idle"), cliBlock(2, "demo-helper", "exited")
+	team := cliWindow(1, "demo", lead)
+	workerTab := cliWindow(2, "worker:demo/helper", worker)
+	registerCLIRun(t, f.proj, "demo", "demo", team, workerTab)
+	if err := teststate.Hire("demo", teststate.Worker{Name: "demo-helper", From: "lead", Time: time.Unix(99, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	placeCLIWindows(t, root, team, workerTab)
+	cliRexCaller(t, root)
+	writeFile(t, filepath.Join(root, "keep-block"), worker.ID+"\n")
+	opts, err := options.Parse([]string{"down", "helper"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	err = runDown(t.Context(), serveEnv(t), opts.(*options.Down), 0, &stdout, &stderr)
+	reported, ok := errors.AsType[reportedError](err)
+	if !ok || reported.code != 1 || !strings.Contains(stderr.String(), "demo-helper: still visible in Rex") {
+		t.Fatalf("down = %v, stdout %q, stderr %q", err, &stdout, &stderr)
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	teamName, err := name.ParseTeamName("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, exists, err := store.Read(teamName)
+	if err != nil || !exists || len(state.Workers()) != 1 {
+		t.Fatalf("worker registration after timeout = %t, %v, %v", exists, state.Workers(), err)
+	}
+	if err := os.Remove(filepath.Join(root, "keep-block")); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, "down", "helper")
+	state, exists, err = store.Read(teamName)
+	if err != nil || !exists || len(state.Workers()) != 0 {
+		t.Fatalf("worker registration after retry = %t, %v, %v", exists, state.Workers(), err)
+	}
+	if _, err := os.Stat(filepath.Join(root, lead.ID)); err != nil {
+		t.Fatalf("retry changed the team's other pane: %v", err)
+	}
+}
+
+func TestRexResumeRefusesARegisteredExitedTeamWithAVisibleTab(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "demo")
+	window := cliWindow(1, "demo", cliBlock(1, "demo-lead", "exited"))
+	registerCLIRun(t, f.proj, "demo", "demo", window)
+	placeCLIWindows(t, root, window)
+	cliRexCaller(t, root)
+
+	claude := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	writeFile(t, filepath.Join(claude, "projects", "fixture", claudeFixtureID+".jsonl"), "")
+	previous := strings.Join([]string{
+		cliResumeRecord(t, f.proj, "lead", "claude", claudeFixtureID),
+		cliResumeRecord(t, f.proj, "builder", "claude", claudeFixtureID),
+	}, "\n")
+	writeTranscriptLog(t, f, "demo", strings.ReplaceAll(previous, "alias", "demo"))
+	_, stderr, code := run("up", "demo", "--resume")
+	if code != 1 || !strings.Contains(stderr, "a team named demo is already running") {
+		t.Fatalf("resume exit %d, stderr %q", code, stderr)
+	}
+	onlyCLIRexReads(t, root)
 }
 
 func cliTurnFiles(t *testing.T, f *fixture) []string {

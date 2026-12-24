@@ -7,12 +7,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/environment"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
 func TestNewRexSessionXDGEnvironment(t *testing.T) {
@@ -91,6 +95,36 @@ func TestNewRexSessionXDGEnvironment(t *testing.T) {
 			}
 			if !slices.Equal(got, want) {
 				t.Fatalf("XDG session arguments = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestNewRexSessionChecksLocalTeamBeforeCreation(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	calls := filepath.Join(root, "calls")
+	before := readFile(t, calls)
+
+	for _, tc := range []struct {
+		label string
+		want  string
+	}{
+		{"launch-fixture", i18n.Errorf("up.destination.session_taken", "launch-fixture").Error()},
+		{"free-label", words.Errorf("up.name-taken", i18n.English, "demo").Error()},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			in := StartInput{Env: env, Request: startrequest.Request{
+				Definition: fixtureDefinitionName(), Name: "demo", Destination: place.NewRexSession(tc.label, ""),
+			}}
+			if _, err := StartTeam(t.Context(), in); err == nil || err.Error() != tc.want {
+				t.Fatalf("start in new session = %v, want %q", err, tc.want)
+			}
+			if got := readFile(t, calls); got != before {
+				t.Fatalf("refused start changed Rex: %q", got)
 			}
 		})
 	}

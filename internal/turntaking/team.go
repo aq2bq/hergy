@@ -81,9 +81,6 @@ type Agent struct {
 // Ref returns Staffing’s identity for this invocation.
 func (a *Agent) Ref() staffing.AgentRef { return a.ref }
 
-// Readiness returns the latest observed readiness.
-func (a *Agent) Readiness() Readiness { return a.readiness }
-
 // Member is one participation through agent replacements.
 type Member struct {
 	Name                         string
@@ -103,14 +100,8 @@ type Member struct {
 // SetAnswerName adds the known full spelling for question replies.
 func (m *Member) SetAnswerName(name string) { m.answerName = name }
 
-// Team returns the team this participation belongs to.
-func (m *Member) Team() *Team { return m.team }
-
 // Ref identifies the participation in Staffing.
 func (m *Member) Ref() staffing.MemberRef { return m.ref }
-
-// HireRef returns the worker hire, or its zero value for a defined member.
-func (m *Member) HireRef() staffing.HireRef { return m.ref.Hire }
 
 // Agent returns the current invocation.
 func (m *Member) Agent() *Agent { return m.agent }

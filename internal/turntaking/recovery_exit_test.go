@@ -31,8 +31,8 @@ func TestReplacementKeepsAnExitedRecipientsBox(t *testing.T) {
 
 	replaced := at.Add(3 * time.Second)
 	r.AgentReplaced(member)
-	handoffs := r.Handoffs()
-	if member.Agent().Ref() == old || len(handoffs) != 1 || handoffs[0].State() != Awaiting {
+	handoffs := r.handoffs
+	if member.Agent().Ref() == old || len(handoffs) != 1 || handoffs[0].state != Awaiting {
 		t.Fatal("replacement lost the pending participation or handoff")
 	}
 
@@ -45,15 +45,15 @@ func TestReplacementKeepsAnExitedRecipientsBox(t *testing.T) {
 	}
 
 	member.Agent().ReadStatus(Idle, replaced.Add(time.Second))
-	message := handoffs[0].Message()
-	if message.State() != Delivered {
-		batch := r.DrainBox(member, replaced.Add(time.Second))
+	message := handoffs[0].message
+	if message.state != Delivered {
+		batch := readDelivery(r.Team, member, Idle, replaced.Add(time.Second))
 		if batch == nil {
 			t.Fatal("replacement could not receive the previous invocation's box")
 		}
 		r.DeliveryReceived(batch)
 	}
-	if message.State() != Delivered || message.Text() != "keep this reply" {
+	if message.state != Delivered || message.text != "keep this reply" {
 		t.Fatalf("replacement box message was not delivered: %v", message)
 	}
 }

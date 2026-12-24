@@ -196,7 +196,7 @@ func recoveringRecipient(r *Resolved, driver *rexdriver.Rex, member domainname.S
 		return false
 	}
 	instance, err := driver.Instance()
-	return err == nil && record.Pending(staffing.LaunchRef(r.generation.String()), instance, member.String())
+	return err == nil && record.Pending(staffing.LaunchRef(r.generation.String()), recovery.ServerInstance(instance), member.String())
 }
 
 // Keep the Rex watcher from taking a fast hook before the tell is recorded.

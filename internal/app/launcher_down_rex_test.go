@@ -11,17 +11,47 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
+
+func registeredDown(t *testing.T, team name.TeamName) staffing.Down {
+	t.Helper()
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	launch, exists, err := store.ReadLaunch(team)
+	if err != nil || !exists {
+		t.Fatalf("read launch %s: exists %v, error %v", team, exists, err)
+	}
+	return launch.PlanDown()
+}
 
 func downRex(f *rexLaunch, path string, self name.PaneID, dry bool) (int, error) {
 	switch path {
 	case "by name":
-		return f.DownByName([]name.Seen{name.Observe("demo-lead"), name.Observe("demo-builder"), name.Observe("demo-missing")}, self, dry)
+		return f.downWithOrder(launch.DownReportOrder{
+			Members: []name.Seen{name.Observe("demo-lead"), name.Observe("demo-builder"), name.Observe("demo-missing")}, RosterFirst: true,
+		}, self, dry)
 	case "stopped":
-		return f.DownStopped(f.team.Observation(), self, dry)
+		return f.downWithOrder(launch.DownReportOrder{}, self, dry)
 	default:
-		return f.Down(append(slices.Clone(f.starts), f.member("missing")), self, dry)
+		return f.downFromDefinition(append(slices.Clone(f.starts), f.member("missing")), self, dry)
 	}
+}
+
+func (f *rexLaunch) downFromDefinition(members []staffing.MemberStart, self name.PaneID, dry bool) (int, error) {
+	order := launch.DownReportOrder{RosterFirst: true}
+	for _, member := range members {
+		order.Members = append(order.Members, member.Name.Observation())
+	}
+	return f.downWithOrder(order, self, dry)
+}
+
+func (f *rexLaunch) downWithOrder(order launch.DownReportOrder, self name.PaneID, dry bool) (int, error) {
+	count, _, err := f.Down(order, self, dry)
+	return count, err
 }
 
 func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
@@ -65,6 +95,16 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 					t.Errorf("dry output lacks %q: %s", want, &f.out)
 				}
 			}
+			registered := registeredDown(t, f.team).Panes()
+			var planned []staffing.PaneRef
+			for _, closed := range f.ClosedPanes() {
+				planned = append(planned, staffing.PaneRef(closed.Pane))
+			}
+			slices.Sort(registered)
+			slices.Sort(planned)
+			if !slices.Equal(registered, planned) {
+				t.Fatalf("registered panes %v differ from planned panes %v", registered, planned)
+			}
 			absent := 0
 			if path != "stopped" {
 				absent = 1
@@ -92,6 +132,46 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			if !strings.Contains(f.out.String(), i18n.Tf("down.done", 4, absent)) ||
 				(absent == 1 && !strings.Contains(f.out.String(), i18n.Tf("down.skipped", "demo-missing"))) {
 				t.Errorf("down output has wrong totals: %s", &f.out)
+			}
+		})
+	}
+}
+
+func TestRexTeamDownProjectsRegisteredPanesThroughObservation(t *testing.T) {
+	for _, observation := range []string{"original tab", "renamed tab", "missing block"} {
+		t.Run(observation, func(t *testing.T) {
+			f := newRexLaunch(t, "lead")
+			f.boot(t)
+			pane := f.paneOf("demo-lead")
+			registration := registeredDown(t, f.team).Panes()
+			if !slices.Equal(registration, []staffing.PaneRef{staffing.PaneRef(pane)}) {
+				t.Fatalf("registered panes = %v, want %s", registration, pane)
+			}
+			switch observation {
+			case "renamed tab":
+				f.set(t, f.tabID(), "renamed")
+			case "missing block":
+				f.remove(t, pane.String())
+			}
+			for _, path := range []string{"members", "by name", "stopped"} {
+				t.Run(path, func(t *testing.T) {
+					f.useLauncher(3000)
+					count, err := downRex(f, path, "", true)
+					var want []staffing.PaneRef
+					if observation != "missing block" {
+						want = registration
+					}
+					var got []staffing.PaneRef
+					for _, closed := range f.ClosedPanes() {
+						got = append(got, staffing.PaneRef(closed.Pane))
+					}
+					if err != nil || count != len(want) || !slices.Equal(got, want) {
+						t.Fatalf("closed %v (count %d, err %v), want %v from registration %v", got, count, err, want, registration)
+					}
+				})
+			}
+			if got := strings.TrimSpace(f.trace(t)); got != "" {
+				t.Fatalf("dry down changed Rex: %s", got)
 			}
 		})
 	}
@@ -147,7 +227,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 				}
 				pause(d)
 			})
-			count, err := f.Down(f.starts, lead, false)
+			count, err := f.downFromDefinition(f.starts, lead, false)
 			elapsed := f.now().Sub(start)
 			if timeout {
 				if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
@@ -273,7 +353,7 @@ func TestRexTeamDownKeepsWorkerCallerUntilLast(t *testing.T) {
 	pane := f.paneOf(worker.Name.String())
 	f.set(t, "calls", "")
 	f.out.Reset()
-	if count, err := f.Down(f.starts, pane, false); count != 3 || err != nil {
+	if count, err := f.downFromDefinition(f.starts, pane, false); count != 3 || err != nil {
 		t.Fatalf("down = %d, %v", count, err)
 	}
 	if !strings.HasSuffix(f.trace(t), "close "+pane.String()+"\n") ||
@@ -294,7 +374,7 @@ func TestRexDownReportsReadFailureInsteadOfAssumingRelease(t *testing.T) {
 			t.Fatal("retried after a Rex read failed")
 		})
 	})
-	count, err := f.Down(f.starts, lead, false)
+	count, err := f.downFromDefinition(f.starts, lead, false)
 	if count != 1 || err == nil || strings.Contains(f.trace(t), "close "+lead.String()) {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
@@ -314,7 +394,7 @@ func TestRexDownDryReportsStandaloneMemberAndWorker(t *testing.T) {
 	helper := f.paneOf(worker.Name.String())
 	f.set(t, "calls", "")
 	f.out.Reset()
-	if count, err := f.Down(f.starts[:1], "", true); count != 3 || err != nil || strings.TrimSpace(f.trace(t)) != "" {
+	if count, err := f.downFromDefinition(f.starts[:1], "", true); count != 3 || err != nil || strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
 	for _, want := range []string{i18n.Tf("down.would_close", "demo-lead", lead), i18n.Tf("down.would_close_worker", worker.Name, helper)} {
@@ -330,7 +410,9 @@ func TestRexDownTimeoutWithoutCallerNamesEveryRemainingPane(t *testing.T) {
 	f.set(t, "keep-block", "*")
 	f.useLauncher(250)
 	start := f.now()
-	count, err := f.DownByName([]name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, "", false)
+	count, err := f.downWithOrder(launch.DownReportOrder{
+		Members: []name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, RosterFirst: true,
+	}, "", false)
 	if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {
 		t.Fatalf("down = %d, %v, elapsed = %s", count, err, f.now().Sub(start))
 	}

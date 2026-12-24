@@ -115,18 +115,5 @@ const (
 	WaitingAnswer
 )
 
-// Activity applies the turn-related display precedence to current agents.
-func (t *Team) Activity(watching bool) TeamActivity {
-	working, blocked := false, false
-	for _, member := range t.members {
-		if member.agent != nil {
-			working = working || member.agent.readiness == Working
-			blocked = blocked || member.agent.readiness == WaitingForPermission
-		}
-	}
-	display := t.DisplayReading()
-	return display.Activity(watching, blocked, working)
-}
-
 // LogLength reports how many records the watcher has written.
 func (t *Team) LogLength() int { return len(t.turnsLog) }

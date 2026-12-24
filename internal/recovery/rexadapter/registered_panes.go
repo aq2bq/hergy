@@ -2,9 +2,7 @@ package rexadapter
 
 import (
 	"context"
-	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -19,9 +17,9 @@ type RegisteredPaneEffects interface {
 	ReadBlock(rexid.Block, string, any) error
 	CaptureBlock(rexid.Block, string) (string, error)
 	RegisteredAgent(staffing.AgentRef) (staffing.Agent, error)
+	//hergy:reference internal/recovery/rexadapter
 	ReplaceApprovedPane(name.PaneID, *staffing.MemberStart, bool,
-		func(*staffing.Launch, staffing.Agent, staffing.ReplacementRequest, staffing.InvocationID, agentkind.Kind) error,
-		func(rexid.Block) error) (name.PaneID, staffing.ReplacementResult, error)
+		staffing.RecoveryReplacement, func(rexid.Block) (staffing.ReplacementObservation, error)) (name.PaneID, staffing.ReplacementResult, error)
 }
 
 // PaneReader shares transcript observations across one watcher's pane reads.
@@ -79,21 +77,10 @@ func (r *PaneReader) RecoverySession(ref staffing.AgentRef) (staffing.Conversati
 	return agent.Conversation.ForRecovery(observed)
 }
 
-// ReplaceRecoveryPane passes Recovery's approval and final pane check to the
-// placement adapter. That adapter reserves the new invocation before it calls
-// the final check on the old pane.
+// ReplaceRecoveryPane supplies the fresh read for the approved replacement.
 func (r *PaneReader) ReplaceRecoveryPane(p recovery.PaneObservation, member *staffing.MemberStart, inheritFocus bool,
-	authorize func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error) {
-	var approval recovery.ReplacementApproval
-	var begin func(*staffing.Launch, staffing.Agent, staffing.ReplacementRequest, staffing.InvocationID, agentkind.Kind) error
-	if authorize != nil {
-		begin = func(launch *staffing.Launch, current staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) error {
-			approval = authorize(current, request)
-			_, err := approval.Begin(launch, id, kind)
-			return err
-		}
-	}
-	return r.rex.ReplaceApprovedPane(name.PaneID(p.Pane), member, inheritFocus, begin, func(block rexid.Block) error {
+	approval staffing.RecoveryReplacement) (name.PaneID, staffing.ReplacementResult, error) {
+	return r.rex.ReplaceApprovedPane(name.PaneID(p.Pane), member, inheritFocus, approval, func(block rexid.Block) (staffing.ReplacementObservation, error) {
 		var fresh recovery.PaneObservation
 		var err error
 		if p.NeedsLiveReplacementRecheck() {
@@ -101,9 +88,9 @@ func (r *PaneReader) ReplaceRecoveryPane(p recovery.PaneObservation, member *sta
 		} else {
 			fresh, err = r.readPane(block)
 		}
-		if err != nil {
-			return err
-		}
-		return approval.ConfirmPane(fresh, time.Now())
+		return staffing.ReplacementObservation{
+			Pane: fresh.Pane, Presence: uint8(fresh.Presence), State: string(fresh.State),
+			PID: fresh.PID, LastInput: fresh.LastInput, Screen: fresh.Screen, Started: fresh.Started,
+		}, err
 	})
 }

@@ -57,7 +57,7 @@ func TestBootstrapHistoryKeepsItsInvocationEvenAfterAnotherHire(t *testing.T) {
 		t.Fatal("first hire is missing")
 	}
 	l.RecordStartup(staffing.StartupPartial)
-	if err := l.RecordBootstrap(old.Ref.Member.Name, old.Ref.ID, old.Ref.Pane, staffing.ReceiptRefused); err != nil {
+	if _, err := l.RecordPromptResult(old.Ref.Member.Name, old.Ref.ID, old.Ref.Pane, staffing.PromptBootstrap, staffing.ReceiptRefused); err != nil {
 		t.Fatal(err)
 	}
 	l.RemoveHire("demo-worker")

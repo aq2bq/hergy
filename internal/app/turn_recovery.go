@@ -27,7 +27,7 @@ type recoveryDriver interface {
 	ReadRecoveryPane(name.PaneID) (recovery.PaneObservation, error)
 	recoveryrex.LivePaneReader
 	ReplaceRecoveryPane(recovery.PaneObservation, *staffing.MemberStart, bool,
-		func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error)
+		staffing.RecoveryReplacement) (name.PaneID, staffing.ReplacementResult, error)
 }
 
 type turnRecovery struct {
@@ -165,10 +165,8 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 	if err := r.save(run); err != nil {
 		return r.preparationFailed(run, req.Member(), now, err)
 	}
-	pane, result, err := r.driver.ReplaceRecoveryPane(observed, &start, true,
-		func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
-			return r.watch.Record.ApproveReplacement(req, current, request, observed, check, a.Conversation.Active())
-		})
+	approval := r.watch.Record.PrepareReplacement(req, observed, check, a.Conversation.Active())
+	pane, result, err := r.driver.ReplaceRecoveryPane(observed, &start, true, approval)
 	if r.watch.Record.AcceptReplacement(req, result) {
 		if saveErr := r.save(run); saveErr != nil {
 			return errors.Join(err, saveErr)
@@ -178,7 +176,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		}
 	}
 	if err != nil {
-		if r.watch.Record.ReplacementFailed(req, err, now) {
+		if r.watch.Record.ReplacementFailed(req, err, now) == recovery.ReplacementCanceled {
 			err = nil
 		}
 		return errors.Join(err, r.save(run))

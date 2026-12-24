@@ -63,7 +63,7 @@ func (r *questionTerminal) Lookup(name.Target) (rexadapter.Agent, error) {
 	return agent, nil
 }
 
-func (r *questionTerminal) Bootstrap(_ name.Target, prompt i18n.AgentText) error {
+func (r *questionTerminal) SubmitMemberPrompt(_ name.Target, prompt i18n.AgentText, _ staffing.PromptKind) (staffing.ReceiptResult, error) {
 	r.prompt = prompt
-	return nil
+	return staffing.ReceiptConfirmed, nil
 }

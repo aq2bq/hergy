@@ -107,11 +107,6 @@ func (t *Team) turnToEnd(a *Agent, at time.Time) *turn {
 	return t.begin(a, SeenMidTurnInference, at)
 }
 
-// TurnDoneReceived consumes only an acceptance issued by Staffing.
-func (t *Team) turnDoneReceived(notice staffing.AcceptedTurnDone, stop *ObservedStop, matchObservedStop bool) (*turnResult, bool) {
-	return t.turnDoneReading(notice, stop, matchObservedStop, notice.Signal().At)
-}
-
 func (t *Team) turnDoneReading(notice staffing.AcceptedTurnDone, stop *ObservedStop, matchObservedStop bool, readAt time.Time) (*turnResult, bool) {
 	if !notice.Valid() || notice.Agent().Member.Launch != t.launch {
 		return nil, true

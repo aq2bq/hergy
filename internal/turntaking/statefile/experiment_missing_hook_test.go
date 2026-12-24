@@ -25,35 +25,39 @@ func TestMissingHookStartsAnotherTurn(t *testing.T) {
 				f.apply(&main, e, step)
 				f.apply(&model, e, step)
 			}
-			dev := model.next.Member(f.refs["dev"].Member)
+			dev := f.refs["dev"].Member
 			do(atSecond(1, "tell", "dev", "lead", "x"))
-			x := model.next.Handoffs()[0]
 			do(atSecond(3, "working", "dev", "", ""))
-			first := dev.Agent().CurrentTurn()
+			firstAt := recordedMember(model.next.Record(), dev).Agent.Current.StartedAt
 			do(atSecond(6, "idle", "dev", "", ""))
 			begin := 9
 			if scenario == "D" {
 				do(atSecond(18, "pulse", "dev", "", ""))
-				if x.State() != tt.ReturnedToOutside || model.next.DisplayTurn().Why != tt.EndUnconfirmed {
+				if model.next.Record().Handoffs[0].State != tt.ReturnedToOutside || model.next.DisplayTurn().Why != tt.EndUnconfirmed {
 					t.Fatal("D: unseen end should return the handoff after grace")
 				}
 				begin = 21
 			}
-			var y tt.Handoff
 			if scenario != "C" {
 				do(atSecond(begin-1, "tell", "dev", "spec", "y"))
-				y = model.next.Handoffs()[1]
 			}
 			do(atSecond(begin, "working", "dev", "", ""))
-			second := dev.Agent().CurrentTurn()
-			if second == first || first.State() != tt.TurnEndedUnseen {
+			turns := recordedMember(model.next.Record(), dev).Agent
+			first, second := turns.Turns[0], turns.Current
+			if second == nil || second == first || !first.StartedAt.Equal(firstAt) ||
+				first.End == nil || first.End.Route != tt.UnseenEndInference {
 				t.Fatalf("scenario %s: a new working reading did not end the first turn", scenario)
 			}
+			secondAt := second.StartedAt
 			if scenario == "B" {
 				e := atSecond(12, "delayed turn-done", "dev", "", "result x")
 				e.WrittenAt = atSecond(6, "idle", "dev", "", "").At
 				do(e)
-				if x.Turn() != first || x.Turn().Reply() != "result x" || y.Turn() != second || dev.Question() != nil {
+				record := model.next.Record()
+				member := recordedMember(record, dev)
+				first, second := member.Agent.Turns[0], member.Agent.Current
+				x, y := record.Handoffs[0], record.Handoffs[1]
+				if x.Turn != first || x.Turn.Reply != "result x" || y.Turn != second || member.Question != nil {
 					t.Fatal("B: late hook did not resolve x independently from the current turn")
 				}
 				list := model.next.RollbackQuestions()
@@ -86,12 +90,19 @@ func TestMissingHookStartsAnotherTurn(t *testing.T) {
 					!slices.Equal(a.Asked["dev"].Waiting, b.Asked["dev"].Waiting) {
 					t.Fatalf("scenario %s: old and new asked different senders: %+v / %+v", scenario, a.Asked["dev"], b.Asked["dev"])
 				}
-			case "B":
-				if x.Turn() != first || first.Reply() != "result x" || y.Turn() != second || second.Reply() != reply {
-					t.Fatal("B: the two replies did not stay with their own requests")
+			case "B", "D":
+				record := model.next.Record()
+				turns := recordedMember(record, dev).Agent.Turns
+				first, second := turns[0], turns[1]
+				x, y := record.Handoffs[0], record.Handoffs[1]
+				if !first.StartedAt.Equal(firstAt) || !second.StartedAt.Equal(secondAt) ||
+					y.Turn != second || second.Reply != reply {
+					t.Fatalf("scenario %s: the second reply was not associated with its request", scenario)
 				}
-			case "D":
-				if x.State() != tt.ReturnedToOutside || y.Turn() != second || second.Reply() != reply {
+				if scenario == "B" && (x.Turn != first || first.Reply != "result x") {
+					t.Fatal("B: the late reply was not associated with its first request")
+				}
+				if scenario == "D" && x.State != tt.ReturnedToOutside {
 					t.Fatal("D: x returned outside and must not take y's reply")
 				}
 			}

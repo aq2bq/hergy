@@ -10,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/words"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 )
@@ -19,14 +20,17 @@ const exitedRexProcess = `{"last_exit":{"exit_code":0}}`
 func TestRexRefreshChecksEveryMemberBeforeReplacingAny(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
+		rule    words.RuleID
 		process string
 		status  string
 		self    bool
 	}{
-		{name: "working", status: "working"},
-		{name: "busy", process: `{"foreground":{"pid":91,"name":"editor"},"last_exit":{"exit_code":0}}`},
-		{name: "own pane", self: true},
-		{name: "own exited pane", self: true, process: exitedRexProcess},
+		{name: "working", status: "working", rule: "refresh.state"},
+		{name: "own working pane", status: "working", self: true, rule: "refresh.state"},
+		{name: "busy", rule: "refresh.busy-pane", process: `{"foreground":{"pid":91,"name":"editor"},"last_exit":{"exit_code":0}}`},
+		{name: "own pane", self: true, rule: "refresh.own-pane"},
+		{name: "own busy pane", self: true, rule: "refresh.own-pane", process: `{"foreground":{"pid":91,"name":"editor"},"last_exit":{"exit_code":0}}`},
+		{name: "own exited pane", self: true, rule: "refresh.own-pane", process: exitedRexProcess},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRexLaunch(t)
@@ -41,10 +45,21 @@ func TestRexRefreshChecksEveryMemberBeforeReplacingAny(t *testing.T) {
 			if tc.self {
 				self = f.paneOf("demo-builder")
 			}
+			args := []any{"demo-builder"}
+			switch tc.rule {
+			case "refresh.state":
+				args = append(args, tc.status)
+			case "refresh.busy-pane":
+				args = append(args, f.paneOf("demo-builder"))
+			}
+			want := words.Errorf(tc.rule, i18n.English, args...).Error()
 			_, dryErr := f.RefreshDry(f.starts, self)
-			err := f.Refresh(f.starts, self)
-			if err == nil || dryErr == nil || err.Error() != dryErr.Error() || !strings.Contains(err.Error(), "demo-builder") {
-				t.Fatalf("refresh = %v, dry = %v", err, dryErr)
+			refreshErr := f.Refresh(f.starts, self)
+			applyErr := f.ApplyPlacements(f.starts, self)
+			for op, err := range map[string]error{"dry refresh": dryErr, "refresh": refreshErr, "apply": applyErr} {
+				if err == nil || err.Error() != want {
+					t.Errorf("%s = %v, want %q", op, err, want)
+				}
 			}
 			if got := strings.TrimSpace(f.trace(t)); got != "" {
 				t.Fatalf("changed Rex after refusal: %s", got)

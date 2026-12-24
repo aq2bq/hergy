@@ -407,7 +407,7 @@ func TestTellOutsideInAnOutsideTurnStillRests(t *testing.T) {
 	r.start(r.dev, at)
 	r.recordTell(r.dev.Party(), FromOutside(Human), "", at.Add(time.Second), false)
 	got := requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "人への答え"), TurnRested)
-	if got.Turn.State() != TurnEnded || r.dev.Agent().current != nil {
+	if (got.Turn.end == nil || got.Turn.end.Route == UnseenEndInference) || r.dev.Agent().current != nil {
 		t.Fatal("outside turn left a question or awaiting fold")
 	}
 	requireDisplay(t, r.Team, "human", "dev", "")

@@ -222,12 +222,13 @@ func TestReviewOffersTheNextMemberAfterThePaneIsRuledOut(t *testing.T) {
 func TestNeedsLivePaneOnlyWhenTheDetailsCanAdvanceRecovery(t *testing.T) {
 	agent := testAgent("old")
 	for _, tc := range []struct {
-		name, instance string
-		generation     staffing.LaunchRef
-		p              Phase
-		presence       Presence
-		report         Report
-		want           bool
+		name       string
+		instance   ServerInstance
+		generation staffing.LaunchRef
+		p          Phase
+		presence   Presence
+		report     Report
+		want       bool
 	}{
 		{"new server", "new", agent.Member.Launch, Phase{Kind: Settled}, Live, NoReport, true},
 		{"waiting on this server", "old", agent.Member.Launch, Phase{Kind: Waiting}, Live, NoReport, true},

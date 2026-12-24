@@ -37,32 +37,6 @@ type turn struct {
 	legacyRest bool
 }
 
-// TurnState distinguishes an open turn from its possible endings.
-type TurnState uint8
-
-// Turn states report the lifecycle of one invocation’s work.
-const (
-	// TurnOpen and the remaining states describe a turn’s lifetime.
-	TurnOpen TurnState = iota
-	TurnEnded
-	TurnEndedUnseen
-	TurnSuperseded
-)
-
-func (turn *turn) State() TurnState {
-	if turn.end != nil {
-		if turn.end.Route == UnseenEndInference {
-			return TurnEndedUnseen
-		}
-		return TurnEnded
-	}
-	agent := turn.agent
-	if agent.member.agent == agent && agent.current == turn {
-		return TurnOpen
-	}
-	return TurnSuperseded
-}
-
 func (t *Team) begin(a *Agent, start TurnStart, at time.Time) *turn {
 	m := a.member
 	turn := &turn{agent: a, start: start, startedAt: at, answering: m.question}

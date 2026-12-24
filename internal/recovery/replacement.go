@@ -10,6 +10,8 @@ import (
 
 // PaneObservation is a read of the registered pane. Capture and process
 // identity let a second read establish whether the pane changed.
+//
+//hergy:observation Record.ApproveReplacement ReplacementApproval.ConfirmPane for replacement authorization and final pane recheck
 type PaneObservation struct {
 	Pane      staffing.PaneRef
 	Presence  Presence
@@ -130,6 +132,23 @@ func (r *Record) ApproveReplacement(claim Request, current staffing.Agent, reque
 	return ReplacementApproval{request: request, pane: claim.pane}
 }
 
+// PrepareReplacement carries the claim to the registration lock, where the
+// latest registered agent and its replacement request are available.
+func (r *Record) PrepareReplacement(claim Request, pane PaneObservation, check staffing.ConversationCheck, registered staffing.ConversationRef) staffing.RecoveryReplacement {
+	return staffing.NewRecoveryReplacement(func(launch *staffing.Launch, current staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) (func(staffing.ReplacementObservation, time.Time) error, error) {
+		approval := r.ApproveReplacement(claim, current, request, pane, check, registered)
+		if _, err := approval.Begin(launch, id, kind); err != nil {
+			return nil, err
+		}
+		return func(fresh staffing.ReplacementObservation, now time.Time) error {
+			return approval.ConfirmPane(PaneObservation{
+				Pane: fresh.Pane, Presence: Presence(fresh.Presence), State: Reason(fresh.State),
+				PID: fresh.PID, LastInput: fresh.LastInput, Screen: fresh.Screen, Started: fresh.Started,
+			}, now)
+		}, nil
+	})
+}
+
 // Begin consumes the Staffing request in the launch that issued it.
 func (a ReplacementApproval) Begin(launch *staffing.Launch, id staffing.InvocationID, kind agentkind.Kind) (staffing.StartRequest, error) {
 	if !a.request.Valid() || !a.pane.valid() {
@@ -149,15 +168,24 @@ func (a ReplacementApproval) ConfirmPane(after PaneObservation, now time.Time) e
 	return nil
 }
 
+// ReplacementFailure is Recovery's response to a failed placement.
+type ReplacementFailure uint8
+
+// A failed placement either consumes a retry or cancels the live-pane claim.
+const (
+	ReplacementRetry ReplacementFailure = iota + 1
+	ReplacementCanceled
+)
+
 // ReplacementFailed cancels a changed live-pane check without spending a
 // try. A failed read or a changed shell or exited pane uses the retry budget.
-func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) (canceled bool) {
+func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) ReplacementFailure {
 	if claim.pane.observed.Presence == Live && errors.Is(cause, ErrPaneChanged) {
 		r.cancelRestart(claim)
-		return true
+		return ReplacementCanceled
 	}
 	r.Retry(claim.Member(), now)
-	return false
+	return ReplacementRetry
 }
 
 // AcceptReplacement records the invocation whose ready report we are waiting for.

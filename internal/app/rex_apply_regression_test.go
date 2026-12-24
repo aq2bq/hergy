@@ -292,6 +292,42 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 		readyMembers["alias-lead"].Command != launchlog.CommandReprompt || readyMembers["alias-builder"].Command != launchlog.CommandUp {
 		t.Fatalf("reprompt changed the wrong receipt: lead=%q builder=%q", readyMembers["alias-lead"].Command, readyMembers["alias-builder"].Command)
 	}
+	bootstrap := boot.Staffing().Registration().Bootstrap
+	if len(bootstrap) != 2 || !slices.ContainsFunc(bootstrap, func(outcome staffing.PromptOutcome) bool {
+		return outcome.Agent.Member.Name == "alias-lead" && outcome.Result == staffing.ReceiptUnconfirmed
+	}) {
+		t.Fatalf("startup bootstrap = %+v", bootstrap)
+	}
+	if got := ready.Staffing().Registration().Bootstrap; !slices.Equal(got, bootstrap) {
+		t.Fatalf("successful reprompt changed bootstrap: got %+v, want %+v", got, bootstrap)
+	}
+	for _, tc := range []struct {
+		marker      string
+		undelivered bool
+	}{
+		{marker: "fail-prompt-alias-lead"},
+		{marker: "no-receipt-alias-lead", undelivered: true},
+	} {
+		t.Run(tc.marker, func(t *testing.T) {
+			marker := filepath.Join(root, tc.marker)
+			writeFile(t, marker, "")
+			t.Cleanup(func() {
+				if err := os.Remove(marker); err != nil {
+					t.Error(err)
+				}
+			})
+			if _, err := Reprompt(t.Context(), inMember); err == nil || launcher.IsUndelivered(err) != tc.undelivered {
+				t.Fatalf("failed reprompt = %v, want undelivered = %t", err, tc.undelivered)
+			}
+			saved := teamState(t, "alias")
+			if got := saved.Staffing().Registration().Bootstrap; !slices.Equal(got, bootstrap) {
+				t.Fatalf("failed reprompt changed bootstrap: got %+v, want %+v", got, bootstrap)
+			}
+			if got := saved.ReceiptsByName(); !reflect.DeepEqual(got, readyMembers) {
+				t.Fatalf("failed reprompt changed confirmed receipts: got %+v, want %+v", got, readyMembers)
+			}
+		})
+	}
 	log, err := launchlog.Open()
 	if err != nil {
 		t.Fatal(err)
