@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,10 +12,10 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
@@ -93,7 +94,7 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 			}
 			start := time.Unix(1000, 0).UTC()
 			watch.Record.Step(launch.Ref(), "old", start, []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Live, Report: recovery.ReadyReport}})
-			observation := turnObservation{Run: state, Instance: "new", Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
+			observation := turnObservation{Run: state, Instance: teststate.LaunchInstance, Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
 			if _, err := rec.step(t.Context(), observation, start, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -111,10 +112,30 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 				t.Fatalf("Recovery lost the placed attempt: phase=%+v, restarts=%v", p, watch.Record.Restarts)
 			}
 
-			observation.Run = state
-			observation.Recovery[0] = recovery.Observation{Agent: next.Ref, Presence: recovery.Live}
+			if !tc.readyFirst {
+				writeFile(t, filepath.Join(root, placed.BlockID+".status"), `{"records":[]}`)
+			}
+			endpoint, err := rexclient.Endpoint(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			feed, err := driver.TurnFeed(t.Context(), endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(feed.Close)
+			snapshot, _, err := feed.CurrentWithProcesses(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			observation = observeTurnProcesses(snapshot)
+			wantReport := recovery.NoReport
 			if tc.readyFirst {
-				observation.Recovery[0].Report = recovery.ReadyReport
+				wantReport = recovery.ReadyReport
+			}
+			if observation.Instance != teststate.LaunchInstance || len(observation.Recovery) != 1 ||
+				observation.Recovery[0].Agent != next.Ref || observation.Recovery[0].Report != wantReport {
+				t.Fatalf("wrong subscribed observation for the replacement: %+v", observation)
 			}
 			at := placedAt.Add(time.Second)
 			deadline, err := rec.step(t.Context(), observation, at, nil)
@@ -132,11 +153,8 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 			calls := filepath.Join(root, "calls")
 			callsBefore := readFile(t, calls)
 
-			// Exercise the existing Staffing operations that a cleanup retry
-			// combines: close the owned old pane, then acknowledge its closure.
-			if err := driver.ClosePane(name.PaneID(agent.Ref.Pane)); err == nil {
-				t.Fatal("the first cleanup close should fail")
-			}
+			watcher := turnWatcher{team: state.Name(), generation: state.Generation(), recovery: &rec, out: io.Discard}
+			watcher.advancePendingCleanups(t.Context(), feed, snapshot)
 			if owned := teamState(t, "demo").OwnedRexPanes(); len(owned) != 2 {
 				t.Fatalf("failed cleanup lost ownership of the old pane: %+v", owned)
 			}
@@ -146,12 +164,11 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 			if err := os.Remove(failure); err != nil {
 				t.Fatal(err)
 			}
-			if err := driver.ClosePane(name.PaneID(agent.Ref.Pane)); err != nil {
+			snapshot, _, err = feed.CurrentWithProcesses(t.Context())
+			if err != nil {
 				t.Fatal(err)
 			}
-			if result, err := store.ReplacementClosed(state.Name(), state.Generation(), placed, true); err != nil || !result.Valid() {
-				t.Fatalf("record cleanup: %+v, %v", result, err)
-			}
+			watcher.advancePendingCleanups(t.Context(), feed, snapshot)
 			if got := readFile(t, calls); got != callsBefore+"close "+pane+"\nclose "+pane+"\n" {
 				t.Fatalf("cleanup did not limit its two effects to closing the old pane: %q", got)
 			}
