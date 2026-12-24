@@ -249,3 +249,27 @@ func (a *Agent) stopCompleted(stop *ObservedStop) bool {
 	}
 	return sameStop(a.completedPane, stop)
 }
+
+func legacySeq(turn *turn) int {
+	if turn.end != nil {
+		if turn.end.ObservedSequence != nil {
+			return *turn.end.ObservedSequence
+		}
+		if turn.end.Stop != nil {
+			return turn.end.Stop.Seq
+		}
+	}
+	return 0
+}
+
+// The legacy reader coalesces a hook with a subsequent pane report even if a
+// different turn has begun. Retain the wire evidence for that reader only.
+func (a *Agent) recordLegacyStop(stop ObservedStop) {
+	if a.legacySignalAt.IsZero() || sameStop(a.legacyHanded, &stop) || a.stopCompleted(&stop) {
+		return
+	}
+	if stop.SeenAt.Sub(a.legacySignalAt) <= SignalGrace {
+		a.legacyHanded = &stop
+	}
+	a.legacySignalAt = time.Time{}
+}

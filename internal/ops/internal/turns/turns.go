@@ -3,6 +3,7 @@ package turns
 
 import (
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // Human is the outside of the loop: the person today, a parent team one day
@@ -16,16 +17,16 @@ const Nobody = "nobody"
 
 // State is the legacy file view used by hergy status and the turn screen.
 // Turn-taking owns the live model and projects this view for those readers.
-type State = turntaking.LegacyState
+type State = turnfile.LegacyState
 
 // Opening is one party opening a member's turn: who, and when.
-type Opening = turntaking.LegacyOpening
+type Opening = turnfile.LegacyOpening
 
 // Question is what hergy sent a member whose turn ended unhanded.
-type Question = turntaking.LegacyQuestion
+type Question = turnfile.LegacyQuestion
 
 // Rest is one turn that ended as the outside's while later openings waited.
-type Rest = turntaking.LegacyRest
+type Rest = turnfile.LegacyRest
 
 // OpenGrace is how long a member that rested stays stopped before a tell that
 // came during that turn is taken as answered in it: a harness that starts a
@@ -34,11 +35,11 @@ type Rest = turntaking.LegacyRest
 const OpenGrace = turntaking.OpenGrace
 
 // Stop is one stop as Rex reported it: its seq and when the watcher saw it.
-type Stop = turntaking.LegacyStop
+type Stop = turnfile.LegacyStop
 
 // Handoff is one member's hergy tell as the state keeps it: when, and to whom
 // (a short name, or Human).
-type Handoff = turntaking.LegacyTell
+type Handoff = turnfile.LegacyTell
 
 // IsHuman reports whether a command names the outside.
 func IsHuman(name string) bool { return turntaking.NamesOutside(name) }

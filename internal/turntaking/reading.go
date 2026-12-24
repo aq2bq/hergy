@@ -28,7 +28,7 @@ type DisplayReading struct {
 	Asked             bool
 	Waits             []string
 
-	outsideHolding bool
+	OutsideHeld bool
 }
 
 // DisplayReading reads the holder and its handoff from the team's ordered log.
@@ -38,12 +38,12 @@ func (t *Team) DisplayReading() DisplayReading {
 	asked := display.Holder.member != nil && display.Holder.member.question != nil &&
 		legacySeq(display.Holder.member.question.turn) != 0
 	return DisplayReading{Holder: holder, From: from, Why: string(display.Why), Since: display.Since,
-		Asked: asked, Waits: t.Awaiting(), outsideHolding: holder == "human" && (display.legacyDisplay || !display.Since.IsZero())}
+		Asked: asked, Waits: t.Awaiting(), OutsideHeld: holder == "human" && (display.legacyDisplay || !display.Since.IsZero())}
 }
 
 // OutsideHolding reports whether the reading records a turn held outside the team.
 func (r *DisplayReading) OutsideHolding() bool {
-	return r != nil && r.outsideHolding
+	return r != nil && r.OutsideHeld
 }
 
 // Activity classifies a team's live permission and working observations with
@@ -66,18 +66,6 @@ func (r *DisplayReading) Meaning() (Meaning, bool) {
 		view.Kind = AskedMemberHolding
 	}
 	return view, true
-}
-
-// DisplayReading converts the display facts available in a v0.17 file.
-func (s LegacyState) DisplayReading() DisplayReading {
-	return DisplayReading{Holder: s.Holder, From: s.From, Why: s.Why, Since: s.Since,
-		Asked: s.Asked[s.Holder].Seq != 0, Waits: s.Waits(), outsideHolding: s.Holder == "human"}
-}
-
-// Meaning interprets a legacy display reading.
-func (s LegacyState) Meaning() (Meaning, bool) {
-	reading := s.DisplayReading()
-	return reading.Meaning()
 }
 
 // JudgeActivity applies the turn-related priority after live observations

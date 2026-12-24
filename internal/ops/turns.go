@@ -230,7 +230,7 @@ func (w *turnWatcher) load() error {
 		return err
 	}
 	if view.Team == "" {
-		view = turntaking.LegacyState{Team: w.team.String(), Holder: turns.Human}
+		view = turnfile.LegacyState{Team: w.team.String(), Holder: turns.Human}
 	}
 	w.state, w.model = &view, model
 	return nil
@@ -293,7 +293,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
 		tickStart != w.model.LogLength() || !slices.Equal(w.prev, readings)
 	w.prev = readings
-	view := w.model.LegacyProjection(w.team.String())
+	view := turnfile.ProjectLegacy(w.model, w.team.String())
 	w.state = &view
 	if changed {
 		if err := turnfile.Write(w.path, w.team.String(), w.model); err != nil {

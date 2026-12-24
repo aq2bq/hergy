@@ -15,6 +15,7 @@ type TeamRecord struct {
 	Launch   staffing.LaunchRef
 	Roster   []*MemberRecord
 	Handoffs []*HandoffRecord
+	Openings []*HandoffRecord
 	Edges    []*EdgeRecord
 	Log      []TurnLogRecord
 	Hooks    []HookRecord
@@ -154,7 +155,7 @@ func (t *Team) Record() TeamRecord {
 		tells: map[*tell]*TellRecord{}, edges: map[*Edge]*EdgeRecord{},
 	}
 	record := TeamRecord{Launch: t.launch, Roster: related(t.members, w.member),
-		Handoffs: related(t.handoffs, w.handoff), Edges: related(t.edges, w.edge)}
+		Handoffs: related(t.handoffs, w.handoff), Edges: related(t.edges, w.edge), Openings: related(t.openings(), w.handoff)}
 	for _, entry := range t.turnsLog {
 		line := TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: w.turn(entry.Turn), Handoff: w.handoff(entry.Handoff),
 			Member: w.member(entry.Member), Resolution: entry.Resolution, Reason: entry.Reason}

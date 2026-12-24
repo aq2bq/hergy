@@ -424,7 +424,7 @@ func (r engine) json(t *testing.T) []byte {
 	t.Helper()
 	var value any = r.old
 	if r.next != nil {
-		value = r.next.LegacyProjection("diff")
+		value = turnstore.ProjectLegacy(r.next, "diff")
 	}
 	raw, err := json.Marshal(value)
 	must(t, err)
@@ -443,8 +443,8 @@ func (f *fixture) switchEngine(t *testing.T, trial engine) engine {
 	must(t, legacy.Save(path, trial.old))
 	_, old, err := turnstore.Read(path)
 	must(t, err)
-	old.Roster = tt.LegacyRoster{Launch: f.launch.Ref(), Name: "diff", Members: f.roster(), ReadAt: epoch}
-	next, err := tt.ImportLegacy(old)
+	old.Roster = turnstore.LegacyRoster{Launch: f.launch.Ref(), Name: "diff", Members: f.roster(), ReadAt: epoch}
+	next, err := turnstore.ImportLegacy(old)
 	must(t, err)
 	f.edges(next)
 	return engine{next: next}

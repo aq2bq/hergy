@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func roster(names ...string) func(string) bool {
@@ -23,7 +23,7 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 		Started: map[string]time.Time{"old": at, "lead": at},
 		Told:    map[string]Handoff{"old": {To: "lead", At: at}, "lead": {To: "old", At: at}},
 		Asked:   map[string]Question{"old": {Seq: 1}, "lead": {Candidates: []string{"old", "spec"}, Waiting: []string{"old", "spec"}}},
-		Pending: map[string][]turntaking.LegacyMessage{"old": {{From: "lead"}}, "lead": {{From: "old"}, {From: "spec", Text: "keep"}}},
+		Pending: map[string][]turnfile.LegacyMessage{"old": {{From: "lead"}}, "lead": {{From: "old"}, {From: "spec", Text: "keep"}}},
 		Rested:  map[string]Rest{"old": {Seq: 1}}, Handed: map[string]int{"old": 1},
 		Waiting: map[string]Stop{"old": {Seq: 1}}, Signaled: map[string]time.Time{"old": at},
 	}
@@ -41,7 +41,7 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 		Opened:  map[string][]Opening{"lead": {{By: Human, At: at}, {By: "spec", At: at}}},
 		Started: map[string]time.Time{"lead": at}, Told: map[string]Handoff{},
 		Asked:   map[string]Question{"lead": {Candidates: []string{"spec"}, Waiting: []string{"spec"}}},
-		Pending: map[string][]turntaking.LegacyMessage{"lead": {{From: "spec", Text: "keep"}}},
+		Pending: map[string][]turnfile.LegacyMessage{"lead": {{From: "spec", Text: "keep"}}},
 		Rested:  map[string]Rest{}, Handed: map[string]int{}, Waiting: map[string]Stop{}, Signaled: map[string]time.Time{},
 	}
 	if !reflect.DeepEqual(loaded, want) {

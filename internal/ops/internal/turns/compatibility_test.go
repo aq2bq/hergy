@@ -82,8 +82,8 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 					if legacy.Team == "" {
 						legacy.Team, legacy.Holder = "demo", "human"
 					}
-					legacy.Roster = turntaking.LegacyRoster{Launch: launch.Ref(), Name: "demo", Members: roster, ReadAt: at}
-					team, err = turntaking.ImportLegacy(legacy)
+					legacy.Roster = turnfile.LegacyRoster{Launch: launch.Ref(), Name: "demo", Members: roster, ReadAt: at}
+					team, err = turnfile.ImportLegacy(legacy)
 					if err != nil {
 						t.Fatal(err)
 					}

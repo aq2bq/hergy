@@ -12,6 +12,7 @@ import (
 
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // The band is what the watcher shows in its own pane (r-4e04, d-1a54ca): three
@@ -143,7 +144,7 @@ func modelPendingLine(members []*turntaking.Member) string {
 	return bandBoxLine(boxed)
 }
 
-func legacyPendingLine(st *turntaking.LegacyState) string {
+func legacyPendingLine(st *turnfile.LegacyState) string {
 	if names := sortedKeys(st.Asked); len(names) > 0 {
 		return bandQuestionLine(names[0], st.Asked[names[0]].Waiting)
 	}

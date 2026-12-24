@@ -22,6 +22,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 type recoveryIO struct {
@@ -395,7 +396,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking}}}}}
 		}
 		f.w.state.Holder = "lead"
-		f.w.state.Pending = map[string][]turntaking.LegacyMessage{"lead": {{From: turns.Human, Text: "body"}}}
+		f.w.state.Pending = map[string][]turnfile.LegacyMessage{"lead": {{From: turns.Human, Text: "body"}}}
 		run := teamState(t, "demo")
 		f.set("demo-lead", "idle", 1)
 		if _, err := f.w.prepareTurnModel(run, f.agents, f.now); err != nil {

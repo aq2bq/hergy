@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tt "github.com/aq2bq/hergy/internal/turntaking"
+	turnstore "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func atSecond(n int, kind, member, from, text string) event {
@@ -60,9 +61,9 @@ func TestMissingHookStartsAnotherTurn(t *testing.T) {
 					!slices.Equal(list[0].Waiting, []string{"lead"}) {
 					t.Fatalf("queued question missing from rollback notice: %v", list)
 				}
-				var old tt.LegacyState
+				var old turnstore.LegacyState
 				must(t, json.Unmarshal(model.json(t), &old))
-				want := []tt.LegacyOpening{{By: "lead", At: atSecond(1, "", "", "", "").At}, {By: "spec", At: atSecond(8, "", "", "", "").At}}
+				want := []turnstore.LegacyOpening{{By: "lead", At: atSecond(1, "", "", "", "").At}, {By: "spec", At: atSecond(8, "", "", "", "").At}}
 				if len(old.Asked) != 0 || len(old.Pending) != 0 || !slices.Equal(old.Opened["dev"], want) {
 					t.Fatalf("O1 should carry the original openings only: %+v", old)
 				}
@@ -78,7 +79,7 @@ func TestMissingHookStartsAnotherTurn(t *testing.T) {
 				if delta := differences(t, main.json(t), model.json(t)); len(delta) != 0 {
 					t.Fatalf("scenario %s: legacy projection differs: %+v", scenario, delta)
 				}
-				var a, b tt.LegacyState
+				var a, b turnstore.LegacyState
 				must(t, json.Unmarshal(main.json(t), &a))
 				must(t, json.Unmarshal(model.json(t), &b))
 				if a.Asked["dev"].Text != reply || b.Asked["dev"].Text != reply ||

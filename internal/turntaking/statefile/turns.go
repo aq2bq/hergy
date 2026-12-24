@@ -19,10 +19,10 @@ type savedTeam struct {
 
 // Read reads the model if present. The legacy keys are used only when there
 // is no model field, including when an old watcher has rewritten the file.
-func Read(path string) (*turntaking.Team, turntaking.LegacyState, error) {
+func Read(path string) (*turntaking.Team, LegacyState, error) {
 	team, name, legacy, err := readTeam(path)
 	if err == nil && team != nil {
-		legacy = team.LegacyProjection(name)
+		legacy = ProjectLegacy(team, name)
 	}
 	return team, legacy, err
 }
@@ -45,32 +45,32 @@ func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
 	return &display, nil
 }
 
-func readTeam(path string) (*turntaking.Team, string, turntaking.LegacyState, error) {
+func readTeam(path string) (*turntaking.Team, string, LegacyState, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, "", turntaking.LegacyState{}, nil
+		return nil, "", LegacyState{}, nil
 	}
 	if err != nil {
-		return nil, "", turntaking.LegacyState{}, err
+		return nil, "", LegacyState{}, err
 	}
 	var header struct {
 		Model json.RawMessage `json:"turntaking"`
 	}
 	if err := json.Unmarshal(raw, &header); err != nil {
-		return nil, "", turntaking.LegacyState{}, err
+		return nil, "", LegacyState{}, err
 	}
 	if len(header.Model) != 0 {
 		var checkpoint savedTeam
 		if err := json.Unmarshal(header.Model, &checkpoint); err != nil {
-			return nil, "", turntaking.LegacyState{}, err
+			return nil, "", LegacyState{}, err
 		}
 		team, err := restoreCheckpoint(checkpoint.Checkpoint)
 		if err != nil {
-			return nil, "", turntaking.LegacyState{}, err
+			return nil, "", LegacyState{}, err
 		}
-		return team, checkpoint.Team, turntaking.LegacyState{}, nil
+		return team, checkpoint.Team, LegacyState{}, nil
 	}
-	var legacy turntaking.LegacyState
+	var legacy LegacyState
 	err = json.Unmarshal(raw, &legacy)
 	return nil, "", legacy, err
 }
@@ -78,10 +78,11 @@ func readTeam(path string) (*turntaking.Team, string, turntaking.LegacyState, er
 // Write publishes both representations together. Only the legacy view is
 // read by an older watcher.
 func Write(path, name string, team *turntaking.Team) error {
+	record := team.Record()
 	value := struct {
-		turntaking.LegacyState
+		LegacyState
 		Model savedTeam `json:"turntaking"`
-	}{team.LegacyProjection(name), savedTeam{Checkpoint: captureCheckpoint(team.Record()), Team: name, RollbackQuestions: rollbackWire(team)}}
+	}{projectLegacy(team.DisplayReading(), record, name), savedTeam{Checkpoint: captureCheckpoint(record), Team: name, RollbackQuestions: rollbackWire(team)}}
 	raw, err := json.MarshalIndent(value, "", " ")
 	if err != nil {
 		return err

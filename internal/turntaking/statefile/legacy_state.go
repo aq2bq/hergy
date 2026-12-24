@@ -1,9 +1,11 @@
-package turntaking
+package statefile
 
 import (
 	"maps"
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // LegacyState is the old name-keyed wire shape. Roster is supplied by Staffing
@@ -70,22 +72,11 @@ type LegacyStop struct {
 	ReportedAt time.Time `json:"reported_at,omitzero"`
 }
 
-// HandoffInference describes how a handoff was identified.
-type HandoffInference uint8
-
-// Handoff provenance distinguishes direct records and legacy inference.
-const (
-	// NoHandoffInference marks a handoff recorded directly by the new watcher.
-	NoHandoffInference HandoffInference = iota
-	// LegacyHandoffInference preserves a legacy relationship without claiming invocation identity.
-	LegacyHandoffInference
-)
-
 // Unanswered records that hergy's question could not be put to name: the ask
 // is forgotten, the human holds the turn, and the state says why.
 func (st *LegacyState) Unanswered(name string, at time.Time) {
 	delete(st.Asked, name)
-	st.Holder, st.From, st.Since, st.Why = "human", name, at, string(Unanswered)
+	st.Holder, st.From, st.Since, st.Why = "human", name, at, string(turntaking.Unanswered)
 }
 
 // Waits is who waits for whose answer, as "a → b" lines: one per pair of
@@ -102,4 +93,16 @@ func (st *LegacyState) Waits() []string {
 		}
 	}
 	return out
+}
+
+// DisplayReading converts the display facts available in a v0.17 file.
+func (s LegacyState) DisplayReading() turntaking.DisplayReading {
+	return turntaking.DisplayReading{Holder: s.Holder, From: s.From, Why: s.Why, Since: s.Since,
+		Asked: s.Asked[s.Holder].Seq != 0, Waits: s.Waits(), OutsideHeld: s.Holder == "human"}
+}
+
+// Meaning interprets a legacy display reading.
+func (s LegacyState) Meaning() (turntaking.Meaning, bool) {
+	reading := s.DisplayReading()
+	return reading.Meaning()
 }

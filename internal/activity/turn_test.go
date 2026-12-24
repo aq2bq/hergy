@@ -60,6 +60,6 @@ func TestOfDoesNotMarkAHumanHandoffWithoutAWatcher(t *testing.T) {
 }
 
 func fixtureTurn(holder, from string, since time.Time) *turntaking.DisplayReading {
-	display := (turntaking.LegacyState{Holder: holder, From: from, Since: since}).DisplayReading()
+	display := turntaking.DisplayReading{Holder: holder, From: from, Since: since, OutsideHeld: holder == "human"}
 	return &display
 }

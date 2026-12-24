@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	tt "github.com/aq2bq/hergy/internal/turntaking"
+	turnstore "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // Run all rollback cuts even when the first-difference comparison stopped
@@ -57,7 +58,7 @@ func TestTurnsRollbackCompletes(t *testing.T) {
 
 func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 	t.Helper()
-	var legacy tt.LegacyState
+	var legacy turnstore.LegacyState
 	must(t, json.Unmarshal(loaded.json(t), &legacy))
 
 	// Match each awaiting opening at most once, including same-sender repeats.
@@ -89,9 +90,9 @@ func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 		if member == nil {
 			continue
 		}
-		var box []tt.LegacyMessage
+		var box []turnstore.LegacyMessage
 		for _, msg := range member.Box() {
-			box = append(box, tt.LegacyMessage{From: msg.From().Label(), At: msg.At(), Text: msg.Text(), Direct: msg.Delivery() == tt.DirectTell})
+			box = append(box, turnstore.LegacyMessage{From: msg.From().Label(), At: msg.At(), Text: msg.Text(), Direct: msg.Delivery() == tt.DirectTell})
 		}
 		if !slices.Equal(box, legacy.Pending[name]) {
 			loss = append(loss, "Pending "+name)
@@ -130,7 +131,7 @@ func rollbackLosses(t *testing.T, f *fixture, writer, loaded engine) []string {
 			}
 			for _, h := range question.Handoffs() {
 				if h.From().Label() != "human" && h.Message() != nil &&
-					!slices.ContainsFunc(legacy.Opened[name], func(o tt.LegacyOpening) bool { return o.By == h.From().Label() }) {
+					!slices.ContainsFunc(legacy.Opened[name], func(o turnstore.LegacyOpening) bool { return o.By == h.From().Label() }) {
 					loss = append(loss, "O1 original opening "+name)
 				}
 			}
@@ -178,11 +179,11 @@ func TestPersistedObligationsResumeAfterSwitch(t *testing.T) {
 			if direction == "model-to-legacy" {
 				watcher = f.newEngine()
 			}
-			run := func(events ...event) tt.LegacyState {
+			run := func(events ...event) turnstore.LegacyState {
 				for _, e := range events {
 					f.apply(&watcher, e, f.advance(t, e))
 				}
-				var state tt.LegacyState
+				var state turnstore.LegacyState
 				must(t, json.Unmarshal(watcher.json(t), &state))
 				return state
 			}

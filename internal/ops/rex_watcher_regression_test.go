@@ -11,6 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
@@ -22,7 +23,7 @@ func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 			if operation == "ask" {
 				old.Asked = map[string]turns.Question{"1": {At: f.now}}
 			} else {
-				old.Pending = map[string][]turntaking.LegacyMessage{"1": {{From: "lead", Text: "body"}}}
+				old.Pending = map[string][]turnfile.LegacyMessage{"1": {{From: "lead", Text: "body"}}}
 			}
 			if err := turns.Save(f.w.path, old); err != nil {
 				t.Fatal(err)

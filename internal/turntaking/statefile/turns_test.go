@@ -51,7 +51,7 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := team.LegacyProjection("demo"); !reflect.DeepEqual(view, want) {
+	if want := ProjectLegacy(team, "demo"); !reflect.DeepEqual(view, want) {
 		t.Fatalf("projection after reload = %+v; want %+v", view, want)
 	}
 	display, err := ReadDisplay(path)

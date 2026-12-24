@@ -61,10 +61,10 @@ func (w *turnWatcher) prepareTurnModel(run runningstate.State, live []terminal.A
 	}
 	legacy := *w.state
 	if w.model != nil {
-		legacy = turntaking.LegacyState{Team: w.team.String(), Holder: turns.Human}
+		legacy = turnfile.LegacyState{Team: w.team.String(), Holder: turns.Human}
 	}
-	legacy.Roster = turntaking.LegacyRoster{Launch: staffing.LaunchRef(w.generation.String()), Name: w.team.String(), Members: roster, ReadAt: at}
-	model, err := turntaking.ImportLegacy(legacy)
+	legacy.Roster = turnfile.LegacyRoster{Launch: staffing.LaunchRef(w.generation.String()), Name: w.team.String(), Members: roster, ReadAt: at}
+	model, err := turnfile.ImportLegacy(legacy)
 	if err != nil {
 		return false, err
 	}
@@ -119,6 +119,6 @@ func (w *turnWatcher) modelTell(run runningstate.State, note turnfile.Tell, pane
 }
 
 func projectTurnState(t *turntaking.Team, name string) *turns.State {
-	view := t.LegacyProjection(name)
+	view := turnfile.ProjectLegacy(t, name)
 	return &view
 }
