@@ -65,7 +65,7 @@ func ActivityTurnText(turn turntaking.Meaning) string {
 	var text string
 	switch turn.Kind {
 	case turntaking.OutsideHolding:
-		text = i18n.Tf("activity.turn_human", from, turnReasonText(turntaking.OutsideReason(turn.Why)))
+		text = i18n.Tf("activity.turn_human", from, turnReasonText(turn.Why))
 	case turntaking.AskedMemberHolding:
 		text = i18n.Tf("activity.turn_holder_asked", turn.Holder, from)
 	default:
@@ -84,7 +84,7 @@ func StatusTurn(name domainname.Seen, st *turntaking.DisplayReading, watching bo
 		var text string
 		switch turn.Kind {
 		case turntaking.OutsideHolding:
-			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(turntaking.OutsideReason(turn.Why)))
+			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(turn.Why))
 		case turntaking.AskedMemberHolding:
 			text = i18n.Tf("status.turn_holder_asked", turn.Holder, turn.From)
 		default:

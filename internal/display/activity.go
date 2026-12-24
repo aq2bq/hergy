@@ -89,7 +89,7 @@ func ActivityTurnFrom(st *turntaking.DisplayReading) *ActivityTurn {
 	if !ok {
 		return nil
 	}
-	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: TurnReasonCode(turntaking.OutsideReason(st.Why)), Text: ActivityTurnText(turn)}
+	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: TurnReasonCode(st.Why), Text: ActivityTurnText(turn)}
 }
 
 // sinceOf omits the time for a working team or when the start is unknown.

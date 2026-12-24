@@ -31,7 +31,7 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved == nil || saved.Holder != "human" || saved.Why != string(turntaking.Unanswered) || !reflect.DeepEqual(saved.Waits, []string{"lead → builder"}) {
+	if saved == nil || saved.Holder != "human" || saved.Why != turntaking.Unanswered || !reflect.DeepEqual(saved.Waits, []string{"lead → builder"}) {
 		t.Fatalf("stale turn survived loading: %+v", saved)
 	}
 }

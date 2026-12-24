@@ -28,7 +28,7 @@ func TestTurnReasonKeepsStatusAndActivityText(t *testing.T) {
 		{"legacy-reason", "legacy-reason", "[[status.turn_why_legacy-reason]]"},
 	} {
 		reading := &turntaking.DisplayReading{
-			Holder: "human", From: "lead", Why: string(tc.reason), Since: time.Unix(1, 0), OutsideHeld: true,
+			Holder: "human", From: "lead", Why: tc.reason, Since: time.Unix(1, 0), OutsideHeld: true,
 		}
 		got, notice := StatusTurn(domainname.Observe("demo"), reading, true)
 		status := "the human (from lead)" + tc.suffix

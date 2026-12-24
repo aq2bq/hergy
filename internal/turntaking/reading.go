@@ -19,18 +19,20 @@ const (
 
 // Meaning is the turn data the status and activity renderers need.
 type Meaning struct {
-	Kind              HolderKind
-	Holder, From, Why string
-	FromOutside       bool
-	Waits             []string
+	Kind         HolderKind
+	Holder, From string
+	Why          OutsideReason
+	FromOutside  bool
+	Waits        []string
 }
 
 // DisplayReading gives displays one reading of the turn and its waiting handoffs.
 type DisplayReading struct {
-	Holder, From, Why string
-	Since             time.Time
-	Asked             bool
-	Waits             []string
+	Holder, From string
+	Why          OutsideReason
+	Since        time.Time
+	Asked        bool
+	Waits        []string
 
 	OutsideHeld bool
 }
@@ -41,7 +43,7 @@ func (t *Team) DisplayReading() DisplayReading {
 	holder, from := display.labels()
 	asked := display.Holder.member != nil && display.Holder.member.question != nil &&
 		legacySeq(display.Holder.member.question.turn) != 0
-	return DisplayReading{Holder: holder, From: from, Why: string(display.Why), Since: display.Since,
+	return DisplayReading{Holder: holder, From: from, Why: display.Why, Since: display.Since,
 		Asked: asked, Waits: t.Awaiting(), OutsideHeld: holder == "human"}
 }
 

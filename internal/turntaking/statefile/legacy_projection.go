@@ -9,7 +9,7 @@ import (
 
 func projectLegacy(display turntaking.DisplayReading, record turntaking.TeamRecord, name string) LegacyState {
 	view := LegacyState{
-		Team: name, Holder: display.Holder, From: display.From, Why: display.Why, Since: display.Since,
+		Team: name, Holder: display.Holder, From: display.From, Why: outsideReasonCode(display.Why), Since: display.Since,
 		Opened: make(map[string][]LegacyOpening), Started: make(map[string]time.Time), Told: make(map[string]LegacyTell),
 		Asked: make(map[string]LegacyQuestion), Rested: make(map[string]LegacyRest), Pending: make(map[string][]LegacyMessage),
 		Handed: make(map[string]int), HandedReports: make(map[string]time.Time), Waiting: make(map[string]LegacyStop),
