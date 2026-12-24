@@ -24,6 +24,8 @@ type observationType struct {
 	name  string
 }
 
+var rexStatusObservation = observationType{internalImportPrefix + "rexclient", "Status"}
+
 type observationPackage struct {
 	Dir, ImportPath, Export string
 	CompiledGoFiles         []string
@@ -155,12 +157,12 @@ func checkObservationBranches(t *testing.T, code *architectureCode) {
 		}
 	}
 	if len(hints) == 0 {
-		t.Fatal("no domain observation types found")
+		t.Fatal("no observation types found")
+	}
+	if len(hints[rexStatusObservation]) == 0 {
+		t.Fatal("rexclient.Status is missing its observation guidance")
 	}
 	for _, pkg := range code.packages {
-		if observationProjection(pkg.path) {
-			continue
-		}
 		for _, file := range pkg.files {
 			checkObservationFile(t, code.positions, pkg.path, file, pkg.info, hints, redefinitions)
 		}
@@ -211,10 +213,10 @@ func findObservationHints(t *testing.T, imports types.Importer, path string, fil
 			}
 			for _, comment := range doc.List {
 				if guide, ok := strings.CutPrefix(comment.Text, observationDirective); ok {
-					if named.Assign.IsValid() || !observationDomain(path) {
-						t.Fatalf("%s.%s: mark the original named type in its domain package", path, named.Name.Name)
-					}
 					key := observationType{path, named.Name.Name}
+					if named.Assign.IsValid() || (!observationDomain(path) && key != rexStatusObservation) {
+						t.Fatalf("%s.%s: mark the original named type in its owning package", path, named.Name.Name)
+					}
 					hints[key] = append(hints[key], observationHint(t, imports, key, guide))
 				}
 			}
@@ -230,11 +232,9 @@ func observationHint(t *testing.T, imports types.Importer, key observationType, 
 		t.Fatalf("%s.%s: invalid observation directive %q", key.owner, key.name, guide)
 	}
 	for i, ref := range refs {
-		path, name, explicit := strings.Cut(ref, "/")
-		if explicit {
-			path = internalImportPrefix + path
-		} else {
-			path, name = key.owner, ref
+		path, name := key.owner, ref
+		if sep := strings.LastIndexByte(ref, '/'); sep >= 0 {
+			path, name = internalImportPrefix+ref[:sep], ref[sep+1:]
 		}
 		pkg, err := imports.Import(path)
 		if err != nil {
@@ -264,7 +264,7 @@ func observationFunctionExists(pkg *types.Package, name string) bool {
 }
 
 func checkObservationFile(t *testing.T, positions *token.FileSet, path string, file *ast.File, info types.Info, hints map[observationType][]string, redefinitions map[*types.TypeName]types.Type) {
-	for node := range ast.Preorder(file) {
+	ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
 		var expressions []ast.Expr
 		switch node := node.(type) {
 		case *ast.SwitchStmt:
@@ -283,14 +283,48 @@ func checkObservationFile(t *testing.T, positions *token.FileSet, path string, f
 		var previous observationType
 		for _, expr := range expressions {
 			key := observationExpression(expr, info, hints, redefinitions)
-			if key == previous || key.owner == path || len(hints[key]) == 0 {
+			if key == previous || len(hints[key]) == 0 || allowsObservationBranch(path, key, parents) {
 				continue
 			}
 			previous = key
-			t.Errorf("%s: branch or lookup on %s.%s. Add the condition in %s; use internal/display for text or statefile for saved values",
-				positions.Position(expr.Pos()), filepath.Base(key.owner), key.name, strings.Join(hints[key], "; "))
+			guidance := strings.Join(hints[key], ". ") + "."
+			if key != rexStatusObservation {
+				guidance += " Use internal/display for text or statefile for saved values."
+			}
+			t.Errorf("%s: branch or lookup on %s.%s. Add the condition in %s",
+				positions.Position(expr.Pos()), filepath.Base(key.owner), key.name, guidance)
 		}
+		return true
+	})
+}
+
+func allowsObservationBranch(path string, key observationType, parents []ast.Node) bool {
+	if key != rexStatusObservation {
+		return key.owner == path || observationProjection(path)
 	}
+	short := strings.TrimPrefix(path, internalImportPrefix)
+	category, _, _ := strings.Cut(short, "/")
+	if category == "display" || short == "agentcli" || short == "staffing/rexadapter/rexdriver" {
+		return true
+	}
+	for _, parent := range parents {
+		decl, ok := parent.(*ast.FuncDecl)
+		if !ok || decl.Recv != nil {
+			continue
+		}
+		switch short {
+		case "staffing/rexadapter":
+			return decl.Name.Name == "MemberReadiness"
+		case "turntaking/rexadapter":
+			return decl.Name.Name == "readiness"
+		case "recovery/rexadapter":
+			return decl.Name.Name == "ReadinessReport"
+		case "activity":
+			return decl.Name.Name == "stateOf" // Projects live activity for the figure and list.
+		}
+		break
+	}
+	return false
 }
 
 func observationExpression(expr ast.Expr, info types.Info, hints map[observationType][]string, redefinitions map[*types.TypeName]types.Type) observationType {
