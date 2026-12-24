@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -17,8 +18,8 @@ type ResourcePromptNames struct {
 	Team         string
 	Naming       domainname.Naming
 	Kind, Status string
-	Runs         []PromptRun
-	Selected     *PromptRun
+	Runs         []display.PromptRun
+	Selected     *display.PromptRun
 	Reason       string
 }
 
@@ -59,7 +60,7 @@ type ResourcePromptInput struct {
 	Draft                              *resource.DefinitionDraft
 	Pick, Member, Executable, Language string
 	WithRuns                           bool
-	Runs                               func(domainplace.Project, string, string) ([]PromptRun, error)
+	Runs                               func(domainplace.Project, string, string) ([]display.PromptRun, error)
 	AtProject                          func(domainplace.Project) (*catalog.Catalog, error)
 	Catalog                            *catalog.Catalog
 	Definition                         *definitionfile.File
@@ -152,7 +153,7 @@ func (in ResourcePromptInput) promptNames(project domainplace.Project, name, pla
 	if in.Run != "" {
 		picked = in.Run
 	}
-	names := ResourcePromptNames{Team: name, Kind: "definition", Status: "none", Runs: []PromptRun{}}
+	names := ResourcePromptNames{Team: name, Kind: "definition", Status: "none", Runs: []display.PromptRun{}}
 	if in.WithRuns && in.Runs != nil {
 		runs, err := in.Runs(project, name, place)
 		if err != nil {
@@ -171,7 +172,7 @@ func (in ResourcePromptInput) promptNames(project domainplace.Project, name, pla
 }
 
 // SelectResourcePromptName reads or changes the selected resource.
-func SelectResourcePromptName(definition string, runs []PromptRun, picked string) ResourcePromptNames {
+func SelectResourcePromptName(definition string, runs []display.PromptRun, picked string) ResourcePromptNames {
 	out := ResourcePromptNames{Runs: runs, Team: definition, Kind: "definition", Status: "none"}
 	if picked != "" {
 		for _, run := range runs {

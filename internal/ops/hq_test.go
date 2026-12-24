@@ -204,7 +204,7 @@ func TestActivityAndRunningAgreeAboutTheListedProjects(t *testing.T) {
 // stateMatches says the state the activity judged is one the running members can
 // show: a team with a blocked member is answer, and one with no working member is
 // stalled.
-func stateMatches(state string, members []HQMember) bool {
+func stateMatches(state string, members []display.HQMember) bool {
 	blocked, working := false, false
 	for _, member := range members {
 		blocked = blocked || member.State == "blocked"
@@ -343,9 +343,9 @@ func TestStartLaunchRefusesANameThatIsRunning(t *testing.T) {
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 
-	_, err := read.StartLaunch(HQLaunchIn{
+	_, err := read.StartLaunch(display.HQLaunchIn{
 		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "project",
-		Workspace: HQWorkspaceIn{ID: hqProjectSession},
+		Workspace: display.HQWorkspaceIn{ID: hqProjectSession},
 	})
 	if err == nil {
 		t.Fatal("a taken name was accepted")
@@ -361,9 +361,9 @@ func TestStartLaunchRefusesABusyWorkspace(t *testing.T) {
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 
-	_, err := read.StartLaunch(HQLaunchIn{
+	_, err := read.StartLaunch(display.HQLaunchIn{
 		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "project", Name: "core-second",
-		Workspace: HQWorkspaceIn{ID: hqScratchSession},
+		Workspace: display.HQWorkspaceIn{ID: hqScratchSession},
 	})
 	if err == nil {
 		t.Fatal("a busy workspace was accepted")
@@ -403,9 +403,9 @@ func TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject(t *testing.T) {
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 
-	_, err := read.StartLaunch(HQLaunchIn{
+	_, err := read.StartLaunch(display.HQLaunchIn{
 		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "global",
-		Workspace: HQWorkspaceIn{ID: hqProjectSession},
+		Workspace: display.HQWorkspaceIn{ID: hqProjectSession},
 	})
 	if err == nil {
 		t.Fatal("a global definition shadowed by the project was accepted")
@@ -420,14 +420,14 @@ func TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject(t *testing.T) {
 // startup, and goes back to starting when the answer is in (d-d589).
 func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	var launches hqprogress.Store
-	op := launches.Start(HQLaunch{
+	op := launches.Start(hqprogress.Launch{
 		Team: "core", Definition: "core", Project: projectPath("/p"), ProjectName: "p",
-		Phase: "starting", Steps: []HQLaunchStep{},
+		Phase: "starting", Steps: []hqprogress.Step{},
 	}, nil, nil, "")
-	display.ObserveLaunch(op, Progress{Stage: "起動しています"})
-	display.ObserveLaunch(op, Progress{
+	display.ObserveLaunch(op, display.Progress{Stage: "起動しています"})
+	display.ObserveLaunch(op, display.Progress{
 		Stage: "待っています",
-		Waiting: &Waiting{
+		Waiting: &display.Waiting{
 			Member: "lead", Agent: "core-lead", Workspace: "p-dev", Tab: "core", Pane: "core-lead",
 		},
 	})
@@ -438,9 +438,9 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	if state.Waiting.Agent != "core-lead" || state.Waiting.Pane != "core-lead" || state.Waiting.Command != "hergy up core" {
 		t.Errorf("waiting = %+v", state.Waiting)
 	}
-	display.ObserveLaunch(op, Progress{State: progress.StartupPromptReceived, Member: "lead"})
-	display.ObserveLaunch(op, Progress{Stage: "送っています"})
-	display.ObserveLaunch(op, Progress{Waiting: nil})
+	display.ObserveLaunch(op, display.Progress{State: progress.StartupPromptReceived, Member: "lead"})
+	display.ObserveLaunch(op, display.Progress{Stage: "送っています"})
+	display.ObserveLaunch(op, display.Progress{Waiting: nil})
 	state = op.Snapshot()
 	if state.Phase != "starting" || state.Waiting != nil {
 		t.Errorf("after the answer the launch = %+v, want starting", state)
@@ -491,13 +491,13 @@ func TestServeNamesTheConfigFileOnABrokenProjectPath(t *testing.T) {
 }
 
 // teamNamed is one team of a running reading, by name.
-func teamNamed(running HQRunning, name string) HQRunningTeam {
+func teamNamed(running display.HQRunning, name string) display.HQRunningTeam {
 	for _, one := range running.Teams {
 		if one.Team.String() == name {
 			return one
 		}
 	}
-	return HQRunningTeam{}
+	return display.HQRunningTeam{}
 }
 
 // TestRunningNamesTheMembersNoAgentIsLiveFor: GET /api/hq/running names, for each
@@ -535,7 +535,7 @@ func TestAProjectListedByASubdirectoryIsTheRepository(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Projects: %v", err)
 	}
-	var listed HQProject
+	var listed display.HQProject
 	for _, one := range projects.Projects {
 		if one.Listed {
 			listed = one

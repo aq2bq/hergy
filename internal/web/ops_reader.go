@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/ops"
@@ -62,7 +64,7 @@ func (r *opsReader) LaunchOptions(project domainplace.Input, definition, place s
 	return dtoHQLaunchOptions(v), dtoReadError(e)
 }
 func (r *opsReader) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
-	v, e := r.read.StartLaunch(ops.HQLaunchIn{Project: in.Project, Definition: in.Definition, Place: in.Place, Name: in.Name, Workspace: ops.HQWorkspaceIn{ID: in.Workspace.ID, New: in.Workspace.New}})
+	v, e := r.read.StartLaunch(display.HQLaunchIn{Project: in.Project, Definition: in.Definition, Place: in.Place, Name: in.Name, Workspace: display.HQWorkspaceIn{ID: in.Workspace.ID, New: in.Workspace.New}})
 	return dtoHQLaunch(v), dtoReadError(e)
 }
 func (r *opsReader) LaunchState(id string) (HQLaunch, bool) {
@@ -104,7 +106,7 @@ func dtoReadError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if e, ok := errors.AsType[*ops.HQError](err); ok {
+	if e, ok := errors.AsType[*display.HQError](err); ok {
 		return &HQError{Status: e.Status, At: e.At, Text: e.Text, SuggestedName: e.SuggestedName}
 	}
 	return &HQError{Status: http.StatusInternalServerError, Text: err.Error()}

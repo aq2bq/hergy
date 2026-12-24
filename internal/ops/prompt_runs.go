@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -15,7 +17,7 @@ import (
 
 // PromptRuns is every team of one definition that runs, in Rex's order: the
 // same filter PromptHistory used when it chose a team itself.
-func (a *Reader) PromptRuns(project domainplace.Project, definition, place string) ([]PromptRun, error) {
+func (a *Reader) PromptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
 	live := a.Running(context.Background())
 	if !live.Rex.OK {
 		return nil, fmt.Errorf("%s", live.Rex.Text)
@@ -24,12 +26,12 @@ func (a *Reader) PromptRuns(project domainplace.Project, definition, place strin
 }
 
 // promptRunsOf projects live runs that use the requested Settings definition.
-func promptRunsOf(live HQRunning, project domainplace.Project, definition, place string) []PromptRun {
-	out := []PromptRun{}
+func promptRunsOf(live display.HQRunning, project domainplace.Project, definition, place string) []display.PromptRun {
+	out := []display.PromptRun{}
 	at := domainplace.Selection(place).At(project)
 	for _, r := range live.Teams {
 		if r.Definition == definition && r.Place == place && at.IncludesProject(r.Project) {
-			out = append(out, PromptRun{Team: r.Team, Project: r.Project})
+			out = append(out, display.PromptRun{Team: r.Team, Project: r.Project})
 		}
 	}
 	return out
@@ -38,13 +40,13 @@ func promptRunsOf(live HQRunning, project domainplace.Project, definition, place
 // PromptHistory is the recorded body of one member and the live state of the
 // team it was asked for. The team is chosen by the web owner now; this reads the
 // record and says whether the member is live.
-func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member, running string) (PromptHistory, error) {
-	out := PromptHistory{Runs: []PromptRun{}, Status: "missing", Reason: i18n.T("web.prompt.no_record")}
+func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member, running string) (display.PromptHistory, error) {
+	out := display.PromptHistory{Runs: []display.PromptRun{}, Status: "missing", Reason: i18n.T("web.prompt.no_record")}
 	live := a.Running(context.Background())
 	if !live.Rex.OK {
 		return out, fmt.Errorf("%s", live.Rex.Text)
 	}
-	var team *HQRunningTeam
+	var team *display.HQRunningTeam
 	for i := range live.Teams {
 		if live.Teams[i].Team.String() != running {
 			continue
@@ -97,6 +99,6 @@ func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member,
 	}
 	out.Status = "recorded"
 	out.Reason = ""
-	out.Recorded = &RecordedPrompt{Text: entry.Prompt, Command: entry.Command, Time: entry.Time.Format(time.RFC3339)}
+	out.Recorded = &display.RecordedPrompt{Text: entry.Prompt, Command: entry.Command, Time: entry.Time.Format(time.RFC3339)}
 	return out, nil
 }

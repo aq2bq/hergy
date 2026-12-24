@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -55,14 +57,14 @@ func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog
 
 // OpenTopology checks both live membership and the exact registered source.
 // The running project matters even when the definition is global.
-func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []PromptRun) (RunTopology, *resource.Failure) {
+func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []display.PromptRun) (RunTopology, *resource.Failure) {
 	var out RunTopology
 	name, err := domainname.ParseTeamName(team)
 	if err != nil {
 		return out, &resource.Failure{Text: err.Error()}
 	}
 	missing := &resource.Failure{Missing: true, Text: i18n.T("web.prompt.no_running")}
-	if ref.Kind() != domainplace.Definition || !slices.ContainsFunc(runs, func(run PromptRun) bool {
+	if ref.Kind() != domainplace.Definition || !slices.ContainsFunc(runs, func(run display.PromptRun) bool {
 		return run.Team.String() == team && run.Project.Compare(s.Catalog.Base()) == domainplace.Same
 	}) {
 		return out, missing

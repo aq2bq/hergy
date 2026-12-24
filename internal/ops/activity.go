@@ -37,14 +37,14 @@ func (a *Reader) teamsOf(read session) []RunningTeam {
 // List is GET /api/activity: the running teams of this project, in the order of
 // activity.Sort, and the band's two numbers. It uses the registered runs and
 // their terminal inventories.
-func (a *Reader) List(ctx context.Context) ActivityList {
+func (a *Reader) List(ctx context.Context) display.ActivityList {
 	now := a.clock()
-	list := ActivityList{Items: []ActivityItem{}, Rex: ActivityNote{OK: true}}
+	list := display.ActivityList{Items: []display.ActivityItem{}, Rex: display.ActivityNote{OK: true}}
 	read := a.readActivityAt(ctx)
 	if read.Err != nil {
 		// Rex is not there: the screen says so in Rex's own words and the
 		// band writes no number (2.7).
-		list.Rex = ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
+		list.Rex = display.ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
 		return list
 	}
 	teams := a.teamsOf(read)
@@ -55,7 +55,7 @@ func (a *Reader) List(ctx context.Context) ActivityList {
 			Team: judged.Team, Turn: judged.turn,
 			Definition: one.Definition, Error: one.Broken, Project: one.Project,
 			ProjectName: one.ProjectName, Place: one.Place,
-			Workspace: ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
+			Workspace: display.ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
 		})
 	}
 	list.Items, list.Running, list.Waiting = display.ActivityItems(rows)
@@ -85,24 +85,24 @@ func (a *Reader) DownTargets(name string) ([]string, int, bool) {
 }
 
 // One reads one team's members, workers and current question.
-func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
+func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, bool) {
 	key, err := domainname.ParseTeamName(name)
 	if err != nil {
-		return ActivityDoc{}, false
+		return display.ActivityDoc{}, false
 	}
 	reader, release, err := a.rexReader(ctx)
 	if err != nil {
-		return ActivityDoc{}, false
+		return display.ActivityDoc{}, false
 	}
 	defer release()
 	snapshot, err := reader.Team(ctx, key)
 	if err != nil {
-		return ActivityDoc{}, false
+		return display.ActivityDoc{}, false
 	}
 	read := snapshotSession(snapshot)
 	teams := a.teamsOf(read)
 	if len(teams) == 0 {
-		return ActivityDoc{}, false
+		return display.ActivityDoc{}, false
 	}
 	one := teams[0]
 	inventory := read.forRun(one.state)

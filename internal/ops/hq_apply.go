@@ -21,10 +21,10 @@ import (
 // agent name. Nothing is applied when one named member has nothing to apply or
 // cannot be applied now: the sheet sends what it read, and a refusal names the
 // members to look at.
-func (h *hqRead) ApplyMembers(names []string) (HQLaunch, error) {
+func (h *hqRead) ApplyMembers(names []string) (hqprogress.Launch, error) {
 	ctx, cancel := context.WithCancel(h.context())
 	type answer struct {
-		launch HQLaunch
+		launch hqprogress.Launch
 		err    error
 	}
 	ready := make(chan answer, 1)
@@ -68,9 +68,9 @@ func observeApply(op *hqprogress.Operation, event Event) {
 // and nothing else. A request of one team names it; one that spans teams leaves
 // the team and its project empty, because naming one would be a lie about the
 // other.
-func applyLaunch(selected []PlannedMember) HQLaunch {
-	launch := HQLaunch{
-		Action: ActionApply, Phase: "starting", Steps: []HQLaunchStep{},
+func applyLaunch(selected []PlannedMember) hqprogress.Launch {
+	launch := hqprogress.Launch{
+		Action: display.ActionApply, Phase: "starting", Steps: []hqprogress.Step{},
 		Members: shortsOfStarts(selected),
 	}
 	first := selected[0].Team
@@ -87,8 +87,8 @@ func applyLaunch(selected []PlannedMember) HQLaunch {
 		launch.Project = first.Project
 		launch.ProjectName = first.ProjectName
 		launch.Place = first.Place.API()
-		launch.Workspace = HQWorkspace{ID: first.WorkspaceID, Label: first.WorkspaceLabel}
-		launch.Tab = HQTab{ID: first.TabID, Label: first.Name.String()}
+		launch.Workspace = hqprogress.Workspace{ID: first.WorkspaceID, Label: first.WorkspaceLabel}
+		launch.Tab = hqprogress.Tab{ID: first.TabID, Label: first.Name.String()}
 	}
 	return launch
 }
@@ -104,9 +104,9 @@ func shortsOfStarts(members []PlannedMember) []string {
 
 // ApplyMembers is POST /api/apply on the activity reading: the headquarters
 // keeps the progress, as it does for a start.
-func (a *Reader) ApplyMembers(names []string) (HQLaunch, error) {
+func (a *Reader) ApplyMembers(names []string) (hqprogress.Launch, error) {
 	if a.hq == nil || a.hq.launches == nil {
-		return HQLaunch{}, errors.New(i18n.T("web.error.no_hq"))
+		return hqprogress.Launch{}, errors.New(i18n.T("web.error.no_hq"))
 	}
 	return a.hq.ApplyMembers(names)
 }

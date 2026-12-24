@@ -25,32 +25,32 @@ import (
 // rather than taken from the calling pane.
 
 // LaunchOptions is GET /api/hq/launch/options.
-func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place string) (HQLaunchOptions, error) {
+func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place string) (display.HQLaunchOptions, error) {
 	layer, err := placeLayer(place)
 	if err != nil {
-		return HQLaunchOptions{}, err
+		return display.HQLaunchOptions{}, err
 	}
 	if input == "" && place == source.LayerGlobal {
 		return h.globalOptions(definitionName), nil
 	}
 	project, err := projectinput.Read(input)
 	if err != nil {
-		return HQLaunchOptions{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
+		return display.HQLaunchOptions{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	env, err := h.projectEnv(project)
 	if err != nil {
-		return HQLaunchOptions{}, err
+		return display.HQLaunchOptions{}, err
 	}
 	cat := env.Catalog(h.act.fileReader())
 	def, err := cat.Definition(definitionName, layer)
 	if err != nil {
-		return HQLaunchOptions{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
+		return display.HQLaunchOptions{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	read := h.act.readActivity()
 	last := h.lastWorkspaceOf(read, cat.TeamPath(definitionName, layer))
-	out := HQLaunchOptions{
+	out := display.HQLaunchOptions{
 		Definition: definitionName, Place: place, Description: def.Description,
-		Project:          &HQRef{Path: env.ProjectRoot, Name: h.projectNameIn(env.ProjectRoot), Display: h.act.env.DisplayPath(env.ProjectRoot.String())},
+		Project:          &display.HQRef{Path: env.ProjectRoot, Name: h.projectNameIn(env.ProjectRoot), Display: h.act.env.DisplayPath(env.ProjectRoot.String())},
 		Members:          memberOptions(def),
 		Clash:            clashesIn(read, h.act, definitionName, env.ProjectRoot),
 		SuggestedName:    definitionName + "-" + h.projectNameIn(env.ProjectRoot),
@@ -83,10 +83,10 @@ func placeLayer(place string) (string, error) {
 // itself cannot (spec 5 章). The description is read from the global definition
 // itself, so the sheet names the case the team is meant for before a project is
 // picked (d-5f55).
-func (h *hqRead) globalOptions(definitionName string) HQLaunchOptions {
-	out := HQLaunchOptions{
+func (h *hqRead) globalOptions(definitionName string) display.HQLaunchOptions {
+	out := display.HQLaunchOptions{
 		Definition: definitionName, Place: source.LayerGlobal,
-		Members: []HQMember{}, Clash: []HQClash{}, Workspaces: []HQWorkspaceChoice{},
+		Members: []display.HQMember{}, Clash: []display.HQClash{}, Workspaces: []display.HQWorkspaceChoice{},
 		SuggestedName: definitionName, NewWorkspaceName: definitionName,
 		Projects: h.projectChoices(definitionName),
 	}
@@ -99,15 +99,15 @@ func (h *hqRead) globalOptions(definitionName string) HQLaunchOptions {
 // projectChoices is the projects a global definition can be started in: one that
 // defines the same name itself cannot (spec 5 章). The reason sentence is what
 // the sheet writes beside a project that cannot take it.
-func (h *hqRead) projectChoices(definitionName string) []HQLaunchProject {
-	out := []HQLaunchProject{}
+func (h *hqRead) projectChoices(definitionName string) []display.HQLaunchProject {
+	out := []display.HQLaunchProject{}
 	for _, project := range h.shownProjects() {
 		env, err := h.act.envAt(project.Path)
 		if err != nil {
 			continue
 		}
 		cat := env.Catalog(h.act.fileReader())
-		one := HQLaunchProject{Path: project.Path, Name: project.Name, Available: true}
+		one := display.HQLaunchProject{Path: project.Path, Name: project.Name, Available: true}
 		if cat.HoldsDefinition(definitionName, source.LayerLocal) {
 			one.Available = false
 			one.Reason = i18n.Tf("web.hq.project_shadows", project.Name, project.Name, definitionName)
@@ -119,15 +119,15 @@ func (h *hqRead) projectChoices(definitionName string) []HQLaunchProject {
 
 // shownProjects is the projects the headquarters shows: the listed ones, or the
 // project serve started in when the config names none.
-func (h *hqRead) shownProjects() []HQProject {
+func (h *hqRead) shownProjects() []display.HQProject {
 	projects, err := h.Projects(h.act.context())
 	if err != nil {
 		return nil
 	}
 	if projects.Mode == "current" {
-		return []HQProject{projects.Current}
+		return []display.HQProject{projects.Current}
 	}
-	out := make([]HQProject, 0, len(projects.Projects))
+	out := make([]display.HQProject, 0, len(projects.Projects))
 	for _, one := range projects.Projects {
 		if one.Listed {
 			out = append(out, one)
@@ -137,13 +137,13 @@ func (h *hqRead) shownProjects() []HQProject {
 }
 
 // memberOptions is a definition's members, as the start sheet names them.
-func memberOptions(def *definitionfile.File) []HQMember {
+func memberOptions(def *definitionfile.File) []display.HQMember {
 	if def == nil || def.Graph == nil {
-		return []HQMember{}
+		return []display.HQMember{}
 	}
-	out := make([]HQMember, 0, len(def.Graph.Members))
+	out := make([]display.HQMember, 0, len(def.Graph.Members))
 	for _, member := range def.Graph.Members {
-		out = append(out, HQMember{Name: member.Name.String(), Agent: domainname.DefinitionNames(def.Name).Member(member.Name)})
+		out = append(out, display.HQMember{Name: member.Name.String(), Agent: domainname.DefinitionNames(def.Name).Member(member.Name)})
 	}
 	return out
 }
@@ -151,14 +151,14 @@ func memberOptions(def *definitionfile.File) []HQMember {
 // clashesIn is the running teams already using one name, read from the Agent
 // snapshot the caller just made: a clash is a decision, so it uses current state
 // (r-b7e1).
-func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []HQClash {
-	out := []HQClash{}
+func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []display.HQClash {
+	out := []display.HQClash{}
 	if read.Err != nil {
 		return out
 	}
 	for _, one := range act.teamsOf(read) {
 		if one.Name.String() == name {
-			out = append(out, HQClash{Team: one.Name.String(), Project: one.Project})
+			out = append(out, display.HQClash{Team: one.Name.String(), Project: one.Project})
 		}
 	}
 	return out
@@ -178,20 +178,20 @@ func (h *hqRead) projectEnv(want domainplace.Project) (environment.Env, error) {
 
 // StartLaunch is POST /api/hq/launch: the start is checked here, and goes on in
 // the background. The answer is the state the polling reads.
-func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
+func (h *hqRead) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 	if h.launches == nil {
-		return HQLaunch{}, errors.New(i18n.T("web.error.no_hq"))
+		return hqprogress.Launch{}, errors.New(i18n.T("web.error.no_hq"))
 	}
 	env, err := h.startProjectEnv(in.Project)
 	if err != nil {
-		return HQLaunch{}, err
+		return hqprogress.Launch{}, err
 	}
 	if _, err := placeLayer(in.Place.String()); err != nil {
-		return HQLaunch{}, err
+		return hqprogress.Launch{}, err
 	}
 	ctx, cancel := context.WithCancel(h.context())
 	type answer struct {
-		launch HQLaunch
+		launch hqprogress.Launch
 		err    error
 	}
 	ready := make(chan answer, 1)
@@ -203,9 +203,9 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 			if event.Start != nil {
 				start := event.Start
 				r := start.Resolved
-				op = h.launches.Start(HQLaunch{Action: ActionLaunch, Team: r.Team.Name.String(), Definition: r.Team.Definition.Name.String(), Place: in.Place.String(),
-					Project: env.ProjectRoot, ProjectName: h.projectNameIn(env.ProjectRoot), Workspace: HQWorkspace{ID: start.Workspace.ID, Label: start.Workspace.Label},
-					Tab: HQTab{Label: r.Team.Name.String()}, Phase: "starting", Steps: []HQLaunchStep{}},
+				op = h.launches.Start(hqprogress.Launch{Action: display.ActionLaunch, Team: r.Team.Name.String(), Definition: r.Team.Definition.Name.String(), Place: in.Place.String(),
+					Project: env.ProjectRoot, ProjectName: h.projectNameIn(env.ProjectRoot), Workspace: hqprogress.Workspace{ID: start.Workspace.ID, Label: start.Workspace.Label},
+					Tab: hqprogress.Tab{Label: r.Team.Name.String()}, Phase: "starting", Steps: []hqprogress.Step{}},
 					nil, cancel, i18n.T("progress.stage.creating_tab"))
 				ready <- answer{launch: op.Snapshot()}
 			}
@@ -224,14 +224,14 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 	return result.launch, result.err
 }
 
-func (h *hqRead) startInput(env environment.Env, in HQLaunchIn) StartInput {
+func (h *hqRead) startInput(env environment.Env, in display.HQLaunchIn) StartInput {
 	definition, _ := domainname.ParseDefinitionName(in.Definition)
 	return StartInput{Env: env, Place: in.Place,
 		Request:          startrequest.Request{Definition: definition, Name: in.Name, Destination: hqStartDestination(in.Workspace), Timeout: 30000},
 		keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Locks: h.locks}
 }
 
-func hqStartDestination(in HQWorkspaceIn) domainplace.StartDestination {
+func hqStartDestination(in display.HQWorkspaceIn) domainplace.StartDestination {
 	if label := strings.TrimSpace(in.New); label != "" {
 		return domainplace.NewRexSession(label, "")
 	}
@@ -281,12 +281,12 @@ func (h *hqRead) context() context.Context {
 }
 
 // LaunchState reads the state of an operation kept by the Web UI.
-func (h *hqRead) LaunchState(id string) (HQLaunch, bool) {
+func (h *hqRead) LaunchState(id string) (hqprogress.Launch, bool) {
 	return h.launches.State(id)
 }
 
 // CancelLaunch stops waiting for an operation the Web UI started.
-func (h *hqRead) CancelLaunch(id string) (HQLaunch, bool) {
+func (h *hqRead) CancelLaunch(id string) (hqprogress.Launch, bool) {
 	return h.launches.Cancel(id)
 }
 

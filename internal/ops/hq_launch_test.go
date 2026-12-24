@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
@@ -36,8 +38,8 @@ func TestRexCLIAndScreenRejectANameThatIsRunning(t *testing.T) {
 	}
 	reader := newActivityRead(env)
 	reader.now = fixedOpsTime
-	_, err = reader.StartLaunch(HQLaunchIn{Definition: "demo", Name: " demo ", Place: "project", Workspace: HQWorkspaceIn{ID: teststate.LaunchSession}})
-	refusal, ok := errors.AsType[*HQError](err)
+	_, err = reader.StartLaunch(display.HQLaunchIn{Definition: "demo", Name: " demo ", Place: "project", Workspace: display.HQWorkspaceIn{ID: teststate.LaunchSession}})
+	refusal, ok := errors.AsType[*display.HQError](err)
 	if !ok || refusal.Status != 409 || refusal.At != "name" || !strings.Contains(refusal.Error(), want) ||
 		readFile(t, trace) != before {
 		t.Fatalf("screen name conflict = %v", err)
