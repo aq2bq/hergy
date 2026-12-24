@@ -55,7 +55,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 	for seed := int64(1); seed <= 4; seed++ {
 		input := testLaunch(t)
 		requireWire(t, os.WriteFile(input.TeamYAML.String(), []byte(legacyTopology), 0o600))
-		mainName := testName(t, "demo")
+		mainName := testName(t)
 		mainStore := v017.At(t.TempDir())
 		mixedDir := t.TempDir()
 		mixedStore, mixedOld := At(mixedDir), v017.At(mixedDir)
@@ -98,7 +98,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 func legacyRegistration(t *testing.T, launch Launch) (Store, domainname.TeamName, Generation, time.Time) {
 	t.Helper()
 	store := statefile.AtWithIDs(t.TempDir(), func() string { return "generation" }, cryptorand.Text)
-	name := testName(t, "demo")
+	name := testName(t)
 	gen, err := store.Begin(name, launch)
 	requireWire(t, err)
 	return store, name, gen, launch.StartedAt
@@ -253,7 +253,7 @@ func readLegacyKeys(t *testing.T, path string) map[string]any {
 
 func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	input := testLaunch(t)
-	name := testName(t, "demo")
+	name := testName(t)
 	against := v017.At(t.TempDir())
 	gen, err := against.Begin(name, v017.Launch{
 		Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
@@ -311,7 +311,7 @@ func TestLegacyWriterCanReadAndRetireAStaffingRegistration(t *testing.T) {
 	requireWire(t, err)
 	newStore, err := Open()
 	requireWire(t, err)
-	name := testName(t, "demo")
+	name := testName(t)
 
 	for _, method := range []string{"end", "end generation", "finish"} {
 		t.Run(method, func(t *testing.T) {
@@ -381,9 +381,9 @@ func testLaunch(t *testing.T) Launch {
 		Workers: []WorkerDefinition{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
 }
 
-func testName(t *testing.T, raw string) domainname.TeamName {
+func testName(t *testing.T) domainname.TeamName {
 	t.Helper()
-	name, err := domainname.ParseTeamName(raw)
+	name, err := domainname.ParseTeamName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
