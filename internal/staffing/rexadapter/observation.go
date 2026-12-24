@@ -3,6 +3,8 @@ package rexadapter
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -44,6 +46,9 @@ type Agent struct {
 	StatusAt time.Time // native report time when available
 }
 
+// RexStatus reads this agent’s program report without altering its wire name.
+func (a Agent) RexStatus() rexclient.Status { return rexclient.ParseStatus(a.Status) }
+
 // Check verifies the live agent still is the member the config describes, and
 // is not in the middle of work.
 func (a Agent) Check(name string, kind agentkind.Kind) error {
@@ -61,7 +66,7 @@ func (a Agent) CheckLive(name string) error {
 	if a.Name.String() != name {
 		return i18n.Errorf("error.live_name_mismatch", name)
 	}
-	if a.Status != "idle" && a.Status != "done" {
+	if status := a.RexStatus(); status != rexclient.StatusIdle && status != rexclient.StatusDone {
 		return words.Errorf("refresh.state", i18n.English, name, a.Status)
 	}
 	return nil

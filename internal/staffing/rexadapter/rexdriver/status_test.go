@@ -1,6 +1,10 @@
 package rexdriver
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/rexclient"
+)
 
 func TestRexProgramStatusOrder(t *testing.T) {
 	for _, tc := range []struct {
@@ -15,7 +19,7 @@ func TestRexProgramStatusOrder(t *testing.T) {
 		{"future", 0},
 		{"", 0},
 	} {
-		if got := rank(tc.state); got != tc.want {
+		if got := rank(rexclient.ParseStatus(tc.state)); got != tc.want {
 			t.Errorf("rank(%q) = %d, want %d", tc.state, got, tc.want)
 		}
 	}

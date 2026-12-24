@@ -283,22 +283,22 @@ func matchRexStatus(proc rexProcess, statuses []rexStatus, kind agentkind.Kind) 
 		if !ownsRexProcess(proc.Foreground, status.Owner) || status.App != app {
 			continue
 		}
-		if rank(status.State) > rank(best.State) || (rank(status.State) == rank(best.State) && status.Updated.After(best.Updated)) {
+		if rank(rexclient.ParseStatus(status.State)) > rank(rexclient.ParseStatus(best.State)) || (rank(rexclient.ParseStatus(status.State)) == rank(rexclient.ParseStatus(best.State)) && status.Updated.After(best.Updated)) {
 			best = status
 		}
 	}
 	return best
 }
 
-func rank(state string) int {
+func rank(state rexclient.Status) int {
 	switch state {
-	case "blocked":
+	case rexclient.StatusBlocked:
 		return 4
-	case "working":
+	case rexclient.StatusWorking:
 		return 3
-	case "error":
+	case rexclient.StatusError:
 		return 2
-	case "idle", "done":
+	case rexclient.StatusIdle, rexclient.StatusDone:
 		return 1
 	default:
 		return 0

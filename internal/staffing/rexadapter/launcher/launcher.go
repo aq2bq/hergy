@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
@@ -553,7 +555,7 @@ func (l *Launcher) Nudge(member *staffing.MemberStart, text i18n.AgentText) erro
 	if err != nil {
 		return err
 	}
-	if agent.Status != "idle" && agent.Status != "done" {
+	if agent.RexStatus() != rexclient.StatusIdle && agent.RexStatus() != rexclient.StatusDone {
 		return words.Errorf("control.nudge-state", i18n.English, member.Name.String(), agent.Status)
 	}
 	if err := l.driver.Prompt(member.Name, text); err != nil {
@@ -584,7 +586,7 @@ func (l *Launcher) Stop(member *staffing.MemberStart, selfPane domainname.PaneID
 	if selfPane != "" && agent.PaneID == selfPane {
 		return false, words.Errorf("control.stop-self", i18n.English, member.Name.String())
 	}
-	if agent.Status != "working" {
+	if agent.RexStatus() != rexclient.StatusWorking {
 		fmt.Fprintf(l.out, i18n.T("stop.not_working"), member.Name.String(), agent.Status)
 		return false, nil
 	}
@@ -637,7 +639,7 @@ func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if !found || agent.Status != "working" {
+		if !found || agent.RexStatus() != rexclient.StatusWorking {
 			return true, nil
 		}
 		if !l.now().Before(deadline) {

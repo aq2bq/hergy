@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -133,7 +135,7 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, 
 			return l.endedStartup(member, command)
 		case err != nil:
 			return err
-		case agent.Status == "idle" || agent.Status == "done":
+		case agent.RexStatus() == rexclient.StatusIdle || agent.RexStatus() == rexclient.StatusDone:
 			// It stopped asking. Read it again once it has had time to settle: a
 			// member that is really ready is still there, and one that ended
 			// with the question is gone.
@@ -170,7 +172,7 @@ func (l *Launcher) settleStartup(name domainname.AgentName) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return agent.Status == "idle" || agent.Status == "done", nil
+	return agent.RexStatus() == rexclient.StatusIdle || agent.RexStatus() == rexclient.StatusDone, nil
 }
 
 // labelOfTab is Rex's label for one tab, or "" when Rex no longer lists it.

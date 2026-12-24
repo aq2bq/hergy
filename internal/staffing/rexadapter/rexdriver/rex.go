@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient"
 	staffing "github.com/aq2bq/hergy/internal/staffing"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
@@ -101,10 +102,10 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 		if err != nil {
 			return err
 		}
-		switch state {
-		case "idle", "done":
+		switch rexclient.ParseStatus(state) {
+		case rexclient.StatusIdle, rexclient.StatusDone:
 			return nil
-		case "blocked":
+		case rexclient.StatusBlocked:
 			return &staffingrex.Failure{Kind: staffingrex.StartupQuestion, Cause: errors.New("blocked during startup")}
 		}
 		select {
