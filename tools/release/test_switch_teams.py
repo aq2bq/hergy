@@ -28,6 +28,8 @@ class SwitchTeamsTest(unittest.TestCase):
             "since": "2026-01-02T03:04:05Z",
             "members": {"demo-a": {"phase": "settled"}, "demo-b": {"phase": "ended"}},
         }
+        self.after_apply = None
+        self.applied = False
         self.script = Path(__file__).with_name("switch_teams.py")
         stack.enter_context(patch.dict(os.environ, XDG_STATE_HOME=str(root)))
         stack.enter_context(patch.object(sys, "argv", [str(self.script), "demo"]))
@@ -48,11 +50,41 @@ class SwitchTeamsTest(unittest.TestCase):
                 Path(argv[3]).write_text("{}")
             elif script == "check_watchers.py":
                 output = "ok demo pid 123"
+            elif script == "switch_watcher.py" and "--apply" in argv:
+                self.applied = True
+                if self.after_apply is not None:
+                    self.record_path.write_text(json.dumps(self.after_apply))
             else:
                 self.assertIn(script, ("members.py", "switch_watcher.py"))
         return subprocess.CompletedProcess(argv, 0, output, "")
 
     def test_switch_allows_a_settled_record_with_an_existing_since(self):
         self.record_path.write_text(json.dumps(self.record))
+        self.after_apply = {
+            **self.record,
+            "recovery_model": {
+                "version": 1,
+                "launch": self.record["generation"],
+                "server_instance": self.record["instance_id"],
+                "epoch_since": self.record["since"],
+                "members": self.record["members"],
+            },
+        }
         runpy.run_path(str(self.script), run_name="__main__")
+        self.assertTrue(self.applied)
         self.assertIn("ok demo", self.output.getvalue())
+
+    def test_switch_halts_for_an_active_phase_without_since(self):
+        del self.record["since"]
+        self.record["members"]["demo-a"]["phase"] = "waiting"
+        self.record_path.write_text(json.dumps(self.record))
+        with self.assertRaisesRegex(SystemExit, "HALT demo: recovery in progress.*waiting"):
+            runpy.run_path(str(self.script), run_name="__main__")
+        self.assertFalse(self.applied)
+
+    def test_switch_halts_when_since_changes_despite_terminal_phases(self):
+        self.record_path.write_text(json.dumps(self.record))
+        self.after_apply = {**self.record, "since": "2026-01-02T03:05:06Z"}
+        with self.assertRaisesRegex(SystemExit, "HALT demo: recovery since"):
+            runpy.run_path(str(self.script), run_name="__main__")
+        self.assertTrue(self.applied)

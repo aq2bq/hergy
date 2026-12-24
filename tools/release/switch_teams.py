@@ -37,6 +37,16 @@ def halt(team, why):
     sys.exit(f"HALT {team}: {why}")
 
 
+def recovery_since(team):
+    record = json.loads((STATE / f"recovery/{team}.json").read_text())
+    # The current writer still projects these top-level fields for older hergy versions.
+    active = {name: member.get("phase") for name, member in (record.get("members") or {}).items()
+              if member.get("phase") not in ("settled", "ended")}
+    if active:
+        halt(team, f"recovery in progress: {active}")
+    return record.get("since")
+
+
 def switch(team, working_ok, rollback):
     before = status(team)
     busy = [m["name"] for m in before["members"] if m["state"] == "working"]
@@ -51,6 +61,7 @@ def switch(team, working_ok, rollback):
     if run("python3", HERE / "members.py", "save", base, team).returncode:
         halt(team, "no baseline")
     held, lines = turn(team), len(log(team))
+    since = recovery_since(team)
     applied = run("python3", HERE / "switch_watcher.py", team, "--apply", *flags, stream=rollback)
     if applied.returncode:
         halt(team, (applied.stdout or "") + applied.stderr)
@@ -66,9 +77,12 @@ def switch(team, working_ok, rollback):
     same = run("python3", HERE / "members.py", "compare", base, team)
     if same.returncode:
         halt(team, same.stdout + same.stderr)
-    after, record = status(team), json.loads((STATE / f"recovery/{team}.json").read_text())
-    if not after.get("watching") or "recovery" in json.dumps(after) or record.get("since"):
-        halt(team, f"status {after} since {record.get('since')}")
+    after = status(team)
+    if not after.get("watching"):
+        halt(team, f"status {after}")
+    since_after = recovery_since(team)
+    if since_after != since:
+        halt(team, f"recovery since {since!r} -> {since_after!r}")
     new = [r for r in log(team)[lines:] if "Watching team" not in r and "members whose harness signals" not in r]
     now = turn(team)
     if now != held:
