@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -17,7 +19,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/words"
@@ -123,7 +124,7 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 		return err
 	}
 	cat := env.Catalog(source.Disk{})
-	r, err := buildRunningIn(cat, env.ProjectRoot, team.Running{Team: domainname.TeamFromObservation(group[0].Team.Name), Definition: group[0].Team.Definition, State: state}, group[0].Team.Place.Layer())
+	r, err := buildRunningIn(cat, env.ProjectRoot, staffingrex.Running{Team: domainname.TeamFromObservation(group[0].Team.Name), Definition: group[0].Team.Definition, State: state}, group[0].Team.Place.Layer())
 	if err != nil {
 		return err
 	}

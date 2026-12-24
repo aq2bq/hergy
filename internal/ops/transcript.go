@@ -12,7 +12,6 @@ import (
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
@@ -298,7 +297,7 @@ func (l transcriptInventory) current(name domainname.TeamName, generation string
 
 func (l transcriptInventory) running(name domainname.TeamName, generation string) bool {
 	read := l.current(name, generation)
-	return read != nil && slices.ContainsFunc(read.Tabs, func(tab team.Tab) bool {
+	return read != nil && slices.ContainsFunc(read.Tabs, func(tab rexadapter.TeamTab) bool {
 		return tab.Label.String() == name.String() || domainname.IsWorkerTab(tab.Label, name.Observation())
 	})
 }

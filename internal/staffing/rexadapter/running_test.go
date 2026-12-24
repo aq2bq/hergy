@@ -1,10 +1,11 @@
-package team
+package rexadapter
 
 import (
 	"path/filepath"
 	"reflect"
 	"testing"
 
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/ops/teststate"
@@ -27,14 +28,18 @@ func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tabs := []Tab{
-		{ID: "new", WorkspaceID: session, Label: fixtureSeen("fresh"), PaneDirs: seenPaths([]string{filepath.Join(project, "elsewhere")})}, // no pane names or agents
+	tabs := []TeamTab{
+		{ID: "new", WorkspaceID: session, Label: fixtureSeen("fresh"), PaneDirs: []domainplace.Seen{domainplace.Observe(filepath.Join(project, "elsewhere"))}}, // no pane names or agents
 		{ID: "legacy", Label: fixtureSeen("team:fresh@wrong")},
 		{ID: "unregistered", Label: fixtureSeen("old"), Agents: fixtureSeenList([]string{"old-lead"}), Panes: fixtureSeenList([]string{"old-lead"})},
 		{ID: "duplicate", Label: fixtureSeen("fresh")},
 	}
+	projectRoot, err := domainplace.NewProject(project)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := RunningTeams(tabs, states)
-	if len(got) != 1 || got[0].Team.String() != "fresh" || got[0].Definition != "definition" || got[0].Project.String() != projectPath(project).String() || got[0].State.Launch().Workspace.ID != session {
+	if len(got) != 1 || got[0].Team.String() != "fresh" || got[0].Definition != "definition" || got[0].Project.String() != projectRoot.String() || got[0].State.Launch().Workspace.ID != session {
 		t.Fatalf("running=%+v", got)
 	}
 	if got := RunningTeams(tabs, nil); len(got) != 0 {
@@ -56,7 +61,7 @@ func TestFindRunningAndNames(t *testing.T) {
 }
 
 func TestMemberAgentsAndPanesRemainAvailableForCleanup(t *testing.T) {
-	tabs := []Tab{{ID: "team", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead"}), Panes: fixtureSeenList([]string{"demo-lead", "mine"})},
+	tabs := []TeamTab{{ID: "team", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead"}), Panes: fixtureSeenList([]string{"demo-lead", "mine"})},
 		{ID: "other", Label: fixtureSeen("demo-x"), Agents: fixtureSeenList([]string{"demo-x-lead"})}}
 	if got := MemberAgents(tabs, fixtureSeen("demo")); !reflect.DeepEqual(fixtureSpellings(got), []string{"demo-lead"}) {
 		t.Fatal(got)
@@ -81,12 +86,12 @@ func TestRunningTeamsRejectsSameLabelFromAnotherRexSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tab := Tab{ID: "one", Label: fixtureSeen("demo"), WorkspaceID: "session:01a27827-3a32-7de2-8311-7bab3356b0b4"}
-	if got := RunningTeams([]Tab{tab}, states); len(got) != 0 {
+	tab := TeamTab{ID: "one", Label: fixtureSeen("demo"), WorkspaceID: "session:01a27827-3a32-7de2-8311-7bab3356b0b4"}
+	if got := RunningTeams([]TeamTab{tab}, states); len(got) != 0 {
 		t.Fatalf("found registered run in another session: %+v", got)
 	}
 	tab.WorkspaceID = session
-	if got := RunningTeams([]Tab{tab}, states); len(got) != 1 || got[0].Team.String() != "demo" {
+	if got := RunningTeams([]TeamTab{tab}, states); len(got) != 1 || got[0].Team.String() != "demo" {
 		t.Fatalf("did not match registration in its own session: %+v", got)
 	}
 }

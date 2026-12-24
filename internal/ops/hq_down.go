@@ -5,12 +5,13 @@ import (
 	"net/http"
 	"time"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 )
 
 // This file stops a team from the screens: the same result as hergy down, in the
@@ -69,7 +70,7 @@ func (h *hqRead) findRunning(read session, name string) (RunningTeam, bool) {
 type stopTarget struct{ members, workers []string }
 
 func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session) stopTarget {
-	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
+	running := staffingrex.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
 	target := teamDownTarget(running, read.forRun(one.state).Tabs)
 	in := h.stopInput(env, target)
 	in.PlanOnly = true

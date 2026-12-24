@@ -9,7 +9,6 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
@@ -59,7 +58,7 @@ func readTopologyTeam(t *testing.T, name string) *Resolved {
 	t.Helper()
 	env := serveEnv(t)
 	state := teamState(t, name)
-	r, err := buildRunning(env.Catalog(source.Disk{}), env.ProjectRoot, team.Running{Team: state.Name().Ref(), State: state})
+	r, err := buildRunning(env.Catalog(source.Disk{}), env.ProjectRoot, staffingrex.Running{Team: state.Name().Ref(), State: state})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,15 +70,15 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 	read := session{ByTeam: map[string]session{}}
 	for _, name := range names {
 		run := teamState(t, name)
-		read.Runs = append(read.Runs, team.Running{Team: run.Name().Ref(), Definition: run.Launch().Definition.String(), Project: run.Launch().Project, State: run})
-		tab := team.Tab{ID: "fixture", Label: run.Name().Observation(), WorkspaceID: testRexSession}
+		read.Runs = append(read.Runs, staffingrex.Running{Team: run.Name().Ref(), Definition: run.Launch().Definition.String(), Project: run.Launch().Project, State: run})
+		tab := staffingrex.TeamTab{ID: "fixture", Label: run.Name().Observation(), WorkspaceID: testRexSession}
 		var agents []staffingrex.Agent
 		for _, member := range run.Members() {
 			agent := fixtureSeen(member.Name)
 			tab.Agents = append(tab.Agents, agent)
 			agents = append(agents, staffingrex.Agent{Name: agent, Status: "idle", TabID: tab.ID})
 		}
-		read.ByTeam[name] = session{Agents: agents, Tabs: []team.Tab{tab}, AgentsRead: true}
+		read.ByTeam[name] = session{Agents: agents, Tabs: []staffingrex.TeamTab{tab}, AgentsRead: true}
 	}
 	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}), Session: read, Now: time.Now()}).Apply
 }

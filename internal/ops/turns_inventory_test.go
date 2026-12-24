@@ -4,7 +4,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -19,7 +18,7 @@ func TestUnreadInventoryRetainsTurnInputs(t *testing.T) {
 	if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "lead", To: "dev", At: f.now}); err != nil {
 		t.Fatal(err)
 	}
-	f.w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
+	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
 		return nil, nil, false, errors.New("directory unavailable")
 	}
 	f.w.tick()

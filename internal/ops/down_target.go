@@ -5,8 +5,9 @@ import (
 	"maps"
 	"slices"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -25,7 +26,7 @@ type downWorker struct {
 // runningWorkersOf is every worker of the running teams, read from the tabs hergy
 // made for them ("worker:<team>/<worker>"). A tab whose team is not running is
 // not one: only a running team's workers can be closed by name (d-fa05).
-func runningWorkersOf(tabs []team.Tab, running []team.Running) []downWorker {
+func runningWorkersOf(tabs []staffingrex.TeamTab, running []staffingrex.Running) []downWorker {
 	live := make(map[string]bool, len(running))
 	for _, one := range running {
 		live[one.Team.String()] = true
@@ -63,7 +64,7 @@ func runningWorkersOf(tabs []team.Tab, running []team.Running) []downWorker {
 // carries the name, one worker of a running team, by its short name or its Rex
 // name. A name that is both is refused, naming both, and so is a short name two
 // teams' workers carry (d-fa05).
-func pickDown(running []team.Running, tabs []team.Tab, input target.Input) (team.Running, *downWorker, error) {
+func pickDown(running []staffingrex.Running, tabs []staffingrex.TeamTab, input target.Input) (staffingrex.Running, *downWorker, error) {
 	teams := make([]domainname.Seen, len(running))
 	for i, one := range running {
 		teams[i] = one.Team.Observation()
@@ -75,17 +76,17 @@ func pickDown(running []team.Running, tabs []team.Tab, input target.Input) (team
 	}
 	choice, err := input.ResolveDown(teams, workers)
 	if err != nil {
-		return team.Running{}, nil, err
+		return staffingrex.Running{}, nil, err
 	}
 	switch chosen := choice.(type) {
 	case target.DownTeam:
-		one, _ := team.FindRunning(running, chosen.Team.String())
+		one, _ := staffingrex.FindRunning(running, chosen.Team.String())
 		return one, nil, nil
 	case target.DownWorker:
 		worker := chosen.Worker
 		for _, candidate := range owned {
 			if candidate.Team == worker.Team && candidate.Agent == worker.Agent {
-				return team.Running{}, &candidate, nil
+				return staffingrex.Running{}, &candidate, nil
 			}
 		}
 		panic("unreachable worker choice")
@@ -97,9 +98,9 @@ func pickDown(running []team.Running, tabs []team.Tab, input target.Input) (team
 // DownTarget is the resolved team or worker. Only the resolver can construct
 // one, so execution cannot replace its observed identity with an unchecked name.
 type DownTarget struct {
-	team    team.Running
+	team    staffingrex.Running
 	worker  *downWorker
-	tabs    []team.Tab
+	tabs    []staffingrex.TeamTab
 	stopped bool
 }
 
@@ -129,14 +130,14 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 		}
 	}
 	running := downRuns(read)
-	var tabs []team.Tab
+	var tabs []staffingrex.TeamTab
 	for _, one := range running {
 		tabs = append(tabs, read.forRun(one.State).Tabs...)
 	}
 	chosen, worker, err := pickDown(running, tabs, input)
 	if err == nil {
 		if worker != nil {
-			owner, _ := team.FindRunning(running, worker.Team.String())
+			owner, _ := staffingrex.FindRunning(running, worker.Team.String())
 			return DownTarget{team: owner, worker: worker, tabs: tabs}, nil
 		}
 		return teamDownTarget(chosen, tabs), nil
@@ -145,10 +146,10 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 }
 
 // downRuns includes registrations whose tab is absent from the observation.
-func downRuns(read session) []team.Running {
+func downRuns(read session) []staffingrex.Running {
 	runs := slices.Clone(read.Runs)
 	for _, name := range slices.Sorted(maps.Keys(read.ByTeam)) {
-		if _, ok := team.FindRunning(runs, name); ok {
+		if _, ok := staffingrex.FindRunning(runs, name); ok {
 			continue
 		}
 		inventory := read.ByTeam[name]
@@ -156,7 +157,7 @@ func downRuns(read session) []team.Running {
 			continue
 		}
 		launch := inventory.state.Launch()
-		runs = append(runs, team.Running{State: inventory.state, Team: inventory.state.Name().Ref(),
+		runs = append(runs, staffingrex.Running{State: inventory.state, Team: inventory.state.Name().Ref(),
 			Definition: launch.Definition.String(), Project: launch.Project})
 	}
 	return runs
@@ -170,15 +171,15 @@ func registeredTeamDown(read session, name string) (DownTarget, bool, error) {
 	}
 	state := inventory.state
 	launch := state.Launch()
-	one := team.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
+	one := staffingrex.Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
 	return teamDownTarget(one, inventory.Tabs), true, nil
 }
 
 // teamDownTarget chooses the stopped-pane route when no member agent remains.
-func teamDownTarget(one team.Running, tabs []team.Tab) DownTarget {
-	return DownTarget{team: one, tabs: tabs, stopped: !hasLiveAgent(tabs, one.Team.Observation()) && len(team.MemberPanes(tabs, one.Team.Observation())) > 0}
+func teamDownTarget(one staffingrex.Running, tabs []staffingrex.TeamTab) DownTarget {
+	return DownTarget{team: one, tabs: tabs, stopped: !hasLiveAgent(tabs, one.Team.Observation()) && len(staffingrex.MemberPanes(tabs, one.Team.Observation())) > 0}
 }
 
-func hasLiveAgent(tabs []team.Tab, name domainname.Seen) bool {
-	return len(team.MemberAgents(tabs, name)) > 0
+func hasLiveAgent(tabs []staffingrex.TeamTab, name domainname.Seen) bool {
+	return len(staffingrex.MemberAgents(tabs, name)) > 0
 }

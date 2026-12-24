@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -21,7 +23,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
@@ -61,7 +62,7 @@ type DownEvent struct {
 // DownPlan is the input's resolved provenance and names, shared by text, JSON
 // and the screen's confirmation. Built is absent when closing needs no definition.
 type DownPlan struct {
-	Team         TeamIdentity
+	Team         staffingrex.Running
 	Built        *Resolved
 	Reason       error
 	Stopped      bool
@@ -198,17 +199,17 @@ func downResumeCommand(plan *DownPlan, err error) string {
 func teamDownPlan(in DownInput) DownPlan {
 	chosen := in.Target.team
 	project := stopProject(chosen.Project, in.Env.ProjectRoot)
-	plan := DownPlan{Team: TeamIdentity(chosen), Project: project, Stopped: in.Target.stopped,
+	plan := DownPlan{Team: chosen, Project: project, Stopped: in.Target.stopped,
 		Workers: workerNamesOf(in.Target.tabs, chosen.Team.Observation()), Owner: teamLeftovers(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
 	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs, plan.Built)
 	if plan.Stopped {
-		plan.Members = team.MemberPanes(in.Target.tabs, chosen.Team.Observation())
+		plan.Members = staffingrex.MemberPanes(in.Target.tabs, chosen.Team.Observation())
 		plan.Reason = nil
 		return plan
 	}
 	if plan.Reason != nil {
-		plan.Members = team.MemberAgents(in.Target.tabs, chosen.Team.Observation())
+		plan.Members = staffingrex.MemberAgents(in.Target.tabs, chosen.Team.Observation())
 		return plan
 	}
 	for _, start := range plan.Built.Starts {
@@ -218,10 +219,10 @@ func teamDownPlan(in DownInput) DownPlan {
 	return plan
 }
 
-func stopMemberLabels(run team.Running, tabs []team.Tab, built *Resolved) []string {
+func stopMemberLabels(run staffingrex.Running, tabs []staffingrex.TeamTab, built *Resolved) []string {
 	name := run.Team.Observation()
 	remaining := map[string]bool{}
-	for _, pane := range team.MemberPanes(tabs, name) {
+	for _, pane := range staffingrex.MemberPanes(tabs, name) {
 		if pane.String() != name.Watcher().String() {
 			remaining[domainname.ShortIn(pane, name).String()] = true
 		}
@@ -267,7 +268,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 		return out, i18n.Errorf("error.unhandled_command")
 	}
 	project := stopProject(in.Target.team.Project, in.Env.ProjectRoot)
-	out.Plan = DownPlan{Team: TeamIdentity{Team: domainname.TeamFromObservation(worker.Team)},
+	out.Plan = DownPlan{Team: staffingrex.Running{Team: domainname.TeamFromObservation(worker.Team)},
 		Project: project, Worker: &DownedWorker{Team: worker.Team, Agent: worker.Agent},
 		Workers: []domainname.Seen{worker.Agent}, Owner: workerLeftovers(project, worker.Team.String(), worker.Agent.String())}
 	dirs := workerPaneDirs(in.Target.tabs, worker.Label)

@@ -11,7 +11,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -21,10 +20,10 @@ import (
 
 // session holds the observed runs and the inventory scoped to each one.
 type session struct {
-	Runs       []team.Running
+	Runs       []staffingrex.Running
 	ByTeam     map[string]session
 	Seen       map[string]activity.Watch
-	Tabs       []team.Tab
+	Tabs       []staffingrex.TeamTab
 	Agents     []staffingrex.Agent
 	Workspaces []staffingrex.Workspace
 	AgentsRead bool
@@ -92,7 +91,7 @@ func layoutSession(layout host.Layout) session {
 			continue
 		}
 		tabs := staffingrex.CollectTeamTabs(run.Tabs(), nil, run.Panes())
-		read.Runs = append(read.Runs, team.RunningTeams(tabs, []staffingfile.Reading{state})...)
+		read.Runs = append(read.Runs, staffingrex.RunningTeams(tabs, []staffingfile.Reading{state})...)
 		read.ByTeam[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
 	}
 	if len(read.Runs) > 0 {
@@ -121,7 +120,7 @@ func snapshotSession(snapshot host.Snapshot) session {
 		read.ByTeam[state.Name().String()] = inventory
 	}
 	var unread error
-	read.Runs = slices.DeleteFunc(read.Runs, func(run team.Running) bool {
+	read.Runs = slices.DeleteFunc(read.Runs, func(run staffingrex.Running) bool {
 		err := read.forRun(run.State).Err
 		unread = errors.Join(unread, err)
 		return err != nil

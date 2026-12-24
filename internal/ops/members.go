@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
@@ -16,7 +18,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
@@ -63,7 +64,7 @@ func resolveObservedMember(in MemberInput, read session) (*Resolved, error) {
 	if err != nil {
 		return nil, err
 	}
-	one, _ := team.FindRunning(read.Runs, selected.String())
+	one, _ := staffingrex.FindRunning(read.Runs, selected.String())
 	return buildRunning(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, one)
 }
 
@@ -350,10 +351,10 @@ func focusLive(ctx context.Context, in FocusInput) error {
 	if read.Err != nil {
 		return refuse("unavailable", errors.New(i18n.T("web.activity.rex_unavailable")))
 	}
-	run, found := team.FindRunning(read.Runs, in.TeamName)
+	run, found := staffingrex.FindRunning(read.Runs, in.TeamName)
 	if found {
 		inventory := read.forRun(run.State)
-		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []team.Running{run}}, false) {
+		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []staffingrex.Running{run}}, false) {
 			for _, node := range judgeOf(one, inventory, time.Now()).Nodes {
 				if node.Agent.String() != in.Member || node.State.Slug() == "absent" {
 					continue

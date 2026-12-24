@@ -8,13 +8,14 @@ import (
 	"slices"
 	"strings"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -201,12 +202,12 @@ func resolveTeam(cat *catalog.Catalog, base domainplace.Project, word target.Inp
 	if err != nil {
 		return nil, err
 	}
-	chosen, _ := team.FindRunning(running, selected.String())
+	chosen, _ := staffingrex.FindRunning(running, selected.String())
 	return buildRunning(cat, base, chosen)
 }
 
 // teamOfAgent is the running team an agent's agent name belongs to, or "".
-func teamOfAgent(running []team.Running, agentName domainname.Seen) domainname.Seen {
+func teamOfAgent(running []staffingrex.Running, agentName domainname.Seen) domainname.Seen {
 	known := make([]domainname.Seen, len(running))
 	for i, one := range running {
 		known[i] = one.Team.Observation()
@@ -231,7 +232,7 @@ func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.
 	}
 	for _, state := range currentTeamStates() {
 		if state.Name().String() == name && state.Launch().Project.Compare(base) == domainplace.Same {
-			return buildRunning(cat, base, team.Running{Team: state.Name().Ref(), Definition: state.Launch().Definition.String(), Project: state.Launch().Project, State: state})
+			return buildRunning(cat, base, staffingrex.Running{Team: state.Name().Ref(), Definition: state.Launch().Definition.String(), Project: state.Launch().Project, State: state})
 		}
 	}
 	definition := name
@@ -273,12 +274,12 @@ func dryTeamError(recorded map[string]string) error {
 
 // buildRunning resolves one running team's definition and builds the members
 // under the team's run name.
-func buildRunning(cat *catalog.Catalog, base domainplace.Project, running team.Running) (*Resolved, error) {
+func buildRunning(cat *catalog.Catalog, base domainplace.Project, running staffingrex.Running) (*Resolved, error) {
 	return buildRunningIn(cat, base, running, "")
 }
 
 // buildRunningIn uses only the registered project's definition, layer and path.
-func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running team.Running, _ string) (*Resolved, error) {
+func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running staffingrex.Running, _ string) (*Resolved, error) {
 	state := running.State
 	if state.Name().String() == "" {
 		store, err := staffingfile.Open()

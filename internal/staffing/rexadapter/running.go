@@ -1,8 +1,7 @@
-package team
+package rexadapter
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
@@ -19,12 +18,9 @@ type Running struct {
 	Project    domainplace.Project
 }
 
-// Tab is the Staffing adapter's reading of one observed team tab.
-type Tab = rexadapter.TeamTab
-
 // RunningTeams intersects registered run state with exact tab labels. A new
 // tab belongs to its run even before a pane is named or an agent starts.
-func RunningTeams(tabs []Tab, states []staffingfile.Reading) []Running {
+func RunningTeams(tabs []TeamTab, states []staffingfile.Reading) []Running {
 	byName := make(map[string]staffingfile.Reading, len(states))
 	for _, state := range states {
 		byName[state.Name().String()] = state
@@ -47,7 +43,7 @@ func RunningTeams(tabs []Tab, states []staffingfile.Reading) []Running {
 }
 
 // MemberAgents finds live members in the tab whose label exactly names the run.
-func MemberAgents(tabs []Tab, name domainname.Seen) []domainname.Seen {
+func MemberAgents(tabs []TeamTab, name domainname.Seen) []domainname.Seen {
 	var out []domainname.Seen
 	for _, tab := range tabs {
 		if tab.Label.String() != name.String() {
@@ -64,7 +60,7 @@ func MemberAgents(tabs []Tab, name domainname.Seen) []domainname.Seen {
 
 // MemberPanes is the panes hergy named for one team in the tab labelled for it:
 // the panes that are still there after their agent ended (d-da92).
-func MemberPanes(tabs []Tab, name domainname.Seen) []domainname.Seen {
+func MemberPanes(tabs []TeamTab, name domainname.Seen) []domainname.Seen {
 	var out []domainname.Seen
 	for _, tab := range tabs {
 		if tab.Label.String() != name.String() {

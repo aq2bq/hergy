@@ -3,10 +3,11 @@ package ops
 import (
 	"maps"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -35,12 +36,12 @@ func (a *Reader) buildReader(checks source.FileChecks) teamBuild {
 	if _, ok := a.fileReader().(*source.Memo); !ok {
 		return buildTeam
 	}
-	return func(cat *catalog.Catalog, entry team.Running) (*catalog.Catalog, *Resolved, error) {
+	return func(cat *catalog.Catalog, entry staffingrex.Running) (*catalog.Catalog, *Resolved, error) {
 		return a.readBuild(cat, entry, checks)
 	}
 }
 
-func (a *Reader) readBuild(view *catalog.Catalog, entry team.Running, checks source.FileChecks) (*catalog.Catalog, *Resolved, error) {
+func (a *Reader) readBuild(view *catalog.Catalog, entry staffingrex.Running, checks source.FileChecks) (*catalog.Catalog, *Resolved, error) {
 	a.buildsMu.Lock()
 	defer a.buildsMu.Unlock()
 	state := entry.State

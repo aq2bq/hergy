@@ -1,4 +1,4 @@
-package team
+package rexadapter
 
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"

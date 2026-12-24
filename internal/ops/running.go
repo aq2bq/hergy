@@ -21,7 +21,6 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -100,9 +99,9 @@ func readRunningTeamsIn(views []ProjectView, read session, _ bool) []RunningTeam
 	return buildRunningTeams(views, read, buildTeam)
 }
 
-type teamBuild func(*catalog.Catalog, team.Running) (*catalog.Catalog, *Resolved, error)
+type teamBuild func(*catalog.Catalog, staffingrex.Running) (*catalog.Catalog, *Resolved, error)
 
-func buildTeam(cat *catalog.Catalog, entry team.Running) (*catalog.Catalog, *Resolved, error) {
+func buildTeam(cat *catalog.Catalog, entry staffingrex.Running) (*catalog.Catalog, *Resolved, error) {
 	if entry.State.Name().String() == "" {
 		built, err := buildRunning(cat, cat.Base(), entry)
 		return cat, built, err
@@ -149,7 +148,7 @@ func buildRunningTeams(views []ProjectView, read session, build teamBuild) []Run
 }
 
 // projectOf selects only the project registered by this run.
-func projectOf(entry team.Running, views []ProjectView) (ProjectView, bool) {
+func projectOf(entry staffingrex.Running, views []ProjectView) (ProjectView, bool) {
 	for _, view := range views {
 		if entry.Project.Compare(view.Path) == domainplace.Same {
 			return view, true
@@ -212,9 +211,9 @@ func agentsOf(read session, name domainname.Seen) []activity.Agent {
 // workers the team hired (labelled "worker:<team>/<name>", spec-activity 1). The
 // tab is what says whose agent it is: a team named "core" beside a team named
 // "core-hotfix" would otherwise take the other's members for its own.
-func teamAgents(tabs []team.Tab, agents []staffingrex.Agent, name domainname.Seen) []staffingrex.Agent {
+func teamAgents(tabs []staffingrex.TeamTab, agents []staffingrex.Agent, name domainname.Seen) []staffingrex.Agent {
 	wanted := map[string]bool{}
-	for _, agent := range team.MemberAgents(tabs, name) {
+	for _, agent := range staffingrex.MemberAgents(tabs, name) {
 		wanted[agent.String()] = true
 	}
 	workerTeam := name

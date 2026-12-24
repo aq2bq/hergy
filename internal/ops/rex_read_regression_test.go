@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -18,7 +20,6 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -399,8 +400,8 @@ func TestRunningTeamReadsItsRegisteredProjectDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := teamState(t, "demo-live")
-	run := team.Running{Team: state.Name().Ref(), Definition: "demo", Project: state.Launch().Project, State: state}
-	got := readRunningTeams(serveEnv(t), session{Runs: []team.Running{run}})
+	run := staffingrex.Running{Team: state.Name().Ref(), Definition: "demo", Project: state.Launch().Project, State: state}
+	got := readRunningTeams(serveEnv(t), session{Runs: []staffingrex.Running{run}})
 	if len(got) != 1 || got[0].Built == nil || got[0].Project.Compare(projectPath(other)) != place.Same ||
 		!strings.HasPrefix(got[0].Built.Team.Definition.Description, "Other project.") {
 		t.Fatalf("run picked the wrong project definition: %+v", got)

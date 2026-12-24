@@ -13,7 +13,6 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -55,8 +54,8 @@ func newTurnsFixture(t *testing.T) *turnsFixture {
 	f.w.band = turnrex.NewBand(f.w.team.String(), func() int { return 120 }, f.scr)
 	f.w.tells = turnfile.TellDir(dir, "demo")
 	f.w.signals = turnfile.SignalDir(dir, "demo")
-	f.w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
-		tabs := []team.Tab{{ID: "t1", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead", "demo-builder"})}}
+	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
+		tabs := []staffingrex.TeamTab{{ID: "t1", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead", "demo-builder"})}}
 		return tabs, f.agents, true, nil
 	}
 	f.w.clock = func() time.Time { return f.now }

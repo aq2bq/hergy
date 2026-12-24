@@ -6,7 +6,6 @@ import (
 
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/ops/teststate"
@@ -40,8 +39,8 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 func TestWatcherKeepsLiveWorkerBeforeRecordingHire(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	f.w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
-		return []team.Tab{{ID: "tw", Label: fixtureSeen("worker:demo/worker"), Agents: fixtureSeenList([]string{"demo-worker"})}}, f.agents, true, nil
+	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
+		return []staffingrex.TeamTab{{ID: "tw", Label: fixtureSeen("worker:demo/worker"), Agents: fixtureSeenList([]string{"demo-worker"})}}, f.agents, true, nil
 	}
 	f.set("demo-worker", "working", 1)
 	f.tell(t, "worker")

@@ -2,6 +2,7 @@ package ops
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"sort"
 	"time"
@@ -13,7 +14,7 @@ import (
 )
 
 // workerNamesOf is the Rex names of one team's workers, by their tabs.
-func workerNamesOf(tabs []team.Tab, teamName domainname.Seen) []domainname.Seen {
+func workerNamesOf(tabs []staffingrex.TeamTab, teamName domainname.Seen) []domainname.Seen {
 	var out []domainname.Seen
 	for _, tab := range tabs {
 		if worker, ok := tab.Label.WorkerIn(teamName); ok {
@@ -28,7 +29,7 @@ func workerNamesOf(tabs []team.Tab, teamName domainname.Seen) []domainname.Seen 
 // tab labelled with the team's name and in the worker tabs hergy made for it.
 // It is read before the panes close, so the worktrees are known afterwards
 // (r-b65e).
-func teamPaneDirs(tabs []team.Tab, name domainname.Seen) []domainplace.Seen {
+func teamPaneDirs(tabs []staffingrex.TeamTab, name domainname.Seen) []domainplace.Seen {
 	workerTeam := name
 	var dirs []domainplace.Seen
 	for _, tab := range tabs {
@@ -41,7 +42,7 @@ func teamPaneDirs(tabs []team.Tab, name domainname.Seen) []domainplace.Seen {
 }
 
 // workerPaneDirs is where one worker's pane stood, read before it closes.
-func workerPaneDirs(tabs []team.Tab, label domainname.Seen) []domainplace.Seen {
+func workerPaneDirs(tabs []staffingrex.TeamTab, label domainname.Seen) []domainplace.Seen {
 	for _, tab := range tabs {
 		if tab.Label == label {
 			return append([]domainplace.Seen(nil), tab.PaneDirs...)
@@ -71,9 +72,6 @@ func workerLeftovers(projectRoot domainplace.Project, teamName, agentName string
 	since, known := staffingfile.WorkerHiredAt(projectRoot, teamName, agentName)
 	return LeftoverOwner{Name: agentName, Since: since, Known: known, Hired: true}
 }
-
-// TeamIdentity is the observed identity and source of a running team.
-type TeamIdentity team.Running
 
 // Worktree is the retained git worktree a person may inspect after stopping.
 type Worktree team.Worktree

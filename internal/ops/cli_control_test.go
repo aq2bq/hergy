@@ -3,14 +3,14 @@ package ops
 import (
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // TestTeamOfAgentNamesTheTeamAMemberBelongsTo: a member that types a team
 // command while several teams run does not name its team; its qualified agent name does
 // (r-103d).
 func TestTeamOfAgentNamesTheTeamAMemberBelongsTo(t *testing.T) {
-	running := []team.Running{{Team: fixtureRunningTeam("sig")}, {Team: fixtureRunningTeam("hergy-dev")}}
+	running := []staffingrex.Running{{Team: fixtureRunningTeam("sig")}, {Team: fixtureRunningTeam("hergy-dev")}}
 	if got := teamOfAgent(running, fixtureSeen("hergy-dev-spec")); got.String() != "hergy-dev" {
 		t.Errorf("hergy-dev-spec: %q, want hergy-dev", got)
 	}
@@ -22,7 +22,7 @@ func TestTeamOfAgentNamesTheTeamAMemberBelongsTo(t *testing.T) {
 	}
 }
 func TestTeamOfAgentChoosesLongestNameRegardlessOfOrder(t *testing.T) {
-	for _, running := range [][]team.Running{
+	for _, running := range [][]staffingrex.Running{
 		{{Team: fixtureRunningTeam("a")}, {Team: fixtureRunningTeam("a-b")}},
 		{{Team: fixtureRunningTeam("a-b")}, {Team: fixtureRunningTeam("a")}},
 	} {

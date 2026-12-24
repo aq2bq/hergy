@@ -10,7 +10,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -71,7 +70,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 		if err != nil {
 			return err
 		}
-		w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
+		w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
 			return staffingrex.CollectTeamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
 		observed := observeTurnProcesses(snapshot)

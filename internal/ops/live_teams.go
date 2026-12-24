@@ -7,11 +7,10 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
-func discoverTeams(ctx context.Context, wanted string) ([]team.Running, error) {
+func discoverTeams(ctx context.Context, wanted string) ([]staffingrex.Running, error) {
 	read := discoverSession(ctx, wanted)
 	return read.Runs, read.Err
 }

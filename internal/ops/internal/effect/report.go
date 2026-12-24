@@ -201,9 +201,9 @@ func turnLine(member string, n defdiff.Named, removed bool) string {
 }
 
 // Running is one team that is running now: the name it goes by, and the
-// definition it was booted from (team.Running, the same two fields). effect
+// definition it was booted from (staffingrex.Running, the same two fields). effect
 // keeps its own shape so it imports no top-layer package; the web UI maps
-// team.Running onto it.
+// staffingrex.Running onto it.
 type Running struct {
 	Team       string
 	Definition string

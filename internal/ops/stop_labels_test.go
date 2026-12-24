@@ -4,15 +4,16 @@ import (
 	"slices"
 	"testing"
 
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 )
 
 func TestStopMemberLabelsFollowTheDefinitionOrder(t *testing.T) {
-	run := team.Running{Team: fixtureRunningTeam("demo")}
-	tabs := []team.Tab{{
+	run := staffingrex.Running{Team: fixtureRunningTeam("demo")}
+	tabs := []staffingrex.TeamTab{{
 		Label: run.Team.Observation(),
 		Panes: []domainname.Seen{
 			fixtureSeen("demo-retired"), fixtureSeen("demo-builder"),

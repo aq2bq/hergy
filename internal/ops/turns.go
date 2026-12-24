@@ -20,7 +20,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -164,7 +163,7 @@ type turnWatcher struct {
 	generation staffing.LaunchRef
 	watch      *turnfile.Watch
 	out        io.Writer
-	read       func() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error)
+	read       func() (tabs []staffingrex.TeamTab, agents []staffingrex.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
 	recovery   *turnRecovery
 	clock      func() time.Time
@@ -292,7 +291,7 @@ func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (laun
 	return
 }
 
-func (w *turnWatcher) readTick() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error) {
+func (w *turnWatcher) readTick() (tabs []staffingrex.TeamTab, agents []staffingrex.Agent, agentsRead bool, err error) {
 	read := func() ([]sessionlog.LiveAgent, bool) {
 		tabs, agents, agentsRead, err = w.read()
 		if err != nil || !agentsRead {
