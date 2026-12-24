@@ -108,7 +108,7 @@ func writeTurns(path string, value any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return statefile.Write(path, append(raw, '\n'))
+	return statefile.Write(path, ".turns-*", append(raw, '\n'))
 }
 
 type savedRollbackQuestion struct {

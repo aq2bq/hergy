@@ -104,5 +104,5 @@ func (l Log) Write(entries map[string]Entry) error {
 	if err != nil {
 		return err
 	}
-	return statefile.Write(filepath.Join(l.dir, fileName), text)
+	return statefile.Write(filepath.Join(l.dir, fileName), fileName+".*", text)
 }

@@ -309,7 +309,7 @@ func (s Store) write(name domainname.TeamName, data any) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(s.Path(name), append(raw, '\n'))
+	return atomicfile.Write(s.Path(name), ".team-*", append(raw, '\n'))
 }
 
 // EndGeneration removes only the specified generation.
