@@ -282,17 +282,7 @@ func (k apiProfile) savePanel(in apiIn) (any, *apiErr) {
 		}
 		edit.Original = &old
 	}
-	var saved resource.Saved
-	var failure *resource.Failure
-	switch {
-	case edit.Original != nil && edit.Original.Name() != ref.Name():
-		saved, failure = s.resources().RenameResource(*edit.Original, ref, edit)
-	case in.Base != nil:
-		saved, failure = s.resources().CopyResource(ref, edit)
-	default:
-		saved, failure = s.resources().SaveResource(ref, edit)
-	}
-	_ = saved
+	_, failure := s.resources().SavePanel(ref, edit, in.Base != nil)
 	if failure != nil {
 		return nil, s.resourceFailure(failure, profileDoc(draft.Name, s.cat.Display(failure.Path)), false)
 	}
