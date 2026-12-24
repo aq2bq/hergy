@@ -16,16 +16,14 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-const rexPromptTimeoutMS = 5000
-
 // Prompt delivers a prompt to the target.
 func (r *Rex) Prompt(target name.Target, text i18n.AgentText) error {
-	return r.sendPrompt(target, text, rexPromptTimeoutMS, false)
+	return r.sendPrompt(target, text, staffing.PromptConfirmationMS, false)
 }
 
 // ConfirmPrompt delivers a prompt and waits for its receipt.
 func (r *Rex) ConfirmPrompt(target name.Target, text i18n.AgentText) error {
-	return r.PromptWait(target, text, rexPromptTimeoutMS)
+	return r.PromptWait(target, text, staffing.PromptConfirmationMS)
 }
 
 // SubmitMemberPrompt sends a startup or resend prompt and reports its result to Staffing.
@@ -34,7 +32,7 @@ func (r *Rex) SubmitMemberPrompt(target name.Target, text i18n.AgentText, kind s
 	if err != nil {
 		return receiptResult(err), err
 	}
-	err = r.submitPrompt(a, text, rexPromptTimeoutMS, true)
+	err = r.submitPrompt(a, text, staffing.PromptConfirmationMS, true)
 	result := receiptResult(err)
 	if result != "" {
 		// Delivery already happened. A write failure must not cause a second submission.

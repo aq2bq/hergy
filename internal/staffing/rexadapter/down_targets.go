@@ -1,9 +1,12 @@
 package rexadapter
 
 import (
+	"errors"
 	"slices"
+	"strings"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/i18n"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -47,40 +50,67 @@ func PickDown(running []Running, input target.Input) (Running, *DownWorker, erro
 	for i, one := range running {
 		teams[i] = one.Team.Observation()
 	}
-	var workers []target.Worker
+	var workers []staffing.DownWorkerName
 	owned := runningWorkersOf(running)
 	for _, worker := range owned {
-		workers = append(workers, target.Worker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
+		workers = append(workers, staffing.DownWorkerName{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
 	}
-	choice, err := input.ResolveDown(teams, workers)
-	if err != nil {
+	choice := staffing.DownRequest(input.String()).Select(teams, workers)
+	if err := DownSelectionError(input.String(), teams, choice); err != nil {
 		return Running{}, nil, err
 	}
-	switch chosen := choice.(type) {
-	case target.DownTeam:
-		one, _ := FindRunning(running, chosen.Team.String())
-		return one, nil, nil
-	case target.DownWorker:
-		worker := chosen.Worker
+	if len(choice.Workers) != 0 {
+		worker := choice.Workers[0]
 		for _, candidate := range owned {
 			if candidate.Team == worker.Team && candidate.Agent == worker.Agent {
 				return Running{}, &candidate, nil
 			}
 		}
 		panic("unreachable worker choice")
+	}
+	one, _ := FindRunning(running, choice.Team.String())
+	return one, nil, nil
+}
+
+// DownSelectionError renders a rejection from Staffing's name resolution.
+func DownSelectionError(raw string, teams []domainname.Seen, selection staffing.DownSelection) error {
+	switch selection.Refusal {
+	case staffing.DownNoTeam:
+		return i18n.Errorf("error.no_running_teams")
+	case staffing.DownNeedTeam:
+		names := make([]string, len(teams))
+		for i, team := range teams {
+			names[i] = team.String()
+		}
+		return errors.New(i18n.Tf("error.need_running_team", strings.Join(names, i18n.T("list.separator"))) + "\n" + i18n.Tf("next", "status"))
+	case staffing.DownBoth:
+		return i18n.Errorf("error.down_both", raw, selection.Team, selection.Workers[0].Agent)
+	case staffing.DownAmbiguousWorker:
+		names := make([]string, len(selection.Workers))
+		for i, worker := range selection.Workers {
+			names[i] = worker.Agent.String()
+		}
+		return i18n.Errorf("error.worker_ambiguous", raw, strings.Join(names, i18n.T("list.separator")))
+	case staffing.DownNotFound:
+		return errors.New(i18n.Tf("error.down_not_found", raw) + "\n" + i18n.Tf("next", "status"))
 	default:
-		panic("unreachable down choice")
+		return nil
 	}
 }
 
 // IncludeRegisteredRuns includes known launches whose tabs were not observed.
 func IncludeRegisteredRuns(running []Running, registrations []staffingfile.Reading) []Running {
+	names := make([]domainname.Seen, len(running))
+	for i, run := range running {
+		names[i] = run.Team.Observation()
+	}
+	launches := make([]*staffing.Launch, len(registrations))
+	for i, registration := range registrations {
+		launches[i] = registration.Staffing()
+	}
 	runs := slices.Clone(running)
-	for _, state := range registrations {
-		if _, ok := FindRunning(runs, state.Name().String()); ok || state.Generation() == "" {
-			continue
-		}
-		runs = append(runs, RegisteredRun(state))
+	for _, i := range staffing.RegisteredDownCandidates(names, launches) {
+		runs = append(runs, RegisteredRun(registrations[i]))
 	}
 	return runs
 }
@@ -91,7 +121,7 @@ func RegisteredRun(state staffingfile.Reading) Running {
 	return Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
 }
 
-// StoppedTeamTab has named member panes but no live member agent.
-func StoppedTeamTab(tabs []TeamTab, team domainname.Seen) bool {
-	return len(MemberAgents(tabs, team)) == 0 && len(MemberPanes(tabs, team)) > 0
+// ObserveTeamDown supplies named member panes and live agents for the plan.
+func ObserveTeamDown(tabs []TeamTab, team domainname.Seen) staffing.TeamDownState {
+	return staffing.TeamDownState{Members: MemberPanes(tabs, team), LiveMembers: MemberAgents(tabs, team)}
 }

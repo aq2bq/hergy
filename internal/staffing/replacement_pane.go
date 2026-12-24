@@ -13,6 +13,8 @@ const (
 	ReplacementAllowed ReplacementRefusal = iota
 	ReplacementOwnPane
 	ReplacementBusyPane
+	ReplacementWrongMember
+	ReplacementAgentNotReady
 )
 
 // CheckReplacementPane protects the caller and panes occupied by other programs.
@@ -25,4 +27,15 @@ func CheckReplacementPane(pane, caller PaneRef, occupied bool) ReplacementRefusa
 	default:
 		return ReplacementAllowed
 	}
+}
+
+// CheckLiveReplacement checks the witnessed member and whether it is stopped.
+func CheckLiveReplacement(expected, observed string, readiness MemberReadiness) ReplacementRefusal {
+	if expected != observed {
+		return ReplacementWrongMember
+	}
+	if !readiness.AllowsApply() {
+		return ReplacementAgentNotReady
+	}
+	return ReplacementAllowed
 }

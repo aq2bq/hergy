@@ -204,20 +204,20 @@ func (r *Rex) Begin(pane name.PaneID, timeout int) error {
 	defer cancel()
 	check := *r
 	check.ctx = ctx
-	tick := time.NewTicker(150 * time.Millisecond)
+	var startup staffing.StartupQuestion
+	tick := time.NewTicker(staffing.StartupPollInterval)
 	defer tick.Stop()
 	for {
 		state, err := check.readiness(block, a.Kind)
 		if err != nil {
 			return err
 		}
-		switch state {
-		case rexclient.StatusIdle, rexclient.StatusDone:
+		decision := startup.ObserveInitial(staffingrex.MemberReadiness(state))
+		if decision.Ready {
 			return nil
-		case rexclient.StatusBlocked:
+		}
+		if decision.Question {
 			return &staffingrex.Failure{Kind: staffingrex.StartupQuestion, Cause: errors.New("blocked during startup")}
-		case rexclient.StatusAbsent, rexclient.StatusUnknown, rexclient.StatusWorking, rexclient.StatusError:
-			// Keep waiting for a usable startup report.
 		}
 		select {
 		case <-ctx.Done():

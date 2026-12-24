@@ -21,7 +21,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	target "github.com/aq2bq/hergy/internal/selection"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -222,16 +221,19 @@ func TestActivityBadgeAndTurnLineUseOneStateReading(t *testing.T) {
 func TestDownRefusesAWorkerNameTwoTeamsHave(t *testing.T) {
 	a, b := fixtureSeen("alpha"), fixtureSeen("beta")
 	input := downInput("helper")
-	workers := []target.Worker{
+	workers := []staffing.DownWorkerName{
 		{Team: a, Short: fixtureSeen("helper"), Agent: fixtureSeen("alpha-helper"), Label: fixtureSeen("worker:alpha/helper")},
 		{Team: b, Short: fixtureSeen("helper"), Agent: fixtureSeen("beta-helper"), Label: fixtureSeen("worker:beta/helper")},
 	}
-	if _, err := input.ResolveDown([]name.Seen{a, b}, workers); err == nil ||
+	teams := []name.Seen{a, b}
+	choice := staffing.DownRequest(input.String()).Select(teams, workers)
+	if err := staffingrex.DownSelectionError(input.String(), teams, choice); err == nil ||
 		!strings.Contains(err.Error(), "alpha-helper") || !strings.Contains(err.Error(), "beta-helper") {
 		t.Fatalf("ambiguous worker = %v", err)
 	}
-	selected, err := downInput("beta-helper").ResolveDown([]name.Seen{a, b}, workers)
-	if worker, ok := selected.(target.DownWorker); err != nil || !ok || worker.Worker != workers[1] {
+	selected := staffing.DownRequest(downInput("beta-helper").String()).Select(teams, workers)
+	err := staffingrex.DownSelectionError("beta-helper", teams, selected)
+	if err != nil || len(selected.Workers) != 1 || selected.Workers[0] != workers[1] {
 		t.Fatalf("qualified worker = %+v, %v", selected, err)
 	}
 }

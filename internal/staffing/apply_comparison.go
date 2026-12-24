@@ -92,3 +92,23 @@ func (l *Launch) applyReceipt(name string) (Receipt, bool) {
 	}
 	return Receipt{}, false
 }
+
+// PlanApplyRoster compares defined members with the observed live roster and
+// includes removed members only when their recorded receipt warrants a row.
+// A live member can have no usable readiness report.
+func (l *Launch) PlanApplyRoster(defined map[string]ApplyComparison, live map[string]MemberReadiness) map[string]Plan {
+	plans := make(map[string]Plan, len(defined))
+	for label, comparison := range defined {
+		readiness, observed := live[label]
+		plans[label] = l.PlanApply(label, comparison, observed, readiness)
+	}
+	for label, readiness := range live {
+		if _, configured := defined[label]; configured {
+			continue
+		}
+		if plan := l.PlanApply(label, ApplyComparison{}, true, readiness); plan.Changed() {
+			plans[label] = plan
+		}
+	}
+	return plans
+}

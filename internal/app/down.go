@@ -195,23 +195,20 @@ func downResumeCommand(plan *DownPlan) string {
 func teamDownPlan(in DownInput) DownPlan {
 	chosen := in.Target.team
 	project := stopProject(chosen.Project, in.Env.ProjectRoot)
-	plan := DownPlan{Team: chosen, Project: project, Stopped: in.Target.stopped,
+	plan := DownPlan{Team: chosen, Project: project,
 		Workers: staffingrex.WorkerNames(chosen.State.Staffing()), Owner: worktree.TeamOwner(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
 	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs, plan.Built)
+	var defined []domainname.Seen
+	if plan.Built != nil {
+		for _, start := range plan.Built.Starts {
+			defined = append(defined, start.Name.Observation())
+		}
+	}
+	plan.Members, plan.Stopped = in.Target.observed.Roster(defined, plan.Reason == nil)
 	if plan.Stopped {
-		plan.Members = staffingrex.MemberPanes(in.Target.tabs, chosen.Team.Observation())
 		plan.Reason = nil
-		return plan
 	}
-	if plan.Reason != nil {
-		plan.Members = staffingrex.MemberAgents(in.Target.tabs, chosen.Team.Observation())
-		return plan
-	}
-	for _, start := range plan.Built.Starts {
-		plan.Members = append(plan.Members, start.Name.Observation())
-	}
-
 	return plan
 }
 

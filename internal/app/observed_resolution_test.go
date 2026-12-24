@@ -8,6 +8,8 @@ import (
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -20,24 +22,23 @@ func downInput(raw string) target.Input {
 }
 func TestDownChoiceKeepsLegacyWorkersAndRefusesAmbiguity(t *testing.T) {
 	team := fixtureSeen("Upper")
-	worker := target.Worker{Team: team, Short: fixtureSeen("1"), Agent: fixtureSeen("Upper-1"), Label: fixtureSeen("worker:Upper/1")}
-	choice, err := downInput("Upper-1").ResolveDown([]domainname.Seen{team}, []target.Worker{worker})
-	if err != nil {
-		t.Fatal(err)
+	worker := staffing.DownWorkerName{Team: team, Short: fixtureSeen("1"), Agent: fixtureSeen("Upper-1"), Label: fixtureSeen("worker:Upper/1")}
+	teams := []domainname.Seen{team}
+	resolve := func(raw string, worker staffing.DownWorkerName) (staffing.DownSelection, error) {
+		input := downInput(raw)
+		choice := staffing.DownRequest(input.String()).Select(teams, []staffing.DownWorkerName{worker})
+		return choice, staffingrex.DownSelectionError(input.String(), teams, choice)
 	}
-	selected, ok := choice.(target.DownWorker)
-	if !ok || selected.Worker != worker {
-		t.Fatalf("lost observed worker: %#v", choice)
+	choice, err := resolve("Upper-1", worker)
+	if err != nil || len(choice.Workers) != 1 || choice.Workers[0] != worker {
+		t.Fatalf("lost observed worker: %#v, %v", choice, err)
 	}
-	choice, err = downInput("Upper").ResolveDown([]domainname.Seen{team}, []target.Worker{worker})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if selected, ok := choice.(target.DownTeam); !ok || selected.Team != team {
-		t.Fatalf("lost observed team: %#v", choice)
+	choice, err = resolve("Upper", worker)
+	if err != nil || choice.Team != team {
+		t.Fatalf("lost observed team: %#v, %v", choice, err)
 	}
 	worker.Short = team
-	if _, err := downInput("Upper").ResolveDown([]domainname.Seen{team}, []target.Worker{worker}); err == nil {
+	if _, err := resolve("Upper", worker); err == nil {
 		t.Fatal("accepted a team/worker collision")
 	}
 }

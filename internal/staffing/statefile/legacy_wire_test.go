@@ -310,9 +310,9 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	if len(requireState(t, mixed, name).Staffing().Registration().Replacements) != 0 {
 		t.Fatal("old write should discard the optional exchange facts")
 	}
-	closed, err := mixed.CompletePendingCleanup(name, pending[0], func() (bool, error) {
+	closed, err := mixed.CompletePendingCleanup(name, pending[0], func() (staffing.PaneCloseResult, error) {
 		t.Fatal("cleanup attempted to close a pane after an older writer dropped its ownership")
-		return false, nil
+		return staffing.PaneStillVisible, nil
 	})
 	requireWire(t, err)
 	if closed {

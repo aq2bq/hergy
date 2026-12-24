@@ -204,3 +204,63 @@ func (l *Launch) CanFinishWorkerDown(plan Down, result LaunchDown) bool {
 	return plan.worker != (MemberRef{}) && plan.worker == result.plan.worker &&
 		plan.launch == result.plan.launch && slices.Equal(plan.Panes(), result.plan.Panes()) && l.ownsDownResult(result)
 }
+
+// PaneCloseOrder returns the indexes to close in observation order, holding
+// back the caller's pane when it is present.
+func PaneCloseOrder(panes []PaneRef, caller PaneRef) []int {
+	order := make([]int, 0, len(panes))
+	held := -1
+	for i, pane := range panes {
+		if pane == caller {
+			held = i
+			continue
+		}
+		order = append(order, i)
+	}
+	if held >= 0 {
+		order = append(order, held)
+	}
+	return order
+}
+
+// DownWaitScope selects the panes to check in one stage of down. A nil Only
+// checks all owned panes. A non-nil Only scopes the wait to the worker plan.
+type DownWaitScope struct {
+	Worker Down
+	Only   []PaneRef
+	Keep   PaneRef
+}
+
+// Observed selects the plan and the visible panes to wait for, in read order.
+func (s DownWaitScope) Observed(plan Down, visible []PaneRef) (Down, []int) {
+	if s.Only != nil {
+		plan = s.Worker
+	}
+	var indexes []int
+	for i, pane := range visible {
+		if pane != s.Keep && (s.Only == nil || slices.Contains(s.Only, pane)) {
+			indexes = append(indexes, i)
+		}
+	}
+	return plan, indexes
+}
+
+// WorkerTabClose decides whether the worker's tab itself needs a close.
+func WorkerTabClose(visible, hasOtherPane bool) bool {
+	return visible && !hasOtherPane
+}
+
+// ObservedWorkerPanes selects the hire's visible panes and detects whether
+// the worker's window also holds a pane outside the hire.
+func (d Down) ObservedWorkerPanes(visible []DownPlacement, window string) (selected []int, hasOtherPane bool) {
+	owned := d.Panes()
+	for i, placement := range visible {
+		switch {
+		case slices.Contains(owned, placement.Pane):
+			selected = append(selected, i)
+		case window != "" && placement.Tab == window:
+			hasOtherPane = true
+		}
+	}
+	return selected, hasOtherPane
+}

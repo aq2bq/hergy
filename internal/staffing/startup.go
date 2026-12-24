@@ -52,8 +52,8 @@ type StartupQuestion struct {
 
 // StartupDecision is readiness to bootstrap or the time of the next reading.
 type StartupDecision struct {
-	Ready  bool
-	ReadAt time.Time
+	Ready, Question bool
+	ReadAt          time.Time
 }
 
 // Observe schedules the next reading using the caller's clock. A question
@@ -68,4 +68,32 @@ func (q *StartupQuestion) Observe(now time.Time, readiness MemberReadiness) Star
 		return StartupDecision{ReadAt: now.Add(time.Second)}
 	}
 	return StartupDecision{ReadAt: now.Add(200 * time.Millisecond)}
+}
+
+// Time limits for startup and prompt delivery, in milliseconds unless noted.
+const (
+	DefaultStartupTimeoutMS = 30000
+	MinStartupTimeoutMS     = 3001
+	MaxStartupTimeoutMS     = 300000
+	PromptConfirmationMS    = 5000
+	StartupPollInterval     = 150 * time.Millisecond
+)
+
+// StartupTimeout uses the default when the caller did not supply a timeout.
+func StartupTimeout(ms int) int {
+	if ms == 0 {
+		return DefaultStartupTimeoutMS
+	}
+	return ms
+}
+
+// AllowsStartupTimeout reports whether an explicit timeout is supported.
+func AllowsStartupTimeout(ms int) bool {
+	return ms >= MinStartupTimeoutMS && ms <= MaxStartupTimeoutMS
+}
+
+// ObserveInitial decides whether to proceed, wait for a person or keep polling
+// before the first startup question. Confirmation is only needed after a question.
+func (q *StartupQuestion) ObserveInitial(readiness MemberReadiness) StartupDecision {
+	return StartupDecision{Ready: readiness == MemberStopped, Question: readiness == MemberWaitingForPermission}
 }

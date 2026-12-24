@@ -64,7 +64,7 @@ func byAgentOf(judged activity.Team) map[string]activity.Node {
 // planTeam adds one running team's drift to the plan: the members whose prompt,
 // start or env differs, the members the definition has and no agent is live for,
 // and the members the definition no longer has.
-func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, readiness map[string]staffing.MemberReadiness, compare func(RunningTeam) map[string]staffing.ApplyComparison) {
+func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningTeam) map[string]staffing.ApplyComparison) {
 	row := ApplyTeam{
 		Team: running.Name.String(), Definition: running.Definition,
 		Project: running.Project, ProjectName: running.ProjectName,
@@ -81,8 +81,8 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		}
 		return
 	}
-	comparison := compare(running)
 	launch := running.state.Staffing()
+	plans := launch.PlanApplyRoster(compare(running), observed)
 	oldRecord := false
 	noted := map[string]bool{}
 	addNote := func(text string) {
@@ -99,7 +99,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		if live {
 			state = node.State.Slug()
 		}
-		choice := launch.PlanApply(label, comparison[label], live, readiness[label])
+		choice := plans[label]
 		changes := display.RenderDeliveryChanges(choice.Changes(), false)
 		planned := plannedMember(running, start, state, start.Short.String(), changes, choice)
 		one.Members[label] = planned
@@ -123,8 +123,8 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 	// Activity reports members outside the new definition alongside hired workers.
 	for _, hired := range judged.Hired {
 		label := hired.Agent.String()
-		choice := launch.PlanApply(label, staffing.ApplyComparison{}, true, readiness[label])
-		if !choice.Changed() {
+		choice, included := plans[label]
+		if !included {
 			continue
 		}
 		short := domainname.ShortIn(hired.Agent, running.Name.Observation()).String()

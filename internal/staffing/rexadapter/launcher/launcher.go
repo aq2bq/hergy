@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -739,18 +738,17 @@ func (l *Launcher) waitDownPanes(deadline time.Time, caller domainname.PaneID, w
 		if err != nil {
 			return staffing.IncompleteDown(staffing.PaneClose{Result: staffing.CloseUnreadable}), err
 		}
-		if only != nil {
-			plan = worker
+		refs := make([]staffing.PaneRef, len(panes))
+		for i, pane := range panes {
+			refs[i] = staffing.PaneRef(pane.ID)
 		}
-		var visible []staffing.PaneRef
-		var remaining []rexadapter.Pane
-		for _, pane := range panes {
-			ref := staffing.PaneRef(pane.ID)
-			if pane.ID == caller || (only != nil && !slices.Contains(only, ref)) {
-				continue
-			}
-			visible = append(visible, ref)
-			remaining = append(remaining, pane)
+		scope := staffing.DownWaitScope{Worker: worker, Only: only, Keep: staffing.PaneRef(caller)}
+		plan, indexes := scope.Observed(plan, refs)
+		visible := make([]staffing.PaneRef, 0, len(indexes))
+		remaining := make([]rexadapter.Pane, 0, len(indexes))
+		for _, i := range indexes {
+			visible = append(visible, refs[i])
+			remaining = append(remaining, panes[i])
 		}
 		result, wait := plan.CheckClosed(visible, l.now(), deadline)
 		if wait > 0 {
@@ -863,33 +861,26 @@ func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID,
 	if !found && !plan.Valid() {
 		return 0, staffing.LaunchDown{}, i18n.Errorf("error.worker_not_running", name)
 	}
-	targets, others, err := l.workerDownPanes(tab, found, name, plan)
+	targets, hasOtherPane, err := l.workerDownPanes(tab.ID, name, plan)
 	if err != nil {
 		return 0, staffing.LaunchDown{}, err
 	}
 	closed := 0
-	var self *downTarget
-	for _, target := range targets {
-		if target.pane == selfPane {
-			target.self = true
-			held := target
-			self = &held
-			continue
-		}
+	refs := make([]staffing.PaneRef, len(targets))
+	for i, target := range targets {
+		refs[i] = staffing.PaneRef(target.pane)
+	}
+	for _, i := range staffing.PaneCloseOrder(refs, staffing.PaneRef(selfPane)) {
+		target := targets[i]
+		target.self = target.pane == selfPane
 		if err := l.closePane(target, dry); err != nil {
 			return closed, refusedClose(target.pane), err
 		}
 		closed++
 	}
-	if self != nil {
-		if err := l.closePane(*self, dry); err != nil {
-			return closed, refusedClose(self.pane), err
-		}
-		closed++
-	}
 	var tabClosed bool
-	if found {
-		tabClosed, err = l.closeWorkerTab(tab, name, others, dry, plan)
+	if staffing.WorkerTabClose(found, hasOtherPane) {
+		tabClosed, err = l.closeWorkerTab(tab, name, dry, plan)
 		if err != nil {
 			return closed, staffing.LaunchDown{}, err
 		}
@@ -932,26 +923,25 @@ func refusedClose(pane domainname.PaneID) staffing.LaunchDown {
 	return staffing.IncompleteDown(staffing.PaneClose{Pane: staffing.PaneRef(pane), Result: staffing.CloseRefused})
 }
 
-func (l *Launcher) workerDownPanes(tab rexadapter.Tab, tabVisible bool, name domainname.Seen, plan staffing.Down) ([]downTarget, int, error) {
+func (l *Launcher) workerDownPanes(window string, name domainname.Seen, plan staffing.Down) ([]downTarget, bool, error) {
 	if !plan.Valid() {
-		return l.workerPanesIn(tab.ID, name)
+		targets, others, err := l.workerPanesIn(window, name)
+		return targets, others > 0, err
 	}
 	_, panes, err := l.driver.DownInventory()
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
-	owned := plan.Panes()
-	var targets []downTarget
-	others := 0
-	for _, pane := range panes {
-		switch {
-		case slices.Contains(owned, staffing.PaneRef(pane.ID)):
-			targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true, plan: plan})
-		case tabVisible && pane.TabID == tab.ID:
-			others++
-		}
+	visible := make([]staffing.DownPlacement, len(panes))
+	for i, pane := range panes {
+		visible[i] = staffing.DownPlacement{Pane: staffing.PaneRef(pane.ID), Tab: pane.TabID}
 	}
-	return targets, others, nil
+	indexes, hasOtherPane := plan.ObservedWorkerPanes(visible, window)
+	targets := make([]downTarget, 0, len(indexes))
+	for _, i := range indexes {
+		targets = append(targets, downTarget{name: name, pane: panes[i].ID, worker: true, plan: plan})
+	}
+	return targets, hasOtherPane, nil
 }
 
 // workerPanesIn is the panes of one worker in its own tab: the pane whose label,
@@ -994,10 +984,7 @@ func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []
 // closeWorkerTab closes the worker's tab when no other pane stands in it. Agent
 // may close the tab with its last pane, so it is closed only when it is still
 // there.
-func (l *Launcher) closeWorkerTab(tab rexadapter.Tab, name domainname.Seen, others int, dry bool, plan staffing.Down) (bool, error) {
-	if others > 0 {
-		return false, nil
-	}
+func (l *Launcher) closeWorkerTab(tab rexadapter.Tab, name domainname.Seen, dry bool, plan staffing.Down) (bool, error) {
 	if dry {
 		fmt.Fprint(l.out, i18n.Tf("down.would_close_tab", name))
 		return true, nil
@@ -1125,38 +1112,26 @@ func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (int, staf
 	}
 	l.stage(i18n.T("progress.stage.closing"))
 	closed := 0
-	for _, pane := range plan.Panes {
-		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped}
-		if err := l.closePane(target, dry); err != nil {
-			return 0, refusedClose(target.pane), err
-		}
-		closed++
-	}
 	var result staffing.LaunchDown
-	var err error
-	deadline := l.now().Add(time.Duration(l.timeout) * time.Millisecond)
-	if !dry {
-		var caller domainname.PaneID
-		if plan.Caller != nil {
-			caller = domainname.PaneID(plan.Caller.Pane)
-		}
-		result, err = l.waitTeamPanes(deadline, caller, plan)
-		if err != nil {
-			return closed, result, err
-		}
-	}
-	if plan.Caller != nil {
-		pane := *plan.Caller
-		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped, self: true}
-		if err := l.closePane(target, dry); err != nil {
-			return 0, refusedClose(target.pane), err
-		}
-		closed++
-		if !dry {
-			result, err = l.waitTeamPanes(deadline, "", plan)
-			if err != nil {
-				return closed, result, err
+	var deadline time.Time
+	for i, phase := range plan.ClosePhases() {
+		for _, pane := range phase.Panes {
+			target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker,
+				stopped: pane.Stopped, self: phase.ClosingCaller}
+			if err := l.closePane(target, dry); err != nil {
+				return 0, refusedClose(target.pane), err
 			}
+			closed++
+		}
+		if i == 0 {
+			deadline = l.now().Add(time.Duration(l.timeout) * time.Millisecond)
+		}
+		if !dry {
+			outcome, err := l.waitTeamPanes(deadline, domainname.PaneID(phase.Keep), plan)
+			if err != nil {
+				return closed, outcome, err
+			}
+			result = outcome
 		}
 	}
 	if closed == 0 {

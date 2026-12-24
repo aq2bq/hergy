@@ -12,7 +12,6 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 
 	"github.com/aq2bq/hergy/internal/display"
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/check"
@@ -246,11 +245,8 @@ func sharedAgreementStops(cat *catalog.Catalog) error {
 }
 
 func startName(in StartInput) (string, error) {
-	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		name = in.Definition.String()
-	}
-	if _, err := domainname.NewTeamName(name); strings.TrimSpace(in.Name) != "" && err != nil {
+	name, err := (staffing.LaunchNaming{Definition: in.Definition.String()}).Resolve(in.Name)
+	if err != nil {
 		return "", &Refusal{Kind: "invalid", At: "name", Err: i18n.Errorf("error.team_name_pattern", name)}
 	}
 	return name, nil
@@ -292,7 +288,7 @@ func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, l
 }
 
 func occupiedStartName(in StartInput, r *Resolved) error {
-	return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
+	return &Refusal{Kind: "conflict", At: "name", SuggestedName: (staffing.LaunchNaming{Definition: in.Definition.String()}).Alternative(in.ProjectName), Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
 }
 
 func reservedStartName(r *Resolved) error {

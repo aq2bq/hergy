@@ -99,8 +99,8 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 		in.Accepted(selection)
 	}
 	var missing []error
-	for _, group := range groupByTeam(selection.Selected) {
-		err := applyGroup(ctx, in, group)
+	for _, batch := range selection.batches() {
+		err := applyGroup(ctx, in, selection, batch)
 		if err == nil {
 			continue
 		}
@@ -116,7 +116,8 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	}
 	return out, nil
 }
-func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error {
+func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, batch staffing.ApplyBatch) error {
+	group := selection.membersAt(batch.Members)
 	state, err := applyTeamState(group[0].Team)
 	if err != nil {
 		return err
@@ -136,15 +137,7 @@ func applyGroup(ctx context.Context, in ApplyInput, group []PlannedMember) error
 	}
 	l.WithoutNextHint()
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	var starts, resends []staffing.MemberStart
-	for _, member := range group {
-		if member.Plan.Action() == staffing.Reprompt {
-			resends = append(resends, member.Start)
-		} else {
-			starts = append(starts, member.Start)
-		}
-	}
-	run := func() error { return applyChanges(l, r, env, group, starts, resends) }
+	run := func() error { return applyChanges(l, r, env, selection, batch) }
 	err = run()
 	if ctx.Err() != nil || errors.Is(err, launcher.ErrCancelled) || (err != nil && !launcher.IsUndelivered(err)) {
 		return execute(ctx, l, in.Observe, nil, func() error { return err })
@@ -240,33 +233,36 @@ func nameProjects(views []ProjectView) []ProjectView {
 	return views
 }
 
-func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, group []PlannedMember, starts, resends []staffing.MemberStart) error {
+func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, selection ApplySelection, batch staffing.ApplyBatch) error {
 	var missing []error
 	cat := env.Catalog(source.Disk{})
-
-	if len(starts) > 0 {
-		err := l.ApplyPlacements(starts, CurrentPane())
-		if err != nil {
-			if !launcher.IsUndelivered(err) {
-				if errors.Is(err, launcher.ErrCancelled) {
-					return err
-				}
-				f := l.Failure(err)
-				if f.Member == "" && f.Panes == 0 {
-					return err
-				}
-				return &display.LaunchFailure{Failed: f, Project: group[0].Team.ProjectName, Command: applyFix(group)}
-			}
-			missing = append(missing, err)
+	for _, phase := range batch.Phases() {
+		members := make([]staffing.MemberStart, 0, len(phase.Members))
+		for _, i := range phase.Members {
+			members = append(members, selection.Selected[i].Start)
 		}
-	}
-	if len(resends) > 0 {
-		if err := l.Reprompt(promptsToResend(cat, env.ProjectRoot, r, resends)); err != nil {
-			if !launcher.IsUndelivered(err) {
-				return err
-			}
-			missing = append(missing, err)
+		var err error
+		if phase.Resend {
+			err = l.Reprompt(promptsToResend(cat, env.ProjectRoot, r, members))
+		} else {
+			err = l.ApplyPlacements(members, CurrentPane())
 		}
+		if err == nil {
+			continue
+		}
+		if launcher.IsUndelivered(err) {
+			missing = append(missing, err)
+			continue
+		}
+		if phase.Resend || errors.Is(err, launcher.ErrCancelled) {
+			return err
+		}
+		f := l.Failure(err)
+		if f.Member == "" && f.Panes == 0 {
+			return err
+		}
+		group := selection.membersAt(batch.Members)
+		return &display.LaunchFailure{Failed: f, Project: group[0].Team.ProjectName, Command: applyFix(group)}
 	}
 	return errors.Join(missing...)
 }

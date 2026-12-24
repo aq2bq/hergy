@@ -123,3 +123,21 @@ func downPanesInReportOrder(team name.Seen, observed TeamDownObservation) []Plan
 	}
 	return append(named, remaining...)
 }
+
+// TeamDownPhase closes panes and then waits for their disappearance. The first
+// phase leaves the caller visible so failures can still be reported.
+type TeamDownPhase struct {
+	Panes         []PlannedPaneClose
+	Keep          PaneRef
+	ClosingCaller bool
+}
+
+// ClosePhases keeps the caller until the earlier close is confirmed.
+func (p TeamDownPlan) ClosePhases() []TeamDownPhase {
+	first := TeamDownPhase{Panes: p.Panes}
+	if p.Caller == nil {
+		return []TeamDownPhase{first}
+	}
+	first.Keep = p.Caller.Pane
+	return []TeamDownPhase{first, {Panes: []PlannedPaneClose{*p.Caller}, ClosingCaller: true}}
+}

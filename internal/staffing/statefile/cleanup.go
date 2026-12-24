@@ -7,18 +7,19 @@ import (
 
 // CompletePendingCleanup rechecks ownership and closes the old pane under the
 // generation lock. Only a successful close settles the recorded replacement.
-func (s Store) CompletePendingCleanup(team name.TeamName, cleanup staffing.PendingCleanup, closeOld func() (bool, error)) (bool, error) {
+func (s Store) CompletePendingCleanup(team name.TeamName, cleanup staffing.PendingCleanup, closeOld func() (staffing.PaneCloseResult, error)) (bool, error) {
 	settled := false
 	err := s.WithGeneration(team, cleanup.Current.Member.Launch, func(state Reading) error {
 		launch := state.Staffing()
 		if !launch.OwnsPendingCleanup(cleanup) {
 			return nil
 		}
-		closed, err := closeOld()
-		if err != nil || !closed {
+		result, err := closeOld()
+		if err != nil {
 			return err
 		}
-		if _, err := launch.ReplacementClosed(cleanup.Current, staffing.Closed); err != nil {
+		done, err := launch.SettlePendingCleanup(cleanup, result)
+		if err != nil || !done {
 			return err
 		}
 		if err := s.writeLaunch(team, launch); err != nil {
