@@ -1,13 +1,5 @@
-// Package profile names the AI engines hergy starts: one profile is a name, a
-// kind, the arguments the kind is started with and the environment it runs in,
-// kept in a profiles.yaml. A member names a profile and never writes a kind
-// itself (I7).
-//
-// The reading that every settings YAML shares — the format version first, then a
-// decode that refuses an unknown key — lives here too (settings.go): profiles.yaml
-// is the lowest settings file hergy reads, and team.yaml and config.yaml read
-// through the same functions. One copy, and the import between the settings
-// packages goes one way.
+// Package profileyaml reads and edits profile files and decodes the versioned
+// YAML format shared by Settings adapters.
 package profileyaml
 
 import (

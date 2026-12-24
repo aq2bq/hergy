@@ -1,16 +1,5 @@
-// Package rules reads hergy's rule files: one YAML document per agreement
-// (agreement.yaml) or role document (roles/<role>.yaml), and renders it to the
-// Markdown a member's prompt carries.
-//
-// What a person keeps in the file and what an agent reads are different. The
-// file carries the origin of each rule, a note for whoever maintains it, and
-// the report or test that shows the rule was kept; the prompt carries only the
-// text, its heading and, unless send_why says otherwise, its reason. A rule the
-// file keeps out of the prompt (in_prompt: false) is left out whole.
-//
-// The parser walks the YAML by hand rather than decoding into structs: it has
-// to name the position of a break (sections[1].rules[2]), refuse a key that
-// stands twice in one mapping, and keep the written order of reports.
+// Package ruleyaml reads legacy YAML agreements and role documents for
+// migration to Markdown.
 package ruleyaml
 
 import (
