@@ -5,127 +5,27 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
-	"go.yaml.in/yaml/v3"
 )
 
-type resourceReference struct {
-	cat   *catalog.Catalog
-	path  string
-	ops   []definition.Op
-	users int
-}
 type resourceRewrite struct{ path, before, after string }
 
-// referenceDefinitions covers every physical definition that can read the
-// resource, including hidden definitions. Project overrides do not read a global
-// role/profile of the same name. Global definitions are visited once.
-func (s ResourceScope) referenceDefinitions(old SeenResource) ([]resourceReference, []string) {
-	cats := []*catalog.Catalog{s.Catalog}
+func (s ResourceScope) referenceDefinitions(old SeenResource) ([]catalog.ResourceReference, []string) {
+	projects := []*catalog.Catalog{s.Catalog}
 	if old.at.IsGlobal() && s.Projects != nil {
 		all, err := s.Projects()
 		if err != nil {
 			return nil, []string{err.Error()}
 		}
-		cats = all
+		projects = all
 	}
-	seen := map[string]bool{}
-	var out []resourceReference
-	var failures []string
-	for _, cat := range cats {
-		refs, bad := resourceReferencesAt(cat, source.LayerLocal, old, seen)
-		out = append(out, refs...)
-		failures = append(failures, bad...)
-	}
-	if old.at.IsGlobal() {
-		refs, bad := resourceReferencesAt(s.Catalog, source.LayerGlobal, old, seen)
-		out = append(out, refs...)
-		failures = append(failures, bad...)
-	}
-	return out, failures
-}
-func resourceReferencesAt(cat *catalog.Catalog, layer string, old SeenResource, seen map[string]bool) ([]resourceReference, []string) {
-	if old.at.IsGlobal() && layer == source.LayerLocal {
-		shadowed, err := resourceShadowed(cat, old)
-		if err != nil {
-			return nil, []string{err.Error()}
-		}
-		if shadowed {
-			return nil, nil
-		}
-	}
-	var out []resourceReference
-	var failures []string
-	for _, row := range cat.Definitions() {
-		path := row.LocalPath
-		if layer == source.LayerGlobal {
-			path = row.GlobalPath
-		}
-		if path == "" || seen[path] {
-			continue
-		}
-		seen[path] = true
-		ref, err := resourceReferenceIn(cat, path, old)
-		if err != nil {
-			failures = append(failures, path+": "+err.Error())
-			continue
-		}
-		if ref.users > 0 {
-			out = append(out, ref)
-		}
-	}
-	return out, failures
-}
-func resourceShadowed(cat *catalog.Catalog, old SeenResource) (bool, error) {
-	if old.kind == domainplace.Role {
-		_, held := cat.LayerRole(source.LayerLocal, old.name)
-		return held, nil
-	}
-	profiles, err := cat.LayerProfiles(source.LayerLocal)
-	_, held := profiles[old.name]
-	return held, err
-}
-func resourceReferenceIn(cat *catalog.Catalog, path string, old SeenResource) (resourceReference, error) {
-	ref := resourceReference{cat: cat, path: path}
-	if _, ok, why := cat.FileState(path); !ok {
-		return ref, errors.New(why)
-	}
-	text, err := cat.Reader().Read(source.Doc{Path: path})
-	if err != nil {
-		return ref, err
-	}
-	var raw struct {
-		Members []struct{ Name, Role, Profile string }
-		Workers []struct{ From, Purpose, Profile string }
-	}
-	if err := yaml.Unmarshal([]byte(text), &raw); err != nil {
-		return ref, err
-	}
-	for _, m := range raw.Members {
-		if old.kind == domainplace.Role && m.Role == old.name {
-			ref.users++
-			ref.ops = append(ref.ops, definition.MemberRole(m.Name, ""))
-		}
-		if old.kind == domainplace.Profile && m.Profile == old.name {
-			ref.users++
-			ref.ops = append(ref.ops, definition.MemberProfile(m.Name, ""))
-		}
-	}
-	if old.kind == domainplace.Profile {
-		for _, w := range raw.Workers {
-			if w.Profile == old.name {
-				ref.users++
-				ref.ops = append(ref.ops, definition.WorkerProfile(w.From, w.Purpose, ""))
-			}
-		}
-	}
-	return ref, nil
+	return s.Catalog.ResourceReferences(projects, old.at.Layer(), old.kind, old.name)
 }
 
 // ResourceUsers counts actual readers throughout the registered project scope.
@@ -134,7 +34,7 @@ func (s ResourceScope) ResourceUsers(target ResourceTarget) (int, *ResourceFailu
 	refs, _ := s.referenceDefinitions(SeenResource{kind: kind, at: at, name: n})
 	count := 0
 	for _, ref := range refs {
-		count += ref.users
+		count += len(ref.Ops)
 	}
 	return count, nil
 }
@@ -142,24 +42,24 @@ func (s ResourceScope) prepareResourceReferences(old SeenResource, next domainpl
 	refs, failures := s.referenceDefinitions(old)
 	var writes []resourceRewrite
 	for _, ref := range refs {
-		text, err := ref.cat.Reader().Read(source.Doc{Path: ref.path})
+		text, err := ref.Catalog.Reader().Read(source.Doc{Path: ref.Path})
 		if err != nil {
-			failures = append(failures, ref.path+": "+err.Error())
+			failures = append(failures, ref.Path+": "+err.Error())
 			continue
 		}
 		edited := text
-		for _, op := range ref.ops {
+		for _, op := range ref.Ops {
 			// The parser records who refers to the name; only the destination changes.
 			op = resourceReferenceDestination(op, next.Name())
-			data, err := definition.EditYAML([]byte(edited), ref.cat.Display(ref.path), op)
+			data, err := definitionyaml.EditYAML([]byte(edited), ref.Catalog.Display(ref.Path), op)
 			if err != nil {
-				failures = append(failures, ref.path+": "+err.Error())
+				failures = append(failures, ref.Path+": "+err.Error())
 				break
 			}
 			edited = string(data)
 		}
 		if edited != text {
-			writes = append(writes, resourceRewrite{path: ref.path, before: text, after: edited})
+			writes = append(writes, resourceRewrite{path: ref.Path, before: text, after: edited})
 		}
 	}
 	if len(failures) > 0 {
@@ -191,8 +91,8 @@ func referenceWriteFailure(err error, refs []resourceRewrite, done int, target s
 	return &ResourceFailure{Text: words.Errorf("resources.references-write", i18n.English, strings.Join(completed, "\n"), strings.Join(pending, "\n"), fmt.Sprint(err)).Error(), Path: target, Internal: true, Conflict: errors.Is(err, resourcewrite.ErrChanged)}
 }
 
-func resourceReferenceDestination(op definition.Op, n string) definition.Op {
-	if op.Kind == definition.OpSetMemberRole {
+func resourceReferenceDestination(op definitionyaml.Op, n string) definitionyaml.Op {
+	if op.Kind == definitionyaml.OpSetMemberRole {
 		op.Role = n
 	} else {
 		op.Profile = n

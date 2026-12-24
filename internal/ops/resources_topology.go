@@ -4,12 +4,12 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -17,7 +17,7 @@ import (
 // has a version, so the person can explicitly return to the source definition.
 type RunTopology struct {
 	ResourceFile
-	Definition *definition.Definition
+	Definition *definitionyaml.File
 	Modified   bool
 	Problem    string
 	scope      ResourceScope
@@ -30,7 +30,7 @@ func topologyText(state runningstate.State, base string) (string, error) {
 	if change.Edited == "" {
 		return base, nil
 	}
-	return definition.MergeTopology(change.Base, change.Edited, base)
+	return definitionyaml.MergeTopology(change.Base, change.Edited, base)
 }
 
 func topologyCatalog(cat *catalog.Catalog, state runningstate.State) (*catalog.Catalog, error) {
@@ -107,7 +107,7 @@ func topologyChanged() *ResourceFailure {
 }
 
 // Inspect checks an edit against the exact figure read by the editor.
-func (r RunTopology) Inspect(hash string, ops []definition.Op, effect *definition.Op) (ResourceChecked, *ResourceFailure) {
+func (r RunTopology) Inspect(hash string, ops []definitionyaml.Op, effect *definitionyaml.Op) (ResourceChecked, *ResourceFailure) {
 	if hash != r.Hash || r.Problem != "" {
 		return ResourceChecked{}, topologyChanged()
 	}
@@ -116,13 +116,13 @@ func (r RunTopology) Inspect(hash string, ops []definition.Op, effect *definitio
 }
 
 // Save writes only this run, never either layer of the definition.
-func (r RunTopology) Save(hash string, ops []definition.Op, reset bool) (RunTopology, *ResourceFailure) {
+func (r RunTopology) Save(hash string, ops []definitionyaml.Op, reset bool) (RunTopology, *ResourceFailure) {
 	if hash != r.Hash || (r.Problem != "" && !reset) {
 		return r, topologyChanged()
 	}
 	launch := r.state.Launch()
 	name, layer := launch.Definition.String(), launch.Layer.Layer()
-	var def *definition.Definition
+	var def *definitionyaml.File
 	var saved runningstate.State
 	_, bad := saveResource(hash, false, resourceDefinition{
 		read: func() (ResourceFile, *ResourceFailure) { return r.ResourceFile, nil },
@@ -130,7 +130,7 @@ func (r RunTopology) Save(hash string, ops []definition.Op, reset bool) (RunTopo
 			if reset {
 				return r.base, nil
 			}
-			if len(ops) == 0 || slices.ContainsFunc(ops, func(op definition.Op) bool { return op.Kind == definition.OpSetDescription }) {
+			if len(ops) == 0 || slices.ContainsFunc(ops, func(op definitionyaml.Op) bool { return op.Kind == definitionyaml.OpSetDescription }) {
 				return "", &ResourceFailure{Text: i18n.T("web.prompt.check_names")}
 			}
 			return r.scope.editResourceText(r.Path, before, ResourceEdit{Ops: ops})
@@ -172,7 +172,7 @@ func (r RunTopology) Save(hash string, ops []definition.Op, reset bool) (RunTopo
 	return r, nil
 }
 
-func (r RunTopology) validate(cat *catalog.Catalog, def *definition.Definition, before ResourceFile, text string) *ResourceFailure {
+func (r RunTopology) validate(cat *catalog.Catalog, def *definitionyaml.File, before ResourceFile, text string) *ResourceFailure {
 	launch := r.state.Launch()
 	ref := domainplace.DefinitionRef(launch.Layer.At(launch.Project), launch.Definition)
 	if bad := r.scope.checkResourceText(ref, ResourceMain, before, text); bad != nil {

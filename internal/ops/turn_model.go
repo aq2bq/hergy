@@ -76,7 +76,7 @@ func (w *turnWatcher) applyTurnEdges() bool {
 		member.SetAnswerName(member.Ref().Name)
 	}
 	var defined []turntaking.Edge
-	for _, edge := range w.graph.Turns {
+	for _, edge := range w.graph.DefinedEdges {
 		from, to := w.model.NamedMember(edge.From.Name), w.model.NamedMember(edge.To.Name)
 		if from != nil && to != nil {
 			defined = append(defined, turntaking.Edge{From: from.Party(), To: to.Party()})

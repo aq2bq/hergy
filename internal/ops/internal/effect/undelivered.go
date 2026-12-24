@@ -1,10 +1,11 @@
 package effect
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -45,7 +46,7 @@ func Undelivered(launched map[string]string, now View) []Change {
 
 // promptHash is the hash of one member's prompt as it reads now, or "" when it
 // cannot be built: a prompt that does not build has moved.
-func promptHash(def *definition.Definition, member *definition.MemberNode, run prompt.Run) string {
+func promptHash(def *definitionyaml.File, member *settings.MemberNode, run prompt.Run) string {
 	built, err := prompt.Member(def, member, run)
 	if err != nil {
 		return ""

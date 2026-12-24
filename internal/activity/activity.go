@@ -14,7 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -95,7 +96,7 @@ type Input struct {
 	// Team is the team's name.
 	Team domainname.Seen
 	// Graph supplies the definition's nodes for the figure.
-	Graph *definition.Graph
+	Graph *settings.Graph
 	// Agents are the live agents of the team. An agent whose Node is empty (a
 	// hired worker) counts for whether the team works or waits, and stands in
 	// the line by its agent name.
@@ -546,9 +547,9 @@ func stateOf(status string) NodeState {
 }
 
 // handsToHuman is whether the graph holds a turn from this member to the human.
-func handsToHuman(g *definition.Graph, name string) bool {
-	for _, edge := range g.Out(definition.NodeID{Kind: definition.KindMember, Name: name}) {
-		if edge.To == (definition.Human{}).ID() {
+func handsToHuman(g *settings.Graph, name string) bool {
+	for _, edge := range g.Out(settings.NodeID{Kind: settings.KindMember, Name: name}) {
+		if edge.To == (settings.Human{}).ID() {
 			return true
 		}
 	}

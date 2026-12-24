@@ -7,9 +7,10 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/definition"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -37,15 +38,6 @@ type RoleInput struct {
 	// it; empty means the name has not changed. It is where the saved file is
 	// read for the diff, and the file the draft replaces.
 	Original string
-}
-
-// RoleProblem is a document finding, optionally tied to a field, line or team.
-type RoleProblem struct {
-	Sev        string `json:"sev"`
-	Field      string `json:"field"`
-	Definition string `json:"definition"`
-	Line       int    `json:"line"`
-	Text       string `json:"text"`
 }
 
 // ProseLine is a physical line of the raw document.
@@ -80,10 +72,10 @@ type RoleReader struct {
 
 // DocReport holds a document's problems, raw preview, changed lines and readers.
 type DocReport struct {
-	Problems []RoleProblem `json:"problems"`
-	Markdown RoleMarkdown  `json:"markdown"`
-	Diff     RoleDiff      `json:"diff"`
-	Readers  []RoleReader  `json:"readers"`
+	Problems []settings.Problem `json:"problems"`
+	Markdown RoleMarkdown       `json:"markdown"`
+	Diff     RoleDiff           `json:"diff"`
+	Readers  []RoleReader       `json:"readers"`
 	// Limit is the provisional size budget of this unit, in characters, for a
 	// screen that shows the document's size against it (d-8bbf).
 	Limit         int `json:"limit,omitempty"`
@@ -105,7 +97,7 @@ func Role(in RoleInput) DocReport {
 	report := proseReport(in.Catalog, rolePath(in.Catalog, in.Place, in.Name), text)
 	report.Limit = RoleCharLimit
 	if err := catalog.RoleNameProblem(in.Name); err != nil {
-		report.Problems = append(report.Problems, RoleProblem{Sev: "err", Field: "name", Text: err.Error()})
+		report.Problems = append(report.Problems, settings.Problem{Sev: "err", Field: "name", Text: err.Error()})
 	}
 	report.Problems = append(report.Problems, roleSizeProblems((prose.Document{Text: text}).Chars())...)
 	for _, def := range roleDefinitions(in.Catalog, in.Name) {
@@ -121,9 +113,9 @@ func rolePath(cat *catalog.Catalog, place, name string) string {
 
 // roleDefinitions is every readable team definition that plays one role, once
 // each, in the order a name is looked up (the project's own first).
-func roleDefinitions(cat *catalog.Catalog, role string) []*definition.Definition {
+func roleDefinitions(cat *catalog.Catalog, role string) []*definitionyaml.File {
 	seen := map[string]bool{}
-	var out []*definition.Definition
+	var out []*definitionyaml.File
 	for _, ref := range cat.RoleUsers(role) {
 		if seen[ref.Definition] {
 			continue
@@ -141,7 +133,7 @@ func roleDefinitions(cat *catalog.Catalog, role string) []*definition.Definition
 // roleReaders is the members that read the document, by the definition they
 // play it in and their name: who uses the role, not how much each is handed
 // (d-8bbf).
-func roleReaders(def *definition.Definition, role string) []RoleReader {
+func roleReaders(def *definitionyaml.File, role string) []RoleReader {
 	var out []RoleReader
 	for i := range def.Graph.Members {
 		member := &def.Graph.Members[i]

@@ -3,6 +3,8 @@ package ops
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/startrequest"
@@ -17,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -103,7 +105,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	original := openFigure(t, "demo")
 	other := openFigure(t, "second")
 	before := teamState(t, "demo").Members()
-	edit := []definition.Op{definition.AddWorker("a", "review", "claude-default")}
+	edit := []definitionyaml.Op{definitionyaml.AddWorker("a", "review", "claude-default")}
 	checked, bad := original.Inspect(original.Hash, edit, nil)
 	if bad != nil || len(checked.Definition.Graph.Workers) != 2 {
 		t.Fatalf("check: %v", bad)
@@ -157,8 +159,8 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if withWorker.Hash != saved.Hash {
 		t.Fatal("hire invalidated topology")
 	}
-	node := func(name string) definition.NodeID { return definition.NodeID{Kind: definition.KindMember, Name: name} }
-	collision := []definition.Op{definition.AddMember("reader", "lead", "claude-default"), definition.AddTurn(node("a"), node("reader")), definition.AddTurn(node("reader"), node("b"))}
+	node := func(name string) settings.NodeID { return settings.NodeID{Kind: settings.KindMember, Name: name} }
+	collision := []definitionyaml.Op{definitionyaml.AddMember("reader", "lead", "claude-default"), definitionyaml.AddTurn(node("a"), node("reader")), definitionyaml.AddTurn(node("reader"), node("b"))}
 	if _, bad := withWorker.Save(withWorker.Hash, collision, false); bad == nil || !strings.Contains(bad.Text, "demo-reader") {
 		t.Fatalf("live worker name reused: %v", bad)
 	}
@@ -180,8 +182,8 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	receiptTeam(t, f)
 	seedTopologyRun(t, "demo")
 	r := openFigure(t, "demo")
-	op := definition.AddWorker("a", "review", "claude-default")
-	if _, bad := r.Save(r.Hash, []definition.Op{op}, false); bad != nil {
+	op := definitionyaml.AddWorker("a", "review", "claude-default")
+	if _, bad := r.Save(r.Hash, []definitionyaml.Op{op}, false); bad != nil {
 		t.Fatal(bad)
 	}
 	path := filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
@@ -196,7 +198,7 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	if !strings.Contains(conflict.Problem, "review") {
 		t.Fatalf("missing merge conflict: %q", conflict.Problem)
 	}
-	if _, bad := conflict.Save(conflict.Hash, []definition.Op{op}, false); bad == nil || bad.Status != 409 {
+	if _, bad := conflict.Save(conflict.Hash, []definitionyaml.Op{op}, false); bad == nil || bad.Status != 409 {
 		t.Fatalf("unresolved merge: %v", bad)
 	}
 	if _, bad := conflict.Save(conflict.Hash, nil, true); bad != nil {

@@ -1,15 +1,15 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/settings"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func turnRoster(graph *definition.Graph, run runningstate.State) func(string) bool {
+func turnRoster(graph *settings.Graph, run runningstate.State) func(string) bool {
 	names := map[string]bool{}
 	if graph != nil {
 		for _, member := range graph.Members {

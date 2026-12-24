@@ -13,9 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	legacy "github.com/aq2bq/hergy/internal/ops/internal/turns/internal/v017"
 	s "github.com/aq2bq/hergy/internal/staffing"
@@ -155,21 +156,21 @@ type fixture struct {
 	readings map[string]legacy.Agent
 	replies  map[string]string
 	next     int
-	graph    *definition.Graph
+	graph    *settings.Graph
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{launch: s.Restore(s.Registration{Ref: "run-c", Team: "diff"}), refs: make(map[string]s.AgentRef),
 		readings: make(map[string]legacy.Agent), replies: make(map[string]string)}
-	var nodes []definition.MemberNode
+	var nodes []settings.MemberNode
 	for _, name := range []string{"dev", "lead", "spec"} {
 		member, err := domainname.ParseMemberName(name)
 		must(t, err)
-		nodes = append(nodes, definition.MemberNode{Name: member})
+		nodes = append(nodes, settings.MemberNode{Name: member})
 		f.place(t, name, epoch, true)
 	}
-	f.graph = definition.NewGraph(nodes, nil, []definition.Edge{
+	f.graph = settings.NewGraph(nodes, nil, []settings.Edge{
 		{From: memberNode("lead"), To: memberNode("dev")},
 		{From: memberNode("dev"), To: memberNode("spec")},
 		{From: memberNode("spec"), To: memberNode("lead")},
@@ -187,8 +188,8 @@ func harness(name string) string {
 	}
 }
 
-func memberNode(name string) definition.NodeID {
-	return definition.NodeID{Kind: definition.KindMember, Name: name}
+func memberNode(name string) settings.NodeID {
+	return settings.NodeID{Kind: settings.KindMember, Name: name}
 }
 
 func must(t *testing.T, err error) {
@@ -339,7 +340,7 @@ func (f *fixture) newEngine() engine {
 
 func (f *fixture) edges(team *tt.Team) {
 	var defined []tt.Edge
-	for _, edge := range f.graph.Turns {
+	for _, edge := range f.graph.DefinedEdges {
 		from, to := team.Member(f.refs[edge.From.Name].Member), team.Member(f.refs[edge.To.Name].Member)
 		if from != nil && to != nil {
 			defined = append(defined, tt.Edge{From: from.Party(), To: to.Party()})

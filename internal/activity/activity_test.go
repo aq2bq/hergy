@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -24,25 +25,25 @@ func TestMain(m *testing.M) {
 var now = time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 
 // idOf is one end of a turn, by the name a test writes: "human" is the human.
-func idOf(name string) definition.NodeID {
+func idOf(name string) settings.NodeID {
 	if name == "human" {
-		return definition.NodeID{Kind: definition.KindHuman, Name: "human"}
+		return settings.NodeID{Kind: settings.KindHuman, Name: "human"}
 	}
-	return definition.NodeID{Kind: definition.KindMember, Name: name}
+	return settings.NodeID{Kind: settings.KindMember, Name: name}
 }
 
 // graphOf builds a graph of the members, with the turns a test writes as pairs
 // of names.
-func graphOf(members []string, turns ...[2]string) *definition.Graph {
-	nodes := make([]definition.MemberNode, 0, len(members))
+func graphOf(members []string, turns ...[2]string) *settings.Graph {
+	nodes := make([]settings.MemberNode, 0, len(members))
 	for _, name := range members {
-		nodes = append(nodes, definition.MemberNode{Name: fixtureMemberName(name), Role: name, Profile: "claude"})
+		nodes = append(nodes, settings.MemberNode{Name: fixtureMemberName(name), Role: name, Profile: "claude"})
 	}
-	edges := make([]definition.Edge, 0, len(turns))
+	edges := make([]settings.Edge, 0, len(turns))
 	for _, turn := range turns {
-		edges = append(edges, definition.Edge{From: idOf(turn[0]), To: idOf(turn[1])})
+		edges = append(edges, settings.Edge{From: idOf(turn[0]), To: idOf(turn[1])})
 	}
-	return definition.NewGraph(nodes, nil, edges)
+	return settings.NewGraph(nodes, nil, edges)
 }
 
 // ago is a watch whose state was first seen that long before now.

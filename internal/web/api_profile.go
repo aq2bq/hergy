@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/ops"
 
 	"github.com/aq2bq/hergy/internal/catalog"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/profile"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -118,7 +120,7 @@ func p2ItemOf(row p2Row, project, shared p2File) apiItem {
 	for _, panel := range row.Panels {
 		it.Effective = panel.File
 		it.Places[panel.File] = apiPlace{
-			Doc:           p2Draft{Name: panel.Name, Kind: panel.Kind, Args: panel.Args, Env: p2EnvPairs(panel.Env)},
+			Doc:           p2Draft{Name: panel.Name, Kind: panel.Kind, Args: panel.Args, Env: append([]p2EnvJSON{}, panel.Env...)},
 			Text:          texts[panel.File],
 			Hash:          panel.Hash,
 			Path:          panel.Path,
@@ -137,9 +139,9 @@ func (s *Server) p2FileOf(file p2File) apiFile {
 	if !file.ok && file.problem == "" {
 		text = "version: 1\n"
 	}
-	_, problems := profile.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profileyaml.ReadAll(text, s.cat.Display(file.path))
 	if file.problem != "" {
-		problems = append(problems, profile.Problem{Sev: profile.Err, Line: 1, Text: file.problem})
+		problems = append(problems, settings.Problem{Sev: settings.Error, Line: 1, Text: file.problem})
 	}
 	out := apiFile{Place: file.file, Label: file.label, Path: s.cat.Display(file.path), Text: text, Hash: file.hash, Problem: file.problem}
 	for _, problem := range p2Sorted(problems) {
@@ -174,7 +176,7 @@ func (k apiProfile) Get(name, place string) (any, *apiErr) {
 		return nil, refuse(404, t("web.error.not_found"))
 	}
 	text, hash := file.Text, file.Hash
-	entries, _ := profile.ReadAll(text, display)
+	entries, _ := profileyaml.ReadAll(text, display)
 	entry, found := p2FindEntry(entries, name)
 	if !found {
 		return nil, refuse(http.StatusNotFound, t("web.error.not_found"))
@@ -208,7 +210,7 @@ func (s *Server) p2Effective(name, place string) (string, []string) {
 }
 
 // p2DocOf is one file entry as the screen's draft.
-func p2DocOf(entry profile.Entry) p2Draft {
+func p2DocOf(entry profileyaml.Entry) p2Draft {
 	return p2Draft{Name: entry.Name, Kind: entry.Kind, Args: entry.Args, Env: p2EnvPairs(entry.Env)}
 }
 
@@ -246,7 +248,7 @@ func (k apiProfile) Check(in apiIn) (any, *apiErr) {
 
 // p2DraftProblems is a draft's problems in the boundary's shape: the field each
 // one belongs to is the place it is shown.
-func p2DraftProblems(problems []profile.Problem) []apiProblem {
+func p2DraftProblems(problems []settings.Problem) []apiProblem {
 	out := make([]apiProblem, 0, len(problems))
 	for _, problem := range problems {
 		at := problem.Field

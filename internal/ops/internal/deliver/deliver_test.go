@@ -6,9 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/prompttext"
+
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -28,13 +31,13 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 	oldPrompt := "## Team agreements\n\n" + oldDoc + "\n## ターンを渡す相手\nあなたがターンを渡す相手:\n- demo-reviewer（ロール reviewer）\n"
 	current := staffing.MemberStart{
 		Name: fixtureMemberTarget("demo", "lead"), Short: fixtureShortName("lead"), Role: "lead", Prompt: "new prompt",
-		Segments: []definition.PromptSegment{
-			{Kind: "team_rules", Text: "\n" + nowDoc, Origin: definition.PromptOrigin{Path: "demo/agreement.md"}},
+		Segments: []prompttext.Segment{
+			{Kind: "team_rules", Text: "\n" + nowDoc, Origin: prompttext.Origin{Path: "demo/agreement.md"}},
 			{Kind: "turns", Text: "\n## ターンを渡す相手\nあなたがターンを渡す相手:\n- demo-builder（ロール builder）\n"},
 			{Kind: "workers", Text: "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: 校正 → cheap\n"},
 		},
 		Turns:   []string{"demo-builder"},
-		Workers: []definition.WorkerNode{{From: "lead", Purpose: testPurpose("校正"), Profile: "cheap"}},
+		Workers: []settings.WorkerSlot{{From: "lead", Purpose: testPurpose("校正"), Profile: "cheap"}},
 	}
 	changes := Compare(fixtureDemoTeam(), "ja", oldPrompt, map[string]string{
 		".hergy/teams/demo/agreement.md": oldDoc,
@@ -98,7 +101,7 @@ func TestCompareReadsOnlyTheTurnItemsOfTheOldNote(t *testing.T) {
 		"- lead: demo-lead\n- builder: demo-builder（あなた）\n"
 	current := staffing.MemberStart{
 		Name: fixtureMemberTarget("demo", "builder"), Short: fixtureShortName("builder"), Prompt: "new prompt",
-		Segments: []definition.PromptSegment{{
+		Segments: []prompttext.Segment{{
 			Kind: "turns",
 			Text: "\n## ターンを渡す相手\nあなたがターンを渡す相手:\n- demo-checker（ロール builder）\n" +
 				"- 人間（ターンを渡したら、止まって人の答えを待つ）\n",
@@ -124,7 +127,7 @@ func TestCompareReadsOnlyTheTurnItemsOfTheOldNote(t *testing.T) {
 func TestAChangedWorkerProfileIsNotAnAddedWorker(t *testing.T) {
 	segment := "\n## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: 校正 → cheap\n"
 	old := "## ワーカーの追加\n必要なときは、次の「目的 → プロファイル」の組でワーカーを追加してよい: 校正 → cheap\n"
-	current := staffing.MemberStart{Workers: []definition.WorkerNode{{Purpose: testPurpose("校正"), Profile: "good"}}}
+	current := staffing.MemberStart{Workers: []settings.WorkerSlot{{Purpose: testPurpose("校正"), Profile: "good"}}}
 	changes := workerChanges(current, segment, old)
 	if len(changes) != 1 || changes[0].Kind != "worker_profile" {
 		t.Fatalf("changes = %+v, want one worker_profile change", changes)

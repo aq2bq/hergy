@@ -16,11 +16,11 @@ import (
 
 	"github.com/aq2bq/hergy/internal/startrequest"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
@@ -443,12 +443,12 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 	startRexTestTeam(t, serveEnv(t), "demo")
 	original := openFigure(t, "demo")
 	a, b, helper := memberNodeID("a"), memberNodeID("b"), memberNodeID("helper")
-	edits := []definition.Op{definition.AddMember("helper", "lead", "claude-default"),
-		definition.AddTurn(a, helper), definition.AddTurn(helper, b)}
+	edits := []definitionyaml.Op{definitionyaml.AddMember("helper", "lead", "claude-default"),
+		definitionyaml.AddTurn(a, helper), definitionyaml.AddTurn(helper, b)}
 	if _, bad := original.Save(original.Hash, edits[:1], false); bad == nil {
 		t.Fatal("saved a run member with no turn")
 	}
-	if _, bad := original.Save(original.Hash, []definition.Op{definition.Description("other")}, false); bad == nil {
+	if _, bad := original.Save(original.Hash, []definitionyaml.Op{definitionyaml.Description("other")}, false); bad == nil {
 		t.Fatal("accepted a change to the run's description")
 	}
 	saved, bad := original.Save(original.Hash, edits, false)

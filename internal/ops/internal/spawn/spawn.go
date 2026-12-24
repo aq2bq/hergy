@@ -4,14 +4,14 @@ package spawn
 import (
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
-	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -23,7 +23,7 @@ import (
 // name; the agent name is "<team>-<name>", like the team's own members. from
 // names the hiring member; empty means the one member whose workers: name this
 // purpose (d-6f03).
-func Plan(team domainname.TeamName, starts []staffing.MemberStart, profiles map[string]profile.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
+func Plan(team domainname.TeamName, starts []staffing.MemberStart, profiles map[string]settings.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
 	selection := staffing.PlanHire(team, starts, name, purpose, from)
 	if err := hireRefusal(selection, team, starts, name, purpose, from); err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func Plan(team domainname.TeamName, starts []staffing.MemberStart, profiles map[
 		Role:     i18n.Tf("role.worker", purpose),
 		Kind:     agentkind.FromProfile(profileValue.Kind),
 		Args:     profileValue.Args,
-		Env:      profile.PaneEnv(profileValue.Env, agentName.String()),
+		Env:      staffing.PaneEnv(profileValue.Env, agentName.String()),
 		Cwd:      lead.Cwd,
 		Prompt:   built.Text,
 		Segments: built.Segments,
@@ -108,7 +108,7 @@ func hirings(starts []staffing.MemberStart) string {
 
 // availablePurposes is the purposes a member may hire for, as one list: what a
 // refused hire names, so a person reads what the member's workers: allows.
-func availablePurposes(workers []definition.WorkerNode) string {
+func availablePurposes(workers []settings.WorkerSlot) string {
 	if len(workers) == 0 {
 		return i18n.T("value.none")
 	}

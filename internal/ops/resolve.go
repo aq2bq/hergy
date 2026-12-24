@@ -3,12 +3,13 @@ package ops
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
@@ -17,15 +18,14 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/profile"
 	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -41,7 +41,7 @@ type Resolved struct {
 	Project      domainplace.Project
 	Team         ResolvedTeam
 	Starts       []staffing.MemberStart
-	Profiles     map[string]profile.Profile
+	Profiles     map[string]settings.Profile
 	ProfilesYAML string
 }
 
@@ -62,7 +62,7 @@ func ReadDefinition(cat *catalog.Catalog, base domainplace.Project, name, runNam
 // BuildResolved builds the running members of one definition under a team name.
 // The prompt reads the rule files from disk: a screen's check reads its edited
 // text through its own catalog, not through this.
-func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definition.Definition, runName string) (*Resolved, error) {
+func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definitionyaml.File, runName string) (*Resolved, error) {
 	profiles, profilesYAML, err := cat.Profiles()
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func executable() string {
 // startsOf builds the running members: the frame of each member, the engine its
 // profile names, and the prompt hergy hands it (a projection of the definition
 // and the catalog).
-func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, base domainplace.Project, profiles map[string]profile.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
+func startsOf(cat *catalog.Catalog, def *definitionyaml.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
 	d, _ := domainname.ParseDefinitionName(runName)
 	names := domainname.DefinitionNames(d)
 	if model, err := d.Team(); err == nil {
@@ -122,13 +122,9 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 		if err != nil {
 			return nil, err
 		}
-		value, ok := profiles[node.Profile]
-		if !ok {
-			// A definition reads with a profile profiles.yaml does not hold, so
-			// a screen can draw it and the name can be fixed (spec-teams 1.9):
-			// this is where the name stops a run, since the member has no engine
-			// to start with.
-			return nil, i18n.Errorf("error.no_profile", fmt.Sprintf("members[%d]", i), node.Profile)
+		value, problem := def.Graph.MemberProfile(i, profiles)
+		if problem != nil {
+			return nil, i18n.Errorf(problem.Key, problem.Args...)
 		}
 		starts = append(starts, staffing.MemberStart{
 			Name:      agent,
@@ -137,7 +133,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 			Profile:   node.Profile,
 			Kind:      agentkind.FromProfile(value.Kind),
 			Args:      value.Args,
-			Env:       profile.PaneEnv(value.Env, agent.String()),
+			Env:       staffing.PaneEnv(value.Env, agent.String()),
 			Cwd:       node.Cwd,
 			Prompt:    built.Text,
 			Segments:  built.Segments,
@@ -145,7 +141,7 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 			HasRole:   built.HasRole,
 			Read:      built.Read,
 			Documents: built.Documents,
-			Workers:   workersOf(def, node.Name.String()),
+			Workers:   def.Graph.WorkersFor(node.Name.String()),
 			Turns:     turnsOf(def, node.Name.String()),
 		})
 		wireStart(&starts[len(starts)-1], runName)
@@ -153,27 +149,11 @@ func startsOf(cat *catalog.Catalog, def *definition.Definition, runName string, 
 	return starts, nil
 }
 
-// turnsOf is who one member hands the turn to, from the graph's edges out of it
-// (I13): the human or another member, in the order turns: writes them. A
-// worker's edge is made by workers: and is not a turn out of the member (I12c).
-func turnsOf(def *definition.Definition, member string) []string {
+// turnsOf projects definition destinations to the short names used by Staffing.
+func turnsOf(def *definitionyaml.File, member string) []string {
 	var out []string
-	for _, edge := range def.Graph.Out(definition.NodeID{Kind: definition.KindMember, Name: member}) {
-		if edge.To.Kind != definition.KindHuman && edge.To.Kind != definition.KindMember {
-			continue
-		}
-		out = append(out, edge.To.String())
-	}
-	return out
-}
-
-// workersOf is what one member may hire, from the graph's worker nodes.
-func workersOf(def *definition.Definition, member string) []definition.WorkerNode {
-	var out []definition.WorkerNode
-	for _, worker := range def.Graph.Workers {
-		if worker.From == member {
-			out = append(out, worker)
-		}
+	for _, to := range def.Graph.DefinedDestinations(member) {
+		out = append(out, to.String())
 	}
 	return out
 }

@@ -3,11 +3,12 @@ package web
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/ops"
-	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
@@ -23,7 +24,7 @@ func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
 		}
 		seen[kind] = true
 		text := fmt.Sprintf("version: 1\nprofiles:\n  sample:\n    kind: %q\n", kind)
-		if _, err := profile.ParseProfiles(text, "profiles.yaml"); err != nil {
+		if _, err := profileyaml.ParseProfiles(text, "profiles.yaml"); err != nil {
 			t.Errorf("%q is not a name a profile may hold: %v", kind, err)
 		}
 	}
@@ -41,5 +42,43 @@ func TestAssignmentChoicesKeepAProfileWithAnUnreadableKind(t *testing.T) {
 	options := p2GroupOptions([]p2Option{{Name: "needs-kind"}})
 	if len(options) != 1 || options[0].Kind != "" || !slices.Equal(options[0].Names, []string{"needs-kind"}) {
 		t.Fatalf("assignment options = %+v, want the profile under an empty kind", options)
+	}
+}
+
+// TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt exercises each
+// registration through Settings, the editor choices, and a member's start.
+func TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt(t *testing.T) {
+	f := newFixture(t)
+	kinds := f.islandOf(t, f.server(t), "/profiles").KindChoices
+	for _, kind := range ops.IntegratedAgentKinds() {
+		t.Run(kind, func(t *testing.T) {
+			if !slices.Contains(kinds, kind) {
+				t.Fatalf("profile editor omitted registered kind %q", kind)
+			}
+			settings := fmt.Sprintf("version: 1\nprofiles:\n  coder:\n    kind: %q\n    args: [--sample]\n    env: {MODE: sample}\n  planner:\n    kind: %q\n", kind, kind)
+			f.write(t, "profiles.yaml", settings)
+			if _, problems := profileyaml.ReadAll(settings, "profiles.yaml"); len(problems) != 0 {
+				t.Fatalf("profile check = %+v", problems)
+			}
+			cat := f.catalog()
+			def, err := cat.Definition("demo", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			resolved, err := ops.BuildResolved(cat, cat.Base(), def, "demo")
+			if err != nil {
+				t.Fatal(err)
+			}
+			lead, err := resolved.Member("lead")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if lead.Kind.String() != kind || !slices.Equal(lead.Args, []string{"--sample"}) || lead.Env["MODE"] != "sample" {
+				t.Errorf("configured values did not reach the member's start: %+v", lead)
+			}
+			if !strings.Contains(lead.Prompt, "lead は最初に動く。") {
+				t.Errorf("the member's role is missing from the assembled prompt")
+			}
+		})
 	}
 }

@@ -5,20 +5,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 )
 
 // ledgerDef is a team definition with the two members a ledger: test names, and
 // the rules a test writes.
-func ledgerDef(rules ...definition.Ledger) *definition.Definition {
-	return &definition.Definition{
+func ledgerDef(rules ...settings.Ledger) *definitionyaml.File {
+	return &definitionyaml.File{Definition: settings.Definition{
 		Name: fixtureDefinitionName("hergy-dev"),
-		Graph: &definition.Graph{
-			Members: []definition.MemberNode{{Name: fixtureMemberName("lead")}, {Name: fixtureMemberName("designer")}},
+		Graph: &settings.Graph{
+			Members: []settings.MemberNode{{Name: fixtureMemberName("lead")}, {Name: fixtureMemberName("designer")}},
 		},
 		Ledger: rules,
-	}
+	}}
 }
 
 // noDecider is a decider that is never asked: a test whose writes are not
@@ -35,7 +37,7 @@ func noDecider(t *testing.T) Decider {
 // gives to other members is one warning, naming the node, the write, the writer,
 // the team and the members the rule allows.
 func TestLedgerFindingsWarnOnABrokenRule(t *testing.T) {
-	def := ledgerDef(definition.Ledger{Write: "req approve", Members: []string{"lead"}})
+	def := ledgerDef(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{{Actor: "hergy-dev-designer", Node: "r-1c42", Why: "req approve r-1c42"}}
 	got, err := LedgerFindings(def, fixtureNamingList([]string{"hergy-dev"}), writes, noDecider(t))
 	if err != nil {
@@ -71,7 +73,7 @@ func TestLedgerFindingsWarnOnABrokenRule(t *testing.T) {
 // older way of writing a name are not this team's writer, so the rules are not
 // about them (spec-ledger).
 func TestLedgerFindingsIgnoreWritersOutsideTheTeam(t *testing.T) {
-	def := ledgerDef(definition.Ledger{Write: "req approve", Members: []string{"lead"}})
+	def := ledgerDef(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{
 		{Actor: "po", Node: "r-1", Why: "req approve r-1"},              // the human
 		{Actor: "hergy-dev", Node: "r-2", Why: "req approve r-2"},       // the definition name alone
@@ -92,7 +94,7 @@ func TestLedgerFindingsIgnoreWritersOutsideTheTeam(t *testing.T) {
 // the same definition, so a write by its members is judged, and the warning names
 // the team it was started as (spec-ledger).
 func TestLedgerFindingsSeeTheTeamNameItWasStartedAs(t *testing.T) {
-	def := ledgerDef(definition.Ledger{Write: "req approve", Members: []string{"lead"}})
+	def := ledgerDef(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{{Actor: "hergy-dev-2-designer", Node: "r-1c42", Why: "req approve r-1c42"}}
 	got, err := LedgerFindings(def, fixtureNamingList([]string{"hergy-dev", "hergy-dev-2"}), writes, noDecider(t))
 	if err != nil {
@@ -112,8 +114,8 @@ func TestLedgerFindingsSeeTheTeamNameItWasStartedAs(t *testing.T) {
 // question to human when it is anybody else.
 func TestLedgerFindingsTellAQuestionApartByItsDecider(t *testing.T) {
 	def := ledgerDef(
-		definition.Ledger{Write: definition.QuestionAdd, Members: []string{"lead"}},
-		definition.Ledger{Write: definition.QuestionToHuman, Members: []string{"lead"}},
+		settings.Ledger{Write: settings.QuestionAdd, Members: []string{"lead"}},
+		settings.Ledger{Write: settings.QuestionToHuman, Members: []string{"lead"}},
 	)
 	deciders := map[string]string{
 		"q-member": "hergy-dev-lead",
@@ -135,12 +137,12 @@ func TestLedgerFindingsTellAQuestionApartByItsDecider(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("LedgerFindings = %d warnings, want 3", len(got))
 	}
-	if !strings.Contains(got[0].Text, "q-member") || !strings.Contains(got[0].Text, definition.QuestionAdd) {
-		t.Errorf("the member question was not judged as %s: %q", definition.QuestionAdd, got[0].Text)
+	if !strings.Contains(got[0].Text, "q-member") || !strings.Contains(got[0].Text, settings.QuestionAdd) {
+		t.Errorf("the member question was not judged as %s: %q", settings.QuestionAdd, got[0].Text)
 	}
 	for _, warning := range got[1:] {
-		if !strings.Contains(warning.Text, definition.QuestionToHuman) {
-			t.Errorf("the outside question was not judged as %s: %q", definition.QuestionToHuman, warning.Text)
+		if !strings.Contains(warning.Text, settings.QuestionToHuman) {
+			t.Errorf("the outside question was not judged as %s: %q", settings.QuestionToHuman, warning.Text)
 		}
 	}
 }
@@ -149,7 +151,7 @@ func TestLedgerFindingsTellAQuestionApartByItsDecider(t *testing.T) {
 // makes the whole check unread rather than a warning, so the caller reports a
 // rule that was not checked (spec-ledger 3).
 func TestLedgerFindingsStopOnADeciderThatCannotBeRead(t *testing.T) {
-	def := ledgerDef(definition.Ledger{Write: definition.QuestionToHuman, Members: []string{"lead"}})
+	def := ledgerDef(settings.Ledger{Write: settings.QuestionToHuman, Members: []string{"lead"}})
 	decider := func(string) (string, error) { return "", errors.New("gy is not here") }
 	writes := []LedgerWrite{{Actor: "hergy-dev-designer", Node: "q-1", Why: "question add q-1"}}
 	got, err := LedgerFindings(def, fixtureNamingList([]string{"hergy-dev"}), writes, decider)

@@ -14,12 +14,14 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
-	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
 // In is one write of a team definition's folder.
@@ -218,7 +220,7 @@ func writeCarry(in In, written Written, made *[]string) error {
 	if err != nil {
 		return err
 	}
-	add := make([]profile.Profile, 0, len(written.CarryProfiles))
+	add := make([]settings.Profile, 0, len(written.CarryProfiles))
 	for _, name := range written.CarryProfiles {
 		one, ok := from[name]
 		if !ok {
@@ -406,7 +408,7 @@ func writeFile(path string, data []byte) error {
 // profiles screen makes, so every other line it holds comes back as it was, and
 // a file that cannot be read is an error rather than something to write over
 // (I7). The names were settled by plan: this layer holds none of them.
-func addProfiles(path string, add []profile.Profile) error {
+func addProfiles(path string, add []settings.Profile) error {
 	for _, one := range add {
 		text, err := os.ReadFile(path)
 		if err != nil {
@@ -418,21 +420,21 @@ func addProfiles(path string, add []profile.Profile) error {
 			}
 			text = []byte("version: 1\n")
 		}
-		edited, err := profile.EditYAML(text, path, profile.Add(one.Name.String(), one.Kind))
+		edited, err := profileyaml.EditYAML(text, path, profileyaml.Add(one.Name.String(), one.Kind))
 		if err != nil {
 			return err
 		}
 		if len(one.Args) > 0 {
-			if edited, err = profile.EditYAML(edited, path, profile.SetArgs(one.Name.String(), one.Args)); err != nil {
+			if edited, err = profileyaml.EditYAML(edited, path, profileyaml.SetArgs(one.Name.String(), one.Args)); err != nil {
 				return err
 			}
 		}
 		if len(one.Env) > 0 {
-			pairs := make([]profile.EnvPair, 0, len(one.Env))
+			pairs := make([]settings.EnvPair, 0, len(one.Env))
 			for _, key := range slices.Sorted(maps.Keys(one.Env)) {
-				pairs = append(pairs, profile.EnvPair{Key: key, Value: one.Env[key]})
+				pairs = append(pairs, settings.EnvPair{Key: key, Value: one.Env[key]})
 			}
-			if edited, err = profile.EditYAML(edited, path, profile.SetEnvInOrder(one.Name.String(), pairs)); err != nil {
+			if edited, err = profileyaml.EditYAML(edited, path, profileyaml.SetEnvInOrder(one.Name.String(), pairs)); err != nil {
 				return err
 			}
 		}
@@ -452,7 +454,7 @@ func addProfiles(path string, add []profile.Profile) error {
 func addStarterProfile(path string) error {
 	switch text, err := os.ReadFile(path); {
 	case err == nil:
-		out, editErr := profile.EditYAML(text, path, profile.Add(scaffold.ProfileName, scaffold.ProfileKind))
+		out, editErr := profileyaml.EditYAML(text, path, profileyaml.Add(scaffold.ProfileName, scaffold.ProfileKind))
 		if editErr != nil {
 			return editErr
 		}
@@ -468,7 +470,7 @@ func addStarterProfile(path string) error {
 	if err != nil {
 		return err
 	}
-	text, err := profile.EmitProfiles(map[string]profile.Profile{
+	text, err := profileyaml.EmitProfiles(map[string]settings.Profile{
 		scaffold.ProfileName: {
 			Name: profileName,
 			Kind: scaffold.ProfileKind,
