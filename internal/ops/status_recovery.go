@@ -2,7 +2,7 @@ package ops
 
 import (
 	"github.com/aq2bq/hergy/internal/display"
-	"github.com/aq2bq/hergy/internal/ops/internal/status"
+	"github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
