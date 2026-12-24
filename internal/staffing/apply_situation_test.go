@@ -17,7 +17,8 @@ func TestApplySituationKeepsRosterAndConversationDecisionsTogether(t *testing.T)
 		{"environment drift takes precedence", ApplySituation{Defined: true, Live: true, Readiness: MemberStopped, StartChanged: true, EnvironmentChanged: true}, Cannot, ApplyEnvironmentChanged, true, false},
 		{"working member with start drift", ApplySituation{Defined: true, Live: true, Readiness: MemberWorking, StartChanged: true}, Cannot, ApplyMemberNotReady, true, false},
 		{"working member without drift", ApplySituation{Defined: true, Live: true, Readiness: MemberWorking}, Cannot, ApplyMemberNotReady, false, false},
-		{"prompt drift for a stopped member", ApplySituation{Defined: true, Live: true, Readiness: MemberStopped, PromptChanged: true}, Reprompt, ApplyUnblocked, true, false},
+		// Unknown and error reports for a live pane currently read as MemberStopped.
+		{"prompt drift with live status treated as stopped", ApplySituation{Defined: true, Live: true, Readiness: MemberStopped, PromptChanged: true}, Reprompt, ApplyUnblocked, true, false},
 		{"stopped member without drift", ApplySituation{Defined: true, Live: true, Readiness: MemberStopped}, Reprompt, ApplyUnblocked, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
