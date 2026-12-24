@@ -118,7 +118,7 @@ func TestRexApplyReportsWorkerProfileDriftWithoutRestartingTheMember(t *testing.
 		len(report.Teams[0].Notes) != 1 || !strings.Contains(report.Teams[0].Notes[0], "調査") {
 		t.Fatalf("apply JSON worker note = %s, %v", raw, err)
 	}
-	writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", "demo-lead")+".status"), teststate.LaunchStatus("working"))
+	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
 	if out, stderr, code := run("apply", "--dry"); code != 1 || stderr == "" || !strings.Contains(out, "調査") {
 		t.Fatalf("dry apply left worker-profile note behind: %d %s\n%s", code, out, stderr)
 	}
@@ -235,8 +235,8 @@ func TestRexCLIStatusKeepsEnglishLabelsAndExplainsLiveStates(t *testing.T) {
 		{"working", "idle", "en", "working"},
 	} {
 		t.Run(c.judgement, func(t *testing.T) {
-			writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", "demo-lead")+".status"), teststate.LaunchStatus(c.lead))
-			writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", "demo-builder")+".status"), teststate.LaunchStatus(c.builder))
+			writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus(c.lead))
+			writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-builder")+".status"), teststate.LaunchStatus(c.builder))
 			out := mustRun(t, "status", "demo", "--lang", c.lang)
 			for _, want := range []string{"team: demo\n", "demo-lead: " + c.lead, "demo-builder: " + c.builder, "\n" + c.judgement + "\n"} {
 				if !strings.Contains(out, want) {
@@ -252,7 +252,7 @@ func TestRexCLIStatusKeepsEnglishLabelsAndExplainsLiveStates(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, builder.BlockID)); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", "demo-lead")+".status"), teststate.LaunchStatus("idle"))
+	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("idle"))
 	if out := mustRun(t, "status", "demo"); !strings.Contains(out, "demo-builder: not running") ||
 		!strings.Contains(out, "\nstalled\n") {
 		t.Fatalf("status of absent builder = %s", out)
@@ -330,7 +330,7 @@ func TestRexActivityDetailReadsOnlyTheNeededScreenAndKeepsWorkerProvenance(t *te
 		t.Fatal(err)
 	}
 	t.Setenv("HERGY_GY", fakeGy)
-	block := testRexBlockID(t, "demo", "demo-a")
+	block := testDemoRexBlockID(t, "demo-a")
 	writeFile(t, filepath.Join(root, block+".status"), `{"records":[{"app":"claude-code","state":"blocked","title":"Inspecting an outline","owner":{"pid":31,"name":"claude"}}]}`)
 	const prompt = "Bash command\n  git status\nDo you want to proceed?\n1. Yes\n3. No"
 	screen := filepath.Join(root, block+".screen")
@@ -365,7 +365,7 @@ func TestRexActivityDetailReadsOnlyTheNeededScreenAndKeepsWorkerProvenance(t *te
 	if !ok || doc.Question != i18n.T("web.activity.question_unread") {
 		t.Fatalf("unreadable question = %+v", doc)
 	}
-	writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", "demo-a")+".status"), teststate.LaunchStatus("working"))
+	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-a")+".status"), teststate.LaunchStatus("working"))
 	before = readFile(t, trace)
 	doc, ok = r.One(t.Context(), "demo")
 	if !ok || doc.Question != "" || len(doc.Nodes) != 3 || readFile(t, trace) != before {

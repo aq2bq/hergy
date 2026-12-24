@@ -653,7 +653,7 @@ func TestRexStoppedMemberBlocksRemainAvailableForCleanup(t *testing.T) {
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
 	for _, label := range []string{"demo-lead", "demo-builder"} {
-		writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", label)+".process"), `{"last_exit":{"exit_code":0}}`)
+		writeFile(t, filepath.Join(root, testDemoRexBlockID(t, label)+".process"), `{"last_exit":{"exit_code":0}}`)
 	}
 	trace := filepath.Join(root, "calls")
 	before := readFile(t, trace)
@@ -743,11 +743,11 @@ func TestRexCLIAndScreenStopCloseTheCallingBlockLast(t *testing.T) {
 	}
 }
 
-func testRexBlockID(t *testing.T, team, label string) string {
+func testDemoRexBlockID(t *testing.T, label string) string {
 	t.Helper()
-	attempt, ok := teamState(t, team).RexAttempt(label)
+	attempt, ok := teamState(t, "demo").RexAttempt(label)
 	if !ok || attempt.BlockID == "" {
-		t.Fatalf("no Rex block for %s in %s", label, team)
+		t.Fatalf("no Rex block for %s", label)
 	}
 	return attempt.BlockID
 }

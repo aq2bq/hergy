@@ -204,7 +204,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 		t.Fatalf("apply choices = %s (%d changes), %s (%d changes)", lead.How, len(lead.Changes), builder.How, len(builder.Changes))
 	}
 
-	writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", "demo-lead")+".status"), teststate.LaunchStatus("working"))
+	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
 	partial, err := Apply(t.Context(), in)
 	if err != nil || partial.FinalError == nil || len(partial.Selection.Selected) != 1 ||
 		len(partial.Selection.Remaining) != 1 || partial.Plan.Members["demo-lead"].WhyNot == "" {
@@ -415,7 +415,7 @@ func TestRexApplyDryNamesChangedDocumentsAndOnlyAvailableMembersRun(t *testing.T
 	if strings.Contains(out, "resent:") || strings.Contains(out, "applied ") || readFile(t, trace) != original {
 		t.Fatalf("dry plan executed an apply: %s", out)
 	}
-	writeFile(t, filepath.Join(root, testRexBlockID(t, "demo", "demo-lead")+".status"), teststate.LaunchStatus("working"))
+	writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
 	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
 	if out, stderr, code := run("apply", "--dry"); code != 1 || !strings.Contains(out, "lead") || stderr == "" ||
 		readFile(t, trace) != original {

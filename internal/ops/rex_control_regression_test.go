@@ -120,7 +120,7 @@ func TestRexNudgeAndStopRespectMemberState(t *testing.T) {
 	if _, err := StopMember(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimPrefix(readFile(t, trace), before); got != "interrupt "+testRexBlockID(t, "demo", "demo-b")+"\n" {
+	if got := strings.TrimPrefix(readFile(t, trace), before); got != "interrupt "+testDemoRexBlockID(t, "demo-b")+"\n" {
 		t.Fatalf("working then idle stop sent %q", got)
 	}
 }
