@@ -46,7 +46,7 @@ func (d *recoveryIO) RecoverySession(staffing.AgentRef) (staffing.ConversationRe
 	return "saved-session", d.sessionErr
 }
 func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staffing.MemberStart, focus bool,
-	approve func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error) {
+	approval staffing.RecoveryReplacement) (name.PaneID, staffing.ReplacementResult, error) {
 	if d.replaceErr != nil {
 		return "", staffing.ReplacementResult{}, d.replaceErr
 	}
@@ -63,10 +63,12 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 	if !ok {
 		return "", staffing.ReplacementResult{}, errors.New("wrong recovery agent")
 	}
-	next, err := approve(old, request).Begin(launch, "new-attempt", start.Kind)
+	const id = "new-attempt"
+	_, err := approval.Begin(launch, old, request, id, start.Kind)
 	if err != nil {
 		return "", staffing.ReplacementResult{}, err
 	}
+	next := staffing.StartRequest{Member: ref.Member, ID: id, Kind: start.Kind}
 	if err := launch.Place(next, "window", "replacement", "saved-session"); err != nil {
 		return "", staffing.ReplacementResult{}, err
 	}

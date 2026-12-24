@@ -130,6 +130,23 @@ func (r *Record) ApproveReplacement(claim Request, current staffing.Agent, reque
 	return ReplacementApproval{request: request, pane: claim.pane}
 }
 
+// PrepareReplacement carries the claim to the registration lock, where the
+// latest registered agent and its replacement request are available.
+func (r *Record) PrepareReplacement(claim Request, pane PaneObservation, check staffing.ConversationCheck, registered staffing.ConversationRef) staffing.RecoveryReplacement {
+	return staffing.NewRecoveryReplacement(func(launch *staffing.Launch, current staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) (func(staffing.ReplacementObservation, time.Time) error, error) {
+		approval := r.ApproveReplacement(claim, current, request, pane, check, registered)
+		if _, err := approval.Begin(launch, id, kind); err != nil {
+			return nil, err
+		}
+		return func(fresh staffing.ReplacementObservation, now time.Time) error {
+			return approval.ConfirmPane(PaneObservation{
+				Pane: fresh.Pane, Presence: Presence(fresh.Presence), State: Reason(fresh.State),
+				PID: fresh.PID, LastInput: fresh.LastInput, Screen: fresh.Screen, Started: fresh.Started,
+			}, now)
+		}, nil
+	})
+}
+
 // Begin consumes the Staffing request in the launch that issued it.
 func (a ReplacementApproval) Begin(launch *staffing.Launch, id staffing.InvocationID, kind agentkind.Kind) (staffing.StartRequest, error) {
 	if !a.request.Valid() || !a.pane.valid() {

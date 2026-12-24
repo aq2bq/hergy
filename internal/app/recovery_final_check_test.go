@@ -149,10 +149,8 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 				writeFile(t, statusPath, fmt.Sprintf(`{"records":[{"state":"idle","owner":{"pid":%d,"name":"claude"}}]}`, pid))
 			}
 
-			authorize := func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
-				return rec.ApproveReplacement(*claim, current, request, observed, check, agent.Conversation.Active())
-			}
-			pane, result, err := reader.ReplaceRecoveryPane(observed, &member, false, authorize)
+			approval := rec.PrepareReplacement(*claim, observed, check, agent.Conversation.Active())
+			pane, result, err := reader.ReplaceRecoveryPane(observed, &member, false, approval)
 			current := teamState(t, "demo").Staffing()
 			calls, readErr := os.ReadFile(filepath.Join(root, "calls"))
 			if tc.change != "" {

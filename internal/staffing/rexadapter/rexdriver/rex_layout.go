@@ -307,31 +307,28 @@ func (r *Rex) ReplaceBlock(pane name.PaneID, member *staffing.MemberStart, live 
 	if err := r.validateReplace(pane, member.Name, live); err != nil {
 		return "", err
 	}
-	pane, _, err = r.replaceBlock(previous, member, false, func() (staffingfile.RexAttempt, error) {
-		return r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
-	}, nil)
+	attempt, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, member.Kind)
+	if err != nil {
+		return "", err
+	}
+	program, env, err := r.planReplacement(previous, member, attempt)
+	if err != nil {
+		return "", err
+	}
+	pane, _, err = r.placeReplacement(previous, member, attempt, false, program, env)
 	return pane, err
 }
 
-func (r *Rex) replaceBlock(previous staffingfile.RexAttempt, member *staffing.MemberStart, focus bool,
-	reserve func() (staffingfile.RexAttempt, error), check func() error) (name.PaneID, staffing.ReplacementResult, error) {
-	a, err := reserve()
+func (r *Rex) planReplacement(previous staffingfile.RexAttempt, member *staffing.MemberStart, attempt staffingfile.RexAttempt) (harness.Program, map[string]string, error) {
+	program, env, err := r.planMember(member, attempt)
 	if err != nil {
-		return "", staffing.ReplacementResult{}, err
+		return program, env, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, attempt, previous))
 	}
-	program, env, err := r.planMember(member, a)
-	if err != nil {
-		return "", staffing.ReplacementResult{}, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
-	}
-	if check != nil {
-		if err := check(); err != nil {
-			if program.Discard != nil {
-				_ = program.Discard()
-			}
-			return "", staffing.ReplacementResult{}, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, a, previous))
-		}
-		a.SessionID = member.Resume.SessionValue
-	}
+	return program, env, nil
+}
+
+func (r *Rex) placeReplacement(previous staffingfile.RexAttempt, member *staffing.MemberStart, a staffingfile.RexAttempt,
+	focus bool, program harness.Program, env map[string]string) (name.PaneID, staffing.ReplacementResult, error) {
 	// Split the old leaf, then close it so the new leaf inherits the same space.
 	next, err := r.runBlock(a, previous.BlockID, previous.WindowID, "right", 50, member.Cwd, program, env)
 	if err != nil {

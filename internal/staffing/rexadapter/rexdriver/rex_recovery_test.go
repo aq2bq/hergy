@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -81,14 +82,14 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 		}
 		return run(ctx, in, args...)
 	}
-	newPane, result, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, beginTestReplacement,
-		func(block rexid.Block) error {
+	newPane, result, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, approveTestReplacement(nil),
+		func(block rexid.Block) (staffing.ReplacementObservation, error) {
 			if block.String() != old.BlockID {
 				t.Fatalf("checking block %v instead of %v", block, old.BlockID)
 			}
 			requireReservedReplacement(t, r, old.Label, old.ID)
 			changes = append(changes, "confirm")
-			return nil
+			return staffing.ReplacementObservation{}, nil
 		})
 	if err == nil && !result.Valid() {
 		t.Fatal("missing Staffing replacement result")
@@ -116,13 +117,13 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
 	changed := errors.New("pane changed before replacement")
-	got, _, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, beginTestReplacement,
-		func(block rexid.Block) error {
+	got, _, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, approveTestReplacement(changed),
+		func(block rexid.Block) (staffing.ReplacementObservation, error) {
 			if block.String() != old.BlockID {
 				t.Fatalf("checking block %v instead of %v", block, old.BlockID)
 			}
 			requireReservedReplacement(t, r, old.Label, old.ID)
-			return changed
+			return staffing.ReplacementObservation{}, nil
 		})
 	if got != "" || !errors.Is(err, changed) || len(*commands) != 0 {
 		t.Fatalf("changed pane was replaced: %v, %v, commands=%v", got, err, *commands)
@@ -146,9 +147,13 @@ func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
 	}
 }
 
-func beginTestReplacement(launch *staffing.Launch, _ staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) error {
-	_, err := launch.BeginReplacement(request, id, kind)
-	return err
+func approveTestReplacement(checkErr error) staffing.RecoveryReplacement {
+	return staffing.NewRecoveryReplacement(func(launch *staffing.Launch, _ staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) (func(staffing.ReplacementObservation, time.Time) error, error) {
+		if _, err := launch.BeginReplacement(request, id, kind); err != nil {
+			return nil, err
+		}
+		return func(staffing.ReplacementObservation, time.Time) error { return checkErr }, nil
+	})
 }
 
 func requireReservedReplacement(t *testing.T, r *Rex, label, previous string) {
