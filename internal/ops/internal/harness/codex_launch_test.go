@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )

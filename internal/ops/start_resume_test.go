@@ -1,12 +1,13 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"

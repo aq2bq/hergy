@@ -6,13 +6,14 @@
 package deliver
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"

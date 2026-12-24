@@ -2,9 +2,10 @@ package launcher
 
 import (
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 

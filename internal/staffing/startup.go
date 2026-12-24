@@ -5,6 +5,7 @@ package staffing
 type StartupResult string
 
 const (
+	// Outcomes of an up that leaves a team tab.
 	StartupComplete  StartupResult = "complete"
 	StartupPartial   StartupResult = "partial"
 	StartupCancelled StartupResult = "cancelled"
@@ -14,20 +15,24 @@ const (
 type ReceiptResult string
 
 const (
+	// Outcomes reported by the terminal for one bootstrap.
 	ReceiptConfirmed   ReceiptResult = "confirmed"
 	ReceiptUnconfirmed ReceiptResult = "unconfirmed"
 	ReceiptRefused     ReceiptResult = "refused"
 )
 
+// PromptOutcome records a bootstrap result against the addressed agent.
 type PromptOutcome struct {
 	Agent  AgentRef
 	Result ReceiptResult
 }
 
+// RecordStartup records how the up operation ended.
 func (l *Launch) RecordStartup(result StartupResult) {
 	l.registration.Startup = result
 }
 
+// RecordBootstrap accepts a receipt for the agent that received the prompt.
 func (l *Launch) RecordBootstrap(label string, id InvocationID, pane PaneRef, result ReceiptResult) error {
 	agent, ok := l.Agent(label)
 	if !ok || agent.Ref.ID != id || agent.Ref.Pane != pane {

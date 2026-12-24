@@ -59,14 +59,17 @@ type Worker struct {
 	Time    time.Time `json:"time"`
 }
 
+// LegacyRegistration carries the original top-level registration keys.
 type LegacyRegistration struct {
-	RexAttempts       map[string]RexAttempt `json:"rex_attempts,omitempty"`
-	Reserved          bool                  `json:"reserved,omitempty"`
-	Backend           string                `json:"backend"`
-	Topology          *Topology             `json:"topology,omitempty"`
-	Generation        string                `json:"generation"`
-	Team              string                `json:"team"`
-	Definition        string                `json:"definition"`
+	RexAttempts map[string]RexAttempt `json:"rex_attempts,omitempty"`
+	Reserved    bool                  `json:"reserved,omitempty"`
+	Backend     string                `json:"backend"`
+	// Topology is the existing on-disk shape of the launch's definition edits.
+	Topology   *Topology `json:"topology,omitempty"`
+	Generation string    `json:"generation"`
+	Team       string    `json:"team"`
+	Definition string    `json:"definition"`
+	// Project makes the original registration keys from the launch's facts.
 	Project           string                `json:"project"`
 	Layer             domainplace.Selection `json:"layer"`
 	TeamYAML          string                `json:"team_yaml"`
@@ -95,6 +98,7 @@ type RexAttempt struct {
 	SessionID   string         `json:"session_id,omitempty"`
 }
 
+// File writes the public projection alongside the authoritative Staffing facts.
 type File struct {
 	LegacyRegistration
 	Staffing *Facts `json:"staffing,omitempty"`
@@ -111,6 +115,7 @@ type Facts struct {
 	Bootstrap    []PromptOutcome        `json:"bootstrap,omitempty"`
 }
 
+// Replacement encodes both sides of an exchange that still owns its old pane.
 type Replacement struct {
 	Previous RexAttempt                `json:"previous"`
 	Selected string                    `json:"previous_selected,omitempty"`
@@ -145,6 +150,7 @@ func projectPromptOutcome(o staffing.PromptOutcome) PromptOutcome {
 	return field
 }
 
+// Read selects exactly one registration and reports whether it has the active backend.
 func Read(raw []byte) (*staffing.Launch, bool, error) {
 	var outer struct {
 		Staffing json.RawMessage `json:"staffing"`
@@ -218,6 +224,7 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 	return out
 }
 
+// FromLaunch builds the authoritative fields and their legacy projection.
 func FromLaunch(l *staffing.Launch) File {
 	reg := l.Registration()
 	old := Project(reg)
@@ -278,6 +285,7 @@ func fromAttempt(a RexAttempt) staffing.Invocation {
 	}
 }
 
+// FromAttempt projects the original terminal invocation fields.
 func FromAttempt(a staffing.Invocation) RexAttempt {
 	session := a.Conversation.ResumeHint
 	if a.Conversation.SeenPane != "" {
@@ -290,8 +298,10 @@ func FromAttempt(a staffing.Invocation) RexAttempt {
 	}
 }
 
+// ToAttempt decodes the terminal fields supplied by the original registration.
 func ToAttempt(a RexAttempt) staffing.Invocation { return fromAttempt(a) }
 
+// FromReceipt projects a confirmed prompt in the original file shape.
 func FromReceipt(r staffing.Receipt) Receipt {
 	return Receipt{
 		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,
@@ -300,6 +310,7 @@ func FromReceipt(r staffing.Receipt) Receipt {
 	}
 }
 
+// ToReceipt rebuilds a confirmed prompt from its original file shape.
 func ToReceipt(r Receipt) staffing.Receipt {
 	return staffing.Receipt{
 		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,

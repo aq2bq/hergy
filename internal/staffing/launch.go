@@ -10,9 +10,16 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
+// LaunchRef identifies one up-to-down lifetime by its saved generation.
 type LaunchRef string
+
+// InvocationID identifies one invocation across process restarts.
 type InvocationID string
+
+// PaneRef identifies the terminal pane used for an invocation.
 type PaneRef string
+
+// ConversationRef identifies a conversation in an agent's native storage.
 type ConversationRef string
 
 // HireRef is the identity on the worker's saved hire row. An agent replacement
@@ -22,22 +29,28 @@ type HireRef struct {
 	At   time.Time
 }
 
+// MemberRef identifies a team's member or one worker hire in a launch.
 type MemberRef struct {
+	// Launch owns the team's registration for one up-to-down lifetime.
 	Launch LaunchRef
 	Name   string
-	Hire   HireRef
+	// Hire is one worker's participation in a launch.
+	Hire HireRef
 }
 
+// AgentRef binds an invocation and pane to the member participation.
 type AgentRef struct {
 	Member MemberRef
 	ID     InvocationID
 	Pane   PaneRef
 }
 
+// Workspace records where the launch was placed.
 type Workspace struct {
 	ID, Label string
 }
 
+// WorkerSlot records the definition and profile inputs available for a hire.
 type WorkerSlot struct {
 	From, Purpose, Profile, Start, Env string
 }
@@ -47,6 +60,7 @@ type Hire struct {
 	Time                     time.Time
 }
 
+// Ref is empty when the row does not prove the identity of the hire.
 func (h Hire) Ref() HireRef {
 	if h.Name == "" || h.Time.IsZero() {
 		return HireRef{}
@@ -54,6 +68,7 @@ func (h Hire) Ref() HireRef {
 	return HireRef{Name: h.Name, At: h.Time.UTC()}
 }
 
+// RuleText is a rule document included in a prompt.
 type RuleText struct {
 	Path, Layer, Text string
 }
@@ -67,10 +82,12 @@ type Receipt struct {
 	Start, Env, Executable, Lang string
 }
 
+// Topology tracks the starting definitions and subsequent edits to the team.
 type Topology struct {
 	Base, Edited string
 }
 
+// LaunchPlace records the definition's project and the team's workspace.
 type LaunchPlace struct {
 	Project, Layer, TeamYAML string
 	Workspace                Workspace
@@ -96,11 +113,16 @@ type Registration struct {
 
 type Launch struct{ registration Registration }
 
+// Restore rebuilds a launch from detached registration facts.
 func Restore(reg Registration) *Launch { return &Launch{registration: reg.clone()} }
 
+// Ref is the generation of this launch.
 func (l *Launch) Ref() LaunchRef { return l.registration.Ref }
-func (l *Launch) Team() string   { return l.registration.Team }
 
+// Team is the name assigned to the launch.
+func (l *Launch) Team() string { return l.registration.Team }
+
+// Registration returns a detached snapshot for persistence.
 func (l *Launch) Registration() Registration { return l.registration.clone() }
 
 func (r Registration) clone() Registration {
@@ -120,19 +142,23 @@ func (r Registration) clone() Registration {
 	return r
 }
 
+// Publish releases the startup reservation after the team tab is placed.
 func (l *Launch) Publish() { l.registration.Reserved = false }
 
+// SetTopology records the definition changes observed for this launch.
 func (l *Launch) SetTopology(topology *Topology) { l.registration.Topology = topology }
 
 // PromptOperation distinguishes a new pane, a new process and a resend.
 type PromptOperation uint8
 
 const (
+	// Prompt deliveries retain different parts of the previous prompt's configuration.
 	ReceivedInNewPane PromptOperation = iota
 	ReceivedAfterRestart
 	ReceivedAgain
 )
 
+// Receive updates the latest confirmed prompt for each addressed member.
 func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 	for _, receipt := range receipts {
 		index := slices.IndexFunc(l.registration.Received, func(member Receipt) bool { return member.Name == receipt.Name })
@@ -155,6 +181,7 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 	}
 }
 
+// Hire records one worker participation with its own hire time.
 func (l *Launch) Hire(worker Hire) {
 	index := slices.IndexFunc(l.registration.Hires, func(current Hire) bool { return current.Name == worker.Name })
 	if index < 0 {
@@ -164,12 +191,14 @@ func (l *Launch) Hire(worker Hire) {
 	l.registration.Hires[index] = worker
 }
 
+// RemoveHire clears the worker and the registrations held for it.
 func (l *Launch) RemoveHire(name string) {
 	l.registration.Hires = slices.DeleteFunc(l.registration.Hires, func(worker Hire) bool { return worker.Name == name })
 	delete(l.registration.Invocations, name)
 	delete(l.registration.Replacements, name)
 }
 
+// Member builds the member identity from the launch and any current hire.
 func (l *Launch) Member(name string) MemberRef {
 	for _, worker := range l.registration.Hires {
 		if worker.Name == name {
@@ -179,30 +208,41 @@ func (l *Launch) Member(name string) MemberRef {
 	return MemberRef{Launch: l.Ref(), Name: name}
 }
 
+// ConversationSelection is the conversation chosen before the invocation starts.
 type ConversationSelection struct{ Ref ConversationRef }
 
+// ConversationStorage describes the result of reading native conversation storage.
 type ConversationStorage uint8
 
 const (
+	// Unknown storage is distinct from an authoritative absence.
 	ConversationUnknown ConversationStorage = iota
 	ConversationStored
 	ConversationMissing
 	ConversationReadFailed
 )
 
+// ConversationCheck binds a storage result to the conversation it checked.
 type ConversationCheck struct {
 	ref     ConversationRef
 	storage ConversationStorage
 }
 
+// CheckConversation records what the storage adapter observed for one conversation.
 func CheckConversation(ref ConversationRef, storage ConversationStorage) ConversationCheck {
 	return ConversationCheck{ref: ref, storage: storage}
 }
 
-func (c ConversationCheck) Ref() ConversationRef         { return c.ref }
-func (c ConversationCheck) Storage() ConversationStorage { return c.storage }
-func (c ConversationCheck) Stored() bool                 { return c.ref != "" && c.storage == ConversationStored }
+// Ref identifies the conversation checked.
+func (c ConversationCheck) Ref() ConversationRef { return c.ref }
 
+// Storage reports the outcome of the lookup.
+func (c ConversationCheck) Storage() ConversationStorage { return c.storage }
+
+// Stored requires a known conversation and a positive lookup.
+func (c ConversationCheck) Stored() bool { return c.ref != "" && c.storage == ConversationStored }
+
+// Conversation distinguishes what was selected from what the invocation reported.
 type Conversation struct {
 	Selected   ConversationSelection
 	Reported   ConversationRef
@@ -210,6 +250,7 @@ type Conversation struct {
 	ResumeHint ConversationRef // the session written to the terminal resume record at placement
 }
 
+// Active prefers the invocation's report and falls back to the selection.
 func (c Conversation) Active() ConversationRef {
 	if c.Reported != "" {
 		return c.Reported
@@ -228,6 +269,7 @@ type Invocation struct {
 	Conversation Conversation
 }
 
+// Agent is one invocation placed in a pane.
 type Agent struct {
 	Ref          AgentRef
 	Kind         agentkind.Kind
@@ -242,6 +284,7 @@ type StartRequest struct {
 	Resume ConversationSelection
 }
 
+// Agent returns a member's currently placed invocation, if any.
 func (l *Launch) Agent(name string) (Agent, bool) {
 	i, ok := l.registration.Invocations[name]
 	if !ok || i.Pane == "" {
@@ -250,45 +293,58 @@ func (l *Launch) Agent(name string) (Agent, bool) {
 	return Agent{AgentRef{l.Member(name), i.ID, i.Pane}, i.Kind, i.Conversation}, true
 }
 
+// ErrRunChanged reports that a planned operation targets a stale registration.
 var ErrRunChanged = errors.New("team run changed")
 
-// Replacement stages describe a single exchange of invocations.
+// ReplacementStage describes a single exchange of invocations.
 type ReplacementStage uint8
 
 const (
+	// The old pane is held until the new placement is settled.
 	ReplacingPane ReplacementStage = iota + 1
 	CleanupPending
 	Replaced
 )
 
+// Replacement records the old invocation and the request replacing it.
 type Replacement struct {
 	Previous Invocation
 	Request  InvocationID
 	Stage    ReplacementStage
 }
 
+// ReplacementResult is the close outcome of a recorded exchange.
 type ReplacementResult struct {
 	replacement Replacement
 	current     AgentRef
 }
 
-func (r ReplacementResult) Valid() bool              { return r.replacement.Request != "" }
-func (r ReplacementResult) Replacement() Replacement { return r.replacement }
-func (r ReplacementResult) Current() AgentRef        { return r.current }
+// Valid reports whether there was an exchange to settle.
+func (r ReplacementResult) Valid() bool { return r.replacement.Request != "" }
 
+// Replacement describes the exchange whose close outcome was recorded.
+func (r ReplacementResult) Replacement() Replacement { return r.replacement }
+
+// Current identifies the registered agent after the exchange.
+func (r ReplacementResult) Current() AgentRef { return r.current }
+
+// Invocation returns the requested or placed invocation for a member.
 func (l *Launch) Invocation(label string) (Invocation, bool) {
 	i, ok := l.registration.Invocations[label]
 	return i, ok
 }
 
+// ReplacementRequest is usable once on the launch that issued it.
 type ReplacementRequest struct {
 	owner    *Launch
 	previous AgentRef
 	used     *bool
 }
 
+// Valid reports whether the issued request remains unused.
 func (r ReplacementRequest) Valid() bool { return r.owner != nil && r.used != nil && !*r.used }
 
+// RequestReplacement checks that the old agent can still be replaced.
 func (l *Launch) RequestReplacement(previous AgentRef) (ReplacementRequest, bool) {
 	a, ok := l.Agent(previous.Member.Name)
 	if !ok || a.Ref != previous || l.registration.Replacements[previous.Member.Name].Stage == CleanupPending {
@@ -297,6 +353,7 @@ func (l *Launch) RequestReplacement(previous AgentRef) (ReplacementRequest, bool
 	return ReplacementRequest{owner: l, previous: previous, used: new(bool)}, true
 }
 
+// BeginReplacement consumes the request and reserves the next invocation.
 func (l *Launch) BeginReplacement(request ReplacementRequest, id InvocationID, kind agentkind.Kind) (StartRequest, error) {
 	if !request.Valid() || request.owner != l {
 		return StartRequest{}, ErrRunChanged
@@ -309,6 +366,7 @@ func (l *Launch) BeginReplacement(request ReplacementRequest, id InvocationID, k
 	return l.stage(a.Ref.Member.Name, id, kind, a.Ref.ID, ConversationSelection{})
 }
 
+// Stage assigns the invocation ID for a member without a registered agent.
 func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind, resume ConversationSelection) (StartRequest, error) {
 	return l.stage(label, id, kind, "", resume)
 }
@@ -334,6 +392,7 @@ func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previ
 	return StartRequest{Member: l.Member(label), ID: id, Kind: kind, Resume: resume}, nil
 }
 
+// Place binds the requested invocation to its actual window and pane.
 func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resumeHint ConversationRef) error {
 	label := request.Member.Name
 	current := l.registration.Invocations[label]
@@ -354,6 +413,7 @@ func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resume
 	return nil
 }
 
+// Cancel removes a failed request and restores the previous agent if there was one.
 func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 	label := request.Member.Name
 	current := l.registration.Invocations[label]
@@ -369,6 +429,7 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 	return nil
 }
 
+// RollBack restores the original agent after the new pane has been removed.
 func (l *Launch) RollBack(replacement, previous Invocation) error {
 	current := l.registration.Invocations[replacement.Label]
 	if current.ID == "" || current.ID != replacement.ID || current.Pane != replacement.Pane ||
@@ -386,6 +447,7 @@ func (l *Launch) RollBack(replacement, previous Invocation) error {
 	return nil
 }
 
+// ReplacementClosed settles an exchange or retains its old pane for down.
 func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementResult, error) {
 	label := ref.Member.Name
 	agent, ok := l.Agent(label)
@@ -411,6 +473,7 @@ func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementRes
 	return ReplacementResult{exchange, ref}, nil
 }
 
+// ReportConversation accepts the addressed invocation's native session report.
 func (l *Launch) ReportConversation(ref AgentRef, source string, conversation ConversationRef) (bool, error) {
 	current := l.registration.Invocations[ref.Member.Name]
 	if ref.Member != l.Member(ref.Member.Name) || current.ID == "" || current.ID != ref.ID ||

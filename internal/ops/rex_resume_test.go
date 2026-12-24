@@ -2,10 +2,11 @@ package ops
 
 import (
 	"encoding/json"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"

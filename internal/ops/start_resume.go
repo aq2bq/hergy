@@ -156,7 +156,7 @@ func checkResumeChoice(ctx context.Context, in StartInput, start staffing.Member
 		if check.Storage() == staffing.ConversationReadFailed {
 			reason = "up.resume.storage_unavailable"
 		}
-		result.choice = resumeBlocked{reason: reason, id: selected.Value}
+		result.choice = resumeBlocked{reason: reason, id: string(check.Ref())}
 	}
 	for _, id := range alternatives {
 		result.Alternatives = append(result.Alternatives, resumeAlternative(in, start.Short.String(), id))

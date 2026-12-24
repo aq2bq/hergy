@@ -9,6 +9,7 @@ type Placement struct {
 	Blocks []string `json:"block_ids"`
 }
 
+// DecodePlacement reads the window and blocks returned by a Rex run.
 func DecodePlacement(raw []byte) (Placement, error) {
 	var placed Placement
 	err := json.Unmarshal(raw, &placed)

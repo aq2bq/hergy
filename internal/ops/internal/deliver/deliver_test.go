@@ -1,11 +1,12 @@
 package deliver
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"

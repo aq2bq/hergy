@@ -46,9 +46,12 @@ func TestLegacyRegistrationGolden(t *testing.T) {
 	}
 }
 
+const legacyTopology = "members: [lead]\n"
+
 func TestLegacyRegistrationInterleaving(t *testing.T) {
 	for seed := int64(1); seed <= 4; seed++ {
 		input := testLaunch(t)
+		requireWire(t, os.WriteFile(input.TeamYAML.String(), []byte(legacyTopology), 0o600))
 		mainName := testName(t, "demo")
 		mainStore := v017.At(t.TempDir())
 		mixedDir := t.TempDir()
@@ -60,7 +63,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 		for _, slot := range input.Workers {
 			previousLaunch.Workers = append(previousLaunch.Workers, v017.WorkerDefinition(slot))
 		}
-		mainGen, err := mainStore.Begin(mainName, previousLaunch)
+		mainGen, err := mainStore.Reserve(mainName, previousLaunch, v017.Generation{})
 		requireWire(t, err)
 		_, err = mainStore.NewRexAttempt(mainName, mainGen, "demo-lead", agentkind.FromProfile("codex"))
 		requireWire(t, err)
@@ -72,7 +75,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 
 		random := rand.New(rand.NewSource(seed))
 		for i := range 45 {
-			step := random.Intn(7)
+			step := random.Intn(9)
 			when := input.StartedAt.Add(time.Duration(i+1) * time.Nanosecond)
 			requireWire(t, applyLegacyWireStep(mainStore, mainName, mainGen, step, when))
 			if random.Intn(2) == 0 {
@@ -130,6 +133,13 @@ func applyWireStep(store Store, name domainname.TeamName, gen Generation, step i
 		return err
 	}
 	attempt, exists := state.RexAttempt("demo-lead")
+	switch step {
+	case 7:
+		return store.Publish(name, gen)
+	case 8:
+		_, err := store.SaveTopology(state, state.TopologyHash(legacyTopology), at.Format(time.RFC3339Nano))
+		return err
+	}
 	if step == 4 {
 		if !exists || attempt.BlockID == "" {
 			return nil
@@ -184,6 +194,13 @@ func applyLegacyWireStep(store v017.Store, name domainname.TeamName, gen v017.Ge
 		return err
 	}
 	attempt, exists := state.RexAttempt("demo-lead")
+	switch step {
+	case 7:
+		return store.Publish(name, gen)
+	case 8:
+		_, err := store.SaveTopology(state, state.TopologyHash(legacyTopology), at.Format(time.RFC3339Nano))
+		return err
+	}
 	if !exists {
 		return nil
 	}
@@ -282,5 +299,66 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	requireWire(t, mixed.RestoreRexAttempt(name, mixedGen, mixedNext, RexAttempt(old)))
 	if got, want := readLegacyKeys(t, mixed.Path(name)), readLegacyKeys(t, against.Path(name)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("mixed-writer rollback: got %+v, want %+v", got, want)
+	}
+}
+
+func TestLegacyWriterCanReadAndRetireAStaffingRegistration(t *testing.T) {
+	launch := testLaunch(t)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	legacy, err := v017.Open()
+	requireWire(t, err)
+	newStore, err := Open()
+	requireWire(t, err)
+	name := testName(t, "demo")
+
+	for _, method := range []string{"end", "end generation", "finish"} {
+		t.Run(method, func(t *testing.T) {
+			gen, err := newStore.Reserve(name, launch, Generation{})
+			requireWire(t, err)
+			requireWire(t, newStore.Publish(name, gen))
+			_, err = newStore.NewRexAttempt(name, gen, "demo-lead", agentkind.FromProfile("codex"))
+			requireWire(t, err)
+			requireWire(t, newStore.Receive(name, gen, legacyReceipt(launch.StartedAt, "prompt")))
+			requireWire(t, newStore.Hire(name, gen, legacyWorker(launch.StartedAt)))
+
+			runs, err := legacy.List()
+			requireWire(t, err)
+			if len(runs) != 1 {
+				t.Fatalf("legacy listed %d runs", len(runs))
+			}
+			old := runs[0]
+			if old.Name() != name || old.Launch().TeamYAML != launch.TeamYAML ||
+				len(old.Members()) != 1 || old.Members()[0].Prompt != "prompt" ||
+				len(old.Workers()) != 1 || old.Workers()[0].Name != "demo-helper" ||
+				len(old.RexAttempts()) != 1 || old.RexAttempts()[0].Label != "demo-lead" {
+				t.Fatal("older reader did not see the projected registration")
+			}
+			current, _, err := legacy.Read(name)
+			requireWire(t, err)
+			if !old.SameReading(current) || !legacy.SameFile(old) {
+				t.Fatal("legacy reader lost the registered file identity")
+			}
+			requireWire(t, legacy.IfUnregistered(name, func() error {
+				t.Fatal("legacy cleanup ran while the launch was registered")
+				return nil
+			}))
+			switch method {
+			case "end":
+				requireWire(t, legacy.End(name))
+			case "end generation":
+				requireWire(t, legacy.EndGeneration(name, old.Generation()))
+			case "finish":
+				cleaned := false
+				requireWire(t, legacy.Finish(name, old.Generation(), func() error { cleaned = true; return nil }))
+				if !cleaned {
+					t.Fatal("legacy finish skipped cleanup")
+				}
+			}
+			_, exists, err := newStore.Read(name)
+			requireWire(t, err)
+			if exists || legacy.SameFile(old) {
+				t.Fatal("registration survived the legacy down")
+			}
+		})
 	}
 }

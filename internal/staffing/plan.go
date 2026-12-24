@@ -4,6 +4,7 @@ package staffing
 type Action uint8
 
 const (
+	// Actions are the available outcomes of preflight for one member.
 	Cannot Action = iota
 	Start
 	Refresh
@@ -14,8 +15,10 @@ const (
 // requires a separate down/up rather than silently reusing its old pane.
 type Plan struct{ action Action }
 
+// Action returns the per-member decision.
 func (p Plan) Action() Action { return p.action }
 
+// PlanApply chooses how to deliver changes to an observed member.
 func PlanApply(state string, startChanged, environmentChanged bool) Plan {
 	switch {
 	case environmentChanged || !Sendable(state):
@@ -27,8 +30,10 @@ func PlanApply(state string, startChanged, environmentChanged bool) Plan {
 	}
 }
 
+// Sendable reports whether the member can take another prompt.
 func Sendable(state string) bool { return state == "idle" || state == "handed" }
 
+// PlanPlacement selects replacement for an existing pane and allows creation only for apply.
 func PlanPlacement(pane PaneRef, allowStart bool) Plan {
 	if pane != "" {
 		return Plan{Refresh}

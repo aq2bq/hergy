@@ -1,11 +1,12 @@
 package launcher
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/teststate"

@@ -1,9 +1,10 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 

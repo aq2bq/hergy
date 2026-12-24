@@ -3,11 +3,12 @@ package harness
 import (
 	"context"
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func memberStorage(start staffing.MemberStart, variable, fallback, subdir string) (string, error) {

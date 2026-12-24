@@ -3,11 +3,12 @@ package harness
 import (
 	"context"
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"

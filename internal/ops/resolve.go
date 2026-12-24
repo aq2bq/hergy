@@ -4,12 +4,13 @@ package ops
 import (
 	"context"
 	"fmt"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"

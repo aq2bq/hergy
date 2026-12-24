@@ -5,8 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Hook wires a turn notification, decodes it, and handles its post-save work.

@@ -13,6 +13,7 @@ import (
 // RexAttempt is the adapter's view of a staged or placed invocation.
 type RexAttempt = statefile.RexAttempt
 
+// RexAttempt projects the staged or placed invocation of a member.
 func (s State) RexAttempt(label string) (RexAttempt, bool) {
 	if s.model == nil {
 		return RexAttempt{}, false
@@ -21,6 +22,7 @@ func (s State) RexAttempt(label string) (RexAttempt, bool) {
 	return statefile.FromAttempt(attempt), ok
 }
 
+// RexAttempts returns independent views of all current registrations.
 func (s State) RexAttempts() []RexAttempt {
 	if s.model == nil {
 		return nil
@@ -33,8 +35,10 @@ func (s State) RexAttempts() []RexAttempt {
 	return out
 }
 
+// ErrRunChanged reports that an operation's registration has been superseded.
 var ErrRunChanged = staffing.ErrRunChanged
 
+// NewRexAttempt assigns an invocation ID before the terminal places its pane.
 func (s Store) NewRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind) (RexAttempt, error) {
 	return s.StageMemberStart(team, gen, label, kind, staffing.ConversationSelection{})
 }
@@ -44,6 +48,7 @@ func (s Store) StageMemberStart(team name.TeamName, gen Generation, label string
 	return s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, resume)
 }
 
+// ReplaceRexAttempt checks and reserves the exact old invocation under the generation lock.
 func (s Store) ReplaceRexAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind) (RexAttempt, error) {
 	if previous.ID == "" || previous.BlockID == "" {
 		return RexAttempt{}, ErrRunChanged
@@ -72,18 +77,21 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label strin
 	return a, err
 }
 
+// CancelRexAttempt discards a request that did not place a pane.
 func (s Store) CancelRexAttempt(team name.TeamName, gen Generation, a, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		return l.Cancel(startRequest(l, a), statefile.ToAttempt(previous))
 	})
 }
 
+// RestoreRexAttempt restores the previous registration after rollback closes the new pane.
 func (s Store) RestoreRexAttempt(team name.TeamName, gen Generation, replacement, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		return l.RollBack(statefile.ToAttempt(replacement), statefile.ToAttempt(previous))
 	})
 }
 
+// PlaceRexAttempt attaches Rex's returned pane and window to the request.
 func (s Store) PlaceRexAttempt(team name.TeamName, gen Generation, a RexAttempt, window rexid.Window, block rexid.Block) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		return l.Place(startRequest(l, a), window.String(), staffing.PaneRef(block.String()), staffing.ConversationRef(a.SessionID))
@@ -95,6 +103,7 @@ func startRequest(l *staffing.Launch, a RexAttempt) staffing.StartRequest {
 		Resume: staffing.ConversationSelection{Ref: staffing.ConversationRef(a.SessionID)}}
 }
 
+// ObserveRexTurn records the conversation reported by the addressed invocation.
 func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, source string, block rexid.Block, sessionID string) (bool, error) {
 	changed := false
 	err := s.mutateRex(team, Generation{value: generation}, func(l *staffing.Launch) error {
@@ -106,6 +115,7 @@ func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, so
 	return changed && err == nil, err
 }
 
+// ReplacementClosed records the new agent and any old pane still awaiting closure.
 func (s Store) ReplacementClosed(team name.TeamName, gen Generation, r RexAttempt, oldClosed bool) (staffing.ReplacementResult, error) {
 	var result staffing.ReplacementResult
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
@@ -117,6 +127,7 @@ func (s Store) ReplacementClosed(team name.TeamName, gen Generation, r RexAttemp
 	return result, err
 }
 
+// RecordBootstrap appends the terminal's outcome against the current invocation.
 func (s Store) RecordBootstrap(team name.TeamName, gen Generation, a RexAttempt, result staffing.ReceiptResult) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		return l.RecordBootstrap(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID), result)

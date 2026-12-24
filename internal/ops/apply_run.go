@@ -3,10 +3,11 @@ package ops
 import (
 	"context"
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"

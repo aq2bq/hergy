@@ -36,10 +36,11 @@ func (s State) Generation() Generation {
 
 // Launch supplies the facts fixed when a team's tab is about to be created.
 type Launch struct {
-	Definition       domainname.DefinitionName
-	Project          domainplace.Project
-	Layer            domainplace.Selection
-	TeamYAML         domainplace.Project
+	Definition domainname.DefinitionName
+	Project    domainplace.Project
+	Layer      domainplace.Selection
+	TeamYAML   domainplace.Project
+	// Workspace is the saved Rex session chosen for a launch.
 	Workspace        Workspace
 	StartedAt        time.Time
 	Executable, Lang string
@@ -47,9 +48,17 @@ type Launch struct {
 }
 
 type Workspace = statefile.Workspace
+
+// WorkerDefinition records the original worker slot and its profile fingerprints.
 type WorkerDefinition = statefile.WorkerDefinition
+
+// Doc is the rule text included in a confirmed prompt.
 type Doc = statefile.Doc
+
+// Receipt is the original on-disk view of a confirmed prompt.
 type Receipt = statefile.Receipt
+
+// Worker is the on-disk view of an individual hire.
 type Worker = statefile.Worker
 type snapshot = statefile.LegacyRegistration
 
@@ -122,6 +131,7 @@ func (s State) ResolveTellOrigin(pane staffing.PaneRef, observed []staffing.Pane
 	return s.model.ResolveTellOrigin(pane, observed)
 }
 
+// PlanWorkerDown identifies the saved hire and all its owned panes.
 func (s State) PlanWorkerDown(label string) (staffing.Down, bool) {
 	if s.model == nil {
 		return staffing.Down{}, false
@@ -129,6 +139,7 @@ func (s State) PlanWorkerDown(label string) (staffing.Down, bool) {
 	return s.model.PlanWorkerDown(label)
 }
 
+// OwnsWorkerDown checks whether the same hire and pane set are still registered.
 func (s State) OwnsWorkerDown(plan staffing.Down) bool {
 	return s.model != nil && s.model.OwnsWorkerDown(plan)
 }

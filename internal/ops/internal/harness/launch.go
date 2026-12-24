@@ -2,9 +2,10 @@ package harness
 
 import (
 	"errors"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"slices"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Invocation carries a reserved attempt and its frame environment.

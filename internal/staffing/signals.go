@@ -13,21 +13,29 @@ type TurnDoneSignal struct {
 	Source string
 }
 
+// SignalDisposition determines what to do with one hook report.
 type SignalDisposition uint8
 
 const (
+	// A hook is discarded, held for placement, or admitted.
 	DiscardSignal SignalDisposition = iota
 	AwaitingPlacement
 	SignalAccepted
 )
 
+// AcceptedTurnDone proves that the addressed invocation matched the registration.
 type AcceptedTurnDone struct {
 	agent  AgentRef
 	signal TurnDoneSignal
 }
 
-func (a AcceptedTurnDone) Valid() bool            { return a.agent.ID != "" }
-func (a AcceptedTurnDone) Agent() AgentRef        { return a.agent }
+// Valid reports whether Staffing accepted the signal.
+func (a AcceptedTurnDone) Valid() bool { return a.agent.ID != "" }
+
+// Agent identifies the invocation that wrote the signal.
+func (a AcceptedTurnDone) Agent() AgentRef { return a.agent }
+
+// Signal returns the hook's admitted facts.
 func (a AcceptedTurnDone) Signal() TurnDoneSignal { return a.signal }
 
 // AcceptTurnDone holds early signals until placement and still accepts a
@@ -50,18 +58,23 @@ func (l *Launch) AcceptTurnDone(signal TurnDoneSignal) (AcceptedTurnDone, Signal
 	return AcceptedTurnDone{ref, signal}, SignalAccepted
 }
 
+// PaneObservation ties a terminal label to an observed pane.
 type PaneObservation struct {
 	Label string
 	Pane  PaneRef
 }
 
+// AcceptedTellOrigin identifies an observed member or an outside sender.
 type AcceptedTellOrigin struct {
 	member MemberRef
 	valid  bool
 }
 
+// Member is empty for an accepted outside sender.
 func (o AcceptedTellOrigin) Member() MemberRef { return o.member }
-func (o AcceptedTellOrigin) Valid() bool       { return o.valid }
+
+// Valid reports whether Staffing accepted the caller.
+func (o AcceptedTellOrigin) Valid() bool { return o.valid }
 
 // ResolveTellOrigin finds the sender in the observed roster. A retained old
 // pane is ineligible even if Rex names it after the current member.

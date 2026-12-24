@@ -1,9 +1,10 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"

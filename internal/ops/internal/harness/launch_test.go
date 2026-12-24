@@ -1,9 +1,10 @@
 package harness
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )

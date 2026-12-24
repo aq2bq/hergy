@@ -2,8 +2,9 @@
 package spawn
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
