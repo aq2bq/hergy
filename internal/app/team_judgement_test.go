@@ -12,6 +12,7 @@ import (
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -180,7 +181,7 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 		{Label: "a", Member: staffing.MemberRef{Launch: "launch", Name: "a"}},
 		{Label: "b", Member: staffing.MemberRef{Launch: "launch", Name: "b"}},
 	}, at)
-	if tell := team.RecordLegacyTell("a", "b", "check the result", at, false); tell == nil {
+	if tell := team.RecordLegacyTell("a", "b", "check the result", at, recovery.RecipientDisposition{}); tell == nil {
 		t.Fatal("could not record the fixture handoff")
 	}
 	if err := turnfile.Write(path, name.String(), team); err != nil {
@@ -235,7 +236,7 @@ func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
 	}
 	turn, watching = readTeamTurn(name, true)
 	input := activity.Input{Team: name, Watching: watching, Turn: turn}
-	if got := activity.Of(input); got.State != activity.WaitingTurn || got.Last != "a" {
+	if got := activity.Of(input); got.State != turntaking.WaitingTurn || got.Last != "a" {
 		t.Errorf("legacy outside holder activity = %+v, want a reply to a", got)
 	}
 	if got := display.ActivityTurnFrom(turn); got != nil {

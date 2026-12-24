@@ -86,7 +86,7 @@ func TestE7CleanupPaneCannotReachTell(t *testing.T) {
 	launch := staffing.Restore(registration)
 	origin, ok := launch.ResolveTellOrigin(old.Pane, []staffing.PaneObservation{{Label: old.Member.Name, Pane: old.Pane}})
 	if ok || origin.Valid() || r.CanTell(origin, r.spec.Party()) ||
-		r.RecordTell(origin, r.spec.Party(), "must be refused", at, false) != nil || len(r.handoffs) != 0 {
+		r.RecordTell(origin, r.spec.Party(), "must be refused", at, recovery.RecipientDisposition{}) != nil || len(r.handoffs) != 0 {
 		t.Fatal("CleanupPending pane could reach a tell")
 	}
 }
@@ -105,19 +105,19 @@ func TestRegisteredSenderUsesSourceRunAndRejectsSelfTell(t *testing.T) {
 	other := local.Registration()
 	other.Ref = "foreign"
 	foreign := originFor(staffing.Restore(other), "lead")
-	got := r.RecordTell(foreign, r.lead.Party(), "cross-team", at, false)
+	got := r.RecordTell(foreign, r.lead.Party(), "cross-team", at, recovery.RecipientDisposition{})
 	if got == nil || got.From.outside != OutsideAgent || got.From.outsideMember != foreign.Member() {
 		t.Fatalf("foreign sender = %+v", got)
 	}
 	origin := originFor(local, "lead")
-	if r.CanTell(origin, r.lead.Party()) || r.RecordTell(origin, r.lead.Party(), "self", at, false) != nil {
+	if r.CanTell(origin, r.lead.Party()) || r.RecordTell(origin, r.lead.Party(), "self", at, recovery.RecipientDisposition{}) != nil {
 		t.Fatal("local self-tell accepted")
 	}
-	if got := r.RecordTell(origin, r.dev.Party(), "local", at, false); got == nil || got.From != r.lead.Party() {
+	if got := r.RecordTell(origin, r.dev.Party(), "local", at, recovery.RecipientDisposition{}); got == nil || got.From != r.lead.Party() {
 		t.Fatal("local sender was lost")
 	}
 	unregistered := originFor(local, "unregistered")
-	if got := r.RecordTell(unregistered, r.dev.Party(), "outside", at, false); got == nil || got.From != FromOutside(OutsideUnidentified) {
+	if got := r.RecordTell(unregistered, r.dev.Party(), "outside", at, recovery.RecipientDisposition{}); got == nil || got.From != FromOutside(OutsideUnidentified) {
 		t.Fatal("unregistered sender was not represented as outside")
 	}
 }
@@ -189,7 +189,7 @@ func TestE3ExitOnlySettlesWithNoReplacementAndReturnsTheBox(t *testing.T) {
 		turn := r.start(dev, at.Add(time.Second))
 		boxed := r.recordTell(r.lead.Party(), dev.Party(), "queued", at.Add(2*time.Second), true).handoff
 		exit, ok := registeredAgent(a).ObserveAgentExit(a.Ref())
-		if !ok || !r.ObserveExit(exit) || r.SettleExit(recovery.ExitDisposition{}, at) {
+		if !ok || !r.ObserveExit(exit) || r.SettleExit(recovery.RecipientDisposition{}, at) {
 			t.Fatal("Staffing did not announce exit or a zero disposition could settle it")
 		}
 		if !slices.Equal(r.UnsettledExits(), []staffing.AgentRef{a.Ref()}) ||

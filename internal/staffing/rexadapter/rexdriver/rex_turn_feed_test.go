@@ -249,6 +249,33 @@ func attachAllStep(seq int, before ...string) feedScript {
 	return feedScript{"session.attach_all", append(before, feedReply(seq, fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"work"}]}`, feedSession)))}
 }
 
+func TestRexReaderRefreshesTheWorkspaceListAfterASessionEvent(t *testing.T) {
+	event := `{"type":"event","seq":1,"payload":{"type":"session_label_changed","payload":{}}}`
+	list := fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"renamed"}]}`, feedSession)
+	endpoint := feedSocket(t, []feedScript{
+		attachAllStep(0, event),
+		{"session.list", []string{feedReply(1, list)}},
+		{"session.view", []string{feedReply(1, feedView(1, "demo"))}},
+		processStep(1), statusStep(1, "idle"),
+	})
+	t.Setenv("REX_SERVER", endpoint)
+	reader, err := OpenRex(t.Context(), feedTeam(t).store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	got, err := reader.All(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spaces := got.Layout().Workspaces(); len(spaces) != 1 || spaces[0].ID != feedSession || spaces[0].Label != "renamed" {
+		t.Fatalf("workspaces after session event = %+v", spaces)
+	}
+	if runs := got.Layout().Runs(); len(runs) != 1 || len(runs[0].Panes()) != 1 {
+		t.Fatalf("launch after session event = %+v", runs)
+	}
+}
+
 func TestRexAllUsesOneObservationAndInvalidatesScreen(t *testing.T) {
 	endpoint := feedSocket(t, []feedScript{
 		attachAllStep(1, revisionEvent(1, 5), revisionEvent(2, 3)),

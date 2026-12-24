@@ -3,6 +3,7 @@ package turntaking
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -28,7 +29,7 @@ func (t *Team) tellParty(origin staffing.AcceptedTellOrigin) (Party, bool) {
 
 // RecordLegacyTell consumes a v0.17 note or the explicit --from spelling.
 // The older wire format has no sender verification evidence.
-func (t *Team) RecordLegacyTell(from, to, body string, at time.Time, recovering bool) *Tell {
+func (t *Team) RecordLegacyTell(from, to, body string, at time.Time, disposition recovery.RecipientDisposition) *Tell {
 	target := FromOutside(Human)
 	if to != "human" {
 		member := t.NamedMember(to)
@@ -41,7 +42,7 @@ func (t *Team) RecordLegacyTell(from, to, body string, at time.Time, recovering 
 	if m := t.NamedMember(from); m != nil {
 		sender = m.Party()
 	}
-	tell := t.recordTell(sender, target, body, at, recovering)
+	tell := t.recordTell(sender, target, body, at, disposition)
 	if tell != nil {
 		tell.handoff.inference = LegacyHandoffInference
 	}

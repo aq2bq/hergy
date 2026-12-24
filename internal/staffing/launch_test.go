@@ -17,8 +17,8 @@ func TestReplacementCleanupOwnsOldPaneWithoutAcceptingOldHookOrTell(t *testing.T
 		},
 	})
 	old, _ := l.Agent("demo-lead")
-	request, ok := l.RequestReplacement(old.Ref)
-	if !ok || !request.Valid() {
+	request, requestErr := l.RequestReplacement(old.Ref, "")
+	if requestErr != nil || !request.Valid() {
 		t.Fatal("no request for the registered invocation")
 	}
 	start, err := l.BeginReplacement(request, "new", kind)
@@ -33,13 +33,13 @@ func TestReplacementCleanupOwnsOldPaneWithoutAcceptingOldHookOrTell(t *testing.T
 		t.Fatal(err)
 	}
 	current, _ := l.Agent("demo-lead")
-	if _, ok := l.RequestReplacement(current.Ref); ok {
+	if _, err := l.RequestReplacement(current.Ref, ""); !errors.Is(err, ErrRunChanged) {
 		t.Fatal("started another exchange while the previous pane was still owned")
 	}
 	if panes := l.PlanDown().Panes(); len(panes) != 2 || !slices.Contains(panes, "old-pane") || !slices.Contains(panes, "new-pane") {
 		t.Fatalf("down during replacement owns %v", panes)
 	}
-	result, err := l.ReplacementClosed(current.Ref, false)
+	result, err := l.ReplacementClosed(current.Ref, CloseRefused)
 	if err != nil || !result.Valid() || result.Replacement().Stage != CleanupPending {
 		t.Fatalf("lost failed cleanup: %+v %v", result, err)
 	}
@@ -57,7 +57,7 @@ func TestReplacementCleanupOwnsOldPaneWithoutAcceptingOldHookOrTell(t *testing.T
 	if proof, disposition := l.AcceptTurnDone(fresh); disposition != SignalAccepted || proof.Agent() != current.Ref {
 		t.Fatal("did not accept the registered invocation's hook")
 	}
-	if _, ok := l.RequestReplacement(current.Ref); ok {
+	if _, err := l.RequestReplacement(current.Ref, ""); !errors.Is(err, ErrRunChanged) {
 		t.Fatal("started another exchange before completing cleanup")
 	}
 }
@@ -68,10 +68,10 @@ func TestRollbackCannotRegisterAnotherLabel(t *testing.T) {
 		Replacements: map[string]Replacement{"a": {Previous: Invocation{ID: "old", Label: "a", Pane: "old-pane"}, Request: "new"}},
 	})
 	current, _ := l.Invocation("a")
-	if err := l.RollBack(current, Invocation{ID: "old", Label: "b", Pane: "old-pane"}); !errors.Is(err, ErrRunChanged) {
+	if _, err := l.RollBack(current, Invocation{ID: "old", Label: "b", Pane: "old-pane"}, CloseRefused, Closed); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("cross-member rollback accepted: %v", err)
 	}
-	if err := l.RollBack(current, Invocation{ID: "different", Label: "a", Pane: "old-pane"}); !errors.Is(err, ErrRunChanged) {
+	if _, err := l.RollBack(current, Invocation{ID: "different", Label: "a", Pane: "old-pane"}, CloseRefused, Closed); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("mismatched previous invocation accepted: %v", err)
 	}
 }
@@ -113,7 +113,7 @@ func TestReplacementCancellationRestoresTheOriginalConversationSelection(t *test
 		Conversation: Conversation{Selected: ConversationSelection{Ref: "chosen"}}}
 	l := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{original.Label: original}})
 	old, _ := l.Agent(original.Label)
-	request, _ := l.RequestReplacement(old.Ref)
+	request, _ := l.RequestReplacement(old.Ref, "")
 	start, err := l.BeginReplacement(request, "next", kind)
 	if err != nil {
 		t.Fatal(err)
@@ -166,5 +166,38 @@ func TestAcceptTurnDoneRejectsOldInvocationInTheSamePane(t *testing.T) {
 	signal.ID = "previous"
 	if accepted, disposition := launch.AcceptTurnDone(signal); disposition != DiscardSignal || accepted.Valid() {
 		t.Fatalf("old invocation in the current pane returned %v, %+v", disposition, accepted)
+	}
+}
+
+func TestRequestReplacementProtectsOnlyTheCallingPane(t *testing.T) {
+	launch := Restore(Registration{
+		Ref: "launch",
+		Invocations: map[string]Invocation{
+			"demo-lead":  {ID: "lead", Label: "demo-lead", Pane: "member-pane"},
+			"demo-turns": {ID: "turns", Label: "demo-turns", Pane: "watcher-pane"},
+		},
+	})
+	agent, exists := launch.Agent("demo-lead")
+	if !exists {
+		t.Fatal("missing registered member")
+	}
+	for _, tc := range []struct {
+		name   string
+		caller PaneRef
+		want   error
+	}{
+		{name: "watcher pane", caller: "watcher-pane"},
+		{name: "outside Rex"},
+		{name: "target pane is the caller", caller: "member-pane", want: ErrReplacementOwnPane},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request, err := launch.RequestReplacement(agent.Ref, tc.caller)
+			if !errors.Is(err, tc.want) || request.Valid() != (tc.want == nil) {
+				t.Fatalf("caller %q: request valid = %t, error = %v, want error %v", tc.caller, request.Valid(), err, tc.want)
+			}
+			if tc.want == nil && request.Agent() != agent.Ref {
+				t.Fatalf("request was issued for %+v, want %+v", request.Agent(), agent.Ref)
+			}
+		})
 	}
 }

@@ -9,12 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
-	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -88,14 +86,7 @@ func TestRexTurnFilesDetectAtomicPlacement(t *testing.T) {
 
 func TestTurnProcessesUseTheSubscribedRexSnapshot(t *testing.T) {
 	f := newTurnsFixture(t)
-	f.register(t)
-	store, err := staffingfile.Open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.NewRexAttempt(f.w.team, f.w.generation, "demo-builder", agentkind.FromProfile("codex")); err != nil {
-		t.Fatal(err)
-	}
+	f.registerKind(t, "codex", false)
 	run := teamState(t, "demo")
 	lead, ok := run.RexAttempt("demo-lead")
 	if !ok {

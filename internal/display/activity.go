@@ -67,7 +67,7 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 
 		Summary: ActivitySummary{
 			Definition: row.Definition,
-			State:      string(t.State.Term()),
+			State:      string(activity.TeamTerm(t.State)),
 		},
 		Error:       row.Error,
 		Project:     row.Project,
@@ -96,7 +96,7 @@ func ActivityTurnFrom(st *turntaking.DisplayReading) *ActivityTurn {
 
 // sinceOf omits the time for a working team or when the start is unknown.
 func sinceOf(t activity.Team) *ActivitySince {
-	if t.Last == "" || t.State == activity.Working || t.At.IsZero() {
+	if t.Last == "" || t.State == turntaking.TeamWorking || t.At.IsZero() {
 		return nil
 	}
 	return &ActivitySince{Seconds: int64(t.Stalled.Seconds()), At: t.At.UnixMilli(), Lower: t.Lower}
@@ -108,10 +108,10 @@ func ActivityDetails(t activity.Team, agents []activity.Agent, titles, from map[
 	// pane's tail to the screen. The opened tile itself needs no pane content.
 	main := mainAgent(t, agents)
 	question := ""
-	if main.String() != "" && (t.State == activity.WaitingAnswer || t.State == activity.WaitingTurn) {
+	if main.String() != "" && (t.State == turntaking.WaitingAnswer || t.State == turntaking.WaitingTurn) {
 		if text, err := pane(main); err == nil {
 			question = AskingLine(text)
-			if t.State == activity.WaitingAnswer {
+			if t.State == turntaking.WaitingAnswer {
 				question = PermissionQuestion(text)
 			}
 		}
@@ -120,7 +120,7 @@ func ActivityDetails(t activity.Team, agents []activity.Agent, titles, from map[
 	// screen holds no line, still has a question: the row says the answer is not
 	// on this screen rather than leaving the field empty (r-1db7 L5). The screen
 	// writes no sentence of its own (spec-activity 3).
-	if question == "" && t.State == activity.WaitingAnswer {
+	if question == "" && t.State == turntaking.WaitingAnswer {
 		question = i18n.T("web.activity.question_unread")
 	}
 

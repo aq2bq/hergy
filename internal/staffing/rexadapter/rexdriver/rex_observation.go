@@ -228,7 +228,7 @@ func (block *rexBlock) read(call func(string, any) error) {
 		process, err := rexclient.ReadProcess(call)
 		block.process, block.err = rexProcess(process), err
 	}
-	if block.err != nil || block.process.LastExit != nil || block.attempt.Kind.IsZero() {
+	if block.err != nil || block.process.LastExit != nil || block.attempt.Watcher {
 		return
 	}
 	block.dirty &^= rexclient.StatusChanged
@@ -241,7 +241,7 @@ func (block *rexBlock) agent(attempt staffingfile.RexAttempt) (staffingrex.Agent
 	if block.err != nil {
 		return staffingrex.Agent{}, block.err
 	}
-	if attempt.Kind.IsZero() || block.process.LastExit != nil {
+	if attempt.Watcher || block.process.LastExit != nil {
 		return staffingrex.Agent{}, gone(name.PaneID(attempt.BlockID))
 	}
 	agent := rexAgent(attempt)
@@ -305,7 +305,7 @@ func (f *rexFeed) layout(runs []staffingfile.Reading) Layout {
 			run.err = view.err
 			if view.err == nil {
 				run.tabs, run.panes = rexTabs(view.view, state), rexPanes(view.view, state)
-				if attempt, ok := state.RexAttempt(state.Name().Observation().Watcher().String()); ok && attempt.Kind.IsZero() {
+				if attempt, ok := state.RexAttempt(state.Name().Observation().Watcher().String()); ok && attempt.Watcher {
 					block := f.blocks[rexBlockKey{view.view.Session, attempt.BlockID}]
 					run.watching = block != nil && block.err == nil && staffingrex.WatcherProcess(rexclient.Process(block.process), state.Launch().Executable)
 				}
@@ -330,8 +330,15 @@ func (f *rexFeed) snapshot(runs []staffingfile.Reading) Snapshot {
 
 func (f *rexFeed) members(run ObservedRun) rexMembers {
 	result := rexMembers{err: run.err, targets: make(map[string]ScreenTarget)}
-	for _, attempt := range run.state.RexAttempts() {
-		key := rexBlockKey{run.state.Launch().Workspace.ID, attempt.BlockID}
+	session := run.state.Launch().Workspace.ID
+	view := f.views[session]
+	if view == nil || view.err != nil {
+		return result
+	}
+	placements := staffingrex.VisibleInvocations(rexclient.SessionView(view.view), run.state.Staffing().Invocations())
+	for _, placement := range placements {
+		attempt := staffingfile.FromAttempt(placement)
+		key := rexBlockKey{session, attempt.BlockID}
 		block := f.blocks[key]
 		if block == nil || block.attempt.ID != attempt.ID || block.run.Generation() != run.state.Generation() {
 			continue

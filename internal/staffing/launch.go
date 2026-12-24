@@ -82,6 +82,9 @@ type Receipt struct {
 	Time                         time.Time
 	Docs                         []RuleText
 	Start, Env, Executable, Lang string
+	// TurnDestinations records the definition's ordered edges when the prompt
+	// was built. Nil means that an older writer did not record the edges.
+	TurnDestinations []string
 }
 
 // Topology tracks the starting definitions and subsequent edits to the team.
@@ -107,6 +110,7 @@ type Registration struct {
 	WorkerProfilesAtLaunch []WorkerProfileAtLaunch
 	Hires                  []Hire
 	Received               []Receipt
+	Watcher                WatcherPlacement
 	Invocations            map[string]Invocation
 	Replacements           map[string]Replacement
 	Startup                StartupResult
@@ -122,9 +126,6 @@ func Restore(reg Registration) *Launch { return &Launch{registration: reg.clone(
 // Ref is the generation of this launch.
 func (l *Launch) Ref() LaunchRef { return l.registration.Ref }
 
-// Team is the name assigned to the launch.
-func (l *Launch) Team() string { return l.registration.Team }
-
 // Registration returns a detached snapshot for persistence.
 func (l *Launch) Registration() Registration { return l.registration.clone() }
 
@@ -133,7 +134,7 @@ func (r Registration) clone() Registration {
 	r.Hires = slices.Clone(r.Hires)
 	r.Received = slices.Clone(r.Received)
 	for i := range r.Received {
-		r.Received[i].Docs = slices.Clone(r.Received[i].Docs)
+		r.Received[i] = r.Received[i].clone()
 	}
 	r.Invocations = maps.Clone(r.Invocations)
 	r.Replacements = maps.Clone(r.Replacements)
@@ -175,13 +176,19 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 		if operation == ReceivedAgain {
 			receipt.Start = previous.Start
 		}
-		receipt.Docs = slices.Clone(receipt.Docs)
+		receipt = receipt.clone()
 		if index >= 0 {
 			l.registration.Received[index] = receipt
 		} else {
 			l.registration.Received = append(l.registration.Received, receipt)
 		}
 	}
+}
+
+func (r Receipt) clone() Receipt {
+	r.Docs = slices.Clone(r.Docs)
+	r.TurnDestinations = slices.Clone(r.TurnDestinations)
+	return r
 }
 
 // Hire records one worker participation with its own hire time.
@@ -360,6 +367,7 @@ type ReplacementStage uint8
 const (
 	ReplacingPane ReplacementStage = iota + 1
 	CleanupPending
+	// Replaced records that the previous pane has been confirmed gone.
 	Replaced
 )
 
@@ -404,13 +412,17 @@ func (r ReplacementRequest) Valid() bool { return r.owner != nil && r.used != ni
 // Agent identifies the current registration for which the request was issued.
 func (r ReplacementRequest) Agent() AgentRef { return r.previous }
 
-// RequestReplacement checks that the old agent can still be replaced.
-func (l *Launch) RequestReplacement(previous AgentRef) (ReplacementRequest, bool) {
+// RequestReplacement checks that the old agent can still be replaced without
+// closing the caller's pane. An empty caller is an operation outside a pane.
+func (l *Launch) RequestReplacement(previous AgentRef, caller PaneRef) (ReplacementRequest, error) {
 	a, ok := l.Agent(previous.Member.Name)
 	if !ok || a.Ref != previous || l.registration.Replacements[previous.Member.Name].Request != "" {
-		return ReplacementRequest{}, false
+		return ReplacementRequest{}, ErrRunChanged
 	}
-	return ReplacementRequest{owner: l, previous: previous, used: new(bool)}, true
+	if CheckReplacementPane(a.Ref.Pane, caller, false) == ReplacementOwnPane {
+		return ReplacementRequest{}, ErrReplacementOwnPane
+	}
+	return ReplacementRequest{owner: l, previous: previous, used: new(bool)}, nil
 }
 
 // BeginReplacement consumes the request and reserves the next invocation.
@@ -431,25 +443,79 @@ func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind, resum
 	return l.stage(label, id, kind, "", resume)
 }
 
+// StageHire registers the hire and its first invocation together.
+func (l *Launch) StageHire(hire Hire, id InvocationID, kind agentkind.Kind) error {
+	if hire.Ref() == (HireRef{}) || id == "" {
+		return ErrRunChanged
+	}
+	if _, exists := l.HiredWorker(hire.Name); exists {
+		return ErrRunChanged
+	}
+	if _, err := l.Stage(hire.Name, id, kind, ConversationSelection{}); err != nil {
+		return err
+	}
+	l.Hire(hire)
+	return nil
+}
+
+// CancelHire cancels the first invocation and its matching hire before placement.
+func (l *Launch) CancelHire(hire HireRef, id InvocationID) error {
+	member := l.Member(hire.Name)
+	if hire == (HireRef{}) || member.Hire != hire {
+		return ErrRunChanged
+	}
+	if err := l.Cancel(StartRequest{Member: member, ID: id}, Invocation{}); err != nil {
+		return err
+	}
+	l.RemoveHire(hire.Name)
+	return nil
+}
+
+// StageAfterPaneLoss starts a fresh invocation for the same participation after
+// a terminal read confirms that its exact registered pane has disappeared.
+func (l *Launch) StageAfterPaneLoss(previous AgentRef, observed PaneClose, id InvocationID, kind agentkind.Kind) (StartRequest, error) {
+	label := previous.Member.Name
+	if observed.Result != Closed || observed.Pane != previous.Pane || previous.ID == "" ||
+		id == "" || id == previous.ID || l.registration.Replacements[label].Request != "" {
+		return StartRequest{}, ErrRunChanged
+	}
+	if _, current := l.CurrentAgent(previous); !current {
+		return StartRequest{}, ErrRunChanged
+	}
+	// Apply has already observed the previous pane's absence. Retain its
+	// registration until placement succeeds so cancel can restore it.
+	l.rememberReplacement(label, id, Replaced)
+	return l.stageRequest(label, id, kind, ConversationSelection{}), nil
+}
+
 func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previous InvocationID, resume ConversationSelection) (StartRequest, error) {
 	current := l.registration.Invocations[label]
-	if current.ID != previous || previous != "" && current.Pane == "" {
+	if current.ID != previous || previous != "" && current.Pane == "" ||
+		l.registration.Watcher.Label == label && l.registration.Watcher.Ref != "" {
 		return StartRequest{}, ErrRunChanged
 	}
 	if previous != "" {
 		if l.registration.Replacements[label].Request != "" {
 			return StartRequest{}, ErrRunChanged
 		}
-		if l.registration.Replacements == nil {
-			l.registration.Replacements = make(map[string]Replacement)
-		}
-		l.registration.Replacements[label] = Replacement{Previous: current, Request: id, Stage: ReplacingPane}
+		l.rememberReplacement(label, id, ReplacingPane)
 	}
+	return l.stageRequest(label, id, kind, resume), nil
+}
+
+func (l *Launch) rememberReplacement(label string, id InvocationID, stage ReplacementStage) {
+	if l.registration.Replacements == nil {
+		l.registration.Replacements = make(map[string]Replacement)
+	}
+	l.registration.Replacements[label] = Replacement{Previous: l.registration.Invocations[label], Request: id, Stage: stage}
+}
+
+func (l *Launch) stageRequest(label string, id InvocationID, kind agentkind.Kind, resume ConversationSelection) StartRequest {
 	if l.registration.Invocations == nil {
 		l.registration.Invocations = make(map[string]Invocation)
 	}
 	l.registration.Invocations[label] = Invocation{ID: id, Label: label, Kind: kind, Conversation: Conversation{Selected: resume}}
-	return StartRequest{Member: l.Member(label), ID: id, Kind: kind, Resume: resume}, nil
+	return StartRequest{Member: l.Member(label), ID: id, Kind: kind, Resume: resume}
 }
 
 // Place binds the requested invocation to its actual window and pane.
@@ -470,6 +536,9 @@ func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resume
 		current.Conversation.ResumeHint = resumeHint
 	}
 	l.registration.Invocations[label] = current
+	if exchange := l.registration.Replacements[label]; pane != "" && exchange.Request == request.ID && exchange.Stage == Replaced {
+		delete(l.registration.Replacements, label)
+	}
 	return nil
 }
 
@@ -481,8 +550,13 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 		return ErrRunChanged
 	}
 	if saved, ok := l.registration.Replacements[label]; ok {
-		if saved.Request != request.ID || saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
+		if saved.Request != request.ID {
 			return ErrRunChanged
+		}
+		if saved.Stage != Replaced || previous.ID != "" {
+			if saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
+				return ErrRunChanged
+			}
 		}
 		previous = saved.Previous
 	}
@@ -498,26 +572,31 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 	return nil
 }
 
-// RollBack restores the original agent after the new pane has been removed.
-func (l *Launch) RollBack(replacement, previous Invocation) error {
+// RollBack restores the original agent when the new pane closed. Otherwise
+// the new registration keeps the old pane for cleanup.
+func (l *Launch) RollBack(replacement, previous Invocation, oldClose, newClose PaneCloseResult) (ReplacementResult, error) {
+	if newClose != Closed {
+		ref := AgentRef{Member: l.Member(replacement.Label), ID: replacement.ID, Pane: replacement.Pane}
+		return l.ReplacementClosed(ref, oldClose)
+	}
 	current := l.registration.Invocations[replacement.Label]
 	if current.ID == "" || current.ID != replacement.ID || current.Pane != replacement.Pane ||
 		previous.ID == "" || previous.Pane == "" || previous.Label != replacement.Label {
-		return ErrRunChanged
+		return ReplacementResult{}, ErrRunChanged
 	}
 	if saved, ok := l.registration.Replacements[replacement.Label]; ok {
 		if saved.Request != replacement.ID || saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
-			return ErrRunChanged
+			return ReplacementResult{}, ErrRunChanged
 		}
 		previous = saved.Previous
 	}
 	l.registration.Invocations[previous.Label] = previous
 	delete(l.registration.Replacements, replacement.Label)
-	return nil
+	return ReplacementResult{}, nil
 }
 
 // ReplacementClosed settles an exchange or retains its old pane for down.
-func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementResult, error) {
+func (l *Launch) ReplacementClosed(ref AgentRef, oldClose PaneCloseResult) (ReplacementResult, error) {
 	label := ref.Member.Name
 	agent, ok := l.Agent(label)
 	exchange := l.registration.Replacements[label]
@@ -532,7 +611,7 @@ func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementRes
 	if exchange.Request != ref.ID {
 		return ReplacementResult{}, ErrRunChanged
 	}
-	if oldClosed {
+	if oldClose == Closed {
 		exchange.Stage = Replaced
 		delete(l.registration.Replacements, label)
 	} else {

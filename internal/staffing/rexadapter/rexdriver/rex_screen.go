@@ -49,7 +49,7 @@ func (r *RexReader) checkScreenRun(target ScreenTarget) error {
 		return staffingfile.ErrRunChanged
 	}
 	for _, a := range state.RexAttempts() {
-		if a.ID == target.attempt.ID && a.WindowID == target.attempt.WindowID && a.BlockID == target.key.block && a.Label == target.attempt.Label {
+		if a.ID == target.attempt.ID && a.BlockID == target.key.block {
 			return nil
 		}
 	}

@@ -494,12 +494,3 @@ func (r Record) Snapshot() Record {
 	snapshot.Restarts = slices.Clone(r.Restarts)
 	return snapshot
 }
-
-// Pending reports whether delivery should hold this member's messages.
-func (r Record) Pending(generation staffing.LaunchRef, instance ServerInstance, member string) bool {
-	if generation != r.Generation || r.Instance == "" || instance == "" {
-		return false
-	}
-	phase := r.Members[member]
-	return phase.Kind != Ended && (r.Instance != instance || (phase.Kind != "" && phase.Kind != Settled))
-}

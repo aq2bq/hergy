@@ -9,6 +9,8 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/recovery"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -27,13 +29,13 @@ type Prompter interface {
 // Effects makes the chosen Turn-taking effects visible and supplies the
 // results of terminal input back to the same Team.
 type Effects struct {
-	Team       *turntaking.Team
-	Band       *Band
-	Log        io.Writer
-	Prompt     Prompter
-	Target     func(short string) (domainname.Target, error)
-	Recovering func(name string) bool
-	Clock      func() time.Time
+	Team     *turntaking.Team
+	Band     *Band
+	Log      io.Writer
+	Prompt   Prompter
+	Target   func(short string) (domainname.Target, error)
+	Recovery func(staffing.AgentRef) recovery.RecipientDisposition
+	Clock    func() time.Time
 }
 
 // TellRecorded renders the accepted tell.
@@ -164,8 +166,11 @@ func (w Effects) promptBatch(batch turntaking.BoxDelivery, text i18n.AgentText, 
 		err = w.Prompt.ConfirmPrompt(target, text)
 	}
 	observed := DeliveryObservation(err)
-	recovering := observed == turntaking.InputRecipientGone && target != nil && w.Recovering(target.String())
-	switch w.Team.ObserveDelivery(batch, observed, recovering, w.Clock()) {
+	var disposition recovery.RecipientDisposition
+	if observed == turntaking.InputRecipientGone && target != nil && w.Recovery != nil {
+		disposition = w.Recovery(batch.Recipient())
+	}
+	switch w.Team.ObserveDelivery(batch, observed, disposition, w.Clock()) {
 	case turntaking.Delivered:
 		fmt.Fprint(w.Log, i18n.Tf("turns.delivered", from, to, strings.Count(string(text), "\n")+1, route))
 	case turntaking.Undelivered:

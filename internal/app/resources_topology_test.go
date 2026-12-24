@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -9,7 +10,9 @@ import (
 
 	"github.com/aq2bq/hergy/internal/display"
 
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/resource"
 	"github.com/aq2bq/hergy/internal/source"
@@ -56,6 +59,29 @@ func seedTopologyRun(t *testing.T, name string) {
 	}
 }
 
+func placeTopologyPanes(t *testing.T, name string, firstBlock int) {
+	t.Helper()
+	run := teamState(t, name)
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	window, _ := rexid.ParseWindow(fmt.Sprintf("window:01a27827-3a33-7c5c-b1d2-%012x", firstBlock))
+	for i, member := range readTopologyTeam(t, name).Starts {
+		attempt, err := store.NewRexAttempt(run.Name(), run.Generation(), member.Name.String(), member.Kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, err := rexid.ParseBlock(fmt.Sprintf("block:01a27827-3a33-7c5c-b1d2-%012x", firstBlock+i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.PlaceRexAttempt(run.Name(), run.Generation(), attempt, window, block); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func readTopologyTeam(t *testing.T, name string) *Resolved {
 	t.Helper()
 	env := serveEnv(t)
@@ -73,14 +99,18 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 	for _, name := range names {
 		run := teamState(t, name)
 		read.Runs = append(read.Runs, staffingrex.Running{Team: run.Name().Ref(), Definition: run.Launch().Definition.String(), Project: run.Launch().Project, State: run})
-		tab := staffingrex.TeamTab{ID: "fixture", Label: run.Name().Observation(), WorkspaceID: testRexSession}
+		var tab staffingrex.TeamTab
+		tab.Label, tab.WorkspaceID = run.Name().Observation(), testRexSession
 		var agents []staffingrex.Agent
-		for _, member := range run.Members() {
-			agent := fixtureSeen(member.Name)
+		for _, invocation := range run.Staffing().Invocations() {
+			agent := fixtureSeen(invocation.Label)
+			tab.ID = invocation.Window
 			tab.Agents = append(tab.Agents, agent)
-			agents = append(agents, staffingrex.Agent{Name: agent, Status: "idle", TabID: tab.ID})
+			agents = append(agents, staffingrex.Agent{
+				Name: agent, Status: "idle", PaneID: domainname.PaneID(invocation.Pane), TabID: invocation.Window,
+			})
 		}
-		read.ByTeam[name] = session{Agents: agents, Tabs: []staffingrex.TeamTab{tab}, AgentsRead: true}
+		read.ByTeam[name] = session{state: run, Agents: agents, Tabs: []staffingrex.TeamTab{tab}, AgentsRead: true}
 	}
 	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}), Session: read, Now: time.Now()}).Apply
 }
@@ -97,7 +127,9 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
 	seedTopologyRun(t, "demo")
+	placeTopologyPanes(t, "demo", 1)
 	seedTopologyRun(t, "second")
+	placeTopologyPanes(t, "second", 10)
 	original := openFigure(t, "demo")
 	other := openFigure(t, "second")
 	before := teamState(t, "demo").Members()
@@ -148,7 +180,13 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := hireRunningState(run, *worker, nil); err != nil {
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hire := staffing.Hire{Name: worker.Name.String(), From: worker.From.String(), Purpose: worker.Purpose,
+		Tab: "worker:demo/reader", Time: fixedOpsTime()}
+	if _, err := store.StageHire(run.ModelTeamName(), run.generation, hire, worker.Kind); err != nil {
 		t.Fatal(err)
 	}
 	withWorker := openFigure(t, "demo")
@@ -177,6 +215,7 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
 	seedTopologyRun(t, "demo")
+	placeTopologyPanes(t, "demo", 1)
 	r := openFigure(t, "demo")
 	op := settings.AddWorker("a", "review", "claude-default")
 	if _, bad := r.Save(r.Hash, []settings.DefinitionEdit{op}, false); bad != nil {

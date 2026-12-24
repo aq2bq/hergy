@@ -3,11 +3,14 @@ package app
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -31,6 +34,7 @@ type session struct {
 	Err        error
 	targets    map[string]rexdriver.ScreenTarget
 	panes      []staffingrex.Pane
+	locations  map[staffing.PaneRef]staffingrex.PaneLocation
 	state      staffingfile.Reading
 }
 
@@ -63,6 +67,89 @@ func observeSession(ctx context.Context, reader *rexdriver.RexReader, wanted str
 	return snapshotSession(snapshot)
 }
 
+func readLocatedSession(ctx context.Context, wanted string) session {
+	reader, err := openRex(ctx)
+	if err != nil {
+		return session{Err: err}
+	}
+	defer reader.Close()
+	return observeLocatedSession(ctx, reader, wanted, false)
+}
+
+// observeLocatedSession keeps agent observations scoped to their registered
+// session and separately locates the launch's owned blocks across the server.
+func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wanted string, requireLocations bool) session {
+	read := observeSession(ctx, reader, wanted)
+	if read.Err != nil && len(read.ByTeam) == 0 {
+		return read
+	}
+	read.Runs = nil
+	var unread error
+	for _, team := range slices.Sorted(maps.Keys(read.ByTeam)) {
+		run := read.ByTeam[team]
+		local, visible := staffingrex.RunningLaunch(run.state, run.panes)
+		if run.Err == nil {
+			locations, err := reader.LaunchPaneLocations(ctx, run.state)
+			run.locations = locations
+			if requireLocations || !visible {
+				run.Err = err
+			}
+		}
+		run.Workspaces = read.Workspaces
+		read.ByTeam[team] = run
+		if run.Err != nil {
+			unread = errors.Join(unread, run.Err)
+			continue
+		}
+		if visible {
+			read.Runs = append(read.Runs, local)
+		} else if len(run.locations) != 0 {
+			read.Runs = append(read.Runs, staffingrex.RegisteredRun(run.state))
+		}
+	}
+	read.Err = nil
+	if len(read.Runs) == 0 {
+		read.Err = unread
+	}
+	return read
+}
+
+func (s session) movedPane(member string) (staffingrex.PaneLocation, bool) {
+	launch := s.state.Staffing()
+	if launch == nil {
+		return staffingrex.PaneLocation{}, false
+	}
+	attempt, registered := launch.Invocation(member)
+	location, found := s.locations[attempt.Pane]
+	return location, registered && found && location.Session.String() != s.state.Launch().Workspace.ID
+}
+
+func (s session) workspace(id string) staffingrex.Workspace {
+	for _, space := range s.Workspaces {
+		if space.ID == id && space.Label != "" {
+			return space
+		}
+	}
+	return staffingrex.Workspace{ID: id, Label: id}
+}
+
+func (s session) returnWindowHint(location staffingrex.PaneLocation) string {
+	workspace := s.workspace(location.Session.String())
+	window := location.Window.String()
+	if window == "" {
+		window = "WINDOW"
+	}
+	return i18n.Tf("rex.return_window", workspace.Label, window, workspace.ID, s.state.Launch().Workspace.ID)
+}
+
+func (s session) refuseMovedPane(member string) error {
+	location, moved := s.movedPane(member)
+	if !moved {
+		return nil
+	}
+	return i18n.Errorf("rex.pane_moved", member, s.returnWindowHint(location))
+}
+
 func discoverSession(ctx context.Context, wanted string) session {
 	reader, err := openRex(ctx)
 	if err != nil {
@@ -91,7 +178,9 @@ func layoutSession(layout rexdriver.Layout) session {
 			continue
 		}
 		tabs := staffingrex.CollectTeamTabs(run.Tabs(), nil, run.Panes())
-		read.Runs = append(read.Runs, staffingrex.RunningTeams(tabs, []staffingfile.Reading{state})...)
+		if running, visible := staffingrex.RunningLaunch(state, run.Panes()); visible {
+			read.Runs = append(read.Runs, running)
+		}
 		read.ByTeam[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
 	}
 	if len(read.Runs) > 0 {

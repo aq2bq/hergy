@@ -1,21 +1,24 @@
 package rexadapter
 
 import (
-	"sort"
+	"slices"
+	"strings"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// WorkerNames is the Rex names of one team's workers, by their tabs.
-func WorkerNames(tabs []TeamTab, teamName domainname.Seen) []domainname.Seen {
-	var out []domainname.Seen
-	for _, tab := range tabs {
-		if worker, ok := tab.Label.WorkerIn(teamName); ok {
-			out = append(out, worker.Agent())
-		}
+// WorkerNames projects the launch's registered hires for the down report.
+func WorkerNames(launch *staffing.Launch) []domainname.Seen {
+	if launch == nil {
+		return nil
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
+	var out []domainname.Seen
+	for _, hire := range launch.Hires() {
+		out = append(out, domainname.Observe(hire.Name))
+	}
+	slices.SortFunc(out, func(a, b domainname.Seen) int { return strings.Compare(a.String(), b.String()) })
 	return out
 }
 

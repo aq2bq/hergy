@@ -250,23 +250,23 @@ func TestDisplayFollowsLogOrderAtTheSameTimestamp(t *testing.T) {
 func TestTeamActivityKeepsLegacyPriority(t *testing.T) {
 	r := newRing()
 	display := r.DisplayReading()
-	if display.Activity(false, false, false) != Stalled || display.Activity(true, false, false) != WaitingTurn {
+	if JudgeActivity(&display, false, nil, at).State() != Stalled || JudgeActivity(&display, true, nil, at).State() != WaitingTurn {
 		t.Fatal("only a watching team recognizes the fresh outside holder")
 	}
 	r.start(r.spec, at)
 	display = r.DisplayReading()
-	if display.Activity(true, false, true) != TeamWorking {
+	if JudgeActivity(&display, true, []ActivityObservation{{Label: "spec", Working: true}}, at).State() != TeamWorking {
 		t.Fatal("working agent must be visible")
 	}
 	r.start(r.dev, at)
 	r.stop(r.dev, 1, at.Add(time.Minute), "")
 	display = r.DisplayReading()
-	if display.Activity(true, false, true) != WaitingTurn || display.Activity(false, false, true) != TeamWorking {
+	if JudgeActivity(&display, true, []ActivityObservation{{Label: "spec", Working: true}}, at).State() != WaitingTurn || JudgeActivity(&display, false, []ActivityObservation{{Label: "spec", Working: true}}, at).State() != TeamWorking {
 		t.Fatal("watcher outside holder must take priority over spec working")
 	}
 	r.spec.Agent().ReadStatus(WaitingForPermission, at.Add(2*time.Minute))
 	display = r.DisplayReading()
-	if display.Activity(true, true, false) != WaitingAnswer {
+	if JudgeActivity(&display, true, []ActivityObservation{{Label: "spec", Blocked: true}}, at).State() != WaitingAnswer {
 		t.Fatal("permission must take priority over outside holder")
 	}
 }

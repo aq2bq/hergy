@@ -82,7 +82,7 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 		}
 		return run(ctx, in, args...)
 	}
-	newPane, result, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, approveTestReplacement(nil),
+	newPane, result, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), "", member, true, approveTestReplacement(nil),
 		func(block rexid.Block) (staffing.ReplacementObservation, error) {
 			if block.String() != old.BlockID {
 				t.Fatalf("checking block %v instead of %v", block, old.BlockID)
@@ -117,7 +117,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
 	changed := errors.New("pane changed before replacement")
-	got, _, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, approveTestReplacement(changed),
+	got, _, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), "", member, true, approveTestReplacement(changed),
 		func(block rexid.Block) (staffing.ReplacementObservation, error) {
 			if block.String() != old.BlockID {
 				t.Fatalf("checking block %v instead of %v", block, old.BlockID)

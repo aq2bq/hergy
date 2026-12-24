@@ -113,8 +113,8 @@ func TestReplacementApprovalRequiresEligiblePaneEvidence(t *testing.T) {
 			}
 			check := staffing.CheckConversation(agent.Conversation.Active(), staffing.ConversationStored)
 			record.RecordRestart(claim.Member(), check.Ref())
-			request, ok := launch.RequestReplacement(agent.Ref)
-			if !ok {
+			request, requestErr := launch.RequestReplacement(agent.Ref, "")
+			if requestErr != nil {
 				t.Fatal("Staffing refused the current agent")
 			}
 

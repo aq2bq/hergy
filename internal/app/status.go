@@ -3,11 +3,14 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 
 	"github.com/aq2bq/hergy/internal/display/status"
@@ -20,7 +23,14 @@ import (
 type StatusRow struct {
 	status.Row
 	Recovery     *MemberRecovery
+	Session      *StatusSession
 	recoveryText string
+}
+
+// StatusSession identifies a member's observed session after its pane moves.
+type StatusSession struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 // MemberRecovery is the machine-readable recovery observation for a status row.
@@ -32,13 +42,17 @@ type MemberRecovery struct {
 
 // Text returns the shared status wording for this read row.
 func (r StatusRow) Text() string {
+	text := r.Row.Text()
 	if r.recoveryText != "" {
+		text = r.recoveryText
 		if r.Worker {
-			return r.recoveryText + i18n.T("status.worker_suffix")
+			text += i18n.T("status.worker_suffix")
 		}
-		return r.recoveryText
 	}
-	return r.Row.Text()
+	if r.Session != nil {
+		text += i18n.Tf("status.pane_session", r.Session.Label)
+	}
+	return text
 }
 
 // TeamStatus contains every value a CLI or DTO needs to display one team.
@@ -50,6 +64,7 @@ type TeamStatus struct {
 	Turn              []display.Field
 	NoWatcher         string
 	Watching          bool
+	MoveHint          string
 	RexResumeWarnings []display.RexResumeWarning
 }
 
@@ -66,7 +81,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 		return nil, err
 	}
 	defer reader.Close()
-	read := observeSession(ctx, reader, in.Team.String())
+	read := observeLocatedSession(ctx, reader, in.Team.String(), true)
 	if read.Err != nil {
 		return nil, read.Err
 	}
@@ -115,18 +130,45 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	if read.Err != nil {
 		return out, read.Err
 	}
-	tabs := make([]rexadapter.Tab, 0, len(read.Tabs))
-	for _, tab := range read.Tabs {
-		tabs = append(tabs, rexadapter.Tab{Label: tab.Label, ID: tab.ID, WorkspaceID: tab.WorkspaceID})
+	launch := read.state.Staffing()
+	agents := slices.Clone(read.Agents)
+	moved := make(map[staffing.PaneRef]rexdriver.LocatedAgentReading)
+	for _, invocation := range launch.Invocations() {
+		location, movedPane := read.movedPane(invocation.Label)
+		if !movedPane {
+			continue
+		}
+		agent, err := reader.ReadLocatedAgent(ctx, invocation, location)
+		if err != nil {
+			return out, err
+		}
+		moved[invocation.Pane] = agent
+		if agent.Agent.PaneID != "" {
+			agents = append(agents, agent.Agent)
+		}
 	}
-	observed := rexadapter.ObserveStatusRows(one.Name, one.Built.Starts, read.Agents, tabs)
-	rows := status.FromObservedRows(observed, func(member domainname.Seen) (string, error) {
+	roster := rexadapter.ObserveStatusRows(launch, one.Built.Starts, agents)
+	rows := status.FromObservedRows(roster, func(member domainname.Seen) (string, error) {
 		return reader.Screen(ctx, read.targets[member.String()])
 	})
 	status.ObserveScreens(rows, in.Now)
 	record := readStatusRecovery(read.state)
+	localPresence := statusPresence(ctx, reader, read.state.Launch().Workspace.ID)
 	for _, row := range rows {
-		out.Rows = append(out.Rows, withStatusRecovery(row, record, read.state))
+		statusRow := withStatusRecovery(row, record, read.state, func(ref staffing.AgentRef) recovery.Presence {
+			if agent, ok := moved[ref.Pane]; ok {
+				return recoveryrex.Presence(agent.Process)
+			}
+			return localPresence(ref)
+		})
+		if location, ok := read.movedPane(row.Name); ok {
+			space := read.workspace(location.Session.String())
+			statusRow.Session = &StatusSession{ID: space.ID, Label: space.Label}
+			if out.MoveHint == "" {
+				out.MoveHint = read.returnWindowHint(location)
+			}
+		}
+		out.Rows = append(out.Rows, statusRow)
 	}
 	out.Members, out.Workers = status.Counts(rows)
 	out.RexResumeWarnings = runningRexResume(ctx, assessment, read, reader)
@@ -137,7 +179,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 			input.Agents = append(input.Agents, activity.Agent{Agent: domainname.Observe(row.Name), Status: row.State})
 		}
 	}
-	out.Judgement = activity.Of(input).State.Text()
+	out.Judgement = activity.TeamText(activity.Of(input).State)
 	if in.Team.String() != "" {
 		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
 	}

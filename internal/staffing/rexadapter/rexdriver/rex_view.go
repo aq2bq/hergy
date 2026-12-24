@@ -1,6 +1,7 @@
 package rexdriver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path"
@@ -54,13 +55,13 @@ func (r *Rex) current() (statefile.Reading, error) {
 }
 
 func (view rexView) owns(a statefile.RexAttempt) bool {
-	return rexadapter.HasInvocation(rexclient.SessionView(view), statefile.ToAttempt(a))
+	return rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(a.BlockID)) != ""
 }
 
 func rexTabs(view rexView, run statefile.Reading) []rexadapter.Tab {
 	windows := make(map[string]bool)
-	for _, invocation := range rexadapter.VisibleInvocations(rexclient.SessionView(view), run.Staffing().Invocations()) {
-		windows[invocation.Window] = true
+	for _, pane := range rexPanes(view, run) {
+		windows[pane.TabID] = true
 	}
 	var tabs []rexadapter.Tab
 	for _, window := range view.Windows {
@@ -95,40 +96,46 @@ func (r *Rex) Panes() ([]rexadapter.Pane, error) {
 	if err != nil {
 		return nil, err
 	}
-	return visiblePanes(view, state.Staffing().PlanDown().Placements()), nil
+	var panes []rexadapter.Pane
+	for _, owned := range state.Staffing().PlanDown().Placements() {
+		if window := rexadapter.PaneWindow(rexclient.SessionView(view), owned.Pane); window != "" {
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(owned.Pane), Label: name.Observe(owned.Label), TabID: window})
+		}
+	}
+	return panes, nil
 }
 
 // DownInventory reads ownership and pane visibility from the same observation.
 func (r *Rex) DownInventory() (staffing.Down, []rexadapter.Pane, error) {
-	// Read the registration first so a newly recorded pane cannot be marked
-	// absent using a view that predates its placement.
-	state, err := r.current()
+	plan, locations, err := r.LaunchPaneLocations()
 	if err != nil {
 		return staffing.Down{}, nil, err
 	}
-	view, err := r.readView(r.session)
-	if err != nil {
-		return staffing.Down{}, nil, err
-	}
-	plan := state.Staffing().PlanDown()
 	var panes []rexadapter.Pane
 	for _, placement := range plan.Placements() {
-		window := rexadapter.PaneWindow(rexclient.SessionView(view), placement.Pane)
-		if window != "" {
-			panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: window})
+		if location, found := locations[placement.Pane]; found {
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: location.Window.String()})
 		}
 	}
 	return plan, panes, nil
 }
 
-func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {
-	return visiblePanes(view, state.Staffing().Invocations())
+// A removed source session does not prove its registered blocks are gone.
+func (r *Rex) readDownView() (rexView, error) {
+	view, err := r.readView(r.session)
+	var api *rexclient.APIError
+	if errors.As(err, &api) && api.Code == "session_not_found" {
+		return rexView{}, nil
+	}
+	return view, err
 }
 
-func visiblePanes(view rexView, placements []staffing.Invocation) []rexadapter.Pane {
+func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {
 	var panes []rexadapter.Pane
-	for _, placement := range rexadapter.VisibleInvocations(rexclient.SessionView(view), placements) {
-		panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: placement.Window})
+	for _, attempt := range state.RexAttempts() {
+		if window := rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(attempt.BlockID)); window != "" {
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(attempt.BlockID), Label: name.Observe(attempt.Label), TabID: window})
+		}
 	}
 	return panes
 }
@@ -160,11 +167,8 @@ func (r *Rex) LiveAgents() ([]rexadapter.Agent, error) {
 		return nil, err
 	}
 	var agents []rexadapter.Agent
-	for _, a := range run.RexAttempts() {
-		if a.Kind.IsZero() || !view.owns(a) {
-			continue
-		}
-		agent, err := r.agent(a)
+	for _, invocation := range rexadapter.VisibleInvocations(rexclient.SessionView(view), run.Staffing().Invocations()) {
+		agent, err := r.agent(statefile.FromAttempt(invocation))
 		if rexadapter.Is(err, rexadapter.Gone) {
 			continue
 		}
@@ -194,11 +198,17 @@ func (r *Rex) placement(target name.Target) (statefile.RexAttempt, error) {
 }
 
 func rexPlacement(view rexView, run statefile.Reading, target name.Target) (statefile.RexAttempt, error) {
-	invocation, found := rexadapter.FindPlacement(rexclient.SessionView(view), run.Staffing(), target.String())
-	if !found {
-		return statefile.RexAttempt{}, gone(target)
+	label := target.String()
+	for _, attempt := range run.RexAttempts() {
+		if attempt.Label != label && attempt.BlockID != label {
+			continue
+		}
+		if window := rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(attempt.BlockID)); window != "" {
+			attempt.WindowID = window
+			return attempt, nil
+		}
 	}
-	return statefile.FromAttempt(invocation), nil
+	return statefile.RexAttempt{}, gone(target)
 }
 
 func gone(target name.Target) error {
@@ -244,6 +254,31 @@ func (r *Rex) agent(a statefile.RexAttempt) (rexadapter.Agent, error) {
 			return call(terminalMethod+method, map[string]any{"session_id": r.session.String(), "block_id": a.BlockID, "args": struct{}{}}, out)
 		})
 		return block.agent(a)
+	})
+}
+
+// LocatedAgentReading retains the same process and readiness information read
+// for a local agent, with the caller supplying its actual Rex location.
+type LocatedAgentReading struct {
+	Agent   rexadapter.Agent
+	Process rexclient.Process
+}
+
+// ReadLocatedAgent observes a block in the session that currently holds it.
+func (r *RexReader) ReadLocatedAgent(ctx context.Context, placement staffing.Invocation, location rexadapter.PaneLocation) (LocatedAgentReading, error) {
+	return rexRead(ctx, r, func(ctx context.Context, feed *rexFeed) (LocatedAgentReading, error) {
+		placement.Window = location.Window.String()
+		attempt := statefile.FromAttempt(placement)
+		key := rexBlockKey{location.Session.String(), attempt.BlockID}
+		block := rexBlock{attempt: attempt, dirty: rexclient.BlockChanged}
+		block.read(func(method string, out any) error {
+			return feed.blockCall(ctx, key, method, struct{}{}, out)
+		})
+		agent, err := block.agent(attempt)
+		if rexadapter.Is(err, rexadapter.Gone) {
+			err = nil
+		}
+		return LocatedAgentReading{Agent: agent, Process: rexclient.Process(block.process)}, err
 	})
 }
 

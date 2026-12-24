@@ -1,6 +1,10 @@
 package turntaking
 
-import "time"
+import (
+	"time"
+
+	"github.com/aq2bq/hergy/internal/recovery"
+)
 
 // DeliveryObservation reports what the input boundary knows after trying a prompt.
 type DeliveryObservation uint8
@@ -16,21 +20,26 @@ const (
 	InputFailed
 )
 
-// HoldsTellDuringRecovery reports whether a direct tell may be boxed while
-// its recipient is recovering.
-func (observation DeliveryObservation) HoldsTellDuringRecovery() bool {
-	return observation == InputWithoutStatus || observation == InputRecipientGone
+// NeedsRecipientDisposition reports which refusals can use a Recovery decision.
+func (observation DeliveryObservation) NeedsRecipientDisposition() bool {
+	return observation == InputWithoutStatus || observation == InputNotReady || observation == InputRecipientGone
+}
+
+// HoldsTellDuringRecovery decides whether to defer a tell refused by the pane.
+func (observation DeliveryObservation) HoldsTellDuringRecovery(disposition recovery.RecipientDisposition) bool {
+	return disposition.ReplacementPending() && (observation == InputWithoutStatus || observation == InputRecipientGone ||
+		observation == InputNotReady && disposition.WaitingForPerson())
 }
 
 // ObserveDelivery resolves a box delivery from the input outcome and the
 // recipient's recovery reading.
-func (t *Team) ObserveDelivery(batch BoxDelivery, observation DeliveryObservation, recovering bool, at time.Time) MessageState {
+func (t *Team) ObserveDelivery(batch BoxDelivery, observation DeliveryObservation, disposition recovery.RecipientDisposition, at time.Time) MessageState {
 	switch {
 	case observation == InputConfirmed:
 		t.DeliveryReceived(batch)
 		return Delivered
 	case observation == InputWithoutStatus || observation == InputNotReady ||
-		observation == InputRecipientGone && recovering:
+		observation == InputRecipientGone && disposition.ReplacementPending():
 		t.RequeueDelivery(batch)
 		return Boxed
 	default:

@@ -52,8 +52,8 @@ func approveRecoveryFixture(t *testing.T, record *Record, launch *staffing.Launc
 		t.Fatal("expected the stored conversation to be usable")
 	}
 	record.RecordRestart(claim.Member(), check.Ref())
-	request, ok := launch.RequestReplacement(agent.Ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(agent.Ref, "")
+	if requestErr != nil {
 		t.Fatal("Staffing refused the current agent")
 	}
 	return record.ApproveReplacement(claim, agent, request, pane, check, agent.Conversation.Active())
@@ -115,8 +115,8 @@ func TestApprovalUsesStaffingDecisionForTheSameObservation(t *testing.T) {
 	current, _ := launch.CurrentAgent(claim.Agent())
 	check := staffing.CheckConversation("conversation", staffing.ConversationStored)
 	record.RecordRestart(claim.Member(), check.Ref())
-	request, ok := launch.RequestReplacement(current.Ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(current.Ref, "")
+	if requestErr != nil {
 		t.Fatal("missing Staffing request")
 	}
 	changed := pane
@@ -139,7 +139,7 @@ func TestApprovalUsesStaffingDecisionForTheSameObservation(t *testing.T) {
 	}
 }
 
-func closeRecoveryReplacement(t *testing.T, launch *staffing.Launch, approval ReplacementApproval, oldClosed bool) staffing.ReplacementResult {
+func closeRecoveryReplacement(t *testing.T, launch *staffing.Launch, approval ReplacementApproval, oldClose staffing.PaneCloseResult) staffing.ReplacementResult {
 	t.Helper()
 	start, err := approval.Begin(launch, "replacement", staffing.Invocation{}.Kind)
 	if err != nil {
@@ -150,7 +150,7 @@ func closeRecoveryReplacement(t *testing.T, launch *staffing.Launch, approval Re
 		t.Fatal(err)
 	}
 	ref := staffing.AgentRef{Member: start.Member, ID: start.ID, Pane: "new-pane"}
-	result, err := launch.ReplacementClosed(ref, oldClosed)
+	result, err := launch.ReplacementClosed(ref, oldClose)
 	if err != nil || !result.Valid() {
 		t.Fatalf("replacement closure = %+v, %v", result, err)
 	}
@@ -159,16 +159,18 @@ func closeRecoveryReplacement(t *testing.T, launch *staffing.Launch, approval Re
 
 func TestRetainedReplacementWaitsForTheNewInvocationReport(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		oldClosed bool
-		stage     staffing.ReplacementStage
+		name     string
+		oldClose staffing.PaneCloseResult
+		stage    staffing.ReplacementStage
 	}{
-		{"old pane closed", true, staffing.Replaced},
-		{"cleanup pending", false, staffing.CleanupPending},
+		{"old pane closed", staffing.Closed, staffing.Replaced},
+		{"cleanup pending", staffing.CloseRefused, staffing.CleanupPending},
+		{"close timed out", staffing.CloseTimedOut, staffing.CleanupPending},
+		{"close unreadable", staffing.CloseUnreadable, staffing.CleanupPending},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			record, launch, claim, pane, now := recoveryApprovalFixture(t, Exited)
-			result := closeRecoveryReplacement(t, launch, approveRecoveryFixture(t, record, launch, claim, pane), tc.oldClosed)
+			result := closeRecoveryReplacement(t, launch, approveRecoveryFixture(t, record, launch, claim, pane), tc.oldClose)
 			wrongClaim := claim
 			wrongClaim.agent.Pane = "other-original-pane"
 			if record.AcceptReplacement(claim, staffing.ReplacementResult{}) || record.AcceptReplacement(wrongClaim, result) {
@@ -209,8 +211,8 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 			t.Fatal("expected the stored conversation to be usable")
 		}
 		record.RecordRestart(claim.Member(), check.Ref())
-		request, ok := launch.RequestReplacement(current.Ref)
-		if !ok {
+		request, requestErr := launch.RequestReplacement(current.Ref, "")
+		if requestErr != nil {
 			t.Fatal("Staffing refused the current agent")
 		}
 
@@ -235,7 +237,7 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 
 	t.Run("result", func(t *testing.T) {
 		record, launch, claim, pane, _ := recoveryApprovalFixture(t, Exited)
-		result := closeRecoveryReplacement(t, launch, approveRecoveryFixture(t, record, launch, claim, pane), true)
+		result := closeRecoveryReplacement(t, launch, approveRecoveryFixture(t, record, launch, claim, pane), staffing.Closed)
 
 		original := record.Members[claim.Member()]
 		changed := original

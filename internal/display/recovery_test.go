@@ -1,10 +1,12 @@
 package display
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/recovery"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestRecoveryPhaseText(t *testing.T) {
@@ -40,8 +42,16 @@ func TestRecoveryPhaseText(t *testing.T) {
 		{recovery.Phase{Kind: recovery.Settled}, ""},
 		{recovery.Phase{Kind: recovery.Ended}, ""},
 	} {
-		if got := RecoveryPhaseText(tc.phase); got != tc.want {
+		ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: "launch", Name: "lead"}, ID: "agent"}
+		phase := tc.phase
+		phase.Agent = ref
+		record := recovery.Record{Generation: ref.Member.Launch, Instance: "current", Members: map[string]recovery.Phase{"lead": phase}}
+		holds := record.RecipientDisposition(record.Instance, ref, func() recovery.Presence { return recovery.Live })
+		if got := RecoveryPhaseText(tc.phase, holds); got != tc.want {
 			t.Errorf("%+v = %q, want %q", tc.phase, got, tc.want)
+		}
+		if got, want := RecoveryPhaseText(tc.phase, recovery.RecipientDisposition{}), strings.TrimSuffix(tc.want, " (messages are held)"); got != want {
+			t.Errorf("%+v without a hold = %q, want %q", tc.phase, got, want)
 		}
 	}
 }
@@ -50,11 +60,11 @@ func TestRecoveryExhaustedPreparationIsNotFiveRestarts(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	const want = "not recovered: recovery failed after 5 attempts (messages are held)"
+	const want = "not recovered: recovery failed after 5 attempts"
 	for _, known := range []bool{false, true} {
 		phase := recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.AttemptsExhausted,
 			Try: 5, KnowsReportsMissed: known}
-		if got := RecoveryPhaseText(phase); got != want {
+		if got := RecoveryPhaseText(phase, recovery.RecipientDisposition{}); got != want {
 			t.Fatalf("recovery message = %q, want %q", got, want)
 		}
 	}
@@ -64,7 +74,7 @@ func TestRecoveryPhaseTextLeavesUnclassifiedPhaseEmpty(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	if got := RecoveryPhaseText(recovery.Phase{}); got != "" {
+	if got := RecoveryPhaseText(recovery.Phase{}, recovery.RecipientDisposition{}); got != "" {
 		t.Fatalf("unclassified recovery phase = %q, want no status or log message", got)
 	}
 }

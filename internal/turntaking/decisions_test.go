@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -27,12 +28,16 @@ func TestDeliveryObservationControlsBoxAndHandoff(t *testing.T) {
 		note := r.recordTell(r.lead.Party(), r.dev.Party(), "work", at, true)
 		r.dev.Agent().ReadStatus(Idle, at)
 		batch := readDelivery(r.Team, r.dev, Idle, at)
-		got := r.ObserveDelivery(batch, tc.observation, tc.recovering, at)
+		var disposition recovery.RecipientDisposition
+		if tc.recovering {
+			disposition = recovery.RestoreHeldTell(batch.Recipient())
+		}
+		got := r.ObserveDelivery(batch, tc.observation, disposition, at)
 		wantHandoff := Awaiting
 		if tc.want == Undelivered {
 			wantHandoff = ReturnedToOutside
 		}
-		if tc.observation.HoldsTellDuringRecovery() != tc.holdsTell || got != tc.want ||
+		if tc.observation.HoldsTellDuringRecovery(recovery.RestoreHeldTell(batch.Recipient())) != tc.holdsTell || got != tc.want ||
 			note.message.state != tc.want || note.handoff.state != wantHandoff || (len(r.dev.Box()) != 0) != (tc.want == Boxed) {
 			t.Errorf("observation %v, recovering=%v: state=%v, box=%v, handoff=%v",
 				tc.observation, tc.recovering, got, r.dev.Box(), note.handoff.state)
@@ -187,10 +192,10 @@ func TestReadingStateCopiesThePendingReportAndRecognizesFold(t *testing.T) {
 
 func TestLegacyTellKeepsUnverifiedSenderOutsideAndRefusesAbsentTarget(t *testing.T) {
 	r := newRing()
-	if got := r.RecordLegacyTell("lead", "absent", "missing", at, false); got != nil {
+	if got := r.RecordLegacyTell("lead", "absent", "missing", at, recovery.RecipientDisposition{}); got != nil {
 		t.Fatal("tell for an absent target was accepted")
 	}
-	got := r.RecordLegacyTell("unregistered", "dev", "outside", at, true)
+	got := r.RecordLegacyTell("unregistered", "dev", "outside", at, recovery.RestoreHeldTell(staffing.AgentRef{}))
 	if got == nil || got.From != FromOutside(OutsideUnidentified) || got.To != r.dev.Party() {
 		t.Fatalf("legacy origin = %+v", got)
 	}

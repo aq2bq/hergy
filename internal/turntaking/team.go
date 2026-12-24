@@ -202,7 +202,19 @@ func (t *Team) addMember(ref staffing.MemberRef, label string) *Member {
 	return member
 }
 
-// SetDefinedEdges reconciles routes from the current team definition.
+// SetRegisteredTurnEdges applies Staffing's definition edges to the current participants.
+func (t *Team) SetRegisteredTurnEdges(routes []staffing.TurnEdge) bool {
+	var defined []Edge
+	for _, route := range routes {
+		from, to := t.Member(route.From), t.Member(route.To)
+		if from != nil && to != nil {
+			defined = append(defined, Edge{From: from.Party(), To: to.Party()})
+		}
+	}
+	return t.SetDefinedEdges(defined)
+}
+
+// SetDefinedEdges updates the definition routes for future handoff questions.
 // Hire edges continue to follow the registered participation.
 func (t *Team) SetDefinedEdges(defined []Edge) bool {
 	var edges []*Edge
@@ -321,7 +333,7 @@ func (t *Team) openings() []*handoff {
 	return open
 }
 
-// Roster retains members even when their agent cannot be observed.
+// retainParticipations keeps registered members even when no agent is visible.
 func (t *Team) retainParticipations(at time.Time, members ...*Member) bool {
 	if len(t.members) == len(members) && slices.Equal(t.members, members) {
 		return false
@@ -336,8 +348,10 @@ func (t *Team) retainParticipations(at time.Time, members ...*Member) bool {
 			for _, q := range m.waitingQuestions {
 				q.state = QuestionUnanswered
 			}
+			if m.agent != nil {
+				t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: MemberDeparted, At: at, Member: m})
+			}
 			m.agent, m.question, m.box, m.hire, m.waitingQuestions = nil, nil, nil, nil, nil
-			t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: MemberDeparted, At: at, Member: m})
 			changed = true
 			continue
 		}

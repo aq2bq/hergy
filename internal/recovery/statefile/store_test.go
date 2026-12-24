@@ -28,7 +28,11 @@ func TestRecoveryRecordPersistsOnlyItsGeneration(t *testing.T) {
 	if err := Load(path, &initial); err != nil {
 		t.Fatal(err)
 	}
-	if !initial.Pending("first", "new", "demo-lead") || initial.Pending("another", "new", "demo-lead") {
+	agent := staffing.AgentRef{Member: staffing.MemberRef{Launch: "first", Name: "demo-lead"}, ID: "invocation"}
+	other := agent
+	other.Member.Launch = "another"
+	if !initial.RecipientDisposition("new", agent, nil).ReplacementPending() ||
+		initial.RecipientDisposition("new", other, nil).ReplacementPending() {
 		t.Fatalf("pending evaluation of %+v", initial)
 	}
 	if err := Clear(dir, "demo"); err != nil {

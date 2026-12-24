@@ -4,16 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
-	"github.com/aq2bq/hergy/internal/recovery"
-	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
@@ -36,7 +32,7 @@ func changeRexPane(t *testing.T, root string, a staffingfile.RexAttempt, edit st
 	writeFile(t, filepath.Join(root, a.BlockID), label+" "+window+"\n")
 }
 
-func TestRexMemberReadsAfterPaneLayoutChanges(t *testing.T) {
+func TestRexMemberSenderAndRefreshFollowPaneLayoutChanges(t *testing.T) {
 	for _, edit := range []string{"rename", "move"} {
 		t.Run(edit, func(t *testing.T) {
 			newFixture(t)
@@ -45,69 +41,33 @@ func TestRexMemberReadsAfterPaneLayoutChanges(t *testing.T) {
 			env := serveEnv(t)
 			startRexTestTeam(t, env, "demo")
 			saved := teamState(t, "demo")
-			lead, ok := saved.RexAttempt("demo-lead")
-			if !ok {
-				t.Fatal("missing lead invocation")
-			}
+			lead := requireRexIdentityAttempt(t, saved, "demo-lead")
+			builder := requireRexIdentityAttempt(t, saved, "demo-builder")
 			changeRexPane(t, root, lead, edit)
-			trace := filepath.Join(root, "calls")
-			before := calls(t, trace)
-
-			t.Run("status", func(t *testing.T) {
-				out := mustRun(t, "status", "demo", "--lang", "en")
-				if !strings.Contains(out, "demo-lead: not running") || !strings.Contains(out, "demo-builder: idle") {
-					t.Fatalf("status = %s", out)
-				}
-			})
-			t.Run("tell to member", func(t *testing.T) {
-				in := TellInput{MemberInput: MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead"}, Body: "Check the outline."}
-				if out, err := Tell(t.Context(), in); !staffingrex.Is(err, staffingrex.Gone) || out.Queued || calls(t, trace) != before {
-					t.Fatalf("tell = %+v, %v; Rex calls = %s", out, err, calls(t, trace))
-				}
-			})
-			t.Run("refresh", func(t *testing.T) {
-				out, stderr, code := run("refresh", "lead", "--team", "demo", "--lang", "en")
-				if code == 0 || !strings.Contains(stderr, "lead has no pane") || calls(t, trace) != before {
-					t.Fatalf("refresh = %d %s\n%s; Rex calls = %s", code, out, stderr, calls(t, trace))
-				}
-			})
-			t.Run("watcher", func(t *testing.T) {
-				driver, err := rexdriver.OpenLaunch(t.Context(), saved.Staffing())
-				if err != nil {
-					t.Fatal(err)
-				}
-				endpoint, err := rexclient.Endpoint(t.Context())
-				if err != nil {
-					t.Fatal(err)
-				}
-				feed, err := driver.TurnFeed(t.Context(), endpoint)
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer feed.Close()
-				snapshot, _, err := feed.CurrentWithProcesses(t.Context())
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(snapshot.Agents) != 1 || snapshot.Agents[0].Name.String() != "demo-builder" ||
-					slices.ContainsFunc(snapshot.Panes, func(p staffingrex.Pane) bool { return p.ID.String() == lead.BlockID }) {
-					t.Fatalf("turn feed = %+v, %+v", snapshot.Agents, snapshot.Panes)
-				}
-				observed := observeTurnProcesses(snapshot)
-				i := slices.IndexFunc(observed.Recovery, func(o recovery.Observation) bool { return o.Agent.Member.Name == lead.Label })
-				if i < 0 || string(observed.Recovery[i].Agent.Pane) != lead.BlockID ||
-					observed.Recovery[i].Presence != recovery.Unavailable || observed.Recovery[i].Report != recovery.NoReport {
-					t.Fatalf("recovery observations = %+v", observed.Recovery)
-				}
-			})
 			t.Run("tell from member", func(t *testing.T) {
 				t.Setenv("REX_BLOCK", lead.BlockID)
 				in := TellInput{MemberInput: MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "builder"}, Body: "Check the outline."}
 				out, err := Tell(t.Context(), in)
-				prompt := readFile(t, filepath.Join(root, "last-prompt.json"))
-				if err != nil || out.From.String() != "" || out.To.String() != "demo-builder" ||
-					!strings.Contains(prompt, "From the human: "+in.Body) || calls(t, trace) != before+"prompt demo-builder\n" {
-					t.Fatalf("tell = %+v, %v; prompt = %s", out, err, prompt)
+				if err != nil || out.From.String() != lead.Label || out.To.String() != builder.Label {
+					t.Fatalf("tell = %+v, %v", out, err)
+				}
+				assertRexIdentityPrompt(t, root, builder.BlockID, "From demo-lead: "+in.Body)
+			})
+			t.Run("refresh", func(t *testing.T) {
+				in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: fixedOpsTime}
+				if _, err := Refresh(t.Context(), in); err != nil {
+					t.Fatal(err)
+				}
+				window := lead.WindowID
+				if edit == "move" {
+					window = movedRexWindow
+				}
+				next := requireRexIdentityAttempt(t, teamState(t, "demo"), lead.Label)
+				if next.BlockID == lead.BlockID || next.WindowID != window {
+					t.Fatalf("refresh placed %+v, want new block in %s", next, window)
+				}
+				if _, err := os.Stat(filepath.Join(root, lead.BlockID)); !os.IsNotExist(err) {
+					t.Fatalf("old pane after refresh: %v", err)
 				}
 			})
 		})
@@ -236,12 +196,16 @@ func TestRexWatcherCleanupPendingAfterPaneLayoutChanges(t *testing.T) {
 					writeFile(t, oldPath+".process", process)
 					f.watch(t, func() bool { return false })
 
-					saved := teamState(t, "demo").Staffing().Registration().Replacements[f.old.Label]
-					if _, err := os.Stat(oldPath); err != nil || saved.Stage != staffing.CleanupPending || string(saved.Previous.Pane) != f.old.BlockID {
-						t.Fatalf("old pane or pending cleanup missing: %+v, %v", saved, err)
-					}
-					if got := calls(t, filepath.Join(f.root, "calls")); got != "" {
-						t.Fatalf("unexpected Rex calls: %q", got)
+					saved, pending := teamState(t, "demo").Staffing().Registration().Replacements[f.old.Label]
+					_, err := os.Stat(oldPath)
+					got := calls(t, filepath.Join(f.root, "calls"))
+					if exited {
+						if pending || !os.IsNotExist(err) || got != "close "+f.old.BlockID+"\n" {
+							t.Fatalf("cleanup of exited old pane = %+v, %v; Rex calls = %q", saved, err, got)
+						}
+					} else if err != nil || !pending || saved.Stage != staffing.CleanupPending ||
+						string(saved.Previous.Pane) != f.old.BlockID || got != "" {
+						t.Fatalf("cleanup of live old pane = %+v, %v; Rex calls = %q", saved, err, got)
 					}
 				})
 			}

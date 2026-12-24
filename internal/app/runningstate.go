@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -48,10 +49,6 @@ func receiveRunningState(r *Resolved, command string, members []staffing.MemberS
 	})
 }
 
-func hireRunningState(r *Resolved, worker staffing.MemberStart, now func() time.Time) error {
-	return staffingfile.SaveHire(r.ModelTeamName(), r.generation, worker, func() time.Time { return operationTime(now) })
-}
-
 func runningStateWarning(err error) string {
 	if err != nil {
 		return i18n.Tf("state.not_recorded", err)
@@ -75,13 +72,22 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
-		if previous.Generation().String() != "" {
-			if err := checkStartNameAvailable(ctx, in, r); err != nil {
-				return nil, err
-			}
+		result, err := checkRegisteredStartName(ctx, in, r, previous.Staffing())
+		if err != nil {
+			return nil, err
 		}
 		facts := launchFacts(in.Env, r, staffingfile.Workspace{ID: id, Label: label}, in.Now)
-		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation())
+		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation(), result)
+		if errors.Is(err, staffingfile.ErrReserved) {
+			current, _, readErr := store.ReadLaunch(r.ModelTeamName())
+			if readErr != nil {
+				return nil, words.Errorf("up.state-unavailable", i18n.English, readErr)
+			}
+			if current.Reserved() {
+				return nil, reservedStartName(r)
+			}
+			return nil, occupiedStartName(in, r)
+		}
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}

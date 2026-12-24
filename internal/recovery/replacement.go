@@ -203,41 +203,6 @@ func (r *Record) AcceptReplacement(claim Request, result staffing.ReplacementRes
 	return true
 }
 
-// ExitDisposition states whether Recovery still expects to replace an exited
-// agent. It is issued only for the current, identified agent.
-type ExitDisposition struct {
-	agent   staffing.AgentRef
-	pending bool
-}
-
-// Valid reports whether the value contains a Recovery decision.
-func (d ExitDisposition) Valid() bool { return d.agent.ID != "" }
-
-// Agent identifies the agent to which the decision applies.
-func (d ExitDisposition) Agent() staffing.AgentRef { return d.agent }
-
-// ReplacementPending reports whether this agent might still be replaced.
-func (d ExitDisposition) ReplacementPending() bool { return d.pending }
-
-// ExitDisposition resolves a Staffing exit against the observed recovery phase.
-func (r Record) ExitDisposition(exit staffing.AgentExited) (ExitDisposition, bool) {
-	if !exit.Valid() || exit.Agent().Member.Launch != r.Generation {
-		return ExitDisposition{}, false
-	}
-	p := r.Members[exit.Agent().Member.Name]
-	if p.Agent != exit.Agent() {
-		return ExitDisposition{}, false
-	}
-	switch p.Kind {
-	case Checking, Waiting, Restarting:
-		return ExitDisposition{agent: p.Agent, pending: true}, true
-	case NeedsPerson, Ended:
-		return ExitDisposition{agent: p.Agent}, true
-	default:
-		return ExitDisposition{}, false
-	}
-}
-
 // ObservationInterrupted ends rest and shell checks when the terminal feed
 // disconnects, even when it later reconnects to the same server instance.
 func (r *Record) ObservationInterrupted() bool {

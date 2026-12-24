@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -52,7 +53,7 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 			if outside := view.OutsideHolding(); outside != (tc.holder == "human") {
 				t.Fatalf("outside holder = %t", outside)
 			}
-			if tc.holder == "human" && view.Activity(true, false, true) != turntaking.WaitingTurn {
+			if tc.holder == "human" && turntaking.JudgeActivity(view, true, []turntaking.ActivityObservation{{Working: true}}, time.Time{}).State() != turntaking.WaitingTurn {
 				t.Fatal("the saved outside holder must take precedence over working")
 			}
 			line, ok := view.Meaning()
@@ -71,10 +72,10 @@ func TestMissingFileHasNoDisplayReading(t *testing.T) {
 	if reading != nil || err != nil {
 		t.Fatalf("missing turns file returned %v, %v", reading, err)
 	}
-	if got := reading.Activity(true, true, true); got != turntaking.WaitingAnswer {
+	if got := turntaking.JudgeActivity(reading, true, []turntaking.ActivityObservation{{Blocked: true}, {Working: true}}, time.Time{}).State(); got != turntaking.WaitingAnswer {
 		t.Fatalf("live permission wait = %v", got)
 	}
-	if got := reading.Activity(true, false, true); got != turntaking.TeamWorking {
+	if got := turntaking.JudgeActivity(reading, true, []turntaking.ActivityObservation{{Working: true}}, time.Time{}).State(); got != turntaking.TeamWorking {
 		t.Fatalf("live working status = %v", got)
 	}
 }

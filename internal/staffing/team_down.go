@@ -13,7 +13,8 @@ type DownPlacement struct {
 // can supply names for visible panes without changing the original live roster.
 type TeamDownObservation struct {
 	Live, Visible, LiveAtPaneRead []DownPlacement
-	WorkerTabs, PaneTabs          map[string]name.Seen
+	PaneTabs                      map[string]name.Seen
+	Hires                         map[PaneRef]HireRef
 }
 
 // PlannedPaneClose is a pane to close and the details needed to report the close.
@@ -52,7 +53,7 @@ func PlanTeamDown(team name.Seen, members []name.Seen, observed TeamDownObservat
 		if _, known := liveByName[placement.Name]; !known {
 			liveByName[placement.Name] = placement.Pane
 		}
-		if placement.Tab != "" && name.IsWorkerTab(observed.WorkerTabs[placement.Tab], team) {
+		if _, hired := observed.Hires[placement.Pane]; hired {
 			workers = append(workers, PlannedPaneClose{Name: placement.Name, Pane: placement.Pane, Worker: true})
 		}
 	}
@@ -64,6 +65,7 @@ func PlanTeamDown(team name.Seen, members []name.Seen, observed TeamDownObservat
 			return
 		}
 		seen[entry.Pane] = true
+		_, entry.Worker = observed.Hires[entry.Pane]
 		if entry.Pane == caller {
 			plan.Caller = &entry
 			return
@@ -103,7 +105,7 @@ func downPanesInReportOrder(team name.Seen, observed TeamDownObservation) []Plan
 	for _, placement := range observed.Visible {
 		tab := observed.PaneTabs[placement.Tab]
 		label, live := placement.Name, liveByPane[placement.Pane]
-		worker := name.IsWorkerTab(tab, team)
+		_, worker := observed.Hires[placement.Pane]
 		entry := PlannedPaneClose{Name: label, Pane: placement.Pane, Worker: worker, Stopped: live.String() == ""}
 		// Keep the old reporting order for panes in the team's named tabs.
 		// A relabelled tab still holds owned panes, which are reported after them.

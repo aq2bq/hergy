@@ -56,7 +56,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newTurnsFixture(t)
-			a := f.registerKind(t, tc.kind)
+			a := f.registerKind(t, tc.kind, true)
 			prompt := &reportedTurnPrompt{}
 			f.w.terminal = prompt
 			f.set("demo-lead", tc.before, 0)

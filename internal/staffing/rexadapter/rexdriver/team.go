@@ -67,11 +67,11 @@ func (s Start) SessionID() string { return s.driver.SessionID() }
 func (r *Rex) SessionID() string { return r.session.String() }
 
 // Begin reserves the team and returns Rex bound to that generation.
-func (s Start) Begin(store staffingfile.Store, team name.TeamName, facts staffingfile.LaunchInputs, previous staffing.LaunchRef) (*Rex, staffing.LaunchRef, error) {
+func (s Start) Begin(store staffingfile.Store, team name.TeamName, facts staffingfile.LaunchInputs, previous staffing.LaunchRef, result staffing.LaunchDown) (*Rex, staffing.LaunchRef, error) {
 	if s.driver == nil || s.driver.session.String() != facts.Workspace.ID {
 		return nil, "", ErrUnbound
 	}
-	gen, err := store.Reserve(team, facts, previous)
+	gen, err := store.Reserve(team, facts, previous, result)
 	if err != nil {
 		return nil, "", err
 	}
@@ -92,7 +92,7 @@ func (r *Rex) ChosenResume(member name.AgentName) (ResumeChoice, error) {
 	if err != nil {
 		return ResumeChoice{}, err
 	}
-	if a.Kind.IsZero() {
+	if a.Watcher {
 		return ResumeChoice{}, ErrUnbound
 	}
 	block, err := rexid.ParseBlock(a.BlockID)

@@ -13,6 +13,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -33,7 +34,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	team := fixtureDemoTeam()
 	definition, _ := name.ParseDefinitionName("demo")
 	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: definition, Project: project, TeamYAML: project,
-		Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "")
+		Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,17 +77,17 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	}
 	f.w.signals = turnfile.SignalDir(dir, "demo")
 	f.w.generation = gen
-	if _, _, signals, _, _ := f.w.turnInputs(nil, f.now); len(signals) != 0 {
+	if _, _, signals, _, _ := f.w.turnInputs(f.now); len(signals) != 0 {
 		t.Fatalf("unplaced attempt delivered: %+v", signals)
 	}
 	if err := store.PlaceRexAttempt(team, gen, a, window, block); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, signals, _, _ := f.w.turnInputs(nil, f.now); len(signals) != 1 {
+	if _, _, signals, _, _ := f.w.turnInputs(f.now); len(signals) != 1 {
 		t.Fatalf("placed attempt lost signal: %+v", signals)
 	}
 	a.BlockID = block.String()
-	if _, err := store.ReplaceRexAttempt(team, gen, a, agentkind.FromProfile("codex")); err != nil {
+	if _, err := store.ReplaceRexAttempt(team, gen, a, "", agentkind.FromProfile("codex")); err != nil {
 		t.Fatal(err)
 	}
 	if err := TurnDone(input); err != nil {

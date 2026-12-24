@@ -28,12 +28,14 @@ func ImportLegacy(old LegacyState) (*turntaking.Team, error) {
 	members := make(map[string]*turntaking.MemberRecord, len(old.Roster.Members))
 	byRef := make(map[staffing.MemberRef]*turntaking.MemberRecord, len(old.Roster.Members))
 	for _, reg := range old.Roster.Members {
-		if reg.Label == "" || reg.Member.Name == "" || reg.Member.Launch != record.Launch || reg.Member != reg.Agent.Member ||
+		if reg.Label == "" || reg.Member.Name == "" || reg.Member.Launch != record.Launch || reg.Agent != (staffing.AgentRef{}) && reg.Member != reg.Agent.Member ||
 			members[reg.Label] != nil || byRef[reg.Member] != nil {
 			return nil, errors.New("legacy turns roster contains an invalid or ambiguous member")
 		}
 		member := &turntaking.MemberRecord{Name: reg.Label, Ref: reg.Member}
-		member.Agent = &turntaking.AgentRecord{Ref: reg.Agent, Member: member}
+		if reg.Agent != (staffing.AgentRef{}) {
+			member.Agent = &turntaking.AgentRecord{Ref: reg.Agent, Member: member}
+		}
 		members[reg.Label], byRef[reg.Member] = member, member
 		record.Participations = append(record.Participations, member)
 	}
@@ -47,12 +49,14 @@ func ImportLegacy(old LegacyState) (*turntaking.Team, error) {
 	}
 	importLegacyDisplay(&record, old, members)
 	for _, member := range record.Participations {
-		importLegacyAgent(member.Agent, old)
-		if current := member.Agent.Current; current != nil {
-			member.Agent.Turns = append(member.Agent.Turns, current)
+		if member.Agent != nil {
+			importLegacyAgent(member.Agent, old)
+			if current := member.Agent.Current; current != nil {
+				member.Agent.Turns = append(member.Agent.Turns, current)
+			}
 		}
 		importLegacyHandoffs(&record, old, member, members)
-		if saved, ok := old.Asked[member.Name]; ok {
+		if saved, ok := old.Asked[member.Name]; ok && member.Agent != nil {
 			importLegacyQuestion(&record, members, member.Agent, saved)
 		}
 		if saved, ok := old.Told[member.Name]; ok {
@@ -87,6 +91,9 @@ func importLegacyHandoffs(record *turntaking.TeamRecord, old LegacyState, m *tur
 		// The old opening survived delivery. Its original text is absent.
 		h.LegacyOpenedAt = &opening.At
 		a := m.Agent
+		if a == nil {
+			continue
+		}
 		if a.Current != nil && !opening.At.After(a.LastStart) {
 			h.Turn = a.Current
 			a.Current.Handoffs = append(a.Current.Handoffs, h)

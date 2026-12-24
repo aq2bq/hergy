@@ -32,7 +32,7 @@ func TestRexHireOnlyOffersRehireForAnUnconfirmedBootstrap(t *testing.T) {
 			} else if tc.marker != "" {
 				f.set(t, tc.marker, "yes")
 			}
-			err := f.Hire(&worker, "review 'the plan'")
+			err := f.Hire(&worker, "review 'the plan'", f.now)
 			member := worker.Name.String()
 			if f.Received(member) != tc.confirmed || f.Started(member) != tc.confirmed || (err == nil) != tc.confirmed {
 				t.Fatalf("hire = %v, trace = %s", err, f.trace(t))

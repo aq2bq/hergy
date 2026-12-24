@@ -45,8 +45,8 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 		worker.Name: {Label: worker.Name, ID: "old", Pane: "old-pane", Kind: kind},
 	}})
 	old, _ := l.Agent(worker.Name)
-	request, ok := l.RequestReplacement(old.Ref)
-	if !ok {
+	request, requestErr := l.RequestReplacement(old.Ref, "")
+	if requestErr != nil {
 		t.Fatal("no request for the registered worker")
 	}
 	next, err := l.BeginReplacement(request, "next", kind)
@@ -56,7 +56,7 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 	if exchange := l.Registration().Replacements[worker.Name]; exchange.Stage != ReplacingPane || exchange.Previous.ID != old.Ref.ID {
 		t.Fatalf("replacement after reservation = %+v", exchange)
 	}
-	if _, err := l.ReplacementClosed(old.Ref, true); !errors.Is(err, ErrRunChanged) {
+	if _, err := l.ReplacementClosed(old.Ref, Closed); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("old agent settled an unplaced replacement: %v", err)
 	}
 	signal := TurnDoneSignal{Launch: "run", Label: worker.Name, ID: next.ID, Pane: "next-pane"}
@@ -71,7 +71,7 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 	if !ok || current.Ref.Member.Hire != worker.Ref() || current.Ref == old.Ref {
 		t.Fatalf("worker registration = %+v, want a new agent under hire %+v", current, worker.Ref())
 	}
-	outcome, err := l.ReplacementClosed(current.Ref, true)
+	outcome, err := l.ReplacementClosed(current.Ref, Closed)
 	if err != nil || outcome.Current() != current.Ref || outcome.Replacement().Stage != Replaced || len(l.Registration().Replacements) != 0 {
 		t.Fatalf("replacement = %+v, %v", outcome, err)
 	}
@@ -81,7 +81,7 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 	if accepted, result := l.AcceptTurnDone(signal); accepted.Agent() != current.Ref || result != SignalAccepted {
 		t.Fatalf("placed invocation hook = %+v, %v", accepted, result)
 	}
-	if _, ok := l.RequestReplacement(current.Ref); !ok {
+	if _, err := l.RequestReplacement(current.Ref, ""); err != nil {
 		t.Fatal("completed replacement still blocks the next replacement")
 	}
 }

@@ -204,7 +204,7 @@ func (l *Launcher) BootIn(workspace, up string) error {
 		}
 		l.driver = driver
 	}
-	root, err := l.createTab(workspace, &members[0], l.teamTabLabel())
+	root, err := l.createTab(workspace, &members[0], l.teamTabLabel(), nil)
 	if err != nil {
 		return err
 	}
@@ -463,7 +463,7 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	from, depth := tab.from, 0
 	for _, target := range targets {
 		if !target.makesPane() {
-			if err := l.restart(target, NextRefresh()); err != nil {
+			if err := l.restart(target, selfPane, NextRefresh()); err != nil {
 				if !IsUndelivered(err) {
 					return err
 				}
@@ -652,12 +652,16 @@ func (l *Launcher) deadTarget(member *staffing.MemberStart, selfPane domainname.
 func checkReplacementPane(member *staffing.MemberStart, pane, caller domainname.PaneID, occupied bool) error {
 	switch staffing.CheckReplacementPane(staffing.PaneRef(pane), staffing.PaneRef(caller), occupied) {
 	case staffing.ReplacementOwnPane:
-		return words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
+		return ownPaneReplacementError(member)
 	case staffing.ReplacementBusyPane:
 		return words.Errorf("refresh.busy-pane", i18n.English, member.Name.String(), pane)
 	default:
 		return nil
 	}
+}
+
+func ownPaneReplacementError(member *staffing.MemberStart) error {
+	return words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
 }
 
 // teamTab finds the tab hergy made for this team, and the pane a first new pane
@@ -692,9 +696,11 @@ func (l *Launcher) teamTab(member *staffing.MemberStart) (teamTab, error) {
 // bootstrap prompt submitted. A startup question is waited on as a boot waits.
 func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneID, direction, tabLabel string) error {
 	l.stage(i18n.T("progress.stage.creating_panes"))
-	if err := l.splitPane(from, member, direction); err != nil {
+	pane, err := l.driver.SplitApplyMember(from, direction, member)
+	if err != nil {
 		return err
 	}
+	l.placeCreated(member.Name.String(), pane)
 	if err := l.namePane(member.Name.String()); err != nil {
 		return err
 	}
@@ -702,19 +708,22 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 }
 
 // restart replaces this run's block in place and bootstraps its replacement.
-func (l *Launcher) restart(target refreshTarget, next StartupNext) error {
+func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next StartupNext) error {
 	member, pane := target.member, target.pane
 	var failed func()
 	if l.sessions != nil {
 		failed = l.sessions.BeforeClose(l.driver, member.Name.Observation(), pane, member.From.String() != "")
 	}
-	replacement, err := l.driver.ReplaceBlock(pane, member, target.live)
+	replacement, err := l.driver.ReplaceBlock(pane, caller, member, target.live)
 	if err != nil {
 		l.mu.Lock()
 		l.failedMember = member.Name.String()
 		l.mu.Unlock()
 		if failed != nil {
 			failed()
+		}
+		if errors.Is(err, staffing.ErrReplacementOwnPane) {
+			return ownPaneReplacementError(member)
 		}
 		return err
 	}
@@ -783,14 +792,15 @@ func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)
 }
 
 // Hire starts one worker in a tab of its own, so the team layout stays as booted.
-func (l *Launcher) Hire(worker *staffing.MemberStart, task string) error {
+func (l *Launcher) Hire(worker *staffing.MemberStart, task string, now func() time.Time) error {
 	l.progress = progress.Start([]string{worker.Name.String()})
 	workspace := l.driver.SessionID()
 	if err := l.preflightIn(workspace, []staffing.MemberStart{*worker}, l.driver.PaneLabels); err != nil {
 		return err
 	}
 	label := domainname.RunningNames(domainname.TeamFromObservation(l.team)).WorkerTab(worker.Short.String())
-	pane, err := l.createTab(workspace, worker, label)
+	hire := staffing.Hire{Name: worker.Name.String(), From: worker.From.String(), Purpose: worker.Purpose, Tab: label, Time: now()}
+	pane, err := l.createTab(workspace, worker, label, &hire)
 	if err != nil {
 		return err
 	}
@@ -1050,23 +1060,22 @@ func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool)
 			return 0, staffing.LaunchDown{}, err
 		}
 		observed.Live = downAgentPlacements(agents)
-		observed.WorkerTabs, err = l.downTabLabels()
-		if err != nil {
-			return 0, staffing.LaunchDown{}, err
-		}
 	}
 	observed.PaneTabs, err = l.downTabLabels()
 	if err != nil {
 		return 0, staffing.LaunchDown{}, err
 	}
-	_, panes, err := l.driver.DownInventory()
+	owned, panes, err := l.driver.DownInventory()
 	if err != nil {
 		return 0, staffing.LaunchDown{}, err
 	}
+	observed.Hires = make(map[staffing.PaneRef]staffing.HireRef)
 	for _, pane := range panes {
-		observed.Visible = append(observed.Visible, staffing.DownPlacement{
-			Name: pane.Label, Pane: staffing.PaneRef(pane.ID), Tab: pane.TabID,
-		})
+		ref := staffing.PaneRef(pane.ID)
+		observed.Visible = append(observed.Visible, staffing.DownPlacement{Name: pane.Label, Pane: ref, Tab: pane.TabID})
+		if hire, ok := owned.HireForPane(ref); ok {
+			observed.Hires[ref] = hire
+		}
 	}
 	if len(panes) != 0 && agents == nil {
 		agents, err = l.driver.LiveAgents()
@@ -1304,9 +1313,9 @@ func (l *Launcher) preflightIn(workspace string, members []staffing.MemberStart,
 }
 
 // createTab makes the new tab whose root pane the first member holds.
-func (l *Launcher) createTab(workspace string, first *staffing.MemberStart, label string) (domainname.PaneID, error) {
+func (l *Launcher) createTab(workspace string, first *staffing.MemberStart, label string, hire *staffing.Hire) (domainname.PaneID, error) {
 	l.stage(i18n.T("progress.stage.creating_tab"))
-	root, err := l.driver.OpenTab(workspace, label, first, func(id string) {
+	root, err := l.driver.OpenTab(workspace, label, first, hire, func(id string) {
 		l.mu.Lock()
 		l.progress.TabID = id
 		l.mu.Unlock()

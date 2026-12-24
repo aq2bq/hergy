@@ -1,6 +1,9 @@
 package rexadapter
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -15,49 +18,41 @@ type StatusRow struct {
 	Live, Worker bool
 }
 
-// ObserveStatusRows combines member settings with the live invocations, preserving
-// the selected member order and appending the workers visible in the team tabs.
-func ObserveStatusRows(team name.Seen, members []staffing.MemberStart, agents []Agent, tabs []Tab) []StatusRow {
-	observed := make(map[string]Agent, len(agents))
-	for _, agent := range agents {
-		if agent.Name.String() == "" {
-			continue
-		}
-		if _, ok := observed[agent.Name.String()]; !ok {
-			observed[agent.Name.String()] = agent
+// ObserveStatusRows combines the definition's members, current invocations and
+// registered hires, preserving definition order and appending workers last.
+func ObserveStatusRows(launch *staffing.Launch, members []staffing.MemberStart, agents []Agent) []StatusRow {
+	live := make(map[string]Agent, len(agents))
+	for _, agent := range TeamAgents(launch, agents) {
+		if _, exists := live[agent.Name.String()]; !exists {
+			live[agent.Name.String()] = agent
 		}
 	}
-	rows := make([]StatusRow, 0, len(members))
+	seen := make(map[string]bool, len(members))
+	roster := make([]StatusRow, 0, len(members))
+	add := func(label name.Seen, role string, kind agentkind.Kind, worker bool) {
+		if seen[label.String()] {
+			return
+		}
+		seen[label.String()] = true
+		agent, observed := live[label.String()]
+		if !agent.Kind.IsZero() {
+			kind = agent.Kind
+		}
+		roster = append(roster, StatusRow{Name: label, Role: role, Kind: kind, Agent: agent, Live: observed, Worker: worker})
+	}
 	for _, member := range members {
-		agent, live := observed[member.Name.String()]
-		kind := agent.Kind
-		if kind.IsZero() {
-			kind = member.Kind
+		add(member.Name.Observation(), member.Role, member.Kind, false)
+	}
+	invocations := launch.Invocations()
+	slices.SortFunc(invocations, func(a, b staffing.Invocation) int { return strings.Compare(a.Label, b.Label) })
+	for _, invocation := range invocations {
+		if _, hired := launch.HiredWorker(invocation.Label); !hired {
+			add(name.Observe(invocation.Label), "", invocation.Kind, false)
 		}
-		rows = append(rows, StatusRow{Name: member.Name.Observation(), Role: member.Role, Kind: kind, Agent: agent, Live: live})
 	}
-	for _, worker := range WorkerAgents(team, agents, tabs) {
-		agent := observed[worker.Name.String()]
-		rows = append(rows, StatusRow{Name: worker.Name, Kind: agent.Kind, Agent: agent, Live: true, Worker: true})
+	for _, hire := range launch.Hires() {
+		invocation, _ := launch.Invocation(hire.Name)
+		add(name.Observe(hire.Name), "", invocation.Kind, true)
 	}
-	return rows
-}
-
-// WorkerAgents projects the live agents found in this team's worker tabs.
-func WorkerAgents(team name.Seen, agents []Agent, tabs []Tab) []Agent {
-	labels := make(map[string]name.Seen, len(tabs))
-	for _, tab := range tabs {
-		labels[tab.ID] = tab.Label
-	}
-	var out []Agent
-	for _, agent := range agents {
-		if agent.Name.String() == "" || agent.PaneID == "" || agent.TabID == "" {
-			continue
-		}
-		if !name.IsWorkerTab(labels[agent.TabID], team) {
-			continue
-		}
-		out = append(out, agent)
-	}
-	return out
+	return roster
 }

@@ -14,6 +14,8 @@ const (
 // localeMessages owns translated output that is not an operation rule or a help
 // label. It uses the same Text templates and vocabulary as the rule catalog.
 var localeMessages = map[string]Text{
+	"rex.return_window":                   bilingual("to move the window back from %s, run `rex window move %s -s %s --to %s`", "%s から tab を戻すには `rex window move %s -s %s --to %s` を実行してください"),
+	"rex.pane_moved":                      bilingual("the pane for %s is in another Rex session; %s", "%s の pane は別の Rex セッションにあります。%s"),
 	"rex.resume.warning":                  english("%s will not resume after Rex restarts (%s)"),
 	"rex.resume.install_hint":             english("%s; run hergy install rex"),
 	"rex.resume.reason_flags":             english("%s, %s"),
@@ -76,6 +78,7 @@ var localeMessages = map[string]Text{
 	"status.turn_why_recipient-exited":    english(": the recipient exited"),
 	"status.turn_holder_asked":            english("%s (handed by %s); asked who it is for"),
 	"status.turn_waits":                   english("awaiting"),
+	"status.pane_session":                 bilingual(" (Rex session: %s)", "（Rex セッション: %s）"),
 	"status.no_watcher":                   english("no watcher is running; hergy turns %s {{start}}s it\n"),
 
 	"status.recovery_checking":           english("recovering after the Rex restart"),
@@ -93,12 +96,16 @@ var localeMessages = map[string]Text{
 	"status.recovery_unreadable":         english("not recovered: hergy cannot read the pane"),
 	"status.recovery_held_suffix":        english(" (messages are held)"),
 	"send.recovery_held":                 english("%s is recovering after the Rex restart; the message is held and delivered when it is back"),
+	"send.recovery_not_held":             english("%s has exited and will not restart automatically. The message was not held."),
+	"send.recovery_refresh":              english("From another managed pane, run hergy refresh %s --team %s to restart the member."),
+	"send.recovery_apply":                english("From another managed pane, run hergy apply %s --team %s to start the member."),
 	"turns.recovery_restarted":           english("recovery: %s restarted in conversation %s (%d/%d)\n"),
 	"turns.recovery_back":                english("recovery: %s is back (%s)\n"),
 	"turns.recovery_phase":               english("recovery: %s: %s\n"),
 
 	"launch.not_recorded":                    english("the launch was not recorded: %v"),
 	"state.not_recorded":                     english("the running {{team}} state was not saved: %v"),
+	"up.name_reserved":                       bilingual("the team name %q is reserved by a launch that is starting; run `hergy down %s` to end that launch before retrying", "チーム名 %q は起動中の launch が確保しています。再試行する前に `hergy down %s` でその launch を終えてください。"),
 	"up.destination.session_taken":           bilingual("Rex session %s already exists. Write another name", "Rex のセッション %s はすでにあります。別の名前を指定してください"),
 	"up.destination.host_requires_session":   bilingual("--host needs --session", "--host は --session と一緒に使います"),
 	"up.destination.child_failed":            bilingual("hergy up in session %s failed (exit code %d)", "セッション %s の中の hergy up が失敗しました（終了コード %d）"),

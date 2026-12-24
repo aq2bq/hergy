@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	s "github.com/aq2bq/hergy/internal/staffing"
 	tt "github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -73,7 +74,7 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			result := f.place(t, "dev", epoch, false)
 			origin, allowed := f.launch.ResolveTellOrigin(old.Pane, nil)
 			return result.Valid() && result.Replacement().Stage == s.CleanupPending && !allowed &&
-				m.next.RecordTell(origin, m.next.Member(f.refs["lead"].Member).Party(), "unregistered", epoch, false) == nil
+				m.next.RecordTell(origin, m.next.Member(f.refs["lead"].Member).Party(), "unregistered", epoch, recovery.RecipientDisposition{}) == nil
 		}},
 		{18, []event{
 			atSecond(1, "tell", "dev", "lead", "x"), atSecond(2, "working", "dev", "", ""),

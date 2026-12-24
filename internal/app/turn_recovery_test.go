@@ -59,8 +59,8 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 		ref.Member.Name: {ID: ref.ID, Label: ref.Member.Name, Pane: ref.Pane, Kind: start.Kind},
 	}})
 	old, _ := launch.Agent(ref.Member.Name)
-	request, ok := launch.RequestReplacement(ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(ref, "")
+	if requestErr != nil {
 		return "", staffing.ReplacementResult{}, errors.New("wrong recovery agent")
 	}
 	const id = "new-attempt"
@@ -73,7 +73,11 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 		return "", staffing.ReplacementResult{}, err
 	}
 	agent, _ := launch.Agent(ref.Member.Name)
-	result, err := launch.ReplacementClosed(agent.Ref, d.cleanupErr == nil)
+	oldClose := staffing.Closed
+	if d.cleanupErr != nil {
+		oldClose = staffing.CloseRefused
+	}
+	result, err := launch.ReplacementClosed(agent.Ref, oldClose)
 	return "replacement", result, errors.Join(err, d.cleanupErr)
 }
 func (d *recoveryIO) Lookup(name.Target) (staffingrex.Agent, error) {
@@ -93,7 +97,7 @@ func (d *recoveryIO) Find(_ context.Context, _ harness.SessionEnvironment, ids [
 func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation, time.Time) {
 	t.Helper()
 	f := newTurnsFixture(t)
-	a := f.registerKind(t, "claude")
+	a := f.registerKind(t, "claude", true)
 	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -396,11 +400,11 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		}
 		run := teamState(t, "demo")
 		f.set("demo-lead", "idle", 1)
-		if _, err := f.w.prepareTurnModel(run.Staffing(), f.agents, f.now); err != nil {
+		if _, err := f.w.prepareTurnModel(run.Staffing(), f.now); err != nil {
 			t.Fatal(err)
 		}
 		member := f.w.watch.Team().NamedMember("lead")
-		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, true)
+		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, recovery.RestoreHeldTell(member.Agent().Ref()))
 		batch := readBoxDelivery(t, f.w.watch.Team(), member.Agent().Ref(), f.now)
 		f.w.effects(nil).Deliver(batch, "")
 		if repairing {

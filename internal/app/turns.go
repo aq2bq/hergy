@@ -18,6 +18,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -194,7 +195,7 @@ func (w *turnWatcher) load() error { return w.watch.Load() }
 
 // tick checks the observation and its generation before removing queued inputs.
 func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
-	tabs, agents, agentsRead, err := w.readTick()
+	agents, agentsRead, err := w.readTick()
 	if err != nil {
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 		w.band.Failed(err.Error())
@@ -205,26 +206,16 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		return
 	}
 	at := w.clock()
-	launch, tells, signals, changed, ready := w.turnInputs(agents, at)
+	launch, tells, signals, changed, ready := w.turnInputs(at)
 	if !ready {
 		return
 	}
-	hirers, names := hirersIn(launch)
-	// Retain recipients witnessed in worker tabs or named panes, even when
-	// their agents have ended. These are observations, not reconstructed inputs.
-	for _, tab := range tabs {
-		if worker, ok := tab.Label.WorkerIn(w.team.Observation()); ok {
-			names[worker.Short().String()] = worker.Agent()
-		}
-		if tab.Label.String() == w.team.String() {
-			for _, pane := range tab.Panes {
-				if domainname.BelongsTo(pane, w.team.Observation()) {
-					names[domainname.ShortIn(pane, w.team.Observation()).String()] = pane
-				}
-			}
-		}
+	_, names := hirersIn(launch)
+	for _, invocation := range launch.Invocations() {
+		label := domainname.Observe(invocation.Label)
+		names[domainname.ShortIn(label, w.team.Observation()).String()] = label
 	}
-	changed = w.applyTurnEdges() || changed
+	changed = w.applyTurnEdges(launch) || changed
 	tickStart := w.watch.Team().LogLength()
 	behavior := w.effects(names)
 	var panes []staffing.PaneObservation
@@ -243,7 +234,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	effects, paneChanged := w.watch.ReadPanes(turntaking.PaneReadings{Now: readings, At: at, Signals: signals,
 		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
 			short := turnMemberLabel(ref, w.team.Observation())
-			_, worker := hirers[short]
+			_, worker := launch.HiredWorker(ref.Member.Name)
 			return w.reportedReply(names[short], worker, agents)
 		}})
 	for _, effect := range effects {
@@ -260,14 +251,14 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
+func (w *turnWatcher) turnInputs(at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
 	take := func(current staffingfile.Reading) error {
 		currentLaunch := current.Staffing()
 		if currentLaunch == nil {
 			return staffingfile.ErrRunChanged
 		}
 		var err error
-		changed, err = w.prepareTurnModel(currentLaunch, agents, at)
+		changed, err = w.prepareTurnModel(currentLaunch, at)
 		if err != nil {
 			return err
 		}
@@ -297,23 +288,25 @@ func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (laun
 	return
 }
 
-func (w *turnWatcher) readTick() (tabs []staffingrex.TeamTab, agents []staffingrex.Agent, agentsRead bool, err error) {
+func (w *turnWatcher) readTick() (agents []staffingrex.Agent, agentsRead bool, err error) {
 	read := func() ([]sessionlog.LiveAgent, bool) {
-		tabs, agents, agentsRead, err = w.read()
+		_, agents, agentsRead, err = w.read()
 		if err != nil || !agentsRead {
 			return nil, false
 		}
-		agents = staffingrex.TeamAgents(tabs, agents, w.team.Observation())
 		if w.sessions == nil {
 			return nil, true
 		}
-		workerTabs := make(map[string]bool)
-		for _, tab := range tabs {
-			workerTabs[tab.ID] = domainname.IsWorkerTab(tab.Label, w.team.Observation())
+		run, readErr := readTurnRun(w.team)
+		if readErr != nil {
+			err = readErr
+			return nil, false
 		}
+		launch := run.Staffing()
 		live := make([]sessionlog.LiveAgent, 0, len(agents))
-		for _, agent := range agents {
-			live = append(live, sessionlog.LiveAgent{Agent: agent, Worker: workerTabs[agent.TabID]})
+		for _, agent := range staffingrex.TeamAgents(launch, agents) {
+			_, worker := launch.HiredWorker(agent.Name.String())
+			live = append(live, sessionlog.LiveAgent{Agent: agent, Worker: worker})
 		}
 		return live, true
 	}
@@ -344,12 +337,25 @@ func (w *turnWatcher) reportedReply(target domainname.Seen, worker bool, agents 
 	return ""
 }
 
-func (w *turnWatcher) recovering(member string) bool {
-	if w.recovery == nil {
-		return false
+func (w *turnWatcher) recipientDisposition(agent staffing.AgentRef) recovery.RecipientDisposition {
+	if w.recovery == nil || agent.Member.Launch != w.generation {
+		return recovery.RecipientDisposition{}
 	}
 	record := w.recovery.watch.Record
-	return record.Pending(staffing.LaunchRef(w.generation.String()), record.Instance, member)
+	return record.RecipientDisposition(record.Instance, agent, func() recovery.Presence {
+		if w.recovery.driver == nil {
+			return recovery.Unavailable
+		}
+		observed, err := w.recovery.driver.ReadRecoveryPane(domainname.PaneID(agent.Pane))
+		switch {
+		case staffingrex.Is(err, staffingrex.Gone):
+			return recovery.Exited
+		case err != nil:
+			return recovery.Unavailable
+		default:
+			return observed.Presence
+		}
+	})
 }
 
 // target supplies the configured candidate alongside Rex's witnessed names.

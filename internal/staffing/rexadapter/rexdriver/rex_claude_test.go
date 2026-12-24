@@ -38,7 +38,7 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 			driver, old, commands := rexClaudeFixture(t, member, method == "ReplaceBlock")
 			var current staffingfile.RexAttempt
 			if method == "ReplaceBlock" {
-				pane, err := driver.ReplaceBlock(name.PaneID(old.BlockID), member, false)
+				pane, err := driver.ReplaceBlock(name.PaneID(old.BlockID), "", member, false)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -124,7 +124,7 @@ func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bo
 	first, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	second, _ := rexid.ParseBlock("block:01a27827-3a34-7c5c-b1d2-efc82d98023c")
 	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: def, Project: project, TeamYAML: project,
-		Workspace: staffingfile.Workspace{ID: session.String()}}, "")
+		Workspace: staffingfile.Workspace{ID: session.String()}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)
 	}

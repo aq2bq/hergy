@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -38,16 +40,17 @@ type Doc struct {
 // Executable and Lang belong to that receipt: later operations may use other
 // prompt-building inputs than the operation that began the team.
 type Receipt struct {
-	Name       string    `json:"name"`
-	Short      string    `json:"short"`
-	Prompt     string    `json:"prompt"`
-	Command    string    `json:"command"`
-	Time       time.Time `json:"time"`
-	Docs       []Doc     `json:"docs"`
-	Start      string    `json:"start"`
-	Env        string    `json:"env"`
-	Executable string    `json:"executable"`
-	Lang       string    `json:"lang"`
+	Name             string    `json:"name"`
+	Short            string    `json:"short"`
+	Prompt           string    `json:"prompt"`
+	Command          string    `json:"command"`
+	Time             time.Time `json:"time"`
+	Docs             []Doc     `json:"docs"`
+	Start            string    `json:"start"`
+	Env              string    `json:"env"`
+	Executable       string    `json:"executable"`
+	Lang             string    `json:"lang"`
+	TurnDestinations []string  `json:"-"`
 }
 
 // Worker is a worker hired during this run, independently of prompt receipt.
@@ -88,13 +91,15 @@ type Topology struct {
 
 // RexAttempt is an invocation staged before Rex starts its process.
 type RexAttempt struct {
-	ID          string         `json:"id"`
-	Label       string         `json:"label"`
-	Kind        agentkind.Kind `json:"kind"`
-	BlockID     string         `json:"block_id,omitempty"`
-	WindowID    string         `json:"window_id,omitempty"`
-	SeenBlockID string         `json:"seen_block_id,omitempty"`
-	SessionID   string         `json:"session_id,omitempty"`
+	ID          string           `json:"id"`
+	Label       string           `json:"label"`
+	Kind        agentkind.Kind   `json:"kind"`
+	BlockID     string           `json:"block_id,omitempty"`
+	WindowID    string           `json:"window_id,omitempty"`
+	SeenBlockID string           `json:"seen_block_id,omitempty"`
+	SessionID   string           `json:"session_id,omitempty"`
+	InitialHire staffing.HireRef `json:"-"`
+	Watcher     bool             `json:"-"`
 }
 
 // File writes the public projection alongside the authoritative Staffing facts.
@@ -108,10 +113,11 @@ type File struct {
 // for old processes, never a second source of facts.
 type Facts struct {
 	LegacyRegistration
-	Selected     map[string]string      `json:"selected_conversations,omitempty"`
-	Replacements map[string]Replacement `json:"replacements,omitempty"`
-	Startup      string                 `json:"startup,omitempty"`
-	Bootstrap    []PromptOutcome        `json:"bootstrap,omitempty"`
+	Selected                map[string]string            `json:"selected_conversations,omitempty"`
+	Replacements            map[string]Replacement       `json:"replacements,omitempty"`
+	Startup                 string                       `json:"startup,omitempty"`
+	Bootstrap               []PromptOutcome              `json:"bootstrap,omitempty"`
+	ReceiptTurnDestinations map[string][]turnDestination `json:"receipt_turn_destinations,omitempty"`
 }
 
 // Replacement encodes both sides of an exchange that still owns its old pane.
@@ -172,6 +178,9 @@ func Read(raw []byte) (*staffing.Launch, bool, error) {
 		return nil, false, err
 	}
 	current := fromFields(facts.LegacyRegistration)
+	if err := readReceiptTurnDestinations(current.Received, facts.ReceiptTurnDestinations); err != nil {
+		return nil, false, err
+	}
 	current.Startup = readStartupResult(facts.Startup)
 	current.Bootstrap = convert(facts.Bootstrap, func(o PromptOutcome) staffing.PromptOutcome { return o.restore(current.Ref) })
 	for label, selected := range facts.Selected {
@@ -216,8 +225,16 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 	}
 	if f.RexAttempts != nil {
 		out.Invocations = make(map[string]staffing.Invocation, len(f.RexAttempts))
+		watcherLabel := domainname.Observe(f.Team).Watcher().String()
 		for label, a := range f.RexAttempts {
-			out.Invocations[label] = fromAttempt(a)
+			// The legacy wire format stores the watcher as a kind-less Rex row.
+			if label == watcherLabel && a.Label == label && a.ID != "" && a.Kind.IsZero() {
+				out.Watcher = staffing.WatcherPlacement{
+					Ref: staffing.WatcherRef(a.ID), Label: a.Label, Pane: staffing.PaneRef(a.BlockID), Window: a.WindowID,
+				}
+			} else {
+				out.Invocations[label] = fromAttempt(a)
+			}
 		}
 	}
 	return out
@@ -227,7 +244,8 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 func FromLaunch(l *staffing.Launch) File {
 	reg := l.Registration()
 	old := Project(reg)
-	fields := &Facts{LegacyRegistration: old, Startup: saveStartupResult(reg.Startup), Bootstrap: convert(reg.Bootstrap, projectPromptOutcome)}
+	fields := &Facts{LegacyRegistration: old, Startup: saveStartupResult(reg.Startup), Bootstrap: convert(reg.Bootstrap, projectPromptOutcome),
+		ReceiptTurnDestinations: projectReceiptTurnDestinations(reg.Received)}
 	for label, attempt := range reg.Invocations {
 		if attempt.Conversation.Selected.Ref != "" && (attempt.Conversation.ResumeHint != attempt.Conversation.Selected.Ref || attempt.Conversation.SeenPane != "") {
 			if fields.Selected == nil {
@@ -237,11 +255,17 @@ func FromLaunch(l *staffing.Launch) File {
 		}
 	}
 	if len(reg.Replacements) != 0 {
+		old.RexAttempts = maps.Clone(old.RexAttempts)
 		fields.Replacements = make(map[string]Replacement, len(reg.Replacements))
 		for label, r := range reg.Replacements {
 			fields.Replacements[label] = Replacement{
 				Previous: FromAttempt(r.Previous), Selected: string(r.Previous.Conversation.Selected.Ref),
 				Request: string(r.Request), Stage: saveReplacementStage(r.Stage),
+			}
+			if current := reg.Invocations[label]; r.Stage == staffing.Replaced && current.ID == r.Request && current.Pane == "" {
+				// A v0.17 writer ignores Staffing. Give it the last placed
+				// registration while the new invocation is still only a request.
+				old.RexAttempts[label] = FromAttempt(r.Previous)
 			}
 		}
 	}
@@ -262,13 +286,20 @@ func Project(l staffing.Registration) LegacyRegistration {
 		t := Topology(*l.Topology)
 		out.Topology = &t
 	}
-	if l.Invocations != nil {
+	if l.Invocations != nil || l.Watcher.Ref != "" {
 		out.RexAttempts = make(map[string]RexAttempt, len(l.Invocations))
 		for label, attempt := range l.Invocations {
 			out.RexAttempts[label] = FromAttempt(attempt)
 		}
 	}
+	if l.Watcher.Ref != "" {
+		out.RexAttempts[l.Watcher.Label] = fromWatcher(l.Watcher)
+	}
 	return out
+}
+
+func fromWatcher(w staffing.WatcherPlacement) RexAttempt {
+	return RexAttempt{ID: string(w.Ref), Label: w.Label, BlockID: string(w.Pane), WindowID: w.Window, Watcher: true}
 }
 
 func fromAttempt(a RexAttempt) staffing.Invocation {
@@ -311,7 +342,7 @@ func ToReceipt(r Receipt) staffing.Receipt {
 	return staffing.Receipt{
 		Name: r.Name, Short: r.Short, Prompt: r.Prompt, Command: r.Command, Time: r.Time,
 		Docs: convert(r.Docs, func(d Doc) staffing.RuleText { return staffing.RuleText(d) }), Start: r.Start, Env: r.Env,
-		Executable: r.Executable, Lang: r.Lang,
+		Executable: r.Executable, Lang: r.Lang, TurnDestinations: r.TurnDestinations,
 	}
 }
 

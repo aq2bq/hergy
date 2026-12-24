@@ -43,7 +43,7 @@ func TestPermissionQuestionBreaksRestAndKeepsMessagesHeld(t *testing.T) {
 	if p := r.Members[o.Member()]; offer != nil || p.Kind != Waiting || p.On != Question || !p.RestingSince.IsZero() {
 		t.Fatalf("question gave offer %+v and phase %+v", offer, p)
 	}
-	if !r.Pending(agent.Member.Launch, "new", o.Member()) {
+	if !r.RecipientDisposition("new", agent, nil).ReplacementPending() {
 		t.Fatal("Recovery stopped holding messages during the question")
 	}
 	o.Report = NoReport
@@ -69,7 +69,7 @@ func TestRexRestoreKeepsTheRegisteredInvocation(t *testing.T) {
 	o.Report = ReadyReport
 	offer := r.Step(agent.Member.Launch, "new", start.Add(time.Second), []Observation{o})
 	if p := r.Members[o.Member()]; offer != nil || p.Kind != Settled || p.Outcome != Restored || p.Agent != agent ||
-		len(r.Restarts) != 0 || r.Pending(agent.Member.Launch, "new", o.Member()) {
+		len(r.Restarts) != 0 || r.RecipientDisposition("new", agent, nil).ReplacementPending() {
 		t.Fatalf("Rex restore: offer = %+v, phase = %+v, restarts = %v", offer, p, r.Restarts)
 	}
 }
@@ -97,7 +97,7 @@ func TestMissingConversationRecordNeverSelectsAnAlternative(t *testing.T) {
 				t.Fatalf("unusable conversation: %+v, restarts = %v", p, record.Restarts)
 			}
 			active, _ := launch.CurrentAgent(claim.Agent())
-			request, _ := launch.RequestReplacement(active.Ref)
+			request, _ := launch.RequestReplacement(active.Ref, "")
 			approval := record.ApproveReplacement(claim, active, request, pane, tc.check, active.Conversation.Active())
 			if _, err := approval.Begin(launch, "next", active.Kind); err == nil {
 				t.Fatal("unusable conversation was allowed to replace the agent")
@@ -255,13 +255,13 @@ func TestRecoveryChangesReportTheReturnWithoutAnnouncingPlacement(t *testing.T) 
 		"back": {Kind: Settled}, "placing": {Kind: Restarting}, "waiting": {Kind: Waiting, On: UnsentText},
 	}}
 	at := start.Add(10 * time.Second)
-	got := current.Changes(previous, at)
+	got := current.Changes(previous, at, nil, nil)
 	if len(got) != 2 || got[0].Member != "back" || !got[0].Back || got[0].Elapsed != 10*time.Second ||
 		got[1].Member != "waiting" || got[1].Back || got[1].Current.On != UnsentText {
 		t.Fatalf("changes = %+v", got)
 	}
 	current.Since = time.Time{}
-	if got := current.Changes(previous, at); got[0].Elapsed != 9*time.Second {
+	if got := current.Changes(previous, at, nil, nil); got[0].Elapsed != 9*time.Second {
 		t.Fatalf("return without a server change = %s", got[0].Elapsed)
 	}
 }
@@ -318,7 +318,7 @@ func TestLiveReplacementWithoutReportsStopsAtFive(t *testing.T) {
 			t.Fatal(err)
 		}
 		ref := staffing.AgentRef{Member: next.Member, ID: next.ID, Pane: pane.Pane}
-		result, err := launch.ReplacementClosed(ref, true)
+		result, err := launch.ReplacementClosed(ref, staffing.Closed)
 		if err != nil || !record.AcceptReplacement(claim, result) {
 			t.Fatalf("did not accept replacement %d: %+v, %v", i, result, err)
 		}

@@ -51,7 +51,7 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 	for _, one := range running {
 		tabs = append(tabs, read.forRun(one.State).Tabs...)
 	}
-	chosen, worker, err := staffingrex.PickDown(running, tabs, input)
+	chosen, worker, err := staffingrex.PickDown(running, input)
 	if err == nil {
 		if worker != nil {
 			owner, _ := staffingrex.FindRunning(running, worker.Team.String())

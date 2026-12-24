@@ -7,6 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestRexSessionChangeIsReportedOnlyOnce(t *testing.T) {
@@ -18,7 +19,7 @@ func TestRexSessionChangeIsReportedOnlyOnce(t *testing.T) {
 	team, _ := name.ParseTeamName("demo")
 	def, _ := name.ParseDefinitionName("demo")
 	gen, err := store.Reserve(team, LaunchInputs{Definition: def, Project: project, TeamYAML: project,
-		Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "")
+		Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)
 	}

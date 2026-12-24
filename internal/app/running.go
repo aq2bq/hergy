@@ -30,7 +30,7 @@ import (
 // is still listed then, so one such team does not hide the rest.
 type RunningTeam struct {
 	state staffingfile.Reading
-	// Name is the team's name: the label on its tab in Rex.
+	// Name is the team's registered name.
 	Name domainname.Seen
 	// Definition is the team definition named in the saved run state. It differs from Name for a team booted with --as.
 	Definition string
@@ -193,7 +193,7 @@ func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
 // knows each by, the node it stands for when the graph names it, its state and
 // its state_change_seq.
 func agentsOf(read session, name domainname.Seen) []activity.Agent {
-	live := staffingrex.TeamAgents(read.Tabs, read.Agents, name)
+	live := staffingrex.TeamAgents(read.state.Staffing(), read.Agents)
 	out := make([]activity.Agent, 0, len(live))
 	for _, agent := range live {
 		out = append(out, activity.Agent{

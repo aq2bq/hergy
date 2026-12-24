@@ -1,15 +1,17 @@
 package rexadapter
 
 import (
+	"slices"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// Running is a registered run with an exactly matching Rex window. State
-// supplies the definition and project even while the tab is still empty.
+// Running is a registered launch observed through one or more owned panes.
 type Running struct {
 	State      staffingfile.Reading
 	Team       domainname.TeamRef
@@ -18,28 +20,20 @@ type Running struct {
 	Project    domainplace.Project
 }
 
-// RunningTeams intersects registered run state with exact tab labels. A new
-// tab belongs to its run even before a pane is named or an agent starts.
-func RunningTeams(tabs []TeamTab, states []staffingfile.Reading) []Running {
-	byName := make(map[string]staffingfile.Reading, len(states))
-	for _, state := range states {
-		byName[state.Name().String()] = state
+// RunningLaunch projects a launch when an owned block is visible.
+func RunningLaunch(state staffingfile.Reading, panes []Pane) (Running, bool) {
+	if state.Generation() == "" {
+		return Running{}, false
 	}
-	seen := map[string]bool{}
-	var out []Running
-	for _, tab := range tabs {
-		state, exists := byName[tab.Label.String()]
-		if !exists || seen[tab.Label.String()] {
-			continue
+	owned := state.Staffing().PlanDown().Panes()
+	for _, pane := range panes {
+		if slices.Contains(owned, staffing.PaneRef(pane.ID)) {
+			run := RegisteredRun(state)
+			run.TabID = pane.TabID
+			return run, true
 		}
-		launch := state.Staffing()
-		if !launch.MatchesTab(tab.WorkspaceID, tab.Label.String()) {
-			continue
-		}
-		seen[tab.Label.String()] = true
-		out = append(out, Running{Team: state.Name().Ref(), Definition: launch.Definition(), Project: state.Launch().Project, TabID: tab.ID, State: state})
 	}
-	return out
+	return Running{}, false
 }
 
 // MemberAgents finds live members in the tab whose label exactly names the run.
@@ -85,31 +79,18 @@ func FindRunning(running []Running, name string) (Running, bool) {
 	return Running{}, false
 }
 
-// TeamAgents is one team's live agents: the ones Rex names after the team and
-// stands in the team's own tab, and the ones in the tabs hergy made for the
-// workers the team hired (labelled "worker:<team>/<name>", spec-activity 1). The
-// tab is what says whose agent it is: a team named "core" beside a team named
-// "core-hotfix" would otherwise take the other's members for its own.
-func TeamAgents(tabs []TeamTab, agents []Agent, name domainname.Seen) []Agent {
-	wanted := map[string]bool{}
-	for _, agent := range MemberAgents(tabs, name) {
-		wanted[agent.String()] = true
+// TeamAgents keeps only live observations of this launch's current invocations.
+func TeamAgents(launch *staffing.Launch, agents []Agent) []Agent {
+	if launch == nil {
+		return nil
 	}
-	for _, tab := range tabs {
-		if !domainname.IsWorkerTab(tab.Label, name) {
-			continue
-		}
-		for _, agent := range tab.Agents {
-			wanted[agent.String()] = true
-		}
-	}
-	out := make([]Agent, 0, len(wanted))
+	var live []Agent
 	for _, agent := range agents {
-		if agent.Name.String() != "" && wanted[agent.Name.String()] {
-			out = append(out, agent)
+		if current, ok := launch.Agent(agent.Name.String()); ok && current.Ref.Pane == staffing.PaneRef(agent.PaneID) {
+			live = append(live, agent)
 		}
 	}
-	return out
+	return live
 }
 
 // RunInWorkspace returns the registered run occupying this workspace.

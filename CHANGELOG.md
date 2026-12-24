@@ -4,6 +4,23 @@
 
 ### Fixed
 
+- Keep status, tell, refresh, and the watcher associated with a registered pane after its label changes.
+- Use the current tab when a member pane moves within the same Rex session.
+- Keep a launch selectable after its Rex tab is renamed.
+- Refuse a duplicate `hergy up` after both the tab and its member panes have been renamed.
+- Keep a hired worker visible as a worker after its pane is moved into the team's tab.
+- Keep a launch in `hergy status` and HQ when only its registered worker panes remain, so `hergy down` can close them. Previously, losing the team tab hid the launch and left those panes open.
+- If the running team state cannot be saved, `hergy hire` now reports the write error and exits with status 1 before opening a worker pane. Previously it could open the pane and exit with status 0 after a warning.
+- Mark a worker as hired in `hergy status` and let `hergy down` close its pane even when its first prompt is refused.
+- Report each member's current state and session after a tab moves to another Rex session. A moved pane still reserves the team name, and `hergy down` closes it in its current session. Tell and refresh explain how to move the window back.
+- Explain how to clear a starting launch's reservation with `hergy down` when a second `hergy up` tries to use its name.
+
+- Let `hergy apply` start a member in a new pane when Rex confirms the registered pane is gone. The member keeps its pending messages and conversation history, and the new agent starts a fresh conversation.
+- Keep definition changes out of the watcher's participant list until the member's start is registered. Members removed from the definition stay in the launch until down.
+- Use the edges from the last confirmed prompt for new handoff questions, even if the watcher stays running through an apply. Questions already asked keep their candidates.
+- Change the exit code of `hergy tell` from 0 to 1 when the recipient has exited and recovery has given up, so the sender knows the message was not held.
+- Show “messages are held” in status and watcher logs only while recovery can still deliver them.
+
 - Retry closing the old pane after a replacement once the watcher verifies that its process has exited.
 
 - Stop forwarding empty XDG paths to new Rex sessions and member panes, a behavior introduced in v0.13.0.

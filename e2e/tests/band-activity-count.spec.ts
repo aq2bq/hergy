@@ -1,7 +1,7 @@
 import { writeFixtureFile } from '../scripts/fixture.mjs';
 import { test, expect } from './fixtures';
 import { ready } from './helpers';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 // r-ea17, ac-9b66: the band's アクティビティ and 待ち are the activity screen's
@@ -9,18 +9,16 @@ import path from 'node:path';
 // without the page being read again (the headquarters' own ten-second reading).
 test.use({ reads: 'activity' });
 
-// endTeam takes one team out of the fake rex's tabs and agents: the team the
-// fixture names by this tab is no longer running.
-function endTeam(cfg: string, tab: string, label: string): void {
-  const tabs = path.join(cfg, 'activity', 'rex', 'tabs.json');
-  const agents = path.join(cfg, 'activity', 'rex', 'agents.json');
-  const t = JSON.parse(readFileSync(tabs, 'utf8')) as { result: { tabs: { tab_id: string; label: string }[] } };
-  t.result.tabs = t.result.tabs.filter((one) => one.tab_id !== tab);
-  writeFixtureFile(tabs, JSON.stringify(t));
-  const a = JSON.parse(readFileSync(agents, 'utf8')) as { result: { agents: { tab_id: string }[] } };
-  a.result.agents = a.result.agents.filter((one) => one.tab_id !== tab);
-  writeFixtureFile(agents, JSON.stringify(a));
-  if (!label) throw new Error('no label');
+// Close the team's registered blocks across all of its windows. Leave the
+// registration in place so the next reading has to observe that the panes ended.
+function endTeam(work: string, state: string, team: string): void {
+  const file = path.join(state, 'hergy', 'teams', team + '.json');
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as { rex_attempts: Record<string, { block_id: string }> };
+  const blocks = Object.values(saved.rex_attempts).map(attempt => attempt.block_id);
+  const layout = path.join(work, 'rex', 'created.json');
+  const changes = (existsSync(layout) ? JSON.parse(readFileSync(layout, 'utf8')) : {}) as { Closed?: string[] };
+  changes.Closed = [...(changes.Closed ?? []), ...blocks];
+  writeFixtureFile(layout, JSON.stringify(changes));
 }
 
 test('the band is the activity screen, and it follows a team that ends', async ({ page, app }) => {
@@ -47,7 +45,7 @@ test('the band is the activity screen, and it follows a team that ends', async (
   // One team ends behind the screen. The page is not read again: the
   // headquarters' own re-reading carries the number in within ten seconds.
   await page.goto(`${app.base}/activity`); await ready(page);
-  endTeam(app.cfg, 't4', 'research');
+  endTeam(app.work, app.state, 'research');
   await expect.poll(band.running, { timeout: 15_000 }).toBe(String(running - 1));
   await expect.poll(() => tiles().count(), { timeout: 15_000 }).toBe(running - 1);
   for (const screen of ['teams', 'roles', 'profiles']) {

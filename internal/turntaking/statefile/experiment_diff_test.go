@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -226,8 +227,8 @@ func (f *fixture) place(t *testing.T, name string, at time.Time, closeOld bool) 
 	if old.ID == "" {
 		start, err = f.launch.Stage(name, id, kind, s.ConversationSelection{})
 	} else {
-		request, ok := f.launch.RequestReplacement(old)
-		if !ok {
+		request, requestErr := f.launch.RequestReplacement(old, "")
+		if requestErr != nil {
 			t.Fatal("fixture could not request replacement")
 		}
 		start, err = f.launch.BeginReplacement(request, id, kind)
@@ -241,7 +242,11 @@ func (f *fixture) place(t *testing.T, name string, at time.Time, closeOld bool) 
 	f.refs[name] = agent.Ref
 	f.readings[name] = legacy.Agent{Name: name, Status: "idle", Seq: 1, StatusAt: at, DoneCloses: name == "spec"}
 	if old.ID != "" {
-		result, err := f.launch.ReplacementClosed(agent.Ref, closeOld)
+		oldClose := s.CloseRefused
+		if closeOld {
+			oldClose = s.Closed
+		}
+		result, err := f.launch.ReplacementClosed(agent.Ref, oldClose)
 		must(t, err)
 		return result
 	}
@@ -394,9 +399,13 @@ func (f *fixture) apply(r *engine, e event, step tick) {
 	switch e.Kind {
 	case "tell", "boxed tell":
 		if e.Member == legacy.Human {
-			r.next.RecordTell(step.origin, tt.FromOutside(tt.Human), e.Text, e.At, false)
+			r.next.RecordTell(step.origin, tt.FromOutside(tt.Human), e.Text, e.At, recovery.RecipientDisposition{})
 		} else if target != nil {
-			r.next.RecordTell(step.origin, target.Party(), e.Text, e.At, e.Kind == "boxed tell")
+			var decision recovery.RecipientDisposition
+			if e.Kind == "boxed tell" {
+				decision = recovery.RestoreHeldTell(f.refs[e.Member])
+			}
+			r.next.RecordTell(step.origin, target.Party(), e.Text, e.At, decision)
 		}
 	}
 	input := tt.PaneReadings{Before: f.convert(step.before), Now: f.convert(step.now), At: e.At,

@@ -40,7 +40,7 @@ func (l *Launch) Hires() []Hire { return slices.Clone(l.registration.Hires) }
 func (l *Launch) ReceivedPrompts() []Receipt {
 	received := slices.Clone(l.registration.Received)
 	for i := range received {
-		received[i].Docs = slices.Clone(received[i].Docs)
+		received[i] = received[i].clone()
 	}
 	return received
 }
@@ -60,12 +60,6 @@ func (l *Launch) Topology() Topology {
 		return Topology{}
 	}
 	return *l.registration.Topology
-}
-
-// MatchesTab checks whether the observed workspace and tab name agree with the
-// launch registration, even when the tab has no placed members yet.
-func (l *Launch) MatchesTab(workspaceID, label string) bool {
-	return l.Location().Workspace.ID == workspaceID && l.Team() == label
 }
 
 // HoldsApplyPlan checks the generation and topology used to plan an apply.

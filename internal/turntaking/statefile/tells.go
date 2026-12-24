@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -123,16 +124,26 @@ func takeNotesIf[T any](dir string, selectNote func(T) NoteAction) ([]T, error) 
 // Record feeds the note into the watched Team. Only old notes have no pane
 // origin. New notes carry the origin Staffing accepted.
 func (note Tell) Record(team *turntaking.Team, origin staffing.AcceptedTellOrigin) *turntaking.Tell {
-	if note.OriginPane == "" {
-		return team.RecordLegacyTell(note.From, note.To, note.Body, note.At, note.Body != "")
-	}
 	to := turntaking.FromOutside(turntaking.Human)
+	var disposition recovery.RecipientDisposition
 	if note.To != to.Label() {
 		member := team.NamedMember(note.To)
 		if member == nil {
 			return nil
 		}
 		to = member.Party()
+		if note.Body != "" {
+			// The wire format includes a body only when the original input
+			// could not be delivered and was held.
+			var ref staffing.AgentRef
+			if agent := member.Agent(); agent != nil {
+				ref = agent.Ref()
+			}
+			disposition = recovery.RestoreHeldTell(ref)
+		}
 	}
-	return team.RecordTell(origin, to, note.Body, note.At, note.Body != "")
+	if note.OriginPane == "" {
+		return team.RecordLegacyTell(note.From, note.To, note.Body, note.At, disposition)
+	}
+	return team.RecordTell(origin, to, note.Body, note.At, disposition)
 }

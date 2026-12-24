@@ -22,7 +22,7 @@ func (t *Team) NamedMember(label string) *Member {
 	return nil
 }
 
-// SetParticipations reconciles Staffing's observed participants with the current team.
+// SetParticipations reconciles Staffing's registrations with the current team.
 // Invocation replacement preserves handoffs owned by the member.
 func (t *Team) SetParticipations(participations []staffing.Participation, at time.Time) bool {
 	changed := false
@@ -37,7 +37,7 @@ func (t *Team) SetParticipations(participations []staffing.Participation, at tim
 			continue
 		}
 		members = append(members, m)
-		if m.agent == nil || m.agent.ref != row.Agent {
+		if row.Agent != (staffing.AgentRef{}) && (m.agent == nil || m.agent.ref != row.Agent) {
 			changed = t.placeAgent(m, row.Agent) != nil || changed
 		}
 	}

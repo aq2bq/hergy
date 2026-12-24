@@ -113,7 +113,7 @@ func (f *rexFeed) processReadings(run staffingfile.Reading) []RexProcessReading 
 	var result []RexProcessReading
 	launch := run.Staffing()
 	for _, a := range run.RexAttempts() {
-		if a.Kind.IsZero() {
+		if a.Watcher {
 			continue
 		}
 		o := RexProcessReading{Agent: staffing.AgentRef{Member: launch.Member(a.Label), ID: staffing.InvocationID(a.ID), Pane: staffing.PaneRef(a.BlockID)}}

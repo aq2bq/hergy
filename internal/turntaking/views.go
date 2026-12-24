@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -134,14 +135,16 @@ func (t *tell) view() *Tell {
 
 // BoxDelivery is a batch submitted by this watcher tick.
 type BoxDelivery interface {
+	Recipient() staffing.AgentRef
 	Messages() []Message
 	boxDeliveryView()
 }
 
 type boxDeliveryReader struct{ *boxDelivery }
 
-func (boxDeliveryReader) boxDeliveryView()      {}
-func (d boxDeliveryReader) Messages() []Message { return messageViews(d.messages) }
+func (boxDeliveryReader) boxDeliveryView()               {}
+func (d boxDeliveryReader) Recipient() staffing.AgentRef { return d.recipient }
+func (d boxDeliveryReader) Messages() []Message          { return messageViews(d.messages) }
 
 func (d *boxDelivery) view() BoxDelivery {
 	if d == nil {
@@ -182,12 +185,12 @@ func (m *Member) Box() []Message { return messageViews(m.box) }
 
 // RecordTell accepts the outcome of the direct input attempt. A nil result
 // rejects self-tells and parties that do not belong to this team.
-func (t *Team) RecordTell(origin staffing.AcceptedTellOrigin, to Party, text string, at time.Time, recovering bool) *Tell {
+func (t *Team) RecordTell(origin staffing.AcceptedTellOrigin, to Party, text string, at time.Time, disposition recovery.RecipientDisposition) *Tell {
 	from, ok := t.tellParty(origin)
 	if !ok {
 		return nil
 	}
-	return t.recordTell(from, to, text, at, recovering).view()
+	return t.recordTell(from, to, text, at, disposition).view()
 }
 
 // QuestionFailed records that the watcher could not ask this question.

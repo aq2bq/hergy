@@ -229,6 +229,9 @@
   "send.dry_human": "would hand to the human (nothing is sent; the person reads your pane)\n",
   "send.told_human": "handed to the human. The person reads what you wrote in your pane; hergy will not ask who it is for\n",
   "send.recovery_held": "%s is recovering after the Rex restart; the message is held and delivered when it is back",
+  "send.recovery_not_held": "%s has exited and will not restart automatically. The message was not held.",
+  "send.recovery_refresh": "From another managed pane, run hergy refresh %s --team %s to restart the member.",
+  "send.recovery_apply": "From another managed pane, run hergy apply %s --team %s to start the member.",
   "nudge.default": "Please carry on.",
   "stop.stopped": "stopped %s\n",
   "stop.dry": "would stop %s\n",
@@ -779,5 +782,9 @@
   "up.resume.kind_unsupported": "agent kind does not support resume",
   "up.resume.none": "no member can resume; run hergy up without --resume to start fresh",
   "up.resume.read_failed": "could not read session records for resume: %v",
-  "up.took_over": "took over: %s (tab %s) was started by an older hergy; its members keep running as they are\n"
+  "up.took_over": "took over: %s (tab %s) was started by an older hergy; its members keep running as they are\n",
+  "up.name_reserved": "the team name %q is reserved by a launch that is starting; run `hergy down %s` to end that launch before retrying",
+  "rex.return_window": "to move the window back from %s, run `rex window move %s -s %s --to %s`",
+  "rex.pane_moved": "the pane for %s is in another Rex session; %s",
+  "status.pane_session": " (Rex session: %s)"
 }

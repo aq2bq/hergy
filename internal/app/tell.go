@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -63,18 +65,9 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
 	} else if pane := CurrentPane(); !in.Dry && pane != "" {
-		observed := make([]staffing.PaneObservation, 0, len(read.Agents))
-		for _, agent := range read.Agents {
-			if slices.Contains(parties, agent.Name) {
-				observed = append(observed, rexadapter.ObservedPane(agent.Name.String(), agent.PaneID.String()))
-			}
+		if err := inferTellOrigin(&out, read, parties, pane); err != nil {
+			return out, err
 		}
-		origin, accepted := read.state.ResolveTellOrigin(staffing.PaneRef(pane), observed)
-		if !accepted {
-			return out, i18n.Errorf("error.tell_from_unknown", pane)
-		}
-		out.From = domainname.Observe(origin.Member().Name)
-		out.originPane, out.originMember = pane.String(), origin.Member()
 	}
 
 	if out.Human {
@@ -85,7 +78,9 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if out.From.String() == "" {
 			return out, i18n.Errorf("error.tell_human_from_person")
 		}
-		if err := recordTeamTell(r, func() error { return recordTell(r.Team.Name.Observation(), out, outsideTurnLabel, "", in.Now) }); err != nil {
+		if err := recordTeamTell(r, func(staffingfile.Reading) error {
+			return recordTell(r.Team.Name.Observation(), out, outsideTurnLabel, "", in.Now)
+		}); err != nil {
 			return out, err
 		}
 		emit(in.Observe, Event{Text: i18n.T("send.told_human")})
@@ -93,6 +88,9 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	}
 	out.To, err = findTellRecipient(r, read, driver, parties, in.Member)
 	if err != nil {
+		return out, err
+	}
+	if err := read.refuseMovedPane(out.To.String()); err != nil {
 		return out, err
 	}
 	text := sendText(out.From.String(), i18n.AgentText(in.Body))
@@ -106,6 +104,30 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	return out, err
 }
 
+func inferTellOrigin(out *TellResult, read session, parties []domainname.Seen, pane domainname.PaneID) error {
+	for _, invocation := range read.state.Staffing().Invocations() {
+		if invocation.Pane == staffing.PaneRef(pane) {
+			if err := read.refuseMovedPane(invocation.Label); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	observed := make([]staffing.PaneObservation, 0, len(read.Agents))
+	for _, agent := range read.Agents {
+		if slices.Contains(parties, agent.Name) {
+			observed = append(observed, rexadapter.ObservedPane(agent.Name.String(), agent.PaneID.String()))
+		}
+	}
+	origin, accepted := read.state.ResolveTellOrigin(staffing.PaneRef(pane), observed)
+	if !accepted {
+		return i18n.Errorf("error.tell_from_unknown", pane)
+	}
+	out.From = domainname.Observe(origin.Member().Name)
+	out.originPane, out.originMember = pane.String(), origin.Member()
+	return nil
+}
+
 func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties []domainname.Seen, raw string) (domainname.Seen, error) {
 	party, err := turnrex.FindTellParty(r.Team.Name.Observation(), parties, raw)
 	if err == nil || driver == nil {
@@ -114,30 +136,59 @@ func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties
 	for _, hired := range read.state.Workers() {
 		worker := domainname.Observe(hired.Name)
 		_, workerErr := turnrex.FindTellParty(r.Team.Name.Observation(), []domainname.Seen{worker}, raw)
-		if workerErr == nil && recoveringRecipient(r, driver, worker) {
-			return worker, nil
+		if workerErr == nil {
+			disposition, _ := recoveringRecipient(r, driver, read.state.Staffing(), worker)
+			if disposition.Valid() {
+				return worker, nil
+			}
 		}
 	}
 	return party, err
 }
 
 func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput, text i18n.AgentText) error {
-	return recordTeamTell(r, func() error {
+	return recordTeamTell(r, func(run staffingfile.Reading) error {
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
-			if turnrex.DeliveryObservation(err).HoldsTellDuringRecovery() && recoveringRecipient(r, driver, out.To) {
-				if err := recordTell(r.Team.Name.Observation(), *out, short, string(text), in.Now); err != nil {
-					return err
-				}
-				out.Queued = true
-				emit(in.Observe, Event{Text: i18n.Tf("send.recovery_held", out.To.String()) + "\n"})
-				return nil
+			observation := turnrex.DeliveryObservation(err)
+			if !observation.NeedsRecipientDisposition() {
+				return err
 			}
-			return err
+			disposition, paneRemains := recoveringRecipient(r, driver, run.Staffing(), out.To)
+			if disposition.ReplacementRuledOut() {
+				message := i18n.Tf("send.recovery_not_held", out.To.String())
+				message += tellRecoveryHint(r, driver, disposition.Agent(), paneRemains)
+				return errors.New(message)
+			}
+			if !observation.HoldsTellDuringRecovery(disposition) {
+				return err
+			}
+			if err := recordTell(r.Team.Name.Observation(), *out, short, string(text), in.Now); err != nil {
+				return err
+			}
+			out.Queued = true
+			emit(in.Observe, Event{Text: i18n.Tf("send.recovery_held", out.To.String()) + "\n"})
+			return nil
 		}
 		emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
 		return recordTell(r.Team.Name.Observation(), *out, short, "", in.Now)
 	})
+}
+
+// tellRecoveryHint suggests only a restart supported by the observed placement.
+func tellRecoveryHint(r *Resolved, driver *rexdriver.Rex, recipient staffing.AgentRef, paneRemains bool) string {
+	member := recipient.Member.Name
+	if _, err := r.Member(member); err != nil {
+		return ""
+	}
+	team := r.Team.Name.String()
+	if paneRemains {
+		return " " + i18n.Tf("send.recovery_refresh", member, team)
+	}
+	if _, found, err := driver.LocatePane(recipient.Pane); err == nil && !found {
+		return " " + i18n.Tf("send.recovery_apply", member, team)
+	}
+	return ""
 }
 
 func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) {
@@ -145,7 +196,7 @@ func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) 
 		r, err := resolveMember(in.MemberInput, true)
 		return r, session{}, err
 	}
-	read := readNamedSession(ctx, in.Team.String())
+	read := readLocatedSession(ctx, in.Team.String())
 	r, err := resolveObservedMember(in.MemberInput, read)
 	if err != nil {
 		return nil, session{}, err
@@ -153,8 +204,8 @@ func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) 
 	return r, read.ByTeam[r.Team.Name.String()], nil
 }
 
-// tellParties includes a worker only when current state, worker tab and live
-// agent agree. A similarly prefixed foreign pane does not become a sender.
+// tellParties selects configured members and registered workers. A moved
+// worker stays selectable so tell can explain how to return its pane.
 func tellParties(r *Resolved, read session) []domainname.Seen {
 	parties := make([]domainname.Seen, 0, len(r.Starts))
 	for _, s := range r.Starts {
@@ -163,11 +214,17 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 	if read.Err != nil || read.state.Generation() != r.generation {
 		return parties
 	}
-	tabs := make([]domainname.Seen, 0, len(read.Tabs))
-	for _, tab := range read.Tabs {
-		tabs = append(tabs, tab.Label)
+	launch := read.state.Staffing()
+	if launch == nil {
+		return parties
 	}
-	return append(parties, rexadapter.TellWorkers(read.state.Staffing(), read.Agents, tabs)...)
+	parties = append(parties, rexadapter.TellWorkers(launch, read.Agents)...)
+	for _, hire := range launch.Hires() {
+		if _, moved := read.movedPane(hire.Name); moved {
+			parties = append(parties, domainname.Observe(hire.Name))
+		}
+	}
+	return parties
 }
 
 func recordTell(teamName domainname.Seen, sender TellResult, to, body string, now func() time.Time) error {
@@ -185,30 +242,43 @@ func recordTell(teamName domainname.Seen, sender TellResult, to, body string, no
 	return turnfile.WriteTell(turnfile.TellDir(dir, teamName.String()), turnfile.Tell{From: from, To: to, At: now(), Body: body, OriginPane: sender.originPane, OriginMember: sender.originMember})
 }
 
-func recoveringRecipient(r *Resolved, driver *rexdriver.Rex, member domainname.Seen) bool {
+func recoveringRecipient(r *Resolved, driver *rexdriver.Rex, launch *staffing.Launch, member domainname.Seen) (recovery.RecipientDisposition, bool) {
+	agent, registered := launch.Agent(member.String())
+	if !registered {
+		return recovery.RecipientDisposition{}, false
+	}
 	dir, err := statefile.DefaultDir()
 	if err != nil {
-		return false
+		return recovery.RecipientDisposition{}, false
 	}
 	var record recovery.Record
 	if recoveryfile.Load(recoveryfile.Path(dir, r.Team.Name.String()), &record) != nil ||
-		record.Generation != staffing.LaunchRef(r.generation.String()) || record.Instance == "" {
-		return false
+		record.Generation != agent.Ref.Member.Launch || record.Instance == "" {
+		return recovery.RecipientDisposition{}, false
 	}
 	instance, err := driver.Instance()
-	return err == nil && record.Pending(staffing.LaunchRef(r.generation.String()), recovery.ServerInstance(instance), member.String())
+	if err != nil {
+		return recovery.RecipientDisposition{}, false
+	}
+	paneRemains := false
+	disposition := record.RecipientDisposition(recovery.ServerInstance(instance), agent.Ref, func() recovery.Presence {
+		presence, found := recoveryrex.NewPaneReader(driver).RecipientPresence(agent.Ref)
+		paneRemains = found
+		return presence
+	})
+	return disposition, paneRemains
 }
 
 // Keep the Rex watcher from taking a fast hook before the tell is recorded.
-func recordTeamTell(r *Resolved, send func() error) error {
+func recordTeamTell(r *Resolved, send func(staffingfile.Reading) error) error {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
 	applied := false
-	err = store.WithGeneration(r.ModelTeamName(), r.generation, func(staffingfile.Reading) error {
+	err = store.WithGeneration(r.ModelTeamName(), r.generation, func(run staffingfile.Reading) error {
 		applied = true
-		return send()
+		return send(run)
 	})
 	if err == nil && !applied {
 		return staffingfile.ErrRunChanged

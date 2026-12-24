@@ -42,8 +42,8 @@ func TestRecoveryRequiresFreshApprovalAfterTheReportedConversationChanges(t *tes
 		t.Fatalf("could not report the new conversation: %v", err)
 	}
 	current, _ := launch.Agent(ref.Member.Name)
-	request, ok := launch.RequestReplacement(ref)
-	if !ok {
+	request, requestErr := launch.RequestReplacement(ref, "")
+	if requestErr != nil {
 		t.Fatal("Staffing did not recognize the registered agent")
 	}
 	approval := record.ApproveReplacement(*claim, current, request, pane, check, observed.Conversation.Active())

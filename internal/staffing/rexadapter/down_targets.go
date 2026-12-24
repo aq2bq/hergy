@@ -20,39 +20,20 @@ type DownWorker struct {
 	Plan  staffing.Down
 }
 
-// runningWorkersOf is every worker of the running teams, read from the tabs hergy
-// made for them ("worker:<team>/<worker>"). A tab whose team is not running is
-// not one: only a running team's workers can be closed by name (d-fa05).
-func runningWorkersOf(tabs []TeamTab, running []Running) []DownWorker {
-	live := make(map[string]bool, len(running))
-	for _, one := range running {
-		live[one.Team.String()] = true
-	}
-	registered := make(map[domainname.Seen]bool)
+// runningWorkersOf reads worker candidates from each launch's saved hires.
+func runningWorkersOf(running []Running) []DownWorker {
 	var out []DownWorker
 	for _, run := range running {
-		name := run.Team.Observation()
-		for _, worker := range run.State.Workers() {
-			label := domainname.Observe(worker.Tab)
-			short, ok := label.WorkerIn(name)
-			if !ok || short.Agent().String() != worker.Name {
-				continue
-			}
-			plan, ok := run.State.PlanWorkerDown(worker.Name)
+		team := run.Team.Observation()
+		for _, hire := range run.State.Workers() {
+			agent := domainname.Observe(hire.Name)
+			short := domainname.ShortIn(agent, team)
+			plan, ok := run.State.PlanWorkerDown(hire.Name)
 			if ok {
-				out = append(out, DownWorker{Team: name, Agent: short.Agent(), Short: short.Short(), Label: label, Plan: plan})
-				registered[short.Agent()] = true
+				label := domainname.Observe(domainname.RunningNames(run.Team).WorkerTab(short.String()))
+				out = append(out, DownWorker{Team: team, Agent: agent, Short: short, Label: label, Plan: plan})
 			}
 		}
-	}
-	for _, tab := range tabs {
-		worker, ok := tab.Label.WorkerTab()
-		if !ok || !live[worker.Team().String()] || registered[worker.Agent()] {
-			continue
-		}
-		out = append(out, DownWorker{
-			Team: worker.Team(), Short: worker.Short(), Agent: worker.Agent(), Label: tab.Label,
-		})
 	}
 	return out
 }
@@ -61,13 +42,13 @@ func runningWorkersOf(tabs []TeamTab, running []Running) []DownWorker {
 // carries the name, one worker of a running team, by its short name or its Rex
 // name. A name that is both is refused, naming both, and so is a short name two
 // teams' workers carry (d-fa05).
-func PickDown(running []Running, tabs []TeamTab, input target.Input) (Running, *DownWorker, error) {
+func PickDown(running []Running, input target.Input) (Running, *DownWorker, error) {
 	teams := make([]domainname.Seen, len(running))
 	for i, one := range running {
 		teams[i] = one.Team.Observation()
 	}
 	var workers []target.Worker
-	owned := runningWorkersOf(tabs, running)
+	owned := runningWorkersOf(running)
 	for _, worker := range owned {
 		workers = append(workers, target.Worker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
 	}

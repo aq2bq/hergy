@@ -13,8 +13,10 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestWatcherRestartAfterUnappliedMemberChange(t *testing.T) {
@@ -49,42 +51,47 @@ func TestWatcherRestartAfterUnappliedMemberChange(t *testing.T) {
 			reopened := watcherFromCurrentDefinition(t, env, path)
 			reopened.tick()
 			builder := reopened.watch.Team().NamedMember("builder")
-			if builder == nil || builder.Ref().Name != "demo-builder" || builder.Agent() == nil {
-				t.Fatalf("builder after %s and restart = %+v", change, builder)
-			}
 			after, hasAgent := teamState(t, "demo").Staffing().Agent("demo-builder")
 			if hadAgent != hasAgent || before.Ref != after.Ref {
 				t.Fatalf("watcher restart changed Staffing registration: before %+v, after %+v", before.Ref, after.Ref)
 			}
 
 			if change == "add" {
-				if hasAgent || builder.Agent().Ref().ID != "" || builder.Agent().Ref().Pane != "" {
-					t.Fatalf("unapplied member gained a placement: %+v", builder.Agent().Ref())
-				}
-				if !watcherRoutesBuilderToLead(reopened) {
-					t.Fatal("restarted watcher omitted the added definition edge")
+				if hasAgent || builder != nil || watcherRoutesBuilderToLead(reopened) {
+					t.Fatalf("unapplied member appeared after restart: %+v", builder)
 				}
 			} else {
-				if !hasAgent || builder.Agent().Ref() != before.Ref {
-					t.Fatalf("removed definition member lost its running invocation: %+v", builder.Agent().Ref())
+				if !hasAgent || builder == nil || builder.Agent() == nil || builder.Agent().Ref() != before.Ref {
+					t.Fatalf("removed definition member lost its running invocation: %+v", builder)
 				}
-				if watcherRoutesBuilderToLead(reopened) {
-					t.Fatal("restarted watcher kept an edge removed from the definition")
+				if !watcherRoutesBuilderToLead(reopened) {
+					t.Fatal("the last received edge was lost on restart")
 				}
 			}
 		})
 	}
 }
 
-func TestWatcherKeepsItsDefinitionEdgesAfterApply(t *testing.T) {
+func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	f := newFixture(t)
 	mustRun(t, "new", "demo")
 	teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
 	path := filepath.Join(t.TempDir(), "turns.json")
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Asked: map[string]turnfile.LegacyQuestion{
+		"builder": {At: fixedOpsTime(), Candidates: []string{"lead"}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
 	watcher := watcherFromCurrentDefinition(t, env, path)
 	watcher.tick()
+	team := watcher.watch.Team()
+	builder := team.NamedMember("builder")
+	question := builder.Question()
+	if question == nil || !slices.Equal(question.Candidates(), []*turntaking.Member{team.NamedMember("lead")}) {
+		t.Fatalf("initial question = %+v", question)
+	}
 	if !watcherRoutesBuilderToLead(watcher) {
 		t.Fatal("watcher did not start with the builder-to-lead edge")
 	}
@@ -107,14 +114,39 @@ func TestWatcherKeepsItsDefinitionEdgesAfterApply(t *testing.T) {
 		t.Fatalf("apply did not record a new builder prompt: %q", receipt.Command)
 	}
 	watcher.tick()
-	if !watcherRoutesBuilderToLead(watcher) {
-		t.Fatal("apply changed the already-running watcher's edge")
+	if watcherRoutesBuilderToLead(watcher) || len(team.Candidates(builder, nil)) != 0 {
+		t.Fatal("a new question would still use the old edge after apply")
+	}
+	if builder.Question() != question || !slices.Equal(question.Candidates(), []*turntaking.Member{team.NamedMember("lead")}) {
+		t.Fatal("apply changed the candidates of a question already asked")
 	}
 
 	reopened := watcherFromCurrentDefinition(t, env, path)
 	reopened.tick()
 	if watcherRoutesBuilderToLead(reopened) {
-		t.Fatal("restarted watcher kept the edge from its old definition")
+		t.Fatal("restarted watcher lost the received edge")
+	}
+
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := teamState(t, "demo")
+	if err := store.Resend(run.Name(), run.Generation(), []staffingfile.Receipt{{Name: "demo-builder", Short: "builder"}}); err != nil {
+		t.Fatal(err)
+	}
+	watcher.tick()
+	if !watcherRoutesBuilderToLead(watcher) {
+		t.Fatal("a legacy receipt did not use the definition loaded by the watcher")
+	}
+	if err := store.Resend(run.Name(), run.Generation(), []staffingfile.Receipt{{
+		Name: "demo-builder", Short: "builder", TurnDestinations: []string{},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	watcher.tick()
+	if watcherRoutesBuilderToLead(watcher) {
+		t.Fatal("an explicitly empty receipt used the legacy fallback")
 	}
 }
 

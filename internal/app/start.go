@@ -24,6 +24,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -256,21 +257,46 @@ func startName(in StartInput) (string, error) {
 }
 
 func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) error {
-	runs, err := discoverTeams(ctx, r.Team.Name.String())
-	observation := staffing.LaunchTabAbsent
-	switch {
-	case err != nil:
-		observation = staffing.LaunchTabUnreadable
-	case len(runs) != 0:
-		observation = staffing.LaunchTabVisible
-	}
-	if staffing.CanUpWithTeamName(observation) {
-		return nil
-	}
+	store, err := staffingfile.Open()
 	if err != nil {
 		return refuse("unavailable", err)
 	}
+	saved, _, err := store.Read(r.ModelTeamName())
+	if err != nil {
+		return refuse("unavailable", err)
+	}
+	_, err = checkRegisteredStartName(ctx, in, r, saved.Staffing())
+	return err
+}
+
+func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, launch *staffing.Launch) (staffing.LaunchDown, error) {
+	if launch == nil {
+		return staffing.LaunchDown{}, nil
+	}
+	if launch.Reserved() {
+		return staffing.LaunchDown{}, reservedStartName(r)
+	}
+	driver, err := rexdriver.OpenLaunch(ctx, launch)
+	if err != nil {
+		return staffing.LaunchDown{}, refuse("unavailable", err)
+	}
+	plan, panes, err := driver.LaunchPaneLocations()
+	if err != nil {
+		return staffing.LaunchDown{}, refuse("unavailable", err)
+	}
+	if len(panes) != 0 {
+		return staffing.LaunchDown{}, occupiedStartName(in, r)
+	}
+	result, _ := plan.CheckClosed(nil, time.Time{}, time.Time{})
+	return result, nil
+}
+
+func occupiedStartName(in StartInput, r *Resolved) error {
 	return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
+}
+
+func reservedStartName(r *Resolved) error {
+	return &Refusal{Kind: "conflict", At: "name", Err: i18n.Errorf("up.name_reserved", r.Team.Name.String(), r.Team.Name.String())}
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.

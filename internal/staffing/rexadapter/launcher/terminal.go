@@ -27,13 +27,14 @@ type Terminal interface {
 	Vacant(name.PaneID) (bool, error)
 	PaneRows(name.PaneID) (int, error)
 
-	OpenTab(workspace, label string, member *staffing.MemberStart, onTab func(string)) (name.PaneID, error)
+	OpenTab(workspace, label string, member *staffing.MemberStart, hire *staffing.Hire, onTab func(string)) (name.PaneID, error)
 	SplitMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error)
+	SplitApplyMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error)
 	StartWatcher(root name.PaneID, strip rexadapter.WatchStrip, placed func(name.PaneID)) error
 	Rename(name.PaneID, name.PaneLabel) error
 	Resize(pane name.PaneID, direction string, move float64) (bool, error)
 	Begin(name.PaneID, int) error
-	ReplaceBlock(name.PaneID, *staffing.MemberStart, bool) (name.PaneID, error)
+	ReplaceBlock(pane, caller name.PaneID, member *staffing.MemberStart, live bool) (name.PaneID, error)
 
 	Focus(name.Target) error
 	Prompt(name.Target, i18n.AgentText) error
