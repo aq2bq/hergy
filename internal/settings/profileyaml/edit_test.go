@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
@@ -61,13 +62,13 @@ func TestEditYAMLWritesOnlyThePlaceThatMoved(t *testing.T) {
 		},
 		{
 			name: "env: a flow mapping stays on the key's line",
-			op:   profileyaml.SetEnv("coder", map[string]string{"B": "three", "C": "four"}),
+			op:   profileyaml.SetEnvInOrder("coder", []settings.EnvPair{{Key: "B", Value: "three"}, {Key: "C", Value: "four"}}),
 			want: strings.Replace(hand, "env: {B: two}", "env: {B: three, C: four}", 1),
 		},
 		{
-			name: "env: a block mapping keeps the file's own order",
-			op:   profileyaml.SetEnv("planner", map[string]string{"C": "two", "A": "one"}),
-			want: strings.Replace(hand, "    env:\n      A: one\n", "    env:\n      A: one\n      C: two\n", 1),
+			name: "env: a block mapping follows the supplied order",
+			op:   profileyaml.SetEnvInOrder("planner", []settings.EnvPair{{Key: "C", Value: "two"}, {Key: "A", Value: "one"}}),
+			want: strings.Replace(hand, "    env:\n      A: one\n", "    env:\n      C: two\n      A: one\n", 1),
 		},
 		{
 			name: "add: the new profile goes after the last one",
@@ -99,7 +100,7 @@ func TestEditYAMLRefusesAProfileTheFileDoesNotHold(t *testing.T) {
 	for _, op := range []profileyaml.Op{
 		profileyaml.SetKind("nosuch", "claude"),
 		profileyaml.SetArgs("nosuch", []string{"--x"}),
-		profileyaml.SetEnv("nosuch", map[string]string{"A": "one"}),
+		profileyaml.SetEnvInOrder("nosuch", []settings.EnvPair{{Key: "A", Value: "one"}}),
 		profileyaml.Remove("nosuch"),
 	} {
 		if out, err := profileyaml.EditYAML([]byte(hand), "profiles.yaml", op); err == nil {

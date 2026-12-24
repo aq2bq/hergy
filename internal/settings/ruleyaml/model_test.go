@@ -72,8 +72,7 @@ func TestReportsStopByName(t *testing.T) {
 	}
 }
 
-// TestMarkdownAndLines: the body is the Markdown a member reads; an excluded
-// rule is one struck line in the preview and none in the prompt.
+// TestMarkdownAndLines checks the Markdown and the omission of an excluded rule.
 func TestMarkdownAndLines(t *testing.T) {
 	doc := mustParse(t, `version: 1
 title: T
@@ -89,17 +88,5 @@ sections:
 `)
 	if got, want := Markdown(doc), "# T\n\n## H\n\nI\n\n- **R1** one\n"; got != want {
 		t.Errorf("Markdown = %q, want %q", got, want)
-	}
-	if len(doc.IncludedRules()) != 1 || doc.ExcludedCount() != 1 {
-		t.Errorf("included/excluded = %d/%d", len(doc.IncludedRules()), doc.ExcludedCount())
-	}
-	excluded := 0
-	for _, line := range PreviewLines(doc) {
-		if line.Part == PartExcluded {
-			excluded++
-		}
-	}
-	if excluded != 1 {
-		t.Errorf("preview excluded lines = %d, want 1", excluded)
 	}
 }

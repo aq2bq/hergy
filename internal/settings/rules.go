@@ -47,46 +47,6 @@ type Rule struct {
 // leaves in_prompt unsaid hands the rule over.
 func (r Rule) Included() bool { return r.InPrompt == nil || *r.InPrompt }
 
-// Rules is every rule of the document, in the written order.
-func (d *RuleDocument) Rules() []Rule {
-	var out []Rule
-	for _, section := range d.Sections {
-		out = append(out, section.Rules...)
-	}
-	return out
-}
-
-// IncludedRules is every rule of the document that goes into a member's prompt,
-// in the written order. A rule the file keeps out of the prompt (in_prompt:
-// false) is a rule of the document still: it keeps its id, its memo and its
-// off day, and another rule's text may refer to it; it is only kept out of what
-// a member is handed.
-func (d *RuleDocument) IncludedRules() []Rule {
-	var out []Rule
-	for _, section := range d.Sections {
-		for _, rule := range section.Rules {
-			if rule.Included() {
-				out = append(out, rule)
-			}
-		}
-	}
-	return out
-}
-
-// ExcludedCount is how many rules of the document a file keeps out of a
-// member's prompt.
-func (d *RuleDocument) ExcludedCount() int {
-	n := 0
-	for _, section := range d.Sections {
-		for _, rule := range section.Rules {
-			if !rule.Included() {
-				n++
-			}
-		}
-	}
-	return n
-}
-
 // SetHeadingLevel sets an explicit heading level or returns the rule it violates.
 func (s *RuleSection) SetHeadingLevel(level int) string {
 	switch {

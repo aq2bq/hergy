@@ -73,7 +73,10 @@ func TestReadAllTakesARuleWithNoID(t *testing.T) {
 	if len(problems) != 0 {
 		t.Fatalf("problems = %+v, want none", problems)
 	}
-	rules := doc.Rules()
+	if doc == nil || len(doc.Sections) != 1 || len(doc.Sections[0].Rules) != 2 {
+		t.Fatalf("document = %+v, want one section with two rules", doc)
+	}
+	rules := doc.Sections[0].Rules
 	if rules[0].ID != "" || rules[1].ID != "C1" {
 		t.Errorf("ids = %q, %q; want the file's own", rules[0].ID, rules[1].ID)
 	}

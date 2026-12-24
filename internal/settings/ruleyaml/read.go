@@ -25,15 +25,7 @@ type Problem struct {
 	Section int
 	Rule    int
 	err     error
-	ruleID  string
 }
-
-// RuleID is the rule a problem that spans documents is about, or "" when the
-// problem is about no single rule. Section and Rule name the rule where the
-// problem was found (which may be another document than the one a screen is
-// checking); a caller checking one document uses RuleID to place the problem on
-// that document's own rule (check.Role).
-func (p Problem) RuleID() string { return p.ruleID }
 
 // newProblem is one problem, with the error Parse returns for it kept whole.
 func newProblem(path string, section, rule int, field string, line int, err error) Problem {
