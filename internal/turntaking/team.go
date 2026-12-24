@@ -202,6 +202,18 @@ func (t *Team) addMember(ref staffing.MemberRef, label string) *Member {
 	return member
 }
 
+// SetRegisteredTurnEdges applies Staffing's definition edges to the current participants.
+func (t *Team) SetRegisteredTurnEdges(routes []staffing.TurnEdge) bool {
+	var defined []Edge
+	for _, route := range routes {
+		from, to := t.Member(route.From), t.Member(route.To)
+		if from != nil && to != nil {
+			defined = append(defined, Edge{From: from.Party(), To: to.Party()})
+		}
+	}
+	return t.SetDefinedEdges(defined)
+}
+
 // SetDefinedEdges updates the definition routes for future handoff questions.
 // Hire edges continue to follow the registered participation.
 func (t *Team) SetDefinedEdges(defined []Edge) bool {

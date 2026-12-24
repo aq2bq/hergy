@@ -19,38 +19,10 @@ func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, at time.Time) (b
 
 func (w *turnWatcher) applyTurnEdges(launch *staffing.Launch) bool {
 	team := w.watch.Team()
-	definitionMembers := make(map[string]*turntaking.Member)
 	for _, member := range team.Members() {
 		member.SetAnswerName(member.Ref().Name)
-		if _, hired := launch.HiredWorker(member.Ref().Name); !hired {
-			definitionMembers[member.Name] = member
-		}
 	}
-
-	var defined []turntaking.Edge
-	add := func(from, to *turntaking.Member) {
-		if from != nil && to != nil {
-			defined = append(defined, turntaking.Edge{From: from.Party(), To: to.Party()})
-		}
-	}
-	known := make(map[staffing.MemberRef]bool)
-	for _, receipt := range launch.ReceivedPrompts() {
-		member := team.Member(launch.Member(receipt.Name))
-		if member == nil || definitionMembers[member.Name] != member || receipt.TurnDestinations == nil {
-			continue
-		}
-		known[member.Ref()] = true
-		for _, destination := range receipt.TurnDestinations {
-			add(member, definitionMembers[destination])
-		}
-	}
-	for _, edge := range w.graph.DefinedEdges {
-		from := definitionMembers[edge.From.Name]
-		if from != nil && !known[from.Ref()] {
-			add(from, definitionMembers[edge.To.Name])
-		}
-	}
-	return team.SetDefinedEdges(defined)
+	return team.SetRegisteredTurnEdges(launch.TurnEdges(w.graph.DefinedEdges))
 }
 
 func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneReading {
