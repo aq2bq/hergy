@@ -87,8 +87,7 @@ type View struct {
 // moves, which parts move and what left or came in (I13, I16).
 //
 // The parts are read from the prompts the member would be given, before and
-// after (prompt.Member for the documents, prompt.TurnsOf, prompt.WorkersOf and
-// prompt.RosterOf for the rest), and the launch and env parts come from the
+// after (prompt.Member for the documents, prompt.TurnsOf and prompt.RosterOf, and the graph for workers), and the launch and env parts come from the
 // profile the member names. When the two prompts read the same text, the parts
 // that live in that text (the turns, the workers, the roster) are left out: a
 // definition that writes no %{turns} does not move the text when a turn moves,
@@ -120,7 +119,7 @@ func Of(before, after View) []Change {
 		if p := diffTurns(prompt.TurnsOf(before.Def, bm.Name.String(), team), prompt.TurnsOf(after.Def, am.Name.String(), team), team); p != nil {
 			parts = append(parts, *p)
 		}
-		if p := diffWorkers(prompt.WorkersOf(before.Def, bm.Name.String()), prompt.WorkersOf(after.Def, am.Name.String())); p != nil {
+		if p := diffWorkers(before.Def.Graph.WorkersFor(bm.Name.String()), after.Def.Graph.WorkersFor(am.Name.String())); p != nil {
 			parts = append(parts, *p)
 		}
 		if rosterMoves {
@@ -275,14 +274,14 @@ func hasTurnParty(list []prompt.TurnPart, name string) bool {
 
 // diffWorkers is the workers a member may hire that left or came in, named by
 // purpose, and the purposes whose profile moved (the worker itself stayed).
-func diffWorkers(before, after []prompt.WorkerPair) *PartChange {
+func diffWorkers(before, after []definition.WorkerNode) *PartChange {
 	removed := workersGone(before, after)
 	added := workersGone(after, before)
 	var changed []Named
 	for _, worker := range before {
-		next, ok := workerByPurpose(after, worker.Purpose)
+		next, ok := workerByPurpose(after, worker.Purpose.String())
 		if ok && next.Profile != worker.Profile {
-			changed = append(changed, Named{Name: worker.Purpose})
+			changed = append(changed, Named{Name: worker.Purpose.String()})
 		}
 	}
 	if len(removed) == 0 && len(added) == 0 && len(changed) == 0 {
@@ -291,11 +290,11 @@ func diffWorkers(before, after []prompt.WorkerPair) *PartChange {
 	return &PartChange{Part: Workers, Removed: removed, Added: added, Changed: changed}
 }
 
-func workersGone(from, other []prompt.WorkerPair) []Named {
+func workersGone(from, other []definition.WorkerNode) []Named {
 	var out []Named
 	for _, worker := range from {
-		if _, ok := workerByPurpose(other, worker.Purpose); !ok {
-			out = append(out, Named{Name: worker.Purpose})
+		if _, ok := workerByPurpose(other, worker.Purpose.String()); !ok {
+			out = append(out, Named{Name: worker.Purpose.String()})
 		}
 	}
 	return out
@@ -304,11 +303,11 @@ func workersGone(from, other []prompt.WorkerPair) []Named {
 // workerByPurpose is the worker a member hires for one purpose. A worker's
 // identity is the member that hires it and the purpose (I12c), so the purpose is
 // what one member's list is keyed by.
-func workerByPurpose(list []prompt.WorkerPair, purpose string) (prompt.WorkerPair, bool) {
+func workerByPurpose(list []definition.WorkerNode, purpose string) (definition.WorkerNode, bool) {
 	for _, worker := range list {
-		if worker.Purpose == purpose {
+		if worker.Purpose.String() == purpose {
 			return worker, true
 		}
 	}
-	return prompt.WorkerPair{}, false
+	return definition.WorkerNode{}, false
 }
