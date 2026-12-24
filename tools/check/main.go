@@ -273,8 +273,10 @@ func (r *runner) testGate() error {
 
 // turnsCompatibility runs the full set scheduled by the nightly workflow.
 func (r *runner) turnsCompatibility() error {
+	const tests = "^(TestTurnsEqualityWithoutSection9|TestMixedTurnWritersKeepLegacyKeys|" +
+		"TestTurnsRollbackCompletes|TestTurnsB1KeepsPersistedObligationsAtSwitch)$"
 	return r.execIn(r.root, append(os.Environ(), "HERGY_NIGHTLY=1"),
-		"go", "test", "-race", "-count=1", "-v", "-run", "^TestTurnsEqualityWithoutSection9$", "./internal/turntaking/statefile")
+		"go", "test", "-race", "-count=1", "-v", "-run", tests, "./internal/turntaking/statefile")
 }
 
 func (r *runner) vulnGate() error {

@@ -13,7 +13,7 @@ gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は
 2. **作業中**　変えたパッケージの `go test`、WebUI を変えたら `go run ./tools/check unit`、関係する spec だけを実行する。
 3. **push の前**　`go run ./tools/check diff` を実行し、exit 0 にする。失敗したら直して、失敗した gate だけを実行する。
    - PR の前に `go run ./tools/check test coverage` も実行する。race 検査と、他のパッケージの試験から実行した分を含む全体のカバレッジを確かめる。
-   - Turn-taking の保存形式を変える PR では、`go run ./tools/check turns-compatibility` も手元で実行する。これは `TestTurnsEqualityWithoutSection9` を全 seed で実行する。通常の gate は少数の固定 seed で model-throughout、legacy-to-model、model-to-legacy を毎回通し、同じ3通りの全 seed は nightly の定期実行で確かめる。
+   - Turn-taking の保存形式を変える PR では、`go run ./tools/check turns-compatibility` も手元で実行する。このコマンドは旧版との等価比較、混在 writer、rollback、切替時の B1 を全 seed で実行する。通常の gate はそれぞれの代表 seed を使い、等価比較は model-throughout、legacy-to-model、model-to-legacy の3通りを毎回通す。全 seed は nightly の定期実行でも確かめる。
    - `diff` は、変えたパッケージに依存するパッケージのテストを実行しない。help、cheat、エラー文のように、ほかのパッケージのテストも読む出力を変えたら、`go test ./...` も実行する。
    - `diff` が spec の実行コマンドを表示したら、そのとおりに実行する。`every spec` と出たら CI に任せる。
    - テストを消した、または弱めたら、「テストを消す・弱めるとき」を済ませる。
