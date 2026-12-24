@@ -12,7 +12,7 @@ import {
 } from "./nav-zn7g81kr.js";
 import {
   mark
-} from "./nav-78jeww7h.js";
+} from "./nav-779g36gh.js";
 
 // lib/resource.ts
 function resource(load) {

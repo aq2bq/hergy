@@ -83,4 +83,6 @@ const (
 	TermMessage              TermID = "message"
 	TermPlan                 TermID = "plan"
 	TermOutside              TermID = "outside"
+	TermRoster               TermID = "roster"
+	TermParticipation        TermID = "participation"
 )

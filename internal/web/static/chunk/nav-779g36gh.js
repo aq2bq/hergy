@@ -156,6 +156,10 @@ var terms = {
     en: "outside",
     ja: "チーム外"
   },
+  participation: {
+    en: "participation",
+    ja: "参加"
+  },
   place: {
     en: "place",
     ja: "置き場所"
@@ -239,6 +243,10 @@ var terms = {
   "role-name": {
     en: "role name",
     ja: "ロール名"
+  },
+  roster: {
+    en: "roster",
+    ja: "名簿"
   },
   rule: {
     en: "rule",

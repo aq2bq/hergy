@@ -93,6 +93,8 @@ var terms = []Term{
 	{ID: "message", English: "message", Japanese: "メッセージ", Meaning: "message の状態は `Submitted`、`Boxed`、`Delivered`、`Undelivered`、`MessageRemoved`。"},
 	{ID: "plan", English: "plan", Japanese: "計画", Meaning: "plan は fact ではない。member ごとに `Start`、`Refresh`、`Reprompt`、`Cannot`、`NoChange`。"},
 	{ID: "outside", English: "outside", Japanese: "チーム外", Meaning: "outside は、`Human`、`OutsideAgent`（別の launch の member。元の member とチームの参照を持つ）、`OutsideUnidentified`（登録の無い pane。human か、登録の無い agent かを区別できない）。"},
+	{ID: "roster", English: "roster", Japanese: "名簿", Meaning: "チーム定義に書いた member の並び"},
+	{ID: "participation", English: "participation", Japanese: "参加", Meaning: "いま launch に参加しているもの"},
 }
 
 // Terms returns the vocabulary records in their defined order.
