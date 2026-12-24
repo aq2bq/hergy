@@ -105,7 +105,7 @@ func TestGatesForPicksWhatAChangeCanFail(t *testing.T) {
 		{[]string{"internal/app/turn_recovery.go"}, "words fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
 		{[]string{"internal/app/turns_rex.go"}, "words fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
 		{[]string{"internal/app/install.go"}, "words fmt tidy fix lint arch test e2e coverage deadcode"},
-		{[]string{"internal/web/src/roles/main.tsx"}, "words webbuild types unit test e2e"},
+		{[]string{"internal/web/src/roles/main.tsx"}, "words webbuild types unit arch test e2e"},
 		{[]string{"internal/web/static/app.js"}, "webbuild test e2e"},
 		{[]string{"internal/web/static/app.css"}, "test e2e"},
 		{[]string{"internal/web/templates/roles_v2.html"}, "webbuild test e2e"},

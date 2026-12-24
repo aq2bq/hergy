@@ -15,7 +15,7 @@ test('a profile kind outside the embedded choices stays selected and survives sa
     items: [item('custom', 'pi', args, hash), item('standard', 'claude', [], hash)],
   });
   layout('profiles-data', {
-    kindChoices: ['claude', 'codex'],
+    kindChoices: [{ name: 'claude' }, { name: 'codex' }],
     profile: makeList(['original'], 'h1'),
   });
   const asked = serve((method) => method === 'PUT' ? makeList(['edited'], 'h2') : { problems: [] });

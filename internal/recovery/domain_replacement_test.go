@@ -101,8 +101,9 @@ func TestConfirmPaneRequiresTheSameSafeObservation(t *testing.T) {
 			fresh: PaneObservation{Pane: "pane", Presence: Live, State: Question}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			approval := ReplacementApproval{pane: tc.approved}
-			if err := approval.ConfirmPane(tc.fresh, time.Unix(1000, 0)); !errors.Is(err, ErrPaneChanged) {
+			now := time.Unix(1000, 0)
+			approval := ReplacementApproval{pane: replacementPane{observed: tc.approved, observedAt: now}}
+			if err := approval.ConfirmPane(tc.fresh, now); !errors.Is(err, ErrPaneChanged) {
 				t.Fatalf("ConfirmPane = %v, want ErrPaneChanged", err)
 			}
 		})

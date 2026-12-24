@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/agentcli"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
@@ -15,11 +15,13 @@ import (
 
 // This file builds the three tabs' parts out of one reading (profiles_v2_view.go).
 
-var p2IntegratedKinds = app.IntegratedAgentKinds()
+var p2KindChoices = agentcli.KindChoices()
 
 func p2KindClass(kind string) string {
-	if slices.Contains(p2IntegratedKinds, kind) {
-		return "k-" + kind
+	for _, choice := range p2KindChoices {
+		if choice.Name == kind {
+			return "k-" + kind
+		}
 	}
 	return ""
 }
@@ -59,13 +61,13 @@ func p2KindChips(project, shared p2File) []p2Kind {
 // p2KindList is every kind that has a profile, in the toolbar's order.
 func p2KindList(counts map[string]int) []string {
 	var out []string
-	for _, kind := range p2IntegratedKinds {
-		if counts[kind] > 0 {
-			out = append(out, kind)
+	for _, choice := range p2KindChoices {
+		if counts[choice.Name] > 0 {
+			out = append(out, choice.Name)
 		}
 	}
 	for _, kind := range slices.Sorted(maps.Keys(counts)) {
-		if counts[kind] > 0 && !slices.Contains(p2IntegratedKinds, kind) {
+		if counts[kind] > 0 && p2KindClass(kind) == "" {
 			out = append(out, kind)
 		}
 	}

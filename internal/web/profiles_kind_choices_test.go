@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
@@ -15,11 +16,12 @@ import (
 func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
 	f := newFixture(t)
 	kinds := f.islandOf(t, f.server(t), "/profiles").KindChoices
-	if !slices.Equal(kinds, app.IntegratedAgentKinds()) || len(kinds) == 0 {
-		t.Fatalf("profile choices = %q, want the integrated kinds in order", kinds)
+	if !slices.Equal(kinds, agentcli.KindChoices()) || len(kinds) == 0 {
+		t.Fatalf("profile choices = %+v, want the integrated kinds in order", kinds)
 	}
 	seen := map[string]bool{}
-	for _, kind := range kinds {
+	for _, choice := range kinds {
+		kind := choice.Name
 		if seen[kind] {
 			t.Errorf("%q is offered twice", kind)
 		}
@@ -33,7 +35,7 @@ func TestKindsIsTheChoiceAScreenOffers(t *testing.T) {
 		t.Errorf("the starter profile kind %q is not offered", scaffold.ProfileKind)
 	}
 	for _, kind := range []string{"gemini", "pi"} {
-		if slices.Contains(kinds, kind) || p2KindClass(kind) != "" {
+		if seen[kind] || p2KindClass(kind) != "" {
 			t.Errorf("custom kind %q appears as a colored editor choice", kind)
 		}
 	}
@@ -51,9 +53,10 @@ func TestAssignmentChoicesKeepAProfileWithAnUnreadableKind(t *testing.T) {
 func TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt(t *testing.T) {
 	f := newFixture(t)
 	kinds := f.islandOf(t, f.server(t), "/profiles").KindChoices
-	for _, kind := range app.IntegratedAgentKinds() {
+	for _, choice := range agentcli.KindChoices() {
+		kind := choice.Name
 		t.Run(kind, func(t *testing.T) {
-			if !slices.Contains(kinds, kind) {
+			if !slices.Contains(kinds, choice) {
 				t.Fatalf("profile editor omitted registered kind %q", kind)
 			}
 			settings := fmt.Sprintf("version: 1\nprofiles:\n  coder:\n    kind: %q\n    args: [--sample]\n    env: {MODE: sample}\n  planner:\n    kind: %q\n", kind, kind)

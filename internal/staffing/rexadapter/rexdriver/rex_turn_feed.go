@@ -48,6 +48,11 @@ func (r *Rex) TurnFeed(ctx context.Context, endpoint string) (*RexTurnFeed, erro
 // Close ends the turn subscription.
 func (f *RexTurnFeed) Close() { f.reader.Close() }
 
+// AdvancePendingCleanups passes the observed launch to the Staffing cleanup driver.
+func (f *RexTurnFeed) AdvancePendingCleanups(ctx context.Context, snapshot RexTurnSnapshot) []CleanupNotice {
+	return f.team.AdvancePendingCleanups(ctx, snapshot.Run)
+}
+
 // Current returns one observation and a notification for the next change or disconnect.
 func (f *RexTurnFeed) Current(ctx context.Context) (RexTurnSnapshot, <-chan struct{}, error) {
 	return f.current(ctx, false)
@@ -80,6 +85,13 @@ func (f *RexTurnFeed) current(ctx context.Context, withProcesses bool) (RexTurnS
 		}
 		runs := []staffingfile.Reading{state}
 		feed.track(runs)
+		if withProcesses {
+			feed.cleanupBlocks = make(map[rexBlockKey]bool)
+			for _, cleanup := range state.Staffing().PendingCleanups() {
+				key := rexBlockKey{session: f.team.session.String(), block: string(cleanup.Previous.Pane)}
+				feed.cleanupBlocks[key] = true
+			}
+		}
 		if err := feed.settle(ctx, runs); err != nil {
 			return observation{}, err
 		}

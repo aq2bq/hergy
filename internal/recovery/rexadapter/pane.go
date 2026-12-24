@@ -14,7 +14,6 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
-	"golang.org/x/sys/unix"
 )
 
 // Presence interprets the process already read by the shared feed. A shell
@@ -105,7 +104,7 @@ func ReadPane(ctx context.Context, pane staffing.PaneRef, read func(string, any)
 	if err != nil {
 		return p, err
 	}
-	p.LastInput, err = ttyAccess(ctx, p.PID)
+	p.LastInput, err = rexclient.LastTerminalInput(ctx, p.PID)
 	if err == nil {
 		p.Presence = recovery.Shell
 	}
@@ -160,7 +159,7 @@ func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, st
 		p.State = screenReason(screen, false)
 	}
 	if p.State == recovery.Resting {
-		p.LastInput, err = ttyAccess(ctx, p.PID)
+		p.LastInput, err = rexclient.LastTerminalInput(ctx, p.PID)
 	}
 	return p, err
 }
@@ -225,27 +224,4 @@ func (r *LiveReader) hadTurn(ctx context.Context, p recovery.PaneObservation, st
 		r.history[key] = h
 	}
 	return h.turns.HadTurn(ctx)
-}
-
-func ttyAccess(ctx context.Context, pid int) (time.Time, error) {
-	tty, err := rexclient.LocalTTY(ctx, pid)
-	if err != nil {
-		return time.Time{}, err
-	}
-	if len(tty) > 1 && tty[0] == 's' {
-		if _, err := strconv.Atoi(tty[1:]); err == nil {
-			tty = "tty" + tty
-		}
-	}
-	if tty == "" || tty == "??" || tty == "?" || path.Clean(tty) != tty || strings.HasPrefix(tty, "/") || strings.HasPrefix(tty, ".") {
-		return time.Time{}, rexclient.ErrScreenChanged
-	}
-	var stat unix.Stat_t
-	if err := unix.Stat(path.Join("/dev", tty), &stat); err != nil {
-		return time.Time{}, err
-	}
-	if stat.Mode&unix.S_IFMT != unix.S_IFCHR {
-		return time.Time{}, rexclient.ErrScreenChanged
-	}
-	return time.Unix(0, stat.Atim.Nano()), nil
 }

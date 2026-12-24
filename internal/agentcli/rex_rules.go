@@ -1,6 +1,7 @@
 package agentcli
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 
@@ -23,10 +24,10 @@ func (d Driver) RexResume() (RexResume, bool) { return d.rexResume, d.rexResume.
 // RexResumeRules supplies the stable installation order for the driver's rules.
 func RexResumeRules(here Here) []rexrules.Rule {
 	var rules []rexrules.Rule
-	kinds := IntegratedKinds()
-	slices.Sort(kinds)
+	kinds := KindChoices()
+	slices.SortFunc(kinds, func(a, b KindChoice) int { return cmp.Compare(a.Name, b.Name) })
 	for _, kind := range kinds {
-		if resume, ok := driverNamed(kind).RexResume(); ok {
+		if resume, ok := driverNamed(kind.Name).RexResume(); ok {
 			rules = append(rules, resume.Rule(here))
 		}
 	}

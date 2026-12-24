@@ -16,5 +16,10 @@ func PlacementEnv(values map[string]string) map[string]string {
 			env[key] = val
 		}
 	}
+	for _, key := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"} {
+		if env[key] == "" {
+			delete(env, key)
+		}
+	}
 	return env
 }

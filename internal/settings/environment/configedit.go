@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
@@ -347,8 +348,11 @@ func (a addProjectBlock) apply(src *yamledit.Source, root, projects *yaml.Node) 
 	if err != nil {
 		return nil, err
 	}
-	line := len(src.Bytes()) // unused fallback
-	_ = line
+	// Verify the restored YAML value while putting the original lines back verbatim.
+	var restored []string
+	if err := yaml.Unmarshal([]byte(strings.Join(a.lines, "\n")), &restored); err != nil || len(restored) != 1 {
+		return nil, src.Shape("projects")
+	}
 	if projects != nil && a.at >= 0 && a.at < len(projects.Content) {
 		// Before the comment lines the item keeps above it: a restore must not
 		// slip between an item and its comment.
@@ -360,15 +364,9 @@ func (a addProjectBlock) apply(src *yamledit.Source, root, projects *yaml.Node) 
 		}
 		src.Insert(place.AfterLast, a.lines...)
 	}
-	if len(a.lines) == 0 {
-		return items, nil
-	}
-	last := a.lines[len(a.lines)-1]
-	value := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(last), "- "))
 	at := a.at
 	if at < 0 || at > len(items) {
 		at = len(items)
 	}
-	items = append(items[:at], append([]string{value}, items[at:]...)...)
-	return items, nil
+	return slices.Insert(items, at, restored[0]), nil
 }

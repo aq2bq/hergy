@@ -98,7 +98,7 @@ var ISLAND = (() => {
   }
 })();
 var TAB = view.dataset.tab || "";
-var integratedKinds = ISLAND.kindChoices || [];
+var integratedKinds = (ISLAND.kindChoices ?? []).map((choice) => choice.name);
 var DEFAULT_KIND = integratedKinds[0] || "";
 var classOf = (kind) => integratedKinds.includes(kind) ? "k-" + kind : "";
 function kindChoicesFor(panel) {

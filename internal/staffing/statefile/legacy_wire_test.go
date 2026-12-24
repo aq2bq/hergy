@@ -291,12 +291,27 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	if len(requireState(t, mixed, name).Staffing().Registration().Replacements) != 1 {
 		t.Fatal("new writer did not retain the exchange during placement")
 	}
+	mixedNext.BlockID, mixedNext.WindowID = newBlock.String(), window.String()
+	_, err = mixed.ReplacementClosed(name, mixedGen, mixedNext, false)
+	requireWire(t, err)
+	pending := requireState(t, mixed, name).Staffing().PendingCleanups()
+	if len(pending) != 1 || pending[0].Previous.Pane != staffing.PaneRef(oldBlock.String()) {
+		t.Fatalf("reopened pending cleanup = %+v", pending)
+	}
 	_, err = against.ObserveRexTurn(name, gen.String(), next.Label, next.ID, "codex", newBlock, "conversation")
 	requireWire(t, err)
 	_, err = oldWriter.ObserveRexTurn(name, gen.String(), next.Label, next.ID, "codex", newBlock, "conversation")
 	requireWire(t, err)
 	if len(requireState(t, mixed, name).Staffing().Registration().Replacements) != 0 {
 		t.Fatal("old write should discard the optional exchange facts")
+	}
+	closed, err := mixed.CompletePendingCleanup(name, pending[0], func() (bool, error) {
+		t.Fatal("cleanup attempted to close a pane after an older writer dropped its ownership")
+		return false, nil
+	})
+	requireWire(t, err)
+	if closed {
+		t.Fatal("cleanup settled an exchange that the older writer dropped")
 	}
 	next.BlockID, next.WindowID = newBlock.String(), window.String()
 	mixedNext.BlockID, mixedNext.WindowID = next.BlockID, next.WindowID

@@ -72,6 +72,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 		if err != nil {
 			return err
 		}
+		w.advancePendingCleanups(ctx, feed, snapshot)
 		w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
 			return staffingrex.CollectTeamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
@@ -87,6 +88,16 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 		if err := files.Wait(ctx, next, earlierDeadline(w.watch.NextDeadline(), deadline)); err != nil {
 			return err
 		}
+	}
+}
+
+func (w *turnWatcher) advancePendingCleanups(ctx context.Context, feed *rexdriver.RexTurnFeed, snapshot rexdriver.RexTurnSnapshot) {
+	for _, notice := range feed.AdvancePendingCleanups(ctx, snapshot) {
+		result := "complete"
+		if notice.Err != nil {
+			result = fmt.Sprintf("failed: %q", notice.Err.Error())
+		}
+		fmt.Fprintf(w.out, "staffing: pane cleanup for %q (%q) %s\n", notice.Member, notice.Pane, result)
 	}
 }
 

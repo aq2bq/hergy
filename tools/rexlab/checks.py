@@ -10,7 +10,7 @@ import uuid
 from pathlib import Path
 
 from probe import read, wait
-from team import MEMBERS, Team
+from team import MEMBERS, Team, watcher_events
 
 
 RECOVERY_GRACE_PATHS = (
@@ -75,7 +75,7 @@ def quiet_snapshot(team):
         "generation": record["generation"],
         "since": record.get("since"),
         "restarts": record.get("restarts", []),
-        "restart_log": [line for line in team.watcher_log().splitlines() if " restarted in conversation " in line],
+        "restart_log": [line for line in watcher_events(team.watcher_log()) if " restarted in conversation " in line],
         "pids": {member: (process.get("foreground") or {}).get("pid") for member, process in processes.items()},
         "phases": phases,
     }
