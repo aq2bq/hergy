@@ -102,13 +102,13 @@ func DecodeTurn(ctx context.Context, arg string, stdin []byte) (Notice, error) {
 	return notice, nil
 }
 
-// CheckConversation observes the storage used by the hook process. Codex notify
-// supplies a thread ID but no distinction between member and internal threads.
+// CheckConversation reads native storage when the driver needs it to
+// distinguish the member's conversation from an internal thread.
 func (n Notice) CheckConversation(ctx context.Context) staffing.ConversationCheck {
 	ref := staffing.ConversationRef(n.SessionID)
 	storage := staffing.ConversationUnknown
-	if n.Source == "codex" && ref != "" {
-		exists, err := codexConversationExists(ctx, n.SessionID)
+	if check := driverNamed(n.Source).checkConversation; check != nil && ref != "" {
+		exists, err := check(ctx, n.SessionID)
 		switch {
 		case err != nil:
 			storage = staffing.ConversationReadFailed

@@ -12,19 +12,21 @@ import (
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
-	doneReply   DoneReply
-	plan        func(Invocation) (Program, error)
-	forget      func(string, string) error
-	entry       launchEntry
-	hook        Hook
-	transcript  Transcript
-	resume      Resume
-	rexResume   RexResume
-	launchFiles func(Here) error
-	kind        agentkind.Kind
-	app         agentkind.RexName
-	recovery    LiveRecovery
-	ready       func(string, func() (string, error)) (string, error)
+	// checkConversation distinguishes a member's conversation from internal hook threads.
+	checkConversation func(context.Context, string) (bool, error)
+	doneReply         DoneReply
+	plan              func(Invocation) (Program, error)
+	forget            func(string, string) error
+	entry             launchEntry
+	hook              Hook
+	transcript        Transcript
+	resume            Resume
+	rexResume         RexResume
+	launchFiles       func(Here) error
+	kind              agentkind.Kind
+	app               agentkind.RexName
+	recovery          LiveRecovery
+	ready             func(string, func() (string, error)) (string, error)
 }
 
 // drivers is ordered for presentation. Each entry owns one integrated kind.
