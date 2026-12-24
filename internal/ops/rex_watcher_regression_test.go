@@ -71,7 +71,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	}
 	before := calls(t, filepath.Join(root, "calls"))
 	batch := box()
-	f.w.deliver(batch, "")
+	f.w.effects(nil).Deliver(batch, "")
 	var sent struct {
 		Block, Text string
 		Wait        bool
@@ -86,7 +86,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 		t.Fatalf("confirmed delivery = %+v; display = %+v", sent, display)
 	}
 	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
-	f.w.deliver(box(), "")
+	f.w.effects(nil).Deliver(box(), "")
 	display = f.w.watch.Team().DisplayReading()
 	if display.Holder != "human" || display.Why != string(turntaking.DeliveryUndelivered) {
 		t.Fatalf("unconfirmed delivery: holder = %q, why = %q", display.Holder, display.Why)
@@ -110,7 +110,7 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	if result == nil || result.Question == nil {
 		t.Fatal("fixture did not start a handoff question")
 	}
-	f.w.ask("lead", result.Question, "")
+	f.w.effects(nil).Ask("lead", result.Question, "")
 	if display := f.w.watch.Team().DisplayReading(); display.Holder != "human" || member.Question() != nil {
 		t.Fatalf("unconfirmed question stayed open: %+v", display)
 	}

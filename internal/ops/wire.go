@@ -30,20 +30,4 @@ func pluginNote() string {
 	return ""
 }
 
-// signalNotes says which members got no signal although their harness
-// has one, and why: the profile passes the same argument or environment, or
-// opencode runs without --standalone (d-e511).
-func signalNotes(starts []staffing.MemberStart) []string {
-	var notes []string
-	for _, s := range starts {
-		switch s.Signal.Skipped {
-		case harness.SkippedArgs:
-			notes = append(notes, i18n.Tf("launcher.signal_skipped_args", s.Short.String(), s.Kind.String(), ""))
-		case harness.SkippedEnv:
-			notes = append(notes, i18n.Tf("launcher.signal_skipped_env", s.Short.String(), ""))
-		case harness.SkippedStandalone:
-			notes = append(notes, i18n.Tf("launcher.signal_skipped_standalone", s.Short.String(), ""))
-		}
-	}
-	return notes
-}
+func signalNotes(starts []staffing.MemberStart) []string { return harness.SignalNotes(starts) }

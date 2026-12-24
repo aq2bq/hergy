@@ -406,7 +406,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		if batch == nil {
 			t.Fatal("expected one box delivery")
 		}
-		f.w.deliver(batch, "")
+		f.w.effects(nil).Deliver(batch, "")
 		if repairing {
 			if len(member.Box()) != 1 {
 				t.Fatal("lost message while member was recovering")

@@ -34,13 +34,6 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-const (
-	handoffLines = 80
-	// deliverWaitMS is how long a delivery waits to see the recipient working
-	// before it counts as not landed.
-	deliverWaitMS = 5000
-)
-
 // WatchInput selects the team and presentation sink for its watcher.
 type WatchInput struct {
 	Env  Environment
@@ -165,33 +158,25 @@ func hirersIn(launch *staffing.Launch) (map[string]string, map[string]domainname
 type turnWatcher struct {
 	team       domainname.TeamName
 	graph      *settings.Graph
-	terminal   turnPrompter
+	terminal   turnrex.Prompter
 	generation staffing.LaunchRef
 	watch      turnfile.Watch
 	out        io.Writer
 	read       func() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
 	recovery   *turnRecovery
-	hirers     map[string]string
 	clock      func() time.Time
-	names      map[string]domainname.Seen
 	signals    string
 	tells      string
 	band       *turnrex.Band
 }
 
-func newTurnWatcher(teamName domainname.TeamName, graph *settings.Graph, h turnPrompter, path string, out io.Writer) *turnWatcher {
+func newTurnWatcher(teamName domainname.TeamName, graph *settings.Graph, h turnrex.Prompter, path string, out io.Writer) *turnWatcher {
 	return &turnWatcher{
 		team: teamName, graph: graph, terminal: h, watch: turnfile.Watch{Path: path}, out: out,
-		hirers: map[string]string{}, clock: time.Now,
-		names: map[string]domainname.Seen{},
+		clock: time.Now,
 		band:  turnrex.NewBand(teamName.String(), nil, nil),
 	}
-}
-
-type turnPrompter interface {
-	PromptWait(domainname.Target, i18n.AgentText, int) error
-	ConfirmPrompt(domainname.Target, i18n.AgentText) error
 }
 
 func (w *turnWatcher) display() turntaking.DisplayReading { return w.watch.Display() }
@@ -217,30 +202,32 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	if !ready {
 		return
 	}
-	w.hirers, w.names = hirersIn(launch)
+	hirers, names := hirersIn(launch)
 	// Retain recipients witnessed in worker tabs or named panes, even when
 	// their agents have ended. These are observations, not reconstructed inputs.
 	for _, tab := range tabs {
 		if worker, ok := tab.Label.WorkerIn(w.team.Observation()); ok {
-			w.names[worker.Short().String()] = worker.Agent()
+			names[worker.Short().String()] = worker.Agent()
 		}
 		if tab.Label.String() == w.team.String() {
 			for _, pane := range tab.Panes {
 				if domainname.BelongsTo(pane, w.team.Observation()) {
-					w.names[domainname.ShortIn(pane, w.team.Observation()).String()] = pane
+					names[domainname.ShortIn(pane, w.team.Observation()).String()] = pane
 				}
 			}
 		}
 	}
 	changed = w.applyTurnEdges() || changed
 	tickStart := w.watch.Team().LogLength()
+	behavior := w.effects(names)
 	var panes []staffing.PaneObservation
 	for _, observation := range agents {
+		names[domainname.ShortIn(observation.Name, w.team.Observation()).String()] = observation.Name
 		panes = append(panes, staffing.PaneObservation{Label: observation.Name.String(), Pane: staffing.PaneRef(observation.PaneID.String())})
 	}
 	for _, note := range tells {
 		if tell := w.modelTell(launch, note, panes); tell != nil {
-			w.tellRecorded(tell)
+			behavior.TellRecorded(tell)
 		}
 	}
 	changed = w.observeTurnExits(exits) || changed
@@ -248,10 +235,12 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.band.Seen(readings)
 	effects, paneChanged := w.watch.ReadPanes(turntaking.PaneReadings{Now: readings, At: at, Signals: signals,
 		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
-			return w.reportedReply(domainname.ShortIn(domainname.Observe(ref.Member.Name), w.team.Observation()).String(), agents)
+			short := turnMemberLabel(ref, w.team.Observation())
+			_, worker := hirers[short]
+			return w.reportedReply(names[short], worker, agents)
 		}})
 	for _, effect := range effects {
-		w.act(effect)
+		behavior.Perform(turnMemberLabel(effect.Agent, w.team.Observation()), effect)
 	}
 	changed = w.settleTurnExits(launch, at) || changed
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
@@ -329,9 +318,9 @@ func (w *turnWatcher) readTick() (tabs []team.Tab, agents []staffingrex.Agent, a
 	return
 }
 
-func (w *turnWatcher) reportedReply(name string, agents []staffingrex.Agent) string {
+func (w *turnWatcher) reportedReply(target domainname.Seen, worker bool, agents []staffingrex.Agent) string {
 	for _, agent := range agents {
-		if agent.Name != w.names[name] {
+		if agent.Name != target {
 			continue
 		}
 		read, ok := harness.Lookup(agent.Kind).DoneReply()
@@ -340,7 +329,6 @@ func (w *turnWatcher) reportedReply(name string, agents []staffingrex.Agent) str
 		}
 		_, kind, ref, id := agent.Session.Parts()
 		if (kind != agent.Kind.String() || ref != "id" || id == "") && w.sessions != nil {
-			_, worker := w.hirers[name]
 			id = w.sessions.ResumeID(agent, worker)
 		}
 		reply, err := read(context.Background(), id)
@@ -363,8 +351,8 @@ func (w *turnWatcher) recovering(member string) bool {
 // target uses a witnessed recipient first. Only a model member or worker can
 // be constructed when no observation remains. An invalid orphan in an old turn
 // record follows the same absent-recipient path without asking Rex (decision 5).
-func (w *turnWatcher) target(short string) (domainname.Target, error) {
-	if seen := w.names[short]; seen.String() != "" {
+func (w *turnWatcher) target(names map[string]domainname.Seen, short string) (domainname.Target, error) {
+	if seen := names[short]; seen.String() != "" {
 		return seen, nil
 	}
 	if member, ok := w.graph.Member(short); ok {
