@@ -14,7 +14,7 @@ import (
 type State = statefile.Reading
 
 // Generation identifies the saved launch.
-type Generation = statefile.Generation
+type Generation = staffing.LaunchRef
 
 // Launch carries the startup inputs.
 type Launch = statefile.LaunchInputs

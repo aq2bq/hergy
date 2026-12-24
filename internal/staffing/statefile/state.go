@@ -18,17 +18,12 @@ type Reading struct {
 	launch LaunchInputs
 }
 
-// Generation identifies one Begin. Only the state boundary can construct it.
-type Generation struct{ value string }
-
-func (g Generation) String() string { return g.value }
-
 // Generation is the run this reading belongs to, including a run with no receipts.
-func (s Reading) Generation() Generation {
+func (s Reading) Generation() staffing.LaunchRef {
 	if s.model == nil {
-		return Generation{}
+		return ""
 	}
-	return Generation{value: string(s.model.Ref())}
+	return s.model.Ref()
 }
 
 // LaunchInputs supplies the facts fixed when a team's tab is about to be created.

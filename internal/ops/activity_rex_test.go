@@ -122,7 +122,7 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 		Definition: definition, Project: projectPath(f.proj),
 		TeamYAML:  projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml")),
 		Workspace: runningstate.Workspace{ID: testRexSession, Label: "Rex"},
-	}, runningstate.Generation{})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

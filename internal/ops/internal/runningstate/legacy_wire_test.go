@@ -315,7 +315,7 @@ func TestLegacyWriterCanReadAndRetireAStaffingRegistration(t *testing.T) {
 
 	for _, method := range []string{"end", "end generation", "finish"} {
 		t.Run(method, func(t *testing.T) {
-			gen, err := newStore.Reserve(name, launch, Generation{})
+			gen, err := newStore.Reserve(name, launch, "")
 			requireWire(t, err)
 			requireWire(t, newStore.Publish(name, gen))
 			_, err = newStore.NewRexAttempt(name, gen, "demo-lead", agentkind.FromProfile("codex"))

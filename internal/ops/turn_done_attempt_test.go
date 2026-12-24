@@ -31,7 +31,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	team := fixtureDemoTeam()
 	definition, _ := name.ParseDefinitionName("demo")
 	gen, err := store.Reserve(team, runningstate.Launch{Definition: definition, Project: project, TeamYAML: project,
-		Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, runningstate.Generation{})
+		Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

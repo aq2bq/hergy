@@ -54,7 +54,7 @@ func (s Store) Path(name domainname.TeamName) string {
 }
 
 // Begin replaces the recorded run. Production starts use Reserve.
-func (s Store) Begin(team domainname.TeamName, launch LaunchInputs) (Generation, error) {
+func (s Store) Begin(team domainname.TeamName, launch LaunchInputs) (staffing.LaunchRef, error) {
 	return s.begin(team, launch, nil)
 }
 
@@ -63,15 +63,15 @@ var ErrReserved = errors.New("team already reserved")
 
 // Reserve compares the generation observed before starting and claims the name
 // until creation publishes the run or cleanup removes that generation.
-func (s Store) Reserve(team domainname.TeamName, launch LaunchInputs, previous Generation) (Generation, error) {
+func (s Store) Reserve(team domainname.TeamName, launch LaunchInputs, previous staffing.LaunchRef) (staffing.LaunchRef, error) {
 	return s.begin(team, launch, &previous)
 }
 
-func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *Generation) (Generation, error) {
+func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *staffing.LaunchRef) (staffing.LaunchRef, error) {
 	if _, err := rexid.ParseSession(launch.Workspace.ID); err != nil {
-		return Generation{}, err
+		return "", err
 	}
-	var generation Generation
+	var generation staffing.LaunchRef
 	err := s.locked(team, func() error {
 		if previous != nil {
 			current, _, err := s.Read(team)
@@ -82,9 +82,9 @@ func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *Ge
 				return ErrReserved
 			}
 		}
-		generation = Generation{value: s.newGeneration()}
+		generation = staffing.LaunchRef(s.newGeneration())
 		reg := staffing.Registration{
-			Ref: staffing.LaunchRef(generation.value), Team: team.String(), Definition: launch.Definition.String(),
+			Ref: generation, Team: team.String(), Definition: launch.Definition.String(),
 			Place: staffing.LaunchPlace{Project: launch.Project.String(), Layer: string(launch.Layer),
 				TeamYAML: launch.TeamYAML.String(), Workspace: staffing.Workspace(launch.Workspace)},
 			StartedAt: launch.StartedAt, Executable: launch.Executable, Lang: launch.Lang, Reserved: previous != nil,
@@ -95,18 +95,18 @@ func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *Ge
 		return s.writeLaunch(team, staffing.Restore(reg))
 	})
 	if err != nil {
-		return Generation{}, err
+		return "", err
 	}
 	return generation, nil
 }
 
 // Publish marks the reserved run as placed.
-func (s Store) Publish(team domainname.TeamName, generation Generation) error {
+func (s Store) Publish(team domainname.TeamName, generation staffing.LaunchRef) error {
 	return s.update(team, generation, (*staffing.Launch).Publish)
 }
 
 // PublishStartup records the up outcome in the same write that publishes the run.
-func (s Store) PublishStartup(team domainname.TeamName, generation Generation, result staffing.StartupResult) error {
+func (s Store) PublishStartup(team domainname.TeamName, generation staffing.LaunchRef, result staffing.StartupResult) error {
 	return s.update(team, generation, func(l *staffing.Launch) {
 		l.RecordStartup(result)
 		l.Publish()
@@ -230,23 +230,23 @@ func (s Store) list(read func(domainname.TeamName) (Reading, bool, error)) ([]Re
 
 // Receive records a confirmed body in a newly created pane: both process
 // fingerprints are the values the pane and agent were actually created with.
-func (s Store) Receive(name domainname.TeamName, generation Generation, receipts []Receipt) error {
+func (s Store) Receive(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt) error {
 	return s.receive(name, generation, receipts, staffing.ReceivedInNewPane)
 }
 
 // Restart records a confirmed body after starting an agent in an existing pane.
 // The start changes, while the pane's environment stays as it was.
-func (s Store) Restart(name domainname.TeamName, generation Generation, receipts []Receipt) error {
+func (s Store) Restart(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt) error {
 	return s.receive(name, generation, receipts, staffing.ReceivedAfterRestart)
 }
 
 // Resend records a received body while retaining the process that is still running.
 // A member without a previous receipt has unknown process fingerprints.
-func (s Store) Resend(name domainname.TeamName, generation Generation, receipts []Receipt) error {
+func (s Store) Resend(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt) error {
 	return s.receive(name, generation, receipts, staffing.ReceivedAgain)
 }
 
-func (s Store) receive(name domainname.TeamName, generation Generation, receipts []Receipt, process staffing.PromptOperation) error {
+func (s Store) receive(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt, process staffing.PromptOperation) error {
 	if len(receipts) == 0 {
 		return nil
 	}
@@ -258,12 +258,12 @@ func (s Store) receive(name domainname.TeamName, generation Generation, receipts
 }
 
 // Hire records one worker without changing the team's receipts.
-func (s Store) Hire(name domainname.TeamName, generation Generation, worker Worker) error {
+func (s Store) Hire(name domainname.TeamName, generation staffing.LaunchRef, worker Worker) error {
 	return s.update(name, generation, func(l *staffing.Launch) { l.Hire(staffing.Hire(worker)) })
 }
 
 // RemoveWorker ends only this worker's membership.
-func (s Store) RemoveWorker(name domainname.TeamName, generation Generation, worker string) error {
+func (s Store) RemoveWorker(name domainname.TeamName, generation staffing.LaunchRef, worker string) error {
 	return s.update(name, generation, func(l *staffing.Launch) { l.RemoveHire(worker) })
 }
 
@@ -278,13 +278,13 @@ func (s Store) End(name domainname.TeamName) error {
 	})
 }
 
-func (s Store) update(name domainname.TeamName, generation Generation, change func(*staffing.Launch)) error {
+func (s Store) update(name domainname.TeamName, generation staffing.LaunchRef, change func(*staffing.Launch)) error {
 	return s.locked(name, func() error {
 		state, exists, err := s.Read(name)
 		if err != nil || !exists {
 			return err
 		}
-		if generation.value == "" || state.Generation().value != generation.value {
+		if generation == "" || state.Generation() != generation {
 			return nil
 		}
 		change(state.model)
@@ -305,12 +305,12 @@ func (s Store) write(name domainname.TeamName, data any) error {
 }
 
 // EndGeneration removes only the specified generation.
-func (s Store) EndGeneration(team domainname.TeamName, generation Generation) error {
+func (s Store) EndGeneration(team domainname.TeamName, generation staffing.LaunchRef) error {
 	return s.WithGeneration(team, generation, func(Reading) error { return os.Remove(s.Path(team)) })
 }
 
 // WithGeneration holds the name's lock while using generation-sensitive data.
-func (s Store) WithGeneration(team domainname.TeamName, generation Generation, fn func(Reading) error) error {
+func (s Store) WithGeneration(team domainname.TeamName, generation staffing.LaunchRef, fn func(Reading) error) error {
 	return s.locked(team, func() error {
 		state, exists, err := s.Read(team)
 		if err != nil || !exists || state.Generation() != generation {
@@ -321,7 +321,7 @@ func (s Store) WithGeneration(team domainname.TeamName, generation Generation, f
 }
 
 // Finish runs cleanup and removes the matching generation under its lock.
-func (s Store) Finish(team domainname.TeamName, generation Generation, cleanup func() error) error {
+func (s Store) Finish(team domainname.TeamName, generation staffing.LaunchRef, cleanup func() error) error {
 	return s.WithGeneration(team, generation, func(Reading) error {
 		return errors.Join(cleanup(), os.Remove(s.Path(team)))
 	})
@@ -339,6 +339,6 @@ func (s Store) IfUnregistered(team domainname.TeamName, apply func() error) erro
 }
 
 // FinishWorkerDown removes only the hire selected by the down plan.
-func (s Store) FinishWorkerDown(name domainname.TeamName, gen Generation, plan staffing.Down) error {
+func (s Store) FinishWorkerDown(name domainname.TeamName, gen staffing.LaunchRef, plan staffing.Down) error {
 	return s.mutateRex(name, gen, func(l *staffing.Launch) error { return l.FinishWorkerDown(plan) })
 }

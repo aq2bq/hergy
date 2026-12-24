@@ -51,11 +51,11 @@ func (r *Rex) SessionID() string { return r.session.String() }
 // Begin reserves the team and returns Rex bound to that generation.
 func (s Start) Begin(store runningstate.Store, team name.TeamName, facts runningstate.Launch, previous runningstate.Generation) (*Rex, runningstate.Generation, error) {
 	if s.driver == nil || s.driver.session.String() != facts.Workspace.ID {
-		return nil, runningstate.Generation{}, ErrUnbound
+		return nil, "", ErrUnbound
 	}
 	gen, err := store.Reserve(team, facts, previous)
 	if err != nil {
-		return nil, runningstate.Generation{}, err
+		return nil, "", err
 	}
 	bound := *s.driver
 	bound.bind(team, gen, bound.session, store)

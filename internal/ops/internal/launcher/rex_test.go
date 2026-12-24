@@ -70,7 +70,7 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	f.BeforeBoot(func(id, label string) (*host.Rex, error) {
 		facts := runningstate.Launch{Definition: definitionName, Project: project, TeamYAML: project,
 			Workspace: runningstate.Workspace{ID: id, Label: label}}
-		bound, generation, err := start.Begin(store, team, facts, runningstate.Generation{})
+		bound, generation, err := start.Begin(store, team, facts, "")
 		run.Generation = generation
 		return bound, err
 	})

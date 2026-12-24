@@ -4,7 +4,7 @@ import "testing"
 
 func TestSecondReservationCannotReplaceFirst(t *testing.T) {
 	store, team := At(t.TempDir()), testName(t, "demo")
-	first, err := store.Reserve(team, testLaunch(t), Generation{})
+	first, err := store.Reserve(team, testLaunch(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,14 +18,14 @@ func TestSecondReservationCannotReplaceFirst(t *testing.T) {
 
 func TestLateCleanupCannotRemoveNewGeneration(t *testing.T) {
 	store, team := At(t.TempDir()), testName(t, "demo")
-	first, err := store.Reserve(team, testLaunch(t), Generation{})
+	first, err := store.Reserve(team, testLaunch(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := store.EndGeneration(team, first); err != nil {
 		t.Fatal(err)
 	}
-	second, err := store.Reserve(team, testLaunch(t), Generation{})
+	second, err := store.Reserve(team, testLaunch(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}

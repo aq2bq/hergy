@@ -30,7 +30,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	gen, err := store.Reserve(team, runningstate.Launch{Definition: def, Project: project, TeamYAML: project,
-		Workspace: runningstate.Workspace{ID: session.String()}}, runningstate.Generation{})
+		Workspace: runningstate.Workspace{ID: session.String()}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,8 @@ import (
 // LaunchRef identifies one up-to-down lifetime by its saved generation.
 type LaunchRef string
 
+func (r LaunchRef) String() string { return string(r) }
+
 // InvocationID identifies one invocation across process restarts.
 type InvocationID string
 
