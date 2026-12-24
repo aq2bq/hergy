@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 - 2026-12-24
+
+### Changed
+
+- The profile editor offers one button per integrated agent and keeps the custom kind on profiles that use one.
 
 ### Fixed
 
@@ -10,12 +14,9 @@
 - When a team name is already running, both `hergy up` and the web UI tell you to start it under another name.
 - Apply reports the member whose restart failed, even when an earlier member restarted successfully.
 - The web UI no longer says Apply started a member when it only sent the prompt again.
+- The `hergy apply` and web UI fixes above are covered by unit tests; they are not yet verified on a running Rex server.
 
 ## 0.16.0 - 2026-12-24
-
-### Changed
-
-- The profile editor offers one button per integrated agent and keeps the custom kind on profiles that use one.
 
 ### Added
 
