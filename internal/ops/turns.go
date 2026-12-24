@@ -244,7 +244,8 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	if !agentsRead {
 		return
 	}
-	run, tells, signals, ready := w.turnInputs()
+	at := w.clock()
+	run, tells, signals, changed, ready := w.turnInputs(agents, at)
 	if !ready {
 		return
 	}
@@ -264,12 +265,6 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		}
 	}
 	now := w.observe(agents)
-	at := w.clock()
-	changed, err := w.prepareTurnModel(run, agents, at)
-	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
-		return
-	}
 	changed = w.applyTurnEdges() || changed
 	tickStart := w.model.LogLength()
 	w.band.seen(now)
@@ -310,8 +305,13 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	w.draw()
 }
 
-func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, signals []staffing.AcceptedTurnDone, ready bool) {
+func (w *turnWatcher) turnInputs(agents []terminal.Agent, at time.Time) (run runningstate.State, tells []turns.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
 	take := func(current runningstate.State) error {
+		var err error
+		changed, err = w.prepareTurnModel(current, agents, at)
+		if err != nil {
+			return err
+		}
 		run, ready = current, true
 		if w.tells != "" {
 			var err error
