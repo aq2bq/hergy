@@ -1,6 +1,9 @@
 package recovery
 
 import (
+	"encoding/json"
+	"os"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -30,5 +33,52 @@ func TestRecoveryRecordPersistsOnlyItsGeneration(t *testing.T) {
 	}
 	if err := Load(path, &initial); err != nil || initial.Instance != "" {
 		t.Fatalf("cleared record: %+v, %v", initial, err)
+	}
+}
+
+func TestRecoveryLegacyFileKeepsReleaseKeys(t *testing.T) {
+	at := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
+	path := Path(t.TempDir(), "demo")
+	record := Record{
+		Generation: "generation", Instance: "server", Since: at,
+		Members: map[string]Phase{
+			"demo-lead": {Kind: Restarting, Since: at, Try: 2, Previous: "original", Session: "conversation"},
+		},
+		Restarts: []Restart{{Member: "demo-lead", Session: "conversation", At: at, Try: 2}},
+	}
+	if err := Save(path, record); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]json.RawMessage
+	const legacy = `{
+		"generation": "generation", "instance_id": "server", "since": "2026-01-02T03:04:05Z",
+		"members": {"demo-lead": {
+			"phase": "restarting", "since": "2026-01-02T03:04:05Z", "try": 2,
+			"previous_attempt": "original", "session": "conversation"
+		}},
+		"restarts": [{"member": "demo-lead", "session": "conversation", "at": "2026-01-02T03:04:05Z", "try": 2}]
+	}`
+	if err := json.Unmarshal([]byte(legacy), &want); err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range want {
+		var actual, expected any
+		if err := json.Unmarshal(got[key], &actual); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		if err := json.Unmarshal(value, &expected); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(actual, expected) {
+			t.Errorf("%s = %s, want %s", key, got[key], value)
+		}
 	}
 }

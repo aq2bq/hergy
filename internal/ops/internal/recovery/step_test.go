@@ -212,3 +212,38 @@ func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
 		})
 	}
 }
+
+func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
+	at := time.Unix(1000, 0)
+	o := Observation{Member: "demo-lead", Attempt: "original", Presence: Live, Status: "idle"}
+	var r Record
+	r.Step("generation", "old", at, []Observation{o})
+	o.Presence, o.Status = Exited, ""
+	step := func(offset time.Duration) *Request {
+		return r.Step("generation", "new", at.Add(offset), []Observation{o})
+	}
+	step(0)
+	first := step(ShellGrace)
+	if first == nil || !r.Begin(*first, at.Add(ShellGrace)) {
+		t.Fatal("first replacement was not claimed")
+	}
+	o.Presence, o.Status = Live, "idle"
+	if req := step(ShellGrace + time.Second); req != nil || !r.RestartInProgress() {
+		t.Fatal("the original invocation's report completed the replacement")
+	}
+	o.Attempt, o.Presence, o.Status = "first-replacement", Exited, ""
+	deadline := ShellGrace + ReportGrace
+	step(deadline)
+	if req := step(deadline + time.Minute - time.Second); req != nil {
+		t.Fatal("replacement qualified before backoff ended")
+	}
+	secondAt := deadline + time.Minute
+	second := step(secondAt)
+	if second == nil || second.Attempt != o.Attempt || !r.Begin(*second, at.Add(secondAt)) {
+		t.Fatal("second replacement did not address the current invocation")
+	}
+	o.Attempt, o.Presence, o.Status = "second-replacement", Live, "idle"
+	if req := step(secondAt + time.Second); req != nil || r.Members[o.Member].Kind != Settled {
+		t.Fatalf("the second replacement's report did not settle recovery: %+v", r.Members[o.Member])
+	}
+}
