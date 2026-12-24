@@ -182,6 +182,10 @@ func TestImportDirection(t *testing.T) {
 		checkRecoveryReplacementReferences(t, typedCode(t))
 	})
 
+	t.Run("domain functions are used in production", func(t *testing.T) {
+		checkDomainFunctions(t, typedCode(t))
+	})
+
 	t.Run("the rules name real packages", func(t *testing.T) {
 		seen := map[string]bool{}
 		for _, f := range files {
