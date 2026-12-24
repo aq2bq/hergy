@@ -241,7 +241,7 @@ func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 	}
 	secondAt := deadline + time.Minute
 	second := step(secondAt)
-	if second == nil || second.Agent.ID != o.Agent.ID || !r.Begin(*second, at.Add(secondAt)) {
+	if second == nil || second.Agent().ID != o.Agent.ID || !r.Begin(*second, at.Add(secondAt)) {
 		t.Fatal("second replacement did not address the current invocation")
 	}
 	o.Agent.ID, o.Presence, o.Status = "second-replacement", Live, "idle"
@@ -252,4 +252,106 @@ func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 
 func testAgent(id string) staffing.AgentRef {
 	return staffing.AgentRef{Member: staffing.MemberRef{Launch: "generation", Name: "demo-lead"}, ID: staffing.InvocationID(id), Pane: "pane"}
+}
+
+func TestRecoveryRestingGapStartsNewInterval(t *testing.T) {
+	for _, gap := range []struct {
+		name    string
+		replace func(Observation) []Observation
+	}{
+		{"process not read", func(o Observation) []Observation {
+			o.Presence = Unavailable
+			return []Observation{o}
+		}},
+		{"process omitted", func(Observation) []Observation { return nil }},
+		{"classifier not read", func(o Observation) []Observation {
+			o.On = NoClassifier
+			return []Observation{o}
+		}},
+		{"screen unreadable", func(o Observation) []Observation {
+			o.On = NoObservation
+			return []Observation{o}
+		}},
+		{"same PID reused", func(o Observation) []Observation {
+			o.Started = o.Started.Add(time.Second)
+			return []Observation{o}
+		}},
+	} {
+		t.Run(gap.name, func(t *testing.T) {
+			at := time.Unix(1000, 0)
+			resting := Observation{Agent: testAgent("old"), Presence: Live, On: Resting, PID: 11,
+				Started: at.Add(-time.Hour), LastInput: at.Add(-QuietTerminal)}
+			var record Record
+			record.Step("generation", "old", at, []Observation{resting})
+			record.Step("generation", "new", at, []Observation{resting})
+			missing := gap.replace(resting)
+			if req := record.Step("generation", "new", at.Add(RestingGrace-time.Second), missing); req != nil {
+				t.Fatal("an observation that ended the interval authorized a replacement")
+			}
+			if gap.name == "same PID reused" {
+				resting.Started = missing[0].Started
+			}
+			resumed := at.Add(RestingGrace)
+			if req := record.Step("generation", "new", resumed, []Observation{resting}); req != nil {
+				t.Fatal("replacement inherited the previous interval")
+			}
+			if req := record.Step("generation", "new", resumed.Add(RestingGrace), []Observation{resting}); req == nil {
+				t.Fatal("a fresh resting interval did not allow a replacement")
+			}
+		})
+	}
+}
+
+func TestExitDispositionRequiresStaffingExitForTheRegisteredAgent(t *testing.T) {
+	at := time.Unix(1000, 0)
+	ref := testAgent("original")
+	launch := staffing.Restore(staffing.Registration{Ref: ref.Member.Launch,
+		Invocations: map[string]staffing.Invocation{ref.Member.Name: {ID: ref.ID, Label: ref.Member.Name, Pane: ref.Pane}}})
+	exit, ok := launch.ObserveAgentExit(ref)
+	if !ok || !exit.Valid() {
+		t.Fatal("Staffing did not recognize the exited agent")
+	}
+	stale := ref
+	stale.ID = "other"
+	if _, ok := launch.ObserveAgentExit(stale); ok {
+		t.Fatal("Staffing admitted an exit for an unregistered invocation")
+	}
+
+	var ordinary Record
+	ordinary.Step(ref.Member.Launch, "original", at, []Observation{{Agent: ref, Presence: Exited}})
+	if _, ok := ordinary.ExitDisposition(exit); ok {
+		t.Fatal("exit disposition issued before the exit grace period")
+	}
+	ordinary.Step(ref.Member.Launch, "original", at.Add(EndGrace), []Observation{{Agent: ref, Presence: Exited}})
+	if got, ok := ordinary.ExitDisposition(exit); !ok || !got.Valid() || got.ReplacementPending() {
+		t.Fatalf("ordinary exit: %+v, %v", got, ok)
+	}
+
+	var interrupted Record
+	interrupted.Step(ref.Member.Launch, "original", at, []Observation{{Agent: ref, Presence: Live, Status: "working"}})
+	interrupted.Step(ref.Member.Launch, "new", at.Add(time.Second), []Observation{{Agent: ref, Presence: Exited}})
+	if got, ok := interrupted.ExitDisposition(exit); !ok || !got.Valid() || !got.ReplacementPending() || got.Agent() != ref {
+		t.Fatalf("exit during recovery: %+v, %v", got, ok)
+	}
+	if got, ok := interrupted.ExitDisposition(staffing.AgentExited{}); ok || got.Valid() {
+		t.Fatal("zero exit notice produced a disposition")
+	}
+}
+
+func TestRecoveryReconnectStartsNewRestingInterval(t *testing.T) {
+	at := time.Unix(1000, 0)
+	o := Observation{Agent: testAgent("old"), Presence: Live, On: Resting, PID: 11,
+		LastInput: at.Add(-QuietTerminal)}
+	var record Record
+	record.Step("generation", "old", at, []Observation{o})
+	record.Step("generation", "new", at, []Observation{o})
+	if !record.ObservationInterrupted() || record.ObservationInterrupted() {
+		t.Fatal("a disconnect should end the resting interval once")
+	}
+	if req := record.Step("generation", "new", at.Add(RestingGrace), []Observation{o}); req != nil {
+		t.Fatal("reconnecting to the same server inherited the previous interval")
+	}
+	if req := record.Step("generation", "new", at.Add(2*RestingGrace), []Observation{o}); req == nil {
+		t.Fatal("the new interval did not qualify")
+	}
 }

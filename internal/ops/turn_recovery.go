@@ -56,7 +56,18 @@ func (r *turnRecovery) unlock() {
 }
 
 func (r *turnRecovery) save(run runningstate.State) error {
-	return r.store.WithGeneration(run.Name(), run.Generation(), func(runningstate.State) error {
+	return r.saveGeneration(run.Name(), run.Generation())
+}
+
+func (r *turnRecovery) interrupted(team name.TeamName, generation runningstate.Generation) error {
+	if !r.record.ObservationInterrupted() {
+		return nil
+	}
+	return r.saveGeneration(team, generation)
+}
+
+func (r *turnRecovery) saveGeneration(team name.TeamName, generation runningstate.Generation) error {
+	return r.store.WithGeneration(team, generation, func(runningstate.State) error {
 		return recoveryfile.Save(r.path, r.record)
 	})
 }
@@ -117,7 +128,7 @@ func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]recovery.P
 		if err != nil {
 			continue
 		}
-		o.On, o.LastInput = pane.State, pane.LastInput
+		o.On, o.LastInput, o.Started = pane.State, pane.LastInput, pane.Started
 		if o.On == recovery.Resting {
 			if seen == nil {
 				seen = make(map[string]recovery.PaneObservation)
@@ -142,7 +153,7 @@ func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req 
 	observations := slices.Clone(s.Recovery)
 	for req != nil {
 		a, ok := s.Run.RexAttempt(req.Member())
-		if !ok || staffing.InvocationID(a.ID) != req.Agent.ID {
+		if !ok || staffing.InvocationID(a.ID) != req.Agent().ID {
 			return nil
 		}
 		observed, ready := live[req.Member()]
@@ -177,7 +188,7 @@ func (r *turnRecovery) preparationFailed(run runningstate.State, member string, 
 func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, req recovery.Request, a runningstate.RexAttempt, observed recovery.PaneObservation, now time.Time, recorder *sessionlog.Recorder) error {
 	start, ok := r.startFor(run, a.Label)
 	if !ok || start.Kind != a.Kind {
-		r.record.NeedsHelp(req, recovery.NoSession, "", nil)
+		r.record.PrepareConversation(req, false, staffing.ConversationCheck{}, nil)
 		return r.save(run)
 	}
 	if !r.record.Begin(req, now) {
@@ -192,7 +203,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 	}
 	resume, ok := r.lookupResume(start.Kind)
 	if !ok || id == "" {
-		r.record.NeedsHelp(req, recovery.NoSession, staffing.ConversationRef(id), nil)
+		r.record.PrepareConversation(req, ok, checkedConversation(id, false, nil), nil)
 		return r.save(run)
 	}
 	_, found, err := findResumeAlternatives(ctx, start, resume, nil, id, true)
@@ -200,8 +211,11 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 		return r.preparationFailed(run, req.Member(), now, err)
 	}
 	check := checkedConversation(id, found, nil)
+	var alternatives []string
 	if !check.Stored() {
-		r.record.NeedsHelp(req, recovery.MissingSession, check.Ref(), r.alternatives(ctx, run, start, resume, id))
+		alternatives = r.alternatives(ctx, run, start, resume, id)
+	}
+	if !r.record.PrepareConversation(req, true, check, alternatives) {
 		return r.save(run)
 	}
 	start.Resume = &staffing.Resume{Args: resume.Args(id), SessionKind: "id", SessionValue: id}
@@ -222,12 +236,11 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 			return err
 		}
 	}
-	if errors.Is(err, recovery.ErrPaneChanged) && observed.Presence == recovery.Live {
-		r.record.CancelRestart(req)
-		return r.save(run)
-	}
 	if err != nil {
-		return r.preparationFailed(run, req.Member(), now, err)
+		if r.record.ReplacementFailed(req, err, now) {
+			err = nil
+		}
+		return errors.Join(err, r.save(run))
 	}
 	if r.out != nil {
 		fmt.Fprint(r.out, i18n.Tf("turns.recovery_restarted", req.Member(), id, r.record.Members[req.Member()].Try, recovery.MaxTries))

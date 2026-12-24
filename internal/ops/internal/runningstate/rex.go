@@ -75,8 +75,8 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label strin
 			_, err := l.Stage(label, staffing.InvocationID(a.ID), kind, resume)
 			return err
 		}
-		current, found := l.Agent(label)
-		if !found || current.Ref.ID != staffing.InvocationID(previous.ID) || current.Ref.Pane != staffing.PaneRef(previous.BlockID) {
+		current, found := l.AgentAt(label, staffing.InvocationID(previous.ID), staffing.PaneRef(previous.BlockID))
+		if !found {
 			return staffing.ErrRunChanged
 		}
 		request, ok := l.RequestReplacement(current.Ref)
@@ -159,7 +159,10 @@ func (s Store) ReplacementClosed(team name.TeamName, gen Generation, r RexAttemp
 		result, err = l.ReplacementClosed(ref, oldClosed)
 		return err
 	})
-	return result, err
+	if err != nil {
+		return staffing.ReplacementResult{}, err
+	}
+	return result, nil
 }
 
 // RecordBootstrap appends the terminal's outcome against the current invocation.

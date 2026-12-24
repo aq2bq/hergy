@@ -12,7 +12,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/recovery"
@@ -305,7 +304,7 @@ func approveTestReplacement(t *testing.T, r *Rex, pane recovery.PaneObservation,
 		t.Fatal("missing agent")
 	}
 	now := time.Now()
-	o := recovery.Observation{Agent: agent.Ref, Presence: pane.Presence, On: pane.State, PID: pane.PID, LastInput: pane.LastInput}
+	o := recovery.Observation{Agent: agent.Ref, Presence: pane.Presence, On: pane.State, PID: pane.PID, Started: pane.Started, LastInput: pane.LastInput}
 	var record recovery.Record
 	record.Step(launch.Ref(), "old", now.Add(-time.Minute), []recovery.Observation{o})
 	record.Step(launch.Ref(), "new", now.Add(-time.Minute), []recovery.Observation{o})

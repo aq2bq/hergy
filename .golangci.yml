@@ -66,6 +66,31 @@ linters:
               desc: Staffing does not write files
             - pkg: github.com/aq2bq/hergy/internal/rexclient
               desc: Staffing does not call Rex
+            - pkg: github.com/aq2bq/hergy/internal/recovery
+              desc: Recovery depends on Staffing
+        recovery-domain:
+          files:
+            - "**/internal/recovery/*.go"
+            - "!**/internal/recovery/statefile/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/ops
+              desc: Operations and terminal drivers depend on Recovery
+            - pkg: github.com/aq2bq/hergy/internal/cli
+              desc: Recovery does not depend on the CLI
+            - pkg: github.com/aq2bq/hergy/internal/web
+              desc: Recovery does not depend on the web UI
+            - pkg: github.com/aq2bq/hergy/internal/turntaking
+              desc: Turn-taking depends on Recovery
+            - pkg: github.com/aq2bq/hergy/internal/staffing/statefile
+              desc: Recovery receives Staffing facts
+            - pkg: github.com/aq2bq/hergy/internal/staffing/rexadapter
+              desc: Recovery receives observations from adapters
+            - pkg: github.com/aq2bq/hergy/internal/recovery/statefile
+              desc: Storage adapts Recovery facts
+            - pkg: github.com/aq2bq/hergy/internal/statefile
+              desc: Recovery does not write files
+            - pkg: github.com/aq2bq/hergy/internal/rexclient
+              desc: Recovery does not call Rex
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ

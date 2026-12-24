@@ -270,20 +270,24 @@ func (r *Rex) ttyAccess(pid int) (time.Time, error) {
 	return time.Unix(0, stat.Atim.Nano()), nil
 }
 
-// RecoverySession prefers the resume record Rex chose. Without a chosen record,
-// it uses the invocation's reported or selected conversation.
+// RecoverySession asks Staffing which observed conversation to resume.
 func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 	state, err := r.current()
 	if err != nil {
 		return "", err
 	}
-	agent, exists := state.Staffing().Agent(a.Label)
-	if !exists || agent.Ref.ID != staffing.InvocationID(a.ID) || agent.Ref.Pane != staffing.PaneRef(a.BlockID) {
+	agent, exists := state.Staffing().AgentAt(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID))
+	if !exists {
 		return "", staffing.ErrRunChanged
 	}
+	id, err := agent.Conversation.ForRecovery(r.readChosenResume(a))
+	return string(id), err
+}
+
+func (r *Rex) readChosenResume(a runningstate.RexAttempt) staffing.ResumeObservation {
 	block, err := rexid.ParseBlock(a.BlockID)
 	if err != nil {
-		return "", err
+		return staffing.ResumeObservation{ReadError: err}
 	}
 	result, err := rexBlockRead[struct {
 		Records []struct {
@@ -292,16 +296,16 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 		}
 	}](r, block, "program_resume_records")
 	if err != nil {
-		return "", err
+		return staffing.ResumeObservation{ReadError: err}
 	}
 	for _, record := range result.Records {
 		if record.Chosen {
 			if id := harness.Lookup(a.Kind).ReportedSession(record.Command); id != "" {
-				return id, nil
+				return staffing.ResumeObservation{Chosen: staffing.ConversationRef(id)}
 			}
 		}
 	}
-	return string(agent.Conversation.Active()), nil
+	return staffing.ResumeObservation{}
 }
 
 // ReplaceRecoveryPane resumes the approved conversation and closes the old pane.

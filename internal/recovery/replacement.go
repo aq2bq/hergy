@@ -35,7 +35,7 @@ func (p PaneObservation) QuietSince(previous PaneObservation, since, now time.Ti
 
 // MayClaim applies the observed pane condition to the offered replacement.
 func (r *Record) MayClaim(req *Request, pane PaneObservation, now time.Time) bool {
-	if req == nil || pane.Pane != req.Agent.Pane {
+	if req == nil || pane.Pane != req.agent.Pane {
 		return false
 	}
 	if !r.paneEligible(*req, pane, now) {
@@ -50,21 +50,21 @@ func (r *Record) paneEligible(req Request, pane PaneObservation, now time.Time) 
 	case Exited:
 		return true
 	case Live:
-		delete(r.shellChecks, req.Agent)
-		return pane.State == Resting && req.phase.On == Resting && pane.PID == req.phase.PID &&
+		delete(r.shellChecks, req.agent)
+		return pane.State == Resting && req.phase.On == Resting && pane.PID == req.phase.PID && pane.Started.Equal(req.phase.ProcessStarted) &&
 			TerminalQuiet(pane.LastInput, now)
 	case Shell:
-		last, ok := r.shellChecks[req.Agent]
+		last, ok := r.shellChecks[req.agent]
 		if !ok || pane != last.pane {
 			if r.shellChecks == nil {
 				r.shellChecks = make(map[staffing.AgentRef]shellCheck)
 			}
-			r.shellChecks[req.Agent] = shellCheck{pane: pane, since: now}
+			r.shellChecks[req.agent] = shellCheck{pane: pane, since: now}
 			return false
 		}
 		return pane.QuietSince(last.pane, last.since, now)
 	default:
-		delete(r.shellChecks, req.Agent)
+		delete(r.shellChecks, req.agent)
 		return false
 	}
 }
@@ -80,9 +80,9 @@ type ReplacementApproval struct {
 // conversation after Staffing issues a request for the current agent.
 func (r *Record) ApproveReplacement(claim Request, current staffing.Agent, request staffing.ReplacementRequest, pane PaneObservation, check staffing.ConversationCheck, registered staffing.ConversationRef) ReplacementApproval {
 	p := r.Members[claim.Member()]
-	if !request.Valid() || request.Agent() != claim.Agent || !check.Stored() || p.Kind != Restarting ||
-		p.Try != claim.phase.Try+1 || p.Previous != claim.Agent.ID || p.Agent != claim.Agent ||
-		current.Ref != claim.Agent || pane.Pane == "" || pane != claim.pane || p.Session != check.Ref() {
+	if !request.Valid() || request.Agent() != claim.agent || !check.Stored() || p.Kind != Restarting ||
+		p.Try != claim.phase.Try+1 || p.Previous != claim.agent.ID || p.Agent != claim.agent ||
+		current.Ref != claim.agent || pane.Pane == "" || pane != claim.pane || p.Session != check.Ref() {
 		return ReplacementApproval{}
 	}
 	if current.Conversation.Active() != registered {
@@ -108,6 +108,8 @@ func (a ReplacementApproval) ConfirmPane(after PaneObservation, now time.Time) e
 		return ErrPaneChanged
 	}
 	switch after.Presence {
+	case Unavailable:
+		return ErrPaneChanged
 	case Shell, Exited:
 		return nil
 	case Live:
@@ -118,18 +120,29 @@ func (a ReplacementApproval) ConfirmPane(after PaneObservation, now time.Time) e
 	return ErrPaneChanged
 }
 
+// ReplacementFailed cancels a changed live-pane check without spending a
+// try. A failed read or a changed shell or exited pane uses the retry budget.
+func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) (canceled bool) {
+	if claim.pane.Presence == Live && errors.Is(cause, ErrPaneChanged) {
+		r.cancelRestart(claim)
+		return true
+	}
+	r.Retry(claim.Member(), now)
+	return false
+}
+
 // AcceptReplacement records the invocation whose ready report we are waiting for.
 func (r *Record) AcceptReplacement(claim Request, result staffing.ReplacementResult) bool {
 	p := r.Members[claim.Member()]
 	if !result.Valid() || p.Kind != Restarting || p.Try != claim.phase.Try+1 ||
-		p.Previous != claim.Agent.ID || result.Current().Member != claim.Agent.Member ||
-		result.Replacement().Previous.ID != claim.Agent.ID ||
-		result.Replacement().Previous.Pane != claim.Agent.Pane {
+		p.Previous != claim.agent.ID || result.Current().Member != claim.agent.Member ||
+		result.Replacement().Previous.ID != claim.agent.ID ||
+		result.Replacement().Previous.Pane != claim.agent.Pane {
 		return false
 	}
 	p.AwaitingReport = result.Current()
 	r.Members[claim.Member()] = p
-	delete(r.shellChecks, claim.Agent)
+	delete(r.shellChecks, claim.agent)
 	return true
 }
 
@@ -166,4 +179,19 @@ func (r Record) ExitDisposition(exit staffing.AgentExited) (ExitDisposition, boo
 	default:
 		return ExitDisposition{}, false
 	}
+}
+
+// ObservationInterrupted ends rest and shell checks when the terminal feed
+// disconnects, even when it later reconnects to the same server instance.
+func (r *Record) ObservationInterrupted() bool {
+	clear(r.shellChecks)
+	changed := false
+	for label, phase := range r.Members {
+		if !phase.RestingSince.IsZero() {
+			phase.breakRest()
+			r.Members[label] = phase
+			changed = true
+		}
+	}
+	return changed
 }

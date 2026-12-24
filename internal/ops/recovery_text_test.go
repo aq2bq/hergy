@@ -40,6 +40,17 @@ func TestRecoveryPhaseText(t *testing.T) {
 	}
 }
 
+func TestRecoveryExhaustedPreparationIsNotFiveRestarts(t *testing.T) {
+	const want = "not recovered: recovery failed after 5 attempts (messages are held)"
+	for _, known := range []bool{false, true} {
+		phase := recovery.Phase{Kind: recovery.NeedsPerson, On: recovery.AttemptsExhausted,
+			Try: 5, KnowsReportsMissed: known}
+		if got := recoveryPhaseText(phase); got != want {
+			t.Fatalf("recovery message = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestRecoveryLogsOnlyReportedChanges(t *testing.T) {
 	var out bytes.Buffer
 	at := time.Unix(1000, 0)

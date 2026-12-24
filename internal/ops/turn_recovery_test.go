@@ -25,6 +25,7 @@ import (
 type recoveryIO struct {
 	readErr, sessionErr, findErr error
 	replaceErr                   error
+	cleanupErr                   error
 	live                         recovery.PaneObservation
 	found                        bool
 	ref                          staffing.AgentRef
@@ -70,8 +71,8 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 		return "", staffing.ReplacementResult{}, err
 	}
 	agent, _ := launch.Agent(ref.Member.Name)
-	result, err := launch.ReplacementClosed(agent.Ref, true)
-	return "replacement", result, err
+	result, err := launch.ReplacementClosed(agent.Ref, d.cleanupErr == nil)
+	return "replacement", result, errors.Join(err, d.cleanupErr)
 }
 func (d *recoveryIO) Lookup(name.Target) (terminal.Agent, error) {
 	return terminal.Agent{}, nil
@@ -199,6 +200,30 @@ func TestRecoveryReloadDoesNotRepeatAClaimedReplacement(t *testing.T) {
 	if err := r.step(t.Context(), s, now.Add(2*time.Second), nil); err != nil ||
 		r.record.Members["demo-lead"].Kind != recovery.Settled || d.starts != 1 {
 		t.Fatalf("existing start did not settle: %v, starts=%d", err, d.starts)
+	}
+}
+
+func TestRecoveryWaitsForTheNewAgentWhenStaffingRecordsCleanupPending(t *testing.T) {
+	r, d, snapshot, now := recoveryFixture(t)
+	d.cleanupErr = errors.New("both pane closes failed")
+	if err := r.step(t.Context(), snapshot, now, nil); !errors.Is(err, d.cleanupErr) {
+		t.Fatalf("replacement error = %v", err)
+	}
+	var saved recovery.Record
+	if err := recoveryfile.Load(r.path, &saved); err != nil {
+		t.Fatal(err)
+	}
+	o := &snapshot.Recovery[0]
+	p := saved.Members[o.Member()]
+	if p.Kind != recovery.Restarting || p.AwaitingReport.ID != "new-attempt" || d.starts != 1 {
+		t.Fatalf("recovery lost the placed invocation: %+v, starts=%d", p, d.starts)
+	}
+	o.Agent.ID, o.Agent.Pane, o.Presence, o.Status = "new-attempt", "replacement", recovery.Live, "idle"
+	if err := r.step(t.Context(), snapshot, now.Add(time.Second), nil); err != nil {
+		t.Fatal(err)
+	}
+	if p = r.record.Members[o.Member()]; p.Kind != recovery.Settled || p.Outcome != recovery.Recovered || d.starts != 1 {
+		t.Fatalf("ready invocation did not settle recovery: %+v, starts=%d", p, d.starts)
 	}
 }
 

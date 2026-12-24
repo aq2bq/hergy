@@ -258,6 +258,24 @@ func (c Conversation) Active() ConversationRef {
 	return c.Selected.Ref
 }
 
+// ResumeObservation distinguishes a chosen resume record, a successful read
+// without a chosen conversation, and a failed read.
+type ResumeObservation struct {
+	Chosen    ConversationRef
+	ReadError error
+}
+
+// ForRecovery selects the conversation to resume after a Rex restart.
+func (c Conversation) ForRecovery(observed ResumeObservation) (ConversationRef, error) {
+	if observed.ReadError != nil {
+		return "", observed.ReadError
+	}
+	if observed.Chosen != "" {
+		return observed.Chosen, nil
+	}
+	return c.Active(), nil
+}
+
 // Invocation is the persisted registration. A pane-less invocation is a
 // request with an assigned ID, before placement has been confirmed.
 type Invocation struct {
@@ -291,6 +309,15 @@ func (l *Launch) Agent(name string) (Agent, bool) {
 		return Agent{}, false
 	}
 	return Agent{AgentRef{l.Member(name), i.ID, i.Pane}, i.Kind, i.Conversation}, true
+}
+
+// AgentAt matches a terminal observation to the currently placed invocation.
+func (l *Launch) AgentAt(label string, id InvocationID, pane PaneRef) (Agent, bool) {
+	current, ok := l.Agent(label)
+	if !ok || id == "" || current.Ref.ID != id || current.Ref.Pane != pane {
+		return Agent{}, false
+	}
+	return current, true
 }
 
 // ErrRunChanged reports that a planned operation targets a stale registration.
