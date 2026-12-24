@@ -11,13 +11,11 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog" // TestValidateWarnsWhenALedgerRuleIsBroken: a write a member of the team made
-
 	// that the rule gives to another member is one warning under the definition's
 	// file line, and it does not make a problem (spec-ledger, d-db1b).
 	// TestValidateIgnoresWritersOutsideTheTeam: the human, another team and the
 	// definition's own name alone are not this team's writer, so no rule is broken
 	// (spec-ledger).
-	observedplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
 // TestValidateSaysNothingAboutALedgerNoDefinitionWrites: a project whose
@@ -49,7 +47,7 @@ func TestTeamNamesAddsTheNamesTheRecordShows(t *testing.T) {
 	f := newFixture(t)
 	def := &definitionfile.File{
 		Definition: settings.Definition{Name: fixtureDefinitionName()},
-		TeamYAML:   observedplace.Observe(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")),
+		TeamYAML:   projectPath(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")).Seen(),
 	}
 	log, err := launchlog.Open()
 	if err != nil {
