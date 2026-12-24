@@ -12,12 +12,44 @@ import (
 // Field is a display label and value.
 type Field struct{ Label, Value string }
 
+// TurnReasonCode is the existing Activity API value for an outside turn.
+func TurnReasonCode(reason turntaking.OutsideReason) string {
+	code, _ := turnReasonValues(reason)
+	return code
+}
+
+func turnReasonValues(reason turntaking.OutsideReason) (code, key string) {
+	switch reason {
+	case turntaking.Silent:
+		return "silent", "status.turn_why_silent"
+	case turntaking.Nobody:
+		return "nobody", "status.turn_why_nobody"
+	case turntaking.Unclear:
+		return "unclear", "status.turn_why_unclear"
+	case turntaking.Unanswered:
+		return "unanswered", "status.turn_why_unanswered"
+	case turntaking.DeliveryUndelivered:
+		return "undelivered", "status.turn_why_undelivered"
+	case turntaking.RecipientExited:
+		return "recipient-exited", "status.turn_why_recipient-exited"
+	case turntaking.EndUnconfirmed:
+		return "end-unconfirmed", "status.turn_why_end-unconfirmed"
+	default:
+		// Preserve the value and lookup for an unrecognized saved reason.
+		if reason == "" {
+			return "", ""
+		}
+		return string(reason), "status.turn_why_" + string(reason)
+	}
+}
+
 // turnReasonText is the explanation Activity and Status append when the human holds the turn.
-func turnReasonText(reason string) string {
-	if reason == "" {
+func turnReasonText(reason turntaking.OutsideReason) string {
+	_, key := turnReasonValues(reason)
+	if key == "" {
 		return ""
 	}
-	return i18n.T("status.turn_why_" + reason)
+	return i18n.T(key)
 }
 
 func turnWaitsText(waits []string) string {
@@ -33,7 +65,7 @@ func ActivityTurnText(turn turntaking.Meaning) string {
 	var text string
 	switch turn.Kind {
 	case turntaking.OutsideHolding:
-		text = i18n.Tf("activity.turn_human", from, turnReasonText(turn.Why))
+		text = i18n.Tf("activity.turn_human", from, turnReasonText(turntaking.OutsideReason(turn.Why)))
 	case turntaking.AskedMemberHolding:
 		text = i18n.Tf("activity.turn_holder_asked", turn.Holder, from)
 	default:
@@ -52,7 +84,7 @@ func StatusTurn(name domainname.Seen, st *turntaking.DisplayReading, watching bo
 		var text string
 		switch turn.Kind {
 		case turntaking.OutsideHolding:
-			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(turn.Why))
+			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(turntaking.OutsideReason(turn.Why)))
 		case turntaking.AskedMemberHolding:
 			text = i18n.Tf("status.turn_holder_asked", turn.Holder, turn.From)
 		default:
