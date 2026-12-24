@@ -171,7 +171,7 @@ func (f *rexLaunch) observeSession(t *testing.T, session string) {
 	if err != nil || !ok {
 		t.Fatalf("read attempt = %+v, %v", attempt, err)
 	}
-	if changed, err := store.ObserveRexTurn(f.team, run.Generation().String(), attempt.Label, attempt.ID, attempt.Kind, block, session); err != nil || !changed {
+	if changed, err := store.ObserveRexTurn(f.team, run.Generation().String(), attempt.Label, attempt.ID, attempt.Kind.String(), block, session); err != nil || !changed {
 		t.Fatalf("record session = %v, %v", changed, err)
 	}
 }

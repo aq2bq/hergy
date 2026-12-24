@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"golang.org/x/sys/unix"
 )
@@ -66,7 +67,7 @@ func registerCLIRunAt(t *testing.T, project, team, definition string, at time.Ti
 	}
 	for _, window := range windows {
 		for _, block := range window.Blocks {
-			if err := teststate.PlaceRex(team, block.Label, "claude", window.ID, block.ID); err != nil {
+			if err := teststate.PlaceRex(team, block.Label, agentkind.FromProfile("claude"), window.ID, block.ID); err != nil {
 				t.Fatal(err)
 			}
 		}
