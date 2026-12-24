@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Keep Codex notifications from threads without conversation files from ending a member's turn or replacing the conversation used for recovery.
+
 ## 0.17.0 - 2026-12-24
 
 ### Changed

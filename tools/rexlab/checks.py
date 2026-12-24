@@ -250,8 +250,73 @@ def two_teams(lab, restart_server):
             raise CheckFailed(f"{team.name}/{job[0]}: reply did not match the requested marker")
 
 
+def codex_turn_done(lab):
+    team = Team(lab, lab.meta["teams"][0])
+    member = "codex"
+    marker = "REXLAB_CODEX_TURN_DONE"
+    reply = team.await_tell(*team.queue_tell(member, f"Reply with {marker} only. Do not use tools."),
+                            signal_source="codex")
+    if reply["reply"].strip() != marker:
+        raise CheckFailed("the normal Codex turn did not return the requested reply")
+
+    session = team.session(member)
+
+    def records():
+        data = team.record(member, "program_resume_records")
+        if "records" not in data:
+            raise RuntimeError("Rex did not return resume records")
+        return data["records"]
+
+    def chosen():
+        return next((row["command"] for row in records() if row.get("chosen")), None)
+
+    try:
+        command = wait(10, chosen, "the normal Codex turn did not publish a chosen resume record")
+    except RuntimeError as err:
+        raise CheckFailed(str(err)) from err
+    if len(command) < 3 or Path(command[0]).name != "codex" or command[1:3] != ["resume", session]:
+        raise CheckFailed("the chosen Rex conversation does not match the normal Codex turn")
+    lab.evidence("codex-turn-done-normal", {"session": session, "chosen": command, "turn": reply["watcher_turn"]})
+
+    attempt = team.attempt(member)
+    generation = read(team.registered)["generation"]
+    missing = str(uuid.uuid4())
+    env = lab.env()
+    store = Path(env.get("CODEX_HOME") or Path(env["HOME"]) / ".codex") / "sessions"
+    if not store.is_dir() or next(store.rglob(f"rollout-*-{missing}.jsonl"), None):
+        raise RuntimeError("could not establish that the synthetic thread is absent")
+    resume_records = records()
+    log_at = len(team.watcher_log())
+    payload = json.dumps({"type": "agent-turn-complete", "thread-id": missing,
+                          "last-assistant-message": "REXLAB_INTERNAL_THREAD"})
+    result = team.run(["env", f"REX_BLOCK={attempt['block_id']}",
+                       f"HERGY_REX_GENERATION={generation}", f"HERGY_REX_ATTEMPT={attempt['id']}",
+                       "hergy", "turn-done", team.name, member, payload])
+    if result["exit_code"] != 0:
+        raise CheckFailed("the synthetic Codex notify returned an error")
+
+    signal_dir = lab.state / "turns" / (team.name + ".signals")
+    until = time.monotonic() + 6
+    while True:
+        turns = team.watcher_log()[log_at:]
+        pending = any(read(path).get("member") == member for path in signal_dir.glob("*.json"))
+        ended = re.search(r"\bcodex (?:-> the human:|answered the human and stopped)", turns)
+        unchanged = {"registration": team.attempt(member) == attempt,
+                     "rex_records": records() == resume_records,
+                     "turn": not (pending or ended)}
+        if not all(unchanged.values()) or time.monotonic() >= until:
+            break
+        time.sleep(.2)
+    lab.evidence("codex-turn-done-missing", {"injected": missing, "unchanged": unchanged})
+    if not all(unchanged.values()):
+        raise CheckFailed(f"an absent Codex thread changed state: {unchanged}")
+
+
 def check(lab, mode, restart_server):
     def exercise():
+        if mode == "codex-turn-done":
+            codex_turn_done(lab)
+            return
         if not lab.meta["source_recovery"]:
             raise RuntimeError("start the lab with a hergy source that records recovery")
         if mode == "normal":
