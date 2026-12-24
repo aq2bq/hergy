@@ -44,6 +44,7 @@ function settingsChoiceRules() {
     restriction("LogicalExpression[operator='||'][left.property.name='effective'][right.type='ConditionalExpression']", message),
     restriction("LogicalExpression[operator='||'][left.callee.property.name='find'][right.callee.property.name='find']:has(Literal[value='global'])", message),
     restriction("ConditionalExpression:has(CallExpression[callee.name='live'][arguments.1.value='project']):has(CallExpression[callee.name='live'][arguments.1.value='global'])", message),
+    restriction("CallExpression[callee.property.name='concat']:has(MemberExpression[object.name=/^(ROLES_BY|PROFILES_BY)$/]:matches([property.name='global'],[property.value='global']))", message),
   ];
 }
 

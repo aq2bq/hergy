@@ -3,7 +3,11 @@ package main
 import (
 	"go/ast"
 	"go/constant"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -18,28 +22,41 @@ func checkRexLuaObservations(t *testing.T, code *architectureCode) {
 	t.Helper()
 	for _, pkg := range code.packages {
 		for _, file := range pkg.files {
-			ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
-				literal, ok := node.(*ast.BasicLit)
-				if !ok {
-					return true
-				}
-				value := pkg.info.Types[literal].Value
-				if value == nil || value.Kind() != constant.String {
-					return true
-				}
-				script := constant.StringVal(value)
-				if !strings.Contains(script, "rex.") {
-					return true
-				}
-				reviewed := reviewedPromptScript(pkg.path, parents)
-				for _, comparison := range unexpectedLuaStatusComparisons(script, reviewed) {
-					t.Errorf("%s: Lua branches on %q. Put readiness decisions in internal/staffing or internal/turntaking. The Rex prompt may only recheck readiness and its receipt with the same foreground and input.",
-						code.positions.Position(literal.Pos()), comparison)
-				}
-				return true
+			walkRexLuaStatusComparisons(pkg.path, file, pkg.info, func(pos token.Pos, comparison string) {
+				t.Errorf("%s: Lua branches on %q. Put readiness decisions in internal/staffing or internal/turntaking. The Rex prompt may only recheck readiness and its receipt with the same foreground and input.",
+					code.positions.Position(pos), comparison)
 			})
 		}
 	}
+}
+
+func walkRexLuaStatusComparisons(path string, file *ast.File, info types.Info, report func(token.Pos, string)) {
+	ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
+		expr, ok := node.(ast.Expr)
+		if !ok {
+			return true
+		}
+		switch expr.(type) {
+		case *ast.BasicLit, *ast.BinaryExpr, *ast.ParenExpr:
+		default:
+			return true
+		}
+		value := info.Types[expr].Value
+		if value == nil || value.Kind() != constant.String {
+			return true
+		}
+		script := constant.StringVal(value)
+		if !strings.Contains(script, "rex.") {
+			return true
+		}
+		reviewed := reviewedPromptScript(path, parents)
+		for _, comparison := range unexpectedLuaStatusComparisons(script, reviewed) {
+			report(expr.Pos(), comparison)
+		}
+		// The expression contains the whole script, including concatenated
+		// literals. Skip its children so each comparison is reported once.
+		return false
+	})
 }
 
 func reviewedPromptScript(path string, parents []ast.Node) bool {
@@ -84,5 +101,36 @@ func TestRexLuaStatusChecksAreLimitedToTheReviewedPrompt(t *testing.T) {
 	}
 	if got := unexpectedLuaStatusComparisons(receipt+receipt+`if 'blocked' ~= status then return end`, true); len(got) != 2 {
 		t.Fatalf("added decisions in the existing script were not refused: %v", got)
+	}
+}
+
+func TestRexLuaStatusChecksReadConstantExpressions(t *testing.T) {
+	const source = `package rexclient
+const literal = "rex.on('event', function() if record.state == 'idle' then return end end)"
+const split = "rex.on('event', function() " +
+	"if record.state == 'blocked' then return end end)"
+const prefix = "rex.on('event', function() "
+const body = "if record.state == 'done' then return end end)"
+const joined = (prefix + body)
+const rexPrompt = (prefix + "if record.state == \"working\" then return end end)")
+func currentPrompt() string { return rexPrompt }
+`
+	positions := token.NewFileSet()
+	file, err := parser.ParseFile(positions, "prompt.go", source, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = internalImportPrefix + "rexclient"
+	info := types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+	if _, err := (&types.Config{}).Check(path, positions, []*ast.File{file}, &info); err != nil {
+		t.Fatal(err)
+	}
+	var comparisons []string
+	walkRexLuaStatusComparisons(path, file, info, func(_ token.Pos, comparison string) {
+		comparisons = append(comparisons, comparison)
+	})
+	want := []string{"record.state == 'idle'", "record.state == 'blocked'", "record.state == 'done'"}
+	if !slices.Equal(comparisons, want) {
+		t.Fatalf("flagged comparisons = %q, want %q", comparisons, want)
 	}
 }
