@@ -68,6 +68,38 @@ func TestRexTellFromAnAgentOrTheHuman(t *testing.T) {
 	}
 }
 
+func TestRexExplicitTellSenderWinsAndAnEmptyBodyDoesNotSend(t *testing.T) {
+	fixture := newFixture(t)
+	receiptTeam(t, fixture)
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	t.Setenv("REX_BLOCK", testDemoRexBlockID(t, "demo-a"))
+	in := TellInput{
+		MemberInput: MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "a"},
+		From:        "b", Now: fixedOpsTime,
+	}
+	trace := filepath.Join(root, "calls")
+	before := readFile(t, trace)
+	if _, err := Tell(t.Context(), in); err == nil || err.Error() != i18n.T("error.tell_needs_body") || readFile(t, trace) != before {
+		t.Fatalf("empty member tell = %v", err)
+	}
+	in.Body = "Review this."
+	out, err := Tell(t.Context(), in)
+	if err != nil || out.From.String() != "demo-b" || out.To.String() != "demo-a" {
+		t.Fatalf("explicit sender = %+v, %v", out, err)
+	}
+	var sent struct{ Text string }
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil || sent.Text != "From demo-b: Review this." {
+		t.Fatalf("sent prompt = %+v, %v", sent, err)
+	}
+	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
+	notes, err := turnfile.TakeTells(turnfile.TellDir(dir, "demo"))
+	if err != nil || len(notes) != 1 || notes[0].From != "b" || notes[0].OriginPane != "" {
+		t.Fatalf("explicit sender note = %+v, %v", notes, err)
+	}
+}
+
 func TestRexNudgeAndStopRespectMemberState(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
@@ -95,6 +127,12 @@ func TestRexNudgeAndStopRespectMemberState(t *testing.T) {
 	if err := json.Unmarshal([]byte(readFile(t, prompt)), &sent); err != nil || sent.Text != "From demo-a: Check the sample." {
 		t.Fatalf("nudge prompt = %+v, %v", sent, err)
 	}
+	if err := Nudge(t.Context(), in, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(readFile(t, prompt)), &sent); err != nil || sent.Text != "From demo-a: Please carry on." {
+		t.Fatalf("default nudge prompt = %+v, %v", sent, err)
+	}
 	status := filepath.Join(root, "status")
 	writeFile(t, status, "done\n")
 	if err := Nudge(t.Context(), in, "Continue with the review."); err != nil {
@@ -118,8 +156,8 @@ func TestRexNudgeAndStopRespectMemberState(t *testing.T) {
 	if err != nil || stopped.Next == "" {
 		t.Fatalf("working member stop = %+v, %v", stopped, err)
 	}
-	if _, err := StopMember(t.Context(), in); err != nil {
-		t.Fatal(err)
+	if idle, err := StopMember(t.Context(), in); err != nil || idle.Next != "" {
+		t.Fatalf("idle stop = %+v, %v", idle, err)
 	}
 	if got := strings.TrimPrefix(readFile(t, trace), before); got != "interrupt "+testDemoRexBlockID(t, "demo-b")+"\n" {
 		t.Fatalf("working then idle stop sent %q", got)
