@@ -15,11 +15,11 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 
 	"github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 	"github.com/aq2bq/hergy/internal/startrequest"
