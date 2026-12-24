@@ -8,13 +8,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -35,14 +35,11 @@ import (
 // hqRead is one serve's headquarters reading.
 type hqRead struct {
 	act      *Reader
-	history  launchlog.Readings
-	counts   catalog.Counts
+	history  *launchlog.Readings
+	counts   *catalog.Counts
 	locks    *staffing.OperationLocks
 	launches *hqprogress.Store
-	mu       sync.Mutex
-	// removed holds the lines a project's removal took, by path, so 取り消す puts
-	// config.yaml back as it was (d-2cce). A serve's memory only.
-	removed map[string]removedProject
+	undo     *display.ProjectUndo
 	// The name-release wait uses real time unless a test supplies a clock.
 	stopNow   func() time.Time
 	stopPause func(time.Duration)
@@ -50,7 +47,10 @@ type hqRead struct {
 
 // newHQRead builds the headquarters reading on one activity reading.
 func newHQRead(act *Reader, launches *hqprogress.Store) *hqRead {
-	return &hqRead{act: act, locks: &staffing.OperationLocks{}, launches: launches}
+	return &hqRead{
+		act: act, history: &launchlog.Readings{}, counts: &catalog.Counts{},
+		locks: &staffing.OperationLocks{}, launches: launches, undo: &display.ProjectUndo{},
+	}
 }
 
 // Projects reads the listed projects and their current state.
@@ -234,7 +234,7 @@ func (h *hqRead) AddProject(path string, at int) (HQProjects, error) {
 		return HQProjects{}, err
 	}
 	var err error
-	if took, ok := h.takeRemoved(path, at); ok {
+	if took, ok := h.undo.Take(path, at); ok {
 		err = h.act.env.AddProjectBlock(at, took)
 	} else {
 		_, err = h.act.env.AddProjectAt(path, at)
@@ -243,18 +243,6 @@ func (h *hqRead) AddProject(path string, at int) (HQProjects, error) {
 		return HQProjects{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	return h.Projects(h.act.context())
-}
-
-// takeRemoved gives back the lines a removal took at this position, once.
-func (h *hqRead) takeRemoved(path string, at int) ([]string, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	took, ok := h.removed[path]
-	if !ok || took.at != at {
-		return nil, false
-	}
-	delete(h.removed, path)
-	return took.lines, true
 }
 
 // RemoveProject is DELETE /api/hq/projects: unlist one directory, leaving its
@@ -267,12 +255,7 @@ func (h *hqRead) RemoveProject(path string) (HQProjects, int, error) {
 	if err != nil {
 		return HQProjects{}, -1, hqRefuse(http.StatusNotFound, err.Error())
 	}
-	h.mu.Lock()
-	if h.removed == nil {
-		h.removed = map[string]removedProject{}
-	}
-	h.removed[path] = removedProject{at: at, lines: block}
-	h.mu.Unlock()
+	h.undo.Remember(path, at, block)
 	projects, err := h.Projects(h.act.context())
 	return projects, at, err
 }
@@ -416,12 +399,6 @@ func hqError(err error) error {
 // clockText is one moment in the wire's shape.
 func clockText(at time.Time) string { return at.Format(time.RFC3339) }
 
-// removedProject is the lines a project's removal took, and where it stood.
-type removedProject struct {
-	at    int
-	lines []string
-}
-
 func hqOperationError(err error) error {
 	if err == nil {
 		return nil
@@ -438,7 +415,7 @@ func hqOperationError(err error) error {
 		case "internal":
 			status = http.StatusInternalServerError
 		}
-		return &HQError{Status: status, At: refusal.At, Text: refusal.Error(), SuggestedName: refusal.SuggestedName, cause: err}
+		return display.HQRefusal(status, refusal.Error(), refusal.At, refusal.SuggestedName, err)
 	}
 	return hqError(err)
 }

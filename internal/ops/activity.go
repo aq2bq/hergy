@@ -2,7 +2,6 @@ package ops
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -39,8 +38,7 @@ type Reader struct {
 	reader   source.Reader
 	settings environment.Readings
 
-	buildsMu sync.Mutex
-	builds   map[domainname.TeamName]serveBuild
+	builds *source.MemoTable[domainname.TeamName, serveBuild]
 
 	rex    *host.RexReader
 	rexErr error
@@ -51,6 +49,9 @@ type Reader struct {
 // again only when it changed (d-e00b).
 func newActivityReadWith(env environment.Env, reader source.Reader, launches *hqprogress.Store) *Reader {
 	read := &Reader{env: env, reader: reader}
+	if _, ok := reader.(*source.Memo); ok {
+		read.builds = &source.MemoTable[domainname.TeamName, serveBuild]{}
+	}
 	read.hq = newHQRead(read, launches)
 	return read
 }
