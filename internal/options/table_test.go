@@ -39,7 +39,7 @@ func wantText(t *testing.T, where string, tx Text) {
 // with no flags, no summary and no --help.
 func TestEveryKindHasARow(t *testing.T) {
 	for kind := range kindEnd {
-		if kind == Help {
+		if kind == KindHelp {
 			continue // not a command: it is what --help and no command turn into
 		}
 		if specOf(kind) == nil {
@@ -74,8 +74,8 @@ func TestTableHasEveryDescription(t *testing.T) {
 		if f.Value != nil {
 			wantText(t, "the value of --"+f.Name, f.Value)
 		}
-		if f.Set == nil {
-			t.Errorf("--%s sets nothing", f.Name)
+		if lookupFlag(f.Name) != f {
+			t.Errorf("--%s does not resolve to its registered grammar", f.Name)
 		}
 	}
 	for _, s := range specs {

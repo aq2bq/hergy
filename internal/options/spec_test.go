@@ -23,6 +23,10 @@ func flagArgs(f *Flag) []string {
 func argvOf(s *Spec, n int, skip *Flag) []string {
 	argv := []string{s.Name}
 	for i := range n {
+		if i < len(s.Args) && len(s.Args[i].Choices) > 0 {
+			argv = append(argv, s.Args[i].Choices[0])
+			continue
+		}
 		// A word the command is typed with (projects add) is that word.
 		if i < len(s.Args) && s.Args[i].Word {
 			argv = append(argv, s.Args[i].Name["en"])

@@ -50,7 +50,8 @@ func TestCommandLanguageInput(t *testing.T) {
 			if got := options.ScanLang(tc.argv); got != tc.scanned {
 				t.Errorf("ScanLang = %q, want %q", got, tc.scanned)
 			}
-			opts, err := options.Parse(tc.argv)
+			invocation := options.Read(tc.argv)
+			_, err := invocation.Command()
 			switch {
 			case tc.parseError != "":
 				if err == nil || err.Error() != tc.parseError {
@@ -58,8 +59,8 @@ func TestCommandLanguageInput(t *testing.T) {
 				}
 			case err != nil:
 				t.Fatalf("Parse: %v", err)
-			case opts.Lang != tc.parsed:
-				t.Errorf("Parse language = %q, want %q", opts.Lang, tc.parsed)
+			case invocation.ParsedLanguage() != tc.parsed:
+				t.Errorf("Parse language = %q, want %q", invocation.ParsedLanguage(), tc.parsed)
 			}
 			stdout, stderr, code := run(tc.argv...)
 			if got := i18n.HandedLanguage(); got != tc.used {

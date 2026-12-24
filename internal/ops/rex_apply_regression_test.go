@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/startrequest"
+
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
@@ -256,8 +258,8 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 	env := serveEnv(t)
 	marker := filepath.Join(root, "no-receipt-alias-lead")
 	writeFile(t, marker, "")
-	in := StartInput{Env: env, Definition: fixtureDefinitionName(), Name: "alias",
-		Destination: place.ExistingRexSession(teststate.LaunchSession), Now: fixedOpsTime, Timeout: 2000}
+	in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(), Name: "alias",
+		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
 	_, err := StartTeam(t.Context(), in)
 	if err == nil || !launcher.IsUndelivered(err) {
 		t.Fatalf("startup receipt result = %v", err)

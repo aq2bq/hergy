@@ -18,8 +18,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/startrequest"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -36,21 +36,14 @@ func refuse(kind string, err error) error { return &Refusal{Kind: kind, Err: err
 
 // StartInput is a team start, shared by CLI and screens.
 type StartInput struct {
+	startrequest.Request
 	Locks            *OperationLocks
 	Env              Environment
-	Definition       domainname.DefinitionName
-	Name             string
 	Place            domainplace.Selection
-	Destination      domainplace.StartDestination
 	RemoteDir, Lang  string
 	ProjectName      string
 	Command          string
-	Dry              bool
 	ReportRexResume  bool
-	Resume           bool
-	ResumeOverrides  []options.ResumeOverride
-	Timeout          int
-	TimeoutSpecified bool
 	keepNewWorkspace bool
 	Observe          func(Event)
 	Now              func() time.Time

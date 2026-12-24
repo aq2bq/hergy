@@ -229,8 +229,9 @@ func BuildUsage(lang string) string {
 		fmt.Fprintf(&b, "  %s%s  %s\n", labels[i], strings.Repeat(" ", width-i18n.Width(labels[i])), s.Summary[lang])
 	}
 	b.WriteString("\n")
-	for _, section := range []string{"usage.options", "usage.places"} {
-		for i, line := range strings.Split(strings.TrimRight(words.Label(section)[lang], "\n"), "\n") {
+	usageOptions := fmt.Sprintf(words.Label("usage.options")[lang], withValue(spelling(flagLang), flagLang, lang))
+	for _, section := range []string{usageOptions, words.Label("usage.places")[lang]} {
+		for i, line := range strings.Split(strings.TrimRight(section, "\n"), "\n") {
 			label, text, row := strings.Cut(line, "\t")
 			if i == 0 || !row {
 				b.WriteString(line + "\n")

@@ -3,38 +3,40 @@ package ops
 import (
 	"testing"
 
+	target "github.com/aq2bq/hergy/internal/selection"
+
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/options"
 )
 
-func downInput(raw string) options.Input {
+func downInput(raw string) target.Input {
 	o, e := options.Parse([]string{"down", raw})
 	if e != nil {
 		panic(e)
 	}
-	return o.Target
+	return o.(*options.Down).Target
 }
 func TestDownChoiceKeepsLegacyWorkersAndRefusesAmbiguity(t *testing.T) {
 	team := fixtureSeen("Upper")
-	worker := options.Worker{Team: team, Short: fixtureSeen("1"), Agent: fixtureSeen("Upper-1"), Label: fixtureSeen("worker:Upper/1")}
-	choice, err := downInput("Upper-1").ResolveDown([]domainname.Seen{team}, []options.Worker{worker})
+	worker := target.Worker{Team: team, Short: fixtureSeen("1"), Agent: fixtureSeen("Upper-1"), Label: fixtureSeen("worker:Upper/1")}
+	choice, err := downInput("Upper-1").ResolveDown([]domainname.Seen{team}, []target.Worker{worker})
 	if err != nil {
 		t.Fatal(err)
 	}
-	selected, ok := choice.(options.DownWorker)
+	selected, ok := choice.(target.DownWorker)
 	if !ok || selected.Worker != worker {
 		t.Fatalf("lost observed worker: %#v", choice)
 	}
-	choice, err = downInput("Upper").ResolveDown([]domainname.Seen{team}, []options.Worker{worker})
+	choice, err = downInput("Upper").ResolveDown([]domainname.Seen{team}, []target.Worker{worker})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if selected, ok := choice.(options.DownTeam); !ok || selected.Team != team {
+	if selected, ok := choice.(target.DownTeam); !ok || selected.Team != team {
 		t.Fatalf("lost observed team: %#v", choice)
 	}
 	worker.Short = team
-	if _, err := downInput("Upper").ResolveDown([]domainname.Seen{team}, []options.Worker{worker}); err == nil {
+	if _, err := downInput("Upper").ResolveDown([]domainname.Seen{team}, []target.Worker{worker}); err == nil {
 		t.Fatal("accepted a team/worker collision")
 	}
 }

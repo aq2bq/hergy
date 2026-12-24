@@ -17,7 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
-	"github.com/aq2bq/hergy/internal/options"
+	target "github.com/aq2bq/hergy/internal/selection"
 )
 
 func TestRexActivityKeepsProjectScopeAndOrdersWaitingFirst(t *testing.T) {
@@ -208,7 +208,7 @@ func TestActivityBadgeAndTurnLineUseOneStateReading(t *testing.T) {
 func TestDownRefusesAWorkerNameTwoTeamsHave(t *testing.T) {
 	a, b := fixtureSeen("alpha"), fixtureSeen("beta")
 	input := downInput("helper")
-	workers := []options.Worker{
+	workers := []target.Worker{
 		{Team: a, Short: fixtureSeen("helper"), Agent: fixtureSeen("alpha-helper"), Label: fixtureSeen("worker:alpha/helper")},
 		{Team: b, Short: fixtureSeen("helper"), Agent: fixtureSeen("beta-helper"), Label: fixtureSeen("worker:beta/helper")},
 	}
@@ -217,7 +217,7 @@ func TestDownRefusesAWorkerNameTwoTeamsHave(t *testing.T) {
 		t.Fatalf("ambiguous worker = %v", err)
 	}
 	selected, err := downInput("beta-helper").ResolveDown([]name.Seen{a, b}, workers)
-	if worker, ok := selected.(options.DownWorker); err != nil || !ok || worker.Worker != workers[1] {
+	if worker, ok := selected.(target.DownWorker); err != nil || !ok || worker.Worker != workers[1] {
 		t.Fatalf("qualified worker = %+v, %v", selected, err)
 	}
 }

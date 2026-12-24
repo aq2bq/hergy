@@ -3,47 +3,22 @@ package options
 import (
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
-// ResumeOverride is an unresolved member selection. An empty ID selects a fresh
-// conversation. The team operation resolves the member against its definition.
-type ResumeOverride struct {
-	Member string
-	ID     string
-}
-
-func (o ResumeOverride) flag() string {
-	if o.ID == "" {
-		return "fresh"
-	}
-	return "resume-from"
-}
-
-// Args passes the selection unchanged to another hergy up invocation.
-func (o ResumeOverride) Args() []string {
-	value := o.Member
-	if o.ID != "" {
-		value += "=" + o.ID
-	}
-	return []string{"--" + o.flag(), value}
-}
-
-func setResumeFrom(o *Options, value string) error {
+func readResumeFrom(value string) (flagValue, error) {
 	member, id, ok := strings.Cut(value, "=")
 	member, id = strings.TrimSpace(member), strings.TrimSpace(id)
 	if !ok || member == "" || id == "" {
-		return i18n.Errorf("error.flag_needs_value", "resume-from")
+		return flagValue{}, problem("error.flag_needs_value", "resume-from")
 	}
-	o.ResumeOverrides = append(o.ResumeOverrides, ResumeOverride{Member: member, ID: id})
-	return nil
+	return flagValue{resume: startrequest.ResumeOverride{Member: member, ID: id}}, nil
 }
 
-func setFresh(o *Options, value string) error {
+func readFresh(value string) (flagValue, error) {
 	member := strings.TrimSpace(value)
 	if member == "" {
-		return i18n.Errorf("error.flag_needs_value", "fresh")
+		return flagValue{}, problem("error.flag_needs_value", "fresh")
 	}
-	o.ResumeOverrides = append(o.ResumeOverrides, ResumeOverride{Member: member})
-	return nil
+	return flagValue{resume: startrequest.ResumeOverride{Member: member}}, nil
 }

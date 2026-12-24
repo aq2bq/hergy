@@ -18,7 +18,7 @@ import (
 // differs or about the way hergy would put each member right.
 
 // runApply is hergy apply [<member>...] [--team <team>] [--dry] [--json].
-func runApply(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
+func runApply(ctx context.Context, env ops.Environment, opts *options.Apply, stdout, stderr io.Writer) error {
 	printed := false
 	result, err := ops.Apply(ctx, ops.ApplyInput{Env: env, Selection: ops.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: ops.ContinueAvailable},
 		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, Observe: cliEvents(stdout, stderr, env),

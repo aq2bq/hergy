@@ -37,7 +37,7 @@ var localeMessages = map[string]Text{
 	"install.state.installed":             english("installed"),
 	"install.error.check":                 english("Could not check Rex configuration"),
 	"install.error.reload":                english("Could not reload Rex configuration"),
-	"install.error.syntax":                english("Use hergy install or hergy install rex [--dry]"),
+	"install.error.syntax":                english("Use hergy install or hergy install %s [--dry]"),
 	"install.error.occupied":              english("%s is user-managed"),
 	"install.error.read":                  english("Could not read %s"),
 	"install.error.write":                 english("Could not write %s"),

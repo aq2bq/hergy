@@ -14,7 +14,7 @@ func TestUpParsesRepeatableResumeChoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !opts.Resume {
+	if !opts.(*Up).Resume {
 		t.Fatal("resume selection lost")
 	}
 	for _, tc := range []struct {

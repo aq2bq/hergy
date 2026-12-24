@@ -10,12 +10,13 @@ import (
 	"github.com/aq2bq/hergy/internal/options"
 )
 
-func runInstall(ctx context.Context, opts *options.Options, stdout io.Writer) error {
+func runInstall(ctx context.Context, opts *options.Install, stdout io.Writer) error {
 	var result ops.RexInstallation
 	var err error
-	if opts.InstallRex {
+	switch opts.Target {
+	case options.InstallRex:
 		result, err = ops.InstallRex(ctx, opts.Dry)
-	} else {
+	case "":
 		result, err = ops.InstalledRex(ctx)
 	}
 	if err != nil {

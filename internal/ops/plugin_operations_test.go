@@ -14,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 func TestOperationsRefreshTheSamePlugin(t *testing.T) {
@@ -37,7 +38,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := bootHere(t.Context(), StartInput{Env: env, Destination: dest},
+			if err := bootHere(t.Context(), StartInput{Env: env, Request: startrequest.Request{Destination: dest}},
 				&Plan{Resolved: resolved}, StartPlan{Resolved: resolved, Workspace: WorkspaceInfo{ID: string(dest)}}, start); err == nil {
 				t.Fatal("expected boot to stop at the absent working directory")
 			}
@@ -52,7 +53,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := Tell(t.Context(), TellInput{MemberInput: MemberInput{Env: env, Team: opts.Team, Member: "lead"}, Body: "fixture"})
+			got, _ := Tell(t.Context(), TellInput{MemberInput: MemberInput{Env: env, Team: opts.(*options.Tell).Team, Member: "lead"}, Body: "fixture"})
 			if got.To.String() != "rex-core-lead" {
 				t.Fatalf("tell recipient = %q, want rex-core-lead", got.To.String())
 			}

@@ -29,10 +29,10 @@ func helpOf(t *testing.T, command, flag string) string {
 	if err != nil {
 		t.Fatalf("hergy %s %s: %v", command, flag, err)
 	}
-	if got.Kind != Help {
-		t.Fatalf("hergy %s %s: Kind = %d, want Help", command, flag, got.Kind)
+	if got.kind() != KindHelp {
+		t.Fatalf("hergy %s %s: Kind = %d, want Help", command, flag, got.kind())
 	}
-	return got.HelpText
+	return got.(*Help).Text()
 }
 
 // flagRow finds a line of the flag table: two spaces, then --name, or -C, --name.
@@ -152,8 +152,8 @@ func TestHelpWithoutACommandIsTheFullList(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse(%v): %v", argv, err)
 			}
-			if got.Kind != Help || got.HelpText != Usage() {
-				t.Errorf("[%s] Parse(%v) is not the full list:\n%s", lang, argv, got.HelpText)
+			if got.kind() != KindHelp || got.(*Help).Text() != Usage() {
+				t.Errorf("[%s] Parse(%v) is not the full list:\n%s", lang, argv, got.(*Help).Text())
 			}
 		}
 	}
@@ -186,13 +186,13 @@ func TestEveryCommandHasItsOwnHelp(t *testing.T) {
 // before: an error ahead of it still wins, and one behind it is never read.
 func TestHelpStopsTheParseWhereItStands(t *testing.T) {
 	useLanguage(t, "en")
-	if got, err := Parse([]string{"new", "--help", "--bogus"}); err != nil || got.Kind != Help {
+	if got, err := Parse([]string{"new", "--help", "--bogus"}); err != nil || got.kind() != KindHelp {
 		t.Errorf("hergy new --help --bogus = %+v, %v; want the help", got, err)
 	}
 	if _, err := Parse([]string{"new", "--bogus", "--help"}); err == nil {
 		t.Error("hergy new --bogus --help printed help; the unknown option comes first and is an error")
 	}
-	if got, err := Parse([]string{"version", "--help"}); err != nil || got.Kind != Version {
+	if got, err := Parse([]string{"version", "--help"}); err != nil || got.kind() != KindVersion {
 		t.Errorf("hergy version --help = %+v, %v; want the version, as before", got, err)
 	}
 }
@@ -202,12 +202,12 @@ func TestHelpStopsTheParseWhereItStands(t *testing.T) {
 // flag standing in for an argument.
 func TestSynopsis(t *testing.T) {
 	tests := map[Kind]string{
-		New:     "hergy new <definition> [-C <dir>]",
-		Up:      "hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
-		Refresh: "hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
-		Hire: "hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] " +
+		KindNew:     "hergy new <definition> [-C <dir>]",
+		KindUp:      "hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
+		KindRefresh: "hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
+		KindHire: "hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] " +
 			"[--timeout <ms>] [--dry] [--json] [-C <dir>]",
-		Version: "hergy version",
+		KindVersion: "hergy version",
 	}
 	for kind, want := range tests {
 		if got := Synopsis(kind, "en"); got != want {
@@ -385,14 +385,14 @@ func TestHasFindsOnlyTheCommandsOwnFlags(t *testing.T) {
 // the usage line writes the word without brackets and --help gives it no row.
 func TestAWordArgumentIsWrittenBare(t *testing.T) {
 	useLanguage(t, "en")
-	if got, want := Synopsis(Projects, "en"), "hergy projects add <directory>"; got != want {
+	if got, want := Synopsis(KindProjects, "en"), "hergy projects add <directory>"; got != want {
 		t.Errorf("the synopsis reads %q, want %q", got, want)
 	}
-	help := CommandHelp(Projects)
+	help := CommandHelp(KindProjects)
 	if !strings.Contains(help, "hergy projects add <directory> ") || strings.Contains(help, "\n  add ") {
 		t.Errorf("hergy projects --help:\n%s", help)
 	}
-	if got, err := Parse([]string{"projects", "add", "/x"}); err != nil || got.Path != "/x" {
+	if got, err := Parse([]string{"projects", "add", "/x"}); err != nil || got.(*Projects).Path != "/x" {
 		t.Errorf("hergy projects add /x: %+v, %v", got, err)
 	}
 	for _, argv := range [][]string{{"projects"}, {"projects", "add"}, {"projects", "remove", "/x"}, {"projects", "add", "/x", "/y"}} {

@@ -11,14 +11,14 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
-	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 func TestRexUpForwardsResumeSelections(t *testing.T) {
-	in := StartInput{Resume: true, ResumeOverrides: []options.ResumeOverride{
+	in := StartInput{Request: startrequest.Request{Resume: true, ResumeOverrides: []startrequest.ResumeOverride{
 		{Member: "lead", ID: "native-session"},
 		{Member: "builder"},
-	}, TimeoutSpecified: true, Timeout: 5000}
+	}, TimeoutSpecified: true, Timeout: 5000}}
 	want := []string{"hergy", "up", "demo", "--as", "alias", "--resume", "--resume-from", "lead=native-session", "--fresh", "builder", "--timeout", "5000"}
 	if got := rexUpCommand("hergy", "demo", "alias", "", in); !slices.Equal(got, want) {
 		t.Fatalf("remote argv = %q, want %q", got, want)

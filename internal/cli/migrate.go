@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-func runMigrate(env ops.Environment, opts *options.Options, out io.Writer) error {
+func runMigrate(env ops.Environment, opts *options.Migrate, out io.Writer) error {
 	layer := source.LayerLocal
 	if opts.Global {
 		layer = source.LayerGlobal

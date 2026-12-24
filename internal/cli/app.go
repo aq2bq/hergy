@@ -62,7 +62,8 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	// cheat) does not stand on it: a person reads the usage to get out of a
 	// broken file, so it prints anyway and says the file is broken at its end
 	// (d-dfdd).
-	ok, problem := chooseLanguage(argv, stderr)
+	invocation := options.Read(argv)
+	ok, problem := chooseLanguage(invocation.ExplicitLanguage(), stderr)
 	if !ok {
 		return 1
 	}
@@ -70,36 +71,34 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	opts, err := options.Parse(argv)
+	opts, err := invocation.Command()
 	if err != nil {
 		fail(stderr, err)
 		return 1
 	}
-	if opts.Kind == options.Help {
-		fmt.Fprint(stdout, opts.HelpText)
+	switch input := opts.(type) {
+	case *options.Help:
+		fmt.Fprint(stdout, input.Text())
 		if problem != nil {
 			fmt.Fprintf(stdout, "\n%s\n", i18n.Tf("usage.config_unreadable", problem))
 		}
 		return 0
-	}
-	if opts.Kind == options.Version {
+	case *options.Version:
 		fmt.Fprintln(stdout, version.Line())
 		return 0
-	}
-	// cheat is answered before anything touches the environment: it reads no
-	// team settings and no Agent, so it prints even when they are absent.
-	if opts.Kind == options.Cheat {
-		if opts.AI {
+	case *options.Cheat:
+		if input.AI {
 			fmt.Fprint(stdout, cheat.Machine)
 		} else {
 			fmt.Fprint(stdout, cheat.People())
 		}
 		return 0
 	}
-	// Every other command stands on the settings, so a broken config.yaml stops
-	// it here, as it always has. validate is the one that reports the file
-	// itself, and the usage above has already answered (d-dfdd).
-	if problem != nil && opts.Kind != options.Validate && !opts.RemoteUp() {
+
+	// Validate reports the broken configuration itself. Remote up leaves
+	// machine-local settings to the destination.
+	_, validating := opts.(*options.Validate)
+	if problem != nil && !validating && !isRemoteUp(opts) {
 		fail(stderr, problem)
 		return 1
 	}
@@ -119,15 +118,21 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func localEnvironment(opts *options.Options) (ops.Environment, error) {
-	if opts.RemoteUp() {
+func isRemoteUp(command options.Command) bool {
+	up, ok := command.(*options.Up)
+	return ok && up.RemoteUp()
+}
+
+func localEnvironment(command options.Command) (ops.Environment, error) {
+	if isRemoteUp(command) {
 		return ops.Environment{}, nil
 	}
 	env, err := ops.NewEnvironment()
-	if err != nil || opts.Dir == "" {
+	override, ok := command.(interface{ ProjectDir() string })
+	if err != nil || !ok || override.ProjectDir() == "" {
 		return env, err
 	}
-	project, err := domainplace.NewProject(opts.Dir)
+	project, err := domainplace.NewProject(override.ProjectDir())
 	if err != nil {
 		return ops.Environment{}, err
 	}
@@ -139,9 +144,8 @@ func localEnvironment(opts *options.Options) (ops.Environment, error) {
 // language hergy does not know. The language is --lang, then the config.yaml,
 // then English (d-dfdd). An unknown --lang is a command-line mistake and stops
 // the run: ok is false and the reason is already on stderr.
-func chooseLanguage(argv []string, stderr io.Writer) (ok bool, problem error) {
+func chooseLanguage(explicit string, stderr io.Writer) (ok bool, problem error) {
 	configured, configErr := ops.ConfiguredLanguage()
-	explicit := options.ScanLang(argv)
 	lang, err := i18n.Resolve(explicit, configured)
 	if err != nil && explicit != "" {
 		fmt.Fprintf(stderr, "error: %v\n", err)
@@ -166,7 +170,6 @@ func chooseLanguage(argv []string, stderr io.Writer) (ok bool, problem error) {
 	if _, configErr = ops.ConfiguredLanguage(); configErr != nil {
 		return true, configErr
 	}
-	_, err = i18n.Resolve(explicit, configured)
 	return true, err
 }
 
@@ -175,51 +178,51 @@ func fail(stderr io.Writer, err error) {
 	fmt.Fprintln(stderr, i18n.Tf("error.prefix", err))
 }
 
-func dispatch(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
-	switch opts.Kind {
-	case options.Install:
+func dispatch(ctx context.Context, env ops.Environment, command options.Command, stdout, stderr io.Writer) error {
+	switch opts := command.(type) {
+	case *options.Install:
 		return runInstall(ctx, opts, stdout)
-	case options.Ls:
+	case *options.Ls:
 		return runLs(env, stdout)
-	case options.Show:
+	case *options.Show:
 		return runShow(env, opts, stdout)
-	case options.New:
+	case *options.New:
 		return runNew(env, opts, stdout)
-	case options.Migrate:
+	case *options.Migrate:
 		return runMigrate(env, opts, stdout)
-	case options.Validate:
+	case *options.Validate:
 		return runValidate(env, stdout)
-	case options.Serve:
+	case *options.Serve:
 		return runServe(ctx, env, opts, stdout, stderr)
-	case options.Projects:
+	case *options.Projects:
 		return runProjects(env, opts, stdout)
-	case options.Up:
+	case *options.Up:
 		return runUp(ctx, env, opts, stdout, stderr)
-	case options.Down:
-		return runDown(ctx, env, opts, stdout, stderr)
-	case options.Status:
+	case *options.Down:
+		return runDown(ctx, env, opts, options.DefaultTimeoutMS, stdout, stderr)
+	case *options.Status:
 		return runStatus(env, opts, stdout)
-	case options.Transcript:
+	case *options.Transcript:
 		return runTranscript(ctx, opts, stdout)
-	case options.Refresh:
+	case *options.Refresh:
 		return runRefresh(ctx, env, opts, stdout, stderr)
-	case options.Reprompt:
+	case *options.Reprompt:
 		return runReprompt(ctx, env, opts, stdout, stderr)
-	case options.Apply:
+	case *options.Apply:
 		return runApply(ctx, env, opts, stdout, stderr)
-	case options.Focus:
+	case *options.Focus:
 		return runFocus(env, opts, stdout)
-	case options.Nudge:
+	case *options.Nudge:
 		return runNudge(env, opts, stdout)
-	case options.Stop:
+	case *options.Stop:
 		return runStop(env, opts, stdout)
-	case options.Tell:
+	case *options.Tell:
 		return runTell(env, opts, stdout)
-	case options.Hire:
+	case *options.Hire:
 		return runHire(ctx, env, opts, stdout, stderr)
-	case options.Turns:
+	case *options.Turns:
 		return runTurns(ctx, env, opts, stdout)
-	case options.TurnDone:
+	case *options.TurnDone:
 		return runTurnDone(ctx, opts, os.Stdin, stdout)
 	default:
 		return i18n.Errorf("error.unhandled_command")
@@ -257,9 +260,9 @@ func runLs(env ops.Environment, stdout io.Writer) error {
 	return nil
 }
 
-func runShow(env ops.Environment, opts *options.Options, stdout io.Writer) error {
+func runShow(env ops.Environment, opts *options.Show, stdout io.Writer) error {
 	cat := env.Catalog(source.Disk{})
-	r, err := ops.ReadDefinition(cat, env.ProjectRoot, opts.Definition.DefinitionName().String(), opts.As)
+	r, err := ops.ReadDefinition(cat, env.ProjectRoot, opts.Definition.DefinitionName().String(), "")
 	if err != nil {
 		return err
 	}
@@ -305,7 +308,7 @@ func agreementDocs(r *ops.Resolved) []source.Doc {
 // directory stops it before anything is written, and a role document that is
 // already in the layer is left as it is. The files themselves come from the
 // embedded scaffold for the language in use.
-func runNew(env ops.Environment, opts *options.Options, stdout io.Writer) error {
+func runNew(env ops.Environment, opts *options.New, stdout io.Writer) error {
 	name := opts.Definition.String()
 	if _, err := domainname.NewDefinitionName(name); err != nil {
 		return i18n.Errorf("error.new_name_pattern", name)
@@ -796,14 +799,12 @@ func sharedAgreementError(cat *catalog.Catalog, docs []source.Doc) error {
 	return errors.New(check.SharedAgreementText(cat, docs))
 }
 
-func runUp(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
-	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Definition: opts.Definition.DefinitionName(), Name: opts.As,
-		Destination: opts.Destination, Command: hergyCommand(opts), Timeout: opts.Timeout, TimeoutSpecified: opts.TimeoutSpecified(),
-		RemoteDir: opts.Dir, Lang: opts.Lang,
-		Dry: opts.Dry, Resume: opts.Resume, ResumeOverrides: opts.ResumeOverrides, ReportRexResume: true,
-		Observe: cliEvents(stdout, stderr, env)})
+func runUp(ctx context.Context, env ops.Environment, opts *options.Up, stdout, stderr io.Writer) error {
+	plan, err := ops.StartTeam(ctx, ops.StartInput{Env: env, Request: opts.Request,
+		Command: hergyCommand(opts.Argv), RemoteDir: opts.Dir, Lang: opts.Lang,
+		ReportRexResume: true, Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
-		return dryPlan(stdout, env, plan, opts)
+		return dryPlan(stdout, env, plan, opts.JSON, opts.Timeout)
 	}
 	if child, ok := errors.AsType[*ops.StartExit](err); ok {
 		fail(stderr, err)
@@ -813,7 +814,7 @@ func runUp(ctx context.Context, env ops.Environment, opts *options.Options, stdo
 }
 
 // runProjects lists one directory's project in config.yaml and prints the entry.
-func runProjects(env ops.Environment, opts *options.Options, stdout io.Writer) error {
+func runProjects(env ops.Environment, opts *options.Projects, stdout io.Writer) error {
 	added, err := ops.AddProject(env, opts.Path)
 	if err != nil {
 		return err
@@ -867,12 +868,12 @@ func operationError(err error) error {
 }
 
 // runDown turns the CLI word into an operation input and displays its result.
-func runDown(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
+func runDown(ctx context.Context, env ops.Environment, opts *options.Down, timeout int, stdout, stderr io.Writer) error {
 	target, err := ops.ResolveStop(opts.Target)
 	if err != nil {
 		return err
 	}
-	in := ops.StopInput{Env: env, Target: target, Timeout: opts.Timeout, SelfPane: ops.CurrentPane(),
+	in := ops.StopInput{Env: env, Target: target, Timeout: timeout, SelfPane: ops.CurrentPane(),
 		RequirePane: true, Dry: opts.Dry, PlanOnly: opts.JSON}
 	in.Observe = func(event ops.StopEvent) {
 		if event.Plan != nil {
@@ -948,8 +949,8 @@ func printStopPlan(stdout io.Writer, plan ops.StopPlan, env ops.Environment) {
 // line each, then the judgement: who is waiting on the human, or that nobody is
 // working. It only reads Agent, so it runs outside a Rex-managed pane too.
 // With no team name it lists every running team, one block each.
-func runStatus(env ops.Environment, opts *options.Options, stdout io.Writer) error {
-	rows, err := ops.Status(context.Background(), ops.StatusInput{MemberInput: memberInput(env, opts, stdout, io.Discard), Now: screenClock})
+func runStatus(env ops.Environment, opts *options.Status, stdout io.Writer) error {
+	rows, err := ops.Status(context.Background(), ops.StatusInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team}, stdout, io.Discard), Now: screenClock})
 	if err != nil {
 		return err
 	}
@@ -1080,55 +1081,61 @@ func writeStatusJSON(w io.Writer, value any) error {
 var screenClock = time.Now
 
 // runFocus moves the focus to one member's pane.
-func runFocus(env ops.Environment, opts *options.Options, stdout io.Writer) error {
-	return ops.Focus(context.Background(), ops.FocusInput{MemberInput: memberInput(env, opts, stdout, io.Discard), Policy: ops.FocusConfigured})
+func runFocus(env ops.Environment, opts *options.Focus, stdout io.Writer) error {
+	return ops.Focus(context.Background(), ops.FocusInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member}, stdout, io.Discard), Policy: ops.FocusConfigured})
 }
-func runNudge(env ops.Environment, opts *options.Options, stdout io.Writer) error {
-	return ops.Nudge(context.Background(), memberInput(env, opts, stdout, io.Discard), opts.Body)
+func runNudge(env ops.Environment, opts *options.Nudge, stdout io.Writer) error {
+	return ops.Nudge(context.Background(), memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard), opts.Body)
 }
-func runStop(env ops.Environment, opts *options.Options, stdout io.Writer) error {
-	out, err := ops.StopMember(context.Background(), memberInput(env, opts, stdout, io.Discard))
+func runStop(env ops.Environment, opts *options.Stop, stdout io.Writer) error {
+	out, err := ops.StopMember(context.Background(), memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard))
 	if out.Next != "" {
 		printNext(stdout, out.Next)
 	}
 	return err
 }
 
-func memberInput(env ops.Environment, opts *options.Options, stdout, stderr io.Writer) ops.MemberInput {
-	return ops.MemberInput{Env: env, Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout, RequirePane: true, Observe: cliEvents(stdout, stderr, env)}
+func memberInput(env ops.Environment, in ops.MemberInput, stdout, stderr io.Writer) ops.MemberInput {
+	in.Env = env
+	in.RequirePane = true
+	in.Observe = cliEvents(stdout, stderr, env)
+	if in.Timeout == 0 {
+		in.Timeout = options.DefaultTimeoutMS
+	}
+	return in
 }
-func displayMemberResult(out ops.MemberResult, err error, env ops.Environment, opts *options.Options, stdout io.Writer) error {
-	if err == nil && opts.Dry && out.Plan != nil {
-		return dryPlan(stdout, env, out.Plan, opts)
+func displayMemberResult(out ops.MemberResult, err error, env ops.Environment, dry, json bool, timeout int, stdout io.Writer) error {
+	if err == nil && dry && out.Plan != nil {
+		return dryPlan(stdout, env, out.Plan, json, timeout)
 	}
 	if out.Next != "" {
 		printNext(stdout, out.Next)
 	}
 	return operationError(err)
 }
-func runRefresh(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
-	out, err := ops.Refresh(ctx, memberInput(env, opts, stdout, stderr))
-	return displayMemberResult(out, err, env, opts, stdout)
+func runRefresh(ctx context.Context, env ops.Environment, opts *options.Refresh, stdout, stderr io.Writer) error {
+	out, err := ops.Refresh(ctx, memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr))
+	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
-func runReprompt(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
-	out, err := ops.Reprompt(ctx, memberInput(env, opts, stdout, stderr))
-	return displayMemberResult(out, err, env, opts, stdout)
+func runReprompt(ctx context.Context, env ops.Environment, opts *options.Reprompt, stdout, stderr io.Writer) error {
+	out, err := ops.Reprompt(ctx, memberInput(env, ops.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry}, stdout, stderr))
+	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, options.DefaultTimeoutMS, stdout)
 }
-func runHire(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
-	out, err := ops.Hire(ctx, ops.HireInput{MemberInput: memberInput(env, opts, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
-	return displayMemberResult(out, err, env, opts, stdout)
+func runHire(ctx context.Context, env ops.Environment, opts *options.Hire, stdout, stderr io.Writer) error {
+	out, err := ops.Hire(ctx, ops.HireInput{MemberInput: memberInput(env, ops.MemberInput{Team: opts.Team, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
+	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
 
 // dryPlan is the --dry output: the same plan as JSON with --json, and a
 // readable form (the prompt verbatim) by default. next, when not empty, is the
 // command the plan moves on to, printed last and only in the readable form.
-func dryPlan(stdout io.Writer, env ops.Environment, plan *ops.Plan, opts *options.Options) error {
-	if opts.JSON {
-		return printPlanJSON(stdout, plan, opts.Timeout)
+func dryPlan(stdout io.Writer, env ops.Environment, plan *ops.Plan, json bool, timeout int) error {
+	if json {
+		return printPlanJSON(stdout, plan, timeout)
 	}
 	field(stdout, label("mode"), plan.Mode)
 	printHeader(stdout, plan.Resolved, env, true)
-	field(stdout, label("timeout"), strconv.Itoa(opts.Timeout))
+	field(stdout, label("timeout"), strconv.Itoa(timeout))
 	printResumePlan(stdout, plan.Resume)
 	printRexResumeWarnings(stdout, plan.RexResumeWarnings)
 	for i := range plan.Members {
@@ -1293,8 +1300,8 @@ func printNext(w io.Writer, command string) {
 // hergyCommand is a command line as it was typed, program name first. A message
 // that says to run the same command again names it as it was typed, so a person
 // can copy it.
-func hergyCommand(opts *options.Options) string {
-	return strings.Join(append([]string{"hergy"}, opts.Argv...), " ")
+func hergyCommand(argv []string) string {
+	return strings.Join(append([]string{"hergy"}, argv...), " ")
 }
 
 // field writes one "name: value" line. depth is how many two-space levels to

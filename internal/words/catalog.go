@@ -2,7 +2,6 @@ package words
 
 var labels = map[string]Text{
 	"install.summary":             english("List or install integration settings"),
-	"install.argument":            english("rex"),
 	"install.argument.desc":       english("Install Rex resume rules"),
 	"install.dry":                 english("Show which files would be written"),
 	"flag.aliases":                english("Aliases: %s."),
@@ -74,7 +73,7 @@ var labels = map[string]Text{
 	"usage.intro":                 english("hergy - run a {{team}} of {{agent}}s on Rex\n\nUsage: hergy <command> [options]\n\n"),
 	// The two sections under the command list. A row is "label<TAB>text"; the
 	// help lines its second column up with the command list's.
-	"usage.options": english("Common options\n--dry\tShow what would happen, and do nothing\n--as <{{team}}>\tRun the same {{team-definition}} under another {{team-name}} (up only)\n--team <{{team}}>\tThe {{team}} for apply, refresh, reprompt, hire, focus, nudge, stop and tell\n-C <dir>\tUse this directory as the {{project}}\n--lang en|ja\t[[flag.lang]]\n--port <port>\tThe port hergy serve listens on (default 8787)\n"),
+	"usage.options": english("Common options\n--dry\tShow what would happen, and do nothing\n--as <{{team}}>\tRun the same {{team-definition}} under another {{team-name}} (up only)\n--team <{{team}}>\tThe {{team}} for apply, refresh, reprompt, hire, focus, nudge, stop and tell\n-C <dir>\tUse this directory as the {{project}}\n%s\t[[flag.lang]]\n--port <port>\tThe port hergy serve listens on (default 8787)\n"),
 	"usage.places":  english("Where {{team-definition}}s live\n{{project|cap}}\t.hergy/teams/<definition>/team.yaml\nOutside the {{project}}\t~/.config/hergy/teams/<definition>/team.yaml\n"),
 	"usage.detail":  english("Details of one command: hergy <command> --help\n"),
 }

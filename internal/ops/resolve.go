@@ -22,8 +22,8 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/prompt"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/profile"
+	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -224,8 +224,8 @@ func (r *Resolved) ModelTeamName() domainname.TeamName {
 // resolveTeam finds a running team by its team name (down, status, refresh,
 // reprompt, hire) and builds the team definition it was booted from. An empty
 // name picks the one running team, or stops and names the candidates.
-func resolveTeam(cat *catalog.Catalog, base domainplace.Project, opts *options.Options) (*Resolved, error) {
-	read := discoverSession(context.Background(), opts.Team.String())
+func resolveTeam(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
+	read := discoverSession(context.Background(), word.String())
 	if read.Err != nil {
 		return nil, read.Err
 	}
@@ -235,7 +235,7 @@ func resolveTeam(cat *catalog.Catalog, base domainplace.Project, opts *options.O
 	for i, one := range running {
 		names[i] = one.Team
 	}
-	selected, err := opts.Team.ResolveTeam(names, inferred)
+	selected, err := word.ResolveTeam(names, inferred)
 	if err != nil {
 		return nil, err
 	}
@@ -258,9 +258,9 @@ func teamOfAgent(running []team.Running, agentName domainname.Seen) domainname.S
 
 // resolveTeamDry uses registered state without reading Rex. An explicit
 // definition name with no registered run remains available for dry planning.
-func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, opts *options.Options) (*Resolved, error) {
+func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
 	recorded := recordedDefinitions(base)
-	name := opts.Team.String()
+	name := word.String()
 	if name == "" {
 		if len(recorded) != 1 {
 			return nil, dryTeamError(recorded)

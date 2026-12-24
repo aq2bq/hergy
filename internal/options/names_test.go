@@ -18,8 +18,19 @@ func TestCommandWordsKeepTheirUnresolvedMeaning(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%v: %v", tc.argv, err)
 		}
-		if o.Definition.String() != tc.definition || o.Team.String() != tc.team || o.Target.String() != tc.target {
-			t.Fatalf("%v: definition=%q team=%q target=%q", tc.argv, o.Definition, o.Team, o.Target)
+		var definition, team, target string
+		switch input := o.(type) {
+		case *Up:
+			definition = input.Definition.String()
+		case *Show:
+			definition = input.Definition.String()
+		case *Status:
+			team = input.Team.String()
+		case *Down:
+			target = input.Target.String()
+		}
+		if definition != tc.definition || team != tc.team || target != tc.target {
+			t.Fatalf("%v: definition=%q team=%q target=%q", tc.argv, definition, team, target)
 		}
 	}
 }

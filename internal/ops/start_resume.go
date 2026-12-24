@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
-	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/startrequest"
 )
 
 // MemberResume is a member's checked choice and recovery commands.
@@ -66,8 +66,8 @@ func resumeWithID(reason, id string) string {
 	return reason + " (" + id + ")"
 }
 
-func resumeOverrides(r *Resolved, selections []options.ResumeOverride) (map[string]options.ResumeOverride, error) {
-	out := make(map[string]options.ResumeOverride, len(selections))
+func resumeOverrides(r *Resolved, selections []startrequest.ResumeOverride) (map[string]startrequest.ResumeOverride, error) {
+	out := make(map[string]startrequest.ResumeOverride, len(selections))
 	for _, selection := range selections {
 		member, err := r.Member(selection.Member)
 		if err != nil {
@@ -123,7 +123,7 @@ func chooseResume(start definition.Start, previous map[string]sessionlog.Session
 	}
 }
 
-func overrideResume(start definition.Start, override options.ResumeOverride) resumeChoice {
+func overrideResume(start definition.Start, override startrequest.ResumeOverride) resumeChoice {
 	if override.ID == "" {
 		return explicitFresh{}
 	}

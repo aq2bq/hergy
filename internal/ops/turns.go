@@ -27,7 +27,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
-	"github.com/aq2bq/hergy/internal/options"
+	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -41,7 +41,7 @@ const (
 // WatchInput selects the team and presentation sink for its watcher.
 type WatchInput struct {
 	Env  Environment
-	Team options.Input
+	Team target.Input
 
 	Log     bool
 	Width   func() int
@@ -52,9 +52,8 @@ type WatchInput struct {
 // then performs the resulting actions and records them in the run's log.
 func WatchTurns(ctx context.Context, in WatchInput) error {
 	env := in.Env
-	opts := &options.Options{Team: in.Team, Log: in.Log}
 	stdout := eventWriter{in.Observe}
-	r, err := resolveTeam(env.Catalog(source.Disk{}), env.ProjectRoot, opts)
+	r, err := resolveTeam(env.Catalog(source.Disk{}), env.ProjectRoot, in.Team)
 	if err != nil {
 		return err
 	}
@@ -73,7 +72,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err != nil {
 		return err
 	}
-	if opts.Log {
+	if in.Log {
 		return printTurnsLog(r.Team.Name.String(), turns.LogPath(dir, r.Team.Name.String()), stdout)
 	}
 	logFile, err := openTurnsLog(turns.LogPath(dir, r.Team.Name.String()))

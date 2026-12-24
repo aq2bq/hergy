@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/options"
 )
 
-func runTurnDone(ctx context.Context, opts *options.Options, stdin io.Reader, stdout io.Writer) error {
+func runTurnDone(ctx context.Context, opts *options.TurnDone, stdin io.Reader, stdout io.Writer) error {
 	var raw []byte
 	if opts.Body == "" {
 		var err error

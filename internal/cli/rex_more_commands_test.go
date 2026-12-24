@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/startrequest"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops"
 	"github.com/aq2bq/hergy/internal/options"
@@ -62,7 +64,7 @@ func TestRexAliasIsUsableDuringStartup(t *testing.T) {
 	}
 	var observed bool
 	_, err = ops.StartTeam(t.Context(), ops.StartInput{
-		Env: serveEnv(t), Definition: definition, Name: "alias", Timeout: 2000,
+		Env: serveEnv(t), Request: startrequest.Request{Definition: definition, Name: "alias", Timeout: 2000},
 		Now: func() time.Time { return time.Unix(100, 0) },
 		Observe: func(event ops.Event) {
 			if event.Progress == nil || event.Progress.CreatedTab == "" {
@@ -96,9 +98,8 @@ func TestRexDownKeepsTheCallersBlockOnFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			opts.Timeout = 0
 			var out, stderr bytes.Buffer
-			if err := runDown(t.Context(), serveEnv(t), opts, &out, &stderr); err == nil {
+			if err := runDown(t.Context(), serveEnv(t), opts.(*options.Down), 0, &out, &stderr); err == nil {
 				t.Fatalf("down succeeded on %s: %s", scenario, &out)
 			}
 			wantLines(t, readFile(t, filepath.Join(root, "calls")), "close "+lead.ID)
