@@ -4,21 +4,21 @@ import (
 	"errors"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // RunInternal handles an executable entry used by a terminal launcher.
 func RunInternal(argv []string) (bool, int, error) { return harness.RunInternal(executable(), argv) }
 
-func forgetDownRex(state runningstate.State, member string) error {
+func forgetDownRex(launch *staffing.Launch, member string) error {
 	dir, err := screenlog.DefaultDir()
 	if err != nil {
 		return err
 	}
-	for _, attempt := range state.RexAttempts() {
+	for _, attempt := range launch.Invocations() {
 		if member == "" || attempt.Label == member {
-			err = errors.Join(err, harness.Lookup(attempt.Kind).Forget(dir, attempt.ID))
+			err = errors.Join(err, harness.Lookup(attempt.Kind).Forget(dir, string(attempt.ID)))
 		}
 	}
 	return err

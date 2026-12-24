@@ -23,7 +23,7 @@ func (s Reading) RexAttempts() []RexAttempt {
 	if s.model == nil {
 		return nil
 	}
-	invocations := s.model.Registration().Invocations
+	invocations := s.model.Invocations()
 	out := make([]RexAttempt, 0, len(invocations))
 	for _, a := range invocations {
 		out = append(out, FromAttempt(a))

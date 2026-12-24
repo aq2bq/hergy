@@ -2,7 +2,6 @@ package statefile
 
 import (
 	"os"
-	"slices"
 	"time"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -13,9 +12,9 @@ import (
 
 // Reading is an immutable reading. Its slices are never shared with callers.
 type Reading struct {
-	model  *staffing.Launch
-	file   os.FileInfo
-	launch LaunchInputs
+	model    *staffing.Launch
+	file     os.FileInfo
+	location launchLocation
 }
 
 // Generation is the run this reading belongs to, including a run with no receipts.
@@ -46,15 +45,19 @@ func (s Reading) Name() domainname.TeamName {
 	if s.model == nil {
 		return domainname.TeamName{}
 	}
-	name, _ := domainname.ParseTeamName(s.model.Team())
-	return name
+	return s.model.Name()
 }
 
 // Launch returns the immutable startup facts and a detached worker definition.
 func (s Reading) Launch() LaunchInputs {
-	launch := s.launch
-	launch.Workers = slices.Clone(launch.Workers)
-	return launch
+	if s.model == nil {
+		return LaunchInputs{}
+	}
+	location := s.model.Location()
+	return LaunchInputs{Definition: s.location.definition, Project: s.location.project, Layer: domainplace.Selection(location.Layer),
+		TeamYAML: s.location.teamYAML, Workspace: Workspace(location.Workspace), StartedAt: s.model.StartedAt(),
+		Executable: s.model.Executable(), Lang: s.model.Language(),
+		Workers: convert(s.model.WorkerProfilesAtLaunch(), func(w staffing.WorkerProfileAtLaunch) WorkerDefinition { return WorkerDefinition(w) })}
 }
 
 // Members returns detached copies of the latest confirmed receipts.
@@ -62,7 +65,7 @@ func (s Reading) Members() []Receipt {
 	if s.model == nil {
 		return nil
 	}
-	received := s.model.Registration().Received
+	received := s.model.ReceivedPrompts()
 	if len(received) == 0 {
 		return nil
 	}
@@ -78,7 +81,7 @@ func (s Reading) Workers() []Worker {
 	if s.model == nil {
 		return nil
 	}
-	hires := s.model.Registration().Hires
+	hires := s.model.Hires()
 	if len(hires) == 0 {
 		return nil
 	}

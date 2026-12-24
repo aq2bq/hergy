@@ -13,11 +13,7 @@ func (s Reading) Topology() Topology {
 	if s.model == nil {
 		return Topology{}
 	}
-	current := s.model.Registration().Topology
-	if current == nil {
-		return Topology{}
-	}
-	return Topology(*current)
+	return Topology(s.model.Topology())
 }
 
 // TopologyHash binds edits to one launch, its current source and its edits,

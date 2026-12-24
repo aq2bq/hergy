@@ -118,6 +118,12 @@ func (s Store) Read(name domainname.TeamName) (Reading, bool, error) {
 	return s.read(name, Reading{})
 }
 
+// ReadLaunch returns current domain facts without retaining the file version.
+func (s Store) ReadLaunch(name domainname.TeamName) (*staffing.Launch, bool, error) {
+	current, exists, err := s.Read(name)
+	return current.model, exists, err
+}
+
 func (s Store) read(name domainname.TeamName, cached Reading) (Reading, bool, error) {
 	if _, err := domainname.ParseTeamName(name.String()); err != nil {
 		return Reading{}, false, err
@@ -149,7 +155,7 @@ func (s Store) read(name domainname.TeamName, cached Reading) (Reading, bool, er
 	if data.Team != name.String() {
 		return Reading{}, false, fmt.Errorf("%s: team name does not match", s.Path(name))
 	}
-	launch, err := readLaunch(data)
+	location, err := readLaunchLocation(model)
 	if err != nil {
 		return Reading{}, false, err
 	}
@@ -162,24 +168,30 @@ func (s Store) read(name domainname.TeamName, cached Reading) (Reading, bool, er
 	if err := validateRexAttempts(data); err != nil {
 		return Reading{}, false, err
 	}
-	return Reading{model: model, file: info, launch: launch}, true, nil
+	return Reading{model: model, file: info, location: location}, true, nil
 }
 
-func readLaunch(data LegacyRegistration) (LaunchInputs, error) {
-	def, err := domainname.ParseDefinitionName(data.Definition)
+// launchLocation keeps path resolution tied to the file version read.
+type launchLocation struct {
+	definition        domainname.DefinitionName
+	project, teamYAML domainplace.Project
+}
+
+func readLaunchLocation(model *staffing.Launch) (launchLocation, error) {
+	location := model.Location()
+	def, err := domainname.ParseDefinitionName(model.Definition())
 	if err != nil {
-		return LaunchInputs{}, err
+		return launchLocation{}, err
 	}
-	project, err := launchPath(data.Project)
+	project, err := launchPath(location.Project)
 	if err != nil {
-		return LaunchInputs{}, err
+		return launchLocation{}, err
 	}
-	path, err := launchPath(data.TeamYAML)
+	path, err := launchPath(location.TeamYAML)
 	if err != nil {
-		return LaunchInputs{}, err
+		return launchLocation{}, err
 	}
-	return LaunchInputs{Definition: def, Project: project, Layer: data.Layer, TeamYAML: path,
-		Workspace: data.Workspace, StartedAt: data.StartedAt, Executable: data.Executable, Lang: data.Lang, Workers: data.WorkerDefinitions}, nil
+	return launchLocation{definition: def, project: project, teamYAML: path}, nil
 }
 
 func launchPath(path string) (domainplace.Project, error) {

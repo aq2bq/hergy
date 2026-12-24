@@ -173,7 +173,7 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	}
 	out.Leftovers = readLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	cleanupErr := finishDownRun(in.Target.team.State, plan.Team.Team.String())
+	cleanupErr := finishDownRun(in.Target.team.State.Staffing(), plan.Team.Team.String())
 	in.Locks.CancelTeam(plan.Team.Team.String())
 	finishLaunchFor(plan.Team.Team.Observation(), in.PendingLaunches, in.Now)
 	if cleanupErr != nil {
@@ -240,7 +240,7 @@ func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, text io.Wri
 		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
 	}
 	state := in.Target.team.State
-	bound, err := host.Open(ctx, state)
+	bound, err := host.OpenLaunch(ctx, state.Staffing())
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +284,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 		return out, err
 	}
 	if worker.Plan.Valid() {
-		if err := confirmWorkerDown(in.Target.team.State, worker.Plan); err != nil {
+		if err := confirmWorkerDown(in.Target.team.State.Name(), worker.Plan); err != nil {
 			return out, err
 		}
 		_, err = l.DownWorkerPlanned(worker.Label, in.SelfPane, in.Dry, worker.Plan)
@@ -313,7 +313,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 					stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
 				}
 				if stateErr == nil {
-					stateErr = errors.Join(forgetDownWorker(in, worker), forgetDownRex(in.Target.team.State, worker.Agent.String()))
+					stateErr = errors.Join(forgetDownWorker(in, worker), forgetDownRex(in.Target.team.State.Staffing(), worker.Agent.String()))
 				}
 			}
 		}
@@ -328,12 +328,12 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	return out, err
 }
 
-func confirmWorkerDown(previous runningstate.State, plan staffing.Down) error {
+func confirmWorkerDown(team domainname.TeamName, plan staffing.Down) error {
 	store, err := runningstate.Open()
 	if err != nil {
 		return err
 	}
-	current, exists, err := store.Read(previous.Name())
+	current, exists, err := store.ReadLaunch(team)
 	if err != nil {
 		return err
 	}
@@ -395,19 +395,19 @@ func (w *downText) Write(text []byte) (int, error) {
 
 func (w *downText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
 
-func finishDownRun(state runningstate.State, teamName string) error {
+func finishDownRun(launch *staffing.Launch, teamName string) error {
 	store, err := runningstate.Open()
 	if err != nil {
 		return err
 	}
-	if state.Generation().String() == "" {
+	if launch == nil || launch.Ref() == "" {
 		team, err := domainname.ParseTeamName(teamName)
 		if err != nil {
 			return clearTurn(teamName)
 		}
 		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
 	}
-	return store.Finish(state.Name(), state.Generation(), func() error {
-		return errors.Join(clearTurn(teamName), forgetDownRex(state, ""))
+	return store.Finish(launch.Name(), launch.Ref(), func() error {
+		return errors.Join(clearTurn(teamName), forgetDownRex(launch, ""))
 	})
 }

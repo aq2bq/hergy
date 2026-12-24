@@ -355,7 +355,7 @@ func focusLive(ctx context.Context, in FocusInput) error {
 				if node.Agent.String() != in.Member || node.State.Slug() == "absent" {
 					continue
 				}
-				bound, err := host.Open(ctx, run.State)
+				bound, err := host.OpenLaunch(ctx, run.State.Staffing())
 				if err != nil || bound.Focus(node.Agent) != nil {
 					return refuse("internal", i18n.Errorf("web.activity.focus_failed", "Rex", "Rex"))
 				}

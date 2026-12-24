@@ -8,6 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Start selects the Rex session for a launch. Begin binds its new team.
@@ -102,10 +103,15 @@ var ErrUnbound = errors.New("terminal: missing launch identity")
 
 // Open binds operations to the session in a run registration.
 func Open(ctx context.Context, state runningstate.State) (*Rex, error) {
-	if state.Generation().String() == "" || state.Name().String() == "" {
+	return OpenLaunch(ctx, state.Staffing())
+}
+
+// OpenLaunch binds Rex operations to the workspace registered for this launch.
+func OpenLaunch(ctx context.Context, launch *staffing.Launch) (*Rex, error) {
+	if launch == nil || launch.Ref() == "" || launch.Name().String() == "" {
 		return nil, ErrUnbound
 	}
-	session, err := rexid.ParseSession(state.Launch().Workspace.ID)
+	session, err := rexid.ParseSession(launch.Location().Workspace.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,6 +120,6 @@ func Open(ctx context.Context, state runningstate.State) (*Rex, error) {
 		return nil, err
 	}
 	driver := &Rex{ctx: ctx}
-	driver.bind(state.Name(), state.Generation(), session, store)
+	driver.bind(launch.Name(), launch.Ref(), session, store)
 	return driver, nil
 }

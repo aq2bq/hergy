@@ -46,12 +46,12 @@ func RunningTeams(tabs []Tab, states []runningstate.State) []Running {
 		if !exists || seen[tab.Label.String()] {
 			continue
 		}
-		launch := state.Launch()
-		if launch.Workspace.ID != tab.WorkspaceID {
+		launch := state.Staffing()
+		if !launch.MatchesTab(tab.WorkspaceID, tab.Label.String()) {
 			continue
 		}
 		seen[tab.Label.String()] = true
-		out = append(out, Running{Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project, State: state})
+		out = append(out, Running{Team: state.Name().Ref(), Definition: launch.Definition(), Project: state.Launch().Project, State: state})
 	}
 	return out
 }
