@@ -1,9 +1,7 @@
-// Package deliver says what changed for a running member since the prompt hergy
-// last handed it, and names the rules, turns and workers that changed. It reads
-// no Rex and no files: the caller hands it the old prompt and documents from
-// the launch record and the current member's prompt, so the comparison can be
-// tested without a running team.
-package deliver
+// Package promptdiff compares a member's latest confirmed prompt receipt with the
+// newly built prompt for Apply. The caller supplies old rule conversion and
+// current prompt contents. The comparison does not read files or Rex.
+package promptdiff
 
 import (
 	"path/filepath"
@@ -17,56 +15,10 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/migrate"
 )
 
-// Answer is what a screen reads about the running members whose prompt is not
-// the one hergy last handed them. It is also what a send answers with: the
-// people sent, and the count after.
-type Answer struct {
-	Count   int       `json:"count"`
-	Teams   []Team    `json:"teams"`
-	Sent    []string  `json:"sent,omitempty"`
-	Refused []Refusal `json:"refused,omitempty"`
-	Agent   Note      `json:"agent"`
-}
-
-// Team is one running team's stale members, in the order the activity lists
-// them.
-type Team struct {
-	Name       string   `json:"name"`
-	Definition string   `json:"definition"`
-	Members    []Member `json:"members"`
-}
-
-// Member is one running member whose prompt differs from the one hergy last
-// handed it. State is the activity's own word (idle, handed, active, blocked,
-// absent); CanSend says the member is waiting, not working.
-type Member struct {
-	Name    string   `json:"name"`
-	Short   string   `json:"short"`
-	Role    string   `json:"role"`
-	State   string   `json:"state"`
-	CanSend bool     `json:"can_send"`
-	Changes []Change `json:"changes"`
-}
-
-// Refusal is one person a send did not reach, and the sentence saying why.
-type Refusal struct {
-	Name string `json:"name"`
-	Text string `json:"text"`
-}
-
-// Note is a reader that could not be read: whether it could, and the sentence a
-// person reads when it could not.
-type Note struct {
-	OK   bool   `json:"ok"`
-	Text string `json:"text"`
-}
-
-// Change is one thing a member would read differently. Kind is rule, turn,
-// worker, roster, role, template or prompt. Document, Rule, Turn and Worker are
-// the ids a screen may link to; Text is the sentence a person reads.
+// Change is one thing a member would read differently. Document, Turn, and
+// Worker identify what changed. Text is the sentence a person reads.
 type Change struct {
 	Kind     staffing.ChangeKind `json:"kind"`
 	Document string              `json:"document,omitempty"`
@@ -87,19 +39,21 @@ type Doc struct {
 	Text    string
 }
 
-// Compare is what changed between the prompt a member last read and the prompt
-// its current definition builds. lang is the language both prompts are written
-// in (the receipt's, which the current prompt is rebuilt with); oldDocs is
-// only that member's previously read documents by path; current is the current Start (its
-// prompt, segments, turns and workers) and docs are the current rule documents.
-func Compare(team domainname.TeamName, lang, oldPrompt string, oldDocs map[string]string, current staffing.MemberStart, docs []Doc) []Change {
+// ReadLegacyRule converts an already received YAML rule into the format
+// Settings builds today.
+type ReadLegacyRule func(text, path string) (string, error)
+
+// Compare summarizes how the current prompt differs from the member's
+// confirmed receipt. Current is rebuilt using the receipt's language.
+func Compare(team domainname.TeamName, received staffing.Receipt, current staffing.MemberStart, docs []Doc, readLegacy ReadLegacyRule) []Change {
+	oldPrompt := received.Prompt
 	if oldPrompt == "" {
-		return []Change{{Kind: "no_record", Text: i18n.T("delivery.no_record"), Handed: i18n.Handed("delivery.no_record")}}
+		return []Change{{Kind: staffing.NoPromptReceipt, Text: i18n.T("delivery.no_record"), Handed: i18n.Handed("delivery.no_record")}}
 	}
 	if oldPrompt == current.Prompt {
 		return nil
 	}
-	out := documentChanges(oldDocs, docs)
+	out := documentChanges(received.DocumentTexts(), docs, readLegacy)
 	for _, segment := range current.Segments {
 		if segment.Text == "" || strings.Contains(oldPrompt, segment.Text) {
 			continue
@@ -108,7 +62,7 @@ func Compare(team domainname.TeamName, lang, oldPrompt string, oldDocs map[strin
 		case "team_rules", "role_doc":
 			continue
 		case "turns":
-			out = append(out, turnChanges(domainname.RunningNames(team.Ref()), current, segment.Text, oldPrompt, lang)...)
+			out = append(out, turnChanges(domainname.RunningNames(team.Ref()), current, segment.Text, oldPrompt, received.Lang)...)
 		case "workers":
 			out = append(out, workerChanges(current, segment.Text, oldPrompt)...)
 		case "roster":
@@ -128,9 +82,6 @@ func Compare(team domainname.TeamName, lang, oldPrompt string, oldDocs map[strin
 // displayOf is the document as a summary names it: its base name, so the
 // sentence stays short while the Change keeps the whole path.
 func displayOf(doc Doc) string { return filepath.Base(doc.Path) }
-
-// ruleNameLength is the most runes of a rule's text a change quotes: enough to
-// tell one rule from another, and short enough to read in one line.
 
 // turnChanges compares the turns a member hands to, by their endpoints. The
 // current endpoints come from the definition (short member names and human);
@@ -371,7 +322,7 @@ func dedupe(changes []Change) []Change {
 }
 
 // documentChanges compares raw prose, converting only historical YAML snapshots.
-func documentChanges(old map[string]string, docs []Doc) []Change {
+func documentChanges(old map[string]string, docs []Doc, readLegacy ReadLegacyRule) []Change {
 	var out []Change
 	seen := map[string]bool{}
 	for _, doc := range docs {
@@ -381,12 +332,12 @@ func documentChanges(old map[string]string, docs []Doc) []Change {
 			legacy := strings.TrimSuffix(key, ".md") + ".yaml"
 			if raw, ok := old[legacy]; ok {
 				seen[legacy] = true
-				converted, err := migrate.Convert(raw, legacy)
+				converted, err := readLegacy(raw, legacy)
 				if err != nil {
 					out = append(out, Change{Kind: staffing.DocumentChanged, Document: doc.Display, Text: i18n.Tf("delivery.document_unreadable", displayOf(doc)), Handed: i18n.Handedf("delivery.document_unreadable", displayOf(doc))})
 					continue
 				}
-				before = converted.Text
+				before = converted
 			}
 		}
 		seen[key] = true
@@ -411,12 +362,12 @@ func documentChanges(old map[string]string, docs []Doc) []Change {
 		display := path
 		if filepath.Ext(path) == ".yaml" {
 			display = strings.TrimSuffix(path, ".yaml") + ".md"
-			converted, err := migrate.Convert(before, path)
+			converted, err := readLegacy(before, path)
 			if err != nil {
 				out = append(out, Change{Kind: staffing.DocumentChanged, Document: display, Text: i18n.Tf("delivery.document_unreadable", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_unreadable", filepath.Base(display))})
 				continue
 			}
-			before = converted.Text
+			before = converted
 		}
 		out = append(out, Change{Kind: staffing.DocumentChanged, Document: display, Text: i18n.Tf("delivery.document_changed", filepath.Base(display)), Handed: i18n.Handedf("delivery.document_changed", filepath.Base(display)), Diff: textDiff(before, "")})
 	}

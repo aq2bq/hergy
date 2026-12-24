@@ -4,6 +4,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/settings/migrate"
+
 	"github.com/aq2bq/hergy/internal/source"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -13,9 +15,9 @@ import (
 
 	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/deliver"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
+	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/words"
@@ -293,18 +295,24 @@ func memberChanges(cat *catalog.Catalog, running RunningTeam, start staffing.Mem
 	current := start
 	current.Prompt, current.Segments = built.Text, built.Segments
 	current.RoleDoc, current.HasRole, current.Read = built.Role, built.HasRole, built.Read
-	changes := readChanges(deliver.Compare(running.Built.ModelTeamName(), recorded.Lang, string(old), recorded.DocumentTexts(), current, deliveryDocs(cat, built.Documents)))
+	changes := readChanges(promptdiff.Compare(running.Built.ModelTeamName(), recorded, current, deliveryDocs(cat, built.Documents), readLegacyPromptRule))
 	if len(changes) == 0 {
 		changes = []Change{{Kind: staffing.PromptChanged, Text: i18n.T("delivery.prompt_changed"), Handed: i18n.Handed("delivery.prompt_changed")}}
 	}
 	return true, changes
 }
 
+// readLegacyPromptRule passes Settings' YAML conversion to the receipt comparison.
+func readLegacyPromptRule(text, path string) (string, error) {
+	document, err := migrate.Convert(text, path)
+	return document.Text, err
+}
+
 // deliveryDocs projects the captured rule contents for comparison and display.
-func deliveryDocs(cat *catalog.Catalog, documents []source.ReadDocument) []deliver.Doc {
-	var out []deliver.Doc
+func deliveryDocs(cat *catalog.Catalog, documents []source.ReadDocument) []promptdiff.Doc {
+	var out []promptdiff.Doc
 	for _, doc := range documents {
-		out = append(out, deliver.Doc{Path: doc.Doc.Path, Display: cat.Display(doc.Doc.Path), Text: doc.Text})
+		out = append(out, promptdiff.Doc{Path: doc.Doc.Path, Display: cat.Display(doc.Doc.Path), Text: doc.Text})
 	}
 	return out
 }

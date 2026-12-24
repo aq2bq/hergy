@@ -1,4 +1,4 @@
-package deliver
+package promptdiff
 
 import (
 	"os"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/settings/migrate"
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
 
 	"github.com/aq2bq/hergy/internal/settings"
@@ -39,7 +40,7 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 		Turns:   []string{"demo-builder"},
 		Workers: []settings.WorkerSlot{{From: "lead", Purpose: testPurpose("校正"), Profile: "cheap"}},
 	}
-	changes := Compare(fixtureDemoTeam(), "ja", oldPrompt, map[string]string{
+	changes := compareFixture(oldPrompt, map[string]string{
 		".hergy/teams/demo/agreement.md": oldDoc,
 	}, current, []Doc{{
 		Path: ".hergy/teams/demo/agreement.md", Display: "demo/agreement.md", Text: nowDoc,
@@ -63,10 +64,10 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 
 func TestCompareIsEmptyForTheSamePrompt(t *testing.T) {
 	current := staffing.MemberStart{Prompt: "same"}
-	if changes := Compare(fixtureDemoTeam(), "ja", "same", nil, current, nil); len(changes) != 0 {
+	if changes := compareFixture("same", nil, current, nil); len(changes) != 0 {
 		t.Errorf("changes = %+v, want none", changes)
 	}
-	if changes := Compare(fixtureDemoTeam(), "ja", "", nil, current, nil); len(changes) != 1 || changes[0].Kind != "no_record" {
+	if changes := compareFixture("", nil, current, nil); len(changes) != 1 || changes[0].Kind != "no_record" {
 		t.Errorf("no record = %+v, want the no_record change", changes)
 	}
 }
@@ -108,7 +109,7 @@ func TestCompareReadsOnlyTheTurnItemsOfTheOldNote(t *testing.T) {
 		}},
 		Turns: []string{"demo-checker", "human"},
 	}
-	changes := Compare(fixtureDemoTeam(), "ja", oldPrompt, nil, current, nil)
+	changes := compareFixture(oldPrompt, nil, current, nil)
 	var turns []string
 	for _, change := range changes {
 		if change.Kind == "turn" {
@@ -154,7 +155,9 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := Compare(fixtureDemoTeam(), "ja", "previous prompt", tc.old, staffing.MemberStart{Prompt: "next prompt"}, tc.docs)
+			received := receiptFixture("previous prompt", tc.old)
+			before := slices.Clone(received.Docs)
+			got := Compare(fixtureDemoTeam(), received, staffing.MemberStart{Prompt: "next prompt"}, tc.docs, readLegacyRuleFixture)
 			if len(got) != 1 || got[0].Kind != "document" {
 				t.Fatalf("changes: %+v", got)
 			}
@@ -164,9 +167,26 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 			if tc.message != "" && got[0].Text != tc.message {
 				t.Fatalf("message: %+v", got)
 			}
-			if tc.name == "legacy" && tc.old["/roles/builder.yaml"] != legacy {
-				t.Fatal("snapshot rewritten")
+			if !slices.Equal(received.Docs, before) {
+				t.Fatal("receipt documents rewritten")
 			}
 		})
 	}
+}
+
+func compareFixture(oldPrompt string, oldDocs map[string]string, current staffing.MemberStart, docs []Doc) []Change {
+	return Compare(fixtureDemoTeam(), receiptFixture(oldPrompt, oldDocs), current, docs, readLegacyRuleFixture)
+}
+
+func receiptFixture(oldPrompt string, oldDocs map[string]string) staffing.Receipt {
+	received := staffing.Receipt{Lang: "ja", Prompt: oldPrompt}
+	for path, text := range oldDocs {
+		received.Docs = append(received.Docs, staffing.RuleText{Path: path, Text: text})
+	}
+	return received
+}
+
+func readLegacyRuleFixture(text, path string) (string, error) {
+	document, err := migrate.Convert(text, path)
+	return document.Text, err
 }

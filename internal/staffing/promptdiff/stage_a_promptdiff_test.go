@@ -1,4 +1,4 @@
-package deliver
+package promptdiff
 
 import domainname "github.com/aq2bq/hergy/internal/domain/name"
 

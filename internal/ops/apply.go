@@ -2,8 +2,8 @@ package ops
 
 import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/deliver"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
+	"github.com/aq2bq/hergy/internal/staffing/promptdiff"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -35,11 +35,11 @@ func promptsToResend(cat *catalog.Catalog, project domainplace.Project, r *Resol
 		if !ok {
 			continue
 		}
-		changes := deliver.Compare(r.ModelTeamName(), record.Lang, record.Prompt, staffingfile.ToReceipt(record).DocumentTexts(), out[i], deliveryDocs(cat, out[i].Documents))
+		changes := promptdiff.Compare(r.ModelTeamName(), staffingfile.ToReceipt(record), out[i], deliveryDocs(cat, out[i].Documents), readLegacyPromptRule)
 		if len(changes) == 0 {
 			continue
 		}
-		out[i].Prompt = string(deliver.Preamble(changes)) + out[i].Prompt
+		out[i].Prompt = string(promptdiff.Preamble(changes)) + out[i].Prompt
 	}
 	return out
 }
