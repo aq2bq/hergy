@@ -1,0 +1,92 @@
+package ops
+
+import (
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/ops/internal/harness"
+	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
+	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
+)
+
+func TestFindResumeAlternativesChecksNativeStorage(t *testing.T) {
+	const (
+		selected = "11111111-2222-4333-8444-555555555555"
+		newest   = "22222222-2222-4333-8444-555555555555"
+		older    = "33333333-2222-4333-8444-555555555555"
+		missing  = "44444444-2222-4333-8444-555555555555"
+		foreign  = "55555555-2222-4333-8444-555555555555"
+	)
+	root := t.TempDir()
+	for _, id := range []string{selected, newest, older, foreign} {
+		writeFile(t, filepath.Join(root, "projects", "workspace", id+".jsonl"), "")
+	}
+	start := definition.Start{Kind: "claude", Env: map[string]string{"CLAUDE_CONFIG_DIR": root}}
+	resume, ok := harness.Lookup(start.Kind).Resume()
+	if !ok {
+		t.Fatal("Claude has no native resume")
+	}
+	prior := []sessionlog.SessionID{
+		{Agent: "claude", Value: newest}, {Agent: "codex", Value: foreign},
+		{Agent: "claude", Value: missing}, {Agent: "claude", Value: older},
+		{Agent: "claude", Value: newest}, {Agent: "claude", Value: selected},
+	}
+	for _, tt := range []struct {
+		name, id     string
+		check, found bool
+		want         []string
+	}{
+		{"present selection", selected, true, true, []string{newest, older}},
+		{"skip selection", selected, false, false, []string{newest, older}},
+		{"missing selection", missing, true, false, []string{newest, older, selected}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, found, err := findResumeAlternatives(t.Context(), start, resume, prior, tt.id, tt.check)
+			if err != nil || found != tt.found || !slices.Equal(got, tt.want) {
+				t.Fatalf("find = %q, selected=%t, %v, want %q, selected=%t", got, found, err, tt.want, tt.found)
+			}
+		})
+	}
+	start.Env["CLAUDE_CONFIG_DIR"] = t.TempDir()
+	writeFile(t, filepath.Join(start.Env["CLAUDE_CONFIG_DIR"], "projects"), "not a directory")
+	if got, found, err := findResumeAlternatives(t.Context(), start, resume, prior, selected, true); err == nil || found || len(got) != 0 {
+		t.Errorf("inaccessible storage = %q, selected=%t, %v", got, found, err)
+	}
+}
+
+func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		wantPhase recovery.Kind
+		launches  int
+	}{
+		{"present", recovery.Restarting, 1},
+		{"missing", recovery.NeedsPerson, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, driver, snapshot, now := recoveryFixture(t)
+			root := t.TempDir()
+			r.resolved.Starts[0].Env = map[string]string{"CLAUDE_CONFIG_DIR": root}
+			r.lookupResume = func(kind string) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }
+			if tt.launches != 0 {
+				writeFile(t, filepath.Join(root, "projects", "workspace", "saved-session.jsonl"), "")
+			}
+			if err := r.step(t.Context(), snapshot, now, nil); err != nil {
+				t.Fatal(err)
+			}
+			var saved recovery.Record
+			if err := recovery.Load(r.path, &saved); err != nil {
+				t.Fatal(err)
+			}
+			p := saved.Members["demo-lead"]
+			if p.Kind != tt.wantPhase || p.Session != "saved-session" || driver.starts != tt.launches {
+				t.Fatalf("persisted phase = %+v, launches = %d, want %s and %d launches", p, driver.starts, tt.wantPhase, tt.launches)
+			}
+			if tt.launches == 0 && p.On != recovery.MissingSession {
+				t.Fatalf("missing session reason = %q, want %q", p.On, recovery.MissingSession)
+			}
+		})
+	}
+}

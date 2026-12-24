@@ -1,0 +1,109 @@
+package ops
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/aq2bq/hergy/internal/definition"
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/options"
+)
+
+func TestOperationsRefreshTheSamePlugin(t *testing.T) {
+	script := readFile(t, filepath.Join("internal", "harness", "plugin.js"))
+	const manifest = "{\"name\":\"hergy-turns\",\"version\":\"1.0.0\",\"type\":\"module\",\"main\":\"index.js\"}\n"
+	f := newActivityFixture(t)
+	activityRex(t, f)
+	env := serveEnv(t)
+	state := teamState(t, "rex-core")
+	chosen := team.Running{Team: state.Name().Ref(), Definition: "core", Project: state.Launch().Project, State: state}
+	resolved := &Resolved{Team: ResolvedTeam{Name: chosen.Team}, Project: chosen.Project,
+		Starts: []definition.Start{{Kind: "claude", Cwd: filepath.Join(f.proj, "absent")}}, generation: state.Generation()}
+	pluginDir := filepath.Join(f.state, "hergy", "opencode", "hergy-turns")
+	for _, tt := range []struct {
+		name string
+		run  func(*testing.T)
+	}{
+		{"up", func(t *testing.T) {
+			dest := domainplace.ExistingRexSession(testRexSession)
+			start, err := host.InSession(t.Context(), string(dest))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := bootHere(t.Context(), StartInput{Env: env, Destination: dest},
+				&Plan{Resolved: resolved}, StartPlan{Resolved: resolved, Workspace: WorkspaceInfo{ID: string(dest)}}, start); err == nil {
+				t.Fatal("expected boot to stop at the absent working directory")
+			}
+		}},
+		{"operation launcher", func(t *testing.T) {
+			if _, err := operationLauncher(t.Context(), resolved, 0, nil); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"tell to member", func(t *testing.T) {
+			opts, err := options.Parse([]string{"tell", "lead", "fixture", "--team", "rex-core"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, _ := Tell(t.Context(), TellInput{MemberInput: MemberInput{Env: env, Team: opts.Team, Member: "lead"}, Body: "fixture"})
+			if got.To.String() != "rex-core-lead" {
+				t.Fatalf("tell recipient = %q, want rex-core-lead", got.To.String())
+			}
+		}},
+		{"down stopped team", func(t *testing.T) {
+			out, err := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: chosen, stopped: true}, RequirePane: true})
+			if err == nil || !out.Plan.Stopped || out.PluginNote != "" {
+				t.Fatalf("stopped-team down = %+v, %v", out, err)
+			}
+		}},
+		{"down broken team", func(t *testing.T) {
+			broken := chosen
+			absent, err := domainname.ParseTeamName("absent")
+			if err != nil {
+				t.Fatal(err)
+			}
+			broken.Team = absent.Ref()
+			broken.State = runningstate.State{}
+			out, err := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: broken}, RequirePane: true})
+			if err == nil || out.Plan.Reason == nil || out.PluginNote != "" {
+				t.Fatalf("broken-team down = %+v, %v", out, err)
+			}
+		}},
+		{"down live team", func(t *testing.T) {
+			out, _ := StopTeam(t.Context(), StopInput{Env: env, Target: StopTarget{team: chosen}, Dry: true})
+			if out.Plan.Stopped || out.Plan.Reason != nil || out.Plan.Built == nil || out.PluginNote != "" {
+				t.Fatalf("live-team down = %+v", out)
+			}
+		}},
+		{"down worker", func(t *testing.T) {
+			out, err := StopWorker(t.Context(), StopInput{Env: env, RequirePane: true, Target: StopTarget{
+				team: chosen, worker: &downWorker{Team: chosen.Team.Observation()},
+			}})
+			if err == nil || out.Plan.Worker == nil || out.PluginNote != "" {
+				t.Fatalf("worker down = %+v, %v", out, err)
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("REX_BLOCK", "")
+			for _, name := range []string{"index.js", "package.json"} {
+				path := filepath.Join(pluginDir, name)
+				if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(err)
+				}
+			}
+			tt.run(t)
+			for name, want := range map[string]string{"index.js": script, "package.json": manifest} {
+				if got := readFile(t, filepath.Join(pluginDir, name)); got != want {
+					t.Errorf("%s differs from the bundled plugin", name)
+				}
+			}
+		})
+	}
+}
