@@ -3,24 +3,26 @@ package activity
 import (
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 func TestOfUsesTheTurnOnlyWithAWatcher(t *testing.T) {
 	cases := []struct {
 		name     string
 		statuses []string
-		turn     *Turn
+		turn     *turntaking.DisplayReading
 		watching bool
 		want     State
 	}{
-		{"permission before human turn", []string{"blocked", "working"}, &Turn{Holder: "human"}, true, WaitingAnswer},
-		{"human before working", []string{"idle", "working"}, &Turn{Holder: "human", From: "lead"}, true, WaitingTurn},
-		{"working", []string{"working"}, &Turn{Holder: "lead"}, true, Working},
-		{"member owns stopped turn", []string{"idle"}, &Turn{Holder: "lead"}, true, Stalled},
-		{"human owns stopped turn", []string{"idle"}, &Turn{Holder: "human", From: "lead"}, true, WaitingTurn},
-		{"no watcher ignores old human turn", []string{"idle"}, &Turn{Holder: "human"}, false, Stalled},
+		{"permission before human turn", []string{"blocked", "working"}, fixtureTurn("human", "", time.Time{}), true, WaitingAnswer},
+		{"human before working", []string{"idle", "working"}, fixtureTurn("human", "lead", time.Time{}), true, WaitingTurn},
+		{"working", []string{"working"}, fixtureTurn("lead", "", time.Time{}), true, Working},
+		{"member owns stopped turn", []string{"idle"}, fixtureTurn("lead", "", time.Time{}), true, Stalled},
+		{"human owns stopped turn", []string{"idle"}, fixtureTurn("human", "lead", time.Time{}), true, WaitingTurn},
+		{"no watcher ignores old human turn", []string{"idle"}, fixtureTurn("human", "", time.Time{}), false, Stalled},
 		{"no state ignores topology", []string{"idle"}, nil, true, Stalled},
-		{"no watcher still sees work", []string{"working"}, &Turn{Holder: "human"}, false, Working},
+		{"no watcher still sees work", []string{"working"}, fixtureTurn("human", "", time.Time{}), false, Working},
 		{"no state still sees permission", []string{"blocked"}, nil, true, WaitingAnswer},
 	}
 	for _, c := range cases {
@@ -40,7 +42,7 @@ func TestOfUsesTheTurnOnlyWithAWatcher(t *testing.T) {
 func TestOfMarksTheTurnSenderInsteadOfTheLastStop(t *testing.T) {
 	got := Of(Input{Team: fixtureSeen("demo"), Graph: graphOf([]string{"lead", "dev"}, [2]string{"dev", "human"}),
 		Agents:   []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 1}, {Agent: fixtureSeen("demo-dev"), Node: fixtureSeen("dev"), Status: "idle", Seq: 9}},
-		Watching: true, Turn: &Turn{Holder: "human", From: "lead", Since: now.Add(-time.Minute)}, Now: now})
+		Watching: true, Turn: fixtureTurn("human", "lead", now.Add(-time.Minute)), Now: now})
 	for _, node := range got.Nodes {
 		if (node.State == HandedOver) != (node.Name == "lead") {
 			t.Fatalf("wrong sender marked: %+v", got.Nodes)
@@ -51,8 +53,13 @@ func TestOfMarksTheTurnSenderInsteadOfTheLastStop(t *testing.T) {
 func TestOfDoesNotMarkAHumanHandoffWithoutAWatcher(t *testing.T) {
 	got := Of(Input{Team: fixtureSeen("demo"), Graph: graphOf([]string{"lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle"}},
-		Turn:   &Turn{Holder: "human", From: "lead"}, Watching: false, Now: now})
+		Turn:   fixtureTurn("human", "lead", time.Time{}), Watching: false, Now: now})
 	if got.State != Stalled || got.Nodes[0].State != Idle {
 		t.Fatalf("old handoff was trusted: %+v", got)
 	}
+}
+
+func fixtureTurn(holder, from string, since time.Time) *turntaking.DisplayReading {
+	display := (turntaking.LegacyState{Holder: holder, From: from, Since: since}).DisplayReading()
+	return &display
 }

@@ -144,7 +144,12 @@ func TestTurnWording(t *testing.T) {
 
 func assertTurnWording(t *testing.T, st *turns.State, activityText string, statusFields []StatusField) {
 	t.Helper()
-	if got := turnOf(st); activityText == "" {
+	var reading *turntaking.DisplayReading
+	if st != nil {
+		display := st.DisplayReading()
+		reading = &display
+	}
+	if got := turnOf(reading); activityText == "" {
 		if got != nil {
 			t.Errorf("Activity turn = %+v, want nil", got)
 		}
@@ -157,7 +162,7 @@ func assertTurnWording(t *testing.T, st *turns.State, activityText string, statu
 		if !watching {
 			wantNotice = "no watcher is running; hergy turns demo starts it\n"
 		}
-		fields, notice := turnStatus(fixtureSeen("demo"), st, watching)
+		fields, notice := turnStatus(fixtureSeen("demo"), reading, watching)
 		if !slices.Equal(fields, statusFields) || notice != wantNotice {
 			t.Errorf("Status turn (watching %t) = %+v, %q, want %+v, %q", watching, fields, notice, statusFields, wantNotice)
 		}
@@ -229,7 +234,7 @@ func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	turn, watching = readTeamTurn(name, true)
-	input := activity.Input{Team: name, Watching: watching, Turn: turnInput(turn)}
+	input := activity.Input{Team: name, Watching: watching, Turn: turn}
 	if got := activity.Of(input); got.State != activity.WaitingTurn || got.Last != "a" {
 		t.Errorf("legacy outside holder activity = %+v, want a reply to a", got)
 	}

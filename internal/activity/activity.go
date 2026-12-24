@@ -104,14 +104,8 @@ type Input struct {
 	Seen map[string]Watch
 	// Now is when the judgement is made.
 	Now      time.Time
-	Turn     *Turn
+	Turn     *turntaking.DisplayReading
 	Watching bool
-}
-
-// Turn is the caller's reading of the current turn, absent when no state exists.
-type Turn struct {
-	Holder, From string
-	Since        time.Time
 }
 
 // Node is one node of the team, with its live state.
@@ -167,8 +161,7 @@ func Of(in Input) Team {
 	blocked := filter(lives, Blocked)
 	stopped := filter(lives, Idle)
 
-	state := turntaking.JudgeActivity(len(blocked) > 0, len(working) > 0, in.Watching,
-		in.Turn != nil && in.Turn.Holder == (definition.Human{}).ID().Name)
+	state := in.Turn.Activity(in.Watching, len(blocked) > 0, len(working) > 0)
 	switch state {
 	case turntaking.WaitingAnswer:
 		// A node that waits for the human is what the human is asked for, even

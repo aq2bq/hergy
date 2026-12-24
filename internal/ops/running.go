@@ -192,7 +192,7 @@ func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
 		Agents: agents,
 		Seen:   read.Seen,
 		Now:    now,
-		Turn:   turnInput(turn), Watching: watching,
+		Turn:   turn, Watching: watching,
 	}), turn: turn}
 }
 

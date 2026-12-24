@@ -133,6 +133,7 @@ linters:
             - "**/internal/rexclient/rexrules/**"
           allow:
             - $gostd
+            - golang.org/x/sys/unix$
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ

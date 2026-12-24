@@ -15,8 +15,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // Reader is the shared reading behind a headquarters and activity screen. Agent is read for each
@@ -239,8 +239,8 @@ func itemOf(row activityRow) ActivityItem {
 
 // turnOf is the tile's turn: the holder hergy's watcher keeps for this team
 // (r-bc26), or nil for a team the watcher has not seen.
-func turnOf(st *turns.State) *ActivityTurn {
-	turn, ok := meaningOfTurn(st)
+func turnOf(st *turntaking.DisplayReading) *ActivityTurn {
+	turn, ok := st.Meaning()
 	if !ok {
 		return nil
 	}
@@ -248,21 +248,21 @@ func turnOf(st *turns.State) *ActivityTurn {
 }
 
 // turnText renders the Activity line for a known turn.
-func turnText(turn turnMeaning) string {
+func turnText(turn turntaking.Meaning) string {
 	from := turn.From
 	if turn.FromOutside {
 		from = i18n.T("activity.turn_the_human")
 	}
 	var text string
 	switch turn.Kind {
-	case turnHeldByHuman:
-		text = i18n.Tf("activity.turn_human", from, turn.reasonText())
-	case turnHeldByAskedAgent:
+	case turntaking.OutsideHolding:
+		text = i18n.Tf("activity.turn_human", from, turnReasonText(turn.Why))
+	case turntaking.AskedMemberHolding:
 		text = i18n.Tf("activity.turn_holder_asked", turn.Holder, from)
 	default:
 		text = i18n.Tf("activity.turn_holder", turn.Holder, from)
 	}
-	if waits := turn.waitsText(); waits != "" {
+	if waits := turnWaitsText(turn.Waits); waits != "" {
 		text += i18n.T("list.separator") + i18n.Tf("activity.turn_waits", waits)
 	}
 	return text

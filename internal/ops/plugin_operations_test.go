@@ -19,7 +19,7 @@ import (
 )
 
 func TestOperationsRefreshTheSamePlugin(t *testing.T) {
-	script := readFile(t, filepath.Join("internal", "harness", "plugin.js"))
+	script := readFile(t, filepath.Join("..", "agentcli", "plugin.js"))
 	const manifest = "{\"name\":\"hergy-turns\",\"version\":\"1.0.0\",\"type\":\"module\",\"main\":\"index.js\"}\n"
 	f := newActivityFixture(t)
 	activityRex(t, f)
