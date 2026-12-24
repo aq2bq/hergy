@@ -83,7 +83,7 @@ func (d *recoveryIO) RetainedSession(name.Target) (staffingrex.Agent, error) {
 	return staffingrex.Agent{}, nil
 }
 func (d *recoveryIO) Args(id string) []string { return []string{"--resume", id} }
-func (d *recoveryIO) Find(_ context.Context, _ staffing.MemberStart, ids []string) (map[string]bool, error) {
+func (d *recoveryIO) Find(_ context.Context, _ harness.SessionEnvironment, ids []string) (map[string]bool, error) {
 	if len(ids) == 0 {
 		return nil, d.findErr
 	}

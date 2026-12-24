@@ -6,13 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
-
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Hook wires a turn notification, decodes it, and handles its post-save work.
 type Hook struct {
-	wire     func(*staffing.MemberStart, string, Here) staffing.Signal
+	wire     func(LaunchInput, string, Here) Signal
 	match    func(hookFields) hookMatch
 	decode   func(context.Context, hookFields) (string, string, error)
 	after    func(SavedTurn)
@@ -41,13 +39,20 @@ func (fields hookFields) text(key string) string { return hookValue[string](fiel
 // Hook reports whether a driver's turns are wired into hergy.
 func (d Driver) Hook() (Hook, bool) { return d.hook, d.hook.wire != nil }
 
-// Wire fills the member's turn signal or explains why it has no hook.
-func Wire(start *staffing.MemberStart, team string, here Here) {
-	signal := staffing.Signal{Skipped: SkippedKind}
+// Signal contains the driver arguments and environment that wire a turn hook.
+type Signal struct {
+	Wired   bool
+	Args    []string
+	Env     map[string]string
+	Skipped string
+}
+
+// Wire returns the hook additions or the reason this driver did not wire them.
+func Wire(start LaunchInput, team string, here Here) Signal {
 	if hook, ok := Lookup(start.Kind).Hook(); ok {
-		signal = hook.wire(start, team, here)
+		return hook.wire(start, team, here)
 	}
-	start.Signal = signal
+	return Signal{Skipped: SkippedKind}
 }
 
 // ErrNoPayload is turn-done's answer when the harness handed it nothing.
@@ -102,23 +107,23 @@ func DecodeTurn(ctx context.Context, arg string, stdin []byte) (Notice, error) {
 	return notice, nil
 }
 
-// CheckConversation reads native storage when the driver needs it to
-// distinguish the member's conversation from an internal thread.
-func (n Notice) CheckConversation(ctx context.Context) staffing.ConversationCheck {
-	ref := staffing.ConversationRef(n.SessionID)
-	storage := staffing.ConversationUnknown
-	if check := driverNamed(n.Source).checkConversation; check != nil && ref != "" {
-		exists, err := check(ctx, n.SessionID)
-		switch {
-		case err != nil:
-			storage = staffing.ConversationReadFailed
-		case exists:
-			storage = staffing.ConversationStored
-		default:
-			storage = staffing.ConversationMissing
-		}
+// ConversationObservation is the result of an optional native storage read.
+type ConversationObservation struct {
+	SessionID string
+	Checked   bool
+	Found     bool
+	Err       error
+}
+
+// ObserveConversation reads native storage when the driver needs to
+// distinguish a reported conversation from an internal thread.
+func (n Notice) ObserveConversation(ctx context.Context) ConversationObservation {
+	observation := ConversationObservation{SessionID: n.SessionID}
+	if check := driverNamed(n.Source).checkConversation; check != nil && n.SessionID != "" {
+		observation.Checked = true
+		observation.Found, observation.Err = check(ctx, n.SessionID)
 	}
-	return staffing.CheckConversation(ref, storage)
+	return observation
 }
 
 // SavedTurn carries the resulting association and the original argument for

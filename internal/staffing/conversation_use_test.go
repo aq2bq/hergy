@@ -3,6 +3,8 @@ package staffing
 import (
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
 func TestConversationConflictUsesOnlyCompetingNativeConversations(t *testing.T) {
@@ -73,5 +75,32 @@ func TestWindowOverlapIncludesATouchingBoundary(t *testing.T) {
 	right.Start = right.Start.Add(time.Millisecond)
 	if reason := ConversationConflict(left, []ConversationUse{right}, nil, 0); reason != NoConversationConflict {
 		t.Fatalf("separate windows: %v", reason)
+	}
+}
+
+func TestReplyConversationPrefersTheCurrentNativeID(t *testing.T) {
+	kind := agentkind.FromProfile("custom")
+	nativeID := func(id string) ConversationKey {
+		return ConversationKey{Agent: kind.String(), Kind: "id", Value: id}
+	}
+	otherAgent := ConversationKey{Agent: "other", Kind: "id", Value: "stale"}
+	title := ConversationKey{Agent: kind.String(), Kind: "title", Value: "not-an-id"}
+	for _, tc := range []struct {
+		name               string
+		reported, selected ConversationKey
+		want               ConversationRef
+	}{
+		{"current before selected", nativeID("current"), nativeID("selected"), "current"},
+		{"no report", ConversationKey{}, nativeID("selected"), "selected"},
+		{"different agent", otherAgent, nativeID("selected"), "selected"},
+		{"title", title, nativeID("selected"), "selected"},
+		{"empty ID", nativeID(""), nativeID("selected"), "selected"},
+		{"neither reference usable", otherAgent, title, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ChooseReplyConversation(kind, tc.reported, tc.selected); got != tc.want {
+				t.Fatalf("reply conversation = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

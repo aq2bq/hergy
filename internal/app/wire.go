@@ -4,6 +4,7 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/statefile"
 )
 
@@ -15,7 +16,7 @@ func wireStart(start *staffing.MemberStart, teamName string) {
 	if err != nil {
 		dir = ""
 	}
-	harness.Wire(start, teamName, harness.Here{Bin: executable(), StateDir: dir})
+	staffingrex.WireStart(start, teamName, harness.Here{Bin: executable(), StateDir: dir})
 }
 
 // pluginNote refreshes the files drivers share across launches.

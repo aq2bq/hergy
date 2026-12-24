@@ -12,6 +12,7 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 func TestRexAgyFailedStartDiscardsTheAttemptAndItsFiles(t *testing.T) {
@@ -30,7 +31,7 @@ func TestRexAgyFailedStartDiscardsTheAttemptAndItsFiles(t *testing.T) {
 			member := stopHookMember(t)
 			member.Kind = agentkind.FromProfile("agy")
 			member.Args = nil
-			harness.Wire(member, "demo", harness.Here{})
+			staffingrex.WireStart(member, "demo", harness.Here{})
 			r, _, _ := rexClaudeFixture(t, member, false)
 			var workspace, envFile string
 			r.run = func(_ context.Context, _ []byte, args ...string) ([]byte, error) {

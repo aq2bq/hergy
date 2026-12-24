@@ -1,9 +1,24 @@
 package staffing
 
-import "time"
+import (
+	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+)
 
 // ConversationKey scopes a saved conversation to its native agent and kind.
 type ConversationKey struct{ Agent, Kind, Value string }
+
+// ChooseReplyConversation prefers the current native ID to the selection
+// recorded for this pane. A mismatched kind or a non-ID reference is unusable.
+func ChooseReplyConversation(kind agentkind.Kind, reported, selected ConversationKey) ConversationRef {
+	for _, ref := range [...]ConversationKey{reported, selected} {
+		if ref.Agent == kind.String() && ref.Kind == "id" && ref.Value != "" {
+			return ConversationRef(ref.Value)
+		}
+	}
+	return ""
+}
 
 // ConversationOwnerInference identifies the attribution a legacy history
 // suggests. Old history has no invocation ID proving that attribution.

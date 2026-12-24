@@ -8,8 +8,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 )
 
@@ -30,24 +28,27 @@ func TestNativeResumeStorage(t *testing.T) {
 	write(filepath.Join(home, "archived_sessions", "rollout-2026-archived.jsonl"))
 	write(filepath.Join(home, "projects", "repo", "live.jsonl"))
 	write(filepath.Join(home, "projects", "repo", "subagents", "archived.jsonl"))
-	for _, start := range []staffing.MemberStart{
-		{Kind: agentkind.FromProfile("codex"), Env: map[string]string{"CODEX_HOME": home}},
-		{Kind: agentkind.FromProfile("claude"), Env: map[string]string{"CLAUDE_CONFIG_DIR": home}},
+	for _, tc := range []struct {
+		kind, variable string
+	}{
+		{"codex", "CODEX_HOME"},
+		{"claude", "CLAUDE_CONFIG_DIR"},
 	} {
-		resume, ok := Lookup(start.Kind).Resume()
+		start := SessionEnvironment{Env: map[string]string{tc.variable: home}}
+		resume, ok := Lookup(agentkind.FromProfile(tc.kind)).Resume()
 		if !ok {
-			t.Fatalf("%s has no resume driver", start.Kind)
+			t.Fatalf("%s has no resume driver", tc.kind)
 		}
 		got, err := resume.Find(t.Context(), start, []string{"live", "archived"})
 		if err != nil || !got["live"] || got["archived"] {
-			t.Fatalf("%s storage = %v, %v", start.Kind, got, err)
+			t.Fatalf("%s storage = %v, %v", tc.kind, got, err)
 		}
 	}
 }
 
 func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
-	start := staffing.MemberStart{Kind: agentkind.FromProfile("opencode"), Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
-	got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s staffing.MemberStart, args []string) ([]byte, error) {
+	start := SessionEnvironment{Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
+	got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s SessionEnvironment, args []string) ([]byte, error) {
 		if !slices.Equal(args[:3], []string{"session", "list", "--format"}) || s.Cwd != start.Cwd || s.Env["OPENCODE_DB"] != "/test/db" {
 			t.Fatalf("incorrect listing: %v, %s", args, s.Cwd)
 		}
@@ -57,7 +58,7 @@ func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
 		t.Fatalf("opencode storage = %v, %v", got, err)
 	}
 	want := errors.New("unreadable")
-	_, err = readOpenCodeSessionList(t.Context(), start, func(context.Context, staffing.MemberStart, []string) ([]byte, error) {
+	_, err = readOpenCodeSessionList(t.Context(), start, func(context.Context, SessionEnvironment, []string) ([]byte, error) {
 		return nil, want
 	})
 	if !errors.Is(err, want) {

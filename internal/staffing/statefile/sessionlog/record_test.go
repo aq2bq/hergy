@@ -181,3 +181,28 @@ func TestReplyConversationUsesTheLiveIDOrTheSamePanesResume(t *testing.T) {
 		})
 	}
 }
+
+func TestReplyConversationDoesNotReadHistoryWhenRexHasAnID(t *testing.T) {
+	recorder := Recorder{Run: func() Run {
+		t.Fatal("resolved Rex observation read launch history")
+		return Run{}
+	}}
+	agent := rexadapter.Agent{
+		Kind:    agentkind.FromProfile("agy"),
+		Session: rexadapter.ObserveSession("rex", "agy", "id", "reported"),
+	}
+	if got := recorder.ReplyConversation(agent, false); got != "reported" {
+		t.Fatalf("reply conversation = %q, want reported", got)
+	}
+}
+
+func TestReplyConversationWithoutHistoryUsesTheRexValue(t *testing.T) {
+	var recorder *Recorder
+	agent := rexadapter.Agent{
+		Kind:    agentkind.FromProfile("agy"),
+		Session: rexadapter.ObserveSession("rex", "agy", "title", "window"),
+	}
+	if got := recorder.ReplyConversation(agent, false); got != "window" {
+		t.Fatalf("reply conversation = %q, want window", got)
+	}
+}

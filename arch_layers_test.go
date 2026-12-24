@@ -105,8 +105,6 @@ var allowedLayerImports = map[packageLayer][]packageLayer{
 	displayLayer:    {settingsLayer, staffingLayer, recoveryLayer, turntakingLayer, boundaryLayer},
 }
 
-type packageImport struct{ from, to string }
-
 const internalImportPrefix = modulePath + "/internal/"
 
 func layerOf(pkg string) packageLayer {
@@ -157,9 +155,6 @@ func goListInternalPackages(t *testing.T) []listedPackage {
 
 func checkLayerImports(t *testing.T) {
 	t.Helper()
-	if count := len(layerExceptions); count > 1 {
-		t.Errorf("S4 permits at most one package-layer exception; found %d", count)
-	}
 	for _, pkg := range goListInternalPackages(t) {
 		from := strings.TrimPrefix(pkg.ImportPath, internalImportPrefix)
 		layer := layerOf(from)
@@ -189,19 +184,10 @@ func checkPackageLayerImports(t *testing.T, from string, layer packageLayer, imp
 		if !restricted || layer == target || target == sharedLayer || target == toolLayer || slices.Contains(allowed, target) {
 			continue
 		}
-		if layerExceptions[packageImport{from, to}] != "" {
-			continue
-		}
 		where := "production"
 		if test {
 			where = "tests"
 		}
 		t.Errorf("internal/%s (%s) imports internal/%s (%s) in %s", from, layer, to, target, where)
 	}
-}
-
-// Keep the remaining reversed edge explicit so it cannot enable another
-// external adapter to depend on Staffing.
-var layerExceptions = map[packageImport]string{
-	{"agentcli", "staffing"}: "Drivers still accept MemberStart and exchange launch, hook, resume, and conversation values; removing the edge requires separate driver inputs and mappings across all four integrations.",
 }

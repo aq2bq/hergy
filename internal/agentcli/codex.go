@@ -13,8 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
@@ -44,8 +42,8 @@ func codexRexRule(Here) rexrules.Rule {
 // EnvNotifyThen carries the original Codex notify command to turn-done.
 const EnvNotifyThen = "HERGY_NOTIFY_THEN"
 
-func findCodexSessions(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
-	dir, err := memberStorage(start, "CODEX_HOME", ".codex", "sessions")
+func findCodexSessions(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {
+	dir, err := sessionStorage(start, "CODEX_HOME", ".codex", "sessions")
 	if err != nil {
 		return nil, err
 	}
@@ -85,8 +83,8 @@ func readCodexTranscript(ctx context.Context, id string) (transcript.Records, er
 	return transcript.ReadCodex(ctx, CodexHome(), id)
 }
 
-func codex(start *staffing.MemberStart, team string, here Here) staffing.Signal {
-	sig := staffing.Signal{Args: codexDefaults(start.Cwd, start.Args)}
+func codex(start LaunchInput, team string, here Here) Signal {
+	sig := Signal{Args: codexDefaults(start.Cwd, start.Args)}
 	for i, a := range start.Args {
 		if strings.HasPrefix(a, "notify=") || (a == "-c" && i+1 < len(start.Args) && strings.HasPrefix(start.Args[i+1], "notify=")) {
 			sig.Skipped = SkippedArgs
@@ -94,7 +92,7 @@ func codex(start *staffing.MemberStart, team string, here Here) staffing.Signal 
 		}
 	}
 	sig.Wired = true
-	sig.Args = append(sig.Args, "-c", "notify="+jsonText([]string{here.Bin, "turn-done", team, start.Short.String()}))
+	sig.Args = append(sig.Args, "-c", "notify="+jsonText([]string{here.Bin, "turn-done", team, start.Short}))
 	if then, ok := CodexNotify(CodexHome()); ok {
 		sig.Env = map[string]string{EnvNotifyThen: jsonText(then)}
 	}
@@ -233,8 +231,8 @@ const RexCodexLauncher = "__rex-codex"
 
 // RexCodexProgram wraps the member's Codex command. The notify retains its
 // run identity even when Rex restores the program into a new environment.
-func RexCodexProgram(bin, stateDir, generation, attempt string, start *staffing.MemberStart) []string {
-	member := *start
+func RexCodexProgram(bin, stateDir, generation, attempt string, start LaunchInput) []string {
+	member := start
 	member.Signal.Args = slices.Clone(start.Signal.Args)
 	for i, arg := range member.Signal.Args {
 		if notify, ok := strings.CutPrefix(arg, "notify="); ok {
@@ -245,7 +243,7 @@ func RexCodexProgram(bin, stateDir, generation, attempt string, start *staffing.
 			}
 		}
 	}
-	return slices.Concat([]string{bin, RexCodexLauncher, stateDir, attempt}, member.StartArgs())
+	return slices.Concat([]string{bin, RexCodexLauncher, stateDir, attempt}, member.startArgs())
 }
 
 func runRexCodex(_ string, stateDir, attempt string, args []string) (int, error) {

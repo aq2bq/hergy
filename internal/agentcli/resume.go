@@ -1,23 +1,26 @@
 package agentcli
 
-import (
-	"context"
+import "context"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-)
+// SessionEnvironment is the working directory and environment used to read
+// a native session or transcript.
+type SessionEnvironment struct {
+	Cwd string
+	Env map[string]string
+}
 
 // Resume binds the native storage check to the arguments that open a session.
 type Resume interface {
-	Find(context.Context, staffing.MemberStart, []string) (map[string]bool, error)
+	Find(context.Context, SessionEnvironment, []string) (map[string]bool, error)
 	Args(string) []string
 }
 
 type nativeResume struct {
 	option string
-	find   func(context.Context, staffing.MemberStart, []string) (map[string]bool, error)
+	find   func(context.Context, SessionEnvironment, []string) (map[string]bool, error)
 }
 
-func (r nativeResume) Find(ctx context.Context, start staffing.MemberStart, ids []string) (map[string]bool, error) {
+func (r nativeResume) Find(ctx context.Context, start SessionEnvironment, ids []string) (map[string]bool, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}

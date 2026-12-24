@@ -9,8 +9,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/aq2bq/hergy/internal/staffing"
-
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 )
 
@@ -164,7 +162,7 @@ func claudeSGR(code string, dim, reverse bool) (bool, bool) {
 }
 
 type claudeTurnHistory struct {
-	start   staffing.MemberStart
+	start   SessionEnvironment
 	session string
 	started time.Time
 	path    string
@@ -172,7 +170,7 @@ type claudeTurnHistory struct {
 	hadTurn bool
 }
 
-func claudeHistory(start staffing.MemberStart, session string, started time.Time) TurnHistory {
+func claudeHistory(start SessionEnvironment, session string, started time.Time) TurnHistory {
 	return &claudeTurnHistory{start: start, session: session, started: started}
 }
 
@@ -201,7 +199,7 @@ func (h *claudeTurnHistory) HadTurn(ctx context.Context) (bool, error) {
 
 func (h *claudeTurnHistory) stat(ctx context.Context) (os.FileInfo, error) {
 	if h.path == "" {
-		projects, err := memberStorage(h.start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
+		projects, err := sessionStorage(h.start, "CLAUDE_CONFIG_DIR", ".claude", "projects")
 		if err != nil {
 			return nil, err
 		}
