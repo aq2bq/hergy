@@ -151,6 +151,34 @@ func (r Record) withSession(agent rexadapter.Agent) Record {
 	return r
 }
 
+// ConfirmsLiveAttempt matches the recorded pane, member and agent kind in
+// the launch's observed team or worker tab.
+func (r Record) ConfirmsLiveAttempt(team domainname.TeamName, tabs []rexadapter.Tab, agents []rexadapter.Agent) bool {
+	if r.Pane == "" {
+		return false
+	}
+	label := team.String()
+	if r.Worker {
+		worker, err := domainname.ParseWorkerName(r.Name)
+		if err != nil {
+			return false
+		}
+		label = team.WorkerTab(worker).String()
+	}
+	tabID := ""
+	for _, tab := range tabs {
+		if tab.Label.String() == label {
+			if tabID != "" {
+				return false
+			}
+			tabID = tab.ID
+		}
+	}
+	return tabID != "" && slices.ContainsFunc(agents, func(agent rexadapter.Agent) bool {
+		return agent.TabID == tabID && r.matchesAgent(agent)
+	})
+}
+
 // matchesAgent reports whether this record and the agent name the same pane,
 // agent name and kind.
 func (r Record) matchesAgent(agent rexadapter.Agent) bool {
