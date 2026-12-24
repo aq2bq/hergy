@@ -22,8 +22,8 @@ type StatusRow struct {
 // registered hires, preserving definition order and appending workers last.
 func ObserveStatusRows(launch *staffing.Launch, members []staffing.MemberStart, agents []Agent) []StatusRow {
 	live := make(map[string]Agent, len(agents))
-	for _, agent := range agents {
-		if current, ok := launch.Agent(agent.Name.String()); ok && current.Ref.Pane == staffing.PaneRef(agent.PaneID) {
+	for _, agent := range TeamAgents(launch, agents) {
+		if _, exists := live[agent.Name.String()]; !exists {
 			live[agent.Name.String()] = agent
 		}
 	}

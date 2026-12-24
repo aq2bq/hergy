@@ -122,9 +122,6 @@ func Restore(reg Registration) *Launch { return &Launch{registration: reg.clone(
 // Ref is the generation of this launch.
 func (l *Launch) Ref() LaunchRef { return l.registration.Ref }
 
-// Team is the name assigned to the launch.
-func (l *Launch) Team() string { return l.registration.Team }
-
 // Registration returns a detached snapshot for persistence.
 func (l *Launch) Registration() Registration { return l.registration.clone() }
 

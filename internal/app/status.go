@@ -81,7 +81,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 		return nil, err
 	}
 	defer reader.Close()
-	read := observeLocatedSession(ctx, reader, in.Team.String())
+	read := observeLocatedSession(ctx, reader, in.Team.String(), true)
 	if read.Err != nil {
 		return nil, read.Err
 	}

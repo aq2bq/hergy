@@ -73,12 +73,12 @@ func readLocatedSession(ctx context.Context, wanted string) session {
 		return session{Err: err}
 	}
 	defer reader.Close()
-	return observeLocatedSession(ctx, reader, wanted)
+	return observeLocatedSession(ctx, reader, wanted, false)
 }
 
 // observeLocatedSession keeps agent observations scoped to their registered
 // session and separately locates the launch's owned blocks across the server.
-func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wanted string) session {
+func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wanted string, requireLocations bool) session {
 	read := observeSession(ctx, reader, wanted)
 	if read.Err != nil && len(read.ByTeam) == 0 {
 		return read
@@ -87,8 +87,13 @@ func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wan
 	var unread error
 	for _, team := range slices.Sorted(maps.Keys(read.ByTeam)) {
 		run := read.ByTeam[team]
+		local, visible := staffingrex.RunningLaunch(run.state, run.panes)
 		if run.Err == nil {
-			run.locations, run.Err = reader.LaunchPaneLocations(ctx, run.state)
+			locations, err := reader.LaunchPaneLocations(ctx, run.state)
+			run.locations = locations
+			if requireLocations || !visible {
+				run.Err = err
+			}
 		}
 		run.Workspaces = read.Workspaces
 		read.ByTeam[team] = run
@@ -96,14 +101,11 @@ func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wan
 			unread = errors.Join(unread, run.Err)
 			continue
 		}
-		if len(run.locations) == 0 {
-			continue
+		if visible {
+			read.Runs = append(read.Runs, local)
+		} else if len(run.locations) != 0 {
+			read.Runs = append(read.Runs, staffingrex.RegisteredRun(run.state))
 		}
-		visible, ok := staffingrex.RunningLaunch(run.state, run.panes)
-		if !ok {
-			visible = staffingrex.RegisteredRun(run.state)
-		}
-		read.Runs = append(read.Runs, visible)
 	}
 	read.Err = nil
 	if len(read.Runs) == 0 {

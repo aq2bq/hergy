@@ -118,6 +118,16 @@ func (f *rexLaunch) Stop(member *staffing.MemberStart, selfPane name.PaneID) (bo
 	return turnrex.Stop(f.driver, member.Name, selfPane, &f.out, f.now, f.pause)
 }
 
+func (f *rexLaunch) hire(worker *staffing.MemberStart, task string) error {
+	if err := f.Launcher.Hire(worker, task); err != nil {
+		return err
+	}
+	label := name.RunningNames(f.team.Ref()).WorkerTab(worker.Short.String())
+	return teststate.Hire(f.team.String(), teststate.Worker{
+		Name: worker.Name.String(), From: worker.From.String(), Tab: label, Time: f.now(),
+	})
+}
+
 func (f *rexLaunch) paneOf(member string) name.PaneID { return f.panes[member] }
 
 func (f *rexLaunch) tabID() string {

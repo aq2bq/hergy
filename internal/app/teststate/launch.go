@@ -92,11 +92,13 @@ func launchReply(root string, request rexfixture.RexRequest) string {
 			return ""
 		}
 		_, window, found := strings.Cut(launchFile(filepath.Join(root, block)), " ")
-		if !found && block != LaunchCaller {
+		findBlock := slices.Contains(request.Payload.Kinds, "block")
+		caller := !findBlock && (block == LaunchCaller || launchFile(filepath.Join(root, block+".process")) != "")
+		if !found && !caller {
 			return `{"results":[{"status":"not_found"}]}`
 		}
 		session := launchWindowSession(root, window)
-		if slices.Contains(request.Payload.Kinds, "block") {
+		if findBlock {
 			return fmt.Sprintf(`{"results":[{"status":"resolved","target":{"kind":"block","id":%q,"session_id":%q,"window_id":%q}}]}`, block, session, window)
 		}
 		return fmt.Sprintf(`{"results":[{"status":"resolved","target":{"kind":"session","id":%q,"session_id":%q}}]}`, session, session)

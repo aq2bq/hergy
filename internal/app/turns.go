@@ -195,7 +195,7 @@ func (w *turnWatcher) load() error { return w.watch.Load() }
 
 // tick checks the observation and its generation before removing queued inputs.
 func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
-	tabs, agents, agentsRead, err := w.readTick()
+	agents, agentsRead, err := w.readTick()
 	if err != nil {
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 		w.band.Failed(err.Error())
@@ -210,19 +210,11 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	if !ready {
 		return
 	}
-	hirers, names := hirersIn(launch)
-	// Retain recipients witnessed in worker tabs or named panes, even when
-	// their agents have ended. These are observations, not reconstructed inputs.
-	for _, tab := range tabs {
-		if worker, ok := tab.Label.WorkerIn(w.team.Observation()); ok {
-			names[worker.Short().String()] = worker.Agent()
-		}
-		if tab.Label.String() == w.team.String() {
-			for _, pane := range tab.Panes {
-				if domainname.BelongsTo(pane, w.team.Observation()) {
-					names[domainname.ShortIn(pane, w.team.Observation()).String()] = pane
-				}
-			}
+	_, names := hirersIn(launch)
+	for _, invocation := range launch.Invocations() {
+		if !invocation.Kind.IsZero() {
+			label := domainname.Observe(invocation.Label)
+			names[domainname.ShortIn(label, w.team.Observation()).String()] = label
 		}
 	}
 	changed = w.applyTurnEdges() || changed
@@ -244,7 +236,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	effects, paneChanged := w.watch.ReadPanes(turntaking.PaneReadings{Now: readings, At: at, Signals: signals,
 		Reply: func(ref staffing.AgentRef, _ turntaking.StopKind) string {
 			short := turnMemberLabel(ref, w.team.Observation())
-			_, worker := hirers[short]
+			_, worker := launch.HiredWorker(ref.Member.Name)
 			return w.reportedReply(names[short], worker, agents)
 		}})
 	for _, effect := range effects {
@@ -298,23 +290,25 @@ func (w *turnWatcher) turnInputs(agents []staffingrex.Agent, at time.Time) (laun
 	return
 }
 
-func (w *turnWatcher) readTick() (tabs []staffingrex.TeamTab, agents []staffingrex.Agent, agentsRead bool, err error) {
+func (w *turnWatcher) readTick() (agents []staffingrex.Agent, agentsRead bool, err error) {
 	read := func() ([]sessionlog.LiveAgent, bool) {
-		tabs, agents, agentsRead, err = w.read()
+		_, agents, agentsRead, err = w.read()
 		if err != nil || !agentsRead {
 			return nil, false
 		}
-		agents = staffingrex.TeamAgents(tabs, agents, w.team.Observation())
 		if w.sessions == nil {
 			return nil, true
 		}
-		workerTabs := make(map[string]bool)
-		for _, tab := range tabs {
-			workerTabs[tab.ID] = domainname.IsWorkerTab(tab.Label, w.team.Observation())
+		run, readErr := readTurnRun(w.team)
+		if readErr != nil {
+			err = readErr
+			return nil, false
 		}
+		launch := run.Staffing()
 		live := make([]sessionlog.LiveAgent, 0, len(agents))
-		for _, agent := range agents {
-			live = append(live, sessionlog.LiveAgent{Agent: agent, Worker: workerTabs[agent.TabID]})
+		for _, agent := range staffingrex.TeamAgents(launch, agents) {
+			_, worker := launch.HiredWorker(agent.Name.String())
+			live = append(live, sessionlog.LiveAgent{Agent: agent, Worker: worker})
 		}
 		return live, true
 	}

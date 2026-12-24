@@ -196,7 +196,7 @@ func teamDownPlan(in DownInput) DownPlan {
 	chosen := in.Target.team
 	project := stopProject(chosen.Project, in.Env.ProjectRoot)
 	plan := DownPlan{Team: chosen, Project: project, Stopped: in.Target.stopped,
-		Workers: staffingrex.WorkerNames(in.Target.tabs, chosen.Team.Observation()), Owner: worktree.TeamOwner(project, chosen.Team.String())}
+		Workers: staffingrex.WorkerNames(chosen.State.Staffing()), Owner: worktree.TeamOwner(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
 	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs, plan.Built)
 	if plan.Stopped {

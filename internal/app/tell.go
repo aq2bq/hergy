@@ -208,6 +208,9 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 		return parties
 	}
 	launch := read.state.Staffing()
+	if launch == nil {
+		return parties
+	}
 	parties = append(parties, rexadapter.TellWorkers(launch, read.Agents)...)
 	for _, hire := range launch.Hires() {
 		if _, moved := read.movedPane(hire.Name); moved {

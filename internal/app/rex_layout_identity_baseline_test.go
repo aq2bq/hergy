@@ -221,7 +221,7 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 			t.Fatalf("move guidance = %s", out)
 		}
 		var moved, local string
-		for _, line := range strings.Split(out, "\n") {
+		for line := range strings.SplitSeq(out, "\n") {
 			if strings.HasPrefix(line, "demo-a:") {
 				moved = line
 			}

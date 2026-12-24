@@ -79,31 +79,18 @@ func FindRunning(running []Running, name string) (Running, bool) {
 	return Running{}, false
 }
 
-// TeamAgents is one team's live agents: the ones Rex names after the team and
-// stands in the team's own tab, and the ones in the tabs hergy made for the
-// workers the team hired (labelled "worker:<team>/<name>", spec-activity 1). The
-// tab is what says whose agent it is: a team named "core" beside a team named
-// "core-hotfix" would otherwise take the other's members for its own.
-func TeamAgents(tabs []TeamTab, agents []Agent, name domainname.Seen) []Agent {
-	wanted := map[string]bool{}
-	for _, agent := range MemberAgents(tabs, name) {
-		wanted[agent.String()] = true
+// TeamAgents keeps only live observations of this launch's current invocations.
+func TeamAgents(launch *staffing.Launch, agents []Agent) []Agent {
+	if launch == nil {
+		return nil
 	}
-	for _, tab := range tabs {
-		if !domainname.IsWorkerTab(tab.Label, name) {
-			continue
-		}
-		for _, agent := range tab.Agents {
-			wanted[agent.String()] = true
-		}
-	}
-	out := make([]Agent, 0, len(wanted))
+	var live []Agent
 	for _, agent := range agents {
-		if agent.Name.String() != "" && wanted[agent.Name.String()] {
-			out = append(out, agent)
+		if current, ok := launch.Agent(agent.Name.String()); ok && current.Ref.Pane == staffing.PaneRef(agent.PaneID) {
+			live = append(live, agent)
 		}
 	}
-	return out
+	return live
 }
 
 // RunInWorkspace returns the registered run occupying this workspace.
