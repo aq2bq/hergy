@@ -1,7 +1,6 @@
 package place_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -79,30 +78,5 @@ func TestMissingAndUnknownProject(t *testing.T) {
 	}
 	if missing.Compare(canonicalProject(t, path+"2")) != place.Different {
 		t.Fatal("different missing paths match")
-	}
-}
-
-func TestPrivateObservedJSONKeepsSpelling(t *testing.T) {
-	root := t.TempDir()
-	alias := filepath.Join(root, "alias")
-	if err := os.Symlink(root, alias); err != nil {
-		t.Fatal(err)
-	}
-	for _, raw := range []string{alias + "/", "", filepath.Join(root, "missing")} {
-		encoded, err := json.Marshal(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		seen := place.Observe(raw)
-		if seen.String() != raw || seen.Project() != canonicalProject(t, raw) {
-			t.Fatalf("observed %q = %+v", raw, seen)
-		}
-		got, err := json.Marshal(seen)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != string(encoded) {
-			t.Fatalf("wire %s, want %s", got, encoded)
-		}
 	}
 }

@@ -14,7 +14,7 @@ func projectPath(raw string) domainplace.Project {
 func seenPaths(raw []string) []domainplace.Seen {
 	out := make([]domainplace.Seen, len(raw))
 	for i, path := range raw {
-		out[i] = domainplace.Observe(path)
+		out[i] = projectPath(path).Seen()
 	}
 	return out
 }

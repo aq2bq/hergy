@@ -351,21 +351,3 @@ func (n TeamName) compose(short string) (AgentName, error) {
 
 // WorkerTab labels the separate tab of one hired worker.
 func (n TeamName) WorkerTab(worker WorkerName) Seen { return Seen{s: workerLabel(n.s, worker.s)} }
-
-// ParseWorkerTab reads a complete worker tab label, rather than a prefix.
-func ParseWorkerTab(label string) (TeamName, WorkerName, bool) {
-	observed, ok := (Seen{s: label}).WorkerTab()
-	if !ok {
-		return TeamName{}, WorkerName{}, false
-	}
-	team, worker := observed.Team().String(), observed.Short().String()
-	t, err := ParseTeamName(team)
-	if err != nil {
-		return TeamName{}, WorkerName{}, false
-	}
-	w, err := ParseWorkerName(worker)
-	if err != nil {
-		return TeamName{}, WorkerName{}, false
-	}
-	return t, w, true
-}
