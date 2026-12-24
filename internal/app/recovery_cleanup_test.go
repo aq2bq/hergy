@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -26,9 +27,12 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		readyFirst bool
+		oldReport  string
 	}{
-		{"cleanup before ready", false},
-		{"ready before cleanup", true},
+		{"cleanup before ready", false, ""},
+		{"ready before cleanup", true, ""},
+		{"idle old pane stays pending", false, "idle"},
+		{"done old pane stays pending", true, "done"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const label = "demo-lead"
@@ -152,6 +156,18 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 			before := watch.Record.Snapshot()
 			calls := filepath.Join(root, "calls")
 			callsBefore := readFile(t, calls)
+			if tc.oldReport != "" {
+				pid, tty := recoveryTestTTY(t)
+				quietAt := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
+				if err := os.Chtimes(tty, quietAt, quietAt); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, filepath.Join(root, pane+".process"),
+					fmt.Sprintf(`{"foreground":{"pid":%d,"name":"claude","cwd":%q}}`, pid, project))
+				writeFile(t, filepath.Join(root, pane+".status"), fmt.Sprintf(
+					`{"records":[{"app":"claude-code","owner":{"pid":%d,"name":"claude"},"state":%q,"updated_at":%q}]}`,
+					pid, tc.oldReport, time.Now().UTC().Format(time.RFC3339Nano)))
+			}
 
 			watcher := turnWatcher{team: state.Name(), generation: state.Generation(), recovery: &rec, out: io.Discard}
 			watcher.advancePendingCleanups(t.Context(), feed, snapshot)
@@ -169,15 +185,33 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 				t.Fatal(err)
 			}
 			watcher.advancePendingCleanups(t.Context(), feed, snapshot)
-			if got := readFile(t, calls); got != callsBefore+"close "+pane+"\nclose "+pane+"\n" {
-				t.Fatalf("cleanup did not limit its two effects to closing the old pane: %q", got)
+			wantCalls := callsBefore
+			if tc.oldReport == "" {
+				wantCalls += "close " + pane + "\nclose " + pane + "\n"
+			}
+			if got := readFile(t, calls); got != wantCalls {
+				t.Fatalf("cleanup calls = %q, want %q", got, wantCalls)
 			}
 			state = teamState(t, "demo")
-			if owned := state.OwnedRexPanes(); len(owned) != 1 || owned[0].BlockID != string(next.Ref.Pane) {
-				t.Fatalf("after cleanup, expected only the new pane: %+v", owned)
+			owned := state.OwnedRexPanes()
+			if tc.oldReport == "" {
+				if len(owned) != 1 || owned[0].BlockID != string(next.Ref.Pane) {
+					t.Fatalf("after cleanup, expected only the new pane: %+v", owned)
+				}
+				if _, err := os.Stat(filepath.Join(root, pane)); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("old pane still present after cleanup: %v", err)
+				}
+			} else {
+				pending := state.Staffing().Registration().Replacements[label]
+				if len(owned) != 2 || pending.Stage != staffing.CleanupPending || pending.Previous.Pane != agent.Ref.Pane {
+					t.Fatalf("live old pane did not remain pending: owned=%+v, exchange=%+v", owned, pending)
+				}
+				if _, err := os.Stat(filepath.Join(root, pane)); err != nil {
+					t.Fatalf("cleanup removed the live old pane: %v", err)
+				}
 			}
-			if _, err := os.Stat(filepath.Join(root, pane)); !errors.Is(err, os.ErrNotExist) {
-				t.Fatalf("old pane still present after cleanup: %v", err)
+			if _, ok := state.Staffing().CurrentAgent(next.Ref); !ok {
+				t.Fatal("cleanup changed the registered replacement")
 			}
 			if _, err := os.Stat(filepath.Join(root, placed.BlockID)); err != nil {
 				t.Fatalf("cleanup removed the new pane: %v", err)
