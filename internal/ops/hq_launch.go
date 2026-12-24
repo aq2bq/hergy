@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/startrequest"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
 	"github.com/aq2bq/hergy/internal/definition"
@@ -270,8 +272,9 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 
 func (h *hqRead) startInput(env Environment, in HQLaunchIn) StartInput {
 	definition, _ := domainname.ParseDefinitionName(in.Definition)
-	return StartInput{Env: env, Definition: definition, Name: in.Name, Place: in.Place,
-		Destination: hqStartDestination(in.Workspace), keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Timeout: 30000, Locks: h.locks}
+	return StartInput{Env: env, Place: in.Place,
+		Request:          startrequest.Request{Definition: definition, Name: in.Name, Destination: hqStartDestination(in.Workspace), Timeout: 30000},
+		keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Locks: h.locks}
 }
 
 func hqStartDestination(in HQWorkspaceIn) domainplace.StartDestination {

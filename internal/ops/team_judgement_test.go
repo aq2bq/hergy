@@ -1,0 +1,161 @@
+package ops
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/ops/teststate"
+)
+
+func TestWaitingMembersCountsOnlyMembersWaitingForHuman(t *testing.T) {
+	for _, tc := range []struct {
+		state activity.NodeState
+		want  int
+	}{
+		{activity.Absent, 0},
+		{activity.Idle, 0},
+		{activity.Active, 0},
+		{activity.Blocked, 1},
+		{activity.HandedOver, 1},
+	} {
+		team := activity.Team{
+			Nodes: []activity.Node{{State: tc.state}},
+			Hired: []activity.Node{{State: activity.Blocked}, {State: activity.HandedOver}},
+		}
+		if got := waitingMembers(team); got != tc.want {
+			t.Errorf("waitingMembers with a %v member = %d, want %d", tc.state, got, tc.want)
+		}
+	}
+}
+
+func TestActivityAndHQReportTheSameWaitingMembers(t *testing.T) {
+	f := newFixture(t)
+	receiptTeam(t, f)
+	root := teststate.RexLaunch(t)
+	env := serveEnv(t)
+	startRexTestTeam(t, env, "demo")
+	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
+	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Review the outline."}); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
+	run := teamState(t, "demo")
+	watcher, err := turns.HoldWatcher(dir, run.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = watcher.Close() })
+	reader := newActivityRead(env)
+	reader.now = fixedOpsTime
+
+	member := testDemoRexBlockID(t, "demo-a")
+	worker := testDemoRexBlockID(t, "demo-helper")
+	for _, tc := range []struct {
+		name, member, worker, from, badge string
+		want                              []string
+	}{
+		{"blocked member and worker", "blocked", "blocked", "a", "waiting-for-permission", []string{"a"}},
+		{"blocked worker only", "idle", "blocked", "a", "waiting-for-permission", nil},
+		{"member handed over", "idle", "idle", "a", "handed", []string{"a"}},
+		{"worker handed over", "idle", "idle", "helper", "handed", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeFile(t, filepath.Join(root, member+".status"), teststate.LaunchStatus(tc.member))
+			writeFile(t, filepath.Join(root, worker+".status"), teststate.LaunchStatus(tc.worker))
+			state := &turns.State{Team: run.Name().Observation(), Holder: turns.Human, From: tc.from, Since: activityNow}
+			if err := turns.Save(turns.Path(dir, "demo"), state); err != nil {
+				t.Fatal(err)
+			}
+
+			list := reader.List(t.Context())
+			hq := reader.Running(t.Context())
+			if !list.Rex.OK || list.Running != 1 || len(list.Items) != 1 || !hq.Rex.OK || len(hq.Teams) != 1 || len(hq.Teams[0].Workers) != 1 {
+				t.Fatalf("expected one running team and its worker: activity=%+v, HQ=%+v", list, hq)
+			}
+			if got := list.Items[0].Summary.State; string(got) != tc.badge {
+				t.Fatalf("activity state = %q, want %q", got, tc.badge)
+			}
+			names := hq.Teams[0].Waiting
+			if list.Waiting != len(names) || !slices.Equal(names, tc.want) {
+				t.Fatalf("activity waiting = %d, HQ waiting = %v, want %v", list.Waiting, names, tc.want)
+			}
+		})
+	}
+}
+
+func TestTurnWording(t *testing.T) {
+	previous := i18n.HandedLanguage()
+	t.Cleanup(func() { _ = i18n.Use(previous) })
+	since := time.Unix(42, 0)
+	for _, lang := range []string{"en", "ja"} {
+		t.Run(lang, func(t *testing.T) {
+			// The handed language changes agent text. Both of these readings
+			// are for the person, so they stay in English.
+			if err := i18n.Use(lang); err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				name, holder, from, why string
+				asked                   int
+				activity, status        string
+			}{
+				{"agent with no ask", "a", "b", "", 0, "turn: a (handed by b)", "a (handed by b)"},
+				{"agent from the human", "a", turns.Human, "", 0, "turn: a (handed by the human)", "a (handed by human)"},
+				{"asked agent", "a", "b", "", 2, "turn: a (handed by b); asked who it is for", "a (handed by b); asked who it is for"},
+				{"asked agent from the human", "a", turns.Human, "", 2, "turn: a (handed by the human); asked who it is for", "a (handed by human); asked who it is for"},
+				{"human without reason", turns.Human, "a", "", 0, "turn: the human (from a)", "the human (from a)"},
+				{"human with an ask entry", turns.Human, turns.Human, "", 2, "turn: the human (from the human)", "the human (from human)"},
+				{"human after silence", turns.Human, "a", turns.WhySilent, 0, "turn: the human (from a): it stopped without writing a line", "the human (from a): it stopped without writing a line"},
+				{"human after nobody", turns.Human, "a", turns.WhyNobody, 0, "turn: the human (from a): it answered nobody", "the human (from a): it answered nobody"},
+				{"human after unclear answer", turns.Human, "a", turns.WhyUnclear, 0, "turn: the human (from a): its answer names no one party", "the human (from a): its answer names no one party"},
+				{"human after unanswered question", turns.Human, "a", turns.WhyUnanswered, 0, "turn: the human (from a): it could not be asked", "the human (from a): it could not be asked"},
+				{"human after undelivered message", turns.Human, "a", turns.WhyUndelivered, 0, "turn: the human (from a): the recipient never started", "the human (from a): the recipient never started"},
+				{"agent ignores human reason", "a", "b", turns.WhySilent, 0, "turn: a (handed by b)", "a (handed by b)"},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					st := &turns.State{Holder: tc.holder, From: tc.from, Why: tc.why, Since: since,
+						Asked: map[string]turns.Question{tc.holder: {Seq: tc.asked}}}
+					assertTurnWording(t, st, tc.activity, []StatusField{{Label: "turn", Value: tc.status}})
+					st.Opened = map[string][]turns.Opening{"b": {{By: "a"}}, "c": {{By: "b"}}}
+					assertTurnWording(t, st, tc.activity+", awaiting: a → b, b → c", []StatusField{
+						{Label: "turn", Value: tc.status}, {Label: "awaiting", Value: "a → b, b → c"},
+					})
+				})
+			}
+			t.Run("nil state", func(t *testing.T) { assertTurnWording(t, nil, "", nil) })
+			t.Run("zero since", func(t *testing.T) {
+				assertTurnWording(t, &turns.State{Holder: turns.Human, From: "a", Why: turns.WhySilent,
+					Opened: map[string][]turns.Opening{"b": {{By: "a"}}}}, "", nil)
+			})
+		})
+	}
+}
+
+func assertTurnWording(t *testing.T, st *turns.State, activityText string, statusFields []StatusField) {
+	t.Helper()
+	if got := turnOf(st); activityText == "" {
+		if got != nil {
+			t.Errorf("Activity turn = %+v, want nil", got)
+		}
+	} else if want := (ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: activityText}); got == nil || *got != want {
+		t.Errorf("Activity turn = %+v, want %+v", got, want)
+	}
+
+	for _, watching := range []bool{true, false} {
+		wantNotice := ""
+		if !watching {
+			wantNotice = "no watcher is running; hergy turns demo starts it\n"
+		}
+		fields, notice := turnStatus(fixtureSeen("demo"), st, watching)
+		if !slices.Equal(fields, statusFields) || notice != wantNotice {
+			t.Errorf("Status turn (watching %t) = %+v, %q, want %+v, %q", watching, fields, notice, statusFields, wantNotice)
+		}
+	}
+}

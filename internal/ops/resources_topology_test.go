@@ -3,6 +3,8 @@ package ops
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/startrequest"
+
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
@@ -37,7 +39,7 @@ func openFigure(t *testing.T, name string) RunTopology {
 func seedTopologyRun(t *testing.T, name string) {
 	t.Helper()
 	env := serveEnv(t)
-	r, err := resolveStart(StartInput{Env: env, Definition: fixtureDefinitionName(), Name: name})
+	r, err := resolveStart(StartInput{Env: env, Request: startrequest.Request{Definition: fixtureDefinitionName(), Name: name}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,7 @@ func listingPath(row catalog.Listing, layer string) string {
 // A browser that cannot be opened is one line on stderr and nothing else: the
 // screens are already answering, so the command goes on and the line carries the
 // URL to open by hand (d-fb89).
-func runServe(ctx context.Context, env ops.Environment, opts *options.Options, stdout, stderr io.Writer) error {
+func runServe(ctx context.Context, env ops.Environment, opts *options.Serve, stdout, stderr io.Writer) error {
 	// A projects: entry hergy cannot read is a broken setting, and a serve that
 	// started anyway would show a headquarters that silently lost a project
 	// (d-73fc). The language was checked before this ran.

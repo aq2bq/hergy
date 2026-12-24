@@ -9,7 +9,6 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/activity"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 )
@@ -67,7 +66,7 @@ func (h *hqRead) runningOf(one runningTeam, read session, now time.Time) HQRunni
 		if node.Agent.String() == "" {
 			out.NotUp = append(out.NotUp, node.Name)
 		}
-		if node.State == activity.Blocked || node.State == activity.HandedOver {
+		if node.State.WaitsForHuman() {
 			out.Waiting = append(out.Waiting, node.Name)
 		}
 	}

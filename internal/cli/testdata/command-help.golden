@@ -1,0 +1,490 @@
+== hergy --help ==
+hergy - run a team of agents on Rex
+
+Usage: hergy <command> [options]
+
+  up [definition]                      Start a team or resume its members
+  down [team|worker]                   Stop a team, or one of its workers
+  status [team]                        Show how the members and workers are doing
+  transcript <team>                    Read a team's member and worker session records
+  refresh <member>|--all               Restart a member
+  reprompt <member>|--all              Send the bootstrap prompt again; the conversation stays
+  apply [member]...                    Apply changes to a running team
+  focus <member>                       Move the focus to a member's pane
+  nudge <member> [text]                Push an idle member to carry on
+  stop <member>                        Interrupt a member's current turn
+  tell <name> [text]                   Send a message to a member or worker
+  hire <name>                          Add a worker
+  turns [team]                         Watch a team and ask a member that stopped without handing on
+  turn-done <team> <member> [payload]  Tell hergy a member's turn ended (the harness calls this)
+  install [rex]                        List or install integration settings
+  ls                                   List the team definitions
+  show <definition>                    Show the final team definition and where each value came from
+  new <definition>                     Write a starter team definition
+  migrate                              Migrate legacy YAML definitions to Markdown rules
+  validate                             Check the settings files
+  serve                                Open the web UI in a browser
+  projects add <directory>             List a project in config.yaml, so hergy serve shows it
+  version                              Show the version
+  cheat                                Show the cheatsheet
+
+Common options
+  --dry                                Show what would happen, and do nothing
+  --as <team>                          Run the same team definition under another team name (up only)
+  --team <team>                        The team for apply, refresh, reprompt, hire, focus, nudge, stop and tell
+  -C <dir>                             Use this directory as the project
+  --lang en|ja                         Language of the text handed to agents and of the starter files (default en)
+  --port <port>                        The port hergy serve listens on (default 8787)
+
+Where team definitions live
+  Project                              .hergy/teams/<definition>/team.yaml
+  Outside the project                  ~/.config/hergy/teams/<definition>/team.yaml
+
+Details of one command: hergy <command> --help
+
+== hergy up --help ==
+hergy up - Start a team or resume its members
+
+Usage: hergy up [definition] [options]
+
+Arguments
+  [definition]                 The team definition to start
+                               (left out: the lone project one)
+
+Options
+  --as <team>                  Start the team under this team name (default: the team definition
+                               name)
+  --session <name>             Create a new Rex session with this name and start the team in it
+  --host <name>                Create the --session session on another machine known to Rex
+  --resume                     Resume members from the last run of this team in the project
+  --resume-from <member>=<ID>  Resume this member from the given conversation (<member>=<ID>;
+                               repeatable)
+  --fresh <member>             Start this member in a new conversation (repeatable)
+  --dry                        Print the plan (each member's prompt as text) and start nothing
+  --json                       With --dry, print the plan as JSON (--dry is required)
+  --timeout <ms>               Startup timeout in milliseconds, 3001..300000 (default 30000)
+  -C, --dir <dir>              The project root to resolve against
+  --lang en|ja                 Language of the text handed to agents and of the starter files
+                               (default en)
+  -h, --help                   Show this text
+
+== hergy down --help ==
+hergy down - Stop a team, or one of its workers
+
+Usage: hergy down [team|worker] [options]
+
+Arguments
+  [team|worker]    A team name, or a worker of one (short or agent name)
+
+Options
+  --dry            Print what would close and close nothing
+  --json           With --dry, print the plan as JSON (--dry is required)
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy status --help ==
+hergy status - Show how the members and workers are doing
+
+Usage: hergy status [team] [options]
+
+Arguments
+  [team]           The team name (left out: every running team)
+
+Options
+  --json           Print the rows as JSON (state and unchanged_minutes) instead of text
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy transcript --help ==
+hergy transcript - Read a team's member and worker session records
+
+Usage: hergy transcript <team> [options]
+
+Arguments
+  <team>          The team name
+
+Options
+  --run <number>  The team's run number (default: the latest run)
+  --json          Print the records and unreadable sessions as JSON
+  --lang en|ja    Language of the text handed to agents and of the starter files (default en)
+  -h, --help      Show this text
+
+== hergy refresh --help ==
+hergy refresh - Restart a member
+
+Usage: hergy refresh <member>|--all [options]
+
+Arguments
+  <member>         The member to restart, by short member name or agent name
+
+Options
+  --all            Restart every member (not with a member)
+  --team <team>    The team to act on, by team name.
+  --dry            Print what would restart or be added, and change nothing
+  --json           With --dry, print the plan as JSON (--dry is required)
+  --timeout <ms>   Startup timeout in milliseconds, 3001..300000 (default 30000)
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy reprompt --help ==
+hergy reprompt - Send the bootstrap prompt again; the conversation stays
+
+Usage: hergy reprompt <member>|--all [options]
+
+Arguments
+  <member>         The member to send it to, by short member name or agent name
+
+Options
+  --all            Send it to every member (not with a member)
+  --team <team>    The team to act on, by team name.
+  --dry            Print what would be sent and send nothing
+  --json           With --dry, print the plan as JSON (--dry is required)
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy apply --help ==
+hergy apply - Apply changes to a running team
+
+Usage: hergy apply [member]... [options]
+
+Arguments
+  [member]         The members to apply, by short member name or agent name
+                   (left out: every member with drift)
+
+Options
+  --team <team>    The team to act on, by team name.
+  --dry            Print each member's way of applying, what changed and the team's notes
+  --json           With --dry, print the plan as JSON (--dry is required)
+  --timeout <ms>   Startup timeout in milliseconds, 3001..300000 (default 30000)
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy focus --help ==
+hergy focus - Move the focus to a member's pane
+
+Usage: hergy focus <member> [options]
+
+Arguments
+  <member>         The member to move to, by short member name or agent name
+
+Options
+  --team <team>    The team to act on, by team name.
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy nudge --help ==
+hergy nudge - Push an idle member to carry on
+
+Usage: hergy nudge <member> [text] [options]
+
+Arguments
+  <member>         The member to push, by short member name or agent name
+  [text]           What to send (left out: a short "carry on")
+
+Options
+  --team <team>    The team to act on, by team name.
+  --dry            Print what would be sent and send nothing
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy stop --help ==
+hergy stop - Interrupt a member's current turn
+
+Usage: hergy stop <member> [options]
+
+Arguments
+  <member>         The member to stop, by short member name or agent name
+
+Options
+  --team <team>    The team to act on, by team name.
+  --dry            Print what would stop and change nothing
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy tell --help ==
+hergy tell - Send a message to a member or worker
+
+Usage: hergy tell <name> [text] [options]
+
+Arguments
+  <name>           The member or worker to send to, by short name or agent name
+  [text]           What to send. Required for a member or worker.
+                   The human receives nothing and needs no text
+
+Options
+  --from <member>  The member or worker the message is from (short name or agent name)
+  --team <team>    The team to act on, by team name.
+  --dry            Print what would be sent and send nothing
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy hire --help ==
+hergy hire - Add a worker
+
+Usage: hergy hire <name> --purpose <purpose> --task <task> [options]
+
+Arguments
+  <name>               The worker's name (not a member name or a agent name already in use)
+
+Options
+  --purpose <purpose>  What the worker is for (required)
+  --task <task>        The task text handed to the worker (required)
+  --from <member>      The member that hires the worker (short member name or agent name)
+  --team <team>        The team, by team name or team definition name.
+  --timeout <ms>       Startup timeout in milliseconds, 3001..300000 (default 30000)
+  --dry                Print the plan and start nothing
+  --json               With --dry, print the plan as JSON (--dry is required)
+  -C, --dir <dir>      The project root to resolve against
+  --lang en|ja         Language of the text handed to agents and of the starter files (default en)
+  -h, --help           Show this text
+
+== hergy turns --help ==
+hergy turns - Watch a team and ask a member that stopped without handing on
+
+Usage: hergy turns [team] [options]
+
+Arguments
+  [team]           The team name (left out: the one running team)
+
+Options
+  --log            Print the watcher's log (each line with its time) and stop
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy turn-done --help ==
+hergy turn-done - Tell hergy a member's turn ended (the harness calls this)
+
+Usage: hergy turn-done <team> <member> [payload] [options]
+
+Arguments
+  <team>        The team name
+  <member>      The member's or worker's short name
+  [payload]     Codex's JSON (left out: read from stdin)
+
+Options
+  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  -h, --help    Show this text
+
+== hergy install --help ==
+hergy install - List or install integration settings
+
+Usage: hergy install [rex] [options]
+
+Arguments
+  [rex]         Install Rex resume rules
+
+Options
+  --dry         Show which files would be written
+  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  -h, --help    Show this text
+
+== hergy ls --help ==
+hergy ls - List the team definitions
+
+Usage: hergy ls [options]
+
+Options
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy show --help ==
+hergy show - Show the final team definition and where each value came from
+
+Usage: hergy show <definition> [options]
+
+Arguments
+  <definition>     The team definition to show
+
+Options
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy new --help ==
+hergy new - Write a starter team definition
+
+Usage: hergy new <definition> [options]
+
+Arguments
+  <definition>     The name of the team definition to write ([a-z][a-z0-9_-]{0,24})
+
+Options
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy migrate --help ==
+hergy migrate - Migrate legacy YAML definitions to Markdown rules
+
+Usage: hergy migrate [options]
+
+Options
+  --dry            Inspect every conversion without writing
+  --global         Convert global settings instead of the project
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy validate --help ==
+hergy validate - Check the settings files
+
+Usage: hergy validate [options]
+
+Options
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy serve --help ==
+hergy serve - Open the web UI in a browser
+
+Usage: hergy serve [options]
+
+Options
+  --port <port>    The port to listen on (default 8787; 0 lets the operating system pick a free one)
+  --no-open        Print the URL and open no browser
+  -C, --dir <dir>  The project root to resolve against
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy projects --help ==
+hergy projects - List a project in config.yaml, so hergy serve shows it
+
+Usage: hergy projects add <directory> [options]
+
+Arguments
+  <directory>   A directory of the project (. is where you are)
+
+Options
+  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  -h, --help    Show this text
+
+== hergy cheat --help ==
+hergy cheat - Show the cheatsheet
+
+Usage: hergy cheat [options]
+
+Options
+  --ai          Print it for an agent (always English)
+  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  -h, --help    Show this text
+
+== hergy cheat ==
+hergy cheat
+
+First steps
+  hergy new myteam
+  edit team.yaml
+  hergy up myteam
+
+hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+    Start a team or resume its members
+hergy down [team|worker] [--dry] [--json] [-C <dir>]
+    Stop a team, or one of its workers
+hergy status [team] [--json] [-C <dir>]
+    Show how the members and workers are doing
+hergy transcript <team> [--run <number>] [--json]
+    Read a team's member and worker session records
+hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+    Restart a member
+hergy reprompt <member>|--all [--team <team>] [--dry] [--json] [-C <dir>]
+    Send the bootstrap prompt again; the conversation stays
+hergy apply [member]... [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+    Apply changes to a running team
+hergy focus <member> [--team <team>] [-C <dir>]
+    Move the focus to a member's pane
+hergy nudge <member> [text] [--team <team>] [--dry] [-C <dir>]
+    Push an idle member to carry on
+hergy stop <member> [--team <team>] [--dry] [-C <dir>]
+    Interrupt a member's current turn
+hergy tell <name> [text] [--from <member>] [--team <team>] [--dry] [-C <dir>]
+    Send a message to a member or worker
+hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] [--timeout <ms>] [--dry] [--json] [-C <dir>]
+    Add a worker
+hergy turns [team] [--log] [-C <dir>]
+    Watch a team and ask a member that stopped without handing on
+hergy turn-done <team> <member> [payload]
+    Tell hergy a member's turn ended (the harness calls this)
+hergy install [rex] [--dry]
+    List or install integration settings
+hergy ls [-C <dir>]
+    List the team definitions
+hergy show <definition> [-C <dir>]
+    Show the final team definition and where each value came from
+hergy new <definition> [-C <dir>]
+    Write a starter team definition
+hergy migrate [--dry] [--global] [-C <dir>]
+    Migrate legacy YAML definitions to Markdown rules
+hergy validate [-C <dir>]
+    Check the settings files
+hergy serve [--port <port>] [--no-open] [-C <dir>]
+    Open the web UI in a browser
+hergy projects add <directory>
+    List a project in config.yaml, so hergy serve shows it
+hergy version
+    Show the version
+hergy cheat [--ai]
+    Show the cheatsheet
+
+== hergy cheat --ai ==
+hergy cheat --ai
+
+  hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+      Start a team or resume its members
+  hergy down [team|worker] [--dry] [--json] [-C <dir>]
+      Stop a team, or one of its workers
+  hergy status [team] [--json] [-C <dir>]
+      Show how the members and workers are doing
+  hergy transcript <team> [--run <number>] [--json]
+      Read a team's member and worker session records
+  hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+      Restart a member
+  hergy reprompt <member>|--all [--team <team>] [--dry] [--json] [-C <dir>]
+      Send the bootstrap prompt again; the conversation stays
+  hergy apply [member]... [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+      Apply changes to a running team
+  hergy focus <member> [--team <team>] [-C <dir>]
+      Move the focus to a member's pane
+  hergy nudge <member> [text] [--team <team>] [--dry] [-C <dir>]
+      Push an idle member to carry on
+  hergy stop <member> [--team <team>] [--dry] [-C <dir>]
+      Interrupt a member's current turn
+  hergy tell <name> [text] [--from <member>] [--team <team>] [--dry] [-C <dir>]
+      Send a message to a member or worker
+  hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] [--timeout <ms>] [--dry] [--json] [-C <dir>]
+      Add a worker
+  hergy turns [team] [--log] [-C <dir>]
+      Watch a team and ask a member that stopped without handing on
+  hergy turn-done <team> <member> [payload]
+      Tell hergy a member's turn ended (the harness calls this)
+  hergy install [rex] [--dry]
+      List or install integration settings
+  hergy ls [-C <dir>]
+      List the team definitions
+  hergy show <definition> [-C <dir>]
+      Show the final team definition and where each value came from
+  hergy new <definition> [-C <dir>]
+      Write a starter team definition
+  hergy migrate [--dry] [--global] [-C <dir>]
+      Migrate legacy YAML definitions to Markdown rules
+  hergy validate [-C <dir>]
+      Check the settings files
+  hergy serve [--port <port>] [--no-open] [-C <dir>]
+      Open the web UI in a browser
+  hergy projects add <directory>
+      List a project in config.yaml, so hergy serve shows it
+  hergy version
+      Show the version
+  hergy cheat [--ai]
+      Show the cheatsheet

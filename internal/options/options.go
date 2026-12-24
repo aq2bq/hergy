@@ -1,469 +1,257 @@
-// Package options turns the hergy command line into a command and its flags.
+// Package options turns a command line into a checked, command-specific input.
 package options
 
 import (
 	"errors"
 	"strings"
 
-	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// Kind is the command.
+// Kind identifies a command in help and the cheatsheets.
 type Kind int
 
+// Command kinds identify each row of the help table.
 const (
-	// Up boots (or, with --dry, prints) a team.
-	Up Kind = iota
-	// Down closes the panes of a live team's members.
-	Down
-	// Status reports each member's and worker's live state, and who is stuck.
-	Status
-	// Transcript reads the native session records for a team run.
-	Transcript
-	// Refresh restarts a member: it ends the agent and starts it again.
-	Refresh
-	// Reprompt re-submits a bootstrap prompt, keeping the conversation.
-	Reprompt
-	// Apply puts the saved definition's drift into a running team.
-	Apply
-	// Focus moves a person's focus to a member's pane.
-	Focus
-	// Nudge pushes a member that has stopped to carry on.
-	Nudge
-	// Stop interrupts a member's current turn, keeping the conversation.
-	Stop
-	// Tell sends one member a message from a person or another member.
-	Tell
-	// Hire starts one worker.
-	Hire
-	// Turns watches a running team and hands each stopped member's turn on
-	// along the definition's turns (r-bc26).
-	Turns
-	// TurnDone is what a member's harness calls when a turn ends (r-378e):
-	// its Stop hook, notify or plugin, wired by hergy up.
-	TurnDone
-	// Ls lists visible teams.
-	Ls
-	// Show prints the effective config and where it came from.
-	Show
-	// New writes a starter team's files.
-	New
-	// Validate checks every settings file and reports each broken one.
-	Validate
-	// Migrate explicitly converts legacy prose definitions.
-	Migrate
-	// Serve opens the web UI: a small server on 127.0.0.1 for this machine.
-	Serve
-	// Projects lists one directory's project in config.yaml's projects:.
-	Projects
-	// Help prints usage.
-	Help
-	// Version prints which hergy this is.
-	Version
-	// Cheat prints a cheatsheet: for people, or, with --ai, for an agent.
-	Cheat
-
-	// Install manages integration settings.
-	Install
-
-	// kindEnd is not a command: it ends the list, so a test can count the kinds.
+	KindUp Kind = iota
+	KindDown
+	KindStatus
+	KindTranscript
+	KindRefresh
+	KindReprompt
+	KindApply
+	KindFocus
+	KindNudge
+	KindStop
+	KindTell
+	KindHire
+	KindTurns
+	KindTurnDone
+	KindLs
+	KindShow
+	KindNew
+	KindValidate
+	KindMigrate
+	KindServe
+	KindProjects
+	KindHelp
+	KindVersion
+	KindCheat
+	KindInstall
 	kindEnd
 )
 
-// Options is a parsed command line.
-type Options struct {
-	Kind Kind
+// Default CLI timeout and listener port, with the accepted bounds.
+const (
+	DefaultTimeoutMS = 30000
+	DefaultPort      = 8787
+	minTimeoutMS     = 3001
+	maxTimeoutMS     = 300000
+	maxPort          = 65535
+)
 
-	InstallRex bool
-
-	Definition Input  // up/show/new: an unresolved definition word
-	Team       Input  // an unresolved team word
-	Target     Input  // down: an unresolved team or worker word
-	Member     string // refresh/reprompt/focus/nudge/stop positional, and tell's target
-	// Members are the members apply acts on, by short member name or Rex
-	// name; none means every member with drift.
-	Members []string
-	Body    string // nudge/tell positional: the message text
-	Path    string // projects add positional: the directory to list
-	All     bool   // refresh/reprompt --all
-	Log     bool   // turns --log: print the watcher's log and stop
-	Run     int    // transcript --run: zero selects the latest recorded run
-
-	Name        string // hire positional
-	Destination domainplace.StartDestination
-	As          string // up only: the team name to boot under (defaults to the team definition name)
-
-	Purpose string
-	Task    string
-	From    string // hire: the hiring member; tell: who the message is from (default: the pane's member, else the human)
-
-	Global          bool // migrate: explicitly select the global layer
-	Dry             bool
-	ResumeOverrides []ResumeOverride
-	Resume          bool   // up only: resume members from their recorded sessions
-	JSON            bool   // --json: print the command result as JSON
-	AI              bool   // --ai: cheat prints the agent cheatsheet
-	Dir             string // -C: the project root to resolve against
-	Timeout         int    // milliseconds
-	Lang            string // --lang: the language for this run
-	Port            int    // serve: the port to listen on (0: the operating system picks one)
-	NoOpen          bool   // serve --no-open: print the URL and open no browser
-
-	HelpText string
-
-	// Argv is the command line as it was typed, without the program name. A
-	// failure prints the hergy up that was run as it was typed, so a person can
-	// run it again from what the message says.
-	Argv []string
-
-	session, host string
-	seen          map[string]bool
+// Command is the checked input of one command.
+type Command interface {
+	kind() Kind
 }
 
-const (
-	// DefaultTimeoutMS is the startup timeout when --timeout is not given.
-	DefaultTimeoutMS = 30000
-	// DefaultPort is where hergy serve listens when --port is not given.
-	DefaultPort  = 8787
-	minTimeoutMS = 3001
-	maxTimeoutMS = 300000
-	maxPort      = 65535
-)
+// projectOption holds a CLI directory override where a command accepts -C.
+type projectOption struct{ Dir string }
+
+func (p projectOption) ProjectDir() string { return p.Dir }
+
+// Help retains the command whose help was requested. Rendering happens after
+// language selection, just like parse diagnostics.
+type Help struct {
+	For Kind
+}
+
+func (*Help) kind() Kind { return KindHelp }
+
+// Text renders the requested help in the current language.
+func (h *Help) Text() string {
+	if h.For == KindHelp {
+		return Usage()
+	}
+	return CommandHelp(h.For)
+}
 
 // Usage is the help text in the language in use.
 func Usage() string { return i18n.T("usage") }
 
-// ScanLang finds --lang in argv before the full parse, so messages printed
-// during the parse already use the chosen language. The full parse still
-// rejects a malformed --lang.
-func ScanLang(argv []string) string {
-	for i := range argv {
-		arg := argv[i]
-		if arg == "--lang" {
-			if i+1 < len(argv) {
-				return argv[i+1]
-			}
-			return ""
-		}
-		if value, ok := strings.CutPrefix(arg, "--lang="); ok {
-			return value
-		}
-	}
-	return ""
+// Invocation contains the input and language observations from one argv walk.
+type Invocation struct {
+	command Command
+	err     error
+	first   languageScan
+	parsed  string
 }
 
-// Parse reads argv (without the program name).
-func Parse(argv []string) (*Options, error) {
-	if len(argv) == 0 {
-		return &Options{Kind: Help, HelpText: Usage()}, nil
-	}
-	cmd := argv[0]
-	o := &Options{Timeout: DefaultTimeoutMS, Port: DefaultPort, Argv: append([]string(nil), argv...), seen: map[string]bool{}}
-	switch cmd {
-	case "help", "-h", "--help":
-		return &Options{Kind: Help, HelpText: Usage()}, nil
-	case "version", "--version":
-		return &Options{Kind: Version}, nil
-	}
-	spec := specNamed(cmd)
-	if spec == nil {
-		return nil, i18n.Errorf("error.unknown_command", cmd)
-	}
-	o.Kind = spec.Kind
+// Command returns the checked input or its parse error.
+func (i Invocation) Command() (Command, error) { return i.command, i.err }
 
-	positionals, err := parseFlags(argv[1:], o)
-	if errors.Is(err, errHelp) {
-		return &Options{Kind: Help, HelpText: CommandHelp(o.Kind)}, nil
+// ExplicitLanguage is the first literal language spelling anywhere in argv.
+func (i Invocation) ExplicitLanguage() string { return i.first.value }
+
+// ParsedLanguage is the last language value accepted by the command grammar.
+func (i Invocation) ParsedLanguage() string { return i.parsed }
+
+// Parse reads argv without choosing a language.
+func Parse(argv []string) (Command, error) { return Read(argv).Command() }
+
+// ScanLang exposes the first literal language spelling, even past a point
+// where command parsing would stop or treat the word as data.
+func ScanLang(argv []string) string { return Read(argv).ExplicitLanguage() }
+
+type languageScan struct {
+	value   string
+	found   bool
+	pending bool
+}
+
+func (scan *languageScan) observe(word string) {
+	if scan.pending {
+		scan.value, scan.pending, scan.found = word, false, true
 	}
+	if scan.found {
+		return
+	}
+	if word == "--lang" {
+		scan.pending = true
+	} else if value, ok := strings.CutPrefix(word, "--lang="); ok {
+		scan.value, scan.found = value, true
+	}
+}
+
+type suppliedFlag struct {
+	flag  *Flag
+	value flagValue
+}
+
+type arguments struct {
+	argv  []string
+	words []string
+	flags []suppliedFlag
+	last  map[*Flag]flagValue
+}
+
+func (a arguments) has(flag *Flag) bool {
+	_, found := a.last[flag]
+	return found
+}
+
+func startupTimeout(timeout int) int {
+	if timeout == 0 {
+		return DefaultTimeoutMS
+	}
+	return timeout
+}
+
+type argumentReader struct {
+	spec     *Spec
+	args     arguments
+	pending  *Flag
+	verbatim bool
+}
+
+func (r *argumentReader) take(word string) error {
+	if r.pending != nil {
+		flag := r.pending
+		r.pending = nil
+		return r.save(flag, word)
+	}
+	if !r.verbatim && word == "--" {
+		r.verbatim = true
+		return nil
+	}
+	if r.verbatim || !strings.HasPrefix(word, "-") || word == "-" {
+		r.args.words = append(r.args.words, word)
+		return nil
+	}
+	name, value, joined := strings.Cut(strings.TrimLeft(word, "-"), "=")
+	flag := lookupFlag(name)
+	if flag == nil {
+		return problem("error.unknown_option", word, r.spec.Name)
+	}
+	if flag.Value != nil && !joined {
+		r.pending = flag
+		return nil
+	}
+	return r.save(flag, value)
+}
+
+var errHelp = errors.New("help")
+
+func (r *argumentReader) save(flag *Flag, value string) error {
+	if flag == flagHelp {
+		return errHelp
+	}
+	decoded, err := flag.decode(value)
 	if err != nil {
-		return nil, err
-	}
-	if err := assignPositionals(o, positionals); err != nil {
-		return nil, err
-	}
-	if err := validate(o); err != nil {
-		return nil, err
-	}
-	return o, nil
-}
-
-func parseFlags(args []string, o *Options) ([]string, error) {
-	var positionals []string
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" {
-			positionals = append(positionals, args[i+1:]...)
-			break
-		}
-		if !strings.HasPrefix(arg, "-") || arg == "-" {
-			positionals = append(positionals, arg)
-			continue
-		}
-		name := strings.TrimLeft(arg, "-")
-		value := ""
-		hasValue := false
-		if eq := strings.IndexByte(name, '='); eq >= 0 {
-			value = name[eq+1:]
-			name = name[:eq]
-			hasValue = true
-		}
-		f := lookupFlag(name)
-		if f == nil {
-			return nil, i18n.Errorf("error.unknown_option", arg, commandName(o.Kind))
-		}
-		if f.Value != nil && !hasValue {
-			i++
-			if i >= len(args) {
-				return nil, i18n.Errorf("error.flag_needs_value", f.Name)
-			}
-			value = args[i] //nolint:gosec // G602: i < len(args) is checked just above
-		}
-		if err := f.Set(o, value); err != nil {
-			return nil, err
-		}
-		o.seen[f.Name] = true
-	}
-	return positionals, nil
-}
-
-// noArgsError is the sentence each command that takes no positional argument
-// refuses one with.
-var noArgsError = map[Kind]string{
-	Ls:       "error.ls_no_args",
-	Validate: "error.validate_no_args",
-	Migrate:  "error.validate_no_args",
-	Serve:    "error.serve_no_args",
-	Cheat:    "error.cheat_no_args",
-}
-
-func assignPositionals(o *Options, positionals []string) error {
-	switch o.Kind {
-	case Up, Down, Status, Transcript, Show, New, Turns:
-		if len(positionals) > 1 {
-			return i18n.Errorf("error.too_many_args", positionals)
-		}
-		if len(positionals) == 1 {
-			o.assignSelection(positionals[0])
-		}
-	case Refresh, Reprompt:
-		if len(positionals) > 1 {
-			return i18n.Errorf("error.too_many_args", positionals)
-		}
-		if len(positionals) == 1 {
-			o.Member = positionals[0]
-		}
-	case Apply:
-		o.Members = append([]string(nil), positionals...)
-	case Focus, Nudge, Stop, Tell:
-		return assignMemberPositionals(o, positionals)
-	case Hire:
-		if len(positionals) != 1 {
-			return i18n.Errorf("error.hire_needs_name")
-		}
-		o.Name = positionals[0]
-	case TurnDone:
-		if len(positionals) < 2 || len(positionals) > 3 {
-			return i18n.Errorf("error.turn_done_needs_names")
-		}
-		o.Team, o.Member = Input{raw: positionals[0]}, positionals[1]
-		if len(positionals) == 3 {
-			o.Body = positionals[2]
-		}
-	case Install:
-		if len(positionals) > 1 || len(positionals) == 1 && positionals[0] != "rex" {
-			return i18n.Errorf("install.error.syntax")
-		}
-		o.InstallRex = len(positionals) == 1
-	case Ls, Validate, Migrate, Serve, Cheat:
-		if len(positionals) != 0 {
-			return i18n.Errorf(noArgsError[o.Kind], positionals)
-		}
-	case Projects:
-		if len(positionals) != 2 || positionals[0] != projectsAdd {
-			return i18n.Errorf("error.projects_needs_add")
-		}
-		o.Path = positionals[1]
-	default:
-		// help and version take no positionals; they are handled before parsing.
-	}
-	return nil
-}
-
-// assignMemberPositionals reads the positionals of the commands that act on one
-// member: focus and stop take exactly one member name, nudge takes a member and
-// an optional body, and tell takes a member and the body to send.
-func assignMemberPositionals(o *Options, positionals []string) error {
-	switch o.Kind {
-	case Focus, Stop:
-		if len(positionals) != 1 {
-			return i18n.Errorf("error.one_member", commandName(o.Kind))
-		}
-		o.Member = positionals[0]
-	case Nudge:
-		if len(positionals) < 1 {
-			return i18n.Errorf("error.one_member", commandName(o.Kind))
-		}
-		if len(positionals) > 2 {
-			return i18n.Errorf("error.too_many_args", positionals)
-		}
-		o.Member = positionals[0]
-		if len(positionals) == 2 {
-			o.Body = positionals[1]
-		}
-	case Tell:
-		// The body is checked by the command: a tell to the human carries none.
-		if len(positionals) < 1 || len(positionals) > 2 {
-			return i18n.Errorf("error.tell_needs_body")
-		}
-		o.Member = positionals[0]
-		if len(positionals) == 2 {
-			o.Body = positionals[1]
-		}
-	default:
-		// unreachable: the caller only sends the four kinds above.
-	}
-	return nil
-}
-
-func validate(o *Options) error {
-	if err := validateValues(o); err != nil {
 		return err
 	}
-	return validateKind(o)
+	r.args.flags = append(r.args.flags, suppliedFlag{flag, decoded})
+	r.args.last[flag] = decoded
+	return nil
 }
 
-// validateValues checks what every command's flags must hold, whatever the
-// command is.
-func validateValues(o *Options) error {
-	// --local, --global and --profile are gone (段 3, 段 6b): a team definition
-	// name resolves to the project's own first, then the global one (I11), and
-	// a worker's profile comes from the workers: entry (I12c), so nobody chooses
-	// either. The flags are still read, so a person who types one is told what
-	// happened rather than "unknown option".
-	for _, flag := range []string{"global", "local"} {
-		if o.seen[flag] && (flag != "global" || o.Kind != Migrate) {
-			msg := i18n.Tf("error.layer_flag_gone", flag, flag)
-			if o.Kind == New {
-				// new is told where it writes, on a second line (段 7, H6).
-				msg += "\n" + i18n.T("error.new_writes")
+// Read advances the command grammar and the literal language scan together.
+// The latter keeps reading even if the command grammar already stopped.
+func Read(argv []string) Invocation {
+	var result Invocation
+	if len(argv) == 0 {
+		result.command = &Help{For: KindHelp}
+		return result
+	}
+	reader := argumentReader{args: arguments{argv: argv, last: make(map[*Flag]flagValue)}}
+	switch argv[0] {
+	case "help", "-h", "--help":
+		result.command = &Help{For: KindHelp}
+	case "version", "--version":
+		result.command = &Version{}
+	default:
+		reader.spec = specNamed(argv[0])
+		if reader.spec == nil {
+			result.err = problem("error.unknown_command", argv[0])
+		}
+	}
+	result.first.observe(argv[0])
+	for _, word := range argv[1:] {
+		result.first.observe(word)
+		if reader.spec != nil && result.err == nil && result.command == nil {
+			result.err = reader.take(word)
+			if errors.Is(result.err, errHelp) {
+				result.command, result.err = &Help{For: reader.spec.Kind}, nil
 			}
-			return errors.New(msg)
 		}
 	}
-	if o.seen["profile"] {
-		return i18n.Errorf("error.profile_flag_gone")
+	if result.err != nil || result.command != nil {
+		return result
 	}
-	for name := range o.seen {
-		if !allowed[o.Kind][name] {
-			return i18n.Errorf("error.flag_not_allowed", name, commandName(o.Kind))
-		}
+	if reader.pending != nil {
+		result.err = problem("error.flag_needs_value", reader.pending.Name)
+		return result
 	}
-	if o.Timeout < minTimeoutMS || o.Timeout > maxTimeoutMS {
-		return i18n.Errorf("error.timeout_range", minTimeoutMS, maxTimeoutMS)
-	}
-	if o.Port < 0 || o.Port > maxPort {
-		return i18n.Errorf("error.port_range", maxPort)
-	}
-	if o.JSON && !o.Dry && o.Kind != Status && o.Kind != Transcript {
-		return i18n.Errorf("error.json_needs_dry")
-	}
-	return nil
+	result.command, result.err = reader.spec.input(reader.args)
+	result.parsed = reader.args.last[flagLang].text
+	return result
 }
 
-// validateKind checks what only some commands need: the member a refresh or a
-// reprompt acts on, the flags hire needs, and the name a show or a new needs.
-func validateKind(o *Options) error {
-	switch o.Kind {
-	case Install:
-		if o.Dry && !o.InstallRex {
-			return i18n.Errorf("install.error.syntax")
-		}
-	case Up:
-		if !o.Resume && len(o.ResumeOverrides) > 0 {
-			return i18n.Errorf("up.resume.override_needs_resume", o.ResumeOverrides[0].flag())
-		}
-		return o.selectUpDestination()
-	case Refresh, Reprompt:
-		switch {
-		case o.All && o.Member != "":
-			return i18n.Errorf("error.member_and_all", commandName(o.Kind))
-		case !o.All && o.Member == "":
-			return i18n.Errorf("error.needs_member", commandName(o.Kind))
-		}
-	case Transcript:
-		if o.Team.String() == "" {
-			return errors.New(Synopsis(Transcript, i18n.English))
-		}
-	case Hire:
-		return validateHire(o)
-	case Show:
-		if o.Definition.String() == "" {
-			return i18n.Errorf("error.show_needs_team")
-		}
-	case New:
-		if o.Definition.String() == "" {
-			return i18n.Errorf("error.new_needs_name")
-		}
-	default:
-		// the other commands have nothing to check beyond the shared flags above.
-	}
-	return nil
+// parseMessage delays formatting until the caller has selected the language.
+type parseMessage struct {
+	key  string
+	args []any
+	tail string
 }
 
-// RemoteUp reports whether -C and the definition belong to a different machine.
-func (o *Options) RemoteUp() bool {
-	session, ok := o.Destination.(domainplace.RexSession)
-	return ok && session.Server() != ""
+func problem(key string, args ...any) error {
+	return parseMessage{key: key, args: args}
 }
 
-// TimeoutSpecified reports whether the caller set the startup timeout.
-func (o *Options) TimeoutSpecified() bool { return o.seen[flagTimeout.Name] }
-
-func (o *Options) selectUpDestination() error {
-	session, host := o.seen["session"], o.seen["host"]
-	if host && !session {
-		return i18n.Errorf("up.destination.host_requires_session")
+func (m parseMessage) Error() string {
+	text := i18n.Tf(m.key, m.args...)
+	if m.tail != "" {
+		text += "\n" + i18n.T(m.tail)
 	}
-	for _, option := range []struct{ name, value string }{
-		{"session", o.session}, {"host", o.host},
-	} {
-		if o.seen[option.name] && strings.TrimSpace(option.value) == "" {
-			return i18n.Errorf("error.flag_needs_value", option.name)
-		}
-	}
-	if session {
-		o.Destination = domainplace.NewRexSession(o.session, o.host)
-	}
-	if o.Dry && o.RemoteUp() {
-		return i18n.Errorf("error.flag_not_allowed", "host", "up --dry")
-	}
-	return nil
-}
-
-// validateHire checks the two flags hire cannot work without.
-func validateHire(o *Options) error {
-	var missing []string
-	if o.Purpose == "" {
-		missing = append(missing, "--purpose")
-	}
-	if o.Task == "" {
-		missing = append(missing, "--task")
-	}
-	if len(missing) > 0 {
-		return i18n.Errorf("error.hire_needs_flags", strings.Join(missing, ", "))
-	}
-	return nil
-}
-
-// assignSelection keeps the command's unresolved meanings in separate fields.
-func (o *Options) assignSelection(raw string) {
-	switch o.Kind {
-	case Up, Show, New:
-		o.Definition = Input{raw: raw}
-	case Down:
-		o.Target = Input{raw: raw}
-	default:
-		o.Team = Input{raw: raw}
-	}
+	return text
 }

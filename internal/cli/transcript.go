@@ -13,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/options"
 )
 
-func runTranscript(ctx context.Context, opts *options.Options, out io.Writer) error {
+func runTranscript(ctx context.Context, opts *options.Transcript, out io.Writer) error {
 	name, err := domainname.ParseTeamName(opts.Team.String())
 	if err != nil {
 		return err

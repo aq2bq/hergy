@@ -1,4 +1,5 @@
-package options
+// Package selection resolves command words against existing names and observations.
+package selection
 
 import (
 	"errors"
@@ -10,6 +11,9 @@ import (
 
 // Input is an unresolved command word. Parsing does not assign it model meaning.
 type Input struct{ raw string }
+
+// Unresolved keeps a word until its operation can resolve it.
+func Unresolved(raw string) Input { return Input{raw: raw} }
 
 func (w Input) String() string { return w.raw }
 

@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/startrequest"
+
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
@@ -25,8 +28,8 @@ import (
 func startRexTestTeam(t *testing.T, env Environment, alias string) {
 	t.Helper()
 	destination := place.ExistingRexSession(teststate.LaunchSession)
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Definition: fixtureDefinitionName(), Name: alias,
-		Destination: destination, Timeout: 2000, Now: fixedOpsTime})
+	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime,
+		Request: startrequest.Request{Definition: fixtureDefinitionName(), Name: alias, Destination: destination, Timeout: 2000}})
 	if err != nil {
 		t.Fatalf("start %s: %v", alias, err)
 	}
@@ -129,13 +132,13 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 
 }
 
-func opsTeam(t *testing.T, raw string) options.Input {
+func opsTeam(t *testing.T, raw string) target.Input {
 	t.Helper()
 	parsed, err := options.Parse([]string{"reprompt", "lead", "--team", raw})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return parsed.Team
+	return parsed.(*options.Reprompt).Team
 }
 
 func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
@@ -310,8 +313,8 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 			mustRun(t, "new", "demo")
 			root := teststate.RexLaunch(t)
 			env := serveEnv(t)
-			in := StartInput{Env: env, Definition: fixtureDefinitionName(), Destination: place.ExistingRexSession(teststate.LaunchSession),
-				Now: fixedOpsTime, Timeout: 2000, Dry: true}
+			in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(),
+				Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000, Dry: true}}
 			if _, err := StartTeam(t.Context(), in); err != nil {
 				t.Fatal(err)
 			}
@@ -423,8 +426,8 @@ func TestRexLaunchStillRunsWithoutWritableHistory(t *testing.T) {
 	env := serveEnv(t)
 	writeFile(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "launches"), "not a directory\n")
 	var warnings []string
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Definition: fixtureDefinitionName(),
-		Destination: place.ExistingRexSession(teststate.LaunchSession), Now: fixedOpsTime, Timeout: 2000,
+	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(),
+		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Warning != "" {
 				warnings = append(warnings, e.Warning)
@@ -446,8 +449,8 @@ func TestRexStartCancellationWhileWaitingKeepsTheRunWithoutHistory(t *testing.T)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	sawQuestion, sawCancellation := false, false
-	_, err := StartTeam(ctx, StartInput{Env: env, Definition: fixtureDefinitionName(), Timeout: 2000,
-		Destination: place.ExistingRexSession(teststate.LaunchSession), Now: fixedOpsTime,
+	_, err := StartTeam(ctx, StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(),
+		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Progress != nil && e.Progress.Waiting != nil {
 				sawQuestion = e.Progress.Waiting.Member == "demo-lead" && e.Progress.Waiting.Pane != ""
@@ -561,8 +564,8 @@ func TestRexStateUnavailableRefusesBeforePlacingABlock(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	writeFile(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "teams"), "not a directory")
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Definition: fixtureDefinitionName(), Now: fixedOpsTime,
-		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000})
+	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(),
+		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}})
 	if err == nil {
 		t.Fatal("startup accepted an unwritable registration directory")
 	}
@@ -584,8 +587,8 @@ func TestRexStopsOnlyTheNamedAliasInItsWorkspace(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "alpha")
-	if _, err := StartTeam(t.Context(), StartInput{Env: env, Definition: fixtureDefinitionName(), Name: "beta",
-		Destination: place.ExistingRexSession(teststate.SecondLaunchSession), Now: fixedOpsTime, Timeout: 2000}); err != nil {
+	if _, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(), Name: "beta",
+		Destination: place.ExistingRexSession(teststate.SecondLaunchSession), Timeout: 2000}}); err != nil {
 		t.Fatal(err)
 	}
 	reader := newActivityRead(env)

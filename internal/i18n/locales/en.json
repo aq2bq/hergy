@@ -22,7 +22,7 @@
   "install.state.installed": "installed",
   "install.error.check": "Could not check Rex configuration",
   "install.error.reload": "Could not reload Rex configuration",
-  "install.error.syntax": "Use hergy install or hergy install rex [--dry]",
+  "install.error.syntax": "Use hergy install or hergy install %s [--dry]",
   "install.error.occupied": "%s is user-managed",
   "install.error.read": "Could not read %s",
   "install.error.write": "Could not write %s",

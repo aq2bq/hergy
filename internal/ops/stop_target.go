@@ -5,7 +5,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/options"
+	target "github.com/aq2bq/hergy/internal/selection"
 )
 
 // downWorker is one worker hergy down closes on its own: the team it belongs to,
@@ -43,24 +43,24 @@ func runningWorkersOf(tabs []team.Tab, running []team.Running) []downWorker {
 // carries the name, one worker of a running team, by its short name or its Rex
 // name. A name that is both is refused, naming both, and so is a short name two
 // teams' workers carry (d-fa05).
-func pickDown(running []team.Running, tabs []team.Tab, input options.Input) (team.Running, *downWorker, error) {
+func pickDown(running []team.Running, tabs []team.Tab, input target.Input) (team.Running, *downWorker, error) {
 	teams := make([]domainname.Seen, len(running))
 	for i, one := range running {
 		teams[i] = one.Team.Observation()
 	}
-	var workers []options.Worker
+	var workers []target.Worker
 	for _, worker := range runningWorkersOf(tabs, running) {
-		workers = append(workers, options.Worker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
+		workers = append(workers, target.Worker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
 	}
 	choice, err := input.ResolveDown(teams, workers)
 	if err != nil {
 		return team.Running{}, nil, err
 	}
 	switch chosen := choice.(type) {
-	case options.DownTeam:
+	case target.DownTeam:
 		one, _ := team.FindRunning(running, chosen.Team.String())
 		return one, nil, nil
-	case options.DownWorker:
+	case target.DownWorker:
 		worker := chosen.Worker
 		return team.Running{}, &downWorker{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label}, nil
 	default:
@@ -82,7 +82,7 @@ func (s StopTarget) IsWorker() bool { return s.worker != nil }
 
 // ResolveStop resolves the CLI word against one reading of Rex, including a
 // tab left by a start that stopped before a member ran.
-func ResolveStop(input options.Input) (StopTarget, error) {
+func ResolveStop(input target.Input) (StopTarget, error) {
 	ctx := context.Background()
 	reader, err := openRex(ctx)
 	if err != nil {

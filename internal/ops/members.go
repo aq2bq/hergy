@@ -14,7 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
-	"github.com/aq2bq/hergy/internal/options"
+	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -22,7 +22,7 @@ import (
 // MemberInput is an unresolved CLI member selection with an execution policy.
 type MemberInput struct {
 	Env         Environment
-	Team        options.Input
+	Team        target.Input
 	Member      string
 	All, Dry    bool
 	Timeout     int
@@ -40,7 +40,7 @@ type MemberResult struct {
 func resolveMember(in MemberInput, dryRead bool) (*Resolved, error) {
 	cat := in.Env.Catalog(source.Disk{})
 	if dryRead {
-		return resolveTeamDry(cat, in.Env.ProjectRoot, &options.Options{Team: in.Team})
+		return resolveTeamDry(cat, in.Env.ProjectRoot, in.Team)
 	}
 	read := discoverSession(context.Background(), in.Team.String())
 	return resolveObservedMember(in, read)

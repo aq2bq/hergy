@@ -202,7 +202,7 @@ func orderedRows(rows []activityRow) ([]ActivityItem, int, int) {
 func waitingMembers(t activity.Team) int {
 	count := 0
 	for _, node := range t.Nodes {
-		if node.State == activity.Blocked || node.State == activity.HandedOver {
+		if node.State.WaitsForHuman() {
 			count++
 		}
 	}
@@ -240,35 +240,30 @@ func itemOf(row activityRow) ActivityItem {
 // turnOf is the tile's turn: the holder hergy's watcher keeps for this team
 // (r-bc26), or nil for a team the watcher has not seen.
 func turnOf(st *turns.State) *ActivityTurn {
-	if st == nil || st.Since.IsZero() {
+	turn, ok := meaningOfTurn(st)
+	if !ok {
 		return nil
 	}
-	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: turnText(st)}
+	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: st.Why, Text: turnText(turn)}
 }
 
-// turnText is the turn line in the server's words: the holder and who handed it
-// over, whether the holder is being asked who its result is for, why the human
-// holds it when hergy handed it to the person, and who waits for whose answer.
-func turnText(st *turns.State) string {
-	from := st.From
-	if from == turns.Human {
+// turnText renders the Activity line for a known turn.
+func turnText(turn turnMeaning) string {
+	from := turn.from
+	if turn.fromHuman {
 		from = i18n.T("activity.turn_the_human")
 	}
 	var text string
-	switch {
-	case st.Holder != turns.Human && st.Asked[st.Holder].Seq != 0:
-		text = i18n.Tf("activity.turn_holder_asked", st.Holder, from)
-	case st.Holder != turns.Human:
-		text = i18n.Tf("activity.turn_holder", st.Holder, from)
+	switch turn.kind {
+	case turnHeldByHuman:
+		text = i18n.Tf("activity.turn_human", from, turn.reasonText())
+	case turnHeldByAskedAgent:
+		text = i18n.Tf("activity.turn_holder_asked", turn.holder, from)
 	default:
-		why := ""
-		if st.Why != "" {
-			why = i18n.T("status.turn_why_" + st.Why)
-		}
-		text = i18n.Tf("activity.turn_human", from, why)
+		text = i18n.Tf("activity.turn_holder", turn.holder, from)
 	}
-	if waits := st.Waits(); len(waits) > 0 {
-		text += i18n.T("list.separator") + i18n.Tf("activity.turn_waits", strings.Join(waits, i18n.T("list.separator")))
+	if waits := turn.waitsText(); waits != "" {
+		text += i18n.T("list.separator") + i18n.Tf("activity.turn_waits", waits)
 	}
 	return text
 }
@@ -371,32 +366,11 @@ func (a *Reader) One(ctx context.Context, name string) (ActivityDoc, bool) {
 			titles[agent.Name.String()] = agent.Title
 		}
 	}
-	doc := ActivityDoc{
-		Nodes:    docNodes(t, titles),
+	return ActivityDoc{
+		Nodes:    docNodes(t, titles, pane),
 		Hired:    docHired(t, one.Name, titles, hireSources(one.state)),
 		Question: question,
-	}
-	for i := range doc.Nodes {
-		node := &doc.Nodes[i]
-		if node.State != activity.Blocked.Term() && node.State != activity.HandedOver.Term() {
-			continue
-		}
-		text, err := pane(node.Agent)
-		if err != nil {
-			node.Question = i18n.T("web.activity.question_unread")
-			continue
-		}
-		node.Question = askingLine(text)
-		if node.State == activity.Blocked.Term() {
-			node.Question = permissionQuestion(text)
-		}
-		if node.Question == "" {
-			node.Question = i18n.T("web.activity.question_unread")
-		}
-	}
-	// With no member the line is about, there is no question: a working team's
-	// opened part is the right-hand column alone (2.5).
-	return doc, true
+	}, true
 }
 
 // askingLine keeps the legacy team-level summary. Each waiting member also
@@ -493,18 +467,34 @@ func mainAgent(t activity.Team, agents []activity.Agent) domainname.Seen {
 	return domainname.Seen{}
 }
 
-// docNodes is a team's members as the opened part shows them (2.5): the state,
-// when it began, and what the agent's terminal says it is doing (d-b4b9).
-func docNodes(t activity.Team, titles map[string]string) []ActivityNode {
+// docNodes shapes the members for the opened tile, reading questions only for nodes waiting for the human.
+func docNodes(t activity.Team, titles map[string]string, pane func(domainname.Seen) (string, error)) []ActivityNode {
 	out := make([]ActivityNode, 0, len(t.Nodes))
 	for _, node := range t.Nodes {
-		out = append(out, ActivityNode{
+		row := ActivityNode{
 			Name: node.Name, Agent: node.Agent, State: node.State.Term(), At: node.At,
 			Lower: node.Lower,
 			Doing: titles[node.Agent.String()],
-		})
+		}
+		if node.State.WaitsForHuman() {
+			row.Question = memberQuestion(node, pane)
+		}
+		out = append(out, row)
 	}
 	return out
+}
+
+func memberQuestion(node activity.Node, pane func(domainname.Seen) (string, error)) string {
+	if text, err := pane(node.Agent); err == nil {
+		question := askingLine(text)
+		if node.State == activity.Blocked {
+			question = permissionQuestion(text)
+		}
+		if question != "" {
+			return question
+		}
+	}
+	return i18n.T("web.activity.question_unread")
 }
 
 // docHired is a team's workers as the opened part shows them: the name without

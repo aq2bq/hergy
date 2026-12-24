@@ -51,7 +51,7 @@ func serveEnv(t *testing.T) ops.Environment {
 func startServe(t *testing.T, _ *fixture) (string, func()) {
 	t.Helper()
 	env := serveEnv(t)
-	opts := options.Options{Port: 0, NoOpen: true}
+	opts := options.Serve{Port: 0, NoOpen: true}
 	ctx, cancel := context.WithCancel(context.Background())
 	urls := make(chan string, 1)
 	done := make(chan error, 1)
