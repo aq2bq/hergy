@@ -1,12 +1,15 @@
 package rexadapter
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -14,12 +17,18 @@ import (
 )
 
 func TestWatcherResumeReadsOnlyTheRecordedWatcher(t *testing.T) {
-	cmd := exec.CommandContext(t.Context(), "/bin/sh", "turns")
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, "/bin/sh", "turns")
 	cmd.Dir = t.TempDir()
-	if err := os.WriteFile(filepath.Join(cmd.Dir, "turns"), []byte("read -r done\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cmd.Dir, "turns"), []byte("printf 'ready\\n'\nread -r done\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,6 +39,10 @@ func TestWatcherResumeReadsOnlyTheRecordedWatcher(t *testing.T) {
 		_ = in.Close()
 		_ = cmd.Wait()
 	})
+	// Start may return before the shell has executed the script and exposed its argv.
+	if ready, err := bufio.NewReader(out).ReadString('\n'); err != nil || ready != "ready\n" {
+		t.Fatalf("waiting for the watcher fixture: got %q, read error %v, context %v", ready, err, ctx.Err())
+	}
 	block, err := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	if err != nil {
 		t.Fatal(err)
