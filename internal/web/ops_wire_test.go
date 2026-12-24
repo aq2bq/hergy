@@ -13,6 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/turntaking"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
@@ -60,7 +61,7 @@ func operationResponses(t *testing.T) []operationResponse {
 	observed := time.Unix(13, 123456789)
 	at := observed.UnixMilli()
 	since := display.ActivityItemOf(display.ActivityRow{Team: activity.Team{
-		State: activity.WaitingAnswer, Last: "lead", Stalled: 1500 * time.Millisecond, At: observed, Lower: true,
+		State: turntaking.WaitingAnswer, Last: "lead", Stalled: 1500 * time.Millisecond, At: observed, Lower: true,
 	}}).Summary.Since
 	workspace := hqprogress.Workspace{ID: "ws-1", Label: "作業", Focused: true, Team: "demo", TeamProject: project, LastTeam: "old"}
 	tab := hqprogress.Tab{ID: "tab-1", Label: "demo"}

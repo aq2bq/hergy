@@ -179,7 +179,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 			input.Agents = append(input.Agents, activity.Agent{Agent: domainname.Observe(row.Name), Status: row.State})
 		}
 	}
-	out.Judgement = activity.Of(input).State.Text()
+	out.Judgement = activity.TeamText(activity.Of(input).State)
 	if in.Team.String() != "" {
 		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
 	}

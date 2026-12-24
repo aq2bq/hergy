@@ -103,17 +103,5 @@ func (d DisplayTurn) labels() (holder, from string) {
 	return d.Holder.Label(), d.From.Label()
 }
 
-// TeamActivity is the shared activity classification for the team.
-type TeamActivity uint8
-
-// Activity states describe the team’s current priority.
-const (
-	// Stalled and the remaining values describe what the team is doing.
-	Stalled TeamActivity = iota
-	TeamWorking
-	WaitingTurn
-	WaitingAnswer
-)
-
 // LogLength reports how many records the watcher has written.
 func (t *Team) LogLength() int { return len(t.turnsLog) }

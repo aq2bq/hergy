@@ -2,20 +2,21 @@ package activity
 
 import (
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/turntaking"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// Text is the label a person reads in hergy status.
-func (s State) Text() string { return s.Term().Text(i18n.English) }
+// TeamText is the state label a person reads in hergy status.
+func TeamText(state turntaking.TeamActivity) string { return TeamTerm(state).Text(i18n.English) }
 
-// Term is the vocabulary ID the activity API gives the screen.
-func (s State) Term() words.TermID {
-	switch s {
-	case WaitingAnswer:
+// TeamTerm is the vocabulary ID the activity API gives the screen.
+func TeamTerm(state turntaking.TeamActivity) words.TermID {
+	switch state {
+	case turntaking.WaitingAnswer:
 		return words.TermWaitingForPermission
-	case WaitingTurn:
+	case turntaking.WaitingTurn:
 		return words.TermHanded
-	case Stalled:
+	case turntaking.Stalled:
 		return words.TermStalled
 	default:
 		return words.TermWorking

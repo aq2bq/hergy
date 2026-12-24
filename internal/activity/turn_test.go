@@ -13,17 +13,17 @@ func TestOfUsesTheTurnOnlyWithAWatcher(t *testing.T) {
 		statuses []string
 		turn     *turntaking.DisplayReading
 		watching bool
-		want     State
+		want     turntaking.TeamActivity
 	}{
-		{"permission before human turn", []string{"blocked", "working"}, fixtureTurn("human", "", time.Time{}), true, WaitingAnswer},
-		{"human before working", []string{"idle", "working"}, fixtureTurn("human", "lead", time.Time{}), true, WaitingTurn},
-		{"working", []string{"working"}, fixtureTurn("lead", "", time.Time{}), true, Working},
-		{"member owns stopped turn", []string{"idle"}, fixtureTurn("lead", "", time.Time{}), true, Stalled},
-		{"human owns stopped turn", []string{"idle"}, fixtureTurn("human", "lead", time.Time{}), true, WaitingTurn},
-		{"no watcher ignores old human turn", []string{"idle"}, fixtureTurn("human", "", time.Time{}), false, Stalled},
-		{"no state ignores topology", []string{"idle"}, nil, true, Stalled},
-		{"no watcher still sees work", []string{"working"}, fixtureTurn("human", "", time.Time{}), false, Working},
-		{"no state still sees permission", []string{"blocked"}, nil, true, WaitingAnswer},
+		{"permission before human turn", []string{"blocked", "working"}, fixtureTurn("human", "", time.Time{}), true, turntaking.WaitingAnswer},
+		{"human before working", []string{"idle", "working"}, fixtureTurn("human", "lead", time.Time{}), true, turntaking.WaitingTurn},
+		{"working", []string{"working"}, fixtureTurn("lead", "", time.Time{}), true, turntaking.TeamWorking},
+		{"member owns stopped turn", []string{"idle"}, fixtureTurn("lead", "", time.Time{}), true, turntaking.Stalled},
+		{"human owns stopped turn", []string{"idle"}, fixtureTurn("human", "lead", time.Time{}), true, turntaking.WaitingTurn},
+		{"no watcher ignores old human turn", []string{"idle"}, fixtureTurn("human", "", time.Time{}), false, turntaking.Stalled},
+		{"no state ignores topology", []string{"idle"}, nil, true, turntaking.Stalled},
+		{"no watcher still sees work", []string{"working"}, fixtureTurn("human", "", time.Time{}), false, turntaking.TeamWorking},
+		{"no state still sees permission", []string{"blocked"}, nil, true, turntaking.WaitingAnswer},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -54,7 +54,7 @@ func TestOfDoesNotMarkAHumanHandoffWithoutAWatcher(t *testing.T) {
 	got := Of(Input{Team: fixtureSeen("demo"), Graph: graphOf([]string{"lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle"}},
 		Turn:   fixtureTurn("human", "lead", time.Time{}), Watching: false, Now: now})
-	if got.State != Stalled || got.Nodes[0].State != Idle {
+	if got.State != turntaking.Stalled || got.Nodes[0].State != Idle {
 		t.Fatalf("old handoff was trusted: %+v", got)
 	}
 }
@@ -67,10 +67,10 @@ func fixtureTurn(holder, from string, since time.Time) *turntaking.DisplayReadin
 func TestOfKeepsObservedOrderForEqualChangeSequences(t *testing.T) {
 	for _, tc := range []struct {
 		status string
-		state  State
+		state  turntaking.TeamActivity
 	}{
-		{"blocked", WaitingAnswer},
-		{"idle", Stalled},
+		{"blocked", turntaking.WaitingAnswer},
+		{"idle", turntaking.Stalled},
 	} {
 		t.Run(tc.status, func(t *testing.T) {
 			first := ago(3 * time.Minute)
@@ -104,16 +104,16 @@ func TestOfUsesTheLastMatchingSenderWatchForAnUndatedHandoff(t *testing.T) {
 		},
 		Seen: map[string]Watch{"demo-lead": ago(time.Minute), "lead": watchedAgo(2 * time.Minute)},
 	})
-	if got.State != WaitingTurn || got.Last != "lead" || got.Stalled != 2*time.Minute || !got.Lower || !got.At.IsZero() {
+	if got.State != turntaking.WaitingTurn || got.Last != "lead" || got.Stalled != 2*time.Minute || !got.Lower || !got.At.IsZero() {
 		t.Fatalf("activity = %+v, want the last matching sender's duration and no working timestamp", got)
 	}
 }
 
 func TestSortPutsPermissionBeforeATurnAtTheSameDuration(t *testing.T) {
 	teams := []Team{
-		{Name: fixtureSeen("alpha"), State: WaitingTurn, Stalled: time.Minute},
-		{Name: fixtureSeen("zeta"), State: WaitingAnswer, Stalled: time.Minute},
-		{Name: fixtureSeen("beta"), State: WaitingAnswer, Stalled: time.Minute},
+		{Name: fixtureSeen("alpha"), State: turntaking.WaitingTurn, Stalled: time.Minute},
+		{Name: fixtureSeen("zeta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
+		{Name: fixtureSeen("beta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
 	}
 	Sort(teams)
 	want := []string{"beta", "zeta", "alpha"}

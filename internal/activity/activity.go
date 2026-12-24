@@ -1,8 +1,4 @@
-// Package activity judges how a team is doing: whether it waits for the human,
-// is stopped, or is working, and the one line a person reads (C5, 設計 5.2). It
-// reads nothing itself — no Rex, no gy, no file — the caller hands it what it
-// read and it returns the judgement, so the judgement can be tested with
-// made-up input.
+// Package activity renders the Turn-taking judgement and the observed roster.
 package activity
 
 import (
@@ -17,21 +13,6 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/turntaking"
-)
-
-// State is how a team is doing (設計 5.2).
-type State int
-
-const (
-	// WaitingAnswer is a node blocked on a permission or an input: the human
-	// answers and the node goes on.
-	WaitingAnswer State = iota
-	// WaitingTurn is a watched turn whose holder is the human.
-	WaitingTurn
-	// Stalled is a team with no working agent and no observed human turn.
-	Stalled
-	// Working is an agent working while no human wait takes precedence.
-	Working
 )
 
 // NodeState is one node's live state, for the figure's overlay.
@@ -117,7 +98,7 @@ type Node struct {
 // Team is one team's activity (設計 5.2).
 type Team struct {
 	Name  domainname.Seen
-	State State
+	State turntaking.TeamActivity
 	// Line is the one line the section shows.
 	Line string
 	// Last is the blocked node, the turn's sender for a human turn, or the
@@ -140,70 +121,42 @@ type Team struct {
 	Hired []Node
 }
 
-// Of judges one team. Nothing is read: everything comes from in.
+// Of renders the judgement for a team from its observed roster.
 func Of(in Input) Team {
 	lives := livesOf(in)
-	team := Team{Name: in.Team}
-
-	working := filter(lives, Active)
-	blocked := filter(lives, Blocked)
-	stopped := filter(lives, Idle)
-
-	state := in.Turn.Activity(in.Watching, len(blocked) > 0, len(working) > 0)
-	switch state {
+	members := make([]turntaking.ActivityObservation, len(lives))
+	for i, member := range lives {
+		watch, seen := in.Seen[member.agent.String()]
+		members[i] = turntaking.ActivityObservation{
+			Label: member.name, Short: domainname.ShortIn(member.agent, in.Team).String(), Sequence: member.seq,
+			Working: member.state == Active, Blocked: member.state == Blocked, Stopped: member.state == Idle,
+			SeenAt: watch.At, Seen: seen, Lower: watch.Lower,
+		}
+	}
+	judgement := turntaking.JudgeActivity(in.Turn, in.Watching, members, in.Now)
+	timing := judgement.Timing()
+	label, selected := judgement.Member()
+	team := Team{Name: in.Team, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower}
+	length := durationWords(timing)
+	switch team.State {
 	case turntaking.WaitingAnswer:
-		// A node that waits for the human is what the human is asked for, even
-		// when another node is working.
-		last := newest(blocked)
-		length := since(in, last)
-		team.State = WaitingAnswer
-		team.Last = last.name
-		team.Stalled, team.Lower = length.d, length.lower
-		team.At = last.at
-		team.Line = i18n.Tf("activity.line_stuck", last.name, length.words())
+		team.Line = i18n.Tf("activity.line_stuck", label, length)
 	case turntaking.WaitingTurn:
-		team.State, team.Last = WaitingTurn, in.Turn.From
-		length := lasted{}
-		for _, l := range lives {
-			if l.name == in.Turn.From || domainname.ShortIn(l.agent, in.Team).String() == in.Turn.From {
-				length, team.At = since(in, l), l.at
-			}
-		}
-		if !in.Turn.Since.IsZero() {
-			team.At = in.Turn.Since
-			length = lasted{d: max(in.Now.Sub(in.Turn.Since), 0), known: true}
-		}
-		team.Stalled, team.Lower = length.d, length.lower
-		team.Line = i18n.Tf("activity.line_waiting_human", team.Last, length.words())
-		if team.Last == "" {
-			team.Line = team.State.Text()
+		team.Line = TeamText(team.State)
+		if selected {
+			team.Line = i18n.Tf("activity.line_waiting_human", label, length)
 		}
 	case turntaking.TeamWorking:
-		team.State = Working
 		team.Line = workingLine(lives)
-	default:
-		if len(stopped) == 0 {
-			team.State = Stalled
-			team.Line = i18n.Tf("activity.line_no_agent", in.Team)
-			break
+	case turntaking.Stalled:
+		team.Line = i18n.Tf("activity.line_no_agent", in.Team)
+		if selected {
+			team.Line = i18n.Tf("activity.line_team_stuck", length) + i18n.Tf("activity.line_last_turn", label)
 		}
-		// The last stop supplies the time and name, not the turn's holder.
-		last := newest(stopped)
-		length := since(in, last)
-		team.Last = last.name
-		team.Stalled, team.Lower = length.d, length.lower
-		team.At = last.at
-		team.State = Stalled
-		team.Line = i18n.Tf("activity.line_team_stuck", length.words()) +
-			i18n.Tf("activity.line_last_turn", last.name)
 	}
-	if team.State == WaitingTurn {
-		// The node that handed the turn over is the one the human answers, so
-		// the figure shows it as waiting too.
-		for i := range lives {
-			if lives[i].state == Idle && (lives[i].name == team.Last || domainname.ShortIn(lives[i].agent, in.Team).String() == team.Last) {
-				lives[i].state = HandedOver
-			}
+	for i, member := range members {
+		if judgement.HandedOver(member) {
+			lives[i].state = HandedOver
 		}
 	}
 	team.Nodes = nodesOf(in, lives)
@@ -223,7 +176,7 @@ func Sort(teams []Team) {
 		if d := cmp.Compare(b.Stalled, a.Stalled); d != 0 {
 			return d
 		}
-		if d := cmp.Compare(a.State, b.State); d != 0 {
+		if d := cmp.Compare(waitOrder(a.State), waitOrder(b.State)); d != 0 {
 			return d
 		}
 		return cmp.Compare(a.Name.String(), b.Name.String())
@@ -232,15 +185,23 @@ func Sort(teams []Team) {
 
 // group is where a state stands in the list: the two waits for the human are
 // one group (5.2).
-func group(state State) int {
+func group(state turntaking.TeamActivity) int {
 	switch state {
-	case WaitingAnswer, WaitingTurn:
+	case turntaking.WaitingAnswer, turntaking.WaitingTurn:
 		return 0
-	case Stalled:
+	case turntaking.Stalled:
 		return 1
 	default:
 		return 2
 	}
+}
+
+// waitOrder puts permission waits first when duration cannot break the tie.
+func waitOrder(state turntaking.TeamActivity) int {
+	if state == turntaking.WaitingAnswer {
+		return 0
+	}
+	return 1
 }
 
 // live is one agent of the team, with the node it is and its state.
@@ -418,60 +379,12 @@ func handsToHuman(g *settings.Graph, name string) bool {
 	return false
 }
 
-// filter is the lives in one state, in the order the list holds them.
-func filter(lives []live, state NodeState) []live {
-	var out []live
-	for _, l := range lives {
-		if l.state == state {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
-// newest is the agent that changed state last: the greatest state_change_seq,
-// and the first of the list when two share one.
-func newest(lives []live) live {
-	best := lives[0]
-	for _, l := range lives[1:] {
-		if l.seq > best.seq {
-			best = l
-		}
-	}
-	return best
-}
-
-// lasted is how long a state has lasted: the length, whether it is a lower bound
-// (the state was already there when the watching began), and whether the caller
-// knows at all. Nothing is made up when it does not: a line never says a time it
-// does not have (N4).
-type lasted struct {
-	d     time.Duration
-	lower bool
-	known bool
-}
-
-// words is how the length reads in a line.
-func (l lasted) words() string {
-	if !l.known {
+// durationWords renders a known wait, including lower bounds.
+func durationWords(timing turntaking.ActivityTiming) string {
+	if !timing.Known {
 		return i18n.T("activity.unknown_length")
 	}
-	return durationText(l.d, l.lower)
-}
-
-// since is how long the agent has been where it is: from when the caller first
-// saw this state, and a lower bound when the caller began watching in that state
-// (the agent was already there). A caller that handed no watch for the agent
-// knows nothing about the length, and says nothing.
-func since(in Input, l live) lasted {
-	watch, ok := in.Seen[l.agent.String()]
-	if !ok {
-		return lasted{}
-	}
-	if !in.Now.After(watch.At) {
-		return lasted{lower: watch.Lower, known: true}
-	}
-	return lasted{d: in.Now.Sub(watch.At), lower: watch.Lower, known: true}
+	return durationText(timing.Elapsed, timing.Lower)
 }
 
 // durationText is how long a state has lasted, as a person reads it ("25 分",

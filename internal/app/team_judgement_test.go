@@ -236,7 +236,7 @@ func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
 	}
 	turn, watching = readTeamTurn(name, true)
 	input := activity.Input{Team: name, Watching: watching, Turn: turn}
-	if got := activity.Of(input); got.State != activity.WaitingTurn || got.Last != "a" {
+	if got := activity.Of(input); got.State != turntaking.WaitingTurn || got.Last != "a" {
 		t.Errorf("legacy outside holder activity = %+v, want a reply to a", got)
 	}
 	if got := display.ActivityTurnFrom(turn); got != nil {

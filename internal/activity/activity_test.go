@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/turntaking"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 )
@@ -66,7 +67,7 @@ func TestOfStates(t *testing.T) {
 	cases := []struct {
 		name     string
 		in       Input
-		state    State
+		state    turntaking.TeamActivity
 		line     string
 		last     string
 		stalled  time.Duration
@@ -81,7 +82,7 @@ func TestOfStates(t *testing.T) {
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "blocked", Seq: 7}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 2}},
 				Seen:   map[string]Watch{"demo-lead": ago(25 * time.Minute)},
 			},
-			state: WaitingAnswer, line: i18n.Tf("activity.line_stuck", "lead", durationText(25*time.Minute, false)),
+			state: turntaking.WaitingAnswer, line: i18n.Tf("activity.line_stuck", "lead", durationText(25*time.Minute, false)),
 			last: "lead", stalled: 25 * time.Minute,
 			nodeLead: Blocked, nodeSpec: Idle,
 		},
@@ -93,7 +94,7 @@ func TestOfStates(t *testing.T) {
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 9}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 3}},
 				Seen:   map[string]Watch{"demo-lead": ago(12 * time.Minute)},
 			},
-			state: WaitingTurn, line: i18n.Tf("activity.line_waiting_human", "lead", durationText(12*time.Minute, false)),
+			state: turntaking.WaitingTurn, line: i18n.Tf("activity.line_waiting_human", "lead", durationText(12*time.Minute, false)),
 			last: "lead", stalled: 12 * time.Minute,
 			nodeLead: HandedOver, nodeSpec: Idle,
 		},
@@ -104,7 +105,7 @@ func TestOfStates(t *testing.T) {
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 3}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 8}},
 				Seen:   map[string]Watch{"demo-spec": ago(4 * time.Minute)},
 			},
-			state: Stalled,
+			state: turntaking.Stalled,
 			line:  i18n.Tf("activity.line_team_stuck", durationText(4*time.Minute, false)) + i18n.Tf("activity.line_last_turn", "spec"),
 			last:  "spec", stalled: 4 * time.Minute,
 			nodeLead: Idle, nodeSpec: Idle,
@@ -116,7 +117,7 @@ func TestOfStates(t *testing.T) {
 				Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 5}, {Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1}},
 				Seen:   map[string]Watch{"demo-lead": ago(time.Second)},
 			},
-			state: Working,
+			state: turntaking.TeamWorking,
 			line: i18n.Tf("activity.node_state", "lead", i18n.T("activity.working")) +
 				i18n.T("activity.node_separator") +
 				i18n.Tf("activity.node_state", "spec", i18n.T("activity.stopped")),
@@ -166,7 +167,7 @@ func TestOfLowerBound(t *testing.T) {
 		Now:    now,
 	}
 	got := Of(in)
-	if got.State != WaitingTurn {
+	if got.State != turntaking.WaitingTurn {
 		t.Fatalf("State = %v, want the wait for the human's turn", got.State)
 	}
 	if want := i18n.Tf("activity.line_waiting_human", "lead", durationText(9*time.Minute, true)); got.Line != want {
@@ -187,7 +188,7 @@ func TestOfNoAgents(t *testing.T) {
 		Graph: graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Now:   now,
 	})
-	if got.State != Stalled {
+	if got.State != turntaking.Stalled {
 		t.Errorf("State = %v, want Stalled", got.State)
 	}
 	if got.Last != "" {
@@ -215,7 +216,7 @@ func TestOfUnknownLength(t *testing.T) {
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Now:    now,
 	})
-	if got.State != WaitingTurn {
+	if got.State != turntaking.WaitingTurn {
 		t.Fatalf("State = %v, want the wait for the human's turn", got.State)
 	}
 	want := i18n.Tf("activity.line_waiting_human", "lead", i18n.T("activity.unknown_length"))
@@ -271,7 +272,7 @@ func TestOfWorkerAgent(t *testing.T) {
 		},
 		Now: now,
 	})
-	if got.State != Working {
+	if got.State != turntaking.TeamWorking {
 		t.Fatalf("State = %v, want Working", got.State)
 	}
 	want := i18n.Tf("activity.node_state", "demo-coder", i18n.T("activity.working")) +
@@ -286,11 +287,11 @@ func TestOfWorkerAgent(t *testing.T) {
 // first, then the stopped ones, then the working ones (5.2).
 func TestSort(t *testing.T) {
 	teams := []Team{
-		{Name: fixtureSeen("working"), State: Working},
-		{Name: fixtureSeen("stopped-short"), State: Stalled, Stalled: time.Minute},
-		{Name: fixtureSeen("answer"), State: WaitingAnswer, Stalled: 2 * time.Minute},
-		{Name: fixtureSeen("turn"), State: WaitingTurn, Stalled: 30 * time.Minute},
-		{Name: fixtureSeen("stopped-long"), State: Stalled, Stalled: time.Hour},
+		{Name: fixtureSeen("working"), State: turntaking.TeamWorking},
+		{Name: fixtureSeen("stopped-short"), State: turntaking.Stalled, Stalled: time.Minute},
+		{Name: fixtureSeen("answer"), State: turntaking.WaitingAnswer, Stalled: 2 * time.Minute},
+		{Name: fixtureSeen("turn"), State: turntaking.WaitingTurn, Stalled: 30 * time.Minute},
+		{Name: fixtureSeen("stopped-long"), State: turntaking.Stalled, Stalled: time.Hour},
 	}
 	Sort(teams)
 	want := []string{"turn", "answer", "stopped-long", "stopped-short", "working"}

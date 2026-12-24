@@ -8,6 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/activity"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 func downInput(raw string) target.Input {
@@ -46,7 +47,7 @@ func TestUnreadableDefinitionKeepsObservedRowsOutsideMemberPattern(t *testing.T)
 		{Agent: fixtureSeen("Upper-1"), Node: fixtureSeen("1"), Status: "working", Seq: 1},
 		{Agent: fixtureSeen("Upper-Other"), Node: fixtureSeen("Other"), Status: "idle", Seq: 2},
 	}})
-	if got.State != activity.Working || len(got.Nodes) != 2 || len(got.Hired) != 0 {
+	if got.State != turntaking.TeamWorking || len(got.Nodes) != 2 || len(got.Hired) != 0 {
 		t.Fatalf("observed rows changed: %+v", got)
 	}
 	byName := map[string]activity.Node{}

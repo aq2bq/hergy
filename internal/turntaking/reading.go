@@ -52,12 +52,6 @@ func (r *DisplayReading) OutsideHolding() bool {
 	return r != nil && r.OutsideHeld
 }
 
-// Activity classifies a team's live permission and working observations with
-// the holder from this reading. A missing reading still permits live activity.
-func (r *DisplayReading) Activity(watching, blocked, working bool) TeamActivity {
-	return JudgeActivity(blocked, working, watching, r.OutsideHolding())
-}
-
 // Meaning interprets the visible turn line. A reading can identify the holder
 // for activity even when it lacks a time for displaying the turn line.
 func (r *DisplayReading) Meaning() (Meaning, bool) {
@@ -72,21 +66,6 @@ func (r *DisplayReading) Meaning() (Meaning, bool) {
 		view.Kind = AskedMemberHolding
 	}
 	return view, true
-}
-
-// JudgeActivity applies the turn-related priority after live observations
-// have identified working and permission-blocked agents.
-func JudgeActivity(blocked, working, watching, outsideHolding bool) TeamActivity {
-	switch {
-	case blocked:
-		return WaitingAnswer
-	case watching && outsideHolding:
-		return WaitingTurn
-	case working:
-		return TeamWorking
-	default:
-		return Stalled
-	}
 }
 
 // PendingReading is the watcher view of a question or the members with messages

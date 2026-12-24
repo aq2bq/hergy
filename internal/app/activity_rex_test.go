@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
+	"github.com/aq2bq/hergy/internal/turntaking"
 
 	"github.com/aq2bq/hergy/internal/display"
 
@@ -42,7 +43,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 		t.Fatalf("missing run in %+v", list.Items)
 	}
 	item := list.Items[index]
-	if item.Workspace.ID != testRexSession || item.Summary.State != string(activity.WaitingTurn.Term()) ||
+	if item.Workspace.ID != testRexSession || item.Summary.State != string(activity.TeamTerm(turntaking.WaitingTurn)) ||
 		item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("wrong Rex activity: %+v", item)
 	}
