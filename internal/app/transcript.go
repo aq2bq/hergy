@@ -10,6 +10,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
+	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -154,7 +155,7 @@ func (r *TranscriptResult) read(ctx context.Context, selected []transcriptCandid
 		note := TranscriptSession{Session: len(r.Sessions) + 1, Name: candidate.name, Worker: candidate.use.Owner.Worker,
 			Agent: candidate.use.Key.Agent, ID: candidate.use.Key.Value, Reason: candidate.reason}
 		if note.Reason == "" {
-			note.Reason = string(staffing.ConversationConflict(candidate.use, competitors.Uses, competitors.Damage, 0))
+			note.Reason = display.ConversationConflictCode(staffing.ConversationConflict(candidate.use, competitors.Uses, competitors.Damage, 0))
 		}
 		if note.Reason == "" {
 			note = r.readCandidate(ctx, read, candidate, note, competitors)
@@ -182,8 +183,8 @@ func (r *TranscriptResult) readCandidate(ctx context.Context, cache map[staffing
 		return note
 	}
 	if read.records.Precision > 0 {
-		if reason := staffing.ConversationConflict(candidate.use, competitors.Uses, competitors.Damage, read.records.Precision); reason != "" {
-			note.Reason = string(reason)
+		if reason := staffing.ConversationConflict(candidate.use, competitors.Uses, competitors.Damage, read.records.Precision); reason != staffing.NoConversationConflict {
+			note.Reason = display.ConversationConflictCode(reason)
 			return note
 		}
 	}

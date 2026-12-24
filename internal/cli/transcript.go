@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/options"
@@ -55,7 +56,7 @@ func writeTranscript(out io.Writer, result app.TranscriptResult) error {
 
 func writeTranscriptNote(out io.Writer, session app.TranscriptSession) error {
 	if session.Reason != "" {
-		if _, err := fmt.Fprintln(out, i18n.Tf("transcript.unreadable", session.Name, i18n.T("transcript.reason."+session.Reason))); err != nil {
+		if _, err := fmt.Fprintln(out, i18n.Tf("transcript.unreadable", session.Name, display.TranscriptReasonText(session.Reason))); err != nil {
 			return err
 		}
 	}

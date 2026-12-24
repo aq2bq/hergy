@@ -100,7 +100,7 @@ func prepareResume(ctx context.Context, in StartInput, plan *Plan) error {
 		}
 	}
 	reason := staffing.StartResumeBlocked(choices)
-	if reason == "" {
+	if reason == staffing.ResumeNotBlocked {
 		return nil
 	}
 	plan.Next = ""
@@ -108,5 +108,5 @@ func prepareResume(ctx context.Context, in StartInput, plan *Plan) error {
 		return nil
 	}
 	emit(in.Observe, Event{Plan: plan})
-	return refuse("invalid", i18n.Errorf("up.resume."+string(reason)))
+	return refuse("invalid", display.ResumeBlockError(reason))
 }

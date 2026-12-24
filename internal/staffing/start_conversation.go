@@ -7,17 +7,19 @@ import (
 )
 
 // StartConversationReason explains why a launch will start fresh or cannot resume.
-type StartConversationReason string
+type StartConversationReason uint8
 
 // Reasons distinguish an explicit fresh start from an unavailable conversation.
 const (
-	FreshRequested                StartConversationReason = "fresh"
-	ResumeUnsupported             StartConversationReason = "kind_unsupported"
-	NoPreviousConversation        StartConversationReason = "no_member_record"
-	NoConversationRef             StartConversationReason = "no_session_reference"
-	ConversationKindChanged       StartConversationReason = "kind_changed"
-	ConversationNotStored         StartConversationReason = "not_in_storage"
-	ConversationReadFailedAtStart StartConversationReason = "storage_unavailable"
+	NoStartConversationReason StartConversationReason = iota
+	FreshRequested
+	ResumeUnsupported
+	NoPreviousConversation
+	NoConversationRef
+	ConversationKindChanged
+	ConversationNotStored
+	ConversationReadFailedAtStart
+	StartConversationReasonCount
 )
 
 // StartConversation is the selected conversation or the reason it cannot be used.
@@ -52,7 +54,7 @@ func ChooseStartConversation(kind agentkind.Kind, canResume bool, previous Conve
 
 // Selected returns the native conversation when it can be used to start.
 func (c StartConversation) Selected() (ConversationKey, bool) {
-	return c.key, c.reason == "" && c.key.Value != ""
+	return c.key, c.reason == NoStartConversationReason && c.key.Value != ""
 }
 
 // Reason reports why the selection did not resolve to a conversation.
@@ -63,10 +65,9 @@ func (c StartConversation) Blocked() bool {
 	switch c.reason {
 	case NoPreviousConversation, NoConversationRef, ConversationNotStored, ConversationReadFailedAtStart:
 		return true
-	case FreshRequested, ResumeUnsupported, ConversationKindChanged:
+	default:
 		return false
 	}
-	return false
 }
 
 // AllowsStart reports whether the launch has an explicit fresh choice or a resume target.
@@ -141,12 +142,14 @@ func StoredResumeAlternatives(candidates []ConversationRef, found map[string]boo
 }
 
 // StartResumeBlock is the reason the team's resume plan cannot run.
-type StartResumeBlock string
+type StartResumeBlock uint8
 
 // A member can block the plan, or the plan may contain no usable choice.
 const (
-	ResumeChoiceBlocked StartResumeBlock = "blocked"
-	ResumeNoStart       StartResumeBlock = "none"
+	ResumeNotBlocked StartResumeBlock = iota
+	ResumeChoiceBlocked
+	ResumeNoStart
+	StartResumeBlockCount
 )
 
 // StartResumeBlocked requires at least one explicit fresh or selected start,
@@ -162,5 +165,5 @@ func StartResumeBlocked(choices []StartConversation) StartResumeBlock {
 	if !canStart {
 		return ResumeNoStart
 	}
-	return ""
+	return ResumeNotBlocked
 }

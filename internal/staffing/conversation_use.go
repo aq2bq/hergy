@@ -29,12 +29,14 @@ type ConversationDamage struct {
 }
 
 // ConversationConflictReason explains an unsafe conversation attribution.
-type ConversationConflictReason string
+type ConversationConflictReason uint8
 
-// The reasons are kept on the transcript's existing machine-readable surface.
+// A candidate may overlap another owner, or lack enough history to rule it out.
 const (
-	ConversationOverlap          ConversationConflictReason = "overlap"
-	ConversationOverlapUnchecked ConversationConflictReason = "overlap_unchecked"
+	NoConversationConflict ConversationConflictReason = iota
+	ConversationOverlap
+	ConversationOverlapUnchecked
+	ConversationConflictReasonCount
 )
 
 // ConversationConflict checks whether the complete candidate shares a native
@@ -66,7 +68,7 @@ func ConversationConflict(candidate ConversationUse, others []ConversationUse, d
 	if uncertain {
 		return ConversationOverlapUnchecked
 	}
-	return ""
+	return NoConversationConflict
 }
 
 func periodsOverlap(aStart, aEnd, bStart, bEnd time.Time, precision time.Duration) bool {

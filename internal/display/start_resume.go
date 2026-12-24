@@ -35,14 +35,44 @@ func (m MemberResume) Description() string {
 	if selected {
 		return resumeWithID(i18n.T("up.resume.resume"), conversation.Value)
 	}
-	reason := choice.Reason()
+	reason := startConversationReasonText(choice.Reason())
 	if choice.Blocked() {
-		return resumeWithID(i18n.T("up.resume."+string(reason)), conversation.Value)
+		return resumeWithID(reason, conversation.Value)
 	}
-	if reason == staffing.FreshRequested {
-		return i18n.Tf("up.resume.start_fresh", "--fresh")
+	return i18n.Tf("up.resume.start_fresh", reason)
+}
+
+func startConversationReasonText(reason staffing.StartConversationReason) string {
+	switch reason {
+	case staffing.FreshRequested:
+		return "--fresh"
+	case staffing.ResumeUnsupported:
+		return i18n.T("up.resume.kind_unsupported")
+	case staffing.NoPreviousConversation:
+		return i18n.T("up.resume.no_member_record")
+	case staffing.NoConversationRef:
+		return i18n.T("up.resume.no_session_reference")
+	case staffing.ConversationKindChanged:
+		return i18n.T("up.resume.kind_changed")
+	case staffing.ConversationNotStored:
+		return i18n.T("up.resume.not_in_storage")
+	case staffing.ConversationReadFailedAtStart:
+		return i18n.T("up.resume.storage_unavailable")
+	default:
+		return "[[up.resume.]]"
 	}
-	return i18n.Tf("up.resume.start_fresh", i18n.T("up.resume."+string(reason)))
+}
+
+// ResumeBlockError renders the team-level resume refusal, if one applies.
+func ResumeBlockError(reason staffing.StartResumeBlock) error {
+	switch reason {
+	case staffing.ResumeChoiceBlocked:
+		return i18n.Errorf("up.resume.blocked")
+	case staffing.ResumeNoStart:
+		return i18n.Errorf("up.resume.none")
+	default:
+		return nil
+	}
 }
 
 func resumeWithID(reason, id string) string {
