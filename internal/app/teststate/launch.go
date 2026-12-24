@@ -15,6 +15,9 @@ import (
 // LaunchSession is the session returned by RexLaunch.
 const LaunchSession = "session:01a27827-3a32-7de2-8311-7bab3356b0ef"
 
+// LaunchInstance is the active server reported by RexLaunch.
+const LaunchInstance = "launch-fixture"
+
 // SecondLaunchSession is the fixture's other workspace.
 const SecondLaunchSession = "session:01a27827-3a32-7de2-8311-7bab3356b0ff"
 
@@ -68,6 +71,14 @@ func launchReply(root string, request rexfixture.RexRequest) string {
 	switch request.Method {
 	case "session.attach_all", "session.list":
 		return launchSessions
+	case "session.attach":
+		view := launchView(root, request.Payload.Session)
+		if view == "" {
+			return ""
+		}
+		return `{"view":` + view + `}`
+	case "server.status":
+		return `{"instance_id":"` + LaunchInstance + `"}`
 	case "target.resolve":
 		if len(request.Payload.Queries) != 1 {
 			return ""
