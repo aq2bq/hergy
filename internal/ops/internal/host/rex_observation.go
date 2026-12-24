@@ -307,7 +307,7 @@ func (f *rexFeed) layout(runs []staffingfile.Reading) Layout {
 				run.tabs, run.panes = rexTabs(view.view, state), rexPanes(view.view, state)
 				if attempt, ok := state.RexAttempt(state.Name().Observation().Watcher().String()); ok && attempt.Kind.IsZero() {
 					block := f.blocks[rexBlockKey{view.view.Session, attempt.BlockID}]
-					run.watching = block != nil && block.err == nil && block.process.isWatcher(state.Launch().Executable)
+					run.watching = block != nil && block.err == nil && staffingrex.WatcherProcess(rexclient.Process(block.process), state.Launch().Executable)
 				}
 			}
 		}

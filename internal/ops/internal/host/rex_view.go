@@ -236,10 +236,6 @@ func ownsRexProcess(foreground, owner rexProcessIdentity) bool {
 
 type rexProcess rexclient.Process
 
-func (p rexProcess) isWatcher(bin string) bool {
-	return rexadapter.WatcherProcess(rexclient.Process(p), bin)
-}
-
 type rexStatus struct {
 	State   string
 	App     agentkind.RexName

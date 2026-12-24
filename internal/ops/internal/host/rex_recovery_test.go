@@ -6,14 +6,14 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
-	"github.com/aq2bq/hergy/internal/recovery"
-	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
@@ -81,9 +81,13 @@ func TestRecoveryReplacementResumesAndMovesFocusBeforeClosingOldBlock(t *testing
 		}
 		return run(ctx, in, args...)
 	}
-	block, _ := rexid.ParseBlock(old.BlockID)
-	observed := recovery.PaneObservation{Presence: recovery.Exited, Pane: staffing.PaneRef(block.String())}
-	newPane, result, err := recoveryrex.NewPaneReader(r).ReplaceRecoveryPane(observed, member, true, approveTestReplacement(t, r, observed, member.Resume.SessionValue))
+	newPane, result, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, beginTestReplacement,
+		func(block rexid.Block) error {
+			if block.String() != old.BlockID {
+				t.Fatalf("checking block %v instead of %v", block, old.BlockID)
+			}
+			return nil
+		})
 	if err == nil && !result.Valid() {
 		t.Fatal("missing Staffing replacement result")
 	}
@@ -109,12 +113,15 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 	const session = "8e6ce030-e02e-404c-bc53-dcea3def54e7"
 	member.Resume = &staffing.Resume{Args: []string{"--resume", session}, SessionKind: "id", SessionValue: session}
 	r, old, commands := rexClaudeFixture(t, member, true)
-	block, _ := rexid.ParseBlock(old.BlockID)
-	p := recovery.PaneObservation{Presence: recovery.Live, Pane: staffing.PaneRef(block.String()), State: recovery.Resting, PID: 42,
-		LastInput: time.Unix(1000, 0)}
-	// The process read at the final check now reports exit. This fixture
-	// would record a run or fail on an unexpected Rex command.
-	if got, _, err := recoveryrex.NewPaneReader(r).ReplaceRecoveryPane(p, member, true, approveTestReplacement(t, r, p, member.Resume.SessionValue)); got != "" || !errors.Is(err, recovery.ErrPaneChanged) || len(*commands) != 0 {
+	changed := errors.New("pane changed before replacement")
+	got, _, err := r.ReplaceApprovedPane(name.PaneID(old.BlockID), member, true, beginTestReplacement,
+		func(block rexid.Block) error {
+			if block.String() != old.BlockID {
+				t.Fatalf("checking block %v instead of %v", block, old.BlockID)
+			}
+			return changed
+		})
+	if got != "" || !errors.Is(err, changed) || len(*commands) != 0 {
 		t.Fatalf("changed pane was replaced: %v, %v, commands=%v", got, err, *commands)
 	}
 	state, _, err := r.store.Read(r.team)
@@ -136,29 +143,7 @@ func TestWatcherPresenceUsesTheForegroundExecutable(t *testing.T) {
 	}
 }
 
-func approveTestReplacement(t *testing.T, r *Rex, pane recovery.PaneObservation, session string) func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval {
-	t.Helper()
-	run, err := r.current()
-	if err != nil {
-		t.Fatal(err)
-	}
-	launch := run.Staffing()
-	agent, ok := launch.Agent("demo-lead")
-	if !ok {
-		t.Fatal("missing agent")
-	}
-	now := time.Now()
-	o := recovery.Observation{Agent: agent.Ref, Presence: pane.Presence, On: pane.State, PID: pane.PID, Started: pane.Started, LastInput: pane.LastInput}
-	var record recovery.Record
-	record.Step(launch.Ref(), "old", now.Add(-time.Minute), []recovery.Observation{o})
-	record.Step(launch.Ref(), "new", now.Add(-time.Minute), []recovery.Observation{o})
-	claim := record.Step(launch.Ref(), "new", now, []recovery.Observation{o})
-	if !record.MayClaim(claim, pane, now) || !record.Begin(*claim, now) {
-		t.Fatal("could not claim the test replacement")
-	}
-	check := staffing.CheckConversation(staffing.ConversationRef(session), staffing.ConversationStored)
-	record.RecordRestart(claim.Member(), check.Ref())
-	return func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
-		return record.ApproveReplacement(*claim, current, request, pane, check, agent.Conversation.Active())
-	}
+func beginTestReplacement(launch *staffing.Launch, _ staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) error {
+	_, err := launch.BeginReplacement(request, id, kind)
+	return err
 }
