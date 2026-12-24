@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Stop forwarding empty XDG paths to new Rex sessions and member panes, a behavior introduced in v0.13.0.
+
 - Show running members as unavailable in Apply when Rex has no usable status report.
 - Keep a worker hired under the same name safe from a `hergy down` already planned for the previous hire.
 - Let `hergy down` close both panes when a member replacement leaves both open.
