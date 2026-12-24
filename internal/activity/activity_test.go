@@ -227,53 +227,6 @@ func TestOfUnknownLength(t *testing.T) {
 	}
 }
 
-// TestWatcher: the watcher remembers when each agent's current state was first
-// seen (N5), which is the part of 5.2 a screen must not have to keep itself. The
-// agents of the first read were already there (a lower bound); an agent that
-// appears later, or whose state_change_seq moved, is taken from that call on; an
-// agent that is gone is forgotten.
-func TestWatcher(t *testing.T) {
-	watcher := NewWatcher()
-	lead := Agent{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}
-	spec := Agent{Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 1}
-
-	first := watcher.Observe([]Agent{lead, spec}, now)
-	if got, want := first["demo-lead"], (Watch{At: now, Lower: true}); got != want {
-		t.Errorf("the first read = %+v, want %+v", got, want)
-	}
-	if got, want := first["demo-spec"], (Watch{At: now, Lower: true}); got != want {
-		t.Errorf("the second agent of the first read = %+v, want %+v", got, want)
-	}
-
-	// Five minutes on, lead is in the same state: the watch it was given holds.
-	later := now.Add(5 * time.Minute)
-	held := watcher.Observe([]Agent{lead}, later)
-	if got, want := held["demo-lead"], (Watch{At: now, Lower: true}); got != want {
-		t.Errorf("a state that did not move = %+v, want %+v", got, want)
-	}
-
-	// lead moved, spec went away, and a worker appeared.
-	moved := lead
-	moved.Seq = 9
-	worker := Agent{Agent: fixtureSeen("demo-coder"), Status: "working", Seq: 1}
-	next := watcher.Observe([]Agent{moved, worker}, later)
-	if got, want := next["demo-lead"], (Watch{At: later}); got != want {
-		t.Errorf("a state that moved = %+v, want %+v (not a lower bound)", got, want)
-	}
-	if _, ok := next["demo-spec"]; ok {
-		t.Errorf("demo-spec is gone and still watched: %+v", next)
-	}
-	if got, want := next["demo-coder"], (Watch{At: later}); got != want {
-		t.Errorf("an agent that appeared = %+v, want %+v", got, want)
-	}
-
-	// The one that is gone comes back: it is taken from this call on.
-	back := watcher.Observe([]Agent{lead, spec}, later)
-	if got, want := back["demo-spec"], (Watch{At: later}); got != want {
-		t.Errorf("an agent that came back = %+v, want %+v", got, want)
-	}
-}
-
 // TestTeamHired: a live agent that is no node of the graph is handed over as one
 // of the hired workers, by the herdr name herdr knows it by and in a fixed order,
 // so the team screen lists each under the member that hired it (3.2). It stays

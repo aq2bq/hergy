@@ -16,15 +16,6 @@ const (
 	LayerLocal  = "local"
 )
 
-// EntryDoc turns one docs/roles entry into a Doc. A relative entry is resolved
-// against base.
-func EntryDoc(entry, base, layer string) document.Doc {
-	if !filepath.IsAbs(entry) {
-		entry = filepath.Join(base, entry)
-	}
-	return document.Doc{Layer: layer, Path: entry}
-}
-
 // Reader reads documents named by Doc.
 type Reader interface {
 	Read(d document.Doc) (string, error)
