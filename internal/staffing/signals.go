@@ -4,23 +4,26 @@ import "time"
 
 // TurnDoneSignal is a hook report as addressed by its writer.
 type TurnDoneSignal struct {
-	Launch LaunchRef
-	Label  string
-	ID     InvocationID
-	Pane   PaneRef
-	At     time.Time
-	Text   string
-	Source string
+	Launch       LaunchRef
+	Label        string
+	ID           InvocationID
+	Pane         PaneRef
+	At           time.Time
+	Text         string
+	Source       string
+	Conversation ConversationCheck
 }
 
 // SignalDisposition determines what to do with one hook report.
 type SignalDisposition uint8
 
-// A hook is discarded, held for placement, or admitted.
+// A hook is discarded, held for placement, or admitted. InternalThreadSignal
+// identifies a discard caused by the absence of a member conversation.
 const (
 	DiscardSignal SignalDisposition = iota
 	AwaitingPlacement
 	SignalAccepted
+	InternalThreadSignal
 )
 
 // AcceptedTurnDone proves that the addressed invocation matched the registration.
@@ -45,17 +48,30 @@ func (l *Launch) AcceptTurnDone(signal TurnDoneSignal) (AcceptedTurnDone, Signal
 		return AcceptedTurnDone{}, DiscardSignal
 	}
 	invocation, ok := l.Invocation(signal.Label)
-	if !ok || invocation.ID == "" || invocation.ID != signal.ID {
+	if !ok || invocation.ID == "" || invocation.ID != signal.ID ||
+		(signal.Source != "" && invocation.Kind.String() != signal.Source) ||
+		(invocation.Pane != "" && invocation.Pane != signal.Pane) {
 		return AcceptedTurnDone{}, DiscardSignal
+	}
+	if signal.Conversation.Storage() == ConversationMissing {
+		return AcceptedTurnDone{}, InternalThreadSignal
 	}
 	if invocation.Pane == "" {
 		return AcceptedTurnDone{}, AwaitingPlacement
 	}
-	if invocation.Pane != signal.Pane {
-		return AcceptedTurnDone{}, DiscardSignal
-	}
 	ref := AgentRef{Member: l.Member(signal.Label), ID: invocation.ID, Pane: invocation.Pane}
 	return AcceptedTurnDone{ref, signal}, SignalAccepted
+}
+
+// ReportedConversation returns the conversation an admitted hook may record.
+// A failed storage read preserves the reply and the previous conversation.
+func (s TurnDoneSignal) ReportedConversation() ConversationRef {
+	switch s.Conversation.Storage() {
+	case ConversationMissing, ConversationReadFailed:
+		return ""
+	default:
+		return s.Conversation.Ref()
+	}
 }
 
 // PaneObservation ties a terminal label to an observed pane.

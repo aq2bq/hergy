@@ -102,6 +102,25 @@ func DecodeTurn(ctx context.Context, arg string, stdin []byte) (Notice, error) {
 	return notice, nil
 }
 
+// CheckConversation observes the storage used by the hook process. Codex notify
+// supplies a thread ID but no distinction between member and internal threads.
+func (n Notice) CheckConversation(ctx context.Context) staffing.ConversationCheck {
+	ref := staffing.ConversationRef(n.SessionID)
+	storage := staffing.ConversationUnknown
+	if n.Source == "codex" && ref != "" {
+		exists, err := codexConversationExists(ctx, n.SessionID)
+		switch {
+		case err != nil:
+			storage = staffing.ConversationReadFailed
+		case exists:
+			storage = staffing.ConversationStored
+		default:
+			storage = staffing.ConversationMissing
+		}
+	}
+	return staffing.CheckConversation(ref, storage)
+}
+
 // SavedTurn carries the resulting association and the original argument for
 // post-save hooks. Recorded is false for outdated or unregistered invocations.
 type SavedTurn struct {

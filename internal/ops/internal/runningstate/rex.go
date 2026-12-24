@@ -115,6 +115,25 @@ func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, so
 	return changed && err == nil, err
 }
 
+// RecordTurnDone applies Staffing's admission rule before saving any report.
+func (s Store) RecordTurnDone(team name.TeamName, signal staffing.TurnDoneSignal) (staffing.SignalDisposition, error) {
+	disposition := staffing.DiscardSignal
+	err := s.WithGeneration(team, Generation{value: string(signal.Launch)}, func(state State) error {
+		l := state.model
+		_, disposition = l.AcceptTurnDone(signal)
+		if disposition != staffing.SignalAccepted && disposition != staffing.AwaitingPlacement {
+			return nil
+		}
+		ref := staffing.AgentRef{Member: l.Member(signal.Label), ID: signal.ID, Pane: signal.Pane}
+		changed, err := l.ReportConversation(ref, signal.Source, signal.ReportedConversation())
+		if err != nil || !changed {
+			return err
+		}
+		return s.writeLaunch(team, l)
+	})
+	return disposition, err
+}
+
 // ReplacementClosed records the new agent and any old pane still awaiting closure.
 func (s Store) ReplacementClosed(team name.TeamName, gen Generation, r RexAttempt, oldClosed bool) (staffing.ReplacementResult, error) {
 	var result staffing.ReplacementResult

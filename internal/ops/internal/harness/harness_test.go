@@ -162,18 +162,10 @@ func TestPayloadReadsEachHarness(t *testing.T) {
 			t.Errorf("Payload(%q, %q) = %q, %q, %v", c.arg, c.stdin, text, from, err)
 		}
 	}
-	// Codex's title turn is not the member's turn (ErrNotATurn), told by its
-	// input or by its reply.
-	for _, title := range []string{
-		`{"type":"agent-turn-complete","thread-id":"t2","input-messages":["Generate a concise, single-line task title of at most 36 characters.\n\nUser prompt:\nreply pong"],"last-assistant-message":"{\"title\":\"Reply pong\"}"}`,
-		`{"type":"agent-turn-complete","thread-id":"t2","input-messages":["x"],"last-assistant-message":"{\"title\":\"開発タスクを実装する\"}"}`,
-	} {
-		if _, from, err := decodeTestPayload(t, title, nil); !errors.Is(err, ErrNotATurn) || from != "codex" {
-			t.Errorf("the title turn %s = %q, %v; want ErrNotATurn", title, from, err)
-		}
-	}
-	if text, _, err := decodeTestPayload(t, `{"type":"agent-turn-complete","input-messages":["x"],"last-assistant-message":"{\"title\":\"a\"}\nmore"}`, nil); err != nil || text == "" {
-		t.Errorf("a reply that only starts like a title object was dropped: %q, %v", text, err)
+	const titleReply = `{"title":"a valid reply"}`
+	text, from, err := decodeTestPayload(t, `{"type":"agent-turn-complete","last-assistant-message":"{\"title\":\"a valid reply\"}"}`, nil)
+	if err != nil || text != titleReply || from != "codex" {
+		t.Errorf("title-shaped reply = %q, %q, %v", text, from, err)
 	}
 	if _, _, err := decodeTestPayload(t, "", []byte("  \n")); !errors.Is(err, ErrNoPayload) {
 		t.Errorf("empty: %v, want ErrNoPayload", err)

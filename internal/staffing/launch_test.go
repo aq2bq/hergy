@@ -128,3 +128,27 @@ func TestReplacementCancellationRestoresTheOriginalConversationSelection(t *test
 		t.Fatalf("restored = %+v, want %+v", restored, old)
 	}
 }
+
+func TestAcceptTurnDoneUsesConversationStorageEvidence(t *testing.T) {
+	l := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{
+		"lead": {ID: "invocation", Label: "lead", Kind: agentkind.FromProfile("codex"), Pane: "pane"},
+	}})
+	signal := TurnDoneSignal{Launch: "run", ID: "invocation", Label: "lead", Pane: "pane", Source: "codex", Text: "reply"}
+	signal.Conversation = CheckConversation("internal", ConversationMissing)
+	proof, result := l.AcceptTurnDone(signal)
+	if result != InternalThreadSignal || proof.Valid() {
+		t.Fatalf("missing conversation returned %v, %+v", result, proof)
+	}
+
+	signal.Conversation = CheckConversation("unreadable", ConversationReadFailed)
+	proof, result = l.AcceptTurnDone(signal)
+	if result != SignalAccepted || !proof.Valid() || proof.Signal().Text != "reply" || proof.Signal().ReportedConversation() != "" {
+		t.Fatalf("unreadable storage returned %v, %+v", result, proof)
+	}
+
+	signal.Conversation = CheckConversation("stored", ConversationStored)
+	proof, result = l.AcceptTurnDone(signal)
+	if result != SignalAccepted || !proof.Valid() || proof.Signal().ReportedConversation() != "stored" {
+		t.Fatalf("stored conversation returned %v, %+v", result, proof)
+	}
+}

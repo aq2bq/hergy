@@ -51,10 +51,9 @@ func findCodexSessions(ctx context.Context, start staffing.MemberStart, ids []st
 	return searchNativeFiles(ctx, dir, ids, 0, transcript.CodexRolloutMatches)
 }
 
-// CodexConversationExists checks the hook process's active session store.
-// A missing store or an incomplete search returns an error rather than proving
-// that the reported thread has no conversation file.
-func CodexConversationExists(ctx context.Context, id string) (bool, error) {
+// codexConversationExists checks active storage and reports an incomplete search
+// as an error. A missing directory is not proof that the thread is absent.
+func codexConversationExists(ctx context.Context, id string) (bool, error) {
 	home := CodexHome()
 	if home == "" {
 		return false, fs.ErrNotExist
@@ -139,19 +138,6 @@ func CodexHome() string {
 	return filepath.Join(home, ".codex")
 }
 
-// isCodexTitleTurn tells Codex's title turn by its input, or by a reply that is
-// nothing but a title object.
-func isCodexTitleTurn(inputs []string, reply string) bool {
-	if len(inputs) == 1 && strings.HasPrefix(inputs[0], codexTitleTask) {
-		return true
-	}
-	var title struct {
-		Title *string `json:"title"`
-	}
-	trimmed := strings.TrimSpace(reply)
-	return strings.HasPrefix(trimmed, "{") && json.Unmarshal([]byte(trimmed), &title) == nil && title.Title != nil && !strings.Contains(trimmed, "\n")
-}
-
 // NotifyThen runs the person's own Codex notify (EnvNotifyThen, as Wire set
 // it) with the same JSON argument, and does not wait for it: hergy replaced it
 // for that process only (d-a70c). An empty or unreadable value runs nothing.
@@ -166,9 +152,6 @@ func NotifyThen(then, payload string) {
 		go func() { _ = cmd.Wait() }()
 	}
 }
-
-// codexTitleTask opens the input of Codex's title turn.
-const codexTitleTask = "Generate a concise, single-line task title"
 
 func matchCodexHook(fields hookFields) hookMatch {
 	if fields.text("type") == "agent-turn-complete" {
@@ -185,11 +168,7 @@ func decodeCodexHook(_ context.Context, fields hookFields) (string, string, erro
 	if matchCodexHook(fields) == noHookMatch {
 		return fields.text("last_assistant_message"), id, nil
 	}
-	reply := fields.text("last-assistant-message")
-	if isCodexTitleTurn(hookValue[[]string](fields, "input-messages"), reply) {
-		return "", "", ErrNotATurn
-	}
-	return reply, id, nil
+	return fields.text("last-assistant-message"), id, nil
 }
 
 func afterCodexTurn(saved SavedTurn) {
