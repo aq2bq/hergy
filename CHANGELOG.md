@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Install Rex resume rules with `hergy install rex` and warn when members or the watcher will not resume after a Rex restart.
+
 ## 0.15.0 - 2026-12-24
 
 ### Added
