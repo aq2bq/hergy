@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -96,6 +97,7 @@ type RexAttempt struct {
 	SeenBlockID string           `json:"seen_block_id,omitempty"`
 	SessionID   string           `json:"session_id,omitempty"`
 	InitialHire staffing.HireRef `json:"-"`
+	Watcher     bool             `json:"-"`
 }
 
 // File writes the public projection alongside the authoritative Staffing facts.
@@ -217,8 +219,16 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 	}
 	if f.RexAttempts != nil {
 		out.Invocations = make(map[string]staffing.Invocation, len(f.RexAttempts))
+		watcherLabel := domainname.Observe(f.Team).Watcher().String()
 		for label, a := range f.RexAttempts {
-			out.Invocations[label] = fromAttempt(a)
+			// The legacy wire format stores the watcher as a kind-less Rex row.
+			if label == watcherLabel && a.Label == label && a.ID != "" && a.Kind.IsZero() {
+				out.Watcher = staffing.WatcherPlacement{
+					Ref: staffing.WatcherRef(a.ID), Label: a.Label, Pane: staffing.PaneRef(a.BlockID), Window: a.WindowID,
+				}
+			} else {
+				out.Invocations[label] = fromAttempt(a)
+			}
 		}
 	}
 	return out
@@ -263,13 +273,20 @@ func Project(l staffing.Registration) LegacyRegistration {
 		t := Topology(*l.Topology)
 		out.Topology = &t
 	}
-	if l.Invocations != nil {
+	if l.Invocations != nil || l.Watcher.Ref != "" {
 		out.RexAttempts = make(map[string]RexAttempt, len(l.Invocations))
 		for label, attempt := range l.Invocations {
 			out.RexAttempts[label] = FromAttempt(attempt)
 		}
 	}
+	if l.Watcher.Ref != "" {
+		out.RexAttempts[l.Watcher.Label] = fromWatcher(l.Watcher)
+	}
 	return out
+}
+
+func fromWatcher(w staffing.WatcherPlacement) RexAttempt {
+	return RexAttempt{ID: string(w.Ref), Label: w.Label, BlockID: string(w.Pane), WindowID: w.Window, Watcher: true}
 }
 
 func fromAttempt(a RexAttempt) staffing.Invocation {

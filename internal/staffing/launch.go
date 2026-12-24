@@ -107,6 +107,7 @@ type Registration struct {
 	WorkerProfilesAtLaunch []WorkerProfileAtLaunch
 	Hires                  []Hire
 	Received               []Receipt
+	Watcher                WatcherPlacement
 	Invocations            map[string]Invocation
 	Replacements           map[string]Replacement
 	Startup                StartupResult
@@ -476,7 +477,8 @@ func (l *Launch) StageAfterPaneLoss(previous AgentRef, observed PaneClose, id In
 
 func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previous InvocationID, resume ConversationSelection) (StartRequest, error) {
 	current := l.registration.Invocations[label]
-	if current.ID != previous || previous != "" && current.Pane == "" {
+	if current.ID != previous || previous != "" && current.Pane == "" ||
+		l.registration.Watcher.Label == label && l.registration.Watcher.Ref != "" {
 		return StartRequest{}, ErrRunChanged
 	}
 	if previous != "" {

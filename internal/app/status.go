@@ -135,7 +135,7 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	moved := make(map[staffing.PaneRef]rexdriver.LocatedAgentReading)
 	for _, invocation := range launch.Invocations() {
 		location, movedPane := read.movedPane(invocation.Label)
-		if !movedPane || invocation.Kind.IsZero() {
+		if !movedPane {
 			continue
 		}
 		agent, err := reader.ReadLocatedAgent(ctx, invocation, location)

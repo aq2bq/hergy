@@ -20,11 +20,6 @@ func PaneWindow(view rexclient.SessionView, pane staffing.PaneRef) string {
 	return ""
 }
 
-// HasInvocation reports whether the session still shows the registered block.
-func HasInvocation(view rexclient.SessionView, recorded staffing.Invocation) bool {
-	return PaneWindow(view, recorded.Pane) != ""
-}
-
 // VisibleInvocations matches the saved invocations against one Rex view.
 func VisibleInvocations(view rexclient.SessionView, recorded []staffing.Invocation) []staffing.Invocation {
 	var visible []staffing.Invocation
@@ -35,18 +30,4 @@ func VisibleInvocations(view rexclient.SessionView, recorded []staffing.Invocati
 		}
 	}
 	return visible
-}
-
-// FindPlacement finds a current invocation by label or pane before any effect.
-func FindPlacement(view rexclient.SessionView, launch *staffing.Launch, target string) (staffing.Invocation, bool) {
-	for _, invocation := range launch.Invocations() {
-		if invocation.Label != target && string(invocation.Pane) != target {
-			continue
-		}
-		if window := PaneWindow(view, invocation.Pane); window != "" {
-			invocation.Window = window
-			return invocation, true
-		}
-	}
-	return staffing.Invocation{}, false
 }

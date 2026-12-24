@@ -177,7 +177,7 @@ func (r *Rex) StartWatcher(root name.PaneID, strip rexadapter.WatchStrip, placed
 	if err != nil {
 		return err
 	}
-	a, err := r.store.NewRexAttempt(r.team, r.generation, strip.Name.String(), agentkind.Kind{})
+	a, err := r.store.StageWatcher(r.team, r.generation, strip.Name.String())
 	if err != nil {
 		return err
 	}

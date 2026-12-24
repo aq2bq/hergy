@@ -452,7 +452,15 @@ func TestLegacyWatcherPlacementSurvivesANewWriter(t *testing.T) {
 	if !ok || placed.ID != watcher.ID || placed.BlockID != block.String() || placed.WindowID != window.String() {
 		t.Fatalf("watcher placement = %+v", placed)
 	}
-	if panes := state.Staffing().PlanDown().Panes(); len(panes) != 1 || panes[0] != staffing.PaneRef(block.String()) {
+	model := state.Staffing()
+	savedWatcher, ok := model.Watcher()
+	if !ok || savedWatcher.Ref != staffing.WatcherRef(watcher.ID) || savedWatcher.Pane != staffing.PaneRef(block.String()) {
+		t.Fatalf("legacy watcher was not restored separately: %+v", savedWatcher)
+	}
+	if _, ok := model.Invocation(label); ok {
+		t.Fatal("legacy watcher was restored as an invocation")
+	}
+	if panes := model.PlanDown().Panes(); len(panes) != 1 || panes[0] != staffing.PaneRef(block.String()) {
 		t.Fatalf("down with only the watcher = %v", panes)
 	}
 

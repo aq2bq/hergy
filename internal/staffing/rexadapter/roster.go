@@ -46,7 +46,7 @@ func ObserveStatusRows(launch *staffing.Launch, members []staffing.MemberStart, 
 	invocations := launch.Invocations()
 	slices.SortFunc(invocations, func(a, b staffing.Invocation) int { return strings.Compare(a.Label, b.Label) })
 	for _, invocation := range invocations {
-		if _, hired := launch.HiredWorker(invocation.Label); !hired && !invocation.Kind.IsZero() {
+		if _, hired := launch.HiredWorker(invocation.Label); !hired {
 			add(name.Observe(invocation.Label), "", invocation.Kind, false)
 		}
 	}

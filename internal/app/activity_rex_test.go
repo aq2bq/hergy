@@ -136,7 +136,12 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 	for _, pane := range []struct{ label, kind, id string }{
 		{"rex-core-lead", "claude", testRexBlock}, {"rex-core-turns", "", watchID},
 	} {
-		attempt, err := store.NewRexAttempt(team, gen, pane.label, agentkind.FromProfile(pane.kind))
+		var attempt staffingfile.RexAttempt
+		if pane.label == "rex-core-turns" {
+			attempt, err = store.StageWatcher(team, gen, pane.label)
+		} else {
+			attempt, err = store.NewRexAttempt(team, gen, pane.label, agentkind.FromProfile(pane.kind))
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

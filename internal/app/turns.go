@@ -212,10 +212,8 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	}
 	_, names := hirersIn(launch)
 	for _, invocation := range launch.Invocations() {
-		if !invocation.Kind.IsZero() {
-			label := domainname.Observe(invocation.Label)
-			names[domainname.ShortIn(label, w.team.Observation()).String()] = label
-		}
+		label := domainname.Observe(invocation.Label)
+		names[domainname.ShortIn(label, w.team.Observation()).String()] = label
 	}
 	changed = w.applyTurnEdges() || changed
 	tickStart := w.watch.Team().LogLength()

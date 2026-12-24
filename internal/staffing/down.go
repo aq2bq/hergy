@@ -6,12 +6,22 @@ import (
 	"time"
 )
 
+// OwnedPane is a placed pane owned by the launch. It has either an invocation
+// ID or a watcher reference, so a close result matches the original placement.
+type OwnedPane struct {
+	Pane       PaneRef
+	Label      string
+	Window     string
+	Invocation InvocationID
+	Watcher    WatcherRef
+}
+
 // Down identifies a launch or one of its hires and the panes it owns at plan
 // time. A later hire with the same short name does not inherit this plan.
 type Down struct {
 	launch     LaunchRef
 	worker     MemberRef
-	placements []Invocation
+	placements []OwnedPane
 	hires      map[PaneRef]HireRef
 }
 
@@ -30,8 +40,8 @@ func (d Down) Panes() []PaneRef {
 	return panes
 }
 
-// Placements returns the recorded invocations whose panes the plan covers.
-func (d Down) Placements() []Invocation { return slices.Clone(d.placements) }
+// Placements returns the recorded panes that the plan covers.
+func (d Down) Placements() []OwnedPane { return slices.Clone(d.placements) }
 
 // HireForPane reports the registered hire that owns the pane.
 func (d Down) HireForPane(pane PaneRef) (HireRef, bool) {
@@ -46,12 +56,19 @@ func (l *Launch) PlanDown() Down {
 		if a.Pane == "" {
 			continue
 		}
-		d.placements = append(d.placements, a)
+		d.placements = append(d.placements, invocationPane(a))
 		if hire, ok := l.HiredWorker(a.Label); ok {
 			d.hires[a.Pane] = hire.Ref()
 		}
 	}
+	if watcher, exists := l.Watcher(); exists && watcher.Pane != "" {
+		d.placements = append(d.placements, OwnedPane{Pane: watcher.Pane, Label: watcher.Label, Window: watcher.Window, Watcher: watcher.Ref})
+	}
 	return d
+}
+
+func invocationPane(a Invocation) OwnedPane {
+	return OwnedPane{Pane: a.Pane, Label: a.Label, Window: a.Window, Invocation: a.ID}
 }
 
 // PlanWorkerDown captures the panes of one still-registered hire.
@@ -63,10 +80,10 @@ func (l *Launch) PlanWorkerDown(label string) (Down, bool) {
 		d := Down{launch: l.Ref(), worker: l.Member(label)}
 		for _, a := range l.OwnedInvocations() {
 			if a.Label == label && a.Pane != "" {
-				d.placements = append(d.placements, a)
+				d.placements = append(d.placements, invocationPane(a))
 			}
 		}
-		slices.SortFunc(d.placements, func(a, b Invocation) int {
+		slices.SortFunc(d.placements, func(a, b OwnedPane) int {
 			return cmp.Compare(a.Pane, b.Pane)
 		})
 		return d, true
@@ -173,8 +190,8 @@ func (l *Launch) ownsDownResult(result LaunchDown) bool {
 		return l.OwnsWorkerDown(plan)
 	}
 	for _, current := range l.PlanDown().placements {
-		if !slices.ContainsFunc(plan.placements, func(observed Invocation) bool {
-			return current.ID == observed.ID && current.Pane == observed.Pane
+		if !slices.ContainsFunc(plan.placements, func(observed OwnedPane) bool {
+			return current.Invocation == observed.Invocation && current.Watcher == observed.Watcher && current.Pane == observed.Pane
 		}) {
 			return false
 		}

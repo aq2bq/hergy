@@ -55,13 +55,13 @@ func (r *Rex) current() (statefile.Reading, error) {
 }
 
 func (view rexView) owns(a statefile.RexAttempt) bool {
-	return rexadapter.HasInvocation(rexclient.SessionView(view), statefile.ToAttempt(a))
+	return rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(a.BlockID)) != ""
 }
 
 func rexTabs(view rexView, run statefile.Reading) []rexadapter.Tab {
 	windows := make(map[string]bool)
-	for _, invocation := range rexadapter.VisibleInvocations(rexclient.SessionView(view), run.Staffing().Invocations()) {
-		windows[invocation.Window] = true
+	for _, pane := range rexPanes(view, run) {
+		windows[pane.TabID] = true
 	}
 	var tabs []rexadapter.Tab
 	for _, window := range view.Windows {
@@ -96,7 +96,13 @@ func (r *Rex) Panes() ([]rexadapter.Pane, error) {
 	if err != nil {
 		return nil, err
 	}
-	return visiblePanes(view, state.Staffing().PlanDown().Placements()), nil
+	var panes []rexadapter.Pane
+	for _, owned := range state.Staffing().PlanDown().Placements() {
+		if window := rexadapter.PaneWindow(rexclient.SessionView(view), owned.Pane); window != "" {
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(owned.Pane), Label: name.Observe(owned.Label), TabID: window})
+		}
+	}
+	return panes, nil
 }
 
 // DownInventory reads ownership and pane visibility from the same observation.
@@ -125,13 +131,11 @@ func (r *Rex) readDownView() (rexView, error) {
 }
 
 func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {
-	return visiblePanes(view, state.Staffing().Invocations())
-}
-
-func visiblePanes(view rexView, placements []staffing.Invocation) []rexadapter.Pane {
 	var panes []rexadapter.Pane
-	for _, placement := range rexadapter.VisibleInvocations(rexclient.SessionView(view), placements) {
-		panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: placement.Window})
+	for _, attempt := range state.RexAttempts() {
+		if window := rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(attempt.BlockID)); window != "" {
+			panes = append(panes, rexadapter.Pane{ID: name.PaneID(attempt.BlockID), Label: name.Observe(attempt.Label), TabID: window})
+		}
 	}
 	return panes
 }
@@ -164,9 +168,6 @@ func (r *Rex) LiveAgents() ([]rexadapter.Agent, error) {
 	}
 	var agents []rexadapter.Agent
 	for _, invocation := range rexadapter.VisibleInvocations(rexclient.SessionView(view), run.Staffing().Invocations()) {
-		if invocation.Kind.IsZero() {
-			continue
-		}
 		agent, err := r.agent(statefile.FromAttempt(invocation))
 		if rexadapter.Is(err, rexadapter.Gone) {
 			continue
@@ -197,11 +198,17 @@ func (r *Rex) placement(target name.Target) (statefile.RexAttempt, error) {
 }
 
 func rexPlacement(view rexView, run statefile.Reading, target name.Target) (statefile.RexAttempt, error) {
-	invocation, found := rexadapter.FindPlacement(rexclient.SessionView(view), run.Staffing(), target.String())
-	if !found {
-		return statefile.RexAttempt{}, gone(target)
+	label := target.String()
+	for _, attempt := range run.RexAttempts() {
+		if attempt.Label != label && attempt.BlockID != label {
+			continue
+		}
+		if window := rexadapter.PaneWindow(rexclient.SessionView(view), staffing.PaneRef(attempt.BlockID)); window != "" {
+			attempt.WindowID = window
+			return attempt, nil
+		}
 	}
-	return statefile.FromAttempt(invocation), nil
+	return statefile.RexAttempt{}, gone(target)
 }
 
 func gone(target name.Target) error {

@@ -9,10 +9,13 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// RexAttempt projects the staged or placed invocation of a member.
+// RexAttempt projects a member invocation or the watcher registration.
 func (s Reading) RexAttempt(label string) (RexAttempt, bool) {
 	if s.model == nil {
 		return RexAttempt{}, false
+	}
+	if watcher, ok := s.model.Watcher(); ok && watcher.Label == label {
+		return fromWatcher(watcher), true
 	}
 	attempt, ok := s.model.Invocation(label)
 	return FromAttempt(attempt), ok
@@ -24,9 +27,12 @@ func (s Reading) RexAttempts() []RexAttempt {
 		return nil
 	}
 	invocations := s.model.Invocations()
-	out := make([]RexAttempt, 0, len(invocations))
+	out := make([]RexAttempt, 0, len(invocations)+1)
 	for _, a := range invocations {
 		out = append(out, FromAttempt(a))
+	}
+	if watcher, ok := s.model.Watcher(); ok {
+		out = append(out, fromWatcher(watcher))
 	}
 	return out
 }
@@ -43,6 +49,15 @@ func (s Store) NewRexAttempt(team name.TeamName, gen staffing.LaunchRef, label s
 func (s Store) StageMemberStart(team name.TeamName, gen staffing.LaunchRef, label string, kind agentkind.Kind, resume staffing.ConversationSelection) (RexAttempt, error) {
 	attempt, _, err := s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, "", resume, nil)
 	return attempt, err
+}
+
+// StageWatcher records a watcher request in the existing launch.
+func (s Store) StageWatcher(team name.TeamName, gen staffing.LaunchRef, label string) (RexAttempt, error) {
+	a := RexAttempt{ID: s.newInvocation(), Label: label, Watcher: true}
+	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
+		return l.StageWatcher(label, staffing.WatcherRef(a.ID))
+	})
+	return a, err
 }
 
 // StageHire saves a hire and its first Rex request in one generation-checked write.
@@ -116,6 +131,9 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen staffing.LaunchRef, lab
 // CancelRexAttempt discards a request that did not place a pane.
 func (s Store) CancelRexAttempt(team name.TeamName, gen staffing.LaunchRef, a, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
+		if a.Watcher {
+			return l.CancelWatcher(staffing.WatcherRef(a.ID))
+		}
 		if a.InitialHire != (staffing.HireRef{}) {
 			return l.CancelHire(a.InitialHire, staffing.InvocationID(a.ID))
 		}
@@ -141,6 +159,9 @@ func (s Store) RollBackReplacement(team name.TeamName, gen staffing.LaunchRef, r
 // PlaceRexAttempt attaches Rex's returned pane and window to the request.
 func (s Store) PlaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, a RexAttempt, window rexid.Window, block rexid.Block) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
+		if a.Watcher {
+			return l.PlaceWatcher(staffing.WatcherRef(a.ID), staffing.PaneRef(block.String()), window.String())
+		}
 		return l.Place(startRequest(l, a), window.String(), staffing.PaneRef(block.String()), staffing.ConversationRef(a.SessionID))
 	})
 }
@@ -251,9 +272,12 @@ func (s Reading) OwnedRexPanes() []RexAttempt {
 		return nil
 	}
 	owned := s.model.OwnedInvocations()
-	out := make([]RexAttempt, 0, len(owned))
+	out := make([]RexAttempt, 0, len(owned)+1)
 	for _, a := range owned {
 		out = append(out, FromAttempt(a))
+	}
+	if watcher, ok := s.model.Watcher(); ok {
+		out = append(out, fromWatcher(watcher))
 	}
 	return out
 }
