@@ -160,7 +160,7 @@ type turnWatcher struct {
 	graph      *settings.Graph
 	terminal   turnrex.Prompter
 	generation staffing.LaunchRef
-	watch      turnfile.Watch
+	watch      *turnfile.Watch
 	out        io.Writer
 	read       func() (tabs []team.Tab, agents []staffingrex.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
@@ -173,7 +173,7 @@ type turnWatcher struct {
 
 func newTurnWatcher(teamName domainname.TeamName, graph *settings.Graph, h turnrex.Prompter, path string, out io.Writer) *turnWatcher {
 	return &turnWatcher{
-		team: teamName, graph: graph, terminal: h, watch: turnfile.Watch{Path: path}, out: out,
+		team: teamName, graph: graph, terminal: h, watch: &turnfile.Watch{Path: path}, out: out,
 		clock: time.Now,
 		band:  turnrex.NewBand(teamName.String(), nil, nil),
 	}

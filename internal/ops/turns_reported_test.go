@@ -114,7 +114,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				t.Fatal("turn ended before the hook grace")
 			}
 			if tc.kind == "agy" && tc.before == "working" && tc.after == "done" {
-				if deadline := f.w.nextTurnDeadline(); !deadline.Equal(f.now.Add(turntaking.SignalGrace)) {
+				if deadline := f.w.watch.NextDeadline(); !deadline.Equal(f.now.Add(turntaking.SignalGrace)) {
 					t.Fatalf("idle watcher deadline = %v, want the hook grace", deadline)
 				}
 			}

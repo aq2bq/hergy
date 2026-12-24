@@ -1,8 +1,6 @@
 package ops
 
 import (
-	"cmp"
-	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
@@ -15,40 +13,12 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-// turnRegistrations combines Staffing's saved registrations and the watcher
-// roster. Rex-only members are observable before their registration is saved.
 func (w *turnWatcher) turnRegistrations(launch *staffing.Launch, live []staffingrex.Agent) []turntaking.Participation {
-	names := map[string]string{}
-	hirers := map[string]string{}
-	for _, m := range w.graph.Members {
-		short := m.Name.String()
-		names[short] = domainname.RunningNames(w.team.Ref()).Member(m.Name)
+	configured := make([]domainname.MemberName, 0, len(w.graph.Members))
+	for _, member := range w.graph.Members {
+		configured = append(configured, member.Name)
 	}
-	for _, worker := range launch.Hires() {
-		short := domainname.ShortIn(domainname.Observe(worker.Name), w.team.Observation()).String()
-		names[short], hirers[short] = worker.Name, worker.From
-	}
-	panes := map[string]staffing.PaneRef{}
-	for _, agent := range live {
-		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
-		names[short] = agent.Name.String()
-		panes[short] = staffing.PaneRef(agent.PaneID.String())
-	}
-	var roster []turntaking.Participation
-	for short, name := range names {
-		member := launch.Member(name)
-		ref := staffing.AgentRef{Member: member, Pane: panes[short]}
-		if registered, ok := launch.Agent(name); ok && registered.Ref.Pane != "" {
-			ref = registered.Ref
-		}
-		row := turntaking.Participation{Label: short, Member: member, Agent: ref}
-		if full := names[hirers[short]]; full != "" {
-			row.Hirer = launch.Member(full)
-		}
-		roster = append(roster, row)
-	}
-	slices.SortFunc(roster, func(a, b turntaking.Participation) int { return cmp.Compare(a.Label, b.Label) })
-	return roster
+	return rexadapter.Participations(launch, configured, live)
 }
 
 func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, live []staffingrex.Agent, at time.Time) (bool, error) {

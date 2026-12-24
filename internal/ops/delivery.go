@@ -141,8 +141,10 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		}
 		row.Members = append(row.Members, applied)
 	}
-	for _, note := range workerNotes(running.state.Launch().Workers, running.Built) {
-		addNote(note)
+	if launch := running.state.Staffing(); launch != nil {
+		for _, note := range workerNotes(launch.WorkerProfilesAtLaunch(), running.Built) {
+			addNote(note)
+		}
 	}
 
 	if oldRecord {
@@ -201,11 +203,11 @@ func compareDelivery(running RunningTeam, cat *catalog.Catalog) deliveryDrift {
 // workerNotes is the team's own note: a worker entry's profile changed since the
 // launch, so the next worker hired from it gets the new engine, while the workers
 // already hired keep theirs (d-36ef). A run with no worker entries says nothing.
-func workerNotes(workers []staffingfile.WorkerDefinition, r *Resolved) []string {
+func workerNotes(workers []staffing.WorkerProfileAtLaunch, r *Resolved) []string {
 	if len(workers) == 0 {
 		return nil
 	}
-	before := map[string]staffingfile.WorkerDefinition{}
+	before := map[string]staffing.WorkerProfileAtLaunch{}
 	for _, worker := range workers {
 		before[worker.From+"/"+worker.Purpose] = worker
 	}
@@ -219,9 +221,7 @@ func workerNotes(workers []staffingfile.WorkerDefinition, r *Resolved) []string 
 		if !ok {
 			continue
 		}
-		if was.Profile == worker.Profile &&
-			was.Start == staffingfile.StartFingerprint(p.Kind, p.Args) &&
-			was.Env == staffingfile.EnvFingerprint(p.Env) {
+		if was.Matches(worker.Profile, staffingfile.StartFingerprint(p.Kind, p.Args), staffingfile.EnvFingerprint(p.Env)) {
 			continue
 		}
 		out = append(out, i18n.Tf("apply.note_worker", worker.Purpose))
