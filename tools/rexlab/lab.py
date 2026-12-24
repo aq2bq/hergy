@@ -18,7 +18,7 @@ import uuid
 sys.dont_write_bytecode = True
 
 import no_status
-from checks import check, check_result, recovery_graces
+from checks import check, check_result, recovery_graces, source_records_recovery
 from probe import HERE, Probe, same_endpoint, wait, write_json
 from team import MEMBERS, Team
 
@@ -173,7 +173,7 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
             if len(labs) >= 2:
                 raise RuntimeError("at most two labs can run side by side")
             lab.prepare(source, commit, installed_rules)
-            lab.meta["source_recovery"] = (source / "internal/ops/turn_recovery.go").is_file()
+            lab.meta["source_recovery"] = source_records_recovery(source)
             lab.meta["recovery_graces_seconds"] = recovery_graces(source)
             lab.save()
             lab.evidence("recovery-graces", lab.meta["recovery_graces_seconds"])

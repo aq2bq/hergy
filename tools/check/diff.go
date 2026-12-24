@@ -75,7 +75,10 @@ func (r *runner) git(args ...string) (string, error) {
 // files and environment their tests read, have changed (terms_test.go reads
 // the documents, so a change to a README reruns it).
 func gatesFor(paths []string) []gate {
-	want := map[string]bool{"words": slices.ContainsFunc(paths, wordsPath)}
+	want := map[string]bool{
+		"words":  slices.ContainsFunc(paths, wordsPath),
+		"rexlab": slices.ContainsFunc(paths, rexlabPath),
+	}
 	add := func(names ...string) {
 		for _, n := range names {
 			want[n] = true
@@ -148,6 +151,13 @@ func gatesFor(paths []string) []gate {
 		}
 	}
 	return out
+}
+
+func rexlabPath(p string) bool {
+	return strings.HasPrefix(p, "tools/rexlab/") ||
+		strings.HasPrefix(p, "internal/recovery/") ||
+		strings.HasPrefix(p, "internal/ops/") && strings.Contains(p, "recovery") ||
+		p == "internal/ops/turns.go" || p == "internal/ops/turns_rex.go"
 }
 
 // wordsPath covers the catalog, its renderers and generated outputs. Changes to
