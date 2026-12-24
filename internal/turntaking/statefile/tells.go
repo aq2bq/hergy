@@ -1,4 +1,4 @@
-package turns
+package statefile
 
 import (
 	"encoding/json"
@@ -8,7 +8,21 @@ import (
 	"sort"
 	"strconv"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
+
+// Tell is one hergy tell as hergy turns reads it: who handed what turn to
+// whom. From is a member's short name, or "" for the person. To is a short
+// name, or Human when the member marked its text as the person's.
+type Tell struct {
+	From         string             `json:"from"`
+	To           string             `json:"to"`
+	At           time.Time          `json:"at"`
+	Body         string             `json:"body,omitempty"`
+	OriginPane   string             `json:"origin_pane,omitempty"`
+	OriginMember staffing.MemberRef `json:"origin_member,omitzero"`
+}
 
 // TellDir is where one team's tells wait for the watcher:
 // <stateDir>/turns/<team>.tells/, one file each, written by hergy tell and

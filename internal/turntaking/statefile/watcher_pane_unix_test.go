@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package turns
+package statefile
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
 func TestWatcherPanesUsesOnlyLiveMarkersWithoutReplacingOtherWatchers(t *testing.T) {

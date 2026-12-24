@@ -1,17 +1,16 @@
 //go:build darwin || linux
 
-package turns
+package statefile
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
-	"golang.org/x/sys/unix"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 // WatcherPane identifies an independently started watcher by its process and
@@ -33,12 +32,8 @@ func HoldWatcherPane(stateDir string, team name.TeamName, block rexid.Block) fun
 		return func() {}
 	}
 	path := filepath.Join(dir, strconv.Itoa(os.Getpid())+"."+block.String())
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return func() {}
-	}
-	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		_ = f.Close()
+	f, err := statefile.TryLock(path)
+	if err != nil || f == nil {
 		return func() {}
 	}
 	return func() {
@@ -76,5 +71,5 @@ func paneMarkerHeld(path string) bool {
 		return false
 	}
 	defer func() { _ = f.Close() }()
-	return errors.Is(unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB), unix.EWOULDBLOCK)
+	return statefile.Locked(f)
 }

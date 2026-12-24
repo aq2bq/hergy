@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"fmt"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	"time"
 
 	"slices"
@@ -211,7 +212,7 @@ func recordTell(teamName domainname.Seen, sender TellResult, to, body string, no
 	if now == nil {
 		now = time.Now
 	}
-	return turns.WriteTell(turns.TellDir(dir, teamName.String()), turns.Tell{From: from, To: to, At: now(), Body: body, OriginPane: sender.originPane, OriginMember: sender.originMember})
+	return turnfile.WriteTell(turnfile.TellDir(dir, teamName.String()), turnfile.Tell{From: from, To: to, At: now(), Body: body, OriginPane: sender.originPane, OriginMember: sender.originMember})
 }
 
 func recoveringRecipient(r *Resolved, driver *host.Rex, member domainname.Seen) bool {

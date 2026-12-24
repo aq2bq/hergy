@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"errors"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	"io"
 	"os"
 	"time"
@@ -12,7 +13,6 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -50,7 +50,7 @@ func TurnDone(in TurnDoneInput) error {
 	if err != nil {
 		return err
 	}
-	sig := turns.Signal{Member: in.Member, At: now(), Text: notice.Text, Source: notice.Source}
+	sig := turnfile.Signal{Member: in.Member, At: now(), Text: notice.Text, Source: notice.Source}
 	saved, disposition, err := saveTurnSignal(dir, in, sig, notice.CheckConversation(ctx))
 	if err != nil {
 		return err
@@ -63,7 +63,7 @@ func TurnDone(in TurnDoneInput) error {
 }
 
 func logInternalThread(dir, team, member string, at time.Time) error {
-	log, err := openTurnsLog(turns.LogPath(dir, team))
+	log, err := openTurnsLog(turnfile.LogPath(dir, team))
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func logInternalThread(dir, team, member string, at time.Time) error {
 	return errors.Join(err, log.Close())
 }
 
-func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal, conversation staffing.ConversationCheck) (harness.SavedTurn, staffing.SignalDisposition, error) {
+func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversation staffing.ConversationCheck) (harness.SavedTurn, staffing.SignalDisposition, error) {
 	sig.Generation, sig.Attempt = os.Getenv(harness.EnvRexGeneration), os.Getenv(harness.EnvRexAttempt)
 	saved := harness.SavedTurn{StateDir: dir, Attempt: sig.Attempt, Argument: in.Payload, At: sig.At}
 	if sig.Generation == "" && sig.Attempt == "" {
@@ -110,7 +110,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turns.Signal, conversation
 	if disposition != staffing.SignalAccepted && disposition != staffing.AwaitingPlacement {
 		return saved, disposition, nil
 	}
-	if err := turns.WriteSignal(turns.SignalDir(dir, in.Team), sig); err != nil {
+	if err := turnfile.WriteSignal(turnfile.SignalDir(dir, in.Team), sig); err != nil {
 		return saved, staffing.DiscardSignal, err
 	}
 	saved.SessionID = string(signal.ReportedConversation())

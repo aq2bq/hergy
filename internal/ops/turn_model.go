@@ -2,6 +2,7 @@ package ops
 
 import (
 	"cmp"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	"slices"
 	"time"
 
@@ -98,7 +99,7 @@ func (w *turnWatcher) modelPanes(live []terminal.Agent) []turntaking.PaneReading
 	return readings
 }
 
-func (w *turnWatcher) modelTell(run runningstate.State, note turns.Tell, panes []staffing.PaneObservation) *turntaking.Tell {
+func (w *turnWatcher) modelTell(run runningstate.State, note turnfile.Tell, panes []staffing.PaneObservation) *turntaking.Tell {
 	if note.OriginPane == "" {
 		return w.model.RecordLegacyTell(note.From, note.To, note.Body, note.At, note.Body != "")
 	}
