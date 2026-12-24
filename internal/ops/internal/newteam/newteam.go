@@ -17,9 +17,9 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/resourcewrite"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/profile"
 	"github.com/aq2bq/hergy/internal/scaffold"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // In is one write of a team definition's folder.

@@ -5,8 +5,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/definition"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
 	"github.com/aq2bq/hergy/internal/prose"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // The size of one guide, counted the way d-81c1 and d-00a9 decide: only the

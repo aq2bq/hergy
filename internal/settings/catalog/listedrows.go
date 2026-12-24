@@ -13,8 +13,8 @@ import (
 )
 
 // This file decides which rows a list draws, and therefore what the band's
-// numbers are (r-ea17, d-4d88). It lives under internal/ops/internal, so the
-// entrances cannot count rows of their own: they ask ops.
+// numbers are (r-ea17, d-4d88). The Settings catalog supplies the same rows to
+// the list and to the count.
 //
 // A row is one name in one place: a team definition's directory, a role's
 // document (or, on the project's side, a name the list still shows without one:

@@ -6,7 +6,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/definition"
-	"github.com/aq2bq/hergy/internal/ops/internal/catalog"
+	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
 // AgreementInput is what one team's agreement check needs (C6). It mirrors
