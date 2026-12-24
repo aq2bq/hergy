@@ -21,28 +21,33 @@ func (h *hqRead) Stop(teamName string) (HQStopped, error) {
 	if read.Err != nil {
 		return HQStopped{}, hqRefuse(http.StatusServiceUnavailable, read.Err.Error())
 	}
-	one, found := h.findRunning(read, teamName)
-	if !found {
+	target, found, err := registeredTeamStop(read, teamName)
+	if err != nil {
+		return HQStopped{}, hqRefuse(http.StatusServiceUnavailable, err.Error())
+	}
+	one := target.team
+	project, visible := projectOf(one, h.act.projectViews())
+	if !found || !visible {
 		return HQStopped{}, hqRefuse(http.StatusNotFound, i18n.Tf("error.team_not_running", teamName))
 	}
-	env, err := h.act.envAt(one.Project)
+	env, err := h.act.envAt(project.Path)
 	if err != nil {
 		return HQStopped{}, hqError(err)
 	}
-	result, err := StopTeam(context.Background(), h.stopInput(env, one, read))
+	result, err := StopTeam(context.Background(), h.stopInput(env, target))
 	if err != nil {
 		return HQStopped{}, hqRefuse(http.StatusInternalServerError, err.Error())
 	}
-	return HQStopped{Team: teamName, Definition: one.Definition, Project: one.Project,
-		Workspace: HQWorkspace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
+	workspace := one.State.Launch().Workspace
+	return HQStopped{Team: teamName, Definition: one.Definition, Project: project.Path,
+		Workspace: HQWorkspace{ID: workspace.ID, Label: workspace.Label},
 		Closed:    HQClosed{Members: result.Closed.Members, Workers: result.Closed.Workers},
 		StoppedAt: clockText(time.Now()), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
 }
 
-func (h *hqRead) stopInput(env Environment, one runningTeam, read session) StopInput {
-	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
-	target := teamStopTarget(running, read.forRun(one.state).Tabs)
-	return StopInput{Env: env, Target: target, Layer: one.Place.Layer(), Timeout: 30000,
+func (h *hqRead) stopInput(env Environment, target StopTarget) StopInput {
+	layer := target.team.State.Launch().Layer.At(env.ProjectRoot).Layer()
+	return StopInput{Env: env, Target: target, Layer: layer, Timeout: 30000,
 		SelfPane: CurrentPane(), Now: h.stopNow, Pause: h.stopPause,
 		PendingLaunches: h.visitPendingLaunches, Locks: h.locks}
 }
@@ -62,7 +67,9 @@ func (h *hqRead) findRunning(read session, name string) (runningTeam, bool) {
 type stopTarget struct{ members, workers []string }
 
 func (h *hqRead) stopTargets(env Environment, one runningTeam, read session) stopTarget {
-	in := h.stopInput(env, one, read)
+	running := team.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
+	target := teamStopTarget(running, read.forRun(one.state).Tabs)
+	in := h.stopInput(env, target)
 	in.PlanOnly = true
 	result, _ := StopTeam(context.Background(), in)
 	plan := result.Plan
