@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // Recorder applies one operation's run identity, clock, and storage error
@@ -47,7 +47,7 @@ func (r Recorder) Starting(start *staffing.MemberStart, pane domainname.PaneID, 
 }
 
 // Start records a launch attempt and reads its session only after bootstrap receipt.
-func (r Recorder) Start(h terminal.Sessions, start *staffing.MemberStart, pane domainname.PaneID, requestedAt time.Time, reason Reason) {
+func (r Recorder) Start(h rexadapter.Sessions, start *staffing.MemberStart, pane domainname.PaneID, requestedAt time.Time, reason Reason) {
 	run := r.Run()
 	if run.Generation.String() == "" {
 		return
@@ -73,7 +73,7 @@ func startRecord(start *staffing.MemberStart, pane domainname.PaneID, requestedA
 
 // BeforeClose records the observation while the agent is still available. The
 // returned function cancels that boundary if Agent refuses the close.
-func (r Recorder) BeforeClose(h terminal.Sessions, name domainname.Seen, pane domainname.PaneID, worker bool) func() {
+func (r Recorder) BeforeClose(h rexadapter.Sessions, name domainname.Seen, pane domainname.PaneID, worker bool) func() {
 	run := r.Run()
 	if run.Generation.String() == "" {
 		return nil
@@ -94,7 +94,7 @@ func (r Recorder) BeforeClose(h terminal.Sessions, name domainname.Seen, pane do
 }
 
 // ResumeID returns the session requested for this exact live pane.
-func (r Recorder) ResumeID(agent terminal.Agent, worker bool) string {
+func (r Recorder) ResumeID(agent rexadapter.Agent, worker bool) string {
 	record, found := r.find(r.Run(), agent.Name, agent.PaneID, worker)
 	if !found || !record.matchesAgent(agent) {
 		return ""
@@ -132,10 +132,10 @@ func (r Recorder) save(run Run, record Record) {
 	}
 }
 
-func observe(h terminal.Sessions, record Record) (*reference, Reason) {
+func observe(h rexadapter.Sessions, record Record) (*reference, Reason) {
 	agent, err := h.RetainedSession(record.Pane)
 	switch {
-	case terminal.Is(err, terminal.Gone):
+	case rexadapter.Is(err, rexadapter.Gone):
 		return nil, AgentGone
 	case err != nil:
 		return nil, AgentReadError
@@ -146,18 +146,18 @@ func observe(h terminal.Sessions, record Record) (*reference, Reason) {
 
 // withSession validates a live agent's reference against the recorded identity
 // and returns the observation without writing it to the log.
-func (r Record) withSession(agent terminal.Agent) Record {
+func (r Record) withSession(agent rexadapter.Agent) Record {
 	r.Reference, r.Reason = referenceFrom(agent, r)
 	return r
 }
 
 // matchesAgent reports whether this record and the agent name the same pane,
 // agent name and kind.
-func (r Record) matchesAgent(agent terminal.Agent) bool {
+func (r Record) matchesAgent(agent rexadapter.Agent) bool {
 	return r.Pane != "" && agent.PaneID == r.Pane && agent.Name.String() == r.Agent && agent.Kind.String() == r.Kind
 }
 
-func referenceFrom(agent terminal.Agent, record Record) (*reference, Reason) {
+func referenceFrom(agent rexadapter.Agent, record Record) (*reference, Reason) {
 	if !record.matchesAgent(agent) {
 		return nil, AgentGone
 	}

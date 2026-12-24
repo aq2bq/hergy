@@ -13,13 +13,13 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Run ties a checked team to the generation allocated by runningstate.
+// Run identifies the Staffing launch described by a team history.
 type Run struct {
 	Team       domainname.TeamName
-	Generation runningstate.Generation
+	Generation staffing.LaunchRef
 	Project    domainplace.Project
 }
 

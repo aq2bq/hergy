@@ -5,12 +5,12 @@ import (
 	"os"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
 // LiveAgent is an agent assigned to this team by its tab, including workers.
 type LiveAgent struct {
-	Agent  terminal.Agent
+	Agent  rexadapter.Agent
 	Worker bool
 }
 

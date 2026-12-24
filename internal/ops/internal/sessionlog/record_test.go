@@ -12,35 +12,35 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 type sessionPort struct {
-	name, pane, id string
-	err            error
-	gets           int
+	name     domainname.Seen
+	pane, id string
+	err      error
+	gets     int
 }
 
-func (p *sessionPort) Lookup(target domainname.Target) (terminal.Agent, error) {
+func (p *sessionPort) Lookup(target domainname.Target) (rexadapter.Agent, error) {
 	return p.RetainedSession(target)
 }
 
-func (p *sessionPort) RetainedSession(domainname.Target) (terminal.Agent, error) {
+func (p *sessionPort) RetainedSession(domainname.Target) (rexadapter.Agent, error) {
 	p.gets++
 	if p.err != nil {
-		return terminal.Agent{}, p.err
+		return rexadapter.Agent{}, p.err
 	}
-	return terminal.Agent{Name: name.Observe(p.name), PaneID: domainname.PaneID(p.pane), Kind: agentkind.FromProfile("codex"), Session: terminal.ObserveSession("rex-turn-done", "codex", "id", p.id)}, nil
+	return rexadapter.Agent{Name: p.name, PaneID: domainname.PaneID(p.pane), Kind: agentkind.FromProfile("codex"), Session: rexadapter.ObserveSession("rex-turn-done", "codex", "id", p.id)}, nil
 }
 
 func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	dir := t.TempDir()
-	store := runningstate.At(filepath.Join(dir, "teams"))
+	store := statefile.At(filepath.Join(dir, "teams"))
 	team, _ := domainname.ParseTeamName("demo")
 	project, _ := domainplace.NewProject(dir)
-	gen, err := store.Begin(team, runningstate.Launch{Project: project, Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
+	gen, err := store.Begin(team, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,17 +57,17 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := &sessionPort{name: target.String(), pane: "w1:p2"}
+	port := &sessionPort{name: target.Observation(), pane: "w1:p2"}
 	h := port
 	worker := staffing.MemberStart{Name: target, Short: short.Short(), From: from, Kind: agentkind.FromProfile("codex")}
 	r.Begin()
 	r.Start(h, &worker, "w1:p2", requested, "")
-	if r.BeforeClose(h, name.Observe(target.String()), "w2:p2", true) != nil || port.gets != 1 {
+	if r.BeforeClose(h, target.Observation(), "w2:p2", true) != nil || port.gets != 1 {
 		t.Fatal("a pane outside the recorded launch was observed")
 	}
 	now = now.Add(time.Second)
 	port.id = "fixture-session"
-	if r.BeforeClose(h, name.Observe(target.String()), "w1:p2", true) == nil {
+	if r.BeforeClose(h, target.Observation(), "w1:p2", true) == nil {
 		t.Fatal("worker's late session was missed")
 	}
 	if err := store.End(team); err != nil {
@@ -93,7 +93,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	dir := t.TempDir()
 	team, _ := domainname.ParseTeamName("demo")
 	project, _ := domainplace.NewProject(dir)
-	gen, err := runningstate.At(filepath.Join(dir, "teams")).Begin(team, runningstate.Launch{Project: project, Workspace: runningstate.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
+	gen, err := statefile.At(filepath.Join(dir, "teams")).Begin(team, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,17 +102,17 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	start := staffing.MemberStart{Name: target, Short: short.Short(), Kind: agentkind.FromProfile("codex")}
 	r := Recorder{Log: At(dir), Run: func() Run { return Run{team, gen, project} },
 		Now: func() time.Time { return time.Unix(10, 0) }, Report: func(err error) { t.Fatal(err) }}
-	port := &sessionPort{name: target.String(), pane: "w1:p1", id: "first"}
+	port := &sessionPort{name: target.Observation(), pane: "w1:p1", id: "first"}
 	h := port
 	r.Start(h, &start, "w1:p1", time.Unix(1, 0), "")
 	port.id = "second"
-	cancel := r.BeforeClose(h, name.Observe(target.String()), "w1:p1", false)
+	cancel := r.BeforeClose(h, target.Observation(), "w1:p1", false)
 	if cancel == nil {
 		t.Fatal("closing observation missing")
 	}
 	cancel()
-	port.err = &terminal.Failure{Kind: terminal.Gone}
-	if r.BeforeClose(h, name.Observe(target.String()), "w1:p1", false) == nil {
+	port.err = &rexadapter.Failure{Kind: rexadapter.Gone}
+	if r.BeforeClose(h, target.Observation(), "w1:p1", false) == nil {
 		t.Fatal("missing session at close was dropped")
 	}
 	rows, err := r.Log.Read(team)
