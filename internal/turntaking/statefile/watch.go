@@ -31,11 +31,11 @@ func (w *Watch) Load() error {
 // is retained until it can be imported against this roster.
 func (w *Watch) Prepare(launch staffing.LaunchRef, name string, roster []turntaking.Participation, at time.Time) (bool, error) {
 	if w.team != nil && w.team.Launch() == launch {
-		return w.team.SetRoster(roster, at), nil
+		return w.team.SetParticipations(roster, at), nil
 	}
 	if w.legacy == nil {
 		w.team = turntaking.NewTeam(launch)
-		w.team.SetRoster(roster, at)
+		w.team.SetParticipations(roster, at)
 		return true, nil
 	}
 	legacy := *w.legacy

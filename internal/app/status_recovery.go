@@ -24,7 +24,7 @@ func withStatusRecovery(row status.Row, record recovery.Record, run staffingfile
 	result := StatusRow{Row: row}
 	readiness := recoveryrex.ReadinessReport(rexclient.ParseStatus(row.State))
 	if p, ok := record.StatusFor(row.Name, readiness); ok {
-		session := p.Session
+		session := p.Conversation
 		if session == "" {
 			if attempt, ok := run.RexAttempt(row.Name); ok {
 				session = staffing.ConversationRef(attempt.SessionID)

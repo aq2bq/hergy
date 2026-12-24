@@ -18,7 +18,7 @@ func TestParticipationKeepsCheckpointRosterKey(t *testing.T) {
 		Hire: staffing.HireRef{Name: "worker", At: at},
 	}
 	team := turntaking.NewTeam(ref.Launch)
-	team.SetRoster([]turntaking.Participation{{
+	team.SetParticipations([]turntaking.Participation{{
 		Label: ref.Name, Member: ref,
 		Agent: staffing.AgentRef{Member: ref, ID: "invocation", Pane: "pane"},
 	}}, at)

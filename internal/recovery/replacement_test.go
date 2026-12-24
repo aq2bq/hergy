@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -37,7 +38,7 @@ func TestRecoveryRequiresFreshApprovalAfterTheReportedConversationChanges(t *tes
 	}
 	record.RecordRestart(claim.Member(), check.Ref())
 
-	if changed, err := launch.ReportConversation(ref, "", "new-report"); err != nil || !changed {
+	if changed, err := launch.ReportConversation(ref, agentkind.Kind{}, "new-report"); err != nil || !changed {
 		t.Fatalf("could not report the new conversation: %v", err)
 	}
 	current, _ := launch.Agent(ref.Member.Name)

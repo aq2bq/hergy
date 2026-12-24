@@ -142,7 +142,7 @@ func captureCheckpoint(t turntaking.TeamRecord) Checkpoint {
 		handoffs: make(map[*turntaking.HandoffRecord]int), questions: make(map[*turntaking.QuestionRecord]int), tells: make(map[*turntaking.TellRecord]int),
 		edges: make(map[*turntaking.EdgeRecord]int),
 	}
-	for _, member := range t.Roster {
+	for _, member := range t.Participations {
 		w.save.Roster = append(w.save.Roster, w.member(member))
 	}
 	w.save.HandoffOrder = checkpointIDs(t.Handoffs, w.handoff)
@@ -327,7 +327,7 @@ func restoreCheckpoint(c Checkpoint) (*turntaking.Team, error) {
 		questions: restoredObjects[turntaking.QuestionRecord](len(c.Questions)), tells: restoredObjects[turntaking.TellRecord](len(c.Tells)),
 		edges: restoredObjects[turntaking.EdgeRecord](len(c.Edges))}
 	r.restoreRelations(c)
-	record := turntaking.TeamRecord{Launch: c.Launch, Roster: savedRefs(&r, r.members, c.Roster),
+	record := turntaking.TeamRecord{Launch: c.Launch, Participations: savedRefs(&r, r.members, c.Roster),
 		Handoffs: savedRefs(&r, r.handoffs, c.HandoffOrder), Edges: savedRefs(&r, r.edges, c.EdgeOrder)}
 	for _, entry := range c.Log {
 		line := turntaking.TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: savedRef(&r, r.turns, entry.Turn),

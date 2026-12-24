@@ -19,7 +19,7 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	dev := staffing.MemberRef{Launch: "one", Name: "dev"}
 	lead := staffing.MemberRef{Launch: "one", Name: "lead"}
 	devAgent := staffing.AgentRef{Member: dev, ID: "dev-1", Pane: "dev-pane"}
-	team.SetRoster([]turntaking.Participation{
+	team.SetParticipations([]turntaking.Participation{
 		{Label: "dev", Member: dev, Agent: devAgent},
 		{Label: "lead", Member: lead, Agent: staffing.AgentRef{Member: lead}},
 	}, at)
@@ -84,7 +84,7 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	record := loaded.Record()
 	h := record.Handoffs[0]
 	var current *turntaking.TurnRecord
-	for _, member := range record.Roster {
+	for _, member := range record.Participations {
 		if member.Ref == dev {
 			current = member.Agent.Current
 		}

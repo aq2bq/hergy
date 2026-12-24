@@ -9,7 +9,7 @@ import (
 )
 
 func recordedTurnMember(record turntaking.TeamRecord, name string) *turntaking.MemberRecord {
-	for _, member := range record.Roster {
+	for _, member := range record.Participations {
 		if member.Name == name {
 			return member
 		}

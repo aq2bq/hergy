@@ -18,7 +18,7 @@ type Participation struct {
 // Launch returns the Staffing identity of the team’s current run.
 func (t *Team) Launch() staffing.LaunchRef { return t.launch }
 
-// Members returns a copy of the current roster list.
+// Members returns a copy of the current participants.
 func (t *Team) Members() []*Member { return append([]*Member(nil), t.members...) }
 
 // NamedMember looks up a member’s watcher label.
@@ -31,12 +31,12 @@ func (t *Team) NamedMember(label string) *Member {
 	return nil
 }
 
-// SetRoster reconciles one Staffing roster observation with the current team.
+// SetParticipations reconciles Staffing's observed participants with the current team.
 // Invocation replacement preserves handoffs owned by the member.
-func (t *Team) SetRoster(roster []Participation, at time.Time) bool {
+func (t *Team) SetParticipations(participations []Participation, at time.Time) bool {
 	changed := false
 	var members []*Member
-	for _, row := range roster {
+	for _, row := range participations {
 		m := t.Member(row.Member)
 		if m == nil {
 			m = t.addMember(row.Member, row.Label)
@@ -50,8 +50,8 @@ func (t *Team) SetRoster(roster []Participation, at time.Time) bool {
 			changed = t.placeAgent(m, row.Agent) != nil || changed
 		}
 	}
-	changed = t.retainRoster(at, members...) || changed
-	for _, row := range roster {
+	changed = t.retainParticipations(at, members...) || changed
+	for _, row := range participations {
 		changed = t.hireEdge(row.Hirer, row.Member, row.Member.Hire) || changed
 	}
 	return changed
@@ -69,5 +69,5 @@ func (t *Team) RemoveWorker(plan staffing.Down, at time.Time) bool {
 			remaining = append(remaining, m)
 		}
 	}
-	return t.retainRoster(at, remaining...)
+	return t.retainParticipations(at, remaining...)
 }

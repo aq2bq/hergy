@@ -29,7 +29,7 @@ func TestRecoverySessionKeepsSelectionUntilThatInvocationReports(t *testing.T) {
 
 	second := placeRecoverySession(t, launch, first, "second", "block:01a27827-3a33-7c5c-b1d2-efc82d98023e", retry)
 	rex.pane = second.Ref.Pane
-	if _, err := launch.ReportConversation(second.Ref, second.Kind.String(), reported); err != nil {
+	if _, err := launch.ReportConversation(second.Ref, second.Kind, reported); err != nil {
 		t.Fatal(err)
 	}
 	if id, err := reader.RecoverySession(second.Ref); err != nil || id != reported {
@@ -47,7 +47,7 @@ func TestRecoverySessionPrefersRexChosenOverRegisteredConversation(t *testing.T)
 	reader := NewPaneReader(rex)
 	const registered = "11111111-2222-4333-8444-555555555555"
 	const chosen = "22222222-3333-4444-8555-666666666666"
-	if _, err := launch.ReportConversation(agent.Ref, agent.Kind.String(), registered); err != nil {
+	if _, err := launch.ReportConversation(agent.Ref, agent.Kind, registered); err != nil {
 		t.Fatal(err)
 	}
 

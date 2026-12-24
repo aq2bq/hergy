@@ -64,7 +64,7 @@ func (r ring) HandsTheTurnTo(from, to Party) {
 }
 
 func (r ring) Roster(at time.Time, members ...*Member) bool {
-	return r.retainRoster(at, members...)
+	return r.retainParticipations(at, members...)
 }
 
 func (r ring) AgentReplaced(member *Member) *Agent {

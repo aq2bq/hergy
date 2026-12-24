@@ -118,7 +118,7 @@ func TestRecordRestoresQuestionBoxAndHookWithoutAliasing(t *testing.T) {
 	}
 }
 
-func TestSetRosterPreservesHandoffsAndDownRemovesOnlyItsHire(t *testing.T) {
+func TestSetParticipationsPreservesHandoffsAndDownRemovesOnlyItsHire(t *testing.T) {
 	r := newRing()
 	worker := r.Hire(r.lead, "scroll", 1)
 	note := r.tell(r.lead, worker, at)
@@ -131,8 +131,8 @@ func TestSetRosterPreservesHandoffsAndDownRemovesOnlyItsHire(t *testing.T) {
 		{Label: worker.Name, Member: worker.Ref(), Agent: worker.Agent().Ref(), Hirer: r.lead.Ref()},
 	}
 	roster[1].Agent.ID = "replacement"
-	if !r.SetRoster(roster, at) || r.Member(worker.Ref()) != worker || worker.Agent().Ref() != roster[1].Agent ||
-		note.handoff.state != Awaiting || r.SetRoster(roster, at) {
+	if !r.SetParticipations(roster, at) || r.Member(worker.Ref()) != worker || worker.Agent().Ref() != roster[1].Agent ||
+		note.handoff.state != Awaiting || r.SetParticipations(roster, at) {
 		t.Fatal("roster refresh lost the participation or handoff")
 	}
 	if r.RemoveWorker(staffing.Down{}, at) || !r.RemoveWorker(plan, at) || note.handoff.state != Removed {
@@ -154,7 +154,7 @@ func TestReadingStateCopiesThePendingReportAndRecognizesFold(t *testing.T) {
 	report := PaneReading{Agent: a.Ref(), Readiness: Done, ReportsDone: true, Sequence: 3, ReportedAt: stopAt}
 	r.ReadPanes(PaneReadings{Before: []PaneReading{start}, Now: []PaneReading{report}, At: stopAt})
 	recordedAgent := func() *AgentRecord {
-		for _, member := range r.Record().Roster {
+		for _, member := range r.Record().Participations {
 			if member.Ref == r.dev.Ref() {
 				return member.Agent
 			}

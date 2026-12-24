@@ -64,7 +64,7 @@ func TestRexRestoreKeepsTheRegisteredInvocation(t *testing.T) {
 	o := Observation{Agent: agent, Presence: Live, Report: ReadyReport}
 	var r Record
 	r.Step(agent.Member.Launch, "old", start, []Observation{o})
-	o.Report, o.On = NoReport, Background
+	o.Report, o.On = NoReport, BackgroundTask
 	r.Step(agent.Member.Launch, "new", start, []Observation{o})
 	o.Report = ReadyReport
 	offer := r.Step(agent.Member.Launch, "new", start.Add(time.Second), []Observation{o})
@@ -82,9 +82,9 @@ func TestMissingConversationRecordNeverSelectsAnAlternative(t *testing.T) {
 		want         Reason
 		alternatives []string
 	}{
-		{"missing", true, staffing.CheckConversation("conversation", staffing.ConversationMissing), MissingSession, []string{"other"}},
-		{"no reference", true, staffing.ConversationCheck{}, NoSession, nil},
-		{"driver cannot resume", false, staffing.CheckConversation("conversation", staffing.ConversationStored), NoSession, nil},
+		{"missing", true, staffing.CheckConversation("conversation", staffing.ConversationMissing), MissingConversation, []string{"other"}},
+		{"no reference", true, staffing.ConversationCheck{}, NoConversation, nil},
+		{"driver cannot resume", false, staffing.CheckConversation("conversation", staffing.ConversationStored), NoConversation, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			record, launch, claim, pane, _ := recoveryApprovalFixture(t, Exited)
@@ -92,7 +92,7 @@ func TestMissingConversationRecordNeverSelectsAnAlternative(t *testing.T) {
 				t.Fatal("unusable conversation was approved")
 			}
 			p := record.Members[claim.Member()]
-			if p.Kind != NeedsPerson || p.On != tc.want || p.Session != tc.check.Ref() ||
+			if p.Kind != NeedsPerson || p.On != tc.want || p.Conversation != tc.check.Ref() ||
 				!slices.Equal(p.Alternatives, tc.alternatives) || len(record.Restarts) != 0 {
 				t.Fatalf("unusable conversation: %+v, restarts = %v", p, record.Restarts)
 			}
@@ -138,9 +138,9 @@ func TestPreflightReadFailuresConsumeBoundedAttempts(t *testing.T) {
 func TestReadyStatusHidesRecordedRecoveryText(t *testing.T) {
 	agent := testAgent("old")
 	for _, p := range []Phase{
-		{Kind: Checking}, {Kind: Waiting, On: Background}, {Kind: Restarting},
-		{Kind: NeedsPerson, On: MissingSession}, {Kind: NeedsPerson, On: NoSession},
-		{Kind: NeedsPerson, On: AttemptsExhausted}, {Kind: NeedsPerson, On: Unknown}, {Kind: NeedsPerson, On: NoObservation},
+		{Kind: Checking}, {Kind: Waiting, On: BackgroundTask}, {Kind: Restarting},
+		{Kind: NeedsPerson, On: MissingConversation}, {Kind: NeedsPerson, On: NoConversation},
+		{Kind: NeedsPerson, On: AttemptsExhausted}, {Kind: NeedsPerson, On: CannotTellIdle}, {Kind: NeedsPerson, On: NoObservation},
 	} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
 		if _, show := r.StatusFor(agent.Member.Name, ReadyReport); show {
@@ -152,7 +152,7 @@ func TestReadyStatusHidesRecordedRecoveryText(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range []Phase{{Kind: Settled}, {Kind: Ended}, {Kind: NeedsPerson, On: Draft}} {
+	for _, p := range []Phase{{Kind: Settled}, {Kind: Ended}, {Kind: NeedsPerson, On: UnsentText}} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
 		if _, show := r.StatusFor(agent.Member.Name, NoReport); show {
 			t.Errorf("status displayed %s/%s", p.Kind, p.On)
@@ -174,10 +174,10 @@ func TestNextReviewUsesTheEarliestApplicableDeadline(t *testing.T) {
 		{"checking exited", Phase{Kind: Checking, Since: start}, Observation{Presence: Exited}, start.Add(ShellGrace)},
 		{"checking unavailable", Phase{Kind: Checking, Since: start}, Observation{Presence: Unavailable}, start.Add(ReportGrace)},
 		{"checking silent live", Phase{Kind: Checking, Since: start}, Observation{Presence: Live}, at.Add(time.Second)},
-		{"waiting detailed", Phase{Kind: Waiting}, Observation{Presence: Live, On: Draft}, at.Add(time.Second)},
+		{"waiting detailed", Phase{Kind: Waiting}, Observation{Presence: Live, On: UnsentText}, at.Add(time.Second)},
 		{"waiting no classifier", Phase{Kind: Waiting}, Observation{Presence: Live, On: NoClassifier}, time.Time{}},
-		{"needs person unclear", Phase{Kind: NeedsPerson, On: Unknown}, Observation{Presence: Live, On: Unknown}, at.Add(time.Second)},
-		{"needs person missing conversation", Phase{Kind: NeedsPerson, On: MissingSession}, Observation{Presence: Live, On: Resting}, time.Time{}},
+		{"needs person unclear", Phase{Kind: NeedsPerson, On: CannotTellIdle}, Observation{Presence: Live, On: CannotTellIdle}, at.Add(time.Second)},
+		{"needs person missing conversation", Phase{Kind: NeedsPerson, On: MissingConversation}, Observation{Presence: Live, On: Resting}, time.Time{}},
 		{"awaiting replacement", Phase{Kind: Restarting, Since: start}, Observation{Presence: Exited}, start.Add(ReportGrace)},
 		{"ended", Phase{Kind: Ended, Since: start}, Observation{Presence: Exited}, time.Time{}},
 		{"ordinary exit grace", Phase{Kind: Settled, Since: start}, Observation{Presence: Exited}, start.Add(EndGrace)},
@@ -232,7 +232,7 @@ func TestNeedsLivePaneOnlyWhenTheDetailsCanAdvanceRecovery(t *testing.T) {
 	}{
 		{"new server", "new", agent.Member.Launch, Phase{Kind: Settled}, Live, NoReport, true},
 		{"waiting on this server", "old", agent.Member.Launch, Phase{Kind: Waiting}, Live, NoReport, true},
-		{"unclear on this server", "old", agent.Member.Launch, Phase{Kind: NeedsPerson, On: Unknown}, Live, NoReport, true},
+		{"unclear on this server", "old", agent.Member.Launch, Phase{Kind: NeedsPerson, On: CannotTellIdle}, Live, NoReport, true},
 		{"ended on this server", "old", agent.Member.Launch, Phase{Kind: Ended}, Live, NoReport, false},
 		{"different launch", "new", "different", Phase{Kind: Waiting}, Live, NoReport, false},
 		{"ready", "new", agent.Member.Launch, Phase{Kind: Waiting}, Live, ReadyReport, false},
@@ -252,12 +252,12 @@ func TestRecoveryChangesReportTheReturnWithoutAnnouncingPlacement(t *testing.T) 
 	waiting := Phase{Kind: Waiting, On: Resting, Since: start.Add(time.Second)}
 	previous := Record{Members: map[string]Phase{"back": waiting}}
 	current := Record{Since: start, Members: map[string]Phase{
-		"back": {Kind: Settled}, "placing": {Kind: Restarting}, "waiting": {Kind: Waiting, On: Draft},
+		"back": {Kind: Settled}, "placing": {Kind: Restarting}, "waiting": {Kind: Waiting, On: UnsentText},
 	}}
 	at := start.Add(10 * time.Second)
 	got := current.Changes(previous, at)
 	if len(got) != 2 || got[0].Member != "back" || !got[0].Back || got[0].Elapsed != 10*time.Second ||
-		got[1].Member != "waiting" || got[1].Back || got[1].Current.On != Draft {
+		got[1].Member != "waiting" || got[1].Back || got[1].Current.On != UnsentText {
 		t.Fatalf("changes = %+v", got)
 	}
 	current.Since = time.Time{}
@@ -275,9 +275,9 @@ func TestSnapshotDetachesStatusAndStorageFromTheWatcher(t *testing.T) {
 	snapshot := record.Snapshot()
 	snapshot.Members[claim.Member()].Alternatives[0] = "other"
 	delete(snapshot.Members, claim.Member())
-	snapshot.Restarts[0].Session = "other"
+	snapshot.Restarts[0].Conversation = "other"
 	if p := record.Members[claim.Member()]; !slices.Equal(p.Alternatives, []string{"conversation"}) ||
-		record.Restarts[0].Session != "conversation" || len(snapshot.shellChecks) != 0 || len(record.shellChecks) != 1 {
+		record.Restarts[0].Conversation != "conversation" || len(snapshot.shellChecks) != 0 || len(record.shellChecks) != 1 {
 		t.Fatalf("snapshot and watcher still share state: phase=%+v, restart=%+v, snapshot shell checks=%v", p, record.Restarts, snapshot.shellChecks)
 	}
 }

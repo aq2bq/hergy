@@ -6,8 +6,8 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// RosterMember holds the member settings and the invocation visible in Rex.
-type RosterMember struct {
+// StatusRow holds the member settings and the invocation visible in Rex.
+type StatusRow struct {
 	Name         name.Seen
 	Role         string
 	Kind         agentkind.Kind
@@ -15,9 +15,9 @@ type RosterMember struct {
 	Live, Worker bool
 }
 
-// ObserveRoster combines member settings with the live invocations, preserving
+// ObserveStatusRows combines member settings with the live invocations, preserving
 // the selected member order and appending the workers visible in the team tabs.
-func ObserveRoster(team name.Seen, members []staffing.MemberStart, agents []Agent, tabs []Tab) []RosterMember {
+func ObserveStatusRows(team name.Seen, members []staffing.MemberStart, agents []Agent, tabs []Tab) []StatusRow {
 	observed := make(map[string]Agent, len(agents))
 	for _, agent := range agents {
 		if agent.Name.String() == "" {
@@ -27,20 +27,20 @@ func ObserveRoster(team name.Seen, members []staffing.MemberStart, agents []Agen
 			observed[agent.Name.String()] = agent
 		}
 	}
-	roster := make([]RosterMember, 0, len(members))
+	rows := make([]StatusRow, 0, len(members))
 	for _, member := range members {
 		agent, live := observed[member.Name.String()]
 		kind := agent.Kind
 		if kind.IsZero() {
 			kind = member.Kind
 		}
-		roster = append(roster, RosterMember{Name: member.Name.Observation(), Role: member.Role, Kind: kind, Agent: agent, Live: live})
+		rows = append(rows, StatusRow{Name: member.Name.Observation(), Role: member.Role, Kind: kind, Agent: agent, Live: live})
 	}
 	for _, worker := range WorkerAgents(team, agents, tabs) {
 		agent := observed[worker.Name.String()]
-		roster = append(roster, RosterMember{Name: worker.Name, Kind: agent.Kind, Agent: agent, Live: true, Worker: true})
+		rows = append(rows, StatusRow{Name: worker.Name, Kind: agent.Kind, Agent: agent, Live: true, Worker: true})
 	}
-	return roster
+	return rows
 }
 
 // WorkerAgents projects the live agents found in this team's worker tabs.

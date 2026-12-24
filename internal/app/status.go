@@ -119,8 +119,8 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 	for _, tab := range read.Tabs {
 		tabs = append(tabs, rexadapter.Tab{Label: tab.Label, ID: tab.ID, WorkspaceID: tab.WorkspaceID})
 	}
-	roster := rexadapter.ObserveRoster(one.Name, one.Built.Starts, read.Agents, tabs)
-	rows := status.FromRoster(roster, func(member domainname.Seen) (string, error) {
+	observed := rexadapter.ObserveStatusRows(one.Name, one.Built.Starts, read.Agents, tabs)
+	rows := status.FromObservedRows(observed, func(member domainname.Seen) (string, error) {
 		return reader.Screen(ctx, read.targets[member.String()])
 	})
 	status.ObserveScreens(rows, in.Now)

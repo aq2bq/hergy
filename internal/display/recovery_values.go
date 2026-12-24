@@ -30,23 +30,23 @@ func RecoveryReasonValue(reason recovery.Reason) string {
 		return ""
 	case recovery.Resting:
 		return "resting"
-	case recovery.Draft:
+	case recovery.UnsentText:
 		return "draft"
-	case recovery.Background:
+	case recovery.BackgroundTask:
 		return "background-task"
-	case recovery.Turn:
+	case recovery.TurnRunning:
 		return "turn"
 	case recovery.Question:
 		return "question"
-	case recovery.Unknown:
+	case recovery.CannotTellIdle:
 		return "unknown"
 	case recovery.RecentInput:
 		return "recent-input"
 	case recovery.NoObservation:
 		return "no-observation"
-	case recovery.MissingSession:
+	case recovery.MissingConversation:
 		return "missing-session"
-	case recovery.NoSession:
+	case recovery.NoConversation:
 		return "no-session"
 	case recovery.AttemptsExhausted:
 		return "attempts-exhausted"

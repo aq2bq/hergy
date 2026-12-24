@@ -56,7 +56,7 @@ func TestWatcherChecksDetailedLiveObservationBeforeClaiming(t *testing.T) {
 	record.Step(agent.Member.Launch, "after", start, observed)
 	now := start.Add(RestingGrace)
 
-	for _, reason := range []Reason{Draft, Turn, Question, Background} {
+	for _, reason := range []Reason{UnsentText, TurnRunning, Question, BackgroundTask} {
 		fresh := pane
 		fresh.State = reason
 		offer := record.Step(agent.Member.Launch, "after", now, observed)
@@ -95,15 +95,15 @@ func TestReplacementApprovalRequiresEligiblePaneEvidence(t *testing.T) {
 		{"quiet shell", Shell, NoClassifier, 10 * time.Second, 10 * time.Second, true},
 		{"shell still changing", Shell, NoClassifier, 9 * time.Second, time.Minute, false},
 		{"shell with recent input", Shell, NoClassifier, time.Minute, time.Second, false},
-		{"shell with a draft", Shell, Draft, time.Minute, time.Minute, false},
-		{"shell with recent input and a draft", Shell, Draft, time.Minute, time.Second, false},
+		{"shell with a draft", Shell, UnsentText, time.Minute, time.Minute, false},
+		{"shell with recent input and a draft", Shell, UnsentText, time.Minute, time.Second, false},
 		{"silent resting agent", Live, Resting, RestingGrace, QuietTerminal, true},
 		{"agent just started resting", Live, Resting, RestingGrace - time.Second, QuietTerminal, false},
 		{"agent with recent input", Live, Resting, RestingGrace, time.Second, false},
-		{"agent with a draft", Live, Draft, RestingGrace, QuietTerminal, false},
-		{"agent working on a turn", Live, Turn, RestingGrace, QuietTerminal, false},
+		{"agent with a draft", Live, UnsentText, RestingGrace, QuietTerminal, false},
+		{"agent working on a turn", Live, TurnRunning, RestingGrace, QuietTerminal, false},
 		{"agent asking a question", Live, Question, RestingGrace, QuietTerminal, false},
-		{"agent running a background task", Live, Background, RestingGrace, QuietTerminal, false},
+		{"agent running a background task", Live, BackgroundTask, RestingGrace, QuietTerminal, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			record, launch, claim, observed, now := recoveryApprovalFixture(t, Exited)

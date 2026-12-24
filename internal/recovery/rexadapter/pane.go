@@ -113,7 +113,7 @@ func ReadPane(ctx context.Context, pane staffing.PaneRef, read func(string, any)
 // ReadLivePane observes the silent live agent, its screen and its transcript.
 func (r *LiveReader) ReadLivePane(ctx context.Context, pane staffing.PaneRef, start staffing.MemberStart, session string,
 	read func(string, any) error, capture func() (string, error)) (recovery.PaneObservation, error) {
-	p := recovery.PaneObservation{Pane: pane, State: recovery.Unknown}
+	p := recovery.PaneObservation{Pane: pane, State: recovery.CannotTellIdle}
 	process, err := rexclient.ReadProcess(read)
 	if err != nil {
 		return p, err

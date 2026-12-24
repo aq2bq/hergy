@@ -418,10 +418,9 @@ func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
 
 // Refresh is the launcher shared by apply and the standalone refresh command.
 // It restarts selected members and, for apply, gives a pane to a member the
-// definition has and hergy has none for. A member that is live has its process
-// group stopped, Rex's name waited away, and the member started again in the
-// same pane; a member that is not live, but whose pane hergy named after it is
-// still there at its shell, is started again in that pane. A member with no pane
+// definition has and hergy has none for. For a member with an existing pane,
+// hergy places a new pane at the same position, closes the old one and starts
+// the replacement agent. A member with no pane
 // at all is added to the running team: hergy makes a pane for it in the team's tab
 // and starts it there, the way a boot makes one member's pane, with the same
 // bootstrap prompt and the same wait on a startup question (d-36ef); the other

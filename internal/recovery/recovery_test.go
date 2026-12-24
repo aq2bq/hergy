@@ -41,7 +41,7 @@ func TestRecoveryDoesNotRestartLiveMember(t *testing.T) {
 	var rec Record
 	rec.Step("generation", "first", now, []Observation{live})
 	rec.Step("generation", "second", now, []Observation{live})
-	for _, reason := range []Reason{NoClassifier, Resting, Draft, Background, Turn, Question, Unknown} {
+	for _, reason := range []Reason{NoClassifier, Resting, UnsentText, BackgroundTask, TurnRunning, Question, CannotTellIdle} {
 		live.On = reason
 		if rec.Step("generation", "second", now.Add(ReportGrace), []Observation{live}) != nil {
 			t.Fatalf("restarted a live member: %s", reason)
@@ -124,7 +124,7 @@ func TestRecoveryRecordsLiveMemberWithoutStatusAsNeedsPerson(t *testing.T) {
 	rec.Step("generation", "first", start, []Observation{member})
 	rec.Step("generation", "second", start, []Observation{member})
 	req := rec.Step("generation", "second", start.Add(ReportGrace), []Observation{member})
-	if phase := rec.Members[member.Member()]; req != nil || phase.Kind != NeedsPerson || phase.On != Unknown {
+	if phase := rec.Members[member.Member()]; req != nil || phase.Kind != NeedsPerson || phase.On != CannotTellIdle {
 		t.Fatalf("live member produced request %v and phase %+v", req, phase)
 	}
 }
@@ -139,8 +139,8 @@ func TestRecoveryWaitsForContinuousRestAndQuietTerminal(t *testing.T) {
 	if req := step(start); req != nil {
 		t.Fatal("first resting observation triggered restart")
 	}
-	o.On = Draft
-	if req := step(start.Add(10 * time.Second)); req != nil || r.Members[o.Member()].On != Draft {
+	o.On = UnsentText
+	if req := step(start.Add(10 * time.Second)); req != nil || r.Members[o.Member()].On != UnsentText {
 		t.Fatalf("draft result = %+v, record = %+v", req, r.Members[o.Member()])
 	}
 	o.On = Resting
@@ -172,11 +172,11 @@ func TestRecoveryDoesNotCarryTheRestTimerToAnotherProcess(t *testing.T) {
 }
 
 func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
-	for _, unclear := range []Reason{Unknown, NoObservation} {
+	for _, unclear := range []Reason{CannotTellIdle, NoObservation} {
 		t.Run(string(unclear), func(t *testing.T) {
 			start := time.Unix(1000, 0)
 			o := Observation{Agent: testAgent("old"), Presence: Live, PID: 11,
-				On: Draft, LastInput: start.Add(-QuietTerminal)}
+				On: UnsentText, LastInput: start.Add(-QuietTerminal)}
 			var r Record
 			r.Step("generation", "old", start, []Observation{o})
 			step := func(after time.Duration) Phase {

@@ -19,7 +19,7 @@ func (p Phase) reportable() bool {
 		return true
 	case NeedsPerson:
 		switch p.On {
-		case MissingSession, NoSession, AttemptsExhausted, Unknown, NoObservation:
+		case MissingConversation, NoConversation, AttemptsExhausted, CannotTellIdle, NoObservation:
 			return true
 		default:
 			return false

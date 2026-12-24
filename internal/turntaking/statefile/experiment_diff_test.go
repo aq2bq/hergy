@@ -348,7 +348,7 @@ func oldEngine() engine {
 
 func (f *fixture) newEngine() engine {
 	team := tt.NewTeam(f.launch.Ref())
-	team.SetRoster(f.roster(), epoch)
+	team.SetParticipations(f.roster(), epoch)
 	f.edges(team)
 	return engine{next: team}
 }
@@ -389,7 +389,7 @@ func (f *fixture) apply(r *engine, e event, step tick) {
 		}
 		return
 	}
-	r.next.SetRoster(f.roster(), e.At)
+	r.next.SetParticipations(f.roster(), e.At)
 	target := r.next.Member(f.refs[e.Member].Member)
 	switch e.Kind {
 	case "tell", "boxed tell":

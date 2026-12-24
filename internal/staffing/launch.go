@@ -542,11 +542,11 @@ func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementRes
 	return ReplacementResult{exchange, ref}, nil
 }
 
-// ReportConversation accepts the addressed invocation's native session report.
-func (l *Launch) ReportConversation(ref AgentRef, source string, conversation ConversationRef) (bool, error) {
+// ReportConversation accepts the addressed invocation's native conversation report.
+func (l *Launch) ReportConversation(ref AgentRef, source agentkind.Kind, conversation ConversationRef) (bool, error) {
 	current := l.registration.Invocations[ref.Member.Name]
 	if ref.Member != l.Member(ref.Member.Name) || current.ID == "" || current.ID != ref.ID ||
-		current.Kind.String() != source || current.Pane != "" && current.Pane != ref.Pane {
+		current.Kind != source || current.Pane != "" && current.Pane != ref.Pane {
 		return false, ErrRunChanged
 	}
 	if conversation == "" {

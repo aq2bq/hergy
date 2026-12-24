@@ -16,12 +16,12 @@ func TestScreenObservationPlansReadsFromVisibleEvidence(t *testing.T) {
 		readHistory bool
 	}{
 		{"question takes precedence", ScreenFacts{Question: true, BackgroundHint: true, InputDraft: true}, Question, Question, false},
-		{"background before interrupt", ScreenFacts{BackgroundHint: true, InterruptHint: true, InputEmpty: true}, Resting, Background, true},
-		{"interrupt before draft", ScreenFacts{InterruptHint: true, InputDraft: true}, Draft, Turn, true},
-		{"draft", ScreenFacts{InputDraft: true, CompleteFooter: true}, Draft, Draft, false},
+		{"background before interrupt", ScreenFacts{BackgroundHint: true, InterruptHint: true, InputEmpty: true}, Resting, BackgroundTask, true},
+		{"interrupt before draft", ScreenFacts{InterruptHint: true, InputDraft: true}, UnsentText, TurnRunning, true},
+		{"draft", ScreenFacts{InputDraft: true, CompleteFooter: true}, UnsentText, UnsentText, false},
 		{"complete footer", ScreenFacts{InputEmpty: true, CompleteFooter: true}, Resting, Resting, true},
-		{"truncated footer", ScreenFacts{InputEmpty: true}, Resting, Unknown, true},
-		{"missing input evidence", ScreenFacts{CompleteFooter: true}, Unknown, Unknown, false},
+		{"truncated footer", ScreenFacts{InputEmpty: true}, Resting, CannotTellIdle, true},
+		{"missing input evidence", ScreenFacts{CompleteFooter: true}, CannotTellIdle, CannotTellIdle, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got, history := tc.facts.BeforeTurnHistory(); got != tc.afterTurn || history != tc.readHistory {
@@ -62,7 +62,7 @@ func TestPaneObservationSelectsShellAndLiveRechecks(t *testing.T) {
 
 func TestAddLivePaneRetainsOnlyRestingSamples(t *testing.T) {
 	o := Observation{Agent: testAgent("original")}
-	pane := PaneObservation{Pane: o.Agent.Pane, Presence: Live, State: Turn, PID: 11,
+	pane := PaneObservation{Pane: o.Agent.Pane, Presence: Live, State: TurnRunning, PID: 11,
 		LastInput: time.Unix(20, 0), Started: time.Unix(10, 0)}
 	if got := o.AddLivePane(pane, nil); got != nil {
 		t.Errorf("active pane created samples: %v", got)

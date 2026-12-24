@@ -82,7 +82,7 @@ func TestImportLegacyAgentRestAndStops(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := team.Record().Roster[0].Agent
+			got := team.Record().Participations[0].Agent
 			if got.LastStart != tc.wantStart || got.LegacySignalAt != tc.wantSignal {
 				t.Errorf("start and hook read = %v, %v; want %v, %v", got.LastStart, got.LegacySignalAt, tc.wantStart, tc.wantSignal)
 			}

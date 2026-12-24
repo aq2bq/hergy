@@ -35,7 +35,7 @@ func ImportLegacy(old LegacyState) (*turntaking.Team, error) {
 		member := &turntaking.MemberRecord{Name: reg.Label, Ref: reg.Member}
 		member.Agent = &turntaking.AgentRecord{Ref: reg.Agent, Member: member}
 		members[reg.Label], byRef[reg.Member] = member, member
-		record.Roster = append(record.Roster, member)
+		record.Participations = append(record.Participations, member)
 	}
 	for _, reg := range old.Roster.Members {
 		hirer, worker := byRef[reg.Hirer], byRef[reg.Member]
@@ -46,7 +46,7 @@ func ImportLegacy(old LegacyState) (*turntaking.Team, error) {
 		}
 	}
 	importLegacyDisplay(&record, old, members)
-	for _, member := range record.Roster {
+	for _, member := range record.Participations {
 		importLegacyAgent(member.Agent, old)
 		if current := member.Agent.Current; current != nil {
 			member.Agent.Turns = append(member.Agent.Turns, current)
