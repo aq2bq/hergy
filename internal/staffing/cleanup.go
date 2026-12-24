@@ -3,7 +3,6 @@ package staffing
 import (
 	"cmp"
 	"slices"
-	"time"
 )
 
 // PendingCleanup identifies the two placements in a saved replacement.
@@ -54,14 +53,12 @@ func (l *Launch) OwnsPendingCleanup(cleanup PendingCleanup) bool {
 	return ok && current == cleanup
 }
 
-// CleanupPaneState describes whether an old pane has stopped.
+// CleanupPaneState distinguishes a confirmed exit from other observations.
 type CleanupPaneState uint8
 
-// A stopped pane can report idle, done, or an exit with no live process.
+// Cleanup requires a confirmed exit with no live process.
 const (
 	CleanupPaneUnconfirmed CleanupPaneState = iota
-	CleanupPaneIdle
-	CleanupPaneDone
 	CleanupPaneExited
 )
 
@@ -73,31 +70,10 @@ type CleanupObservation struct {
 	ForegroundPID, ChildPID int
 	ExitCode                int
 	Cwd                     string
-	Started, LastInput      time.Time
-	ReportedAt              time.Time
 }
 
-const cleanupInputQuiet = 2 * time.Minute
-
-// CanClose requires an owned and stopped pane and a matching final read. A
-// retired pane can still receive human input, so a recent input defers closure.
-func (c PendingCleanup) CanClose(before, after CleanupObservation, now time.Time) (bool, time.Time) {
-	if c.Previous.Pane == "" || after.Pane != c.Previous.Pane || !after.Owned || before != after {
-		return false, time.Time{}
-	}
-	switch after.State {
-	case CleanupPaneExited:
-		return after.ForegroundPID == 0 && after.ChildPID == 0, time.Time{}
-	case CleanupPaneIdle, CleanupPaneDone:
-		if after.ForegroundPID <= 0 || after.Started.IsZero() || after.LastInput.IsZero() {
-			return false, time.Time{}
-		}
-		quietAt := after.LastInput.Add(cleanupInputQuiet)
-		if now.Before(quietAt) {
-			return false, quietAt
-		}
-		return true, time.Time{}
-	default:
-		return false, time.Time{}
-	}
+// CanClose requires an owned, exited pane and a matching final read.
+func (c PendingCleanup) CanClose(before, after CleanupObservation) bool {
+	return c.Previous.Pane != "" && after.Pane == c.Previous.Pane && after.Owned && before == after &&
+		after.State == CleanupPaneExited && after.ForegroundPID == 0 && after.ChildPID == 0
 }

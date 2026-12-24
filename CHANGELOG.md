@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Retry closing the old pane after a replacement once the watcher verifies an exit or a stopped, quiet pane.
+- Retry closing the old pane after a replacement once the watcher verifies that its process has exited.
 
 - Stop forwarding empty XDG paths to new Rex sessions and member panes, a behavior introduced in v0.13.0.
 

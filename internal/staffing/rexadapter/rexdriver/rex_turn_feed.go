@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -50,7 +49,7 @@ func (r *Rex) TurnFeed(ctx context.Context, endpoint string) (*RexTurnFeed, erro
 func (f *RexTurnFeed) Close() { f.reader.Close() }
 
 // AdvancePendingCleanups passes the observed launch to the Staffing cleanup driver.
-func (f *RexTurnFeed) AdvancePendingCleanups(ctx context.Context, snapshot RexTurnSnapshot) ([]CleanupNotice, time.Time) {
+func (f *RexTurnFeed) AdvancePendingCleanups(ctx context.Context, snapshot RexTurnSnapshot) []CleanupNotice {
 	return f.team.AdvancePendingCleanups(ctx, snapshot.Run)
 }
 
