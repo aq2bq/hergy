@@ -35,6 +35,7 @@ type PaneEffect struct {
 	Delivery     BoxDelivery
 }
 
+// ReadPanes applies one watcher iteration in hook, stop, start, and delivery order.
 func (t *Team) ReadPanes(input PaneReadings) []PaneEffect {
 	before := make(map[staffing.AgentRef]PaneReading, len(input.Before))
 	now := make(map[staffing.AgentRef]PaneReading, len(input.Now))
@@ -55,56 +56,13 @@ func (t *Team) ReadPanes(input PaneReadings) []PaneEffect {
 			}
 		}
 	}
-	var effects []PaneEffect
+	effects := t.readHooks(input, now)
 	appendCompletion := func(ref staffing.AgentRef, result *turnResult) {
 		if result != nil {
 			effects = append(effects, PaneEffect{Agent: ref, Completion: result.view()})
 		}
 	}
-	for _, signal := range input.Signals {
-		ref := signal.Agent()
-		reading, live := now[ref]
-		var stop *ObservedStop
-		if live {
-			stop = reading.stop(input.At)
-		}
-		correlate := reading.ReportsDone
-		result, dropped := t.turnDoneReading(signal, stop, correlate, input.At)
-		if dropped {
-			effects = append(effects, PaneEffect{Agent: ref, Dropped: true, Source: signal.Signal().Source})
-		} else {
-			if result != nil && result.Turn != nil && live &&
-				result.Turn == result.Turn.agent.last && result.Turn.end.ObservedSequence == nil {
-				seq := reading.Sequence
-				result.Turn.end.ObservedSequence = &seq
-			}
-			if result != nil {
-				effects = append(effects, PaneEffect{Agent: ref, Source: signal.Signal().Source, WrittenAt: signal.Signal().At, Completion: result.view()})
-			}
-		}
-	}
-	for _, reading := range input.Now {
-		a := t.agent(reading.Agent)
-		if a == nil {
-			continue
-		}
-		previous, seen := before[reading.Agent]
-		stop := reading.stop(input.At)
-		if seen && stop != nil && a.sawStopTransition(previous, reading) {
-			t.observeStop(a, *stop)
-		}
-		if a.stop != nil {
-			if stop == nil {
-				// A new working transition clears the stop and its provisional
-				// turn together, in workingStarted.
-				if reading.Readiness != Working {
-					a.stop = nil
-				}
-			} else {
-				appendCompletion(reading.Agent, t.checkStopReading(a, *stop, input.At, input.reply(reading.Agent, stop.Kind)))
-			}
-		}
-	}
+	t.readStops(input, before, appendCompletion)
 	for _, reading := range input.Now {
 		a := t.agent(reading.Agent)
 		if a == nil {
@@ -128,6 +86,58 @@ func (t *Team) ReadPanes(input PaneReadings) []PaneEffect {
 		}
 	}
 	return effects
+}
+
+func (t *Team) readHooks(input PaneReadings, now map[staffing.AgentRef]PaneReading) []PaneEffect {
+	var effects []PaneEffect
+	for _, signal := range input.Signals {
+		ref := signal.Agent()
+		reading, live := now[ref]
+		var stop *ObservedStop
+		if live {
+			stop = reading.stop(input.At)
+		}
+		correlate := reading.ReportsDone
+		result, dropped := t.turnDoneReading(signal, stop, correlate, input.At)
+		if dropped {
+			effects = append(effects, PaneEffect{Agent: ref, Dropped: true, Source: signal.Signal().Source})
+		} else {
+			if result != nil && result.Turn != nil && live &&
+				result.Turn == result.Turn.agent.last && result.Turn.end.ObservedSequence == nil {
+				seq := reading.Sequence
+				result.Turn.end.ObservedSequence = &seq
+			}
+			if result != nil {
+				effects = append(effects, PaneEffect{Agent: ref, Source: signal.Signal().Source, WrittenAt: signal.Signal().At, Completion: result.view()})
+			}
+		}
+	}
+	return effects
+}
+
+func (t *Team) readStops(input PaneReadings, before map[staffing.AgentRef]PaneReading, appendCompletion func(staffing.AgentRef, *turnResult)) {
+	for _, reading := range input.Now {
+		a := t.agent(reading.Agent)
+		if a == nil {
+			continue
+		}
+		previous, seen := before[reading.Agent]
+		stop := reading.stop(input.At)
+		if seen && stop != nil && a.sawStopTransition(previous, reading) {
+			t.observeStop(a, *stop)
+		}
+		if a.stop != nil {
+			if stop == nil {
+				// A new working transition clears the stop and its provisional
+				// turn together, in workingStarted.
+				if reading.Readiness != Working {
+					a.stop = nil
+				}
+			} else {
+				appendCompletion(reading.Agent, t.checkStopReading(a, *stop, input.At, input.reply(reading.Agent, stop.Kind)))
+			}
+		}
+	}
 }
 
 func (r PaneReading) stop(at time.Time) *ObservedStop {
@@ -163,6 +173,7 @@ type AgentReadingState struct {
 	AwaitingFold bool
 }
 
+// ReadingState exposes the work and stop evidence without changing it.
 func (a *Agent) ReadingState() AgentReadingState {
 	state := AgentReadingState{Current: a.current.view(), Last: a.last.view(), PendingStop: copyStop(a.stop)}
 	if a.last != nil {

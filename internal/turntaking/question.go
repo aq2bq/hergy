@@ -7,9 +7,12 @@ import (
 	"time"
 )
 
+// QuestionState tracks the handoff question from asking through its answer.
 type QuestionState uint8
 
+// Question states track the outcomes of asking a member.
 const (
+	// QuestionAsked and the remaining states describe a question and its outcomes.
 	QuestionAsked QuestionState = iota
 	QuestionAnswered
 	QuestionUnclear
@@ -26,6 +29,7 @@ type question struct {
 
 func (q *question) Waiting() []*Member { return waitingMembers(q.handoffs) }
 
+// Answer identifies the named destination for a pending reply.
 type Answer struct {
 	To      *Member
 	Outside bool
@@ -35,6 +39,7 @@ type Answer struct {
 var outsideWords = []string{"人間", "human", "外側", "outside"}
 var nobodyWords = []string{"誰にも", "nobody", "no one", "none"}
 
+// NamesOutside reports whether the spelling denotes the outside.
 func NamesOutside(word string) bool {
 	return slices.Contains(outsideWords, strings.ToLower(strings.TrimSpace(word)))
 }

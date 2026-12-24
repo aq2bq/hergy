@@ -184,13 +184,13 @@ func turnStatus(name domainname.Seen, st *turns.State, watching bool) ([]StatusF
 	var fields []StatusField
 	if turn, ok := meaningOfTurn(st); ok {
 		var text string
-		switch turn.kind {
+		switch turn.Kind {
 		case turnHeldByHuman:
-			text = i18n.Tf("status.turn_human", turn.from, turn.reasonText())
+			text = i18n.Tf("status.turn_human", turn.From, turn.reasonText())
 		case turnHeldByAskedAgent:
-			text = i18n.Tf("status.turn_holder_asked", turn.holder, turn.from)
+			text = i18n.Tf("status.turn_holder_asked", turn.Holder, turn.From)
 		default:
-			text = i18n.Tf("status.turn_holder", turn.holder, turn.from)
+			text = i18n.Tf("status.turn_holder", turn.Holder, turn.From)
 		}
 		fields = append(fields, StatusField{Label: i18n.T("status.turn"), Value: text})
 		if waits := turn.waitsText(); waits != "" {

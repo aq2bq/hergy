@@ -71,6 +71,9 @@ func (w *turnWatcher) prepareTurnModel(run runningstate.State, live []terminal.A
 }
 
 func (w *turnWatcher) applyTurnEdges() {
+	for _, member := range w.model.Members() {
+		member.SetAnswerName(member.Ref().Name)
+	}
 	for _, edge := range w.graph.Turns {
 		from, to := w.model.NamedMember(edge.From.Name), w.model.NamedMember(edge.To.Name)
 		if from != nil && to != nil {

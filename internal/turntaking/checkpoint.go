@@ -108,9 +108,10 @@ type savedLog struct {
 }
 
 type savedDisplay struct {
-	Holder, From string
-	Since        time.Time
-	Why          OutsideReason
+	Holder, From           string
+	HolderParty, FromParty savedParty
+	Since                  time.Time
+	Why                    OutsideReason
 }
 
 type savedHook struct {
@@ -129,6 +130,7 @@ type checkpointWriter struct {
 	edges     map[*Edge]int
 }
 
+// Checkpoint captures the facts and relationships owned by this team.
 func (t *Team) Checkpoint() Checkpoint {
 	w := checkpointWriter{
 		save:    Checkpoint{Launch: t.launch},
@@ -146,7 +148,8 @@ func (t *Team) Checkpoint() Checkpoint {
 			Handoff: w.handoff(entry.Handoff), Member: w.member(entry.Member),
 			Resolution: entry.Resolution, Reason: entry.Reason}
 		if d := entry.Legacy; d != nil {
-			line.Legacy = &savedDisplay{Holder: d.legacyHolder, From: d.legacyFrom, Since: d.Since, Why: d.Why}
+			line.Legacy = &savedDisplay{Holder: d.legacyHolder, From: d.legacyFrom,
+				HolderParty: w.party(d.Holder), FromParty: w.party(d.From), Since: d.Since, Why: d.Why}
 		}
 		w.save.Log = append(w.save.Log, line)
 	}
@@ -336,10 +339,11 @@ func RestoreCheckpoint(c Checkpoint) (*Team, error) {
 			Handoff: savedRef(&r, r.handoffs, entry.Handoff), Member: savedRef(&r, r.members, entry.Member),
 			Resolution: entry.Resolution, Reason: entry.Reason}
 		if d := entry.Legacy; d != nil {
-			holder, _ := legacyParty(t.memberLabels(), d.Holder)
-			from, _ := legacyParty(t.memberLabels(), d.From)
-			line.Legacy = &DisplayTurn{Holder: holder, From: from, Since: d.Since, Why: d.Why,
+			line.Legacy = &DisplayTurn{Holder: r.party(d.HolderParty), From: r.party(d.FromParty), Since: d.Since, Why: d.Why,
 				legacyDisplay: true, legacyHolder: d.Holder, legacyFrom: d.From}
+		}
+		if !validLogEntry(line) {
+			r.valid = false
 		}
 		t.turnsLog = append(t.turnsLog, line)
 	}
@@ -355,12 +359,17 @@ func RestoreCheckpoint(c Checkpoint) (*Team, error) {
 	return t, nil
 }
 
-func (t *Team) memberLabels() map[string]*Member {
-	labels := make(map[string]*Member, len(t.members))
-	for _, m := range t.members {
-		if m != nil {
-			labels[m.Name] = m
-		}
+func validLogEntry(line turnLogEntry) bool {
+	switch line.Kind {
+	case OutsideTurnStarted, TurnResolved, QuestionFailed:
+		return line.Turn != nil
+	case DeliveryAttempted, HandoffReturned:
+		return line.Handoff != nil
+	case MemberDeparted:
+		return line.Member != nil
+	case LegacyDisplayRead:
+		return line.Legacy != nil
+	default:
+		return false
 	}
-	return labels
 }

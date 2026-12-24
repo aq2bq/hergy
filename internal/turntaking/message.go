@@ -6,16 +6,22 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+// Delivery distinguishes a direct tell from a reply to a question.
 type Delivery uint8
 
+// Delivery kinds separate direct tells and replies to handoff questions.
 const (
+	// DirectTell and QuestionDelivery identify why a message is being sent.
 	DirectTell Delivery = iota
 	QuestionDelivery
 )
 
+// MessageState records the outcome of terminal input separately from the handoff.
 type MessageState uint8
 
+// Message states report whether terminal input has landed.
 const (
+	// Submitted and the remaining states record the delivery progress.
 	Submitted MessageState = iota
 	Boxed
 	Delivered

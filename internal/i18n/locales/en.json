@@ -726,6 +726,8 @@
   "status.turn_why_nobody": ": it answered nobody",
   "status.turn_why_unclear": ": its answer names no one party",
   "status.turn_why_unanswered": ": it could not be asked",
+  "status.turn_why_end-unconfirmed": ": its turn ended without a completion report",
+  "status.turn_why_recipient-exited": ": the recipient exited",
   "status.turn_holder_asked": "%s (handed by %s); asked who it is for",
   "status.turn_waits": "awaiting",
   "status.no_watcher": "no watcher is running; hergy turns %s starts it\n",

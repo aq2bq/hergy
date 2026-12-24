@@ -56,6 +56,7 @@ func handoffViews(handoffs []*handoff) []Handoff {
 	return out
 }
 
+// Message is the read-only record of one attempt to deliver text.
 type Message interface {
 	From() Party
 	To() Party
@@ -96,6 +97,7 @@ func messageViews(messages []*message) []Message {
 	return out
 }
 
+// Turn is a read-only view of one agent’s work.
 type Turn interface {
 	Agent() *Agent
 	Start() TurnStart
@@ -137,8 +139,8 @@ func copyStop(stop *ObservedStop) *ObservedStop {
 	if stop == nil {
 		return nil
 	}
-	copy := *stop
-	return &copy
+	saved := *stop
+	return &saved
 }
 
 func (t *turn) view() Turn {
@@ -148,6 +150,7 @@ func (t *turn) view() Turn {
 	return turnReader{t}
 }
 
+// Question is the read-only view of a question about a completed turn.
 type Question interface {
 	Turn() Turn
 	Handoffs() []Handoff
@@ -187,6 +190,7 @@ func (t *tell) view() *Tell {
 	return &Tell{From: t.from, To: t.to, At: t.at, Message: t.message.view(), Handoff: t.handoff.view()}
 }
 
+// BoxDelivery is a batch submitted by this watcher tick.
 type BoxDelivery interface {
 	Messages() []Message
 	Handoffs() []Handoff
@@ -206,6 +210,7 @@ func (d *boxDelivery) view() BoxDelivery {
 	return boxDeliveryReader{d}
 }
 
+// TurnResult describes the effect the watcher should perform.
 type TurnResult struct {
 	Kind      TurnResultKind
 	Corrected bool
@@ -229,6 +234,7 @@ func (result *turnResult) view() *TurnResult {
 	}
 }
 
+// TurnLogEntry is a record in the team’s ordered turn log.
 type TurnLogEntry struct {
 	Kind       TurnLogKind
 	At         time.Time
@@ -239,6 +245,7 @@ type TurnLogEntry struct {
 	Member     *Member
 }
 
+// TurnsLog returns the team’s turn records in order.
 func (t *Team) TurnsLog() []TurnLogEntry {
 	var out []TurnLogEntry
 	for _, entry := range t.turnsLog {
@@ -250,8 +257,13 @@ func (t *Team) TurnsLog() []TurnLogEntry {
 	return out
 }
 
-func (a *Agent) CurrentTurn() Turn   { return a.current.view() }
+// CurrentTurn returns the turn still associated with this invocation.
+func (a *Agent) CurrentTurn() Turn { return a.current.view() }
+
+// Question returns the question already presented to the member.
 func (m *Member) Question() Question { return m.question.view() }
+
+// BoxedQuestions lists questions waiting for the member to finish working.
 func (m *Member) BoxedQuestions() []Question {
 	var questions []Question
 	for _, q := range m.waitingQuestions {
@@ -259,7 +271,11 @@ func (m *Member) BoxedQuestions() []Question {
 	}
 	return questions
 }
-func (m *Member) Box() []Message    { return messageViews(m.box) }
+
+// Box returns the messages awaiting delivery in order.
+func (m *Member) Box() []Message { return messageViews(m.box) }
+
+// Handoffs returns the recorded handoffs in acceptance order.
 func (t *Team) Handoffs() []Handoff { return handoffViews(t.handoffs) }
 
 // RecordTell accepts the outcome of the direct input attempt. A nil result
@@ -278,6 +294,7 @@ func (t *Team) WorkingStarted(a *Agent, at time.Time, firstReading bool) (Turn, 
 	return turn.view(), shown
 }
 
+// SettleHandoffs applies any elapsed delivery and turn deadlines.
 func (t *Team) SettleHandoffs(a *Agent, at time.Time) *TurnResult {
 	return t.settleHandoffs(a, at).view()
 }
@@ -288,6 +305,7 @@ func (t *Team) TurnDoneReceived(notice staffing.AcceptedTurnDone, stop *Observed
 	return result.view(), dropped
 }
 
+// QuestionFailed records that the watcher could not ask this question.
 func (t *Team) QuestionFailed(q Question, at time.Time) {
 	failed, ok := q.(questionReader)
 	if ok && failed.question != nil && t.contains(failed.turn.agent.member) {
@@ -295,22 +313,26 @@ func (t *Team) QuestionFailed(q Question, at time.Time) {
 	}
 }
 
+// DrainBox submits the messages a stopped member can now receive.
 func (t *Team) DrainBox(m *Member, at time.Time) BoxDelivery {
 	return t.drainBox(m, at).view()
 }
 
+// DeliveryReceived confirms that a submitted batch landed.
 func (t *Team) DeliveryReceived(delivery BoxDelivery) {
 	if batch, ok := delivery.(boxDeliveryReader); ok && batch.boxDelivery != nil && batch.team == t {
 		t.deliveryReceived(batch.boxDelivery)
 	}
 }
 
+// RequeueDelivery restores messages when input was rejected before delivery.
 func (t *Team) RequeueDelivery(delivery BoxDelivery) {
 	if batch, ok := delivery.(boxDeliveryReader); ok && batch.boxDelivery != nil && batch.team == t {
 		t.requeueDelivery(batch.boxDelivery)
 	}
 }
 
+// DeliveryFailed closes handoffs whose submitted batch did not land.
 func (t *Team) DeliveryFailed(delivery BoxDelivery, at time.Time) {
 	if batch, ok := delivery.(boxDeliveryReader); ok && batch.boxDelivery != nil && batch.team == t {
 		t.deliveryFailed(batch.boxDelivery, at)

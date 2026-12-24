@@ -1,8 +1,9 @@
 package turntaking
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // tellParty imports Staffing's attribution. A sender in a different launch
@@ -25,6 +26,7 @@ func (t *Team) tellParty(origin staffing.AcceptedTellOrigin) (Party, bool) {
 	return member.Party(), true
 }
 
+// OutsideMember returns a known participation from another launch.
 func (p Party) OutsideMember() staffing.MemberRef { return p.outsideMember }
 
 // RecordLegacyTell consumes a v0.17 note or the explicit --from spelling.

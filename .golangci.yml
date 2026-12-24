@@ -91,6 +91,25 @@ linters:
               desc: Recovery does not write files
             - pkg: github.com/aq2bq/hergy/internal/rexclient
               desc: Recovery does not call Rex
+        turntaking-domain:
+          list-mode: strict
+          files:
+            - "**/internal/turntaking/*.go"
+            - "!**/internal/turntaking/statefile/**"
+            - "!**/internal/turntaking/rexadapter/**"
+          allow:
+            - $gostd
+            - github.com/aq2bq/hergy/internal/staffing
+            - github.com/aq2bq/hergy/internal/recovery
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/staffing/statefile
+              desc: Turn-taking only uses Staffing domain facts
+            - pkg: github.com/aq2bq/hergy/internal/staffing/rexadapter
+              desc: Rex observations enter through an adapter
+            - pkg: github.com/aq2bq/hergy/internal/recovery/statefile
+              desc: Turn-taking only uses Recovery domain facts
+            - pkg: github.com/aq2bq/hergy/internal/recovery/rexadapter
+              desc: Rex observations enter through an adapter
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ

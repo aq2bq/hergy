@@ -6,19 +6,24 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+// SignalGrace is how long an agy done report waits for its hook.
 const SignalGrace = 5 * time.Second
 
+// EndRoute identifies the evidence that ended a turn.
 type EndRoute uint8
 
+// The end routes distinguish hook facts, inferred endings, and exit.
 const (
+	// TurnDone is a hook accepted by Staffing.
 	TurnDone EndRoute = iota
 	LateStopInference
-	// The status feed missed the transition and cannot identify the exact stop.
+	// UnseenEndInference follows a stop without a known completion.
 	UnseenEndInference
 	AgentEnded
 	LegacyEndInference
 )
 
+// TurnEnd records the time and evidence available for one completion.
 type TurnEnd struct {
 	Route            EndRoute
 	At               time.Time
@@ -27,13 +32,17 @@ type TurnEnd struct {
 	ObservedSequence *int
 }
 
+// StopKind distinguishes a native report from an imported pane reading.
 type StopKind uint8
 
+// Stop kinds distinguish old pane evidence from native done reports.
 const (
+	// PaneStop is historical pane-stop evidence from v0.17.
 	PaneStop StopKind = iota
 	ReportedDone
 )
 
+// ObservedStop is a stop reading and the time the watcher received it.
 type ObservedStop struct {
 	Kind       StopKind
 	Seq        int
@@ -68,10 +77,6 @@ func sameStop(old, next *ObservedStop) bool {
 		return !next.ReportedAt.After(old.ReportedAt)
 	}
 	return old.Seq == next.Seq
-}
-
-func (t *Team) checkStop(a *Agent, current ObservedStop, at time.Time, reply string) *turnResult {
-	return t.checkStopReading(a, current, at, func() string { return reply })
 }
 
 func (t *Team) checkStopReading(a *Agent, current ObservedStop, at time.Time, reply func() string) *turnResult {
@@ -131,6 +136,8 @@ func (t *Team) turnDoneReading(notice staffing.AcceptedTurnDone, stop *ObservedS
 	switch result.Kind {
 	case TurnAsked, QuestionBoxed, QuestionUpdated, AnswerDelivered, AnswerBoxed:
 		destination = ReplyUsedByQuestion
+	case TurnRested, TurnReturnedToOutside, TurnEndUnseen:
+		// The reply stays with the outside or answers an existing question.
 	case TurnPassed:
 		if destination != ReplyUsedByQuestion && result.Turn.tell != nil && result.Turn.tell.message != nil &&
 			result.Turn.tell.message.text == notice.Signal().Text {
@@ -147,10 +154,6 @@ func (t *Team) turnDoneReading(notice staffing.AcceptedTurnDone, stop *ObservedS
 	return result, false
 }
 
-func (t *Team) finishTurnDone(a *Agent, at time.Time, source, reply string, stop *ObservedStop, matchObservedStop bool) (result *turnResult, dropped bool) {
-	return t.finishTurnDoneRead(a, at, source, reply, stop, matchObservedStop, at)
-}
-
 func (t *Team) finishTurnDoneRead(a *Agent, at time.Time, source, reply string, stop *ObservedStop, matchObservedStop bool, readAt time.Time) (result *turnResult, dropped bool) {
 	if !t.ownsAgent(a) {
 		return nil, true
@@ -161,22 +164,11 @@ func (t *Team) finishTurnDoneRead(a *Agent, at time.Time, source, reply string, 
 		}
 	}
 	// A delayed notice cannot describe a turn that had not started when it was written.
-	if a.current != nil && a.current.start != SeenMidTurnInference && a.current.start != LegacyStartInference && at.Before(a.current.startedAt) {
+	if a.hookPrecedesCurrent(at) {
 		return nil, true
 	}
 	if a.exitSettled {
-		// The accepted reply is still evidence, even after the wait was
-		// settled. Preserve it for the outside without starting a question.
-		turn := a.last
-		if turn != nil && turn.end.Route != AgentEnded {
-			return nil, true
-		}
-		if turn == nil {
-			turn = t.begin(a, SeenMidTurnInference, at)
-		}
-		turn.end, turn.reply = &TurnEnd{Route: TurnDone, At: at, Source: source, Stop: copyStop(stop)}, reply
-		a.last, a.current = turn, nil
-		return &turnResult{Kind: TurnReturnedToOutside, Turn: turn, Why: RecipientExited, Text: []string{reply}}, false
+		return t.finishExitedTurnDone(a, at, source, reply, stop)
 	}
 
 	if a.current == nil && a.last != nil && a.last.end.Route == UnseenEndInference && !at.After(a.last.end.At) {
@@ -215,6 +207,27 @@ func (t *Team) finishTurnDoneRead(a *Agent, at time.Time, source, reply string, 
 		a.legacyStartFromHook = readAt
 	}
 	return &closed, false
+}
+
+func (a *Agent) hookPrecedesCurrent(written time.Time) bool {
+	current := a.current
+	return current != nil && current.start != SeenMidTurnInference &&
+		current.start != LegacyStartInference && written.Before(current.startedAt)
+}
+
+func (t *Team) finishExitedTurnDone(a *Agent, at time.Time, source, reply string, stop *ObservedStop) (*turnResult, bool) {
+	// The accepted reply is still evidence, even after the wait was
+	// settled. Preserve it for the outside without starting a question.
+	turn := a.last
+	if turn != nil && turn.end.Route != AgentEnded {
+		return nil, true
+	}
+	if turn == nil {
+		turn = t.begin(a, SeenMidTurnInference, at)
+	}
+	turn.end, turn.reply = &TurnEnd{Route: TurnDone, At: at, Source: source, Stop: copyStop(stop)}, reply
+	a.last, a.current = turn, nil
+	return &turnResult{Kind: TurnReturnedToOutside, Turn: turn, Why: RecipientExited, Text: []string{reply}}, false
 }
 
 // These are stop evidence for the registered agent, independent of which

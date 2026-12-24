@@ -249,18 +249,18 @@ func turnOf(st *turns.State) *ActivityTurn {
 
 // turnText renders the Activity line for a known turn.
 func turnText(turn turnMeaning) string {
-	from := turn.from
-	if turn.fromHuman {
+	from := turn.From
+	if turn.FromOutside {
 		from = i18n.T("activity.turn_the_human")
 	}
 	var text string
-	switch turn.kind {
+	switch turn.Kind {
 	case turnHeldByHuman:
 		text = i18n.Tf("activity.turn_human", from, turn.reasonText())
 	case turnHeldByAskedAgent:
-		text = i18n.Tf("activity.turn_holder_asked", turn.holder, from)
+		text = i18n.Tf("activity.turn_holder_asked", turn.Holder, from)
 	default:
-		text = i18n.Tf("activity.turn_holder", turn.holder, from)
+		text = i18n.Tf("activity.turn_holder", turn.Holder, from)
 	}
 	if waits := turn.waitsText(); waits != "" {
 		text += i18n.T("list.separator") + i18n.Tf("activity.turn_waits", waits)

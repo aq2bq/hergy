@@ -6,17 +6,20 @@ import (
 	"time"
 )
 
+// TurnStart describes the evidence available for a turn’s start.
 type TurnStart uint8
 
+// Start evidence ranges from direct records to inference.
 const (
+	// Recorded marks a turn that follows a known handoff or question.
 	Recorded TurnStart = iota
-	// Rex reports a working transition without saying who supplied the input.
+	// OutsideStartInference follows a working reading with no known sender.
 	OutsideStartInference
-	// A first reading is a snapshot with no evidence of a start transition.
+	// SeenMidTurnInference records a first reading already in progress.
 	SeenMidTurnInference
-	// The harness provides turn-done without a start ID and Rex is still working.
+	// NextTurnInference is provisional until a fresh start is observed.
 	NextTurnInference
-	// A start reading from the name-keyed turns file has no invocation identity.
+	// LegacyStartInference relies on an old key without invocation identity.
 	LegacyStartInference
 )
 
@@ -34,9 +37,12 @@ type turn struct {
 	legacyRest bool
 }
 
+// TurnState distinguishes an open turn from its possible endings.
 type TurnState uint8
 
+// Turn states report the lifecycle of one invocation’s work.
 const (
+	// TurnOpen and the remaining states describe a turn’s lifetime.
 	TurnOpen TurnState = iota
 	TurnEnded
 	TurnEndedUnseen
@@ -168,9 +174,12 @@ func (a *Agent) discardProvisionalTurn() {
 	}
 }
 
+// OutsideReason records why the handoff went back outside.
 type OutsideReason string
 
+// Outside reasons describe why the human has the turn.
 const (
+	// Silent and the remaining reasons explain a return outside.
 	Silent              OutsideReason = "silent"
 	Nobody              OutsideReason = "nobody"
 	Unclear             OutsideReason = "unclear"
@@ -180,9 +189,12 @@ const (
 	EndUnconfirmed      OutsideReason = "end-unconfirmed"
 )
 
+// TurnResultKind identifies the next action after a turn is resolved.
 type TurnResultKind uint8
 
+// Completion outcomes describe what the watcher can do next.
 const (
+	// TurnRested and the remaining outcomes describe completion and handoff actions.
 	TurnRested TurnResultKind = iota
 	TurnPassed
 	TurnReturnedToOutside
@@ -294,12 +306,13 @@ func returnOutside(result turnResult, handoffs []*handoff, why OutsideReason) tu
 	return result
 }
 
+// OpenGrace is the time allowed for another working reading or a hook.
 const OpenGrace = 10 * time.Second
 
 // SettleHandoffs resolves handoffs once stopped status has held through the
 // grace period and neither a box nor a question can still take precedence.
 func (t *Team) settleHandoffs(a *Agent, at time.Time) *turnResult {
-	if !t.ownsAgent(a) || !a.readiness.acceptsBox() || a.member.question != nil || len(a.member.box) != 0 ||
+	if !t.ownsAgent(a) || !a.readiness.acceptsBox() || a.stoppedAt.IsZero() || a.member.question != nil || len(a.member.box) != 0 ||
 		at.Sub(a.stoppedAt) < OpenGrace {
 		return nil
 	}

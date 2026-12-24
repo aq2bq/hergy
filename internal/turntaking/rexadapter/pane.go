@@ -8,6 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
+// Readiness maps an observed Rex status to the Turn-taking input.
 func Readiness(status string) turntaking.Readiness {
 	switch status {
 	case "working":
@@ -23,6 +24,7 @@ func Readiness(status string) turntaking.Readiness {
 	}
 }
 
+// ReadPane combines an invocation identity with the status reported by Rex.
 func ReadPane(ref staffing.AgentRef, status string, seq int, reportedAt time.Time, reportsDone bool) turntaking.PaneReading {
 	return turntaking.PaneReading{Agent: ref, Readiness: Readiness(status), Sequence: seq, ReportedAt: reportedAt, ReportsDone: reportsDone}
 }

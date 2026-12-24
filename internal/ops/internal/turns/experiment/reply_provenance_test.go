@@ -1,0 +1,197 @@
+package experiment
+
+import (
+	"fmt"
+	"math/rand"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	tt "github.com/aq2bq/hergy/internal/turntaking"
+)
+
+type plannedTurn struct {
+	events []event
+	hook   event
+}
+
+func plannedReplies(seed int64, reorder bool) []plannedTurn {
+	random := rand.New(rand.NewSource(seed))
+	plan := make([]plannedTurn, 3+random.Intn(7))
+	seconds := 1
+	for i := range plan {
+		from := []string{"lead", "spec"}[random.Intn(2)]
+		request := fmt.Sprintf("request-%d", i)
+		reply := fmt.Sprintf("reply-%d", i)
+		plan[i].events = []event{
+			atSecond(seconds, "tell", "dev", from, request),
+			atSecond(seconds+1, "working", "dev", "", ""),
+			atSecond(seconds+4, "idle", "dev", "", ""),
+		}
+		if random.Intn(6) != 0 || i == len(plan)-1 {
+			plan[i].hook = atSecond(seconds+4, "delayed turn-done", "dev", "", reply)
+		}
+		seconds += 5 + random.Intn(4)
+	}
+	// Schedule all prior hooks after the last request has actually started.
+	// An explicit question could otherwise change a planned request turn
+	// into an answer turn before that request has entered execution.
+	lastTurn := plan[len(plan)-1].events
+	reads := lastTurn[1].At
+	if random.Intn(2) == 0 {
+		reads = lastTurn[2].At
+	}
+	for i := range plan {
+		if plan[i].hook.At.IsZero() {
+			continue
+		}
+		if plan[i].hook.WrittenAt.After(reads) {
+			reads = plan[i].hook.WrittenAt
+		}
+		reads = reads.Add(100 * time.Millisecond)
+		plan[i].hook.At = reads
+	}
+	// For the reordered run, deliver some early hooks after later ones.
+	if reorder {
+		for i := 0; i+1 < len(plan); i++ {
+			a, b := &plan[i].hook, &plan[i+1].hook
+			if !a.At.IsZero() && !b.At.IsZero() && random.Intn(3) == 0 {
+				a.At = b.At.Add(100 * time.Millisecond)
+			}
+		}
+	}
+	return plan
+}
+
+func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
+	for _, mode := range []string{"written-order", "reordered"} {
+		t.Run(mode, func(t *testing.T) {
+			const runs = 400
+			checked, misplaced, alreadyAsked := 0, 0, 0
+			for seed := int64(1); seed <= runs; seed++ {
+				plan := plannedReplies(seed, mode == "reordered")
+				events := replyTrace(plan)
+				f := newFixture(t)
+				model := f.newEngine()
+				dev := model.next.Member(f.refs["dev"].Member)
+				var seenTurns []tt.Turn
+				byRequest := map[string]tt.Handoff{}
+				earlierQuestion := map[string]string{}
+				for _, e := range events {
+					if e.Kind == "delayed turn-done" {
+						if q := dev.Question(); q != nil {
+							for _, h := range q.Handoffs() {
+								if h.Message() != nil && q.Turn().Reply() != e.Text {
+									earlierQuestion[h.Message().Text()+"|"+e.Text] = q.Turn().Reply()
+								}
+							}
+						}
+					}
+					step := f.advance(t, e)
+					before := len(model.next.Handoffs())
+					f.apply(&model, e, step)
+					handoffs := model.next.Handoffs()
+					if e.Kind == "tell" {
+						if len(handoffs) != before+1 || handoffs[before].From().Label() != e.From ||
+							handoffs[before].To() != dev.Party() {
+							t.Fatalf("seed=%d tell did not create a single handoff: %s", seed, e)
+						}
+						byRequest[e.Text] = handoffs[before]
+					}
+					if step.signal.Valid() {
+						if _, kept := model.next.HookReply(step.signal); !kept {
+							t.Fatalf("seed=%d accepted hook text was lost: %s", seed, e)
+						}
+					}
+					for _, h := range handoffs {
+						if h.From() == h.To() || !slices.Contains(equalityMembers, h.From().Label()) ||
+							!slices.Contains(equalityMembers, h.To().Label()) {
+							t.Fatalf("seed=%d handoff outside the fixed roster or to itself: %s", seed, e)
+						}
+					}
+					if current := dev.Agent().CurrentTurn(); current != nil && !slices.Contains(seenTurns, current) {
+						seenTurns = append(seenTurns, current)
+					}
+					open := 0
+					for _, turn := range seenTurns {
+						if turn.State() == tt.TurnOpen {
+							open++
+						}
+					}
+					if open > 1 {
+						t.Fatalf("seed=%d an invocation has multiple open turns: %s", seed, e)
+					}
+				}
+				if len(dev.Box()) == 0 && dev.Question() == nil && len(dev.BoxedQuestions()) == 0 {
+					for _, h := range model.next.Handoffs() {
+						if h.To() == dev.Party() && h.State() == tt.Awaiting {
+							t.Fatalf("seed=%d handoff stayed open after the final idle grace", seed)
+						}
+					}
+				}
+				for _, p := range plan {
+					if p.hook.At.IsZero() {
+						continue
+					}
+					checked++
+					request := p.events[0].Text
+					h := byRequest[request]
+					if h.Turn() != nil && h.Turn().Reply() == p.hook.Text {
+						continue
+					}
+					misplaced++
+					actual := "(no turn)"
+					if turn := h.Turn(); turn != nil {
+						actual = turn.Reply()
+					}
+					askedBefore := earlierQuestion[request+"|"+p.hook.Text] == actual && actual != ""
+					if askedBefore {
+						alreadyAsked++
+					}
+					t.Logf("seed=%d %s expected %q got %q already asked=%t; %s",
+						seed, request, p.hook.Text, actual, askedBefore, summarizeTrace(events))
+				}
+			}
+			t.Logf("seeds=%d expected replies=%d mismatched=%d already asked=%d", runs, checked, misplaced, alreadyAsked)
+			if misplaced != alreadyAsked || mode == "written-order" && misplaced != 0 {
+				t.Fail()
+			}
+		})
+	}
+}
+
+// The reply oracle is authored before the Team sees any input. No question
+// reading from the Team is consulted to decide what a hook's text means.
+func replyTrace(plan []plannedTurn) []event {
+	var events []event
+	for _, p := range plan {
+		events = append(events, p.events...)
+		if !p.hook.At.IsZero() {
+			events = append(events, p.hook)
+		}
+	}
+	slices.SortStableFunc(events, func(a, b event) int { return a.At.Compare(b.At) })
+	after := events[len(events)-1].At
+	add := func(kind, text string, delay time.Duration) {
+		after = after.Add(delay)
+		events = append(events, event{Kind: kind, Member: "dev", Text: text, At: after, WrittenAt: after})
+	}
+	// There can be at most one question per planned reply. Supply independent
+	// outside answers after all the request turns have had their hooks read.
+	for range plan {
+		add("working", "", time.Second)
+		add("answer", "human", time.Second)
+		add("idle", "", time.Second)
+	}
+	add("pulse", "", 2*tt.OpenGrace)
+	return events
+}
+
+func summarizeTrace(events []event) string {
+	var trace []string
+	for _, e := range events {
+		trace = append(trace, e.String())
+	}
+	return strings.Join(trace, " / ")
+}

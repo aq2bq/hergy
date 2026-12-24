@@ -809,12 +809,6 @@ var (
 	nobodyWords = []string{"誰にも", "nobody", "no one", "none"}
 )
 
-// IsHuman is whether a name, as hergy tell's target or an answer's one word,
-// is the outside: the same words an answer may use.
-func IsHuman(name string) bool {
-	return slices.Contains(humanWords, strings.ToLower(strings.TrimSpace(name)))
-}
-
 // Answer reads a member's answer to hergy's question: the one candidate it
 // names (by short name or herdr name), Human, Nobody, or "" when it names none
 // or more than one. When the whole answer names several (a pane read back with

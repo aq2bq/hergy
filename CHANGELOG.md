@@ -12,6 +12,10 @@
 - When Rex has no chosen conversation, keep the conversation selected for a recovery retry until the replacement reports one.
 - Wait for a fresh stretch of observed rest after a recovery observation is missing.
 - Report failed recovery attempts accurately when preparation fails before a member restarts.
+- Keep each accepted `hergy tell` associated with its own handoff, including when several messages wait for a recovering member.
+- Keep late completion hooks with the turn they finish. If a member stops and starts working again without a hook, track the new turn separately.
+- Return an unanswered handoff to the human when the recipient has stopped past the grace period or delivery has failed. Show who sent the handoff when asking about a reply or reporting failed delivery.
+- List questions still waiting to be sent before a watcher downgrade.
 - These fixes have unit test coverage. They have yet to be verified on a live Rex server.
 - Log when Staffing rejects turn-done from an internal thread and let saved Codex conversations return title-shaped replies.
 

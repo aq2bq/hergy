@@ -2,10 +2,10 @@
 package turns
 
 import (
+	"time"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
-
-	"time"
 )
 
 // Human is the outside of the loop: the person today, a parent team one day
@@ -17,16 +17,8 @@ const Human = "human"
 // and the outside is told.
 const Nobody = "nobody"
 
-// Herdr's agent_status values the step reads.
-const (
-	working = "working"
-	blocked = "blocked"
-)
-
-// State is one running team's turn: the holder, who handed it to them, who has
-// opened whose turn and not been answered, what waits in the box, what hergy
-// has asked, and the stops hergy already acted on. hergy turns keeps it in one
-// file (Path) so hergy status and the screens read the same answer.
+// State is the legacy file view used by hergy status and the turn screen.
+// Turn-taking owns the live model and projects this view for those readers.
 type State = turntaking.LegacyState
 
 // Opening is one party opening a member's turn: who, and when.
@@ -44,7 +36,7 @@ type Rest = turntaking.LegacyRest
 // folded it into the running turn starts nothing.
 const OpenGrace = turntaking.OpenGrace
 
-// Stop is one stop as herdr saw it: its seq and when the watcher saw it.
+// Stop is one stop as Rex reported it: its seq and when the watcher saw it.
 type Stop = turntaking.LegacyStop
 
 // Message is one thing a party wrote for another: who wrote it, when it
@@ -67,26 +59,27 @@ type Tell struct {
 	OriginMember staffing.MemberRef `json:"origin_member,omitzero"`
 }
 
-// Agent is one live agent of the team, as hergy turns read it from herdr.
+// Agent is one live agent of the team, as hergy turns read it from Rex.
 type Agent struct {
 	// Name is the short name: a member's, or a hired worker's.
 	Name string
 	// Hirer is the member that hired a worker, by short name; empty for a member.
 	// A worker's turn no one opened is the hirer's opening (d-3baa).
 	Hirer string
-	// Status is herdr's agent_status: working, idle, done, blocked, unknown.
+	// Status is Rex agent status: working, idle, done, blocked, unknown.
 	Status string
-	// Seq is herdr's state_change_seq.
+	// Seq is Rex state change sequence.
 	Seq int
 	// DoneCloses lets a newer done report finish this agent's turn after a grace.
 	DoneCloses bool
 	StatusAt   time.Time
 }
 
+// Kind identifies a watcher display or terminal action.
 type Kind string
 
 const (
-	// Deliver hands Messages to To, now: `herdr agent prompt To`.
+	// Deliver hands Messages to To through their Rex pane.
 	Deliver Kind = "deliver"
 	// Box keeps the message for To, who is working; nothing is sent.
 	Box Kind = "box"
@@ -108,8 +101,7 @@ const (
 	// Passed notes that From handed its turn on itself (a tell in the turn), so
 	// hergy has nothing to do; the state moved on.
 	Passed Kind = "passed"
-	// Dropped notes that From's signal came for a stop already acted on from
-	// the pane, so it is not acted on again (d-5f1a).
+	// Dropped notes a duplicate completion hook.
 	Dropped Kind = "dropped"
 )
 
@@ -117,8 +109,7 @@ const (
 const (
 	// RouteSignal: the harness said so.
 	RouteSignal = "signal"
-	// RouteLate: herdr saw a wired member stop and no signal came within
-	// SignalGrace, so the pane was read.
+	// RouteLate is the inferred end after an agy done report and its hook grace.
 	RouteLate = "late"
 )
 
@@ -153,11 +144,10 @@ const (
 	// never started).
 	WhyUnanswered = "unanswered"
 	// WhyUndelivered: hergy handed the turn on as the member answered and the
-	// recipient never started (herdr saw no working state, after one more try),
+	// recipient never started after a retry,
 	// so the person is told (d-b4b5).
 	WhyUndelivered = "undelivered"
 )
 
-// Undelivered records that a delivery to the holder did not land: the human
-// holds the turn, and the state says why.
+// IsHuman reports whether a command names the outside.
 func IsHuman(name string) bool { return turntaking.NamesOutside(name) }

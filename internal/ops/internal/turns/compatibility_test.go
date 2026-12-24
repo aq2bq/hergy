@@ -37,7 +37,7 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 		baseline, mixed := filepath.Join(dir, "baseline.json"), filepath.Join(dir, "mixed.json")
 		at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 		status := "idle"
-		for step := 0; step < 72; step++ {
+		for step := range 72 {
 			before := status
 			kind := step % 6
 			switch kind {

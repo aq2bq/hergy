@@ -7,9 +7,12 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+// HookReplyDestination identifies how an accepted reply was retained.
 type HookReplyDestination uint8
 
+// Reply destinations describe how accepted text was retained.
 const (
+	// ReplyPassed means the member handed on its reply itself.
 	ReplyPassed HookReplyDestination = iota
 	ReplyUsedByQuestion
 	ReplyOutside
@@ -21,7 +24,9 @@ type hookKey struct {
 }
 
 func keyForHook(receipt staffing.AcceptedTurnDone) hookKey {
-	return hookKey{Agent: receipt.Agent(), Fact: receipt.Signal()}
+	fact := receipt.Signal()
+	fact.At = fact.At.UTC()
+	return hookKey{Agent: receipt.Agent(), Fact: fact}
 }
 
 // HookReply reports where an accepted completion's text was retained.

@@ -1,12 +1,16 @@
 package turntaking
 
 import (
+	"slices"
 	"time"
 )
 
+// TurnLogKind distinguishes the facts the watcher records.
 type TurnLogKind uint8
 
+// Log kinds describe changes recorded by the watcher.
 const (
+	// OutsideTurnStarted and the remaining kinds describe observable changes.
 	OutsideTurnStarted TurnLogKind = iota
 	TurnResolved
 	DeliveryAttempted
@@ -43,14 +47,15 @@ func (t *Team) logTurnResult(result turnResult, at time.Time) turnResult {
 	return result
 }
 
+// DisplayTurn reads the last log entry that sets the display.
 func (t *Team) DisplayTurn() DisplayTurn {
 	return projectDisplayTurn(t.turnsLog)
 }
 
 func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 	outside := FromOutside(OutsideUnidentified)
-	for i := len(entries) - 1; i >= 0; i-- {
-		entry := entries[i]
+	for i, entry := range slices.Backward(entries) {
+
 		switch entry.Kind {
 		case LegacyDisplayRead:
 			return *entry.Legacy
@@ -63,6 +68,9 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 				return DisplayTurn{Holder: outside, From: member, Since: entry.At, Why: entry.Reason}
 			case TurnAsked:
 				return DisplayTurn{Holder: member, From: entry.Handoff.From(), Handoff: entry.Handoff.view(), Since: entry.At}
+			case TurnPassed, AnswerBoxed, AnswerDelivered, TurnEndUnseen, QuestionBoxed, QuestionUpdated:
+				// These records do not change the display.
+
 			}
 		case DeliveryAttempted:
 			return DisplayTurn{Holder: entry.Handoff.To(), From: entry.Handoff.From(), Handoff: entry.Handoff.view(), Since: entry.At}
@@ -81,36 +89,30 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 	return DisplayTurn{}
 }
 
+// TeamActivity is the shared activity classification for the team.
 type TeamActivity uint8
 
+// Activity states describe the team’s current priority.
 const (
+	// Stalled and the remaining values describe what the team is doing.
 	Stalled TeamActivity = iota
 	TeamWorking
 	WaitingTurn
 	WaitingAnswer
 )
 
+// Activity applies the turn-related display precedence to current agents.
 func (t *Team) Activity(watching bool) TeamActivity {
-	working := false
+	working, blocked := false, false
 	for _, member := range t.members {
-		if member.agent == nil {
-			continue
-		}
-		switch member.agent.readiness {
-		case WaitingForPermission:
-			return WaitingAnswer
-		case Working:
-			working = true
+		if member.agent != nil {
+			working = working || member.agent.readiness == Working
+			blocked = blocked || member.agent.readiness == WaitingForPermission
 		}
 	}
 	display := t.DisplayTurn()
-	if watching && !display.Since.IsZero() && display.Holder.member == nil {
-		return WaitingTurn
-	}
-	if working {
-		return TeamWorking
-	}
-	return Stalled
+	return JudgeActivity(blocked, working, watching, !display.Since.IsZero() && display.Holder.member == nil)
 }
 
+// LogLength reports how many records the watcher has written.
 func (t *Team) LogLength() int { return len(t.turnsLog) }

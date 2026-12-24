@@ -15,9 +15,13 @@ type Participation struct {
 	Hirer  staffing.MemberRef
 }
 
+// Launch returns the Staffing identity of the team’s current run.
 func (t *Team) Launch() staffing.LaunchRef { return t.launch }
-func (t *Team) Members() []*Member         { return append([]*Member(nil), t.members...) }
 
+// Members returns a copy of the current roster list.
+func (t *Team) Members() []*Member { return append([]*Member(nil), t.members...) }
+
+// NamedMember looks up a member’s watcher label.
 func (t *Team) NamedMember(label string) *Member {
 	for _, m := range t.members {
 		if m.Name == label {

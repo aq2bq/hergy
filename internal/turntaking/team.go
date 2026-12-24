@@ -9,21 +9,28 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+// Outside identifies the origin of input from outside this team.
 type Outside uint8
 
+// Outside parties include the human, a foreign member, and an unidentified sender.
 const (
+	// OutsideUnidentified preserves an outside sender without a known identity.
 	OutsideUnidentified Outside = iota
 	Human
 	OutsideAgent
 )
 
+// Party is a member participation or someone outside the team.
 type Party struct {
 	member        *Member
 	outside       Outside
 	outsideMember staffing.MemberRef
 }
 
-func (m *Member) Party() Party      { return Party{member: m} }
+// Party returns the member side of a handoff.
+func (m *Member) Party() Party { return Party{member: m} }
+
+// FromOutside returns a party outside the team.
 func FromOutside(who Outside) Party { return Party{outside: who} }
 
 // Label preserves the existing projection, which uses human for the outside.
@@ -34,9 +41,12 @@ func (p Party) Label() string {
 	return p.member.Name
 }
 
+// Readiness describes whether the agent can receive watcher input.
 type Readiness uint8
 
+// Readiness values are observations supplied by the watcher.
 const (
+	// Unknown and the remaining values are agent readings, not turn completions.
 	Unknown Readiness = iota
 	Working
 	WaitingForPermission
@@ -46,6 +56,7 @@ const (
 
 func (r Readiness) acceptsBox() bool { return r == Idle || r == Done }
 
+// Agent is a single invocation of a team member.
 type Agent struct {
 	member                         *Member
 	ref                            staffing.AgentRef
@@ -64,9 +75,13 @@ type Agent struct {
 	completedPane, completedReport *ObservedStop
 }
 
+// Ref returns Staffing’s identity for this invocation.
 func (a *Agent) Ref() staffing.AgentRef { return a.ref }
-func (a *Agent) Readiness() Readiness   { return a.readiness }
 
+// Readiness returns the latest observed readiness.
+func (a *Agent) Readiness() Readiness { return a.readiness }
+
+// Member is one participation through agent replacements.
 type Member struct {
 	Name                         string
 	team                         *Team
@@ -82,16 +97,27 @@ type Member struct {
 	lastTell                     *tell
 }
 
+// SetAnswerName adds the known full spelling for question replies.
 func (m *Member) SetAnswerName(name string) { m.answerName = name }
 
-func (m *Member) Team() *Team               { return m.team }
-func (m *Member) Ref() staffing.MemberRef   { return m.ref }
-func (m *Member) HireRef() staffing.HireRef { return m.ref.Hire }
-func (m *Member) Agent() *Agent             { return m.agent }
+// Team returns the team this participation belongs to.
+func (m *Member) Team() *Team { return m.team }
 
+// Ref identifies the participation in Staffing.
+func (m *Member) Ref() staffing.MemberRef { return m.ref }
+
+// HireRef returns the worker hire, or its zero value for a defined member.
+func (m *Member) HireRef() staffing.HireRef { return m.ref.Hire }
+
+// Agent returns the current invocation.
+func (m *Member) Agent() *Agent { return m.agent }
+
+// EdgeKind distinguishes a definition edge from a hire.
 type EdgeKind uint8
 
+// Edge kinds identify the continuing source of a handoff route.
 const (
+	// DefinedEdge and HireEdge describe continuing routes for handoffs.
 	DefinedEdge EdgeKind = iota
 	HireEdge
 )
@@ -104,9 +130,12 @@ type Edge struct {
 	From, To Party
 }
 
+// HandoffState describes what has happened to one handoff.
 type HandoffState uint8
 
+// Handoff states describe whether and how the handoff has ended.
 const (
+	// Awaiting and the remaining states record a handoff’s progress and outcomes.
 	Awaiting HandoffState = iota
 	Asked
 	Passed
@@ -145,6 +174,7 @@ type DisplayTurn struct {
 	legacyDisplay bool
 }
 
+// Team owns the turns and handoffs of one launch.
 type Team struct {
 	launch      staffing.LaunchRef
 	members     []*Member
@@ -154,8 +184,10 @@ type Team struct {
 	hookReplies map[hookKey]HookReplyDestination
 }
 
+// NewTeam creates an empty turn-taking model for a launch.
 func NewTeam(launch staffing.LaunchRef) *Team { return &Team{launch: launch} }
 
+// Member looks up the exact participation, including its hire identity.
 func (t *Team) Member(ref staffing.MemberRef) *Member {
 	for _, member := range t.members {
 		if member.ref == ref {
@@ -176,6 +208,7 @@ func (t *Team) addMember(ref staffing.MemberRef, label string) *Member {
 	return member
 }
 
+// HandsTheTurnTo registers a definition edge between two parties.
 func (t *Team) HandsTheTurnTo(from, to Party) *Edge {
 	edge := &Edge{Kind: DefinedEdge, From: from, To: to}
 	t.edges = append(t.edges, edge)
@@ -242,6 +275,7 @@ func (t *Team) ownsAgent(a *Agent) bool {
 	return a != nil && t.contains(a.member) && a.member.agent == a
 }
 
+// Awaiting lists pending member-to-member handoffs for the watcher.
 func (t *Team) Awaiting() []string {
 	lines := make(map[*Member][]string)
 	for _, h := range t.handoffs {
@@ -283,32 +317,8 @@ func (t *Team) retainRoster(at time.Time, members ...*Member) bool {
 			changed = true
 			continue
 		}
-		if m.hire != nil && !keep(m.hire.From) {
-			m.hire = nil
-		}
-		if m.lastTell != nil && !keep(m.lastTell.to) {
-			m.lastTell = nil
-		}
-		if m.agent != nil {
-			if turn := m.agent.current; turn != nil && turn.tell != nil && !keep(turn.tell.to) {
-				turn.tell = nil
-			}
-		}
-		m.box = slices.DeleteFunc(m.box, func(msg *message) bool {
-			if keep(msg.from) {
-				return false
-			}
-			msg.state = MessageRemoved
-			return true
-		})
-		questions := slices.Clone(m.waitingQuestions)
-		if m.question != nil {
-			questions = append(questions, m.question)
-		}
-		for _, q := range questions {
-			q.candidates = slices.DeleteFunc(q.candidates, func(c *Member) bool { return !keep(c.Party()) })
-			q.handoffs = slices.DeleteFunc(q.handoffs, func(h *handoff) bool { return !keep(h.from) })
-		}
+		m.forgetDepartedParties(keep)
+
 	}
 	for _, h := range t.handoffs {
 		if h.state != Removed && (!keep(h.from) || !keep(h.to)) {
@@ -323,6 +333,37 @@ func (t *Team) retainRoster(at time.Time, members ...*Member) bool {
 	return changed
 }
 
+func (m *Member) forgetDepartedParties(keep func(Party) bool) {
+
+	if m.hire != nil && !keep(m.hire.From) {
+		m.hire = nil
+	}
+	if m.lastTell != nil && !keep(m.lastTell.to) {
+		m.lastTell = nil
+	}
+	if m.agent != nil {
+		if turn := m.agent.current; turn != nil && turn.tell != nil && !keep(turn.tell.to) {
+			turn.tell = nil
+		}
+	}
+	m.box = slices.DeleteFunc(m.box, func(msg *message) bool {
+		if keep(msg.from) {
+			return false
+		}
+		msg.state = MessageRemoved
+		return true
+	})
+	questions := slices.Clone(m.waitingQuestions)
+	if m.question != nil {
+		questions = append(questions, m.question)
+	}
+	for _, q := range questions {
+		q.candidates = slices.DeleteFunc(q.candidates, func(c *Member) bool { return !keep(c.Party()) })
+		q.handoffs = slices.DeleteFunc(q.handoffs, func(h *handoff) bool { return !keep(h.from) })
+	}
+}
+
+// Candidates lists eligible destinations for a handoff question.
 func (t *Team) Candidates(member *Member, waiting []*Member) []*Member {
 	out := slices.Clone(waiting)
 	add := func(candidate *Member) {

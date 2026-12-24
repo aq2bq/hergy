@@ -27,16 +27,19 @@ type LegacyState struct {
 	Roster        LegacyRoster               `json:"-"`
 }
 
+// LegacyOpening is one delivered opening in the v0.17 file.
 type LegacyOpening struct {
 	By string    `json:"by"`
 	At time.Time `json:"at"`
 }
 
+// LegacyTell contains the last tell projected for a sender.
 type LegacyTell struct {
 	At time.Time `json:"at"`
 	To string    `json:"to"`
 }
 
+// LegacyQuestion is a question already shown to its member.
 type LegacyQuestion struct {
 	Seq        int       `json:"seq"`
 	At         time.Time `json:"at"`
@@ -45,12 +48,14 @@ type LegacyQuestion struct {
 	Waiting    []string  `json:"waiting,omitempty"`
 }
 
+// LegacyRest is the old reader’s evidence for a possible folded tell.
 type LegacyRest struct {
 	Seq  int       `json:"seq"`
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`
 }
 
+// LegacyMessage keeps a message in the v0.17 box format.
 type LegacyMessage struct {
 	From   string    `json:"from"`
 	At     time.Time `json:"at"`
@@ -58,20 +63,25 @@ type LegacyMessage struct {
 	Direct bool      `json:"direct,omitempty"`
 }
 
+// LegacyStop contains the old reader’s pending stop evidence.
 type LegacyStop struct {
 	Seq        int       `json:"seq"`
 	At         time.Time `json:"at"`
 	ReportedAt time.Time `json:"reported_at,omitzero"`
 }
 
+// HandoffInference describes how a handoff was identified.
 type HandoffInference uint8
 
+// Handoff provenance distinguishes direct records and legacy inference.
 const (
+	// NoHandoffInference marks a handoff recorded directly by the new watcher.
 	NoHandoffInference HandoffInference = iota
-	// Legacy names, timestamps and queue order do not identify a turn or receipt.
+	// LegacyHandoffInference preserves a legacy relationship without claiming invocation identity.
 	LegacyHandoffInference
 )
 
+// Undelivered sets the legacy display after a failed terminal input.
 func (st *LegacyState) Undelivered(at time.Time) {
 	st.Holder, st.Since, st.Why = "human", at, string(DeliveryUndelivered)
 }

@@ -13,6 +13,7 @@ import (
 
 type savedTeam struct {
 	turntaking.Checkpoint
+	Team              string                        `json:"team"`
 	RollbackQuestions []turntaking.RollbackQuestion `json:"rollback_questions,omitempty"`
 }
 
@@ -27,7 +28,6 @@ func Read(path string) (*turntaking.Team, turntaking.LegacyState, error) {
 		return nil, turntaking.LegacyState{}, err
 	}
 	var header struct {
-		Name  string          `json:"team"`
 		Model json.RawMessage `json:"turntaking"`
 	}
 	if err := json.Unmarshal(raw, &header); err != nil {
@@ -42,7 +42,7 @@ func Read(path string) (*turntaking.Team, turntaking.LegacyState, error) {
 		if err != nil {
 			return nil, turntaking.LegacyState{}, err
 		}
-		return team, team.LegacyProjection(header.Name), nil
+		return team, team.LegacyProjection(checkpoint.Team), nil
 	}
 	var legacy turntaking.LegacyState
 	err = json.Unmarshal(raw, &legacy)
@@ -55,7 +55,7 @@ func Write(path, name string, team *turntaking.Team) error {
 	value := struct {
 		turntaking.LegacyState
 		Model savedTeam `json:"turntaking"`
-	}{team.LegacyProjection(name), savedTeam{team.Checkpoint(), team.RollbackQuestions()}}
+	}{team.LegacyProjection(name), savedTeam{Checkpoint: team.Checkpoint(), Team: name, RollbackQuestions: team.RollbackQuestions()}}
 	raw, err := json.MarshalIndent(value, "", " ")
 	if err != nil {
 		return err

@@ -31,7 +31,7 @@ func (t *Team) LegacyProjection(name string) LegacyState {
 		}
 	}
 	for _, h := range t.handoffs {
-		if h.state != Awaiting && !(h.state == Asked && queued[h]) {
+		if h.state != Awaiting && (h.state != Asked || !queued[h]) {
 			continue
 		}
 		if at, present := h.projectionOpeningAt(); present {
@@ -40,38 +40,42 @@ func (t *Team) LegacyProjection(name string) LegacyState {
 		}
 	}
 	for _, m := range t.members {
-		name := m.Name
-		if m.lastTell != nil {
-			p.Told[name] = LegacyTell{At: m.lastTell.at, To: m.lastTell.to.Label()}
-		}
-		for _, msg := range m.box {
-			p.Pending[name] = append(p.Pending[name], LegacyMessage{From: msg.from.Label(), At: msg.at,
-				Text: msg.text, Direct: msg.delivery == DirectTell})
-		}
-		if q := m.question; q != nil {
-			save := LegacyQuestion{At: q.askedAt, Seq: legacySeq(q.turn), Text: q.turn.reply}
-			for _, candidate := range q.candidates {
-				save.Candidates = append(save.Candidates, candidate.Name)
-			}
-			for _, waiting := range q.Waiting() {
-				save.Waiting = append(save.Waiting, waiting.Name)
-			}
-			p.Asked[name] = save
-		}
-		if !m.previousStart.IsZero() {
-			p.Started[name] = m.previousStart
-		}
-		if m.previousPane != nil {
-			p.Handed[name] = m.previousPane.Seq
-		}
-		if m.previousReport != nil {
-			p.HandedReports[name] = m.previousReport.ReportedAt
-		}
-		if a := m.agent; a != nil {
-			t.projectLegacyAgent(&p, a)
-		}
+		t.projectLegacyMember(&p, m)
 	}
 	return p
+}
+
+func (t *Team) projectLegacyMember(p *LegacyState, m *Member) {
+	name := m.Name
+	if m.lastTell != nil {
+		p.Told[name] = LegacyTell{At: m.lastTell.at, To: m.lastTell.to.Label()}
+	}
+	for _, msg := range m.box {
+		p.Pending[name] = append(p.Pending[name], LegacyMessage{From: msg.from.Label(), At: msg.at,
+			Text: msg.text, Direct: msg.delivery == DirectTell})
+	}
+	if q := m.question; q != nil {
+		save := LegacyQuestion{At: q.askedAt, Seq: legacySeq(q.turn), Text: q.turn.reply}
+		for _, candidate := range q.candidates {
+			save.Candidates = append(save.Candidates, candidate.Name)
+		}
+		for _, waiting := range q.Waiting() {
+			save.Waiting = append(save.Waiting, waiting.Name)
+		}
+		p.Asked[name] = save
+	}
+	if !m.previousStart.IsZero() {
+		p.Started[name] = m.previousStart
+	}
+	if m.previousPane != nil {
+		p.Handed[name] = m.previousPane.Seq
+	}
+	if m.previousReport != nil {
+		p.HandedReports[name] = m.previousReport.ReportedAt
+	}
+	if a := m.agent; a != nil {
+		t.projectLegacyAgent(p, a)
+	}
 }
 
 func (h *handoff) projectionOpeningAt() (time.Time, bool) {

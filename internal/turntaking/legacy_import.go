@@ -8,6 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+// LegacyRoster supplies the current registrations for interpreting an old file.
 type LegacyRoster struct {
 	Launch  staffing.LaunchRef
 	Name    string
@@ -53,33 +54,8 @@ func ImportLegacy(old LegacyState) (*Team, error) {
 				a.turns = append(a.turns, a.current)
 			}
 		}
-		for _, opening := range old.Opened[name] {
-			h := t.inferLegacyHandoff(members, m, opening.By)
-			if h == nil {
-				continue
-			}
-			// An opening survived delivery; the original text is absent.
-			h.legacyOpenedAt = &opening.At
-			if a := m.agent; a != nil && a.current != nil && !opening.At.After(a.lastStart) {
-				h.turn = a.current
-				a.current.handoffs = append(a.current.handoffs, h)
-			} else if a != nil && a.last != nil && a.last.legacyRest && !a.lastStart.IsZero() &&
-				opening.At.After(a.lastStart) && !opening.At.After(a.last.end.At) {
-				h.acceptedDuring = a.last
-			}
-		}
-		for _, pending := range old.Pending[name] {
-			h := t.inferLegacyHandoff(members, m, pending.From)
-			if h == nil {
-				continue
-			}
-			kind := QuestionDelivery
-			if pending.Direct {
-				kind = DirectTell
-			}
-			msg := &message{from: h.from, to: h.to, text: pending.Text, at: pending.At, delivery: kind, state: Boxed, handoff: h}
-			h.message, m.box = msg, append(m.box, msg)
-		}
+		t.importLegacyHandoffs(old, m, members)
+
 		if saved, ok := old.Asked[name]; ok && m.agent != nil {
 			t.importLegacyQuestion(members, m.agent, saved)
 		}
@@ -90,6 +66,37 @@ func ImportLegacy(old LegacyState) (*Team, error) {
 		}
 	}
 	return t, nil
+}
+
+func (t *Team) importLegacyHandoffs(old LegacyState, m *Member, members map[string]*Member) {
+	name := m.Name
+	for _, opening := range old.Opened[name] {
+		h := t.inferLegacyHandoff(members, m, opening.By)
+		if h == nil {
+			continue
+		}
+		// An opening survived delivery; the original text is absent.
+		h.legacyOpenedAt = &opening.At
+		if a := m.agent; a != nil && a.current != nil && !opening.At.After(a.lastStart) {
+			h.turn = a.current
+			a.current.handoffs = append(a.current.handoffs, h)
+		} else if a != nil && a.last != nil && a.last.legacyRest && !a.lastStart.IsZero() &&
+			opening.At.After(a.lastStart) && !opening.At.After(a.last.end.At) {
+			h.acceptedDuring = a.last
+		}
+	}
+	for _, pending := range old.Pending[name] {
+		h := t.inferLegacyHandoff(members, m, pending.From)
+		if h == nil {
+			continue
+		}
+		kind := QuestionDelivery
+		if pending.Direct {
+			kind = DirectTell
+		}
+		msg := &message{from: h.from, to: h.to, text: pending.Text, at: pending.At, delivery: kind, state: Boxed, handoff: h}
+		h.message, m.box = msg, append(m.box, msg)
+	}
 }
 
 func legacyParty(members map[string]*Member, name string) (Party, bool) {

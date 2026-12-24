@@ -2,16 +2,18 @@
 
 switch_watcher.py <team>          show what would happen
 switch_watcher.py <team> --apply  do it
+switch_watcher.py <team> --rollback [--apply]  list unasked questions before a downgrade
 """
 
 import json
 import os
-from pathlib import Path
 import shlex
 import signal
 import subprocess as sp
 import sys
 import time
+
+from turn_rollback import show_pending_questions
 
 SHELLS = ("zsh", "bash", "sh", "fish")
 
@@ -63,6 +65,9 @@ def main():
     argv = shlex.split(out("ps", "-o", "command=", "-p", str(old["pid"]))) if old.get("name") == "hergy" else []
     if argv[1:4] != ["turns", team, "-C"] or len(argv) not in (5, 7) or argv[5:6] not in ([], ["--lang"]):
         sys.exit(f"stopped: the pane does not run this team's watcher: {argv or old.get('name')}")
+    rollback = "--rollback" in sys.argv[2:]
+    if rollback and not apply:
+        show_pending_questions(team)
     command = ["hergy", *argv[1:]]
     in_place = (seen.get("child") or {}).get("name") in SHELLS
     print(f"{team}: pid {old['pid']},", "restart in the same pane" if in_place else "close the pane and open a new one", "|", shlex.join(command))
@@ -72,10 +77,14 @@ def main():
     if in_place:
         os.kill(old["pid"], signal.SIGINT)
         wait(lambda: (process(pane).get("foreground") or {}).get("name") in SHELLS, "the pane did not return to its shell")
+        if rollback:
+            show_pending_questions(team)
         out("rex", "block", "send", "-s", pane[0], "-b", pane[1], shlex.join(command))
         out("rex", "send-key", "-s", pane[0], "-b", pane[1], "enter")
     else:
         out("rex", "block", "close", "-s", pane[0], pane[1])
+        if rollback:
+            show_pending_questions(team)
         placed = rex("run", "-s", pane[0], "-c", argv[4], "--label", f"{team}-turns", "--keep-open",
                      "--focus=false", "--shell=none", "--json", "--", *command)
         pane = pane[0], placed["block_ids"][0]
