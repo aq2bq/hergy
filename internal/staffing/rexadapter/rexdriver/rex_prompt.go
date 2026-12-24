@@ -2,6 +2,7 @@ package rexdriver
 
 import (
 	"errors"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
 
@@ -16,31 +17,37 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-const rexPromptTimeoutMS = 5000
-
 // Prompt delivers a prompt to the target.
 func (r *Rex) Prompt(target name.Target, text i18n.AgentText) error {
-	return r.sendPrompt(target, text, rexPromptTimeoutMS, false)
+	return r.sendPrompt(target, text, staffing.PromptConfirmationMS, false)
 }
 
 // ConfirmPrompt delivers a prompt and waits for its receipt.
 func (r *Rex) ConfirmPrompt(target name.Target, text i18n.AgentText) error {
-	return r.PromptWait(target, text, rexPromptTimeoutMS)
+	return r.PromptWait(target, text, staffing.PromptConfirmationMS)
 }
 
 // SubmitMemberPrompt sends a startup or resend prompt and reports its result to Staffing.
-func (r *Rex) SubmitMemberPrompt(target name.Target, text i18n.AgentText, kind staffing.PromptKind) (staffing.ReceiptResult, error) {
-	a, err := r.placement(target)
+func (r *Rex) SubmitMemberPrompt(target name.Target, input staffing.PromptInput, preamble i18n.AgentText, now func() time.Time) (staffingrex.PromptSubmission, error) {
+	view, run, err := r.observation()
 	if err != nil {
-		return receiptResult(err), err
+		return staffingrex.PromptSubmission{Result: receiptResult(err)}, err
 	}
-	err = r.submitPrompt(a, text, rexPromptTimeoutMS, true)
-	result := receiptResult(err)
-	if result != "" {
-		// Delivery already happened. A write failure must not cause a second submission.
-		_ = r.store.RecordPromptResult(r.team, r.generation, a, kind, result)
+	a, err := rexPlacement(view, run, target)
+	if err != nil {
+		return staffingrex.PromptSubmission{Result: receiptResult(err)}, err
 	}
-	return result, err
+	agent, ok := run.Staffing().AgentAt(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID))
+	if !ok {
+		return staffingrex.PromptSubmission{}, staffing.ErrRunChanged
+	}
+	input.Agent = agent.Ref
+	err = r.submitPrompt(a, preamble+i18n.AgentText(input.Body), staffing.PromptConfirmationMS, true)
+	submission := staffingrex.PromptSubmission{Result: receiptResult(err)}
+	if submission.Result != "" {
+		submission.SaveErr = r.store.RecordPromptResult(r.team, input, submission.Result, now())
+	}
+	return submission, err
 }
 
 // PromptWait delivers a prompt with an explicit wait limit.

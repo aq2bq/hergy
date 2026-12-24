@@ -8,6 +8,7 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
 // ActivityRow is one row of the list: the judgement of one team and what the wire
@@ -41,22 +42,9 @@ func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
 	for _, judged := range judged {
 		row := byName[judged.Name.String()]
 		items = append(items, ActivityItemOf(row))
-		waiting += WaitingMembers(judged)
+		waiting += len(judged.Responses.Waiting)
 	}
 	return items, len(items), waiting
-}
-
-// WaitingMembers is how many of a team's members are waiting for the human: the
-// ones Rex reports blocked, and the member that handed the turn over (2.1).
-// Workers are not members: a worker that is blocked is not counted.
-func WaitingMembers(t activity.Team) int {
-	count := 0
-	for _, node := range t.Nodes {
-		if node.State.WaitsForHuman() {
-			count++
-		}
-	}
-	return count
 }
 
 // ActivityItemOf is one row of the list as the boundary writes it (spec-activity 3).
@@ -68,6 +56,7 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 		Summary: ActivitySummary{
 			Definition: row.Definition,
 			State:      string(activity.TeamTerm(t.State)),
+			StallHint:  t.Responses.Stall != nil,
 		},
 		Error:       row.Error,
 		Project:     row.Project,
@@ -102,50 +91,46 @@ func sinceOf(t activity.Team) *ActivitySince {
 	return &ActivitySince{Seconds: int64(t.Stalled.Seconds()), At: t.At.UnixMilli(), Lower: t.Lower}
 }
 
-// ActivityDetails shapes the focused team with the questions shown for its waiting members.
-func ActivityDetails(t activity.Team, agents []activity.Agent, titles, from map[string]string, pane func(domainname.Seen) (string, error)) ActivityDoc {
-	// Keep the one line the waiting row already shows, without returning the
-	// pane's tail to the screen. The opened tile itself needs no pane content.
-	main := mainAgent(t, agents)
-	question := ""
-	if main.String() != "" && (t.State == turntaking.WaitingAnswer || t.State == turntaking.WaitingTurn) {
-		if text, err := pane(main); err == nil {
-			question = AskingLine(text)
-			if t.State == turntaking.WaitingAnswer {
-				question = PermissionQuestion(text)
-			}
-		}
-	}
-	// A member waiting for an answer whose screen Rex cannot read, or whose
-	// screen holds no line, still has a question: the row says the answer is not
-	// on this screen rather than leaving the field empty (r-1db7 L5). The screen
-	// writes no sentence of its own (spec-activity 3).
-	if question == "" && t.State == turntaking.WaitingAnswer {
+// ActivityDetails projects the chosen question sources and captured screens.
+func ActivityDetails(t activity.Team, titles, from map[string]string, screens map[turntaking.ActivityPane]string) ActivityDoc {
+	primary := t.Responses.Primary
+	question := questionFromScreen(primary.Question, screens[primary.ActivityPane])
+	if question == "" && primary.Question == turntaking.PermissionQuestion {
 		question = i18n.T("web.activity.question_unread")
 	}
-
-	return ActivityDoc{
-		Nodes: docNodes(t, titles, pane), Hired: docHired(t, t.Name, titles, from), Question: question,
+	document := ActivityDoc{
+		Nodes: docNodes(t, titles, screens), Hired: docHired(t, t.Name, titles, from), Question: question,
+		ReplyTargets: ActivityReplyTargets(t.Responses, false),
 	}
+	for i, response := range t.Responses.Waiting {
+		document.ReplyTargets[i].Question = memberQuestion(response, screens)
+	}
+	if t.Responses.Stall != nil {
+		document.LastActivityAt = activityMillis(t.Responses.Stall.Latest)
+	}
+	return document
 }
 
-// mainAgent is the agent name of the member the line is about: the one the
-// judgement named last, as Rex knows it. Empty when the team has no such
-// member (a working team, or no live agent at all).
-func mainAgent(t activity.Team, agents []activity.Agent) domainname.Seen {
-	if t.Last == "" {
-		return domainname.Seen{}
+// ActivityReplyTargets writes the domain's ordered response targets. The HQ
+// reading supplies only its startup caption because it does not capture screens.
+func ActivityReplyTargets(responses turntaking.HumanResponses, starting bool) []ActivityReplyTarget {
+	caption := ""
+	if starting {
+		caption = words.TermStart.Text("ja") + "の途中で、このフォルダを信頼するかを聞いています"
 	}
-	for _, agent := range agents {
-		if agent.Node.String() == t.Last && agent.Agent.String() != "" {
-			return agent.Agent
+	var rows []ActivityReplyTarget
+	for _, response := range responses.Waiting {
+		kind := "turn"
+		if response.Question == turntaking.PermissionQuestion {
+			kind = "permission"
 		}
+		rows = append(rows, ActivityReplyTarget{Name: response.Member, Agent: response.Agent,
+			Pane: string(response.Pane), Kind: kind, Question: caption})
 	}
-	return domainname.Seen{}
+	return rows
 }
 
-// docNodes shapes the members for the opened tile, reading questions only for nodes waiting for the human.
-func docNodes(t activity.Team, titles map[string]string, pane func(domainname.Seen) (string, error)) []ActivityNode {
+func docNodes(t activity.Team, titles map[string]string, screens map[turntaking.ActivityPane]string) []ActivityNode {
 	out := make([]ActivityNode, 0, len(t.Nodes))
 	for _, node := range t.Nodes {
 		row := ActivityNode{
@@ -153,25 +138,30 @@ func docNodes(t activity.Team, titles map[string]string, pane func(domainname.Se
 			At: activityMillis(node.At), Lower: node.Lower,
 			Doing: titles[node.Agent.String()],
 		}
-		if node.State.WaitsForHuman() {
-			row.Question = memberQuestion(node, pane)
+		if response, ok := t.Responses.WaitingFor(node.Name); ok {
+			row.Question = memberQuestion(response, screens)
 		}
 		out = append(out, row)
 	}
 	return out
 }
 
-func memberQuestion(node activity.Node, pane func(domainname.Seen) (string, error)) string {
-	if text, err := pane(node.Agent); err == nil {
-		question := AskingLine(text)
-		if node.State == activity.Blocked {
-			question = PermissionQuestion(text)
-		}
-		if question != "" {
-			return question
-		}
+func memberQuestion(response turntaking.HumanResponse, screens map[turntaking.ActivityPane]string) string {
+	if question := questionFromScreen(response.Question, screens[response.ActivityPane]); question != "" {
+		return question
 	}
 	return i18n.T("web.activity.question_unread")
+}
+
+func questionFromScreen(kind turntaking.HumanQuestion, text string) string {
+	switch kind {
+	case turntaking.PermissionQuestion:
+		return PermissionQuestion(text)
+	case turntaking.TurnQuestion:
+		return AskingLine(text)
+	default:
+		return ""
+	}
 }
 
 // docHired is a team's workers as the opened part shows them: the name without

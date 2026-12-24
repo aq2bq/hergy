@@ -82,18 +82,19 @@ type HQRunning struct {
 
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
-	Team        domainname.TeamRef   `json:"team"`
-	Definition  string               `json:"definition"`
-	Place       string               `json:"place"`
-	Project     domainplace.Project  `json:"project"`
-	ProjectName string               `json:"project_name"`
-	Workspace   hqprogress.Workspace `json:"workspace"`
-	Tab         hqprogress.Tab       `json:"tab"`
-	Starting    bool                 `json:"starting"`
-	Launch      string               `json:"launch,omitempty"`
-	Members     []HQMember           `json:"members"`
-	Workers     []HQWorker           `json:"workers"`
-	Waiting     []string             `json:"waiting"`
+	Team         domainname.TeamRef    `json:"team"`
+	Definition   string                `json:"definition"`
+	Place        string                `json:"place"`
+	Project      domainplace.Project   `json:"project"`
+	ProjectName  string                `json:"project_name"`
+	Workspace    hqprogress.Workspace  `json:"workspace"`
+	Tab          hqprogress.Tab        `json:"tab"`
+	Starting     bool                  `json:"starting"`
+	Launch       string                `json:"launch,omitempty"`
+	Members      []HQMember            `json:"members"`
+	Workers      []HQWorker            `json:"workers"`
+	Waiting      []string              `json:"waiting"`
+	ReplyTargets []ActivityReplyTarget `json:"reply_targets,omitempty"`
 	// NotUp is the members the definition has that no agent of the team is live
 	// for, by short name: the ones a screen offers 起動 for (r-5d1a).
 	NotUp []string `json:"not_up"`
@@ -262,7 +263,8 @@ type ActivitySummary struct {
 	Since *ActivitySince `json:"since,omitempty"`
 	// Turn is who holds the turn, as hergy's watcher keeps it (r-bc26). It is
 	// left out for a team the watcher has not seen.
-	Turn *ActivityTurn `json:"turn,omitempty"`
+	Turn      *ActivityTurn `json:"turn,omitempty"`
+	StallHint bool          `json:"stall_hint,omitempty"`
 }
 
 // ActivityTurn is the turn's holder as the tile writes it: a member's or
@@ -300,6 +302,17 @@ type ActivityDoc struct {
 	Hired []ActivityNode `json:"hired"`
 	// Question is the confirmation line from the main member's pane the waiting row shows.
 	// Empty when the member has no pane or no readable text.
+	Question       string                `json:"question"`
+	ReplyTargets   []ActivityReplyTarget `json:"reply_targets,omitempty"`
+	LastActivityAt *int64                `json:"last_activity_at,omitempty"`
+}
+
+// ActivityReplyTarget is one response row and its previously selected pane.
+type ActivityReplyTarget struct {
+	Name     string `json:"name"`
+	Agent    string `json:"agent"`
+	Pane     string `json:"pane"`
+	Kind     string `json:"kind"`
 	Question string `json:"question"`
 }
 

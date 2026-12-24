@@ -102,6 +102,8 @@ func StatusTurn(name domainname.Seen, st *turntaking.DisplayReading, watching bo
 }
 
 // BandReadinessMark renders a readiness observation for the watcher band.
+//
+//hergy:observation-projection Renders a watcher band mark from readiness.
 func BandReadinessMark(status turntaking.Readiness) string {
 	switch status {
 	case turntaking.Working:

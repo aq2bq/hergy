@@ -64,25 +64,26 @@ func byAgentOf(judged activity.Team) map[string]activity.Node {
 // planTeam adds one running team's drift to the plan: the members whose prompt,
 // start or env differs, the members the definition has and no agent is live for,
 // and the members the definition no longer has.
-func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, readiness map[string]staffing.MemberReadiness, compare func(RunningTeam) map[string]staffing.ApplyComparison) {
+func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningTeam) map[string]staffing.ApplyComparison) {
 	row := ApplyTeam{
 		Team: running.Name.String(), Definition: running.Definition,
 		Project: running.Project, ProjectName: running.ProjectName,
 		Notes: []string{}, Members: []ApplyMember{},
 	}
+	launch := running.state.Staffing()
+	var comparison map[string]staffing.ApplyComparison
+	if running.Built != nil {
+		comparison = compare(running)
+	}
+	roster := launch.PlanApplyRoster(comparison, observed, running.Built != nil)
 	if running.Built == nil {
-		// A definition that does not build has no member to Apply: the row says
-		// why in the words hergy status uses (2.2). The row is here only when
-		// an agent of the team is live, because otherwise there is no drift a
-		// person can act on.
-		if len(judged.Nodes) > 0 || len(judged.Hired) > 0 {
+		if roster.Broken {
 			row.Error = running.Broken
 			one.Apply.Teams = append(one.Apply.Teams, row)
 		}
 		return
 	}
-	comparison := compare(running)
-	launch := running.state.Staffing()
+	plans := roster.Members
 	oldRecord := false
 	noted := map[string]bool{}
 	addNote := func(text string) {
@@ -99,7 +100,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		if live {
 			state = node.State.Slug()
 		}
-		choice := launch.PlanApply(label, comparison[label], live, readiness[label])
+		choice := plans[label]
 		changes := display.RenderDeliveryChanges(choice.Changes(), false)
 		planned := plannedMember(running, start, state, start.Short.String(), changes, choice)
 		one.Members[label] = planned
@@ -123,8 +124,8 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 	// Activity reports members outside the new definition alongside hired workers.
 	for _, hired := range judged.Hired {
 		label := hired.Agent.String()
-		choice := launch.PlanApply(label, staffing.ApplyComparison{}, true, readiness[label])
-		if !choice.Changed() {
+		choice, included := plans[label]
+		if !included {
 			continue
 		}
 		short := domainname.ShortIn(hired.Agent, running.Name.Observation()).String()

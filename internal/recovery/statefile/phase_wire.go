@@ -42,6 +42,7 @@ func readPhaseKind(value string) recovery.Kind {
 	}
 }
 
+//hergy:observation-projection Writes the saved value of a recovery reason.
 func savePhaseReason(value recovery.Reason) string {
 	switch value {
 	case recovery.NoClassifier:

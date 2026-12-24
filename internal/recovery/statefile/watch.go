@@ -28,7 +28,7 @@ func (w *Watch) ChangedSince(before recovery.Record) bool {
 // LoadForLaunch reads the record belonging to the current launch, if any.
 func LoadForLaunch(path string, launch staffing.LaunchRef) recovery.Record {
 	var record recovery.Record
-	if err := Load(path, &record); err != nil || record.Generation != launch {
+	if err := Load(path, &record); err != nil || !record.BelongsTo(launch) {
 		return recovery.Record{}
 	}
 	return record
@@ -52,5 +52,12 @@ func (w *Watch) ReleaseRestart() {
 	if w.lock != nil {
 		_ = w.lock.Close()
 		w.lock = nil
+	}
+}
+
+// ReleaseWhenIdle releases the lock once Recovery has stopped awaiting a report.
+func (w *Watch) ReleaseWhenIdle() {
+	if !w.Record.RestartInProgress() {
+		w.ReleaseRestart()
 	}
 }

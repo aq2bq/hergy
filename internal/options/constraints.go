@@ -6,6 +6,7 @@ import (
 	target "github.com/aq2bq/hergy/internal/selection"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func (s Spec) accepts(flag *Flag) bool {
@@ -22,7 +23,7 @@ func (s Spec) validateFlags(args arguments) error {
 			return problem("error.flag_not_allowed", flag.Name, s.Name)
 		}
 	}
-	if value, present := args.last[flagTimeout]; present && (value.number < minTimeoutMS || value.number > maxTimeoutMS) {
+	if value, present := args.last[flagTimeout]; present && !staffing.AllowsStartupTimeout(value.number) {
 		return problem("error.timeout_range", minTimeoutMS, maxTimeoutMS)
 	}
 	if port := args.last[flagPort].number; port < 0 || port > maxPort {

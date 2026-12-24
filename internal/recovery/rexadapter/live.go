@@ -23,28 +23,20 @@ func ObserveLive(reader LivePaneReader, record recovery.Record, launch *staffing
 	var seen map[string]recovery.PaneObservation
 	for i := range observations {
 		o := &observations[i]
-		if !record.NeedsLivePane(launch.Ref(), instance, *o) {
+		a, found := record.ReadLiveAgent(launch, instance, *o)
+		if !found || !o.ExpectLivePane(agentcli.Lookup(a.Kind).LiveRecovery().Supported()) {
 			continue
 		}
-		a, found := launch.Agent(o.Member())
-		if !found || !agentcli.Lookup(a.Kind).LiveRecovery().Supported() {
-			continue
-		}
-		o.On = recovery.NoObservation
 		start, found := startFor(o.Member())
-		if !found || start.Kind != a.Kind {
+		if !a.MatchesRecoveryStart(start, found) {
 			continue
 		}
 		session, err := reader.RecoverySession(a.Ref)
-		if err != nil || session == "" {
+		if !o.ReadLiveConversation(session, err) {
 			continue
 		}
 		pane, err := reader.ReadLiveRecoveryPane(name.PaneID(a.Ref.Pane), start, string(session))
-		o.PID = pane.PID
-		if err != nil {
-			continue
-		}
-		seen = o.AddLivePane(pane, seen)
+		seen = o.AddLivePane(pane, err, seen)
 	}
 	return observations, seen
 }

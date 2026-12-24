@@ -39,17 +39,20 @@ for (const screen of ['teams', 'roles', 'profiles'] as const) {
       }, change: async (row) => { await row.locator('.in-name').fill('touched-name'); } });
     }
     if (screen === 'roles') {
-      ways.push({ name: 'new', make: async () => { await page.locator('.list .hq-gh [data-act="new"]').first().click(); return page.locator('.role').filter({ has: page.locator('[data-act="discard"]') }); }, change: async (row) => { await row.locator('[data-f="name"]').fill('touched-name'); } });
-      ways.push({ name: 'dup', make: async () => {
-        await page.goto(`${app.base}/roles?open=builder`); await ready(page);
-        await page.locator('.role .panel [data-act="dup"]').first().click();
-        return page.locator('.role').filter({ has: page.locator('[data-act="discard"]') });
-      }, change: async (row) => { await row.locator('[data-f="name"]').fill('touched-name'); } });
-      ways.push({ name: 'copy', make: async () => {
-        await page.goto(`${app.base}/roles?open=builder`); await ready(page);
-        await page.locator('.role .panel [data-act="copy"]').first().click();
-        return page.locator('.role').filter({ has: page.locator('[data-act="discard"]') });
-      }, change: async (row) => { await row.locator('[data-f="name"]').fill('touched-name'); } });
+      const draft = page.locator('.role').filter({ has: page.locator('[data-act="discard"]') });
+      const change = async (row: import('@playwright/test').Locator) => { await row.locator('[data-f="name"]').fill('touched-name'); };
+      const disclosure = page.getByRole('button', { name: 'builder を開閉する', exact: true });
+      const source = page.locator('.role').filter({ has: disclosure });
+      const fromBuilder = async (act: 'dup' | 'copy') => {
+        // Reopen the source in place. Copy closes it, and the discarded draft
+        // is already gone when the walk creates the next one.
+        if (await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click();
+        await source.locator(`.panel [data-act="${act}"]`).click();
+        return draft;
+      };
+      ways.push({ name: 'new', make: async () => { await page.locator('.list .hq-gh [data-act="new"]').first().click(); return draft; }, change });
+      ways.push({ name: 'dup', make: () => fromBuilder('dup'), change });
+      ways.push({ name: 'copy', make: () => fromBuilder('copy'), change });
     }
     if (screen === 'profiles') {
       ways.push({ name: 'new', make: async () => { await page.locator('.list .hq-gh [data-act="new"]').first().click(); return page.locator('.row').filter({ has: page.locator('[data-act="discard"]') }); }, change: async (row) => { await row.locator('.in-name').fill('touched-name'); } });

@@ -7,6 +7,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/worktree"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -54,7 +55,7 @@ func (h *hqRead) Down(teamName string) (display.HQDown, error) {
 
 func (h *hqRead) stopInput(env environment.Env, target DownTarget) DownInput {
 	layer := target.team.State.Launch().Layer.At(env.ProjectRoot).Layer()
-	return DownInput{Env: env, Target: target, Layer: layer, Timeout: 30000,
+	return DownInput{Env: env, Target: target, Layer: layer, Timeout: staffing.DefaultStartupTimeoutMS,
 		SelfPane: CurrentPane(), Now: h.stopNow, Pause: h.stopPause,
 		CancelPendingStart: h.launches.CancelTeam, Locks: h.locks}
 }

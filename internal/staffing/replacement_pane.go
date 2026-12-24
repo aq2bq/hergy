@@ -26,3 +26,24 @@ func CheckReplacementPane(pane, caller PaneRef, occupied bool) ReplacementRefusa
 		return ReplacementAllowed
 	}
 }
+
+// LiveReplacementDecision records whether an observed agent can be replaced.
+type LiveReplacementDecision uint8
+
+// A live replacement requires the requested agent to be present and stopped.
+const (
+	LiveReplacementAllowed LiveReplacementDecision = iota
+	ReplacementWrongMember
+	ReplacementAgentNotReady
+)
+
+// CheckLiveReplacement checks the witnessed member and whether it is stopped.
+func CheckLiveReplacement(expected, observed string, readiness MemberReadiness) LiveReplacementDecision {
+	if expected != observed {
+		return ReplacementWrongMember
+	}
+	if !readiness.AllowsApply() {
+		return ReplacementAgentNotReady
+	}
+	return LiveReplacementAllowed
+}

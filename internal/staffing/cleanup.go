@@ -77,3 +77,12 @@ func (c PendingCleanup) CanClose(before, after CleanupObservation) bool {
 	return c.Previous.Pane != "" && after.Pane == c.Previous.Pane && after.Owned && before == after &&
 		after.State == CleanupPaneExited && after.ForegroundPID == 0 && after.ChildPID == 0
 }
+
+// SettlePendingCleanup retires the old invocation only when its pane was closed.
+func (l *Launch) SettlePendingCleanup(cleanup PendingCleanup, result PaneCloseResult) (bool, error) {
+	if result != Closed || !l.OwnsPendingCleanup(cleanup) {
+		return false, nil
+	}
+	_, err := l.ReplacementClosed(cleanup.Current, result)
+	return err == nil, err
+}

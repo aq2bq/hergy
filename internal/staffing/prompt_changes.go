@@ -60,7 +60,7 @@ type ReadLegacyRule func(text, path string) (string, error)
 // comparePrompt summarizes how the current prompt differs from the member's
 // confirmed receipt. Current is rebuilt using the receipt's language.
 func comparePrompt(team domainname.TeamName, received Receipt, current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
-	oldPrompt := received.Prompt
+	oldPrompt := received.Input.Body
 	if oldPrompt == "" {
 		return []DeliveryChange{{Kind: NoPromptReceipt, Detail: MissingPrompt}}
 	}
@@ -76,7 +76,7 @@ func comparePrompt(team domainname.TeamName, received Receipt, current MemberSta
 		case "team_rules", "role_doc":
 			continue
 		case "turns":
-			out = append(out, turnChanges(domainname.RunningNames(team.Ref()), current, segment.Text, oldPrompt, received.Lang)...)
+			out = append(out, turnChanges(domainname.RunningNames(team.Ref()), current, segment.Text, oldPrompt, received.Input.Lang)...)
 		case "workers":
 			out = append(out, workerChanges(current, segment.Text, oldPrompt)...)
 		case "roster":

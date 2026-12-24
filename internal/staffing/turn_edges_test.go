@@ -13,6 +13,9 @@ func TestTurnEdgesUseOnlyRegisteredMembersAndTheLastConfirmedDestinations(t *tes
 		return settings.Edge{From: settings.NodeID{Kind: settings.KindMember, Name: from},
 			To: settings.NodeID{Kind: settings.KindMember, Name: to}}
 	}
+	receipt := func(label string, destinations []string) Receipt {
+		return Receipt{Input: PromptInput{Agent: AgentRef{Member: MemberRef{Name: label}}, TurnDestinations: destinations}}
+	}
 	fallback := []settings.Edge{edge("lead", "builder"), edge("lead", "draft"), edge("lead", "helper"), edge("helper", "builder")}
 	for _, tc := range []struct {
 		name     string
@@ -20,12 +23,12 @@ func TestTurnEdgesUseOnlyRegisteredMembersAndTheLastConfirmedDestinations(t *tes
 		want     []string
 	}{
 		{name: "no receipt", want: []string{"demo-builder"}},
-		{name: "legacy receipt", receipts: []Receipt{{Name: "demo-lead"}}, want: []string{"demo-builder"}},
-		{name: "confirmed no edges", receipts: []Receipt{{Name: "demo-lead", TurnDestinations: []string{}}}},
+		{name: "legacy receipt", receipts: []Receipt{receipt("demo-lead", nil)}, want: []string{"demo-builder"}},
+		{name: "confirmed no edges", receipts: []Receipt{receipt("demo-lead", []string{})}},
 		{name: "confirmed in order", receipts: []Receipt{
-			{Name: "demo-lead", TurnDestinations: []string{"reviewer", "human", "draft", "helper", "builder"}},
-			{Name: "demo-helper", TurnDestinations: []string{"reviewer"}},
-			{Name: "demo-draft", TurnDestinations: []string{"reviewer"}},
+			receipt("demo-lead", []string{"reviewer", "human", "draft", "helper", "builder"}),
+			receipt("demo-helper", []string{"reviewer"}),
+			receipt("demo-draft", []string{"reviewer"}),
 		}, want: []string{"demo-reviewer", "demo-builder"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

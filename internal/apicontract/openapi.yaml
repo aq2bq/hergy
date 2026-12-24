@@ -1102,6 +1102,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Refusal'
+  /api/settings/editor-suggestion:
+    post:
+      operationId: suggestSettingsEdit
+      summary: 現在の下書きから編集の初期値を求める
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorSuggestionInput'
+      responses:
+        '200':
+          description: 編集の初期値
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorSuggestion'
+        '422':
+          description: 編集の種類または入力を読めない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
   /api/hq/roles:
     get:
       operationId: listHQRoles
@@ -1386,6 +1409,41 @@ components:
         role:
           type: string
           description: 組み合わせの問題が指すロール名
+    EditorSuggestionInput:
+      type: object
+      additionalProperties: false
+      required: [operation]
+      properties:
+        operation:
+          type: string
+          enum: [new-member, new-worker, duplicate-member, duplicate-definition, duplicate-profile, duplicate-role]
+        name:
+          type: string
+        team:
+          type: string
+        taken:
+          type: array
+          items:
+            type: string
+        roles:
+          type: array
+          items:
+            type: string
+        profiles:
+          type: array
+          items:
+            type: string
+    EditorSuggestion:
+      type: object
+      additionalProperties: false
+      required: [name, role, profile]
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+        profile:
+          type: string
     Refusal:
       description: 断ったときの答え。text は利用者が読む文。
       type: object
@@ -2290,6 +2348,9 @@ components:
           type: string
           enum: [waiting-for-permission, handed, stalled, working]
           description: チームのアクティビティ状態
+        stall_hint:
+          type: boolean
+          description: 停滞の案内を出すか
         since:
           nullable: true
           allOf:
@@ -2388,6 +2449,32 @@ components:
         question:
           type: string
           description: 人間を待っている行に出す pane の確認 1 行。表示できないときは空
+        reply_targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityReplyTarget'
+          description: 人間の入力を待つメンバーと返答先
+        last_activity_at:
+          type: integer
+          format: int64
+          description: 停滞したチームのメンバーで最も新しい状態変化の時刻
+    ActivityReplyTarget:
+      description: 人間の入力を待つメンバーの返答先
+      type: object
+      additionalProperties: false
+      required: [name, agent, pane, kind, question]
+      properties:
+        name:
+          type: string
+        agent:
+          type: string
+        pane:
+          type: string
+        kind:
+          type: string
+          enum: [permission, turn]
+        question:
+          type: string
     ActivityNode:
       description: アクティビティの札にあるメンバーまたはワーカー
       type: object
@@ -2648,6 +2735,8 @@ components:
       additionalProperties: false
       required: [groups]
       properties:
+        role_readers:
+          $ref: '#/components/schemas/RoleReadership'
         groups:
           type: array
           items:
@@ -2687,6 +2776,39 @@ components:
             items:
               type: string
           description: グローバル設定の名前を上書きするプロジェクト
+    RoleReadership:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettingsRoleReader'
+    SettingsRoleReader:
+      type: object
+      additionalProperties: false
+      required: [team, group, member, index]
+      properties:
+        team:
+          type: string
+        group:
+          type: string
+        member:
+          type: string
+        index:
+          type: integer
+    HQEditorChoice:
+      type: object
+      additionalProperties: false
+      required: [name, group]
+      properties:
+        name:
+          type: string
+        title:
+          type: string
+        group:
+          type: string
+          description: 選ばれた名前が属するプロジェクトまたはグローバル設定
     HQRoleGroups:
       description: プロジェクトとグローバル設定ごとの、ロールの一覧
       type: object
@@ -2725,6 +2847,16 @@ components:
           allOf:
             - $ref: '#/components/schemas/RoleList'
           description: この場所にあるロール
+        assignable_roles:
+          type: array
+          description: 割り当て欄で選べる、本文を読めるロール
+          items:
+            $ref: '#/components/schemas/HQEditorChoice'
+        editor_choices:
+          type: array
+          description: 編集欄に提示する、優先順位を解決済みの名前
+          items:
+            $ref: '#/components/schemas/HQEditorChoice'
         overridden_by:
           type: object
           additionalProperties:
@@ -2770,6 +2902,11 @@ components:
           allOf:
             - $ref: '#/components/schemas/ProfileList'
           description: この場所にあるプロファイル
+        editor_choices:
+          type: array
+          description: 編集欄に提示する、優先順位を解決済みの名前
+          items:
+            $ref: '#/components/schemas/HQEditorChoice'
         overridden_by:
           type: object
           additionalProperties:
@@ -2852,6 +2989,11 @@ components:
           items:
             $ref: '#/components/schemas/HQWorker'
           description: チームが雇ったワーカー
+        reply_targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityReplyTarget'
+          description: 人間の入力を待つメンバーと返答先
         waiting:
           type: array
           items:
@@ -3324,6 +3466,8 @@ components:
       additionalProperties: false
       required: [items, hashes]
       properties:
+        role_readers:
+          $ref: '#/components/schemas/RoleReadership'
         items:
           type: array
           nullable: true

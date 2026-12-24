@@ -2,8 +2,6 @@ package rexdriver
 
 import (
 	"context"
-	"slices"
-	"strings"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -29,10 +27,10 @@ type RexTurnSnapshot struct {
 
 // RexProcessReading pairs a registered invocation with its cached process and status.
 type RexProcessReading struct {
-	Agent    staffing.AgentRef
-	Process  rexclient.Process
-	Status   rexclient.Status
-	Observed bool
+	Agent                   staffing.AgentRef
+	Process                 rexclient.Process
+	Status                  rexclient.Status
+	ProcessRead, StatusRead bool
 }
 
 // TurnFeed opens the subscription for this run’s session.
@@ -118,14 +116,12 @@ func (f *rexFeed) processReadings(run staffingfile.Reading) []RexProcessReading 
 		}
 		o := RexProcessReading{Agent: staffing.AgentRef{Member: launch.Member(a.Label), ID: staffing.InvocationID(a.ID), Pane: staffing.PaneRef(a.BlockID)}}
 		if a.BlockID != "" {
-			if block := f.blocks[rexBlockKey{session: run.Launch().Workspace.ID, block: a.BlockID}]; block != nil && block.err == nil {
-				o.Process, o.Status, o.Observed = rexclient.Process(block.process), rexclient.ParseStatus(block.status.State), true
+			if block := f.blocks[rexBlockKey{session: run.Launch().Workspace.ID, block: a.BlockID}]; block != nil {
+				o.Process, o.Status = rexclient.Process(block.process), rexclient.ParseStatus(block.status.State)
+				o.ProcessRead, o.StatusRead = block.processRead, block.err == nil
 			}
 		}
 		result = append(result, o)
 	}
-	slices.SortFunc(result, func(a, b RexProcessReading) int {
-		return strings.Compare(a.Agent.Member.Name, b.Agent.Member.Name)
-	})
 	return result
 }

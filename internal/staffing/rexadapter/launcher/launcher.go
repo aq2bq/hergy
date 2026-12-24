@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +46,7 @@ type Launcher struct {
 	wsLabel    string
 	beforeBoot func(workspace, label string) (Terminal, error)
 	sessions   *sessionlog.Recorder
+	prompt     PromptRecording
 	// noNext drops the "next: hergy reprompt --all" line a refresh prints after
 	// adding a member: apply is the caller that hands the lineup itself, so the
 	// command line it suggests would be wrong (d-36ef).
@@ -64,6 +64,7 @@ type Launcher struct {
 
 	mu       sync.Mutex
 	progress *progress.Progress
+	receipts map[string]staffing.ReceiptResult
 	// waiting is the line an interrupt prints while hergy waits on a member's
 	// question at startup, and empty when no wait is on.
 	waiting string
@@ -72,7 +73,6 @@ type Launcher struct {
 	// says both (d-5f02).
 	failedMember string
 	started      []string
-	created      []string
 	// strip is the watcher's pane and tabRows the tab's rows when the strip was
 	// cut, for trimStripAgain; empty when the rows could not be read.
 	closedPanes []ClosedPane
@@ -93,6 +93,7 @@ func On(starts []staffing.MemberStart, team domainname.Seen, project domainplace
 		now:      time.Now,
 		pause:    time.Sleep,
 		progress: progress.Start(namesOf(starts)),
+		receipts: make(map[string]staffing.ReceiptResult),
 	}
 }
 
@@ -372,7 +373,7 @@ func (l *Launcher) teamTabLabel() string { return l.team.String() }
 
 // Reprompt re-submits the bootstrap prompt to idle agents, keeping each one's
 // conversation. It starts nothing.
-func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
+func (l *Launcher) Reprompt(members []staffing.MemberStart, preambles map[string]i18n.AgentText) error {
 	// Resolve every selected name before sending anything; never prompt a working agent.
 	for _, member := range members {
 		l.stage(i18n.Tf("progress.stage.checking", member.Name.String()))
@@ -401,7 +402,7 @@ func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
 		if err := agent.Check(member.Name.String(), member.Kind); err != nil {
 			return err
 		}
-		if err := l.submit(member, pane, staffing.PromptResend); err != nil {
+		if err := l.submit(member, pane, staffing.PromptResend, preambles[member.Name.String()]); err != nil {
 			if !IsUndelivered(err) {
 				return err
 			}
@@ -700,7 +701,7 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 	if err != nil {
 		return err
 	}
-	l.placeCreated(member.Name.String(), pane)
+	l.place(member.Name.String(), pane)
 	if err := l.namePane(member.Name.String()); err != nil {
 		return err
 	}
@@ -727,7 +728,7 @@ func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next 
 		}
 		return err
 	}
-	l.placeCreated(member.Name.String(), replacement)
+	l.place(member.Name.String(), replacement)
 	return l.start(member, next, "")
 }
 
@@ -739,18 +740,17 @@ func (l *Launcher) waitDownPanes(deadline time.Time, caller domainname.PaneID, w
 		if err != nil {
 			return staffing.IncompleteDown(staffing.PaneClose{Result: staffing.CloseUnreadable}), err
 		}
-		if only != nil {
-			plan = worker
+		refs := make([]staffing.PaneRef, len(panes))
+		for i, pane := range panes {
+			refs[i] = staffing.PaneRef(pane.ID)
 		}
-		var visible []staffing.PaneRef
-		var remaining []rexadapter.Pane
-		for _, pane := range panes {
-			ref := staffing.PaneRef(pane.ID)
-			if pane.ID == caller || (only != nil && !slices.Contains(only, ref)) {
-				continue
-			}
-			visible = append(visible, ref)
-			remaining = append(remaining, pane)
+		scope := staffing.DownWaitScope{Worker: worker, Only: only, Keep: staffing.PaneRef(caller)}
+		plan, indexes := scope.Observed(plan, refs)
+		visible := make([]staffing.PaneRef, 0, len(indexes))
+		remaining := make([]rexadapter.Pane, 0, len(indexes))
+		for _, i := range indexes {
+			visible = append(visible, refs[i])
+			remaining = append(remaining, panes[i])
 		}
 		result, wait := plan.CheckClosed(visible, l.now(), deadline)
 		if wait > 0 {
@@ -863,33 +863,26 @@ func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID,
 	if !found && !plan.Valid() {
 		return 0, staffing.LaunchDown{}, i18n.Errorf("error.worker_not_running", name)
 	}
-	targets, others, err := l.workerDownPanes(tab, found, name, plan)
+	targets, hasOtherPane, err := l.workerDownPanes(tab.ID, name, plan)
 	if err != nil {
 		return 0, staffing.LaunchDown{}, err
 	}
 	closed := 0
-	var self *downTarget
-	for _, target := range targets {
-		if target.pane == selfPane {
-			target.self = true
-			held := target
-			self = &held
-			continue
-		}
+	refs := make([]staffing.PaneRef, len(targets))
+	for i, target := range targets {
+		refs[i] = staffing.PaneRef(target.pane)
+	}
+	for _, i := range staffing.PaneCloseOrder(refs, staffing.PaneRef(selfPane)) {
+		target := targets[i]
+		target.self = target.pane == selfPane
 		if err := l.closePane(target, dry); err != nil {
 			return closed, refusedClose(target.pane), err
 		}
 		closed++
 	}
-	if self != nil {
-		if err := l.closePane(*self, dry); err != nil {
-			return closed, refusedClose(self.pane), err
-		}
-		closed++
-	}
 	var tabClosed bool
-	if found {
-		tabClosed, err = l.closeWorkerTab(tab, name, others, dry, plan)
+	if staffing.WorkerTabClose(found, hasOtherPane) {
+		tabClosed, err = l.closeWorkerTab(tab, name, dry, plan)
 		if err != nil {
 			return closed, staffing.LaunchDown{}, err
 		}
@@ -932,72 +925,52 @@ func refusedClose(pane domainname.PaneID) staffing.LaunchDown {
 	return staffing.IncompleteDown(staffing.PaneClose{Pane: staffing.PaneRef(pane), Result: staffing.CloseRefused})
 }
 
-func (l *Launcher) workerDownPanes(tab rexadapter.Tab, tabVisible bool, name domainname.Seen, plan staffing.Down) ([]downTarget, int, error) {
+func (l *Launcher) workerDownPanes(window string, name domainname.Seen, plan staffing.Down) ([]downTarget, bool, error) {
 	if !plan.Valid() {
-		return l.workerPanesIn(tab.ID, name)
+		return l.workerPanesIn(window, name)
 	}
 	_, panes, err := l.driver.DownInventory()
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
-	owned := plan.Panes()
-	var targets []downTarget
-	others := 0
-	for _, pane := range panes {
-		switch {
-		case slices.Contains(owned, staffing.PaneRef(pane.ID)):
-			targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true, plan: plan})
-		case tabVisible && pane.TabID == tab.ID:
-			others++
-		}
+	visible := make([]staffing.DownPlacement, len(panes))
+	for i, pane := range panes {
+		visible[i] = staffing.DownPlacement{Pane: staffing.PaneRef(pane.ID), Tab: pane.TabID}
 	}
-	return targets, others, nil
+	indexes, hasOtherPane := plan.ObservedWorkerPanes(visible, window)
+	targets := make([]downTarget, 0, len(indexes))
+	for _, i := range indexes {
+		targets = append(targets, downTarget{name: name, pane: panes[i].ID, worker: true, plan: plan})
+	}
+	return targets, hasOtherPane, nil
 }
 
-// workerPanesIn is the panes of one worker in its own tab: the pane whose label,
-// or whose live agent, is the worker's agent name. others is how many panes in
-// the tab are not the worker's, which is what keeps the tab.
-func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []downTarget, others int, err error) {
+// workerPanesIn reads the observations needed by a legacy worker close.
+func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) ([]downTarget, bool, error) {
 	agents, err := l.driver.LiveAgents()
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
 	_, panes, err := l.driver.DownInventory()
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
-	inPane := make(map[domainname.PaneID]domainname.Seen, len(agents))
-	for _, agent := range agents {
-		if agent.Name.String() != "" && agent.PaneID != "" {
-			if _, ok := inPane[agent.PaneID]; !ok {
-				inPane[agent.PaneID] = agent.Name
-			}
-		}
+	visible := make([]staffing.DownPlacement, len(panes))
+	for i, pane := range panes {
+		visible[i] = staffing.DownPlacement{Pane: staffing.PaneRef(pane.ID), Name: pane.Label, Tab: pane.TabID}
 	}
-	for _, pane := range panes {
-		if pane.TabID != tabID {
-			continue
-		}
-		owner := pane.Label
-		if owner.String() == "" {
-			owner = inPane[pane.ID]
-		}
-		if owner != name {
-			others++
-			continue
-		}
-		targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true, stopped: inPane[pane.ID].String() == ""})
+	planned, hasOtherPane := staffing.LegacyWorkerPanes(tabID, name, visible, downAgentPlacements(agents))
+	targets := make([]downTarget, 0, len(planned))
+	for _, pane := range planned {
+		targets = append(targets, downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped})
 	}
-	return targets, others, nil
+	return targets, hasOtherPane, nil
 }
 
 // closeWorkerTab closes the worker's tab when no other pane stands in it. Agent
 // may close the tab with its last pane, so it is closed only when it is still
 // there.
-func (l *Launcher) closeWorkerTab(tab rexadapter.Tab, name domainname.Seen, others int, dry bool, plan staffing.Down) (bool, error) {
-	if others > 0 {
-		return false, nil
-	}
+func (l *Launcher) closeWorkerTab(tab rexadapter.Tab, name domainname.Seen, dry bool, plan staffing.Down) (bool, error) {
 	if dry {
 		fmt.Fprint(l.out, i18n.Tf("down.would_close_tab", name))
 		return true, nil
@@ -1125,38 +1098,26 @@ func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (int, staf
 	}
 	l.stage(i18n.T("progress.stage.closing"))
 	closed := 0
-	for _, pane := range plan.Panes {
-		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped}
-		if err := l.closePane(target, dry); err != nil {
-			return 0, refusedClose(target.pane), err
-		}
-		closed++
-	}
 	var result staffing.LaunchDown
-	var err error
-	deadline := l.now().Add(time.Duration(l.timeout) * time.Millisecond)
-	if !dry {
-		var caller domainname.PaneID
-		if plan.Caller != nil {
-			caller = domainname.PaneID(plan.Caller.Pane)
-		}
-		result, err = l.waitTeamPanes(deadline, caller, plan)
-		if err != nil {
-			return closed, result, err
-		}
-	}
-	if plan.Caller != nil {
-		pane := *plan.Caller
-		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped, self: true}
-		if err := l.closePane(target, dry); err != nil {
-			return 0, refusedClose(target.pane), err
-		}
-		closed++
-		if !dry {
-			result, err = l.waitTeamPanes(deadline, "", plan)
-			if err != nil {
-				return closed, result, err
+	var deadline time.Time
+	for i, phase := range plan.ClosePhases() {
+		for _, pane := range phase.Panes {
+			target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker,
+				stopped: pane.Stopped, self: phase.ClosingCaller}
+			if err := l.closePane(target, dry); err != nil {
+				return 0, refusedClose(target.pane), err
 			}
+			closed++
+		}
+		if i == 0 {
+			deadline = l.now().Add(time.Duration(l.timeout) * time.Millisecond)
+		}
+		if !dry {
+			outcome, err := l.waitTeamPanes(deadline, domainname.PaneID(phase.Keep), plan)
+			if err != nil {
+				return closed, outcome, err
+			}
+			result = outcome
 		}
 	}
 	if closed == 0 {
@@ -1326,7 +1287,7 @@ func (l *Launcher) createTab(workspace string, first *staffing.MemberStart, labe
 	if err != nil {
 		return "", err
 	}
-	l.placeCreated(first.Name.String(), root)
+	l.place(first.Name.String(), root)
 	l.notify(Event{CreatedTab: label, Workspace: l.workspace})
 	return root, nil
 }
@@ -1351,7 +1312,7 @@ func (l *Launcher) splitPane(source domainname.PaneID, member *staffing.MemberSt
 	if err != nil {
 		return err
 	}
-	l.placeCreated(member.Name.String(), pane)
+	l.place(member.Name.String(), pane)
 	return nil
 }
 
@@ -1393,7 +1354,7 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 	}
 	reason = sessionlog.Undelivered
 	l.mark(member.Name.String(), progress.Ready)
-	if err := l.submit(member, member.Name, staffing.PromptBootstrap); err != nil {
+	if err := l.submit(member, member.Name, staffing.PromptInitial, ""); err != nil {
 		return err
 	}
 	reason = sessionlog.NoReason
@@ -1403,13 +1364,20 @@ func (l *Launcher) start(member *staffing.MemberStart, next StartupNext, tabLabe
 	return nil
 }
 
-func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, kind staffing.PromptKind) error {
+func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target, operation staffing.PromptOperation, preamble i18n.AgentText) error {
 	label := member.Name.String()
 	l.stage(i18n.Tf("progress.stage.submitting", label))
-	l.markPromptReceipt(label, kind, staffing.ReceiptPending)
-	result, err := l.driver.SubmitMemberPrompt(target, i18n.AgentText(member.Prompt), kind)
-	l.markPromptReceipt(label, kind, result)
-	if result == staffing.ReceiptUnconfirmed {
+	l.promptProgress(label, operation, staffing.ReceiptPending)
+	clock := l.prompt.Now
+	if clock == nil {
+		clock = l.now
+	}
+	submission, err := l.driver.SubmitMemberPrompt(target, l.prompt.inputOf(member, operation), preamble, clock)
+	if submission.SaveErr != nil && l.prompt.SaveFailed != nil {
+		l.prompt.SaveFailed(submission.SaveErr)
+	}
+	l.promptProgress(label, operation, submission.Result)
+	if submission.Result == staffing.ReceiptUnconfirmed {
 		return &Undelivered{Name: label, Pane: l.paneOf(label), Recovery: repromptRetry(l.project.String(), l.team.String(), label), Cause: err}
 	}
 	if err != nil {
@@ -1419,12 +1387,15 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 	return nil
 }
 
-func (l *Launcher) markPromptReceipt(label string, kind staffing.PromptKind, result staffing.ReceiptResult) {
+func (l *Launcher) promptProgress(label string, operation staffing.PromptOperation, result staffing.ReceiptResult) {
+	l.mu.Lock()
+	l.receipts[label] = result
+	l.mu.Unlock()
 	switch result {
 	case staffing.ReceiptPending:
 		l.mark(label, progress.PromptRequested)
 	case staffing.ReceiptConfirmed:
-		if kind == staffing.PromptBootstrap {
+		if operation == staffing.PromptInitial {
 			l.mark(label, progress.StartupPromptReceived)
 		} else {
 			l.mark(label, progress.PromptResent)
@@ -1448,13 +1419,6 @@ func (l *Launcher) mark(name string, state progress.MemberState) {
 	l.progress.Mark(name, state)
 	l.mu.Unlock()
 	l.notify(Event{Member: name, State: state, Workspace: l.workspace})
-}
-
-func (l *Launcher) placeCreated(name string, pane domainname.PaneID) {
-	l.mu.Lock()
-	l.created = append(l.created, name)
-	l.mu.Unlock()
-	l.place(name, pane)
 }
 
 func (l *Launcher) place(name string, pane domainname.PaneID) {

@@ -99,3 +99,20 @@ func TestPendingCleanupUsesTheSavedExchangeAndCurrentHire(t *testing.T) {
 		})
 	}
 }
+
+func TestPendingCleanupSettlesOnlyAConfirmedClose(t *testing.T) {
+	const label = "demo-lead"
+	old := Invocation{Label: label, ID: "old", Pane: "previous", Window: "tab"}
+	current := Invocation{Label: label, ID: "new", Pane: "current", Window: "tab"}
+	launch := Restore(Registration{Ref: "demo", Invocations: map[string]Invocation{label: current},
+		Replacements: map[string]Replacement{label: {Previous: old, Request: current.ID, Stage: CleanupPending}}})
+	cleanup := launch.PendingCleanups()[0]
+	for _, result := range []PaneCloseResult{PaneStillVisible, CloseUnreadable, CloseRefused, CloseTimedOut} {
+		if done, err := launch.SettlePendingCleanup(cleanup, result); done || err != nil || !launch.OwnsPendingCleanup(cleanup) {
+			t.Fatalf("result %v settled a cleanup: %v, %v", result, done, err)
+		}
+	}
+	if done, err := launch.SettlePendingCleanup(cleanup, Closed); !done || err != nil || launch.OwnsPendingCleanup(cleanup) {
+		t.Fatalf("confirmed close left the cleanup pending: %v, %v", done, err)
+	}
+}

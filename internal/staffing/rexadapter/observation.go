@@ -5,6 +5,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -71,10 +72,11 @@ func (a Agent) Check(name string, kind agentkind.Kind) error {
 // the live agent is still running the kind those settings had before an edit;
 // requiring the new kind here would block the very refresh that applies it.
 func (a Agent) CheckLive(name string) error {
-	if a.Name.String() != name {
+	switch staffing.CheckLiveReplacement(name, a.Name.String(), MemberReadiness(a.RexStatus())) {
+	case staffing.ReplacementWrongMember:
 		return i18n.Errorf("error.live_name_mismatch", name)
-	}
-	if !MemberReadiness(a.RexStatus()).AllowsApply() {
+	case staffing.LiveReplacementAllowed:
+	case staffing.ReplacementAgentNotReady:
 		return words.Errorf("refresh.state", i18n.English, name, a.Status)
 	}
 	return nil

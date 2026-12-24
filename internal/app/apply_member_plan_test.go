@@ -65,6 +65,8 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 	plan := DeliveryPlan{Members: map[string]PlannedMember{}}
 	planTeam(&plan, running, judged, byAgentOf(judged), map[string]staffing.MemberReadiness{
 		"demo-changed": staffing.MemberStopped,
+		"demo-removed": staffing.MemberStopped,
+		"demo-worker":  staffing.MemberStopped,
 	}, func(r RunningTeam) map[string]staffing.ApplyComparison {
 		return compareDelivery(r, nil)
 	})

@@ -3,7 +3,7 @@ import { layout, serve, settle } from './page.js';
 const doc = {name: 'builder', title: '担当', text: '本文'};
 test('a role usage chip names the correct assignment address and connects its member row', async () => {
  history.replaceState({}, '', '/roles?open=builder');
- layout('roles-data', {places: {}, texts: {}, role: {items: [{name: 'builder', effective: 'project', summary: {}, places: {project: {doc, text: '本文', hash: 'r1', path: '/roles/builder.md'}}}]}, team: {items: [{name: 'sample', effective: 'project', summary: {members: [{name: 'lead', role: 'builder'}, {name: 'worker', role: 'builder'}]}, places: {project: {hash: 't1', doc: {description: '', turns: [], workers: [], members: [{name: 'lead', role: 'builder', profile: 'coder'}, {name: 'worker', role: 'builder', profile: 'coder'}]}}}}]}});
+ layout('roles-data', {places: {}, texts: {}, role: {items: [{name: 'builder', effective: 'project', summary: {}, places: {project: {doc, text: '本文', hash: 'r1', path: '/roles/builder.md'}}}]}, team: {role_readers: {'': {builder: [{team: 'sample', group: '', member: 'lead', index: 0}, {team: 'sample', group: '', member: 'worker', index: 1}]}}, items: [{name: 'sample', effective: 'project', summary: {members: [{name: 'lead', role: 'builder'}, {name: 'worker', role: 'builder'}]}, places: {project: {hash: 't1', doc: {description: '', turns: [], workers: [], members: [{name: 'lead', role: 'builder', profile: 'coder'}, {name: 'worker', role: 'builder', profile: 'coder'}]}}}}]}});
  serve((method, url) => url.startsWith('/api/role/check') ? {problems: [], preview: {lines: []}} : undefined);
  const state = await import('../src/roles/state');
  await import('../src/roles/main'); await settle();

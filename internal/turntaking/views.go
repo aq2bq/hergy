@@ -31,6 +31,7 @@ type Message interface {
 	From() Party
 	To() Party
 	Text() string
+	InputText() string
 	Delivery() Delivery
 	messageView()
 }
@@ -102,6 +103,7 @@ func (t *turn) view() Turn {
 // Question is the read-only view of a question about a completed turn.
 type Question interface {
 	Candidates() []*Member
+	Input() QuestionInput
 	Waiting() []*Member
 	questionView()
 }
@@ -136,6 +138,7 @@ func (t *tell) view() *Tell {
 // BoxDelivery is a batch submitted by this watcher tick.
 type BoxDelivery interface {
 	Recipient() staffing.AgentRef
+	Input() BoxInput
 	Messages() []Message
 	boxDeliveryView()
 }

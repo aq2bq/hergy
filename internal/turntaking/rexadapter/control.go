@@ -47,10 +47,10 @@ func (e StopNotStopped) Error() string {
 // Stop carries out the interruption plan, retaining the member's conversation.
 // It reports success to the caller when an Escape was followed by a reading
 // that counted as no longer working.
-func Stop(terminal ControlTerminal, member domainname.AgentName, selfPane domainname.PaneID, out io.Writer, now func() time.Time, pause func(time.Duration)) (bool, error) {
+func Stop(terminal ControlTerminal, member domainname.AgentName, selfPane domainname.PaneID, out io.Writer, now func() time.Time, pause func(time.Duration)) (turntaking.StopAction, error) {
 	agent, err := terminal.Lookup(member)
 	if err != nil {
-		return false, err
+		return turntaking.StopNothing, err
 	}
 	action := turntaking.PlanStop(readiness(agent.RexStatus()), staffing.PaneRef(selfPane), staffing.PaneRef(agent.PaneID))
 	var sent int
@@ -60,12 +60,12 @@ func Stop(terminal ControlTerminal, member domainname.AgentName, selfPane domain
 		switch action {
 		case turntaking.StopNothing:
 			fmt.Fprintf(out, i18n.T("stop.not_working"), member.String(), agent.Status)
-			return false, nil
+			return action, nil
 		case turntaking.StopRefuseSelf:
-			return false, words.Errorf("control.stop-self", i18n.English, member.String())
+			return action, words.Errorf("control.stop-self", i18n.English, member.String())
 		case turntaking.StopSendEscape:
 			if err := terminal.Interrupt(member); err != nil {
-				return false, err
+				return turntaking.StopNothing, err
 			}
 			sent++
 			sentAt = now()
@@ -73,15 +73,15 @@ func Stop(terminal ControlTerminal, member domainname.AgentName, selfPane domain
 			pause(wait)
 		case turntaking.StopNoLongerWorking:
 			fmt.Fprintf(out, i18n.T("stop.stopped"), member.String())
-			return true, nil
+			return action, nil
 		case turntaking.StopEscapesExhausted:
-			return false, StopNotStopped{Member: member.String()}
+			return action, StopNotStopped{Member: member.String()}
 		}
 		// An agent that disappeared yields an empty observation. Any other
 		// lookup error still aborts the command.
 		reading, _, err := staffingrex.Optional(terminal.Lookup(member))
 		if err != nil {
-			return false, err
+			return turntaking.StopNothing, err
 		}
 		action, wait = turntaking.StopUntilNoLongerWorking(readiness(reading.RexStatus()), sent, sentAt, now)
 	}

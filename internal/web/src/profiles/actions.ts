@@ -95,10 +95,10 @@ export function pressSave(key: string): Promise<void> {
   return savePanel(key);
 }
 
-export function pressDup(key: string): void {
+export async function pressDup(key: string): Promise<void> {
   const panel = panelByKey(key);
   if (!panel) return;
-  const row = duplicateRow(panel);
+  const row = await duplicateRow(panel);
   if (row && row.panels[0]) {
     initPanel(row.panels[0].key);
     askFocus(row.panels[0].key, 'name', 0, true);

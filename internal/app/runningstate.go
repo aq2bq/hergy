@@ -42,23 +42,41 @@ func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Worksp
 	return launch
 }
 
-func receiveRunningState(r *Resolved, command string, members []staffing.MemberStart, now func() time.Time, started, created func(string) bool) error {
-	return staffingfile.SaveConfirmedPrompts(r.ModelTeamName(), r.generation, members, staffingfile.Confirmation{
-		Command: command, Executable: executable(), Language: i18n.HandedLanguage(),
-		Now: func() time.Time { return operationTime(now) }, Started: started, CreatedPane: created,
-	})
+type recordingWarnings struct {
+	state, launch error
 }
 
-func runningStateWarning(err error) string {
-	if err != nil {
-		return i18n.Tf("state.not_recorded", err)
+func (w *recordingWarnings) stateFailed(err error) {
+	if w.state == nil {
+		w.state = err
 	}
-	return ""
+}
+
+func (w *recordingWarnings) launchFailed(err error) {
+	if w.launch == nil {
+		w.launch = err
+	}
+}
+
+func (w *recordingWarnings) emit(observe func(Event)) {
+	if w.state != nil {
+		warning(observe, i18n.Tf("state.not_recorded", w.state))
+	}
+	if w.launch != nil {
+		warning(observe, i18n.Tf("launch.not_recorded", w.launch))
+	}
+}
+
+func configurePromptRecording(l *launcher.Launcher, command string, now func() time.Time, warnings *recordingWarnings) {
+	l.WithPromptRecording(launcher.PromptRecording{
+		Command: command, Executable: executable(), Lang: i18n.HandedLanguage(),
+		Now: func() time.Time { return operationTime(now) }, SaveFailed: warnings.stateFailed,
+	})
 }
 
 // prepareRunningState installs the start operation's write at the launcher's
 // workspace boundary; cleanup removes it only if no tab was created.
-func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdriver.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) {
+func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdriver.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) error {
 	store, stateErr := staffingfile.Open()
 	began := false
 	l.BeforeBoot(func(id, label string) (launcher.Terminal, error) {
@@ -94,14 +112,13 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 		r.generation, began = gen, true
 		return driver, nil
 	})
-	return func(result staffing.StartupResult) {
+	return func(result staffing.StartupResult) error {
 		if !began {
-			return
+			return nil
 		}
 		if l.CreatedTeamTab() {
-			warning(in.Observe, runningStateWarning(store.PublishStartup(r.ModelTeamName(), r.generation, result)))
-			return
+			return store.PublishStartup(r.ModelTeamName(), r.generation, result)
 		}
-		warning(in.Observe, runningStateWarning(store.EndGeneration(r.ModelTeamName(), r.generation)))
+		return store.EndGeneration(r.ModelTeamName(), r.generation)
 	}
 }

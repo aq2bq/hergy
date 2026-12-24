@@ -309,3 +309,19 @@ func TestSharedAgreementsNamesEveryLeftover(t *testing.T) {
 		t.Errorf("SharedAgreements() = %v, want the project's one then the global one", docs)
 	}
 }
+
+func TestRoleResolvesToTracksAShadowingDocument(t *testing.T) {
+	l := newLayers(t)
+	cat := l.catalog()
+	if cat.RoleResolvesTo("rule", "global") || cat.RoleResolvesTo("rule", "project") {
+		t.Fatal("a missing role resolved to a layer")
+	}
+	write(t, filepath.Join(l.global, "roles", "rule.md"), "# Shared")
+	if !cat.RoleResolvesTo("rule", "global") || cat.RoleResolvesTo("rule", "project") {
+		t.Fatal("the global document did not resolve")
+	}
+	write(t, filepath.Join(l.local, "roles", "rule.md"), "# Project")
+	if cat.RoleResolvesTo("rule", "global") || !cat.RoleResolvesTo("rule", "project") {
+		t.Fatal("a shadowed global document still matched the editor context")
+	}
+}

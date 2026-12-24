@@ -75,16 +75,11 @@ type RuleText struct {
 	Path, Layer, Text string
 }
 
-// Receipt is a confirmed prompt in the current registration. Old receipts
-// have no invocation field, so the member's prompt remains a separate fact.
+// Receipt holds the input that was confirmed and the time of its report.
+// The wire format dates from before invocation references and saves the member name.
 type Receipt struct {
-	Name, Short, Prompt, Command string
-	Time                         time.Time
-	Docs                         []RuleText
-	Start, Env, Executable, Lang string
-	// TurnDestinations records the definition's ordered edges when the prompt
-	// was built. Nil means that an older writer did not record the edges.
-	TurnDestinations []string
+	Input PromptInput
+	Time  time.Time
 }
 
 // Topology tracks the starting definitions and subsequent edits to the team.
@@ -152,29 +147,19 @@ func (l *Launch) Publish() { l.registration.Reserved = false }
 // SetTopology records the definition changes observed for this launch.
 func (l *Launch) SetTopology(topology *Topology) { l.registration.Topology = topology }
 
-// PromptOperation distinguishes a new pane, a new process and a resend.
-type PromptOperation uint8
-
-// Prompt deliveries retain different parts of the previous prompt's configuration.
-const (
-	ReceivedInNewPane PromptOperation = iota
-	ReceivedAfterRestart
-	ReceivedAgain
-)
-
 // Receive updates the latest confirmed prompt for each addressed member.
 func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 	for _, receipt := range receipts {
-		index := slices.IndexFunc(l.registration.Received, func(member Receipt) bool { return member.Name == receipt.Name })
-		var previous Receipt
-		if index >= 0 {
-			previous = l.registration.Received[index]
-		}
-		if operation != ReceivedInNewPane {
-			receipt.Env = previous.Env
-		}
-		if operation == ReceivedAgain {
-			receipt.Start = previous.Start
+		label := receipt.Input.Agent.Member.Name
+		index := slices.IndexFunc(l.registration.Received, func(member Receipt) bool {
+			return member.Input.Agent.Member.Name == label
+		})
+		if operation == PromptResend {
+			var previous Receipt
+			if index >= 0 {
+				previous = l.registration.Received[index]
+			}
+			receipt.Input.Start, receipt.Input.Env = previous.Input.Start, previous.Input.Env
 		}
 		receipt = receipt.clone()
 		if index >= 0 {
@@ -186,8 +171,8 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 }
 
 func (r Receipt) clone() Receipt {
-	r.Docs = slices.Clone(r.Docs)
-	r.TurnDestinations = slices.Clone(r.TurnDestinations)
+	r.Input.Docs = slices.Clone(r.Input.Docs)
+	r.Input.TurnDestinations = slices.Clone(r.Input.TurnDestinations)
 	return r
 }
 

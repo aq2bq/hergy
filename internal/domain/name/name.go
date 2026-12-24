@@ -4,6 +4,7 @@ package name
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -41,14 +42,23 @@ type Problem struct {
 
 func (p *Problem) Error() string { return fmt.Sprintf("invalid %s name %q", p.Kind, p.Value) }
 
+// IdentifierPattern is the shared ASCII spelling of names checked by plain.
+const IdentifierPattern = "^[a-z][a-z0-9_-]*$"
+
+// MaxMemberNameLength bounds a short member name.
+const MaxMemberNameLength = 32
+
+// MaxAgentNameLength bounds the composed agent name.
+const MaxAgentNameLength = 32
+
+// MaxNewTeamNameLength bounds newly assigned team and definition names.
+const MaxNewTeamNameLength = 25
+
+var identifier = regexp.MustCompile(IdentifierPattern)
+
 func plain(s string, limit int, kind Kind) error {
-	if len(s) == 0 || len(s) > limit || s[0] < 'a' || s[0] > 'z' {
+	if len(s) > limit || !identifier.MatchString(s) {
 		return &Problem{Kind: kind, Value: s, Max: limit}
-	}
-	for _, c := range s[1:] {
-		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' && c != '-' {
-			return &Problem{Kind: kind, Value: s, Max: limit}
-		}
 	}
 	return nil
 }
@@ -58,7 +68,7 @@ type TeamName struct{ s string }
 
 // NewTeamName checks a newly assigned name (at most 25 characters).
 func NewTeamName(s string) (TeamName, error) {
-	if err := plain(s, 25, Team); err != nil {
+	if err := plain(s, MaxNewTeamNameLength, Team); err != nil {
 		return TeamName{}, err
 	}
 	return TeamName{s: s}, nil
@@ -98,7 +108,7 @@ type DefinitionName struct{ s string }
 
 // NewDefinitionName checks a newly assigned name (at most 25 characters).
 func NewDefinitionName(s string) (DefinitionName, error) {
-	if err := plain(s, 25, Definition); err != nil {
+	if err := plain(s, MaxNewTeamNameLength, Definition); err != nil {
 		return DefinitionName{}, err
 	}
 	return DefinitionName{s: s}, nil
@@ -135,7 +145,7 @@ type MemberName struct{ s string }
 
 // ParseMemberName reads an existing name (at most 32 characters).
 func ParseMemberName(s string) (MemberName, error) {
-	if err := plain(s, 32, Member); err != nil {
+	if err := plain(s, MaxMemberNameLength, Member); err != nil {
 		return MemberName{}, err
 	}
 	return MemberName{s: s}, nil
@@ -306,7 +316,7 @@ func (n *AgentName) UnmarshalText(text []byte) error {
 		*n = AgentName{}
 		return nil
 	}
-	if err := plain(s, 32, Agent); err != nil {
+	if err := plain(s, MaxAgentNameLength, Agent); err != nil {
 		return err
 	}
 	*n = AgentName{s: s}
@@ -340,7 +350,7 @@ func (n TeamName) Watcher() PaneName { return PaneName{s: targetSpelling(n.s, "t
 
 func (n TeamName) compose(short string) (AgentName, error) {
 	s := targetSpelling(n.s, short)
-	if err := plain(s, 32, Agent); err != nil {
+	if err := plain(s, MaxAgentNameLength, Agent); err != nil {
 		return AgentName{}, err
 	}
 	if n.s == "" || short == "" {

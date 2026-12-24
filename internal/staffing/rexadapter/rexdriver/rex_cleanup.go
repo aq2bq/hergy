@@ -46,13 +46,12 @@ func (r *Rex) closePendingPane(cleanup staffing.PendingCleanup) (bool, error) {
 	if !cleanup.CanClose(before, before) {
 		return false, nil
 	}
-	return r.store.CompletePendingCleanup(r.team, cleanup, func() (bool, error) {
+	return r.store.CompletePendingCleanup(r.team, cleanup, func() (staffing.PaneCloseResult, error) {
 		after := r.readCleanupPane(cleanup)
 		if !cleanup.CanClose(before, after) {
-			return false, nil
+			return staffing.PaneStillVisible, nil
 		}
-		err := r.closeAttempt(staffingfile.FromAttempt(cleanup.Previous))
-		return err == nil, err
+		return r.closeAttemptResult(staffingfile.FromAttempt(cleanup.Previous))
 	})
 }
 

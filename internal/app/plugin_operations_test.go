@@ -62,7 +62,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 		}},
 		{"down stopped team", func(t *testing.T) {
-			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen, stopped: true}, RequirePane: true})
+			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen, observed: staffing.TeamDownState{Members: []domainname.Seen{domainname.Observe("rex-core-lead")}}}, RequirePane: true})
 			if err == nil || !out.Plan.Stopped || out.PluginNote != "" {
 				t.Fatalf("stopped-team down = %+v, %v", out, err)
 			}

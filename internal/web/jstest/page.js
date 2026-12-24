@@ -16,7 +16,12 @@ export function layout(dataID, data) {
   const script = document.createElement('script');
   script.type = 'application/json';
   script.id = dataID;
-  script.textContent = JSON.stringify(data);
+  const defaults = {
+    'teams-data': { memberName: { pattern: '^[a-z][a-z0-9_-]*$', memberMax: 32, agentMax: 32, unique: true } },
+    'roles-data': { initialBody: '## 責務\n' },
+    'profiles-data': { initialProfile: { kind: data.kindChoices?.[0]?.name || '', args: ['--model', ''] } },
+  };
+  script.textContent = JSON.stringify({ ...defaults[dataID], ...data });
   document.body.appendChild(script);
 }
 
@@ -37,11 +42,26 @@ export function serve(answer) {
     const body = opts.body ? JSON.parse(opts.body) : undefined;
     asked.push({ method: opts.method || 'GET', url: String(url), body });
     let json = await answer(opts.method || 'GET', String(url), body);
+    if (json === undefined && String(url) === '/api/settings/editor-suggestion') json = editorTestAnswer(body);
     if (json === undefined) json = band[String(url).split('?')[0]];
     const text = JSON.stringify(json === undefined ? {} : json);
     return { ok: true, status: 200, text: async () => text, headers: { get: () => 'application/json' } };
   };
   return asked;
+}
+
+// The canvas fixture's editor answers use the first offered roles and profiles.
+function editorTestAnswer({ operation, name: original = '', taken = [], roles = [], profiles = [] }) {
+  const role = roles[0] || '';
+  let start = 2;
+  let base = original;
+  if (operation === 'new-member') {
+    start = 1;
+    base = role || 'member';
+  }
+  let name = `${base}-${start}`;
+  while (taken.includes(name)) name = `${base}-${++start}`;
+  return { name, role, profile: profiles[0] || '' };
 }
 
 // settle lets the answers already given reach the screen: the module's own

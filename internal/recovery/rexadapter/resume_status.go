@@ -6,6 +6,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -62,28 +63,12 @@ func checkPlacedResume(kind agentkind.Kind, conversation staffing.ConversationRe
 
 // Warning reports the applicable diagnostic from the file and server observations.
 func (s ResumeStatus) Warning(incomplete bool, install rexrules.InstallState) (rexrules.Reason, []string) {
-	file, managed, server := s.File, s.Managed, s.Server
-	reason, flags := file.Reason, file.Flags
-	switch {
-	case incomplete:
-		reason, flags = "config_incomplete", nil
-	case file.Uncertain || reason == "":
-		reason, flags = server, nil
-	case managed && (reason == rexrules.NoRule || reason == rexrules.FlagNotListed):
-		switch install {
-		case rexrules.Missing:
-			reason = "rules_missing"
-		case rexrules.Broken:
-			reason = "rules_broken"
-		case rexrules.Outdated:
-			reason = "rules_outdated"
-		case rexrules.Unloaded:
-			reason = "rules_unloaded"
-		case rexrules.Unmanaged, rexrules.Installed:
-			// Keep the command mismatch when the managed file is usable or belongs to the user.
-		}
+	check := recovery.ResumeCheck{
+		File: recovery.ResumeDiagnostic(s.File.Reason), Server: recovery.ResumeDiagnostic(s.Server),
+		Flags: s.File.Flags, Uncertain: s.File.Uncertain, Managed: s.Managed,
 	}
-	return reason, flags
+	reason, flags := check.Warning(incomplete, recovery.ResumeInstallation(install))
+	return rexrules.Reason(reason), flags
 }
 
 // ResumeAssessment pairs the configuration and installation observations used

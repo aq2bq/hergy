@@ -1,3 +1,4 @@
+import { problemText, suggestSettingsEdit, suggestWithCurrentNames } from '../../lib/api.js';
 import { term } from '../../lib/terms.generated.js';
 import { teamActions } from '../../lib/editing.js';
 // teams/canvas/act.ts — the canvas's own presses, keys and drags（spec-teams B7）。
@@ -10,13 +11,17 @@ import { boxOf } from '../place.js';
 import type { Spot } from '../place.js';
 import {
   byKey, canvasAct, canvasEndTyping, canvasToast, canvasTyping, canvasUndo, dkey,
-  hasTurn, memberOf, nodeName, openAgree, profilesFor, canvasRows, rolesFor,
+  hasTurn, memberOf, nodeName, openAgree, profilesFor, canvasRows, rolesFor, memberNameIssues, memberAgentNameMax,
   undoRow,
 } from '../state.js';
-import type { CanvasPick, Member, Op, Rec, Team, Worker } from '../state.js';
+import type { CanvasPick, Op, Rec, Worker } from '../state.js';
 import { isSide, pickOf, samePick, select } from '../selection.js';
-import { NAME, layoutOf, menuOf, pair, putPlace, renamePlace, setMenu, setTyped } from './shared.js';
+import { layoutOf, menuOf, pair, putPlace, renamePlace, setMenu, setTyped } from './shared.js';
 import { runDanger } from '../../lib/danger.js';
+
+function askDraft(r: Rec, action: Promise<void>): void {
+  void action.catch((error: unknown) => canvasToast(r, problemText(error, String(error)), false));
+}
 
 // ---- 操作 ------------------------------------------------------------
 // endField takes the focus away from the field the person was typing in: a press
@@ -52,19 +57,10 @@ const svgPt = (svg: SVGSVGElement, at: { clientX: number; clientY: number }): DO
   const m = svg.getScreenCTM();
   return m ? p.matrixTransform(m.inverse()) : p;
 };
-function firstRole(r: Rec): string {
-  const rs = rolesFor(r) || [];
-  return (rs[0] || { name: '' }).name;
-}
-function firstProfile(cheap: boolean, r: Rec): string {
-  const ps = profilesFor(r);
-  return (cheap ? ps.find((p) => /haiku|mini|flash/.test(p)) : '') || ps[0] || '';
-}
-function addMember(r: Rec, at: Spot | null): void {
-  const t = r.draft.value, role = firstRole(r), profile = firstProfile(false, r);
-  let n = 1; const base = role || 'member';
-  while (t.members.some((m) => m.name === `${base}-${n}`)) n++;
-  const name = `${base}-${n}`;
+async function addMember(r: Rec, at: Spot | null): Promise<void> {
+  const { name, role, profile } = await suggestWithCurrentNames({
+    operation: 'new-member', roles: rolesFor(r).map((entry) => entry.name), profiles: profilesFor(r),
+  }, () => r.draft.value.members.map((member) => member.name));
   if (at) putPlace(r, name, at);
   select(r, { how: 'field', what: { type: 'node', id: name } });
   canvasAct(r, [teamActions.addMember(name, role, profile)], {
@@ -72,29 +68,22 @@ function addMember(r: Rec, at: Spot | null): void {
     undo: `${term('member')} ${name} を足したのを取り消しました`, focus: '[data-cv-f="m-name"]',
   });
 }
-// copyName is the free name a copy of one member takes: the member's own name with
-// -2, then -3, -4, …, until the draft holds no such name and the rex name still
-// fits its pattern (d-48a9). Empty when no number fits: a copy needs a name hergy
-// can start.
-function copyName(r: Rec, t: Team, m: Member): string {
-  for (let n = 2; ; n++) {
-    const name = `${m.name}-${n}`;
-    if (!NAME.test(name) || `${r.name.value}-${name}`.length > 32) return '';
-    if (!t.members.some((x) => x.name === name)) return name;
-  }
-}
 // copyMember adds one member that is a copy of the one picked: the same role and
 // profile, the same turns out of it and into it, and its workers' purposes
 // (d-48a9). It is one operation for the undo — the same edits a person would make
 // by hand, so no new kind of op — and the copy stands picked, its name field
 // waiting.
-function copyMember(r: Rec): void {
-  const t = r.draft.value, sel = pickOf(r);
-  const m = sel && sel.type === 'node' ? memberOf(t, sel.id) : null;
+async function copyMember(r: Rec): Promise<void> {
+  const sel = pickOf(r);
+  if (!sel || sel.type !== 'node') return;
+  const { name } = await suggestWithCurrentNames({
+    operation: 'duplicate-member', team: r.name.value, name: sel.id,
+  }, () => r.draft.value.members.map((member) => member.name));
+  const t = r.draft.value;
+  const m = memberOf(t, sel.id);
   if (!m) return;
-  const name = copyName(r, t, m);
   if (!name) {
-    canvasToast(r, `${term('member')} ${m.name} の複製に使える名前がありません（${term('agent-name')}が 32 文字を超えます）`, false);
+    canvasToast(r, `${term('member')} ${m.name} の複製に使える名前がありません（${term('agent-name')}が ${memberAgentNameMax} 文字を超えます）`, false);
     return;
   }
   const ops: Op[] = [teamActions.addMember(name, m.role, m.profile)];
@@ -114,8 +103,10 @@ function copyMember(r: Rec): void {
   });
 }
 
-function addWorker(r: Rec, from: string, at: Spot | null): void {
-  const t = r.draft.value, idx = t.workers.length, profile = firstProfile(true, r);
+async function addWorker(r: Rec, from: string, at: Spot | null): Promise<void> {
+  const { profile } = await suggestSettingsEdit({ operation: 'new-worker', profiles: profilesFor(r) });
+  if (!memberOf(r.draft.value, from)) return;
+  const idx = r.draft.value.workers.length;
   const ops: Op[] = [teamActions.addWorker(from, '', profile)];
   if (at) putPlace(r, 'w' + idx, at);
   select(r, { how: 'field', what: { type: 'worker', i: idx } });
@@ -328,24 +319,24 @@ export function onClick(r: Rec, e: MouseEvent): void {
   const t = r.draft.value, a = b.dataset.cvAct;
   const side = b.dataset.cvSide;
   if (side) { if (isSide(side)) select(r, { how: 'side', side }); return; }
-  if (a === 'm-add') { addMember(r, null); return; }
+  if (a === 'm-add') { askDraft(r, addMember(r, null)); return; }
   if (a === 'w-add') {
     const sel = pickOf(r), from = sel && sel.type === 'node' && sel.id !== 'human' ? sel.id : null;
     if (!from) { openMenu(r, null, null, true); return; }
-    addWorker(r, from, null); return;
+    askDraft(r, addWorker(r, from, null)); return;
   }
   if (a === 'menu-m' || a === 'menu-w') {
     const menu = menuOf(r);
     const at: Spot | null = menu && menu.ax != null && menu.ay != null ? [menu.ax, menu.ay] : null;
     setMenu(r, null);
-    if (a === 'menu-m') addMember(r, at);
-    else addWorker(r, b.dataset.from || '', at);
+    if (a === 'menu-m') askDraft(r, addMember(r, at));
+    else askDraft(r, addWorker(r, b.dataset.from || '', at));
     return;
   }
   if (a === 'to-yaml') { select(r, { how: 'yaml' }); return; }
   if (a === 'to-agree') { openAgree(r); return; }
   if (a === 'del') { del(r); return; }
-  if (a === 'm-copy') { copyMember(r); return; }
+  if (a === 'm-copy') { askDraft(r, copyMember(r)); return; }
   if (a === 'edge-del') {
     const [p, q] = (b.dataset.k || '').split('|'), ops: Op[] = [];
     if (hasTurn(t, p, q)) ops.push(teamActions.removeTurn(p, q));
@@ -395,7 +386,8 @@ export function onInput(r: Rec, e: Event): void {
     // the field keeps the letters and the words beside it say why, so the member
     // being typed cannot take another member's name — and with it that member's
     // turns and workers — while it is typed (r-4fd7, n-4b24).
-    const ok = NAME.test(v) && v !== m.name && !nameTaken(t, m, v);
+    const issues = memberNameIssues(r.name.value, v, t.members.filter((other) => other !== m).map((other) => other.name));
+    const ok = !issues.invalid && v !== m.name && !issues.taken;
     if (ok) {
       renamePlace(r, m.name, v);
       setTyped(r, null);
@@ -405,7 +397,7 @@ export function onInput(r: Rec, e: Event): void {
     }
     // The messages stand beside the field as it is typed, so a name the server
     // would refuse is said before the field is left (監査 R9).
-    setTyped(r, { id: node.id, value: v, msgs: nameMsgs(r, t, m, v) });
+    setTyped(r, { id: node.id, value: v, msgs: nameMsgs(r, v, issues) });
     return;
   }
   if (f === 'm-role' || f === 'm-profile') {
@@ -420,14 +412,11 @@ export function onInput(r: Rec, e: Event): void {
     canvasAct(r, [teamActions.workerProfile(w.from, w.purpose, v)], { message: `${term('worker')} ${w.purpose || `（${term('purpose')}）`} の${term('profile')}を変えました`, undo: `${term('worker')}の${term('profile')}を変えたのを取り消しました` });
   }
 }
-// nameTaken is whether another member already holds a name: the draft cannot
-// hold two, and a rename would reach the other member's turns and workers.
-const nameTaken = (t: Team, m: Member, v: string): boolean => t.members.some((x) => x !== m && x.name === v);
-function nameMsgs(r: Rec, t: Team, m: Member, v: string): string[] {
+function nameMsgs(r: Rec, v: string, issues: ReturnType<typeof memberNameIssues>): string[] {
   const msgs: string[] = [];
-  if (!NAME.test(v)) msgs.push('英小文字で始め、英小文字・数字・ハイフン・下線で 32 文字以内にしてください');
-  if (nameTaken(t, m, v)) msgs.push(`この${term('team')}にもういます`);
-  if (`${r.name.value}-${v}`.length > 32) msgs.push(`${term('agent-name')} ${r.name.value}-${v} が 32 文字を超えます`);
+  if (issues.invalid) msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
+  if (issues.taken) msgs.push(`この${term('team')}にもういます`);
+  if (issues.tooLong) msgs.push(`${term('agent-name')} ${r.name.value}-${v} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
 }
 // menuRow is the row whose blank space's menu stands open: Esc closes it even

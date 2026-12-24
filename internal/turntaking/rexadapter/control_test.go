@@ -11,6 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 type controlReading struct {
@@ -85,8 +86,8 @@ func TestStopSucceedsWhenTheAgentIsNoLongerWorking(t *testing.T) {
 				driver.calls = append(driver.calls, step.String())
 				now = now.Add(3 * time.Second)
 			})
-			if !stopped || err != nil || out.String() != "stopped demo-lead\n" {
-				t.Fatalf("stop = %t, %v, output = %q", stopped, err, &out)
+			if stopped != turntaking.StopNoLongerWorking || err != nil || out.String() != "stopped demo-lead\n" {
+				t.Fatalf("stop = %v, %v, output = %q", stopped, err, &out)
 			}
 			if calls := strings.Join(driver.calls, ", "); calls != "lookup, interrupt, lookup, 300ms, lookup" {
 				t.Fatalf("calls = %s", calls)
@@ -121,8 +122,8 @@ func TestStopPreservesRefusalsAndTerminalErrors(t *testing.T) {
 			var out bytes.Buffer
 			driver := &controlTerminal{t: t, target: member.String(), readings: tc.readings, interruptErr: tc.interruptErr}
 			stopped, err := Stop(driver, member, tc.self, &out, time.Now, func(time.Duration) { t.Fatal("unexpected wait") })
-			if stopped || strings.Join(driver.calls, ", ") != tc.wantCalls {
-				t.Fatalf("stop = %t, calls = %v", stopped, driver.calls)
+			if stopped == turntaking.StopNoLongerWorking || strings.Join(driver.calls, ", ") != tc.wantCalls {
+				t.Fatalf("stop = %v, calls = %v", stopped, driver.calls)
 			}
 			if tc.self != "" {
 				if err == nil || err.Error() != tc.wantText || out.Len() != 0 {

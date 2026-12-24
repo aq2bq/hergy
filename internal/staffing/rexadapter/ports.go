@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Sessions is all that recording a start or a close requires. A watcher
@@ -58,4 +59,10 @@ func Optional[T any](value T, err error) (T, bool, error) {
 		return absent, false, nil
 	}
 	return value, err == nil, err
+}
+
+// PromptSubmission separates what the terminal reported from a local save failure.
+type PromptSubmission struct {
+	Result  staffing.ReceiptResult
+	SaveErr error
 }

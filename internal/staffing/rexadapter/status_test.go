@@ -31,7 +31,7 @@ func TestApplyListAndLiveCheckRequireTheSameReadiness(t *testing.T) {
 	for _, reported := range []string{"error", "future-status", "", "working", "blocked", "idle", "done"} {
 		t.Run(reported, func(t *testing.T) {
 			agent := Agent{Name: name.Observe("demo-member"), Status: reported}
-			launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Name: agent.Name.String(), Prompt: "before"}}})
+			launch := staffing.Restore(staffing.Registration{Received: []staffing.Receipt{{Input: staffing.PromptInput{Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: agent.Name.String()}}, Body: "before"}}}})
 			comparison := launch.CompareApply(staffing.ApplySettings{Name: agent.Name.String()}, func(_, _ string) (*staffing.RebuiltPrompt, error) {
 				return &staffing.RebuiltPrompt{Member: staffing.MemberStart{Prompt: "after"}}, nil
 			}, nil)

@@ -33,12 +33,12 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 		return out
 	}
 	out.oldRecord = !receipt.KnowsStart()
-	prompt, err := rebuild(receipt.Executable, receipt.Lang)
+	prompt, err := rebuild(receipt.Input.Executable, receipt.Input.Lang)
 	switch {
 	case err != nil:
 		out.promptChanged = true
 		out.changes = []DeliveryChange{{Kind: PromptChanged, Detail: PromptTextChanged}}
-	case prompt != nil && receipt.Prompt != prompt.Member.Prompt:
+	case prompt != nil && receipt.Input.Body != prompt.Member.Prompt:
 		out.promptChanged = true
 		out.changes = comparePrompt(l.Name(), receipt, prompt.Member, prompt.Documents, readLegacy)
 	}
@@ -85,10 +85,39 @@ func (l *Launch) CompareReceivedPrompt(current MemberStart, docs []PromptDocumen
 func (l *Launch) applyReceipt(name string) (Receipt, bool) {
 	if l != nil {
 		for _, receipt := range slices.Backward(l.registration.Received) {
-			if receipt.Name == name {
+			if receipt.Input.Agent.Member.Name == name {
 				return receipt, true
 			}
 		}
 	}
 	return Receipt{}, false
+}
+
+// ApplyRosterPlan gives the planned members or a broken-definition listing.
+type ApplyRosterPlan struct {
+	Members map[string]Plan
+	Broken  bool
+}
+
+// PlanApplyRoster compares defined members with the observed live roster and
+// includes removed members only when their recorded receipt warrants a row.
+// A live member can have no usable readiness report.
+func (l *Launch) PlanApplyRoster(defined map[string]ApplyComparison, live map[string]MemberReadiness, definitionReadable bool) ApplyRosterPlan {
+	if !definitionReadable {
+		return ApplyRosterPlan{Broken: len(live) > 0}
+	}
+	plans := make(map[string]Plan, len(defined))
+	for label, comparison := range defined {
+		readiness, observed := live[label]
+		plans[label] = l.PlanApply(label, comparison, observed, readiness)
+	}
+	for label, readiness := range live {
+		if _, configured := defined[label]; configured {
+			continue
+		}
+		if plan := l.PlanApply(label, ApplyComparison{}, true, readiness); plan.Changed() {
+			plans[label] = plan
+		}
+	}
+	return ApplyRosterPlan{Members: plans}
 }

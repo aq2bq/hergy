@@ -293,20 +293,10 @@ func TestResendKeepsTheProcessAndItsGeneration(t *testing.T) {
 	if got := requireState(t, store, name).Members(); !reflect.DeepEqual(got, []Receipt{after}) {
 		t.Fatalf("resend: %+v", got)
 	}
-	after.Start, after.Env = "restarted", "should-not-replace-env"
-	if err := store.Restart(name, generation, []Receipt{after}); err != nil {
-		t.Fatal(err)
-	}
-	if got := requireState(t, store, name).Members()[0]; got.Start != "restarted" || got.Env != before.Env {
-		t.Fatalf("restart replaced env: %+v", got)
-	}
 	if _, err := store.Begin(name, testLaunch(t)); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Resend(name, generation, []Receipt{after}); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Restart(name, generation, []Receipt{after}); err != nil {
 		t.Fatal(err)
 	}
 	if got := requireState(t, store, name).Members(); len(got) != 0 {

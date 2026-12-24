@@ -38,3 +38,21 @@ func TestRexStatusKeepsStatusWordingAndUnchangedDuration(t *testing.T) {
 		t.Errorf("absent worker = %q, want not running with the worker mark", got)
 	}
 }
+
+func TestAChangedScreenRestartsTheUnchangedClock(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	at := time.Unix(1000, 0)
+	row := []Row{{Name: "member", State: "working", Live: true, Screen: "first"}}
+	ObserveScreens(row, func() time.Time { return at })
+	row[0].Screen = "changed"
+	at = at.Add(9 * time.Minute)
+	ObserveScreens(row, func() time.Time { return at })
+	if got := row[0].UnchangedMinutes; got != nil {
+		t.Fatalf("changed screen duration = %d", *got)
+	}
+	at = at.Add(2*time.Minute + 59*time.Second)
+	ObserveScreens(row, func() time.Time { return at })
+	if got := row[0].UnchangedMinutes; got == nil || *got != 2 {
+		t.Fatalf("unchanged screen = %q", row[0].Text())
+	}
+}

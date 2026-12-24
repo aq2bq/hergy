@@ -7,18 +7,18 @@ import (
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	target "github.com/aq2bq/hergy/internal/selection"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // DownTarget is the resolved team or worker. Only the resolver can construct
 // one, so execution cannot replace its observed identity with an unchecked name.
 type DownTarget struct {
-	team    staffingrex.Running
-	worker  *staffingrex.DownWorker
-	tabs    []staffingrex.TeamTab
-	stopped bool
+	team     staffingrex.Running
+	worker   *staffingrex.DownWorker
+	tabs     []staffingrex.TeamTab
+	observed staffing.TeamDownState
 }
 
 // IsWorker reports which of the two stop operations accepts this target.
@@ -37,14 +37,17 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 	if read.Err != nil {
 		return DownTarget{}, read.Err
 	}
-	if target, found, err := registeredTeamDown(read, input.String()); found {
+	_, found := read.ByTeam[input.String()]
+	switch staffing.DownRequest(input.String()).AfterRegistrationRead(found) {
+	case staffing.DownUseRegistration:
+		target, _, err := registeredTeamDown(read, input.String())
 		return target, err
-	}
-	if _, explicit := domainname.ParseTeamName(input.String()); explicit == nil {
+	case staffing.DownReadAll:
 		read = observeSession(ctx, reader, "")
 		if read.Err != nil {
 			return DownTarget{}, read.Err
 		}
+	case staffing.DownUseCandidates:
 	}
 	running := downRuns(read)
 	var tabs []staffingrex.TeamTab
@@ -85,5 +88,5 @@ func registeredTeamDown(read session, name string) (DownTarget, bool, error) {
 
 // teamDownTarget assembles the close target from one team's observation.
 func teamDownTarget(one staffingrex.Running, tabs []staffingrex.TeamTab) DownTarget {
-	return DownTarget{team: one, tabs: tabs, stopped: staffingrex.StoppedTeamTab(tabs, one.Team.Observation())}
+	return DownTarget{team: one, tabs: tabs, observed: staffingrex.ObserveTeamDown(tabs, one.Team.Observation())}
 }

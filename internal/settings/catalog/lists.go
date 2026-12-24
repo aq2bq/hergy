@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"go.yaml.in/yaml/v3"
@@ -60,14 +61,15 @@ func (c *Catalog) Roles() []RoleEntry {
 	}
 	for name, row := range byName {
 		local, global := c.rolePlace(source.LayerLocal, name), c.rolePlace(source.LayerGlobal, name)
-		switch {
-		case c.hasFile(local):
+		resolved := (settings.LayerPresence{Project: c.hasFile(local), Global: c.hasFile(global)}).Resolve("")
+		switch resolved.Effective {
+		case "project":
 			row.Path, row.HasDocument = local, true
-			if c.hasFile(global) {
-				row.UnusedPath = global
-			}
-		case c.hasFile(global):
+		case "global":
 			row.Path, row.Outside, row.HasDocument = global, true, true
+		}
+		if resolved.Hidden == "global" {
+			row.UnusedPath = global
 		}
 	}
 	return sortRoles(byName)

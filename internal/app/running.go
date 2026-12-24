@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
@@ -201,6 +202,7 @@ func agentsOf(read session, name domainname.Seen) []activity.Agent {
 			Node:   domainname.ShortIn(agent.Name, name),
 			Status: agent.Status,
 			Seq:    agent.Seq,
+			Pane:   staffing.PaneRef(agent.PaneID),
 		})
 	}
 	return out

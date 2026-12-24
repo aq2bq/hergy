@@ -104,18 +104,16 @@ func (w *turnWatcher) advancePendingCleanups(ctx context.Context, feed *rexdrive
 type turnObservation struct {
 	Run      staffingfile.Reading
 	Instance recovery.ServerInstance
-	Recovery []recovery.Observation
+	Recovery recovery.Observations
 }
 
 func observeTurnProcesses(snapshot rexdriver.RexTurnSnapshot) turnObservation {
 	got := turnObservation{Run: snapshot.Run, Instance: recovery.ServerInstance(snapshot.Instance)}
 	for _, process := range snapshot.Processes {
-		observed := recovery.Observation{Agent: process.Agent}
-		if process.Observed {
-			observed.Presence = recoveryrex.Presence(process.Process)
-			observed.Report = recoveryrex.ReadinessReport(process.Status)
-		}
-		got.Recovery = append(got.Recovery, observed)
+		observation := (recovery.Observation{Agent: process.Agent}).WithFeedEvidence(
+			recoveryrex.Presence(process.Process), recoveryrex.ReadinessReport(process.Status), process.ProcessRead, process.StatusRead)
+		got.Recovery = append(got.Recovery, observation)
 	}
+	got.Recovery = got.Recovery.InReviewOrder()
 	return got
 }

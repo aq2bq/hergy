@@ -178,7 +178,10 @@ func TestImportDirection(t *testing.T) {
 	t.Run("observation branches stay with their owners", func(t *testing.T) {
 		checkObservationBranches(t, typedCode(t))
 	})
-	t.Run("activity renders the Turn-taking judgement", func(t *testing.T) {
+	t.Run("Rex Lua keeps only the prompt's status rechecks", func(t *testing.T) {
+		checkRexLuaObservations(t, typedCode(t))
+	})
+	t.Run("activity and display render the Turn-taking judgement", func(t *testing.T) {
 		checkActivityJudgementReferences(t, typedCode(t))
 	})
 

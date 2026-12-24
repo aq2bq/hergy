@@ -345,7 +345,7 @@ func TestRecoveryReconnectStartsNewRestingInterval(t *testing.T) {
 	var record Record
 	record.Step("generation", "old", at, []Observation{o})
 	record.Step("generation", "new", at, []Observation{o})
-	if !record.ObservationInterrupted() || record.ObservationInterrupted() {
+	if record.ObservationInterrupted("other") || !record.ObservationInterrupted("generation") || record.ObservationInterrupted("generation") {
 		t.Fatal("a disconnect should end the resting interval once")
 	}
 	if req := record.Step("generation", "new", at.Add(RestingGrace), []Observation{o}); req != nil {

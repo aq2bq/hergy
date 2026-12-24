@@ -116,6 +116,11 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 		t.Fatal("fixture did not start a handoff question")
 	}
 	f.w.effects(nil).Ask("lead", question, "")
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil ||
+		sent.Block != lead.BlockID || !sent.Wait || !strings.Contains(sent.Text, "builder") ||
+		!strings.Contains(sent.Text, "the human") || !strings.Contains(sent.Text, "nobody") {
+		t.Fatalf("handoff question = %+v, %v", sent, err)
+	}
 	if display := f.w.watch.Team().DisplayReading(); display.Holder != "human" || member.Question() != nil {
 		t.Fatalf("unconfirmed question stayed open: %+v", display)
 	}

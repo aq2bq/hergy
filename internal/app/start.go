@@ -12,7 +12,6 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 
 	"github.com/aq2bq/hergy/internal/display"
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/check"
@@ -156,9 +155,12 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout, eventWriter{in.Observe}).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
 	l.Observe(func(e launcher.Event) { emit(in.Observe, Event{Progress: progressOf(e)}) })
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
+	var warnings recordingWarnings
+	defer warnings.emit(in.Observe)
+	configurePromptRecording(l, launchlog.CommandUp, in.Now, &warnings)
 	finishState := prepareRunningState(ctx, l, start, in, r, workspace)
 	startupResult := staffing.StartupPartial
-	defer func() { finishState(startupResult) }()
+	defer func() { warnings.stateFailed(finishState(startupResult)) }()
 
 	transform := func(err error) error {
 		if launcher.IsUndelivered(err) {
@@ -189,8 +191,7 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		if label == "" {
 			label = l.WorkspaceLabel()
 		}
-		note := recordReceivedLaunch(in.Env, r, launchlog.CommandUp, r.Starts, l, launchlog.Workspace{Label: label, ID: l.WorkspaceID()}, in.Now)
-		warning(in.Observe, note)
+		warnings.launchFailed(recordReceivedLaunch(in.Env, r, launchlog.CommandUp, r.Starts, l, launchlog.Workspace{Label: label, ID: l.WorkspaceID()}))
 		warning(in.Observe, unlistedProjectNote(in.Env))
 	}
 	return err
@@ -246,11 +247,8 @@ func sharedAgreementStops(cat *catalog.Catalog) error {
 }
 
 func startName(in StartInput) (string, error) {
-	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		name = in.Definition.String()
-	}
-	if _, err := domainname.NewTeamName(name); strings.TrimSpace(in.Name) != "" && err != nil {
+	name, err := (staffing.LaunchNaming{Definition: in.Definition.String()}).Resolve(in.Name)
+	if err != nil {
 		return "", &Refusal{Kind: "invalid", At: "name", Err: i18n.Errorf("error.team_name_pattern", name)}
 	}
 	return name, nil
@@ -292,7 +290,7 @@ func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, l
 }
 
 func occupiedStartName(in StartInput, r *Resolved) error {
-	return &Refusal{Kind: "conflict", At: "name", SuggestedName: in.Definition.String() + "-" + in.ProjectName, Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
+	return &Refusal{Kind: "conflict", At: "name", SuggestedName: (staffing.LaunchNaming{Definition: in.Definition.String()}).Alternative(in.ProjectName), Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
 }
 
 func reservedStartName(r *Resolved) error {

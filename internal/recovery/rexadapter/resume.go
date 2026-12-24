@@ -2,10 +2,9 @@
 package rexadapter
 
 import (
-	"regexp"
-
 	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -39,21 +38,15 @@ func ChosenConversation(read func(string, any) error, kind agentkind.Kind) staff
 	return staffing.ResumeObservation{}
 }
 
-var rexReason = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-
-// ResumeReason returns the diagnostic Rex gives for its chosen record.
+// ResumeReason returns the diagnostic for Rex's chosen records.
 func ResumeReason(read func(string, any) error) rexrules.Reason {
 	records, err := readResumeRecords(read)
 	if err != nil {
 		return ""
 	}
+	facts := make(recovery.ResumeRecords, 0, len(records))
 	for _, record := range records {
-		if record.Chosen && !record.Trusted {
-			if rexReason.MatchString(record.Reason) {
-				return rexrules.Reason(record.Reason)
-			}
-			return "untrusted"
-		}
+		facts = append(facts, recovery.ResumeRecord{Chosen: record.Chosen, Trusted: record.Trusted, Reason: record.Reason})
 	}
-	return ""
+	return rexrules.Reason(facts.Diagnostic())
 }

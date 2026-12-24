@@ -1,6 +1,11 @@
 package recovery
 
-import "github.com/aq2bq/hergy/internal/staffing"
+import (
+	"slices"
+	"strings"
+
+	"github.com/aq2bq/hergy/internal/staffing"
+)
 
 // ScreenFacts records what the screen parser could find. A false field means
 // the parser did not find that evidence, even if the screen is incomplete.
@@ -61,9 +66,13 @@ func (p Presence) NeedsShellCheck() bool { return p == Shell }
 // replacement check when the original observation was live.
 func (p PaneObservation) NeedsLiveReplacementRecheck() bool { return p.Presence == Live }
 
-// AddLivePane adds a successful detailed read and retains the pane sample
+// AddLivePane retains the observed PID even on failure. It keeps the pane sample
 // when it can support a future replacement check.
-func (o *Observation) AddLivePane(pane PaneObservation, samples map[string]PaneObservation) map[string]PaneObservation {
+func (o *Observation) AddLivePane(pane PaneObservation, err error, samples map[string]PaneObservation) map[string]PaneObservation {
+	o.PID = pane.PID
+	if err != nil {
+		return samples
+	}
 	o.On, o.LastInput, o.Started = pane.State, pane.LastInput, pane.Started
 	if o.On == Resting {
 		if samples == nil {
@@ -81,4 +90,67 @@ func (o Observation) WitnessedExit(launch *staffing.Launch) (staffing.AgentExite
 		return staffing.AgentExited{}, false
 	}
 	return launch.ObserveAgentExit(o.Agent)
+}
+
+// ReadLiveAgent resolves the registered agent when detailed evidence could
+// advance the current recovery phase.
+func (r Record) ReadLiveAgent(launch *staffing.Launch, instance ServerInstance, observed Observation) (staffing.Agent, bool) {
+	if !r.NeedsLivePane(launch.Ref(), instance, observed) {
+		return staffing.Agent{}, false
+	}
+	return launch.Agent(observed.Member())
+}
+
+// ExpectLivePane marks supported detail as unknown until the read completes.
+func (o *Observation) ExpectLivePane(supported bool) bool {
+	if !supported {
+		return false
+	}
+	o.On = NoObservation
+	return true
+}
+
+// ReadLiveConversation requires a known conversation for the live observation.
+func (o Observation) ReadLiveConversation(ref staffing.ConversationRef, err error) bool {
+	return err == nil && ref != ""
+}
+
+// ObserveLiveProcess checks that the running process can supply live evidence.
+func (p *PaneObservation) ObserveLiveProcess(exited bool, pid int, matches bool) bool {
+	if exited || pid <= 0 || !matches {
+		return false
+	}
+	p.Presence, p.PID = Live, pid
+	return true
+}
+
+// ReadLiveStatus requires the running process to belong to the launch's project.
+func (p PaneObservation) ReadLiveStatus(sameProject bool, err error) bool {
+	return err == nil && sameProject
+}
+
+// ReadLiveScreen uses a screen only in the absence of any status report.
+func (p PaneObservation) ReadLiveScreen(reports int, err error) bool {
+	return err == nil && reports == 0
+}
+
+// WithFeedEvidence records the shared feed's process and report together.
+// If either read was unavailable, Recovery has no usable observation.
+func (o Observation) WithFeedEvidence(presence Presence, report Report, processRead, statusRead bool) Observation {
+	if !processRead || !statusRead {
+		presence, report = Unavailable, NoReport
+	}
+	o.Presence, o.Report = presence, report
+	return o
+}
+
+// Observations holds a feed's observations of registered members.
+type Observations []Observation
+
+// InReviewOrder sorts the feed in place by member name for choosing the first offer.
+func (observed Observations) InReviewOrder() Observations {
+	slices.SortFunc(observed, func(a, b Observation) int {
+		return strings.Compare(a.Member(), b.Member())
+	})
+	return observed
 }

@@ -37,9 +37,9 @@ test('390px activity controls fit the viewport', async ({ page, app }, testInfo)
   await page.route('**/api/activity/migrate', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
-    const question = body.doc.question + '\n' + 'Long permission command details\n'.repeat(40);
-    body.doc.question = question;
-    for (const member of body.doc.nodes) if (member.state === 'waiting-for-permission') member.question = question;
+    for (const target of body.doc.reply_targets) {
+      if (target.kind === 'permission') target.question += '\n' + 'Long permission command details\n'.repeat(40);
+    }
     await route.fulfill({ response, json: body });
   });
   await page.goto(app.base + '/activity'); await ready(page);
@@ -52,6 +52,7 @@ test('390px activity controls fit the viewport', async ({ page, app }, testInfo)
   await expect(card.locator('select')).toHaveCount(0);
   const question = card.locator('.hq-question');
   await expect(question).toContainText('0042_split_ledger.sql');
+  await expect(question).toContainText('Long permission command details');
   await expect.poll(() => question.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect.poll(() => question.evaluate((el) => {
     const style = getComputedStyle(el);

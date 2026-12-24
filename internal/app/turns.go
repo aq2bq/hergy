@@ -146,7 +146,7 @@ func hirersIn(launch *staffing.Launch) (map[string]string, map[string]domainname
 		return out, names
 	}
 	for _, member := range launch.ReceivedPrompts() {
-		names[member.Short] = domainname.Observe(member.Name)
+		names[member.Input.Short] = domainname.Observe(member.Input.Agent.Member.Name)
 	}
 	for _, worker := range launch.Hires() {
 		name := domainname.Observe(worker.Name)

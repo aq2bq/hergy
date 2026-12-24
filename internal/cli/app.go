@@ -408,21 +408,12 @@ func existingProfileNames(cat *catalog.Catalog) []string {
 	return out
 }
 
-// effectiveLayer is the place a definition's name resolves to: the project's
-// own when both layers hold it, the global one otherwise (K1).
-func effectiveLayer(row catalog.Listing) string {
-	if row.Local {
-		return source.LayerLocal
-	}
-	return source.LayerGlobal
-}
-
 // teamFindingsFor is what validate prints for one place's definition. The
 // effective definition prints every finding. A hidden one prints only what
 // stops it and the line that says it is not used: a warning about a guide
 // nobody reads would bury the warnings that can be fixed (T13 R3).
 func teamFindingsFor(row catalog.Listing, layer string, findings []check.Finding) []check.Finding {
-	if layer == effectiveLayer(row) {
+	if layer == row.EffectiveLayer().Layer() {
 		return findings
 	}
 	out := make([]check.Finding, 0, len(findings))
@@ -439,7 +430,7 @@ func teamFindingsFor(row catalog.Listing, layer string, findings []check.Finding
 // stops still has a size when its team.yaml reads (a missing profile does not
 // hide it), and the hidden place of a name is not listed (T13 R1).
 func effectiveTeamSize(cat *catalog.Catalog, env environment.Env, row catalog.Listing, layer, path string) (teamSize, bool) {
-	if layer != effectiveLayer(row) {
+	if layer != row.EffectiveLayer().Layer() {
 		return teamSize{}, false
 	}
 	def, err := cat.Definition(row.Name, layer)
@@ -1090,9 +1081,7 @@ func memberInput(env environment.Env, in app.MemberInput, stdout, stderr io.Writ
 	in.Env = env
 	in.RequirePane = true
 	in.Observe = cliEvents(stdout, stderr, env)
-	if in.Timeout == 0 {
-		in.Timeout = options.DefaultTimeoutMS
-	}
+	in.Timeout = staffing.StartupTimeout(in.Timeout)
 	return in
 }
 func displayMemberResult(out app.MemberResult, err error, env environment.Env, dry, json bool, timeout int, stdout io.Writer) error {

@@ -10,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/projectinput"
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -41,12 +42,14 @@ type HQ interface {
 
 // HQGroup is one project's (or the global layer's) slice of a list screen.
 type HQGroup struct {
-	Project *display.HQRef `json:"project,omitempty"`
-	Global  bool           `json:"global,omitempty"`
-	Name    string         `json:"name,omitempty"`
-	Path    string         `json:"path,omitempty"`
-	Display string         `json:"display,omitempty"`
-	List    apiList        `json:"list"`
+	Project         *display.HQRef  `json:"project,omitempty"`
+	Global          bool            `json:"global,omitempty"`
+	Name            string          `json:"name,omitempty"`
+	Path            string          `json:"path,omitempty"`
+	Display         string          `json:"display,omitempty"`
+	List            apiList         `json:"list"`
+	EditorChoices   *[]editorChoice `json:"editor_choices,omitempty"`
+	AssignableRoles *[]editorChoice `json:"assignable_roles,omitempty"`
 	// OverriddenBy is the global group's: the names a listed project defines
 	// itself, and the projects that do (spec 4 章).
 	OverriddenBy map[string][]string `json:"overridden_by,omitempty"`
@@ -55,7 +58,8 @@ type HQGroup struct {
 // HQGroups is GET /api/hq/teams, /roles and /profiles: the projects' groups in
 // the config's order, then the global layer once.
 type HQGroups struct {
-	Groups []HQGroup `json:"groups"`
+	Groups      []HQGroup      `json:"groups"`
+	RoleReaders roleReadership `json:"role_readers,omitempty"`
 }
 
 // CatalogProvider builds the catalog of one listed project, for the reads and
@@ -167,10 +171,11 @@ func projectQuery(r *http.Request) domainplace.Input {
 // server has no headquarters reading: the screen then draws the one project's
 // rows as it always did.
 type hqScreenIsland struct {
-	Projects display.HQProjects `json:"projects"`
-	Teams    []HQGroup          `json:"teams,omitempty"`
-	Roles    []HQGroup          `json:"roles,omitempty"`
-	Profiles []HQGroup          `json:"profiles,omitempty"`
+	Projects    display.HQProjects `json:"projects"`
+	Teams       []HQGroup          `json:"teams,omitempty"`
+	Roles       []HQGroup          `json:"roles,omitempty"`
+	Profiles    []HQGroup          `json:"profiles,omitempty"`
+	RoleReaders roleReadership     `json:"role_readers,omitempty"`
 	// Error is why the headquarters' lists could not be read. A screen that gets
 	// it says the sentence rather than drawing the one-project lists as though
 	// the projects were not there (r-1db7 L1).
@@ -204,7 +209,7 @@ func (s *Server) hqScreenIsland(kindNames ...string) *hqScreenIsland {
 		}
 		switch kindName {
 		case apiTeamKind:
-			out.Teams = groups.Groups
+			out.Teams, out.RoleReaders = groups.Groups, groups.RoleReaders
 		case apiRoleKind:
 			out.Roles = groups.Groups
 		case apiProfileKind:
@@ -245,6 +250,20 @@ func (s *Server) hqGroupsOf(projects display.HQProjects, kindName string) (HQGro
 	}
 	global.OverriddenBy = overrideNames(global.List, owners)
 	out.Groups = append(out.Groups, global)
+	if kindName == apiRoleKind || kindName == apiProfileKind {
+		projectEditorChoices(out.Groups, kindName == apiRoleKind)
+	}
+	if kindName == apiTeamKind {
+		var uses []settings.RoleUse
+		for _, group := range out.Groups {
+			key := "global"
+			if group.Project != nil {
+				key = group.Project.Path.String()
+			}
+			uses = append(uses, teamRoleUses(group.List, key)...)
+		}
+		out.RoleReaders = projectRoleReadership(uses, true)
+	}
 	return out, nil
 }
 

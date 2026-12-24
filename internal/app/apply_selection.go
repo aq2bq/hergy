@@ -84,30 +84,36 @@ func applyRefusalText(refusal staffing.ApplyRefusal, plan DeliveryPlan) string {
 	}
 }
 
-// groupByTeam preserves the selected order within each team's single execution.
-func groupByTeam(members []PlannedMember) [][]PlannedMember {
-	var out [][]PlannedMember
-	at := map[string]int{}
-	for _, member := range members {
-		index, ok := at[member.Team.Name.String()]
-		if !ok {
-			at[member.Team.Name.String()] = len(out)
-			out = append(out, []PlannedMember{member})
-			continue
-		}
-		out[index] = append(out[index], member)
+func (s ApplySelection) batches() []staffing.ApplyBatch {
+	candidates := make([]staffing.ApplyCandidate, len(s.Selected))
+	for i, member := range s.Selected {
+		candidates[i] = staffing.ApplyCandidate{Team: member.Team.Name.String(), Plan: member.Plan}
 	}
-	return out
+	return staffing.ApplyBatches(candidates)
 }
 
 // Teams is the complete set reserved and cancelled by this selection.
 func (s ApplySelection) Teams() []string {
 	var out []string
-	for _, group := range groupByTeam(s.Selected) {
-		out = append(out, group[0].Team.Name.String())
+	for _, batch := range s.batches() {
+		out = append(out, batch.Team)
 	}
 	return out
 }
 
-// Groups reads the selected members grouped in their execution order.
-func (s ApplySelection) Groups() [][]PlannedMember { return groupByTeam(s.Selected) }
+// Groups reads the selected members grouped in their reporting order.
+func (s ApplySelection) Groups() [][]PlannedMember {
+	var out [][]PlannedMember
+	for _, batch := range s.batches() {
+		out = append(out, s.membersAt(batch.Members))
+	}
+	return out
+}
+
+func (s ApplySelection) membersAt(indexes []int) []PlannedMember {
+	out := make([]PlannedMember, len(indexes))
+	for i, index := range indexes {
+		out[i] = s.Selected[index]
+	}
+	return out
+}

@@ -161,10 +161,7 @@ func r2PlaceDoc(row r2Row, place string) *r2Doc {
 // r2Effective is the place in effect for a row: the project's document when it
 // has one, the shared one otherwise, the place a new document would go.
 func r2Effective(row r2Row) string {
-	if row.Global != nil && row.Project == nil {
-		return catalog.PlaceGlobal
-	}
-	return catalog.PlaceProject
+	return string((settings.LayerPresence{Project: row.Project != nil, Global: row.Global != nil}).Resolve("project").Effective)
 }
 
 // r2EffectiveDoc is the document in effect for a row.
@@ -292,16 +289,7 @@ func (k apiRole) saveDoc(in apiIn) (any, *apiErr) {
 		edit.Original = &old
 	}
 
-	var saved resource.Saved
-	var failure *resource.Failure
-	switch {
-	case edit.Original != nil && edit.Original.Name() != ref.Name():
-		saved, failure = s.resources().RenameResource(*edit.Original, ref, edit)
-	case in.Base != nil:
-		saved, failure = s.resources().CopyResource(ref, edit)
-	default:
-		saved, failure = s.resources().SaveResource(ref, edit)
-	}
+	saved, failure := s.resources().SavePanel(ref, edit, in.Base != nil)
 	if failure != nil {
 		return nil, s.resourceFailure(failure, ruleDoc(s.cat.Display(failure.Path)), false)
 	}

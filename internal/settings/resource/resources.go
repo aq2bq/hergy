@@ -186,6 +186,22 @@ type Edit struct {
 	Create      bool
 }
 
+// SavePanel carries out the write selected by the edit's source and name.
+func (s Scope) SavePanel(ref domainplace.Ref, in Edit, copied bool) (Saved, *Failure) {
+	panel := settings.PanelEdit{Destination: ref.Name(), HasCopySource: copied}
+	if in.Original != nil {
+		panel.Original = in.Original.Name()
+	}
+	switch panel.Operation() {
+	case settings.RenamePanel:
+		return s.RenameResource(*in.Original, ref, in)
+	case settings.CopyPanel:
+		return s.CopyResource(ref, in)
+	default:
+		return s.SaveResource(ref, in)
+	}
+}
+
 // Saved is the shared resource model.
 type Saved struct {
 	File

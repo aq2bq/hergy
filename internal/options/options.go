@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // Kind identifies a command in help and the cheatsheets.
@@ -43,10 +44,10 @@ const (
 
 // Default CLI timeout and listener port, with the accepted bounds.
 const (
-	DefaultTimeoutMS = 30000
+	DefaultTimeoutMS = staffing.DefaultStartupTimeoutMS
 	DefaultPort      = 8787
-	minTimeoutMS     = 3001
-	maxTimeoutMS     = 300000
+	minTimeoutMS     = staffing.MinStartupTimeoutMS
+	maxTimeoutMS     = staffing.MaxStartupTimeoutMS
 	maxPort          = 65535
 )
 
@@ -141,10 +142,7 @@ func (a arguments) has(flag *Flag) bool {
 }
 
 func startupTimeout(timeout int) int {
-	if timeout == 0 {
-		return DefaultTimeoutMS
-	}
-	return timeout
+	return staffing.StartupTimeout(timeout)
 }
 
 type argumentReader struct {

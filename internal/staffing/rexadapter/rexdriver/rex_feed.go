@@ -43,13 +43,14 @@ type rexSessionView struct {
 
 type rexBlockKey struct{ session, block string }
 type rexBlock struct {
-	run     staffingfile.Reading
-	attempt staffingfile.RexAttempt
-	process rexProcess
-	status  rexStatus
-	dirty   rexclient.BlockChange
-	version uint64
-	err     error
+	run         staffingfile.Reading
+	attempt     staffingfile.RexAttempt
+	process     rexProcess
+	processRead bool
+	status      rexStatus
+	dirty       rexclient.BlockChange
+	version     uint64
+	err         error
 }
 
 func sessionWorkspaces(result rexclient.SessionList) ([]staffingrex.Workspace, error) {

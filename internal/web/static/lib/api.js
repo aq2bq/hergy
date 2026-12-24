@@ -13,6 +13,8 @@ import {
   call2,
   readPromptComparison2,
   read2,
+  suggestSettingsEdit2,
+  suggestWithCurrentNames2,
   list2,
   get2,
   getTopology2,
@@ -29,7 +31,7 @@ import {
   profileModel2,
   roleModel2,
   teamModel2
-} from "../chunk/nav-mjnwr8e0.js";
+} from "../chunk/nav-8d57nwem.js";
 export {
   Refusal2 as Refusal,
   applyCount2 as applyCount,
@@ -50,6 +52,8 @@ export {
   roleModel2 as roleModel,
   save2 as save,
   saved2 as saved,
+  suggestSettingsEdit2 as suggestSettingsEdit,
+  suggestWithCurrentNames2 as suggestWithCurrentNames,
   teamModel2 as teamModel,
   token3 as token
 };

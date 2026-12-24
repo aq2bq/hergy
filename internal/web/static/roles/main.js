@@ -10,10 +10,11 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-n0ev9az3.js";
+} from "../chunk/nav-8tg7d7ng.js";
 import {
   S,
   R,
+  d,
   h,
   A,
   y,
@@ -21,15 +22,19 @@ import {
 } from "../chunk/nav-zn7g81kr.js";
 import {
   term,
+  suggestSettingsEdit2,
+  list2,
+  hqList2,
   saved2,
   bases2,
+  problemText2,
   roleModel2,
   teamModel2
-} from "../chunk/nav-mjnwr8e0.js";
+} from "../chunk/nav-8d57nwem.js";
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-sgb2bs31.js";
+} from "../chunk/nav-5kan8dhn.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -38,11 +43,11 @@ import {
   restoreRole,
   editRoleAssignments,
   YamlTab2
-} from "../chunk/nav-k08dg6rv.js";
+} from "../chunk/nav-egqq3f5y.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-ev2yn7rz.js";
+} from "../chunk/nav-sad8189b.js";
 import {
   rowAddress,
   readOpen2,
@@ -51,7 +56,7 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-rrz0qt0w.js";
+} from "../chunk/nav-0yjkm0ep.js";
 import {
   Measure,
   fromJSON2,
@@ -59,16 +64,16 @@ import {
   Badge2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-fzqpj5e6.js";
+} from "../chunk/nav-pxzwnh8q.js";
 import {
   copyGroupOf,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-16zq196j.js";
+} from "../chunk/nav-4xg4g3py.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-zhbm4y00.js";
+import"../chunk/nav-qnmmvgzg.js";
 
 // roles/state.ts
 var view = document.getElementById("view");
@@ -138,7 +143,7 @@ function entryView(editing, problem) {
 function rowsOf(model, group) {
   const out = [];
   for (const r of model.roles) {
-    const row = { uid: r.uid, group: r.global && !r.project ? "global" : group, project: null, global: null };
+    const row = { uid: r.uid, group: r.effective === "global" ? "global" : group, effective: r.effective, project: null, global: null };
     if (r.markdown) {
       row.markdown = r.markdown;
       row.name = r.name || "";
@@ -246,19 +251,27 @@ var TEAMS = teamModel2(ISLAND.team || null).teams.map((t) => {
   };
 });
 var teams = y(TEAMS);
-var hqTeams = [];
-if (GROUPED && HQ) {
-  (HQ.teams || []).forEach((g) => {
-    const key = groupKeyOf(g);
-    (g.list && g.list.items || []).forEach((item) => {
-      const sum = item.summary;
-      hqTeams.push({
-        id: item.name || "",
-        group: key,
-        members: ("members" in sum ? sum.members || [] : []).map((m) => ({ name: m.name, saved: m.role || "", draft: m.role || "" }))
-      });
-    });
-  });
+var roleReaders = y((GROUPED ? HQ?.role_readers : ISLAND.team?.role_readers) || {});
+var roleChoices = y(HQ?.roles?.find((g) => groupKeyOf(g) === CURRENT)?.assignable_roles || []);
+var roleReadersRead = 0;
+async function refreshRoleReaders() {
+  const request = ++roleReadersRead;
+  try {
+    const answer = GROUPED ? await hqList2("teams") : await list2("team");
+    if (request === roleReadersRead && answer.role_readers)
+      roleReaders.value = answer.role_readers;
+  } catch {}
+}
+var roleChoicesRead = 0;
+async function refreshRoleChoices() {
+  if (!GROUPED)
+    return;
+  const request = ++roleChoicesRead;
+  try {
+    const answer = await hqList2("roles");
+    if (request === roleChoicesRead)
+      roleChoices.value = answer.groups.find((g) => groupKeyOf(g) === CURRENT)?.assignable_roles || [];
+  } catch {}
 }
 uid = FIRST.reduce((m, r) => Math.max(m, r.uid || 0), uid);
 var nextUid = () => {
@@ -267,18 +280,24 @@ var nextUid = () => {
 };
 var byUid = (id) => roles.value.find((r) => r.uid === Number(id));
 var live = (r, l) => !!(r && r[l] && r[l].saved);
-var eff = (r) => live(r, "project") ? "project" : live(r, "global") ? "global" : r.project ? "project" : "global";
+var eff = (r) => r.effective;
 var rowGroup = (r) => GROUPED ? r.group : eff(r);
 var rowRef = (x) => ({ name: curName(x), group: rowGroup(x) });
 var here = HQ && HQ.projects && HQ.projects.current ? HQ.projects.current.path || "" : GROUPED ? CURRENT : "";
 var cur = (r) => r[eff(r)].draft;
 var curName = (r) => r.markdown ? r.name || "" : (r[eff(r)].saved || r[eff(r)].draft).name;
 var savedRoles = () => roles.value.filter((r) => live(r, "project") || live(r, "global"));
-var roleByName = (n) => savedRoles().find((r) => curName(r) === n && (!GROUPED || r.group === CURRENT)) || savedRoles().find((r) => curName(r) === n && r.group === "global");
-var whoReads = (n, group) => {
-  const pool = GROUPED ? hqTeams.filter((t) => group === "global" ? true : t.group === group) : teams.value;
-  return pool.flatMap((t) => t.members.filter((m) => m.saved === n).map((m) => ({ t, m })));
+var roleByName = (n) => {
+  const rows = savedRoles();
+  if (!GROUPED)
+    return rows.find((r) => curName(r) === n);
+  const resolved = roleChoices.value.find((choice) => choice.name === n);
+  return resolved ? rows.find((r) => r.group === resolved.group && curName(r) === n) : undefined;
 };
+var whoReads = (n, group) => (roleReaders.value[GROUPED ? group : ""]?.[n] || []).map((reader) => ({
+  t: { id: reader.team, group: reader.group },
+  m: { name: reader.member, index: reader.index }
+}));
 var projectNameOf = (key) => {
   if (key === "global")
     return term("global");
@@ -488,11 +507,10 @@ function pressFilter(f) {
   syncURL(false);
 }
 function pressNew(group) {
-  const d = { name: "", title: "", text: `## 責務
-` };
+  const d = { name: "", title: "", text: ISLAND.initialBody || "" };
   const key = group === undefined ? roleGroups()[0].key : group;
   const place = key === "global" ? "global" : "project";
-  const nr = { uid: nextUid(), isNew: true, group: key, project: null, global: null };
+  const nr = { uid: nextUid(), isNew: true, group: key, effective: place, project: null, global: null };
   nr[place] = entryOf(place, key, { saved: null, draft: d, hash: "", text: "" });
   const order = roleGroups().map((g) => g.key);
   const rank = order.indexOf(key);
@@ -513,14 +531,16 @@ function pressNew(group) {
   });
 }
 var basePlaceOf = (r, l) => resourceIdentity("role", { place: l, name: r[l]?.saved?.name, project: projectOfGroup(l === "global" ? "global" : groupOfRow(r)) });
-function pressDup(id, l) {
+async function pressDup(id, l) {
   const r = byUid(id);
   const src = r && r[l] && r[l].saved;
   if (!src)
     return;
-  const d = { ...src };
-  d.name += "-2";
-  const nr = { uid: nextUid(), isNew: true, group: r.group, project: null, global: null };
+  const { name } = await suggestSettingsEdit2({ operation: "duplicate-role", name: src.name });
+  if (byUid(id) !== r)
+    return;
+  const d = { ...src, name };
+  const nr = { uid: nextUid(), isNew: true, group: r.group, effective: l, project: null, global: null };
   nr[l] = entryOf(l, r.group, { saved: null, draft: d, base: basePlaceOf(r, l), hash: "", text: "" });
   const at = roles.value.indexOf(r);
   roles.value = [...roles.value.slice(0, at + 1), nr, ...roles.value.slice(at + 1)];
@@ -539,7 +559,7 @@ function pressCopy(id, l) {
     return;
   const to = other(l);
   const group = copyGroupOf(to, groupOfRow(r), CURRENT);
-  const nr = { uid: nextUid(), isNew: true, group, project: null, global: null };
+  const nr = { uid: nextUid(), isNew: true, group, effective: to, project: null, global: null };
   nr[to] = entryOf(to, group, { saved: null, draft: clone(r[l].saved), base: basePlaceOf(r, l), hash: "", text: "" });
   const order = roleGroups().map((g) => g.key);
   const rank = order.indexOf(group);
@@ -666,14 +686,15 @@ async function saveRole(id, l, overwrite = false) {
     teams.value.forEach((team) => team.editing.renameRole(old, newName));
     const otherPlace = other(l);
     if (!GROUPED && r[otherPlace]) {
-      const split = { uid: nextUid(), project: null, global: null, group: r.group };
+      const split = { uid: nextUid(), project: null, global: null, group: r.group, effective: otherPlace };
       split[otherPlace] = r[otherPlace];
       const at = roles.value.findIndex((x) => x.uid === Number(id));
       roles.value = [...roles.value.slice(0, at + 1), split, ...roles.value.slice(at + 1)];
-      withRow(id, (row) => ({ ...row, [otherPlace]: null }));
+      withRow(id, (row) => ({ ...row, effective: l, [otherPlace]: null }));
     }
   }
   rebase(answer.json, r.group || "");
+  await Promise.all([refreshRoleReaders(), refreshRoleChoices()]);
   await askCheck(byUid(id), l);
   touch([keyOf(r, l)]);
   syncURL(false);
@@ -684,23 +705,26 @@ async function doDelete(id, l) {
   if (!r || !e?.saved)
     return;
   const answer = await e.editing.remove();
-  if (!answer || byUid(id)?.[l]?.editing !== e.editing) {
+  const current = byUid(id);
+  if (!answer || current?.[l]?.editing !== e.editing) {
     touch();
     return;
   }
-  clearTimer(r, l);
+  clearTimer(current, l);
   e.editing.dispose();
-  withRow(id, (row) => ({ ...row, [l]: null }));
-  const after = byUid(id);
-  if (after && !after.project && !after.global) {
-    roles.value = roles.value.filter((x) => x.uid !== Number(id));
-    const open = new Set(state.value.open);
-    open.delete(Number(id));
-    patch({ open, tab: "roles" });
-  } else
+  const remaining = other(l);
+  if (current[remaining]) {
+    withRow(id, (row) => ({ ...row, effective: remaining, [l]: null }));
     patch({ tab: "roles" });
+  } else {
+    roles.value = roles.value.filter((row) => row.uid !== current.uid);
+    const open = new Set(state.value.open);
+    open.delete(current.uid);
+    patch({ open, tab: "roles" });
+  }
   touch();
   syncURL(false);
+  await refreshRoleChoices();
 }
 async function doAssignSave(id) {
   const team = teams.value.find((t) => t.id === id);
@@ -711,6 +735,7 @@ async function doAssignSave(id) {
     touch();
     return;
   }
+  await refreshRoleReaders();
   for (const r of savedRoles())
     await askCheck(r, eff(r));
   touch(["t" + id]);
@@ -768,7 +793,7 @@ function restore(carried) {
     const editing = restoreRole(resourceIdentity("role", { place: l, project: projectOfGroup(group) }), carry);
     if (!editing)
       continue;
-    const row = { uid: nextUid(), group, isNew: true, project: null, global: null };
+    const row = { uid: nextUid(), group, effective: l, isNew: true, project: null, global: null };
     row[l] = entryView(editing);
     const at = roles.value.findIndex((r) => groupOfRow(r) === group);
     const order = roleGroups().map((g) => g.key);
@@ -788,9 +813,8 @@ function restore(carried) {
       return c.saved ? !!entry?.saved && entry.saved.name === c.saved : !!entry && !entry.saved && (x.noDoc || x.isNew || entry.draft.name === c.name);
     });
     if (!r && c.isNew && c.saved === null && c.hash === "" && roleGroups().some((g) => g.key === (c.group || ""))) {
-      r = { uid: nextUid(), group: c.group || "", isNew: true, project: null, global: null };
-      r[c.place] = entryOf(c.place, r.group, { saved: null, draft: { name: "", title: "", text: `## 責務
-` }, hash: "", text: "" });
+      r = { uid: nextUid(), group: c.group || "", effective: c.place, isNew: true, project: null, global: null };
+      r[c.place] = entryOf(c.place, r.group, { saved: null, draft: { name: "", title: "", text: ISLAND.initialBody || "" }, hash: "", text: "" });
       roles.value = [...roles.value, r];
       patch({ open: new Set([...state.value.open, r.uid]) });
     }
@@ -1723,8 +1747,8 @@ function usage(r) {
         "data-act": "goto",
         "data-t": t.id,
         "data-m": m.name,
-        "data-i": t.members.findIndex((one) => one.name === m.name),
-        onClick: () => pressGoto(t.id, m.name, t.members.findIndex((one) => one.name === m.name)),
+        "data-i": m.index,
+        onClick: () => pressGoto(t.id, m.name, m.index),
         children: [
           /* @__PURE__ */ u("span", {
             class: "g",
@@ -1740,10 +1764,15 @@ function usage(r) {
   });
 }
 function Panel({ r, l }) {
+  const [copyError, setCopyError] = d("");
+  const duplicate = () => {
+    setCopyError("");
+    pressDup(r.uid, l).catch((error) => setCopyError(problemText2(error, String(error))));
+  };
   const e = r[l];
   if (!e)
     return "";
-  const d = e.draft, key = r.uid + l;
+  const d2 = e.draft, key = r.uid + l;
   const shadowed = r.mark === "hidden";
   const row = rowOfPanel(r, l);
   if (!row)
@@ -1779,7 +1808,7 @@ function Panel({ r, l }) {
           /* @__PURE__ */ u("b", {
             children: [
               `${term("role")} `,
-              d.name
+              d2.name
             ]
           }),
           "        ",
@@ -1789,9 +1818,13 @@ function Panel({ r, l }) {
               e.saved ? /* @__PURE__ */ u("button", {
                 class: "btn",
                 "data-act": "dup",
-                onClick: () => pressDup(r.uid, l),
+                onClick: duplicate,
                 children: "複製"
               }) : "",
+              copyError ? /* @__PURE__ */ u("span", {
+                role: "alert",
+                children: copyError
+              }) : null,
               canCopy(r, l) ? /* @__PURE__ */ u("button", {
                 class: "btn",
                 "data-act": "copy",
@@ -1818,7 +1851,7 @@ function Panel({ r, l }) {
                 class: "btn danger",
                 "data-act": "del",
                 ...dangerAttrs("deleteRole"),
-                onClick: () => runDanger("deleteRole", { run: () => doDelete(r.uid, l), loss: { kind: "role", name: d.name, place: l, project: groupOfRow(r) }, confirm: { title: `${term("role")} ${d.name} を削除しますか`, label: `削除する${nread ? `（${nread} 人が読んでいる）` : ""}` } }),
+                onClick: () => runDanger("deleteRole", { run: () => doDelete(r.uid, l), loss: { kind: "role", name: d2.name, place: l, project: groupOfRow(r) }, confirm: { title: `${term("role")} ${d2.name} を削除しますか`, label: `削除する${nread ? `（${nread} 人が読んでいる）` : ""}` } }),
                 children: "削除"
               })
             ]
@@ -1837,8 +1870,8 @@ function Panel({ r, l }) {
             title: row.draft.title,
             id: `role-${r.uid}-${l}`,
             compact: true,
-            path: `${placeLabel} · roles/${d.name}.md`,
-            fullPath: pathOfRow(r, l, d),
+            path: `${placeLabel} · roles/${d2.name}.md`,
+            fullPath: pathOfRow(r, l, d2),
             state: (n ? "未保存" : "保存済み") + (shadowed ? `（${term("inactive")}）` : ""),
             members: whoReads(row.draft.name, r.group).map((u2) => `${u2.t.id}: ${u2.m.name}`).join("、")
           },

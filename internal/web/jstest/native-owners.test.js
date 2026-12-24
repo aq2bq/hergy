@@ -26,3 +26,42 @@ test('confirmations and raw danger marks cannot bypass their typed owner', async
   expect(await errors('roles/proof.tsx', "window.confirm('go'); window.addEventListener('beforeunload', f); const x = <button data-danger data-danger-act='erase' />;")).toEqual(['no-restricted-properties', 'no-restricted-syntax', 'no-restricted-syntax', 'no-restricted-syntax']);
   expect(await errors('lib/prose-transfer-view.tsx', "window.addEventListener('beforeunload', f); window.removeEventListener('beforeunload', f);")).toEqual([]);
 });
+
+test('team editors use the resolved Settings choices for roles and profiles', async () => {
+  const legacyRoles = `export function rolesFor(r: Rec) {
+  ROLES_REV.value;
+  if (!HQ) return ROLES.value;
+  const key = rowGroup(r);
+  const all = key === 'global'
+    ? Object.values(ROLES_BY).flat()
+    : (ROLES_BY[key] || []).concat(ROLES_BY.global || []);
+  const seen = new Set();
+  return all.filter((x) => !seen.has(x.name) && seen.add(x.name));
+}`;
+  const legacyProfiles = `export function profilesFor(r: Rec) {
+  ROLES_REV.value;
+  if (!HQ) return PROFILES;
+  const key = rowGroup(r);
+  const all = key === 'global'
+    ? Object.values(PROFILES_BY).flat()
+    : (PROFILES_BY[key] || []).concat(PROFILES_BY.global || []);
+  const seen = new Set();
+  return all.filter((x) => !seen.has(x.name) && seen.add(x.name));
+}`;
+  for (const source of [legacyRoles, legacyProfiles]) {
+    const [result] = await lint.lintText(source, { filePath: 'src/teams/state.ts' });
+    expect(result.messages.map((m) => [m.ruleId, m.message])).toEqual([
+      ['no-restricted-syntax', 'Resolve the effective role or profile in Settings and read the API choice in the editor.'],
+    ]);
+  }
+  expect(await errors('teams/state.ts', `
+    export function rolesFor(r: Rec) {
+      ROLES_REV.value;
+      return HQ ? (ROLES_BY[rowGroup(r)] || []) : ROLES.value;
+    }
+    export function profilesFor(r: Rec) {
+      ROLES_REV.value;
+      return HQ ? (PROFILES_BY[rowGroup(r)] || []) : PROFILES;
+    }
+  `)).toEqual([]);
+});

@@ -239,19 +239,13 @@ func (s Store) list(read func(domainname.TeamName) (Reading, bool, error)) ([]Re
 // Receive records a confirmed body in a newly created pane: both process
 // fingerprints are the values the pane and agent were actually created with.
 func (s Store) Receive(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt) error {
-	return s.receive(name, generation, receipts, staffing.ReceivedInNewPane)
-}
-
-// Restart records a confirmed body after starting an agent in an existing pane.
-// The start changes, while the pane's environment stays as it was.
-func (s Store) Restart(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt) error {
-	return s.receive(name, generation, receipts, staffing.ReceivedAfterRestart)
+	return s.receive(name, generation, receipts, staffing.PromptInitial)
 }
 
 // Resend records a received body while retaining the process that is still running.
 // A member without a previous receipt has unknown process fingerprints.
 func (s Store) Resend(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt) error {
-	return s.receive(name, generation, receipts, staffing.ReceivedAgain)
+	return s.receive(name, generation, receipts, staffing.PromptResend)
 }
 
 func (s Store) receive(name domainname.TeamName, generation staffing.LaunchRef, receipts []Receipt, process staffing.PromptOperation) error {

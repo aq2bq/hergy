@@ -1,15 +1,33 @@
 package staffing
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
-// PromptKind distinguishes the first prompt on an invocation from a resend.
-type PromptKind uint8
+// PromptOperation distinguishes an invocation's initial prompt from a resend.
+type PromptOperation uint8
 
-// Member prompts are either the initial submission or a resend.
+// A replacement also receives its own initial prompt.
 const (
-	PromptBootstrap PromptKind = iota + 1
+	PromptInitial PromptOperation = iota + 1
 	PromptResend
 )
+
+// PromptInput holds the original text and the facts used to build it.
+type PromptInput struct {
+	Agent            AgentRef
+	Short            string
+	Body             string
+	Docs             []RuleText
+	TurnDestinations []string // Nil on receipts saved before edges were recorded.
+	Start            string
+	Env              string
+	Executable       string
+	Lang             string
+	Command          string
+	Operation        PromptOperation
+}
 
 // ReceiptResult describes the state of one member prompt.
 type ReceiptResult string
@@ -28,25 +46,32 @@ type PromptOutcome struct {
 	Result ReceiptResult
 }
 
-// RecordPromptResult accepts a completed prompt for the addressed invocation
-// and reports whether it changed the registration. Only bootstrap outcomes
-// belong in the registration's bootstrap history.
-func (l *Launch) RecordPromptResult(label string, id InvocationID, pane PaneRef, kind PromptKind, result ReceiptResult) (bool, error) {
-	if kind != PromptBootstrap && kind != PromptResend {
-		return false, fmt.Errorf("unknown member prompt kind %d", kind)
+// RecordPromptResult accepts a completed report for the addressed invocation
+// and reports whether the registration changed.
+func (l *Launch) RecordPromptResult(input PromptInput, result ReceiptResult, at time.Time) (bool, error) {
+	if input.Operation != PromptInitial && input.Operation != PromptResend {
+		return false, fmt.Errorf("unknown member prompt operation %d", input.Operation)
 	}
 	switch result {
 	case ReceiptConfirmed, ReceiptUnconfirmed, ReceiptRefused:
 	default:
 		return false, fmt.Errorf("member prompt has no completed receipt: %q", result)
 	}
-	agent, ok := l.AgentAt(label, id, pane)
-	if !ok {
+	if _, ok := l.CurrentAgent(input.Agent); !ok || input.Agent.ID == "" {
 		return false, ErrRunChanged
 	}
-	if kind != PromptBootstrap {
-		return false, nil
+	initial := input.Operation == PromptInitial
+	if initial {
+		l.registration.Bootstrap = append(l.registration.Bootstrap, PromptOutcome{Agent: input.Agent, Result: result})
 	}
-	l.registration.Bootstrap = append(l.registration.Bootstrap, PromptOutcome{Agent: agent.Ref, Result: result})
+	member := input.Agent.Member.Name
+	if _, hired := l.HiredWorker(member); result != ReceiptConfirmed || hired {
+		return initial, nil
+	}
+	// A later terminal report can be saved first when submissions overlap.
+	if previous, exists := l.applyReceipt(member); exists && at.Before(previous.Time) {
+		return initial, nil
+	}
+	l.Receive([]Receipt{{Input: input, Time: at}}, input.Operation)
 	return true, nil
 }

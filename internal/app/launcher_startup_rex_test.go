@@ -72,7 +72,7 @@ func TestRexStartupSettlesRepeatedQuestionsOrReportsExit(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || !f.Received("demo-lead") || !f.Started("demo-lead") || !f.CreatedPane("demo-lead") {
+			if err != nil || !f.Received("demo-lead") || f.paneOf("demo-lead") == "" {
 				t.Fatalf("boot = %v, events = %+v", err, f.events)
 			}
 			if strings.Count(f.trace(t), "prompt demo-lead") != 1 || strings.Contains(f.trace(t), "focus") {

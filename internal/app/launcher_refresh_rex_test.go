@@ -122,7 +122,7 @@ func TestRexRefreshOrRepromptContinuesOnlyAfterMissingReceipt(t *testing.T) {
 				case "refresh":
 					err = f.Refresh(f.starts, "")
 				default:
-					err = f.Reprompt(f.starts)
+					err = f.Reprompt(f.starts, nil)
 				}
 				trace := f.trace(t)
 				if err == nil || launch.IsUndelivered(err) != accepted || f.Received("demo-lead") ||
@@ -145,7 +145,7 @@ func TestRexRepromptStopsIfMemberStartsWorkingAfterPreflight(t *testing.T) {
 			f.set(t, f.paneOf("demo-lead").String()+".status", teststate.LaunchStatus("working"))
 		}
 	})
-	if err := f.Reprompt(f.starts); err == nil || strings.TrimSpace(f.trace(t)) != "" {
+	if err := f.Reprompt(f.starts, nil); err == nil || strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("reprompt = %v, trace = %s", err, f.trace(t))
 	}
 }
@@ -175,7 +175,7 @@ func TestRexNudgeAndStopRefuseOwnOrUnavailableTargets(t *testing.T) {
 func TestRexRepromptChangesNoPanes(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
-	if err := f.Reprompt(f.starts); err != nil {
+	if err := f.Reprompt(f.starts, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.TrimSpace(f.trace(t)); got != "prompt demo-lead\nprompt demo-builder" ||
@@ -235,7 +235,7 @@ func TestRexRepromptAndRefreshPropagateMissingObservation(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	f.set(t, "fail-view", "yes")
-	for _, err := range []error{f.Reprompt(f.starts), f.Refresh(f.starts, "")} {
+	for _, err := range []error{f.Reprompt(f.starts, nil), f.Refresh(f.starts, "")} {
 		if err == nil || !strings.Contains(err.Error(), "session.view") || strings.TrimSpace(f.trace(t)) != "" {
 			t.Fatalf("operation = %v, trace = %s", err, f.trace(t))
 		}

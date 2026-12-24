@@ -6,9 +6,9 @@ import { dangerAttrs } from '../../lib/danger.js';
 // 選んだ点・線・ワーカーの属性を描く。書き込みはすべて画面の ops として
 // canvas が state へ渡し、ここは読んで描くだけ（webui-preact-design 5 章 1）。
 import type { ComponentChildren, JSX } from 'preact';
-import { hasTurn, memberOf, nodeName, profilesFor, rolesFor, teamIssues } from '../state.js';
+import { hasTurn, memberOf, nodeName, profilesFor, rolesFor, teamIssues, memberNameIssues, memberAgentNameMax } from '../state.js';
 import type { Finding, Member, Rec, RoleName, Team, Worker } from '../state.js';
-import { NAME, typedOf } from './shared.js';
+import { typedOf } from './shared.js';
 import { pickOf } from '../selection.js';
 import { Field } from '../../lib/field.js';
 import type { TeamChanges } from '../../lib/editing.js';
@@ -56,9 +56,10 @@ function fieldFindings(r: Rec, id: string): Finding[] {
 
 function memberMsgs(r: Rec, t: Team, m: Member): string[] {
   const msgs: string[] = [];
-  if (!NAME.test(m.name)) msgs.push('英小文字で始め、英小文字・数字・ハイフン・下線で 32 文字以内にしてください');
-  if (t.members.filter((x) => x.name === m.name).length > 1) msgs.push(`この${term('team')}にもういます`);
-  if (`${r.name.value}-${m.name}`.length > 32) msgs.push(`${term('agent-name')} ${r.name.value}-${m.name} が 32 文字を超えます`);
+  const issues = memberNameIssues(r.name.value, m.name, t.members.filter((other) => other !== m).map((other) => other.name));
+  if (issues.invalid) msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
+  if (issues.taken) msgs.push(`この${term('team')}にもういます`);
+  if (issues.tooLong) msgs.push(`${term('agent-name')} ${r.name.value}-${m.name} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
 }
 

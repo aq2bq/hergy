@@ -10,10 +10,11 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-n0ev9az3.js";
+} from "../chunk/nav-8tg7d7ng.js";
 import {
   S,
   R,
+  d,
   h,
   A,
   y,
@@ -23,15 +24,17 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-sgb2bs31.js";
+} from "../chunk/nav-5kan8dhn.js";
 import {
   term,
+  suggestWithCurrentNames2,
+  problemText2,
   profileModel2
-} from "../chunk/nav-mjnwr8e0.js";
+} from "../chunk/nav-8d57nwem.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-ev2yn7rz.js";
+} from "../chunk/nav-sad8189b.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -40,7 +43,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-k08dg6rv.js";
+} from "../chunk/nav-egqq3f5y.js";
 import {
   rowAddress,
   readOpen2,
@@ -49,15 +52,15 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-rrz0qt0w.js";
+} from "../chunk/nav-0yjkm0ep.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-16zq196j.js";
+} from "../chunk/nav-4xg4g3py.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-zhbm4y00.js";
+import"../chunk/nav-qnmmvgzg.js";
 
 // profiles/state.ts
 function mustElement(id) {
@@ -99,7 +102,7 @@ var ISLAND = (() => {
 })();
 var TAB = view.dataset.tab || "";
 var integratedKinds = (ISLAND.kindChoices ?? []).map((choice) => choice.name);
-var DEFAULT_KIND = integratedKinds[0] || "";
+var DEFAULT_KIND = ISLAND.initialProfile?.kind || "";
 var classOf = (kind) => integratedKinds.includes(kind) ? "k-" + kind : "";
 function kindChoicesFor(panel) {
   const custom = [panel.draft.kind, panel.saved?.kind].find((kind) => kind && !integratedKinds.includes(kind));
@@ -355,7 +358,7 @@ function addRow(file, group) {
     saved: false,
     name: "",
     kind: DEFAULT_KIND,
-    args: ["--model", ""],
+    args: (ISLAND.initialProfile?.args || []).slice(),
     env: [],
     argsJSON: "[]",
     envJSON: "[]",
@@ -405,19 +408,18 @@ function addRow(file, group) {
   rows.value = [...rows.value.slice(0, at), row, ...rows.value.slice(at)];
   return row;
 }
-function duplicateRow(panel) {
+async function duplicateRow(panel) {
   const saved = panel.saved;
   if (!saved)
     return null;
-  const names = rows.value.map((r) => r.name);
-  let suffix = 2;
-  while (names.includes(`${saved.name}-${suffix}`))
-    suffix++;
+  const { name } = await suggestWithCurrentNames2({ operation: "duplicate-profile", name: saved.name }, () => rows.value.map((row) => row.name));
   const list = rows.value.slice();
   const at = list.findIndex((r) => r.panels.some((p) => p.key === panel.key));
+  if (at < 0)
+    return null;
   const row = {
     key: newKey(),
-    name: `${saved.name}-${suffix}`,
+    name,
     group: panel.group,
     kind: saved.kind,
     kindClass: classOf(saved.kind),
@@ -439,7 +441,7 @@ function duplicateRow(panel) {
       otherLabel: labelOf(otherOf(panel.file)),
       path: pathFor(panel.file, panel.group),
       saved: false,
-      name: `${saved.name}-${suffix}`,
+      name,
       kind: saved.kind,
       args: saved.args.slice(),
       env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
@@ -457,7 +459,7 @@ function duplicateRow(panel) {
       other: otherOf(panel.file),
       savedLine: false,
       problem: ""
-    }, panel.group, `${saved.name}-${suffix}`)]
+    }, panel.group, name)]
   };
   row.panels[0].key = row.key + ":" + panel.file;
   row.panels[0].rowKey = row.key;
@@ -940,11 +942,11 @@ function pressEnvDel(key, index) {
 function pressSave(key) {
   return savePanel(key);
 }
-function pressDup(key) {
+async function pressDup(key) {
   const panel = panelByKey(key);
   if (!panel)
     return;
-  const row = duplicateRow(panel);
+  const row = await duplicateRow(panel);
   if (row && row.panels[0]) {
     initPanel(row.panels[0].key);
     askFocus(row.panels[0].key, "name", 0, true);
@@ -1323,6 +1325,11 @@ function badOf(panel) {
   return out;
 }
 function Panel({ panel }) {
+  const [copyError, setCopyError] = d("");
+  const duplicate = () => {
+    setCopyError("");
+    pressDup(panel.key).catch((error) => setCopyError(problemText2(error, String(error))));
+  };
   const changed = panelFlags(panel);
   const bad = badOf(panel);
   const held = [];
@@ -1396,9 +1403,13 @@ function Panel({ panel }) {
       saved ? /* @__PURE__ */ u("button", {
         class: "btn",
         "data-act": "dup",
-        onClick: () => pressDup(panel.key),
+        onClick: duplicate,
         children: "複製"
       }) : "",
+      copyError ? /* @__PURE__ */ u("span", {
+        role: "alert",
+        children: copyError
+      }) : null,
       saved && canCopy(panel) ? /* @__PURE__ */ u("button", {
         class: "btn",
         "data-act": "copy",

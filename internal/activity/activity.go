@@ -12,7 +12,9 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 )
 
 // NodeState is one node's live state, for the figure's overlay.
@@ -48,7 +50,8 @@ type Agent struct {
 	Status string
 	// Seq is Rex's state_change_seq: the greater it is, the more recently the
 	// agent changed state.
-	Seq int
+	Seq  int
+	Pane staffing.PaneRef
 }
 
 // Watch is when the caller first saw an agent's current state.
@@ -97,8 +100,9 @@ type Node struct {
 
 // Team is one team's activity (設計 5.2).
 type Team struct {
-	Name  domainname.Seen
-	State turntaking.TeamActivity
+	Name      domainname.Seen
+	State     turntaking.TeamActivity
+	Responses turntaking.HumanResponses
 	// Line is the one line the section shows.
 	Line string
 	// Last is the blocked node, the turn's sender for a human turn, or the
@@ -129,14 +133,19 @@ func Of(in Input) Team {
 		watch, seen := in.Seen[member.agent.String()]
 		members[i] = turntaking.ActivityObservation{
 			Label: member.name, Short: domainname.ShortIn(member.agent, in.Team).String(), Sequence: member.seq,
+			Crew: !member.hired, Pane: turntaking.ActivityPane{Member: member.name, Agent: member.agent.String(), Pane: member.pane},
 			Working: member.state == Active, Blocked: member.state == Blocked, Stopped: member.state == Idle,
 			SeenAt: watch.At, Seen: seen, Lower: watch.Lower,
 		}
 	}
 	judgement := turntaking.JudgeActivity(in.Turn, in.Watching, members, in.Now)
+	panes := make([]turntaking.ActivityPane, 0, len(in.Agents))
+	for _, agent := range in.Agents {
+		panes = append(panes, turntaking.ActivityPane{Member: agent.Node.String(), Agent: agent.Agent.String(), Pane: agent.Pane})
+	}
 	timing := judgement.Timing()
 	label, selected := judgement.Member()
-	team := Team{Name: in.Team, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower}
+	team := Team{Name: in.Team, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
 	length := durationWords(timing)
 	switch team.State {
 	case turntaking.WaitingAnswer:
@@ -208,6 +217,7 @@ func waitOrder(state turntaking.TeamActivity) int {
 type live struct {
 	name  string // the node's name, or the agent name when it is no node
 	agent domainname.Seen
+	pane  staffing.PaneRef
 	seq   int
 	state NodeState
 	human bool      // the node hands the turn to the human
@@ -237,7 +247,7 @@ func livesOf(in Input) []live {
 		}
 		l := live{name: member.String(), state: Absent, human: human}
 		if agent, ok := byNode[member.String()]; ok {
-			l.agent, l.seq, l.state = agent.Agent, agent.Seq, stateOf(rexclient.ParseStatus(agent.Status))
+			l.agent, l.pane, l.seq, l.state = agent.Agent, agent.Pane, agent.Seq, stateOf(rexclient.ParseStatus(agent.Status))
 			l.at, l.lower = atOf(l.state, in.Seen, agent.Agent)
 		}
 		lives = append(lives, l)
@@ -246,7 +256,7 @@ func livesOf(in Input) []live {
 		state := stateOf(rexclient.ParseStatus(agent.Status))
 		at, lower := atOf(state, in.Seen, agent.Agent)
 		lives = append(lives, live{
-			name: agent.Agent.String(), agent: agent.Agent, seq: agent.Seq, state: state,
+			name: agent.Agent.String(), agent: agent.Agent, pane: agent.Pane, seq: agent.Seq, state: state,
 			hired: true, at: at, lower: lower,
 		})
 	}
@@ -359,14 +369,15 @@ func stateWord(state NodeState) string {
 // without a working or permission observation appears stopped, including a
 // done, error, absent, or unrecognized report.
 func stateOf(status rexclient.Status) NodeState {
-	switch status {
-	case rexclient.StatusWorking:
+	switch turnrex.ActivityState(status) {
+	case turntaking.ActivityWorking:
 		return Active
-	case rexclient.StatusBlocked:
+	case turntaking.ActivityBlocked:
 		return Blocked
-	default:
+	case turntaking.ActivityStopped:
 		return Idle
 	}
+	return Absent
 }
 
 // handsToHuman is whether the graph holds a turn from this member to the human.

@@ -15,6 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/environment"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 )
 
@@ -53,7 +54,7 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place st
 		Project:          &display.HQRef{Path: env.ProjectRoot, Name: h.projectNameIn(env.ProjectRoot), Display: h.act.env.DisplayPath(env.ProjectRoot.String())},
 		Members:          memberOptions(def),
 		Clash:            clashesIn(read, h.act, definitionName, env.ProjectRoot),
-		SuggestedName:    definitionName + "-" + h.projectNameIn(env.ProjectRoot),
+		SuggestedName:    (staffing.LaunchNaming{Definition: definitionName}).Alternative(h.projectNameIn(env.ProjectRoot)),
 		NewWorkspaceName: definitionName,
 		Workspaces:       display.WorkspaceChoices(read.Workspaces, h.visibleWorkspaceTeams(read), last, env.ProjectRoot),
 	}
@@ -227,7 +228,7 @@ func (h *hqRead) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 func (h *hqRead) startInput(env environment.Env, in display.HQLaunchIn) StartInput {
 	definition, _ := domainname.ParseDefinitionName(in.Definition)
 	return StartInput{Env: env, Place: in.Place,
-		Request:          startrequest.Request{Definition: definition, Name: in.Name, Destination: hqStartDestination(in.Workspace), Timeout: 30000},
+		Request:          startrequest.Request{Definition: definition, Name: in.Name, Destination: hqStartDestination(in.Workspace), Timeout: staffing.DefaultStartupTimeoutMS},
 		keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Locks: h.locks}
 }
 

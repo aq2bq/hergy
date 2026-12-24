@@ -28,12 +28,8 @@ func withStatusRecovery(row status.Row, record recovery.Record, run staffingfile
 	result := StatusRow{Row: row}
 	readiness := recoveryrex.ReadinessReport(rexclient.ParseStatus(row.State))
 	if p, ok := record.StatusFor(row.Name, readiness); ok {
-		session := p.Conversation
-		if session == "" {
-			if attempt, ok := run.RexAttempt(row.Name); ok {
-				session = staffing.ConversationRef(attempt.SessionID)
-			}
-		}
+		attempt, _ := run.RexAttempt(row.Name)
+		session := p.StatusConversation(staffing.ConversationRef(attempt.SessionID))
 		result.Recovery = &MemberRecovery{Phase: display.RecoveryPhaseValue(p.Kind), Reason: display.RecoveryReasonValue(p.On), SessionID: string(session)}
 		var disposition recovery.RecipientDisposition
 		if launch := run.Staffing(); launch != nil {

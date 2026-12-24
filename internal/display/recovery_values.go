@@ -24,6 +24,8 @@ func RecoveryPhaseValue(kind recovery.Kind) string {
 }
 
 // RecoveryReasonValue projects a reason to the status JSON value.
+//
+//hergy:observation-projection Writes the public recovery reason.
 func RecoveryReasonValue(reason recovery.Reason) string {
 	switch reason {
 	case recovery.NoClassifier:

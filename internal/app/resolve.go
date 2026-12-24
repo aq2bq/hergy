@@ -53,10 +53,7 @@ func ReadDefinition(cat *catalog.Catalog, base domainplace.Project, name, runNam
 	if err != nil {
 		return nil, err
 	}
-	if runName == "" {
-		runName = def.Name.String()
-	}
-	return BuildResolved(cat, base, def, runName)
+	return BuildResolved(cat, base, def, settings.PromptRunName(def.Name, runName))
 }
 
 // BuildResolved builds the running members of one definition under a team name.
@@ -85,11 +82,7 @@ func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definiti
 // this process's own path, or "hergy" when it cannot be read. The launch record
 // keeps it, so a prompt rebuilt later names the same binary (C9).
 func executable() string {
-	path, err := os.Executable()
-	if err != nil || path == "" {
-		return "hergy"
-	}
-	return path
+	return settings.PromptExecutable(os.Executable())
 }
 
 // startsOf builds the running members: the frame of each member, the engine its

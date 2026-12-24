@@ -335,35 +335,25 @@ func readStatusReports(call func(string, any) error) ([]rexStatus, error) {
 }
 
 func matchRexStatus(proc rexProcess, statuses []rexStatus, kind agentkind.Kind) rexStatus {
-	var best rexStatus
-	bestRank := rank(best.status)
 	app := harness.Lookup(kind).App()
+	var reports []staffing.StatusReport
+	var matching []rexStatus
 	for _, status := range statuses {
 		if !ownsRexProcess(proc.Foreground, status.Owner) || status.App != app {
 			continue
 		}
-		currentRank := rank(status.status)
-		if currentRank > bestRank || (currentRank == bestRank && status.Updated.After(best.Updated)) {
-			best = status
-			bestRank = currentRank
-		}
+		matching = append(matching, status)
+		reports = append(reports, statusReport(status))
 	}
-	return best
+	if selected := staffing.PreferredStatusReport(reports); selected >= 0 {
+		return matching[selected]
+	}
+	return rexStatus{}
 }
 
-func rank(state rexclient.Status) int {
-	switch state {
-	case rexclient.StatusBlocked:
-		return 4
-	case rexclient.StatusWorking:
-		return 3
-	case rexclient.StatusError:
-		return 2
-	case rexclient.StatusIdle, rexclient.StatusDone:
-		return 1
-	default:
-		return 0
-	}
+func statusReport(status rexStatus) staffing.StatusReport {
+	return staffing.StatusReport{Readiness: rexadapter.MemberReadiness(status.status),
+		ReportedError: status.status == rexclient.StatusError, Updated: status.Updated}
 }
 
 func (r *Rex) blockFor(target name.Target) (rexid.Block, error) {

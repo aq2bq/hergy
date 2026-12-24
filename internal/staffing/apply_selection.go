@@ -148,3 +148,51 @@ func resolveApplyName(candidates map[string]ApplyCandidate, name, team string) (
 		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyAmbiguousMember, Name: name, Teams: teams}
 	}
 }
+
+// ApplyBatch groups the selected member indexes for one team. Placements are
+// executed before resends, while Members retains the original reporting order.
+type ApplyBatch struct {
+	Team                         string
+	Members, Placements, Resends []int
+}
+
+// ApplyBatches processes teams in first-selected order, preserving selection
+// order within each phase.
+func ApplyBatches(selected []ApplyCandidate) []ApplyBatch {
+	var batches []ApplyBatch
+	at := make(map[string]int)
+	for i, member := range selected {
+		index, exists := at[member.Team]
+		if !exists {
+			index = len(batches)
+			at[member.Team] = index
+			batches = append(batches, ApplyBatch{Team: member.Team})
+		}
+		batch := &batches[index]
+		batch.Members = append(batch.Members, i)
+		if member.Plan.Action() == Reprompt {
+			batch.Resends = append(batch.Resends, i)
+		} else {
+			batch.Placements = append(batch.Placements, i)
+		}
+	}
+	return batches
+}
+
+// ApplyPhase identifies a batch of member placements or prompt resends.
+type ApplyPhase struct {
+	Resend  bool
+	Members []int
+}
+
+// Phases orders placements before resends, skipping empty phases.
+func (b ApplyBatch) Phases() []ApplyPhase {
+	var phases []ApplyPhase
+	if len(b.Placements) != 0 {
+		phases = append(phases, ApplyPhase{Members: b.Placements})
+	}
+	if len(b.Resends) != 0 {
+		phases = append(phases, ApplyPhase{Resend: true, Members: b.Resends})
+	}
+	return phases
+}

@@ -136,7 +136,7 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			received := receiptFixture("previous prompt", tc.old)
-			before := slices.Clone(received.Docs)
+			before := slices.Clone(received.Input.Docs)
 			got := compareDeliveredFixture(received, MemberStart{Prompt: "next prompt"}, tc.docs)
 			if len(got) != 1 || got[0].Kind != DocumentChanged {
 				t.Fatalf("changes: %+v", got)
@@ -147,7 +147,7 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 			if got[0].Detail != tc.detail || got[0].DocumentName != "builder.md" {
 				t.Fatalf("change detail: %+v", got)
 			}
-			if !slices.Equal(received.Docs, before) {
+			if !slices.Equal(received.Input.Docs, before) {
 				t.Fatal("receipt documents rewritten")
 			}
 		})
@@ -159,9 +159,9 @@ func compareFixture(oldPrompt string, oldDocs map[string]string, current MemberS
 }
 
 func receiptFixture(oldPrompt string, oldDocs map[string]string) Receipt {
-	received := Receipt{Lang: "ja", Prompt: oldPrompt}
+	received := Receipt{Input: PromptInput{Lang: "ja", Body: oldPrompt}}
 	for path, text := range oldDocs {
-		received.Docs = append(received.Docs, RuleText{Path: path, Text: text})
+		received.Input.Docs = append(received.Input.Docs, RuleText{Path: path, Text: text})
 	}
 	return received
 }
@@ -172,7 +172,7 @@ func readLegacyRuleFixture(text, path string) (string, error) {
 }
 
 func compareDeliveredFixture(received Receipt, current MemberStart, docs []PromptDocument) []DeliveryChange {
-	received.Name = current.Name.String()
+	received.Input.Agent.Member.Name = current.Name.String()
 	launch := Restore(Registration{Team: fixtureDemoTeam().String(), Received: []Receipt{received}})
 	return launch.CompareReceivedPrompt(current, docs, readLegacyRuleFixture)
 }

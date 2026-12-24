@@ -105,11 +105,6 @@ func (s Reading) AcceptTurnDone(signal staffing.TurnDoneSignal) (staffing.Accept
 	return s.model.AcceptTurnDone(signal)
 }
 
-// ResolveTellOrigin attributes an observed caller without consulting turn state.
-func (s Reading) ResolveTellOrigin(pane staffing.PaneRef, observed []staffing.PaneObservation) (staffing.AcceptedTellOrigin, bool) {
-	return s.model.ResolveTellOrigin(pane, observed)
-}
-
 // PlanWorkerDown identifies the saved hire and all its owned panes.
 func (s Reading) PlanWorkerDown(label string) (staffing.Down, bool) {
 	if s.model == nil {

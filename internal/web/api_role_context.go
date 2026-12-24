@@ -184,8 +184,7 @@ func (s *Server) roleContextStillCurrent(in apiIn) *apiErr {
 	if in.RoleContext == "global" {
 		cat = s.globalCatalog()
 	}
-	resolved, ok := cat.Role(doc.Name)
-	if !ok || in.Place.Layer() != resolved.Layer {
+	if !cat.RoleResolvesTo(doc.Name, in.Place) {
 		return refuse(http.StatusConflict, t("web.role_context.changed"))
 	}
 	return nil

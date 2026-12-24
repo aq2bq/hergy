@@ -393,7 +393,7 @@ func (r *Rex) validateReplace(pane name.PaneID, member name.AgentName, live bool
 		return agent.CheckLive(member.String())
 	}
 	vacant, err := r.Vacant(pane)
-	if err == nil && !vacant {
+	if err == nil && staffing.CheckReplacementPane(staffing.PaneRef(pane), "", !vacant) == staffing.ReplacementBusyPane {
 		return errRexLayout
 	}
 	return err

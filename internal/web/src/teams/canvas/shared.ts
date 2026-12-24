@@ -5,10 +5,6 @@
 import type { Rec } from '../state.js';
 import type { Box, Positions, Spot } from '../place.js';
 
-// NAME is the pattern a member's name has to match: the field beside the figure
-// and the figure itself say why a name the server would refuse is not taken.
-export const NAME = /^[a-z][a-z0-9_-]{0,31}$/;
-
 // CanvasMenu is the blank space's menu as the record keeps it: where the press
 // was, the place a point would go, and whether only workers can be added there.
 export type CanvasMenu = { x: number; y: number; ax: number | null; ay: number | null; workersOnly: boolean };

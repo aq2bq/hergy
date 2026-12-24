@@ -1,5 +1,6 @@
 // roles/state.ts — role rows, navigation and read-through projections of editing.
 // Resource drafts, checks, conflicts and save requests belong to lib/editing.
+import { suggestSettingsEdit, list as settingsList, hqList as settingsHQList } from '../lib/api.js';
 import { term } from '../lib/terms.generated.js';
 import { editRole, restoreRole, editRoleAssignments, type RoleCarry, type CompleteCarry, type RoleEditing, type RoleAssignments, type ReadonlyDeep } from '../lib/editing.js';
 import { resourceIdentity, type ResourceIdentity } from '../lib/resource-identity.js';
@@ -21,6 +22,7 @@ import type { components, operations } from '../../../apicontract/api-types';
 
 export type Place = operations['getTeam']['parameters']['query']['place'];
 type HQIsland = {
+  role_readers?: components['schemas']['RoleReadership'];
   projects: components['schemas']['HQProjects'];
   roles?: components['schemas']['HQRoleGroup'][];
   teams?: components['schemas']['HQTeamGroup'][];
@@ -28,6 +30,7 @@ type HQIsland = {
   error?: string;
 };
 type RoleIsland = {
+  initialBody?: string;
   role?: components['schemas']['RoleList'];
   team?: components['schemas']['TeamList'];
   texts?: Record<string, string>;
@@ -44,6 +47,7 @@ type RoleEntry = {
 export type RoleRow = {
   uid: number;
   group: string;
+  effective: Place;
   project: RoleEntry | null;
   global: RoleEntry | null;
   // mark is the owner's word for a name both layers hold (r-ea17).
@@ -56,7 +60,6 @@ export type RoleRow = {
 };
 type RoleMember = { name: string; readonly saved: string; readonly draft: string; readonly changed: boolean };
 type TeamCard = Omit<ApiTeamCard, 'group' | 'members' | 'hash'> & { group: string; readonly hash: string; readonly members: RoleMember[]; readonly editing: RoleAssignments };
-type HqTeam = { id: string; group: string; members: Pick<RoleMember, 'name' | 'saved' | 'draft'>[] };
 type RoleState = {
   tab: 'roles' | 'assign' | 'yaml';
   open: Set<number>;
@@ -154,7 +157,7 @@ function entryView(editing: RoleEditing, problem?: string): RoleEntry {
 function rowsOf(model: RoleModel, group: string): RoleRow[] {
   const out: RoleRow[] = [];
   for (const r of model.roles) {
-    const row: RoleRow = { uid: r.uid, group: r.global && !r.project ? 'global' : group, project: null, global: null };
+    const row: RoleRow = { uid: r.uid, group: r.effective === 'global' ? 'global' : group, effective: r.effective, project: null, global: null };
     if (r.markdown) {
       row.markdown = r.markdown;
       row.name = r.name || '';
@@ -264,18 +267,28 @@ const TEAMS: TeamCard[] = teamModel(ISLAND.team || null).teams.map((t) => {
 // The definitions that read the roles: the current project's for the 割り当て
 // tab, and every group's for the 使っているチーム column.
 export const teams = signal<TeamCard[]>(TEAMS);
-export const hqTeams: HqTeam[] = [];
-if (GROUPED && HQ) {
-  (HQ.teams || []).forEach((g) => {
-    const key = groupKeyOf(g);
-    ((g.list && g.list.items) || []).forEach((item) => {
-      const sum = item.summary;
-      hqTeams.push({
-        id: item.name || '', group: key,
-        members: ('members' in sum ? sum.members || [] : []).map((m) => ({ name: m.name, saved: m.role || '', draft: m.role || '' })),
-      });
-    });
-  });
+const roleReaders = signal<components['schemas']['RoleReadership']>((GROUPED ? HQ?.role_readers : ISLAND.team?.role_readers) || {});
+const roleChoices = signal(HQ?.roles?.find((g) => groupKeyOf(g) === CURRENT)?.assignable_roles || []);
+let roleReadersRead = 0;
+async function refreshRoleReaders(): Promise<void> {
+  const request = ++roleReadersRead;
+  try {
+    const answer = GROUPED ? await settingsHQList('teams') : await settingsList('team');
+    if (request === roleReadersRead && answer.role_readers) roleReaders.value = answer.role_readers;
+  } catch {
+    // Leave the last successful reading visible.
+  }
+}
+let roleChoicesRead = 0;
+async function refreshRoleChoices(): Promise<void> {
+  if (!GROUPED) return;
+  const request = ++roleChoicesRead;
+  try {
+    const answer = await settingsHQList('roles');
+    if (request === roleChoicesRead) roleChoices.value = answer.groups.find((g) => groupKeyOf(g) === CURRENT)?.assignable_roles || [];
+  } catch {
+    // Leave the last successful reading visible.
+  }
 }
 // A row a person adds gets an id of its own: start past the ones the island
 // carries, so a new row never takes an opened row's place.
@@ -285,7 +298,7 @@ export const nextUid = (): number => { uid += 1; return uid; };
 // ---- lookups ---------------------------------------------------------
 export const byUid = (id: number | string): RoleRow | undefined => roles.value.find((r) => r.uid === Number(id));
 export const live = (r: RoleRow | null | undefined, l: Place): boolean => !!(r && r[l] && r[l].saved);
-export const eff = (r: RoleRow): Place => (live(r, 'project') ? 'project' : live(r, 'global') ? 'global' : (r.project ? 'project' : 'global'));
+export const eff = (r: RoleRow): Place => r.effective;
 // rowGroup is the place a row is written in: the project's path (or `global`) on
 // a screen with projects listed, and this project's side (`project`/`global`)
 // on the one-project screen (⑥-2, d-a143).
@@ -296,14 +309,16 @@ const here = HQ && HQ.projects && HQ.projects.current ? (HQ.projects.current.pat
 export const cur = (r: RoleRow): ReadonlyDeep<EditableDocument> => r[eff(r)]!.draft;
 export const curName = (r: RoleRow): string => (r.markdown ? r.name || '' : (r[eff(r)]!.saved || r[eff(r)]!.draft).name);
 export const savedRoles = (): RoleRow[] => roles.value.filter((r) => live(r, 'project') || live(r, 'global'));
-export const roleByName = (n: string): RoleRow | undefined => savedRoles().find((r) => curName(r) === n && (!GROUPED || r.group === CURRENT)) || savedRoles().find((r) => curName(r) === n && r.group === 'global');
-// whoReads is the members that name a role: the row's own project's teams, and
-// for a global row every project's (spec 4 章). Each answer says which project
-// the team belongs to.
-export const whoReads = (n: string, group: string) => {
-  const pool = GROUPED ? hqTeams.filter((t) => (group === 'global' ? true : t.group === group)) : teams.value;
-  return pool.flatMap((t) => t.members.filter((m) => m.saved === n).map((m) => ({ t, m })));
+export const roleByName = (n: string): RoleRow | undefined => {
+  const rows = savedRoles();
+  if (!GROUPED) return rows.find((r) => curName(r) === n);
+  const resolved = roleChoices.value.find((choice) => choice.name === n);
+  return resolved ? rows.find((r) => r.group === resolved.group && curName(r) === n) : undefined;
 };
+export const whoReads = (n: string, group: string) =>
+  (roleReaders.value[GROUPED ? group : '']?.[n] || []).map((reader) => ({
+    t: { id: reader.team, group: reader.group }, m: { name: reader.member, index: reader.index },
+  }));
 export const projectNameOf = (key: string): string => {
   if (key === 'global') return term('global');
   if (key === '' || key === CURRENT) return currentGroupName();
@@ -497,12 +512,12 @@ export function pressFilter(f: RoleState['filter']): void {
 }
 
 export function pressNew(group?: string): void {
-  const d: EditableDocument = { name: '', title: '', text: '## 責務\n' };
+  const d: EditableDocument = { name: '', title: '', text: ISLAND.initialBody || '' };
   // The head a person pressed says the place the row stands in (r-410c): the
   // row is that group's, and there is no switch inside it to move it.
   const key = group === undefined ? roleGroups()[0].key : group;
   const place: Place = key === 'global' ? 'global' : 'project';
-  const nr: RoleRow = { uid: nextUid(), isNew: true, group: key, project: null, global: null };
+  const nr: RoleRow = { uid: nextUid(), isNew: true, group: key, effective: place, project: null, global: null };
   nr[place] = entryOf(place, key, { saved: null, draft: d, hash: '', text: '' });
   // The row stands at the top of the head it was added under.
   const order = roleGroups().map((g) => g.key);
@@ -534,14 +549,15 @@ export function pressPmode(id: number | string, l: Place, v: string): void {
 // written from another project's lines (r-a028).
 const basePlaceOf = (r: RoleRow, l: Place): ResourceIdentity<'role'> => resourceIdentity('role', { place: l, name: r[l]?.saved?.name, project: projectOfGroup(l === 'global' ? 'global' : groupOfRow(r)) });
 
-export function pressDup(id: number | string, l: Place): void {
+export async function pressDup(id: number | string, l: Place): Promise<void> {
   // Duplicate the saved document and retain its source identity.
   const r = byUid(id);
   const src = r && r[l] && r[l].saved;
   if (!src) return;
-  const d: EditableDocument = { ...src };
-  d.name += '-2';
-  const nr: RoleRow = { uid: nextUid(), isNew: true, group: r.group, project: null, global: null };
+  const { name } = await suggestSettingsEdit({ operation: 'duplicate-role', name: src.name });
+  if (byUid(id) !== r) return;
+  const d: EditableDocument = { ...src, name };
+  const nr: RoleRow = { uid: nextUid(), isNew: true, group: r.group, effective: l, project: null, global: null };
   nr[l] = entryOf(l, r.group, { saved: null, draft: d, base: basePlaceOf(r, l), hash: '', text: '' });
   const at = roles.value.indexOf(r);
   roles.value = [...roles.value.slice(0, at + 1), nr, ...roles.value.slice(at + 1)];
@@ -560,7 +576,7 @@ export function pressCopy(id: number | string, l: Place): void {
   // The list draws each place as its own row under its head; the copy stands in
   // the place it was copied to, not in the row it came from (r-f781, r-410c).
   const group = copyGroupOf(to, groupOfRow(r), CURRENT);
-  const nr: RoleRow = { uid: nextUid(), isNew: true, group, project: null, global: null };
+  const nr: RoleRow = { uid: nextUid(), isNew: true, group, effective: to, project: null, global: null };
   nr[to] = entryOf(to, group, { saved: null, draft: clone(r[l]!.saved!), base: basePlaceOf(r, l), hash: '', text: '' });
   const order = roleGroups().map((g) => g.key);
   const rank = order.indexOf(group);
@@ -707,14 +723,15 @@ async function saveRole(id: number | string, l: Place, overwrite = false): Promi
     teams.value.forEach((team) => team.editing.renameRole(old, newName));
     const otherPlace = other(l);
     if (!GROUPED && r[otherPlace]) {
-      const split: RoleRow = { uid: nextUid(), project: null, global: null, group: r.group };
+      const split: RoleRow = { uid: nextUid(), project: null, global: null, group: r.group, effective: otherPlace };
       split[otherPlace] = r[otherPlace];
       const at = roles.value.findIndex((x) => x.uid === Number(id));
       roles.value = [...roles.value.slice(0, at + 1), split, ...roles.value.slice(at + 1)];
-      withRow(id, (row) => ({ ...row, [otherPlace]: null }));
+      withRow(id, (row) => ({ ...row, effective: l, [otherPlace]: null }));
     }
   }
   rebase(answer.json, r.group || '');
+  await Promise.all([refreshRoleReaders(), refreshRoleChoices()]);
   await askCheck(byUid(id), l);
   touch([keyOf(r, l)]); syncURL(false); apiSaved();
 }
@@ -722,21 +739,28 @@ export async function doDelete(id: number | string, l: Place): Promise<void> {
   const r = byUid(id), e = r?.[l];
   if (!r || !e?.saved) return;
   const answer = await e.editing.remove();
-  if (!answer || byUid(id)?.[l]?.editing !== e.editing) { touch(); return; }
-  clearTimer(r, l); e.editing.dispose();
-  withRow(id, (row) => ({ ...row, [l]: null }));
-  const after = byUid(id);
-  if (after && !after.project && !after.global) {
-    roles.value = roles.value.filter((x) => x.uid !== Number(id));
-    const open = new Set(state.value.open); open.delete(Number(id)); patch({ open, tab: 'roles' });
-  } else patch({ tab: 'roles' });
+  const current = byUid(id);
+  if (!answer || current?.[l]?.editing !== e.editing) { touch(); return; }
+  clearTimer(current, l); e.editing.dispose();
+  const remaining = other(l);
+  if (current[remaining]) {
+    withRow(id, (row) => ({ ...row, effective: remaining, [l]: null }));
+    patch({ tab: 'roles' });
+  } else {
+    roles.value = roles.value.filter((row) => row.uid !== current.uid);
+    const open = new Set(state.value.open);
+    open.delete(current.uid);
+    patch({ open, tab: 'roles' });
+  }
   touch(); syncURL(false);
+  await refreshRoleChoices();
 }
 export async function doAssignSave(id: string): Promise<void> {
   const team = teams.value.find((t) => t.id === id);
   if (!team?.editing.dirty.value) return;
   const answer = await team.editing.save();
   if (!answer?.json) { touch(); return; }
+  await refreshRoleReaders();
   for (const r of savedRoles()) await askCheck(r, eff(r));
   touch(['t' + id]); apiSaved();
 }
@@ -797,7 +821,7 @@ export function restore(carried: CarriedRoles): void {
     const l = carry.target.place;
     const editing = restoreRole(resourceIdentity('role', { place: l, project: projectOfGroup(group) }), carry);
     if (!editing) continue;
-    const row: RoleRow = { uid: nextUid(), group, isNew: true, project: null, global: null };
+    const row: RoleRow = { uid: nextUid(), group, effective: l, isNew: true, project: null, global: null };
     row[l] = entryView(editing);
     const at = roles.value.findIndex((r) => groupOfRow(r) === group);
     const order = roleGroups().map((g) => g.key);
@@ -818,8 +842,8 @@ export function restore(carried: CarriedRoles): void {
         : !!entry && !entry.saved && (x.noDoc || x.isNew || entry.draft.name === c.name);
     });
     if (!r && c.isNew && c.saved === null && c.hash === '' && roleGroups().some((g) => g.key === (c.group || ''))) {
-      r = { uid: nextUid(), group: c.group || '', isNew: true, project: null, global: null };
-      r[c.place] = entryOf(c.place, r.group, { saved: null, draft: { name: '', title: '', text: '## 責務\n' }, hash: '', text: '' });
+      r = { uid: nextUid(), group: c.group || '', effective: c.place, isNew: true, project: null, global: null };
+      r[c.place] = entryOf(c.place, r.group, { saved: null, draft: { name: '', title: '', text: ISLAND.initialBody || '' }, hash: '', text: '' });
       roles.value = [...roles.value, r];
       patch({ open: new Set([...state.value.open, r.uid]) });
     }

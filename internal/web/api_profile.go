@@ -116,7 +116,6 @@ func p2ItemOf(row p2Row, project, shared p2File) apiItem {
 		},
 	}
 	for _, panel := range row.Panels {
-		it.Effective = panel.File
 		it.Places[panel.File] = apiPlace{
 			Doc:           p2Draft{Name: panel.Name, Kind: panel.Kind, Args: panel.Args, Env: append([]p2EnvJSON{}, panel.Env...)},
 			Text:          texts[panel.File],
@@ -196,15 +195,7 @@ func (s *Server) p2Effective(name, place string) (string, []string) {
 	project, shared, _ := s.p2Read()
 	_, inProject := p2Find(project, name)
 	_, inShared := p2Find(shared, name)
-	switch {
-	case inProject && inShared:
-		return p2Project, []string{p2Shared}
-	case inProject:
-		return p2Project, nil
-	case inShared:
-		return p2Shared, nil
-	}
-	return place, nil
+	return layerWords(settings.LayerPresence{Project: inProject, Global: inShared}.Resolve(settings.LayerSelection(place)))
 }
 
 // p2DocOf is one file entry as the screen's draft.
@@ -291,17 +282,7 @@ func (k apiProfile) savePanel(in apiIn) (any, *apiErr) {
 		}
 		edit.Original = &old
 	}
-	var saved resource.Saved
-	var failure *resource.Failure
-	switch {
-	case edit.Original != nil && edit.Original.Name() != ref.Name():
-		saved, failure = s.resources().RenameResource(*edit.Original, ref, edit)
-	case in.Base != nil:
-		saved, failure = s.resources().CopyResource(ref, edit)
-	default:
-		saved, failure = s.resources().SaveResource(ref, edit)
-	}
-	_ = saved
+	_, failure := s.resources().SavePanel(ref, edit, in.Base != nil)
 	if failure != nil {
 		return nil, s.resourceFailure(failure, profileDoc(draft.Name, s.cat.Display(failure.Path)), false)
 	}

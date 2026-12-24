@@ -27,12 +27,12 @@ test('a starting team and an unread question say what they are', async () => {
       };
     }
     if (url === '/api/activity/migrate') {
-      return { doc: { nodes: [{ name: 'builder', agent: 'migrate-builder', state: 'waiting-for-permission', at: null }], hired: [], question: 'Trust this folder?' } };
+      return { doc: { nodes: [{ name: 'builder', agent: 'migrate-builder', state: 'waiting-for-permission', at: null }], hired: [], question: 'Trust this folder?', reply_targets: [{ name: 'builder', agent: 'migrate-builder', pane: 'block:migrate', kind: 'permission', question: 'Trust this folder?' }] } };
     }
     if (url === '/api/activity/ledger') {
       // The server says this when it cannot read the question (r-1db7 L5); the
       // screen draws the words it is given and writes none of its own.
-      return { doc: { nodes: [{ name: 'builder', agent: 'ledger-builder', state: 'waiting-for-permission', at: null }], hired: [], question: '聞いていることは、画面から読めませんでした' } };
+      return { doc: { nodes: [{ name: 'builder', agent: 'ledger-builder', state: 'waiting-for-permission', at: null }], hired: [], question: '聞いていることは、画面から読めませんでした', reply_targets: [{ name: 'builder', agent: 'ledger-builder', pane: 'block:ledger', kind: 'permission', question: '聞いていることは、画面から読めませんでした' }] } };
     }
     if (url === '/api/hq/running') {
       return {

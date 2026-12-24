@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 )
 
@@ -57,13 +58,21 @@ func (s *Server) t2Page(w http.ResponseWriter, r *http.Request, tab string) {
 // t2Island is everything the screen draws from: the same list answer GET
 // /api/team gives, plus the words and the paths a page carries so the screen
 // builds no sentence and no path of its own.
+type memberNameConstraints struct {
+	Pattern   string `json:"pattern"`
+	MemberMax int    `json:"memberMax"`
+	AgentMax  int    `json:"agentMax"`
+	Unique    bool   `json:"unique"`
+}
+
 type t2Island struct {
-	Team     apiList           `json:"team"`
-	Project  string            `json:"project"`
-	Places   map[string]string `json:"places"`
-	Dirs     map[string]string `json:"dirs"`
-	Texts    map[string]string `json:"texts"`
-	Profiles []string          `json:"profiles"`
+	MemberName memberNameConstraints `json:"memberName"`
+	Team       apiList               `json:"team"`
+	Project    string                `json:"project"`
+	Places     map[string]string     `json:"places"`
+	Dirs       map[string]string     `json:"dirs"`
+	Texts      map[string]string     `json:"texts"`
+	Profiles   []string              `json:"profiles"`
 	// HQ is the headquarters lists (d-73fc): the projects' groups of definitions,
 	// roles and profiles. Absent when the server has no headquarters reading.
 	HQ *hqScreenIsland `json:"hq,omitempty"`
@@ -71,7 +80,9 @@ type t2Island struct {
 
 // t2Island reads the catalog into the page's island.
 func (s *Server) t2Island() t2Island {
-	out := t2Island{Project: filepath.Base(s.cat.Base().String()), Team: s.t2List(), HQ: s.hqScreenIsland(apiTeamKind)}
+	rule := settings.MemberConstraints()
+	out := t2Island{Project: filepath.Base(s.cat.Base().String()), Team: s.t2List(), HQ: s.hqScreenIsland(apiTeamKind),
+		MemberName: memberNameConstraints{Pattern: rule.Pattern, MemberMax: rule.MemberMax, AgentMax: rule.AgentMax, Unique: rule.UniqueWithinTeam}}
 	out.Places = map[string]string{
 		catalog.PlaceProject: "プロジェクト",
 		catalog.PlaceGlobal:  "グローバル",

@@ -33,8 +33,8 @@ func TestRexBootContinuesOnlyAfterMissingReceipt(t *testing.T) {
 			f := newRexLaunch(t)
 			f.set(t, tc.marker, "")
 			err := f.Boot("hergy up demo")
-			if err == nil || launch.IsUndelivered(err) != tc.continueBoot || f.Received("demo-lead") || f.Started("demo-lead") ||
-				f.Received("demo-builder") != tc.continueBoot || f.Started("demo-builder") != tc.continueBoot {
+			if err == nil || launch.IsUndelivered(err) != tc.continueBoot || f.Received("demo-lead") ||
+				f.Received("demo-builder") != tc.continueBoot {
 				t.Fatalf("boot = %v, trace = %s", err, f.trace(t))
 			}
 			if missing, ok := errors.AsType[*launch.Undelivered](err); ok && (missing.RuleID() != "prompt.missing-receipt" ||
