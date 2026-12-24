@@ -10,6 +10,7 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func testLaunch(t *testing.T) LaunchInputs {
@@ -47,7 +48,7 @@ func requireState(t *testing.T, store Store, name domainname.TeamName) Reading {
 }
 
 func TestRunOwnsOnlyItsFacts(t *testing.T) {
-	var generation Generation
+	var generation staffing.LaunchRef
 	store := At(t.TempDir())
 	name := testName(t, "alias")
 	launch := testLaunch(t)
@@ -125,7 +126,7 @@ func TestRunOwnsOnlyItsFacts(t *testing.T) {
 }
 
 func TestStorePathAndAtomicFiles(t *testing.T) {
-	var generation Generation
+	var generation staffing.LaunchRef
 	root := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", root)
 	store, err := Open()
@@ -171,7 +172,7 @@ func TestStorePathAndAtomicFiles(t *testing.T) {
 }
 
 func TestListAndBrokenState(t *testing.T) {
-	var generation Generation
+	var generation staffing.LaunchRef
 	store := At(t.TempDir())
 	if states, err := store.List(); err != nil || len(states) != 0 {
 		t.Fatalf("new store: %v %v", states, err)

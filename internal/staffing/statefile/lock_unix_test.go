@@ -8,10 +8,12 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestMutationLockSurvivesStateReplacementAndEnd(t *testing.T) {
-	var generation Generation
+	var generation staffing.LaunchRef
 	store := At(t.TempDir())
 	name := testName(t, "demo")
 	if _, err := store.Begin(name, testLaunch(t)); err != nil {
