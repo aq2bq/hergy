@@ -15,7 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 
 	"github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/source"

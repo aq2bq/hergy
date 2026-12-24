@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -54,7 +56,7 @@ func TestRexRefreshChecksEveryMemberBeforeReplacingAny(t *testing.T) {
 func TestRexRefreshRechecksTheLiveMemberBeforeReplacing(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
-	f.Observe(func(event Event) {
+	f.Observe(func(event launch.Event) {
 		if event.Member == "demo-builder" && event.Pane != "" {
 			f.set(t, f.paneOf("demo-lead").String()+".status", teststate.LaunchStatus("working"))
 		}
@@ -94,7 +96,7 @@ func TestRexRefreshOrRepromptContinuesOnlyAfterMissingReceipt(t *testing.T) {
 			t.Run(op+"/"+label, func(t *testing.T) {
 				f := newRexLaunch(t)
 				f.boot(t)
-				f.Launcher = On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out)
+				f.Launcher = launch.On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out)
 				marker := "fail-prompt-demo-lead"
 				if accepted {
 					marker = "no-receipt-demo-lead"
@@ -108,7 +110,7 @@ func TestRexRefreshOrRepromptContinuesOnlyAfterMissingReceipt(t *testing.T) {
 					err = f.Reprompt(f.starts)
 				}
 				trace := f.trace(t)
-				if err == nil || IsUndelivered(err) != accepted || f.Received("demo-lead") ||
+				if err == nil || launch.IsUndelivered(err) != accepted || f.Received("demo-lead") ||
 					!strings.Contains(trace, "prompt demo-lead") || strings.Contains(trace, "prompt demo-builder") != accepted {
 					t.Fatalf("operation = %v, received = %v, trace = %s", err, f.Received("demo-lead"), trace)
 				}
@@ -123,7 +125,7 @@ func TestRexRefreshOrRepromptContinuesOnlyAfterMissingReceipt(t *testing.T) {
 func TestRexRepromptStopsIfMemberStartsWorkingAfterPreflight(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
-	f.Observe(func(event Event) {
+	f.Observe(func(event launch.Event) {
 		if event.Member == "demo-builder" && event.Pane != "" {
 			f.set(t, f.paneOf("demo-lead").String()+".status", teststate.LaunchStatus("working"))
 		}

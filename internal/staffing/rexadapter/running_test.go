@@ -5,10 +5,10 @@ import (
 	"reflect"
 	"testing"
 
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
-	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 
 func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
@@ -16,7 +16,7 @@ func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
 	project := t.TempDir()
 	const session = "session:01a27827-3a32-7de2-8311-7bab3356b0b3"
 	for _, name := range []string{"fresh", "stopped"} {
-		if err := teststate.Write(teststate.Team{Name: name, Definition: "definition", Project: project, WorkspaceID: session, WorkspaceLabel: "recorded label"}); err != nil {
+		if err := beginObservedRun(name, project, session, "recorded label"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -75,7 +75,7 @@ func TestRunningTeamsRejectsSameLabelFromAnotherRexSession(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	const session = "session:01a27827-3a32-7de2-8311-7bab3356b0b3"
-	if err := teststate.Write(teststate.Team{Name: "demo", Definition: "demo", Project: t.TempDir(), WorkspaceID: session}); err != nil {
+	if err := beginObservedRun("demo", t.TempDir(), session, ""); err != nil {
 		t.Fatal(err)
 	}
 	store, err := staffingfile.Open()
@@ -94,4 +94,27 @@ func TestRunningTeamsRejectsSameLabelFromAnotherRexSession(t *testing.T) {
 	if got := RunningTeams([]TeamTab{tab}, states); len(got) != 1 || got[0].Team.String() != "demo" {
 		t.Fatalf("did not match registration in its own session: %+v", got)
 	}
+}
+
+func beginObservedRun(rawName, project, workspace, label string) error {
+	team, err := domainname.ParseTeamName(rawName)
+	if err != nil {
+		return err
+	}
+	root, err := domainplace.NewProject(project)
+	if err != nil {
+		return err
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		return err
+	}
+	definition, _ := domainname.ParseDefinitionName("definition")
+	teamYAML, err := domainplace.NewProject(filepath.Join(project, "team.yaml"))
+	if err != nil {
+		return err
+	}
+	_, err = store.Begin(team, staffingfile.LaunchInputs{Definition: definition, Project: root, TeamYAML: teamYAML,
+		Workspace: staffingfile.Workspace{ID: workspace, Label: label}})
+	return err
 }

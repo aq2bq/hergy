@@ -8,11 +8,11 @@ import (
 )
 
 func TestRexApplyRestartsMembersAndUsesTheReplacementAsSplitSource(t *testing.T) {
-	f := newRexLaunch(t)
-	f.starts = f.starts[:1]
+	f := newRexLaunch(t, "lead")
 	f.boot(t)
 	lead := f.paneOf("demo-lead")
 	f.starts = append(f.starts, f.member("newcomer"))
+	f.useLauncher(3000)
 	if err := f.ApplyPlacements(f.starts, ""); err != nil {
 		t.Fatalf("refresh existing and missing members: %v", err)
 	}

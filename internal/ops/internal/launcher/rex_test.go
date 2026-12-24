@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -25,16 +27,34 @@ import (
 )
 
 type rexLaunch struct {
-	*Launcher
-	team    name.TeamName
-	project place.Project
-	root    string
-	events  []Event
-	out     bytes.Buffer
-	log     sessionlog.Log
+	*launch.Launcher
+	team     name.TeamName
+	project  place.Project
+	root     string
+	events   []launch.Event
+	out      bytes.Buffer
+	log      sessionlog.Log
+	driver   *launchRex
+	starts   []staffing.MemberStart
+	panes    map[string]name.PaneID
+	now      func() time.Time
+	pause    func(time.Duration)
+	sessions *sessionlog.Recorder
 }
 
-func newRexLaunch(t *testing.T) *rexLaunch {
+type launchRex struct {
+	*host.Rex
+	createdTab string
+}
+
+func (r *launchRex) OpenTab(workspace, label string, member *staffing.MemberStart, onTab func(string)) (name.PaneID, error) {
+	return r.Rex.OpenTab(workspace, label, member, func(id string) {
+		r.createdTab = id
+		onTab(id)
+	})
+}
+
+func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	t.Helper()
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
@@ -56,25 +76,81 @@ func newRexLaunch(t *testing.T) *rexLaunch {
 	}
 	f := &rexLaunch{team: team, root: root, project: project, log: sessionlog.At(filepath.Join(root, "history"))}
 	f.set(t, "calls", "")
-	members := []staffing.MemberStart{f.member("lead"), f.member("builder")}
-	f.Launcher = OnBoot(members, team.Observation(), project, start, 3000, &f.out)
-	f.Observe(func(e Event) { f.events = append(f.events, e) })
+	if len(members) == 0 {
+		members = []string{"lead", "builder"}
+	}
+	for _, member := range members {
+		f.starts = append(f.starts, f.member(member))
+	}
+	f.panes = make(map[string]name.PaneID)
+	f.Launcher = launch.OnBoot(f.starts, team.Observation(), project, start, 3000, &f.out)
+	f.Observe(func(e launch.Event) { f.events = append(f.events, e) })
 	now := time.Unix(10, 0)
 	f.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) { now = now.Add(wait) })
 	definitionName, _ := name.ParseDefinitionName("template")
 	run := sessionlog.Run{Team: team, Project: project}
-	f.WithSessions(&sessionlog.Recorder{
-		Log: f.log, Run: func() sessionlog.Run { return run }, Now: f.now,
+	f.sessions = &sessionlog.Recorder{
+		Log: f.log, Run: func() sessionlog.Run { return run }, Now: func() time.Time { return f.now() },
 		Report: func(err error) { t.Error(err) },
-	})
-	f.BeforeBoot(func(id, label string) (*host.Rex, error) {
+	}
+	f.WithSessions(f.sessions)
+	f.BeforeBoot(func(id, label string) (launch.Terminal, error) {
 		facts := staffingfile.LaunchInputs{Definition: definitionName, Project: project, TeamYAML: project,
 			Workspace: staffingfile.Workspace{ID: id, Label: label}}
 		bound, generation, err := start.Begin(store, team, facts, "")
 		run.Generation = generation
-		return bound, err
+		if err != nil {
+			return nil, err
+		}
+		f.driver = &launchRex{Rex: bound}
+		return f.driver, nil
 	})
 	return f
+}
+
+func (f *rexLaunch) paneOf(member string) name.PaneID { return f.panes[member] }
+
+func (f *rexLaunch) tabID() string {
+	if f.driver == nil {
+		return ""
+	}
+	return f.driver.createdTab
+}
+
+func (f *rexLaunch) Observe(observe func(launch.Event)) {
+	f.Launcher.Observe(func(e launch.Event) {
+		if e.Member != "" && e.Pane != "" {
+			f.panes[e.Member] = e.Pane
+		}
+		observe(e)
+	})
+}
+
+func (f *rexLaunch) WithWaitClock(now func() time.Time, pause func(time.Duration)) {
+	if now != nil {
+		f.now = now
+	}
+	if pause != nil {
+		f.pause = pause
+	}
+	f.Launcher.WithWaitClock(now, pause)
+}
+
+func (f *rexLaunch) useLauncher(ms int) {
+	f.Launcher = launch.On(f.starts, f.team.Observation(), f.project, f.driver, ms, &f.out).
+		WithWaitClock(f.now, f.pause).WithSessions(f.sessions)
+	f.Observe(func(e launch.Event) { f.events = append(f.events, e) })
+}
+
+func (f *rexLaunch) waitingLine() string {
+	var failure, interrupted bytes.Buffer
+	f.ReportFailure(&failure)
+	f.ReportInterrupted(&interrupted)
+	return strings.TrimPrefix(interrupted.String(), failure.String())
+}
+
+func (f *rexLaunch) confirmed() []string {
+	return f.Failure(errors.New("read confirmed members")).Started
 }
 
 func (f *rexLaunch) member(short string) staffing.MemberStart {
@@ -124,8 +200,8 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 	if !f.CreatedTeamTab() || f.WorkspaceID() != teststate.LaunchSession || f.WorkspaceLabel() != "launch-fixture" {
 		t.Fatalf("launch placement = %+v", f.events)
 	}
-	if !slices.Equal(f.started, []string{"demo-lead", "demo-builder"}) {
-		t.Fatalf("confirmed members = %v", f.started)
+	if !slices.Equal(f.confirmed(), []string{"demo-lead", "demo-builder"}) {
+		t.Fatalf("confirmed members = %v", f.confirmed())
 	}
 	lead := &f.starts[0]
 	old := f.paneOf(lead.Name.String())
@@ -159,7 +235,7 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 	worker := f.member("helper")
 	worker.From, _ = name.ParseMemberName("lead")
 	worker.Purpose = "review"
-	workerLauncher := On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out).WithSessions(f.sessions)
+	workerLauncher := launch.On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out).WithSessions(f.sessions)
 	if err := workerLauncher.Hire(&worker, "Read the plan."); err != nil {
 		t.Fatal(err)
 	}
@@ -187,8 +263,7 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 }
 
 func TestRexStartupDoesNotSendUntilTheMemberIsReady(t *testing.T) {
-	f := newRexLaunch(t)
-	f.starts = f.starts[:1]
+	f := newRexLaunch(t, "lead")
 	f.set(t, "status", "blocked")
 	var waits []time.Duration
 	f.WithWaitClock(nil, func(duration time.Duration) {
@@ -201,10 +276,10 @@ func TestRexStartupDoesNotSendUntilTheMemberIsReady(t *testing.T) {
 	if err := f.Boot("hergy up demo"); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(waits, []time.Duration{startupWatchStep, startupSettleFor}) {
+	if !slices.Equal(waits, []time.Duration{200 * time.Millisecond, time.Second}) {
 		t.Fatalf("startup waits = %v", waits)
 	}
-	if !slices.ContainsFunc(f.events, func(e Event) bool { return e.Waiting != nil && e.Waiting.Member == "demo-lead" }) {
+	if !slices.ContainsFunc(f.events, func(e launch.Event) bool { return e.Waiting != nil && e.Waiting.Member == "demo-lead" }) {
 		t.Fatalf("startup question missing: %+v", f.events)
 	}
 	if !strings.Contains(f.trace(t), "prompt") {
@@ -216,8 +291,8 @@ func TestRexBootstrapCanBeSubmittedWithoutReceipt(t *testing.T) {
 	f := newRexLaunch(t)
 	f.set(t, "receipt", "unconfirmed")
 	err := f.Boot("hergy up demo")
-	if !IsUndelivered(err) || len(f.started) != 0 {
-		t.Fatalf("boot = %v, confirmed members = %v", err, f.started)
+	if !launch.IsUndelivered(err) || len(f.confirmed()) != 0 {
+		t.Fatalf("boot = %v, confirmed members = %v", err, f.confirmed())
 	}
 	f.ReportFailure(&f.out)
 	if !strings.Contains(f.out.String(), "demo-lead") {

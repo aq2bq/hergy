@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
+	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/i18n"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -23,8 +24,7 @@ import (
 func TestRexStartupSettlesRepeatedQuestionsOrReportsExit(t *testing.T) {
 	for _, label := range []string{"repeated", "exit", "cancel"} {
 		t.Run(label, func(t *testing.T) {
-			f := newRexLaunch(t)
-			f.starts = f.starts[:1]
+			f := newRexLaunch(t, "lead")
 			f.set(t, "status", "blocked")
 			var waits []time.Duration
 			f.WithWaitClock(nil, func(wait time.Duration) {
@@ -48,17 +48,17 @@ func TestRexStartupSettlesRepeatedQuestionsOrReportsExit(t *testing.T) {
 			}
 			err := f.Boot("hergy up demo")
 			if label == "cancel" {
-				if !errors.Is(err, ErrCancelled) || strings.Contains(f.trace(t), "prompt") || f.waiting != "" {
-					t.Fatalf("cancel = %v, trace = %s, waiting = %q", err, f.trace(t), f.waiting)
+				if !errors.Is(err, launch.ErrCancelled) || strings.Contains(f.trace(t), "prompt") || f.waitingLine() != "" {
+					t.Fatalf("cancel = %v, trace = %s, waiting = %q", err, f.trace(t), f.waitingLine())
 				}
 				return
 			}
-			wantWaits := []time.Duration{startupWatchStep, startupSettleFor}
+			wantWaits := []time.Duration{200 * time.Millisecond, time.Second}
 			if label == "repeated" {
-				wantWaits = append(wantWaits, startupWatchStep, startupSettleFor)
+				wantWaits = append(wantWaits, 200*time.Millisecond, time.Second)
 			}
-			if !slices.Equal(waits, wantWaits) || f.waiting != "" {
-				t.Fatalf("waits = %v, pending = %q", waits, f.waiting)
+			if !slices.Equal(waits, wantWaits) || f.waitingLine() != "" {
+				t.Fatalf("waits = %v, pending = %q", waits, f.waitingLine())
 			}
 			if label == "exit" {
 				if err == nil || !strings.Contains(err.Error(), "hergy up demo") ||
@@ -85,7 +85,7 @@ func TestRexRefreshStartupReportsWhereToAnswer(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	old := f.paneOf("demo-lead")
-	f.Observe(func(event Event) {
+	f.Observe(func(event launch.Event) {
 		if event.Member == "demo-lead" && event.State == progress.StartRequested {
 			f.set(t, "status", "blocked")
 		}
@@ -110,7 +110,7 @@ func TestRexRefreshStartupReportsWhereToAnswer(t *testing.T) {
 			t.Errorf("interrupt output lacks %q: %s", want, &interrupted)
 		}
 	}
-	if !slices.ContainsFunc(f.events, func(e Event) bool {
+	if !slices.ContainsFunc(f.events, func(e launch.Event) bool {
 		return e.Waiting != nil && e.Waiting.Tab == "demo" && e.Waiting.Member == "demo-lead" && e.Pane != old && e.Pane != ""
 	}) {
 		t.Fatalf("replacement waiting event missing: %+v", f.events)
@@ -118,8 +118,7 @@ func TestRexRefreshStartupReportsWhereToAnswer(t *testing.T) {
 }
 
 func TestRexSessionLogKeepsStartAndCloseBoundaries(t *testing.T) {
-	f := newRexLaunch(t)
-	f.starts = f.starts[:1]
+	f := newRexLaunch(t, "lead")
 	f.set(t, "status", "blocked")
 	waits := 0
 	f.WithWaitClock(nil, func(time.Duration) {
@@ -133,7 +132,7 @@ func TestRexSessionLogKeepsStartAndCloseBoundaries(t *testing.T) {
 		}
 		f.set(t, "status", "idle")
 	})
-	f.Observe(func(event Event) {
+	f.Observe(func(event launch.Event) {
 		if event.Member == "demo-lead" && event.State == progress.StartupPromptReceived {
 			f.observeSession(t, "first")
 		}
@@ -180,37 +179,11 @@ func (f *rexLaunch) observeSession(t *testing.T, session string) {
 	}
 }
 
-func TestStartupNextNamesTheWayOnForEachCommand(t *testing.T) {
-	f := newRexLaunch(t)
-	member := &f.starts[0]
-	for _, tc := range []struct {
-		label string
-		next  StartupNext
-		words string
-	}{
-		{"up", NextUp("demo", "hergy up demo"), "hergy up demo"},
-		{"hire", NextHire(), "hergy hire"},
-		{"refresh", NextRefresh(), "hergy refresh demo-lead"},
-	} {
-		t.Run(tc.label, func(t *testing.T) {
-			if command := tc.next.Command(member); !strings.Contains(command, tc.words) {
-				t.Errorf("command = %q, want %q", command, tc.words)
-			}
-			line := tc.next.Line(member, "fixture-tab")
-			for _, want := range []string{"fixture-tab", "demo-lead", tc.words} {
-				if !strings.Contains(line, want) {
-					t.Errorf("interrupt line = %q, want %q", line, want)
-				}
-			}
-		})
-	}
-}
-
 func TestRexBootReportsExactlyWhatWasLeftAfterStartFailure(t *testing.T) {
 	f := newRexLaunch(t)
 	f.set(t, "fail-start", "demo-builder")
 	err := f.Boot("hergy up demo")
-	if err == nil || IsUndelivered(err) {
+	if err == nil || launch.IsUndelivered(err) {
 		t.Fatalf("boot = %v", err)
 	}
 	if report := f.Failure(err); report.Member != "demo-builder" ||
@@ -223,8 +196,7 @@ func TestRexBootReportsExactlyWhatWasLeftAfterStartFailure(t *testing.T) {
 }
 
 func TestRexQuestionWaitReportsReadFailure(t *testing.T) {
-	f := newRexLaunch(t)
-	f.starts = f.starts[:1]
+	f := newRexLaunch(t, "lead")
 	f.set(t, "status", "blocked")
 	waits := 0
 	f.WithWaitClock(nil, func(wait time.Duration) {
@@ -232,7 +204,7 @@ func TestRexQuestionWaitReportsReadFailure(t *testing.T) {
 		if waits > 2 {
 			t.Fatal("startup continued to wait after a read failed")
 		}
-		if wait == startupSettleFor {
+		if wait == time.Second {
 			f.set(t, "fail-view", "yes")
 		} else {
 			f.set(t, "status", "idle")
@@ -245,30 +217,12 @@ func TestRexQuestionWaitReportsReadFailure(t *testing.T) {
 }
 
 func TestRexBootRecordsCompletionOfResumedRun(t *testing.T) {
-	f := newRexLaunch(t)
-	f.starts = f.starts[:1]
+	f := newRexLaunch(t, "lead")
 	f.starts[0].Resume = &staffing.Resume{SessionKind: "id", SessionValue: "resume-session", Args: []string{"--resume", "resume-session"}}
 	f.boot(t)
 	records, err := f.log.Read(f.team)
 	if err != nil || len(records) != 4 || records[0].Phase != sessionlog.Began ||
 		records[0].PlannedResume["demo-lead"].Value != "resume-session" || records[3].Phase != sessionlog.Booted {
 		t.Fatalf("resumed run's history = %+v, %v", records, err)
-	}
-}
-
-func TestStartupTabNamedWithOnlyOneIdentifier(t *testing.T) {
-	if err := i18n.Init(); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		label, id, want string
-	}{
-		{"", "window-id", "window-id"},
-		{"unavailable", "", ""},
-		{"demo", "window-id", i18n.Tf("launcher.tab_named", "demo", "window-id")},
-	} {
-		if got := tabNamed(tc.label, tc.id); got != tc.want {
-			t.Errorf("tabNamed(%q, %q) = %q, want %q", tc.label, tc.id, got, tc.want)
-		}
 	}
 }

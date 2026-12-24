@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/staffing"
+	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -31,13 +31,18 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			f.WithWatcher([]string{"watcher-probe"})
 			f.boot(t)
 			worker := f.member("helper")
-			hire := On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out)
+			hire := launch.On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out)
+			var workerPane name.PaneID
+			hire.Observe(func(event launch.Event) {
+				if event.Member == worker.Name.String() && event.Pane != "" {
+					workerPane = event.Pane
+				}
+			})
 			if err := hire.Hire(&worker, "review"); err != nil {
 				t.Fatal(err)
 			}
 			lead := f.paneOf("demo-lead")
 			builder := f.paneOf("demo-builder")
-			workerPane := hire.paneOf("demo-helper")
 			f.set(t, f.paneOf("demo-builder").String()+".process", exitedRexProcess)
 			f.set(t, "window:01a27827-3a5c-74e5-a45d-90b85942a5ff", "demo-other")
 			f.set(t, "block:01a27827-3a5c-74e5-a45d-90b85942a5ff", "demo-other-lead window:01a27827-3a5c-74e5-a45d-90b85942a5ff")
@@ -68,7 +73,7 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 				(absent == 1 && !strings.Contains(f.out.String(), i18n.Tf("down.would_skip", "demo-missing"))) {
 				t.Errorf("dry output has wrong plan totals: %s", &f.out)
 			}
-			f.closedPanes = nil
+			f.useLauncher(3000)
 			f.out.Reset()
 			if count, err := downRex(f, path, lead, false); err != nil || count != 4 {
 				t.Fatalf("down = %d, %v", count, err)
@@ -77,8 +82,8 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			if len(closed) != 4 || closed[3].Pane != lead {
 				t.Fatalf("closed = %v", closed)
 			}
-			if !slices.ContainsFunc(closed, func(p ClosedPane) bool { return p.Pane == workerPane && p.Worker }) ||
-				!slices.ContainsFunc(closed, func(p ClosedPane) bool { return p.Name.String() == "demo-turns" && p.Watcher }) {
+			if !slices.ContainsFunc(closed, func(p launch.ClosedPane) bool { return p.Pane == workerPane && p.Worker }) ||
+				!slices.ContainsFunc(closed, func(p launch.ClosedPane) bool { return p.Name.String() == "demo-turns" && p.Watcher }) {
 				t.Fatalf("worker or watcher missing: %v", closed)
 			}
 			if strings.Contains(f.trace(t), "90b85942a5ff") || strings.Contains(f.trace(t), "90b85942a5fe") {
@@ -125,7 +130,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 			f.set(t, "calls", "")
 			helper := f.paneOf("demo-helper")
 			f.set(t, "keep-block", builder.String()+"\n"+helper.String())
-			f.timeout = 350
+			f.useLauncher(350)
 			start := f.now()
 			pause := f.pause
 			f.WithWaitClock(nil, func(d time.Duration) {
@@ -145,7 +150,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 			count, err := f.Down(f.starts, lead, false)
 			elapsed := f.now().Sub(start)
 			if timeout {
-				if _, ok := errors.AsType[*TeamDownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
+				if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
 					t.Fatalf("down = %d, %v after %s", count, err, elapsed)
 				}
 				if want := i18n.Tf("error.team_not_gone_self", "demo-helper", 350, f.team); err.Error() != want ||
@@ -178,7 +183,7 @@ func TestRexWorkerDownPlansAndWaitsForRelease(t *testing.T) {
 			f.set(t, "calls", "")
 			f.out.Reset()
 			f.set(t, "keep-block", pane.String())
-			f.timeout = 125
+			f.useLauncher(125)
 			start := f.now()
 			pause := f.pause
 			f.WithWaitClock(nil, func(d time.Duration) {
@@ -215,8 +220,8 @@ func TestRexWorkerDownPlansAndWaitsForRelease(t *testing.T) {
 			if count != 1 || err != nil || f.now().Sub(start) != 125*time.Millisecond {
 				t.Fatalf("worker down = %d, %v, elapsed = %s", count, err, f.now().Sub(start))
 			}
-			if err := f.preflightIn(f.driver.SessionID(), []staffing.MemberStart{worker}, f.driver.PaneLabels); err != nil {
-				t.Fatalf("worker name still visible after release: %v", err)
+			if labels, err := f.driver.PaneLabels(); err != nil || slices.Contains(labels, worker.Name.String()) {
+				t.Fatalf("worker name still visible after release: labels=%v err=%v", labels, err)
 			}
 		})
 	}
@@ -285,14 +290,15 @@ func TestRexDownReportsReadFailureInsteadOfAssumingRelease(t *testing.T) {
 	f.set(t, "keep-block", builder.String())
 	f.WithWaitClock(nil, func(d time.Duration) {
 		f.set(t, "fail-view", "yes")
-		f.now = func() time.Time { return start.Add(d) }
-		f.pause = func(time.Duration) { t.Fatal("retried after a Rex read failed") }
+		f.WithWaitClock(func() time.Time { return start.Add(d) }, func(time.Duration) {
+			t.Fatal("retried after a Rex read failed")
+		})
 	})
 	count, err := f.Down(f.starts, lead, false)
 	if count != 1 || err == nil || strings.Contains(f.trace(t), "close "+lead.String()) {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
-	if _, timeout := errors.AsType[*TeamDownTimeout](err); timeout {
+	if _, timeout := errors.AsType[*launch.TeamDownTimeout](err); timeout {
 		t.Fatalf("read failure was reported as release timeout: %v", err)
 	}
 }
@@ -322,10 +328,10 @@ func TestRexDownTimeoutWithoutCallerNamesEveryRemainingPane(t *testing.T) {
 	f := newRexLaunch(t)
 	f.boot(t)
 	f.set(t, "keep-block", "*")
-	f.timeout = 250
+	f.useLauncher(250)
 	start := f.now()
 	count, err := f.DownByName([]name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, "", false)
-	if _, ok := errors.AsType[*TeamDownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {
+	if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {
 		t.Fatalf("down = %d, %v, elapsed = %s", count, err, f.now().Sub(start))
 	}
 	if want := i18n.Tf("error.team_not_gone", "demo-lead, demo-builder", 250, f.team); err.Error() != want {

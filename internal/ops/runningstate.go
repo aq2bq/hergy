@@ -12,7 +12,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/words"
@@ -64,7 +64,7 @@ func runningStateWarning(err error) string {
 func prepareRunningState(ctx context.Context, l *launcher.Launcher, start host.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) {
 	store, stateErr := staffingfile.Open()
 	began := false
-	l.BeforeBoot(func(id, label string) (*host.Rex, error) {
+	l.BeforeBoot(func(id, label string) (launcher.Terminal, error) {
 		if stateErr != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, stateErr)
 		}

@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 )
 
 // Plan is the resolved input shown before an operation starts, or as a dry plan.

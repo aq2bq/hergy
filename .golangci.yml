@@ -53,14 +53,20 @@ linters:
           allow:
             - $gostd
             - github.com/aq2bq/hergy/internal/domain/name$
+        staffing-no-app:
+          files:
+            - "**/internal/staffing/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/ops
+              desc: Staffing and its tests do not depend on operation orchestration
+            - pkg: github.com/aq2bq/hergy/internal/app
+              desc: Staffing and its tests do not depend on application orchestration
         staffing-domain:
           files:
             - "**/internal/staffing/*.go"
             - "!**/internal/staffing/statefile/**"
             - "!**/internal/staffing/rexadapter/**"
           deny:
-            - pkg: github.com/aq2bq/hergy/internal/ops
-              desc: Staffing does not depend on command orchestration or host drivers
             - pkg: github.com/aq2bq/hergy/internal/cli
               desc: Staffing does not depend on CLI
             - pkg: github.com/aq2bq/hergy/internal/web

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
 )
 

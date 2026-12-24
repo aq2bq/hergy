@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -18,12 +20,13 @@ func TestRexApplyPlansNewMembersInTheExistingTab(t *testing.T) {
 	f.boot(t)
 	added := f.member("newcomer")
 	f.starts = append(f.starts, added)
+	f.useLauncher(3000)
 	members := []staffing.MemberStart{added}
 	plan, err := f.RefreshDry(f.starts, "")
 	if err != nil || !slices.Equal(plan.Members, []name.AgentName{added.Name}) {
 		t.Fatalf("refresh dry = %+v, %v", plan, err)
 	}
-	f.Observe(func(event Event) {
+	f.Observe(func(event launch.Event) {
 		if event.Member == added.Name.String() && event.State == progress.StartRequested {
 			f.set(t, f.paneOf(added.Name.String()).String()+".status", teststate.LaunchStatus("blocked"))
 		}
@@ -46,7 +49,7 @@ func TestRexApplyPlansNewMembersInTheExistingTab(t *testing.T) {
 	if err := f.ApplyPlacements(members, ""); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(waits, []time.Duration{startupWatchStep, startupSettleFor}) ||
+	if !slices.Equal(waits, []time.Duration{200 * time.Millisecond, time.Second}) ||
 		f.paneOf("demo-lead") != oldLead || !f.Received(added.Name.String()) || !f.CreatedPane(added.Name.String()) ||
 		strings.Contains(f.out.String(), "hergy reprompt") || strings.Contains(f.out.String(), "next:") {
 		t.Fatalf("refresh add output = %s, trace = %s", &f.out, f.trace(t))

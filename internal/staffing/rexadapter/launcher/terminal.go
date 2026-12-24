@@ -1,0 +1,46 @@
+package launcher
+
+import (
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+)
+
+// StartWorkspace is the read-only workspace used for preflight before reserving a launch.
+type StartWorkspace interface {
+	SessionID() string
+	Workspace(string) (rexadapter.Workspace, error)
+	PaneLabels() ([]string, error)
+}
+
+// Terminal is the set of Rex effects used by a Staffing operation for one launch.
+type Terminal interface {
+	rexadapter.Sessions
+	SessionID() string
+	PaneLabels() ([]string, error)
+	Tabs() ([]rexadapter.Tab, error)
+	Panes() ([]rexadapter.Pane, error)
+	LiveAgents() ([]rexadapter.Agent, error)
+	FindPane(name.Target) (name.PaneID, error)
+	Vacant(name.PaneID) (bool, error)
+	PaneRows(name.PaneID) (int, error)
+
+	OpenTab(workspace, label string, member *staffing.MemberStart, onTab func(string)) (name.PaneID, error)
+	SplitMember(from name.PaneID, direction string, member *staffing.MemberStart) (name.PaneID, error)
+	StartWatcher(root name.PaneID, strip rexadapter.WatchStrip, placed func(name.PaneID)) error
+	Rename(name.PaneID, name.PaneLabel) error
+	Resize(pane name.PaneID, direction string, move float64) (bool, error)
+	Begin(name.PaneID, int) error
+	ReplaceBlock(name.PaneID, *staffing.MemberStart, bool) (name.PaneID, error)
+
+	Focus(name.Target) error
+	Interrupt(name.Target) error
+	Prompt(name.Target, i18n.AgentText) error
+	ConfirmPrompt(name.Target, i18n.AgentText) error
+	Bootstrap(name.Target, i18n.AgentText) error
+	ClosePane(name.PaneID) error
+	CloseTab(string) error
+	CloseWorkerDownPane(name.PaneID, staffing.Down) error
+	CloseWorkerDownTab(string, staffing.Down) error
+}

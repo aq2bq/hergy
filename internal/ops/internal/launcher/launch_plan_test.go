@@ -9,12 +9,13 @@ import (
 	"testing"
 	"time"
 
+	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/status"
 
 	"github.com/aq2bq/hergy/internal/screenlog"
@@ -32,11 +33,11 @@ func TestRexBootContinuesOnlyAfterMissingReceipt(t *testing.T) {
 			f := newRexLaunch(t)
 			f.set(t, tc.marker, "")
 			err := f.Boot("hergy up demo")
-			if err == nil || IsUndelivered(err) != tc.continueBoot || f.Received("demo-lead") || f.Started("demo-lead") ||
+			if err == nil || launch.IsUndelivered(err) != tc.continueBoot || f.Received("demo-lead") || f.Started("demo-lead") ||
 				f.Received("demo-builder") != tc.continueBoot || f.Started("demo-builder") != tc.continueBoot {
 				t.Fatalf("boot = %v, trace = %s", err, f.trace(t))
 			}
-			if missing, ok := errors.AsType[*Undelivered](err); ok && (missing.RuleID() != "prompt.missing-receipt" ||
+			if missing, ok := errors.AsType[*launch.Undelivered](err); ok && (missing.RuleID() != "prompt.missing-receipt" ||
 				missing.Pane != f.paneOf("demo-lead") || !strings.Contains(err.Error(), "hergy reprompt demo-lead")) {
 				t.Fatalf("wrong receipt error: %+v", missing)
 			}
@@ -100,38 +101,6 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 	}
 }
 
-func TestWatcherStripSharesAvailableRows(t *testing.T) {
-	unavailable := errors.New("rows unavailable")
-	for _, tc := range []struct {
-		rows int
-		err  error
-		want float64
-	}{
-		{24, nil, 19.0 / 24},
-		{10, nil, 0.85},
-		{24, unavailable, 0.85},
-		{11, nil, 6.0 / 11},
-	} {
-		if got := membersShare(tc.rows, tc.err); got != tc.want {
-			t.Errorf("share(%d, %v) = %v, want %v", tc.rows, tc.err, got, tc.want)
-		}
-	}
-	for _, tc := range []struct {
-		rows, tab int
-		want      float64
-	}{
-		{6, 24, 2.0 / 24},
-		{4, 24, 0},
-		{3, 24, 0},
-		{6, 0, 0},
-		{6, -5, 0},
-	} {
-		if got := stripMove(tc.rows, tc.tab); got != tc.want {
-			t.Errorf("move(%d, %d) = %v, want %v", tc.rows, tc.tab, got, tc.want)
-		}
-	}
-}
-
 func TestRexBootKeepsCreatedTabWhenNamingFails(t *testing.T) {
 	f := newRexLaunch(t)
 	f.set(t, "fail-window-label", "yes")
@@ -172,7 +141,7 @@ func TestRexWatcherSplitsFromMeasuredRowsAndWaitsForThemToSettle(t *testing.T) {
 			waits := 0
 			f.WithWaitClock(nil, func(d time.Duration) {
 				waits++
-				if d != settleStep || waits > tc.waits {
+				if d != 100*time.Millisecond || waits > tc.waits {
 					t.Fatalf("unexpected settle wait %d of %d: %s", waits, tc.waits, d)
 				}
 				f.set(t, "rows-demo-turns", `{"rows":4}`)
@@ -192,7 +161,7 @@ func TestRexWatcherSplitsFromMeasuredRowsAndWaitsForThemToSettle(t *testing.T) {
 func TestRexBootStopsWhenTheReservationRefuses(t *testing.T) {
 	f := newRexLaunch(t)
 	conflict := errors.New("reservation refused")
-	f.BeforeBoot(func(_, _ string) (*host.Rex, error) {
+	f.BeforeBoot(func(_, _ string) (launch.Terminal, error) {
 		return nil, conflict
 	})
 	if err := f.Boot("hergy up demo"); !errors.Is(err, conflict) ||

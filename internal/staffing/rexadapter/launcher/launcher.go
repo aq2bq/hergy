@@ -22,7 +22,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/layout"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 
 	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
@@ -36,8 +35,8 @@ type Launcher struct {
 	team    domainname.Seen
 	project domainplace.Project
 	timeout int
-	driver  *host.Rex
-	boot    host.Start
+	driver  Terminal
+	boot    StartWorkspace
 	out     io.Writer
 	// ctx stops a wait when the caller that asked for the operation goes away,
 	// as the headquarters does when the start is given up. A launcher without
@@ -46,7 +45,7 @@ type Launcher struct {
 	observe    func(Event)
 	workspace  string
 	wsLabel    string
-	beforeBoot func(workspace, label string) (*host.Rex, error)
+	beforeBoot func(workspace, label string) (Terminal, error)
 	sessions   *sessionlog.Recorder
 	// noNext drops the "next: hergy reprompt --all" line a refresh prints after
 	// adding a member: apply is the caller that hands the lineup itself, so the
@@ -83,7 +82,7 @@ type Launcher struct {
 
 // On builds a launcher over the members of one team: the team name, and the
 // members as starts. project is the absolute project path used by recovery commands.
-func On(starts []staffing.MemberStart, team domainname.Seen, project domainplace.Project, h *host.Rex, timeoutMS int, out io.Writer) *Launcher {
+func On(starts []staffing.MemberStart, team domainname.Seen, project domainplace.Project, h Terminal, timeoutMS int, out io.Writer) *Launcher {
 	return &Launcher{
 		starts:   starts,
 		team:     team,
@@ -165,14 +164,14 @@ func (l *Launcher) WorkspaceID() string { return l.workspace }
 func (l *Launcher) WorkspaceLabel() string { return l.wsLabel }
 
 // OnBoot requires the run's driver only after preflight is complete.
-func OnBoot(starts []staffing.MemberStart, team domainname.Seen, project domainplace.Project, start host.Start, timeout int, out io.Writer) *Launcher {
+func OnBoot(starts []staffing.MemberStart, team domainname.Seen, project domainplace.Project, start StartWorkspace, timeout int, out io.Writer) *Launcher {
 	l := On(starts, team, project, nil, timeout, out)
 	l.boot = start
 	return l
 }
 
 // BeforeBoot installs the reservation made after preflight and before placement.
-func (l *Launcher) BeforeBoot(fn func(workspace, label string) (*host.Rex, error)) {
+func (l *Launcher) BeforeBoot(fn func(workspace, label string) (Terminal, error)) {
 	l.beforeBoot = fn
 }
 
