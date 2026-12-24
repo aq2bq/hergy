@@ -46,6 +46,26 @@ linters:
       require-specific: true
     depguard:
       rules:
+        staffing-domain:
+          files:
+            - "**/internal/staffing/*.go"
+            - "!**/internal/staffing/statefile/**"
+            - "!**/internal/staffing/rexadapter/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/ops
+              desc: Staffing does not depend on command orchestration or host drivers
+            - pkg: github.com/aq2bq/hergy/internal/cli
+              desc: Staffing does not depend on CLI
+            - pkg: github.com/aq2bq/hergy/internal/web
+              desc: Staffing does not depend on the web UI
+            - pkg: github.com/aq2bq/hergy/internal/staffing/statefile
+              desc: Storage adapts Staffing facts
+            - pkg: github.com/aq2bq/hergy/internal/staffing/rexadapter
+              desc: Rex observations flow into Staffing
+            - pkg: github.com/aq2bq/hergy/internal/statefile
+              desc: Staffing does not write files
+            - pkg: github.com/aq2bq/hergy/internal/rexclient
+              desc: Staffing does not call Rex
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ

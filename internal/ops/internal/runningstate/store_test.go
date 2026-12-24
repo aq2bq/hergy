@@ -78,7 +78,7 @@ func TestRunOwnsOnlyItsFacts(t *testing.T) {
 	}
 	got := requireState(t, store, name)
 	if !reflect.DeepEqual(got.Launch(), launch) || !reflect.DeepEqual(got.Members(), []Receipt{updated, receipts[1]}) || !reflect.DeepEqual(got.Workers(), []Worker{worker}) {
-		t.Fatalf("run lost facts: %+v", got.data)
+		t.Fatalf("run lost facts: %+v", got.model.Registration())
 	}
 	// Changing any returned reading, including a nested slice, cannot change it.
 	members := got.Members()
@@ -224,7 +224,7 @@ func TestExistingNamesKeepTheirSpelling(t *testing.T) {
 	}
 	got := requireState(t, store, name)
 	if got.Name() != name || got.Launch().Definition != launch.Definition {
-		t.Fatalf("narrowed existing names: %+v", got.data)
+		t.Fatalf("narrowed existing names: %+v", got.model.Registration())
 	}
 }
 
@@ -261,7 +261,7 @@ func TestLateOperationCannotChangeNextRun(t *testing.T) {
 	}
 	state := requireState(t, store, name)
 	if len(state.Members()) != 0 || !reflect.DeepEqual(state.Workers(), []Worker{worker}) {
-		t.Fatalf("late operation changed the new run: %+v", state.data)
+		t.Fatalf("late operation changed the new run: %+v", state.model.Registration())
 	}
 	if err := store.Receive(name, current, []Receipt{{Name: "demo-a", Prompt: "new"}}); err != nil {
 		t.Fatal(err)

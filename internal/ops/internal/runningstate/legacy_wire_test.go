@@ -2,6 +2,7 @@ package runningstate
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -15,7 +16,8 @@ import (
 )
 
 func TestLegacyRegistrationGolden(t *testing.T) {
-	store, name, gen, at := legacyRegistration(t)
+	launch := testLaunch(t)
+	store, name, gen, at := legacyRegistration(t, launch)
 	window, err := rexid.ParseWindow("window:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	requireWire(t, err)
 	block, err := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
@@ -35,8 +37,8 @@ func TestLegacyRegistrationGolden(t *testing.T) {
 	requireWire(t, err)
 	var want map[string]any
 	requireWire(t, json.Unmarshal(expected, &want))
-	want["project"] = got["project"]
-	want["team_yaml"] = got["team_yaml"]
+	want["project"] = launch.Project.String()
+	want["team_yaml"] = launch.TeamYAML.String()
 	args := want["rex_attempts"].(map[string]any)["demo-lead"].(map[string]any)
 	args["id"] = attempt.ID
 	if !reflect.DeepEqual(got, want) {
@@ -46,14 +48,18 @@ func TestLegacyRegistrationGolden(t *testing.T) {
 
 func TestLegacyRegistrationInterleaving(t *testing.T) {
 	for seed := int64(1); seed <= 4; seed++ {
-		mainStore, mainName, mainGen, at := legacyRegistration(t)
-		mixedStore, mixedName, mixedGen, _ := legacyRegistration(t)
+		launch := testLaunch(t)
+		mainStore, mainName, mainGen, at := legacyRegistration(t, launch)
+		mixedStore, mixedName, mixedGen, _ := legacyRegistration(t, launch)
 		requireWire(t, mainStore.Receive(mainName, mainGen, legacyReceipt(at, "initial")))
 		requireWire(t, mixedStore.Receive(mixedName, mixedGen, legacyReceipt(at, "initial")))
 		random := rand.New(rand.NewSource(seed))
 		for i := range 45 {
-			step := random.Intn(4)
+			step := random.Intn(7)
 			when := at.Add(time.Duration(i+1) * time.Nanosecond)
+			id := fmt.Sprintf("invocation-%d", i)
+			mainStore.newInvocation = func() string { return id }
+			mixedStore.newInvocation = func() string { return id }
 			requireWire(t, applyWireStep(mainStore, mainName, mainGen, step, when))
 			if random.Intn(2) == 0 {
 				requireWire(t, applyLegacyWireStep(mixedStore, mixedName, step, when))
@@ -61,10 +67,6 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 				requireWire(t, applyWireStep(mixedStore, mixedName, mixedGen, step, when))
 			}
 			got, want := readLegacyKeys(t, mixedStore, mixedName), readLegacyKeys(t, mainStore, mainName)
-			delete(got, "project")
-			delete(got, "team_yaml")
-			delete(want, "project")
-			delete(want, "team_yaml")
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("seed %d step %d (%d):\ngot  %+v\nwant %+v", seed, i, step, got, want)
 			}
@@ -72,11 +74,10 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 	}
 }
 
-func legacyRegistration(t *testing.T) (Store, domainname.TeamName, Generation, time.Time) {
+func legacyRegistration(t *testing.T, launch Launch) (Store, domainname.TeamName, Generation, time.Time) {
 	t.Helper()
 	store := At(t.TempDir())
 	store.newGeneration = func() string { return "generation" }
-	launch := testLaunch(t)
 	name := testName(t, "demo")
 	gen, err := store.Begin(name, launch)
 	requireWire(t, err)
@@ -106,13 +107,56 @@ func applyWireStep(store Store, name domainname.TeamName, gen Generation, step i
 		return store.RemoveWorker(name, gen, "demo-helper")
 	case 2:
 		return store.Restart(name, gen, legacyReceipt(at, "refresh"))
-	default:
+	case 3:
 		return store.Resend(name, gen, legacyReceipt(at, "reprompt"))
 	}
+	state, _, err := store.Read(name)
+	if err != nil {
+		return err
+	}
+	attempt, exists := state.RexAttempt("demo-lead")
+	if step == 4 {
+		kind := agentkind.FromProfile("codex")
+		if exists && attempt.BlockID != "" {
+			next, err := store.ReplaceRexAttempt(name, gen, attempt, kind)
+			if err != nil {
+				return err
+			}
+			return store.CancelRexAttempt(name, gen, next, attempt)
+		}
+		if exists {
+			if err := store.CancelRexAttempt(name, gen, attempt, RexAttempt{}); err != nil {
+				return err
+			}
+		}
+		_, err := store.NewRexAttempt(name, gen, "demo-lead", kind)
+		return err
+	}
+	if !exists {
+		return nil
+	}
+	block, err := rexid.ParseBlock(legacyBlock)
+	if err != nil {
+		return err
+	}
+	if step == 5 {
+		window, err := rexid.ParseWindow(legacyWindow)
+		if err != nil {
+			return err
+		}
+		return store.PlaceRexAttempt(name, gen, attempt, window, block)
+	}
+	_, err = store.ObserveRexTurn(name, gen.String(), attempt.Label, attempt.ID, "codex", block, "session")
+	return err
 }
 
 // This writer retains only the fields the released writer knows, just as
 // unmarshalling into its snapshot drops any fields introduced later.
+const (
+	legacyBlock  = "block:01a27827-3a33-7c5c-b1d2-efc82d98023c"
+	legacyWindow = "window:01a27827-3a33-7c5c-b1d2-efc82d98023c"
+)
+
 func applyLegacyWireStep(store Store, name domainname.TeamName, step int, at time.Time) error {
 	raw, err := os.ReadFile(store.Path(name))
 	if err != nil {
@@ -151,6 +195,30 @@ func applyLegacyWireStep(store Store, name domainname.TeamName, step int, at tim
 			next[0].Prompt, next[0].Start = "reprompt", prev[0].Start
 		}
 		old["members"], err = json.Marshal(next)
+	case 4, 5, 6:
+		var attempts map[string]RexAttempt
+		if raw := old["rex_attempts"]; raw != nil {
+			if err := json.Unmarshal(raw, &attempts); err != nil {
+				return err
+			}
+		}
+		const label = "demo-lead"
+		attempt := attempts[label]
+		if step == 4 && attempt.BlockID == "" {
+			if attempts == nil {
+				attempts = make(map[string]RexAttempt)
+			}
+			attempts[label] = RexAttempt{ID: store.newInvocation(), Label: label, Kind: agentkind.FromProfile("codex")}
+		} else if step == 5 && attempt.ID != "" {
+			attempt.WindowID, attempt.BlockID = legacyWindow, legacyBlock
+			attempts[label] = attempt
+		} else if step == 6 && attempt.ID != "" {
+			attempt.SeenBlockID, attempt.SessionID = legacyBlock, "session"
+			attempts[label] = attempt
+		}
+		if len(attempts) != 0 {
+			old["rex_attempts"], err = json.Marshal(attempts)
+		}
 	}
 	if err != nil {
 		return err

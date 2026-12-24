@@ -5,21 +5,24 @@ import (
 	"slices"
 
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // Topology holds the common ancestor and the figure edited in this run.
 // Neither document is ever written back to the definition.
-type Topology struct {
-	Base   string `json:"base"`
-	Edited string `json:"edited"`
-}
+type Topology = statefile.Topology
 
 // Topology returns a detached reading. The zero value follows the definition.
 func (s State) Topology() Topology {
-	if s.data.Topology == nil {
+	if s.model == nil {
 		return Topology{}
 	}
-	return *s.data.Topology
+	current := s.model.Registration().Topology
+	if current == nil {
+		return Topology{}
+	}
+	return Topology(*current)
 }
 
 // TopologyHash binds edits to one launch, its current source and its edits,
@@ -50,14 +53,14 @@ func (s Store) SaveTopology(before State, hash, edited string) (State, error) {
 			return err
 		}
 		// Validation included the names of already hired workers.
-		if state.TopologyHash(text) != hash || !slices.Equal(state.data.Workers, before.data.Workers) {
+		if state.TopologyHash(text) != hash || !slices.Equal(state.Workers(), before.Workers()) {
 			return ErrTopologyChanged
 		}
-		state.data.Topology = nil
+		state.model.SetTopology(nil)
 		if edited != text {
-			state.data.Topology = &Topology{Base: text, Edited: edited}
+			state.model.SetTopology(&staffing.Topology{Base: text, Edited: edited})
 		}
-		if err := s.write(name, state.data); err != nil {
+		if err := s.writeLaunch(name, state.model); err != nil {
 			return err
 		}
 		saved = state
