@@ -97,7 +97,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	if err != nil || got.SessionID != "" {
 		t.Fatalf("old invocation changed the replacement: %+v %v", got, err)
 	}
-	if signals, err := turnfile.TakeSignals(f.w.signals); err != nil || len(signals) != 0 {
+	if signals, err := takeFixtureSignals(f.w.signals); err != nil || len(signals) != 0 {
 		t.Fatalf("old invocation wrote a signal: %+v %v", signals, err)
 	}
 }
@@ -162,7 +162,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			}
 			if tc.name != "ordinary turn" {
 				notify(original)
-				if signals, err := turnfile.TakeSignals(dir); err != nil || len(signals) != 1 {
+				if signals, err := takeFixtureSignals(dir); err != nil || len(signals) != 1 {
 					t.Fatalf("original turn: signals = %+v, %v", signals, err)
 				}
 			}
@@ -182,7 +182,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 			if !exists || attempt.SessionID != tc.wantSession {
 				t.Errorf("session = %q, want %q", attempt.SessionID, tc.wantSession)
 			}
-			signals, err := turnfile.TakeSignals(dir)
+			signals, err := takeFixtureSignals(dir)
 			if err != nil || (len(signals) == 1) != tc.wantTurnEnded || len(signals) > 1 {
 				t.Fatalf("signals = %+v, %v, want turn ended = %t", signals, err, tc.wantTurnEnded)
 			}

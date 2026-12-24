@@ -74,16 +74,16 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 			if random.Intn(2) == 0 {
 				writeOld(mixed)
 			} else {
-				team, legacy, err := turnfile.Read(mixed)
+				team, legacy, err := turnfile.ReadTeam(mixed)
 				if err != nil {
 					t.Fatal(err)
 				}
 				if team == nil {
-					if legacy.Team == "" {
-						legacy.Team, legacy.Holder = "demo", "human"
+					if legacy == nil {
+						legacy = &turnfile.LegacyState{Team: "demo", Holder: "human"}
 					}
 					legacy.Roster = turnfile.LegacyRoster{Launch: launch.Ref(), Name: "demo", Members: roster, ReadAt: at}
-					team, err = turnfile.ImportLegacy(legacy)
+					team, err = turnfile.ImportLegacy(*legacy)
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -35,12 +35,6 @@ func WriteSignal(dir string, sig Signal) error {
 	return writeNote(dir, sig, sig.At, sig.Member)
 }
 
-// TakeSignals reads every signal waiting in the directory, oldest first, and
-// removes them. A directory that is not there holds none.
-func TakeSignals(dir string) ([]Signal, error) {
-	return takeNotes[Signal](dir)
-}
-
 // NoteAction decides whether a matching signal can be removed now.
 type NoteAction uint8
 

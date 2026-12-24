@@ -22,7 +22,7 @@ func TestUnreadInventoryRetainsTurnInputs(t *testing.T) {
 		return nil, nil, false, errors.New("directory unavailable")
 	}
 	f.w.tick()
-	signals, err := turnfile.TakeSignals(f.w.signals)
+	signals, err := takeFixtureSignals(f.w.signals)
 	if err != nil || len(signals) != 1 {
 		t.Fatalf("lost the signal: %v, %v", signals, err)
 	}
@@ -54,7 +54,7 @@ func TestModelImportFailureRetainsTurnInputs(t *testing.T) {
 	if f.w.watch.Team() != nil {
 		t.Fatal("the file for a different team was imported")
 	}
-	signals, err := turnfile.TakeSignals(f.w.signals)
+	signals, err := takeFixtureSignals(f.w.signals)
 	if err != nil || len(signals) != 1 || signals[0].Text != signal.Text {
 		t.Fatalf("lost the signal: %v, %v", signals, err)
 	}

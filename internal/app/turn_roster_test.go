@@ -27,11 +27,11 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 		t.Fatal("load forgot a party before reading herdr")
 	}
 	f.w.tick()
-	_, saved, err := turnfile.Read(f.w.watch.Path)
+	saved, err := turnfile.ReadDisplay(f.w.watch.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.Holder != "human" || saved.Why != string(turntaking.Unanswered) || !reflect.DeepEqual(saved.Waits(), []string{"lead → builder"}) {
+	if saved == nil || saved.Holder != "human" || saved.Why != string(turntaking.Unanswered) || !reflect.DeepEqual(saved.Waits, []string{"lead → builder"}) {
 		t.Fatalf("stale turn survived loading: %+v", saved)
 	}
 }
@@ -79,11 +79,11 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.w.tick()
-	_, saved, err := turnfile.Read(f.w.watch.Path)
+	saved, err := turnfile.ReadDisplay(f.w.watch.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.w.display().Waits) != 0 || len(saved.Waits()) != 0 {
+	if saved == nil || len(f.w.display().Waits) != 0 || len(saved.Waits) != 0 {
 		t.Fatalf("stopped worker still awaited: %+v / %+v", f.w.display(), saved)
 	}
 }

@@ -34,12 +34,19 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.payload), 0o600); err != nil {
 				t.Fatal(err)
 			}
+			team, old, err := ReadTeam(path)
+			if err != nil || team != nil || old == nil || old.Team != "fixture" {
+				t.Fatalf("legacy import input = %v, %+v, %v", team, old, err)
+			}
 			view, err := ReadDisplay(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if view.Holder != tc.holder || view.Why != tc.why || !reflect.DeepEqual(view.Waits, tc.waits) {
+			if view == nil || view.Holder != tc.holder || view.Why != tc.why || !reflect.DeepEqual(view.Waits, tc.waits) {
 				t.Fatalf("saved display differs: %+v", view)
+			}
+			if legacyDisplay := old.DisplayReading(); !reflect.DeepEqual(*view, legacyDisplay) {
+				t.Fatalf("display and legacy import disagree: %+v, %+v", view, legacyDisplay)
 			}
 			if outside := view.OutsideHolding(); outside != (tc.holder == "human") {
 				t.Fatalf("outside holder = %t", outside)

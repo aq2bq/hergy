@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -151,18 +152,19 @@ func stream(random *rand.Rand) []event {
 }
 
 type fixture struct {
-	launch   *s.Launch
-	refs     map[string]s.AgentRef
-	readings map[string]legacy.Agent
-	replies  map[string]string
-	next     int
-	graph    *settings.Graph
+	launch     *s.Launch
+	refs       map[string]s.AgentRef
+	readings   map[string]legacy.Agent
+	replies    map[string]string
+	next       int
+	projection string
+	graph      *settings.Graph
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{launch: s.Restore(s.Registration{Ref: "run-c", Team: "diff"}), refs: make(map[string]s.AgentRef),
-		readings: make(map[string]legacy.Agent), replies: make(map[string]string)}
+		readings: make(map[string]legacy.Agent), replies: make(map[string]string), projection: filepath.Join(t.TempDir(), "projection.json")}
 	var nodes []settings.MemberNode
 	for _, name := range []string{"dev", "lead", "spec"} {
 		member, err := domainname.ParseMemberName(name)
@@ -421,13 +423,19 @@ func (f *fixture) convert(agents []legacy.Agent) []tt.PaneReading {
 	return readings
 }
 
-func (r engine) json(t *testing.T) []byte {
+func (r engine) json(t *testing.T, path string) []byte {
 	t.Helper()
-	var value any = r.old
-	if r.next != nil {
-		value = turnstore.ProjectLegacy(r.next, "diff")
+	if r.next == nil {
+		raw, err := json.Marshal(r.old)
+		must(t, err)
+		return raw
 	}
-	raw, err := json.Marshal(value)
+	must(t, turnstore.Write(path, "diff", r.next))
+	raw, err := os.ReadFile(path)
+	must(t, err)
+	wire := fields(t, raw)
+	delete(wire, "turntaking")
+	raw, err = json.Marshal(wire)
 	must(t, err)
 	return raw
 }
@@ -442,10 +450,13 @@ func (f *fixture) switchEngine(t *testing.T, trial engine) engine {
 		return engine{old: old}
 	}
 	must(t, legacy.Save(path, trial.old))
-	_, old, err := turnstore.Read(path)
+	model, old, err := turnstore.ReadTeam(path)
 	must(t, err)
+	if model != nil || old == nil {
+		t.Fatal("a frozen writer's file must take the legacy import path")
+	}
 	old.Roster = turnstore.LegacyRoster{Launch: f.launch.Ref(), Name: "diff", Members: f.roster(), ReadAt: epoch}
-	next, err := turnstore.ImportLegacy(old)
+	next, err := turnstore.ImportLegacy(*old)
 	must(t, err)
 	f.edges(next)
 	return engine{next: next}

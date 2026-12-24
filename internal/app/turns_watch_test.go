@@ -127,3 +127,8 @@ func TestWatcherReportsTurnStateWriteFailure(t *testing.T) {
 		t.Fatalf("watcher log = %q, want the turn state write diagnostic", got)
 	}
 }
+
+// takeFixtureSignals inspects the hook files without requiring a registered launch.
+func takeFixtureSignals(dir string) ([]turnfile.Signal, error) {
+	return turnfile.TakeReadySignals(dir, nil)
+}

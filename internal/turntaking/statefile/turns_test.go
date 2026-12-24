@@ -2,6 +2,7 @@ package statefile
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -39,6 +40,8 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	if err = json.Unmarshal(raw, &wire); err != nil {
 		t.Fatal(err)
 	}
+	want := maps.Clone(wire)
+	delete(want, "turntaking")
 	wire["team"], wire["holder"], wire["opened"] = json.RawMessage(`"different"`), json.RawMessage(`"human"`), json.RawMessage(`{}`)
 	raw, err = json.Marshal(wire)
 	if err != nil {
@@ -47,12 +50,25 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	if err = os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loaded, view, err := Read(path)
+	loaded, legacy, err := ReadTeam(path)
+	if err != nil || loaded == nil || legacy != nil {
+		t.Fatalf("model-only reload: team=%v legacy=%v err=%v", loaded, legacy, err)
+	}
+	restored := filepath.Join(filepath.Dir(path), "restored.json")
+	if err := Write(restored, "demo", loaded); err != nil {
+		t.Fatal(err)
+	}
+	written, err := os.ReadFile(restored)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := ProjectLegacy(team, "demo"); !reflect.DeepEqual(view, want) {
-		t.Fatalf("projection after reload = %+v; want %+v", view, want)
+	var projected map[string]json.RawMessage
+	if err := json.Unmarshal(written, &projected); err != nil {
+		t.Fatal(err)
+	}
+	delete(projected, "turntaking")
+	if !reflect.DeepEqual(projected, want) {
+		t.Fatalf("legacy keys after model reload = %s; want %v", written, want)
 	}
 	display, err := ReadDisplay(path)
 	if err != nil {
@@ -72,10 +88,23 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err = Read(path); err == nil {
-		t.Fatal("a corrupt model field must not fall back to the old keys")
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+	}{
+		{"invalid model beside usable legacy keys", raw},
+		{"malformed document", []byte(`{"team":"demo",`)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.WriteFile(path, tc.raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if loaded, legacy, err := ReadTeam(path); err == nil || loaded != nil || legacy != nil {
+				t.Fatalf("ReadTeam returned %v, %v, %v for a corrupt file", loaded, legacy, err)
+			}
+			if display, err := ReadDisplay(path); err == nil || display != nil {
+				t.Fatalf("ReadDisplay returned %v, %v for a corrupt file", display, err)
+			}
+		})
 	}
 }
