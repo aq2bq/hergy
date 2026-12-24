@@ -3,7 +3,6 @@ package app
 import (
 	"time"
 
-	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -11,10 +10,7 @@ func witnessedTurnExits(snapshot turnObservation) []staffing.AgentExited {
 	launch := snapshot.Run.Staffing()
 	var exits []staffing.AgentExited
 	for _, observation := range snapshot.Recovery {
-		if observation.Presence != recovery.Exited {
-			continue
-		}
-		if exit, ok := launch.ObserveAgentExit(observation.Agent); ok {
+		if exit, ok := observation.WitnessedExit(launch); ok {
 			exits = append(exits, exit)
 		}
 	}
