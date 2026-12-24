@@ -9,6 +9,7 @@ import (
 // StartConversationReason explains why a launch will start fresh or cannot resume.
 type StartConversationReason string
 
+// Reasons distinguish an explicit fresh start from an unavailable conversation.
 const (
 	FreshRequested                StartConversationReason = "fresh"
 	ResumeUnsupported             StartConversationReason = "kind_unsupported"
