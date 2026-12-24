@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
@@ -21,7 +22,7 @@ const (
 
 var agy = Driver{
 	rexResume: nativeRexResume("agy", agyConversation, rexAgyLauncher, agyRexRule, agyRexCommand),
-	app:       "antigravity", doneReply: readAgyReply, ready: agyReady,
+	app:       agentkind.DeclareRexName("antigravity"), doneReply: readAgyReply, ready: agyReady,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{

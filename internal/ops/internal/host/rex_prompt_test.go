@@ -37,9 +37,9 @@ func TestRexStatusMatchesProcessAndDoesNotHideBlockingChildren(t *testing.T) {
 	at := time.Unix(100, 0)
 	owner := rexProcessIdentity{PID: 42, Name: "codex"}
 	reports := []rexStatus{
-		{State: "working", App: "codex", Owner: rexProcessIdentity{PID: 42, Name: "zsh"}, Updated: at.Add(time.Second)},
-		{State: "blocked", App: "codex", Owner: owner, Updated: at},
-		{State: "idle", App: "codex", Owner: owner, Updated: at.Add(time.Second)},
+		{State: "working", App: agentkind.ReadRexName("codex"), Owner: rexProcessIdentity{PID: 42, Name: "zsh"}, Updated: at.Add(time.Second)},
+		{State: "blocked", App: agentkind.ReadRexName("codex"), Owner: owner, Updated: at},
+		{State: "idle", App: agentkind.ReadRexName("codex"), Owner: owner, Updated: at.Add(time.Second)},
 	}
 	if got := matchRexStatus(rexProcess{Foreground: owner}, reports, agentkind.FromProfile("codex")).State; got != "blocked" {
 		t.Fatalf("startup question hidden by idle report: %s", got)
@@ -133,7 +133,7 @@ func TestRexStatusMatchesArgv0AfterTheExecutableIsRenamed(t *testing.T) {
 		{"different name", 42, "other", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			report := rexStatus{State: "idle", App: "antigravity", Updated: at, Owner: rexProcessIdentity{PID: tc.pid, Name: tc.owner}}
+			report := rexStatus{State: "idle", App: agentkind.ReadRexName("antigravity"), Updated: at, Owner: rexProcessIdentity{PID: tc.pid, Name: tc.owner}}
 			if got := matchRexStatus(proc, []rexStatus{report}, agentkind.FromProfile("agy")).State; got != tc.want {
 				t.Fatalf("matched status = %q, want %q", got, tc.want)
 			}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/definition"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
@@ -18,7 +19,7 @@ const claudeResumeOption = "--resume"
 
 var claudeDriver = Driver{
 	rexResume: nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
-	app:       "claude-code", ready: claudeReady, plan: planClaude,
+	app:       agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
 	recovery:   LiveRecovery{process: "claude", screen: claudeScreenState, history: claudeHistory},
 	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
 	transcript: readClaudeTranscript, resume: nativeResume{claudeResumeOption, findClaudeSessions},

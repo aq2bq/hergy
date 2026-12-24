@@ -25,4 +25,27 @@ func (k *Kind) UnmarshalText(data []byte) error {
 }
 
 // RexName is an app name used in Rex's program status and prompt protocols.
-type RexName string
+type RexName struct{ name string }
+
+// DeclareRexName names the app a driver uses in Rex.
+func DeclareRexName(name string) RexName { return RexName{name: name} }
+
+// ReadRexName reads an app name reported by Rex.
+func ReadRexName(name string) RexName { return RexName{name: name} }
+
+// RexName returns the default app name for a configured kind.
+func (k Kind) RexName() RexName { return DeclareRexName(k.String()) }
+
+func (n RexName) String() string { return n.name }
+
+// IsZero reports whether the app name is empty.
+func (n RexName) IsZero() bool { return n == (RexName{}) }
+
+// MarshalText encodes the app name as a string in Rex's protocol.
+func (n RexName) MarshalText() ([]byte, error) { return []byte(n.String()), nil }
+
+// UnmarshalText reads an app name from Rex's protocol.
+func (n *RexName) UnmarshalText(data []byte) error {
+	*n = ReadRexName(string(data))
+	return nil
+}

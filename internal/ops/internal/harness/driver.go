@@ -47,10 +47,10 @@ func IntegratedKinds() []string { return slices.Sorted(maps.Keys(drivers)) }
 
 // App is the name the harness reports to Rex.
 func (d Driver) App() agentkind.RexName {
-	if d.app != "" {
+	if !d.app.IsZero() {
 		return d.app
 	}
-	return agentkind.RexName(d.kind.String())
+	return d.kind.RexName()
 }
 
 // Ready interprets the matching Rex state, reading the screen only if needed.
