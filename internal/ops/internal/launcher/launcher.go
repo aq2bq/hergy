@@ -23,9 +23,9 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/layout"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/progress"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 	"github.com/aq2bq/hergy/internal/words"
 )
 

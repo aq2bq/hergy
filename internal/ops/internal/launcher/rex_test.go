@@ -21,7 +21,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
-	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
 type rexLaunch struct {

@@ -8,7 +8,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 	"github.com/aq2bq/hergy/internal/startrequest"
 )
 

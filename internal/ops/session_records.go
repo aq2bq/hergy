@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
 func openSessionLog() (sessionlog.Log, error) {
