@@ -451,9 +451,12 @@ func (l *Launcher) Refresh(members []definition.Start, selfPane domainname.PaneI
 					return err
 				}
 				undelivered = append(undelivered, err)
-				continue
+			} else {
+				restarted = append(restarted, target.member.Name.String())
 			}
-			restarted = append(restarted, target.member.Name.String())
+			if from == target.pane {
+				from = l.paneOf(target.member.Name.String())
+			}
 			continue
 		}
 		if err := l.addMember(target.member, from, layout.Direction(depth), tab.label); err != nil {

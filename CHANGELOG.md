@@ -5,6 +5,7 @@
 ### Fixed
 
 - Add members to a running team with `hergy apply` and show that command when `hergy refresh --dry` finds a member without a pane.
+- Add a new pane next to a restarted member when one `hergy apply` both restarts and adds members.
 
 ## 0.16.0 - 2026-12-24
 
