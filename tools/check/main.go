@@ -243,7 +243,7 @@ func (r *runner) lintGate() error {
 	if err != nil {
 		return err
 	}
-	return r.exec(lint, "run", "./...")
+	return r.exec(lint, "run", "--allow-parallel-runners", "./...")
 }
 
 func (r *runner) archGate() error {

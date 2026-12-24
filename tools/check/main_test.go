@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -64,6 +67,30 @@ func TestSelectGatesRefusesAnUnknownName(t *testing.T) {
 	got, err := selectGates([]string{"vuln", "fmt"})
 	if err != nil || len(got) != 2 || got[0].name != "vuln" || got[1].name != "fmt" {
 		t.Fatalf("selectGates(vuln fmt) = %v, %v", got, err)
+	}
+}
+
+func TestLintGateAllowsParallelRunners(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake lint executable uses a shell script")
+	}
+	dir := t.TempDir()
+	lint := filepath.Join(dir, "golangci-lint")
+	if err := os.WriteFile(lint, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stamp := tools["golangci-lint"].version + " " + runtime.Version() + "\n"
+	if err := os.WriteFile(lint+".version", []byte(stamp), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	r := runner{root: dir, bin: dir, stdout: &out}
+	if err := r.lintGate(); err != nil {
+		t.Fatalf("lint gate: %v\n%s", err, out.String())
+	}
+	_, args, _ := strings.Cut(out.String(), "\n")
+	if want := "run\n--allow-parallel-runners\n./...\n"; args != want {
+		t.Fatalf("lint arguments = %q, want %q", args, want)
 	}
 }
 
