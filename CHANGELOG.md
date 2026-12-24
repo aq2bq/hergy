@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Retry closing the old pane after a replacement once the watcher verifies it has stopped.
+
 - Stop forwarding empty XDG paths to new Rex sessions and member panes, a behavior introduced in v0.13.0.
 
 - Show running members as unavailable in Apply when Rex has no usable status report.
