@@ -690,7 +690,7 @@
   "turns.to_human_silent": "%s stopped without writing a line; %snothing to hand on, so the turn is the human's%s\n",
   "turns.to_human_undelivered": "%s → %s: could not be handed on (%s). The turn goes to the human\n",
   "turns.started": "the human started %s's turn\n",
-  "turns.internal_thread": "Ignored turn-done (agent's internal thread).\n",
+  "turns.internal_thread": "Ignored turn-done for %s (agent's internal thread).\n",
   "turns.read_error": "%s cannot be read: %s\n",
   "turns.save_error": "the turn's state cannot be written: %s\n",
   "turns.wired": "members whose harness signals the end of a turn: %s\n",

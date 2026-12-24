@@ -57,18 +57,18 @@ func TurnDone(in TurnDoneInput) error {
 	}
 	notice.AfterTurn(saved)
 	if disposition == staffing.InternalThreadSignal {
-		return logInternalThread(dir, in.Team, sig.At)
+		return logInternalThread(dir, in.Team, sig.Member, sig.At)
 	}
 	return nil
 }
 
-func logInternalThread(dir, team string, at time.Time) error {
+func logInternalThread(dir, team, member string, at time.Time) error {
 	log, err := openTurnsLog(turns.LogPath(dir, team))
 	if err != nil {
 		return err
 	}
 	out := &stampWriter{out: log, clock: func() time.Time { return at }}
-	_, err = io.WriteString(out, i18n.T("turns.internal_thread"))
+	_, err = io.WriteString(out, i18n.Tf("turns.internal_thread", member))
 	return errors.Join(err, log.Close())
 }
 
