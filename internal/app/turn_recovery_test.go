@@ -73,7 +73,11 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 		return "", staffing.ReplacementResult{}, err
 	}
 	agent, _ := launch.Agent(ref.Member.Name)
-	result, err := launch.ReplacementClosed(agent.Ref, d.cleanupErr == nil)
+	oldClose := staffing.Closed
+	if d.cleanupErr != nil {
+		oldClose = staffing.CloseRefused
+	}
+	result, err := launch.ReplacementClosed(agent.Ref, oldClose)
 	return "replacement", result, errors.Join(err, d.cleanupErr)
 }
 func (d *recoveryIO) Lookup(name.Target) (staffingrex.Agent, error) {

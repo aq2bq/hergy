@@ -1,6 +1,7 @@
 package rexdriver
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -227,17 +228,26 @@ func forgetRexAttempt(a staffingfile.RexAttempt) error {
 }
 
 func (r *Rex) closeAttempt(a staffingfile.RexAttempt) error {
+	_, err := r.closeAttemptResult(a)
+	return err
+}
+
+func (r *Rex) closeAttemptResult(a staffingfile.RexAttempt) (staffing.PaneCloseResult, error) {
 	block, err := rexid.ParseBlock(a.BlockID)
 	if err != nil {
-		return err
+		return staffing.CloseUnreadable, err
 	}
 	if err := r.closeBlock(block); err != nil {
-		return err
+		// The command can time out without a subsequent observation of the pane.
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			return staffing.CloseUnreadable, err
+		}
+		return staffing.CloseRefused, err
 	}
 	// Once the block is gone, a cleanup error cannot roll a replacement
 	// back to it. Team and worker down also clean their recorded attempts.
 	_ = forgetRexAttempt(a)
-	return nil
+	return staffing.Closed, nil
 }
 
 // ClosePane closes a registered Rex pane in its current session.
@@ -413,27 +423,30 @@ func (r *Rex) placeReplacement(previous staffingfile.RexAttempt, member *staffin
 	}
 	if focus {
 		if err := r.api("session.focus_block", map[string]any{"block_id": next.BlockID}); err != nil {
-			result, rollbackErr := r.rollbackReplacement(next, previous)
+			// Focus failed before there was any old-pane close result.
+			result, rollbackErr := r.rollbackReplacement(next, previous, staffing.CloseUnreadable)
 			return "", result, errors.Join(err, rollbackErr)
 		}
 	}
-	if err := r.closeAttempt(previous); err != nil {
+	oldClose, err := r.closeAttemptResult(previous)
+	if err != nil {
 		if focus {
 			err = errors.Join(err, r.api("session.focus_block", map[string]any{"block_id": previous.BlockID}))
 		}
-		result, rollbackErr := r.rollbackReplacement(next, previous)
+		result, rollbackErr := r.rollbackReplacement(next, previous, oldClose)
 		return "", result, errors.Join(err, rollbackErr)
 	}
-	result, err := r.store.ReplacementClosed(r.team, r.generation, next, true)
+	result, err := r.store.ReplacementClosed(r.team, r.generation, next, oldClose)
 	return name.PaneID(next.BlockID), result, err
 }
 
-func (r *Rex) rollbackReplacement(next, old staffingfile.RexAttempt) (staffing.ReplacementResult, error) {
-	if err := r.closeAttempt(next); err != nil {
-		result, recordErr := r.store.ReplacementClosed(r.team, r.generation, next, false)
-		return result, errors.Join(err, recordErr)
+func (r *Rex) rollbackReplacement(next, old staffingfile.RexAttempt, oldClose staffing.PaneCloseResult) (staffing.ReplacementResult, error) {
+	newClose, closeErr := r.closeAttemptResult(next)
+	result, recordErr := r.store.RollBackReplacement(r.team, r.generation, next, old, oldClose, newClose)
+	if closeErr != nil {
+		return result, errors.Join(closeErr, recordErr)
 	}
-	return staffing.ReplacementResult{}, r.store.RestoreRexAttempt(r.team, r.generation, next, old)
+	return result, recordErr
 }
 
 func (r *Rex) runPane(cwd, label, anchor, direction string, share float64, program []string) ([]byte, error) {

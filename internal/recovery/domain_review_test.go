@@ -318,7 +318,7 @@ func TestLiveReplacementWithoutReportsStopsAtFive(t *testing.T) {
 			t.Fatal(err)
 		}
 		ref := staffing.AgentRef{Member: next.Member, ID: next.ID, Pane: pane.Pane}
-		result, err := launch.ReplacementClosed(ref, true)
+		result, err := launch.ReplacementClosed(ref, staffing.Closed)
 		if err != nil || !record.AcceptReplacement(claim, result) {
 			t.Fatalf("did not accept replacement %d: %+v, %v", i, result, err)
 		}

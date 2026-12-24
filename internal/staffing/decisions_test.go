@@ -56,7 +56,7 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 	if exchange := l.Registration().Replacements[worker.Name]; exchange.Stage != ReplacingPane || exchange.Previous.ID != old.Ref.ID {
 		t.Fatalf("replacement after reservation = %+v", exchange)
 	}
-	if _, err := l.ReplacementClosed(old.Ref, true); !errors.Is(err, ErrRunChanged) {
+	if _, err := l.ReplacementClosed(old.Ref, Closed); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("old agent settled an unplaced replacement: %v", err)
 	}
 	signal := TurnDoneSignal{Launch: "run", Label: worker.Name, ID: next.ID, Pane: "next-pane"}
@@ -71,7 +71,7 @@ func TestReplacementSettlesAfterPlacementAndRetainsTheHire(t *testing.T) {
 	if !ok || current.Ref.Member.Hire != worker.Ref() || current.Ref == old.Ref {
 		t.Fatalf("worker registration = %+v, want a new agent under hire %+v", current, worker.Ref())
 	}
-	outcome, err := l.ReplacementClosed(current.Ref, true)
+	outcome, err := l.ReplacementClosed(current.Ref, Closed)
 	if err != nil || outcome.Current() != current.Ref || outcome.Replacement().Stage != Replaced || len(l.Registration().Replacements) != 0 {
 		t.Fatalf("replacement = %+v, %v", outcome, err)
 	}

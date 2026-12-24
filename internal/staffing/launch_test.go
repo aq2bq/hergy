@@ -39,7 +39,7 @@ func TestReplacementCleanupOwnsOldPaneWithoutAcceptingOldHookOrTell(t *testing.T
 	if panes := l.PlanDown().Panes(); len(panes) != 2 || !slices.Contains(panes, "old-pane") || !slices.Contains(panes, "new-pane") {
 		t.Fatalf("down during replacement owns %v", panes)
 	}
-	result, err := l.ReplacementClosed(current.Ref, false)
+	result, err := l.ReplacementClosed(current.Ref, CloseRefused)
 	if err != nil || !result.Valid() || result.Replacement().Stage != CleanupPending {
 		t.Fatalf("lost failed cleanup: %+v %v", result, err)
 	}
@@ -68,10 +68,10 @@ func TestRollbackCannotRegisterAnotherLabel(t *testing.T) {
 		Replacements: map[string]Replacement{"a": {Previous: Invocation{ID: "old", Label: "a", Pane: "old-pane"}, Request: "new"}},
 	})
 	current, _ := l.Invocation("a")
-	if err := l.RollBack(current, Invocation{ID: "old", Label: "b", Pane: "old-pane"}); !errors.Is(err, ErrRunChanged) {
+	if _, err := l.RollBack(current, Invocation{ID: "old", Label: "b", Pane: "old-pane"}, CloseRefused, Closed); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("cross-member rollback accepted: %v", err)
 	}
-	if err := l.RollBack(current, Invocation{ID: "different", Label: "a", Pane: "old-pane"}); !errors.Is(err, ErrRunChanged) {
+	if _, err := l.RollBack(current, Invocation{ID: "different", Label: "a", Pane: "old-pane"}, CloseRefused, Closed); !errors.Is(err, ErrRunChanged) {
 		t.Fatalf("mismatched previous invocation accepted: %v", err)
 	}
 }

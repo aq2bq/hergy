@@ -126,7 +126,7 @@ func placeRecoverySession(t *testing.T, launch *staffing.Launch, previous staffi
 		t.Fatal(err)
 	}
 	ref := staffing.AgentRef{Member: next.Member, ID: next.ID, Pane: pane}
-	if _, err := launch.ReplacementClosed(ref, true); err != nil {
+	if _, err := launch.ReplacementClosed(ref, staffing.Closed); err != nil {
 		t.Fatal(err)
 	}
 	agent, ok := launch.CurrentAgent(ref)

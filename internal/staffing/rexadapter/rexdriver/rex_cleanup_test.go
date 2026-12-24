@@ -8,6 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
@@ -111,7 +112,7 @@ func cleanupTeam(t *testing.T) (*Rex, staffingfile.Reading, staffingfile.RexAtte
 		t.Fatal(err)
 	}
 	next.BlockID = block.String()
-	if _, err := r.store.ReplacementClosed(r.team, r.generation, next, false); err != nil {
+	if _, err := r.store.ReplacementClosed(r.team, r.generation, next, staffing.CloseRefused); err != nil {
 		t.Fatal(err)
 	}
 	observed, err = r.current()

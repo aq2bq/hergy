@@ -112,11 +112,19 @@ func (s Store) CancelRexAttempt(team name.TeamName, gen staffing.LaunchRef, a, p
 	})
 }
 
-// RestoreRexAttempt restores the previous registration after rollback closes the new pane.
-func (s Store) RestoreRexAttempt(team name.TeamName, gen staffing.LaunchRef, replacement, previous RexAttempt) error {
-	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
-		return l.RollBack(ToAttempt(replacement), ToAttempt(previous))
+// RollBackReplacement settles the registration after the replacement pane's
+// close attempt.
+func (s Store) RollBackReplacement(team name.TeamName, gen staffing.LaunchRef, replacement, previous RexAttempt, oldClose, newClose staffing.PaneCloseResult) (staffing.ReplacementResult, error) {
+	var result staffing.ReplacementResult
+	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
+		var err error
+		result, err = l.RollBack(ToAttempt(replacement), ToAttempt(previous), oldClose, newClose)
+		return err
 	})
+	if err != nil {
+		return staffing.ReplacementResult{}, err
+	}
+	return result, nil
 }
 
 // PlaceRexAttempt attaches Rex's returned pane and window to the request.
@@ -163,12 +171,12 @@ func (s Store) RecordTurnDone(team name.TeamName, signal staffing.TurnDoneSignal
 }
 
 // ReplacementClosed records the new agent and any old pane still awaiting closure.
-func (s Store) ReplacementClosed(team name.TeamName, gen staffing.LaunchRef, r RexAttempt, oldClosed bool) (staffing.ReplacementResult, error) {
+func (s Store) ReplacementClosed(team name.TeamName, gen staffing.LaunchRef, r RexAttempt, oldClose staffing.PaneCloseResult) (staffing.ReplacementResult, error) {
 	var result staffing.ReplacementResult
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		ref := staffing.AgentRef{Member: l.Member(r.Label), ID: staffing.InvocationID(r.ID), Pane: staffing.PaneRef(r.BlockID)}
 		var err error
-		result, err = l.ReplacementClosed(ref, oldClosed)
+		result, err = l.ReplacementClosed(ref, oldClose)
 		return err
 	})
 	if err != nil {

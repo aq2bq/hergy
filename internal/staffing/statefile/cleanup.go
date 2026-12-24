@@ -18,7 +18,7 @@ func (s Store) CompletePendingCleanup(team name.TeamName, cleanup staffing.Pendi
 		if err != nil || !closed {
 			return err
 		}
-		if _, err := launch.ReplacementClosed(cleanup.Current, true); err != nil {
+		if _, err := launch.ReplacementClosed(cleanup.Current, staffing.Closed); err != nil {
 			return err
 		}
 		if err := s.writeLaunch(team, launch); err != nil {

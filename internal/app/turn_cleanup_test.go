@@ -71,7 +71,7 @@ func newCleanupWatcherFixture(t *testing.T) cleanupWatcherFixture {
 		t.Fatal(err)
 	}
 	current = place(current, "block:01a27827-3a33-7c5c-b1d2-efc82d98023d")
-	result, err := store.ReplacementClosed(f.w.team, gen, current, false)
+	result, err := store.ReplacementClosed(f.w.team, gen, current, staffing.CloseRefused)
 	if err != nil || !result.Valid() || result.Replacement().Stage != staffing.CleanupPending {
 		t.Fatalf("saved replacement = %+v, %v", result, err)
 	}

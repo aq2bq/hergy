@@ -241,7 +241,11 @@ func (f *fixture) place(t *testing.T, name string, at time.Time, closeOld bool) 
 	f.refs[name] = agent.Ref
 	f.readings[name] = legacy.Agent{Name: name, Status: "idle", Seq: 1, StatusAt: at, DoneCloses: name == "spec"}
 	if old.ID != "" {
-		result, err := f.launch.ReplacementClosed(agent.Ref, closeOld)
+		oldClose := s.CloseRefused
+		if closeOld {
+			oldClose = s.Closed
+		}
+		result, err := f.launch.ReplacementClosed(agent.Ref, oldClose)
 		must(t, err)
 		return result
 	}

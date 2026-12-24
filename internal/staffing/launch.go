@@ -516,26 +516,31 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 	return nil
 }
 
-// RollBack restores the original agent after the new pane has been removed.
-func (l *Launch) RollBack(replacement, previous Invocation) error {
+// RollBack restores the original agent when the new pane closed. Otherwise
+// the new registration keeps the old pane for cleanup.
+func (l *Launch) RollBack(replacement, previous Invocation, oldClose, newClose PaneCloseResult) (ReplacementResult, error) {
+	if newClose != Closed {
+		ref := AgentRef{Member: l.Member(replacement.Label), ID: replacement.ID, Pane: replacement.Pane}
+		return l.ReplacementClosed(ref, oldClose)
+	}
 	current := l.registration.Invocations[replacement.Label]
 	if current.ID == "" || current.ID != replacement.ID || current.Pane != replacement.Pane ||
 		previous.ID == "" || previous.Pane == "" || previous.Label != replacement.Label {
-		return ErrRunChanged
+		return ReplacementResult{}, ErrRunChanged
 	}
 	if saved, ok := l.registration.Replacements[replacement.Label]; ok {
 		if saved.Request != replacement.ID || saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
-			return ErrRunChanged
+			return ReplacementResult{}, ErrRunChanged
 		}
 		previous = saved.Previous
 	}
 	l.registration.Invocations[previous.Label] = previous
 	delete(l.registration.Replacements, replacement.Label)
-	return nil
+	return ReplacementResult{}, nil
 }
 
 // ReplacementClosed settles an exchange or retains its old pane for down.
-func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementResult, error) {
+func (l *Launch) ReplacementClosed(ref AgentRef, oldClose PaneCloseResult) (ReplacementResult, error) {
 	label := ref.Member.Name
 	agent, ok := l.Agent(label)
 	exchange := l.registration.Replacements[label]
@@ -550,7 +555,7 @@ func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementRes
 	if exchange.Request != ref.ID {
 		return ReplacementResult{}, ErrRunChanged
 	}
-	if oldClosed {
+	if oldClose == Closed {
 		exchange.Stage = Replaced
 		delete(l.registration.Replacements, label)
 	} else {

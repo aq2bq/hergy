@@ -292,7 +292,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 		t.Fatal("new writer did not retain the exchange during placement")
 	}
 	mixedNext.BlockID, mixedNext.WindowID = newBlock.String(), window.String()
-	_, err = mixed.ReplacementClosed(name, mixedGen, mixedNext, false)
+	_, err = mixed.ReplacementClosed(name, mixedGen, mixedNext, staffing.CloseRefused)
 	requireWire(t, err)
 	pending := requireState(t, mixed, name).Staffing().PendingCleanups()
 	if len(pending) != 1 || pending[0].Previous.Pane != staffing.PaneRef(oldBlock.String()) {
@@ -316,7 +316,8 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	next.BlockID, next.WindowID = newBlock.String(), window.String()
 	mixedNext.BlockID, mixedNext.WindowID = next.BlockID, next.WindowID
 	requireWire(t, against.RestoreRexAttempt(name, gen, next, old))
-	requireWire(t, mixed.RestoreRexAttempt(name, mixedGen, mixedNext, statefile.RexAttempt(old)))
+	_, err = mixed.RollBackReplacement(name, mixedGen, mixedNext, statefile.RexAttempt(old), staffing.CloseRefused, staffing.Closed)
+	requireWire(t, err)
 	if got, want := readLegacyKeys(t, mixed.Path(name)), readLegacyKeys(t, against.Path(name)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("mixed-writer rollback: got %+v, want %+v", got, want)
 	}
