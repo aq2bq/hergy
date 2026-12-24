@@ -389,7 +389,7 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 	for _, tc := range []struct {
 		name, marker string
 		cleanup      bool
-	}{{"success", "", true}, {"name release timeout", "keep-block", true}, {"close refused", "fail-close", false}} {
+	}{{"success", "", true}, {"close visibility timeout", "keep-block", false}, {"close refused", "fail-close", false}} {
 		t.Run(tc.name, func(t *testing.T) {
 			newFixture(t)
 			mustRun(t, "new", "demo")

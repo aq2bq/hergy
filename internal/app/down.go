@@ -100,8 +100,7 @@ type DownResult struct {
 }
 
 // DownTeam owns preconditions, execution and cleanup for every whole-team stop.
-// Only success and name-release timeout end the run's turn records and cancel
-// a pending screen launch. Other errors and cancellation retain them (d-aad0).
+// The run ends only after its registered panes have disappeared from Rex.
 func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if in.Target.team.Team.String() == "" {
 		return out, i18n.Errorf("error.no_running_teams")
@@ -151,7 +150,7 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if !plan.Stopped {
 		order = launcher.DownReportOrder{Members: plan.Members, RosterFirst: true}
 	}
-	_, closeErr := l.Down(order, in.SelfPane, in.Dry)
+	_, outcome, closeErr := l.Down(order, in.SelfPane, in.Dry)
 	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
 	if in.Dry {
 		if closeErr == nil {
@@ -160,10 +159,10 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 		}
 		return out, closeErr
 	}
-	return completeTeamDown(ctx, in, out, closeErr, dirs)
+	return completeTeamDown(ctx, in, out, outcome, closeErr, dirs)
 }
 
-func completeTeamDown(ctx context.Context, in DownInput, out DownResult, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
+func completeTeamDown(ctx context.Context, in DownInput, out DownResult, outcome staffing.LaunchDown, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
 	plan := &out.Plan
 	out.Started, out.OperationErr = true, closeErr
 	if ctx.Err() != nil {
@@ -171,26 +170,23 @@ func completeTeamDown(ctx context.Context, in DownInput, out DownResult, closeEr
 	}
 	if closeErr != nil {
 		downEvent(in, DownEvent{Failure: closeErr})
-		if _, timeout := errors.AsType[*launcher.TeamDownTimeout](closeErr); !timeout {
-			return out, closeErr
-		}
+		return out, closeErr
 	}
 	out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	cleanupErr := finishDownRun(in.Target.team.State.Staffing(), plan.Team.Team.String())
+	if err := finishDownRun(in.Target.team.State.Staffing(), plan.Team.Team.String(), outcome); err != nil {
+		return out, err
+	}
 	in.Locks.CancelTeam(plan.Team.Team.String())
 	if in.CancelPendingStart != nil {
 		in.CancelPendingStart(plan.Team.Team.String(), in.Now)
 	}
-	if cleanupErr != nil {
-		return out, cleanupErr
-	}
-	out.Next = downResumeCommand(plan, closeErr)
-	return out, closeErr
+	out.Next = downResumeCommand(plan)
+	return out, nil
 }
 
-func downResumeCommand(plan *DownPlan, err error) string {
-	if err != nil || plan.Team.Definition == "" {
+func downResumeCommand(plan *DownPlan) string {
+	if plan.Team.Definition == "" {
 		return ""
 	}
 	return resumeCommand(plan.Team.Definition, plan.Team.Team.String()) + " -C '" + strings.ReplaceAll(plan.Project.String(), "'", "'\\''") + "'"
@@ -289,11 +285,12 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if err != nil {
 		return out, err
 	}
+	var outcome staffing.LaunchDown
 	if worker.Plan.Valid() {
 		if err := confirmWorkerDown(in.Target.team.State.Name(), worker.Plan); err != nil {
 			return out, err
 		}
-		_, err = l.DownWorkerPlanned(worker.Label, in.SelfPane, in.Dry, worker.Plan)
+		outcome, err = l.DownWorkerPlanned(worker.Label, in.SelfPane, in.Dry, worker.Plan)
 	} else {
 		_, err = l.DownWorker(worker.Label, in.SelfPane, in.Dry)
 	}
@@ -314,7 +311,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 			name, nameErr := domainname.ParseTeamName(worker.Team.String())
 			if nameErr == nil {
 				if worker.Plan.Valid() {
-					stateErr = store.FinishWorkerDown(name, in.Target.team.State.Generation(), worker.Plan)
+					stateErr = store.FinishWorkerDown(name, in.Target.team.State.Generation(), worker.Plan, outcome)
 				} else {
 					stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
 				}
@@ -401,7 +398,7 @@ func (w *downText) Write(text []byte) (int, error) {
 
 func (w *downText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
 
-func finishDownRun(launch *staffing.Launch, teamName string) error {
+func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.LaunchDown) error {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return err
@@ -413,7 +410,7 @@ func finishDownRun(launch *staffing.Launch, teamName string) error {
 		}
 		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
 	}
-	return store.Finish(launch.Name(), launch.Ref(), func() error {
+	return store.Finish(launch.Name(), launch.Ref(), outcome, func() error {
 		return errors.Join(clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
 	})
 }

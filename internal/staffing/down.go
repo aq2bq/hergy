@@ -3,6 +3,7 @@ package staffing
 import (
 	"cmp"
 	"slices"
+	"time"
 )
 
 // Down identifies a launch or one of its hires and the panes it owns at plan
@@ -91,4 +92,87 @@ func (l *Launch) OwnedInvocations() []Invocation {
 		}
 	}
 	return out
+}
+
+// PaneCloseResult records whether a planned pane can be confirmed gone.
+type PaneCloseResult uint8
+
+// A close can be confirmed, refused, timed out, or unreadable.
+const (
+	Closed PaneCloseResult = iota + 1
+	CloseRefused
+	CloseTimedOut
+	CloseUnreadable
+)
+
+// PaneClose records one pane's observed close outcome.
+type PaneClose struct {
+	Pane   PaneRef
+	Result PaneCloseResult
+}
+
+// LaunchDown records the outcome of closing a launch or a hire.
+type LaunchDown struct {
+	plan  Down
+	panes []PaneClose
+}
+
+// IncompleteDown keeps a terminal failure with the pane it relates to.
+func IncompleteDown(pane PaneClose) LaunchDown { return LaunchDown{panes: []PaneClose{pane}} }
+
+// TimedOut reports whether the close deadline expired with a pane still visible.
+func (d LaunchDown) TimedOut() bool {
+	return slices.ContainsFunc(d.panes, func(pane PaneClose) bool { return pane.Result == CloseTimedOut })
+}
+
+// CheckClosed records the close outcomes or schedules another observation.
+func (d Down) CheckClosed(visible []PaneRef, now, deadline time.Time) (LaunchDown, time.Duration) {
+	if len(visible) != 0 && now.Before(deadline) {
+		return LaunchDown{}, min(200*time.Millisecond, deadline.Sub(now))
+	}
+	result := LaunchDown{plan: d}
+	for _, pane := range visible {
+		result.panes = append(result.panes, PaneClose{Pane: pane, Result: CloseTimedOut})
+	}
+	for _, placement := range d.placements {
+		if !slices.Contains(visible, placement.Pane) {
+			result.panes = append(result.panes, PaneClose{Pane: placement.Pane, Result: Closed})
+		}
+	}
+	return result, 0
+}
+
+// CanFinishDown authorizes removing the registration only after every owned pane
+// was checked, including panes added since the previous observation.
+func (l *Launch) CanFinishDown(result LaunchDown) bool {
+	return result.plan.worker == (MemberRef{}) && l.ownsDownResult(result)
+}
+
+// ownsDownResult checks that the scoped panes have disappeared and that the
+// registration has not gained an unobserved placement.
+func (l *Launch) ownsDownResult(result LaunchDown) bool {
+	plan := result.plan
+	if !plan.Valid() || plan.launch != l.Ref() || slices.ContainsFunc(result.panes, func(pane PaneClose) bool {
+		return pane.Result != Closed
+	}) {
+		return false
+	}
+	if plan.worker != (MemberRef{}) {
+		return l.OwnsWorkerDown(plan)
+	}
+	for _, current := range l.PlanDown().placements {
+		if !slices.ContainsFunc(plan.placements, func(observed Invocation) bool {
+			return current.ID == observed.ID && current.Pane == observed.Pane &&
+				current.Window == observed.Window && current.Label == observed.Label
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// CanFinishWorkerDown requires proof that the current hire's panes are gone.
+func (l *Launch) CanFinishWorkerDown(plan Down, result LaunchDown) bool {
+	return plan.worker != (MemberRef{}) && plan.worker == result.plan.worker &&
+		plan.launch == result.plan.launch && slices.Equal(plan.Panes(), result.plan.Panes()) && l.ownsDownResult(result)
 }

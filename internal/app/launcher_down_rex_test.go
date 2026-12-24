@@ -31,11 +31,11 @@ func registeredDown(t *testing.T, team name.TeamName) staffing.Down {
 func downRex(f *rexLaunch, path string, self name.PaneID, dry bool) (int, error) {
 	switch path {
 	case "by name":
-		return f.Launcher.Down(launch.DownReportOrder{
+		return f.downWithOrder(launch.DownReportOrder{
 			Members: []name.Seen{name.Observe("demo-lead"), name.Observe("demo-builder"), name.Observe("demo-missing")}, RosterFirst: true,
 		}, self, dry)
 	case "stopped":
-		return f.Launcher.Down(launch.DownReportOrder{}, self, dry)
+		return f.downWithOrder(launch.DownReportOrder{}, self, dry)
 	default:
 		return f.downFromDefinition(append(slices.Clone(f.starts), f.member("missing")), self, dry)
 	}
@@ -46,7 +46,12 @@ func (f *rexLaunch) downFromDefinition(members []staffing.MemberStart, self name
 	for _, member := range members {
 		order.Members = append(order.Members, member.Name.Observation())
 	}
-	return f.Launcher.Down(order, self, dry)
+	return f.downWithOrder(order, self, dry)
+}
+
+func (f *rexLaunch) downWithOrder(order launch.DownReportOrder, self name.PaneID, dry bool) (int, error) {
+	count, _, err := f.Down(order, self, dry)
+	return count, err
 }
 
 func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
@@ -405,7 +410,7 @@ func TestRexDownTimeoutWithoutCallerNamesEveryRemainingPane(t *testing.T) {
 	f.set(t, "keep-block", "*")
 	f.useLauncher(250)
 	start := f.now()
-	count, err := f.Launcher.Down(launch.DownReportOrder{
+	count, err := f.downWithOrder(launch.DownReportOrder{
 		Members: []name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, RosterFirst: true,
 	}, "", false)
 	if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {

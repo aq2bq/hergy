@@ -723,36 +723,40 @@ func (l *Launcher) restart(target refreshTarget, next StartupNext) error {
 	return l.start(member, next, "")
 }
 
-// waitGone waits until Agent releases all names, with one deadline for the
-// group. A disappeared name is not read again; only agent_not_found proves it
-// gone. Refresh, worker down and team down share this rule.
-func (l *Launcher) waitGone(names []domainname.Seen, timeoutError func([]domainname.Seen) error) error {
-	deadline := l.now().Add(time.Duration(l.timeout) * time.Millisecond)
-	remaining := append([]domainname.Seen(nil), names...)
-	for len(remaining) > 0 {
-		next := remaining[:0]
-		for _, name := range remaining {
-			_, found, err := rexadapter.Optional(l.driver.Lookup(name))
-			if err != nil {
-				return err
+// waitDownPanes rereads the registered panes until the closing scope is gone.
+func (l *Launcher) waitDownPanes(deadline time.Time, caller domainname.PaneID, worker staffing.Down, only []staffing.PaneRef,
+	timeoutError func([]rexadapter.Pane) error) (staffing.LaunchDown, error) {
+	for {
+		plan, panes, err := l.driver.DownInventory()
+		if err != nil {
+			return staffing.IncompleteDown(staffing.PaneClose{Result: staffing.CloseUnreadable}), err
+		}
+		if only != nil {
+			plan = worker
+		}
+		var visible []staffing.PaneRef
+		var remaining []rexadapter.Pane
+		for _, pane := range panes {
+			ref := staffing.PaneRef(pane.ID)
+			if pane.ID == caller || (only != nil && !slices.Contains(only, ref)) {
+				continue
 			}
-			if found {
-				next = append(next, name)
-			}
+			visible = append(visible, ref)
+			remaining = append(remaining, pane)
 		}
-		remaining = next
-		if len(remaining) == 0 {
-			return nil
+		result, wait := plan.CheckClosed(visible, l.now(), deadline)
+		if wait > 0 {
+			l.pause(wait)
+			continue
 		}
-		if !l.now().Before(deadline) {
-			return timeoutError(remaining)
+		if result.TimedOut() {
+			return result, timeoutError(remaining)
 		}
-		l.pause(min(200*time.Millisecond, deadline.Sub(l.now())))
+		return result, nil
 	}
-	return nil
 }
 
-// WithDownClock supplies a clock for down's wait for names to become available.
+// WithDownClock supplies a clock for confirming that down closed its panes.
 func (l *Launcher) WithDownClock(now func() time.Time, pause func(time.Duration)) *Launcher {
 	if pause == nil {
 		pause = func(step time.Duration) {
@@ -767,7 +771,7 @@ func (l *Launcher) WithDownClock(now func() time.Time, pause func(time.Duration)
 	return l.WithWaitClock(now, pause)
 }
 
-// WithWaitClock supplies the clock for name-release waits.
+// WithWaitClock supplies the clock for waits on terminal observations.
 // Nil functions retain the real clock and wait.
 func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)) *Launcher {
 	if now != nil {
@@ -825,52 +829,52 @@ type downTarget struct {
 // it. The members and the other workers are left alone (d-fa05). label is the
 // worker tab's label, "worker:<team>/<worker>".
 func (l *Launcher) DownWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
-	return l.downWorker(label, selfPane, dry, staffing.Down{})
+	count, _, err := l.downWorker(label, selfPane, dry, staffing.Down{})
+	return count, err
 }
 
 // DownWorkerPlanned uses the saved hire's pane list even when its tab is no
 // longer visible. Legacy observed workers still use DownWorker.
-func (l *Launcher) DownWorkerPlanned(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (int, error) {
-	return l.downWorker(label, selfPane, dry, plan)
+func (l *Launcher) DownWorkerPlanned(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (staffing.LaunchDown, error) {
+	_, result, err := l.downWorker(label, selfPane, dry, plan)
+	return result, err
 }
 
-func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (int, error) {
+func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID, dry bool, plan staffing.Down) (int, staffing.LaunchDown, error) {
 	observed, ok := label.WorkerIn(l.team)
 	if !ok {
-		return 0, i18n.Errorf("error.worker_not_running", label)
+		return 0, staffing.LaunchDown{}, i18n.Errorf("error.worker_not_running", label)
 	}
 	name := observed.Agent()
 	tabs, err := l.driver.Tabs()
 	if err != nil {
-		return 0, err
+		return 0, staffing.LaunchDown{}, err
 	}
 	tab, found := tabOf(tabs, label)
 	if !found && !plan.Valid() {
-		return 0, i18n.Errorf("error.worker_not_running", name)
+		return 0, staffing.LaunchDown{}, i18n.Errorf("error.worker_not_running", name)
 	}
 	targets, others, err := l.workerDownPanes(tab, found, name, plan)
 	if err != nil {
-		return 0, err
+		return 0, staffing.LaunchDown{}, err
 	}
 	closed := 0
 	var self *downTarget
 	for _, target := range targets {
 		if target.pane == selfPane {
-			// hergy's own pane, if a worker ever stood in it, is closed last: the
-			// close ends this process before it could say anything else.
 			target.self = true
 			held := target
 			self = &held
 			continue
 		}
 		if err := l.closePane(target, dry); err != nil {
-			return closed, err
+			return closed, refusedClose(target.pane), err
 		}
 		closed++
 	}
 	if self != nil {
 		if err := l.closePane(*self, dry); err != nil {
-			return closed, err
+			return closed, refusedClose(self.pane), err
 		}
 		closed++
 	}
@@ -878,29 +882,52 @@ func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID,
 	if found {
 		tabClosed, err = l.closeWorkerTab(tab, name, others, dry, plan)
 		if err != nil {
-			return closed, err
+			return closed, staffing.LaunchDown{}, err
+		}
+	}
+	var result staffing.LaunchDown
+	if !dry {
+		only := make([]staffing.PaneRef, 0, len(targets))
+		if plan.Valid() {
+			only = append(only, plan.Panes()...)
+		} else {
+			for _, target := range targets {
+				only = append(only, staffing.PaneRef(target.pane))
+			}
+		}
+		deadline := l.now().Add(time.Duration(l.timeout) * time.Millisecond)
+		result, err = l.waitDownPanes(deadline, "", plan, only, func(panes []rexadapter.Pane) error {
+			var names []string
+			for _, pane := range panes {
+				names = append(names, pane.Label.String())
+			}
+			return i18n.Errorf("error.worker_not_gone", strings.Join(names, ", "), l.timeout, name)
+		})
+		if err != nil {
+			return closed, result, err
 		}
 	}
 	if closed == 0 && !tabClosed {
 		fmt.Fprint(l.out, i18n.Tf("down.skipped", name))
-		return 0, nil
+		return 0, result, nil
 	}
 	if dry {
 		fmt.Fprint(l.out, i18n.Tf("down.dry_done", closed, 0))
 	} else {
-		if err := l.waitGone([]domainname.Seen{name}, func([]domainname.Seen) error { return i18n.Errorf("error.worker_not_gone", name, l.timeout, name) }); err != nil {
-			return closed, err
-		}
 		fmt.Fprint(l.out, i18n.Tf("down.done", closed, 0))
 	}
-	return closed, nil
+	return closed, result, nil
+}
+
+func refusedClose(pane domainname.PaneID) staffing.LaunchDown {
+	return staffing.IncompleteDown(staffing.PaneClose{Pane: staffing.PaneRef(pane), Result: staffing.CloseRefused})
 }
 
 func (l *Launcher) workerDownPanes(tab rexadapter.Tab, tabVisible bool, name domainname.Seen, plan staffing.Down) ([]downTarget, int, error) {
 	if !plan.Valid() {
 		return l.workerPanesIn(tab.ID, name)
 	}
-	panes, err := l.driver.Panes()
+	_, panes, err := l.driver.DownInventory()
 	if err != nil {
 		return nil, 0, err
 	}
@@ -926,7 +953,7 @@ func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []
 	if err != nil {
 		return nil, 0, err
 	}
-	panes, err := l.driver.Panes()
+	_, panes, err := l.driver.DownInventory()
 	if err != nil {
 		return nil, 0, err
 	}
@@ -1014,28 +1041,28 @@ type DownReportOrder struct {
 // Down closes the launch's visible owned panes. Report order can give the
 // requested members priority and report absent members, or follow pane order
 // for a stopped launch. It does not change which panes are eligible to close.
-func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool) (int, error) {
+func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool) (int, staffing.LaunchDown, error) {
 	var observed staffing.TeamDownObservation
 	var agents []rexadapter.Agent
 	var err error
 	if order.RosterFirst {
 		agents, err = l.driver.LiveAgents()
 		if err != nil {
-			return 0, err
+			return 0, staffing.LaunchDown{}, err
 		}
 		observed.Live = downAgentPlacements(agents)
 		observed.WorkerTabs, err = l.downTabLabels()
 		if err != nil {
-			return 0, err
+			return 0, staffing.LaunchDown{}, err
 		}
 	}
 	observed.PaneTabs, err = l.downTabLabels()
 	if err != nil {
-		return 0, err
+		return 0, staffing.LaunchDown{}, err
 	}
-	panes, err := l.driver.Panes()
+	_, panes, err := l.driver.DownInventory()
 	if err != nil {
-		return 0, err
+		return 0, staffing.LaunchDown{}, err
 	}
 	for _, pane := range panes {
 		observed.Visible = append(observed.Visible, staffing.DownPlacement{
@@ -1045,7 +1072,7 @@ func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool)
 	if len(panes) != 0 && agents == nil {
 		agents, err = l.driver.LiveAgents()
 		if err != nil {
-			return 0, err
+			return 0, staffing.LaunchDown{}, err
 		}
 	}
 	observed.LiveAtPaneRead = downAgentPlacements(agents)
@@ -1073,16 +1100,14 @@ func downAgentPlacements(agents []rexadapter.Agent) []staffing.DownPlacement {
 	return placements
 }
 
-// TeamDownTimeout means the other panes have been closed, but Rex still
-// retains their names. CLI callers must finish the team's cleanup even though
-// the shutdown failed. Pane-close and name-reading errors do not have this type.
+// TeamDownTimeout reports panes that remain visible after the close deadline.
 type TeamDownTimeout struct{ message string }
 
 func (e *TeamDownTimeout) Error() string { return e.message }
 
-// closeTargets executes the ordered closes, waits for name release, then closes
-// the caller's pane. On failure that pane stays open to show the error.
-func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (int, error) {
+// closeTargets closes the other panes first, verifies they are gone, then
+// closes the caller's pane so errors can be reported before it disappears.
+func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (int, staffing.LaunchDown, error) {
 	for _, member := range plan.Missing {
 		key := "down.skipped"
 		if dry {
@@ -1092,49 +1117,76 @@ func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (int, erro
 	}
 	l.stage(i18n.T("progress.stage.closing"))
 	closed := 0
-	var names []domainname.Seen
-	nameSeen := map[string]bool{}
 	for _, pane := range plan.Panes {
 		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped}
 		if err := l.closePane(target, dry); err != nil {
-			return 0, err
+			return 0, refusedClose(target.pane), err
 		}
 		closed++
-		if target.name.String() != "" && !nameSeen[target.name.String()] {
-			names = append(names, target.name)
-			nameSeen[target.name.String()] = true
-		}
 	}
+	var result staffing.LaunchDown
+	var err error
+	deadline := l.now().Add(time.Duration(l.timeout) * time.Millisecond)
 	if !dry {
-		err := l.waitGone(names, func(remaining []domainname.Seen) error {
-			key := "error.team_not_gone"
-			if plan.Caller != nil {
-				key = "error.team_not_gone_self"
-			}
-			return &TeamDownTimeout{message: i18n.Tf(key, strings.Join(seenStrings(remaining), ", "), l.timeout, l.team)}
-		})
+		var caller domainname.PaneID
+		if plan.Caller != nil {
+			caller = domainname.PaneID(plan.Caller.Pane)
+		}
+		result, err = l.waitTeamPanes(deadline, caller, plan)
 		if err != nil {
-			return closed, err
+			return closed, result, err
 		}
 	}
 	if plan.Caller != nil {
 		pane := *plan.Caller
 		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped, self: true}
 		if err := l.closePane(target, dry); err != nil {
-			return 0, err
+			return 0, refusedClose(target.pane), err
 		}
 		closed++
+		if !dry {
+			result, err = l.waitTeamPanes(deadline, "", plan)
+			if err != nil {
+				return closed, result, err
+			}
+		}
 	}
 	if closed == 0 {
 		fmt.Fprint(l.out, i18n.Tf("down.absent_only", l.team))
-		return 0, nil
+		return 0, result, nil
 	}
+	key := "down.done"
 	if dry {
-		fmt.Fprint(l.out, i18n.Tf("down.dry_done", closed, len(plan.Missing)))
-		return closed, nil
+		key = "down.dry_done"
 	}
-	fmt.Fprint(l.out, i18n.Tf("down.done", closed, len(plan.Missing)))
-	return closed, nil
+	fmt.Fprint(l.out, i18n.Tf(key, closed, len(plan.Missing)))
+	return closed, result, nil
+}
+
+func (l *Launcher) waitTeamPanes(deadline time.Time, caller domainname.PaneID, plan staffing.TeamDownPlan) (staffing.LaunchDown, error) {
+	return l.waitDownPanes(deadline, caller, staffing.Down{}, nil, func(panes []rexadapter.Pane) error {
+		labels := make(map[staffing.PaneRef]domainname.Seen, len(panes))
+		for _, pane := range panes {
+			labels[staffing.PaneRef(pane.ID)] = pane.Label
+		}
+		var names []domainname.Seen
+		for _, pane := range plan.Panes {
+			if label, exists := labels[pane.Pane]; exists {
+				names = append(names, label)
+				delete(labels, pane.Pane)
+			}
+		}
+		for _, pane := range panes {
+			if label, exists := labels[staffing.PaneRef(pane.ID)]; exists {
+				names = append(names, label)
+			}
+		}
+		key := "error.team_not_gone"
+		if caller != "" {
+			key = "error.team_not_gone_self"
+		}
+		return &TeamDownTimeout{message: i18n.Tf(key, strings.Join(seenStrings(names), ", "), l.timeout, l.team)}
+	})
 }
 
 // ClosedPane records one successful close (or one planned close in a dry run).

@@ -12,8 +12,10 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 
 	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/options"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestRexRefreshReplacesAStoppedBlockWithTheSameActor(t *testing.T) {
@@ -110,11 +112,8 @@ func TestRexDownKeepsTheCallersBlockOnFailure(t *testing.T) {
 			}
 			for _, path := range paths {
 				_, err := os.Stat(path)
-				if scenario == "keep-block" && !os.IsNotExist(err) {
-					t.Errorf("down timeout left turn data at %s: %v", path, err)
-				}
-				if scenario == "fail-close" && err != nil {
-					t.Errorf("close error invalidated turn data at %s: %v", path, err)
+				if err != nil {
+					t.Errorf("failed close removed turn data at %s: %v", path, err)
 				}
 			}
 		})
@@ -128,9 +127,9 @@ func TestRexDownRegistrationAfterReleaseOutcomes(t *testing.T) {
 		registered, visible           bool
 	}{
 		{label: "close refused", status: "idle", marker: "fail-close", stderr: "fixture close refused", code: 1, registered: true, visible: true},
-		{label: "name release deadline", status: "idle", marker: "keep-block", stderr: "demo-lead", code: 1, visible: true},
+		{label: "name release deadline", status: "idle", marker: "keep-block", stderr: "demo-lead: still visible in Rex", code: 1, registered: true, visible: true},
 		{label: "release read failed", status: "idle", marker: "fail-view-after-close", stderr: "session.view", code: 1, registered: true},
-		{label: "close acknowledged with exited pane remaining", status: "exited", marker: "keep-block", visible: true},
+		{label: "close acknowledged with exited pane remaining", status: "exited", marker: "keep-block", stderr: "demo-lead: still visible in Rex", code: 1, registered: true, visible: true},
 		{label: "closed and released", status: "idle"},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
@@ -173,6 +172,54 @@ func TestRexDownRegistrationAfterReleaseOutcomes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRexWorkerDownKeepsTheHireUntilItsPaneDisappears(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "demo")
+	lead, worker := cliBlock(1, "demo-lead", "idle"), cliBlock(2, "demo-helper", "exited")
+	team := cliWindow(1, "demo", lead)
+	workerTab := cliWindow(2, "worker:demo/helper", worker)
+	registerCLIRun(t, f.proj, "demo", "demo", team, workerTab)
+	if err := teststate.Hire("demo", teststate.Worker{Name: "demo-helper", From: "lead", Time: time.Unix(99, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	placeCLIWindows(t, root, team, workerTab)
+	cliRexCaller(t, root)
+	writeFile(t, filepath.Join(root, "keep-block"), worker.ID+"\n")
+	opts, err := options.Parse([]string{"down", "helper"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	err = runDown(t.Context(), serveEnv(t), opts.(*options.Down), 0, &stdout, &stderr)
+	reported, ok := errors.AsType[reportedError](err)
+	if !ok || reported.code != 1 || !strings.Contains(stderr.String(), "demo-helper: still visible in Rex") {
+		t.Fatalf("down = %v, stdout %q, stderr %q", err, &stdout, &stderr)
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	teamName, err := name.ParseTeamName("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, exists, err := store.Read(teamName)
+	if err != nil || !exists || len(state.Workers()) != 1 {
+		t.Fatalf("worker registration after timeout = %t, %v, %v", exists, state.Workers(), err)
+	}
+	if err := os.Remove(filepath.Join(root, "keep-block")); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, "down", "helper")
+	state, exists, err = store.Read(teamName)
+	if err != nil || !exists || len(state.Workers()) != 0 {
+		t.Fatalf("worker registration after retry = %t, %v, %v", exists, state.Workers(), err)
+	}
+	if _, err := os.Stat(filepath.Join(root, lead.ID)); err != nil {
+		t.Fatalf("retry changed the team's other pane: %v", err)
 	}
 }
 

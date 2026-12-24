@@ -98,6 +98,16 @@ func (r *Rex) Panes() ([]rexadapter.Pane, error) {
 	return visiblePanes(view, state.Staffing().PlanDown().Placements()), nil
 }
 
+// DownInventory reads ownership and pane visibility from the same observation.
+func (r *Rex) DownInventory() (staffing.Down, []rexadapter.Pane, error) {
+	view, state, err := r.observation()
+	if err != nil {
+		return staffing.Down{}, nil, err
+	}
+	plan := state.Staffing().PlanDown()
+	return plan, visiblePanes(view, plan.Placements()), nil
+}
+
 func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {
 	return visiblePanes(view, state.Staffing().Invocations())
 }

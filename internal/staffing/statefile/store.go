@@ -329,8 +329,11 @@ func (s Store) WithGeneration(team domainname.TeamName, generation staffing.Laun
 }
 
 // Finish runs cleanup and removes the matching generation under its lock.
-func (s Store) Finish(team domainname.TeamName, generation staffing.LaunchRef, cleanup func() error) error {
-	return s.WithGeneration(team, generation, func(Reading) error {
+func (s Store) Finish(team domainname.TeamName, generation staffing.LaunchRef, outcome staffing.LaunchDown, cleanup func() error) error {
+	return s.WithGeneration(team, generation, func(current Reading) error {
+		if !current.model.CanFinishDown(outcome) {
+			return ErrRunChanged
+		}
 		return errors.Join(cleanup(), os.Remove(s.Path(team)))
 	})
 }
@@ -347,6 +350,11 @@ func (s Store) IfUnregistered(team domainname.TeamName, apply func() error) erro
 }
 
 // FinishWorkerDown removes only the hire selected by the down plan.
-func (s Store) FinishWorkerDown(name domainname.TeamName, gen staffing.LaunchRef, plan staffing.Down) error {
-	return s.mutateRex(name, gen, func(l *staffing.Launch) error { return l.FinishWorkerDown(plan) })
+func (s Store) FinishWorkerDown(name domainname.TeamName, gen staffing.LaunchRef, plan staffing.Down, outcome staffing.LaunchDown) error {
+	return s.mutateRex(name, gen, func(l *staffing.Launch) error {
+		if !l.CanFinishWorkerDown(plan, outcome) {
+			return ErrRunChanged
+		}
+		return l.FinishWorkerDown(plan)
+	})
 }

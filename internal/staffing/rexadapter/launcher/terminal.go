@@ -21,6 +21,7 @@ type Terminal interface {
 	PaneLabels() ([]string, error)
 	Tabs() ([]rexadapter.Tab, error)
 	Panes() ([]rexadapter.Pane, error)
+	DownInventory() (staffing.Down, []rexadapter.Pane, error)
 	LiveAgents() ([]rexadapter.Agent, error)
 	FindPane(name.Target) (name.PaneID, error)
 	Vacant(name.PaneID) (bool, error)

@@ -3,6 +3,7 @@ package staffing
 // ReplacementRefusal identifies a pane that refresh or apply cannot replace.
 type ReplacementRefusal uint8
 
+// Replacement outcomes distinguish a protected caller from an occupied pane.
 const (
 	ReplacementAllowed ReplacementRefusal = iota
 	ReplacementOwnPane
