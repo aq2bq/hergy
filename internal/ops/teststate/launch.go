@@ -27,7 +27,7 @@ func RexLaunch(t *testing.T) string {
 
 	RexSocket(t, func(request RexRequest) string {
 		if request.Method == "session.attach_all" {
-			return `{"sessions":[{"session_id":"` + launchSession + `","label":"launch-fixture"}]}`
+			return `{"sessions":[{"session_id":"` + LaunchSession + `","label":"launch-fixture"}]}`
 		}
 		args := request.Args()
 		if len(args) == 0 {
