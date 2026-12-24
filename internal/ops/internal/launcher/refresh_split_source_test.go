@@ -7,13 +7,13 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-func TestRexRefreshRestartsMembersAndUsesTheReplacementAsSplitSource(t *testing.T) {
+func TestRexApplyRestartsMembersAndUsesTheReplacementAsSplitSource(t *testing.T) {
 	f := newRexLaunch(t)
 	f.starts = f.starts[:1]
 	f.boot(t)
 	lead := f.paneOf("demo-lead")
 	f.starts = append(f.starts, f.member("newcomer"))
-	if err := f.Refresh(f.starts, ""); err != nil {
+	if err := f.ApplyPlacements(f.starts, ""); err != nil {
 		t.Fatalf("refresh existing and missing members: %v", err)
 	}
 	replacement := f.paneOf("demo-lead")

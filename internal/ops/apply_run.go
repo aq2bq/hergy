@@ -238,7 +238,7 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env Environment, group []Pl
 	cat := env.Catalog(source.Disk{})
 
 	if len(starts) > 0 {
-		err := l.Refresh(starts, CurrentPane())
+		err := l.ApplyPlacements(starts, CurrentPane())
 		if err != nil {
 			if !launcher.IsUndelivered(err) {
 				if errors.Is(err, launcher.ErrCancelled) {

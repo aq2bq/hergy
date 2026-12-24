@@ -111,3 +111,13 @@ func (s State) Staffing() *staffing.Launch {
 	}
 	return staffing.Restore(s.model.Registration())
 }
+
+// AcceptTurnDone routes a hook signal through the registered invocation.
+func (s State) AcceptTurnDone(signal staffing.TurnDoneSignal) (staffing.AcceptedTurnDone, staffing.SignalDisposition) {
+	return s.model.AcceptTurnDone(signal)
+}
+
+// ResolveTellOrigin attributes an observed caller without consulting turn state.
+func (s State) ResolveTellOrigin(pane staffing.PaneRef, observed []staffing.PaneObservation) (staffing.AcceptedTellOrigin, bool) {
+	return s.model.ResolveTellOrigin(pane, observed)
+}

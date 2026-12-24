@@ -1,0 +1,79 @@
+package staffing
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+)
+
+func TestReplacementCleanupOwnsOldPaneWithoutAcceptingOldHookOrTell(t *testing.T) {
+	kind := agentkind.FromProfile("codex")
+	l := Restore(Registration{
+		Ref: "run", Invocations: map[string]Invocation{
+			"demo-lead": {ID: "old", Label: "demo-lead", Kind: kind, Pane: "old-pane", Window: "window"},
+		},
+	})
+	old, _ := l.Agent("demo-lead")
+	request, ok := l.RequestReplacement(old.Ref)
+	if !ok || !request.Valid() {
+		t.Fatal("no request for the registered invocation")
+	}
+	start, err := l.BeginReplacement(request, "new", kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.BeginReplacement(request, "second", kind); !errors.Is(err, ErrRunChanged) {
+		t.Fatalf("used request accepted: %v", err)
+	}
+	start.Resume.Ref = "chosen"
+	if err := l.Place(start, "window", "new-pane"); err != nil {
+		t.Fatal(err)
+	}
+	current, _ := l.Agent("demo-lead")
+	result, err := l.ReplacementClosed(current.Ref, false)
+	if err != nil || !result.Valid() || result.Replacement().Stage != CleanupPending {
+		t.Fatalf("lost failed cleanup: %+v %v", result, err)
+	}
+	if out, ok := l.ResolveTellOrigin("old-pane", []PaneObservation{{Label: "demo-lead", Pane: "old-pane"}}); ok || out.Valid() {
+		t.Fatal("retained pane became a sender")
+	}
+	stale := TurnDoneSignal{Launch: "run", Label: "demo-lead", ID: "old", Pane: "old-pane"}
+	if _, disposition := l.AcceptTurnDone(stale); disposition != DiscardSignal {
+		t.Fatal("accepted the retired invocation's hook")
+	}
+	fresh := TurnDoneSignal{Launch: "run", Label: "demo-lead", ID: "new", Pane: "new-pane"}
+	if proof, disposition := l.AcceptTurnDone(fresh); disposition != SignalAccepted || proof.Agent() != current.Ref {
+		t.Fatal("did not accept the registered invocation's hook")
+	}
+	if _, ok := l.RequestReplacement(current.Ref); ok {
+		t.Fatal("started another exchange before completing cleanup")
+	}
+}
+
+func TestRollbackCannotRegisterAnotherLabel(t *testing.T) {
+	l := Restore(Registration{Ref: "run",
+		Invocations:  map[string]Invocation{"a": {ID: "new", Label: "a", Pane: "new-pane"}},
+		Replacements: map[string]Replacement{"a": {Previous: Invocation{ID: "old", Label: "a", Pane: "old-pane"}, Request: "new"}},
+	})
+	current, _ := l.Invocation("a")
+	if err := l.RollBack(current, Invocation{ID: "old", Label: "b", Pane: "old-pane"}); !errors.Is(err, ErrRunChanged) {
+		t.Fatalf("cross-member rollback accepted: %v", err)
+	}
+	if err := l.RollBack(current, Invocation{ID: "different", Label: "a", Pane: "old-pane"}); !errors.Is(err, ErrRunChanged) {
+		t.Fatalf("mismatched previous invocation accepted: %v", err)
+	}
+}
+
+func TestHireRefSurvivesReadingAndChangesWithHireTime(t *testing.T) {
+	old := Hire{Name: "demo-worker", Time: time.Unix(0, 1)}
+	next := old
+	next.Time = next.Time.Add(time.Nanosecond)
+	if old.Ref() == next.Ref() || old.Ref() != (HireRef{Name: old.Name, At: old.Time.UTC()}) {
+		t.Fatal("hire identity is not derived from its saved name and time")
+	}
+	if (Hire{Name: old.Name}).Ref() != (HireRef{}) {
+		t.Fatal("missing time treated as a known hire")
+	}
+}

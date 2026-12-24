@@ -437,9 +437,27 @@ func (l *Launcher) Reprompt(members []staffing.MemberStart) error {
 // this launcher. A team that is not running has no tab to add a member to, and
 // this launcher starts no team: it refuses and names hergy up, as it always has.
 func (l *Launcher) Refresh(members []staffing.MemberStart, selfPane domainname.PaneID) error {
-	targets, tab, err := l.checkTargets(members, selfPane)
+	return l.applyPlacements(members, selfPane, false)
+}
+
+// ApplyPlacements applies the start and refresh parts of a definition change.
+func (l *Launcher) ApplyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID) error {
+	return l.applyPlacements(members, selfPane, true)
+}
+
+func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID, allowStart bool) error {
+	targets, tab, err := l.checkTargets(members, selfPane, allowStart)
 	if err != nil {
 		return err
+	}
+	var missing []string
+	for _, target := range targets {
+		if target.plan.Action() == staffing.Cannot {
+			missing = append(missing, target.member.Short.String())
+		}
+	}
+	if len(missing) != 0 {
+		return words.Errorf("refresh.no-pane", i18n.English, strings.Join(missing, i18n.T("list.separator")))
 	}
 	var restarted, added []string
 	var undelivered []error
@@ -504,7 +522,7 @@ func (l *Launcher) WithoutNextHint() *Launcher {
 // so --dry shows the same refusal, and says which members a refresh would give a
 // pane to. Like down --dry, it reads the live agents, tabs and panes.
 func (l *Launcher) RefreshDry(members []staffing.MemberStart, selfPane domainname.PaneID) (NewPanes, error) {
-	targets, _, err := l.checkTargets(members, selfPane)
+	targets, _, err := l.checkTargets(members, selfPane, true)
 	if err != nil {
 		return NewPanes{}, err
 	}
@@ -682,13 +700,14 @@ func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 // at all is one hergy has not run yet: when apply adds it, the launcher makes it
 // a pane in the team's tab (d-36ef), and pane is empty.
 type refreshTarget struct {
+	plan   staffing.Plan
 	member *staffing.MemberStart
 	pane   domainname.PaneID
 	live   bool
 }
 
-// makesPane is whether refresh gives the member a new pane.
-func (t refreshTarget) makesPane() bool { return t.pane == "" }
+// makesPane is whether apply would give the member a new pane.
+func (t refreshTarget) makesPane() bool { return t.plan.Action() == staffing.Start }
 
 // teamTab is the tab hergy made for the team, read when a refresh gives a member a
 // pane: the tab the pane is made in, its label, and the pane the first new pane is
@@ -706,7 +725,7 @@ type teamTab struct {
 // team's tab is read here too, so a team that is not running refuses the command
 // before anything is stopped or made. Nothing is stopped, started or made until
 // every member passes.
-func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainname.PaneID) ([]refreshTarget, teamTab, error) {
+func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainname.PaneID, allowStart bool) ([]refreshTarget, teamTab, error) {
 	targets := make([]refreshTarget, 0, len(members))
 	for i := range members {
 		member := &members[i]
@@ -737,6 +756,9 @@ func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainn
 		l.place(member.Name.String(), agent.PaneID)
 		targets = append(targets, refreshTarget{member: member, pane: agent.PaneID, live: true})
 	}
+	for i := range targets {
+		targets[i].plan = staffing.PlanPlacement(staffing.PaneRef(targets[i].pane), allowStart)
+	}
 	for _, target := range targets {
 		if !target.makesPane() {
 			continue
@@ -753,7 +775,7 @@ func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainn
 // deadTarget finds the pane hergy named after a member that has no live agent.
 // The member can be started again only when that pane is still there and its
 // foreground process is the shell; a pane that is gone is a member hergy has not
-// run, which refresh gives a pane to, and one that runs something hergy did not
+// run, which apply gives a pane to, and one that runs something hergy did not
 // start is refused, because refresh must not take it over.
 func (l *Launcher) deadTarget(member *staffing.MemberStart, selfPane domainname.PaneID) (refreshTarget, error) {
 	pane, err := l.driver.FindPane(member.Name)

@@ -231,3 +231,56 @@ func readLegacyKeys(t *testing.T, path string) map[string]any {
 	}
 	return legacy
 }
+
+func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
+	input := testLaunch(t)
+	name := testName(t, "demo")
+	against := v017.At(t.TempDir())
+	gen, err := against.Begin(name, v017.Launch{
+		Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
+		Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt,
+	})
+	requireWire(t, err)
+	window, err := rexid.ParseWindow(legacyWindow)
+	requireWire(t, err)
+	oldBlock, err := rexid.ParseBlock(legacyBlock)
+	requireWire(t, err)
+	newBlock, err := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023d")
+	requireWire(t, err)
+	kind := agentkind.FromProfile("codex")
+	old, err := against.NewRexAttempt(name, gen, "demo-lead", kind)
+	requireWire(t, err)
+	requireWire(t, against.PlaceRexAttempt(name, gen, old, window, oldBlock))
+	old.BlockID, old.WindowID = oldBlock.String(), window.String()
+
+	dir := t.TempDir()
+	mixed, oldWriter := At(dir), v017.At(dir)
+	base, err := os.ReadFile(against.Path(name))
+	requireWire(t, err)
+	requireWire(t, os.WriteFile(mixed.Path(name), base, 0o600))
+	mixedGen := requireState(t, mixed, name).Generation()
+	next, err := against.ReplaceRexAttempt(name, gen, old, kind)
+	requireWire(t, err)
+	mixed.newInvocation = func() string { return next.ID }
+	mixedNext, err := mixed.ReplaceRexAttempt(name, mixedGen, RexAttempt(old), kind)
+	requireWire(t, err)
+	requireWire(t, against.PlaceRexAttempt(name, gen, next, window, newBlock))
+	requireWire(t, mixed.PlaceRexAttempt(name, mixedGen, mixedNext, window, newBlock))
+	if len(requireState(t, mixed, name).model.Registration().Replacements) != 1 {
+		t.Fatal("new writer did not retain the exchange during placement")
+	}
+	_, err = against.ObserveRexTurn(name, gen.String(), next.Label, next.ID, "codex", newBlock, "conversation")
+	requireWire(t, err)
+	_, err = oldWriter.ObserveRexTurn(name, gen.String(), next.Label, next.ID, "codex", newBlock, "conversation")
+	requireWire(t, err)
+	if len(requireState(t, mixed, name).model.Registration().Replacements) != 0 {
+		t.Fatal("old write should discard the optional exchange facts")
+	}
+	next.BlockID, next.WindowID = newBlock.String(), window.String()
+	mixedNext.BlockID, mixedNext.WindowID = next.BlockID, next.WindowID
+	requireWire(t, against.RestoreRexAttempt(name, gen, next, old))
+	requireWire(t, mixed.RestoreRexAttempt(name, mixedGen, mixedNext, RexAttempt(old)))
+	if got, want := readLegacyKeys(t, mixed.Path(name)), readLegacyKeys(t, against.Path(name)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("mixed-writer rollback: got %+v, want %+v", got, want)
+	}
+}

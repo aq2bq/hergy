@@ -1,9 +1,9 @@
 package host
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"maps"
 	"os"
@@ -178,11 +178,8 @@ func (r *Rex) runBlock(a runningstate.RexAttempt, anchor, window, direction stri
 }
 
 func readPlacement(raw []byte, window string) (rexid.Window, rexid.Block, error) {
-	var placed struct {
-		Window string   `json:"window_id"`
-		Blocks []string `json:"block_ids"`
-	}
-	if err := json.Unmarshal(raw, &placed); err != nil {
+	placed, err := rexclient.DecodePlacement(raw)
+	if err != nil {
 		return rexid.Window{}, rexid.Block{}, err
 	}
 	if len(placed.Blocks) != 1 {
@@ -438,12 +435,14 @@ func (r *Rex) replaceBlock(previous runningstate.RexAttempt, member *staffing.Me
 		}
 		return "", errors.Join(err, r.rollbackReplacement(next, previous))
 	}
-	return name.PaneID(next.BlockID), nil
+	_, err = r.store.ReplacementClosed(r.team, r.generation, next, true)
+	return name.PaneID(next.BlockID), err
 }
 
 func (r *Rex) rollbackReplacement(next, old runningstate.RexAttempt) error {
 	if err := r.closeAttempt(next); err != nil {
-		return err
+		_, recordErr := r.store.ReplacementClosed(r.team, r.generation, next, false)
+		return errors.Join(err, recordErr)
 	}
 	return r.store.RestoreRexAttempt(r.team, r.generation, next, old)
 }

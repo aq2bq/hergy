@@ -254,6 +254,7 @@ type ReplacementStage uint8
 const (
 	ReplacingPane ReplacementStage = iota + 1
 	CleanupPending
+	Replaced
 )
 
 type Replacement struct {
@@ -276,7 +277,39 @@ func (l *Launch) Invocation(label string) (Invocation, bool) {
 	return i, ok
 }
 
-func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind, previous InvocationID) (StartRequest, error) {
+type ReplacementRequest struct {
+	owner    *Launch
+	previous AgentRef
+	used     *bool
+}
+
+func (r ReplacementRequest) Valid() bool { return r.owner != nil && r.used != nil && !*r.used }
+
+func (l *Launch) RequestReplacement(previous AgentRef) (ReplacementRequest, bool) {
+	a, ok := l.Agent(previous.Member.Name)
+	if !ok || a.Ref != previous || l.registration.Replacements[previous.Member.Name].Stage == CleanupPending {
+		return ReplacementRequest{}, false
+	}
+	return ReplacementRequest{owner: l, previous: previous, used: new(bool)}, true
+}
+
+func (l *Launch) BeginReplacement(request ReplacementRequest, id InvocationID, kind agentkind.Kind) (StartRequest, error) {
+	if !request.Valid() || request.owner != l {
+		return StartRequest{}, ErrRunChanged
+	}
+	*request.used = true
+	a, ok := l.Agent(request.previous.Member.Name)
+	if !ok || a.Ref != request.previous {
+		return StartRequest{}, ErrRunChanged
+	}
+	return l.stage(a.Ref.Member.Name, id, kind, a.Ref.ID)
+}
+
+func (l *Launch) Stage(label string, id InvocationID, kind agentkind.Kind) (StartRequest, error) {
+	return l.stage(label, id, kind, "")
+}
+
+func (l *Launch) stage(label string, id InvocationID, kind agentkind.Kind, previous InvocationID) (StartRequest, error) {
 	current := l.registration.Invocations[label]
 	if current.ID != previous || previous != "" && current.Pane == "" {
 		return StartRequest{}, ErrRunChanged
@@ -329,8 +362,15 @@ func (l *Launch) Cancel(request StartRequest, previous Invocation) error {
 
 func (l *Launch) RollBack(replacement, previous Invocation) error {
 	current := l.registration.Invocations[replacement.Label]
-	if current.ID != replacement.ID || current.Pane != replacement.Pane {
+	if current.ID == "" || current.ID != replacement.ID || current.Pane != replacement.Pane ||
+		previous.ID == "" || previous.Pane == "" || previous.Label != replacement.Label {
 		return ErrRunChanged
+	}
+	if saved, ok := l.registration.Replacements[replacement.Label]; ok {
+		if saved.Request != replacement.ID || saved.Previous.ID != previous.ID || saved.Previous.Pane != previous.Pane {
+			return ErrRunChanged
+		}
+		previous = saved.Previous
 	}
 	l.registration.Invocations[previous.Label] = previous
 	delete(l.registration.Replacements, replacement.Label)
@@ -341,10 +381,19 @@ func (l *Launch) ReplacementClosed(ref AgentRef, oldClosed bool) (ReplacementRes
 	label := ref.Member.Name
 	agent, ok := l.Agent(label)
 	exchange := l.registration.Replacements[label]
-	if !ok || agent.Ref != ref || exchange.Request != ref.ID {
+	if !ok || agent.Ref != ref {
+		return ReplacementResult{}, ErrRunChanged
+	}
+	// An old watcher can drop the exchange after the new pane was placed.
+	// In that case do not fabricate the old pane.
+	if exchange.Request == "" {
+		return ReplacementResult{}, nil
+	}
+	if exchange.Request != ref.ID {
 		return ReplacementResult{}, ErrRunChanged
 	}
 	if oldClosed {
+		exchange.Stage = Replaced
 		delete(l.registration.Replacements, label)
 	} else {
 		exchange.Stage = CleanupPending

@@ -246,15 +246,13 @@ func (d memberDrift) any() bool { return d.prompt || d.Start || d.env }
 // prompt is sent again. A member that is working is not touched now, whatever
 // the drift is (d-aacf).
 func (d memberDrift) How(state string) ApplyHow {
-	switch {
-	case d.env:
-		return ApplyCannot
-	case !sendable(state):
-		return ApplyCannot
-	case d.Start:
+	switch staffing.PlanApply(state, d.Start, d.env).Action() {
+	case staffing.Refresh:
 		return ApplyRestart
-	default:
+	case staffing.Reprompt:
 		return ApplyResend
+	default:
+		return ApplyCannot
 	}
 }
 
@@ -352,7 +350,7 @@ func deliveryDocs(cat *catalog.Catalog, documents []definition.ReadDocument) []d
 // sendable is whether a member may be handed a prompt now: a stopped member,
 // or one that handed the turn to the human, which is also stopped in Rex
 // (r-a8fa, d-1c07). A working or blocked member is not.
-func sendable(state string) bool { return state == "idle" || state == "handed" }
+func sendable(state string) bool { return staffing.Sendable(state) }
 
 // deliveryInput is the current snapshot and the visible project catalogs.
 type deliveryInput struct {

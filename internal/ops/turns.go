@@ -29,6 +29,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 const (
@@ -307,25 +308,22 @@ func (w *turnWatcher) turnInputs() (run runningstate.State, tells []turns.Tell, 
 }
 
 func signalForRun(run runningstate.State, sig turns.Signal) turns.NoteAction {
-	if sig.Generation != run.Generation().String() {
-		return turns.DiscardNote
-	}
 	short, err := domainname.ParseMemberName(sig.Member)
 	if err != nil {
 		return turns.DiscardNote
 	}
-	label := domainname.RunningNames(run.Name().Ref()).Member(short)
-	attempt, ok := run.RexAttempt(label)
-	if !ok || attempt.ID != sig.Attempt {
-		return turns.DiscardNote
-	}
-	if attempt.BlockID == "" {
+	_, disposition := run.AcceptTurnDone(staffing.TurnDoneSignal{
+		Launch: staffing.LaunchRef(sig.Generation), Label: domainname.RunningNames(run.Name().Ref()).Member(short),
+		ID: staffing.InvocationID(sig.Attempt), Pane: staffing.PaneRef(sig.Block), At: sig.At, Text: sig.Text, Source: sig.Source,
+	})
+	switch disposition {
+	case staffing.AwaitingPlacement:
 		return turns.KeepNote
-	}
-	if attempt.BlockID != sig.Block {
+	case staffing.SignalAccepted:
+		return turns.TakeNote
+	default:
 		return turns.DiscardNote
 	}
-	return turns.TakeNote
 }
 
 func (w *turnWatcher) readTick() (tabs []team.Tab, agents []terminal.Agent, agentsRead bool, err error) {

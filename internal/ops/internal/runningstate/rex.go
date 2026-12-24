@@ -36,20 +36,32 @@ func (s State) RexAttempts() []RexAttempt {
 var ErrRunChanged = staffing.ErrRunChanged
 
 func (s Store) NewRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind) (RexAttempt, error) {
-	return s.reserveRexAttempt(team, gen, label, kind, "")
+	return s.reserveRexAttempt(team, gen, label, kind, RexAttempt{})
 }
 
 func (s Store) ReplaceRexAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind) (RexAttempt, error) {
 	if previous.ID == "" || previous.BlockID == "" {
 		return RexAttempt{}, ErrRunChanged
 	}
-	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous.ID)
+	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous)
 }
 
-func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous string) (RexAttempt, error) {
+func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous RexAttempt) (RexAttempt, error) {
 	a := RexAttempt{ID: s.newInvocation(), Label: label, Kind: kind}
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
-		_, err := l.Stage(label, staffing.InvocationID(a.ID), kind, staffing.InvocationID(previous))
+		if previous.ID == "" {
+			_, err := l.Stage(label, staffing.InvocationID(a.ID), kind)
+			return err
+		}
+		current, found := l.Agent(label)
+		if !found || current.Ref.ID != staffing.InvocationID(previous.ID) || current.Ref.Pane != staffing.PaneRef(previous.BlockID) {
+			return staffing.ErrRunChanged
+		}
+		request, ok := l.RequestReplacement(current.Ref)
+		if !ok {
+			return staffing.ErrRunChanged
+		}
+		_, err := l.BeginReplacement(request, staffing.InvocationID(a.ID), kind)
 		return err
 	})
 	return a, err
