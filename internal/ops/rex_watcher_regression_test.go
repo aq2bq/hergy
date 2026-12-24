@@ -9,29 +9,34 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 	for _, operation := range []string{"ask", "deliver"} {
 		t.Run(operation, func(t *testing.T) {
 			f := newTurnsFixture(t)
-			f.w.state.Holder = "1"
-			f.w.state.Asked = map[string]turns.Question{"1": {At: f.now}}
-			// The watcher has no Rex driver. An invalid name must be rejected
-			// before any attempt to use the driver.
-			action := turns.Action{To: "1", From: "lead"}
+			f.register(t)
+			old := &turns.State{Team: "demo", Holder: "1"}
 			if operation == "ask" {
-				f.w.ask(action, "")
+				old.Asked = map[string]turns.Question{"1": {At: f.now}}
 			} else {
-				f.w.deliver(action, "")
+				old.Pending = map[string][]turntaking.LegacyMessage{"1": {{From: "lead", Text: "body"}}}
 			}
-			if f.w.state.Holder != turns.Human {
-				t.Fatalf("holder=%q", f.w.state.Holder)
+			if err := turns.Save(f.w.path, old); err != nil {
+				t.Fatal(err)
 			}
-			if operation == "ask" {
-				if _, asked := f.w.state.Asked["1"]; asked {
-					t.Fatal("left the missing recipient asked")
-				}
+			if err := f.w.load(); err != nil {
+				t.Fatal(err)
+			}
+			// This fixture has no Rex prompt driver. Neither orphan can reach it.
+			f.w.tick()
+			if display := f.w.model.DisplayReading(); display.Holder != turns.Human || display.Asked {
+				t.Fatalf("orphaned turn = %+v", display)
+			}
+			if len(f.w.model.Handoffs()) != 0 {
+				t.Fatal("an invalid recipient remained in the model")
 			}
 		})
 	}
@@ -49,10 +54,24 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.w.terminal = driver
-	action := turns.Action{From: "builder", To: "lead", Messages: []turns.Message{{From: "builder", Text: "The outline is ready."}}}
+	f.w.generation = run.Generation()
+	if _, err := f.w.prepareTurnModel(run, nil, f.now); err != nil {
+		t.Fatal(err)
+	}
+	member := f.w.model.NamedMember("lead")
+	box := func() turntaking.BoxDelivery {
+		t.Helper()
+		f.w.model.RecordLegacyTell("builder", "lead", "The outline is ready.", f.now, true)
+		member.Agent().ReadStatus(turntaking.Idle, f.now)
+		batch := f.w.model.DrainBox(member, f.now)
+		if batch == nil {
+			t.Fatal("missing delivery batch")
+		}
+		return batch
+	}
 	before := calls(t, filepath.Join(root, "calls"))
-	f.w.state.Holder = "lead"
-	f.w.deliver(action, "")
+	batch := box()
+	f.w.deliver(batch, "")
 	var sent struct {
 		Block, Text string
 		Wait        bool
@@ -61,23 +80,38 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	lead, ok := run.RexAttempt("demo-lead")
+	display := f.w.model.DisplayReading()
 	if !ok || sent.Block != lead.BlockID || !sent.Wait || !strings.Contains(sent.Text, "The outline is ready.") ||
-		f.w.state.Holder != "lead" {
-		t.Fatalf("confirmed delivery = %+v; holder = %q", sent, f.w.state.Holder)
+		display.Holder != "lead" || batch.Messages()[0].State() != turntaking.Delivered {
+		t.Fatalf("confirmed delivery = %+v; display = %+v", sent, display)
 	}
 	writeFile(t, filepath.Join(root, "no-receipt-demo-lead"), "")
-	f.w.deliver(action, "")
-	if f.w.state.Holder != turns.Human || f.w.state.Why != turns.WhyUndelivered {
-		t.Fatalf("unconfirmed delivery: holder = %q, why = %q", f.w.state.Holder, f.w.state.Why)
+	f.w.deliver(box(), "")
+	display = f.w.model.DisplayReading()
+	if display.Holder != turns.Human || display.Why != string(turntaking.DeliveryUndelivered) {
+		t.Fatalf("unconfirmed delivery: holder = %q, why = %q", display.Holder, display.Why)
 	}
 	if got := strings.TrimPrefix(calls(t, filepath.Join(root, "calls")), before); got != "prompt demo-lead\nprompt demo-lead\n" {
 		t.Fatalf("confirmation attempts = %q", got)
 	}
-	f.w.state.Holder = "lead"
-	f.w.state.Asked = map[string]turns.Question{"lead": {At: f.now}}
-	f.w.ask(turns.Action{To: "lead", Candidates: []string{"builder"}}, "")
-	if f.w.state.Holder != turns.Human || len(f.w.state.Asked) != 0 {
-		t.Fatalf("unconfirmed question stayed open: %+v", f.w.state)
-	}
 
+	// Complete work requested by a member to obtain a live question.
+	f.w.model.RecordLegacyTell("builder", "lead", "", f.now, false)
+	agent := member.Agent()
+	f.w.model.WorkingStarted(agent, f.now, false)
+	agent.ReadStatus(turntaking.Idle, f.now)
+	ref := agent.Ref()
+	receipt, accepted := run.AcceptTurnDone(staffing.TurnDoneSignal{Launch: ref.Member.Launch,
+		Label: ref.Member.Name, ID: ref.ID, Pane: ref.Pane, At: f.now, Text: "reply for a member"})
+	if accepted != staffing.SignalAccepted {
+		t.Fatal("fixture did not accept the registered hook")
+	}
+	result, _ := f.w.model.TurnDoneReceived(receipt, nil, false)
+	if result == nil || result.Question == nil {
+		t.Fatal("fixture did not start a handoff question")
+	}
+	f.w.ask("lead", result.Question, "")
+	if display := f.w.model.DisplayReading(); display.Holder != turns.Human || member.Question() != nil {
+		t.Fatalf("unconfirmed question stayed open: %+v", display)
+	}
 }

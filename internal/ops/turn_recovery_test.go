@@ -384,7 +384,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking}}}}
 		}
 		f.w.state.Holder = "lead"
-		f.w.state.Pending = map[string][]turns.Message{"lead": {{From: turns.Human, Text: "body"}}}
+		f.w.state.Pending = map[string][]turntaking.LegacyMessage{"lead": {{From: turns.Human, Text: "body"}}}
 		run := teamState(t, "demo")
 		f.set("demo-lead", "idle", 1)
 		if _, err := f.w.prepareTurnModel(run, f.agents, f.now); err != nil {
@@ -396,7 +396,7 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		if batch == nil {
 			t.Fatal("expected one box delivery")
 		}
-		f.w.deliver(modelDelivery(batch), "")
+		f.w.deliver(batch, "")
 		f.w.state = projectTurnState(f.w.model, "demo")
 		if repairing {
 			if len(f.w.state.Pending["lead"]) != 1 {

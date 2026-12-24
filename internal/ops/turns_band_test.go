@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // TestBandRendersStateHandoffsAndWhatIsAsked: the three lines, whose labels
@@ -16,16 +18,19 @@ import (
 func TestBandRendersStateHandoffsAndWhatIsAsked(t *testing.T) {
 	inJapanese(t)
 	b := newBand("demo")
-	b.seen([]turns.Agent{{Name: "lead", Status: "idle"}, {Name: "builder", Status: "working"}})
+	b.seen([]turntaking.PaneReading{
+		{Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: "demo-lead"}}, Readiness: turntaking.Idle},
+		{Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: "demo-builder"}}, Readiness: turntaking.Working},
+	})
 	at := time.Date(2026, 11, 9, 21, 28, 47, 0, time.Local)
-	b.note(turns.Action{Kind: turns.Told, From: "lead", To: "builder"}, at)
-	b.note(turns.Action{Kind: turns.Ask, To: "builder", Waiting: []string{"lead"}}, at.Add(24*time.Second))
+	b.note("lead", "builder", "→", at)
+	b.note("", "builder", "?", at.Add(24*time.Second))
 	st := &turns.State{
 		Team: "demo", Holder: "builder", From: "lead",
 		Opened: map[string][]turns.Opening{"builder": {{By: "lead", At: at}}},
 		Asked:  map[string]turns.Question{"builder": {Waiting: []string{"lead"}}},
 	}
-	lines := b.render(st, 120)
+	lines := b.render(st.DisplayReading(), legacyPendingLine(st), 120)
 	if len(lines) != bandLines {
 		t.Fatalf("render = %d lines, want %d", len(lines), bandLines)
 	}
@@ -42,8 +47,8 @@ func TestBandRendersStateHandoffsAndWhatIsAsked(t *testing.T) {
 	}
 	// The human holds it, nothing asked: the third line is empty.
 	rest := &turns.State{Team: "demo", Holder: turns.Human, From: "builder"}
-	b.note(turns.Action{Kind: turns.ToHuman, From: "builder"}, at.Add(time.Minute))
-	lines = b.render(rest, 120)
+	b.note("builder", "human", "✓", at.Add(time.Minute))
+	lines = b.render(rest.DisplayReading(), legacyPendingLine(rest), 120)
 	if !strings.Contains(lines[0], "turn: human (from builder)") || lines[2] != "" {
 		t.Errorf("render = %q, want the human holding it from builder and an empty third line", lines)
 	}
@@ -60,17 +65,17 @@ func TestBandKeepsTheNewestHandoffsThatFit(t *testing.T) {
 	b := newBand("demo")
 	at := time.Date(2026, 11, 9, 9, 0, 0, 0, time.Local)
 	for i := range 5 {
-		b.note(turns.Action{Kind: turns.Told, From: "lead", To: "dev"}, at.Add(time.Duration(i)*time.Minute))
+		b.note("lead", "dev", "→", at.Add(time.Duration(i)*time.Minute))
 	}
 	st := &turns.State{Team: "demo", Holder: turns.Human}
 	one := " 09:04:00 lead→dev →"
-	if got := b.render(st, 30)[1]; got != one {
+	if got := b.render(st.DisplayReading(), legacyPendingLine(st), 30)[1]; got != one {
 		t.Errorf("at width 30 line 2 = %q, want the newest alone %q", got, one)
 	}
-	if got := b.render(st, 50)[1]; got != " 09:03:00 lead→dev →   09:04:00 lead→dev →" {
+	if got := b.render(st.DisplayReading(), legacyPendingLine(st), 50)[1]; got != " 09:03:00 lead→dev →   09:04:00 lead→dev →" {
 		t.Errorf("at width 50 line 2 = %q, want the newest two", got)
 	}
-	if got := b.render(st, 8)[0]; got != " demo   " {
+	if got := b.render(st.DisplayReading(), legacyPendingLine(st), 8)[0]; got != " demo   " {
 		t.Errorf("at width 8 line 1 = %q, want it clipped to the team", got)
 	}
 	if cells("ターン: 人間") != 12 || cells(" lead ○ ") != 8 {

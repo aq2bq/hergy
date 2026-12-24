@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
@@ -84,11 +85,14 @@ func (w *turnWatcher) applyTurnEdges() bool {
 	return w.model.SetDefinedEdges(defined)
 }
 
-func (w *turnWatcher) modelPanes(now []turns.Agent) []turntaking.PaneReading {
+func (w *turnWatcher) modelPanes(live []terminal.Agent) []turntaking.PaneReading {
 	var readings []turntaking.PaneReading
-	for _, row := range now {
-		if m := w.model.NamedMember(row.Name); m != nil && m.Agent() != nil {
-			readings = append(readings, rexadapter.ReadPane(m.Agent().Ref(), row.Status, row.Seq, row.StatusAt, row.DoneCloses))
+	for _, agent := range live {
+		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
+		w.names[short] = agent.Name
+		if member := w.model.NamedMember(short); member != nil && member.Agent() != nil {
+			_, reportsDone := agentcli.Lookup(agent.Kind).DoneReply()
+			readings = append(readings, rexadapter.ReadPane(member.Agent().Ref(), agent.Status, agent.Seq, agent.StatusAt, reportsDone))
 		}
 	}
 	return readings
@@ -111,76 +115,6 @@ func (w *turnWatcher) modelTell(run runningstate.State, note turns.Tell, panes [
 		to = member.Party()
 	}
 	return w.model.RecordTell(origin, to, note.Body, note.At, note.Body != "")
-}
-
-func (w *turnWatcher) modelAction(effect turntaking.PaneEffect) (turns.Action, bool) {
-	short := domainname.ShortIn(observedname.Observe(effect.Agent.Member.Name), w.team.Observation()).String()
-	action := turns.Action{From: short}
-	switch {
-	case effect.Dropped:
-		action.Kind, action.Source = turns.Dropped, effect.Source
-	case effect.OutsideStart:
-		action.Kind, action.From, action.To = turns.Started, turns.Human, short
-	case effect.Delivery != nil:
-		return modelDelivery(effect.Delivery), true
-	case effect.Completion != nil:
-		return modelCompletion(effect.Completion, short, effect.Source)
-	default:
-		return turns.Action{}, false
-	}
-	return action, true
-}
-
-func memberLabels(members []*turntaking.Member) []string {
-	var labels []string
-	for _, m := range members {
-		labels = append(labels, m.Name)
-	}
-	return labels
-}
-
-func modelDelivery(delivery turntaking.BoxDelivery) turns.Action {
-	action := turns.Action{Kind: turns.Deliver, ModelDelivery: delivery}
-	for _, msg := range delivery.Messages() {
-		action.From, action.To = msg.From().Label(), msg.To().Label()
-		action.Messages = append(action.Messages, modelMessage(msg))
-	}
-	return action
-}
-
-func modelMessage(msg turntaking.Message) turns.Message {
-	return turns.Message{From: msg.From().Label(), At: msg.At(), Text: msg.Text(), Direct: msg.Delivery() == turntaking.DirectTell}
-}
-
-func modelCompletion(result *turntaking.TurnResult, member, source string) (turns.Action, bool) {
-	action := turns.Action{From: member, Waiting: memberLabels(result.Waiting)}
-	switch result.Kind {
-	case turntaking.TurnRested:
-		action.Kind = turns.Rested
-	case turntaking.TurnPassed:
-		action.Kind = turns.Passed
-	case turntaking.TurnReturnedToOutside:
-		action.Kind, action.Why = turns.ToHuman, string(result.Why)
-		for _, text := range result.Text {
-			action.Messages = append(action.Messages, turns.Message{From: member, Text: text})
-		}
-	case turntaking.TurnAsked:
-		action.Kind, action.To, action.From = turns.Ask, member, ""
-		action.Candidates, action.ModelQuestion = memberLabels(result.Question.Candidates()), result.Question
-	case turntaking.AnswerDelivered:
-		action = modelDelivery(result.Delivery)
-	case turntaking.AnswerBoxed:
-		action.Kind, action.To = turns.Box, result.Message.To().Label()
-		action.Messages = []turns.Message{modelMessage(result.Message)}
-	default:
-		return turns.Action{}, false
-	}
-	if source != "" {
-		action.Route, action.Source = turns.RouteSignal, source
-	} else if result.Turn != nil && result.Turn.End().Route == turntaking.LateStopInference {
-		action.Route = turns.RouteLate
-	}
-	return action, true
 }
 
 func projectTurnState(t *turntaking.Team, name string) *turns.State {
