@@ -150,9 +150,7 @@ func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput,
 			disposition, paneRemains := recoveringRecipient(r, driver, run.Staffing(), out.To)
 			if disposition.ReplacementRuledOut() {
 				message := i18n.Tf("send.recovery_not_held", out.To.String())
-				if _, err := r.Member(out.To.String()); paneRemains && err == nil {
-					message += " " + i18n.Tf("send.recovery_refresh", out.To.String(), r.Team.Name.String())
-				}
+				message += tellRecoveryHint(r, driver, disposition.Agent(), paneRemains)
 				return errors.New(message)
 			}
 			if !observation.HoldsTellDuringRecovery(disposition) {
@@ -168,6 +166,22 @@ func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput,
 		emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
 		return recordTell(r.Team.Name.Observation(), *out, short, "", in.Now)
 	})
+}
+
+// tellRecoveryHint suggests only a restart supported by the observed placement.
+func tellRecoveryHint(r *Resolved, driver *rexdriver.Rex, recipient staffing.AgentRef, paneRemains bool) string {
+	member := recipient.Member.Name
+	if _, err := r.Member(member); err != nil {
+		return ""
+	}
+	team := r.Team.Name.String()
+	if paneRemains {
+		return " " + i18n.Tf("send.recovery_refresh", member, team)
+	}
+	if _, found, err := driver.LocatePane(recipient.Pane); err == nil && !found {
+		return " " + i18n.Tf("send.recovery_apply", member, team)
+	}
+	return ""
 }
 
 func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) {

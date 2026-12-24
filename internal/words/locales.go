@@ -95,6 +95,7 @@ var localeMessages = map[string]Text{
 	"send.recovery_held":                 english("%s is recovering after the Rex restart; the message is held and delivered when it is back"),
 	"send.recovery_not_held":             english("%s has exited and will not restart automatically. The message was not held."),
 	"send.recovery_refresh":              english("From another managed pane, run hergy refresh %s --team %s to restart the member."),
+	"send.recovery_apply":                english("From another managed pane, run hergy apply %s --team %s to start the member."),
 	"turns.recovery_restarted":           english("recovery: %s restarted in conversation %s (%d/%d)\n"),
 	"turns.recovery_back":                english("recovery: %s is back (%s)\n"),
 	"turns.recovery_phase":               english("recovery: %s: %s\n"),

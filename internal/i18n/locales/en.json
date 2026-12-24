@@ -231,6 +231,7 @@
   "send.recovery_held": "%s is recovering after the Rex restart; the message is held and delivered when it is back",
   "send.recovery_not_held": "%s has exited and will not restart automatically. The message was not held.",
   "send.recovery_refresh": "From another managed pane, run hergy refresh %s --team %s to restart the member.",
+  "send.recovery_apply": "From another managed pane, run hergy apply %s --team %s to start the member.",
   "nudge.default": "Please carry on.",
   "stop.stopped": "stopped %s\n",
   "stop.dry": "would stop %s\n",

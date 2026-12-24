@@ -83,17 +83,22 @@ func requireRecoveryHelp(t *testing.T, record *recovery.Record, observed turnObs
 
 func TestRexTellRejectsAnExitedAgentNeedingHelpWithoutRecordingAHandoff(t *testing.T) {
 	for _, tc := range []struct {
-		label     string
-		closePane bool
-		hint      string
+		label         string
+		closePane     bool
+		locatorFailed bool
+		hint          string
 	}{
-		{"pane still present", false, " From another managed pane, run hergy refresh demo-lead --team demo to restart the member."},
-		{"pane gone", true, ""},
+		{label: "pane still present", hint: " From another managed pane, run hergy refresh demo-lead --team demo to restart the member."},
+		{label: "pane gone", closePane: true, hint: " From another managed pane, run hergy apply demo-lead --team demo to start the member."},
+		{label: "pane lookup failed", closePane: true, locatorFailed: true},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			watcher, root := newTellRecoveryFixture(t, recovery.Exited, true, tc.closePane)
 			if !tc.closePane {
 				writeFile(t, filepath.Join(root, "no-status-demo-lead"), "")
+			}
+			if tc.locatorFailed {
+				writeFile(t, filepath.Join(root, "fail-resolve"), testDemoRexBlockID(t, "demo-lead"))
 			}
 			stdout, stderr, code := run("tell", "lead", "Read the outline.", "--team", "demo", "--lang", "en")
 			want := "error: demo-lead has exited and will not restart automatically. The message was not held." + tc.hint + "\n"
@@ -184,7 +189,7 @@ func assertTellRecoveryWork(t *testing.T, watcher *turnsFixture, box, handoffs i
 	return record
 }
 
-func TestRexRefreshRestartsAnExitedRecipientOnlyWithAPane(t *testing.T) {
+func TestRexRecoveryCommandsForAnExitedRecipient(t *testing.T) {
 	for _, tc := range []struct {
 		label     string
 		closePane bool
@@ -193,6 +198,7 @@ func TestRexRefreshRestartsAnExitedRecipientOnlyWithAPane(t *testing.T) {
 	}{
 		{"refresh with pane", false, []string{"refresh", "demo-lead", "--team", "demo"}, 0},
 		{"refresh without pane", true, []string{"refresh", "demo-lead", "--team", "demo"}, 1},
+		{"apply without pane", true, []string{"apply", "demo-lead", "--team", "demo"}, 0},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			_, root := newTellRecoveryFixture(t, recovery.Exited, true, tc.closePane)
