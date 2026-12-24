@@ -1090,9 +1090,7 @@ func memberInput(env environment.Env, in app.MemberInput, stdout, stderr io.Writ
 	in.Env = env
 	in.RequirePane = true
 	in.Observe = cliEvents(stdout, stderr, env)
-	if in.Timeout == 0 {
-		in.Timeout = options.DefaultTimeoutMS
-	}
+	in.Timeout = staffing.StartupTimeout(in.Timeout)
 	return in
 }
 func displayMemberResult(out app.MemberResult, err error, env environment.Env, dry, json bool, timeout int, stdout io.Writer) error {

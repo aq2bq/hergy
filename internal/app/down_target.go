@@ -47,6 +47,7 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 		if read.Err != nil {
 			return DownTarget{}, read.Err
 		}
+	case staffing.DownUseCandidates:
 	}
 	running := downRuns(read)
 	var tabs []staffingrex.TeamTab

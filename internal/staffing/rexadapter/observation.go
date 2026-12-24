@@ -75,6 +75,7 @@ func (a Agent) CheckLive(name string) error {
 	switch staffing.CheckLiveReplacement(name, a.Name.String(), MemberReadiness(a.RexStatus())) {
 	case staffing.ReplacementWrongMember:
 		return i18n.Errorf("error.live_name_mismatch", name)
+	case staffing.LiveReplacementAllowed:
 	case staffing.ReplacementAgentNotReady:
 		return words.Errorf("refresh.state", i18n.English, name, a.Status)
 	}

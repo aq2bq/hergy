@@ -195,7 +195,7 @@ func TestDownWaitHoldsCallerAndLimitsWorkerScope(t *testing.T) {
 func TestReplacementNeedsTheExpectedStoppedMember(t *testing.T) {
 	if CheckLiveReplacement("lead", "other", MemberWorking) != ReplacementWrongMember ||
 		CheckLiveReplacement("lead", "lead", MemberWorking) != ReplacementAgentNotReady ||
-		CheckLiveReplacement("lead", "lead", MemberStopped) != ReplacementAllowed {
+		CheckLiveReplacement("lead", "lead", MemberStopped) != LiveReplacementAllowed {
 		t.Fatal("live replacement admission changed")
 	}
 }

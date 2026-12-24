@@ -8,6 +8,7 @@ type DownRequest string
 // RegistrationLookup describes how a down request should use the first read.
 type RegistrationLookup uint8
 
+// Registration reads either finish selection, require another read, or use the available candidates.
 const (
 	DownUseCandidates RegistrationLookup = iota
 	DownUseRegistration
@@ -39,6 +40,7 @@ type DownSelection struct {
 // DownRefusal distinguishes the ways a down request can fail to select a target.
 type DownRefusal uint8
 
+// Outcomes of resolving a down name against the observed launch and hire names.
 const (
 	DownNoRefusal DownRefusal = iota
 	DownNoTeam

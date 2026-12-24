@@ -93,9 +93,9 @@ func DownSelectionError(raw string, teams []domainname.Seen, selection staffing.
 		return i18n.Errorf("error.worker_ambiguous", raw, strings.Join(names, i18n.T("list.separator")))
 	case staffing.DownNotFound:
 		return errors.New(i18n.Tf("error.down_not_found", raw) + "\n" + i18n.Tf("next", "status"))
-	default:
-		return nil
+	case staffing.DownNoRefusal:
 	}
+	return nil
 }
 
 // IncludeRegisteredRuns includes known launches whose tabs were not observed.
