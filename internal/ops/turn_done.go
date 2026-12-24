@@ -3,7 +3,6 @@ package ops
 import (
 	"context"
 	"errors"
-	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 	"io"
 	"os"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // TurnDoneInput carries the harness payload and its observed turn identity.

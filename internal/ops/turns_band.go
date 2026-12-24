@@ -182,6 +182,8 @@ func stateMark(status turntaking.Readiness) string {
 		return "◐"
 	case turntaking.Idle, turntaking.Done:
 		return "○"
+	case turntaking.Unknown:
+		return "·"
 	}
 	return "·"
 }
