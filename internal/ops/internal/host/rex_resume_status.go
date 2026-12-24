@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
@@ -122,25 +122,8 @@ func checkPlacedResume(attempt runningstate.RexAttempt, rules []rexrules.Rule, a
 	return rexrules.CheckWatcher(rules, argv, process.Cwd)
 }
 
-var rexReason = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-
 func (f *rexFeed) resumeReason(ctx context.Context, key rexBlockKey) rexrules.Reason {
-	var records struct {
-		Records []struct {
-			Chosen, Trusted bool
-			Reason          string `json:"untrusted_reason"`
-		}
-	}
-	if err := f.blockCall(ctx, key, "program_resume_records", struct{}{}, &records); err != nil {
-		return ""
-	}
-	for _, record := range records.Records {
-		if record.Chosen && !record.Trusted {
-			if rexReason.MatchString(record.Reason) {
-				return rexrules.Reason(record.Reason)
-			}
-			return "untrusted"
-		}
-	}
-	return ""
+	return rexadapter.ResumeReason(func(method string, out any) error {
+		return f.blockCall(ctx, key, method, struct{}{}, out)
+	})
 }

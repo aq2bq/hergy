@@ -31,7 +31,7 @@ type recoveryDriver interface {
 	terminal.Sessions
 	ReadRecoveryPane(name.PaneID) (recovery.PaneObservation, error)
 	ReadLiveRecoveryPane(name.PaneID, staffing.MemberStart, string) (recovery.PaneObservation, error)
-	RecoverySession(runningstate.RexAttempt) (string, error)
+	RecoverySession(staffing.AgentRef) (staffing.ConversationRef, error)
 	ReplaceRecoveryPane(recovery.PaneObservation, *staffing.MemberStart, bool,
 		func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error)
 }
@@ -97,14 +97,14 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 }
 
 func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]recovery.PaneObservation {
-	launch := s.Run.Staffing().Ref()
+	launch := s.Run.Staffing()
 	var seen map[string]recovery.PaneObservation
 	for i := range s.Recovery {
 		o := &s.Recovery[i]
-		if !r.record.NeedsLivePane(launch, s.Instance, *o) {
+		if !r.record.NeedsLivePane(launch.Ref(), s.Instance, *o) {
 			continue
 		}
-		a, found := s.Run.RexAttempt(o.Member())
+		a, found := launch.Agent(o.Member())
 		if !found || !harness.Lookup(a.Kind).LiveRecovery().Supported() {
 			continue
 		}
@@ -113,11 +113,11 @@ func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]recovery.P
 		if !found || start.Kind != a.Kind {
 			continue
 		}
-		session, err := r.driver.RecoverySession(a)
+		session, err := r.driver.RecoverySession(a.Ref)
 		if err != nil || session == "" {
 			continue
 		}
-		pane, err := r.driver.ReadLiveRecoveryPane(name.PaneID(a.BlockID), start, session)
+		pane, err := r.driver.ReadLiveRecoveryPane(name.PaneID(a.Ref.Pane), start, string(session))
 		o.PID = pane.PID
 		if err != nil {
 			continue
@@ -146,13 +146,13 @@ func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req 
 	}()
 	observations := slices.Clone(s.Recovery)
 	for req != nil {
-		a, ok := s.Run.RexAttempt(req.Member())
-		if !ok || staffing.InvocationID(a.ID) != req.Agent().ID {
+		a, ok := s.Run.Staffing().Agent(req.Member())
+		if !ok || a.Ref != req.Agent() {
 			return nil
 		}
 		observed, ready := live[req.Member()]
 		if !ready {
-			observed, err = r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
+			observed, err = r.driver.ReadRecoveryPane(name.PaneID(a.Ref.Pane))
 		}
 		if err != nil {
 			if r.record.Begin(*req, now) {
@@ -179,8 +179,8 @@ func (r *turnRecovery) preparationFailed(run runningstate.State, member string, 
 	return errors.Join(err, r.save(run))
 }
 
-func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, req recovery.Request, a runningstate.RexAttempt, observed recovery.PaneObservation, now time.Time, recorder *sessionlog.Recorder) error {
-	start, ok := r.startFor(run, a.Label)
+func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, req recovery.Request, a staffing.Agent, observed recovery.PaneObservation, now time.Time, recorder *sessionlog.Recorder) error {
+	start, ok := r.startFor(run, a.Ref.Member.Name)
 	if !ok || start.Kind != a.Kind {
 		r.record.PrepareConversation(req, false, staffing.ConversationCheck{}, nil)
 		return r.save(run)
@@ -191,7 +191,8 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 	if err := r.save(run); err != nil {
 		return r.preparationFailed(run, req.Member(), now, err)
 	}
-	id, err := r.driver.RecoverySession(a)
+	selected, err := r.driver.RecoverySession(a.Ref)
+	id := string(selected)
 	if err != nil {
 		return r.preparationFailed(run, req.Member(), now, err)
 	}
@@ -217,10 +218,9 @@ func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, 
 	if err := r.save(run); err != nil {
 		return r.preparationFailed(run, req.Member(), now, err)
 	}
-	registered, _ := run.Staffing().Agent(req.Member())
 	pane, result, err := r.driver.ReplaceRecoveryPane(observed, &start, true,
 		func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
-			return r.record.ApproveReplacement(req, current, request, observed, check, registered.Conversation.Active())
+			return r.record.ApproveReplacement(req, current, request, observed, check, a.Conversation.Active())
 		})
 	if r.record.AcceptReplacement(req, result) {
 		if saveErr := r.save(run); saveErr != nil {

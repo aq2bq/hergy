@@ -17,6 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/recovery"
+	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"golang.org/x/sys/unix"
 )
 
@@ -271,41 +272,25 @@ func (r *Rex) ttyAccess(pid int) (time.Time, error) {
 }
 
 // RecoverySession asks Staffing which observed conversation to resume.
-func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
+func (r *Rex) RecoverySession(ref staffing.AgentRef) (staffing.ConversationRef, error) {
 	state, err := r.current()
 	if err != nil {
 		return "", err
 	}
-	agent, exists := state.Staffing().AgentAt(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID))
-	if !exists {
+	agent, exists := state.Staffing().AgentAt(ref.Member.Name, ref.ID, ref.Pane)
+	if !exists || agent.Ref != ref {
 		return "", staffing.ErrRunChanged
 	}
-	id, err := agent.Conversation.ForRecovery(r.readChosenResume(a))
-	return string(id), err
-}
-
-func (r *Rex) readChosenResume(a runningstate.RexAttempt) staffing.ResumeObservation {
-	block, err := rexid.ParseBlock(a.BlockID)
+	block, err := rexid.ParseBlock(string(ref.Pane))
 	if err != nil {
-		return staffing.ResumeObservation{ReadError: err}
+		return "", err
 	}
-	result, err := rexBlockRead[struct {
-		Records []struct {
-			Chosen  bool
-			Command []string
-		}
-	}](r, block, "program_resume_records")
-	if err != nil {
-		return staffing.ResumeObservation{ReadError: err}
-	}
-	for _, record := range result.Records {
-		if record.Chosen {
-			if id := harness.Lookup(a.Kind).ReportedSession(record.Command); id != "" {
-				return staffing.ResumeObservation{Chosen: staffing.ConversationRef(id)}
-			}
-		}
-	}
-	return staffing.ResumeObservation{}
+	observed := rexadapter.ChosenConversation(func(method string, out any) error {
+		return r.call(terminalMethod+method, map[string]any{
+			"session_id": r.session.String(), "block_id": block.String(), "args": struct{}{},
+		}, out)
+	}, agent.Kind)
+	return agent.Conversation.ForRecovery(observed)
 }
 
 // ReplaceRecoveryPane resumes the approved conversation and closes the old pane.

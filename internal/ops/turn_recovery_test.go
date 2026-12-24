@@ -44,7 +44,7 @@ func (d *recoveryIO) ReadLiveRecoveryPane(pane name.PaneID, _ staffing.MemberSta
 	live.Pane = staffing.PaneRef(pane)
 	return live, d.readErr
 }
-func (d *recoveryIO) RecoverySession(runningstate.RexAttempt) (string, error) {
+func (d *recoveryIO) RecoverySession(staffing.AgentRef) (staffing.ConversationRef, error) {
 	return "saved-session", d.sessionErr
 }
 func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staffing.MemberStart, focus bool,
