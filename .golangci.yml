@@ -134,6 +134,20 @@ linters:
           allow:
             - $gostd
             - golang.org/x/sys/unix$
+        frozen-staffing-writer:
+          files:
+            - "**/*.go"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/ops/internal/runningstate/internal/v017
+              desc: the frozen v0.17 writer may only be imported by compatibility tests
+        legacy-rex-identifiers:
+          files:
+            - "**/*.go"
+            - "!**/internal/ops/internal/runningstate/internal/v017/**"
+          deny:
+            - pkg: github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid
+              desc: use rexclient/rexid; this import path is preserved only for the frozen writer
         exec:
           # 子プロセスを起動してよいのは、端末を呼ぶ rexcmd、gy を呼ぶ gycli、
           # ブラウザを開く browser、ゲートの道具を呼ぶ tools/check だけ

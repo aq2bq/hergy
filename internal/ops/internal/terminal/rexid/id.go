@@ -1,4 +1,5 @@
-// Package rexid forwards the Rex identifier types during the boundary split.
+// Package rexid preserves the frozen v0.17 writer's original import path.
+// Remove it with that writer when the legacy compatibility window closes.
 package rexid
 
 import "github.com/aq2bq/hergy/internal/rexclient/rexid"
