@@ -1,0 +1,394 @@
+// Package turntaking models a running team's handoffs without terminal I/O.
+package turntaking
+
+import (
+	"cmp"
+	"slices"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
+)
+
+// Outside identifies the origin of input from outside this team.
+type Outside uint8
+
+// Outside parties include the human, a foreign member, and an unidentified sender.
+const (
+	// OutsideUnidentified preserves an outside sender without a known identity.
+	OutsideUnidentified Outside = iota
+	Human
+	OutsideAgent
+)
+
+// Party is a member participation or someone outside the team.
+type Party struct {
+	member        *Member
+	outside       Outside
+	outsideMember staffing.MemberRef
+}
+
+// Party returns the member side of a handoff.
+func (m *Member) Party() Party { return Party{member: m} }
+
+// FromOutside returns a party outside the team.
+func FromOutside(who Outside) Party { return Party{outside: who} }
+
+// Label preserves the existing projection, which uses human for the outside.
+func (p Party) Label() string {
+	if p.member == nil {
+		return "human"
+	}
+	return p.member.Name
+}
+
+// Readiness describes whether the agent can receive watcher input.
+type Readiness uint8
+
+// Readiness values are observations supplied by the watcher.
+const (
+	// Unknown and the remaining values are agent readings, not turn completions.
+	Unknown Readiness = iota
+	Working
+	WaitingForPermission
+	Idle
+	Done
+)
+
+func (r Readiness) acceptsBox() bool { return r == Idle || r == Done }
+
+// Agent is a single invocation of a team member.
+type Agent struct {
+	member                         *Member
+	ref                            staffing.AgentRef
+	exited                         bool
+	exitSettled                    bool
+	current                        *turn
+	turns                          []*turn
+	last                           *turn
+	stop                           *ObservedStop
+	readiness                      Readiness
+	stoppedAt                      time.Time
+	lastStart                      time.Time
+	legacyStartFromHook            time.Time
+	legacySignalAt                 time.Time
+	legacyHanded                   *ObservedStop
+	completedPane, completedReport *ObservedStop
+}
+
+// Ref returns Staffing’s identity for this invocation.
+func (a *Agent) Ref() staffing.AgentRef { return a.ref }
+
+// Readiness returns the latest observed readiness.
+func (a *Agent) Readiness() Readiness { return a.readiness }
+
+// Member is one participation through agent replacements.
+type Member struct {
+	Name                         string
+	team                         *Team
+	answerName                   string
+	ref                          staffing.MemberRef
+	previousStart                time.Time
+	previousPane, previousReport *ObservedStop
+	agent                        *Agent
+	hire                         *Edge
+	box                          []*message
+	question                     *question
+	waitingQuestions             []*question
+	lastTell                     *tell
+}
+
+// SetAnswerName adds the known full spelling for question replies.
+func (m *Member) SetAnswerName(name string) { m.answerName = name }
+
+// Team returns the team this participation belongs to.
+func (m *Member) Team() *Team { return m.team }
+
+// Ref identifies the participation in Staffing.
+func (m *Member) Ref() staffing.MemberRef { return m.ref }
+
+// HireRef returns the worker hire, or its zero value for a defined member.
+func (m *Member) HireRef() staffing.HireRef { return m.ref.Hire }
+
+// Agent returns the current invocation.
+func (m *Member) Agent() *Agent { return m.agent }
+
+// EdgeKind distinguishes a definition edge from a hire.
+type EdgeKind uint8
+
+// Edge kinds identify the continuing source of a handoff route.
+const (
+	// DefinedEdge and HireEdge describe continuing routes for handoffs.
+	DefinedEdge EdgeKind = iota
+	HireEdge
+)
+
+// Edge is a continuing "hands the turn to" relation. Only a HireEdge
+// supplies a default handoff at completion and a hirer as a candidate.
+type Edge struct {
+	Kind     EdgeKind
+	Hire     staffing.HireRef
+	From, To Party
+}
+
+// HandoffState describes what has happened to one handoff.
+type HandoffState uint8
+
+// Handoff states describe whether and how the handoff has ended.
+const (
+	// Awaiting and the remaining states record a handoff’s progress and outcomes.
+	Awaiting HandoffState = iota
+	Asked
+	Passed
+	ReturnedToOutside
+	Rested
+	Removed
+)
+
+// Handoff belongs to the recipient member. Turn binds one use of the handoff
+// to an agent's turn. A flag on a member or a conversation is unnecessary.
+type handoff struct {
+	from           Party
+	to             Party
+	message        *message
+	edge           *Edge
+	turn           *turn
+	state          HandoffState
+	acceptedDuring *turn
+	unseenEnd      *turn
+	carriedFrom    *turn
+	inference      HandoffInference
+	legacyOpenedAt *time.Time
+}
+
+func (h *handoff) From() Party { return h.from }
+func (h *handoff) To() Party   { return h.to }
+
+// DisplayTurn is the compatibility projection for status and the watcher.
+type DisplayTurn struct {
+	Holder, From  Party
+	Handoff       Handoff
+	Since         time.Time
+	Why           OutsideReason
+	legacyFrom    string
+	legacyHolder  string
+	legacyDisplay bool
+}
+
+// Team owns the turns and handoffs of one launch.
+type Team struct {
+	launch      staffing.LaunchRef
+	members     []*Member
+	edges       []*Edge
+	handoffs    []*handoff
+	turnsLog    []turnLogEntry
+	hookReplies map[hookKey]HookReplyDestination
+}
+
+// NewTeam creates an empty turn-taking model for a launch.
+func NewTeam(launch staffing.LaunchRef) *Team { return &Team{launch: launch} }
+
+// Member looks up the exact participation, including its hire identity.
+func (t *Team) Member(ref staffing.MemberRef) *Member {
+	for _, member := range t.members {
+		if member.ref == ref {
+			return member
+		}
+	}
+	return nil
+}
+
+func (t *Team) addMember(ref staffing.MemberRef, label string) *Member {
+	if t.launch == "" || t.launch != ref.Launch || ref.Name == "" || label == "" || t.Member(ref) != nil || slices.ContainsFunc(t.turnsLog, func(entry turnLogEntry) bool {
+		return entry.Kind == MemberDeparted && entry.Member.ref == ref
+	}) {
+		return nil
+	}
+	member := &Member{Name: label, team: t, ref: ref}
+	t.members = append(t.members, member)
+	return member
+}
+
+// SetDefinedEdges reconciles routes from the current team definition.
+// Hire edges continue to follow the registered participation.
+func (t *Team) SetDefinedEdges(defined []Edge) bool {
+	var edges []*Edge
+	for _, edge := range t.edges {
+		if edge.Kind == HireEdge {
+			edges = append(edges, edge)
+		}
+	}
+	for _, edge := range defined {
+		edges = append(edges, &Edge{Kind: DefinedEdge, From: edge.From, To: edge.To})
+	}
+	if slices.EqualFunc(t.edges, edges, func(a, b *Edge) bool { return *a == *b }) {
+		return false
+	}
+	t.edges = edges
+	return true
+}
+
+func (t *Team) hireEdge(hirerRef, workerRef staffing.MemberRef, hire staffing.HireRef) bool {
+	hirer, worker := t.Member(hirerRef), t.Member(workerRef)
+	if hirer == nil || worker == nil || hirer == worker || worker.hire != nil ||
+		hire == (staffing.HireRef{}) || worker.ref.Hire != hire {
+		return false
+	}
+	worker.hire = &Edge{Kind: HireEdge, Hire: hire, From: hirer.Party(), To: worker.Party()}
+	t.edges = append(t.edges, worker.hire)
+	return true
+}
+
+func (t *Team) agent(ref staffing.AgentRef) *Agent {
+	member := t.Member(ref.Member)
+	if member != nil && member.agent != nil && member.agent.ref == ref {
+		return member.agent
+	}
+	return nil
+}
+
+// placeAgent binds Staffing's invocation to the local turn state.
+func (t *Team) placeAgent(m *Member, ref staffing.AgentRef) *Agent {
+	if m == nil || ref.Member != m.ref {
+		return nil
+	}
+	for _, h := range t.handoffs {
+		if h.to.member == m && h.state == Awaiting {
+			h.turn = nil
+		}
+	}
+	if prior := m.agent; prior != nil {
+		if !prior.lastStart.IsZero() {
+			m.previousStart = prior.lastStart
+		}
+		if prior.completedPane != nil {
+			m.previousPane = prior.completedPane
+		}
+		if prior.completedReport != nil {
+			m.previousReport = prior.completedReport
+		}
+		if stop := prior.legacyHanded; stop != nil {
+			if stop.Kind == ReportedDone && (m.previousReport == nil || stop.ReportedAt.After(m.previousReport.ReportedAt)) {
+				m.previousReport = stop
+			} else if stop.Kind == PaneStop && prior.completedPane == nil {
+				m.previousPane = stop
+			}
+		}
+	}
+	m.agent = &Agent{member: m, ref: ref}
+	return m.agent
+}
+
+func (t *Team) contains(m *Member) bool {
+	return m != nil && t.Member(m.ref) == m
+}
+
+func (t *Team) ownsAgent(a *Agent) bool {
+	return a != nil && t.contains(a.member) && a.member.agent == a
+}
+
+// Awaiting lists pending member-to-member handoffs for the watcher.
+func (t *Team) Awaiting() []string {
+	lines := make(map[*Member][]string)
+	for _, h := range t.handoffs {
+		if h.state == Awaiting && h.from.member != nil {
+			line := h.from.Label() + " → " + h.to.member.Name
+			if !slices.Contains(lines[h.to.member], line) {
+				lines[h.to.member] = append(lines[h.to.member], line)
+			}
+		}
+	}
+	var out []string
+	members := slices.Clone(t.members)
+	slices.SortStableFunc(members, func(a, b *Member) int {
+		return cmp.Compare(a.Name, b.Name)
+	})
+	for _, m := range members {
+		out = append(out, lines[m]...)
+	}
+	return out
+}
+
+// Roster retains members even when their agent cannot be observed.
+func (t *Team) retainRoster(at time.Time, members ...*Member) bool {
+	if len(t.members) == len(members) && slices.Equal(t.members, members) {
+		return false
+	}
+	keep := func(p Party) bool { return p.member == nil || slices.Contains(members, p.member) }
+	changed := false
+	for _, m := range t.members {
+		if !keep(m.Party()) {
+			for _, msg := range m.box {
+				msg.state = MessageRemoved
+			}
+			for _, q := range m.waitingQuestions {
+				q.state = QuestionUnanswered
+			}
+			m.agent, m.question, m.box, m.hire, m.waitingQuestions = nil, nil, nil, nil, nil
+			t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: MemberDeparted, At: at, Member: m})
+			changed = true
+			continue
+		}
+		m.forgetDepartedParties(keep)
+
+	}
+	for _, h := range t.handoffs {
+		if h.state != Removed && (!keep(h.from) || !keep(h.to)) {
+			h.state = Removed
+			if h.message != nil && (h.message.state == Submitted || h.message.state == Boxed) {
+				h.message.state = MessageRemoved
+			}
+		}
+	}
+	t.edges = slices.DeleteFunc(t.edges, func(e *Edge) bool { return !keep(e.From) || !keep(e.To) })
+	t.members = slices.DeleteFunc(t.members, func(m *Member) bool { return !keep(m.Party()) })
+	return changed
+}
+
+func (m *Member) forgetDepartedParties(keep func(Party) bool) {
+
+	if m.hire != nil && !keep(m.hire.From) {
+		m.hire = nil
+	}
+	if m.lastTell != nil && !keep(m.lastTell.to) {
+		m.lastTell = nil
+	}
+	if m.agent != nil {
+		if turn := m.agent.current; turn != nil && turn.tell != nil && !keep(turn.tell.to) {
+			turn.tell = nil
+		}
+	}
+	m.box = slices.DeleteFunc(m.box, func(msg *message) bool {
+		if keep(msg.from) {
+			return false
+		}
+		msg.state = MessageRemoved
+		return true
+	})
+	questions := slices.Clone(m.waitingQuestions)
+	if m.question != nil {
+		questions = append(questions, m.question)
+	}
+	for _, q := range questions {
+		q.candidates = slices.DeleteFunc(q.candidates, func(c *Member) bool { return !keep(c.Party()) })
+		q.handoffs = slices.DeleteFunc(q.handoffs, func(h *handoff) bool { return !keep(h.from) })
+	}
+}
+
+// Candidates lists eligible destinations for a handoff question.
+func (t *Team) Candidates(member *Member, waiting []*Member) []*Member {
+	out := slices.Clone(waiting)
+	add := func(candidate *Member) {
+		if candidate != nil && candidate != member && !slices.Contains(out, candidate) {
+			out = append(out, candidate)
+		}
+	}
+	for _, edge := range t.edges {
+		if edge.Kind == DefinedEdge && edge.From == member.Party() {
+			add(edge.To.member)
+		}
+	}
+	if member.hire != nil {
+		add(member.hire.From.member)
+	}
+	return out
+}

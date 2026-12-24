@@ -12,24 +12,11 @@ func roster(names ...string) func(string) bool {
 	return func(name string) bool { return slices.Contains(names, name) }
 }
 
-func TestForgetAbsentAfterTellAndWorkerStop(t *testing.T) {
-	st := &State{Team: fixtureSeen("t"), Holder: Human}
-	Step(st, Input{Graph: ring(), Tells: []Tell{{From: "lead", To: "worker", At: at}}, At: at})
-	st.ForgetAbsent(roster("lead", "spec", "dev", "worker"), at)
-	if len(st.Waits()) != 1 {
-		t.Fatalf("registered worker was forgotten: %+v", st)
-	}
-	st.ForgetAbsent(roster("lead", "spec", "dev"), at.Add(time.Second))
-	if len(st.Waits()) != 0 || st.Holder != Human || st.From != "worker" || st.Why != WhyUnanswered {
-		t.Fatalf("stopped worker remains: %+v", st)
-	}
-}
-
 func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	st := &State{
-		Team: fixtureSeen("t"), Holder: "lead", From: Human, Since: at,
+		Team: "t", Holder: "lead", From: Human, Since: at,
 		Opened:  map[string][]Opening{"old": {{By: "lead", At: at}}, "lead": {{By: "old", At: at}, {By: Human, At: at}, {By: "spec", At: at}}},
 		Started: map[string]time.Time{"old": at, "lead": at},
 		Told:    map[string]Handoff{"old": {To: "lead", At: at}, "lead": {To: "old", At: at}},
@@ -48,7 +35,7 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 	}
 	loaded.ForgetAbsent(roster("lead", "spec"), at.Add(time.Minute))
 	want := &State{
-		Team: fixtureSeen("t"), Holder: "lead", From: Human, Since: at,
+		Team: "t", Holder: "lead", From: Human, Since: at,
 		Opened:  map[string][]Opening{"lead": {{By: Human, At: at}, {By: "spec", At: at}}},
 		Started: map[string]time.Time{"lead": at}, Told: map[string]Handoff{},
 		Asked:   map[string]Question{"lead": {Candidates: []string{"spec"}, Waiting: []string{"spec"}}},
@@ -72,7 +59,7 @@ func TestForgetAbsentKeepsRosterWithoutHerdrObservation(t *testing.T) {
 
 func TestWaitsShowsRepeatedTellOnlyOnce(t *testing.T) {
 	st := &State{Holder: Human}
-	Step(st, Input{Graph: ring(), Tells: []Tell{{From: "lead", To: "dev", At: at}, {From: "spec", To: "dev", At: at}, {From: "lead", To: "dev", At: at}}, At: at})
+	st.Opened = map[string][]Opening{"dev": {{By: "lead", At: at}, {By: "spec", At: at}, {By: "lead", At: at}}}
 	if got, want := st.Waits(), []string{"lead → dev", "spec → dev"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("Waits() = %v, want %v", got, want)
 	}

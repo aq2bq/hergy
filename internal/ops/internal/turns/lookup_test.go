@@ -12,7 +12,7 @@ func TestLookupDistinguishesMissingStateFromHumanHolder(t *testing.T) {
 	if st, err := Lookup(path); err != nil || st != nil {
 		t.Fatalf("missing state = %+v, %v", st, err)
 	}
-	if err := Save(path, &State{Team: fixtureSeen("demo"), Holder: Human}); err != nil {
+	if err := Save(path, &State{Team: "demo", Holder: Human}); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := Lookup(path); err != nil || st == nil || st.Holder != Human {

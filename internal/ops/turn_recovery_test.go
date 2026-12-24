@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/turntaking"
+
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
@@ -383,8 +385,19 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		}
 		f.w.state.Holder = "lead"
 		f.w.state.Pending = map[string][]turns.Message{"lead": {{From: turns.Human, Text: "body"}}}
-		actions := turns.Step(f.w.state, turns.Input{At: f.now, Now: []turns.Agent{{Name: "lead", Status: "idle"}}})
-		f.w.deliver(actions[0], "")
+		run := teamState(t, "demo")
+		f.set("demo-lead", "idle", 1)
+		if _, err := f.w.prepareTurnModel(run, f.agents, f.now); err != nil {
+			t.Fatal(err)
+		}
+		member := f.w.model.NamedMember("lead")
+		member.Agent().ReadStatus(turntaking.Idle, f.now)
+		batch := f.w.model.DrainBox(member, f.now)
+		if batch == nil {
+			t.Fatal("expected one box delivery")
+		}
+		f.w.deliver(modelDelivery(batch), "")
+		f.w.state = projectTurnState(f.w.model, "demo")
 		if repairing {
 			if len(f.w.state.Pending["lead"]) != 1 {
 				t.Fatal("lost message while member was recovering")

@@ -1,6 +1,6 @@
 """Switch the watchers of the named teams one at a time. Stops at the first difference.
 
-switch_teams.py [--working-ok] <team> ...
+switch_teams.py [--working-ok] [--rollback] <team> ...
 """
 
 import json
@@ -16,8 +16,8 @@ STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") /
 KEEP = ("holder", "from", "why", "opened", "pending", "asked", "told")
 
 
-def run(*argv):
-    return sp.run([str(a) for a in argv], text=True, capture_output=True)
+def run(*argv, stream=False):
+    return sp.run([str(a) for a in argv], text=True, stdout=None if stream else sp.PIPE, stderr=sp.PIPE)
 
 
 def turn(team):
@@ -37,22 +37,23 @@ def halt(team, why):
     sys.exit(f"HALT {team}: {why}")
 
 
-def switch(team, working_ok):
+def switch(team, working_ok, rollback):
     before = status(team)
     busy = [m["name"] for m in before["members"] if m["state"] == "working"]
     if busy and not working_ok:
         print(f"LATER {team}: working {busy}")
         return
-    preview = run("python3", HERE / "switch_watcher.py", team)
+    flags = ("--rollback",) if rollback else ()
+    preview = run("python3", HERE / "switch_watcher.py", team, *flags)
     if preview.returncode:
         halt(team, preview.stderr.strip())
     base = Path(tempfile.gettempdir()) / f"hergy-members-{os.getpid()}-{team}.json"
     if run("python3", HERE / "members.py", "save", base, team).returncode:
         halt(team, "no baseline")
     held, lines = turn(team), len(log(team))
-    applied = run("python3", HERE / "switch_watcher.py", team, "--apply")
+    applied = run("python3", HERE / "switch_watcher.py", team, "--apply", *flags, stream=rollback)
     if applied.returncode:
-        halt(team, applied.stdout + applied.stderr)
+        halt(team, (applied.stdout or "") + applied.stderr)
     time.sleep(2)
     end = time.monotonic() + 8
     checked = lambda: [r for r in run("python3", HERE / "check_watchers.py").stdout.splitlines() if r.split()[1:2] == [team]]
@@ -74,9 +75,10 @@ def switch(team, working_ok):
         halt(team, f"turn {held} -> {now} | {new}")
     started = sum("started" in r for r in new)
     base.unlink()
-    print(f"ok {applied.stdout.splitlines()[-1]} | members {len(after['members'])} same | holder {now.get('holder')} same | started lines {started} | other lines {[r for r in new if 'started' not in r]}", flush=True)
+    switched = applied.stdout.splitlines()[-1] if applied.stdout else team
+    print(f"ok {switched} | members {len(after['members'])} same | holder {now.get('holder')} same | started lines {started} | other lines {[r for r in new if 'started' not in r]}", flush=True)
 
 
 args = sys.argv[1:]
 for name in [a for a in args if not a.startswith("--")]:
-    switch(name, "--working-ok" in args)
+    switch(name, "--working-ok" in args, "--rollback" in args)

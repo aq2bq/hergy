@@ -69,7 +69,7 @@ func TestActivityAndHQReportTheSameWaitingMembers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			writeFile(t, filepath.Join(root, member+".status"), teststate.LaunchStatus(tc.member))
 			writeFile(t, filepath.Join(root, worker+".status"), teststate.LaunchStatus(tc.worker))
-			state := &turns.State{Team: run.Name().Observation(), Holder: turns.Human, From: tc.from, Since: activityNow}
+			state := &turns.State{Team: run.Name().String(), Holder: turns.Human, From: tc.from, Since: activityNow}
 			if err := turns.Save(turns.Path(dir, "demo"), state); err != nil {
 				t.Fatal(err)
 			}

@@ -2,7 +2,9 @@ package ops
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,5 +108,19 @@ func (f *turnsFixture) tell(t *testing.T, to string) {
 	t.Helper()
 	if err := turns.WriteTell(f.w.tells, turns.Tell{From: from, To: to, At: f.now}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWatcherReportsTurnStateWriteFailure(t *testing.T) {
+	f := newTurnsFixture(t)
+	f.register(t)
+	f.set("demo-lead", "working", 1)
+	// A directory at the destination makes the final atomic rename fail.
+	if err := os.Mkdir(f.w.path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f.w.tick()
+	if got := f.out.String(); !strings.Contains(got, "the turn's state cannot be written:") {
+		t.Fatalf("watcher log = %q, want the turn state write diagnostic", got)
 	}
 }

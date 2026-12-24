@@ -72,6 +72,8 @@ var localeMessages = map[string]Text{
 	"status.turn_why_nobody":              english(": it answered nobody"),
 	"status.turn_why_unclear":             english(": its answer names no one party"),
 	"status.turn_why_unanswered":          english(": it could not be asked"),
+	"status.turn_why_end-unconfirmed":     english(": its turn ended without a completion report"),
+	"status.turn_why_recipient-exited":    english(": the recipient exited"),
 	"status.turn_holder_asked":            english("%s (handed by %s); asked who it is for"),
 	"status.turn_waits":                   english("awaiting"),
 	"status.no_watcher":                   english("no watcher is running; hergy turns %s {{start}}s it\n"),

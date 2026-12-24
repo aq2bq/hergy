@@ -14,7 +14,7 @@ import (
 func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	st := &turns.State{Team: fixtureSeen("demo"), Holder: "old", Opened: map[string][]turns.Opening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
+	st := &turns.State{Team: "demo", Holder: "old", Opened: map[string][]turns.Opening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
 	if err := turns.Save(f.w.path, st); err != nil {
 		t.Fatal(err)
 	}

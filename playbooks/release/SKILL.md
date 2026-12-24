@@ -49,7 +49,7 @@ description: hergy の新しいバージョンを公開し、動いているチ�
 4. `python3 tools/release/switch_teams.py <最初のチーム>`。`hergy status` を読み、伝言を 1 件往復させてから、残りを 1 チームずつ進める。`LATER` のチームは、作業中のメンバーとワーカーが終わってから切り替える。作業中に watcher を起動し直すと、ターンの持ち主の記録が変わることがある。`--working-ok` は、最後に回す自分のチームだけに使う。
 5. 比べる：`members.py compare <file>` が exit 0、`check_watchers.py` が `not switched: 0`、`hergy status --json` の `watching` が全部 true で、警告が増えていない。
 
-**戻し方**　`switch_teams.py` が exit 0 で終わらない、比べた値の違い、届かない伝言が 1 つでもあれば、残りを止める。1 で決めた状態であることを確かめ、`go install` で前のバージョンに戻し、切り替えたチームだけを `switch_teams.py` で起動し直す。3 を実行していたら、控えた `hergy.lua` に戻して（無かったなら消して）`rex config reload` を実行する。最後に 5 と同じものを比べる。
+**戻し方**　`switch_teams.py` が exit 0 で終わらない、比べた値の違い、届かない伝言が 1 つでもあれば、残りを止める。1 で決めた状態であることを確かめ、`go install` で前のバージョンに戻し、切り替えたチームだけを `python3 tools/release/switch_teams.py --rollback <チーム>` で起動し直す。旧版の watcher が起動する前に、まだ送っていない質問の宛先と本文が出る。必要な返事を手元に控える。3 を実行していたら、控えた `hergy.lua` に戻して（無かったなら消して）`rex config reload` を実行する。最後に 5 と同じものを比べる。
 
 **watcher が止まったままのチーム**　`switch_teams.py` は、動いている watcher が無いと `HALT` になるので、手で開き直す。前のバージョンに戻してから行う。
 1. `rex block ls --all --short=false` で、`<チーム>-turns` のペインと、そのチームのメンバーのペインの ID を見る。`<チーム>-turns` が残っていれば、`rex capture -s <watcher の ID> -b <watcher の ID> --trim` で error を控え、`rex block close -s <メンバーの ID> <watcher の ID>` で閉じる。

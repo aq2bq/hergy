@@ -196,7 +196,7 @@ func TestActivityBadgeAndTurnLineUseOneStateReading(t *testing.T) {
 	}
 	judged := judgeRead(teams[0], read, activityNow)
 	path := turns.Path(filepath.Join(f.state, "hergy"), "rex-core")
-	if err := turns.Save(path, &turns.State{Team: fixtureSeen("rex-core"), Holder: "lead", From: turns.Human, Since: activityNow}); err != nil {
+	if err := turns.Save(path, &turns.State{Team: "rex-core", Holder: "lead", From: turns.Human, Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	item := itemOf(activityRow{team: judged})

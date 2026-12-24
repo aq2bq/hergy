@@ -17,6 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/definition"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // State is how a team is doing (設計 5.2).
@@ -166,8 +167,10 @@ func Of(in Input) Team {
 	blocked := filter(lives, Blocked)
 	stopped := filter(lives, Idle)
 
-	switch {
-	case len(blocked) > 0:
+	state := turntaking.JudgeActivity(len(blocked) > 0, len(working) > 0, in.Watching,
+		in.Turn != nil && in.Turn.Holder == (definition.Human{}).ID().Name)
+	switch state {
+	case turntaking.WaitingAnswer:
 		// A node that waits for the human is what the human is asked for, even
 		// when another node is working.
 		last := newest(blocked)
@@ -177,7 +180,7 @@ func Of(in Input) Team {
 		team.Stalled, team.Lower = length.d, length.lower
 		team.At = last.at
 		team.Line = i18n.Tf("activity.line_stuck", last.name, length.words())
-	case in.Watching && in.Turn != nil && in.Turn.Holder == (definition.Human{}).ID().Name:
+	case turntaking.WaitingTurn:
 		team.State, team.Last = WaitingTurn, in.Turn.From
 		length := lasted{}
 		for _, l := range lives {
@@ -194,15 +197,15 @@ func Of(in Input) Team {
 		if team.Last == "" {
 			team.Line = team.State.Text()
 		}
-	case len(working) > 0:
+	case turntaking.TeamWorking:
 		team.State = Working
 		team.Line = workingLine(lives)
-	case len(stopped) == 0:
-		// No agent is live at all: nothing has been running, so there is no
-		// length to say and no last turn to name (N4).
-		team.State = Stalled
-		team.Line = i18n.Tf("activity.line_no_agent", in.Team)
 	default:
+		if len(stopped) == 0 {
+			team.State = Stalled
+			team.Line = i18n.Tf("activity.line_no_agent", in.Team)
+			break
+		}
 		// The last stop supplies the time and name, not the turn's holder.
 		last := newest(stopped)
 		length := since(in, last)

@@ -2,11 +2,11 @@ package turns
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // Path is where one team's turn stands: <stateDir>/turns/<team>.json, beside
@@ -28,25 +28,18 @@ func LogPath(stateDir, team string) string {
 func Load(path string, team domainname.Seen) (*State, error) {
 	st, err := Lookup(path)
 	if err == nil && st == nil {
-		st = &State{Team: team, Holder: Human}
+		st = &State{Team: team.String(), Holder: Human}
 	}
 	return st, err
 }
 
 // Lookup reads a recorded turn and returns nil when no state file exists.
 func Lookup(path string) (*State, error) {
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
+	_, state, err := turnfile.Read(path)
+	if err != nil || state.Team == "" {
 		return nil, err
 	}
-	st := &State{}
-	if err := json.Unmarshal(raw, st); err != nil {
-		return nil, err
-	}
-	return st, nil
+	return &state, nil
 }
 
 // Save writes the turn, whole, through a temporary file and a rename, so a

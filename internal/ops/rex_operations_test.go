@@ -95,7 +95,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	}
 	stateHome := os.Getenv("XDG_STATE_HOME")
 	turn := turns.Path(filepath.Join(stateHome, "hergy"), "alpha")
-	if err := turns.Save(turn, &turns.State{Team: fixtureSeen("alpha"), Holder: "lead", Since: activityNow}); err != nil {
+	if err := turns.Save(turn, &turns.State{Team: "alpha", Holder: "lead", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(stateHome, "hergy")
@@ -161,7 +161,7 @@ func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
 	startRexTestTeam(t, env, "demo")
 	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 	turn := turns.Path(dir, "demo")
-	if err := turns.Save(turn, &turns.State{Team: fixtureSeen("demo"), Holder: turns.Human, From: "lead", Since: activityNow.Add(-time.Minute)}); err != nil {
+	if err := turns.Save(turn, &turns.State{Team: "demo", Holder: turns.Human, From: "lead", Since: activityNow.Add(-time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
@@ -255,7 +255,7 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 	writeFile(t, definitionFile, "[broken")
 
 	turn := turns.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
-	if err := turns.Save(turn, &turns.State{Team: fixtureSeen("demo"), Holder: "a", Since: at,
+	if err := turns.Save(turn, &turns.State{Team: "demo", Holder: "a", Since: at,
 		Opened: map[string][]turns.Opening{"a": {{By: "b"}}, "helper": {{By: "a"}}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +395,7 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 			startRexTestTeam(t, env, "demo")
 			dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 			path := turns.Path(dir, "demo")
-			if err := turns.Save(path, &turns.State{Team: fixtureSeen("demo"), Holder: "lead", Since: activityNow}); err != nil {
+			if err := turns.Save(path, &turns.State{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.marker != "" {
@@ -715,7 +715,7 @@ func TestRexStopCancellationKeepsTurnAfterFirstClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := turns.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
-	if err := turns.Save(path, &turns.State{Team: fixtureSeen("demo"), Holder: "lead", Since: activityNow}); err != nil {
+	if err := turns.Save(path, &turns.State{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -751,7 +751,7 @@ func TestRexCLIAndScreenStopCloseTheCallingBlockLast(t *testing.T) {
 			t.Setenv("REX_BLOCK", lead.BlockID)
 			dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 			path := turns.Path(dir, "demo")
-			if err := turns.Save(path, &turns.State{Team: fixtureSeen("demo"), Holder: "lead", Since: activityNow}); err != nil {
+			if err := turns.Save(path, &turns.State{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
 				t.Fatal(err)
 			}
 			if entry == "CLI" {
