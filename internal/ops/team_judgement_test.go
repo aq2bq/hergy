@@ -32,7 +32,7 @@ func TestWaitingMembersCountsOnlyMembersWaitingForHuman(t *testing.T) {
 			Nodes: []activity.Node{{State: tc.state}},
 			Hired: []activity.Node{{State: activity.Blocked}, {State: activity.HandedOver}},
 		}
-		if got := waitingMembers(team); got != tc.want {
+		if got := display.WaitingMembers(team); got != tc.want {
 			t.Errorf("waitingMembers with a %v member = %d, want %d", tc.state, got, tc.want)
 		}
 	}
@@ -149,7 +149,7 @@ func assertTurnWording(t *testing.T, st *turnfile.LegacyState, activityText stri
 		display := st.DisplayReading()
 		reading = &display
 	}
-	if got := turnOf(reading); activityText == "" {
+	if got := display.ActivityTurnFrom(reading); activityText == "" {
 		if got != nil {
 			t.Errorf("Activity turn = %+v, want nil", got)
 		}
@@ -209,7 +209,7 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 	if !watching || turn == nil {
 		t.Fatalf("recorded model turn missing: watching=%t, turn=%+v", watching, turn)
 	}
-	if got, want := turnOf(turn), (&ActivityTurn{
+	if got, want := display.ActivityTurnFrom(turn), (&ActivityTurn{
 		Holder: "b", From: "a", Text: "turn: b (handed by a), awaiting: a → b",
 	}); got == nil || *got != *want {
 		t.Errorf("Activity turn = %+v, want %+v", got, want)
@@ -238,7 +238,7 @@ func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
 	if got := activity.Of(input); got.State != activity.WaitingTurn || got.Last != "a" {
 		t.Errorf("legacy outside holder activity = %+v, want a reply to a", got)
 	}
-	if got := turnOf(turn); got != nil {
+	if got := display.ActivityTurnFrom(turn); got != nil {
 		t.Errorf("turn line without since = %+v, want nil", got)
 	}
 }

@@ -4,19 +4,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
-	"sort"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/settings/environment"
-
+	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/progress"
 	"github.com/aq2bq/hergy/internal/projectinput"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/environment"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/startrequest"
 )
@@ -58,7 +55,7 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place st
 		Clash:            clashesIn(read, h.act, definitionName, env.ProjectRoot),
 		SuggestedName:    definitionName + "-" + h.projectNameIn(env.ProjectRoot),
 		NewWorkspaceName: definitionName,
-		Workspaces:       h.workspaceChoices(read, last, env.ProjectRoot),
+		Workspaces:       display.WorkspaceChoices(read.Workspaces, h.visibleWorkspaceTeams(read), last, env.ProjectRoot),
 	}
 	if layer == source.LayerGlobal {
 		out.Projects = h.projectChoices(definitionName)
@@ -167,44 +164,6 @@ func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []
 	return out
 }
 
-// workspaceChoices is the start sheet's workspaces in the order spec 5 章 gives:
-// the one it last ran in, the ones starting with the project's name, the other
-// free ones, and the ones with a team (which cannot be chosen).
-func (h *hqRead) workspaceChoices(read session, last *HQWorkspace, project domainplace.Project) []HQWorkspaceChoice {
-	busy := h.visibleWorkspaceTeams(read)
-	prefix := filepath.Base(project.String())
-	choices := make([]HQWorkspaceChoice, 0, len(read.Workspaces))
-	for _, space := range read.Workspaces {
-		choice := HQWorkspaceChoice{
-			HQWorkspace: HQWorkspace{ID: space.ID, Label: space.Label, Focused: space.Focused},
-		}
-		if one, taken := busy[space.ID]; taken {
-			choice.Team, choice.TeamProject = one.Name.String(), one.Project
-			choice.Why = "busy"
-			choices = append(choices, choice)
-			continue
-		}
-		choice.Selectable = true
-		switch {
-		case last != nil && last.ID == space.ID:
-			choice.Why = "last"
-		case strings.HasPrefix(space.Label, prefix):
-			choice.Why = "project"
-		default:
-			choice.Why = "free"
-		}
-		choices = append(choices, choice)
-	}
-	rank := map[string]int{"last": 0, "project": 1, "free": 2, "busy": 3}
-	sort.SliceStable(choices, func(i, j int) bool {
-		if rank[choices[i].Why] != rank[choices[j].Why] {
-			return rank[choices[i].Why] < rank[choices[j].Why]
-		}
-		return choices[i].Label < choices[j].Label
-	})
-	return choices
-}
-
 // projectEnv is one project the headquarters may act on.
 func (h *hqRead) projectEnv(want domainplace.Project) (environment.Env, error) {
 	allowed, err := h.allowedProjects()
@@ -251,7 +210,7 @@ func (h *hqRead) StartLaunch(in HQLaunchIn) (HQLaunch, error) {
 				ready <- answer{launch: op.Snapshot()}
 			}
 			if op != nil && event.Progress != nil {
-				observeLaunch(op, *event.Progress)
+				display.ObserveLaunch(op, *event.Progress)
 			}
 		}
 		_, err := StartTeam(ctx, input)
@@ -281,14 +240,14 @@ func hqStartDestination(in HQWorkspaceIn) domainplace.StartDestination {
 
 func finishOperation(ctx context.Context, op *hqprogress.Operation, err error) {
 	if ctx.Err() != nil || errors.Is(err, context.Canceled) {
-		op.Finish("cancelled", "", launchDoneText)
+		op.Finish("cancelled", "", display.LaunchDoneText)
 		return
 	}
 	if err != nil {
-		op.Finish("failed", err.Error(), launchDoneText)
+		op.Finish("failed", err.Error(), display.LaunchDoneText)
 		return
 	}
-	op.Finish("done", "", launchDoneText)
+	op.Finish("done", "", display.LaunchDoneText)
 }
 
 // startProjectEnv is a project a start may run in: one config.yaml lists, or the
@@ -334,55 +293,4 @@ func (h *hqRead) CancelLaunch(id string) (HQLaunch, bool) {
 // activeLaunch is the start this serve is carrying out for one team, if any.
 func (h *hqRead) activeLaunch(teamName string) (string, bool) {
 	return h.launches.ActiveTeam(teamName)
-}
-
-func launchDoneText(launch HQLaunch) string {
-	subject := launch.Team
-	if launch.Action == ActionRefresh || launch.Action == ActionApply {
-		subject = strings.Join(launch.Members, i18n.T("list.separator"))
-	}
-	return i18n.Tf("web.hq.started", subject)
-}
-
-// wayOn tells the user how to continue after answering a startup question.
-func wayOn(launch HQLaunch, member string) string {
-	switch launch.Action {
-	case ActionRefresh:
-		return i18n.Tf("web.hq.raise_command", member)
-	case ActionApply:
-		return i18n.Tf("web.apply.command", member)
-	}
-	return startCommand(launch.Definition, launch.Team)
-}
-
-// observeLaunch projects one startup event to the headquarters progress view.
-func observeLaunch(op *hqprogress.Operation, event Progress) {
-	op.Update(func(launch *HQLaunch, step func(string, string)) {
-		if event.TabID != "" && launch.Tab.ID != event.TabID {
-			launch.Tab.ID = event.TabID
-		}
-		if event.Waiting != nil {
-			launch.Phase = "awaiting"
-			launch.Waiting = &HQWaiting{
-				Member: event.Waiting.Member, Agent: event.Waiting.Agent,
-				Workspace: event.Waiting.Workspace, Tab: event.Waiting.Tab,
-				Pane: event.Waiting.Pane, Command: wayOn(*launch, event.Waiting.Member),
-			}
-		} else if launch.Phase == "awaiting" {
-			launch.Phase = "starting"
-			launch.Waiting = nil
-		}
-		if event.CreatedTab != "" {
-			step("done", i18n.Tf("web.hq.tab_created", event.CreatedTab))
-		}
-		if event.CreatedPanes > 0 {
-			step("done", i18n.Tf("web.hq.panes_created", event.CreatedPanes))
-		}
-		if event.Stage != "" {
-			step("stage", event.Stage)
-		}
-		if event.State == progress.StartupPromptReceived && event.Member != "" {
-			step("member", i18n.Tf("web.hq.member_started", event.Member))
-		}
-	})
 }

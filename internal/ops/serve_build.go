@@ -33,7 +33,7 @@ type serveBuild struct {
 }
 
 func (a *Reader) buildReader(checks source.FileChecks) teamBuild {
-	if _, ok := a.fileReader().(*source.Memo); !ok {
+	if a.builds == nil {
 		return buildTeam
 	}
 	return func(cat *catalog.Catalog, entry staffingrex.Running) (*catalog.Catalog, *Resolved, error) {
@@ -42,37 +42,34 @@ func (a *Reader) buildReader(checks source.FileChecks) teamBuild {
 }
 
 func (a *Reader) readBuild(view *catalog.Catalog, entry staffingrex.Running, checks source.FileChecks) (*catalog.Catalog, *Resolved, error) {
-	a.buildsMu.Lock()
-	defer a.buildsMu.Unlock()
+	builds, unlock := a.builds.Lock()
+	defer unlock()
 	state := entry.State
 	launch := state.Launch()
 	key := serveBuildKey{view: view, generation: state.Generation(), topology: state.Topology(),
 		definition: launch.Definition, project: launch.Project, teamYAML: launch.TeamYAML,
 		layer: launch.Layer, language: i18n.HandedLanguage()}
-	if known := a.builds[state.Name()]; known.key == key && known.inputs.Current(checks) {
+	if known := builds[state.Name()]; known.key == key && known.inputs.Current(checks) {
 		return known.catalog, known.resolved, nil
 	}
 	cat := catalogOfRun(view, launch)
 	tracked, deps := cat.Track()
 	resolved, err := buildFromRun(tracked, state)
 	if err != nil {
-		delete(a.builds, state.Name())
+		delete(builds, state.Name())
 		return cat, resolved, err
 	}
-	if a.builds == nil {
-		a.builds = make(map[domainname.TeamName]serveBuild)
-	}
-	a.builds[state.Name()] = serveBuild{key: key, catalog: cat, resolved: resolved, inputs: deps}
+	builds[state.Name()] = serveBuild{key: key, catalog: cat, resolved: resolved, inputs: deps}
 	return cat, resolved, nil
 }
 
 func (a *Reader) pruneBuilds(read session) {
-	if read.Err != nil {
+	if a.builds == nil || read.Err != nil {
 		return
 	}
-	a.buildsMu.Lock()
-	defer a.buildsMu.Unlock()
-	maps.DeleteFunc(a.builds, func(team domainname.TeamName, _ serveBuild) bool {
+	builds, unlock := a.builds.Lock()
+	defer unlock()
+	maps.DeleteFunc(builds, func(team domainname.TeamName, _ serveBuild) bool {
 		_, found := read.ByTeam[team.String()]
 		return !found
 	})
@@ -85,10 +82,13 @@ type serveDrift struct {
 }
 
 func (a *Reader) readDrift(running RunningTeam, checks source.FileChecks) deliveryDrift {
-	a.buildsMu.Lock()
-	defer a.buildsMu.Unlock()
+	if a.builds == nil {
+		return compareDelivery(running, running.Catalog)
+	}
+	builds, unlock := a.builds.Lock()
+	defer unlock()
 	name := running.state.Name()
-	known := a.builds[name]
+	known := builds[name]
 	if known.resolved != running.Built {
 		return compareDelivery(running, running.Catalog)
 	}
@@ -98,6 +98,6 @@ func (a *Reader) readDrift(running RunningTeam, checks source.FileChecks) delive
 	cat, deps := running.Catalog.Track()
 	drift := compareDelivery(running, cat)
 	known.drift = &serveDrift{state: running.state, inputs: deps, value: drift}
-	a.builds[name] = known
+	builds[name] = known
 	return drift
 }

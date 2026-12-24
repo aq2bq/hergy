@@ -99,10 +99,16 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 		if len(archive.Damaged) != 0 {
 			for i := range selected {
 				selected[i].reason = "format"
+				selected[i].use.Complete = false
 			}
 		}
 	}
-	competitors, err := transcriptCompetitors(log, history, archive.Generation, selected, live)
+	uses := make([]staffing.ConversationUse, 0, len(selected))
+	for _, candidate := range selected {
+		uses = append(uses, candidate.use)
+	}
+	competitors, err := log.CompetingConversations(history, archive.Generation, uses,
+		sessionlog.ConversationObservations{Invocation: live.confirm, Launch: live.confirmLaunch})
 	if err != nil {
 		return result, err
 	}
@@ -142,78 +148,13 @@ func transcriptWindow(start, end time.Time) (transcript.Window, string) {
 	}
 }
 
-type transcriptCompetition struct {
-	uses   []staffing.ConversationUse
-	damage []staffing.ConversationDamage
-}
-
-func transcriptCompetitors(log sessionlog.Log, selectedHistory sessionlog.History, generation string, selected []transcriptCandidate, live transcriptInventory) (transcriptCompetition, error) {
-	wanted := make(map[staffing.ConversationKey]bool)
-	for _, s := range selected {
-		if s.reason == "" {
-			wanted[s.use.Key] = true
-		}
-	}
-	if len(wanted) == 0 {
-		return transcriptCompetition{}, nil
-	}
-	names, err := log.Teams()
-	if err != nil {
-		return transcriptCompetition{}, err
-	}
-	var out transcriptCompetition
-	for _, candidate := range selected {
-		out.uses = append(out.uses, candidate.use)
-	}
-	for _, name := range names {
-		history := selectedHistory
-		if name != selectedHistory.Team {
-			history, err = log.History(name)
-			if err != nil {
-				return transcriptCompetition{}, err
-			}
-		}
-		out.addDamage(history.Unassigned, staffing.ConversationDamage{})
-		for _, other := range history.Runs {
-			if name == selectedHistory.Team && other.Generation == generation {
-				continue
-			}
-			if len(other.Damaged) != 0 {
-				var damage staffing.ConversationDamage
-				if slices.Contains(other.Damaged, sessionlog.SessionID{}) {
-					damage = other.DamageBounds(live.observe(name), func() time.Time {
-						if live.running(name, other.Generation) {
-							return live.at
-						}
-						return time.Time{}
-					})
-				}
-				out.addDamage(other.Damaged, damage)
-			}
-			for _, candidate := range transcriptCandidates(name, other, live) {
-				if wanted[candidate.use.Key] {
-					out.uses = append(out.uses, candidate.use)
-				}
-			}
-		}
-	}
-	return out, nil
-}
-
-func (c *transcriptCompetition) addDamage(refs []sessionlog.SessionID, damage staffing.ConversationDamage) {
-	for _, ref := range refs {
-		damage.Key = staffing.ConversationKey(ref)
-		c.damage = append(c.damage, damage)
-	}
-}
-
-func (r *TranscriptResult) read(ctx context.Context, selected []transcriptCandidate, competitors transcriptCompetition) {
+func (r *TranscriptResult) read(ctx context.Context, selected []transcriptCandidate, competitors sessionlog.ConversationCompetition) {
 	read := make(map[staffing.ConversationKey]transcriptRead)
 	for _, candidate := range selected {
 		note := TranscriptSession{Session: len(r.Sessions) + 1, Name: candidate.name, Worker: candidate.use.Owner.Worker,
 			Agent: candidate.use.Key.Agent, ID: candidate.use.Key.Value, Reason: candidate.reason}
 		if note.Reason == "" {
-			note.Reason = string(staffing.ConversationConflict(candidate.use, competitors.uses, competitors.damage, 0))
+			note.Reason = string(staffing.ConversationConflict(candidate.use, competitors.Uses, competitors.Damage, 0))
 		}
 		if note.Reason == "" {
 			note = r.readCandidate(ctx, read, candidate, note, competitors)
@@ -228,7 +169,7 @@ type transcriptRead struct {
 	windows []transcript.Window
 }
 
-func (r *TranscriptResult) readCandidate(ctx context.Context, cache map[staffing.ConversationKey]transcriptRead, candidate transcriptCandidate, note TranscriptSession, competitors transcriptCompetition) TranscriptSession {
+func (r *TranscriptResult) readCandidate(ctx context.Context, cache map[staffing.ConversationKey]transcriptRead, candidate transcriptCandidate, note TranscriptSession, competitors sessionlog.ConversationCompetition) TranscriptSession {
 	ref := candidate.use.Key
 	read, ok := cache[ref]
 	if !ok {
@@ -241,7 +182,7 @@ func (r *TranscriptResult) readCandidate(ctx context.Context, cache map[staffing
 		return note
 	}
 	if read.records.Precision > 0 {
-		if reason := staffing.ConversationConflict(candidate.use, competitors.uses, competitors.damage, read.records.Precision); reason != "" {
+		if reason := staffing.ConversationConflict(candidate.use, competitors.Uses, competitors.Damage, read.records.Precision); reason != "" {
 			note.Reason = string(reason)
 			return note
 		}
@@ -295,11 +236,14 @@ func (l transcriptInventory) current(name domainname.TeamName, generation string
 	return &read
 }
 
-func (l transcriptInventory) running(name domainname.TeamName, generation string) bool {
+func (l transcriptInventory) confirmLaunch(name domainname.TeamName, generation string) time.Time {
 	read := l.current(name, generation)
-	return read != nil && slices.ContainsFunc(read.Tabs, func(tab rexadapter.TeamTab) bool {
+	if read != nil && slices.ContainsFunc(read.Tabs, func(tab rexadapter.TeamTab) bool {
 		return tab.Label.String() == name.String() || domainname.IsWorkerTab(tab.Label, name.Observation())
-	})
+	}) {
+		return l.at
+	}
+	return time.Time{}
 }
 
 func (l transcriptInventory) confirm(name domainname.TeamName, start sessionlog.Record) time.Time {

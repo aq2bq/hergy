@@ -11,13 +11,12 @@ import (
 	"testing"
 	"time"
 
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
-
-	"github.com/aq2bq/hergy/internal/staffing"
-
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/ops/teststate"
@@ -213,7 +212,7 @@ func TestActivityBadgeAndTurnLineUseOneStateReading(t *testing.T) {
 	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "rex-core", Holder: "lead", From: "human", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
-	item := itemOf(activityRow{team: judged})
+	item := display.ActivityItemOf(display.ActivityRow{Team: judged.Team, Turn: judged.turn})
 	if item.Summary.State != "handed" || item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("badge and turn diverged after the source changed: %+v", item.Summary)
 	}

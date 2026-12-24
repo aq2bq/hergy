@@ -12,6 +12,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 
+	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -310,12 +311,9 @@ func chooseWorkspace(ctx context.Context, env environment.Env, destination domai
 
 // startCommand is the recovery command shared by startup progress and errors.
 func startCommand(definition, name string) string {
-	command := "hergy up " + definition
-	if name != definition {
-		command += " --as " + name
-	}
-	return command
+	return display.StartCommand(definition, name)
 }
+
 func resumeCommand(definition, name string) string {
 	return startCommand(definition, name) + " --resume"
 }

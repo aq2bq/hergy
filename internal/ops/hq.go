@@ -6,15 +6,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -35,14 +33,11 @@ import (
 // hqRead is one serve's headquarters reading.
 type hqRead struct {
 	act      *Reader
-	history  launchlog.Readings
-	counts   catalog.Counts
+	history  *launchlog.Readings
+	counts   *catalog.Counts
 	locks    *staffing.OperationLocks
 	launches *hqprogress.Store
-	mu       sync.Mutex
-	// removed holds the lines a project's removal took, by path, so 取り消す puts
-	// config.yaml back as it was (d-2cce). A serve's memory only.
-	removed map[string]removedProject
+	undo     *display.ProjectUndo
 	// The name-release wait uses real time unless a test supplies a clock.
 	stopNow   func() time.Time
 	stopPause func(time.Duration)
@@ -50,7 +45,10 @@ type hqRead struct {
 
 // newHQRead builds the headquarters reading on one activity reading.
 func newHQRead(act *Reader, launches *hqprogress.Store) *hqRead {
-	return &hqRead{act: act, locks: &staffing.OperationLocks{}, launches: launches}
+	return &hqRead{
+		act: act, history: &launchlog.Readings{}, counts: &catalog.Counts{},
+		locks: &staffing.OperationLocks{}, launches: launches, undo: &display.ProjectUndo{},
+	}
 }
 
 // Projects reads the listed projects and their current state.
@@ -230,11 +228,11 @@ func (h *hqRead) Projects(ctx context.Context) (HQProjects, error) {
 // AddProject is POST /api/hq/projects: list one directory. The written entry is
 // ~/… when it is under the home directory (lead's addition 3).
 func (h *hqRead) AddProject(path string, at int) (HQProjects, error) {
-	if err := screenPath(path); err != nil {
+	if err := display.ProjectPathError(domainplace.Input(path)); err != nil {
 		return HQProjects{}, err
 	}
 	var err error
-	if took, ok := h.takeRemoved(path, at); ok {
+	if took, ok := h.undo.Take(path, at); ok {
 		err = h.act.env.AddProjectBlock(at, took)
 	} else {
 		_, err = h.act.env.AddProjectAt(path, at)
@@ -245,50 +243,19 @@ func (h *hqRead) AddProject(path string, at int) (HQProjects, error) {
 	return h.Projects(h.act.context())
 }
 
-// takeRemoved gives back the lines a removal took at this position, once.
-func (h *hqRead) takeRemoved(path string, at int) ([]string, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	took, ok := h.removed[path]
-	if !ok || took.at != at {
-		return nil, false
-	}
-	delete(h.removed, path)
-	return took.lines, true
-}
-
 // RemoveProject is DELETE /api/hq/projects: unlist one directory, leaving its
 // files as they are.
 func (h *hqRead) RemoveProject(path string) (HQProjects, int, error) {
-	if err := screenPath(path); err != nil {
+	if err := display.ProjectPathError(domainplace.Input(path)); err != nil {
 		return HQProjects{}, -1, err
 	}
 	at, block, err := h.act.env.RemoveProjectBlock(path)
 	if err != nil {
 		return HQProjects{}, -1, hqRefuse(http.StatusNotFound, err.Error())
 	}
-	h.mu.Lock()
-	if h.removed == nil {
-		h.removed = map[string]removedProject{}
-	}
-	h.removed[path] = removedProject{at: at, lines: block}
-	h.mu.Unlock()
+	h.undo.Remember(path, at, block)
 	projects, err := h.Projects(h.act.context())
 	return projects, at, err
-}
-
-// screenPath is a path a person typed in a screen, held to the same two promises
-// a config.yaml entry is (absolute or ~), with the words a screen writes rather
-// than the ones a person reading config.yaml gets (audit B3).
-func screenPath(path string) error {
-	text := strings.TrimSpace(path)
-	if text == "" {
-		return hqRefuse(http.StatusUnprocessableEntity, i18n.T("web.hq.path_empty"))
-	}
-	if text != "~" && !strings.HasPrefix(text, "~/") && !filepath.IsAbs(text) {
-		return hqRefuse(http.StatusUnprocessableEntity, i18n.Tf("web.hq.path_relative", text))
-	}
-	return nil
 }
 
 // projectOf is one project as the headquarters reads it.
@@ -366,7 +333,7 @@ func (h *hqRead) projectFacts(ctx context.Context, records []launchlog.Record, v
 			facts.running[view.Path]++
 		}
 	}
-	facts.candidates, facts.last = projectHistory(records)
+	facts.candidates, facts.last = launchlog.Projects(records)
 
 	return facts
 }
@@ -384,27 +351,6 @@ func (h *hqRead) launchRecords() []launchlog.Record {
 	return records
 }
 
-// projectHistory collects project candidates and their latest workspace launch.
-func projectHistory(records []launchlog.Record) ([]domainplace.Project, map[domainplace.Project]launchlog.Record) {
-	seen := make(map[domainplace.Project]bool)
-	last := make(map[domainplace.Project]launchlog.Record)
-	var candidates []domainplace.Project
-	for _, record := range slices.Backward(records) {
-		project := record.ProjectPath()
-		if project.IsZero() {
-			continue
-		}
-		if !seen[project] {
-			seen[project] = true
-			candidates = append(candidates, project)
-		}
-		if _, ok := last[project]; !ok && record.StartedInWorkspace() {
-			last[project] = record
-		}
-	}
-	return candidates, last
-}
-
 // hqError is an error that is already a refusal, with its status.
 func hqError(err error) error {
 	if refusal, ok := errors.AsType[*HQError](err); ok {
@@ -413,32 +359,12 @@ func hqError(err error) error {
 	return hqRefuse(http.StatusInternalServerError, err.Error())
 }
 
-// clockText is one moment in the wire's shape.
-func clockText(at time.Time) string { return at.Format(time.RFC3339) }
-
-// removedProject is the lines a project's removal took, and where it stood.
-type removedProject struct {
-	at    int
-	lines []string
-}
-
 func hqOperationError(err error) error {
 	if err == nil {
 		return nil
 	}
 	if refusal, ok := errors.AsType[*Refusal](err); ok {
-		status := http.StatusUnprocessableEntity
-		switch refusal.Kind {
-		case "conflict":
-			status = http.StatusConflict
-		case "unavailable":
-			status = http.StatusServiceUnavailable
-		case "notfound":
-			status = http.StatusNotFound
-		case "internal":
-			status = http.StatusInternalServerError
-		}
-		return &HQError{Status: status, At: refusal.At, Text: refusal.Error(), SuggestedName: refusal.SuggestedName, cause: err}
+		return display.OperationRefusal(refusal.Kind, refusal.Error(), refusal.At, refusal.SuggestedName, err)
 	}
 	return hqError(err)
 }
