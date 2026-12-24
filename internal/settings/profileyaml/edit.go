@@ -42,7 +42,6 @@ type Op struct {
 	KindName string             // OpSetKind, OpAdd: the kind it runs
 	NewName  string             // OpRename: the name it is written with
 	Args     []string           // OpSetArgs
-	Env      map[string]string  // OpSetEnv
 	EnvPairs []settings.EnvPair // OpSetEnv: the pairs in the order the screen shows them
 }
 
@@ -163,10 +162,7 @@ func applyLines(src *yamledit.Source, root *yaml.Node, op Op) error {
 	case OpSetArgs:
 		return yamledit.ReplaceSeq(src, item, "args", op.Args)
 	default:
-		if op.EnvPairs != nil {
-			return yamledit.ReplaceMap(src, item, "env", orderedEnvPairs(op.EnvPairs))
-		}
-		return yamledit.ReplaceMap(src, item, "env", envPairs(item, op.Env))
+		return yamledit.ReplaceMap(src, item, "env", orderedEnvPairs(op.EnvPairs))
 	}
 }
 
@@ -275,43 +271,11 @@ func putKeyLines(src *yamledit.Source, item *yaml.Node, key, value, label string
 	return nil
 }
 
-// envPairs is a profile's env as the file writes it: the names the file already
-// has, in the order it has them, and the names it does not have yet, sorted
-// after them, so a save that changes one value does not move the others.
-func envPairs(item *yaml.Node, env map[string]string) []yamledit.Pair {
-	pairs := make([]yamledit.Pair, 0, len(env))
-	seen := map[string]bool{}
-	for _, pair := range nodesOf(yamledit.MappingValue(item, "env")) {
-		if value, ok := env[pair.Key]; ok && !seen[pair.Key] {
-			seen[pair.Key] = true
-			pairs = append(pairs, yamledit.Pair{Key: pair.Key, Value: value})
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(env)) {
-		if !seen[name] {
-			pairs = append(pairs, yamledit.Pair{Key: name, Value: env[name]})
-		}
-	}
-	return pairs
-}
-
 // orderedEnvPairs is env as the screen shows it, in that order.
 func orderedEnvPairs(pairs []settings.EnvPair) []yamledit.Pair {
 	out := make([]yamledit.Pair, 0, len(pairs))
 	for _, pair := range pairs {
 		out = append(out, yamledit.Pair{Key: pair.Key, Value: pair.Value})
-	}
-	return out
-}
-
-// nodesOf is a mapping's own keys in the order the file wrote them.
-func nodesOf(v *yaml.Node) []yamledit.Pair {
-	if v == nil || v.Kind != yaml.MappingNode {
-		return nil
-	}
-	out := make([]yamledit.Pair, 0, len(v.Content)/2)
-	for i := 0; i+1 < len(v.Content); i += 2 {
-		out = append(out, yamledit.Pair{Key: v.Content[i].Value})
 	}
 	return out
 }
@@ -345,12 +309,9 @@ func applyTree(root *yaml.Node, op Op) error {
 		case OpSetArgs:
 			putValue(item, "args", seqValue(op.Args))
 		default:
-			env := op.Env
-			if op.EnvPairs != nil {
-				env = map[string]string{}
-				for _, pair := range op.EnvPairs {
-					env[pair.Key] = pair.Value
-				}
+			env := make(map[string]string, len(op.EnvPairs))
+			for _, pair := range op.EnvPairs {
+				env[pair.Key] = pair.Value
 			}
 			putValue(item, "env", mapValue(env))
 		}

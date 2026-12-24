@@ -233,22 +233,6 @@ func TestEditYAMLTakesAnEmptyArgsAndEnvOut(t *testing.T) {
 	}
 }
 
-func TestEditYAMLMapEnvironmentKeepsExistingOrder(t *testing.T) {
-	const before = "version: 1\nprofiles:\n  planner:\n    kind: custom\n    env:\n      B: old\n      A: one\n      DROP: unused\n"
-	const want = "version: 1\nprofiles:\n  planner:\n    kind: custom\n    env:\n      B: updated\n      A: one\n      C: three\n      D: four\n"
-	op := profileyaml.Op{
-		Kind: profileyaml.OpSetEnv, Name: "planner",
-		Env: map[string]string{"D": "four", "A": "one", "B": "updated", "C": "three"},
-	}
-	got, err := profileyaml.EditYAML([]byte(before), "profiles.yaml", op)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != want {
-		t.Errorf("edited YAML:\n%s\nwant:\n%s", got, want)
-	}
-}
-
 func TestEditYAMLRemovesEnvironmentWithNoOrderedPairs(t *testing.T) {
 	const head = "version: 1\nprofiles:\n  planner:\n    kind: custom\n"
 	const tail = "    args: [--quiet]\n"
