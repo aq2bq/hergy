@@ -329,6 +329,7 @@ do)
 send-key)
   printf 'interrupt %s\n' "$5" >> calls
   [ ! -f fail-interrupt ] || exit 6
+  [ ! -f hold-interrupt ] || exit 0
   if [ -f exit-on-interrupt ]; then rm -f -- "$5" "$5".*; else printf 'idle\n' > status; fi
   ;;
 *) exit 2 ;;

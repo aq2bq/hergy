@@ -660,7 +660,7 @@ func (e StopNotStopped) Error() string {
 // answers whether it is no longer working. An agent Agent no longer knows is
 // stopped: its turn ended with the agent.
 func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
-	deadline := time.Now().Add(stopWatchFor)
+	deadline := l.now().Add(stopWatchFor)
 	for {
 		agent, found, err := terminal.Optional(l.driver.Lookup(name))
 		if err != nil {
@@ -669,10 +669,10 @@ func (l *Launcher) stoppedByNow(name domainname.AgentName) (bool, error) {
 		if !found || agent.Status != "working" {
 			return true, nil
 		}
-		if !time.Now().Before(deadline) {
+		if !l.now().Before(deadline) {
 			return false, nil
 		}
-		time.Sleep(stopWatchStep)
+		l.pause(stopWatchStep)
 	}
 }
 
@@ -868,9 +868,8 @@ func (l *Launcher) waitGone(names []domainname.Seen, timeoutError func([]domainn
 	return nil
 }
 
-// WithWaitClock supplies the clock used to await name release. Nil functions
-// retain the real clock. This also lets callers test stop results without time
-// passing or a running Rex.
+// WithWaitClock supplies the clock for name-release and turn-stop waits.
+// Nil functions retain the real clock and wait.
 func (l *Launcher) WithWaitClock(now func() time.Time, pause func(time.Duration)) *Launcher {
 	if now != nil {
 		l.now = now
