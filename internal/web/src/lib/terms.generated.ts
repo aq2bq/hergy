@@ -22,7 +22,7 @@ export const terms = {
   },
   "box": {
     "en": "box",
-    "ja": "ボックス"
+    "ja": "box"
   },
   "cheatsheet": {
     "en": "cheatsheet",
@@ -66,7 +66,7 @@ export const terms = {
   },
   "handoff": {
     "en": "handoff",
-    "ja": "引き渡し"
+    "ja": "handoff"
   },
   "hands-the-turn-to": {
     "en": "hands the turn to",
@@ -78,11 +78,11 @@ export const terms = {
   },
   "hire": {
     "en": "hire",
-    "ja": "雇用"
+    "ja": "hire"
   },
   "holder": {
     "en": "holder",
-    "ja": "保持者"
+    "ja": "holder"
   },
   "human": {
     "en": "human",
@@ -106,7 +106,7 @@ export const terms = {
   },
   "invocation": {
     "en": "invocation",
-    "ja": "起動の単位"
+    "ja": "invocation"
   },
   "kind": {
     "en": "kind",
@@ -114,7 +114,7 @@ export const terms = {
   },
   "launch": {
     "en": "launch",
-    "ja": "ランチ"
+    "ja": "launch"
   },
   "launch-record": {
     "en": "launch record",
@@ -150,11 +150,11 @@ export const terms = {
   },
   "outside": {
     "en": "outside",
-    "ja": "チーム外"
+    "ja": "outside"
   },
   "participation": {
     "en": "participation",
-    "ja": "参加"
+    "ja": "participation"
   },
   "place": {
     "en": "place",
@@ -162,7 +162,7 @@ export const terms = {
   },
   "plan": {
     "en": "plan",
-    "ja": "計画"
+    "ja": "plan"
   },
   "preferred": {
     "en": "preferred",
@@ -198,11 +198,11 @@ export const terms = {
   },
   "receipt": {
     "en": "receipt",
-    "ja": "受領記録"
+    "ja": "receipt"
   },
   "recovery": {
     "en": "recovery",
-    "ja": "復旧"
+    "ja": "recovery"
   },
   "refresh": {
     "en": "refresh",
@@ -210,7 +210,7 @@ export const terms = {
   },
   "replacement": {
     "en": "replacement",
-    "ja": "置き換え"
+    "ja": "replacement"
   },
   "report-shape": {
     "en": "report shape",
@@ -334,7 +334,7 @@ export const terms = {
   },
   "watcher": {
     "en": "watcher",
-    "ja": "ウォッチャー"
+    "ja": "watcher"
   },
   "worker": {
     "en": "worker",
