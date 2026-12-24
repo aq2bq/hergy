@@ -3,6 +3,7 @@ package main
 import (
 	"go/ast"
 	"go/types"
+	"slices"
 )
 
 type interfaceValue struct {
@@ -80,8 +81,8 @@ func recordInterfaceValues(file *ast.File, info types.Info, boxed map[*types.Nam
 }
 
 func functionResults(info types.Info, parents []ast.Node) *types.Tuple {
-	for i := len(parents) - 1; i >= 0; i-- {
-		switch fn := parents[i].(type) {
+	for _, parent := range slices.Backward(parents) {
+		switch fn := parent.(type) {
 		case *ast.FuncDecl:
 			return info.Defs[fn.Name].(*types.Func).Signature().Results()
 		case *ast.FuncLit:
