@@ -2,8 +2,8 @@ name: nightly
 
 # Mutation testing, fuzzing and saved Turn-taking compatibility, once a day
 # and on demand. Nobody is paged: whoever starts work reads the latest run first
-# (gh run list --workflow nightly.yml). The targets and thresholds are in
-# tools/check/nightly.yml; the result is in the run's Job Summary.
+# (gh run list --workflow nightly.yml). Mutation and fuzz targets are in
+# tools/check/nightly.yml, and their results are in the run's Job Summary.
 
 on:
   schedule:
