@@ -141,3 +141,30 @@ func (p TeamDownPlan) ClosePhases() []TeamDownPhase {
 	first.Keep = p.Caller.Pane
 	return []TeamDownPhase{first, {Panes: []PlannedPaneClose{*p.Caller}, ClosingCaller: true}}
 }
+
+// LegacyWorkerPanes plans a worker close when there is no saved hire plan.
+// A pane's label takes precedence over a live agent name. Other panes in the
+// same window protect it from being closed.
+func LegacyWorkerPanes(window string, worker name.Seen, panes, agents []DownPlacement) (targets []PlannedPaneClose, hasOtherPane bool) {
+	live := make(map[PaneRef]name.Seen, len(agents))
+	for _, agent := range agents {
+		if agent.Pane != "" && agent.Name.String() != "" && live[agent.Pane].String() == "" {
+			live[agent.Pane] = agent.Name
+		}
+	}
+	for _, pane := range panes {
+		if pane.Tab != window {
+			continue
+		}
+		owner := pane.Name
+		if owner.String() == "" {
+			owner = live[pane.Pane]
+		}
+		if owner != worker {
+			hasOtherPane = true
+			continue
+		}
+		targets = append(targets, PlannedPaneClose{Name: worker, Pane: pane.Pane, Worker: true, Stopped: live[pane.Pane].String() == ""})
+	}
+	return targets, hasOtherPane
+}

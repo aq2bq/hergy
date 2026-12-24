@@ -93,10 +93,19 @@ func (l *Launch) applyReceipt(name string) (Receipt, bool) {
 	return Receipt{}, false
 }
 
+// ApplyRosterPlan gives the planned members or a broken-definition listing.
+type ApplyRosterPlan struct {
+	Members map[string]Plan
+	Broken  bool
+}
+
 // PlanApplyRoster compares defined members with the observed live roster and
 // includes removed members only when their recorded receipt warrants a row.
 // A live member can have no usable readiness report.
-func (l *Launch) PlanApplyRoster(defined map[string]ApplyComparison, live map[string]MemberReadiness) map[string]Plan {
+func (l *Launch) PlanApplyRoster(defined map[string]ApplyComparison, live map[string]MemberReadiness, definitionReadable bool) ApplyRosterPlan {
+	if !definitionReadable {
+		return ApplyRosterPlan{Broken: len(live) > 0}
+	}
 	plans := make(map[string]Plan, len(defined))
 	for label, comparison := range defined {
 		readiness, observed := live[label]
@@ -110,5 +119,5 @@ func (l *Launch) PlanApplyRoster(defined map[string]ApplyComparison, live map[st
 			plans[label] = plan
 		}
 	}
-	return plans
+	return ApplyRosterPlan{Members: plans}
 }

@@ -98,12 +98,48 @@ func TestApplyRosterSeparatesMissingPanesAndMissingReports(t *testing.T) {
 		"absent": {defined: true},
 		"live":   {defined: true, promptChanged: true},
 	}
-	plans := launch.PlanApplyRoster(defined, map[string]MemberReadiness{
+	roster := launch.PlanApplyRoster(defined, map[string]MemberReadiness{
 		"live": MemberUnobserved, "old": MemberStopped, "hire": MemberStopped,
-	})
+	}, true)
+	plans := roster.Members
 	if len(plans) != 3 || plans["absent"].Action() != Start ||
 		plans["live"].ApplyBlock() != ApplyMemberNotReady || plans["old"].ApplyBlock() != ApplyMemberRemoved {
 		t.Fatalf("plans = %+v", plans)
+	}
+}
+
+func TestApplyRosterListsBrokenDefinitionOnlyWithLiveObservations(t *testing.T) {
+	var launch *Launch
+	if launch.PlanApplyRoster(nil, nil, false).Broken {
+		t.Fatal("listed a broken definition without a live agent")
+	}
+	roster := launch.PlanApplyRoster(nil, map[string]MemberReadiness{"worker": MemberUnobserved}, false)
+	if !roster.Broken || len(roster.Members) != 0 {
+		t.Fatalf("broken roster = %+v", roster)
+	}
+}
+
+func TestLegacyWorkerPanesPreserveLabelAndLiveNamePriority(t *testing.T) {
+	worker, other := name.Observe("demo-helper"), name.Observe("demo-peer")
+	panes := []DownPlacement{
+		{Pane: "worker-label", Name: worker, Tab: "tab"},
+		{Pane: "other-label", Name: other, Tab: "tab"},
+		{Pane: "no-label", Tab: "tab"},
+		{Pane: "stopped", Name: worker, Tab: "tab"},
+		{Pane: "elsewhere", Name: worker, Tab: "other"},
+	}
+	agents := []DownPlacement{
+		{Pane: "worker-label", Name: other}, {Pane: "other-label", Name: worker},
+		{Pane: "no-label", Name: worker}, {Pane: "no-label", Name: other},
+	}
+	want := []PlannedPaneClose{
+		{Name: worker, Pane: "worker-label", Worker: true},
+		{Name: worker, Pane: "no-label", Worker: true},
+		{Name: worker, Pane: "stopped", Worker: true, Stopped: true},
+	}
+	got, otherPanes := LegacyWorkerPanes("tab", worker, panes, agents)
+	if !otherPanes || !slices.Equal(got, want) {
+		t.Fatalf("legacy panes = %+v, shared tab %t", got, otherPanes)
 	}
 }
 

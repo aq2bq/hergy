@@ -70,19 +70,20 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 		Project: running.Project, ProjectName: running.ProjectName,
 		Notes: []string{}, Members: []ApplyMember{},
 	}
+	launch := running.state.Staffing()
+	var comparison map[string]staffing.ApplyComparison
+	if running.Built != nil {
+		comparison = compare(running)
+	}
+	roster := launch.PlanApplyRoster(comparison, observed, running.Built != nil)
 	if running.Built == nil {
-		// A definition that does not build has no member to Apply: the row says
-		// why in the words hergy status uses (2.2). The row is here only when
-		// an agent of the team is live, because otherwise there is no drift a
-		// person can act on.
-		if len(judged.Nodes) > 0 || len(judged.Hired) > 0 {
+		if roster.Broken {
 			row.Error = running.Broken
 			one.Apply.Teams = append(one.Apply.Teams, row)
 		}
 		return
 	}
-	launch := running.state.Staffing()
-	plans := launch.PlanApplyRoster(compare(running), observed)
+	plans := roster.Members
 	oldRecord := false
 	noted := map[string]bool{}
 	addNote := func(text string) {

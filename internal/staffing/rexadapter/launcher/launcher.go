@@ -925,8 +925,7 @@ func refusedClose(pane domainname.PaneID) staffing.LaunchDown {
 
 func (l *Launcher) workerDownPanes(window string, name domainname.Seen, plan staffing.Down) ([]downTarget, bool, error) {
 	if !plan.Valid() {
-		targets, others, err := l.workerPanesIn(window, name)
-		return targets, others > 0, err
+		return l.workerPanesIn(window, name)
 	}
 	_, panes, err := l.driver.DownInventory()
 	if err != nil {
@@ -944,41 +943,26 @@ func (l *Launcher) workerDownPanes(window string, name domainname.Seen, plan sta
 	return targets, hasOtherPane, nil
 }
 
-// workerPanesIn is the panes of one worker in its own tab: the pane whose label,
-// or whose live agent, is the worker's agent name. others is how many panes in
-// the tab are not the worker's, which is what keeps the tab.
-func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []downTarget, others int, err error) {
+// workerPanesIn reads the observations needed by a legacy worker close.
+func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) ([]downTarget, bool, error) {
 	agents, err := l.driver.LiveAgents()
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
 	_, panes, err := l.driver.DownInventory()
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
 	}
-	inPane := make(map[domainname.PaneID]domainname.Seen, len(agents))
-	for _, agent := range agents {
-		if agent.Name.String() != "" && agent.PaneID != "" {
-			if _, ok := inPane[agent.PaneID]; !ok {
-				inPane[agent.PaneID] = agent.Name
-			}
-		}
+	visible := make([]staffing.DownPlacement, len(panes))
+	for i, pane := range panes {
+		visible[i] = staffing.DownPlacement{Pane: staffing.PaneRef(pane.ID), Name: pane.Label, Tab: pane.TabID}
 	}
-	for _, pane := range panes {
-		if pane.TabID != tabID {
-			continue
-		}
-		owner := pane.Label
-		if owner.String() == "" {
-			owner = inPane[pane.ID]
-		}
-		if owner != name {
-			others++
-			continue
-		}
-		targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true, stopped: inPane[pane.ID].String() == ""})
+	planned, hasOtherPane := staffing.LegacyWorkerPanes(tabID, name, visible, downAgentPlacements(agents))
+	targets := make([]downTarget, 0, len(planned))
+	for _, pane := range planned {
+		targets = append(targets, downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped})
 	}
-	return targets, others, nil
+	return targets, hasOtherPane, nil
 }
 
 // closeWorkerTab closes the worker's tab when no other pane stands in it. Agent
