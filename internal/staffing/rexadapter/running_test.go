@@ -47,16 +47,13 @@ func TestRunningTeamsRequiresStateAndExactTab(t *testing.T) {
 	}
 }
 
-func TestFindRunningAndNames(t *testing.T) {
+func TestFindRunning(t *testing.T) {
 	running := []Running{{Team: fixtureRunningTeam("a"), Definition: "x"}, {Team: fixtureRunningTeam("b"), Definition: "y"}}
 	if got, ok := FindRunning(running, "b"); !ok || got.Definition != "y" {
 		t.Fatal(got, ok)
 	}
 	if _, ok := FindRunning(running, "missing"); ok {
 		t.Fatal("found missing team")
-	}
-	if !reflect.DeepEqual(RunningNames(running), []string{"a", "b"}) {
-		t.Fatal(RunningNames(running))
 	}
 }
 

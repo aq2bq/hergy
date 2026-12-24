@@ -206,19 +206,6 @@ func resolveTeam(cat *catalog.Catalog, base domainplace.Project, word target.Inp
 	return buildRunning(cat, base, chosen)
 }
 
-// teamOfAgent is the running team an agent's agent name belongs to, or "".
-func teamOfAgent(running []staffingrex.Running, agentName domainname.Seen) domainname.Seen {
-	known := make([]domainname.Seen, len(running))
-	for i, one := range running {
-		known[i] = one.Team.Observation()
-	}
-	teamName, _, ok := domainname.Resolve(agentName, known)
-	if !ok {
-		return domainname.Seen{}
-	}
-	return teamName
-}
-
 // resolveTeamDry uses registered state without reading Rex. An explicit
 // definition name with no registered run remains available for dry planning.
 func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {

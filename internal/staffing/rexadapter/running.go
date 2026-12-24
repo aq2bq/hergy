@@ -85,15 +85,6 @@ func FindRunning(running []Running, name string) (Running, bool) {
 	return Running{}, false
 }
 
-// RunningNames is the team names, in order.
-func RunningNames(running []Running) []string {
-	names := make([]string, len(running))
-	for i, team := range running {
-		names[i] = team.Team.String()
-	}
-	return names
-}
-
 // TeamAgents is one team's live agents: the ones Rex names after the team and
 // stands in the team's own tab, and the ones in the tabs hergy made for the
 // workers the team hired (labelled "worker:<team>/<name>", spec-activity 1). The
