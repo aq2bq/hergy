@@ -25,7 +25,7 @@ description: hergy の新しいバージョンを公開し、動いているチ�
 
 1 と 2 は、どの公開でも行う。`go install` をした時点で、全チームが 2 の組み合わせになるため。3 から先は、条件 3 に当たる変更で行う。`check_watchers.py` で `NOT` と出るチームの watcher は、前のバージョンより古いことがある。起動した時刻からバージョンを調べ、前のバージョンと違えば、そのバージョンから始める 1〜3 も試す。終わったら `down` で片付ける。
 1. `python3 tools/rexlab/lab.py --lab trial up --source <前のバージョンの worktree> --installed-rules` で始め、`tell` で値を 1 つ覚えさせる。
-2. 新しいバージョンの worktree で `go build -o <main の checkout>/.local/rexlab/trial/bin/hergy .` を実行する。watcher が前のバージョンのまま、`tell` が往復することを見る。`hergy install` が Rex の resume rule を `outdated` と出したら、3 の 3 と、控えた `hergy.lua` に戻す手順も、ここで試す。
+2. 新しいバージョンの worktree で `go build -o <main の checkout>/.local/rexlab/trial/bin/hergy .` を実行する。入れ替えた lab のバイナリで `hergy --version` を読み、その出力全体を `python3 tools/rexlab/lab.py --lab trial doctor --expect-version '<出力>'` に渡す。`doctor` は新しい専用 block からも同じバイナリとバージョンを確認し、全項目が通ったら期待値を記録する。watcher が前のバージョンのまま、`tell` が往復することを見る。`hergy install` が Rex の resume rule を `outdated` と出したら、3 の 3 と、控えた `hergy.lua` に戻す手順も、ここで試す。
 3. `lab.py --lab trial run -- python3 "$PWD/tools/release/switch_teams.py" probe` で watcher を切り替え、もう一度 `tell` を往復させる。
 4. 前のバージョンの worktree で 2 と 3 を行って戻す。覚えさせた値を答えることを見る。
 
