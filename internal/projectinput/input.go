@@ -11,14 +11,41 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
+// PathIssue identifies why a project path is refused before reading the disk.
+type PathIssue uint8
+
+const (
+	// PathOK accepts an absolute path or one starting at the home directory.
+	PathOK PathIssue = iota
+	// PathEmpty means no path was entered.
+	PathEmpty
+	// PathRelative means the path does not specify its starting directory.
+	PathRelative
+)
+
+// Check trims user input and checks its syntax without resolving the path.
+func Check(input domainplace.Input) (string, PathIssue) {
+	text := strings.TrimSpace(string(input))
+	switch {
+	case text == "":
+		return text, PathEmpty
+	case text == "~", strings.HasPrefix(text, "~/"), filepath.IsAbs(text):
+		return text, PathOK
+	default:
+		return text, PathRelative
+	}
+}
+
 // Read reads one projects: entry as the directory it names: ~ and
 // ~/ are the home directory, a relative path is refused, and the path is made
 // absolute and resolved through symbolic links when it is there.
 func Read(input domainplace.Input) (domainplace.Project, error) {
-	raw := string(input)
-	text := strings.TrimSpace(raw)
-	if text == "" {
+	text, problem := Check(input)
+	switch problem {
+	case PathEmpty:
 		return domainplace.Project{}, i18n.Errorf("error.project_path_empty")
+	case PathRelative:
+		return domainplace.Project{}, i18n.Errorf("error.project_path_relative", string(input))
 	}
 	if text == "~" || strings.HasPrefix(text, "~/") {
 		home, err := os.UserHomeDir()
@@ -28,8 +55,7 @@ func Read(input domainplace.Input) (domainplace.Project, error) {
 		text = filepath.Join(home, strings.TrimPrefix(text, "~"))
 	}
 	if !filepath.IsAbs(text) {
-		return domainplace.Project{}, i18n.Errorf("error.project_path_relative", raw)
+		return domainplace.Project{}, i18n.Errorf("error.project_path_relative", string(input))
 	}
-	project, err := domainplace.NewProject(text)
-	return project, err
+	return domainplace.NewProject(text)
 }
