@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"slices"
+	"sync"
 	"time"
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
@@ -90,8 +91,8 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 		return result, i18n.Errorf("transcript.no_run", in.Team.String(), run)
 	}
 	archive := runs[run-1]
-	live := transcriptLive{ctx: ctx, at: now}
-	selected := transcriptCandidates(history.Team, archive, &live)
+	live := transcriptInventory{read: sync.OnceValue(func() session { return readSession(ctx) }), at: now}
+	selected := transcriptCandidates(history.Team, archive, live)
 	if len(archive.Damaged) != 0 || len(selected) == 0 {
 		if len(selected) == 0 {
 			selected = []transcriptCandidate{{name: result.Team, reason: string(sessionlog.StartFailed)}}
@@ -102,7 +103,7 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 			}
 		}
 	}
-	competitors, err := transcriptCompetitors(log, history, archive.Generation, selected, &live)
+	competitors, err := transcriptCompetitors(log, history, archive.Generation, selected, live)
 	if err != nil {
 		return result, err
 	}
@@ -118,52 +119,16 @@ type transcriptCandidate struct {
 	reason string
 }
 
-func transcriptCandidates(team domainname.TeamName, archive sessionlog.ArchivedRun, live *transcriptLive) []transcriptCandidate {
+func transcriptCandidates(team domainname.TeamName, archive sessionlog.ArchivedRun, live transcriptInventory) []transcriptCandidate {
 	var out []transcriptCandidate
-	for _, attempt := range sessionlog.Attempts(archive.Records, archive.Generation) {
-		start := attempt.Start
-		candidate := transcriptCandidate{name: start.Name}
-		candidate.use.Owner = staffing.ConversationOwnerInference{
-			Team: team.String(), Generation: archive.Generation, Agent: start.Agent, Worker: start.Worker,
+	for _, entry := range archive.Conversations(team, live.observe(team)) {
+		candidate := transcriptCandidate{name: entry.Name, use: entry.Use, reason: string(entry.Reason)}
+		if candidate.reason == "" {
+			candidate.window, candidate.reason = transcriptWindow(entry.Use.Start, entry.Use.End)
 		}
-		if candidate.name == "" {
-			candidate.name = start.Agent
-		}
-		if start.RequestedAt != nil {
-			candidate.use.Start = *start.RequestedAt
-		}
-		refs, reason := attemptReferences(attempt)
-		if len(refs) == 0 {
-			candidate.reason = reason
-			out = append(out, candidate)
-			continue
-		}
-		candidate.use.End = live.end(team, attempt)
-		candidate.window, candidate.reason = transcriptWindow(candidate.use.Start, candidate.use.End)
-		candidate.use.Complete = candidate.reason == ""
-		for _, id := range refs {
-			candidate.use.Key = staffing.ConversationKey(id)
-			out = append(out, candidate)
-		}
+		out = append(out, candidate)
 	}
 	return out
-}
-
-func attemptReferences(attempt sessionlog.Attempt) ([]sessionlog.SessionID, string) {
-	var refs []sessionlog.SessionID
-	reason := sessionlog.Missing
-	for _, observation := range attempt.Observations {
-		if id, ok := observation.SessionID(); ok {
-			if !slices.Contains(refs, id) {
-				refs = append(refs, id)
-			}
-		} else if observation.Reason != "" {
-			reason = observation.Reason
-		} else if observation.Reference != nil {
-			reason = sessionlog.InvalidReference
-		}
-	}
-	return refs, string(reason)
 }
 
 func transcriptWindow(start, end time.Time) (transcript.Window, string) {
@@ -183,7 +148,7 @@ type transcriptCompetition struct {
 	damage []staffing.ConversationDamage
 }
 
-func transcriptCompetitors(log sessionlog.Log, selectedHistory sessionlog.History, generation string, selected []transcriptCandidate, live *transcriptLive) (transcriptCompetition, error) {
+func transcriptCompetitors(log sessionlog.Log, selectedHistory sessionlog.History, generation string, selected []transcriptCandidate, live transcriptInventory) (transcriptCompetition, error) {
 	wanted := make(map[staffing.ConversationKey]bool)
 	for _, s := range selected {
 		if s.reason == "" {
@@ -217,7 +182,12 @@ func transcriptCompetitors(log sessionlog.Log, selectedHistory sessionlog.Histor
 			if len(other.Damaged) != 0 {
 				var damage staffing.ConversationDamage
 				if slices.Contains(other.Damaged, sessionlog.SessionID{}) {
-					damage = transcriptRunDamage(name, other, live)
+					damage = other.DamageBounds(live.observe(name), func() time.Time {
+						if live.running(name, other.Generation) {
+							return live.at
+						}
+						return time.Time{}
+					})
 				}
 				out.addDamage(other.Damaged, damage)
 			}
@@ -236,38 +206,6 @@ func (c *transcriptCompetition) addDamage(refs []sessionlog.SessionID, damage st
 		damage.Key = staffing.ConversationKey(ref)
 		c.damage = append(c.damage, damage)
 	}
-}
-
-// transcriptRunDamage uses the entire recorded run, including the part after
-// a damaged line. Missing boundaries leave the damage unbounded.
-func transcriptRunDamage(name domainname.TeamName, archive sessionlog.ArchivedRun, live *transcriptLive) staffing.ConversationDamage {
-	var start, end time.Time
-	for _, record := range archive.Records {
-		if record.Phase == sessionlog.Began && !record.At.IsZero() && (start.IsZero() || record.At.Before(start)) {
-			start = record.At
-		}
-	}
-	for _, attempt := range sessionlog.Attempts(archive.Records, archive.Generation) {
-		if attempt.Start.Reason == sessionlog.StartFailed {
-			continue
-		}
-		from := attempt.Start.RequestedAt
-		to := live.end(name, attempt)
-		if from == nil || from.IsZero() || to.IsZero() || to.Before(*from) {
-			return staffing.ConversationDamage{}
-		}
-		if start.IsZero() || from.Before(start) {
-			start = *from
-		}
-		if to.After(end) {
-			end = to
-		}
-	}
-	if live.running(name, archive.Generation) && live.at.After(end) {
-		end = live.at
-	}
-	_, err := transcript.NewWindow(start, end)
-	return staffing.ConversationDamage{Start: start, End: end, Bounded: err == nil}
 }
 
 func (r *TranscriptResult) read(ctx context.Context, selected []transcriptCandidate, competitors transcriptCompetition) {
@@ -336,44 +274,36 @@ func transcriptReadFailure(err error) string {
 	}
 }
 
-// transcriptLive only supplies an end for a still registered run and the
-// exact live pane named for the attempt.
-type transcriptLive struct {
-	ctx  context.Context
+// transcriptInventory supplies the same Rex observation to every history lookup.
+type transcriptInventory struct {
+	read func() session
 	at   time.Time
-	read *session
 }
 
-func (l *transcriptLive) end(name domainname.TeamName, attempt sessionlog.Attempt) time.Time {
-	if end := attempt.End(time.Time{}); !end.IsZero() {
-		return end
-	}
-	return attempt.End(l.confirm(name, attempt.Start))
+func (l transcriptInventory) observe(name domainname.TeamName) func(sessionlog.Record) time.Time {
+	return func(record sessionlog.Record) time.Time { return l.confirm(name, record) }
 }
 
-func (l *transcriptLive) current(name domainname.TeamName, generation string) *session {
-	if l.read == nil {
-		read := readSession(l.ctx)
-		l.read = &read
-	}
-	if l.read.Err != nil {
+func (l transcriptInventory) current(name domainname.TeamName, generation string) *session {
+	inventory := l.read()
+	if inventory.Err != nil {
 		return nil
 	}
-	read, ok := l.read.ByTeam[name.String()]
+	read, ok := inventory.ByTeam[name.String()]
 	if !ok || read.state.Generation().String() != generation {
 		return nil
 	}
 	return &read
 }
 
-func (l *transcriptLive) running(name domainname.TeamName, generation string) bool {
+func (l transcriptInventory) running(name domainname.TeamName, generation string) bool {
 	read := l.current(name, generation)
 	return read != nil && slices.ContainsFunc(read.Tabs, func(tab team.Tab) bool {
 		return tab.Label.String() == name.String() || domainname.IsWorkerTab(tab.Label, name.Observation())
 	})
 }
 
-func (l *transcriptLive) confirm(name domainname.TeamName, start sessionlog.Record) time.Time {
+func (l transcriptInventory) confirm(name domainname.TeamName, start sessionlog.Record) time.Time {
 	read := l.current(name, start.Generation)
 	if read == nil || !read.AgentsRead {
 		return time.Time{}
