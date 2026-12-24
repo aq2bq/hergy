@@ -6,6 +6,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
@@ -130,10 +131,11 @@ func (r *Rex) ReplaceRecoveryPane(p recovery.PaneObservation, member *staffing.M
 	}
 	var approval recovery.ReplacementApproval
 	return r.replaceBlock(old, member, inheritFocus && view.focuses(old.BlockID), func() (runningstate.RexAttempt, error) {
-		return r.store.ReplaceRecoveryAttempt(r.team, r.generation, old, member.Kind,
-			func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
+		return r.store.ReplaceAttempt(r.team, r.generation, old, member.Kind,
+			func(launch *staffing.Launch, current staffing.Agent, request staffing.ReplacementRequest, id staffing.InvocationID, kind agentkind.Kind) error {
 				approval = authorize(current, request)
-				return approval
+				_, err := approval.Begin(launch, id, kind)
+				return err
 			})
 	}, func() error {
 		var fresh recovery.PaneObservation
