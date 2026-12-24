@@ -206,9 +206,9 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 		Ref: staffing.LaunchRef(f.Generation), Team: f.Team, Definition: f.Definition,
 		Place:     staffing.LaunchPlace{Project: f.Project, Layer: string(f.Layer), TeamYAML: f.TeamYAML, Workspace: staffing.Workspace(f.Workspace)},
 		StartedAt: f.StartedAt, Executable: f.Executable, Lang: f.Lang, Reserved: f.Reserved,
-		WorkerSlots: convert(f.WorkerDefinitions, func(w WorkerDefinition) staffing.WorkerSlot { return staffing.WorkerSlot(w) }),
-		Hires:       convert(f.Workers, func(w Worker) staffing.Hire { return staffing.Hire(w) }),
-		Received:    convert(f.Members, ToReceipt),
+		WorkerProfilesAtLaunch: convert(f.WorkerDefinitions, func(w WorkerDefinition) staffing.WorkerProfileAtLaunch { return staffing.WorkerProfileAtLaunch(w) }),
+		Hires:                  convert(f.Workers, func(w Worker) staffing.Hire { return staffing.Hire(w) }),
+		Received:               convert(f.Members, ToReceipt),
 	}
 	if f.Topology != nil {
 		topology := staffing.Topology(*f.Topology)
@@ -256,7 +256,7 @@ func Project(l staffing.Registration) LegacyRegistration {
 		Workspace: Workspace(l.Place.Workspace), StartedAt: l.StartedAt,
 		Executable: l.Executable, Lang: l.Lang, Reserved: l.Reserved,
 		Members: convert(l.Received, FromReceipt), Workers: convert(l.Hires, func(w staffing.Hire) Worker { return Worker(w) }),
-		WorkerDefinitions: convert(l.WorkerSlots, func(w staffing.WorkerSlot) WorkerDefinition { return WorkerDefinition(w) }),
+		WorkerDefinitions: convert(l.WorkerProfilesAtLaunch, func(w staffing.WorkerProfileAtLaunch) WorkerDefinition { return WorkerDefinition(w) }),
 	}
 	if l.Topology != nil {
 		t := Topology(*l.Topology)
