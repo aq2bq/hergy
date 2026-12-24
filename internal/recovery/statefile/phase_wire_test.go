@@ -84,3 +84,59 @@ func TestRecoveryPhaseAndReasonKeepTheirSavedValues(t *testing.T) {
 		})
 	}
 }
+
+func TestRecoveryOutcomeKeepsItsSavedValue(t *testing.T) {
+	for _, tc := range []struct {
+		name, wire string
+		outcome    recovery.Outcome
+	}{
+		{"empty", "", ""},
+		{"restored", "restored", recovery.Restored},
+		{"recovered", "recovered", recovery.Recovered},
+		{"unknown", "future-outcome", "future-outcome"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := Path(t.TempDir(), "demo")
+			record := recovery.Record{Generation: "generation", Instance: "server",
+				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled, Outcome: tc.outcome}}}
+			if err := Save(path, record); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var field string
+			if tc.wire != "" {
+				field = fmt.Sprintf(",\n        \"outcome\": %q", tc.wire)
+			}
+			want := fmt.Sprintf(`{
+  "generation": "generation",
+  "instance_id": "server",
+  "members": {
+    "demo-lead": {
+      "phase": "settled"
+    }
+  },
+  "recovery_model": {
+    "version": 1,
+    "launch": "generation",
+    "server_instance": "server",
+    "members": {
+      "demo-lead": {
+        "phase": "settled"%s
+      }
+    }
+  }
+}
+`, field)
+			if string(raw) != want {
+				t.Fatalf("saved recovery file = %s\nwant %s", raw, want)
+			}
+			got, err := Read(raw)
+			if p := got.Members["demo-lead"]; err != nil || p.Outcome != tc.outcome {
+				t.Fatalf("read outcome = %q, %v; want %q", p.Outcome, err, tc.outcome)
+			}
+		})
+	}
+}
