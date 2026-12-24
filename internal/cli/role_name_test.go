@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"bytes"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+	"github.com/aq2bq/hergy/internal/settings/environment"
 )
 
 // roleDoc is one role document with no title, the shape a person who wrote the
@@ -64,5 +67,19 @@ func TestUpStopsOnARoleNameThatIsNotAnIdentifier(t *testing.T) {
 	want := i18n.Tf("error.role_name_pattern", "進行役")
 	if !strings.Contains(stderr, want) {
 		t.Errorf("up's refusal does not say why (want %q):\n%s", want, stderr)
+	}
+}
+
+func TestRoleFindingSeverityInValidateOutput(t *testing.T) {
+	useJapanese(t)
+	var out bytes.Buffer
+	stops := printRoleFindings(&out, environment.Env{}, "roles/writer.md", []settings.Problem{
+		{Sev: settings.Error, Text: "invalid role"},
+		{Sev: settings.Warning, Text: "review this"},
+		{Text: "uncategorized problem"},
+	})
+	want := "file: roles/writer.md\n  result: broken\n  detail: invalid role\n  warning: review this\n  warning: uncategorized problem\n"
+	if stops != 1 || out.String() != want {
+		t.Errorf("validate stops = %d, output = %q, want 1 and %q", stops, out.String(), want)
 	}
 }
