@@ -12,9 +12,8 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
-// recordReceivedLaunch owns which confirmed recipients enter a launch and when
-// an empty launch is kept (d-8e2f). History keeps an up even when nobody
-// received a prompt. Other operations keep no new record without a receipt.
+// recordReceivedLaunch passes confirmed prompt results and the launch location
+// to their respective Staffing stores.
 func recordReceivedLaunch(env environment.Env, r *Resolved, command string, members []staffing.MemberStart, l *launcher.Launcher, workspace launchlog.Workspace, now func() time.Time) string {
 	var received []staffing.MemberStart
 	for _, member := range members {
@@ -22,7 +21,7 @@ func recordReceivedLaunch(env environment.Env, r *Resolved, command string, memb
 			received = append(received, member)
 		}
 	}
-	if command != launchlog.CommandUp && len(received) == 0 {
+	if !launchlog.RecordsOperation(command, len(received)) {
 		return ""
 	}
 	stateNote := runningStateWarning(receiveRunningState(r, command, received, now, l.Started, l.CreatedPane))

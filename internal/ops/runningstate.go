@@ -8,10 +8,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
-
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/ops/internal/host"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
@@ -44,53 +42,14 @@ func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Worksp
 }
 
 func receiveRunningState(r *Resolved, command string, members []staffing.MemberStart, now func() time.Time, started, created func(string) bool) error {
-	if len(members) == 0 {
-		return nil
-	}
-	store, err := staffingfile.Open()
-	if err != nil {
-		return err
-	}
-	// Read no rules and create no state for teams that predate this store.
-	if _, exists, err := store.Read(r.ModelTeamName()); err != nil || !exists {
-		return err
-	}
-	at := operationTime(now)
-	var receipts, restarts, resends []staffingfile.Receipt
-	for i := range members {
-		member := &members[i]
-		receipt := staffingfile.Receipt{Name: member.Name.String(), Short: member.Short.String(),
-			Prompt: member.Prompt, Command: command, Time: at, Executable: executable(), Lang: i18n.HandedLanguage(),
-			Start: staffingfile.StartFingerprint(member.Kind.String(), member.Args), Env: staffingfile.EnvFingerprint(member.Env)}
-		for _, doc := range member.Documents {
-			receipt.Docs = append(receipt.Docs, staffingfile.Doc{Path: doc.Doc.Path, Layer: doc.Doc.Layer, Text: doc.Text})
-		}
-		switch {
-		case !started(member.Name.String()):
-			resends = append(resends, receipt)
-		case created(member.Name.String()):
-			receipts = append(receipts, receipt)
-		default:
-			restarts = append(restarts, receipt)
-		}
-	}
-	if err := store.Receive(r.ModelTeamName(), r.generation, receipts); err != nil {
-		return err
-	}
-	if err := store.Restart(r.ModelTeamName(), r.generation, restarts); err != nil {
-		return err
-	}
-	return store.Resend(r.ModelTeamName(), r.generation, resends)
+	return staffingfile.SaveConfirmedPrompts(r.ModelTeamName(), r.generation, members, staffingfile.Confirmation{
+		Command: command, Executable: executable(), Language: i18n.HandedLanguage(),
+		Now: func() time.Time { return operationTime(now) }, Started: started, CreatedPane: created,
+	})
 }
 
 func hireRunningState(r *Resolved, worker staffing.MemberStart, now func() time.Time) error {
-	store, err := staffingfile.Open()
-	if err != nil {
-		return err
-	}
-	workerName, _ := domainname.ParseWorkerName(worker.Short.String())
-	return store.Hire(r.ModelTeamName(), r.generation, staffingfile.Worker{Name: worker.Name.String(), From: worker.From.String(),
-		Purpose: worker.Purpose, Tab: r.ModelTeamName().WorkerTab(workerName).String(), Time: operationTime(now)})
+	return staffingfile.SaveHire(r.ModelTeamName(), r.generation, worker, func() time.Time { return operationTime(now) })
 }
 
 func runningStateWarning(err error) string {

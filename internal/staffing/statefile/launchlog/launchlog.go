@@ -30,6 +30,11 @@ const (
 	CommandApply    = "apply"
 )
 
+// RecordsOperation keeps every up, and other operations only when a prompt was received.
+func RecordsOperation(command string, received int) bool {
+	return command == CommandUp || received > 0
+}
+
 // Record is the identity and workspace of a past launch. Current members,
 // prompts and workers are facts of the current Staffing registration.
 type Record struct {
