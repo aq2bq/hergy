@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,24 +19,21 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/spawn"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 )
-
-type recoveryCheck struct {
-	pane  host.RecoveryPane
-	since time.Time
-}
 
 type recoveryDriver interface {
 	terminal.Sessions
-	ReadRecoveryPane(name.PaneID) (host.RecoveryPane, error)
-	ReadLiveRecoveryPane(name.PaneID, staffing.MemberStart, string) (host.RecoveryPane, error)
+	ReadRecoveryPane(name.PaneID) (recovery.PaneObservation, error)
+	ReadLiveRecoveryPane(name.PaneID, staffing.MemberStart, string) (recovery.PaneObservation, error)
 	RecoverySession(runningstate.RexAttempt) (string, error)
-	ReplaceRecoveryPane(host.RecoveryPane, *staffing.MemberStart, bool) (name.PaneID, error)
+	ReplaceRecoveryPane(recovery.PaneObservation, *staffing.MemberStart, bool,
+		func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error)
 }
 
 type turnRecovery struct {
@@ -49,7 +45,6 @@ type turnRecovery struct {
 	path         string
 	record       recovery.Record
 	lock         *os.File
-	checks       map[string]recoveryCheck
 	next         time.Time
 }
 
@@ -61,8 +56,19 @@ func (r *turnRecovery) unlock() {
 }
 
 func (r *turnRecovery) save(run runningstate.State) error {
-	return r.store.WithGeneration(run.Name(), run.Generation(), func(runningstate.State) error {
-		return recovery.Save(r.path, r.record)
+	return r.saveGeneration(run.Name(), run.Generation())
+}
+
+func (r *turnRecovery) interrupted(team name.TeamName, generation runningstate.Generation) error {
+	if r.record.Generation != staffing.LaunchRef(generation.String()) || !r.record.ObservationInterrupted() {
+		return nil
+	}
+	return r.saveGeneration(team, generation)
+}
+
+func (r *turnRecovery) saveGeneration(team name.TeamName, generation runningstate.Generation) error {
+	return r.store.WithGeneration(team, generation, func(runningstate.State) error {
+		return recoveryfile.Save(r.path, r.record)
 	})
 }
 
@@ -70,20 +76,16 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	if s.Instance == "" {
 		return nil
 	}
-	before := r.record
-	before.Members = maps.Clone(before.Members)
+	before := r.record.Snapshot()
 	defer r.logChanges(before, now)
-	if before.Instance != s.Instance {
-		clear(r.checks)
-	}
 	s.Recovery = slices.Clone(s.Recovery)
 	live := r.observeLive(s)
-	req := r.record.Step(s.Run.Generation().String(), s.Instance, now, s.Recovery)
+	req := r.record.Step(s.Run.Staffing().Ref(), s.Instance, now, s.Recovery)
 	if !r.record.RestartInProgress() {
 		r.unlock()
 	}
-	defer func() { r.next = recoveryDeadline(r.record, s.Recovery, now) }()
-	if !reflect.DeepEqual(before, r.record) {
+	defer func() { r.next = r.record.NextReview(s.Recovery, now) }()
+	if !reflect.DeepEqual(before, r.record.Snapshot()) {
 		if err := r.save(s.Run); err != nil {
 			return err
 		}
@@ -94,70 +96,26 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	return r.restart(ctx, s, req, now, recorder, live)
 }
 
-func recoveryDeadline(record recovery.Record, observed []recovery.Observation, now time.Time) time.Time {
-	var next time.Time
-	for _, o := range observed {
-		p := record.Members[o.Member]
-		var deadline time.Time
-		switch p.Kind {
-		case recovery.Ended:
-		case recovery.Settled:
-			if !p.Since.IsZero() {
-				deadline = p.Since.Add(recovery.EndGrace)
-			}
-		case recovery.Checking:
-			grace := recovery.ReportGrace
-			if o.Presence == recovery.Shell || o.Presence == recovery.Exited {
-				grace = recovery.ShellGrace
-			}
-			deadline = p.Since.Add(grace)
-			if o.Presence == recovery.Live && o.Status == "" {
-				deadline = earlierDeadline(deadline, now.Add(time.Second))
-			}
-		case recovery.Waiting, recovery.NeedsPerson:
-			if o.Presence == recovery.Live && o.Status == "" && o.On != recovery.NoClassifier && p.ObservesLive() {
-				deadline = now.Add(time.Second)
-			}
-		case recovery.Restarting:
-			deadline = p.Since.Add(recovery.ReportGrace)
-		}
-		if !deadline.IsZero() {
-			if !now.Before(deadline) {
-				deadline = now.Add(time.Second)
-			}
-			next = earlierDeadline(next, deadline)
-		}
-	}
-	return next
-}
-
-func earlierDeadline(a, b time.Time) time.Time {
-	if a.IsZero() || !b.IsZero() && b.Before(a) {
-		return b
-	}
-	return a
-}
-
-func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]host.RecoveryPane {
-	if r.record.Instance == "" || r.record.Generation != s.Run.Generation().String() {
+func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]recovery.PaneObservation {
+	if r.record.Instance == "" || r.record.Generation != s.Run.Staffing().Ref() {
 		return nil
 	}
-	var seen map[string]host.RecoveryPane
+	var seen map[string]recovery.PaneObservation
 	for i := range s.Recovery {
 		o := &s.Recovery[i]
 		if o.Presence != recovery.Live || o.Status != "" {
 			continue
 		}
-		phase := r.record.Members[o.Member]
+		phase := r.record.Members[o.Member()]
 		if r.record.Instance == s.Instance && !phase.ObservesLive() {
 			continue
 		}
-		a, found := s.Run.RexAttempt(o.Member)
+		a, found := s.Run.RexAttempt(o.Member())
 		if !found || !harness.Lookup(a.Kind).LiveRecovery().Supported() {
 			continue
 		}
 		o.On = recovery.NoObservation
-		start, found := r.startFor(s.Run, o.Member)
+		start, found := r.startFor(s.Run, o.Member())
 		if !found || start.Kind != a.Kind {
 			continue
 		}
@@ -170,19 +128,19 @@ func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]host.Recov
 		if err != nil {
 			continue
 		}
-		o.On, o.LastInput = pane.State, pane.LastInput
+		o.On, o.LastInput, o.Started = pane.State, pane.LastInput, pane.Started
 		if o.On == recovery.Resting {
 			if seen == nil {
-				seen = make(map[string]host.RecoveryPane)
+				seen = make(map[string]recovery.PaneObservation)
 			}
-			seen[o.Member] = pane
+			seen[o.Member()] = pane
 		}
 	}
 	return seen
 }
 
-func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder, live map[string]host.RecoveryPane) error {
-	lock, err := recovery.TryLock(filepath.Dir(r.path))
+func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder, live map[string]recovery.PaneObservation) error {
+	lock, err := recoveryfile.TryLock(filepath.Dir(r.path))
 	if err != nil || lock == nil {
 		return err
 	}
@@ -194,31 +152,30 @@ func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req 
 	}()
 	observations := slices.Clone(s.Recovery)
 	for req != nil {
-		a, ok := s.Run.RexAttempt(req.Member)
-		if !ok || a.ID != req.Attempt {
+		a, ok := s.Run.RexAttempt(req.Member())
+		if !ok || staffing.InvocationID(a.ID) != req.Agent().ID {
 			return nil
 		}
-		observed, ready := live[req.Member]
-		if ready {
-			return r.startLocked(ctx, s.Run, *req, a, observed, now, recorder)
+		observed, ready := live[req.Member()]
+		if !ready {
+			observed, err = r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
 		}
-		observed, err = r.driver.ReadRecoveryPane(name.PaneID(a.BlockID))
 		if err != nil {
 			if r.record.Begin(*req, now) {
-				return r.preparationFailed(s.Run, req.Member, now, err)
+				return r.preparationFailed(s.Run, req.Member(), now, err)
 			}
 			return err
 		}
-		if r.canReplace(req.Member, observed, now) {
+		if r.record.MayClaim(req, observed, now) {
 			return r.startLocked(ctx, s.Run, *req, a, observed, now, recorder)
 		}
 		for i := range observations {
-			if observations[i].Member == req.Member {
+			if observations[i].Member() == req.Member() {
 				observations[i].Busy = true
 				break
 			}
 		}
-		req = r.record.Step(s.Run.Generation().String(), s.Instance, now, observations)
+		req = r.record.Step(s.Run.Staffing().Ref(), s.Instance, now, observations)
 	}
 	return nil
 }
@@ -228,68 +185,66 @@ func (r *turnRecovery) preparationFailed(run runningstate.State, member string, 
 	return errors.Join(err, r.save(run))
 }
 
-func (r *turnRecovery) canReplace(member string, observed host.RecoveryPane, now time.Time) bool {
-	if observed.Presence == recovery.Exited {
-		return true
-	}
-	if observed.Presence != recovery.Shell {
-		delete(r.checks, member)
-		return false
-	}
-	last := r.checks[member]
-	if observed != last.pane {
-		r.checks[member] = recoveryCheck{pane: observed, since: now}
-		return false
-	}
-	return observed.QuietSince(last.pane, last.since, now)
-}
-
-func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, req recovery.Request, a runningstate.RexAttempt, observed host.RecoveryPane, now time.Time, recorder *sessionlog.Recorder) error {
+func (r *turnRecovery) startLocked(ctx context.Context, run runningstate.State, req recovery.Request, a runningstate.RexAttempt, observed recovery.PaneObservation, now time.Time, recorder *sessionlog.Recorder) error {
 	start, ok := r.startFor(run, a.Label)
 	if !ok || start.Kind != a.Kind {
-		r.record.NeedsHelp(req, recovery.NoSession, "", nil)
+		r.record.PrepareConversation(req, false, staffing.ConversationCheck{}, nil)
 		return r.save(run)
 	}
 	if !r.record.Begin(req, now) {
 		return nil
 	}
 	if err := r.save(run); err != nil {
-		return r.preparationFailed(run, req.Member, now, err)
+		return r.preparationFailed(run, req.Member(), now, err)
 	}
 	id, err := r.driver.RecoverySession(a)
 	if err != nil {
-		return r.preparationFailed(run, req.Member, now, err)
+		return r.preparationFailed(run, req.Member(), now, err)
 	}
 	resume, ok := r.lookupResume(start.Kind)
 	if !ok || id == "" {
-		r.record.NeedsHelp(req, recovery.NoSession, id, nil)
+		r.record.PrepareConversation(req, ok, checkedConversation(id, false, nil), nil)
 		return r.save(run)
 	}
 	_, found, err := findResumeAlternatives(ctx, start, resume, nil, id, true)
 	if err != nil {
-		return r.preparationFailed(run, req.Member, now, err)
+		return r.preparationFailed(run, req.Member(), now, err)
 	}
-	if !checkedConversation(id, found, nil).Stored() {
-		r.record.NeedsHelp(req, recovery.MissingSession, id, r.alternatives(ctx, run, start, resume, id))
+	check := checkedConversation(id, found, nil)
+	var alternatives []string
+	if !check.Stored() {
+		alternatives = r.alternatives(ctx, run, start, resume, id)
+	}
+	if !r.record.PrepareConversation(req, true, check, alternatives) {
 		return r.save(run)
 	}
 	start.Resume = &staffing.Resume{Args: resume.Args(id), SessionKind: "id", SessionValue: id}
-	r.record.RecordRestart(req.Member, id)
+	r.record.RecordRestart(req.Member(), check.Ref())
 	if err := r.save(run); err != nil {
-		return r.preparationFailed(run, req.Member, now, err)
+		return r.preparationFailed(run, req.Member(), now, err)
 	}
-	pane, err := r.driver.ReplaceRecoveryPane(observed, &start, true)
-	if errors.Is(err, host.ErrRecoveryChanged) && observed.Presence == recovery.Live {
-		r.record.CancelRestart(req)
-		return r.save(run)
+	registered, _ := run.Staffing().Agent(req.Member())
+	pane, result, err := r.driver.ReplaceRecoveryPane(observed, &start, true,
+		func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
+			return r.record.ApproveReplacement(req, current, request, observed, check, registered.Conversation.Active())
+		})
+	if r.record.AcceptReplacement(req, result) {
+		if saveErr := r.save(run); saveErr != nil {
+			return errors.Join(err, saveErr)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	if err != nil {
-		return r.preparationFailed(run, req.Member, now, err)
+		if r.record.ReplacementFailed(req, err, now) {
+			err = nil
+		}
+		return errors.Join(err, r.save(run))
 	}
 	if r.out != nil {
-		fmt.Fprint(r.out, i18n.Tf("turns.recovery_restarted", req.Member, id, r.record.Members[req.Member].Try, recovery.MaxTries))
+		fmt.Fprint(r.out, i18n.Tf("turns.recovery_restarted", req.Member(), id, r.record.Members[req.Member()].Try, recovery.MaxTries))
 	}
-	delete(r.checks, req.Member)
 	if recorder != nil {
 		recorder.Start(r.driver, &start, pane, now, "")
 	}
@@ -330,4 +285,12 @@ func (r *turnRecovery) alternatives(ctx context.Context, run runningstate.State,
 		return nil
 	}
 	return alternatives
+}
+
+// earlierDeadline combines the independent turn and recovery wakeups.
+func earlierDeadline(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+	return a
 }

@@ -11,8 +11,8 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/transcript"
+	"github.com/aq2bq/hergy/internal/recovery"
 )
 
 var claudeCSI = regexp.MustCompile(`\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]`)

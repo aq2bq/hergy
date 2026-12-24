@@ -739,6 +739,7 @@
   "status.recovery_missing_session": "not recovered: conversation %s is not in storage",
   "status.recovery_no_session": "not recovered: no conversation is recorded",
   "status.recovery_exhausted": "not recovered: no status after 5 restarts",
+  "status.recovery_attempts_failed": "not recovered: recovery failed after %d attempts",
   "status.recovery_unknown": "not recovered: hergy cannot tell whether it is idle",
   "status.recovery_unreadable": "not recovered: hergy cannot read the pane",
   "status.recovery_held_suffix": " (messages are held)",

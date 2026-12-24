@@ -6,6 +6,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
@@ -45,7 +46,7 @@ func (s Store) NewRexAttempt(team name.TeamName, gen Generation, label string, k
 
 // StageMemberStart records the chosen conversation before Rex starts the process.
 func (s Store) StageMemberStart(team name.TeamName, gen Generation, label string, kind agentkind.Kind, resume staffing.ConversationSelection) (RexAttempt, error) {
-	return s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, resume)
+	return s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, resume, nil)
 }
 
 // ReplaceRexAttempt checks and reserves the exact old invocation under the generation lock.
@@ -53,23 +54,38 @@ func (s Store) ReplaceRexAttempt(team name.TeamName, gen Generation, previous Re
 	if previous.ID == "" || previous.BlockID == "" {
 		return RexAttempt{}, ErrRunChanged
 	}
-	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{})
+	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{}, nil)
 }
 
-func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous RexAttempt, resume staffing.ConversationSelection) (RexAttempt, error) {
+// ReplaceRecoveryAttempt obtains Recovery's approval on the live registration
+// after Staffing issues the request and before the request is consumed.
+func (s Store) ReplaceRecoveryAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind,
+	approve func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (RexAttempt, error) {
+	if previous.ID == "" || previous.BlockID == "" || approve == nil {
+		return RexAttempt{}, ErrRunChanged
+	}
+	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, staffing.ConversationSelection{}, approve)
+}
+
+func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous RexAttempt, resume staffing.ConversationSelection,
+	approve func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (RexAttempt, error) {
 	a := RexAttempt{ID: s.newInvocation(), Label: label, Kind: kind}
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		if previous.ID == "" {
 			_, err := l.Stage(label, staffing.InvocationID(a.ID), kind, resume)
 			return err
 		}
-		current, found := l.Agent(label)
-		if !found || current.Ref.ID != staffing.InvocationID(previous.ID) || current.Ref.Pane != staffing.PaneRef(previous.BlockID) {
+		current, found := l.AgentAt(label, staffing.InvocationID(previous.ID), staffing.PaneRef(previous.BlockID))
+		if !found {
 			return staffing.ErrRunChanged
 		}
 		request, ok := l.RequestReplacement(current.Ref)
 		if !ok {
 			return staffing.ErrRunChanged
+		}
+		if approve != nil {
+			_, err := approve(current, request).Begin(l, staffing.InvocationID(a.ID), kind)
+			return err
 		}
 		_, err := l.BeginReplacement(request, staffing.InvocationID(a.ID), kind)
 		return err
@@ -143,7 +159,10 @@ func (s Store) ReplacementClosed(team name.TeamName, gen Generation, r RexAttemp
 		result, err = l.ReplacementClosed(ref, oldClosed)
 		return err
 	})
-	return result, err
+	if err != nil {
+		return staffing.ReplacementResult{}, err
+	}
+	return result, nil
 }
 
 // RecordBootstrap appends the terminal's outcome against the current invocation.

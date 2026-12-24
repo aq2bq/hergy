@@ -741,7 +741,7 @@ func TestTurnRecoveryReusesTheConnectionAndCachedProcess(t *testing.T) {
 	for range 2 {
 		s, _, err := feed.CurrentWithRecovery(t.Context())
 		if err != nil || s.Instance != "example-instance" || len(s.Recovery) != 1 ||
-			s.Recovery[0].Member != "demo-lead" || s.Recovery[0].Status != "done" {
+			s.Recovery[0].Member() != "demo-lead" || s.Recovery[0].Status != "done" {
 			t.Fatalf("snapshot = %+v, %v", s, err)
 		}
 	}

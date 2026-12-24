@@ -10,6 +10,8 @@
 - Let `hergy down` find a registered worker even after its Rex tab disappears.
 - Reject `hergy tell` from a replaced pane that is still open when the sender is inferred from the calling pane.
 - When Rex has no chosen conversation, keep the conversation selected for a recovery retry until the replacement reports one.
+- Wait for a fresh stretch of observed rest after a recovery observation is missing.
+- Report failed recovery attempts accurately when preparation fails before a member restarts.
 - These fixes have unit test coverage. They have yet to be verified on a live Rex server.
 - Log when Staffing rejects turn-done from an internal thread and let saved Codex conversations return title-shaped replies.
 

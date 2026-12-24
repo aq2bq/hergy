@@ -19,7 +19,6 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/sessionlog"
@@ -27,6 +26,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -88,9 +88,9 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: bound, store: store,
-		path: recovery.Path(dir, w.team.String()), checks: map[string]recoveryCheck{},
+		path:         recoveryfile.Path(dir, w.team.String()),
 		lookupResume: func(kind agentkind.Kind) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
-	if err := recovery.Load(w.recovery.path, &w.recovery.record); err != nil {
+	if err := recoveryfile.Load(w.recovery.path, &w.recovery.record); err != nil {
 		return err
 	}
 	defer w.recovery.unlock()
@@ -511,7 +511,7 @@ func (w *turnWatcher) recovering(member string) bool {
 		return false
 	}
 	record := w.recovery.record
-	return record.Pending(w.generation.String(), record.Instance, member)
+	return record.Pending(staffing.LaunchRef(w.generation.String()), record.Instance, member)
 }
 
 // target uses a witnessed recipient first. Only a model member or worker can

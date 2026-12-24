@@ -86,6 +86,7 @@ var localeMessages = map[string]Text{
 	"status.recovery_alternatives":       english("; found: %s"),
 	"status.recovery_no_session":         english("not recovered: no conversation is recorded"),
 	"status.recovery_exhausted":          english("not recovered: no {{status}} after 5 restarts"),
+	"status.recovery_attempts_failed":    english("not recovered: recovery failed after %d attempts"),
 	"status.recovery_unknown":            english("not recovered: hergy cannot tell whether it is {{idle}}"),
 	"status.recovery_unreadable":         english("not recovered: hergy cannot read the pane"),
 	"status.recovery_held_suffix":        english(" (messages are held)"),

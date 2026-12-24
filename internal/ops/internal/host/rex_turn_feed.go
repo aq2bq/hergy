@@ -5,9 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
+	"github.com/aq2bq/hergy/internal/recovery"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // RexTurnFeed observes the registered run in a single session.
@@ -90,11 +91,12 @@ func (f *RexTurnFeed) current(ctx context.Context, recoverable bool) (RexTurnSna
 // recoveryObservations reuses the process reads already made by the turn feed.
 func (f *rexFeed) recoveryObservations(run runningstate.State) []recovery.Observation {
 	var result []recovery.Observation
+	launch := run.Staffing()
 	for _, a := range run.RexAttempts() {
 		if a.Kind.IsZero() {
 			continue
 		}
-		o := recovery.Observation{Member: a.Label, Attempt: a.ID}
+		o := recovery.Observation{Agent: staffing.AgentRef{Member: launch.Member(a.Label), ID: staffing.InvocationID(a.ID), Pane: staffing.PaneRef(a.BlockID)}}
 		if a.BlockID != "" {
 			if block := f.blocks[rexBlockKey{session: run.Launch().Workspace.ID, block: a.BlockID}]; block != nil && block.err == nil {
 				o.Presence, o.Status = recoveryPresence(block.process), block.status.State
@@ -103,7 +105,7 @@ func (f *rexFeed) recoveryObservations(run runningstate.State) []recovery.Observ
 		result = append(result, o)
 	}
 	slices.SortFunc(result, func(a, b recovery.Observation) int {
-		return strings.Compare(a.Member, b.Member)
+		return strings.Compare(a.Member(), b.Member())
 	})
 	return result
 }

@@ -11,11 +11,12 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
@@ -216,12 +217,12 @@ func recoveringRecipient(r *Resolved, driver *host.Rex, member domainname.Seen) 
 		return false
 	}
 	var record recovery.Record
-	if recovery.Load(recovery.Path(dir, r.Team.Name.String()), &record) != nil ||
-		record.Generation != r.generation.String() || record.Instance == "" {
+	if recoveryfile.Load(recoveryfile.Path(dir, r.Team.Name.String()), &record) != nil ||
+		record.Generation != staffing.LaunchRef(r.generation.String()) || record.Instance == "" {
 		return false
 	}
 	instance, err := driver.Instance()
-	return err == nil && record.Pending(r.generation.String(), instance, member.String())
+	return err == nil && record.Pending(staffing.LaunchRef(r.generation.String()), instance, member.String())
 }
 
 // Keep the Rex watcher from taking a fast hook before the tell is recorded.

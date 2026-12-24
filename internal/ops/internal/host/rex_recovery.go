@@ -14,9 +14,9 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/harness"
 	"github.com/aq2bq/hergy/internal/ops/internal/host/internal/rexcmd"
-	"github.com/aq2bq/hergy/internal/ops/internal/recovery"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"golang.org/x/sys/unix"
 )
 
@@ -103,37 +103,18 @@ func (r *Rex) recoveryShell(block rexid.Block, before rexProcess) (bool, error) 
 	return err == nil && after.shellCandidate() && after.Child == before.Child, err
 }
 
-// RecoveryPane records the facts that must still hold when the pane is replaced.
-type RecoveryPane struct {
-	Presence  recovery.Presence
-	State     recovery.Reason
-	PID       int
-	LastInput time.Time
-	block     rexid.Block
-	screen    string
-	started   time.Time
-}
-
-const shellQuiet = 10 * time.Second
-
-// QuietSince requires the same shell, screen and tty access through the quiet interval.
-func (p RecoveryPane) QuietSince(previous RecoveryPane, since, now time.Time) bool {
-	return p.Presence == recovery.Shell && p == previous && !now.Before(since.Add(shellQuiet)) &&
-		!p.LastInput.IsZero() && !p.LastInput.After(now.Add(-shellQuiet))
-}
-
 // ReadRecoveryPane reads a registered block while its member is in recovery.
-func (r *Rex) ReadRecoveryPane(pane name.PaneID) (RecoveryPane, error) {
+func (r *Rex) ReadRecoveryPane(pane name.PaneID) (recovery.PaneObservation, error) {
 	block, err := r.blockFor(pane)
 	if err != nil {
-		return RecoveryPane{}, err
+		return recovery.PaneObservation{}, err
 	}
 	return r.readRecoveryPane(block)
 }
 
-func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
+func (r *Rex) readRecoveryPane(block rexid.Block) (recovery.PaneObservation, error) {
 	proc, err := r.process(block)
-	p := RecoveryPane{block: block, PID: proc.Foreground.PID}
+	p := recovery.PaneObservation{Pane: staffing.PaneRef(block.String()), PID: proc.Foreground.PID}
 	if err != nil {
 		return p, err
 	}
@@ -151,7 +132,7 @@ func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 		}
 		return p, nil
 	}
-	p.screen, err = r.capture(block)
+	p.Screen, err = r.capture(block)
 	if err != nil {
 		return p, err
 	}
@@ -163,16 +144,16 @@ func (r *Rex) readRecoveryPane(block rexid.Block) (RecoveryPane, error) {
 }
 
 // ReadLiveRecoveryPane checks the live agent and its own tty and transcript.
-func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start staffing.MemberStart, session string) (RecoveryPane, error) {
+func (r *Rex) ReadLiveRecoveryPane(pane name.PaneID, start staffing.MemberStart, session string) (recovery.PaneObservation, error) {
 	block, err := r.blockFor(pane)
 	if err != nil {
-		return RecoveryPane{}, err
+		return recovery.PaneObservation{}, err
 	}
 	return r.readLiveRecoveryPane(block, start, session)
 }
 
-func (r *Rex) readLiveRecoveryPane(block rexid.Block, start staffing.MemberStart, session string) (RecoveryPane, error) {
-	p := RecoveryPane{block: block, State: recovery.Unknown}
+func (r *Rex) readLiveRecoveryPane(block rexid.Block, start staffing.MemberStart, session string) (recovery.PaneObservation, error) {
+	p := recovery.PaneObservation{Pane: staffing.PaneRef(block.String()), State: recovery.Unknown}
 	process, err := r.process(block)
 	if err != nil {
 		return p, err
@@ -204,11 +185,11 @@ func (r *Rex) readLiveRecoveryPane(block rexid.Block, start staffing.MemberStart
 	default:
 		return p, nil
 	}
-	p.started, err = rexcmd.LocalProcessStarted(r.ctx, p.PID)
+	p.Started, err = rexcmd.LocalProcessStarted(r.ctx, p.PID)
 	if err != nil {
 		return p, err
 	}
-	hadTurn, err := r.liveHadTurn(p, start, session, driver)
+	hadTurn, err := r.liveHadTurn(block, p, start, session, driver)
 	if err != nil {
 		return p, err
 	}
@@ -251,13 +232,13 @@ type liveTurnHistory struct {
 	turns   harness.TurnHistory
 }
 
-func (r *Rex) liveHadTurn(p RecoveryPane, start staffing.MemberStart, session string, driver harness.LiveRecovery) (bool, error) {
+func (r *Rex) liveHadTurn(block rexid.Block, p recovery.PaneObservation, start staffing.MemberStart, session string, driver harness.LiveRecovery) (bool, error) {
 	key := start.Name.String()
 	entry := r.liveTurns[key]
-	if entry.block != p.block || entry.pid != p.PID || entry.started != p.started ||
+	if entry.block != block || entry.pid != p.PID || entry.started != p.Started ||
 		entry.session != session || entry.kind != start.Kind {
-		entry = liveTurnHistory{block: p.block, pid: p.PID, started: p.started, session: session, kind: start.Kind,
-			turns: driver.History(start, session, p.started)}
+		entry = liveTurnHistory{block: block, pid: p.PID, started: p.Started, session: session, kind: start.Kind,
+			turns: driver.History(start, session, p.Started)}
 		if r.liveTurns == nil {
 			r.liveTurns = make(map[string]liveTurnHistory)
 		}
@@ -289,20 +270,24 @@ func (r *Rex) ttyAccess(pid int) (time.Time, error) {
 	return time.Unix(0, stat.Atim.Nano()), nil
 }
 
-// RecoverySession prefers the resume record Rex chose. Without a chosen record,
-// it uses the invocation's reported or selected conversation.
+// RecoverySession asks Staffing which observed conversation to resume.
 func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 	state, err := r.current()
 	if err != nil {
 		return "", err
 	}
-	agent, exists := state.Staffing().Agent(a.Label)
-	if !exists || agent.Ref.ID != staffing.InvocationID(a.ID) || agent.Ref.Pane != staffing.PaneRef(a.BlockID) {
+	agent, exists := state.Staffing().AgentAt(a.Label, staffing.InvocationID(a.ID), staffing.PaneRef(a.BlockID))
+	if !exists {
 		return "", staffing.ErrRunChanged
 	}
+	id, err := agent.Conversation.ForRecovery(r.readChosenResume(a))
+	return string(id), err
+}
+
+func (r *Rex) readChosenResume(a runningstate.RexAttempt) staffing.ResumeObservation {
 	block, err := rexid.ParseBlock(a.BlockID)
 	if err != nil {
-		return "", err
+		return staffing.ResumeObservation{ReadError: err}
 	}
 	result, err := rexBlockRead[struct {
 		Records []struct {
@@ -311,52 +296,54 @@ func (r *Rex) RecoverySession(a runningstate.RexAttempt) (string, error) {
 		}
 	}](r, block, "program_resume_records")
 	if err != nil {
-		return "", err
+		return staffing.ResumeObservation{ReadError: err}
 	}
 	for _, record := range result.Records {
 		if record.Chosen {
 			if id := harness.Lookup(a.Kind).ReportedSession(record.Command); id != "" {
-				return id, nil
+				return staffing.ResumeObservation{Chosen: staffing.ConversationRef(id)}
 			}
 		}
 	}
-	return string(agent.Conversation.Active()), nil
+	return staffing.ResumeObservation{}
 }
 
-// ErrRecoveryChanged reports that the last check did not match the observed pane.
-var ErrRecoveryChanged = errors.New("recovery pane changed")
-
-// ReplaceRecoveryPane resumes the selected session and closes the old block.
-func (r *Rex) ReplaceRecoveryPane(p RecoveryPane, member *staffing.MemberStart, inheritFocus bool) (name.PaneID, error) {
+// ReplaceRecoveryPane resumes the approved conversation and closes the old pane.
+func (r *Rex) ReplaceRecoveryPane(p recovery.PaneObservation, member *staffing.MemberStart, inheritFocus bool,
+	authorize func(staffing.Agent, staffing.ReplacementRequest) recovery.ReplacementApproval) (name.PaneID, staffing.ReplacementResult, error) {
 	view, run, err := r.observation()
 	if err != nil {
-		return "", err
+		return "", staffing.ReplacementResult{}, err
 	}
-	old, err := rexPlacement(view, run, name.PaneID(p.block.String()))
+	block, err := rexid.ParseBlock(string(p.Pane))
 	if err != nil {
-		return "", err
+		return "", staffing.ReplacementResult{}, err
 	}
-	if member.Resume == nil || member.Resume.SessionValue == "" || old.Label != member.Name.String() {
-		return "", errRexLayout
+	old, err := rexPlacement(view, run, name.PaneID(p.Pane))
+	if err != nil {
+		return "", staffing.ReplacementResult{}, err
 	}
-	return r.replaceBlock(old, member, inheritFocus && view.focuses(old.BlockID), func() error {
+	if member.Resume == nil || member.Resume.SessionValue == "" || old.Label != member.Name.String() || authorize == nil {
+		return "", staffing.ReplacementResult{}, errRexLayout
+	}
+	var approval recovery.ReplacementApproval
+	return r.replaceBlock(old, member, inheritFocus && view.focuses(old.BlockID), func() (runningstate.RexAttempt, error) {
+		return r.store.ReplaceRecoveryAttempt(r.team, r.generation, old, member.Kind,
+			func(current staffing.Agent, request staffing.ReplacementRequest) recovery.ReplacementApproval {
+				approval = authorize(current, request)
+				return approval
+			})
+	}, func() error {
+		var fresh recovery.PaneObservation
+		var readErr error
 		if p.Presence == recovery.Live {
-			after, err := r.readLiveRecoveryPane(p.block, *member, member.Resume.SessionValue)
-			if err != nil {
-				return err
-			}
-			if after != p || after.State != recovery.Resting || !recovery.TerminalQuiet(after.LastInput, time.Now()) {
-				return ErrRecoveryChanged
-			}
-			return nil
+			fresh, readErr = r.readLiveRecoveryPane(block, *member, member.Resume.SessionValue)
+		} else {
+			fresh, readErr = r.readRecoveryPane(block)
 		}
-		now, err := r.readRecoveryPane(p.block)
-		if err != nil {
-			return err
+		if readErr != nil {
+			return readErr
 		}
-		if now != p || (p.Presence != recovery.Shell && p.Presence != recovery.Exited) {
-			return ErrRecoveryChanged
-		}
-		return nil
+		return approval.ConfirmPane(fresh, time.Now())
 	})
 }

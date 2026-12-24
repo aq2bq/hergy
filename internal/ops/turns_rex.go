@@ -52,6 +52,9 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open f
 		if _, ok := errors.AsType[*turnFileError](err); ok {
 			return err
 		}
+		if w.recovery != nil {
+			err = errors.Join(err, w.recovery.interrupted(w.team, w.generation))
+		}
 		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 		w.band.failed(err.Error())
 		w.draw()
