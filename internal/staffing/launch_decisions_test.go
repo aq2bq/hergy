@@ -135,3 +135,45 @@ func TestUpMayReplaceOnlyAfterTheRegisteredTabIsObservedAbsent(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkerDownNeedsCurrentHireOrSamePaneEvidence(t *testing.T) {
+	const label = "demo-worker"
+	legacy := Hire{Name: label}
+	launch := Restore(Registration{Ref: "run", Hires: []Hire{legacy}})
+	plan, ok := launch.PlanWorkerDown(label)
+	if !ok || !plan.Valid() || launch.OwnsWorkerDown(plan) {
+		t.Fatalf("unproved legacy worker was treated as current: %+v", plan)
+	}
+	if _, ok := launch.HiredWorker("absent"); ok {
+		t.Fatal("found a nonexistent hire")
+	}
+	if found, ok := launch.HiredWorker(label); !ok || found != legacy {
+		t.Fatalf("legacy hire = %+v, %t", found, ok)
+	}
+	launch = Restore(Registration{Ref: "run", Hires: []Hire{legacy}, Invocations: map[string]Invocation{
+		label: {Label: label, ID: "id", Pane: "pane"},
+	}})
+	plan, ok = launch.PlanWorkerDown(label)
+	if !ok || !launch.OwnsWorkerDown(plan) || !slices.Equal(plan.Panes(), []PaneRef{"pane"}) {
+		t.Fatalf("plan for the same pane = %+v", plan)
+	}
+	if err := launch.FinishWorkerDown(plan); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := launch.HiredWorker(label); ok {
+		t.Fatal("finished down kept the hire")
+	}
+}
+
+func TestPaneEnvironmentKeepsTheActorAndSignalSeparateFromProfile(t *testing.T) {
+	profile := map[string]string{"GY_ACTOR": "profile", "OPTION": "profile-only"}
+	env := PaneEnv(profile, "demo-lead")
+	if env["GY_ACTOR"] != "demo-lead" || profile["GY_ACTOR"] != "profile" {
+		t.Fatalf("pane actor=%q, profile actor=%q", env["GY_ACTOR"], profile["GY_ACTOR"])
+	}
+	start := MemberStart{Env: env, Signal: Signal{Env: map[string]string{"OPTION": "hook"}}}
+	pane := start.PaneEnv()
+	if pane["GY_ACTOR"] != "demo-lead" || pane["OPTION"] != "hook" || env["OPTION"] != "profile-only" {
+		t.Fatalf("pane=%v, planned env=%v", pane, env)
+	}
+}
