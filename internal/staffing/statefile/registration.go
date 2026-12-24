@@ -61,15 +61,13 @@ type Worker struct {
 
 // LegacyRegistration carries the original top-level registration keys.
 type LegacyRegistration struct {
-	RexAttempts map[string]RexAttempt `json:"rex_attempts,omitempty"`
-	Reserved    bool                  `json:"reserved,omitempty"`
-	Backend     string                `json:"backend"`
-	// Topology is the existing on-disk shape of the launch's definition edits.
-	Topology   *Topology `json:"topology,omitempty"`
-	Generation string    `json:"generation"`
-	Team       string    `json:"team"`
-	Definition string    `json:"definition"`
-	// Project makes the original registration keys from the launch's facts.
+	RexAttempts       map[string]RexAttempt `json:"rex_attempts,omitempty"`
+	Reserved          bool                  `json:"reserved,omitempty"`
+	Backend           string                `json:"backend"`
+	Topology          *Topology             `json:"topology,omitempty"`
+	Generation        string                `json:"generation"`
+	Team              string                `json:"team"`
+	Definition        string                `json:"definition"`
 	Project           string                `json:"project"`
 	Layer             domainplace.Selection `json:"layer"`
 	TeamYAML          string                `json:"team_yaml"`
@@ -82,6 +80,7 @@ type LegacyRegistration struct {
 	Workers           []Worker              `json:"workers"`
 }
 
+// Topology is the existing on-disk shape of the launch's definition edits.
 type Topology struct {
 	Base   string `json:"base"`
 	Edited string `json:"edited"`
@@ -249,6 +248,7 @@ func FromLaunch(l *staffing.Launch) File {
 	return File{LegacyRegistration: old, Staffing: fields}
 }
 
+// Project makes the original registration keys from the launch's facts.
 func Project(l staffing.Registration) LegacyRegistration {
 	out := LegacyRegistration{
 		Backend: "rex", Generation: string(l.Ref), Team: l.Team, Definition: l.Definition,

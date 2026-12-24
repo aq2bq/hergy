@@ -3,8 +3,8 @@ package staffing
 // Action is a decision about applying configuration to one member.
 type Action uint8
 
+// Actions are the available outcomes of preflight for one member.
 const (
-	// Actions are the available outcomes of preflight for one member.
 	Cannot Action = iota
 	Start
 	Refresh

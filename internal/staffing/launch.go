@@ -31,11 +31,9 @@ type HireRef struct {
 
 // MemberRef identifies a team's member or one worker hire in a launch.
 type MemberRef struct {
-	// Launch owns the team's registration for one up-to-down lifetime.
 	Launch LaunchRef
 	Name   string
-	// Hire is one worker's participation in a launch.
-	Hire HireRef
+	Hire   HireRef
 }
 
 // AgentRef binds an invocation and pane to the member participation.
@@ -55,6 +53,7 @@ type WorkerSlot struct {
 	From, Purpose, Profile, Start, Env string
 }
 
+// Hire is one worker's participation in a launch.
 type Hire struct {
 	Name, From, Purpose, Tab string
 	Time                     time.Time
@@ -111,6 +110,7 @@ type Registration struct {
 	Bootstrap        []PromptOutcome
 }
 
+// Launch owns the team's registration for one up-to-down lifetime.
 type Launch struct{ registration Registration }
 
 // Restore rebuilds a launch from detached registration facts.
@@ -151,8 +151,8 @@ func (l *Launch) SetTopology(topology *Topology) { l.registration.Topology = top
 // PromptOperation distinguishes a new pane, a new process and a resend.
 type PromptOperation uint8
 
+// Prompt deliveries retain different parts of the previous prompt's configuration.
 const (
-	// Prompt deliveries retain different parts of the previous prompt's configuration.
 	ReceivedInNewPane PromptOperation = iota
 	ReceivedAfterRestart
 	ReceivedAgain
@@ -214,8 +214,8 @@ type ConversationSelection struct{ Ref ConversationRef }
 // ConversationStorage describes the result of reading native conversation storage.
 type ConversationStorage uint8
 
+// Unknown storage is distinct from an authoritative absence.
 const (
-	// Unknown storage is distinct from an authoritative absence.
 	ConversationUnknown ConversationStorage = iota
 	ConversationStored
 	ConversationMissing
@@ -299,8 +299,8 @@ var ErrRunChanged = errors.New("team run changed")
 // ReplacementStage describes a single exchange of invocations.
 type ReplacementStage uint8
 
+// The old pane is held until the new placement is settled.
 const (
-	// The old pane is held until the new placement is settled.
 	ReplacingPane ReplacementStage = iota + 1
 	CleanupPending
 	Replaced

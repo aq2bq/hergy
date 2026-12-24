@@ -36,17 +36,17 @@ func (s State) Generation() Generation {
 
 // Launch supplies the facts fixed when a team's tab is about to be created.
 type Launch struct {
-	Definition domainname.DefinitionName
-	Project    domainplace.Project
-	Layer      domainplace.Selection
-	TeamYAML   domainplace.Project
-	// Workspace is the saved Rex session chosen for a launch.
+	Definition       domainname.DefinitionName
+	Project          domainplace.Project
+	Layer            domainplace.Selection
+	TeamYAML         domainplace.Project
 	Workspace        Workspace
 	StartedAt        time.Time
 	Executable, Lang string
 	Workers          []WorkerDefinition
 }
 
+// Workspace is the saved Rex session chosen for a launch.
 type Workspace = statefile.Workspace
 
 // WorkerDefinition records the original worker slot and its profile fingerprints.

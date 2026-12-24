@@ -4,8 +4,8 @@ package staffing
 // when an older process rewrites the registration.
 type StartupResult string
 
+// Outcomes of an up that leaves a team tab.
 const (
-	// Outcomes of an up that leaves a team tab.
 	StartupComplete  StartupResult = "complete"
 	StartupPartial   StartupResult = "partial"
 	StartupCancelled StartupResult = "cancelled"
@@ -14,8 +14,8 @@ const (
 // ReceiptResult is the outcome of one bootstrap prompt on a placed invocation.
 type ReceiptResult string
 
+// Outcomes reported by the terminal for one bootstrap.
 const (
-	// Outcomes reported by the terminal for one bootstrap.
 	ReceiptConfirmed   ReceiptResult = "confirmed"
 	ReceiptUnconfirmed ReceiptResult = "unconfirmed"
 	ReceiptRefused     ReceiptResult = "refused"

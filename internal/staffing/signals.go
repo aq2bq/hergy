@@ -16,8 +16,8 @@ type TurnDoneSignal struct {
 // SignalDisposition determines what to do with one hook report.
 type SignalDisposition uint8
 
+// A hook is discarded, held for placement, or admitted.
 const (
-	// A hook is discarded, held for placement, or admitted.
 	DiscardSignal SignalDisposition = iota
 	AwaitingPlacement
 	SignalAccepted
