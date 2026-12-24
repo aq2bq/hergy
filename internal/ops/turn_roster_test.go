@@ -22,7 +22,7 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	if err := f.w.load(); err != nil {
 		t.Fatal(err)
 	}
-	if f.w.state.Holder != "old" {
+	if f.w.display().Holder != "old" {
 		t.Fatal("load forgot a party before reading herdr")
 	}
 	f.w.tick()
@@ -45,13 +45,13 @@ func TestWatcherKeepsLiveWorkerBeforeRecordingHire(t *testing.T) {
 	f.tell(t, "worker")
 	f.w.tick()
 	f.w.tick()
-	if f.w.state.Holder != "worker" || !reflect.DeepEqual(f.w.state.Waits(), []string{"lead → worker"}) {
-		t.Fatalf("live worker's tell was lost: %+v", f.w.state)
+	if f.w.display().Holder != "worker" || !reflect.DeepEqual(f.w.display().Waits, []string{"lead → worker"}) {
+		t.Fatalf("live worker's tell was lost: %+v", f.w.display())
 	}
 	f.agents = nil
 	f.w.tick()
-	if f.w.state.Holder != turns.Human || len(f.w.state.Waits()) != 0 {
-		t.Fatalf("departed worker survived: %+v", f.w.state)
+	if f.w.display().Holder != turns.Human || len(f.w.display().Waits) != 0 {
+		t.Fatalf("departed worker survived: %+v", f.w.display())
 	}
 }
 
@@ -63,7 +63,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 	}
 	f.tell(t, "worker")
 	f.w.tick()
-	if len(f.w.state.Waits()) != 1 {
+	if len(f.w.display().Waits) != 1 {
 		t.Fatal("worker's opening missing before stop")
 	}
 	store, err := runningstate.Open()
@@ -82,15 +82,15 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.w.state.Waits()) != 0 || len(saved.Waits()) != 0 {
-		t.Fatalf("stopped worker still awaited: %+v / %+v", f.w.state, saved)
+	if len(f.w.display().Waits) != 0 || len(saved.Waits()) != 0 {
+		t.Fatalf("stopped worker still awaited: %+v / %+v", f.w.display(), saved)
 	}
 }
 
 func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	f.w.state.Opened = map[string][]turns.Opening{"old": {{By: "lead", At: f.now}}}
+	f.w.legacy = &turns.State{Team: "demo", Holder: turns.Human, Opened: map[string][]turns.Opening{"old": {{By: "lead", At: f.now}}}}
 	store, err := runningstate.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -98,8 +98,8 @@ func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	writeFile(t, store.Path(fixtureDemoTeam()), "{broken")
 	f.tell(t, "builder")
 	f.w.tick()
-	if !reflect.DeepEqual(f.w.state.Waits(), []string{"lead → old"}) {
-		t.Fatalf("unreadable run changed the turn state: %+v", f.w.state)
+	if !reflect.DeepEqual(f.w.display().Waits, []string{"lead → old"}) {
+		t.Fatalf("unreadable run changed the turn state: %+v", f.w.display())
 	}
 	tells, err := turns.TakeTells(f.w.tells)
 	if err != nil || len(tells) != 1 || tells[0].To != "builder" {

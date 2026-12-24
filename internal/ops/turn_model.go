@@ -10,7 +10,6 @@ import (
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	"github.com/aq2bq/hergy/internal/ops/internal/runningstate"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 	"github.com/aq2bq/hergy/internal/turntaking/rexadapter"
@@ -59,16 +58,18 @@ func (w *turnWatcher) prepareTurnModel(run runningstate.State, live []terminal.A
 	if w.model != nil && w.model.Launch() == staffing.LaunchRef(w.generation.String()) {
 		return w.model.SetRoster(roster, at), nil
 	}
-	legacy := *w.state
-	if w.model != nil {
-		legacy = turnfile.LegacyState{Team: w.team.String(), Holder: turns.Human}
+	if w.legacy == nil {
+		w.model = turntaking.NewTeam(run.Generation())
+		w.model.SetRoster(roster, at)
+		return true, nil
 	}
-	legacy.Roster = turnfile.LegacyRoster{Launch: staffing.LaunchRef(w.generation.String()), Name: w.team.String(), Members: roster, ReadAt: at}
+	legacy := *w.legacy
+	legacy.Roster = turnfile.LegacyRoster{Launch: run.Generation(), Name: w.team.String(), Members: roster, ReadAt: at}
 	model, err := turnfile.ImportLegacy(legacy)
 	if err != nil {
 		return false, err
 	}
-	w.model = model
+	w.legacy, w.model = nil, model
 	return true, nil
 }
 
@@ -108,7 +109,7 @@ func (w *turnWatcher) modelTell(run runningstate.State, note turnfile.Tell, pane
 		return nil
 	}
 	to := turntaking.FromOutside(turntaking.Human)
-	if note.To != turns.Human {
+	if note.To != outsideTurnLabel {
 		member := w.model.NamedMember(note.To)
 		if member == nil {
 			return nil
@@ -116,9 +117,4 @@ func (w *turnWatcher) modelTell(run runningstate.State, note turnfile.Tell, pane
 		to = member.Party()
 	}
 	return w.model.RecordTell(origin, to, note.Body, note.At, note.Body != "")
-}
-
-func projectTurnState(t *turntaking.Team, name string) *turns.State {
-	view := turnfile.ProjectLegacy(t, name)
-	return &view
 }

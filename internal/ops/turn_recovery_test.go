@@ -22,7 +22,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
-	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 type recoveryIO struct {
@@ -395,27 +394,25 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 			f.w.recovery = &turnRecovery{watch: &recoveryfile.Watch{Record: recovery.Record{Generation: f.w.generation, Instance: "instance",
 				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking}}}}}
 		}
-		f.w.state.Holder = "lead"
-		f.w.state.Pending = map[string][]turnfile.LegacyMessage{"lead": {{From: turns.Human, Text: "body"}}}
 		run := teamState(t, "demo")
 		f.set("demo-lead", "idle", 1)
 		if _, err := f.w.prepareTurnModel(run, f.agents, f.now); err != nil {
 			t.Fatal(err)
 		}
 		member := f.w.model.NamedMember("lead")
+		f.w.model.RecordLegacyTell("human", "lead", "body", f.now, true)
 		member.Agent().ReadStatus(turntaking.Idle, f.now)
 		batch := f.w.model.DrainBox(member, f.now)
 		if batch == nil {
 			t.Fatal("expected one box delivery")
 		}
 		f.w.deliver(batch, "")
-		f.w.state = projectTurnState(f.w.model, "demo")
 		if repairing {
-			if len(f.w.state.Pending["lead"]) != 1 {
+			if len(member.Box()) != 1 {
 				t.Fatal("lost message while member was recovering")
 			}
-		} else if f.w.state.Holder != turns.Human || len(f.w.state.Pending["lead"]) != 0 || !strings.Contains(f.out.String(), "departed service") {
-			t.Fatalf("normal absence disappeared silently: %+v, %q", f.w.state, f.out)
+		} else if f.w.display().Holder != turns.Human || len(member.Box()) != 0 || !strings.Contains(f.out.String(), "departed service") {
+			t.Fatalf("normal absence disappeared silently: %+v, %q", f.w.display(), f.out)
 		}
 	}
 }

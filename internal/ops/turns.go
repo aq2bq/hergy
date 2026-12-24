@@ -23,7 +23,6 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal/rexid"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/screenlog"
 	target "github.com/aq2bq/hergy/internal/selection"
@@ -126,7 +125,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 			}
 		}
 	}
-	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, "Rex", w.state.Holder))
+	fmt.Fprint(w.out, i18n.Tf("turns.watching", w.team, "Rex", w.display().Holder))
 	if len(wired) > 0 {
 		slices.Sort(wired)
 		fmt.Fprint(w.out, i18n.Tf("turns.wired", strings.Join(wired, ", ")))
@@ -186,7 +185,7 @@ type turnWatcher struct {
 	recovery   *turnRecovery
 	hirers     map[string]string
 	clock      func() time.Time
-	state      *turns.State
+	legacy     *turnfile.LegacyState
 	model      *turntaking.Team
 	prev       []turntaking.PaneReading
 	names      map[string]domainname.Seen
@@ -213,26 +212,35 @@ type turnPrompter interface {
 }
 
 // draw redraws the band from the state and what the band noted.
+func (w *turnWatcher) display() turntaking.DisplayReading {
+	if w.model != nil {
+		return w.model.DisplayReading()
+	}
+	if w.legacy != nil {
+		return w.legacy.DisplayReading()
+	}
+	return turntaking.DisplayReading{Holder: outsideTurnLabel}
+}
+
 func (w *turnWatcher) draw() {
 	if w.screen == nil {
 		return
 	}
+	var pending string
 	if w.model != nil {
-		w.screen.draw(w.band.render(w.model.DisplayReading(), modelPendingLine(w.model.Members()), w.band.width()))
-		return
+		pending = modelPendingLine(w.model.Members())
+	} else if w.legacy != nil {
+		pending = legacyPendingLine(w.legacy)
 	}
-	w.screen.draw(w.band.render(w.state.DisplayReading(), legacyPendingLine(w.state), w.band.width()))
+	w.screen.draw(w.band.render(w.display(), pending, w.band.width()))
 }
 
 func (w *turnWatcher) load() error {
-	model, view, err := turnfile.Read(w.path)
+	model, legacy, err := turnfile.ReadTeam(w.path)
 	if err != nil {
 		return err
 	}
-	if view.Team == "" {
-		view = turnfile.LegacyState{Team: w.team.String(), Holder: turns.Human}
-	}
-	w.state, w.model = &view, model
+	w.legacy, w.model = legacy, model
 	return nil
 }
 
@@ -293,8 +301,6 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
 		tickStart != w.model.LogLength() || !slices.Equal(w.prev, readings)
 	w.prev = readings
-	view := turnfile.ProjectLegacy(w.model, w.team.String())
-	w.state = &view
 	if changed {
 		if err := turnfile.Write(w.path, w.team.String(), w.model); err != nil {
 			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))

@@ -109,7 +109,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				f.agents[0].Status, f.agents[0].StatusAt = tc.after, f.now
 			}
 			f.w.tick()
-			if prompt.asks != 0 || f.w.state.Why != "" {
+			if prompt.asks != 0 || f.w.display().Why != "" {
 				t.Fatal("turn ended before the hook grace")
 			}
 			if tc.kind == "agy" && tc.before == "working" && tc.after == "done" {
@@ -121,7 +121,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				f.now = f.now.Add(time.Second)
 				signal()
 				f.w.tick()
-				if got := f.w.state.Asked["lead"].Text; got != "hook reply" {
+				if got := currentQuestionReply(f.w.model.NamedMember("lead")); got != "hook reply" {
 					t.Fatalf("immediate hook text = %q", got)
 				}
 			}
@@ -135,12 +135,19 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 			f.now = f.now.Add(turns.SignalGrace)
 			f.w.tick()
 			if tc.want == "" || tc.want == string(turntaking.Silent) || tc.want == "end-unconfirmed" {
-				if f.w.state.Why != tc.want || prompt.asks != 0 {
-					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.state.Why, prompt.asks, tc.want)
+				if f.w.display().Why != tc.want || prompt.asks != 0 {
+					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.display().Why, prompt.asks, tc.want)
 				}
-			} else if got := f.w.state.Asked["lead"].Text; got != tc.want || prompt.asks != 1 {
+			} else if got := currentQuestionReply(f.w.model.NamedMember("lead")); got != tc.want || prompt.asks != 1 {
 				t.Fatalf("question text = %q, asks = %d; want %q and one ask", got, prompt.asks, tc.want)
 			}
 		})
 	}
+}
+
+func currentQuestionReply(member *turntaking.Member) string {
+	if q := member.Question(); q != nil {
+		return q.Turn().Reply()
+	}
+	return ""
 }

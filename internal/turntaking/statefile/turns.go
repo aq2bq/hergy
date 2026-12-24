@@ -27,6 +27,15 @@ func Read(path string) (*turntaking.Team, LegacyState, error) {
 	return team, legacy, err
 }
 
+// ReadTeam reads the model or exposes the old facts for a one-time import.
+func ReadTeam(path string) (*turntaking.Team, *LegacyState, error) {
+	team, _, legacy, err := readTeam(path)
+	if err != nil || legacy.Team == "" {
+		return team, nil, err
+	}
+	return team, &legacy, nil
+}
+
 // ReadDisplay reads the model's display facts or their legacy equivalents.
 // A missing turns file has no display reading.
 func ReadDisplay(path string) (*turntaking.DisplayReading, error) {

@@ -60,8 +60,8 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		if signalFirst {
 			stop()
 		}
-		if f.w.state.Holder != turns.Human || !strings.Contains(f.out.String(), "codex") {
-			t.Fatalf("turn not handed to human: %+v\n%s", f.w.state, f.out)
+		if f.w.display().Holder != turns.Human || !strings.Contains(f.out.String(), "codex") {
+			t.Fatalf("turn not handed to human: %+v\n%s", f.w.display(), f.out)
 		}
 		if signalFirst && f.out.String() != want {
 			t.Fatalf("signal-first log = %q, status-first log = %q", f.out, want)

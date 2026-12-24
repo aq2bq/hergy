@@ -38,7 +38,7 @@ func (t *Team) DisplayReading() DisplayReading {
 	asked := display.Holder.member != nil && display.Holder.member.question != nil &&
 		legacySeq(display.Holder.member.question.turn) != 0
 	return DisplayReading{Holder: holder, From: from, Why: string(display.Why), Since: display.Since,
-		Asked: asked, Waits: t.Awaiting(), OutsideHeld: holder == "human" && (display.legacyDisplay || !display.Since.IsZero())}
+		Asked: asked, Waits: t.Awaiting(), OutsideHeld: holder == "human"}
 }
 
 // OutsideHolding reports whether the reading records a turn held outside the team.
