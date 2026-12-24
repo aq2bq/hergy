@@ -22,7 +22,7 @@ func Presence(process rexclient.Process) recovery.Presence {
 	switch {
 	case process.Exited():
 		return recovery.Exited
-	case ShellCandidate(process):
+	case shellCandidate(process):
 		return recovery.Shell
 	case process.Foreground.PID != 0:
 		return recovery.Live
@@ -31,8 +31,7 @@ func Presence(process rexclient.Process) recovery.Presence {
 	}
 }
 
-// ShellCandidate identifies a foreground shell that could have no child.
-func ShellCandidate(p rexclient.Process) bool {
+func shellCandidate(p rexclient.Process) bool {
 	if p.LastExit != nil || p.Foreground.PID <= 0 || p.Foreground.PID != p.Child.PID {
 		return false
 	}
@@ -50,7 +49,7 @@ func ShellCandidate(p rexclient.Process) bool {
 
 // shellHasNoChild verifies the shell against a local process listing.
 func shellHasNoChild(p rexclient.Process, processes []byte) bool {
-	if !ShellCandidate(p) {
+	if !shellCandidate(p) {
 		return false
 	}
 	pid := strconv.Itoa(p.Child.PID)
@@ -77,7 +76,7 @@ func isChildlessShell(ctx context.Context, read func(string, any) error, before 
 		return false, nil
 	}
 	after, err := rexclient.ReadProcess(read)
-	return err == nil && ShellCandidate(after) && after.Child == before.Child, err
+	return err == nil && shellCandidate(after) && after.Child == before.Child, err
 }
 
 // ReadPane observes a shell, exited process, or live process.

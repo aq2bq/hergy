@@ -8,9 +8,9 @@ import (
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
-	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 // RexResumeWarning explains why Rex may not restore one member or the watcher.
@@ -81,7 +81,7 @@ func (a rexResumeAssessment) running(ctx context.Context, read session, reader *
 	if !a.available {
 		return nil
 	}
-	watchers := turns.WatcherPanes(a.here.StateDir, read.state.Name())
+	watchers := turnfile.WatcherPanes(a.here.StateDir, read.state.Name())
 	observations, err := reader.RexResumeStatuses(ctx, read.state, watchers, a.rules, a.owned)
 	if err != nil {
 		return nil

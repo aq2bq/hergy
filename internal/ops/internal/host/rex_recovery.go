@@ -35,11 +35,6 @@ func (r *Rex) Instance() (string, error) {
 	return rexFromControl(r, rexInstance)
 }
 
-// Keep the existing feed on the shared shell classification during migration.
-func (p rexProcess) shellCandidate() bool {
-	return rexadapter.ShellCandidate(rexclient.Process(p))
-}
-
 func (r *Rex) readRecoveryBlock(block rexid.Block) func(string, any) error {
 	return func(method string, out any) error {
 		return rexclient.BlockCall(r.call, r.session.String(), block.String(), method, struct{}{}, out)
