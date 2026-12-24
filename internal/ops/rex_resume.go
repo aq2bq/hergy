@@ -25,7 +25,7 @@ func rexResumeWarning(assessment rexadapter.ResumeAssessment, observed rexadapte
 }
 
 func readRexResumeAssessment(ctx context.Context) rexadapter.ResumeAssessment {
-	file, err := host.CheckRexConfig(ctx, "")
+	file, err := rexrules.CheckConfig(ctx, "")
 	if err != nil || file.Path == "" {
 		return rexadapter.ResumeAssessment{}
 	}

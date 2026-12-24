@@ -53,3 +53,24 @@ func TestRecoveryRequiresFreshApprovalAfterTheReportedConversationChanges(t *tes
 		t.Fatalf("stale approval changed the registered agent: %+v", registered)
 	}
 }
+
+func TestRecoveryShellMustStayUnchangedBeforeReplacement(t *testing.T) {
+	start := time.Unix(1000, 0)
+	shell := PaneObservation{Presence: Shell, Screen: "prompt", LastInput: start, PID: 10}
+	if shell.QuietSince(shell, start, start.Add(9*time.Second)) {
+		t.Fatal("accepted a shell before the quiet interval")
+	}
+	if !shell.QuietSince(shell, start, start.Add(10*time.Second)) {
+		t.Fatal("unchanged shell was not accepted")
+	}
+	for _, changed := range []PaneObservation{
+		{Presence: Shell, Screen: "typed draft", LastInput: shell.LastInput, PID: shell.PID},
+		{Presence: Shell, Screen: shell.Screen, LastInput: shell.LastInput.Add(time.Nanosecond), PID: shell.PID},
+		{Presence: Shell, Screen: shell.Screen, LastInput: shell.LastInput, PID: shell.PID + 1},
+		{Presence: Live, Screen: shell.Screen, LastInput: shell.LastInput, PID: shell.PID},
+	} {
+		if changed.QuietSince(shell, start, start.Add(10*time.Second)) {
+			t.Fatalf("accepted a changed observation: %+v", changed)
+		}
+	}
+}
