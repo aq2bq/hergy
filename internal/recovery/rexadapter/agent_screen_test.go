@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/recovery"
+	"github.com/aq2bq/hergy/internal/rexclient"
 )
 
 func TestClaudeRecoveryClassifiesCapturedScreens(t *testing.T) {
@@ -56,24 +57,24 @@ func TestClaudeRecoveryDoesNotTreatAnUnframedPromptAsIdle(t *testing.T) {
 func TestClaudeQuestionDetectionContract(t *testing.T) {
 	for _, tt := range []struct {
 		name, screen string
-		ready        string
+		ready        rexclient.Status
 		live         recovery.Reason
 	}{
-		{"external imports", "Allow external CLAUDE.md file imports?", "blocked", recovery.Question},
-		{"full folder trust", "Yes, I trust this folder and its repository", "blocked", recovery.Question},
-		{"short folder trust", "Yes, I trust this folder", "", recovery.Question},
-		{"folder title", "Trust this folder?", "", recovery.Question},
-		{"permission footer", "Press Enter to confirm  ·  Esc to cancel", "", recovery.Question},
-		{"proceed prompt", "Would you like to proceed?", "", recovery.Question},
-		{"styled trust", "Yes, I trust this \x1b[1mfolder\x1b[0m and its repository", "", recovery.Question},
-		{"question in older history", "Allow external CLAUDE.md file imports?\n" + strings.Repeat("history\n", 16), "blocked", recovery.Unknown},
-		{"regular screen", "A plain output line", "", recovery.Unknown},
+		{"external imports", "Allow external CLAUDE.md file imports?", rexclient.StatusBlocked, recovery.Question},
+		{"full folder trust", "Yes, I trust this folder and its repository", rexclient.StatusBlocked, recovery.Question},
+		{"short folder trust", "Yes, I trust this folder", rexclient.StatusAbsent, recovery.Question},
+		{"folder title", "Trust this folder?", rexclient.StatusAbsent, recovery.Question},
+		{"permission footer", "Press Enter to confirm  ·  Esc to cancel", rexclient.StatusAbsent, recovery.Question},
+		{"proceed prompt", "Would you like to proceed?", rexclient.StatusAbsent, recovery.Question},
+		{"styled trust", "Yes, I trust this \x1b[1mfolder\x1b[0m and its repository", rexclient.StatusAbsent, recovery.Question},
+		{"question in older history", "Allow external CLAUDE.md file imports?\n" + strings.Repeat("history\n", 16), rexclient.StatusBlocked, recovery.Unknown},
+		{"regular screen", "A plain output line", rexclient.StatusAbsent, recovery.Unknown},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			driver := agentcli.Lookup(agentkind.FromProfile("claude"))
-			got, err := driver.Ready("", func() (string, error) { return tt.screen, nil })
+			got, err := driver.Ready(rexclient.StatusAbsent, func() (string, error) { return tt.screen, nil })
 			if got != tt.ready || err != nil {
-				t.Errorf("Ready = %q, %v, want %q", got, err, tt.ready)
+				t.Errorf("Ready = %v, %v, want %v", got, err, tt.ready)
 			}
 			for _, hadTurn := range []bool{false, true} {
 				if got := screenReason(driver.LiveRecovery().ObserveScreen(tt.screen), hadTurn); got != tt.live {

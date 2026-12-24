@@ -39,7 +39,7 @@ func ReasonCode(reason Reason) string {
 }
 
 func reasonFromCode(code string) Reason {
-	for reason := NoReason; reason < unknownReason; reason++ {
+	for reason := range unknownReason {
 		if reasonCodes[reason] == code {
 			return reason
 		}
