@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -249,11 +251,11 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, group 
 				if errors.Is(err, launcher.ErrCancelled) {
 					return err
 				}
-				f := StartFailure(l.Failure(err))
+				f := l.Failure(err)
 				if f.Member == "" && f.Panes == 0 {
 					return err
 				}
-				return &LaunchFailure{Failed: f, Project: group[0].Team.ProjectName, Command: applyFix(group)}
+				return &display.LaunchFailure{Failed: f, Project: group[0].Team.ProjectName, Command: applyFix(group)}
 			}
 			missing = append(missing, err)
 		}

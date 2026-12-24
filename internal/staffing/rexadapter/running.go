@@ -93,3 +93,50 @@ func RunningNames(running []Running) []string {
 	}
 	return names
 }
+
+// TeamAgents is one team's live agents: the ones Rex names after the team and
+// stands in the team's own tab, and the ones in the tabs hergy made for the
+// workers the team hired (labelled "worker:<team>/<name>", spec-activity 1). The
+// tab is what says whose agent it is: a team named "core" beside a team named
+// "core-hotfix" would otherwise take the other's members for its own.
+func TeamAgents(tabs []TeamTab, agents []Agent, name domainname.Seen) []Agent {
+	wanted := map[string]bool{}
+	for _, agent := range MemberAgents(tabs, name) {
+		wanted[agent.String()] = true
+	}
+	for _, tab := range tabs {
+		if !domainname.IsWorkerTab(tab.Label, name) {
+			continue
+		}
+		for _, agent := range tab.Agents {
+			wanted[agent.String()] = true
+		}
+	}
+	out := make([]Agent, 0, len(wanted))
+	for _, agent := range agents {
+		if agent.Name.String() != "" && wanted[agent.Name.String()] {
+			out = append(out, agent)
+		}
+	}
+	return out
+}
+
+// RunInWorkspace returns the registered run occupying this workspace.
+func RunInWorkspace(runs []Running, workspace string) (Running, bool) {
+	for _, run := range runs {
+		if run.State.Launch().Workspace.ID == workspace {
+			return run, true
+		}
+	}
+	return Running{}, false
+}
+
+// RunFromDefinition finds a visible run started from the selected definition.
+func RunFromDefinition(runs []Running, definition domainplace.Project) (Running, bool) {
+	for _, run := range runs {
+		if run.State.Launch().TeamYAML.Compare(definition) == domainplace.Same {
+			return run, true
+		}
+	}
+	return Running{}, false
+}

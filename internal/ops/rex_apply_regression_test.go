@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
+
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/teststate"
@@ -533,7 +535,7 @@ func TestRexApplyReturnsTypedStartupFailureAcrossSelectionPolicies(t *testing.T)
 			writeFile(t, filepath.Join(root, "fail-run"), "demo-b\n")
 			_, err := Apply(t.Context(), ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000, Selection: staffing.ApplySelectionInput{
 				Policy: policy, Names: []string{"demo-a", "demo-b", "demo-c"}}})
-			failure, ok := errors.AsType[*LaunchFailure](err)
+			failure, ok := errors.AsType[*display.LaunchFailure](err)
 			if !ok || failure.Failed.Member != "demo-b" || !slices.Equal(failure.Failed.Started, []string{"demo-a"}) ||
 				!strings.Contains(failure.Command, "apply") || !strings.Contains(err.Error(), "refused start") {
 				t.Fatalf("typed apply startup failure = %v", err)

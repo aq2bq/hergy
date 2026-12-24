@@ -164,12 +164,12 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		if launcher.IsUndelivered(err) {
 			return err
 		}
-		f := StartFailure(l.Failure(err))
+		f := l.Failure(err)
 		project := in.ProjectName
 		if project == "" {
 			project = filepath.Base(in.Env.ProjectRoot.String())
 		}
-		return &LaunchFailure{Failed: f, Project: project, Command: failedStartCommand(f, r.Team.Name.String(), command)}
+		return &display.LaunchFailure{Failed: f, Project: project, Command: display.FailedStartCommand(f, r.Team.Name.String(), command)}
 	}
 	observe := startFailureObserver(in.Observe)
 	err := execute(ctx, l, observe, transform, func() error {
@@ -299,10 +299,8 @@ func chooseWorkspace(ctx context.Context, env environment.Env, destination domai
 		if space.ID != string(id) {
 			continue
 		}
-		for _, run := range read.Runs {
-			if run.State.Launch().Workspace.ID == space.ID {
-				return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_busy", space.Label, run.Team))
-			}
+		if run, occupied := staffingrex.RunInWorkspace(read.Runs, space.ID); occupied {
+			return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_busy", space.Label, run.Team))
 		}
 		return space, nil
 	}

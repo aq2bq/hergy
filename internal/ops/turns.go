@@ -297,7 +297,7 @@ func (w *turnWatcher) readTick() (tabs []staffingrex.TeamTab, agents []staffingr
 		if err != nil || !agentsRead {
 			return nil, false
 		}
-		agents = teamAgents(tabs, agents, w.team.Observation())
+		agents = staffingrex.TeamAgents(tabs, agents, w.team.Observation())
 		if w.sessions == nil {
 			return nil, true
 		}

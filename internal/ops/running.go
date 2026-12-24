@@ -193,7 +193,7 @@ func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
 // knows each by, the node it stands for when the graph names it, its state and
 // its state_change_seq.
 func agentsOf(read session, name domainname.Seen) []activity.Agent {
-	live := teamAgents(read.Tabs, read.Agents, name)
+	live := staffingrex.TeamAgents(read.Tabs, read.Agents, name)
 	out := make([]activity.Agent, 0, len(live))
 	for _, agent := range live {
 		out = append(out, activity.Agent{
@@ -202,34 +202,6 @@ func agentsOf(read session, name domainname.Seen) []activity.Agent {
 			Status: agent.Status,
 			Seq:    agent.Seq,
 		})
-	}
-	return out
-}
-
-// teamAgents is one team's live agents: the ones Rex names after the team and
-// stands in the team's own tab, and the ones in the tabs hergy made for the
-// workers the team hired (labelled "worker:<team>/<name>", spec-activity 1). The
-// tab is what says whose agent it is: a team named "core" beside a team named
-// "core-hotfix" would otherwise take the other's members for its own.
-func teamAgents(tabs []staffingrex.TeamTab, agents []staffingrex.Agent, name domainname.Seen) []staffingrex.Agent {
-	wanted := map[string]bool{}
-	for _, agent := range staffingrex.MemberAgents(tabs, name) {
-		wanted[agent.String()] = true
-	}
-	workerTeam := name
-	for _, tab := range tabs {
-		if !domainname.IsWorkerTab(tab.Label, workerTeam) {
-			continue
-		}
-		for _, agent := range tab.Agents {
-			wanted[agent.String()] = true
-		}
-	}
-	out := make([]staffingrex.Agent, 0, len(wanted))
-	for _, agent := range agents {
-		if agent.Name.String() != "" && wanted[agent.Name.String()] {
-			out = append(out, agent)
-		}
 	}
 	return out
 }
