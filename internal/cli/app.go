@@ -19,6 +19,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/cheat"
+	"github.com/aq2bq/hergy/internal/display"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -1032,12 +1033,12 @@ func statusJSONRows(rows []ops.StatusRow) []statusRowJSON {
 // statusJSONTeam is one team's rows: the team name, the definition it was
 // booted from (empty when that cannot be read, with the reason in Error).
 type statusJSONTeam struct {
-	Team              string                 `json:"team"`
-	Definition        string                 `json:"definition,omitempty"`
-	Error             string                 `json:"error,omitempty"`
-	Members           []statusRowJSON        `json:"members"`
-	Watching          bool                   `json:"watching"`
-	RexResumeWarnings []ops.RexResumeWarning `json:"rex_resume_warnings,omitempty"`
+	Team              string                     `json:"team"`
+	Definition        string                     `json:"definition,omitempty"`
+	Error             string                     `json:"error,omitempty"`
+	Members           []statusRowJSON            `json:"members"`
+	Watching          bool                       `json:"watching"`
+	RexResumeWarnings []display.RexResumeWarning `json:"rex_resume_warnings,omitempty"`
 }
 
 // statusJSONList is status --json with no team name: every running team.
@@ -1128,7 +1129,7 @@ func dryPlan(stdout io.Writer, env environment.Env, plan *ops.Plan, json bool, t
 	return nil
 }
 
-func printResumePlan(w io.Writer, members []ops.MemberResume) {
+func printResumePlan(w io.Writer, members []display.MemberResume) {
 	for _, member := range members {
 		field(w, member.Name, member.Description())
 		for _, command := range member.Alternatives {
@@ -1137,7 +1138,7 @@ func printResumePlan(w io.Writer, members []ops.MemberResume) {
 	}
 }
 
-func printRexResumeWarnings(w io.Writer, warnings []ops.RexResumeWarning) {
+func printRexResumeWarnings(w io.Writer, warnings []display.RexResumeWarning) {
 	for _, warning := range warnings {
 		fmt.Fprintln(w, warning.Text())
 	}

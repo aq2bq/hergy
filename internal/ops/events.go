@@ -19,8 +19,8 @@ type Plan struct {
 	Members           []staffing.MemberStart
 	Mode              string
 	Next              string
-	Resume            []MemberResume
-	RexResumeWarnings []RexResumeWarning
+	Resume            []display.MemberResume
+	RexResumeWarnings []display.RexResumeWarning
 }
 
 // Event is the one stream for command output and screen operation state.

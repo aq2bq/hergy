@@ -50,7 +50,7 @@ type TeamStatus struct {
 	Turn              []display.Field
 	NoWatcher         string
 	Watching          bool
-	RexResumeWarnings []RexResumeWarning
+	RexResumeWarnings []display.RexResumeWarning
 }
 
 // StatusInput gives status the same unresolved team selection and an injectable clock.
