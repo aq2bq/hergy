@@ -12,7 +12,7 @@
 - Keep a worker hired under the same name safe from a `hergy down` already planned for the previous hire.
 - Let `hergy down` close both panes when a member replacement leaves both open.
 - Close the panes of a stopped team after its Rex tab is renamed. Previously, `hergy down` removed the registration and left the panes open.
-- If a team or worker pane remains visible after a close request, `hergy down` reports the timeout and keeps the registration so the close can be retried.
+- If a team or worker pane remains visible after a close request, `hergy down` exits with status 1, names the visible panes, and keeps the registration and the turn record so the close can be retried. Previously, a visible pane whose agent had exited ended with status 0 and a resume hint that the next `hergy up --resume` refused, and a visible running pane ended with status 1 after the registration and the turn record were removed.
 - Keep `hergy refresh` from creating a new pane if the existing pane disappears after its initial check.
 - Let `hergy down` find a registered worker even after its Rex tab disappears.
 - Reject `hergy tell` from a replaced pane that is still open when the sender is inferred from the calling pane.
