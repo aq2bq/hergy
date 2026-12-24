@@ -16,7 +16,6 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -92,7 +91,7 @@ func (d *recoveryIO) Find(_ context.Context, _ staffing.MemberStart, ids []strin
 	return map[string]bool{ids[0]: d.found}, d.findErr
 }
 
-func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, host.RexTurnSnapshot, time.Time) {
+func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation, time.Time) {
 	t.Helper()
 	f := newTurnsFixture(t)
 	a := f.registerKind(t, "claude")
@@ -116,7 +115,7 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, host.RexTurnSnap
 		lookupResume: func(agentkind.Kind) (harness.Resume, bool) { return driver, true }}
 	t.Cleanup(r.watch.ReleaseRestart)
 	r.watch.Record.Step(run.Staffing().Ref(), "old", f.now, []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Live, Status: "idle"}})
-	s := host.RexTurnSnapshot{Run: run, Instance: "new", Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
+	s := turnObservation{Run: run, Instance: "new", Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
 	if _, err := r.step(t.Context(), s, f.now, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +256,7 @@ func TestRecoveryReloadAfterClaimBeforeStartWaitsForTheDeadline(t *testing.T) {
 	}
 }
 
-func liveRecoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, host.RexTurnSnapshot, time.Time) {
+func liveRecoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation, time.Time) {
 	t.Helper()
 	r, d, snapshot, now := recoveryFixture(t)
 	snapshot.Recovery[0].Presence = recovery.Live

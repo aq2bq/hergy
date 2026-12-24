@@ -665,9 +665,9 @@ func TestTurnRecoveryReusesTheConnectionAndCachedProcess(t *testing.T) {
 	}
 	defer feed.Close()
 	for range 2 {
-		s, _, err := feed.CurrentWithRecovery(t.Context())
-		if err != nil || s.Instance != "example-instance" || len(s.Recovery) != 1 ||
-			s.Recovery[0].Member() != "demo-lead" || s.Recovery[0].Status != "done" {
+		s, _, err := feed.CurrentWithProcesses(t.Context())
+		if err != nil || s.Instance != "example-instance" || len(s.Processes) != 1 ||
+			s.Processes[0].Agent.Member.Name != "demo-lead" || !s.Processes[0].Observed || s.Processes[0].Status != "done" {
 			t.Fatalf("snapshot = %+v, %v", s, err)
 		}
 	}

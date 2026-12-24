@@ -5,14 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
-
-	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
-
-	"github.com/aq2bq/hergy/internal/recovery"
-	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 // RexTurnFeed observes the registered run in a single session.
@@ -23,12 +19,20 @@ type RexTurnFeed struct {
 
 // RexTurnSnapshot supplies the watcher’s placements and live members from one observation.
 type RexTurnSnapshot struct {
-	Tabs     []staffingrex.Tab
-	Panes    []staffingrex.Pane
-	Agents   []staffingrex.Agent
-	Instance string
-	Run      staffingfile.Reading
-	Recovery []recovery.Observation
+	Tabs      []staffingrex.Tab
+	Panes     []staffingrex.Pane
+	Agents    []staffingrex.Agent
+	Instance  string
+	Run       staffingfile.Reading
+	Processes []RexProcessReading
+}
+
+// RexProcessReading pairs a registered invocation with its cached process and status.
+type RexProcessReading struct {
+	Agent    staffing.AgentRef
+	Process  rexclient.Process
+	Status   string
+	Observed bool
 }
 
 // TurnFeed opens the subscription for this run’s session.
@@ -49,18 +53,18 @@ func (f *RexTurnFeed) Current(ctx context.Context) (RexTurnSnapshot, <-chan stru
 	return f.current(ctx, false)
 }
 
-// CurrentWithRecovery includes process observations and the identity of the same connection.
-func (f *RexTurnFeed) CurrentWithRecovery(ctx context.Context) (RexTurnSnapshot, <-chan struct{}, error) {
+// CurrentWithProcesses includes process observations and the identity of the same connection.
+func (f *RexTurnFeed) CurrentWithProcesses(ctx context.Context) (RexTurnSnapshot, <-chan struct{}, error) {
 	return f.current(ctx, true)
 }
 
-func (f *RexTurnFeed) current(ctx context.Context, recoverable bool) (RexTurnSnapshot, <-chan struct{}, error) {
+func (f *RexTurnFeed) current(ctx context.Context, withProcesses bool) (RexTurnSnapshot, <-chan struct{}, error) {
 	type observation struct {
 		snapshot RexTurnSnapshot
 		next     <-chan struct{}
 	}
 	got, err := rexRead(ctx, f.reader, func(ctx context.Context, feed *rexFeed) (observation, error) {
-		if recoverable && !feed.instanceRead {
+		if withProcesses && !feed.instanceRead {
 			id, err := rexInstance(func(method string, in, out any) error { return feed.call(ctx, method, in, out) })
 			if feed.failure != nil {
 				return observation{}, feed.failure
@@ -83,33 +87,33 @@ func (f *RexTurnFeed) current(ctx context.Context, recoverable bool) (RexTurnSna
 		run := snapshot.layout.runs[0]
 		agents, err := snapshot.Agents(run)
 		got := RexTurnSnapshot{Tabs: run.Tabs(), Panes: run.Panes(), Agents: agents}
-		if recoverable {
+		if withProcesses {
 			got.Instance, got.Run = feed.instance, state
-			got.Recovery = feed.recoveryObservations(state)
+			got.Processes = feed.processReadings(state)
 		}
 		return observation{got, feed.next}, err
 	})
 	return got.snapshot, got.next, err
 }
 
-// recoveryObservations reuses the process reads already made by the turn feed.
-func (f *rexFeed) recoveryObservations(run staffingfile.Reading) []recovery.Observation {
-	var result []recovery.Observation
+// processReadings reuses the process reads already made by the turn feed.
+func (f *rexFeed) processReadings(run staffingfile.Reading) []RexProcessReading {
+	var result []RexProcessReading
 	launch := run.Staffing()
 	for _, a := range run.RexAttempts() {
 		if a.Kind.IsZero() {
 			continue
 		}
-		o := recovery.Observation{Agent: staffing.AgentRef{Member: launch.Member(a.Label), ID: staffing.InvocationID(a.ID), Pane: staffing.PaneRef(a.BlockID)}}
+		o := RexProcessReading{Agent: staffing.AgentRef{Member: launch.Member(a.Label), ID: staffing.InvocationID(a.ID), Pane: staffing.PaneRef(a.BlockID)}}
 		if a.BlockID != "" {
 			if block := f.blocks[rexBlockKey{session: run.Launch().Workspace.ID, block: a.BlockID}]; block != nil && block.err == nil {
-				o.Presence, o.Status = recoveryrex.Presence(rexclient.Process(block.process)), block.status.State
+				o.Process, o.Status, o.Observed = rexclient.Process(block.process), block.status.State, true
 			}
 		}
 		result = append(result, o)
 	}
-	slices.SortFunc(result, func(a, b recovery.Observation) int {
-		return strings.Compare(a.Member(), b.Member())
+	slices.SortFunc(result, func(a, b RexProcessReading) int {
+		return strings.Compare(a.Agent.Member.Name, b.Agent.Member.Name)
 	})
 	return result
 }

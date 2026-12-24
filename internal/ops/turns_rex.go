@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -14,9 +11,10 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/team"
+	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
-
-	"github.com/fsnotify/fsnotify"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
@@ -24,7 +22,7 @@ func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
 	if err != nil {
 		return err
 	}
-	files, err := watchTurnFiles(store.Path(w.team), w.signals, w.tells)
+	files, err := turnfile.WatchChanges(store.Path(w.team), w.signals, w.tells)
 	if err != nil {
 		return err
 	}
@@ -40,7 +38,7 @@ func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
 
 // Reconnect leaves the notes on disk while Rex is unavailable. Each new feed
 // reads the roster and notes from scratch before advancing the turn.
-func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open func(context.Context) (*host.RexTurnFeed, error)) error {
+func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnfile.Changes, open func(context.Context) (*host.RexTurnFeed, error)) error {
 	for {
 		feed, err := open(ctx)
 		if err == nil {
@@ -50,7 +48,7 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open f
 		if ctx.Err() != nil || errors.Is(err, staffingfile.ErrRunChanged) {
 			return nil
 		}
-		if _, ok := errors.AsType[*turnFileError](err); ok {
+		if _, ok := errors.AsType[*turnfile.WatchError](err); ok {
 			return err
 		}
 		if w.recovery != nil {
@@ -67,27 +65,46 @@ func (w *turnWatcher) reconnectRex(ctx context.Context, files *turnFiles, open f
 	}
 }
 
-func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnFiles, feed *host.RexTurnFeed) error {
+func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, feed *host.RexTurnFeed) error {
 	for {
-		snapshot, next, err := feed.CurrentWithRecovery(ctx)
+		snapshot, next, err := feed.CurrentWithProcesses(ctx)
 		if err != nil {
 			return err
 		}
 		w.read = func() ([]team.Tab, []staffingrex.Agent, bool, error) {
 			return teamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
+		observed := observeTurnProcesses(snapshot)
 		deadline := time.Time{}
 		if w.recovery != nil {
-			deadline, err = w.recovery.step(ctx, snapshot, w.clock(), w.sessions)
+			deadline, err = w.recovery.step(ctx, observed, w.clock(), w.sessions)
 			if err != nil {
 				fmt.Fprint(w.out, i18n.Tf("turns.read_error", "Rex", err.Error()))
 			}
 		}
-		w.tick(witnessedTurnExits(snapshot)...)
-		if err := files.wait(ctx, next, earlierDeadline(w.nextTurnDeadline(), deadline)); err != nil {
+		w.tick(witnessedTurnExits(observed)...)
+		if err := files.Wait(ctx, next, earlierDeadline(w.nextTurnDeadline(), deadline)); err != nil {
 			return err
 		}
 	}
+}
+
+type turnObservation struct {
+	Run      staffingfile.Reading
+	Instance string
+	Recovery []recovery.Observation
+}
+
+func observeTurnProcesses(snapshot host.RexTurnSnapshot) turnObservation {
+	got := turnObservation{Run: snapshot.Run, Instance: snapshot.Instance}
+	for _, process := range snapshot.Processes {
+		observed := recovery.Observation{Agent: process.Agent}
+		if process.Observed {
+			observed.Presence, observed.Status = recoveryrex.Presence(process.Process), process.Status
+		}
+		got.Recovery = append(got.Recovery, observed)
+	}
+	return got
 }
 
 // The cached observations can reach either grace deadline while Rex and the
@@ -97,86 +114,4 @@ func (w *turnWatcher) nextTurnDeadline() time.Time {
 		return time.Time{}
 	}
 	return w.model.NextDeadline()
-}
-
-type turnFiles struct {
-	*fsnotify.Watcher
-	registration string
-	dirs         []string
-}
-
-type turnFileError struct{ error }
-
-func watchTurnFiles(registration string, dirs ...string) (*turnFiles, error) {
-	watcher, err := fsnotify.NewWatcher()
-	if err != nil {
-		return nil, err
-	}
-	files := &turnFiles{Watcher: watcher, registration: registration, dirs: dirs}
-	if err := files.register(); err != nil {
-		_ = files.Close()
-		return nil, err
-	}
-	return files, nil
-}
-
-func (f *turnFiles) register() error {
-	for _, dir := range f.dirs {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
-		if err := f.Add(dir); err != nil {
-			return err
-		}
-	}
-	return f.Add(filepath.Dir(f.registration))
-}
-
-func (f *turnFiles) changed(event fsnotify.Event) bool {
-	if event.Name == f.registration {
-		return event.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename|fsnotify.Remove) != 0
-	}
-	if !event.Has(fsnotify.Create) || filepath.Ext(event.Name) != ".json" {
-		return false
-	}
-	for _, dir := range f.dirs {
-		if filepath.Dir(event.Name) == dir && filepath.Base(event.Name)[0] != '.' {
-			return true
-		}
-	}
-	return false
-}
-
-func (f *turnFiles) wait(ctx context.Context, next <-chan struct{}, deadline time.Time) error {
-	var due <-chan time.Time
-	if !deadline.IsZero() {
-		timer := time.NewTimer(time.Until(deadline))
-		defer timer.Stop()
-		due = timer.C
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-due:
-			return nil
-		case <-next:
-			return nil
-		case event, ok := <-f.Events:
-			if !ok {
-				return &turnFileError{io.EOF}
-			}
-			if f.changed(event) {
-				return nil
-			}
-		case err, ok := <-f.Errors:
-			if !ok {
-				return &turnFileError{io.EOF}
-			}
-			if errors.Is(err, fsnotify.ErrEventOverflow) {
-				return nil // rescan the durable notes and registration
-			}
-			return &turnFileError{err}
-		}
-	}
 }

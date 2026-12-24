@@ -9,23 +9,15 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func waitTurnFile(t *testing.T, files *turnFiles, path string) {
+func waitTurnFile(t *testing.T, files *turnfile.Changes) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	for {
-		select {
-		case <-ctx.Done():
-			t.Fatalf("no notification for %s", path)
-		case err := <-files.Errors:
-			t.Fatal(err)
-		case event := <-files.Events:
-			if files.changed(event) && (event.Name == path || filepath.Dir(event.Name) == path) {
-				return
-			}
-		}
+	if err := files.Wait(ctx, nil, time.Time{}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -35,7 +27,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		f := newTurnsFixture(t)
 		a := f.register(t)
 		registration := filepath.Join(t.TempDir(), "demo.json")
-		files, err := watchTurnFiles(registration, f.w.signals, f.w.tells)
+		files, err := turnfile.WatchChanges(registration, f.w.signals, f.w.tells)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +35,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		f.set("demo-lead", "working", 0)
 		f.w.tick()
 		f.tell(t, turns.Human)
-		waitTurnFile(t, files, f.w.tells)
+		waitTurnFile(t, files)
 		f.w.tick()
 		stop := func() {
 			f.set("demo-lead", "done", 0)
@@ -55,7 +47,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 		if err := turns.WriteSignal(f.w.signals, turns.Signal{Member: "lead", At: f.now, Text: "done", Source: "codex", Generation: f.w.generation.String(), Attempt: a.ID, Block: a.BlockID}); err != nil {
 			t.Fatal(err)
 		}
-		waitTurnFile(t, files, f.w.signals)
+		waitTurnFile(t, files)
 		f.w.tick()
 		if signalFirst {
 			stop()
@@ -73,7 +65,7 @@ func TestRexTurnRecordWithSignalBeforeOrAfterStatus(t *testing.T) {
 func TestRexTurnFilesDetectAtomicPlacement(t *testing.T) {
 	root := t.TempDir()
 	registration := filepath.Join(root, "demo.json")
-	files, err := watchTurnFiles(registration)
+	files, err := turnfile.WatchChanges(registration)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,5 +77,5 @@ func TestRexTurnFilesDetectAtomicPlacement(t *testing.T) {
 	if err := os.Rename(temp, registration); err != nil {
 		t.Fatal(err)
 	}
-	waitTurnFile(t, files, registration)
+	waitTurnFile(t, files)
 }

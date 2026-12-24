@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/turns"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
@@ -39,8 +38,8 @@ func TestWatcherSettlesRegisteredExitWhenRecoveryRulesOutReplacement(t *testing.
 			})
 			f.agents = nil
 			f.now = f.now.Add(time.Second)
-			exit := host.RexTurnSnapshot{Run: run, Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
-			notExit := host.RexTurnSnapshot{Run: run, Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Unavailable}}}
+			exit := turnObservation{Run: run, Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Exited}}}
+			notExit := turnObservation{Run: run, Recovery: []recovery.Observation{{Agent: agent.Ref, Presence: recovery.Unavailable}}}
 			if len(witnessedTurnExits(notExit)) != 0 {
 				t.Fatal("missing observation was treated as an exit")
 			}

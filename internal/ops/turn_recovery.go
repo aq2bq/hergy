@@ -15,7 +15,6 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	observedname "github.com/aq2bq/hergy/internal/ops/internal/name"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -62,7 +61,7 @@ func (r *turnRecovery) saveGeneration(team name.TeamName, generation staffing.La
 	})
 }
 
-func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now time.Time, recorder *sessionlog.Recorder) (deadline time.Time, err error) {
+func (r *turnRecovery) step(ctx context.Context, s turnObservation, now time.Time, recorder *sessionlog.Recorder) (deadline time.Time, err error) {
 	if s.Instance == "" {
 		return deadline, nil
 	}
@@ -86,7 +85,7 @@ func (r *turnRecovery) step(ctx context.Context, s host.RexTurnSnapshot, now tim
 	return deadline, r.restart(ctx, s, req, now, recorder, live)
 }
 
-func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]recovery.PaneObservation {
+func (r *turnRecovery) observeLive(s turnObservation) map[string]recovery.PaneObservation {
 	launch := s.Run.Staffing()
 	var seen map[string]recovery.PaneObservation
 	for i := range s.Recovery {
@@ -123,7 +122,7 @@ func (r *turnRecovery) observeLive(s host.RexTurnSnapshot) map[string]recovery.P
 	return seen
 }
 
-func (r *turnRecovery) restart(ctx context.Context, s host.RexTurnSnapshot, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder, live map[string]recovery.PaneObservation) error {
+func (r *turnRecovery) restart(ctx context.Context, s turnObservation, req *recovery.Request, now time.Time, recorder *sessionlog.Recorder, live map[string]recovery.PaneObservation) error {
 	locked, err := r.watch.TryRestart()
 	if err != nil || !locked {
 		return err

@@ -3,12 +3,11 @@ package ops
 import (
 	"time"
 
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-func witnessedTurnExits(snapshot host.RexTurnSnapshot) []staffing.AgentExited {
+func witnessedTurnExits(snapshot turnObservation) []staffing.AgentExited {
 	launch := snapshot.Run.Staffing()
 	var exits []staffing.AgentExited
 	for _, observation := range snapshot.Recovery {
