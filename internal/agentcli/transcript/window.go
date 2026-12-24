@@ -29,18 +29,6 @@ func NewWindow(start, end time.Time) (Window, error) {
 	return Window{start: start, end: end}, nil
 }
 
-// Overlaps reports whether an event could belong to both windows.
-func (w Window) Overlaps(other Window) bool {
-	return w.OverlapsAtPrecision(other, 0)
-}
-
-// OverlapsAtPrecision reports whether a truncated timestamp could belong to
-// both windows, even if the windows themselves are disjoint.
-func (w Window) OverlapsAtPrecision(other Window, precision time.Duration) bool {
-	return !w.end.Truncate(precision).Before(other.start.Truncate(precision)) &&
-		!other.end.Truncate(precision).Before(w.start.Truncate(precision))
-}
-
 // Contains reports whether the timestamp's possible interval intersects this
 // inclusive window.
 func (w Window) Contains(at time.Time, precision time.Duration) bool {
