@@ -1,32 +1,27 @@
-package statefile_test
+package turntaking
 
 import (
 	"slices"
 	"testing"
 
-	tt "github.com/aq2bq/hergy/internal/turntaking"
+	"time"
 )
 
 func TestWatcherDomainReadinessAndQuestionReplies(t *testing.T) {
-	f := newFixture(t)
-	engine := f.newEngine()
-	apply := func(events ...event) {
-		for _, e := range events {
-			f.apply(&engine, e, f.advance(t, e))
+	r := newRing()
+	dev, lead := r.dev, r.lead
+	for _, readiness := range []Readiness{Unknown, WaitingForPermission} {
+		dev.Agent().ReadStatus(readiness, at)
+		r.recordTell(lead.Party(), dev.Party(), "held", at, true)
+		if r.DrainBox(dev, at) != nil || len(dev.Box()) == 0 {
+			t.Fatalf("the watcher delivered a box while readiness was %v", readiness)
 		}
 	}
-	for _, kind := range []string{"unknown", "blocked"} {
-		a := f.readings["dev"]
-		a.Status = kind
-		f.readings["dev"] = a
-		apply(atSecond(1, "boxed tell", "dev", "lead", "held"))
-		if len(engine.next.Member(f.refs["dev"].Member).Box()) == 0 {
-			t.Fatalf("the watcher delivered a box while the recipient was %s", kind)
-		}
-	}
-	apply(atSecond(2, "idle", "dev", "", ""), atSecond(3, "working", "dev", "", ""),
-		atSecond(4, "turn-done", "dev", "", "result"), atSecond(5, "idle", "dev", "", ""))
-	dev := engine.next.Member(f.refs["dev"].Member)
+	dev.Agent().ReadStatus(Idle, at.Add(time.Second))
+	r.DeliveryReceived(r.DrainBox(dev, at.Add(time.Second)))
+	r.WorkingStarted(dev.Agent(), at.Add(2*time.Second), false)
+	r.TurnDoneReceived(acceptedHook(t, dev.Agent(), at.Add(3*time.Second), "result"), nil, false)
+	dev.Agent().ReadStatus(Idle, at.Add(4*time.Second))
 	q := dev.Question()
 	if q == nil || q.Turn().Reply() != "result" || len(q.Waiting()) != 1 || q.Waiting()[0].Name != "lead" {
 		t.Fatalf("wrong question after the handed turn: %v", q)
@@ -38,12 +33,11 @@ func TestWatcherDomainReadinessAndQuestionReplies(t *testing.T) {
 	if !slices.Equal(names, []string{"lead", "spec"}) {
 		t.Fatalf("candidate order = %v", names)
 	}
-	lead := engine.next.Member(f.refs["lead"].Member)
 	lead.SetAnswerName("diff-lead")
 	for _, item := range []struct{ text, want string }{
 		{"diff-lead", "lead"}, {"lead or spec\nlead", "lead"}, {"developer", ""}, {"lead or spec", ""}, {"human", "human"}, {"nobody", "nobody"},
 	} {
-		answer := tt.ReadAnswer(item.text, q.Candidates(), func(m *tt.Member) string { return "diff-" + m.Name })
+		answer := ReadAnswer(item.text, q.Candidates(), func(m *Member) string { return "diff-" + m.Name })
 		got := ""
 		switch {
 		case answer.To != nil:
@@ -57,8 +51,9 @@ func TestWatcherDomainReadinessAndQuestionReplies(t *testing.T) {
 			t.Fatalf("answer %q = %q, want %q", item.text, got, item.want)
 		}
 	}
-	apply(atSecond(6, "working", "lead", "", ""), atSecond(7, "working", "dev", "", ""),
-		atSecond(8, "answer", "dev", "", "lead"))
+	r.WorkingStarted(lead.Agent(), at.Add(5*time.Second), false)
+	r.WorkingStarted(dev.Agent(), at.Add(6*time.Second), false)
+	r.TurnDoneReceived(acceptedHook(t, dev.Agent(), at.Add(7*time.Second), "lead"), nil, false)
 	if messages := lead.Box(); len(messages) != 1 || messages[0].Text() != "result" || dev.Question() != nil {
 		t.Fatalf("complete answer while recipient is working: box=%v question=%v", messages, dev.Question())
 	}

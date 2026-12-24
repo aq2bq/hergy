@@ -1,4 +1,4 @@
-package statefile_test
+package turntaking
 
 import (
 	"fmt"
@@ -8,12 +8,27 @@ import (
 	"testing"
 	"time"
 
-	tt "github.com/aq2bq/hergy/internal/turntaking"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+type replyEvent struct {
+	Kind, Member, From, Text string
+	At, WrittenAt            time.Time
+}
+
+func (e replyEvent) String() string {
+	return fmt.Sprintf("%s %s from=%s text=%q read=%v written=%v",
+		e.Kind, e.Member, e.From, e.Text, e.At.Sub(at), e.WrittenAt.Sub(at))
+}
+
+func replyAtSecond(second int, kind, member, from, text string) replyEvent {
+	when := at.Add(time.Duration(second) * time.Second)
+	return replyEvent{Kind: kind, Member: member, From: from, Text: text, At: when, WrittenAt: when}
+}
+
 type plannedTurn struct {
-	events []event
-	hook   event
+	events []replyEvent
+	hook   replyEvent
 }
 
 func plannedReplies(seed int64, reorder bool) []plannedTurn {
@@ -24,13 +39,13 @@ func plannedReplies(seed int64, reorder bool) []plannedTurn {
 		from := []string{"lead", "spec"}[random.Intn(2)]
 		request := fmt.Sprintf("request-%d", i)
 		reply := fmt.Sprintf("reply-%d", i)
-		plan[i].events = []event{
-			atSecond(seconds, "tell", "dev", from, request),
-			atSecond(seconds+1, "working", "dev", "", ""),
-			atSecond(seconds+4, "idle", "dev", "", ""),
+		plan[i].events = []replyEvent{
+			replyAtSecond(seconds, "tell", "dev", from, request),
+			replyAtSecond(seconds+1, "working", "dev", "", ""),
+			replyAtSecond(seconds+4, "idle", "dev", "", ""),
 		}
 		if random.Intn(6) != 0 || i == len(plan)-1 {
-			plan[i].hook = atSecond(seconds+4, "delayed turn-done", "dev", "", reply)
+			plan[i].hook = replyAtSecond(seconds+4, "delayed turn-done", "dev", "", reply)
 		}
 		seconds += 5 + random.Intn(4)
 	}
@@ -72,11 +87,11 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 			for seed := int64(1); seed <= runs; seed++ {
 				plan := plannedReplies(seed, mode == "reordered")
 				events := replyTrace(plan)
-				f := newFixture(t)
-				model := f.newEngine()
-				dev := model.next.Member(f.refs["dev"].Member)
-				var seenTurns []tt.Turn
-				byRequest := map[string]tt.Handoff{}
+				r := newRing()
+				dev := r.dev
+				reading := PaneReading{Agent: dev.Agent().Ref(), Readiness: Idle}
+				var seenTurns []Turn
+				byRequest := map[string]Handoff{}
 				earlierQuestion := map[string]string{}
 				for _, e := range events {
 					if e.Kind == "delayed turn-done" {
@@ -88,10 +103,23 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 							}
 						}
 					}
-					step := f.advance(t, e)
-					before := len(model.next.Handoffs())
-					f.apply(&model, e, step)
-					handoffs := model.next.Handoffs()
+					before := len(r.Handoffs())
+					input := PaneReadings{At: e.At, Before: []PaneReading{reading}}
+					var hook staffing.AcceptedTurnDone
+					switch e.Kind {
+					case "tell":
+						r.recordTell(r.NamedMember(e.From).Party(), dev.Party(), e.Text, e.At, false)
+					case "working":
+						reading.Readiness = Working
+					case "idle":
+						reading.Readiness = Idle
+					case "delayed turn-done", "answer":
+						hook = acceptedHook(t, dev.Agent(), e.WrittenAt, e.Text)
+						input.Signals = []staffing.AcceptedTurnDone{hook}
+					}
+					input.Now = []PaneReading{reading}
+					r.ReadPanes(input)
+					handoffs := r.Team.Handoffs()
 					if e.Kind == "tell" {
 						if len(handoffs) != before+1 || handoffs[before].From().Label() != e.From ||
 							handoffs[before].To() != dev.Party() {
@@ -99,14 +127,14 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 						}
 						byRequest[e.Text] = handoffs[before]
 					}
-					if step.signal.Valid() {
-						if _, kept := model.next.HookReply(step.signal); !kept {
+					if hook.Valid() {
+						if _, kept := r.Team.HookReply(hook); !kept {
 							t.Fatalf("seed=%d accepted hook text was lost: %s", seed, e)
 						}
 					}
 					for _, h := range handoffs {
-						if h.From() == h.To() || !slices.Contains(equalityMembers, h.From().Label()) ||
-							!slices.Contains(equalityMembers, h.To().Label()) {
+						if h.From() == h.To() || !slices.Contains([]string{"lead", "spec", "dev"}, h.From().Label()) ||
+							!slices.Contains([]string{"lead", "spec", "dev"}, h.To().Label()) {
 							t.Fatalf("seed=%d handoff outside the fixed roster or to itself: %s", seed, e)
 						}
 					}
@@ -115,7 +143,7 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 					}
 					open := 0
 					for _, turn := range seenTurns {
-						if turn.State() == tt.TurnOpen {
+						if turn.State() == TurnOpen {
 							open++
 						}
 					}
@@ -124,8 +152,8 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 					}
 				}
 				if len(dev.Box()) == 0 && dev.Question() == nil && len(dev.BoxedQuestions()) == 0 {
-					for _, h := range model.next.Handoffs() {
-						if h.To() == dev.Party() && h.State() == tt.Awaiting {
+					for _, h := range r.Team.Handoffs() {
+						if h.To() == dev.Party() && h.State() == Awaiting {
 							t.Fatalf("seed=%d handoff stayed open after the final idle grace", seed)
 						}
 					}
@@ -163,19 +191,19 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 
 // The reply oracle is authored before the Team sees any input. No question
 // reading from the Team is consulted to decide what a hook's text means.
-func replyTrace(plan []plannedTurn) []event {
-	var events []event
+func replyTrace(plan []plannedTurn) []replyEvent {
+	var events []replyEvent
 	for _, p := range plan {
 		events = append(events, p.events...)
 		if !p.hook.At.IsZero() {
 			events = append(events, p.hook)
 		}
 	}
-	slices.SortStableFunc(events, func(a, b event) int { return a.At.Compare(b.At) })
+	slices.SortStableFunc(events, func(a, b replyEvent) int { return a.At.Compare(b.At) })
 	after := events[len(events)-1].At
 	add := func(kind, text string, delay time.Duration) {
 		after = after.Add(delay)
-		events = append(events, event{Kind: kind, Member: "dev", Text: text, At: after, WrittenAt: after})
+		events = append(events, replyEvent{Kind: kind, Member: "dev", Text: text, At: after, WrittenAt: after})
 	}
 	// There can be at most one question per planned reply. Supply independent
 	// outside answers after all the request turns have had their hooks read.
@@ -184,11 +212,11 @@ func replyTrace(plan []plannedTurn) []event {
 		add("answer", "human", time.Second)
 		add("idle", "", time.Second)
 	}
-	add("pulse", "", 2*tt.OpenGrace)
+	add("pulse", "", 2*OpenGrace)
 	return events
 }
 
-func summarizeTrace(events []event) string {
+func summarizeTrace(events []replyEvent) string {
 	var trace []string
 	for _, e := range events {
 		trace = append(trace, e.String())

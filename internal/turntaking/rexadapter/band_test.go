@@ -84,7 +84,8 @@ func TestBandKeepsTheNewestHandoffsThatFit(t *testing.T) {
 // last line, so the pane never scrolls; end shows the cursor again.
 func TestScreenDrawsInPlace(t *testing.T) {
 	var out bytes.Buffer
-	s := &screen{out: &out}
+	band := NewBand("demo", nil, &out)
+	s := &band.screen
 	s.draw([]string{"a", "b", "c"})
 	if got := out.String(); got != "\x1b[?25l\x1b[2J\x1b[Ha\x1b[K\r\nb\x1b[K\r\nc\x1b[K" {
 		t.Errorf("first draw = %q", got)
@@ -94,7 +95,7 @@ func TestScreenDrawsInPlace(t *testing.T) {
 	if got := out.String(); strings.Contains(got, "\x1b[2J") || !strings.HasPrefix(got, "\x1b[H") || strings.HasSuffix(got, "\n") || !strings.Contains(got, "\x1b[32m●\x1b[0m") {
 		t.Errorf("second draw = %q, want no clear, from the top, the mark coloured, no final newline", got)
 	}
-	s.end()
+	band.End()
 	if !strings.HasSuffix(out.String(), "\x1b[?25h\r\n") {
 		t.Errorf("end = %q, want the cursor shown", out.String())
 	}
