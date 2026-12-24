@@ -3,9 +3,9 @@ package display
 import (
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
-	"github.com/aq2bq/hergy/internal/hqprogress"
 	"github.com/aq2bq/hergy/internal/words"
 )
 

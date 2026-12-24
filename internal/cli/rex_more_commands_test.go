@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/startrequest"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 
 	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/domain/name"

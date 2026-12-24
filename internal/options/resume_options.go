@@ -3,7 +3,7 @@ package options
 import (
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/startrequest"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 )
 
 func readResumeFrom(value string) (flagValue, error) {

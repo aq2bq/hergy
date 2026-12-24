@@ -18,7 +18,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
 
-	"github.com/aq2bq/hergy/internal/screenlog"
+	"github.com/aq2bq/hergy/internal/display/status/screenlog"
 )
 
 func TestRexBootContinuesOnlyAfterMissingReceipt(t *testing.T) {

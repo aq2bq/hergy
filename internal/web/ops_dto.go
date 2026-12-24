@@ -2,7 +2,7 @@ package web
 
 import (
 	"github.com/aq2bq/hergy/internal/display"
-	"github.com/aq2bq/hergy/internal/hqprogress"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 )
 
 func dtoHQProjects(in display.HQProjects) HQProjects {

@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/display"
-	"github.com/aq2bq/hergy/internal/hqprogress"
+	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
