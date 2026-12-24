@@ -2290,6 +2290,9 @@ components:
           type: string
           enum: [waiting-for-permission, handed, stalled, working]
           description: チームのアクティビティ状態
+        stall_hint:
+          type: boolean
+          description: 停滞の案内を出すか
         since:
           nullable: true
           allOf:
@@ -2388,6 +2391,32 @@ components:
         question:
           type: string
           description: 人間を待っている行に出す pane の確認 1 行。表示できないときは空
+        reply_targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityReplyTarget'
+          description: 人間の入力を待つメンバーと返答先
+        last_activity_at:
+          type: integer
+          format: int64
+          description: 停滞したチームのメンバーで最も新しい状態変化の時刻
+    ActivityReplyTarget:
+      description: 人間の入力を待つメンバーの返答先
+      type: object
+      additionalProperties: false
+      required: [name, agent, pane, kind, question]
+      properties:
+        name:
+          type: string
+        agent:
+          type: string
+        pane:
+          type: string
+        kind:
+          type: string
+          enum: [permission, turn]
+        question:
+          type: string
     ActivityNode:
       description: アクティビティの札にあるメンバーまたはワーカー
       type: object
@@ -2852,6 +2881,11 @@ components:
           items:
             $ref: '#/components/schemas/HQWorker'
           description: チームが雇ったワーカー
+        reply_targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityReplyTarget'
+          description: 人間の入力を待つメンバーと返答先
         waiting:
           type: array
           items:

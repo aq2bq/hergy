@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"slices"
-
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/recovery"
@@ -55,16 +53,22 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		}
 	}
 	parties := tellParties(r, read)
-	out := TellResult{Human: turntaking.NamesOutside(in.Member)}
-	if !out.Human && in.Body == "" {
+	pane := CurrentPane()
+	plan := (turntaking.TellRequest{From: in.From, To: in.Member, Body: in.Body, Pane: staffing.PaneRef(pane), Dry: in.Dry}).Plan()
+	out := TellResult{Human: plan.Outside}
+	if plan.MissingBody {
 		return out, i18n.Errorf("error.tell_needs_body")
 	}
-	if in.From != "" {
-		out.From, err = turnrex.FindTellParty(r.Team.Name.Observation(), parties, in.From)
-		if err != nil {
+	switch plan.Source {
+	case turntaking.TellFromName:
+		from, found := parties.Find(in.From)
+		if !found {
 			return out, i18n.Errorf("error.tell_from_unknown", in.From)
 		}
-	} else if pane := CurrentPane(); !in.Dry && pane != "" {
+		out.From = domainname.Observe(from)
+	case turntaking.TellFromOutside:
+		// No sender observation is needed.
+	case turntaking.TellFromPane:
 		if err := inferTellOrigin(&out, read, parties, pane); err != nil {
 			return out, err
 		}
@@ -75,7 +79,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			emit(in.Observe, Event{Text: i18n.T("send.dry_human")})
 			return out, nil
 		}
-		if out.From.String() == "" {
+		if plan.NeedsSender(out.From.String()) {
 			return out, i18n.Errorf("error.tell_human_from_person")
 		}
 		if err := recordTeamTell(r, func(staffingfile.Reading) error {
@@ -104,46 +108,40 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	return out, err
 }
 
-func inferTellOrigin(out *TellResult, read session, parties []domainname.Seen, pane domainname.PaneID) error {
-	for _, invocation := range read.state.Staffing().Invocations() {
-		if invocation.Pane == staffing.PaneRef(pane) {
-			if err := read.refuseMovedPane(invocation.Label); err != nil {
-				return err
-			}
-			break
-		}
-	}
+func inferTellOrigin(out *TellResult, read session, parties turntaking.TellParties, pane domainname.PaneID) error {
 	observed := make([]staffing.PaneObservation, 0, len(read.Agents))
 	for _, agent := range read.Agents {
-		if slices.Contains(parties, agent.Name) {
-			observed = append(observed, rexadapter.ObservedPane(agent.Name.String(), agent.PaneID.String()))
+		observed = append(observed, rexadapter.ObservedPane(agent.Name.String(), agent.PaneID.String()))
+	}
+	origin := parties.Origin(read.state.Staffing(), staffing.PaneRef(pane), observed)
+	if origin.RegisteredLabel != "" {
+		if err := read.refuseMovedPane(origin.RegisteredLabel); err != nil {
+			return err
 		}
 	}
-	origin, accepted := read.state.ResolveTellOrigin(staffing.PaneRef(pane), observed)
-	if !accepted {
+	if !origin.Accepted.Valid() {
 		return i18n.Errorf("error.tell_from_unknown", pane)
 	}
-	out.From = domainname.Observe(origin.Member().Name)
-	out.originPane, out.originMember = pane.String(), origin.Member()
+	out.From = domainname.Observe(origin.Accepted.Member().Name)
+	out.originPane, out.originMember = pane.String(), origin.Accepted.Member()
 	return nil
 }
 
-func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties []domainname.Seen, raw string) (domainname.Seen, error) {
-	party, err := turnrex.FindTellParty(r.Team.Name.Observation(), parties, raw)
-	if err == nil || driver == nil {
-		return party, err
-	}
-	for _, hired := range read.state.Workers() {
-		worker := domainname.Observe(hired.Name)
-		_, workerErr := turnrex.FindTellParty(r.Team.Name.Observation(), []domainname.Seen{worker}, raw)
-		if workerErr == nil {
-			disposition, _ := recoveringRecipient(r, driver, read.state.Staffing(), worker)
-			if disposition.Valid() {
-				return worker, nil
-			}
+func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties turntaking.TellParties, raw string) (domainname.Seen, error) {
+	var hires turntaking.TellParties
+	if driver != nil {
+		for _, hire := range read.state.Workers() {
+			hires = append(hires, tellPartyName(r.Team.Name.Observation(), domainname.Observe(hire.Name)))
 		}
 	}
-	return party, err
+	party, found := parties.Recipient(raw, hires, func(worker string) recovery.RecipientDisposition {
+		disposition, _ := recoveringRecipient(r, driver, read.state.Staffing(), domainname.Observe(worker))
+		return disposition
+	})
+	if !found {
+		return domainname.Seen{}, i18n.Errorf("error.tell_target_unknown", raw)
+	}
+	return domainname.Observe(party), nil
 }
 
 func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput, text i18n.AgentText) error {
@@ -204,12 +202,13 @@ func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) 
 	return r, read.ByTeam[r.Team.Name.String()], nil
 }
 
-// tellParties selects configured members and registered workers. A moved
+// tellParties supplies configured members and registered workers. A moved
 // worker stays selectable so tell can explain how to return its pane.
-func tellParties(r *Resolved, read session) []domainname.Seen {
-	parties := make([]domainname.Seen, 0, len(r.Starts))
+func tellParties(r *Resolved, read session) turntaking.TellParties {
+	team := r.Team.Name.Observation()
+	parties := make(turntaking.TellParties, 0, len(r.Starts))
 	for _, s := range r.Starts {
-		parties = append(parties, s.Name.Observation())
+		parties = append(parties, tellPartyName(team, s.Name.Observation()))
 	}
 	if read.Err != nil || read.state.Generation() != r.generation {
 		return parties
@@ -218,13 +217,19 @@ func tellParties(r *Resolved, read session) []domainname.Seen {
 	if launch == nil {
 		return parties
 	}
-	parties = append(parties, rexadapter.TellWorkers(launch, read.Agents)...)
+	for _, worker := range rexadapter.TellWorkers(launch, read.Agents) {
+		parties = append(parties, tellPartyName(team, worker))
+	}
 	for _, hire := range launch.Hires() {
 		if _, moved := read.movedPane(hire.Name); moved {
-			parties = append(parties, domainname.Observe(hire.Name))
+			parties = append(parties, tellPartyName(team, domainname.Observe(hire.Name)))
 		}
 	}
 	return parties
+}
+
+func tellPartyName(team, label domainname.Seen) turntaking.TellPartyName {
+	return turntaking.TellPartyName{Full: label.String(), Short: domainname.ShortIn(label, team).String()}
 }
 
 func recordTell(teamName domainname.Seen, sender TellResult, to, body string, now func() time.Time) error {

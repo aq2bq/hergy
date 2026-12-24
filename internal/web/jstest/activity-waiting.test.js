@@ -14,9 +14,10 @@ function layout() {
 const team = (name, state, since = null, turn = null) => ({
   name, project: '', project_name: '注文 API',
   workspace: { id: 'w1', label: '本体' },
-  summary: { definition: name, state, since, turn },
+  summary: { definition: name, state, since, turn, stall_hint: name === "stalled" },
 });
-const sheet = (nodes, question = '') => ({ doc: { nodes, hired: [], question } });
+const reply = (name, agent, kind, question) => ({ name, agent, pane: `block:${agent}`, kind, question });
+const sheet = (nodes, reply_targets = []) => ({ doc: { nodes, hired: [], reply_targets } });
 
 test('cards show every waiting member once and keep the pane action states', async () => {
   history.replaceState({}, '', '/activity');
@@ -33,10 +34,13 @@ test('cards show every waiting member once and keep the pane action states', asy
       { name: 'lead', agent: 'core-lead', state: 'handed', at: at(1), question: 'Continue with the change?' },
       { name: 'reviewer', agent: 'core-reviewer', state: 'waiting-for-permission', at: at(2), question: 'Allow this command?' },
       ...['working', 'idle', 'not-running'].map((state) => ({ name: state, agent: `core-${state}`, state })),
+    ], [
+      reply('lead', 'core-lead', 'turn', 'Continue with the change?'),
+      reply('reviewer', 'core-reviewer', 'permission', 'Allow this command?'),
     ]);
     if (url === '/api/activity/migrate') return sheet([
       { name: 'tester', agent: 'migrate-tester', state: 'waiting-for-permission', at: at(3) },
-    ], 'Trust this folder?');
+    ], [reply('tester', 'migrate-tester', 'permission', 'Trust this folder?')]);
     if (url === '/api/activity/stalled') return sheet([{ name: 'lead', agent: 'stalled-lead', state: 'idle', at: null }]);
     if (url === '/api/activity/focus') {
       if (fail) throw new Error('Rex でペインへ移動できませんでした');

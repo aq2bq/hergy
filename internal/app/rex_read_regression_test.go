@@ -368,6 +368,11 @@ func TestRexActivityDetailReadsOnlyTheNeededScreenAndKeepsWorkerProvenance(t *te
 		doc.Nodes[0].Question != prompt {
 		t.Fatalf("activity detail = %+v", doc)
 	}
+	if len(doc.ReplyTargets) != 1 || doc.ReplyTargets[0].Pane != block ||
+		doc.ReplyTargets[0].Agent != "demo-a" || doc.ReplyTargets[0].Kind != "permission" ||
+		doc.ReplyTargets[0].Question != prompt {
+		t.Fatalf("activity reply target = %+v", doc.ReplyTargets)
+	}
 	if got := strings.TrimPrefix(readFile(t, trace), before); got != "capture demo-a\n" {
 		t.Fatalf("activity detail requested the screen %q", got)
 	}

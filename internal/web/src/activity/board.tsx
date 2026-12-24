@@ -6,18 +6,18 @@ import { useState, useEffect, useRef } from '../lib/preact';
 import type { JSX } from 'preact';
 import * as A from '../lib/hq.js';
 import { openSheet, teamCount } from '../lib/apply/state.js';
-import { teams, empty, fetchError, note, current, noneText, ST, NS, lastMoment, pick, openedTeam } from './state.js';
-import type { ActivityTeam, CrewMember } from './state.js';
+import { teams, empty, fetchError, note, current, noneText, ST, NS, pick, openedTeam } from './state.js';
+import type { ActivityTeam, ActivityReplyTarget } from './state.js';
 import { Figure } from './figure.js';
 import { clockText, lengthText, sinceText } from './time.js';
 import { movePage } from '../lib/page-position.js';
 
 // An unnamed session is left out whole, so no separator stands
 // without a word (r-5b96 audit 11).
-const whereText = (t: ActivityTeam, node: Pick<CrewMember, 'agent' | 'name'> | null): string => [
+const whereText = (t: ActivityTeam, node: ActivityReplyTarget): string => [
   t.workspace ? `${term('workspace')} ${t.workspace}` : '',
   `タブ ${t.name}`,
-  `ペイン ${(node && node.agent) || t.name}`,
+  `ペイン ${node.agent}`,
 ].filter(Boolean).join(' · ');
 // A waiting member's question and the action to answer it live in its team card.
 function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
@@ -25,20 +25,19 @@ function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [moved, setMoved] = useState('');
-  async function focus(m: CrewMember) {
+  async function focus(m: ActivityReplyTarget) {
     if (pending) return;
     setPending(m.agent); setError(''); setMoved('');
     try { await call('POST', '/api/activity/focus', { team: t.name, member: m.agent }); setMoved(m.agent); }
     catch (e) { setError(problemText(e, `Rex でペインへ移動できませんでした`)); }
     finally { setPending(''); }
   }
-  const waiting = t.crew.filter((m) => m.state === 'blocked' || m.state === 'handed');
+  const waiting = t.replyTargets;
   if (!waiting.length) return null;
   return <div class="hq-waiting">{waiting.map((m) => {
-    const q = m.question || t.question || (t.starting ? `${term('start')}の途中で、このフォルダを信頼するかを聞いています` : '');
     return <div class="hq-wait" data-member={m.agent} key={m.agent}>
-      <code>{m.agent || (t.name + '-' + m.name)}</code>
-      <span class="hq-question">{q}</span>
+      <code>{m.agent}</code>
+      <span class="hq-question">{m.question}</span>
       <span class="hq-where">{whereText(t, m)}</span>
       <button type="button" class="hq-btn" disabled={!!pending} aria-busy={pending === m.agent} onClick={() => focus(m)}>{pending === m.agent ? '移動中…' : moved === m.agent ? `Rex で移動しました` : `Rex でペインへ移動`}</button>
     </div>;
@@ -69,8 +68,8 @@ function turnLine(t: ActivityTeam): JSX.Element | '' {
 function Tile({ team: t }: { team: ActivityTeam }): JSX.Element {
   const sel = t.name === current.value?.name;
   const projectWorkspace = [t.projectName, t.workspace].filter(Boolean).join(' · ');
-  const latest = t.state === 'stalled' ? lastMoment(t) : null;
-  const stall = t.state === 'stalled'
+  const latest = t.lastActivityAt;
+  const stall = t.stallHint
     ? <p class="hq-why">最後に動いたのは {latest !== null ? clockText(latest) : t.since && sinceText(t.since.at, t.since.lower)}。lead に続きを渡すか、<code>hergy nudge</code> でうながす</p>
     : '';
   // 定義を組み立てられないチームは、理由も直し方もこの行に出す: 本部の動きの欄と

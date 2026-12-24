@@ -20,6 +20,7 @@ type ActivityNote = components['schemas']['ActivityNote'];
 type ActivityDocument = components['schemas']['ActivityDocument'];
 type ActivityOpened = components['schemas']['ActivityOpened'];
 type ActivityNode = components['schemas']['ActivityNode'];
+export type ActivityReplyTarget = components['schemas']['ActivityReplyTarget'];
 type ActivitySummary = components['schemas']['ActivitySummary'];
 type HQRunning = components['schemas']['HQRunning'];
 type HQMember = components['schemas']['HQMember'];
@@ -28,11 +29,8 @@ type ActivityDefinition = components['schemas']['TeamDocument'];
 
 export type CrewMember = {
   name: string;
-  agent: string;
   state: string;
-  at: number | null;
   doing: string;
-  question?: string;
 };
 type Worker = { name: string; state: string; doing: string; from: string };
 export type ActivityTeam = {
@@ -50,7 +48,9 @@ export type ActivityTeam = {
   turns: [string, string][];
   starting: boolean;
   error: string;
-  question: string;
+  replyTargets: ActivityReplyTarget[];
+  stallHint: boolean;
+  lastActivityAt: number | null;
 };
 type ActivityBoard = {
   items: ActivityItem[];
@@ -95,11 +95,6 @@ function memberOrderOf(def: ActivityDefinition | null, nodes: CrewMember[]): str
   const rest = (nodes || []).map((n) => n.name).filter((n) => named.indexOf(n) < 0);
   return named.concat(rest);
 }
-function lastMoment(t: Pick<ActivityTeam, 'crew'>): number | null {
-  const times = t.crew.flatMap((member) => member.at === null ? [] : [member.at]);
-  return times.length ? Math.max(...times) : null;
-}
-
 // sheetOf reads one team as the board draws it: the members in the definition's
 // order with their live state, the workers under the member that added them, the
 // turns of team.yaml, and the sentence of the waiting row (spec 6 章).
@@ -109,10 +104,9 @@ function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): Activ
   const defName = item.summary.definition || item.name;
   const def = (A && A.definitionOf(item.project, defName, item.place)) || null;
   const nodes: CrewMember[] = doc ? (doc.nodes || []).map((n) => ({
-    name: n.name, agent: n.agent || (item.name + '-' + n.name), state: nodeStates[n.state],
-    at: n.at, doing: n.doing || '', question: n.question,
+    name: n.name, state: nodeStates[n.state], doing: n.doing || '',
   })) : ((run && run.members) || []).map((m: HQMember) => ({
-    name: m.name, agent: m.agent || (item.name + '-' + m.name), state: m.state, at: null, doing: '',
+    name: m.name, state: m.state, doing: '',
   }));
   const order = memberOrderOf(def, nodes);
   const byName = new Map(nodes.map((n) => [n.name, n] as const));
@@ -133,7 +127,9 @@ function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): Activ
     crew, workers, turns: turnsOf(def),
     starting: !!(run && run.starting),
     error: item.error || '',
-    question: (doc && doc.question) || '',
+    replyTargets: (doc ? doc.reply_targets : run?.reply_targets) || [],
+    stallHint: !!item.summary.stall_hint,
+    lastActivityAt: doc?.last_activity_at ?? null,
   };
 }
 
@@ -220,4 +216,4 @@ export function pick(name: string): void {
   }
 }
 
-export { ST, NS, lastMoment, words };
+export { ST, NS, words };

@@ -16,7 +16,8 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 	allowed := make(map[types.Object]bool)
 	for _, name := range []string{
 		"ActivityObservation", "ActivityTiming", "ActivityJudgement", "DisplayReading",
-		"JudgeActivity", "TeamActivity", "Stalled", "TeamWorking", "WaitingTurn", "WaitingAnswer",
+		"JudgeActivity", "TeamActivity", "ActivityPane", "HumanResponses",
+		"ActivityWorking", "ActivityBlocked", "ActivityStopped", "Stalled", "TeamWorking", "WaitingTurn", "WaitingAnswer",
 	} {
 		obj := domain.Scope().Lookup(name)
 		if obj == nil {
@@ -25,9 +26,10 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 		allowed[obj] = true
 	}
 	for typeName, names := range map[string][]string{
-		"ActivityObservation": {"Label", "Short", "Sequence", "Working", "Blocked", "Stopped", "SeenAt", "Seen", "Lower"},
+		"ActivityObservation": {"Label", "Short", "Sequence", "Working", "Blocked", "Stopped", "SeenAt", "Seen", "Lower", "Crew", "Pane"},
 		"ActivityTiming":      {"At", "Elapsed", "Known", "Lower"},
-		"ActivityJudgement":   {"State", "Member", "Timing", "HandedOver"},
+		"ActivityJudgement":   {"State", "Member", "Timing", "HandedOver", "Responses"},
+		"ActivityPane":        {"Member", "Agent", "Pane"},
 	} {
 		typ := domain.Scope().Lookup(typeName).Type()
 		for _, name := range names {
@@ -38,6 +40,12 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 			allowed[obj] = true
 		}
 	}
+
+	adapter, err := code.imports.Import(owner + "/rexadapter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed[adapter.Scope().Lookup("ActivityState")] = true
 
 	const activity = internalImportPrefix + "activity"
 	for _, pkg := range code.packages {

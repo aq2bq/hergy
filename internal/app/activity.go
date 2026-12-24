@@ -8,7 +8,9 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/source"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	stafffile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 func (a *Reader) readActivity() session { return a.readActivityAt(a.context()) }
@@ -106,23 +108,28 @@ func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, boo
 	}
 	one := teams[0]
 	inventory := read.forRun(one.state)
-	panes := make(map[domainname.Seen]struct {
-		text string
-		err  error
-	})
-	pane := func(member domainname.Seen) (string, error) {
-		if got, ok := panes[member]; ok {
-			return got.text, got.err
-		}
-		text, err := reader.Screen(ctx, inventory.targets[member.String()])
-		panes[member] = struct {
-			text string
-			err  error
-		}{text, err}
-		return text, err
+	t := judgeOf(one, inventory, a.clock()).Team
+	targets := make(map[string]rexdriver.ScreenTarget, len(inventory.Agents))
+	for _, agent := range inventory.Agents {
+		targets[agent.PaneID.String()] = inventory.targets[agent.Name.String()]
 	}
-	now := a.clock()
-	t := judgeOf(one, inventory, now).Team
+	screens := make(map[turntaking.ActivityPane]string)
+	capture := func(pane turntaking.ActivityPane) {
+		if pane.Agent == "" {
+			return
+		}
+		if _, ok := screens[pane]; ok {
+			return
+		}
+		text, _ := reader.Screen(ctx, targets[string(pane.Pane)])
+		screens[pane] = text
+	}
+	capture(t.Responses.Primary.ActivityPane)
+	for _, node := range t.Nodes {
+		if response, ok := t.Responses.WaitingFor(node.Name); ok {
+			capture(response.ActivityPane)
+		}
+	}
 
 	// What each agent's terminal says it is doing, and which member added a
 	// worker: the title Rex strips for us (d-b4b9), and the hire lines of the
@@ -133,7 +140,7 @@ func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, boo
 			titles[agent.Name.String()] = agent.Title
 		}
 	}
-	return display.ActivityDetails(t, agentsOf(inventory, one.Name), titles, hireSources(one.state), pane), true
+	return display.ActivityDetails(t, titles, hireSources(one.state), screens), true
 }
 
 // hireSources is the member that added each worker in the current run.

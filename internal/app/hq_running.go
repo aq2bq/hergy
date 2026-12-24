@@ -70,10 +70,11 @@ func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) display
 		if node.Agent.String() == "" {
 			out.NotUp = append(out.NotUp, node.Name)
 		}
-		if node.State.WaitsForHuman() {
-			out.Waiting = append(out.Waiting, node.Name)
+		if response, ok := judged.Responses.WaitingFor(node.Name); ok {
+			out.Waiting = append(out.Waiting, response.Member)
 		}
 	}
+	out.ReplyTargets = display.ActivityReplyTargets(judged.Responses, out.Starting)
 	for _, hired := range judged.Hired {
 		out.Workers = append(out.Workers, display.HQWorker{
 			Name: domainname.ShortIn(hired.Agent, teamName).String(),

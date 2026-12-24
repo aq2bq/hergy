@@ -13,6 +13,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 )
 
 // Row is one member or worker of a team: the name Rex knows it by, the state
@@ -110,18 +112,15 @@ func ObserveScreens(rows []Row, now func() time.Time) {
 	maps.Copy(next, prev)
 	for i := range rows {
 		row := &rows[i]
-		if row.Screen == "" {
-			continue
+		prior := prev[row.Name]
+		reading, unchanged := turnrex.ScreenObservation(rexclient.ParseStatus(row.State),
+			turntaking.ScreenReading{Hash: prior.Hash, At: prior.At}, row.Screen, row.Live, at)
+		if unchanged != nil {
+			row.UnchangedMinutes = unchanged
 		}
-		entry, seen := prev[row.Name]
-		if seen && entry.Hash == row.Screen {
-			if row.Live && rexclient.ParseStatus(row.State) == rexclient.StatusWorking {
-				minutes := int(at.Sub(entry.At).Minutes())
-				row.UnchangedMinutes = &minutes
-			}
-			continue
+		if reading.Hash != prior.Hash {
+			next[row.Name] = screenlog.Entry{Hash: reading.Hash, At: reading.At}
 		}
-		next[row.Name] = screenlog.Entry{Hash: row.Screen, At: at}
 	}
 	_ = log.Write(next)
 }

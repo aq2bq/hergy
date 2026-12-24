@@ -18,27 +18,6 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func TestWaitingMembersCountsOnlyMembersWaitingForHuman(t *testing.T) {
-	for _, tc := range []struct {
-		state activity.NodeState
-		want  int
-	}{
-		{activity.Absent, 0},
-		{activity.Idle, 0},
-		{activity.Active, 0},
-		{activity.Blocked, 1},
-		{activity.HandedOver, 1},
-	} {
-		team := activity.Team{
-			Nodes: []activity.Node{{State: tc.state}},
-			Hired: []activity.Node{{State: activity.Blocked}, {State: activity.HandedOver}},
-		}
-		if got := display.WaitingMembers(team); got != tc.want {
-			t.Errorf("waitingMembers with a %v member = %d, want %d", tc.state, got, tc.want)
-		}
-	}
-}
-
 func TestActivityAndHQReportTheSameWaitingMembers(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)

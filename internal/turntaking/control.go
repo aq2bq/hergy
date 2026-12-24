@@ -1,6 +1,7 @@
 package turntaking
 
 import (
+	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -61,4 +62,42 @@ func StopUntilNoLongerWorking(readiness Readiness, sent int, sentAt time.Time, n
 	default:
 		return StopEscapesExhausted, 0
 	}
+}
+
+// FollowUpRefresh recommends refresh after interrupting a turn or exhausting
+// the interrupt attempts while the member is still working.
+func (a StopAction) FollowUpRefresh() bool {
+	return a == StopNoLongerWorking || a == StopEscapesExhausted
+}
+
+// NudgeRequest supplies the body and caller observation for a nudge.
+type NudgeRequest struct {
+	Body   string
+	Caller staffing.PaneRef
+	Dry    bool
+}
+
+// NudgeMessage carries the input to deliver, including the default choice and
+// the pane to observe for attribution.
+type NudgeMessage struct {
+	Body       string
+	UseDefault bool
+	SenderPane staffing.PaneRef
+}
+
+// Message plans input and attribution. A preview has no live sender.
+func (r NudgeRequest) Message() NudgeMessage {
+	message := NudgeMessage{Body: r.Body, UseDefault: r.Body == ""}
+	if !r.Dry {
+		message.SenderPane = r.Caller
+	}
+	return message
+}
+
+// Sender attributes a nudge to a configured member when one was observed.
+func (m NudgeMessage) Sender(observed string, members []string) string {
+	if m.SenderPane != "" && slices.Contains(members, observed) {
+		return observed
+	}
+	return ""
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"github.com/aq2bq/hergy/internal/turntaking"
 	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
@@ -115,7 +116,8 @@ func (f *rexLaunch) Nudge(member *staffing.MemberStart, text i18n.AgentText) err
 }
 
 func (f *rexLaunch) Stop(member *staffing.MemberStart, selfPane name.PaneID) (bool, error) {
-	return turnrex.Stop(f.driver, member.Name, selfPane, &f.out, f.now, f.pause)
+	action, err := turnrex.Stop(f.driver, member.Name, selfPane, &f.out, f.now, f.pause)
+	return action == turntaking.StopNoLongerWorking, err
 }
 
 func (f *rexLaunch) hire(worker *staffing.MemberStart) error {

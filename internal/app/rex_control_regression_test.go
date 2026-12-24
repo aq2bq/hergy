@@ -179,7 +179,7 @@ func TestRexTellNamesBadPartiesAndResolvesTheHiredWorker(t *testing.T) {
 	tell.From = "outsider"
 	trace := filepath.Join(root, "calls")
 	before := readFile(t, trace)
-	if _, err := Tell(t.Context(), tell); err == nil || !strings.Contains(err.Error(), "outsider") ||
+	if _, err := Tell(t.Context(), tell); err == nil || err.Error() != i18n.Tf("error.tell_from_unknown", "outsider") ||
 		readFile(t, trace) != before {
 		t.Fatalf("tell from outside the team = %v", err)
 	}

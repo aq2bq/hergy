@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/turntaking"
 
+	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
@@ -380,5 +381,17 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 				t.Errorf("Line = %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+func TestResponseOrderWithoutDefinitionMatchesTheObservedNodeList(t *testing.T) {
+	team := Of(Input{Team: name.Observe("demo"), Agents: []Agent{
+		{Node: name.Observe("a"), Agent: name.Observe("demo-a"), Status: "blocked", Seq: 1},
+		{Node: name.Observe("b"), Agent: name.Observe("demo-b"), Status: "blocked", Seq: 2},
+	}})
+	if len(team.Nodes) != 2 || len(team.Responses.Waiting) != 2 ||
+		team.Nodes[0].Name != "b" || team.Responses.Waiting[0].Member != team.Nodes[0].Name ||
+		team.Responses.Waiting[1].Member != team.Nodes[1].Name {
+		t.Fatalf("node order = %+v, response order = %+v", team.Nodes, team.Responses.Waiting)
 	}
 }

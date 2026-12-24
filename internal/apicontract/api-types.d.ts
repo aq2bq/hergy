@@ -1129,6 +1129,8 @@ export interface components {
              * @enum {string}
              */
             state: "waiting-for-permission" | "handed" | "stalled" | "working";
+            /** @description 停滞の案内を出すか */
+            stall_hint?: boolean;
             /** @description アクティビティ状態が続いている長さと開始時刻。ないときは省略 */
             since?: components["schemas"]["ActivitySince"] | null;
             /** @description ターンの持ち主（hergy の見張りが記録したもの）。見張りが見ていないチームでは省略 */
@@ -1186,6 +1188,22 @@ export interface components {
             /** @description チームのワーカーとそれぞれの状態 */
             hired: components["schemas"]["ActivityNode"][];
             /** @description 人間を待っている行に出す pane の確認 1 行。表示できないときは空 */
+            question: string;
+            /** @description 人間の入力を待つメンバーと返答先 */
+            reply_targets?: components["schemas"]["ActivityReplyTarget"][];
+            /**
+             * Format: int64
+             * @description 停滞したチームのメンバーで最も新しい状態変化の時刻
+             */
+            last_activity_at?: number;
+        };
+        /** @description 人間の入力を待つメンバーの返答先 */
+        ActivityReplyTarget: {
+            name: string;
+            agent: string;
+            pane: string;
+            /** @enum {string} */
+            kind: "permission" | "turn";
             question: string;
         };
         /** @description アクティビティの札にあるメンバーまたはワーカー */
@@ -1453,6 +1471,8 @@ export interface components {
             members: components["schemas"]["HQMember"][];
             /** @description チームが雇ったワーカー */
             workers: components["schemas"]["HQWorker"][];
+            /** @description 人間の入力を待つメンバーと返答先 */
+            reply_targets?: components["schemas"]["ActivityReplyTarget"][];
             /** @description 人間を待っているメンバー名 */
             waiting: string[];
             /** @description チーム定義にいて agent が動いていないメンバー名 */

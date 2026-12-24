@@ -18,6 +18,8 @@ const (
 type ActivityObservation struct {
 	Label, Short              string
 	Sequence                  int
+	Crew                      bool
+	Pane                      ActivityPane
 	Working, Blocked, Stopped bool
 	SeenAt                    time.Time
 	Seen, Lower               bool

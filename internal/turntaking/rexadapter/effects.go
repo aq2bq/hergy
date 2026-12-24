@@ -14,11 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
-const (
-	outsideTurnLabel = "human"
-	handoffLines     = 80
-	deliverWaitMS    = 5000
-)
+const outsideTurnLabel = "human"
 
 // Prompter delivers a question or message and observes the terminal receipt.
 type Prompter interface {
@@ -130,7 +126,18 @@ func waitingText(waiting []string) string {
 // Ask prompts a member with the question chosen by Turn-taking.
 func (w Effects) Ask(member string, question turntaking.Question, route string) {
 	target, err := w.Target(member)
-	candidates := append(memberLabels(question.Candidates()), string(i18n.Handed("send.who_human")), string(i18n.Handed("turns.nobody")))
+	input := question.Input()
+	var candidates []string
+	for _, choice := range input.Choices {
+		switch {
+		case choice.Outside:
+			candidates = append(candidates, string(i18n.Handed("send.who_human")))
+		case choice.Nobody:
+			candidates = append(candidates, string(i18n.Handed("turns.nobody")))
+		default:
+			candidates = append(candidates, choice.To.Name)
+		}
+	}
 	waitingMembers := memberLabels(question.Waiting())
 	var waiting i18n.AgentText
 	if len(waitingMembers) > 0 {
@@ -139,7 +146,7 @@ func (w Effects) Ask(member string, question turntaking.Question, route string) 
 	text := i18n.Handedf("turns.question", waiting, strings.Join(candidates, string(i18n.Handed("turns.or"))))
 	fmt.Fprint(w.Log, i18n.Tf("turns.asked", member, waitingText(waitingMembers), route))
 	if err == nil {
-		err = w.Prompt.PromptWait(target, text, deliverWaitMS)
+		err = w.Prompt.PromptWait(target, text, int(input.Wait.Milliseconds()))
 	}
 	if err != nil {
 		w.Team.QuestionFailed(question, w.Clock())
@@ -153,10 +160,9 @@ func (w Effects) Deliver(batch turntaking.BoxDelivery, route string) {
 	if route != "" {
 		route = i18n.Tf("turns.route_answer", route)
 	}
-	messages := batch.Messages()
-	last := messages[len(messages)-1]
-	from, to := last.From().Label(), last.To().Label()
-	w.promptBatch(batch, handoffText(messages), from, to, route)
+	input := batch.Input()
+	from, to := input.From.Label(), input.To.Label()
+	w.promptBatch(batch, handoffText(input.Messages), from, to, route)
 	w.Band.Note(from, to, "→", w.Clock())
 }
 
@@ -198,19 +204,11 @@ func handoffText(messages []turntaking.Message) i18n.AgentText {
 	if len(messages) == 1 {
 		m := messages[0]
 		from := m.From().Label()
-		return i18n.Handedf("turns.handoff", from, from, lastLines(m.Text(), handoffLines), "")
+		return i18n.Handedf("turns.handoff", from, from, m.InputText(), "")
 	}
 	parts := make([]string, 0, len(messages))
 	for _, m := range messages {
-		parts = append(parts, string(i18n.Handedf("turns.handoff_one_of_many", m.From().Label(), "", lastLines(m.Text(), handoffLines))))
+		parts = append(parts, string(i18n.Handedf("turns.handoff_one_of_many", m.From().Label(), "", m.InputText())))
 	}
 	return i18n.Handedf("turns.handoff_many", len(messages), strings.Join(parts, "\n\n"))
-}
-
-func lastLines(text string, n int) string {
-	lines := strings.Split(text, "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n")
 }

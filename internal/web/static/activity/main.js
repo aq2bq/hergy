@@ -94,10 +94,6 @@ function memberOrderOf(def, nodes) {
   const rest = (nodes || []).map((n) => n.name).filter((n) => named.indexOf(n) < 0);
   return named.concat(rest);
 }
-function lastMoment(t) {
-  const times = t.crew.flatMap((member) => member.at === null ? [] : [member.at]);
-  return times.length ? Math.max(...times) : null;
-}
 function sheetOf(item, docs) {
   const doc = docs.get(item.name);
   const run = exports_hq ? runningTeam2(item.name) : null;
@@ -105,16 +101,11 @@ function sheetOf(item, docs) {
   const def = exports_hq && definitionOf2(item.project, defName, item.place) || null;
   const nodes = doc ? (doc.nodes || []).map((n) => ({
     name: n.name,
-    agent: n.agent || item.name + "-" + n.name,
     state: nodeStates[n.state],
-    at: n.at,
-    doing: n.doing || "",
-    question: n.question
+    doing: n.doing || ""
   })) : (run && run.members || []).map((m) => ({
     name: m.name,
-    agent: m.agent || item.name + "-" + m.name,
     state: m.state,
-    at: null,
     doing: ""
   }));
   const order = memberOrderOf(def, nodes);
@@ -150,7 +141,9 @@ function sheetOf(item, docs) {
     turns: turnsOf(def),
     starting: !!(run && run.starting),
     error: item.error || "",
-    question: doc && doc.question || ""
+    replyTargets: (doc ? doc.reply_targets : run?.reply_targets) || [],
+    stallHint: !!item.summary.stall_hint,
+    lastActivityAt: doc?.last_activity_at ?? null
   };
 }
 function sortTeams(rows) {
@@ -254,7 +247,7 @@ function sinceText(at, lower) {
 var whereText = (t, node) => [
   t.workspace ? `${term("workspace")} ${t.workspace}` : "",
   `タブ ${t.name}`,
-  `ペイン ${node && node.agent || t.name}`
+  `ペイン ${node.agent}`
 ].filter(Boolean).join(" · ");
 function Waiting({ team: t }) {
   const [error, setError] = d("");
@@ -275,24 +268,23 @@ function Waiting({ team: t }) {
       setPending("");
     }
   }
-  const waiting = t.crew.filter((m) => m.state === "blocked" || m.state === "handed");
+  const waiting = t.replyTargets;
   if (!waiting.length)
     return null;
   return /* @__PURE__ */ u("div", {
     class: "hq-waiting",
     children: [
       waiting.map((m) => {
-        const q = m.question || t.question || (t.starting ? `${term("start")}の途中で、このフォルダを信頼するかを聞いています` : "");
         return /* @__PURE__ */ u("div", {
           class: "hq-wait",
           "data-member": m.agent,
           children: [
             /* @__PURE__ */ u("code", {
-              children: m.agent || t.name + "-" + m.name
+              children: m.agent
             }),
             /* @__PURE__ */ u("span", {
               class: "hq-question",
-              children: q
+              children: m.question
             }),
             /* @__PURE__ */ u("span", {
               class: "hq-where",
@@ -369,8 +361,8 @@ function turnLine(t) {
 function Tile({ team: t }) {
   const sel = t.name === current.value?.name;
   const projectWorkspace = [t.projectName, t.workspace].filter(Boolean).join(" · ");
-  const latest = t.state === "stalled" ? lastMoment(t) : null;
-  const stall = t.state === "stalled" ? /* @__PURE__ */ u("p", {
+  const latest = t.lastActivityAt;
+  const stall = t.stallHint ? /* @__PURE__ */ u("p", {
     class: "hq-why",
     children: [
       "最後に動いたのは ",

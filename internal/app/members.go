@@ -20,6 +20,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
+	"github.com/aq2bq/hergy/internal/turntaking"
 	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -253,15 +254,20 @@ func Nudge(ctx context.Context, in MemberInput, body string) error {
 	if err != nil {
 		return err
 	}
-	message := i18n.AgentText(body)
-	if message == "" {
+	plan := (turntaking.NudgeRequest{Body: body, Caller: staffing.PaneRef(CurrentPane()), Dry: in.Dry}).Message()
+	message := i18n.AgentText(plan.Body)
+	if plan.UseDefault {
 		message = i18n.Handed("nudge.default")
 	}
-	var from domainname.Seen
-	if !in.Dry {
-		from = senderName(ctx, r, CurrentPane())
+	var from string
+	if plan.SenderPane != "" {
+		crew := make([]string, 0, len(r.Starts))
+		for _, start := range r.Starts {
+			crew = append(crew, start.Name.String())
+		}
+		from = plan.Sender(observeCaller(ctx, r, domainname.PaneID(plan.SenderPane)).String(), crew)
 	}
-	text := sendText(from.String(), message)
+	text := sendText(from, message)
 	if in.Dry {
 		emit(in.Observe, Event{Text: i18n.Tf("send.dry", member.Name.String(), text)})
 		return nil
@@ -301,9 +307,8 @@ func StopMember(ctx context.Context, in MemberInput) (MemberResult, error) {
 			now = in.Now
 		}
 	}
-	stopped, err := turnrex.Stop(driver, member.Name, CurrentPane(), eventWriter{in.Observe}, now, pause)
-	_, notStopped := errors.AsType[turnrex.StopNotStopped](err)
-	if stopped || notStopped {
+	action, err := turnrex.Stop(driver, member.Name, CurrentPane(), eventWriter{in.Observe}, now, pause)
+	if action.FollowUpRefresh() {
 		out.Next = "refresh " + member.Name.String() + " --team " + r.Team.Name.String()
 	}
 	return out, err
@@ -356,8 +361,8 @@ func sendText(from string, body i18n.AgentText) i18n.AgentText {
 	return i18n.Handedf("send.from", sender) + " " + body
 }
 
-// senderName reads the sender from a pane and matches it against resolved members.
-func senderName(ctx context.Context, r *Resolved, pane domainname.PaneID) domainname.Seen {
+// observeCaller reads the agent reported for the caller pane.
+func observeCaller(ctx context.Context, r *Resolved, pane domainname.PaneID) domainname.Seen {
 	if pane == "" {
 		return domainname.Seen{}
 	}
@@ -369,12 +374,7 @@ func senderName(ctx context.Context, r *Resolved, pane domainname.PaneID) domain
 	if err != nil {
 		return domainname.Seen{}
 	}
-	for _, start := range r.Starts {
-		if start.Name.String() == agent.Name.String() {
-			return agent.Name
-		}
-	}
-	return domainname.Seen{}
+	return agent.Name
 }
 
 func focusLive(ctx context.Context, in FocusInput) error {
@@ -386,16 +386,15 @@ func focusLive(ctx context.Context, in FocusInput) error {
 	if found {
 		inventory := read.forRun(run.State)
 		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []staffingrex.Running{run}}, false) {
-			for _, node := range judgeOf(one, inventory, time.Now()).Nodes {
-				if node.Agent.String() != in.Member || node.State.Slug() == "absent" {
-					continue
-				}
-				bound, err := rexdriver.OpenLaunch(ctx, run.State.Staffing())
-				if err != nil || bound.Focus(node.Agent) != nil {
-					return refuse("internal", i18n.Errorf("web.activity.focus_failed", "Rex", "Rex"))
-				}
-				return nil
+			target, ok := judgeOf(one, inventory, time.Now()).Responses.Focus(in.Member)
+			if !ok {
+				continue
 			}
+			bound, err := rexdriver.OpenLaunch(ctx, run.State.Staffing())
+			if err != nil || bound.Focus(domainname.Observe(target.Agent)) != nil {
+				return refuse("internal", i18n.Errorf("web.activity.focus_failed", "Rex", "Rex"))
+			}
+			return nil
 		}
 	}
 	return refuse("notfound", errors.New(i18n.T("web.activity.member_not_running")))
