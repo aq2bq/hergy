@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/ops"
 

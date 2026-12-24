@@ -3,9 +3,10 @@ package ops
 import (
 	"context"
 	"errors"
-	"github.com/aq2bq/hergy/internal/agentcli"
 	"strings"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/agentcli"
 
 	"github.com/aq2bq/hergy/internal/staffing"
 

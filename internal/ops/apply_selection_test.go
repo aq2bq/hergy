@@ -1,8 +1,9 @@
 package ops
 
 import (
-	"github.com/aq2bq/hergy/internal/staffing"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestApplySelectionPoliciesDeduplicateAndRetainPartialRemainder(t *testing.T) {
