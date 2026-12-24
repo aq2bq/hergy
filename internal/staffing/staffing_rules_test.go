@@ -196,3 +196,27 @@ func TestWorkerDownNeedsItsOwnCompletedClose(t *testing.T) {
 		t.Fatal("did not distinguish a hire's completed close from launch completion")
 	}
 }
+
+func TestWorkerDownRejectsAnotherHiresCloseWithTheSamePaneSet(t *testing.T) {
+	at := time.Unix(100, 0)
+	launch := Restore(Registration{
+		Ref: "launch",
+		Hires: []Hire{
+			{Name: "demo-reviewer", Time: at},
+			{Name: "demo-builder", Time: at},
+		},
+	})
+	reviewer, reviewerFound := launch.PlanWorkerDown("demo-reviewer")
+	builder, builderFound := launch.PlanWorkerDown("demo-builder")
+	if !reviewerFound || !builderFound || len(reviewer.Panes()) != 0 || len(builder.Panes()) != 0 {
+		t.Fatal("expected two registered hires with empty pane sets")
+	}
+
+	closed, _ := reviewer.CheckClosed(nil, at, at)
+	if !launch.CanFinishWorkerDown(reviewer, closed) {
+		t.Fatal("close result did not authorize finishing its own hire")
+	}
+	if launch.CanFinishWorkerDown(builder, closed) {
+		t.Fatal("reviewer's close result authorized finishing the builder's hire")
+	}
+}
