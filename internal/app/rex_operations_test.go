@@ -807,7 +807,7 @@ func TestRexDownAfterRenamingAnExitedTeamsTab(t *testing.T) {
 	writeFile(t, filepath.Join(root, tab), "renamed")
 	// A person can open another pane in the same tab.
 	other := "block:01a27827-3a5c-74e5-a45d-90b85942a5ff"
-	writeFile(t, filepath.Join(root, other), "demo-person "+tab)
+	writeFile(t, filepath.Join(root, other), "demo-person "+tab+"\n")
 	trace := filepath.Join(root, "calls")
 	writeFile(t, trace, "")
 	target, err := ResolveDown(downInput("demo"))
@@ -815,12 +815,13 @@ func TestRexDownAfterRenamingAnExitedTeamsTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
-	if err != nil || result.Closed != (DownClosed{}) || strings.Contains(readFile(t, trace), "close ") {
-		t.Fatalf("down = %+v, %v, calls = %s", result.Closed, err, readFile(t, trace))
+	closed := result.Closed
+	if err != nil || closed.Members+closed.Workers+closed.Watchers != len(owned) {
+		t.Fatalf("down = %+v, %v, calls = %s", closed, err, readFile(t, trace))
 	}
 	for _, attempt := range owned {
-		if _, err := os.Stat(filepath.Join(root, attempt.BlockID)); err != nil {
-			t.Errorf("owned block %s did not survive down: %v", attempt.BlockID, err)
+		if _, err := os.Stat(filepath.Join(root, attempt.BlockID)); !os.IsNotExist(err) {
+			t.Errorf("owned block %s was not closed: %v", attempt.BlockID, err)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(root, other)); err != nil {

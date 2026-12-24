@@ -2,13 +2,8 @@ package launcher
 
 import (
 	"fmt"
-	"time"
-
-	"github.com/aq2bq/hergy/internal/rexclient"
 
 	"github.com/aq2bq/hergy/internal/staffing"
-
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -77,18 +72,6 @@ func NextRefresh() StartupNext {
 	}
 }
 
-// startupWatchStep is how long the wait between two readings of a blocked
-// member's state is. A person answering a question takes a human length of time,
-// and one reading every 200 ms finds it answered soon after they do.
-const startupWatchStep = 200 * time.Millisecond
-
-// startupSettleFor is how long a member that has stopped asking is read again
-// after. An agent that was told not to trust the folder answers by ending: Rex
-// shows it idle for a moment while it exits, and forgets it right after, so a
-// single idle reading is not yet a member that takes input. One that is ready
-// stays idle through the settle.
-const startupSettleFor = time.Second
-
 // awaitStartup says once what hergy is waiting on, then waits, with no limit,
 // until the member takes input: the person answers in that pane, and hergy goes
 // on. A second question in a row (the trust of a folder, then the import of a
@@ -129,50 +112,27 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, 
 	defer l.waitOver()
 	defer l.waitingAt(nil, "", "")
 	fmt.Fprint(l.out, i18n.Tf("launcher.startup_blocked", name, tab, l.paneOf(name), member.Kind.String()))
+	var question staffing.StartupQuestion
 	for {
-		switch {
-		case err != nil && staffingrex.Is(err, staffingrex.Gone):
+		if staffingrex.Is(err, staffingrex.Gone) {
 			return l.endedStartup(member, command)
-		case err != nil:
+		}
+		if err != nil {
 			return err
-		case agent.RexStatus() == rexclient.StatusIdle || agent.RexStatus() == rexclient.StatusDone:
-			// It stopped asking. Read it again once it has had time to settle: a
-			// member that is really ready is still there, and one that ended
-			// with the question is gone.
-			ready, settleErr := l.settleStartup(member.Name)
-			switch {
-			case settleErr != nil && staffingrex.Is(settleErr, staffingrex.Gone):
-				return l.endedStartup(member, command)
-			case settleErr != nil:
-				return settleErr
-			case ready:
-				fmt.Fprint(l.out, i18n.Tf("launcher.startup_unblocked", name))
-				return nil
-			}
-			// A second question in a row (the trust of a folder, then the import
-			// of a parent's CLAUDE.md): wait for its answer.
-			agent, err = l.driver.Lookup(member.Name)
-		default:
-			if err := l.sleeping(startupWatchStep); err != nil {
+		}
+		now := l.now()
+		decision := question.Observe(now, staffingrex.MemberReadiness(agent.RexStatus()))
+		if decision.Ready {
+			fmt.Fprint(l.out, i18n.Tf("launcher.startup_unblocked", name))
+			return nil
+		}
+		if wait := decision.ReadAt.Sub(now); wait > 0 {
+			if err := l.sleeping(wait); err != nil {
 				return err
 			}
-			agent, err = l.driver.Lookup(member.Name)
 		}
+		agent, err = l.driver.Lookup(member.Name)
 	}
-}
-
-// settleStartup reads a member once more after it stopped asking, and answers
-// whether it takes input. A member that asks again answers false, and a member
-// Rex no longer knows answers agent_not_found: the caller reads that as an end.
-func (l *Launcher) settleStartup(name domainname.AgentName) (bool, error) {
-	if err := l.sleeping(startupSettleFor); err != nil {
-		return false, err
-	}
-	agent, err := l.driver.Lookup(name)
-	if err != nil {
-		return false, err
-	}
-	return agent.RexStatus() == rexclient.StatusIdle || agent.RexStatus() == rexclient.StatusDone, nil
 }
 
 // labelOfTab is Rex's label for one tab, or "" when Rex no longer lists it.

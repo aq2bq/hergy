@@ -14,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
@@ -88,25 +89,23 @@ func (r *Rex) Tabs() ([]rexadapter.Tab, error) {
 	return rexTabs(view, state), nil
 }
 
-// Panes reads visible Rex panes in the session.
+// Panes reads visible owned panes, including panes awaiting replacement cleanup.
 func (r *Rex) Panes() ([]rexadapter.Pane, error) {
 	view, state, err := r.observation()
 	if err != nil {
 		return nil, err
 	}
-	return visiblePanes(view, state.OwnedRexPanes()), nil
+	return visiblePanes(view, state.Staffing().PlanDown().Placements()), nil
 }
 
 func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {
-	return visiblePanes(view, state.RexAttempts())
+	return visiblePanes(view, state.Staffing().Invocations())
 }
 
-func visiblePanes(view rexView, attempts []statefile.RexAttempt) []rexadapter.Pane {
+func visiblePanes(view rexView, placements []staffing.Invocation) []rexadapter.Pane {
 	var panes []rexadapter.Pane
-	for _, a := range attempts {
-		if view.owns(a) {
-			panes = append(panes, rexadapter.Pane{ID: name.PaneID(a.BlockID), Label: name.Observe(a.Label), TabID: a.WindowID})
-		}
+	for _, placement := range rexadapter.VisibleInvocations(rexclient.SessionView(view), placements) {
+		panes = append(panes, rexadapter.Pane{ID: name.PaneID(placement.Pane), Label: name.Observe(placement.Label), TabID: placement.Window})
 	}
 	return panes
 }

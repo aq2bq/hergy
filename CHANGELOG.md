@@ -11,6 +11,7 @@
 - Show running members as unavailable in Apply when Rex has no usable status report.
 - Keep a worker hired under the same name safe from a `hergy down` already planned for the previous hire.
 - Let `hergy down` close both panes when a member replacement leaves both open.
+- Close the panes of a stopped team after its Rex tab is renamed. Previously, `hergy down` removed the registration and left the panes open.
 - Keep `hergy refresh` from creating a new pane if the existing pane disappears after its initial check.
 - Let `hergy down` find a registered worker even after its Rex tab disappears.
 - Reject `hergy tell` from a replaced pane that is still open when the sender is inferred from the calling pane.

@@ -1,13 +1,16 @@
 package staffing
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 // Down identifies a launch or one of its hires and the panes it owns at plan
 // time. A later hire with the same short name does not inherit this plan.
 type Down struct {
-	launch LaunchRef
-	worker MemberRef
-	panes  []PaneRef
+	launch     LaunchRef
+	worker     MemberRef
+	placements []Invocation
 }
 
 // Valid reports whether the plan was issued for a launch.
@@ -17,14 +20,23 @@ func (d Down) Valid() bool { return d.launch != "" }
 func (d Down) Worker() MemberRef { return d.worker }
 
 // Panes returns a detached list of the panes in the plan.
-func (d Down) Panes() []PaneRef { return slices.Clone(d.panes) }
+func (d Down) Panes() []PaneRef {
+	var panes []PaneRef
+	for _, placement := range d.placements {
+		panes = append(panes, placement.Pane)
+	}
+	return panes
+}
+
+// Placements returns the recorded invocations whose panes the plan covers.
+func (d Down) Placements() []Invocation { return slices.Clone(d.placements) }
 
 // PlanDown captures every pane the launch owns.
 func (l *Launch) PlanDown() Down {
 	d := Down{launch: l.Ref()}
 	for _, a := range l.OwnedInvocations() {
 		if a.Pane != "" {
-			d.panes = append(d.panes, a.Pane)
+			d.placements = append(d.placements, a)
 		}
 	}
 	return d
@@ -39,10 +51,12 @@ func (l *Launch) PlanWorkerDown(label string) (Down, bool) {
 		d := Down{launch: l.Ref(), worker: l.Member(label)}
 		for _, a := range l.OwnedInvocations() {
 			if a.Label == label && a.Pane != "" {
-				d.panes = append(d.panes, a.Pane)
+				d.placements = append(d.placements, a)
 			}
 		}
-		slices.Sort(d.panes)
+		slices.SortFunc(d.placements, func(a, b Invocation) int {
+			return cmp.Compare(a.Pane, b.Pane)
+		})
 		return d, true
 	}
 	return Down{}, false
@@ -52,7 +66,7 @@ func (l *Launch) PlanWorkerDown(label string) (Down, bool) {
 func (l *Launch) OwnsWorkerDown(plan Down) bool {
 	current, exists := l.PlanWorkerDown(plan.worker.Name)
 	return exists && current.launch == plan.launch && current.worker == plan.worker &&
-		(current.worker.Hire != (HireRef{}) || len(current.panes) != 0) && slices.Equal(current.panes, plan.panes)
+		(current.worker.Hire != (HireRef{}) || len(current.placements) != 0) && slices.Equal(current.Panes(), plan.Panes())
 }
 
 // FinishWorkerDown removes the hire if it still matches the completed plan.

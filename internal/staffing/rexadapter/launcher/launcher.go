@@ -601,8 +601,8 @@ func (l *Launcher) checkTargets(members []staffing.MemberStart, selfPane domainn
 		if agent.PaneID == "" {
 			return nil, teamTab{}, i18n.Errorf("error.missing_rex_block", member.Name.String())
 		}
-		if selfPane != "" && agent.PaneID == selfPane {
-			return nil, teamTab{}, words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
+		if err := checkReplacementPane(member, agent.PaneID, selfPane, false); err != nil {
+			return nil, teamTab{}, err
 		}
 		l.place(member.Name.String(), agent.PaneID)
 		targets = append(targets, refreshTarget{member: member, pane: agent.PaneID, live: true})
@@ -636,18 +636,29 @@ func (l *Launcher) deadTarget(member *staffing.MemberStart, selfPane domainname.
 	if pane == "" {
 		return refreshTarget{member: member}, nil
 	}
-	if selfPane != "" && pane == selfPane {
-		return refreshTarget{}, words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
+	if err := checkReplacementPane(member, pane, selfPane, false); err != nil {
+		return refreshTarget{}, err
 	}
 	vacant, err := l.driver.Vacant(pane)
 	if err != nil {
 		return refreshTarget{}, err
 	}
-	if !vacant {
-		return refreshTarget{}, words.Errorf("refresh.busy-pane", i18n.English, member.Name.String(), pane)
+	if err := checkReplacementPane(member, pane, selfPane, !vacant); err != nil {
+		return refreshTarget{}, err
 	}
 	l.place(member.Name.String(), pane)
 	return refreshTarget{member: member, pane: pane, live: false}, nil
+}
+
+func checkReplacementPane(member *staffing.MemberStart, pane, caller domainname.PaneID, occupied bool) error {
+	switch staffing.CheckReplacementPane(staffing.PaneRef(pane), staffing.PaneRef(caller), occupied) {
+	case staffing.ReplacementOwnPane:
+		return words.Errorf("refresh.own-pane", i18n.English, member.Name.String())
+	case staffing.ReplacementBusyPane:
+		return words.Errorf("refresh.busy-pane", i18n.English, member.Name.String(), pane)
+	default:
+		return nil
+	}
 }
 
 // teamTab finds the tab hergy made for this team, and the pane a first new pane
@@ -807,61 +818,6 @@ type downTarget struct {
 	// no name at all is not a target.
 	stopped bool
 	self    bool
-}
-
-// Down closes every pane hergy made for the team: the panes its live members and
-// workers stand in, and the panes it named after them that no agent stands in. A
-// member is found by its live agent's name first, then by the name on its pane, so
-// a member that never started (a boot stopped at a question) or whose agent ended
-// is closed with the rest (d-da92). A member with neither is reported and skipped.
-// The pane hergy itself runs in is closed last, so the rest still get closed. With
-// dry, it prints what would close and closes nothing. It returns how many panes it
-// closed (or would close), so a caller can tell a no-op from real work.
-func (l *Launcher) Down(members []staffing.MemberStart, selfPane domainname.PaneID, dry bool) (int, error) {
-	agents, err := l.driver.LiveAgents()
-	if err != nil {
-		return 0, err
-	}
-	workers, err := l.workerTargets(agents)
-	if err != nil {
-		return 0, err
-	}
-	named, err := l.namedTargets(l.team, agents)
-	if err != nil {
-		return 0, err
-	}
-	// The panes hergy named after a member, by name, so a member that is not live
-	// is still closed.
-	byName := make(map[string]domainname.PaneID, len(named))
-	for _, target := range named {
-		if _, ok := byName[target.name.String()]; !ok {
-			byName[target.name.String()] = target.pane
-		}
-	}
-	panes := panesOf(agents)
-	// Members first, then the workers and the rest of hergy's named panes;
-	// hergy's own pane is held back to last.
-	targets := make([]downTarget, 0, len(members)+len(workers)+len(named))
-	absent := 0
-	for _, member := range members {
-		pane, live := panes[member.Name.String()]
-		if pane == "" {
-			pane = byName[member.Name.String()]
-		}
-		if pane == "" {
-			absent++
-			if dry {
-				fmt.Fprint(l.out, i18n.Tf("down.would_skip", member.Name.String()))
-			} else {
-				fmt.Fprint(l.out, i18n.Tf("down.skipped", member.Name.String()))
-			}
-			continue
-		}
-		targets = append(targets, downTarget{name: member.Name.Observation(), pane: pane, stopped: !live})
-	}
-	targets = append(targets, workers...)
-	targets = append(targets, named...)
-	return l.closeTargets(targets, selfPane, absent, dry)
 }
 
 // DownWorker closes one worker of this team, and nothing else: the pane the
@@ -1048,70 +1004,73 @@ func hasTabID(tabs []rexadapter.Tab, id string) bool {
 	return false
 }
 
-// DownByName closes what this team started when the team definition behind it
-// cannot be read. names are the members' live agent names, which the caller found
-// in this team's own tab: a name is not enough to go by, because another team's
-// name can start the same way ("qw2-x" beside "qw2"). The panes hergy named after
-// the team are found here too, as down finds them, so a member whose agent ended
-// is closed with the rest. A team definition is what a prompt is built from, and
-// putting a team away needs no prompt, so a team whose boot failed once its tab
-// was made (and left no launch record to read the definition from) can still be
-// closed.
-func (l *Launcher) DownByName(names []domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
-	agents, err := l.driver.LiveAgents()
-	if err != nil {
-		return 0, err
-	}
-	workers, err := l.workerTargets(agents)
-	if err != nil {
-		return 0, err
-	}
-	named, err := l.namedTargets(l.team, agents)
-	if err != nil {
-		return 0, err
-	}
-	byName := make(map[string]domainname.PaneID, len(named))
-	for _, target := range named {
-		if _, ok := byName[target.name.String()]; !ok {
-			byName[target.name.String()] = target.pane
-		}
-	}
-	panes := panesOf(agents)
-	targets := make([]downTarget, 0, len(names)+len(workers)+len(named))
-	absent := 0
-	for _, name := range names {
-		pane, live := panes[name.String()]
-		if pane == "" {
-			pane = byName[name.String()]
-		}
-		if pane == "" {
-			absent++
-			if dry {
-				fmt.Fprint(l.out, i18n.Tf("down.would_skip", name))
-			} else {
-				fmt.Fprint(l.out, i18n.Tf("down.skipped", name))
-			}
-			continue
-		}
-		targets = append(targets, downTarget{name: name, pane: pane, stopped: !live})
-	}
-	targets = append(targets, workers...)
-	targets = append(targets, named...)
-	return l.closeTargets(targets, selfPane, absent, dry)
+// DownReportOrder gives member names priority in close reports, or lists panes
+// in observed order for a stopped launch.
+type DownReportOrder struct {
+	Members     []domainname.Seen
+	RosterFirst bool
 }
 
-// DownStopped closes what hergy made for a team that no live agent stands in: the
-// tab it labelled with the team's name, and the panes in it (and in its worker
-// tabs) named after the team. A boot stopped at a startup question, or at a
-// question answered with an end, leaves exactly that, and no running team is left
-// either: down puts it away by the names hergy gave, reading no definition
-// (d-da92).
-func (l *Launcher) DownStopped(teamName domainname.Seen, selfPane domainname.PaneID, dry bool) (int, error) {
-	named, err := l.namedTargets(teamName, nil)
+// Down closes the launch's visible owned panes. Report order can give the
+// requested members priority and report absent members, or follow pane order
+// for a stopped launch. It does not change which panes are eligible to close.
+func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool) (int, error) {
+	var observed staffing.TeamDownObservation
+	var agents []rexadapter.Agent
+	var err error
+	if order.RosterFirst {
+		agents, err = l.driver.LiveAgents()
+		if err != nil {
+			return 0, err
+		}
+		observed.Live = downAgentPlacements(agents)
+		observed.WorkerTabs, err = l.downTabLabels()
+		if err != nil {
+			return 0, err
+		}
+	}
+	observed.PaneTabs, err = l.downTabLabels()
 	if err != nil {
 		return 0, err
 	}
-	return l.closeTargets(named, selfPane, 0, dry)
+	panes, err := l.driver.Panes()
+	if err != nil {
+		return 0, err
+	}
+	for _, pane := range panes {
+		observed.Visible = append(observed.Visible, staffing.DownPlacement{
+			Name: pane.Label, Pane: staffing.PaneRef(pane.ID), Tab: pane.TabID,
+		})
+	}
+	if len(panes) != 0 && agents == nil {
+		agents, err = l.driver.LiveAgents()
+		if err != nil {
+			return 0, err
+		}
+	}
+	observed.LiveAtPaneRead = downAgentPlacements(agents)
+	plan := staffing.PlanTeamDown(l.team, order.Members, observed, staffing.PaneRef(self))
+	return l.closeTargets(plan, dry)
+}
+
+func (l *Launcher) downTabLabels() (map[string]domainname.Seen, error) {
+	tabs, err := l.driver.Tabs()
+	if err != nil {
+		return nil, err
+	}
+	labels := make(map[string]domainname.Seen, len(tabs))
+	for _, tab := range tabs {
+		labels[tab.ID] = tab.Label
+	}
+	return labels, nil
+}
+
+func downAgentPlacements(agents []rexadapter.Agent) []staffing.DownPlacement {
+	var placements []staffing.DownPlacement
+	for _, agent := range agents {
+		placements = append(placements, staffing.DownPlacement{Name: agent.Name, Pane: staffing.PaneRef(agent.PaneID), Tab: agent.TabID})
+	}
+	return placements
 }
 
 // TeamDownTimeout means the other panes have been closed, but Rex still
@@ -1121,29 +1080,22 @@ type TeamDownTimeout struct{ message string }
 
 func (e *TeamDownTimeout) Error() string { return e.message }
 
-// closeTargets closes what a down found: a pane once, however many targets point
-// at it. After closing the other panes it awaits name release, then closes
-// hergy's own pane last. On failure that pane stays open to show the error.
-// Its own name cannot be awaited because closing that pane ends hergy too.
-// absent is how many members were not there.
-func (l *Launcher) closeTargets(targets []downTarget, selfPane domainname.PaneID, absent int, dry bool) (int, error) {
+// closeTargets executes the ordered closes, waits for name release, then closes
+// the caller's pane. On failure that pane stays open to show the error.
+func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (int, error) {
+	for _, member := range plan.Missing {
+		key := "down.skipped"
+		if dry {
+			key = "down.would_skip"
+		}
+		fmt.Fprint(l.out, i18n.Tf(key, member))
+	}
 	l.stage(i18n.T("progress.stage.closing"))
 	closed := 0
-	seen := make(map[domainname.PaneID]bool)
-	var self *downTarget
 	var names []domainname.Seen
 	nameSeen := map[string]bool{}
-	for _, target := range targets {
-		if seen[target.pane] {
-			continue
-		}
-		seen[target.pane] = true
-		if target.pane == selfPane {
-			target.self = true
-			held := target
-			self = &held
-			continue
-		}
+	for _, pane := range plan.Panes {
+		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped}
 		if err := l.closePane(target, dry); err != nil {
 			return 0, err
 		}
@@ -1156,7 +1108,7 @@ func (l *Launcher) closeTargets(targets []downTarget, selfPane domainname.PaneID
 	if !dry {
 		err := l.waitGone(names, func(remaining []domainname.Seen) error {
 			key := "error.team_not_gone"
-			if self != nil {
+			if plan.Caller != nil {
 				key = "error.team_not_gone_self"
 			}
 			return &TeamDownTimeout{message: i18n.Tf(key, strings.Join(seenStrings(remaining), ", "), l.timeout, l.team)}
@@ -1165,8 +1117,10 @@ func (l *Launcher) closeTargets(targets []downTarget, selfPane domainname.PaneID
 			return closed, err
 		}
 	}
-	if self != nil {
-		if err := l.closePane(*self, dry); err != nil {
+	if plan.Caller != nil {
+		pane := *plan.Caller
+		target := downTarget{name: pane.Name, pane: domainname.PaneID(pane.Pane), worker: pane.Worker, stopped: pane.Stopped, self: true}
+		if err := l.closePane(target, dry); err != nil {
 			return 0, err
 		}
 		closed++
@@ -1176,97 +1130,11 @@ func (l *Launcher) closeTargets(targets []downTarget, selfPane domainname.PaneID
 		return 0, nil
 	}
 	if dry {
-		fmt.Fprint(l.out, i18n.Tf("down.dry_done", closed, absent))
+		fmt.Fprint(l.out, i18n.Tf("down.dry_done", closed, len(plan.Missing)))
 		return closed, nil
 	}
-	fmt.Fprint(l.out, i18n.Tf("down.done", closed, absent))
+	fmt.Fprint(l.out, i18n.Tf("down.done", closed, len(plan.Missing)))
 	return closed, nil
-}
-
-// workerAgents lists the live agents in this team's own worker tabs: a tab whose
-// label starts with "worker:<team>/". It leaves another team's workers alone.
-func (l *Launcher) workerAgents(agents []rexadapter.Agent) ([]rexadapter.Agent, error) {
-	tabs, err := l.driver.Tabs()
-	if err != nil {
-		return nil, err
-	}
-	return rexadapter.WorkerAgents(l.team, agents, tabs), nil
-}
-
-// workerTargets finds the panes of the workers this team hired that have a live
-// agent: a live agent in a tab labelled "worker:<team>/". Tabs are never closed as
-// a unit; only the worker's own pane is. A worker whose agent ended is found by
-// the name on its pane, as the members are (d-da92).
-func (l *Launcher) workerTargets(agents []rexadapter.Agent) ([]downTarget, error) {
-	workers, err := l.workerAgents(agents)
-	if err != nil {
-		return nil, err
-	}
-	targets := make([]downTarget, 0, len(workers))
-	for _, agent := range workers {
-		targets = append(targets, downTarget{name: agent.Name, pane: agent.PaneID, worker: true})
-	}
-	return targets, nil
-}
-
-// namedTargets is every pane hergy made for one team, found by the names on it: a
-// pane in the tab labelled with the team's name, or in one of its worker tabs,
-// whose own label or whose live agent is named "<team>-<something>". The agent
-// need not be running: a member that never started, and one whose agent ended, are
-// still hergy's panes to close. A pane with no such name is a person's own and is
-// not here (d-da92). agents is what the caller already read; nil reads them.
-func (l *Launcher) namedTargets(teamName domainname.Seen, agents []rexadapter.Agent) ([]downTarget, error) {
-	tabs, err := l.driver.Tabs()
-	if err != nil {
-		return nil, err
-	}
-	own := make(map[string]domainname.Seen, len(tabs))
-	workerTeam := teamName
-	for _, tab := range tabs {
-		if tab.Label.String() == teamName.String() || domainname.IsWorkerTab(tab.Label, workerTeam) {
-			own[tab.ID] = tab.Label
-		}
-	}
-	if len(own) == 0 {
-		return nil, nil
-	}
-	panes, err := l.driver.Panes()
-	if err != nil {
-		return nil, err
-	}
-	if agents == nil {
-		if agents, err = l.driver.LiveAgents(); err != nil {
-			return nil, err
-		}
-	}
-	inPane := make(map[domainname.PaneID]domainname.Seen, len(agents))
-	for _, agent := range agents {
-		if agent.Name.String() == "" || agent.PaneID == "" {
-			continue
-		}
-		if _, ok := inPane[agent.PaneID]; !ok {
-			inPane[agent.PaneID] = agent.Name
-		}
-	}
-	targets := make([]downTarget, 0, len(panes))
-	for _, pane := range panes {
-		label, mine := own[pane.TabID]
-		if !mine {
-			continue
-		}
-		name := pane.Label
-		if !domainname.BelongsTo(name, teamName) {
-			if name = inPane[pane.ID]; !domainname.BelongsTo(name, teamName) {
-				continue
-			}
-		}
-		targets = append(targets, downTarget{
-			name: name, pane: pane.ID,
-			worker:  domainname.IsWorkerTab(label, workerTeam),
-			stopped: inPane[pane.ID].String() == "",
-		})
-	}
-	return targets, nil
 }
 
 // ClosedPane records one successful close (or one planned close in a dry run).
@@ -1339,21 +1207,6 @@ func (l *Launcher) closeAgentPane(target downTarget) error {
 	return err
 }
 
-// panesOf maps each live agent name to its pane. The first pane wins, so a
-// duplicate name never leads to the same pane being closed twice.
-func panesOf(agents []rexadapter.Agent) map[string]domainname.PaneID {
-	panes := make(map[string]domainname.PaneID, len(agents))
-	for _, agent := range agents {
-		if agent.Name.String() == "" || agent.PaneID == "" {
-			continue
-		}
-		if _, ok := panes[agent.Name.String()]; !ok {
-			panes[agent.Name.String()] = agent.PaneID
-		}
-	}
-	return panes
-}
-
 // Failure is the account of a failed operation from what this launcher recorded:
 // which member it stopped on, who had started, and what remains for a person to
 // put away.
@@ -1393,7 +1246,7 @@ func (l *Launcher) preflightIn(workspace string, members []staffing.MemberStart,
 	if err != nil {
 		return err
 	}
-	if conflicts := intersect(namesOf(members), live); len(conflicts) > 0 {
+	if conflicts := staffing.ConflictingStartNames(members, live); len(conflicts) > 0 {
 		return words.Errorf("start.live-names", i18n.English, strings.Join(conflicts, ", "))
 	}
 	return nil
@@ -1631,20 +1484,6 @@ func (l *Launcher) lookup(name string) (*staffing.MemberStart, error) {
 		}
 	}
 	return nil, i18n.Errorf("error.no_member", name)
-}
-
-func intersect(a, b []string) []string {
-	set := make(map[string]bool, len(b))
-	for _, item := range b {
-		set[item] = true
-	}
-	var out []string
-	for _, item := range a {
-		if set[item] {
-			out = append(out, item)
-		}
-	}
-	return out
 }
 
 func isDir(path string) bool {

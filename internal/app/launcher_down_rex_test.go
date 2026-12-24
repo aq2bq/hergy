@@ -31,12 +31,22 @@ func registeredDown(t *testing.T, team name.TeamName) staffing.Down {
 func downRex(f *rexLaunch, path string, self name.PaneID, dry bool) (int, error) {
 	switch path {
 	case "by name":
-		return f.DownByName([]name.Seen{name.Observe("demo-lead"), name.Observe("demo-builder"), name.Observe("demo-missing")}, self, dry)
+		return f.Launcher.Down(launch.DownReportOrder{
+			Members: []name.Seen{name.Observe("demo-lead"), name.Observe("demo-builder"), name.Observe("demo-missing")}, RosterFirst: true,
+		}, self, dry)
 	case "stopped":
-		return f.DownStopped(f.team.Observation(), self, dry)
+		return f.Launcher.Down(launch.DownReportOrder{}, self, dry)
 	default:
-		return f.Down(append(slices.Clone(f.starts), f.member("missing")), self, dry)
+		return f.downFromDefinition(append(slices.Clone(f.starts), f.member("missing")), self, dry)
 	}
+}
+
+func (f *rexLaunch) downFromDefinition(members []staffing.MemberStart, self name.PaneID, dry bool) (int, error) {
+	order := launch.DownReportOrder{RosterFirst: true}
+	for _, member := range members {
+		order.Members = append(order.Members, member.Name.Observation())
+	}
+	return f.Launcher.Down(order, self, dry)
 }
 
 func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
@@ -143,7 +153,7 @@ func TestRexTeamDownProjectsRegisteredPanesThroughObservation(t *testing.T) {
 					f.useLauncher(3000)
 					count, err := downRex(f, path, "", true)
 					var want []staffing.PaneRef
-					if observation == "original tab" || observation == "renamed tab" && path != "stopped" {
+					if observation != "missing block" {
 						want = registration
 					}
 					var got []staffing.PaneRef
@@ -212,7 +222,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 				}
 				pause(d)
 			})
-			count, err := f.Down(f.starts, lead, false)
+			count, err := f.downFromDefinition(f.starts, lead, false)
 			elapsed := f.now().Sub(start)
 			if timeout {
 				if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
@@ -338,7 +348,7 @@ func TestRexTeamDownKeepsWorkerCallerUntilLast(t *testing.T) {
 	pane := f.paneOf(worker.Name.String())
 	f.set(t, "calls", "")
 	f.out.Reset()
-	if count, err := f.Down(f.starts, pane, false); count != 3 || err != nil {
+	if count, err := f.downFromDefinition(f.starts, pane, false); count != 3 || err != nil {
 		t.Fatalf("down = %d, %v", count, err)
 	}
 	if !strings.HasSuffix(f.trace(t), "close "+pane.String()+"\n") ||
@@ -359,7 +369,7 @@ func TestRexDownReportsReadFailureInsteadOfAssumingRelease(t *testing.T) {
 			t.Fatal("retried after a Rex read failed")
 		})
 	})
-	count, err := f.Down(f.starts, lead, false)
+	count, err := f.downFromDefinition(f.starts, lead, false)
 	if count != 1 || err == nil || strings.Contains(f.trace(t), "close "+lead.String()) {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
@@ -379,7 +389,7 @@ func TestRexDownDryReportsStandaloneMemberAndWorker(t *testing.T) {
 	helper := f.paneOf(worker.Name.String())
 	f.set(t, "calls", "")
 	f.out.Reset()
-	if count, err := f.Down(f.starts[:1], "", true); count != 3 || err != nil || strings.TrimSpace(f.trace(t)) != "" {
+	if count, err := f.downFromDefinition(f.starts[:1], "", true); count != 3 || err != nil || strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
 	for _, want := range []string{i18n.Tf("down.would_close", "demo-lead", lead), i18n.Tf("down.would_close_worker", worker.Name, helper)} {
@@ -395,7 +405,9 @@ func TestRexDownTimeoutWithoutCallerNamesEveryRemainingPane(t *testing.T) {
 	f.set(t, "keep-block", "*")
 	f.useLauncher(250)
 	start := f.now()
-	count, err := f.DownByName([]name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, "", false)
+	count, err := f.Launcher.Down(launch.DownReportOrder{
+		Members: []name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, RosterFirst: true,
+	}, "", false)
 	if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {
 		t.Fatalf("down = %d, %v, elapsed = %s", count, err, f.now().Sub(start))
 	}

@@ -254,10 +254,10 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 		t.Fatalf("worker down = %d, %v", count, err)
 	}
 
-	if count, err := f.Down(f.starts, fresh, true); err != nil || count != 3 {
+	if count, err := f.downFromDefinition(f.starts, fresh, true); err != nil || count != 3 {
 		t.Fatalf("dry down = %d, %v", count, err)
 	}
-	if count, err := f.Down(f.starts, fresh, false); err != nil || count != 3 {
+	if count, err := f.downFromDefinition(f.starts, fresh, false); err != nil || count != 3 {
 		t.Fatalf("down = %d, %v, output = %s", count, err, &f.out)
 	}
 	calls := strings.FieldsFunc(f.trace(t), func(r rune) bool { return r == '\n' })

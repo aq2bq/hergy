@@ -147,16 +147,11 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if err != nil {
 		return out, err
 	}
-	self := in.SelfPane
-	var closeErr error
-	switch {
-	case plan.Stopped:
-		_, closeErr = l.DownStopped(plan.Team.Team.Observation(), self, in.Dry)
-	case plan.Built == nil:
-		_, closeErr = l.DownByName(plan.Members, self, in.Dry)
-	default:
-		_, closeErr = l.Down(plan.Built.Starts, self, in.Dry)
+	var order launcher.DownReportOrder
+	if !plan.Stopped {
+		order = launcher.DownReportOrder{Members: plan.Members, RosterFirst: true}
 	}
+	_, closeErr := l.Down(order, in.SelfPane, in.Dry)
 	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
 	if in.Dry {
 		if closeErr == nil {
