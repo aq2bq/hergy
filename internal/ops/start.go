@@ -16,6 +16,7 @@ import (
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	"github.com/aq2bq/hergy/internal/ops/internal/launcher"
 	"github.com/aq2bq/hergy/internal/ops/internal/launchlog"
+	"github.com/aq2bq/hergy/internal/ops/internal/rexrules"
 	"github.com/aq2bq/hergy/internal/ops/internal/terminal"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/source"
@@ -294,6 +295,14 @@ func resumeCommand(definition, name string) string {
 
 func watcherCommand(name string, project domainplace.Project) []string {
 	return []string{executable(), "turns", name, "-C", project.String(), "--lang", i18n.HandedLanguage()}
+}
+
+func watcherRule(bin string) rexrules.Rule {
+	return rexrules.Rule{
+		Name: "hergy-turns", Detect: true,
+		Command: []rexrules.Word{rexrules.Literal(bin), rexrules.Literal("turns"), rexrules.Name()},
+		Flags:   rexrules.Keep("-C --lang", ""),
+	}
 }
 
 // WorkspaceInfo is the selected workspace as an operation result.

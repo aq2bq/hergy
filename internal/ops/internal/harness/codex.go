@@ -18,6 +18,7 @@ import (
 )
 
 var codexDriver = Driver{
+	rule: codexRexRule,
 	plan: planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},
 	transcript: readCodexTranscript, resume: nativeResume{"resume", findCodexSessions},
 	hook: Hook{wire: codex, match: matchCodexHook, decode: decodeCodexHook, after: afterCodexTurn},

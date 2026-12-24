@@ -19,7 +19,8 @@ const (
 )
 
 var agy = Driver{
-	app: "antigravity", doneReply: readAgyReply, ready: agyReady,
+	rule: agyRexRule,
+	app:  "antigravity", doneReply: readAgyReply, ready: agyReady,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{
