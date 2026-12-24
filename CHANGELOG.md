@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Show running members as unavailable in Apply when Rex has no usable status report.
 - Keep a worker hired under the same name safe from a `hergy down` already planned for the previous hire.
 - Let `hergy down` close both panes when a member replacement leaves both open.
 - Keep `hergy refresh` from creating a new pane if the existing pane disappears after its initial check.
