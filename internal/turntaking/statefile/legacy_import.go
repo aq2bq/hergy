@@ -66,7 +66,7 @@ func ImportLegacy(old LegacyState) (*turntaking.Team, error) {
 
 func importLegacyDisplay(record *turntaking.TeamRecord, old LegacyState, members map[string]*turntaking.MemberRecord) {
 	if old.Holder != "" && old.Holder != "human" && members[old.Holder] == nil {
-		old.Holder, old.From, old.Why, old.Since = "human", old.Holder, string(turntaking.Unanswered), old.Roster.ReadAt
+		old.Holder, old.From, old.Why, old.Since = "human", old.Holder, outsideReasonCode(turntaking.Unanswered), old.Roster.ReadAt
 	}
 	if old.Holder == "" && old.From == "" && old.Since.IsZero() && old.Why == "" {
 		return
@@ -74,7 +74,7 @@ func importLegacyDisplay(record *turntaking.TeamRecord, old LegacyState, members
 	holder, _ := legacyParty(members, old.Holder)
 	from, _ := legacyParty(members, old.From)
 	display := &turntaking.LegacyDisplayRecord{Holder: old.Holder, From: old.From, HolderParty: holder, FromParty: from,
-		Since: old.Since, Why: turntaking.OutsideReason(old.Why)}
+		Since: old.Since, Why: readOutsideReason(old.Why)}
 	record.Log = append(record.Log, turntaking.TurnLogRecord{Kind: turntaking.LegacyDisplayRead, At: old.Since, Legacy: display})
 }
 

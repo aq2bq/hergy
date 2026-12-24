@@ -76,7 +76,7 @@ type LegacyStop struct {
 // is forgotten, the human holds the turn, and the state says why.
 func (st *LegacyState) unanswered(name string, at time.Time) {
 	delete(st.Asked, name)
-	st.Holder, st.From, st.Since, st.Why = "human", name, at, string(turntaking.Unanswered)
+	st.Holder, st.From, st.Since, st.Why = "human", name, at, outsideReasonCode(turntaking.Unanswered)
 }
 
 // Waits is who waits for whose answer, as "a → b" lines: one per pair of

@@ -102,7 +102,7 @@ type savedLog struct {
 	At                    time.Time
 	Turn, Handoff, Member int
 	Resolution            turntaking.TurnResultKind
-	Reason                turntaking.OutsideReason
+	Reason                string
 	Legacy                *savedDisplay
 }
 
@@ -110,7 +110,7 @@ type savedDisplay struct {
 	Holder, From           string
 	HolderParty, FromParty savedParty
 	Since                  time.Time
-	Why                    turntaking.OutsideReason
+	Why                    string
 }
 
 type savedHook struct {
@@ -150,10 +150,10 @@ func captureCheckpoint(t turntaking.TeamRecord) Checkpoint {
 	for _, entry := range t.Log {
 		line := savedLog{Kind: entry.Kind, At: entry.At, Turn: w.turn(entry.Turn),
 			Handoff: w.handoff(entry.Handoff), Member: w.member(entry.Member),
-			Resolution: entry.Resolution, Reason: entry.Reason}
+			Resolution: entry.Resolution, Reason: outsideReasonCode(entry.Reason)}
 		if d := entry.Legacy; d != nil {
 			line.Legacy = &savedDisplay{Holder: d.Holder, From: d.From,
-				HolderParty: w.party(d.HolderParty), FromParty: w.party(d.FromParty), Since: d.Since, Why: d.Why}
+				HolderParty: w.party(d.HolderParty), FromParty: w.party(d.FromParty), Since: d.Since, Why: outsideReasonCode(d.Why)}
 		}
 		w.save.Log = append(w.save.Log, line)
 	}
@@ -332,10 +332,10 @@ func restoreCheckpoint(c Checkpoint) (*turntaking.Team, error) {
 	for _, entry := range c.Log {
 		line := turntaking.TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: savedRef(&r, r.turns, entry.Turn),
 			Handoff: savedRef(&r, r.handoffs, entry.Handoff), Member: savedRef(&r, r.members, entry.Member),
-			Resolution: entry.Resolution, Reason: entry.Reason}
+			Resolution: entry.Resolution, Reason: readOutsideReason(entry.Reason)}
 		if d := entry.Legacy; d != nil {
 			line.Legacy = &turntaking.LegacyDisplayRecord{Holder: d.Holder, From: d.From, HolderParty: r.party(d.HolderParty),
-				FromParty: r.party(d.FromParty), Since: d.Since, Why: d.Why}
+				FromParty: r.party(d.FromParty), Since: d.Since, Why: readOutsideReason(d.Why)}
 		}
 		record.Log = append(record.Log, line)
 	}
