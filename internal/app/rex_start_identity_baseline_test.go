@@ -1,16 +1,21 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
@@ -162,6 +167,122 @@ func TestRexDownCanEndAReservedUpBeforeItsFirstPane(t *testing.T) {
 	}
 	if trace := calls(t, filepath.Join(root, "calls")); trace != "" {
 		t.Fatalf("up reached Rex after losing its reservation: %s", trace)
+	}
+}
+
+func TestRexUpRefusesARegistrationChangedDuringItsFinalPaneRead(t *testing.T) {
+	for _, change := range []string{"another up reserves the name", "apply adds a pane"} {
+		t.Run(change, func(t *testing.T) {
+			newFixture(t)
+			mustRun(t, "new", "demo")
+			root := teststate.RexLaunch(t)
+			in := rexIdentityStartInput(t)
+			startRexTestTeam(t, in.Env, "demo")
+			previous := teamState(t, "demo")
+			lead := requireRexIdentityAttempt(t, previous, "demo-lead")
+			window, err := rexid.ParseWindow(lead.WindowID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			block, err := rexid.ParseBlock(teststate.LaunchCaller)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, pane := range previous.Staffing().PlanDown().Panes() {
+				if err := os.Remove(filepath.Join(root, string(pane))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			store, err := staffingfile.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			resolved, err := resolveStart(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			facts := launchFacts(in.Env, resolved, previous.Launch().Workspace, in.Now)
+			absent, _ := previous.Staffing().PlanDown().CheckClosed(nil, time.Time{}, time.Time{})
+			changeRegistration := func() error {
+				if change == "another up reserves the name" {
+					_, err := store.Reserve(previous.Name(), facts, previous.Generation(), absent)
+					return err
+				}
+				attempt, err := store.NewRexAttempt(previous.Name(), previous.Generation(), "demo-new", lead.Kind)
+				if err != nil {
+					return err
+				}
+				return store.PlaceRexAttempt(previous.Name(), previous.Generation(), attempt, window, block)
+			}
+			var beforeBoot atomic.Bool
+			changed := make(chan error, 1)
+			in.Observe = func(event Event) {
+				if event.Start != nil {
+					beforeBoot.Store(true)
+				}
+			}
+			rexfixture.RexSocket(t, func(request rexfixture.RexRequest) string {
+				switch request.Method {
+				case "session.attach_all", "session.list":
+					return fmt.Sprintf(`{"sessions":[{"session_id":%q,"label":"launch-fixture"}]}`, teststate.LaunchSession)
+				case "session.view":
+					return fmt.Sprintf(`{"session_id":%q,"label":"launch-fixture","windows":[]}`, request.Payload.Session)
+				case "target.resolve":
+					if beforeBoot.Swap(false) {
+						changed <- changeRegistration()
+					}
+					return `{"results":[{"status":"not_found"}]}`
+				}
+				return ""
+			})
+			trace := filepath.Join(root, "calls")
+			before := calls(t, trace)
+			_, err = StartTeam(t.Context(), in)
+			select {
+			case changeErr := <-changed:
+				if changeErr != nil {
+					t.Fatal(changeErr)
+				}
+			default:
+				t.Fatal("up did not reach the final pane read")
+			}
+			if change == "another up reserves the name" {
+				if !rexIdentityReservedRefusal(err) || !teamState(t, "demo").Staffing().Reserved() {
+					t.Fatalf("reserved launch refusal = %v", err)
+				}
+			} else {
+				saved := requireRexIdentityAttempt(t, teamState(t, "demo"), "demo-new")
+				if err == nil || !strings.Contains(err.Error(), "is already running") || saved.BlockID != block.String() {
+					t.Fatalf("occupied launch refusal = %v, new pane = %+v", err, saved)
+				}
+			}
+			if calls(t, trace) != before {
+				t.Fatalf("a refused up changed Rex: %s", calls(t, trace))
+			}
+		})
+	}
+}
+
+func TestRexUpRefusesUnreadableStateBeforeBoot(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	in := rexIdentityStartInput(t)
+	in.Observe = func(event Event) {
+		if event.Start != nil {
+			path := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "teams", "demo.json")
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, path, "{")
+		}
+	}
+	_, err := StartTeam(t.Context(), in)
+	if err == nil || !strings.Contains(err.Error(), "cannot save the running team state") {
+		t.Fatalf("up with unreadable state = %v", err)
+	}
+	if trace := calls(t, filepath.Join(root, "calls")); trace != "" {
+		t.Fatalf("up reached Rex after reading invalid state: %s", trace)
 	}
 }
 

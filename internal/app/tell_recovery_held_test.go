@@ -100,8 +100,15 @@ func TestRexTellRejectsAnExitedAgentNeedingHelpWithoutRecordingAHandoff(t *testi
 			if tc.locatorFailed {
 				writeFile(t, filepath.Join(root, "fail-resolve"), testDemoRexBlockID(t, "demo-lead"))
 			}
+			want := "demo-lead has exited and will not restart automatically. The message was not held." + tc.hint
+			in := TellInput{MemberInput: MemberInput{Env: serveEnv(t), Team: opsTeam(t, "demo"), Member: "lead"}, Body: "Read the outline."}
+			result, err := Tell(t.Context(), in)
+			if err == nil || err.Error() != want || result.Queued {
+				t.Fatalf("in-process tell = %+v, %v, want %q without a queue entry", result, err, want)
+			}
+
 			stdout, stderr, code := run("tell", "lead", "Read the outline.", "--team", "demo", "--lang", "en")
-			want := "error: demo-lead has exited and will not restart automatically. The message was not held." + tc.hint + "\n"
+			want = "error: " + want + "\n"
 			if code != 1 || stdout != "" || stderr != want {
 				t.Fatalf("tell = exit %d, stdout %q, stderr %q, want %q", code, stdout, stderr, want)
 			}
@@ -128,6 +135,30 @@ func TestRexTellHoldsWorkForALiveAgentNeedingHelp(t *testing.T) {
 			assertTellRecoveryWork(t, watcher, 1, 1)
 		})
 	}
+}
+
+func TestRexTellQueuesForALiveRecipientInProcess(t *testing.T) {
+	watcher, root := newTellRecoveryFixture(t, recovery.Live, true, false)
+	writeFile(t, filepath.Join(root, "fail-prompt-demo-lead"), "")
+	in := TellInput{MemberInput: MemberInput{Env: serveEnv(t), Team: opsTeam(t, "demo"), Member: "lead"},
+		Body: "Read the outline.", Now: func() time.Time { return watcher.now }}
+	recoveryPath := watcher.w.recovery.watch.Path
+	if err := os.Rename(recoveryPath, recoveryPath+".held"); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := Tell(t.Context(), in); err == nil || result.Queued {
+		t.Fatalf("tell without a recovery record = %+v, %v", result, err)
+	}
+	if err := os.Rename(recoveryPath+".held", recoveryPath); err != nil {
+		t.Fatal(err)
+	}
+	queued, err := Tell(t.Context(), in)
+	if err != nil || !queued.Queued {
+		t.Fatalf("in-process tell = %+v, %v", queued, err)
+	}
+	watcher.now = watcher.now.Add(time.Second)
+	watcher.w.tick()
+	assertTellRecoveryWork(t, watcher, 1, 1)
 }
 
 func TestRexTellRetainsUndeliveredWorkWhenARecipientStopsRecovering(t *testing.T) {

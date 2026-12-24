@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/domain/place"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
@@ -112,6 +113,12 @@ func TestRexHireRefusesBeforeOpeningPaneWhenRegistrationCannotBeSaved(t *testing
 	t.Logf("up (%d):\n%s%s", upCode, up, upErr)
 	if upCode != 1 || !strings.Contains(temporaryID.ReplaceAllString(upErr, ".team-<id>"), "error: The start failed: "+writeError+";") {
 		t.Fatalf("up write failure = %d, stdout %q, stderr %q", upCode, up, upErr)
+	}
+	in := rexIdentityStartInput(t)
+	in.Name = "unsaved"
+	in.Destination = place.ExistingRexSession(teststate.SecondLaunchSession)
+	if _, err := StartTeam(t.Context(), in); err == nil || !strings.Contains(temporaryID.ReplaceAllString(err.Error(), ".team-<id>"), writeError) {
+		t.Fatalf("in-process up write failure = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "unsaved.json")); !os.IsNotExist(err) {
 		t.Fatalf("up registration after failed write: %v", err)

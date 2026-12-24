@@ -234,6 +234,39 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 			t.Fatalf("placed member and worker status = %s", out)
 		}
 	})
+	t.Run("operation", func(t *testing.T) {
+		report, err := Status(t.Context(), StatusInput{MemberInput: in, Now: fixedOpsTime})
+		if err != nil || len(report) != 1 {
+			t.Fatalf("status = %+v, %v", report, err)
+		}
+		team := report[0]
+		if team.Members != 3 || team.Workers != 1 || len(team.Rows) != 4 ||
+			!strings.Contains(team.MoveHint, "rex window move "+member.WindowID) {
+			t.Fatalf("team status = %+v", team)
+		}
+		moved := &StatusSession{ID: teststate.SecondLaunchSession, Label: "second-fixture"}
+		for _, want := range []struct {
+			name, state string
+			live        bool
+			session     *StatusSession
+		}{
+			{member.Label, "working", true, moved},
+			{exited.Label, "", false, moved},
+			{worker.Label, "idle", true, nil},
+		} {
+			index := slices.IndexFunc(team.Rows, func(row StatusRow) bool { return row.Name == want.name })
+			if index < 0 {
+				t.Errorf("no status for %s", want.name)
+				continue
+			}
+			row := team.Rows[index]
+			sameSession := row.Session == want.session ||
+				row.Session != nil && want.session != nil && *row.Session == *want.session
+			if row.State != want.state || row.Live != want.live || !sameSession {
+				t.Errorf("status for %s = %+v, want %q, live %t and session %+v", want.name, row, want.state, want.live, want.session)
+			}
+		}
+	})
 	t.Run("json", func(t *testing.T) {
 		type workspace struct{ ID, Label string }
 		type row struct {

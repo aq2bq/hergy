@@ -1,7 +1,9 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +42,32 @@ func TestRexRecoveryStatusAndWatcherLogForARecipientNeedingHelp(t *testing.T) {
 			if !strings.HasSuffix(row, tc.text) {
 				t.Fatalf("status row = %q, want suffix %q (stdout %q)", row, tc.text, stdout)
 			}
+
+			in := StatusInput{MemberInput: MemberInput{Env: serveEnv(t), Team: opsTeam(t, "demo")}, Now: fixedOpsTime}
+			checkRecovery := func(t *testing.T, moved bool) {
+				t.Helper()
+				result, err := Status(t.Context(), in)
+				if err != nil || len(result) != 1 {
+					t.Fatalf("in-process status = %+v, %v", result, err)
+				}
+				rows := result[0].Rows
+				i := slices.IndexFunc(rows, func(row StatusRow) bool { return row.Name == "demo-lead" })
+				if i < 0 || !strings.Contains(rows[i].Text(), tc.text) || (rows[i].Session != nil) != moved {
+					t.Fatalf("in-process recovery status = %+v, want %q and moved=%t", rows, tc.text, moved)
+				}
+			}
+			checkRecovery(t, false)
+			t.Run("moved", func(t *testing.T) {
+				lead := requireRexIdentityAttempt(t, teamState(t, "demo"), "demo-lead")
+				path := filepath.Join(root, "session."+lead.WindowID)
+				writeFile(t, path, teststate.SecondLaunchSession+"\n")
+				t.Cleanup(func() {
+					if err := os.Remove(path); err != nil {
+						t.Error(err)
+					}
+				})
+				checkRecovery(t, true)
+			})
 
 			dir, err := statefile.DefaultDir()
 			if err != nil {
