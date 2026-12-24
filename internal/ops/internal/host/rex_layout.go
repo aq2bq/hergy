@@ -3,14 +3,15 @@ package host
 import (
 	"errors"
 	"fmt"
-	"github.com/aq2bq/hergy/internal/rexclient"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"maps"
 	"os"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -348,6 +349,49 @@ func (r *Rex) ClosePane(pane name.PaneID) error {
 	})
 	if err == nil && !checked {
 		return runningstate.ErrRunChanged
+	}
+	return err
+}
+
+// CloseWorkerDownPane rechecks the saved hire under the same lock used to close
+// its pane. A stale down must not follow a rehire or a replacement.
+func (r *Rex) CloseWorkerDownPane(pane name.PaneID, plan staffing.Down) error {
+	return r.closeWorkerDown(plan, func(a runningstate.RexAttempt) bool { return a.BlockID == pane.String() })
+}
+
+// CloseWorkerDownTab applies the original pane list even if the tab gained a
+// new pane after planning. Rex removes the tab when its last pane closes.
+func (r *Rex) CloseWorkerDownTab(tab string, plan staffing.Down) error {
+	window, err := rexid.ParseWindow(tab)
+	if err != nil {
+		return err
+	}
+	return r.closeWorkerDown(plan, func(a runningstate.RexAttempt) bool { return a.WindowID == window.String() })
+}
+
+func (r *Rex) closeWorkerDown(plan staffing.Down, match func(runningstate.RexAttempt) bool) error {
+	confirmed := false
+	err := r.store.WithGeneration(r.team, r.generation, func(state runningstate.State) error {
+		if !state.Staffing().OwnsWorkerDown(plan) {
+			return staffing.ErrRunChanged
+		}
+		confirmed = true
+		view, err := r.readView(r.session)
+		if err != nil {
+			return err
+		}
+		panes := plan.Panes()
+		for _, a := range state.OwnedRexPanes() {
+			if slices.Contains(panes, staffing.PaneRef(a.BlockID)) && match(a) && view.owns(a) {
+				if err := r.closeAttempt(a); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err == nil && !confirmed {
+		return staffing.ErrRunChanged
 	}
 	return err
 }

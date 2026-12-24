@@ -6,13 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"io"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
@@ -936,6 +937,7 @@ type downTarget struct {
 	name   domainname.Seen
 	pane   domainname.PaneID
 	worker bool
+	plan   staffing.Down
 	// stopped is whether no agent runs in the pane: the pane hergy named after a
 	// member or a worker, whose agent never started or has ended. A pane that has
 	// no name at all is not a target.
@@ -1054,7 +1056,7 @@ func (l *Launcher) downWorker(label domainname.Seen, selfPane domainname.PaneID,
 	}
 	var tabClosed bool
 	if found {
-		tabClosed, err = l.closeWorkerTab(tab, name, others, dry)
+		tabClosed, err = l.closeWorkerTab(tab, name, others, dry, plan)
 		if err != nil {
 			return closed, err
 		}
@@ -1088,7 +1090,7 @@ func (l *Launcher) workerDownPanes(tab terminal.Tab, tabVisible bool, name domai
 	for _, pane := range panes {
 		switch {
 		case slices.Contains(owned, staffing.PaneRef(pane.ID)):
-			targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true})
+			targets = append(targets, downTarget{name: name, pane: pane.ID, worker: true, plan: plan})
 		case tabVisible && pane.TabID == tab.ID:
 			others++
 		}
@@ -1136,7 +1138,7 @@ func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) (targets []
 // closeWorkerTab closes the worker's tab when no other pane stands in it. Agent
 // may close the tab with its last pane, so it is closed only when it is still
 // there.
-func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others int, dry bool) (bool, error) {
+func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others int, dry bool, plan staffing.Down) (bool, error) {
 	if others > 0 {
 		return false, nil
 	}
@@ -1151,7 +1153,11 @@ func (l *Launcher) closeWorkerTab(tab terminal.Tab, name domainname.Seen, others
 	if !hasTabID(still, tab.ID) {
 		return true, nil
 	}
-	if err := l.driver.CloseTab(tab.ID); err != nil {
+	closeTab := l.driver.CloseTab
+	if plan.Valid() {
+		closeTab = func(id string) error { return l.driver.CloseWorkerDownTab(id, plan) }
+	}
+	if err := closeTab(tab.ID); err != nil {
 		return false, err
 	}
 	fmt.Fprint(l.out, i18n.Tf("down.closing_tab", name))
@@ -1475,7 +1481,12 @@ func (l *Launcher) closeAgentPane(target downTarget) error {
 	if l.sessions != nil {
 		closeFailed = l.sessions.BeforeClose(l.driver, target.name, target.pane, target.worker)
 	}
-	err := l.driver.ClosePane(target.pane)
+	var err error
+	if target.plan.Valid() {
+		err = l.driver.CloseWorkerDownPane(target.pane, target.plan)
+	} else {
+		err = l.driver.ClosePane(target.pane)
+	}
 	if err != nil && closeFailed != nil {
 		closeFailed()
 	}
