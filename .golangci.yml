@@ -140,6 +140,7 @@ linters:
           allow:
             - $gostd
             - golang.org/x/sys/unix$
+            - github.com/aq2bq/hergy/internal/rexclient$
         frozen-writers:
           files:
             - "**/*.go"

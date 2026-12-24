@@ -109,7 +109,7 @@ func (r *RexReader) loop(ctx context.Context, source rexReadSource, ready chan e
 
 func (source *rexReadSource) attach(ctx context.Context) (*rexFeed, error) {
 	if source.endpoint == "" {
-		endpoint, err := RexTurnEndpoint(ctx)
+		endpoint, err := rexclient.Endpoint(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +124,7 @@ func (r *RexReader) initialize(ctx context.Context, f *rexFeed) error {
 		return err
 	}
 	f.track(runs)
-	ctx, cancel := context.WithTimeout(ctx, rexRequestTimeout)
+	ctx, cancel := context.WithTimeout(ctx, rexclient.RequestTimeout)
 	defer cancel()
 	return f.settle(ctx, runs)
 }
@@ -169,7 +169,7 @@ func (r *RexReader) serve(ctx context.Context, f *rexFeed) error {
 				return f.failure
 			}
 			if f.pending() {
-				wait, cancel := context.WithTimeout(ctx, rexRequestTimeout)
+				wait, cancel := context.WithTimeout(ctx, rexclient.RequestTimeout)
 				err := f.settle(wait, nil)
 				cancel()
 				if err != nil {
@@ -189,7 +189,7 @@ func (r *RexReader) serve(ctx context.Context, f *rexFeed) error {
 }
 
 func (r *RexReader) answer(ctx context.Context, f *rexFeed, request rexReadRequest) error {
-	wait, cancel := context.WithTimeout(ctx, rexRequestTimeout)
+	wait, cancel := context.WithTimeout(ctx, rexclient.RequestTimeout)
 	defer cancel()
 	err := f.drain()
 	if err == nil && f.pending() {

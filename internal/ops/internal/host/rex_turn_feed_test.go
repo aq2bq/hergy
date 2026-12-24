@@ -422,7 +422,7 @@ func TestRexControlRejectsOldReplyID(t *testing.T) {
 }
 
 func TestRexRefreshesChangedReportsBeforeAnyNewRead(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), rexRequestTimeout)
+	ctx, cancel := context.WithTimeout(t.Context(), rexclient.RequestTimeout)
 	defer cancel()
 	change := make(chan struct{})
 	refreshed := make(chan struct{})
@@ -479,7 +479,7 @@ func TestRexRefreshesChangedReportsBeforeAnyNewRead(t *testing.T) {
 }
 
 func TestRexCanceledReadDoesNotConsumeAnotherRead(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), rexRequestTimeout)
+	ctx, cancel := context.WithTimeout(t.Context(), rexclient.RequestTimeout)
 	defer cancel()
 	pending := make(chan struct{})
 	resume := make(chan struct{})

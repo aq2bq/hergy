@@ -6,7 +6,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/ops/internal/host"
+	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
 )
@@ -35,7 +35,7 @@ func managedRexRules() ([]byte, error) {
 }
 
 func rexInstaller() rexrules.Installer {
-	return rexrules.Installer{Check: host.CheckRexConfig, Generation: host.RexConfigGeneration, Reload: host.ReloadRexConfig}
+	return rexrules.Installer{Check: rexrules.CheckConfig, Generation: rexclient.RexConfigGeneration, Reload: rexclient.ReloadRexConfig}
 }
 
 // InstalledRex reads the resume rules hergy manages.

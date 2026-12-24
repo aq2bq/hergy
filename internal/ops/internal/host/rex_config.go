@@ -3,27 +3,10 @@ package host
 import (
 	"context"
 
-	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
-// CheckRexConfig reads the structured rule check for the default or staged configuration.
+// CheckRexConfig reads the rule check until the Recovery caller uses rexrules directly.
 func CheckRexConfig(ctx context.Context, path string) (rexrules.Config, error) {
-	raw, err := rexclient.CheckResumeConfig(ctx, path)
-	if err != nil {
-		return rexrules.Config{}, err
-	}
-	config, err := rexrules.ReadConfig(raw)
-	if err != nil {
-		return rexrules.Config{}, rexclient.ErrConfigCheck
-	}
-	return config, nil
+	return rexrules.CheckConfig(ctx, path)
 }
-
-// RexConfigGeneration reads the server configuration generation.
-func RexConfigGeneration(ctx context.Context) (uint64, error) {
-	return rexclient.RexConfigGeneration(ctx)
-}
-
-// ReloadRexConfig reloads the local Rex configuration.
-func ReloadRexConfig(ctx context.Context) error { return rexclient.ReloadRexConfig(ctx) }

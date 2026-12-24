@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/rexclient"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/ops/internal/host"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -26,7 +28,7 @@ func (w *turnWatcher) watchRex(ctx context.Context, bound *host.Rex) error {
 		return err
 	}
 	defer func() { _ = files.Close() }()
-	endpoint, err := host.RexTurnEndpoint(ctx)
+	endpoint, err := rexclient.Endpoint(ctx)
 	if err != nil {
 		return err
 	}
