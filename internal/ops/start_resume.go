@@ -37,7 +37,7 @@ func planResume(ctx context.Context, in StartInput, r *Resolved) ([]MemberResume
 	if err != nil {
 		return nil, refuse("invalid", err)
 	}
-	log, err := openSessionLog()
+	log, err := sessionlog.Open()
 	if err != nil {
 		return nil, i18n.Errorf("up.resume.read_failed", err)
 	}

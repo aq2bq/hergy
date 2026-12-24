@@ -1,25 +1,15 @@
 package ops
 
 import (
-	"path/filepath"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/screenlog"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
-func openSessionLog() (sessionlog.Log, error) {
-	dir, err := screenlog.DefaultDir()
-	if err != nil {
-		return sessionlog.Log{}, err
-	}
-	return sessionlog.At(filepath.Join(dir, "sessions")), nil
-}
-
 func sessionRecorder(run func() sessionlog.Run, now func() time.Time, report func(string)) *sessionlog.Recorder {
 	reportError := func(err error) { report(i18n.Tf("session.not_recorded", err)) }
-	log, err := openSessionLog()
+	log, err := sessionlog.Open()
 	if err != nil {
 		reportError(err)
 		return nil

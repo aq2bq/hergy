@@ -55,7 +55,7 @@ func TestResumeAlternativesUseNewestUniqueStoredSessions(t *testing.T) {
 	}
 	start := staffing.MemberStart{Name: full, Short: member.Short(), Kind: agentkind.FromProfile("codex"), Env: map[string]string{"CODEX_HOME": root}}
 	project := projectPath(t.TempDir())
-	log, err := openSessionLog()
+	log, err := sessionlog.Open()
 	if err != nil {
 		t.Fatal(err)
 	}

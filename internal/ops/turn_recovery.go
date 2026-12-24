@@ -212,7 +212,7 @@ func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, mem
 }
 
 func (r *turnRecovery) alternatives(ctx context.Context, run staffingfile.Reading, start staffing.MemberStart, resume harness.Resume, id staffing.ConversationRef) []string {
-	log, err := openSessionLog()
+	log, err := sessionlog.Open()
 	if err != nil {
 		return nil
 	}

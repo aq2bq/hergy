@@ -66,7 +66,7 @@ func (r TranscriptResult) Incomplete() bool {
 // ReadTranscript reads native logs for the exact sessions associated with one run.
 func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, error) {
 	now := operationTime(in.Now)
-	log, err := openSessionLog()
+	log, err := sessionlog.Open()
 	if err != nil {
 		return TranscriptResult{}, err
 	}

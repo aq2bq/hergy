@@ -28,15 +28,11 @@ type Store struct {
 
 // Open selects this machine's state directory using XDG's absolute-path rule.
 func Open() (Store, error) {
-	root := os.Getenv("XDG_STATE_HOME")
-	if !filepath.IsAbs(root) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return Store{}, err
-		}
-		root = filepath.Join(home, ".local", "state")
+	dir, err := atomicfile.DefaultDir()
+	if err != nil {
+		return Store{}, err
 	}
-	return At(filepath.Join(root, "hergy", "teams")), nil
+	return At(filepath.Join(dir, "teams")), nil
 }
 
 // At selects an explicit state directory, principally for tests.
