@@ -11,6 +11,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
@@ -81,7 +82,7 @@ func TestRexApplyRestoresDeliveryAndKeepsPreviousConversationHistory(t *testing.
 	const body = "Keep this delivery through the new invocation."
 	team := f.w.watch.Team()
 	lead := team.NamedMember("lead")
-	if team.RecordLegacyTell("builder", "lead", body, f.now, true) == nil {
+	if team.RecordLegacyTell("builder", "lead", body, f.now, recovery.RestoreHeldTell(old.Ref)) == nil {
 		t.Fatal("fixture did not box the handoff")
 	}
 	box := lead.Box()
