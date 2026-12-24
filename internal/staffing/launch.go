@@ -48,8 +48,9 @@ type Workspace struct {
 	ID, Label string
 }
 
-// WorkerSlot records the definition and profile inputs available for a hire.
-type WorkerSlot struct {
+// WorkerProfileAtLaunch records the profile and its fingerprints at up.
+// Apply compares this snapshot with current settings. Hire uses current settings.
+type WorkerProfileAtLaunch struct {
 	From, Purpose, Profile, Start, Env string
 }
 
@@ -94,20 +95,20 @@ type LaunchPlace struct {
 
 // Registration is the detached set of facts used when restoring a Launch.
 type Registration struct {
-	Ref              LaunchRef
-	Team, Definition string
-	Place            LaunchPlace
-	StartedAt        time.Time
-	Executable, Lang string
-	Reserved         bool
-	Topology         *Topology
-	WorkerSlots      []WorkerSlot
-	Hires            []Hire
-	Received         []Receipt
-	Invocations      map[string]Invocation
-	Replacements     map[string]Replacement
-	Startup          StartupResult
-	Bootstrap        []PromptOutcome
+	Ref                    LaunchRef
+	Team, Definition       string
+	Place                  LaunchPlace
+	StartedAt              time.Time
+	Executable, Lang       string
+	Reserved               bool
+	Topology               *Topology
+	WorkerProfilesAtLaunch []WorkerProfileAtLaunch
+	Hires                  []Hire
+	Received               []Receipt
+	Invocations            map[string]Invocation
+	Replacements           map[string]Replacement
+	Startup                StartupResult
+	Bootstrap              []PromptOutcome
 }
 
 // Launch owns the team's registration for one up-to-down lifetime.
@@ -126,7 +127,7 @@ func (l *Launch) Team() string { return l.registration.Team }
 func (l *Launch) Registration() Registration { return l.registration.clone() }
 
 func (r Registration) clone() Registration {
-	r.WorkerSlots = slices.Clone(r.WorkerSlots)
+	r.WorkerProfilesAtLaunch = slices.Clone(r.WorkerProfilesAtLaunch)
 	r.Hires = slices.Clone(r.Hires)
 	r.Received = slices.Clone(r.Received)
 	for i := range r.Received {
