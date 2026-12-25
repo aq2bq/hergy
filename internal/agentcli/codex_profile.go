@@ -58,10 +58,12 @@ func readCodexProfile(args []string, env map[string]string) LegacyProfileSetting
 				}
 				remember(&tierArgs, args[:size])
 			case codexFastFeature:
-				flag, err := strconv.ParseBool(value)
-				if err == nil {
-					feature = agentmodel.FastFromBool(flag)
-				} else {
+				switch strings.TrimSpace(raw) {
+				case "true":
+					feature = agentmodel.FastOn
+				case "false":
+					feature = agentmodel.FastOff
+				default:
 					feature = agentmodel.FastUnset
 				}
 				remember(&featureArgs, args[:size])
@@ -136,6 +138,7 @@ func expandCodexProfile(values agentmodel.Settings, args []string, env map[strin
 		}
 	}
 	switch values.Fast {
+	case agentmodel.FastUnset:
 	case agentmodel.FastOn:
 		flags = append(flags, "-c", codexTier+"=fast", "-c", codexFastFeature+"=true")
 	case agentmodel.FastOff:

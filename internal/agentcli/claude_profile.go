@@ -40,6 +40,9 @@ func readClaudeProfile(args []string, env map[string]string) LegacyProfileSettin
 	if size == 0 {
 		return result
 	}
+	if _, nextSize, _ := claudeSettingsArg(result.Args[index+size:]); nextSize > 0 {
+		return result
+	}
 	config, err := readModelObject(value)
 	if err != nil {
 		return result

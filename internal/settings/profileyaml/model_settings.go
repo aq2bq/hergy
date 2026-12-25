@@ -1,8 +1,9 @@
 package profileyaml
 
 import (
-	"github.com/aq2bq/hergy/internal/i18n"
 	"strconv"
+
+	"github.com/aq2bq/hergy/internal/i18n"
 
 	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"go.yaml.in/yaml/v3"

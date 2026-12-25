@@ -172,7 +172,7 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 		}
 	}
 	if entry.Kind != "" {
-		for _, problem := range settings.ModelSettingsProblems(rules, name, entry.Kind, entry.ModelSettings, entry.Args, envMap(entry.Env)) {
+		for _, problem := range ModelSettingsProblems(rules, name, entry.Kind, entry.ModelSettings, entry.Args, envMap(entry.Env)) {
 			node := yamlMappingValue(value, problem.Field)
 			problem.Line = value.Line
 			if node != nil {
@@ -272,7 +272,26 @@ func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string, rul
 	if len(rules) > 0 {
 		modelRules = rules[0]
 	}
-	return append(problems, settings.ModelSettingsProblems(modelRules, draft.Name, draft.Kind, draft.ModelSettings, draft.Args, envMap(draft.Env))...)
+	return append(problems, ModelSettingsProblems(modelRules, draft.Name, draft.Kind, draft.ModelSettings, draft.Args, envMap(draft.Env))...)
+}
+
+// ModelSettingsProblems gives file loading, validation and editing the same diagnostics.
+func ModelSettingsProblems(rules settings.ProfileRules, name, kind string, model agentmodel.Settings, args []string, env map[string]string) []settings.Problem {
+	if model == (agentmodel.Settings{}) {
+		return nil
+	}
+	problems := []agentmodel.Problem{{Field: "kind", Key: "profile.model-rules-unavailable"}}
+	if rules != nil {
+		problems = rules.Problems(kind, model, args, env)
+	}
+	var out []settings.Problem
+	for _, problem := range problems {
+		out = append(out, settings.Problem{
+			Sev: settings.Error, Field: problem.Field, Key: problem.Key, Args: problem.Args,
+			Text: i18n.Tf("profile.model-field-problem", name, problem.Field, i18n.Tf(problem.Key, problem.Args...)),
+		})
+	}
+	return out
 }
 
 func envMap(pairs []settings.EnvPair) map[string]string {

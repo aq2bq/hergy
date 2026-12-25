@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/aq2bq/hergy/internal/agentcli"
 	"io"
 	"os"
 	"os/signal"
@@ -16,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/agentcli"
 
 	"github.com/aq2bq/hergy/internal/domain/document"
 

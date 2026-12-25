@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/source"
@@ -12,12 +11,12 @@ import (
 
 type testProfileRules struct{ calls int }
 
-func (r *testProfileRules) Problems(_ agentkind.Kind, _ agentmodel.Settings, _ []string, _ map[string]string) []agentmodel.Problem {
+func (r *testProfileRules) Problems(_ string, _ agentmodel.Settings, _ []string, _ map[string]string) []agentmodel.Problem {
 	r.calls++
 	return nil
 }
 
-func (*testProfileRules) Expand(_ agentkind.Kind, _ agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
+func (*testProfileRules) Expand(_ string, _ agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
 	return args, env, nil
 }
 

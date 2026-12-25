@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/aq2bq/hergy/internal/agentcli"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/agentcli"
 
 	"github.com/aq2bq/hergy/internal/apicontract"
 	"github.com/aq2bq/hergy/internal/display"

@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/document"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -230,8 +229,8 @@ func profileParts(before, after View, bm, am settings.MemberNode) []PartChange {
 	afterArgs, afterEnv := ap.Args, ap.Env
 	settingsChanged := bp.ModelSettings != ap.ModelSettings
 	if before.ProfileRules != nil && after.ProfileRules != nil {
-		bargs, benv, berr := before.ProfileRules.Expand(agentkind.FromProfile(bp.Kind), bp.ModelSettings, bp.Args, bp.Env)
-		aargs, aenv, aerr := after.ProfileRules.Expand(agentkind.FromProfile(ap.Kind), ap.ModelSettings, ap.Args, ap.Env)
+		bargs, benv, berr := before.ProfileRules.Expand(bp.Kind, bp.ModelSettings, bp.Args, bp.Env)
+		aargs, aenv, aerr := after.ProfileRules.Expand(ap.Kind, ap.ModelSettings, ap.Args, ap.Env)
 		if berr == nil && aerr == nil {
 			beforeArgs, beforeEnv = bargs, benv
 			afterArgs, afterEnv = aargs, aenv

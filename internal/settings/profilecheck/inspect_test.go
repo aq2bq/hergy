@@ -1,11 +1,11 @@
 package profilecheck
 
 import (
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -181,10 +181,10 @@ func TestRenameKeepsEveryOtherLine(t *testing.T) {
 
 type fixtureModelRules struct{}
 
-func (fixtureModelRules) Problems(_ agentkind.Kind, _ agentmodel.Settings, _ []string, _ map[string]string) []agentmodel.Problem {
+func (fixtureModelRules) Problems(_ string, _ agentmodel.Settings, _ []string, _ map[string]string) []agentmodel.Problem {
 	return []agentmodel.Problem{{Field: "model", Key: "profile.model-duplicate", Args: []any{"model"}}}
 }
-func (fixtureModelRules) Expand(_ agentkind.Kind, _ agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
+func (fixtureModelRules) Expand(_ string, _ agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
 	return args, env, nil
 }
 

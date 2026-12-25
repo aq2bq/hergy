@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentmodel"
@@ -134,12 +135,12 @@ func editOpenCodeModel(config modelObject, model string, edit func(modelObject))
 		objects = append(objects, child)
 	}
 	edit(objects[len(objects)-1])
-	for i := len(keys) - 1; i >= 0; i-- {
+	for i, key := range slices.Backward(keys) {
 		parent, child := objects[i], objects[i+1]
 		if len(child) == 0 {
-			delete(parent, keys[i])
+			delete(parent, key)
 		} else {
-			parent[keys[i]] = jsonValue(child)
+			parent[key] = jsonValue(child)
 		}
 	}
 	return nil

@@ -29,6 +29,7 @@ const (
 	OpRemove
 	// OpRename writes another name on one profile's key.
 	OpRename
+	// OpSetModelSetting writes or removes one model setting.
 	OpSetModelSetting
 )
 
@@ -52,14 +53,17 @@ type Op struct {
 // SetKind is the op that writes one profile's kind.
 func SetKind(name, kind string) Op { return Op{Kind: OpSetKind, Name: name, KindName: kind} }
 
+// SetModel writes or clears the model.
 func SetModel(name string, value agentmodel.Model) Op {
 	return setModelSetting(name, "model", agentmodel.Settings{Model: value})
 }
 
+// SetEffort writes or clears the reasoning effort.
 func SetEffort(name string, value agentmodel.Effort) Op {
 	return setModelSetting(name, "effort", agentmodel.Settings{Effort: value})
 }
 
+// SetFast writes or clears the fast mode override.
 func SetFast(name string, value agentmodel.Fast) Op {
 	return setModelSetting(name, "fast", agentmodel.Settings{Fast: value})
 }

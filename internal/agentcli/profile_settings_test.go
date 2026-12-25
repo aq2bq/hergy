@@ -31,7 +31,7 @@ func TestProfileSettingsRoundTrip(t *testing.T) {
 			}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.kind+"/"+string(tt.settings.Model)+"/"+tt.settings.Fast.String(), func(t *testing.T) {
+		t.Run(tt.kind+"/"+string(tt.settings.Model), func(t *testing.T) {
 			driver := Lookup(agentkind.FromProfile(tt.kind))
 			args, env, err := driver.ExpandProfileSettings(tt.settings, tt.args, tt.env)
 			if err != nil {

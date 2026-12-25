@@ -9,12 +9,14 @@ import (
 	"time"
 )
 
+// ProfileModelChoice is a model and its known capabilities.
 type ProfileModelChoice struct {
 	Name    string   `json:"name"`
 	Efforts []string `json:"efforts,omitempty"`
 	Fast    bool     `json:"fast,omitempty"`
 }
 
+// ProfileChoices holds suggestions from the selected driver.
 type ProfileChoices struct {
 	Models  []ProfileModelChoice `json:"models,omitempty"`
 	Efforts []string             `json:"efforts,omitempty"`

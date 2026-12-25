@@ -8,10 +8,12 @@ import (
 // ProfileRules resolves the settings rule for a registered kind.
 type ProfileRules struct{}
 
-func (ProfileRules) Problems(kind agentkind.Kind, settings agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
-	return Lookup(kind).ProfileSettingsProblems(settings, args, env)
+// Problems reports the selected driver's profile problems.
+func (ProfileRules) Problems(kind string, settings agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
+	return Lookup(agentkind.FromProfile(kind)).ProfileSettingsProblems(settings, args, env)
 }
 
-func (ProfileRules) Expand(kind agentkind.Kind, settings agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
-	return Lookup(kind).ExpandProfileSettings(settings, args, env)
+// Expand converts the selected driver's settings to an invocation.
+func (ProfileRules) Expand(kind string, settings agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
+	return Lookup(agentkind.FromProfile(kind)).ExpandProfileSettings(settings, args, env)
 }

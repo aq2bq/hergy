@@ -26,6 +26,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -119,6 +120,7 @@ func (c *Catalog) WithProfileRules(rules settings.ProfileRules) *Catalog {
 	return &out
 }
 
+// ProfileRules returns the rules supplied to the catalog.
 func (c *Catalog) ProfileRules() settings.ProfileRules { return c.profileRules }
 
 func (c *Catalog) parseProfiles(text, path string) (map[string]settings.Profile, error) {
@@ -128,7 +130,7 @@ func (c *Catalog) parseProfiles(text, path string) (map[string]settings.Profile,
 	}
 	for _, name := range slices.Sorted(maps.Keys(profiles)) {
 		p := profiles[name]
-		if problems := settings.ModelSettingsProblems(c.profileRules, name, p.Kind, p.ModelSettings, p.Args, p.Env); len(problems) > 0 {
+		if problems := profilecheck.ModelSettingsProblems(c.profileRules, name, p.Kind, p.ModelSettings, p.Args, p.Env); len(problems) > 0 {
 			return nil, errors.New(problems[0].Text)
 		}
 	}
