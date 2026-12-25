@@ -186,8 +186,16 @@ func applyLines(src *yamledit.Source, root *yaml.Node, op Op) error {
 	case OpSetModelSetting:
 		return putModelSettingLines(src, item, op.modelKey, op.modelValue, "profiles."+op.Name+"."+op.modelKey)
 	case OpSetArgs:
+		if len(op.Args) == 0 && item.Style&yaml.FlowStyle != 0 {
+			yamledit.RemoveFlowKeyLines(src, item, "args")
+			return nil
+		}
 		return yamledit.ReplaceSeq(src, item, "args", op.Args)
 	default:
+		if len(op.EnvPairs) == 0 && item.Style&yaml.FlowStyle != 0 {
+			yamledit.RemoveFlowKeyLines(src, item, "env")
+			return nil
+		}
 		return yamledit.ReplaceMap(src, item, "env", orderedEnvPairs(op.EnvPairs))
 	}
 }
@@ -307,14 +315,28 @@ func putModelSettingLines(src *yamledit.Source, item *yaml.Node, key string, val
 		}
 		return nil
 	}
+	old := yamledit.MappingValue(item, key)
+	if old == nil && flow {
+		line := src.Line(item.Line)
+		start := yamledit.ByteColumn(line, item.Column)
+		if start >= len(line) || line[start] != '{' {
+			return src.Shape(label)
+		}
+		literal := value.Value
+		if value.Tag == "!!str" {
+			literal = yamledit.ScalarLiteral(literal, yaml.DoubleQuotedStyle)
+		}
+		added := key + ": " + literal
+		if len(item.Content) > 0 {
+			added += ", "
+		}
+		src.ReplaceLine(item.Line, []string{line[:start+1] + added + line[start+1:]})
+		return nil
+	}
 	if value.Tag == "!!str" {
 		return putKeyLines(src, item, key, value.Value, label)
 	}
-	old := yamledit.MappingValue(item, key)
 	if old == nil {
-		if flow {
-			return src.Shape(label)
-		}
 		src.Insert(yamledit.NodeEndLine(item), yamledit.Spaces(yamledit.MappingIndent(item))+key+": "+value.Value)
 		return nil
 	}

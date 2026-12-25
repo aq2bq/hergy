@@ -28,3 +28,26 @@ func TestModelSettingsYAMLBooleansAndComments(t *testing.T) {
 		t.Fatalf("emit = %q (%v)", emitted, err)
 	}
 }
+
+func TestModelSettingsCanMigrateAFlowProfile(t *testing.T) {
+	raw := []byte("version: 1\nprofiles: {p: {kind: claude, args: [--model, opus]}, q: {kind: codex}} # keep\n")
+	edits := []Op{SetModel("p", "opus"), SetEffort("p", "high"), SetFast("p", agentmodel.FastOff), SetArgs("p", nil)}
+	for _, edit := range edits {
+		var err error
+		raw, err = EditYAML(raw, "profiles.yaml", edit)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	profiles, err := ParseProfiles(string(raw), "profiles.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := profiles["p"]
+	if p.ModelSettings != (agentmodel.Settings{Model: "opus", Effort: "high", Fast: agentmodel.FastOff}) || len(p.Args) != 0 {
+		t.Fatalf("profile = %+v", p)
+	}
+	if !strings.HasSuffix(string(raw), ", q: {kind: codex}} # keep\n") {
+		t.Fatalf("unrelated entry or comment changed: %q", raw)
+	}
+}

@@ -25,6 +25,9 @@ func TestProfileSettingsRoundTrip(t *testing.T) {
 		{"codex", agentmodel.Settings{Fast: agentmodel.FastOff}, nil, nil},
 		{"agy", agentmodel.Settings{Model: "gemini-4-neon", Effort: "low"},
 			[]string{"--mode", "plan"}, nil},
+		{"opencode", agentmodel.Settings{Model: "example/reasoner"}, nil, map[string]string{
+			EnvConfigContent: `{"providers":{}}`,
+		}},
 		{"opencode", agentmodel.Settings{Model: "example/reasoner", Effort: "high"},
 			[]string{"--standalone"}, map[string]string{
 				"KEEP": "value", EnvConfigContent: `{"providers":{"example":{"models":{"reasoner":{"settings":{"baseURL":"https://example.com"}}}}}}`,

@@ -48,7 +48,7 @@ func (m *profileModelLookup) options() profileModelOptions {
 	choices, err := m.read()
 	pending.option = profileModelOptions{ProfileChoices: choices, Unavailable: err != nil}
 	m.mu.Lock()
-	if err == nil && (len(choices.Models) > 0 || len(choices.Efforts) > 0) {
+	if err == nil && len(choices.Models) > 0 {
 		m.option = pending.option
 		m.expires = time.Now().Add(profileModelTTL)
 	}

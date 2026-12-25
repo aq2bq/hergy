@@ -58,11 +58,13 @@ func readOpenCodeProfile(args []string, env map[string]string) LegacyProfileSett
 		return result
 	}
 	result.Settings.Model = agentmodel.Model(model)
-	if err := editOpenCodeModel(config, string(result.Settings.Model), func(options modelObject) {
+	if err := editOpenCodeModel(config, string(result.Settings.Model), func(options modelObject) bool {
 		result.Settings.Effort = agentmodel.Effort(options.text("reasoningEffort"))
-		if result.Settings.Effort != "" {
-			delete(options, "reasoningEffort")
+		if result.Settings.Effort == "" {
+			return false
 		}
+		delete(options, "reasoningEffort")
+		return true
 	}); err != nil {
 		return LegacyProfileSettings{Args: args, Env: env, Settings: result.Settings}
 	}
@@ -90,8 +92,9 @@ func checkOpenCodeProfile(values agentmodel.Settings, args []string, env map[str
 	}
 	if err == nil && values.Effort != "" {
 		duplicate := false
-		err = editOpenCodeModel(config, model, func(options modelObject) {
+		err = editOpenCodeModel(config, model, func(options modelObject) bool {
 			duplicate = options.text("reasoningEffort") != ""
+			return false
 		})
 		if duplicate {
 			return []agentmodel.Problem{duplicateModelProblem("effort")}
@@ -111,8 +114,9 @@ func expandOpenCodeProfile(values agentmodel.Settings, args []string, env map[st
 	model := string(values.Model)
 	config["model"] = jsonValue(model)
 	if values.Effort != "" {
-		if err := editOpenCodeModel(config, model, func(options modelObject) {
+		if err := editOpenCodeModel(config, model, func(options modelObject) bool {
 			options["reasoningEffort"] = jsonValue(values.Effort)
+			return true
 		}); err != nil {
 			return nil, nil, err
 		}
@@ -120,7 +124,7 @@ func expandOpenCodeProfile(values agentmodel.Settings, args []string, env map[st
 	return args, openCodeProfileEnv(env, config), nil
 }
 
-func editOpenCodeModel(config modelObject, model string, edit func(modelObject)) error {
+func editOpenCodeModel(config modelObject, model string, edit func(modelObject) bool) error {
 	provider, modelID, ok := strings.Cut(model, "/")
 	if !ok || provider == "" || modelID == "" {
 		return nil
@@ -134,7 +138,9 @@ func editOpenCodeModel(config modelObject, model string, edit func(modelObject))
 		}
 		objects = append(objects, child)
 	}
-	edit(objects[len(objects)-1])
+	if !edit(objects[len(objects)-1]) {
+		return nil
+	}
 	for i, key := range slices.Backward(keys) {
 		parent, child := objects[i], objects[i+1]
 		if len(child) == 0 {
