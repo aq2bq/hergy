@@ -14,51 +14,16 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 
 	"github.com/aq2bq/hergy/internal/display/status"
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 )
-
-// StatusRow is one member or worker observed by the status operation.
-type StatusRow struct {
-	status.Row
-	Recovery     *MemberRecovery
-	Session      *StatusSession
-	recoveryText string
-}
-
-// StatusSession identifies a member's observed session after its pane moves.
-type StatusSession struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-}
-
-// MemberRecovery is the machine-readable recovery observation for a status row.
-type MemberRecovery struct {
-	Phase     string `json:"phase"`
-	Reason    string `json:"reason,omitempty"`
-	SessionID string `json:"session_id,omitempty"`
-}
-
-// Text returns the shared status wording for this read row.
-func (r StatusRow) Text() string {
-	text := r.Row.Text()
-	if r.recoveryText != "" {
-		text = r.recoveryText
-		if r.Worker {
-			text += i18n.T("status.worker_suffix")
-		}
-	}
-	if r.Session != nil {
-		text += i18n.Tf("status.pane_session", r.Session.Label)
-	}
-	return text
-}
 
 // TeamStatus contains every value a CLI or DTO needs to display one team.
 type TeamStatus struct {
 	Team              RunningTeam
-	Rows              []StatusRow
+	Rows              []status.Row
 	Members, Workers  int
 	Judgement         string
 	Turn              []display.Field
@@ -147,39 +112,37 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 			agents = append(agents, agent.Agent)
 		}
 	}
-	roster := rexadapter.ObserveStatusRows(launch, one.Built.Starts, agents)
-	rows := status.FromObservedRows(roster, func(member domainname.Seen) (string, error) {
-		return reader.Screen(ctx, read.targets[member.String()])
-	})
-	status.ObserveScreens(rows, in.Now)
+	observed := rexadapter.ObserveStatusRows(launch, one.Built.Starts, agents)
+	roster := turntaking.StatusRoster{Members: make([]turntaking.StatusObservation, len(observed))}
+	for i, row := range observed {
+		roster.Members[i] = turntaking.StatusObservation{Member: row.StatusMember, Report: row.Agent.Status,
+			Readiness: turnrex.ReadinessOf(row.Agent.RexStatus())}
+	}
+	observeStatusScreens(roster, func(member string) (string, error) {
+		return reader.Screen(ctx, read.targets[member])
+	}, in.Now)
 	record := readStatusRecovery(read.state)
 	localPresence := statusPresence(ctx, reader, read.state.Launch().Workspace.ID)
-	for _, row := range rows {
-		statusRow := withStatusRecovery(row, record, read.state, func(ref staffing.AgentRef) recovery.Presence {
+	for i := range roster.Members {
+		row := &roster.Members[i]
+		row.Recovery = statusRecovery(row.Member.Name, row.Report, record, read.state, func(ref staffing.AgentRef) recovery.Presence {
 			if agent, ok := moved[ref.Pane]; ok {
 				return recoveryrex.Presence(agent.Process)
 			}
 			return localPresence(ref)
 		})
-		if location, ok := read.movedPane(row.Name); ok {
+		if location, ok := read.movedPane(row.Member.Name); ok {
 			space := read.workspace(location.Session.String())
-			statusRow.Session = &StatusSession{ID: space.ID, Label: space.Label}
-			if out.MoveHint == "" {
-				out.MoveHint = read.returnWindowHint(location)
-			}
+			row.Session = &turntaking.StatusSession{ID: space.ID, Label: space.Label, Window: location.Window.String(), ReturnTo: read.state.Launch().Workspace.ID}
 		}
-		out.Rows = append(out.Rows, statusRow)
 	}
-	out.Members, out.Workers = status.Counts(rows)
 	out.RexResumeWarnings = runningRexResume(ctx, assessment, read, reader)
 	turn, watching := readTeamTurn(one.Name, read.watching)
-	input := activity.Input{Team: one.Name, Turn: turn, Watching: watching, Now: operationTime(in.Now)}
-	for _, row := range rows {
-		if row.Live {
-			input.Agents = append(input.Agents, activity.Agent{Agent: domainname.Observe(row.Name), Status: row.State})
-		}
-	}
-	out.Judgement = activity.TeamText(activity.Of(input).State)
+	roster.Turn, roster.Watching = turn, watching
+	reading := roster.Read(operationTime(in.Now))
+	out.Rows = status.Rows(reading)
+	out.Members, out.Workers, out.MoveHint = reading.Members, reading.Workers, status.MoveHint(reading)
+	out.Judgement = activity.TeamText(reading.Activity)
 	if in.Team.String() != "" {
 		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
 	}

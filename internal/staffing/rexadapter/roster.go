@@ -1,58 +1,26 @@
 package rexadapter
 
-import (
-	"slices"
-	"strings"
+import "github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/staffing"
-)
-
-// StatusRow holds the member settings and the invocation visible in Rex.
+// StatusRow pairs Staffing's roster decision with the corresponding Rex report.
 type StatusRow struct {
-	Name         name.Seen
-	Role         string
-	Kind         agentkind.Kind
-	Agent        Agent
-	Live, Worker bool
+	staffing.StatusMember
+	Agent Agent
 }
 
-// ObserveStatusRows combines the definition's members, current invocations and
-// registered hires, preserving definition order and appending workers last.
+// ObserveStatusRows adapts a Rex inventory to Staffing's status roster.
 func ObserveStatusRows(launch *staffing.Launch, members []staffing.MemberStart, agents []Agent) []StatusRow {
-	live := make(map[string]Agent, len(agents))
-	for _, agent := range TeamAgents(launch, agents) {
-		if _, exists := live[agent.Name.String()]; !exists {
-			live[agent.Name.String()] = agent
+	observed := make([]staffing.StatusAgent, len(agents))
+	for i, agent := range agents {
+		observed[i] = staffing.StatusAgent{Label: agent.Name.String(), Pane: staffing.PaneRef(agent.PaneID), Kind: agent.Kind}
+	}
+	roster := launch.StatusRoster(members, observed)
+	rows := make([]StatusRow, len(roster))
+	for i, member := range roster {
+		rows[i].StatusMember = member
+		if member.Live {
+			rows[i].Agent = agents[member.Observation]
 		}
 	}
-	seen := make(map[string]bool, len(members))
-	roster := make([]StatusRow, 0, len(members))
-	add := func(label name.Seen, role string, kind agentkind.Kind, worker bool) {
-		if seen[label.String()] {
-			return
-		}
-		seen[label.String()] = true
-		agent, observed := live[label.String()]
-		if !agent.Kind.IsZero() {
-			kind = agent.Kind
-		}
-		roster = append(roster, StatusRow{Name: label, Role: role, Kind: kind, Agent: agent, Live: observed, Worker: worker})
-	}
-	for _, member := range members {
-		add(member.Name.Observation(), member.Role, member.Kind, false)
-	}
-	invocations := launch.Invocations()
-	slices.SortFunc(invocations, func(a, b staffing.Invocation) int { return strings.Compare(a.Label, b.Label) })
-	for _, invocation := range invocations {
-		if _, hired := launch.HiredWorker(invocation.Label); !hired {
-			add(name.Observe(invocation.Label), "", invocation.Kind, false)
-		}
-	}
-	for _, hire := range launch.Hires() {
-		invocation, _ := launch.Invocation(hire.Name)
-		add(name.Observe(hire.Name), "", invocation.Kind, true)
-	}
-	return roster
+	return rows
 }

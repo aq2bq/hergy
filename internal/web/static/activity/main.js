@@ -76,7 +76,6 @@ var nodeStates = {
   idle: "idle",
   "not-running": "absent"
 };
-var RANK = { answer: 0, turn: 1, stalled: 2, working: 3 };
 var words = JSON.parse((document.getElementById("activity-words") || {}).textContent || "{}");
 var enc = (s) => encodeURIComponent(String(s == null ? "" : s));
 var selected = y(null);
@@ -146,9 +145,6 @@ function sheetOf(item, docs) {
     lastActivityAt: doc?.last_activity_at ?? null
   };
 }
-function sortTeams(rows) {
-  return rows.slice().sort((a, b) => RANK[a.state] - RANK[b.state] || a.name.localeCompare(b.name));
-}
 async function readBoard(stop) {
   if (exports_hq && readGroups2)
     await readGroups2();
@@ -171,7 +167,7 @@ async function readBoard(stop) {
   for (const name of Array.from(docs.keys()))
     if (wanted.indexOf(name) < 0)
       docs.delete(name);
-  const teams = sortTeams(items.map((t) => sheetOf(t, docs)));
+  const teams = items.slice().sort((a, b) => a.summary.board_rank - b.summary.board_rank || a.name.localeCompare(b.name)).map((t) => sheetOf(t, docs));
   if (!selected.value || !teams.some((t) => t.name === selected.value)) {
     const pick = openedTeam();
     const found = pick.name ? teams.find((t) => t.name === pick.name && (!pick.group || t.project === pick.group)) : null;

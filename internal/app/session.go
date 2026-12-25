@@ -9,6 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
@@ -135,11 +136,7 @@ func (s session) workspace(id string) staffingrex.Workspace {
 
 func (s session) returnWindowHint(location staffingrex.PaneLocation) string {
 	workspace := s.workspace(location.Session.String())
-	window := location.Window.String()
-	if window == "" {
-		window = "WINDOW"
-	}
-	return i18n.Tf("rex.return_window", workspace.Label, window, workspace.ID, s.state.Launch().Workspace.ID)
+	return display.ReturnWindowHint(workspace.Label, location.Window.String(), workspace.ID, s.state.Launch().Workspace.ID)
 }
 
 func (s session) refuseMovedPane(member string) error {

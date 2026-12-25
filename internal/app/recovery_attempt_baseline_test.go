@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/rexclient"
@@ -70,7 +69,7 @@ func TestStatusRecoveryPrefersTheRecordedConversation(t *testing.T) {
 		record := recovery.Record{Members: map[string]recovery.Phase{
 			"demo-lead": {Kind: recovery.Waiting, Conversation: conversation, Since: now},
 		}}
-		got := withStatusRecovery(status.Row{Name: "demo-lead"}, record, run, nil)
+		got := projectTestStatusRecovery("", false, record, run)
 		if got.Recovery == nil || got.Recovery.SessionID != want {
 			t.Errorf("conversation %q: got %+v, want %q", conversation, got.Recovery, want)
 		}

@@ -152,8 +152,8 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		emit(in.Observe, Event{Text: note})
 	}
 	emit(in.Observe, Event{Text: pluginNote()})
-	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout, eventWriter{in.Observe}).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
-	l.Observe(func(e launcher.Event) { emit(in.Observe, Event{Progress: progressOf(e)}) })
+	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
+	l.Observe(observeLauncher(in.Observe))
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	var warnings recordingWarnings
 	defer warnings.emit(in.Observe)

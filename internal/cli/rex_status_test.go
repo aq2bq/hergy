@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -142,4 +143,46 @@ func TestRexStatusWithoutRunningTeams(t *testing.T) {
 	newCLIRex(t)
 	wantLines(t, mustRun(t, "status"), "no teams are running")
 	wantCLIContains(t, mustRun(t, "status", "--json"), `"teams": []`)
+}
+
+func TestRexStatusKeepsDefinitionAndHireOrderInTextAndJSON(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "demo")
+	windows := []cliRexWindow{
+		cliWindow(1, "demo", cliBlock(1, "demo-lead", "blocked")),
+		cliWindow(2, "worker:demo/zeta", cliBlock(2, "demo-zeta", "blocked")),
+		cliWindow(3, "worker:demo/alpha", cliBlock(3, "demo-alpha", "done")),
+	}
+	registerCLIRun(t, f.proj, "demo", "demo", windows...)
+	for _, label := range []string{"demo-zeta", "demo-alpha"} {
+		if err := teststate.Hire("demo", teststate.Worker{Name: label, From: "lead"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	placeCLIWindows(t, root, windows...)
+
+	text := mustRun(t, "status", "demo")
+	lines := []string{
+		"demo-lead: blocked (waiting for permission)",
+		"demo-builder: not running",
+		"demo-zeta: blocked (waiting for permission) (worker)",
+		"demo-alpha: done (worker)",
+	}
+	if !strings.Contains(text, strings.Join(lines, "\n")+"\n") {
+		t.Fatalf("status text lost its ordered member and worker lines:\n%s", text)
+	}
+	var list statusJSONList
+	raw := mustRun(t, "status", "--json")
+	if err := json.Unmarshal([]byte(raw), &list); err != nil || len(list.Teams) != 1 {
+		t.Fatalf("status list = %s, %v", raw, err)
+	}
+	want := []statusRowJSON{
+		{Name: "demo-lead", State: "blocked", Live: true},
+		{Name: "demo-builder", State: "not running"},
+		{Name: "demo-zeta", State: "blocked", Live: true, Worker: true},
+		{Name: "demo-alpha", State: "done", Live: true, Worker: true},
+	}
+	if got := list.Teams[0].Members; !slices.Equal(got, want) {
+		t.Fatalf("status JSON rows = %+v, want %+v", got, want)
+	}
 }

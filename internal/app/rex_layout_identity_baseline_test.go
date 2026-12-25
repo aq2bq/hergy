@@ -10,9 +10,11 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	displaystatus "github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -126,7 +128,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 						t.Fatal(err)
 					}
 					result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Dry: true, Timeout: 2000})
-					if err != nil || result.Closed != (DownClosed{Members: 3, Workers: 1, Watchers: 1}) {
+					if err != nil || result.Closed != (staffing.DownCounts{Members: 3, Workers: 1, Watchers: 1}) {
 						t.Fatalf("team down classifies the moved worker as %+v, err = %v", result.Closed, err)
 					}
 					worker, err := ResolveDown(downInput("helper"))
@@ -134,7 +136,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 						t.Fatal(err)
 					}
 					result, err = DownWorker(t.Context(), DownInput{Env: env, Target: worker, Dry: true, Timeout: 2000})
-					if err != nil || result.Closed != (DownClosed{Workers: 1}) {
+					if err != nil || result.Closed != (staffing.DownCounts{Workers: 1}) {
 						t.Fatalf("worker down preview for the moved worker = %+v, %v", result.Closed, err)
 					}
 				}
@@ -244,17 +246,17 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 			!strings.Contains(team.MoveHint, "rex window move "+member.WindowID) {
 			t.Fatalf("team status = %+v", team)
 		}
-		moved := &StatusSession{ID: teststate.SecondLaunchSession, Label: "second-fixture"}
+		moved := &displaystatus.Session{ID: teststate.SecondLaunchSession, Label: "second-fixture"}
 		for _, want := range []struct {
 			name, state string
 			live        bool
-			session     *StatusSession
+			session     *displaystatus.Session
 		}{
 			{member.Label, "working", true, moved},
 			{exited.Label, "", false, moved},
 			{worker.Label, "idle", true, nil},
 		} {
-			index := slices.IndexFunc(team.Rows, func(row StatusRow) bool { return row.Name == want.name })
+			index := slices.IndexFunc(team.Rows, func(row displaystatus.Row) bool { return row.Name == want.name })
 			if index < 0 {
 				t.Errorf("no status for %s", want.name)
 				continue
@@ -461,7 +463,7 @@ func TestRexDownClosesPanesInTheirCurrentSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
-	if err != nil || res.Closed != (DownClosed{Members: 2, Watchers: 1}) {
+	if err != nil || res.Closed != (staffing.DownCounts{Members: 2, Watchers: 1}) {
 		t.Fatalf("down = %+v, %v", res.Closed, err)
 	}
 	store, err := staffingfile.Open()

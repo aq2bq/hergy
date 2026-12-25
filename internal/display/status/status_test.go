@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 // TestMain loads the messages, so the lines a test reads are the ones a person
@@ -23,37 +24,23 @@ func TestMain(m *testing.M) {
 func TestRowText(t *testing.T) {
 	cases := []struct {
 		name string
-		row  Row
+		row  turntaking.StatusLine
 		want string
 	}{
-		{"live", Row{Name: "a", State: "working", Live: true}, "working"},
-		{"idle", Row{Name: "a", State: "idle", Live: true}, "idle"},
-		{"absent", Row{Name: "a"}, "not running"},
-		{"blocked", Row{Name: "a", State: "blocked", Live: true}, "blocked (waiting for permission)"},
-		{"working unchanged", Row{Name: "a", State: "working", Live: true, UnchangedMinutes: new(7)}, "working (unchanged for 7 min)"},
-		{"live worker", Row{Name: "w", State: "blocked", Live: true, Worker: true}, "blocked (waiting for permission) (worker)"},
-		{"absent worker", Row{Name: "w", Worker: true}, "not running (worker)"},
+		{"live", turntaking.StatusLine{Name: "a", Report: "working", Live: true}, "working"},
+		{"idle", turntaking.StatusLine{Name: "a", Report: "idle", Live: true}, "idle"},
+		{"absent", turntaking.StatusLine{Name: "a", Mark: turntaking.StatusAbsent}, "not running"},
+		{"blocked", turntaking.StatusLine{Name: "a", Report: "blocked", Live: true, Mark: turntaking.StatusPermission}, "blocked (waiting for permission)"},
+		{"working unchanged", turntaking.StatusLine{Name: "a", Report: "working", Live: true, Mark: turntaking.StatusUnchanged, UnchangedMinutes: new(7)}, "working (unchanged for 7 min)"},
+		{"live worker", turntaking.StatusLine{Name: "w", Report: "blocked", Live: true, Worker: true, Mark: turntaking.StatusPermission}, "blocked (waiting for permission) (worker)"},
+		{"absent worker", turntaking.StatusLine{Name: "w", Worker: true, Mark: turntaking.StatusAbsent}, "not running (worker)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := c.row.Text(); got != c.want {
+			if got := rowOf(c.row).Text(); got != c.want {
 				t.Fatalf("Text() = %q, want %q", got, c.want)
 			}
 		})
-	}
-}
-
-// TestCountsSeparatesMembersAndWorkers: workers are counted apart from members,
-// live or not.
-func TestCountsSeparatesMembersAndWorkers(t *testing.T) {
-	rows := []Row{
-		{Name: "a", Live: true},
-		{Name: "b", Worker: true},
-		{Name: "c", Live: true, Worker: true},
-	}
-	members, workers := Counts(rows)
-	if members != 1 || workers != 2 {
-		t.Fatalf("Counts = %d members, %d workers, want 1 and 2", members, workers)
 	}
 }
 
@@ -63,13 +50,13 @@ func TestStatusWordsStayEnglish(t *testing.T) {
 	if err := i18n.Use("ja"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := (Row{Name: "b"}).Text(), "not running"; got != want {
+	if got, want := rowOf(turntaking.StatusLine{Name: "b", Mark: turntaking.StatusAbsent}).Text(), "not running"; got != want {
 		t.Fatalf("absent text with ja configured = %q, want %q", got, want)
 	}
-	if got, want := (Row{Name: "a", State: "blocked", Live: true}).Text(), "blocked (waiting for permission)"; got != want {
+	if got, want := rowOf(turntaking.StatusLine{Name: "a", Report: "blocked", Live: true, Mark: turntaking.StatusPermission}).Text(), "blocked (waiting for permission)"; got != want {
 		t.Fatalf("blocked text with ja configured = %q, want %q", got, want)
 	}
-	if got, want := (Row{Name: "a", State: "working", Live: true, UnchangedMinutes: new(9)}).Text(), "working (unchanged for 9 min)"; got != want {
+	if got, want := rowOf(turntaking.StatusLine{Name: "a", Report: "working", Live: true, Mark: turntaking.StatusUnchanged, UnchangedMinutes: new(9)}).Text(), "working (unchanged for 9 min)"; got != want {
 		t.Fatalf("unchanged text with ja configured = %q, want %q", got, want)
 	}
 }

@@ -33,3 +33,11 @@ func (w RexResumeWarning) Text() string {
 	}
 	return i18n.Tf("rex.resume.warning", w.Member, reason)
 }
+
+// ReturnWindowHint renders the command that returns a moved Rex window.
+func ReturnWindowHint(label, window, session, destination string) string {
+	if window == "" {
+		window = "WINDOW"
+	}
+	return i18n.Tf("rex.return_window", label, window, session, destination)
+}

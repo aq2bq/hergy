@@ -2,12 +2,14 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -411,5 +413,25 @@ func TestEveryScreenLinksTheFavicon(t *testing.T) {
 	}
 	if !strings.Contains(icon, "prefers-color-scheme: dark") {
 		t.Errorf("the icon has no dark colours:\n%s", icon)
+	}
+}
+
+func TestActivityAPIKeepsItsListOrderAndCarriesBoardRanks(t *testing.T) {
+	f := newFixture(t)
+	handed := display.ActivityItem{Name: "handed", Place: "project", Summary: display.ActivitySummary{Definition: "handed", State: "handed", BoardRank: 1}}
+	permission := display.ActivityItem{Name: "permission", Place: "project", Summary: display.ActivitySummary{Definition: "permission", State: "waiting-for-permission", BoardRank: 0}}
+	server, err := New(f.catalog(), fakeActivity{
+		list: display.ActivityList{Items: []display.ActivityItem{handed, permission}, Running: 2, Waiting: 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, body := f.get(t, server, "/api/activity")
+	var reading display.ActivityList
+	if err := json.Unmarshal([]byte(body), &reading); err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("activity list = %s, %v", body, err)
+	}
+	if !slices.Equal(reading.Items, []display.ActivityItem{handed, permission}) || reading.Running != 2 || reading.Waiting != 2 {
+		t.Errorf("activity list = %+v", reading)
 	}
 }

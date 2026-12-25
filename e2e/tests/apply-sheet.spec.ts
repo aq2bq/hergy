@@ -77,6 +77,7 @@ test('the sheet separates what is pressed from what is told, and handed reads on
     const json = await response.json();
     const core = json.items.find((item: { name: string }) => item.name === 'core');
     core.summary.state = 'handed';
+    core.summary.board_rank = 1;
     core.summary.turn = null;
     await route.fulfill({ response, json });
   });

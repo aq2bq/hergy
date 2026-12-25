@@ -11,10 +11,10 @@ function layout() {
   document.body.appendChild(words);
 }
 
-const team = (name, state, since = null, turn = null) => ({
+const team = (name, state, board_rank, since = null, turn = null) => ({
   name, project: '', project_name: '注文 API',
   workspace: { id: 'w1', label: '本体' },
-  summary: { definition: name, state, since, turn, stall_hint: name === "stalled" },
+  summary: { definition: name, state, board_rank, since, turn, stall_hint: name === "stalled" },
 });
 const reply = (name, agent, kind, question) => ({ name, agent, pane: `block:${agent}`, kind, question });
 const sheet = (nodes, reply_targets = []) => ({ doc: { nodes, hired: [], reply_targets } });
@@ -27,7 +27,7 @@ test('cards show every waiting member once and keep the pane action states', asy
   let fail = false;
   const asked = serve((method, url) => {
     if (url === '/api/activity') return {
-      items: [team('core', 'handed', { seconds: 120, at: at(1), lower: false }), team('migrate', 'waiting-for-permission', { seconds: 60, at: at(3), lower: true }), team('stalled', 'stalled', null, { holder: 'lead', from: 'human', text: 'turn: lead' })],
+      items: [team('core', 'handed', 1, { seconds: 120, at: at(1), lower: false }), team('migrate', 'waiting-for-permission', 0, { seconds: 60, at: at(3), lower: true }), team('stalled', 'stalled', 2, null, { holder: 'lead', from: 'human', text: 'turn: lead' })],
       rex: { ok: true }, running: 3, waiting: 3,
     };
     if (url === '/api/activity/core') return sheet([

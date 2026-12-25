@@ -41,6 +41,7 @@ func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
 	waiting := 0
 	for _, judged := range judged {
 		row := byName[judged.Name.String()]
+		row.Team = judged
 		items = append(items, ActivityItemOf(row))
 		waiting += len(judged.Responses.Waiting)
 	}
@@ -56,6 +57,7 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 		Summary: ActivitySummary{
 			Definition: row.Definition,
 			State:      string(activity.TeamTerm(t.State)),
+			BoardRank:  t.BoardRank,
 			StallHint:  t.Responses.Stall != nil,
 		},
 		Error:       row.Error,

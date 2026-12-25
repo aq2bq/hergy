@@ -171,6 +171,7 @@ func checkObservationBranches(t *testing.T, code *architectureCode) {
 	for _, pkg := range code.packages {
 		for _, file := range pkg.files {
 			checkObservationFile(t, code.positions, pkg.path, file, pkg.info, hints, redefinitions)
+			checkCollectionDecisions(t, code.positions, pkg, file, hints)
 		}
 	}
 }
@@ -298,7 +299,7 @@ func checkObservationFile(t *testing.T, positions *token.FileSet, path string, f
 			if key != rexStatusObservation {
 				guidance += " Use internal/display for text or statefile for saved values."
 			}
-			t.Errorf("%s: branch or lookup on %s.%s. Add the condition in %s",
+			t.Errorf("%s: branch or lookup on %s.%s. Use %s Have the owning domain value (such as Down, Record, Team, or Launch) choose, collect, and order the members or panes in its plan or reading. A per-item predicate called from an outer loop leaves the collection decision outside the domain.",
 				positions.Position(expr.Pos()), filepath.Base(key.owner), key.name, guidance)
 		}
 		return true

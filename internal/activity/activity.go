@@ -103,6 +103,7 @@ type Team struct {
 	Name      domainname.Seen
 	State     turntaking.TeamActivity
 	Responses turntaking.HumanResponses
+	BoardRank int
 	// Line is the one line the section shows.
 	Line string
 	// Last is the blocked node, the turn's sender for a human turn, or the
@@ -173,44 +174,17 @@ func Of(in Input) Team {
 	return team
 }
 
-// Sort puts teams in the order of 5.2: the teams waiting for a human first, the
-// one waiting longest first; then the stopped ones, the one stopped longest
-// first; then the working ones. Teams of the same state and length are ordered
-// by name, so the list holds still between one draw and the next.
+// Sort projects the Activity list order and board priorities from Turn-taking.
 func Sort(teams []Team) {
-	slices.SortFunc(teams, func(a, b Team) int {
-		if d := cmp.Compare(group(a.State), group(b.State)); d != 0 {
-			return d
-		}
-		if d := cmp.Compare(b.Stalled, a.Stalled); d != 0 {
-			return d
-		}
-		if d := cmp.Compare(waitOrder(a.State), waitOrder(b.State)); d != 0 {
-			return d
-		}
-		return cmp.Compare(a.Name.String(), b.Name.String())
-	})
-}
-
-// group is where a state stands in the list: the two waits for the human are
-// one group (5.2).
-func group(state turntaking.TeamActivity) int {
-	switch state {
-	case turntaking.WaitingAnswer, turntaking.WaitingTurn:
-		return 0
-	case turntaking.Stalled:
-		return 1
-	default:
-		return 2
+	cards := make(turntaking.ActivityCards, len(teams))
+	for i, team := range teams {
+		cards[i] = turntaking.ActivityCard{Name: team.Name.String(), State: team.State, Elapsed: team.Stalled}
 	}
-}
-
-// waitOrder puts permission waits first when duration cannot break the tie.
-func waitOrder(state turntaking.TeamActivity) int {
-	if state == turntaking.WaitingAnswer {
-		return 0
+	original := slices.Clone(teams)
+	for i, choice := range cards.Order() {
+		teams[i] = original[choice.Index]
+		teams[i].BoardRank = choice.BoardRank
 	}
-	return 1
 }
 
 // live is one agent of the team, with the node it is and its state.

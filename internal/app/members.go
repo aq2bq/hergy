@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -125,16 +124,8 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 	if err != nil {
 		return out, err
 	}
-	newPanes, err := probe.RefreshDry(plan.Members, CurrentPane())
-	if err != nil {
-		return out, err
-	}
-	if len(newPanes.Members) > 0 {
-		var names []string
-		for _, name := range newPanes.Members {
-			names = append(names, domainname.ShortIn(name.Observation(), r.Team.Name.Observation()).String())
-		}
-		return out, words.Errorf("refresh.no-pane", i18n.English, strings.Join(names, i18n.T("list.separator")))
+	if err := probe.CheckRefresh(plan.Members, CurrentPane()); err != nil {
+		return out, display.StaffingError(err)
 	}
 	member := in.Member
 	if in.All {

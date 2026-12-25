@@ -65,9 +65,13 @@ func (r PromptRecording) inputOf(member *staffing.MemberStart, operation staffin
 
 // Received reports the terminal outcome for this operation's submission.
 func (l *Launcher) Received(name string) bool {
+	return l.receiptOf(name) == staffing.ReceiptConfirmed
+}
+
+func (l *Launcher) receiptOf(name string) staffing.ReceiptResult {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.receipts[name] == staffing.ReceiptConfirmed
+	return l.receipts[name]
 }
 
 // hireRetry reconstructs the original task and effective hiring member, rather

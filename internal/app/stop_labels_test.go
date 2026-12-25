@@ -26,7 +26,8 @@ func TestStopMemberLabelsFollowTheDefinitionOrder(t *testing.T) {
 		built.Starts = append(built.Starts, staffing.MemberStart{Short: member.Short()})
 	}
 	want := []string{"lead", "builder", "retired"}
-	if got := stopMemberLabels(run, tabs, built); !slices.Equal(got, want) {
+	observed := staffingrex.ObserveTeamDown(tabs, run.Team.Observation())
+	if got := observed.MemberLabels(run.Team.Observation(), built.Starts); !slices.Equal(got, want) {
 		t.Fatalf("stop labels = %v; want %v", got, want)
 	}
 }

@@ -2339,7 +2339,7 @@ components:
       description: アクティビティの札に出すチームの状態
       type: object
       additionalProperties: false
-      required: [definition, state]
+      required: [definition, state, board_rank]
       properties:
         definition:
           type: string
@@ -2351,6 +2351,9 @@ components:
         stall_hint:
           type: boolean
           description: 停滞の案内を出すか
+        board_rank:
+          type: integer
+          description: カードの表示順位。同じ順位のカードはブラウザーの名前順
         since:
           nullable: true
           allOf:

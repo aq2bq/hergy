@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +12,6 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing/progress"
 )
 
@@ -22,9 +22,9 @@ func TestRexApplyPlansNewMembersInTheExistingTab(t *testing.T) {
 	f.starts = append(f.starts, added)
 	f.useLauncher(3000)
 	members := []staffing.MemberStart{added}
-	plan, err := f.RefreshDry(f.starts, "")
-	if err != nil || !slices.Equal(plan.Members, []name.AgentName{added.Name}) {
-		t.Fatalf("refresh dry = %+v, %v", plan, err)
+	err := f.CheckRefresh(f.starts, "")
+	if refusal, ok := errors.AsType[*staffing.MissingPlacementPanes](err); !ok || !slices.Equal(refusal.Members, []string{"newcomer"}) {
+		t.Fatalf("refresh preflight = %v, want refusal for newcomer", err)
 	}
 	f.Observe(func(event launch.Event) {
 		if event.Member == added.Name.String() && event.State == progress.StartRequested {

@@ -1,0 +1,73 @@
+package turntaking
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"time"
+)
+
+// ActivityCard is one team's ordering information.
+type ActivityCard struct {
+	Name    string
+	State   TeamActivity
+	Elapsed time.Duration
+}
+
+// ActivityCards contains the complete list of teams to draw.
+type ActivityCards []ActivityCard
+
+// ActivityOrder carries a team's original position and priority on the board.
+type ActivityOrder struct {
+	Index     int
+	BoardRank int
+}
+
+// Order returns the teams in Activity list order and gives each team its board
+// priority. Cards with the same priority use the browser's name collation.
+func (cards ActivityCards) Order() []ActivityOrder {
+	out := make([]ActivityOrder, len(cards))
+	for i, card := range cards {
+		out[i] = ActivityOrder{Index: i, BoardRank: card.State.boardRank()}
+	}
+	slices.SortStableFunc(out, func(a, b ActivityOrder) int {
+		left, right := cards[a.Index], cards[b.Index]
+		if d := cmp.Compare(left.State.activityGroup(), right.State.activityGroup()); d != 0 {
+			return d
+		}
+		if d := cmp.Compare(right.Elapsed, left.Elapsed); d != 0 {
+			return d
+		}
+		if d := cmp.Compare(a.BoardRank, b.BoardRank); d != 0 {
+			return d
+		}
+		return strings.Compare(left.Name, right.Name)
+	})
+	return out
+}
+
+func (state TeamActivity) activityGroup() int {
+	switch state {
+	case WaitingAnswer, WaitingTurn:
+		return 0
+	case Stalled:
+		return 1
+	case TeamWorking:
+		return 2
+	}
+	return 2
+}
+
+func (state TeamActivity) boardRank() int {
+	switch state {
+	case WaitingAnswer:
+		return 0
+	case WaitingTurn:
+		return 1
+	case Stalled:
+		return 2
+	case TeamWorking:
+		return 3
+	}
+	return 3
+}

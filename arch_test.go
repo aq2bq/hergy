@@ -192,6 +192,9 @@ func TestImportDirection(t *testing.T) {
 	t.Run("domain functions are used in production", func(t *testing.T) {
 		checkDomainFunctions(t, typedCode(t))
 	})
+	t.Run("domain decisions take domain inputs", func(t *testing.T) {
+		checkScalarDomainEntries(t, typedCode(t))
+	})
 
 	t.Run("the rules name real packages", func(t *testing.T) {
 		seen := map[string]bool{}

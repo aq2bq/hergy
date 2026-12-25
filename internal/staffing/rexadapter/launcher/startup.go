@@ -1,11 +1,8 @@
 package launcher
 
 import (
-	"fmt"
-
 	"github.com/aq2bq/hergy/internal/staffing"
 
-	"github.com/aq2bq/hergy/internal/i18n"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 
 	"github.com/aq2bq/hergy/internal/staffing/progress"
@@ -20,58 +17,6 @@ import (
 // prompt. It answers nothing itself, writes no agent setting, and moves no
 // focus.
 
-// StartupNext is how one operation goes on after a member asked a question while
-// it starts: the line an interrupt prints, naming the tab and the member, and the
-// command the ended message names. A boot, a hire and a refresh each go on
-// differently, so each builds its own.
-type StartupNext struct {
-	// Line is the line printed when the person stops the wait with Ctrl-C. tab is
-	// the tab as the lines name it, with its label and its id.
-	Line func(member *staffing.MemberStart, tab string) string
-	// Command is the way on the ended message names. It names no tab: the member
-	// may be gone, and its tab with it.
-	Command func(member *staffing.MemberStart) string
-}
-
-// NextUp is how a boot goes on: the team is put away, and the same hergy up is
-// run again. up is that command as the person typed it.
-func NextUp(team, up string) StartupNext {
-	return StartupNext{
-		Line: func(member *staffing.MemberStart, tab string) string {
-			return i18n.Tf("launcher.startup_next_up", tab, member.Name.String(), team, up)
-		},
-		Command: func(*staffing.MemberStart) string {
-			return i18n.Tf("launcher.startup_command_up", team, up)
-		},
-	}
-}
-
-// NextHire is how a hire goes on: its tab is closed in Rex, and the same hergy
-// hire is run again. The hire names the worker, its purpose and its task, so the
-// line leaves the command to the person rather than writing it out again.
-func NextHire() StartupNext {
-	return StartupNext{
-		Line: func(member *staffing.MemberStart, tab string) string {
-			return i18n.Tf("launcher.startup_next_hire", tab, member.Name.String())
-		},
-		Command: func(*staffing.MemberStart) string {
-			return i18n.T("launcher.startup_command_hire")
-		},
-	}
-}
-
-// NextRefresh is how a refresh goes on: the same hergy refresh is run again.
-func NextRefresh() StartupNext {
-	return StartupNext{
-		Line: func(member *staffing.MemberStart, tab string) string {
-			return i18n.Tf("launcher.startup_next_refresh", tab, member.Name.String())
-		},
-		Command: func(member *staffing.MemberStart) string {
-			return i18n.Tf("launcher.startup_command_refresh", member.Name.String())
-		},
-	}
-}
-
 // awaitStartup says once what hergy is waiting on, then waits, with no limit,
 // until the member takes input: the person answers in that pane, and hergy goes
 // on. A second question in a row (the trust of a folder, then the import of a
@@ -81,13 +26,12 @@ func NextRefresh() StartupNext {
 //
 // tabLabel is the label hergy gave the member's tab; a refresh passes none,
 // because hergy makes no tab for it, and Rex's own label is read instead.
-func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, tabLabel string) error {
+func (l *Launcher) awaitStartup(member *staffing.MemberStart, next staffing.StartupContinuation, tabLabel string) error {
 	name := member.Name.String()
-	command := next.Command(member)
 	agent, err := l.driver.Lookup(member.Name)
 	if err != nil {
 		if staffingrex.Is(err, staffingrex.Gone) {
-			return l.endedStartup(member, command)
+			return l.endedStartup(member, next)
 		}
 		return err
 	}
@@ -102,20 +46,21 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, 
 			return err
 		}
 	}
-	tab := tabNamed(tabLabel, id)
-	l.stage(i18n.Tf("progress.stage.awaiting", name))
+	wait := staffing.StartupWait{StartupContinuation: next, Member: name, Tab: tabLabel, TabID: id,
+		Kind: member.Kind.String(), Pane: staffing.PaneRef(l.paneOf(name))}
+	l.stage(progress.Step{Stage: progress.AwaitingAnswer, Member: name})
 	l.mark(name, progress.Blocked)
 	l.waitingAt(member, tabLabel, id)
 	// The line is kept for an interrupt: it is printed under the progress
 	// report, which a Ctrl-C reads while this wait is still running.
-	l.waitOn(next.Line(member, tab))
-	defer l.waitOver()
+	l.waitOn(&wait)
+	defer l.waitOn(nil)
 	defer l.waitingAt(nil, "", "")
-	fmt.Fprint(l.out, i18n.Tf("launcher.startup_blocked", name, tab, l.paneOf(name), member.Kind.String()))
+	l.report(wait)
 	var question staffing.StartupQuestion
 	for {
 		if staffingrex.Is(err, staffingrex.Gone) {
-			return l.endedStartup(member, command)
+			return l.endedStartup(member, next)
 		}
 		if err != nil {
 			return err
@@ -123,7 +68,7 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next StartupNext, 
 		now := l.now()
 		decision := question.Observe(now, staffingrex.MemberReadiness(agent.RexStatus()))
 		if decision.Ready {
-			fmt.Fprint(l.out, i18n.Tf("launcher.startup_unblocked", name))
+			l.report(staffing.LaunchNotice{Kind: staffing.StartupResumed, Member: name})
 			return nil
 		}
 		if wait := decision.ReadAt.Sub(now); wait > 0 {
@@ -149,31 +94,19 @@ func (l *Launcher) labelOfTab(id string) (string, error) {
 	return "", nil
 }
 
-// tabNamed is a tab as the lines name it: its label and its id, so a person can
-// find it in Rex either way. A tab whose label is not known is named by its id
-// alone.
-func tabNamed(label, id string) string {
-	if label == "" || id == "" {
-		return id
-	}
-	return i18n.Tf("launcher.tab_named", label, id)
-}
-
 // endedStartup is the failure of a start whose agent ended with the question. The
 // wait is over, so the report says where the start stopped rather than that the
 // member still waits, and the error names the way on.
-func (l *Launcher) endedStartup(member *staffing.MemberStart, command string) error {
-	l.stage(i18n.Tf("progress.stage.starting", member.Name.String()))
+func (l *Launcher) endedStartup(member *staffing.MemberStart, next staffing.StartupContinuation) error {
+	l.stage(progress.Step{Stage: progress.StartingMember, Member: member.Name.String()})
 	l.mark(member.Name.String(), progress.StartRequested)
-	return i18n.Errorf("error.startup_ended", member.Name.String(), member.Kind.String(), command)
+	return &staffing.StartupEnded{StartupContinuation: next, Member: member.Name.String(), Kind: member.Kind.String()}
 }
 
 // waitOn records the line an interrupt prints while hergy waits on a member's
 // question, or clears it when the wait is over.
-func (l *Launcher) waitOn(line string) {
+func (l *Launcher) waitOn(wait *staffing.StartupWait) {
 	l.mu.Lock()
-	l.waiting = line
+	l.waiting = wait
 	l.mu.Unlock()
 }
-
-func (l *Launcher) waitOver() { l.waitOn("") }

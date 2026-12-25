@@ -2,7 +2,6 @@ package launcher
 
 import (
 	"errors"
-	"io"
 	"slices"
 	"testing"
 	"time"
@@ -23,7 +22,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 	member, _ := team.Member(node)
 	start := staffing.MemberStart{Name: member, Short: node.Short(), Prompt: "Read the plan."}
 	driver := &questionTerminal{states: []string{"blocked", "idle", "idle"}}
-	l := On([]staffing.MemberStart{start}, team.Observation(), place.Project{}, driver, 100, io.Discard)
+	l := On([]staffing.MemberStart{start}, team.Observation(), place.Project{}, driver, 100)
 	l.place(member.String(), "fixture-pane")
 	var waits []time.Duration
 	l.WithWaitClock(nil, func(wait time.Duration) {
@@ -33,7 +32,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 		waits = append(waits, wait)
 	})
 
-	if err := l.start(&start, NextUp(team.String(), "hergy up demo"), team.String()); err != nil {
+	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Team: team.String(), Up: "hergy up demo"}, team.String()); err != nil {
 		t.Fatal(err)
 	}
 	if driver.prompt != i18n.AgentText(start.Prompt) || !l.Received(member.String()) {
