@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Choose model, reasoning effort, and fast mode for supported agents in the
+  Profiles screen. Saving a legacy profile moves compatible options into
+  dedicated YAML keys.
+
 ### Fixed
 
 - Append the hergy Stop hook to inline Claude `--settings` JSON and preserve its

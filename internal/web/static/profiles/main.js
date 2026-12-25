@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-8tg7d7ng.js";
+} from "../chunk/nav-1qdcmtw0.js";
 import {
   S,
   R,
@@ -24,17 +24,18 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-5kan8dhn.js";
+} from "../chunk/nav-hgnga16a.js";
 import {
   term,
+  profileModelOptions2,
   suggestWithCurrentNames2,
   problemText2,
   profileModel2
-} from "../chunk/nav-8d57nwem.js";
+} from "../chunk/nav-jwd8ebtk.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-sad8189b.js";
+} from "../chunk/nav-egmwavs2.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -43,7 +44,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-egqq3f5y.js";
+} from "../chunk/nav-fbwk9nm1.js";
 import {
   rowAddress,
   readOpen2,
@@ -52,15 +53,15 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-0yjkm0ep.js";
+} from "../chunk/nav-jwg4s0vm.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-4xg4g3py.js";
+} from "../chunk/nav-9fc3e956.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-qnmmvgzg.js";
+import"../chunk/nav-q457ryga.js";
 
 // profiles/state.ts
 function mustElement(id) {
@@ -102,6 +103,23 @@ var ISLAND = (() => {
 })();
 var TAB = view.dataset.tab || "";
 var integratedKinds = (ISLAND.kindChoices ?? []).map((choice) => choice.name);
+var settingsForKind = (kind) => (ISLAND.kindChoices ?? []).find((choice) => choice.name === kind)?.settings ?? {};
+var modelOptions = y({});
+var modelPending = new Set;
+var optionsForKind = (kind) => modelOptions.value[kind] ?? {};
+async function loadModelOptions(kind) {
+  if (!settingsForKind(kind).model || modelPending.has(kind))
+    return;
+  modelPending.add(kind);
+  try {
+    const answer = await profileModelOptions2(kind);
+    modelOptions.value = { ...modelOptions.value, [kind]: answer };
+  } catch {
+    modelOptions.value = { ...modelOptions.value, [kind]: { unavailable: true } };
+  } finally {
+    modelPending.delete(kind);
+  }
+}
 var DEFAULT_KIND = ISLAND.initialProfile?.kind || "";
 var classOf = (kind) => integratedKinds.includes(kind) ? "k-" + kind : "";
 function kindChoicesFor(panel) {
@@ -197,8 +215,25 @@ var newKey = () => "new-" + nextId++;
 function panelOf(p, group, rowKey, retained) {
   const identity = identityOf(p.file, group, p.saved ? p.savedName : undefined);
   const editing = retained || editProfile(identity, {
-    saved: p.saved && identity.name ? { name: identity.name, kind: p.savedKind, args: stringList(p.savedArgs), env: envList(p.savedEnv) } : null,
-    draft: { name: p.name || "", kind: p.kind || DEFAULT_KIND, args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
+    saved: p.saved && identity.name ? {
+      name: identity.name,
+      kind: p.savedKind,
+      model: p.model,
+      effort: p.effort,
+      fast: p.fast,
+      migrate: p.migrate,
+      args: stringList(p.savedArgs),
+      env: envList(p.savedEnv)
+    } : null,
+    draft: {
+      name: p.name || "",
+      kind: p.kind || DEFAULT_KIND,
+      model: p.model,
+      effort: p.effort,
+      fast: p.fast,
+      args: (p.args || []).slice(),
+      env: (p.env || []).map((pair) => ({ ...pair }))
+    },
     hash: p.hash || fileBases.hash(identity),
     readable: !p.problem,
     savedLine: p.savedLine
@@ -309,7 +344,7 @@ function readInitial() {
 var panelFlags = (panel) => panel.editing.flags.value;
 var profileDirty = (panel) => panel.editing.dirty.value;
 var rowUnsaved = (row) => row.panels.some(profileDirty);
-var saveBlocked = (panel) => panel.errors > 0 || (panel.saved ? !profileDirty(panel) : false) || panel.draft.name === "";
+var saveBlocked = (panel) => panel.errors > 0 || (panel.saved ? !profileDirty(panel) && !panel.saved.migrate : false) || panel.draft.name === "";
 var focusAsk = y(null);
 function askFocus(key, field, index, select, scroll) {
   focusAsk.value = { key, field, index: index || 0, select: !!select, scroll: !!scroll, seq: (focusAsk.value && focusAsk.value.seq || 0) + 1 };
@@ -443,6 +478,9 @@ async function duplicateRow(panel) {
       saved: false,
       name,
       kind: saved.kind,
+      model: saved.model,
+      effort: saved.effort,
+      fast: saved.fast,
       args: saved.args.slice(),
       env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
       argsJSON: "[]",
@@ -484,6 +522,9 @@ function copyPanel(panel) {
     saved: false,
     name: saved.name,
     kind: saved.kind,
+    model: saved.model,
+    effort: saved.effort,
+    fast: saved.fast,
     args: saved.args.slice(),
     env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
     argsJSON: "[]",
@@ -902,7 +943,14 @@ function pressToggle(key) {
   tellDirty();
 }
 function pressSetKind(key, kind) {
-  changeDraft(key, (draft) => ({ ...draft, kind }));
+  const settings = settingsForKind(kind);
+  changeDraft(key, (draft) => ({
+    ...draft,
+    kind,
+    model: settings.model ? draft.model : undefined,
+    effort: settings.effort ? draft.effort : undefined,
+    fast: settings.fast ? draft.fast : undefined
+  }));
   scheduleCheck(key);
   tellDirty();
 }
@@ -1001,6 +1049,20 @@ function inputField(key, field, index, value) {
     return;
   if (field === "name") {
     changeDraft(key, (draft) => ({ ...draft, name: value }));
+  } else if (field === "model") {
+    const model = value.trim();
+    const { fastByModel, effortNeedsModel } = settingsForKind(panel.draft.kind);
+    const selected = optionsForKind(panel.draft.kind).models?.find((candidate) => candidate.name === model);
+    changeDraft(key, (draft) => ({
+      ...draft,
+      model,
+      fast: fastByModel && selected && !selected.fast ? undefined : draft.fast,
+      effort: effortNeedsModel && !model ? undefined : draft.effort
+    }));
+  } else if (field === "effort") {
+    changeDraft(key, (draft) => ({ ...draft, effort: value.trim() }));
+  } else if (field === "fast") {
+    changeDraft(key, (draft) => ({ ...draft, fast: value === "" ? undefined : value === "on" }));
   } else if (field === "arg") {
     changeDraft(key, (draft) => ({ ...draft, args: draft.args.map((arg, i) => i === index ? value : arg) }));
   } else if (field === "ek") {
@@ -1548,6 +1610,10 @@ function Panel({ panel }) {
           })
         ]
       }),
+      /* @__PURE__ */ u(ModelFields, {
+        panel,
+        changed
+      }),
       /* @__PURE__ */ u("div", {
         class: "field",
         children: [
@@ -1648,6 +1714,155 @@ function Panel({ panel }) {
           }) : null
         ]
       })
+    ]
+  });
+}
+function ModelFields({ panel, changed }) {
+  const { kind, model, effort, fast } = panel.draft;
+  const settings = settingsForKind(kind);
+  const options = optionsForKind(kind);
+  h(() => {
+    loadModelOptions(kind);
+  }, [kind]);
+  const picked = options.models?.find((choice) => choice.name === model);
+  const efforts = picked?.efforts ?? options.efforts ?? [];
+  const modelList = options.models?.length ? `model-options-${panel.key}` : undefined;
+  const effortList = efforts.length ? `effort-options-${panel.key}` : undefined;
+  const needModel = settings.effortNeedsModel && !model;
+  const noFast = !!(settings.fastByModel && picked && !picked.fast);
+  const ariaInvalid = (field) => panel.problems.some((problem) => problem.sev === "err" && problem.at === field);
+  return /* @__PURE__ */ u(S, {
+    children: [
+      settings.model ? /* @__PURE__ */ u("div", {
+        class: "field",
+        children: [
+          /* @__PURE__ */ u("label", {
+            for: `model-${panel.key}`,
+            children: "モデル"
+          }),
+          /* @__PURE__ */ u("div", {
+            children: [
+              /* @__PURE__ */ u(Field, {
+                id: `model-${panel.key}`,
+                "data-f": "model",
+                value: model,
+                list: modelList,
+                class: `in-model${changed.model ? " changed" : ""}`,
+                "aria-invalid": ariaInvalid("model"),
+                placeholder: "指定なし",
+                autocomplete: "off",
+                spellcheck: false,
+                onInput: (e) => inputField(panel.key, "model", 0, inputValue(e))
+              }),
+              modelList ? /* @__PURE__ */ u("datalist", {
+                id: modelList,
+                children: options.models?.map((choice) => /* @__PURE__ */ u("option", {
+                  value: choice.name
+                }, choice.name))
+              }) : null,
+              options.unavailable ? /* @__PURE__ */ u("small", {
+                class: "model-field-hint",
+                children: "候補を取得できませんでした"
+              }) : null,
+              /* @__PURE__ */ u("ul", {
+                class: "vm",
+                "data-for": "model",
+                children: problemsOf(panel, "model")
+              })
+            ]
+          })
+        ]
+      }) : null,
+      settings.effort ? /* @__PURE__ */ u("div", {
+        class: "field",
+        children: [
+          /* @__PURE__ */ u("label", {
+            for: `effort-${panel.key}`,
+            children: "推論の強さ"
+          }),
+          /* @__PURE__ */ u("div", {
+            children: [
+              /* @__PURE__ */ u(Field, {
+                id: `effort-${panel.key}`,
+                "data-f": "effort",
+                value: effort,
+                list: effortList,
+                disabled: needModel,
+                class: `in-model${changed.effort ? " changed" : ""}`,
+                "aria-invalid": ariaInvalid("effort"),
+                "aria-describedby": needModel ? `effort-hint-${panel.key}` : undefined,
+                placeholder: "指定なし",
+                autocomplete: "off",
+                spellcheck: false,
+                onInput: (e) => inputField(panel.key, "effort", 0, inputValue(e))
+              }),
+              effortList ? /* @__PURE__ */ u("datalist", {
+                id: effortList,
+                children: efforts.map((value) => /* @__PURE__ */ u("option", {
+                  value
+                }, value))
+              }) : null,
+              needModel ? /* @__PURE__ */ u("small", {
+                class: "model-field-hint",
+                id: `effort-hint-${panel.key}`,
+                children: "モデルを指定すると選べます"
+              }) : null,
+              /* @__PURE__ */ u("ul", {
+                class: "vm",
+                "data-for": "effort",
+                children: problemsOf(panel, "effort")
+              })
+            ]
+          })
+        ]
+      }) : null,
+      settings.fast ? /* @__PURE__ */ u("div", {
+        class: "field",
+        children: [
+          /* @__PURE__ */ u("label", {
+            for: `fast-${panel.key}`,
+            children: "高速モード"
+          }),
+          /* @__PURE__ */ u("div", {
+            children: [
+              /* @__PURE__ */ u("select", {
+                id: `fast-${panel.key}`,
+                "data-f": "fast",
+                class: `in-model${changed.fast ? " changed" : ""}`,
+                value: fast === undefined ? "" : fast ? "on" : "off",
+                disabled: noFast,
+                "aria-invalid": ariaInvalid("fast"),
+                "aria-describedby": noFast || settings.fastMayBeUnavailable ? `fast-hint-${panel.key}` : undefined,
+                onChange: (e) => inputField(panel.key, "fast", 0, inputValue(e)),
+                children: [
+                  /* @__PURE__ */ u("option", {
+                    value: "",
+                    children: "指定なし"
+                  }),
+                  /* @__PURE__ */ u("option", {
+                    value: "on",
+                    children: "オン"
+                  }),
+                  /* @__PURE__ */ u("option", {
+                    value: "off",
+                    children: "オフ"
+                  })
+                ]
+              }),
+              noFast || settings.fastMayBeUnavailable ? /* @__PURE__ */ u("small", {
+                class: "model-field-hint",
+                id: `fast-hint-${panel.key}`,
+                children: noFast ? "このモデルは高速モードに対応していません" : "モデルによっては効きません"
+              }) : null,
+              /* @__PURE__ */ u("ul", {
+                class: "vm",
+                "data-for": "fast",
+                children: problemsOf(panel, "fast")
+              })
+            ]
+          })
+        ]
+      }) : null
     ]
   });
 }

@@ -100,10 +100,13 @@ const TEAM_AGREEMENT: Shape<Agreement> = { fields: [
   { key: 'text', label: term('team-agreement'), get: (v) => v.text },
 ] };
 
-type ProfileWritten = { name: string; kind: string; args: string[]; env: { key: string; value: string }[] };
+type ProfileWritten = { name: string; kind: string; model?: string; effort?: string; fast?: boolean; args: string[]; env: { key: string; value: string }[] };
 const PROFILE: Shape<ProfileWritten> = { fields: [
   { key: 'name', label: '名前（保存先のファイルも変わる）', get: (v) => v.name },
   { key: 'kind', label: term('kind'), get: (v) => v.kind },
+  { key: 'model', label: 'モデル', get: (v) => v.model },
+  { key: 'effort', label: '推論の強さ', get: (v) => v.effort },
+  { key: 'fast', label: '高速モード', get: (v) => v.fast },
   { key: 'args', label: '引数', get: (v) => v.args },
   { key: 'env', label: '環境変数', get: (v) => v.env },
 ] };
@@ -122,13 +125,16 @@ const YAML_TEXT: Shape<YamlWritten> = { fields: [
 // profileFlags is which fields of a profile differ, index by index for args and
 // env, from the same value comparison the change test makes (r-1e9a). The count
 // is the owner's diff.
-type ProfileFlags = { name: boolean; kind: boolean; args: boolean[]; env: { key: boolean; value: boolean }[]; count: number };
+type ProfileFlags = { name: boolean; kind: boolean; model: boolean; effort: boolean; fast: boolean; args: boolean[]; env: { key: boolean; value: boolean }[]; count: number };
 function profileFlags(saved: ProfileWritten | null, draft: ProfileWritten, readable = true): ProfileFlags {
   const count = diff(PROFILE, saved, draft, readable).length;
-  const out: ProfileFlags = { name: false, kind: false, args: [], env: [], count };
+  const out: ProfileFlags = { name: false, kind: false, model: false, effort: false, fast: false, args: [], env: [], count };
   if (!readable) return out;
   out.name = !saved || !same(saved.name, draft.name);
   out.kind = !saved || !same(saved.kind, draft.kind);
+  out.model = !same(saved?.model, draft.model);
+  out.effort = !same(saved?.effort, draft.effort);
+  out.fast = !same(saved?.fast, draft.fast);
   draft.args.forEach((arg, i) => { out.args[i] = !saved || i >= saved.args.length || !same(saved.args[i], arg); });
   out.env = draft.env.map((pair, i) => ({
     key: !saved || i >= saved.env.length || !same(saved.env[i].key, pair.key),
@@ -148,7 +154,7 @@ function request<K extends Kind, A extends 'check' | 'save'>(kind: K, name: stri
 }
 export type ReadonlyDeep<T> = T extends string | number | boolean | bigint | symbol | null | undefined ? T : T extends (...args: never[]) => unknown ? T : T extends object ? { readonly [P in keyof T]: ReadonlyDeep<T[P]> } : T;
 type Problem = Schemas['Problem'];
-export type ProfileDraft = ProfileWritten;
+export type ProfileDraft = ProfileWritten & { migrate?: boolean };
 type Basis<D> = { saved: D | null; draft: D; hash: string; text?: string; path?: string };
 type Recovery<D> = { c: Conflict; undone?: boolean; before?: Basis<D> };
 export type EditingState<D> = Basis<D> & {
@@ -403,7 +409,11 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
   };
 }
 
-const profileDoc = (d: ReadonlyDeep<ProfileDraft>): ProfileDraft => ({ name: d.name || '', kind: d.kind || '', args: [...(d.args || [])], env: (d.env || []).map((p) => ({ ...p })) });
+const profileDoc = (d: ReadonlyDeep<ProfileDraft>): ProfileWritten => ({
+  name: d.name || '', kind: d.kind || '', args: [...(d.args || [])], env: (d.env || []).map((p) => ({ ...p })),
+  ...(d.model ? { model: d.model } : {}), ...(d.effort ? { effort: d.effort } : {}),
+  ...(d.fast === undefined ? {} : { fast: d.fast }),
+});
 export type ProfileEditing = Editing<'profile', ProfileDraft, ProfileDraft> & { readonly flags: { readonly value: ReturnType<typeof profileFlags> } };
 export type SavedProfile = Omit<ProfileDraft, 'name'> & { name: ResourceName<'profile'> };
 type ProfileInitial = Omit<Initial<ProfileDraft>, 'saved'> & { saved: SavedProfile | null };
@@ -415,8 +425,8 @@ export function editProfile(identity: ResourceIdentity<'profile'>, initial: Prof
     check: (s) => ({ place: identity.place, project: identity.project, original: s.saved?.name || '', doc: profileDoc(s.draft) }),
     save: (s) => ({ place: identity.place, project: identity.project, original: s.saved?.name || '', doc: profileDoc(s.draft), hash: s.hash, rename_users: s.rename }),
     remove: (s) => apiDel('profile', s.saved?.name || s.draft.name, identity.place, s.hash, undefined, identity.project),
-    recovered: (c) => c.file.doc ? profileDoc(c.file.doc as ProfileDraft) : null,
-    saved: (_a, sent) => sent,
+    recovered: (c) => c.file.doc ? { ...profileDoc(c.file.doc as ProfileDraft), migrate: (c.file.doc as ProfileDraft).migrate } : null,
+    saved: (_a, sent) => profileDoc(sent),
   };
   const one = editing(definition, initial);
   return { ...one, flags: computed(() => { const s = one.read.value; return profileFlags(s.saved ? profileDoc(s.saved) : null, profileDoc(s.draft), initial.readable !== false); }) };

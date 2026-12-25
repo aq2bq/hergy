@@ -11,6 +11,7 @@ import {
   token3,
   Refusal2,
   call2,
+  profileModelOptions2,
   readPromptComparison2,
   read2,
   suggestSettingsEdit2,
@@ -31,7 +32,7 @@ import {
   profileModel2,
   roleModel2,
   teamModel2
-} from "../chunk/nav-8d57nwem.js";
+} from "../chunk/nav-jwd8ebtk.js";
 export {
   Refusal2 as Refusal,
   applyCount2 as applyCount,
@@ -47,6 +48,7 @@ export {
   list2 as list,
   problemText2 as problemText,
   profileModel2 as profileModel,
+  profileModelOptions2 as profileModelOptions,
   read2 as read,
   readPromptComparison2 as readPromptComparison,
   roleModel2 as roleModel,

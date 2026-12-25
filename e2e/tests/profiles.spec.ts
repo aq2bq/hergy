@@ -100,3 +100,60 @@ test('PROFILES-ADB6 a profile is deleted from a file hergy could not rewrite', a
     await expect(page.locator(row(one.name))).toHaveCount(0);
   }
 });
+
+test('PROFILES-MODELS keeps model inputs usable while suggestions are unavailable', async ({ page, app }) => {
+  const file = path.join(app.proj, '.hergy', 'profiles.yaml');
+  const before = `version: 1
+profiles:
+  model-probe:
+    kind: codex
+    args: [-m, old-model, -c, model_reasoning_effort=high, -c, service_tier=fast, -c, features.fast_mode=true]
+  custom-agent:
+    kind: gemini
+    args: [--model, manual]
+  effort-probe:
+    kind: opencode
+    args: [--standalone]
+`;
+  writeFileSync(file, before, 'utf8');
+  let answerSuggestions!: () => void;
+  const released = new Promise<void>((resolve) => { answerSuggestions = resolve; });
+  await page.route('**/api/profile/model-options/**', async (route) => {
+    if (route.request().url().includes('/codex')) await released;
+    await route.fulfill({ json: { unavailable: true } });
+  });
+  try {
+    await page.goto(`${app.base}/profiles?open=model-probe`);
+    const panel = page.locator(`${row('model-probe')} .panel`);
+    await expect(panel.getByLabel('モデル', { exact: true })).toHaveValue('old-model');
+    await expect(panel.getByLabel('推論の強さ', { exact: true })).toHaveValue('high');
+    await expect(panel.getByLabel('高速モード', { exact: true })).toHaveValue('on');
+    if (readFileSync(file, 'utf8') !== before) throw new Error('opening the profile changed the file');
+
+    await panel.getByLabel('モデル', { exact: true }).fill('custom-model');
+    await panel.getByLabel('高速モード', { exact: true }).selectOption('off');
+    answerSuggestions();
+    await expect(panel.getByText('候補を取得できませんでした')).toBeVisible();
+    await panel.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(panel.getByText('保存しました')).toBeVisible();
+    const written = readFileSync(file, 'utf8');
+    for (const expected of ['model: custom-model', 'effort: high', 'fast: false']) {
+      if (!written.includes(expected)) throw new Error(`saved YAML is missing ${expected}`);
+    }
+
+    await page.locator(`${row('custom-agent')} .sum`).click();
+    const custom = page.locator(`${row('custom-agent')} .panel`);
+    await expect(custom.locator('[data-f=arg]').first()).toHaveValue('--model');
+    await expect(custom.locator('[data-f=model], [data-f=effort], [data-f=fast]')).toHaveCount(0);
+
+    await page.locator(`${row('effort-probe')} .sum`).click();
+    const openCode = page.locator(`${row('effort-probe')} .panel`);
+    await expect(openCode.getByLabel('推論の強さ', { exact: true })).toBeDisabled();
+    await expect(openCode.getByText('モデルを指定すると選べます')).toBeVisible();
+    await openCode.getByLabel('モデル', { exact: true }).fill('provider/model');
+    await expect(openCode.getByLabel('推論の強さ', { exact: true })).toBeEnabled();
+    await expect(openCode.getByLabel('高速モード', { exact: true })).toHaveCount(0);
+  } finally {
+    answerSuggestions();
+  }
+});

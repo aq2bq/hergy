@@ -116,6 +116,11 @@ type DirectURL = DirectPath | `${DirectPath}?${string}`;
 export const call = <T = unknown>(method: string, url: DirectURL, payload?: unknown, opts?: CallOptions): Promise<RawAnswer<T>> =>
   send<T>(method, url, payload, opts);
 
+export async function profileModelOptions(kind: string): Promise<Schemas['ProfileModelOptions']> {
+  const answer = await call<Schemas['ProfileModelOptions']>('GET', `/api/profile/model-options/${enc(kind)}`);
+  return answer.json ?? { unavailable: true };
+}
+
 // The prompt reader alone constructs this request. Direct calls cannot keep a
 // second reading of a member's text in a screen.
 export const readPromptComparison = (request: PromptRequest, opts?: CallOptions): Promise<RawAnswer<Schemas['PromptComparison']>> =>
@@ -307,6 +312,7 @@ export type ProfilePanel = {
   file: Place; label: string; path: string; saved: boolean;
   other: Place; otherLabel: string;
   name: string; kind: string;
+  model?: string; effort?: string; fast?: boolean; migrate?: boolean;
   args: string[]; env: Schemas['ProfileEnvPair'][];
   argsJSON: string; envJSON: string;
   savedName: string; savedKind: string; savedArgs: string; savedEnv: string;
@@ -343,6 +349,7 @@ function profileRow(item: ListItem<'profile'>, isOpen: boolean): ProfileRow {
       file, label: PLACE_LABEL[file], path: place.path || '', saved: true,
       other, otherLabel: PLACE_LABEL[other],
       name: doc.name || '', kind: doc.kind || '',
+      model: doc.model, effort: doc.effort, fast: doc.fast, migrate: doc.migrate,
       args: doc.args || [], env: doc.env || [],
       argsJSON: jsonOf(doc.args), envJSON: jsonOf(doc.env),
       savedName: doc.name || '', savedKind: doc.kind || '',

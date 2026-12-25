@@ -15,7 +15,7 @@ import { movePage } from '../lib/page-position.js';
 import {
   rows, chips, shownRows, filterKind, query, groupName, GROUPS, placeGroups,
   panelFlags, saveBlocked, rowUnsaved, classOf, kindChoicesFor, DEFAULT_KIND,
-  focusAsk, panelByKey, HQ, canCopy, files,
+  focusAsk, panelByKey, HQ, canCopy, files, settingsForKind, optionsForKind, loadModelOptions,
   pressOverwrite, pressRevertConflict, pressUndoConflict,
 } from './state.js';
 import {
@@ -232,6 +232,7 @@ function Panel({ panel }: { panel: PanelState }) {
         </div>
         <ul class="vm" data-for="kind">{problemsOf(panel, 'kind')}</ul>
       </div></div>
+      <ModelFields panel={panel} changed={changed} />
       <div class="field"><label>引数</label><div>
         <Args panel={panel} changed={changed} bad={bad} />
         <ul class="vm" data-for="args">{problemsOf(panel, 'args')}</ul>
@@ -253,6 +254,55 @@ function Panel({ panel }: { panel: PanelState }) {
       </footer>
     </section>
   );
+}
+
+function ModelFields({ panel, changed }: { panel: PanelState; changed: ChangeSet }) {
+  const { kind, model, effort, fast } = panel.draft;
+  const settings = settingsForKind(kind);
+  const options = optionsForKind(kind);
+  useEffect(() => { void loadModelOptions(kind); }, [kind]);
+
+  const picked = options.models?.find((choice) => choice.name === model);
+  const efforts = picked?.efforts ?? options.efforts ?? [];
+  const modelList = options.models?.length ? `model-options-${panel.key}` : undefined;
+  const effortList = efforts.length ? `effort-options-${panel.key}` : undefined;
+  const needModel = settings.effortNeedsModel && !model;
+  const noFast = !!(settings.fastByModel && picked && !picked.fast);
+  const ariaInvalid = (field: string) => panel.problems.some((problem) => problem.sev === 'err' && problem.at === field);
+  return <>
+    {settings.model ? <div class="field"><label for={`model-${panel.key}`}>モデル</label><div>
+      <Field id={`model-${panel.key}`} data-f="model" value={model} list={modelList}
+        class={`in-model${changed.model ? ' changed' : ''}`} aria-invalid={ariaInvalid('model')}
+        placeholder="指定なし" autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'model', 0, inputValue(e))} />
+      {modelList ? <datalist id={modelList}>{options.models?.map((choice) => <option key={choice.name} value={choice.name} />)}</datalist> : null}
+      {options.unavailable ? <small class="model-field-hint">候補を取得できませんでした</small> : null}
+      <ul class="vm" data-for="model">{problemsOf(panel, 'model')}</ul>
+    </div></div> : null}
+    {settings.effort ? <div class="field"><label for={`effort-${panel.key}`}>推論の強さ</label><div>
+      <Field id={`effort-${panel.key}`} data-f="effort" value={effort} list={effortList} disabled={needModel}
+        class={`in-model${changed.effort ? ' changed' : ''}`} aria-invalid={ariaInvalid('effort')}
+        aria-describedby={needModel ? `effort-hint-${panel.key}` : undefined} placeholder="指定なし"
+        autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'effort', 0, inputValue(e))} />
+      {effortList ? <datalist id={effortList}>{efforts.map((value) => <option key={value} value={value} />)}</datalist> : null}
+      {needModel ? <small class="model-field-hint" id={`effort-hint-${panel.key}`}>モデルを指定すると選べます</small> : null}
+      <ul class="vm" data-for="effort">{problemsOf(panel, 'effort')}</ul>
+    </div></div> : null}
+    {settings.fast ? <div class="field"><label for={`fast-${panel.key}`}>高速モード</label><div>
+      <select id={`fast-${panel.key}`} data-f="fast" class={`in-model${changed.fast ? ' changed' : ''}`}
+        value={fast === undefined ? '' : fast ? 'on' : 'off'} disabled={noFast}
+        aria-invalid={ariaInvalid('fast')}
+        aria-describedby={noFast || settings.fastMayBeUnavailable ? `fast-hint-${panel.key}` : undefined}
+        onChange={(e: Event) => inputField(panel.key, 'fast', 0, inputValue(e))}>
+        <option value="">指定なし</option>
+        <option value="on">オン</option>
+        <option value="off">オフ</option>
+      </select>
+      {noFast || settings.fastMayBeUnavailable ? <small class="model-field-hint" id={`fast-hint-${panel.key}`}>
+        {noFast ? 'このモデルは高速モードに対応していません' : 'モデルによっては効きません'}
+      </small> : null}
+      <ul class="vm" data-for="fast">{problemsOf(panel, 'fast')}</ul>
+    </div></div> : null}
+  </>;
 }
 
 // Args is the argument chips and the press that adds one. A dragged chip's order

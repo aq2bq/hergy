@@ -433,6 +433,10 @@ function sentenceOf(json) {
   return typeof json.text === "string" ? json.text : "";
 }
 var call2 = (method, url, payload, opts) => send(method, url, payload, opts);
+async function profileModelOptions2(kind) {
+  const answer = await call2("GET", `/api/profile/model-options/${enc(kind)}`);
+  return answer.json ?? { unavailable: true };
+}
 var readPromptComparison2 = (request, opts) => send("POST", "/api/team/prompt-comparison", request.body, opts);
 var urls = {
   list: (kind) => `/api/${kind}`,
@@ -538,6 +542,10 @@ function profileRow(item, isOpen) {
       otherLabel: PLACE_LABEL[other],
       name: doc.name || "",
       kind: doc.kind || "",
+      model: doc.model,
+      effort: doc.effort,
+      fast: doc.fast,
+      migrate: doc.migrate,
       args: doc.args || [],
       env: doc.env || [],
       argsJSON: jsonOf(doc.args),
@@ -618,4 +626,4 @@ function teamModel2(list) {
   };
 }
 
-export { mark, term, token3, Refusal2, call2, readPromptComparison2, read2, suggestSettingsEdit2, suggestWithCurrentNames2, list2, get2, getTopology2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, roleModel2, teamModel2 };
+export { mark, term, token3, Refusal2, call2, profileModelOptions2, readPromptComparison2, read2, suggestSettingsEdit2, suggestWithCurrentNames2, list2, get2, getTopology2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, roleModel2, teamModel2 };
