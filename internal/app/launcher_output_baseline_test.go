@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
 	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
 func TestRexStartupOutputAndStagesKeepTheirOrder(t *testing.T) {
@@ -143,5 +145,34 @@ func TestRexDownOutputOrdersAbsencesAndCallerInPreviewAndExecution(t *testing.T)
 		i18n.Tf("down.done", 2, 1)
 	if got := f.out.String(); got != want {
 		t.Fatalf("team down output = %q, want %q", got, want)
+	}
+}
+
+func TestRexMixedPlacementReportsRestartsBeforeAdditionsAndHint(t *testing.T) {
+	f := newRexLaunch(t, "lead")
+	f.boot(t)
+	lead, builder := f.member("lead"), f.member("builder")
+	f.starts = append(f.starts, builder)
+	f.useLauncher(3000)
+	if err := f.ApplyPlacements([]staffing.MemberStart{builder, lead}, ""); err != nil {
+		t.Fatal(err)
+	}
+	want := i18n.Tf("launcher.submitted", "demo-builder", f.paneOf("demo-builder")) +
+		i18n.Tf("launcher.submitted", "demo-lead", f.paneOf("demo-lead")) +
+		i18n.Tf("launcher.refresh_restarted", "demo-lead") +
+		i18n.Tf("launcher.refresh_added", "demo-builder", i18n.Tf("launcher.tab_named", "demo", f.tabID())) +
+		i18n.Tf("next", i18n.Tf("launcher.refresh_added_next", "demo")) + "\n"
+	if got := f.out.String(); got != want {
+		t.Fatalf("mixed placement output = %q, want %q", got, want)
+	}
+}
+
+func TestRexRefreshRefusalListsMissingPanesInRequestOrder(t *testing.T) {
+	f := newRexLaunch(t, "lead")
+	f.boot(t)
+	err := f.Refresh([]staffing.MemberStart{f.member("other"), f.member("lead"), f.member("builder")}, "")
+	want := words.Errorf("refresh.no-pane", i18n.English, strings.Join([]string{"other", "builder"}, i18n.T("list.separator")))
+	if err == nil || err.Error() != want.Error() || f.out.Len() != 0 {
+		t.Fatalf("refresh error = %v, output = %q, want %v and no output", err, f.out.String(), want)
 	}
 }
