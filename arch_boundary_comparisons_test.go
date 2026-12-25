@@ -19,7 +19,15 @@ func checkBoundaryComparisons(t *testing.T, positions *token.FileSet, pkg archit
 	}
 	for node := range ast.Preorder(file) {
 		binary, ok := node.(*ast.BinaryExpr)
-		if !ok || (binary.Op != token.EQL && binary.Op != token.NEQ) {
+		if !ok {
+			continue
+		}
+		if short == "cli" && ranksReading(pkg.info, binary) {
+			t.Errorf("%s: the command line ranks rows by a field of a reading. Have the application or the owning domain value return the chosen row or the order, and print it here.",
+				positions.Position(binary.Pos()))
+			continue
+		}
+		if binary.Op != token.EQL && binary.Op != token.NEQ {
 			continue
 		}
 		for _, sides := range [][2]ast.Expr{{binary.X, binary.Y}, {binary.Y, binary.X}} {
@@ -82,4 +90,29 @@ func nonEmptyString(expr ast.Expr) bool {
 func emptyString(expr ast.Expr) bool {
 	literal, ok := expr.(*ast.BasicLit)
 	return ok && literal.Kind == token.STRING && (literal.Value == `""` || literal.Value == "``")
+}
+
+// ranksReading reports an ordered comparison of a field read from a value
+// that another hergy package made. A comparison with a literal only asks
+// whether to print a line.
+func ranksReading(info types.Info, binary *ast.BinaryExpr) bool {
+	switch binary.Op {
+	case token.LSS, token.GTR, token.LEQ, token.GEQ:
+	default:
+		return false
+	}
+	for _, sides := range [][2]ast.Expr{{binary.X, binary.Y}, {binary.Y, binary.X}} {
+		selector, ok := ast.Unparen(sides[0]).(*ast.SelectorExpr)
+		if _, literal := ast.Unparen(sides[1]).(*ast.BasicLit); !ok || literal {
+			continue
+		}
+		selection := info.Selections[selector]
+		if selection == nil || selection.Kind() != types.FieldVal {
+			continue
+		}
+		if pkg := selection.Obj().Pkg(); pkg != nil && strings.HasPrefix(pkg.Path(), internalImportPrefix) && pkg.Path() != internalImportPrefix+"cli" {
+			return true
+		}
+	}
+	return false
 }
