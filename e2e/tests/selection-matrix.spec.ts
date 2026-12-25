@@ -42,7 +42,8 @@ const edgePick = async (page: Page, k: string): Promise<void> => {
 const newMemberPick = async (page: Page): Promise<void> => {
   const picked = panel(page).locator('.cv-n.member.sel');
   await expect(picked).toHaveCount(1);
-  expect(ORIGINAL).not.toContain(await picked.getAttribute('data-cv-n'));
+  // The press starts with a fixture member picked: wait for the pick to move.
+  await expect(picked).not.toHaveAttribute('data-cv-n', new RegExp(`^(${ORIGINAL.join('|')})$`));
 };
 
 // ---- one press on the figure ------------------------------------------------
