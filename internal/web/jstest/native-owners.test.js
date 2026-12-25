@@ -79,8 +79,12 @@ test('Activity and HQ array operations read the returned order and targets', asy
     const targets = team.reply_targets.map((target) => target.agent);
   `)).toEqual([]);
   expect(await errors('activity/state.ts', `
-    function sortTeams(rows) { return rows.slice().sort((a, b) => rank[a.state] - rank[b.state]); }
-  `)).toEqual([]);
+    function sortTeams(rows: ActivityTeam[]): ActivityTeam[] {
+      const firstLongWait = (team: ActivityTeam) => team.replyTargets[0]?.long_permission_wait_since ?? Infinity;
+      return rows.slice().sort((a, b) => (firstLongWait(a) - firstLongWait(b))
+        || (RANK[a.state] - RANK[b.state]) || a.name.localeCompare(b.name));
+    }
+  `)).toEqual(Array(2).fill('no-restricted-syntax'));
   expect(await errors('activity/board.tsx', `
     function countsLine(rows) { return rows.filter((r) => r.state === 'blocked').length; }
   `)).toEqual([]);
