@@ -20,8 +20,8 @@ lab down
 1. `up` の commit が対象と同じで、`doctor` が exit 0 なら始める。Rex の規則も試すなら `up --installed-rules`。
 2. 再起動の前後で、会話 ID、引数、伝言の往復を比べる。hergy による復帰は、新しい lab の `check` で判定する。5 分ほどかかる。
 3. agy と opencode は `.local/rexlab/trial/p/.hergy` に種類ごとのチームを書き、`run -- hergy up` で起動する。1 人の失敗で後ろが止まるため、分ける。
-   - agy：引数 `--settings '{"trustedWorkspaces":["<p の絶対パス>"]}'` で信頼の確認を避ける。
-   - opencode：環境変数 `XDG_DATA_HOME` を lab の中に向ける。普段の key が見えると、別の provider に送ることがある。
+   - agy：model は `agy models` から選ぶ。無い名前は、警告なしで既定のモデルに替わる。引数 `--settings '{"trustedWorkspaces":["<p の絶対パス>"]}'` で信頼の確認を避ける。
+   - opencode：`tools/rexlab/openai_stub.py` が出すプロファイルを使う。外に送らず、届いた model と effort が出る。
 4. 証拠は stderr に出る場所の `events.jsonl` で読む。`fail` は直す前に依頼者へ知らせ、`unverified` は合格にしない。
 5. `down` の `remaining_processes: 0` で終える。lab の名前は使い回す。
 
