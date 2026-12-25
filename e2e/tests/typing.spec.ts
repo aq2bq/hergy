@@ -153,13 +153,15 @@ test.describe('the role screen’s text fields', () => {
 test.describe('the profile screen’s text fields', () => {
   test.use({ reads: 'profiles' });
 
-  test('TYPING-4 the name, the argument and the environment hold every letter', async ({ page, app }) => {
-    await page.goto(`${app.base}/profiles?open=sonnet-fast`);
-    const panel = '[data-key^="sonnet-fast|"]';
+  test('TYPING-4 profile fields hold every typed letter', async ({ page, app }) => {
+    await page.goto(`${app.base}/profiles?open=codex-high`);
+    const panel = '[data-key^="codex-high|"]';
     await wait(page, there(`${panel} [data-f=name]`));
 
     const fields: [string, string][] = [
       ['the name', q(`${panel} [data-f=name]`)],
+      ['the model', q(`${panel} [data-f=model]`)],
+      ['the effort', q(`${panel} [data-f=effort]`)],
       ['the argument', q(`${panel} [data-f=arg]`)],
       ['the environment key', q(`${panel} [data-f=ek]`)],
       ['the environment value', q(`${panel} [data-f=ev]`)],
