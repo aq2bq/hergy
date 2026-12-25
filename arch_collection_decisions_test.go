@@ -47,6 +47,7 @@ func collectionCalls(pkg architecturePackage, file *ast.File, observations map[o
 	if !collectionBoundary(pkg.path) {
 		return nil
 	}
+	callbacks := namedCollectionCallbacks(pkg.info, file)
 	var calls []collectionCall
 	ast.PreorderStack(file, nil, func(node ast.Node, parents []ast.Node) bool {
 		call, ok := node.(*ast.CallExpr)
@@ -57,7 +58,7 @@ func collectionCalls(pkg architecturePackage, file *ast.File, observations map[o
 		if fn == nil || fn.Pkg() == nil {
 			return true
 		}
-		owner, usedForChoice := collectionContext(pkg.info, parents, call)
+		owner, usedForChoice := collectionContext(pkg.info, callbacks, parents, call)
 		if owner == "" || !collectionDecision(fn, usedForChoice, observations) {
 			return true
 		}
@@ -83,29 +84,62 @@ func collectionBoundary(path string) bool {
 }
 
 func collectionFunction(info types.Info, expression ast.Expr) *types.Func {
+	fn, _ := collectionObject(info, expression).(*types.Func)
+	return fn
+}
+
+func collectionObject(info types.Info, expression ast.Expr) types.Object {
 	switch expr := ast.Unparen(expression).(type) {
 	case *ast.SelectorExpr:
-		fn, _ := info.Uses[expr.Sel].(*types.Func)
-		return fn
+		return info.ObjectOf(expr.Sel)
 	case *ast.Ident:
-		fn, _ := info.Uses[expr].(*types.Func)
-		return fn
+		return info.ObjectOf(expr)
 	case *ast.IndexExpr:
-		return collectionFunction(info, expr.X)
+		return collectionObject(info, expr.X)
 	case *ast.IndexListExpr:
-		return collectionFunction(info, expr.X)
+		return collectionObject(info, expr.X)
 	default:
 		return nil
 	}
 }
 
+func isCollectionOperation(fn *types.Func) bool {
+	if fn == nil || fn.Pkg() == nil {
+		return false
+	}
+	return fn.Pkg().Path() == "slices" ||
+		(fn.Pkg().Path() == "sort" && (fn.Name() == "Slice" || fn.Name() == "SliceStable"))
+}
+
+func namedCollectionCallbacks(info types.Info, file *ast.File) map[types.Object]bool {
+	callbacks := make(map[types.Object]bool)
+	for node := range ast.Preorder(file) {
+		call, ok := node.(*ast.CallExpr)
+		if !ok || !isCollectionOperation(collectionFunction(info, call.Fun)) {
+			continue
+		}
+		for _, arg := range call.Args {
+			obj := collectionObject(info, arg)
+			if obj != nil {
+				if _, callable := obj.Type().Underlying().(*types.Signature); callable {
+					callbacks[obj] = true
+				}
+			}
+		}
+	}
+	return callbacks
+}
+
 // Scalar decisions also count when assigned to a local or passed onward. For
-// other observation results, look for a condition or a slices callback.
-func collectionContext(info types.Info, parents []ast.Node, child ast.Node) (owner string, choice bool) {
+// other observation results, look for a condition or a collection callback.
+func collectionContext(info types.Info, callbacks map[types.Object]bool, parents []ast.Node, child ast.Node) (owner string, choice bool) {
 	inCollection := false
 	for _, parent := range slices.Backward(parents) {
 		switch parent := parent.(type) {
 		case *ast.FuncDecl:
+			if callbacks[info.Defs[parent.Name]] {
+				return parent.Name.Name, true
+			}
 			if inCollection {
 				return parent.Name.Name, choice
 			}
@@ -123,10 +157,18 @@ func collectionContext(info types.Info, parents []ast.Node, child ast.Node) (own
 		case *ast.SwitchStmt:
 			choice = choice || parent.Tag == child
 		case *ast.CallExpr:
-			if _, closure := child.(*ast.FuncLit); closure {
-				if fn := collectionFunction(info, parent.Fun); fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "slices" {
-					inCollection, choice = true, true
-				}
+			if _, closure := child.(*ast.FuncLit); closure && isCollectionOperation(collectionFunction(info, parent.Fun)) {
+				inCollection, choice = true, true
+			}
+		case *ast.AssignStmt:
+			if _, closure := child.(*ast.FuncLit); closure && len(parent.Lhs) == 1 && len(parent.Rhs) == 1 &&
+				parent.Rhs[0] == child && callbacks[collectionObject(info, parent.Lhs[0])] {
+				inCollection, choice = true, true
+			}
+		case *ast.ValueSpec:
+			if _, closure := child.(*ast.FuncLit); closure && len(parent.Names) == 1 && len(parent.Values) == 1 &&
+				parent.Values[0] == child && callbacks[info.ObjectOf(parent.Names[0])] {
+				inCollection, choice = true, true
 			}
 		}
 		child = parent
@@ -148,15 +190,30 @@ func collectionDecision(fn *types.Func, choice bool, observations map[observatio
 	if !choice || sig.Recv() == nil {
 		return false
 	}
-	name := receiverType(sig.Recv().Type()).Obj().Name()
-	key := observationType{fn.Pkg().Path(), name}
+	receiver := collectionReceiver(sig)
+	if receiver == nil {
+		return false
+	}
+	key := observationType{fn.Pkg().Path(), receiver.Obj().Name()}
 	return len(observations[key]) != 0 || key == (observationType{internalImportPrefix + "turntaking", "ActivityState"})
+}
+
+func collectionReceiver(sig *types.Signature) *types.Named {
+	if sig.Recv() == nil {
+		return nil
+	}
+	typ := types.Unalias(sig.Recv().Type())
+	if ptr, ok := typ.(*types.Pointer); ok {
+		typ = types.Unalias(ptr.Elem())
+	}
+	named, _ := typ.(*types.Named)
+	return named
 }
 
 func qualifiedDomainFunction(fn *types.Func) string {
 	packageName := strings.TrimPrefix(fn.Pkg().Path(), modulePath+"/")
-	if recv := fn.Signature().Recv(); recv != nil {
-		return packageName + "." + receiverType(recv.Type()).Obj().Name() + "." + fn.Name()
+	if recv := collectionReceiver(fn.Signature()); recv != nil {
+		return packageName + "." + recv.Obj().Name() + "." + fn.Name()
 	}
 	return packageName + "." + fn.Name()
 }

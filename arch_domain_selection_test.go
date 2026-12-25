@@ -14,6 +14,7 @@ func TestDomainSelectionBoundaries(t *testing.T) {
 	const source = `package app
 import (
 	"slices"
+	"sort"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 func selected(xs []staffing.MemberReadiness) []staffing.MemberReadiness {
@@ -36,6 +37,30 @@ func readPlans(plans []staffing.Plan, launch *staffing.Launch) {
 		_, _ = launch.Invocation("member")
 	}
 }
+func stableOrder(ms []int) {
+	sort.SliceStable(ms, func(i, j int) bool {
+		return staffing.StartupTimeout(ms[i]) < staffing.StartupTimeout(ms[j])
+	})
+}
+func compareTimeouts(a, b int) int {
+	return staffing.StartupTimeout(a) - staffing.StartupTimeout(b)
+}
+func namedOrder(ms []int) {
+	slices.SortFunc(ms, compareTimeouts)
+}
+func localOrder(ms []int) {
+	less := func(i, j int) bool {
+		return staffing.StartupTimeout(ms[i]) < staffing.StartupTimeout(ms[j])
+	}
+	sort.Slice(ms, less)
+}
+func readEach(rows []interface{ Read() bool }) {
+	for _, row := range rows {
+		if row.Read() {
+			continue
+		}
+	}
+}
 `
 	path := internalImportPrefix + "app"
 	pkg, file := checkDomainSelectionFixture(t, code.imports, path, source)
@@ -46,7 +71,10 @@ func readPlans(plans []staffing.Plan, launch *staffing.Launch) {
 	for _, call := range collectionCalls(pkg, file, hints) {
 		rules = append(rules, call.rule)
 	}
-	want := []string{"internal/staffing.MemberReadiness.AllowsApply", "internal/staffing.StartupTimeout", "internal/staffing.StartupTimeout"}
+	want := []string{"internal/staffing.MemberReadiness.AllowsApply"}
+	for range 8 {
+		want = append(want, "internal/staffing.StartupTimeout")
+	}
 	if !slices.Equal(rules, want) {
 		t.Fatalf("selection calls = %v, want %v", rules, want)
 	}
