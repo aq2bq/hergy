@@ -49,10 +49,10 @@ func (s Scope) CheckResource(in Inspection) (Checked, *Failure) {
 		var problems []settings.Problem
 		if in.Profile != nil {
 			text, _ := s.Catalog.Reader().Read(document.Doc{Path: path})
-			entries, _ := profilecheck.ReadAll(text, s.Catalog.Display(path))
-			problems = profilecheck.CheckDraft(*in.Profile, entries, in.Original)
+			entries, _ := profilecheck.ReadAll(text, s.Catalog.Display(path), s.Catalog.ProfileRules())
+			problems = profilecheck.CheckDraft(*in.Profile, entries, in.Original, s.Catalog.ProfileRules())
 		} else {
-			_, problems = profilecheck.ReadAll(in.Text, s.Catalog.Display(path))
+			_, problems = profilecheck.ReadAll(in.Text, s.Catalog.Display(path), s.Catalog.ProfileRules())
 		}
 		return Checked{Profiles: problems, Path: path}, nil
 	case domainplace.Definition:

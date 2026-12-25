@@ -36,7 +36,7 @@ func TestWireClaudePassesAStopHook(t *testing.T) {
 	if len(s.Env) != 1 || s.Env["GY_ACTOR"] != "demo-lead" || len(s.Signal.Env) != 0 {
 		t.Errorf("profile env = %v and hook env = %v, want the profile alone", s.Env, s.Signal.Env)
 	}
-	own := LaunchInput{Short: "lead", Kind: agentkind.FromProfile("claude"), Args: []string{"--settings", "{}"}}
+	own := LaunchInput{Short: "lead", Kind: agentkind.FromProfile("claude"), Args: []string{"--settings", "personal-settings.json"}}
 	own.Signal = Wire(own, "demo", here(t))
 	if own.Signal.Wired || own.Signal.Skipped != SkippedArgs {
 		t.Errorf("a profile with its own --settings: %+v, want skipped for args", own.Signal)

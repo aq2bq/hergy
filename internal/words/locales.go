@@ -14,6 +14,22 @@ const (
 // localeMessages owns translated output that is not an operation rule or a help
 // label. It uses the same Text templates and vocabulary as the rule catalog.
 var localeMessages = map[string]Text{
+	"profile.model-value-string":          english("must be a non-empty string"),
+	"profile.fast-value-boolean":          english("must be true or false"),
+	"profile.model-rules-unavailable":     english("profiles.%s: model settings require agent CLI rules"),
+	"profile.model-field-problem":         english("profiles.%s.%s: %s"),
+	"profile.model-duplicate":             english("%s is set both in a profile field and in CLI arguments or environment variables"),
+	"profile.model-invalid":               english("%s contains an invalid value"),
+	"profile.model-unsupported":           english("%s is not supported for %s profiles"),
+	"profile.effort-needs-model":          english("effort requires a model"),
+	"profile.effort-model-conflict":       english("effort conflicts with the effort in the model name"),
+	"profile.effort-no-variant":           english("effort requires a model without a variant suffix"),
+	"profile.model-provider-format":       english("model must use the provider/model format"),
+	"profile.model-inline-config-invalid": english("cannot merge OpenCode model settings with OPENCODE_CONFIG_CONTENT: %v"),
+	"profile.fast-needs-inline-settings":  english("fast requires inline JSON for Claude --settings"),
+	"profile.fast-settings-invalid":       english("cannot read Claude --settings for fast: %v"),
+	"profile.fast-settings-missing":       english("fast requires a value for Claude --settings"),
+	"profile.fast-settings-repeated":      english("fast requires at most one Claude --settings argument"),
 	"rex.return_window":                   bilingual("to move the window back from %s, run `rex window move %s -s %s --to %s`", "%s から tab を戻すには `rex window move %s -s %s --to %s` を実行してください"),
 	"rex.pane_moved":                      bilingual("the pane for %s is in another Rex session; %s", "%s の pane は別の Rex セッションにあります。%s"),
 	"rex.resume.warning":                  english("%s will not resume after Rex restarts (%s)"),

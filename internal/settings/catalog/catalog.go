@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -44,8 +45,9 @@ type Catalog struct {
 	// told once, when it is built. inRepoKnown says whether it was told at all:
 	// a catalog nobody told answers no place, rather than writing outside the
 	// project by default (spec/38 T3).
-	inRepo      bool
-	inRepoKnown bool
+	inRepo       bool
+	inRepoKnown  bool
+	profileRules settings.ProfileRules
 	// overlays are the files the catalog reads as something else (C3b): the
 	// path and the text that stands in for what is on disk. A screen reads its
 	// own edit through With, so a text it has not written yet reads back. The
@@ -108,6 +110,29 @@ func (c *Catalog) InRepo(inRepo bool) *Catalog {
 	out.inRepo = inRepo
 	out.inRepoKnown = true
 	return &out
+}
+
+// WithProfileRules supplies the CLI rules for profile reads and edits.
+func (c *Catalog) WithProfileRules(rules settings.ProfileRules) *Catalog {
+	out := *c
+	out.profileRules = rules
+	return &out
+}
+
+func (c *Catalog) ProfileRules() settings.ProfileRules { return c.profileRules }
+
+func (c *Catalog) parseProfiles(text, path string) (map[string]settings.Profile, error) {
+	profiles, err := profileyaml.ParseProfiles(text, path)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(profiles)) {
+		p := profiles[name]
+		if problems := settings.ModelSettingsProblems(c.profileRules, name, p.Kind, p.ModelSettings, p.Args, p.Env); len(problems) > 0 {
+			return nil, errors.New(problems[0].Text)
+		}
+	}
+	return profiles, nil
 }
 
 // With returns a catalog that reads files as texts, whatever is on disk: it is
@@ -697,7 +722,7 @@ func (c *Catalog) Profiles() (map[string]settings.Profile, string, error) {
 		// one that does not read names the place a person fixes, not the
 		// machine's path (X1). Each profile keeps the file's own path: hergy
 		// reads and writes the file it found.
-		more, err := profileyaml.ParseProfiles(text, c.Display(path))
+		more, err := c.parseProfiles(text, c.Display(path))
 		if err != nil {
 			return nil, "", err
 		}
@@ -743,7 +768,7 @@ func (c *Catalog) LayerProfiles(layer string) (map[string]settings.Profile, erro
 	if !ok {
 		return map[string]settings.Profile{}, nil
 	}
-	out, err := profileyaml.ParseProfiles(text, c.Display(path))
+	out, err := c.parseProfiles(text, c.Display(path))
 	if err != nil {
 		return nil, err
 	}

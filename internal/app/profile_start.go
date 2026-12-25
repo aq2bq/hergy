@@ -5,7 +5,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -13,9 +12,9 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-func profileArguments(profile settings.Profile, cwd string) ([]string, map[string]string, error) {
+func profileArguments(profile settings.Profile) ([]string, map[string]string, error) {
 	driver := agentcli.Lookup(agentkind.FromProfile(profile.Kind))
-	args, env, err := driver.ExpandProfileSettings(profile.ModelSettings, profile.Args, profile.Env, cwd)
+	args, env, err := driver.ExpandProfileSettings(profile.ModelSettings, profile.Args, profile.Env)
 	if err != nil {
 		return nil, nil, fmt.Errorf("profile %s: %w", profile.Name.String(), err)
 	}
@@ -23,18 +22,14 @@ func profileArguments(profile settings.Profile, cwd string) ([]string, map[strin
 }
 
 func configureProfileStart(start *staffing.MemberStart, profile settings.Profile, team string) error {
-	args, env, err := profileArguments(profile, start.Cwd)
+	args, env, err := profileArguments(profile)
 	if err != nil {
 		return err
 	}
 	start.Kind = agentkind.FromProfile(profile.Kind)
 	start.Args = args
 	start.Env = staffing.PaneEnv(env, start.Name.String())
-	if profile.ModelSettings.Fast != agentmodel.FastUnset {
-		wireProfileStart(start, team, true)
-	} else {
-		wireStart(start, team)
-	}
+	wireStart(start, team)
 	return nil
 }
 
@@ -56,8 +51,7 @@ func configuredWorkerProfiles(graph *settings.Graph, profiles map[string]setting
 		if !known {
 			continue
 		}
-		member, _ := graph.Member(worker.From)
-		args, env, err := profileArguments(profile, member.Cwd)
+		args, env, err := profileArguments(profile)
 		if err != nil {
 			return nil, err
 		}

@@ -1,10 +1,10 @@
 package agentcli
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentmodel"
+	"github.com/aq2bq/hergy/internal/i18n"
 )
 
 // ProfileFields describes the settings a driver can take directly.
@@ -18,8 +18,8 @@ type ProfileFields struct {
 type profileSettings struct {
 	fields ProfileFields
 	read   func([]string, map[string]string) LegacyProfileSettings
-	expand func(agentmodel.Settings, []string, map[string]string, string) ([]string, map[string]string, error)
-	check  func(agentmodel.Settings, []string, map[string]string) []ProfileSettingsProblem
+	expand func(agentmodel.Settings, []string, map[string]string) ([]string, map[string]string, error)
+	check  func(agentmodel.Settings, []string, map[string]string) []agentmodel.Problem
 }
 
 // ProfileFields reports the settings supported by the selected CLI.
@@ -40,21 +40,22 @@ func (d Driver) ReadProfileSettings(args []string, env map[string]string) Legacy
 	return d.profile.read(args, env)
 }
 
-const duplicateProfileSetting = "%s is set both in a profile field and in CLI arguments or environment variables"
+func modelProblem(field, key string, args ...any) agentmodel.Problem {
+	return agentmodel.Problem{Field: field, Key: key, Args: args}
+}
 
-type ProfileSettingsProblem struct {
-	Field   string
-	Message string
+func duplicateModelProblem(field string) agentmodel.Problem {
+	return modelProblem(field, "profile.model-duplicate", field)
 }
 
 // ProfileSettingsProblems checks explicit settings against the CLI and legacy options.
-func (d Driver) ProfileSettingsProblems(settings agentmodel.Settings, args []string, env map[string]string) []ProfileSettingsProblem {
+func (d Driver) ProfileSettingsProblems(settings agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
 	if settings == (agentmodel.Settings{}) {
 		return nil
 	}
 	legacy := d.ReadProfileSettings(args, env).Settings
 	fields := d.ProfileFields()
-	var problems []ProfileSettingsProblem
+	var problems []agentmodel.Problem
 	for _, item := range []struct {
 		name                             string
 		set, supported, duplicate, valid bool
@@ -68,15 +69,15 @@ func (d Driver) ProfileSettingsProblems(settings agentmodel.Settings, args []str
 		}
 		switch {
 		case !item.supported:
-			problems = append(problems, ProfileSettingsProblem{item.name, fmt.Sprintf("%s is not supported for %s profiles", item.name, d.kind.String())})
+			problems = append(problems, modelProblem(item.name, "profile.model-unsupported", item.name, d.kind.String()))
 		case item.duplicate:
-			problems = append(problems, ProfileSettingsProblem{item.name, fmt.Sprintf(duplicateProfileSetting, item.name)})
+			problems = append(problems, duplicateModelProblem(item.name))
 		case !item.valid:
-			problems = append(problems, ProfileSettingsProblem{item.name, fmt.Sprintf("%s contains an invalid value", item.name)})
+			problems = append(problems, modelProblem(item.name, "profile.model-invalid", item.name))
 		}
 	}
 	if fields.EffortNeedsModel && settings.Effort != "" && settings.Model == "" {
-		problems = append(problems, ProfileSettingsProblem{"effort", "effort requires a model"})
+		problems = append(problems, modelProblem("effort", "profile.effort-needs-model"))
 	}
 	if len(problems) == 0 && d.profile.check != nil {
 		problems = d.profile.check(settings, args, env)
@@ -86,14 +87,14 @@ func (d Driver) ProfileSettingsProblems(settings agentmodel.Settings, args []str
 
 // ExpandProfileSettings projects the dedicated settings into an invocation.
 // A legacy profile goes through unchanged.
-func (d Driver) ExpandProfileSettings(settings agentmodel.Settings, args []string, env map[string]string, cwd string) ([]string, map[string]string, error) {
+func (d Driver) ExpandProfileSettings(settings agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
 	if settings == (agentmodel.Settings{}) {
 		return args, env, nil
 	}
 	if problems := d.ProfileSettingsProblems(settings, args, env); len(problems) > 0 {
-		return nil, nil, fmt.Errorf("%s", problems[0].Message)
+		return nil, nil, i18n.Errorf(problems[0].Key, problems[0].Args...)
 	}
-	return d.profile.expand(settings, args, env, cwd)
+	return d.profile.expand(settings, args, env)
 }
 
 type modelFlags struct {

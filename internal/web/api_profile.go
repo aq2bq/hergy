@@ -136,7 +136,7 @@ func (s *Server) p2FileOf(file p2File) apiFile {
 	if !file.ok && file.problem == "" {
 		text = "version: 1\n"
 	}
-	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path), s.cat.ProfileRules())
 	if file.problem != "" {
 		problems = append(problems, settings.Problem{Sev: settings.Error, Line: 1, Text: file.problem})
 	}
@@ -173,7 +173,7 @@ func (k apiProfile) Get(name, place string) (any, *apiErr) {
 		return nil, refuse(404, t("web.error.not_found"))
 	}
 	text, hash := file.Text, file.Hash
-	entries, _ := profilecheck.ReadAll(text, display)
+	entries, _ := profilecheck.ReadAll(text, display, k.s.cat.ProfileRules())
 	entry, found := p2FindEntry(entries, name)
 	if !found {
 		return nil, refuse(http.StatusNotFound, t("web.error.not_found"))
@@ -284,7 +284,7 @@ func (k apiProfile) savePanel(in apiIn) (any, *apiErr) {
 	}
 	_, failure := s.resources().SavePanel(ref, edit, in.Base != nil)
 	if failure != nil {
-		return nil, s.resourceFailure(failure, profileDoc(draft.Name, s.cat.Display(failure.Path)), false)
+		return nil, s.resourceFailure(failure, s.profileDoc(draft.Name, s.cat.Display(failure.Path)), false)
 	}
 	return k.savedAnswer(in.Place.String(), draft.Name), nil
 }
@@ -302,7 +302,7 @@ func (k apiProfile) saveYAML(in apiIn) (any, *apiErr) {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
 	list := s.p2List()
-	return apiSaved{Doc: p2FileDocOf(saved.Text, s.cat.Display(saved.Path)), Text: saved.Text, Hash: saved.Hash, Path: s.cat.Display(saved.Path), Items: list.Items, Hashes: list.Hashes, Files: list.Files}, nil
+	return apiSaved{Doc: p2FileDocOf(saved.Text, s.cat.Display(saved.Path), s.cat.ProfileRules()), Text: saved.Text, Hash: saved.Hash, Path: s.cat.Display(saved.Path), Items: list.Items, Hashes: list.Hashes, Files: list.Files}, nil
 }
 
 // Delete is DELETE /api/profile/{name}?place=&hash=: take one profile out of one
@@ -336,7 +336,7 @@ func (k apiProfile) savedAnswer(place, name string) apiSaved {
 	out := apiSaved{Items: list.Items, Hashes: list.Hashes, Files: list.Files}
 	if one, refusal := k.Get(name, place); refusal == nil {
 		if got, ok := one.(apiProfileGet); ok {
-			out.Doc = p2FileDocOf(got.Text, got.Path)
+			out.Doc = p2FileDocOf(got.Text, got.Path, k.s.cat.ProfileRules())
 			out.Text, out.Hash, out.Path = got.Text, got.Hash, got.Path
 			out.Effective, out.Hidden = got.Effective, got.Hidden
 		}

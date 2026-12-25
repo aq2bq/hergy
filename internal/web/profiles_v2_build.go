@@ -222,7 +222,7 @@ func (s *Server) p2Yed(file p2File) p2Yed {
 	if missing {
 		text = "version: 1\n"
 	}
-	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path), s.cat.ProfileRules())
 	if file.problem != "" {
 		// The file is there but cannot be read: say why, and do not let an empty
 		// text stand for it (d-0bf1).

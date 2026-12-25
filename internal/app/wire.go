@@ -12,17 +12,11 @@ import (
 // place a start is wired, so every way a member is built (up, hire, refresh,
 // apply, the screens) starts it the same.
 func wireStart(start *staffing.MemberStart, teamName string) {
-	wireProfileStart(start, teamName, false)
-}
-
-func wireProfileStart(start *staffing.MemberStart, teamName string, managed bool) {
 	dir, err := statefile.DefaultDir()
 	if err != nil {
 		dir = ""
 	}
-	input := staffingrex.LaunchInput(start)
-	input.ManagedSettings = managed
-	start.Signal = staffing.Signal(harness.Wire(input, teamName, harness.Here{Bin: executable(), StateDir: dir}))
+	staffingrex.WireStart(start, teamName, harness.Here{Bin: executable(), StateDir: dir})
 }
 
 // pluginNote refreshes the files drivers share across launches.

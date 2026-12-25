@@ -74,8 +74,13 @@ type claudeHook struct {
 }
 
 func claude(start LaunchInput, team string, here Here) Signal {
-	_, size, raw := claudeSettingsArg(start.Args)
-	if size > 0 && !start.ManagedSettings {
+	index, size, raw := claudeSettingsArg(start.Args)
+	if size > 0 {
+		if _, nextSize, _ := claudeSettingsArg(start.Args[index+size:]); nextSize > 0 {
+			return Signal{Skipped: SkippedArgs}
+		}
+	}
+	if size > 0 && !strings.HasPrefix(strings.TrimSpace(raw), "{") {
 		return Signal{Skipped: SkippedArgs}
 	}
 	if size == 0 && slices.ContainsFunc(start.Args, func(a string) bool {

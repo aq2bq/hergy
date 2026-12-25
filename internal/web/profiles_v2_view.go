@@ -285,7 +285,7 @@ func (s *Server) p2ReadFile(file, path string) p2File {
 	out.ok = true
 	out.text = text
 	out.hash = source.Hash(text)
-	out.entries, out.problems = profilecheck.ReadAll(text, out.display)
+	out.entries, out.problems = profilecheck.ReadAll(text, out.display, s.cat.ProfileRules())
 	return out
 }
 

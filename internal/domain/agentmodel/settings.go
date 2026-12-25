@@ -37,3 +37,10 @@ type Settings struct {
 	Effort Effort
 	Fast   Fast
 }
+
+// Problem identifies the setting and the message that describes its violation.
+type Problem struct {
+	Field string
+	Key   string
+	Args  []any
+}

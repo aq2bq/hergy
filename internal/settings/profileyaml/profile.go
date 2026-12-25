@@ -4,7 +4,6 @@ package profileyaml
 
 import (
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"maps"
 	"sync"
@@ -13,6 +12,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
+	"go.yaml.in/yaml/v3"
 )
 
 type rawProfiles struct {
@@ -22,9 +22,9 @@ type rawProfiles struct {
 
 type rawProfile struct {
 	Kind   string         `yaml:"kind"`
-	Model  any            `yaml:"model"`
-	Effort any            `yaml:"effort"`
-	Fast   any            `yaml:"fast"`
+	Model  yaml.Node      `yaml:"model"`
+	Effort yaml.Node      `yaml:"effort"`
+	Fast   yaml.Node      `yaml:"fast"`
 	Args   []any          `yaml:"args"`
 	Env    map[string]any `yaml:"env"`
 }
@@ -93,14 +93,18 @@ func parseProfiles(text, path string) (map[string]settings.Profile, error) {
 			return nil, err
 		}
 		var model agentmodel.Settings
-		values := []any{value.Model, value.Effort, value.Fast}
+		nodes := []yaml.Node{value.Model, value.Effort, value.Fast}
 		for i, field := range modelSettingKeys {
-			if err := SetModelSettingValue(&model, field, values[i]); err != nil {
+			if nodes[i].Kind == 0 {
+				continue
+			}
+			var value any
+			if err := nodes[i].Decode(&value); err != nil {
 				return nil, fmt.Errorf("%s.%s: %w", label, field, err)
 			}
-		}
-		if problems := ModelSettingsProblems(name, kind, model, args, env); len(problems) > 0 {
-			return nil, errors.New(problems[0].Text)
+			if err := SetModelSettingValue(&model, field, value); err != nil {
+				return nil, fmt.Errorf("%s.%s: %w", label, field, err)
+			}
 		}
 		out[name] = settings.Profile{Name: profileName, Kind: kind, ModelSettings: model, Args: args, Env: env, Path: path}
 	}

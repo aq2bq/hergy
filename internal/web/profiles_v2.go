@@ -137,8 +137,8 @@ type p2FileDoc struct {
 // p2FileDocOf reads a saved file into the document a save answers with. A file
 // that does not read has no profile to name, and the answer still carries the
 // document with none in it.
-func p2FileDocOf(text, display string) p2FileDoc {
-	entries, _ := profilecheck.ReadAll(text, display)
+func p2FileDocOf(text, display string, rules settings.ProfileRules) p2FileDoc {
+	entries, _ := profilecheck.ReadAll(text, display, rules)
 	out := p2FileDoc{Profiles: make([]p2Draft, 0, len(entries))}
 	for _, entry := range entries {
 		env := make([]p2EnvJSON, 0, len(entry.Env))

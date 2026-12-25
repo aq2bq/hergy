@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Append the hergy Stop hook to inline Claude `--settings` JSON and preserve its
+  existing settings and hooks. Claude settings files still pass as paths.
+
 - Save each confirmed member prompt and its turn destinations as soon as Rex confirms receipt, even if the operation is later interrupted or another member's prompt fails.
 - If an earlier operation confirmed a member prompt without saving its body, run `hergy reprompt` for that member to save the current prompt.
 - Keep the most recently confirmed prompt and turn destinations when overlapping submissions finish saving out of order.

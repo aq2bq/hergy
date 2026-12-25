@@ -85,7 +85,7 @@ func teamView(cat *catalog.Catalog, in TeamInput) (defdiff.View, error) {
 		return defdiff.View{}, err
 	}
 	return defdiff.View{
-		Def: def, Profiles: profiles,
+		Def: def, Profiles: profiles, ProfileRules: cat.ProfileRules(),
 		Run: prompt.Run{
 			Team: domainname.DefinitionNames(def.Name), Base: cat.Base(),
 			Reader: overlay.Reader(), Sources: overlay, Display: overlay.Display,

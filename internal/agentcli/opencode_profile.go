@@ -10,6 +10,7 @@ import (
 )
 
 var openCodeProfile = profileSettings{
+
 	fields: ProfileFields{Model: true, Effort: true, EffortNeedsModel: true},
 	read:   readOpenCodeProfile,
 	expand: expandOpenCodeProfile,
@@ -43,27 +44,19 @@ func (o modelObject) text(key string) string {
 func (o modelObject) child(key string) (modelObject, error) { return readModelObject(string(o[key])) }
 
 func readOpenCodeProfile(args []string, env map[string]string) LegacyProfileSettings {
-	result := readModelArgs(args, env, opencodeModelFlags)
+	result := LegacyProfileSettings{Args: args, Env: env}
+	if readModelArgs(args, env, opencodeModelFlags).Settings.Model != "" {
+		return result
+	}
 	config, err := readModelObject(env[EnvConfigContent])
 	if err != nil {
 		return result
 	}
 	model := config.text("model")
-	if result.Settings.Model == "" {
-		if model == "" && len(config["model"]) > 0 {
-			ref, err := config.child("model")
-			if err == nil && ref.text("providerID") != "" && ref.text("model") != "" {
-				model = ref.text("providerID") + "/" + ref.text("model")
-			}
-		}
-		result.Settings.Model = agentmodel.Model(model)
+	if model == "" || strings.Contains(model, "#") {
+		return result
 	}
-	// Explicit CLI variants and the object form have their own precedence.
-	// Leave those forms untouched when they cannot migrate to the same invocation.
-	if result.Settings.Model == "" || strings.Contains(string(result.Settings.Model), "#") ||
-		(len(config["model"]) > 0 && config.text("model") == "") {
-		return LegacyProfileSettings{Args: args, Env: env, Settings: result.Settings}
-	}
+	result.Settings.Model = agentmodel.Model(model)
 	if err := editOpenCodeModel(config, string(result.Settings.Model), func(options modelObject) {
 		result.Settings.Effort = agentmodel.Effort(options.text("reasoningEffort"))
 		if result.Settings.Effort != "" {
@@ -81,32 +74,35 @@ func readOpenCodeProfile(args []string, env map[string]string) LegacyProfileSett
 	return result
 }
 
-func checkOpenCodeProfile(values agentmodel.Settings, _ []string, env map[string]string) []ProfileSettingsProblem {
+func checkOpenCodeProfile(values agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
 	model := string(values.Model)
 	provider, name, found := strings.Cut(model, "/")
 	if values.Model != "" && (!found || provider == "" || name == "") {
-		return []ProfileSettingsProblem{{"model", "model must use the provider/model format"}}
+		return []agentmodel.Problem{modelProblem("model", "profile.model-provider-format")}
 	}
 	if values.Effort != "" && strings.Contains(model, "#") {
-		return []ProfileSettingsProblem{{"effort", "effort requires a model without a variant suffix"}}
+		return []agentmodel.Problem{modelProblem("effort", "profile.effort-no-variant")}
 	}
 	config, err := readModelObject(env[EnvConfigContent])
+	if values.Model != "" && (len(config["model"]) > 0 || readModelArgs(args, env, opencodeModelFlags).Settings.Model != "") {
+		return []agentmodel.Problem{duplicateModelProblem("model")}
+	}
 	if err == nil && values.Effort != "" {
 		duplicate := false
 		err = editOpenCodeModel(config, model, func(options modelObject) {
 			duplicate = options.text("reasoningEffort") != ""
 		})
 		if duplicate {
-			return []ProfileSettingsProblem{{"effort", fmt.Sprintf(duplicateProfileSetting, "effort")}}
+			return []agentmodel.Problem{duplicateModelProblem("effort")}
 		}
 	}
 	if err != nil {
-		return []ProfileSettingsProblem{{"model", fmt.Sprintf("cannot merge OpenCode model settings with OPENCODE_CONFIG_CONTENT: %v", err)}}
+		return []agentmodel.Problem{modelProblem("model", "profile.model-inline-config-invalid", err)}
 	}
 	return nil
 }
 
-func expandOpenCodeProfile(values agentmodel.Settings, args []string, env map[string]string, _ string) ([]string, map[string]string, error) {
+func expandOpenCodeProfile(values agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
 	config, err := readModelObject(env[EnvConfigContent])
 	if err != nil {
 		return nil, nil, err

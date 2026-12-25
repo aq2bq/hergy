@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing/statefile"
 )
@@ -12,7 +13,7 @@ import (
 func TestStructuredProfileLaunchUsesTheSameArgumentsForMembersAndWorkers(t *testing.T) {
 	f := newFixture(t)
 	receiptTeam(t, f)
-	env := serveEnv(t)
+	env := serveEnv(t).WithProfileRules(agentcli.ProfileRules{})
 	path := filepath.Join(env.LocalDir, "profiles.yaml")
 	load := func(text string) *Resolved {
 		t.Helper()

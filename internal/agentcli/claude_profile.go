@@ -2,18 +2,17 @@ package agentcli
 
 import (
 	"encoding/json"
-	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentmodel"
+	"github.com/aq2bq/hergy/internal/i18n"
 )
 
 const claudeSettingsOption = "--settings"
 
 var claudeProfile = profileSettings{
+
 	fields: ProfileFields{Model: true, Effort: true, Fast: true},
 	read:   readClaudeProfile,
 	expand: expandClaudeProfile,
@@ -55,51 +54,47 @@ func readClaudeProfile(args []string, env map[string]string) LegacyProfileSettin
 	return result
 }
 
-func checkClaudeProfile(values agentmodel.Settings, args []string, _ map[string]string) []ProfileSettingsProblem {
+func checkClaudeProfile(values agentmodel.Settings, args []string, _ map[string]string) []agentmodel.Problem {
 	if values.Fast == agentmodel.FastUnset {
 		return nil
 	}
 	count := 0
 	for len(args) > 0 && args[0] != "--" {
-		if _, size := optionValue(args, claudeSettingsOption); size > 0 {
+		if value, size := optionValue(args, claudeSettingsOption); size > 0 {
+			if !strings.HasPrefix(strings.TrimSpace(value), "{") {
+				return []agentmodel.Problem{modelProblem("fast", "profile.fast-needs-inline-settings")}
+			}
+			config, err := readModelObject(value)
+			if err == nil {
+				_, _, err = claudeStopHooks(config)
+			}
+			if err != nil {
+				return []agentmodel.Problem{modelProblem("fast", "profile.fast-settings-invalid", err)}
+			}
+			if _, present := config["fastMode"]; present {
+				return []agentmodel.Problem{duplicateModelProblem("fast")}
+			}
 			count++
 			args = args[size:]
 		} else if args[0] == claudeSettingsOption {
-			return []ProfileSettingsProblem{{"fast", "fast requires a value for Claude --settings"}}
+			return []agentmodel.Problem{modelProblem("fast", "profile.fast-settings-missing")}
 		} else {
 			args = args[1:]
 		}
 	}
 	if count > 1 {
-		return []ProfileSettingsProblem{{"fast", "fast requires at most one Claude --settings argument"}}
+		return []agentmodel.Problem{modelProblem("fast", "profile.fast-settings-repeated")}
 	}
 	return nil
 }
 
-func expandClaudeProfile(values agentmodel.Settings, args []string, env map[string]string, cwd string) ([]string, map[string]string, error) {
+func expandClaudeProfile(values agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
 	out := slices.Concat(claudeModelFlags.append(nil, values), args)
 	if fast, set := values.Fast.Bool(); set {
 		index, size, value := claudeSettingsArg(out)
-		if size > 0 && !strings.HasPrefix(strings.TrimSpace(value), "{") {
-			path := value
-			if !filepath.IsAbs(path) {
-				path = filepath.Join(cwd, path)
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return nil, nil, fmt.Errorf("read Claude --settings for fast: %w", err)
-			}
-			value = string(data)
-		}
 		config, err := readModelObject(value)
 		if err != nil {
-			return nil, nil, fmt.Errorf("read Claude --settings for fast: %w", err)
-		}
-		if _, present := config["fastMode"]; present {
-			return nil, nil, fmt.Errorf(duplicateProfileSetting, "fast")
-		}
-		if _, _, err := claudeStopHooks(config); err != nil {
-			return nil, nil, fmt.Errorf("read Claude --settings hooks for fast: %w", err)
+			return nil, nil, i18n.Errorf("profile.fast-settings-invalid", err)
 		}
 		config["fastMode"] = jsonValue(fast)
 		if size == 0 {

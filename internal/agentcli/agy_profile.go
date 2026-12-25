@@ -10,14 +10,15 @@ import (
 var agyEfforts = []string{"none", "low", "medium", "high", "xhigh", "max"}
 
 var agyProfile = profileSettings{
+
 	fields: ProfileFields{Model: true, Effort: true},
 	read: func(args []string, env map[string]string) LegacyProfileSettings {
 		return readModelArgs(args, env, agyModelFlags)
 	},
-	expand: func(settings agentmodel.Settings, args []string, env map[string]string, _ string) ([]string, map[string]string, error) {
+	expand: func(settings agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
 		return slices.Concat(agyModelFlags.append(nil, settings), args), env, nil
 	},
-	check: func(settings agentmodel.Settings, args []string, env map[string]string) []ProfileSettingsProblem {
+	check: func(settings agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
 		legacy := readModelArgs(args, env, agyModelFlags)
 		model, effort := settings.Model, settings.Effort
 		if model == "" {
@@ -27,7 +28,7 @@ var agyProfile = profileSettings{
 			effort = legacy.Settings.Effort
 		}
 		if _, suffix := agyModelEffort(string(model)); suffix != "" && effort != "" && suffix != string(effort) {
-			return []ProfileSettingsProblem{{"effort", "effort conflicts with the effort in the model name"}}
+			return []agentmodel.Problem{modelProblem("effort", "profile.effort-model-conflict")}
 		}
 		return nil
 	},

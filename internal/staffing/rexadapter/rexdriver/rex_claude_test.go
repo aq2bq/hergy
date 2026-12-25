@@ -32,7 +32,7 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 			t.Setenv("TMPDIR", t.TempDir())
 			member := stopHookMember(t)
 			if method == "profile settings" {
-				member.Args = []string{"--settings", `{"hooks":{"Stop":[]}}`}
+				member.Args = []string{"--settings", "personal-settings.json"}
 				staffingrex.WireStart(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
 			}
 			driver, old, commands := rexClaudeFixture(t, member, method == "ReplaceBlock")

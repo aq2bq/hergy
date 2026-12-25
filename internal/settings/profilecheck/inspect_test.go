@@ -1,6 +1,8 @@
 package profilecheck
 
 import (
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"os"
 	"strings"
 	"testing"
@@ -177,6 +179,15 @@ func TestRenameKeepsEveryOtherLine(t *testing.T) {
 	}
 }
 
+type fixtureModelRules struct{}
+
+func (fixtureModelRules) Problems(_ agentkind.Kind, _ agentmodel.Settings, _ []string, _ map[string]string) []agentmodel.Problem {
+	return []agentmodel.Problem{{Field: "model", Key: "profile.model-duplicate", Args: []any{"model"}}}
+}
+func (fixtureModelRules) Expand(_ agentkind.Kind, _ agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {
+	return args, env, nil
+}
+
 func TestModelConflictHasTheSameProblemInFileAndDraft(t *testing.T) {
 	text := `version: 1
 profiles:
@@ -185,18 +196,15 @@ profiles:
     model: new
     args: [--model, old]
 `
-	entries, fromFile := ReadAll(text, "profiles.yaml")
+	entries, fromFile := ReadAll(text, "profiles.yaml", fixtureModelRules{})
 	if len(entries) != 1 || len(fromFile) != 1 || fromFile[0].Field != "model" || fromFile[0].Line != 5 {
 		t.Fatalf("file problems = %+v", fromFile)
 	}
 	entry := entries[0]
 	fromDraft := CheckDraft(settings.ProfileDraft{
 		Name: entry.Name, Kind: entry.Kind, Args: entry.Args, ModelSettings: entry.ModelSettings,
-	}, entries, entry.Name)
+	}, entries, entry.Name, fixtureModelRules{})
 	if len(fromDraft) != 1 || fromDraft[0].Text != fromFile[0].Text || fromDraft[0].Field != fromFile[0].Field {
 		t.Fatalf("draft problems = %+v, want %+v", fromDraft, fromFile)
-	}
-	if _, err := profileyaml.ParseProfiles(text, "profiles.yaml"); err == nil || err.Error() != fromFile[0].Text {
-		t.Fatalf("profile parser problem = %v, want %s", err, fromFile[0].Text)
 	}
 }

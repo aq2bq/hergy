@@ -252,7 +252,7 @@ func (c *Catalog) profileRows(layer string) []ListedRow {
 	if !ok {
 		return nil
 	}
-	entries, problems := profilecheck.ReadAll(text, c.Display(path))
+	entries, problems := profilecheck.ReadAll(text, c.Display(path), c.ProfileRules())
 	if len(entries) == 0 {
 		for _, problem := range problems {
 			if problem.Sev == settings.Error {

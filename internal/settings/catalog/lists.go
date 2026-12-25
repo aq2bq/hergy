@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"go.yaml.in/yaml/v3"
 )
@@ -111,7 +110,7 @@ func (c *Catalog) ProfileEntries() []ProfileEntry {
 		if err != nil || !ok {
 			continue
 		}
-		profiles, err := profileyaml.ParseProfiles(text, path)
+		profiles, err := c.parseProfiles(text, path)
 		if err != nil {
 			continue
 		}

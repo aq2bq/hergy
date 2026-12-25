@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/document"
 
@@ -77,9 +76,10 @@ type Change struct {
 // built with (prompt.Run). Of compares two views of the same definition, before
 // and after an edit.
 type View struct {
-	Def      *definitionfile.File
-	Profiles map[string]settings.Profile
-	Run      prompt.Run
+	Def          *definitionfile.File
+	Profiles     map[string]settings.Profile
+	Run          prompt.Run
+	ProfileRules settings.ProfileRules
 }
 
 // Of is what an edit does to the members' prompts: for each member whose prompt
@@ -226,15 +226,19 @@ func profileParts(before, after View, bm, am settings.MemberNode) []PartChange {
 	if !bok || !aok {
 		return nil
 	}
-	beforeArgs, beforeEnv, beforeErr := agentcli.Lookup(agentkind.FromProfile(bp.Kind)).ExpandProfileSettings(bp.ModelSettings, bp.Args, bp.Env, bm.Cwd)
-	afterArgs, afterEnv, afterErr := agentcli.Lookup(agentkind.FromProfile(ap.Kind)).ExpandProfileSettings(ap.ModelSettings, ap.Args, ap.Env, am.Cwd)
-	var parts []PartChange
-	settingsChanged := false
-	if beforeErr != nil || afterErr != nil {
-		beforeArgs, beforeEnv = bp.Args, bp.Env
-		afterArgs, afterEnv = ap.Args, ap.Env
-		settingsChanged = bp.ModelSettings != ap.ModelSettings
+	beforeArgs, beforeEnv := bp.Args, bp.Env
+	afterArgs, afterEnv := ap.Args, ap.Env
+	settingsChanged := bp.ModelSettings != ap.ModelSettings
+	if before.ProfileRules != nil && after.ProfileRules != nil {
+		bargs, benv, berr := before.ProfileRules.Expand(agentkind.FromProfile(bp.Kind), bp.ModelSettings, bp.Args, bp.Env)
+		aargs, aenv, aerr := after.ProfileRules.Expand(agentkind.FromProfile(ap.Kind), ap.ModelSettings, ap.Args, ap.Env)
+		if berr == nil && aerr == nil {
+			beforeArgs, beforeEnv = bargs, benv
+			afterArgs, afterEnv = aargs, aenv
+			settingsChanged = false
+		}
 	}
+	var parts []PartChange
 	if bp.Kind != ap.Kind || settingsChanged || !slices.Equal(beforeArgs, afterArgs) {
 		parts = append(parts, PartChange{Part: Launch})
 	}
