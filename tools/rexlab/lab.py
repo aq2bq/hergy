@@ -23,6 +23,21 @@ from probe import HERE, Probe, same_endpoint, wait, write_json
 from team import MEMBERS, Team
 
 
+CHECKS = """\
+normal           The watcher leaves live and exited members alone, before and after
+                 its own restart. Needs a fresh lab with one team; ends its members.
+two-teams        Rex restores shells only. Four members each recover once into the same
+                 conversation and get their held message. Needs up, then up --team second.
+no-status        Claude Code is restored without a program status and recovers once.
+                 Builds its own lab, so the lab name must be unused.
+                 no-status-control in events.jsonl is a control whose verdict is fail.
+codex-turn-done  A turn end from an unknown Codex conversation leaves the saved one chosen.
+
+normal and no-status take about 5 minutes. The verdict and exit code are pass 0,
+fail 1, and unverified 2 when the environment kept the check from measuring.
+"""
+
+
 def git(source, *args):
     return sp.check_output(["git", "-C", str(source), *args], text=True).strip()
 
@@ -268,11 +283,14 @@ def parse():
     diagnostic = cmds.add_parser("doctor", help="check the dedicated server and its execution environment")
     diagnostic.add_argument("--expect-version", metavar="VERSION",
                             help="verify and record the full hergy --version output after a binary replacement")
-    tell = cmds.add_parser("tell", help="send and verify a message, reply, and completed turn")
+    tell = cmds.add_parser("tell", help="send and verify a message, reply, and completed turn",
+                           epilog="For any other member or a worker: run -- hergy tell <name> <text> --team <team>")
     tell.add_argument("member", choices=MEMBERS)
     tell.add_argument("text")
     tell.add_argument("--team", type=name_arg)
-    status = cmds.add_parser("status", help="read member, process, conversation, and recovery status")
+    status = cmds.add_parser("status", help="read member, process, conversation, and recovery status",
+                             epilog="A hired worker is not listed. Read rex_attempts in "
+                                    "<lab>/state-hergy/hergy/teams/<team>.json for its session and block.")
     status.add_argument("--team", type=name_arg)
     cmds.add_parser("down", help="stop lab processes and keep evidence")
     run = cmds.add_parser("run", help="run a command in a dedicated team block")
@@ -282,7 +300,8 @@ def parse():
     server.add_argument("--no-resume", default="", metavar="CLAUDE,CODEX")
     turns = cmds.add_parser("restart-turns", help="replace the team's turn watcher")
     turns.add_argument("--team", type=name_arg)
-    checks = cmds.add_parser("check", help="run one experiment and record its verdict")
+    checks = cmds.add_parser("check", help="run one experiment and record its verdict",
+                             formatter_class=argparse.RawDescriptionHelpFormatter, epilog=CHECKS)
     checks.add_argument("mode", choices=("normal", "two-teams", "no-status", "codex-turn-done"),
                         help="no-status starts a fresh lab. Other checks use an existing lab")
     checks.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree for no-status")
