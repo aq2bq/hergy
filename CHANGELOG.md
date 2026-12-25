@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 - 2026-12-25
 
 ### Added
 
 - Choose model, reasoning effort, and fast mode for supported agents in the
   Profiles screen. Saving a legacy profile moves compatible options into
   dedicated YAML keys.
+- `profiles.yaml` accepts the optional keys `model`, `effort`, and `fast`. hergy 0.17.1 and earlier reject a file that uses them, so restore the old form before going back.
 
 ### Fixed
 
@@ -55,7 +56,7 @@
 - Return an unanswered handoff to the human when the recipient has stopped past the grace period or delivery has failed. Show who sent the handoff when asking about a reply or reporting failed delivery.
 - Keep queued messages through agent replacement. Return the handoff to the human and retain undelivered text when Recovery rules out a replacement.
 - List questions still waiting to be sent before a watcher downgrade.
-- These fixes have unit test coverage. They have yet to be verified on a live Rex server.
+- On a live Rex server, switching the watcher from 0.17.0 and 0.17.1 to 0.18.0 and back kept the members, their conversations, and the turn. The other fixes in this list have unit test coverage only.
 - Log when Staffing rejects turn-done from an internal thread and let saved Codex conversations return title-shaped replies.
 - Explain which YAML value to write when a settings field has the wrong shape.
 - Let HQ undo restore a project with a comment after its path in `config.yaml`.
