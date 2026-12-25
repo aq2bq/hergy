@@ -20,5 +20,5 @@ test('profile buttons and new drafts follow the embedded choices', async () => {
   expect(state.classOf('future-agent')).toBe('k-future-agent');
   expect(state.classOf('custom')).toBe('');
   expect(panel.draft.kind).toBe('first');
-  expect(panel.draft.args).toEqual(['--model', '']);
+  expect(panel.draft.args).toEqual([]);
 });

@@ -19,7 +19,7 @@ export function layout(dataID, data) {
   const defaults = {
     'teams-data': { memberName: { pattern: '^[a-z][a-z0-9_-]*$', memberMax: 32, agentMax: 32, unique: true } },
     'roles-data': { initialBody: '## 責務\n' },
-    'profiles-data': { initialProfile: { kind: data.kindChoices?.[0]?.name || '', args: ['--model', ''] } },
+    'profiles-data': { initialProfile: { kind: data.kindChoices?.[0]?.name || '', args: [] } },
   };
   script.textContent = JSON.stringify({ ...defaults[dataID], ...data });
   document.body.appendChild(script);

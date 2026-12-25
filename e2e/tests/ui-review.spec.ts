@@ -89,9 +89,11 @@ test.describe('UI review: waiting and editing', () => {
     await page.getByRole('button', { name: '＋ proj にプロファイルを追加', exact: true }).click();
     await expect(page.getByText('プロファイル名を入力してください。')).toBeVisible();
     await page.getByRole('textbox', { name: 'プロファイル名', exact: true }).fill('ui-review');
-    await page.locator('.panel [data-f="arg"]').last().fill('review-model');
+    await page.getByLabel('モデル', { exact: true }).fill('review-model');
     await page.getByRole('button', { name: '保存', exact: true }).click();
     await expect(page.getByText('保存しました', { exact: true })).toBeVisible();
-    expect(readFileSync(path.join(app.proj, '.hergy', 'profiles.yaml'), 'utf8')).toContain('ui-review:');
+    const written = readFileSync(path.join(app.proj, '.hergy', 'profiles.yaml'), 'utf8');
+    expect(written).toContain('ui-review:');
+    expect(written).toContain('model: review-model');
   });
 });

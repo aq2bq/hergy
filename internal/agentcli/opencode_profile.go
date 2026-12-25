@@ -46,7 +46,7 @@ func (o modelObject) child(key string) (modelObject, error) { return readModelOb
 
 func readOpenCodeProfile(args []string, env map[string]string) LegacyProfileSettings {
 	result := LegacyProfileSettings{Args: args, Env: env}
-	if readModelArgs(args, env, opencodeModelFlags).Settings.Model != "" {
+	if readModelArgs(args, env, opencodeModelFlags).modelOption {
 		return result
 	}
 	config, err := readModelObject(env[EnvConfigContent])
@@ -87,13 +87,13 @@ func checkOpenCodeProfile(values agentmodel.Settings, args []string, env map[str
 		return []agentmodel.Problem{modelProblem("effort", "profile.effort-no-variant")}
 	}
 	config, err := readModelObject(env[EnvConfigContent])
-	if values.Model != "" && (len(config["model"]) > 0 || readModelArgs(args, env, opencodeModelFlags).Settings.Model != "") {
+	if values.Model != "" && (len(config["model"]) > 0 || readModelArgs(args, env, opencodeModelFlags).modelOption) {
 		return []agentmodel.Problem{duplicateModelProblem("model")}
 	}
 	if err == nil && values.Effort != "" {
 		duplicate := false
 		err = editOpenCodeModel(config, model, func(options modelObject) bool {
-			duplicate = options.text("reasoningEffort") != ""
+			_, duplicate = options["reasoningEffort"]
 			return false
 		})
 		if duplicate {

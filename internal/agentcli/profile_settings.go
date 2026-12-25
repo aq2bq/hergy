@@ -1,6 +1,7 @@
 package agentcli
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentmodel"
@@ -34,6 +35,8 @@ type LegacyProfileSettings struct {
 	Settings agentmodel.Settings
 	Args     []string
 	Env      map[string]string
+
+	modelOption, effortOption bool
 }
 
 // ReadProfileSettings extracts recognized settings from hand-written CLI options.
@@ -57,16 +60,16 @@ func (d Driver) ProfileSettingsProblems(settings agentmodel.Settings, args []str
 	if settings == (agentmodel.Settings{}) {
 		return nil
 	}
-	legacy := d.ReadProfileSettings(args, env).Settings
+	legacy := d.ReadProfileSettings(args, env)
 	fields := d.ProfileFields()
 	var problems []agentmodel.Problem
 	for _, item := range []struct {
 		name                             string
 		set, supported, duplicate, valid bool
 	}{
-		{"model", settings.Model != "", fields.Model, legacy.Model != "", !strings.ContainsRune(string(settings.Model), 0)},
-		{"effort", settings.Effort != "", fields.Effort, legacy.Effort != "", !strings.ContainsRune(string(settings.Effort), 0)},
-		{"fast", settings.Fast != agentmodel.FastUnset, fields.Fast, legacy.Fast != agentmodel.FastUnset, settings.Fast <= agentmodel.FastOff},
+		{"model", settings.Model != "", fields.Model, legacy.modelOption || legacy.Settings.Model != "", !strings.ContainsRune(string(settings.Model), 0)},
+		{"effort", settings.Effort != "", fields.Effort, legacy.effortOption || legacy.Settings.Effort != "", !strings.ContainsRune(string(settings.Effort), 0)},
+		{"fast", settings.Fast != agentmodel.FastUnset, fields.Fast, legacy.Settings.Fast != agentmodel.FastUnset, settings.Fast <= agentmodel.FastOff},
 	} {
 		if !item.set {
 			continue
@@ -123,16 +126,34 @@ func (f modelFlags) append(args []string, settings agentmodel.Settings) []string
 
 // read consumes only recognized model options. The caller handles any
 // remaining driver-specific settings at the same argument index.
-func (f modelFlags) read(settings *agentmodel.Settings, args []string) int {
-	if value, size := optionValue(args, f.model, f.shortModel); size > 0 && value != "" {
-		settings.Model = agentmodel.Model(value)
+func (f modelFlags) read(legacy *LegacyProfileSettings, args []string) int {
+	if value, size := modelOptionValue(args, f.model, f.shortModel); size > 0 {
+		legacy.modelOption = true
+		if value == "" {
+			legacy.Args = append(legacy.Args, args[:size]...)
+		} else {
+			legacy.Settings.Model = agentmodel.Model(value)
+		}
 		return size
 	}
-	if value, size := optionValue(args, f.effort); size > 0 && value != "" {
-		settings.Effort = agentmodel.Effort(value)
+	if value, size := modelOptionValue(args, f.effort); size > 0 {
+		legacy.effortOption = true
+		if value == "" {
+			legacy.Args = append(legacy.Args, args[:size]...)
+		} else {
+			legacy.Settings.Effort = agentmodel.Effort(value)
+		}
 		return size
 	}
 	return 0
+}
+
+func modelOptionValue(args []string, names ...string) (string, int) {
+	value, size := optionValue(args, names...)
+	if size == 0 && args[0] != "" && slices.Contains(names, args[0]) {
+		return "", 1
+	}
+	return value, size
 }
 
 func optionValue(args []string, names ...string) (string, int) {
@@ -162,7 +183,7 @@ func readModelArgs(args []string, env map[string]string, flags modelFlags) Legac
 			legacy.Args = append(legacy.Args, args...)
 			break
 		}
-		if size := flags.read(&legacy.Settings, args); size > 0 {
+		if size := flags.read(&legacy, args); size > 0 {
 			args = args[size:]
 			continue
 		}

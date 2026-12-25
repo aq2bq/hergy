@@ -36,7 +36,7 @@ func readCodexProfile(args []string, env map[string]string) LegacyProfileSetting
 			result.Args = append(result.Args, args...)
 			break
 		}
-		if size := codexModelFlags.read(&result.Settings, args); size > 0 {
+		if size := codexModelFlags.read(&result, args); size > 0 {
 			args = args[size:]
 			continue
 		}
@@ -46,7 +46,12 @@ func readCodexProfile(args []string, env map[string]string) LegacyProfileSetting
 			value := configScalar(raw)
 			switch strings.TrimSpace(key) {
 			case codexEffort:
-				result.Settings.Effort = agentmodel.Effort(value)
+				result.effortOption = true
+				if value == "" {
+					result.Args = append(result.Args, args[:size]...)
+				} else {
+					result.Settings.Effort = agentmodel.Effort(value)
+				}
 			case codexTier:
 				switch value {
 				case "fast", "priority":

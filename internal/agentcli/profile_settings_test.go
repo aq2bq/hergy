@@ -152,3 +152,49 @@ func TestClaudeHooksAreAddedToLegacyInlineSettings(t *testing.T) {
 		t.Fatalf("Claude command = %q", argv)
 	}
 }
+
+func TestEmptyLegacyOptionsStillConflictWithDedicatedSettings(t *testing.T) {
+	model := agentmodel.Settings{Model: "example/model"}
+	effort := agentmodel.Settings{Effort: "high"}
+	fast := agentmodel.Settings{Fast: agentmodel.FastOn}
+	openCodeEffort := agentmodel.Settings{Model: "example/model", Effort: "high"}
+	cases := []struct {
+		kind     string
+		field    string
+		settings agentmodel.Settings
+		args     []string
+		env      map[string]string
+	}{
+		{"claude", "model", model, []string{"--model", ""}, nil},
+		{"claude", "model", model, []string{"--model"}, nil},
+		{"claude", "effort", effort, []string{"--effort="}, nil},
+		{"claude", "fast", fast, []string{"--settings", `{"fastMode":""}`}, nil},
+		{"codex", "model", model, []string{"--model", ""}, nil},
+		{"codex", "model", model, []string{"-m="}, nil},
+		{"codex", "effort", effort, []string{"--config", `model_reasoning_effort=""`}, nil},
+		{"codex", "fast", fast, []string{"-c", "service_tier="}, nil},
+		{"agy", "model", model, []string{"--model="}, nil},
+		{"agy", "effort", effort, []string{"--effort", ""}, nil},
+		{"opencode", "model", model, []string{"--model", ""}, nil},
+		{"opencode", "model", model, nil, map[string]string{EnvConfigContent: `{"model":""}`}},
+		{"opencode", "effort", openCodeEffort, nil, map[string]string{
+			EnvConfigContent: `{"providers":{"example":{"models":{"model":{"settings":{"reasoningEffort":""}}}}}}`,
+		}},
+	}
+	for _, tt := range cases {
+		t.Run(tt.kind+"/"+tt.field, func(t *testing.T) {
+			driver := Lookup(agentkind.FromProfile(tt.kind))
+			problems := driver.ProfileSettingsProblems(tt.settings, tt.args, tt.env)
+			if len(problems) != 1 || problems[0].Field != tt.field || problems[0].Key != "profile.model-duplicate" {
+				t.Errorf("problems = %+v, want duplicate %s", problems, tt.field)
+			}
+			if _, _, err := driver.ExpandProfileSettings(tt.settings, tt.args, tt.env); err == nil {
+				t.Error("expansion accepted a conflicting option")
+			}
+			read := driver.ReadProfileSettings(tt.args, tt.env)
+			if !slices.Equal(read.Args, tt.args) || !maps.Equal(read.Env, tt.env) {
+				t.Errorf("legacy inputs = %q %v, want %q %v", read.Args, read.Env, tt.args, tt.env)
+			}
+		})
+	}
+}

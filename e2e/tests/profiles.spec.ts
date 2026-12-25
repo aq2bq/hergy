@@ -8,6 +8,8 @@
 import { test, expect } from './fixtures';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { hergyBin } from '../scripts/fixture.mjs';
 
 test.use({ reads: 'profiles' });
 
@@ -156,4 +158,26 @@ profiles:
   } finally {
     answerSuggestions();
   }
+});
+
+
+test('PROFILES-NEW a new global profile starts with the model entered in its field', async ({ page, app }) => {
+  await page.goto(`${app.base}/profiles`);
+  await page.locator('[data-act=new][data-place=global]').click();
+  const panel = page.locator('.row.open .panel[data-file=global]');
+  await expect(panel.locator('[data-f=arg]')).toHaveCount(0);
+  await panel.locator('[data-f=name]').fill('new-model');
+  await panel.getByLabel('モデル', { exact: true }).fill('opus');
+  await panel.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(panel.getByText('保存しました')).toBeVisible();
+
+  const team = path.join(app.proj, '.hergy', 'teams', 'core', 'team.yaml');
+  writeFileSync(team, readFileSync(team, 'utf8').replace('profile: sonnet-fast', 'profile: new-model'));
+  const shown = execFileSync(hergyBin, ['show', 'core'], {
+    cwd: app.proj, env: { ...process.env, ...app.env }, encoding: 'utf8',
+  });
+  const line = shown.split('\n').find((line) => line.trimStart().startsWith('args: --model opus') &&
+    !line.includes('opus-'));
+  expect(line?.trimStart()).toBe('args: --model opus');
+  console.log(`PROFILES-NEW effective ${line?.trim()}`);
 });
