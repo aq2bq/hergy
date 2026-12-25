@@ -12,7 +12,6 @@ import (
 // outside its owner without touching a marked observation type: the wire text
 // of a Rex status, and the caller's own pane.
 func checkBoundaryComparisons(t *testing.T, positions *token.FileSet, pkg architecturePackage, file *ast.File) {
-	t.Helper()
 	short, ok := strings.CutPrefix(pkg.path, internalImportPrefix)
 	if !ok || frozenOrWire(short) {
 		return
