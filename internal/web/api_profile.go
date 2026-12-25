@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -24,6 +25,9 @@ type apiProfile struct{ s *Server }
 type apiProfileSummary struct {
 	Kind      string       `json:"kind"`
 	KindClass string       `json:"kindClass"`
+	Model     string       `json:"model,omitempty"`
+	Effort    string       `json:"effort,omitempty"`
+	Fast      *bool        `json:"fast,omitempty"`
 	Args      string       `json:"args"`
 	Env       []string     `json:"env"`
 	More      int          `json:"more"`
@@ -81,7 +85,7 @@ func (s *Server) p2ListLayers(layers []string) apiList {
 				}
 				continue
 			}
-			item := p2ItemOf(p2RowOf(listed.Name, project, shared, chips, false), project, shared)
+			item := p2ItemOf(p2RowOf(listed.Name, project, shared, chips, false), project, shared, selected)
 			place, ok := item.Places[selected]
 			if !ok {
 				continue
@@ -104,20 +108,26 @@ func (s *Server) p2ListLayers(layers []string) apiList {
 
 // p2ItemOf is one row as the list carries it: each panel becomes the item's
 // reading of one place, and the row's columns its summary.
-func p2ItemOf(row p2Row, project, shared p2File) apiItem {
+func p2ItemOf(row p2Row, project, shared p2File, selected string) apiItem {
 	texts := map[string]string{p2Project: project.text, p2Shared: shared.text}
 	it := apiItem{
-		Name:     row.Name,
-		Places:   map[string]apiPlace{},
+		Name: row.Name, Places: map[string]apiPlace{},
 		Problems: apiCounts{Err: row.Err, Warn: row.Warn},
-		Summary: apiProfileSummary{
-			Kind: row.Kind, KindClass: row.KindClass, Args: row.Args, Env: row.Env,
-			More: row.More, Users: row.Users, Roles: row.Roles, Chips: row.Chips,
-		},
 	}
+	summary := apiProfileSummary{Users: row.Users, Roles: row.Roles, Chips: row.Chips}
 	for _, panel := range row.Panels {
+		doc := panel.Draft
+		if panel.File == selected {
+			summary.Kind, summary.KindClass = doc.Kind, panel.KindClass
+			summary.Model, summary.Effort, summary.Fast = doc.Model, doc.Effort, doc.Fast
+			summary.Args = strings.Join(doc.Args, " ")
+			for _, pair := range doc.Env[:min(2, len(doc.Env))] {
+				summary.Env = append(summary.Env, pair.Key+"="+pair.Value)
+			}
+			summary.More = len(doc.Env) - len(summary.Env)
+		}
 		it.Places[panel.File] = apiPlace{
-			Doc:           p2Draft{Name: panel.Name, Kind: panel.Kind, Args: panel.Args, Env: append([]p2EnvJSON{}, panel.Env...)},
+			Doc:           panel.Draft,
 			Text:          texts[panel.File],
 			Hash:          panel.Hash,
 			Path:          panel.Path,
@@ -125,6 +135,7 @@ func p2ItemOf(row p2Row, project, shared p2File) apiItem {
 			Problems:      apiCounts{Err: panel.Err, Warn: panel.Warn},
 		}
 	}
+	it.Summary = summary
 	return it
 }
 
@@ -136,7 +147,7 @@ func (s *Server) p2FileOf(file p2File) apiFile {
 	if !file.ok && file.problem == "" {
 		text = "version: 1\n"
 	}
-	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path), s.cat.ProfileRules())
 	if file.problem != "" {
 		problems = append(problems, settings.Problem{Sev: settings.Error, Line: 1, Text: file.problem})
 	}
@@ -173,14 +184,14 @@ func (k apiProfile) Get(name, place string) (any, *apiErr) {
 		return nil, refuse(404, t("web.error.not_found"))
 	}
 	text, hash := file.Text, file.Hash
-	entries, _ := profilecheck.ReadAll(text, display)
+	entries, _ := profilecheck.ReadAll(text, display, k.s.cat.ProfileRules())
 	entry, found := p2FindEntry(entries, name)
 	if !found {
 		return nil, refuse(http.StatusNotFound, t("web.error.not_found"))
 	}
 	effective, hidden := k.s.p2Effective(name, place)
 	return apiProfileGet{
-		Doc:       p2DocOf(entry),
+		Doc:       p2StoredDocOf(entry),
 		Text:      text,
 		Hash:      hash,
 		Path:      display,
@@ -196,11 +207,6 @@ func (s *Server) p2Effective(name, place string) (string, []string) {
 	_, inProject := p2Find(project, name)
 	_, inShared := p2Find(shared, name)
 	return layerWords(settings.LayerPresence{Project: inProject, Global: inShared}.Resolve(settings.LayerSelection(place)))
-}
-
-// p2DocOf is one file entry as the screen's draft.
-func p2DocOf(entry profilecheck.Entry) p2Draft {
-	return p2Draft{Name: entry.Name, Kind: entry.Kind, Args: entry.Args, Env: p2EnvPairs(entry.Env)}
 }
 
 // Check is POST /api/profile/check: what is wrong with a panel's draft or with a
@@ -284,7 +290,7 @@ func (k apiProfile) savePanel(in apiIn) (any, *apiErr) {
 	}
 	_, failure := s.resources().SavePanel(ref, edit, in.Base != nil)
 	if failure != nil {
-		return nil, s.resourceFailure(failure, profileDoc(draft.Name, s.cat.Display(failure.Path)), false)
+		return nil, s.resourceFailure(failure, s.profileDoc(draft.Name, s.cat.Display(failure.Path)), false)
 	}
 	return k.savedAnswer(in.Place.String(), draft.Name), nil
 }
@@ -302,7 +308,7 @@ func (k apiProfile) saveYAML(in apiIn) (any, *apiErr) {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
 	list := s.p2List()
-	return apiSaved{Doc: p2FileDocOf(saved.Text, s.cat.Display(saved.Path)), Text: saved.Text, Hash: saved.Hash, Path: s.cat.Display(saved.Path), Items: list.Items, Hashes: list.Hashes, Files: list.Files}, nil
+	return apiSaved{Doc: p2FileDocOf(saved.Text, s.cat.Display(saved.Path), s.cat.ProfileRules()), Text: saved.Text, Hash: saved.Hash, Path: s.cat.Display(saved.Path), Items: list.Items, Hashes: list.Hashes, Files: list.Files}, nil
 }
 
 // Delete is DELETE /api/profile/{name}?place=&hash=: take one profile out of one
@@ -336,7 +342,7 @@ func (k apiProfile) savedAnswer(place, name string) apiSaved {
 	out := apiSaved{Items: list.Items, Hashes: list.Hashes, Files: list.Files}
 	if one, refusal := k.Get(name, place); refusal == nil {
 		if got, ok := one.(apiProfileGet); ok {
-			out.Doc = p2FileDocOf(got.Text, got.Path)
+			out.Doc = p2FileDocOf(got.Text, got.Path, k.s.cat.ProfileRules())
 			out.Text, out.Hash, out.Path = got.Text, got.Hash, got.Path
 			out.Effective, out.Hidden = got.Effective, got.Hidden
 		}

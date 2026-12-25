@@ -21,6 +21,7 @@ import (
 const codexResumeOption = "resume"
 
 var codexDriver = Driver{
+	profile:           codexProfile,
 	checkConversation: codexConversationExists,
 	rexResume:         nativeRexResume("codex", codexResumeOption, RexCodexLauncher, codexRexRule, codexRexCommand),
 	plan:              planCodex, forget: ForgetRexCredential, entry: launchEntry{name: RexCodexLauncher, run: runRexCodex},

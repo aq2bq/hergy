@@ -29,6 +29,7 @@ import (
 const openCodeResumeOption = "--session"
 
 var openCode = Driver{
+	profile: openCodeProfile,
 	rexResume: RexResume{
 		Rule: opencodeRexRule, LaunchArgv: opencodeRexCommand, RestoreArgv: restoreOpenCodeArgv,
 		ReportedSession: reportedOpenCodeSession, SelectProcess: selectOpenCodeProcess,

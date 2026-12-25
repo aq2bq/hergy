@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -28,6 +29,8 @@ const (
 	OpRemove
 	// OpRename writes another name on one profile's key.
 	OpRename
+	// OpSetModelSetting writes or removes one model setting.
+	OpSetModelSetting
 )
 
 // Op is one edit to a profiles.yaml: one profile, one change. Build it with the
@@ -37,16 +40,37 @@ const (
 // silent no-op, so a screen that acts on a stale page is told rather than
 // writing nothing (I8).
 type Op struct {
-	Kind     OpKind
-	Name     string             // the profile the op names
-	KindName string             // OpSetKind, OpAdd: the kind it runs
-	NewName  string             // OpRename: the name it is written with
-	Args     []string           // OpSetArgs
-	EnvPairs []settings.EnvPair // OpSetEnv: the pairs in the order the screen shows them
+	Kind       OpKind
+	Name       string             // the profile the op names
+	KindName   string             // OpSetKind, OpAdd: the kind it runs
+	NewName    string             // OpRename: the name it is written with
+	Args       []string           // OpSetArgs
+	EnvPairs   []settings.EnvPair // OpSetEnv: the pairs in the order the screen shows them
+	modelKey   string
+	modelValue *yaml.Node
 }
 
 // SetKind is the op that writes one profile's kind.
 func SetKind(name, kind string) Op { return Op{Kind: OpSetKind, Name: name, KindName: kind} }
+
+// SetModel writes or clears the model.
+func SetModel(name string, value agentmodel.Model) Op {
+	return setModelSetting(name, "model", agentmodel.Settings{Model: value})
+}
+
+// SetEffort writes or clears the reasoning effort.
+func SetEffort(name string, value agentmodel.Effort) Op {
+	return setModelSetting(name, "effort", agentmodel.Settings{Effort: value})
+}
+
+// SetFast writes or clears the fast mode override.
+func SetFast(name string, value agentmodel.Fast) Op {
+	return setModelSetting(name, "fast", agentmodel.Settings{Fast: value})
+}
+
+func setModelSetting(name, key string, settings agentmodel.Settings) Op {
+	return Op{Kind: OpSetModelSetting, Name: name, modelKey: key, modelValue: modelSettingNode(key, settings)}
+}
 
 // SetArgs is the op that writes one profile's args, in the order given.
 func SetArgs(name string, args []string) Op { return Op{Kind: OpSetArgs, Name: name, Args: args} }
@@ -148,7 +172,7 @@ func applyLines(src *yamledit.Source, root *yaml.Node, op Op) error {
 		return nil
 	case OpRename:
 		return renameLines(src, profiles, op)
-	case OpSetKind, OpSetArgs, OpSetEnv:
+	case OpSetKind, OpSetArgs, OpSetEnv, OpSetModelSetting:
 	default:
 		return i18n.Errorf("error.edit_unknown_op")
 	}
@@ -159,9 +183,19 @@ func applyLines(src *yamledit.Source, root *yaml.Node, op Op) error {
 	switch op.Kind {
 	case OpSetKind:
 		return putKeyLines(src, item, "kind", op.KindName, "profiles."+op.Name+".kind")
+	case OpSetModelSetting:
+		return putModelSettingLines(src, item, op.modelKey, op.modelValue, "profiles."+op.Name+"."+op.modelKey)
 	case OpSetArgs:
+		if len(op.Args) == 0 && item.Style&yaml.FlowStyle != 0 {
+			yamledit.RemoveFlowKeyLines(src, item, "args")
+			return nil
+		}
 		return yamledit.ReplaceSeq(src, item, "args", op.Args)
 	default:
+		if len(op.EnvPairs) == 0 && item.Style&yaml.FlowStyle != 0 {
+			yamledit.RemoveFlowKeyLines(src, item, "env")
+			return nil
+		}
 		return yamledit.ReplaceMap(src, item, "env", orderedEnvPairs(op.EnvPairs))
 	}
 }
@@ -271,6 +305,54 @@ func putKeyLines(src *yamledit.Source, item *yaml.Node, key, value, label string
 	return nil
 }
 
+func putModelSettingLines(src *yamledit.Source, item *yaml.Node, key string, value *yaml.Node, label string) error {
+	flow := item.Style&yaml.FlowStyle != 0
+	if value == nil {
+		if flow {
+			yamledit.RemoveFlowKeyLines(src, item, key)
+		} else {
+			yamledit.RemoveKeyLines(src, item, key)
+		}
+		return nil
+	}
+	old := yamledit.MappingValue(item, key)
+	if old == nil && flow {
+		line := src.Line(item.Line)
+		start := yamledit.ByteColumn(line, item.Column)
+		if start >= len(line) || line[start] != '{' {
+			return src.Shape(label)
+		}
+		literal := value.Value
+		if value.Tag == "!!str" {
+			literal = yamledit.ScalarLiteral(literal, yaml.DoubleQuotedStyle)
+		}
+		added := key + ": " + literal
+		if len(item.Content) > 0 {
+			added += ", "
+		}
+		src.ReplaceLine(item.Line, []string{line[:start+1] + added + line[start+1:]})
+		return nil
+	}
+	if value.Tag == "!!str" {
+		return putKeyLines(src, item, key, value.Value, label)
+	}
+	if old == nil {
+		src.Insert(yamledit.NodeEndLine(item), yamledit.Spaces(yamledit.MappingIndent(item))+key+": "+value.Value)
+		return nil
+	}
+	if old.Kind != yaml.ScalarNode || old.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
+		return src.Shape(label)
+	}
+	line := src.Line(old.Line)
+	start := yamledit.ByteColumn(line, old.Column)
+	end, ok := yamledit.ScalarEnd(line, start, flow)
+	if !ok {
+		return src.Shape(label)
+	}
+	src.ReplaceLine(old.Line, []string{line[:start] + value.Value + line[end:]})
+	return nil
+}
+
 // orderedEnvPairs is env as the screen shows it, in that order.
 func orderedEnvPairs(pairs []settings.EnvPair) []yamledit.Pair {
 	out := make([]yamledit.Pair, 0, len(pairs))
@@ -298,7 +380,7 @@ func findProfile(profiles *yaml.Node, name string) (*yaml.Node, bool) {
 func applyTree(root *yaml.Node, op Op) error {
 	profiles := ensureMapping(root, "profiles")
 	switch op.Kind {
-	case OpSetKind, OpSetArgs, OpSetEnv:
+	case OpSetKind, OpSetArgs, OpSetEnv, OpSetModelSetting:
 		item, ok := findProfile(profiles, op.Name)
 		if !ok {
 			return i18n.Errorf("error.edit_no_profile", op.Name)
@@ -308,6 +390,8 @@ func applyTree(root *yaml.Node, op Op) error {
 			putScalar(item, "kind", op.KindName)
 		case OpSetArgs:
 			putValue(item, "args", seqValue(op.Args))
+		case OpSetModelSetting:
+			putValue(item, op.modelKey, op.modelValue)
 		default:
 			env := make(map[string]string, len(op.EnvPairs))
 			for _, pair := range op.EnvPairs {

@@ -205,11 +205,10 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 	if err != nil {
 		return out, err
 	}
-	worker, err := launcher.PrepareHire(r.ModelTeamName(), r.Starts, r.Profiles, in.Name, in.Purpose, in.Task, in.From)
+	worker, err := prepareProfileHire(r, r.ModelTeamName(), in.Name, in.Purpose, in.Task, in.From)
 	if err != nil {
 		return out, err
 	}
-	wireStart(worker, r.Team.Name.String())
 	for _, note := range display.SignalNotes([]staffing.MemberStart{*worker}) {
 		emit(in.Observe, Event{Text: note})
 	}

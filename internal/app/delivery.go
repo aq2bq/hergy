@@ -112,7 +112,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 			row.Members = append(row.Members, applyMemberReading(planned, label, start.Short.String()))
 		}
 	}
-	for _, purpose := range launch.ChangedWorkerProfiles(workerProfiles(running.Built)) {
+	for _, purpose := range launch.ChangedWorkerProfiles(running.Built.workerProfiles) {
 		addNote(display.ApplyWorkerNote(purpose))
 	}
 
@@ -176,23 +176,6 @@ func compareDelivery(running RunningTeam, cat *catalog.Catalog) map[string]staff
 		}, func(command, language string) (*staffing.RebuiltPrompt, error) {
 			return rebuildDeliveryPrompt(cat, running, start, command, language)
 		}, readLegacyPromptRule)
-	}
-	return out
-}
-
-// workerProfiles prepares the Settings values for the launch's comparison.
-func workerProfiles(r *Resolved) []staffing.WorkerProfileReading {
-	var out []staffing.WorkerProfileReading
-	for _, worker := range r.Team.Definition.Graph.Workers {
-		profile, ok := r.Profiles[worker.Profile]
-		if !ok {
-			continue
-		}
-		out = append(out, staffing.WorkerProfileReading{
-			From: worker.From, Purpose: worker.Purpose.String(), Profile: worker.Profile,
-			Start: staffingfile.StartFingerprint(profile.Kind, profile.Args),
-			Env:   staffingfile.EnvFingerprint(profile.Env),
-		})
 	}
 	return out
 }

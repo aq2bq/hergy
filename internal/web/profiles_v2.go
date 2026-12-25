@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
@@ -112,10 +113,14 @@ func (s *Server) p2ProfilePath(file string) (string, bool) {
 
 // p2Draft is the form's profile.
 type p2Draft struct {
-	Name string      `json:"name"`
-	Kind string      `json:"kind"`
-	Args []string    `json:"args"`
-	Env  []p2EnvJSON `json:"env"`
+	Name    string      `json:"name"`
+	Kind    string      `json:"kind"`
+	Model   string      `json:"model,omitempty"`
+	Effort  string      `json:"effort,omitempty"`
+	Fast    *bool       `json:"fast,omitempty"`
+	Migrate bool        `json:"migrate,omitempty"`
+	Args    []string    `json:"args"`
+	Env     []p2EnvJSON `json:"env"`
 }
 
 // profileOf is the draft in the profile package's words.
@@ -124,7 +129,11 @@ func (d p2Draft) profileOf() settings.ProfileDraft {
 	for _, pair := range d.Env {
 		env = append(env, settings.EnvPair{Key: pair.Key, Value: pair.Value})
 	}
-	return settings.ProfileDraft{Name: d.Name, Kind: d.Kind, Args: d.Args, Env: env}
+	model := agentmodel.Settings{Model: agentmodel.Model(d.Model), Effort: agentmodel.Effort(d.Effort)}
+	if d.Fast != nil {
+		model.Fast = agentmodel.FastFromBool(*d.Fast)
+	}
+	return settings.ProfileDraft{Name: d.Name, Kind: d.Kind, ModelSettings: model, Args: d.Args, Env: env}
 }
 
 // p2FileDoc is one profiles.yaml as a save answers it: the profiles the file
@@ -137,15 +146,11 @@ type p2FileDoc struct {
 // p2FileDocOf reads a saved file into the document a save answers with. A file
 // that does not read has no profile to name, and the answer still carries the
 // document with none in it.
-func p2FileDocOf(text, display string) p2FileDoc {
-	entries, _ := profilecheck.ReadAll(text, display)
+func p2FileDocOf(text, display string, rules settings.ProfileRules) p2FileDoc {
+	entries, _ := profilecheck.ReadAll(text, display, rules)
 	out := p2FileDoc{Profiles: make([]p2Draft, 0, len(entries))}
 	for _, entry := range entries {
-		env := make([]p2EnvJSON, 0, len(entry.Env))
-		for _, pair := range entry.Env {
-			env = append(env, p2EnvJSON{Key: pair.Key, Value: pair.Value})
-		}
-		out.Profiles = append(out.Profiles, p2Draft{Name: entry.Name, Kind: entry.Kind, Args: entry.Args, Env: env})
+		out.Profiles = append(out.Profiles, p2StoredDocOf(entry))
 	}
 	return out
 }

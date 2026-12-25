@@ -37,7 +37,7 @@ func (c EditorChoices) WorkerProfile() string {
 
 // NewProfileDraft is the initial document for the profile editor.
 func NewProfileDraft(kinds []string) ProfileDraft {
-	draft := ProfileDraft{Args: []string{"--model", ""}}
+	draft := ProfileDraft{Args: []string{}}
 	if len(kinds) != 0 {
 		draft.Kind = kinds[0]
 	}

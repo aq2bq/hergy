@@ -12,7 +12,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
-	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -37,12 +36,13 @@ type ResolvedTeam struct {
 // from.
 // ResolvedTeam is a definition and the identity under which it runs.
 type Resolved struct {
-	generation   staffing.LaunchRef
-	Project      domainplace.Project
-	Team         ResolvedTeam
-	Starts       []staffing.MemberStart
-	Profiles     map[string]settings.Profile
-	ProfilesYAML string
+	generation     staffing.LaunchRef
+	workerProfiles []staffing.WorkerProfileReading
+	Project        domainplace.Project
+	Team           ResolvedTeam
+	Starts         []staffing.MemberStart
+	Profiles       map[string]settings.Profile
+	ProfilesYAML   string
 }
 
 // ReadDefinition reads a team definition by name (up, show) and builds its
@@ -68,13 +68,18 @@ func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definiti
 	if err != nil {
 		return nil, err
 	}
+	workers, err := configuredWorkerProfiles(def.Graph, profiles)
+	if err != nil {
+		return nil, err
+	}
 	model, _ := domainname.ParseTeamName(runName)
 	return &Resolved{
-		Project:      base,
-		Team:         ResolvedTeam{Name: model.Ref(), Definition: def},
-		Starts:       starts,
-		Profiles:     profiles,
-		ProfilesYAML: profilesYAML,
+		workerProfiles: workers,
+		Project:        base,
+		Team:           ResolvedTeam{Name: model.Ref(), Definition: def},
+		Starts:         starts,
+		Profiles:       profiles,
+		ProfilesYAML:   profilesYAML,
 	}, nil
 }
 
@@ -108,9 +113,6 @@ func startsOf(cat *catalog.Catalog, def *definitionfile.File, runName string, ba
 			Short:     node.Name.Short(),
 			Role:      node.Role,
 			Profile:   node.Profile,
-			Kind:      agentkind.FromProfile(input.Profile.Kind),
-			Args:      input.Profile.Args,
-			Env:       staffing.PaneEnv(input.Profile.Env, input.Agent.String()),
 			Cwd:       node.Cwd,
 			Prompt:    input.Text,
 			Segments:  input.Segments,
@@ -121,7 +123,9 @@ func startsOf(cat *catalog.Catalog, def *definitionfile.File, runName string, ba
 			Workers:   def.Graph.WorkersFor(node.Name.String()),
 			Turns:     turnsOf(def, node.Name.String()),
 		})
-		wireStart(&starts[len(starts)-1], runName)
+		if err := configureProfileStart(&starts[len(starts)-1], input.Profile, runName); err != nil {
+			return nil, err
+		}
 	}
 	return starts, nil
 }

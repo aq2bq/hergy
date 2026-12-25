@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -22,22 +23,23 @@ import (
 // Entry is one profile as a file writes it: the values a screen shows, and the
 // lines they stand on. Problems are the ones this entry has.
 type Entry struct {
-	Name     string
-	Kind     string
-	Args     []string
-	Env      []settings.EnvPair
-	Line     int
-	KindLine int
-	ArgsLine int
-	EnvLines []int
-	Problems []settings.Problem
+	Name          string
+	Kind          string
+	ModelSettings agentmodel.Settings
+	Args          []string
+	Env           []settings.EnvPair
+	Line          int
+	KindLine      int
+	ArgsLine      int
+	EnvLines      []int
+	Problems      []settings.Problem
 }
 
 // ReadAll reads one profiles.yaml into the entries it holds and every problem
 // it has, in the order the file writes them. A file that does not read at all
 // (empty, broken YAML, a version hergy does not read) gives no entries and one
 // file-level problem.
-func ReadAll(text, path string) ([]Entry, []settings.Problem) {
+func ReadAll(text, path string, rules ...settings.ProfileRules) ([]Entry, []settings.Problem) {
 	if strings.TrimSpace(text) == "" {
 		return nil, []settings.Problem{{Sev: settings.Error, Line: 1, Text: i18n.Tf("error.file_empty", "profiles.yaml", path)}}
 	}
@@ -66,6 +68,10 @@ func ReadAll(text, path string) ([]Entry, []settings.Problem) {
 		return nil, append(problems, settings.Problem{Sev: settings.Error, Line: profiles.Line, Text: i18n.Tf("error.edit_not_mapping", path)})
 	}
 
+	var modelRules settings.ProfileRules
+	if len(rules) > 0 {
+		modelRules = rules[0]
+	}
 	entries := make([]Entry, 0, len(profiles.Content)/2)
 	seen := map[string]bool{}
 	for i := 0; i+1 < len(profiles.Content); i += 2 {
@@ -76,7 +82,7 @@ func ReadAll(text, path string) ([]Entry, []settings.Problem) {
 			continue
 		}
 		seen[name] = true
-		entry, found := readEntry(name, key, value, path)
+		entry, found := readEntry(name, key, value, path, modelRules)
 		entries = append(entries, entry)
 		problems = append(problems, found...)
 	}
@@ -121,7 +127,7 @@ func unknownKeys(mapping *yaml.Node, path string, known ...string) []settings.Pr
 }
 
 // readEntry reads one profile and every problem its fields have.
-func readEntry(name string, key, value *yaml.Node, path string) (Entry, []settings.Problem) {
+func readEntry(name string, key, value *yaml.Node, path string, rules settings.ProfileRules) (Entry, []settings.Problem) {
 	entry := Entry{Name: name, Line: key.Line}
 	label := "profiles." + name
 	var problems []settings.Problem
@@ -135,7 +141,7 @@ func readEntry(name string, key, value *yaml.Node, path string) (Entry, []settin
 		add(settings.Error, "kind", value.Line, i18n.Tf("error.not_plain_kind", label+".kind"))
 		return entry, problems
 	}
-	problems = append(problems, unknownKeys(value, path, "kind", "args", "env")...)
+	problems = append(problems, unknownKeys(value, path, "kind", "args", "env", "model", "effort", "fast")...)
 
 	kindNode := yamlMappingValue(value, "kind")
 	entry.KindLine = value.Line
@@ -151,6 +157,30 @@ func readEntry(name string, key, value *yaml.Node, path string) (Entry, []settin
 	}
 	entry.Args, entry.ArgsLine, problems = readArgs(entry.Args, value, label, problems)
 	entry.Env, entry.EnvLines, problems = readEnv(entry.Env, value, label, problems)
+	for _, field := range []string{"model", "effort", "fast"} {
+		node := yamlMappingValue(value, field)
+		if node == nil {
+			continue
+		}
+		var raw any
+		err := node.Decode(&raw)
+		if err == nil {
+			err = profileyaml.SetModelSettingValue(&entry.ModelSettings, field, raw)
+		}
+		if err != nil {
+			add(settings.Error, field, node.Line, fmt.Sprintf("%s.%s: %v", label, field, err))
+		}
+	}
+	if entry.Kind != "" {
+		for _, problem := range ModelSettingsProblems(rules, name, entry.Kind, entry.ModelSettings, entry.Args, envMap(entry.Env)) {
+			node := yamlMappingValue(value, problem.Field)
+			problem.Line = value.Line
+			if node != nil {
+				problem.Line = node.Line
+			}
+			problems = append(problems, problem)
+		}
+	}
 	if entry.Kind != "" && name == entry.Kind {
 		add(settings.Warning, "name", key.Line, i18n.Tf("validate.profile_named_after_kind", name))
 	}
@@ -228,7 +258,7 @@ func readEnv(env []settings.EnvPair, body *yaml.Node, label string, problems []s
 }
 
 // CheckDraft attaches messages to the Settings diagnostics for a profile draft.
-func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string) []settings.Problem {
+func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string, rules ...settings.ProfileRules) []settings.Problem {
 	nameTaken := slices.ContainsFunc(saved, func(entry Entry) bool {
 		return entry.Name != original && entry.Name == draft.Name
 	})
@@ -238,7 +268,41 @@ func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string) []s
 			Sev: problem.Sev, Field: problem.Field, Text: i18n.Tf(problem.Key, problem.Args...),
 		}
 	}
-	return problems
+	var modelRules settings.ProfileRules
+	if len(rules) > 0 {
+		modelRules = rules[0]
+	}
+	return append(problems, ModelSettingsProblems(modelRules, draft.Name, draft.Kind, draft.ModelSettings, draft.Args, envMap(draft.Env))...)
+}
+
+// ModelSettingsProblems gives file loading, validation and editing the same diagnostics.
+func ModelSettingsProblems(rules settings.ProfileRules, name, kind string, model agentmodel.Settings, args []string, env map[string]string) []settings.Problem {
+	if model == (agentmodel.Settings{}) {
+		return nil
+	}
+	problems := []agentmodel.Problem{{Field: "kind", Key: "profile.model-rules-unavailable"}}
+	if rules != nil {
+		problems = rules.Problems(kind, model, args, env)
+	}
+	var out []settings.Problem
+	for _, problem := range problems {
+		out = append(out, settings.Problem{
+			Sev: settings.Error, Field: problem.Field, Key: problem.Key, Args: problem.Args,
+			Text: i18n.Tf("profile.model-field-problem", name, problem.Field, i18n.Tf(problem.Key, problem.Args...)),
+		})
+	}
+	return out
+}
+
+func envMap(pairs []settings.EnvPair) map[string]string {
+	if len(pairs) == 0 {
+		return nil
+	}
+	env := make(map[string]string, len(pairs))
+	for _, pair := range pairs {
+		env[pair.Key] = pair.Value
+	}
+	return env
 }
 
 // hasError reports whether any problem stops the file.

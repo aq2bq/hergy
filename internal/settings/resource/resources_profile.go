@@ -35,6 +35,7 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 	switch {
 	case original == "":
 		ops := []profileyaml.Op{profileyaml.Add(draft.Name, draft.Kind)}
+		ops = appendModelOps(ops, draft.Name, draft, profilecheck.Entry{})
 		if len(draft.Args) > 0 {
 			ops = append(ops, profileyaml.SetArgs(draft.Name, draft.Args))
 		}
@@ -54,6 +55,7 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 	if draft.Kind != saved.Kind {
 		ops = append(ops, profileyaml.SetKind(name, draft.Kind))
 	}
+	ops = appendModelOps(ops, name, draft, saved)
 	if !slices.Equal(draft.Args, saved.Args) {
 		ops = append(ops, profileyaml.SetArgs(name, draft.Args))
 	}
@@ -61,6 +63,20 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 		ops = append(ops, profileyaml.SetEnvInOrder(name, draft.Env))
 	}
 	return ops, nil
+}
+
+func appendModelOps(ops []profileyaml.Op, name string, draft settings.ProfileDraft, saved profilecheck.Entry) []profileyaml.Op {
+	next, old := draft.ModelSettings, saved.ModelSettings
+	if next.Model != old.Model {
+		ops = append(ops, profileyaml.SetModel(name, next.Model))
+	}
+	if next.Effort != old.Effort {
+		ops = append(ops, profileyaml.SetEffort(name, next.Effort))
+	}
+	if next.Fast != old.Fast {
+		ops = append(ops, profileyaml.SetFast(name, next.Fast))
+	}
+	return ops
 }
 
 // resourceProfileEntry is one name's entry in a file.

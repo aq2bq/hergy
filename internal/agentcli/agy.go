@@ -21,6 +21,7 @@ const (
 )
 
 var agy = Driver{
+	profile:   agyProfile,
 	rexResume: nativeRexResume("agy", agyConversation, rexAgyLauncher, agyRexRule, agyRexCommand),
 	app:       agentkind.DeclareRexName("antigravity"), doneReply: readAgyReply, ready: agyReady,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/domain/document"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -135,6 +137,7 @@ func localEnvironment(command options.Command) (environment.Env, error) {
 		return environment.Env{}, nil
 	}
 	env, err := environment.NewEnv()
+	env = env.WithProfileRules(agentcli.ProfileRules{})
 	override, ok := command.(interface{ ProjectDir() string })
 	if err != nil || !ok || override.ProjectDir() == "" {
 		return env, err
@@ -694,7 +697,7 @@ func reportProfileFile(stdout io.Writer, env environment.Env, path string, repor
 		report(path, err)
 		return
 	}
-	_, problems := profilecheck.ReadAll(string(text), env.Display(path))
+	_, problems := profilecheck.ReadAll(string(text), env.Display(path), agentcli.ProfileRules{})
 	var stop error
 	for _, problem := range problems {
 		if problem.Sev == settings.Error {

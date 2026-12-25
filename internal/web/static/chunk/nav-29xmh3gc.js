@@ -19,7 +19,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-5kan8dhn.js";
+} from "./nav-v377b26v.js";
 import {
   term,
   Refusal2,
@@ -28,10 +28,10 @@ import {
   del2,
   saved2,
   problemText2
-} from "./nav-8d57nwem.js";
+} from "./nav-3ap05btp.js";
 import {
   resource
-} from "./nav-qnmmvgzg.js";
+} from "./nav-5t5wgaqh.js";
 
 // lib/conflict.tsx
 var str = (v) => typeof v === "string" ? v : "";
@@ -349,6 +349,9 @@ var TEAM_AGREEMENT = { fields: [
 var PROFILE = { fields: [
   { key: "name", label: "名前（保存先のファイルも変わる）", get: (v) => v.name },
   { key: "kind", label: term("kind"), get: (v) => v.kind },
+  { key: "model", label: "モデル", get: (v) => v.model },
+  { key: "effort", label: "推論の強さ", get: (v) => v.effort },
+  { key: "fast", label: "高速モード", get: (v) => v.fast },
   { key: "args", label: "引数", get: (v) => v.args },
   { key: "env", label: "環境変数", get: (v) => v.env }
 ] };
@@ -360,11 +363,14 @@ var YAML_TEXT = { fields: [
 ] };
 function profileFlags(saved, draft, readable = true) {
   const count = diff(PROFILE, saved, draft, readable).length;
-  const out = { name: false, kind: false, args: [], env: [], count };
+  const out = { name: false, kind: false, model: false, effort: false, fast: false, args: [], env: [], count };
   if (!readable)
     return out;
   out.name = !saved || !same(saved.name, draft.name);
   out.kind = !saved || !same(saved.kind, draft.kind);
+  out.model = !same(saved?.model, draft.model);
+  out.effort = !same(saved?.effort, draft.effort);
+  out.fast = !same(saved?.fast, draft.fast);
   draft.args.forEach((arg, i) => {
     out.args[i] = !saved || i >= saved.args.length || !same(saved.args[i], arg);
   });
@@ -661,7 +667,19 @@ function editing(definition, initial) {
     }
   };
 }
-var profileDoc = (d) => ({ name: d.name || "", kind: d.kind || "", args: [...d.args || []], env: (d.env || []).map((p) => ({ ...p })) });
+var profileDoc = (d) => {
+  const model = d.model?.trim();
+  const effort = d.effort?.trim();
+  return {
+    name: d.name || "",
+    kind: d.kind || "",
+    args: [...d.args || []],
+    env: (d.env || []).map((p) => ({ ...p })),
+    ...model ? { model } : {},
+    ...effort ? { effort } : {},
+    ...d.fast === undefined ? {} : { fast: d.fast }
+  };
+};
 function editProfile(identity, initial) {
   const definition = {
     identity,
@@ -673,8 +691,8 @@ function editProfile(identity, initial) {
     check: (s) => ({ place: identity.place, project: identity.project, original: s.saved?.name || "", doc: profileDoc(s.draft) }),
     save: (s) => ({ place: identity.place, project: identity.project, original: s.saved?.name || "", doc: profileDoc(s.draft), hash: s.hash, rename_users: s.rename }),
     remove: (s) => del2("profile", s.saved?.name || s.draft.name, identity.place, s.hash, undefined, identity.project),
-    recovered: (c) => c.file.doc ? profileDoc(c.file.doc) : null,
-    saved: (_a, sent) => sent
+    recovered: (c) => c.file.doc ? { ...profileDoc(c.file.doc), migrate: c.file.doc.migrate } : null,
+    saved: (_a, sent) => profileDoc(sent)
   };
   const one = editing(definition, initial);
   return { ...one, flags: O(() => {

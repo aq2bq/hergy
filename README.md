@@ -83,17 +83,33 @@ turns:
 
 ## profiles.yaml
 
+Use the Profiles screen in `hergy serve` to choose a model, reasoning effort,
+and fast mode for a supported agent. Model and effort fields accept custom
+values as well as suggestions. Omit a key to use the CLI's own settings.
+
 ```yaml
 version: 1
 profiles:
   opus:
     kind: claude
-    args: ["--model", "claude-opus-5-5"]
+    model: claude-opus-5-5
+    effort: high
+    fast: false
   dev:
     kind: opencode
-    env:
-      OPENCODE_CONFIG_CONTENT: '{"model":"…"}'
+    model: provider/model
+    effort: medium
+    args: ["--standalone"]
 ```
+
+OpenCode requires a model when you set effort. Fast mode is available for
+supported Claude and Codex models. Keep additional CLI options in `args` and
+`env`. A key and a CLI option for the same setting produce a validation error.
+For Claude, use inline JSON if you combine `--settings` with a `fast` key.
+
+Existing profiles still launch with their written options. The editor moves
+compatible options into the dedicated keys when you save. Hergy 0.17.1 and
+earlier require the previous YAML form.
 
 ## What's next
 

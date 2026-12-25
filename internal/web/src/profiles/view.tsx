@@ -1,4 +1,4 @@
-import { problemText } from '../lib/api.js';
+import { problemText, profileTuning } from '../lib/api.js';
 import { globalPlaceNotice } from '../lib/screen-words.js';
 // profiles/view.tsx — 一覧のタブ（spec 4 章、r-c683）。
 //
@@ -15,8 +15,8 @@ import { movePage } from '../lib/page-position.js';
 import {
   rows, chips, shownRows, filterKind, query, groupName, GROUPS, placeGroups,
   panelFlags, saveBlocked, rowUnsaved, classOf, kindChoicesFor, DEFAULT_KIND,
-  focusAsk, panelByKey, HQ, canCopy, files,
-  pressOverwrite, pressRevertConflict, pressUndoConflict,
+  focusAsk, panelByKey, HQ, canCopy, files, settingsForKind, optionsForKind, loadModelOptions,
+  effortNeedsModel, modelDisallowsFast, pressOverwrite, pressRevertConflict, pressUndoConflict,
 } from './state.js';
 import {
   pressNew, pressFilter, pressQuery, pressToggle, pressSetKind,
@@ -63,7 +63,7 @@ export function Toolbar() {
           </a>
         ))}
       </div>
-      <Field id="q" class="search" type="search" placeholder={term('profile-name')} value={query.value} autocomplete="off" onInput={(e: Event) => pressQuery(inputValue(e))} />
+      <Field id="q" class="search" type="search" placeholder="名前・モデルで探す" value={query.value} autocomplete="off" onInput={(e: Event) => pressQuery(inputValue(e))} />
     </div>
   );
 }
@@ -106,6 +106,8 @@ export function Row({ row }: { row: Row }) {
   const name = row.isNew && first ? first.draft.name : row.name;
   const kind = row.isNew && first ? first.draft.kind : row.kind;
   const kindClass = row.isNew && first ? classOf(first.draft.kind) : row.kindClass;
+  const settings = row.isNew && first ? first.draft : row;
+  const tuning = profileTuning(settings.effort, settings.fast);
   return (
     <div class={'row' + (row.open ? ' open' : '') + (rowUnsaved(row) ? ' unsaved' : '')} data-key={row.key} data-name={row.name} data-group={row.group || ''} data-kind={row.isNew ? DEFAULT_KIND : kind}>
       <div class="sum" role="group" data-act="toggle" onClick={() => pressToggle(row.key)}>
@@ -118,6 +120,10 @@ export function Row({ row }: { row: Row }) {
         </span>
         <span class="c-kind">{kind ? <><i class={'sw ' + kindClass}></i>{kind}</> : ''}</span>
         <span class="c-place">{row.isNew && (row.places || []).length === 0 ? <span class="pill pending">{groupName(row.group)}</span> : <PlacePills row={row} />}</span>
+        <span class="c-model">
+          {settings.model ? <span class="model-name">{settings.model}</span> : null}
+          {tuning ? <small>{tuning}</small> : null}
+        </span>
         <span class="c-args">{row.args || ''}</span>
         <span class="c-env">{(row.env && row.env.length) ? [row.env.map((value) => <span>{value}</span>), row.more > 0 ? <span class="more">+{row.more}</span> : ''] : ''}</span>
         <span class="c-users">{row.users > 0 ? <><b><span class="usage-label">使用 </span>{row.users}<span class="usage-label"> 人</span></b><span class="usage-names">{row.roles}</span></> : <b class="none">未使用</b>}</span>
@@ -232,6 +238,7 @@ function Panel({ panel }: { panel: PanelState }) {
         </div>
         <ul class="vm" data-for="kind">{problemsOf(panel, 'kind')}</ul>
       </div></div>
+      <ModelFields panel={panel} changed={changed} />
       <div class="field"><label>引数</label><div>
         <Args panel={panel} changed={changed} bad={bad} />
         <ul class="vm" data-for="args">{problemsOf(panel, 'args')}</ul>
@@ -253,6 +260,75 @@ function Panel({ panel }: { panel: PanelState }) {
       </footer>
     </section>
   );
+}
+
+function ModelFields({ panel, changed }: { panel: PanelState; changed: ChangeSet }) {
+  const { kind, model, effort, fast } = panel.draft;
+  const settings = settingsForKind(kind);
+  const options = optionsForKind(kind);
+  useEffect(() => { void loadModelOptions(kind); }, [kind]);
+
+  const models = options.models ?? [];
+  const picked = models.find((choice) => choice.name === model?.trim());
+  const efforts = picked?.efforts ?? options.efforts ?? [];
+  const needModel = effortNeedsModel(kind, model);
+  const noFast = modelDisallowsFast(kind, model);
+  const incompatibleFast = noFast && fast === true;
+  const ariaInvalid = (field: string) => panel.problems.some((problem) => problem.sev === 'err' && problem.at === field);
+  return <>
+    {settings.model ? <div class="field"><label for={`model-${panel.key}`}>モデル</label><div>
+      <div class="model-picker">
+        <Field id={`model-${panel.key}`} data-f="model" value={model}
+          class={`in-model${changed.model ? ' changed' : ''}`} aria-invalid={ariaInvalid('model')}
+          placeholder="指定なし" autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'model', 0, inputValue(e))} />
+        <ModelCandidates label="モデルの候補" values={models.map((choice) => choice.name)}
+          onPick={(value) => inputField(panel.key, 'model', 0, value)} />
+      </div>
+      {options.unavailable ? <small class="model-field-hint">候補を取得できませんでした</small> : null}
+      <ul class="vm" data-for="model">{problemsOf(panel, 'model')}</ul>
+    </div></div> : null}
+    {settings.effort ? <div class="field"><label for={`effort-${panel.key}`}>推論の強さ</label><div>
+      <div class="model-picker">
+        <Field id={`effort-${panel.key}`} data-f="effort" value={effort} disabled={needModel && !effort}
+          class={`in-model${changed.effort ? ' changed' : ''}`} aria-invalid={(needModel && !!effort?.trim()) || ariaInvalid('effort')}
+          aria-describedby={needModel ? `effort-hint-${panel.key}` : undefined} placeholder="指定なし"
+          autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'effort', 0, inputValue(e))} />
+        <ModelCandidates label="推論の強さの候補" values={efforts} disabled={needModel}
+          onPick={(value) => inputField(panel.key, 'effort', 0, value)} />
+      </div>
+      {needModel ? <small class="model-field-hint" id={`effort-hint-${panel.key}`}>モデルを指定すると選べます</small> : null}
+      <ul class="vm" data-for="effort">{problemsOf(panel, 'effort')}</ul>
+    </div></div> : null}
+    {settings.fast ? <div class="field"><label for={`fast-${panel.key}`}>高速モード</label><div>
+      <select id={`fast-${panel.key}`} data-f="fast" class={`model-select${changed.fast ? ' changed' : ''}`}
+        value={fast === undefined ? '' : fast ? 'on' : 'off'} disabled={noFast && fast === undefined}
+        aria-invalid={incompatibleFast || ariaInvalid('fast')}
+        aria-describedby={noFast || settings.fastMayBeUnavailable ? `fast-hint-${panel.key}` : undefined}
+        onChange={(e: Event) => inputField(panel.key, 'fast', 0, inputValue(e))}>
+        <option value="">指定なし</option>
+        <option value="on" disabled={noFast}>オン</option>
+        <option value="off">オフ</option>
+      </select>
+      {noFast || settings.fastMayBeUnavailable ? <small class="model-field-hint" id={`fast-hint-${panel.key}`}>
+        {noFast ? 'このモデルは高速モードに対応していません' : 'モデルによっては効きません'}
+      </small> : null}
+      <ul class="vm" data-for="fast">{problemsOf(panel, 'fast')}</ul>
+    </div></div> : null}
+  </>;
+}
+
+function ModelCandidates({ label, values, disabled, onPick }: {
+  label: string; values: string[]; disabled?: boolean; onPick: (value: string) => void;
+}) {
+  if (!values.length) return null;
+  return <select class="model-select" aria-label={label} value="" disabled={disabled} onChange={(event) => {
+    const select = event.currentTarget;
+    onPick(select.value);
+    select.value = '';
+  }}>
+    <option value="" disabled>候補から選ぶ</option>
+    {values.map((value) => <option key={value} value={value}>{value}</option>)}
+  </select>;
 }
 
 // Args is the argument chips and the press that adds one. A dragged chip's order
@@ -351,7 +427,7 @@ export function List() {
       {HQ && HQ.error
         ? <p class="hq-err" data-role="hq-error">{HQ.error}</p>
         : <div class="list">
-          <div class="head"><span></span><span>{term('profile-name')}</span><span>{term('kind')}</span><span>{term('place')}</span><span>引数</span><span>環境変数</span><span>使っている人</span></div>
+          <div class="head"><span></span><span>{term('profile-name')}</span><span>{term('kind')}</span><span>{term('place')}</span><span>モデル</span><span>引数</span><span>環境変数</span><span>使っている人</span></div>
           <div id="rows">
             {visible.length === 0 && rows.value.length > 0 ? <p class="none" id="no-match">{`合う${term('profile')}はありません`}</p> : ''}
             {placeGroups().map((g) => {

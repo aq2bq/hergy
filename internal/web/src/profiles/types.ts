@@ -5,7 +5,7 @@
 // 帯に渡す下書き）だけをここで名付ける。
 import type { components } from '../../../apicontract/api-types';
 import type { Place, Schemas } from '../lib/api.js';
-import type { ProfileEditing, ReadonlyDeep } from '../lib/editing.js';
+import type { ProfileDraft, ProfileEditing, ReadonlyDeep } from '../lib/editing.js';
 
 // ---- the API's own shapes ----------------------------------------------
 // The answers the profile screen reads are the ones openapi.yaml writes: the
@@ -67,13 +67,17 @@ export type IslandHQ = {
   error?: string;
 };
 
-type KindChoice = { name: string };
+export type KindSettings = {
+  model?: boolean; effort?: boolean; fast?: boolean; effortNeedsModel?: boolean;
+  fastByModel?: boolean; fastMayBeUnavailable?: boolean;
+};
+type KindChoice = { name: string; settings?: KindSettings };
 export type Island = { kindChoices?: KindChoice[]; initialProfile?: { kind: string; args: string[] }; profile?: ProfileList; assign?: IslandAssign; hq?: IslandHQ };
 
 // ---- the screen's own state --------------------------------------------
 // One profile's panel: what the file holds (saved), the draft the fields edit,
 // and what the last check answered.
-export type Draft = { name: string; kind: string; args: string[]; env: EnvPair[] };
+export type Draft = ProfileDraft;
 
 // Editing values are read-through projections, never state owned by a row.
 export type Panel = {
@@ -93,6 +97,9 @@ export type Row = {
   group: string;
   kind: string;
   kindClass: string;
+  model?: string;
+  effort?: string;
+  fast?: boolean;
   args: string;
   env: string[];
   more: number;
@@ -110,6 +117,9 @@ export type Row = {
 export type ChangeSet = {
   name: boolean;
   kind: boolean;
+  model: boolean;
+  effort: boolean;
+  fast: boolean;
   args: boolean[];
   env: { key: boolean; value: boolean }[];
   count: number;

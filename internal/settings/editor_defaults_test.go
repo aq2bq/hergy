@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -14,7 +13,7 @@ func TestEditorDefaultsKeepChoiceOrderAndInitialBodies(t *testing.T) {
 	if choices.WorkerProfile() != "mini-model" || (EditorChoices{Profiles: []string{"fast"}}).WorkerProfile() != "fast" {
 		t.Fatal("worker default did not prefer the first economical profile or fall back to the first choice")
 	}
-	if draft := NewProfileDraft([]string{"first", "second"}); draft.Kind != "first" || !slices.Equal(draft.Args, []string{"--model", ""}) {
+	if draft := NewProfileDraft([]string{"first", "second"}); draft.Kind != "first" || len(draft.Args) != 0 {
 		t.Fatalf("new profile draft = %+v", draft)
 	}
 	if NewRoleBody != "## 責務\n" {

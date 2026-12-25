@@ -167,6 +167,8 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
       rex = await startRexFixture(fixture.env);
       const served = await startServe(fixture);
       child = served.child;
+      // Browser walks use isolated settings and never query a real agent CLI.
+      await page.context().route(`${served.url}/api/profile/model-options/**`, (route) => route.fulfill({ json: {} }));
       const said = await listen(page);
       const app: App = {
         base: served.url,

@@ -393,7 +393,7 @@ func (s Scope) resourceProblems(ref domainplace.Ref, part Part, path, text strin
 	case domainplace.Role:
 		return documentStops(check.Role(check.RoleInput{Catalog: s.Catalog, Name: ref.Name(), Place: ref.Place().Layer(), Text: text}))
 	case domainplace.Profile:
-		_, ps := profilecheck.ReadAll(text, s.Catalog.Display(path))
+		_, ps := profilecheck.ReadAll(text, s.Catalog.Display(path), s.Catalog.ProfileRules())
 		var out []string
 		for _, p := range ps {
 			if p.Sev == settings.Error {
@@ -442,7 +442,7 @@ func (s Scope) SaveProfilesFile(at domainplace.Place, hash, text string) (Saved,
 func (s Scope) ApplyEdit(path string, before File, in Edit) (string, *Failure) {
 	text := in.Text
 	if in.Profile != nil {
-		entries, _ := profilecheck.ReadAll(before.Text, s.Catalog.Display(path))
+		entries, _ := profilecheck.ReadAll(before.Text, s.Catalog.Display(path), s.Catalog.ProfileRules())
 		original := ""
 		if in.Original != nil {
 			original = in.Original.Name()

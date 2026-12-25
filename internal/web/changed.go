@@ -119,9 +119,9 @@ func (s *Server) teamDoc(name, layer string) func(text string) any {
 
 // profileDoc is one profile of profiles.yaml as the profile screen keeps its
 // draft in: the name, the kind, the arguments and the environment.
-func profileDoc(name, display string) func(text string) any {
+func (s *Server) profileDoc(name, display string) func(text string) any {
 	return func(text string) any {
-		entries, _ := profilecheck.ReadAll(text, display)
+		entries, _ := profilecheck.ReadAll(text, display, s.cat.ProfileRules())
 		entry, ok := p2FindEntry(entries, name)
 		if !ok {
 			return nil

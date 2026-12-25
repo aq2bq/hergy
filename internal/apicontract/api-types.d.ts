@@ -267,6 +267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile/model-options/{agent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List model and effort suggestions for an agent kind */
+        get: operations["listProfileModelOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/{name}": {
         parameters: {
             query?: never;
@@ -970,6 +987,14 @@ export interface components {
             name: string;
             /** @description 起動するエージェントの種類（claude、codex、opencode など） */
             kind: string;
+            /** @description Optional model identifier */
+            model?: string;
+            /** @description Optional reasoning effort */
+            effort?: string;
+            /** @description Optional fast mode override */
+            fast?: boolean;
+            /** @description Saving this draft moves legacy model settings into their dedicated keys */
+            migrate?: boolean;
             /** @description kind に渡す引数 */
             args: string[] | null;
             /** @description kind に渡す環境変数。ファイルに書いた順。 */
@@ -988,6 +1013,12 @@ export interface components {
             kind: string;
             /** @description 種類を色分けするための分類 */
             kindClass: string;
+            /** @description Model shown in the list */
+            model?: string;
+            /** @description Reasoning effort shown in the list */
+            effort?: string;
+            /** @description Explicit fast mode choice shown in the list */
+            fast?: boolean;
             /** @description 一覧に出す引数（空白で区切って 1 行にしたもの） */
             args: string;
             /** @description 一覧に出す環境変数（名前=値）。多くても 2 つ。 */
@@ -1081,12 +1112,29 @@ export interface components {
             /** @description 2 つのプロファイルのファイル */
             files?: components["schemas"]["File"][];
         };
+        ProfileModelOptions: {
+            /** @description The CLI catalog could not be loaded */
+            unavailable?: boolean;
+            models?: {
+                name: string;
+                efforts?: string[];
+                /** @description Whether the CLI catalog lists a fast tier for this model */
+                fast?: boolean;
+            }[];
+            efforts?: string[];
+        };
         /** @description 欄の下書きとして送るプロファイル。書かない欄は省く。 */
         ProfileDraft: {
             /** @description プロファイル名 */
             name?: string;
             /** @description 起動するエージェントの種類 */
             kind?: string;
+            /** @description Optional model identifier */
+            model?: string;
+            /** @description Optional reasoning effort */
+            effort?: string;
+            /** @description Optional fast mode override */
+            fast?: boolean;
             /** @description kind に渡す引数 */
             args?: string[] | null;
             /** @description kind に渡す環境変数 */
@@ -3090,6 +3138,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileList"];
+                };
+            };
+        };
+    };
+    listProfileModelOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suggestions available from the configured CLI */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileModelOptions"];
                 };
             };
         };

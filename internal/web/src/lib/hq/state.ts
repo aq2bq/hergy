@@ -173,7 +173,15 @@ export function refreshCounts(): void {
 
 // A write on any screen asks the band to count again. One listener, so no screen
 // has to remember (r-ea17).
-document.addEventListener('hergy:wrote', () => refreshCounts());
+let profileWriteVersion = 0;
+document.addEventListener('hergy:wrote', (event) => {
+  const detail = (event as CustomEvent<{ method?: string; url?: string }>).detail;
+  if ((detail?.method === 'PUT' || detail?.method === 'DELETE') && detail.url?.startsWith('/api/profile/')) {
+    profileWriteVersion++;
+    st.groupsLoaded.value = false;
+  }
+  void refreshCounts();
+});
 
 // say tells the screens a reading came: the activity screen reads its own view
 // again when one does. What the parts draw is the signals themselves.
@@ -204,11 +212,13 @@ export async function readCore() {
 // and profiles of every listed project and the global layer.
 export async function readGroups() {
   if (st.groupsLoaded.value) return;
+  const version = profileWriteVersion;
   const [teams, roles, profiles] = await Promise.all([
     readJSONOr<HQTeamGroups>('/api/hq/teams'),
     readJSONOr<HQRoleGroups>('/api/hq/roles'),
     readJSONOr<HQProfileGroups>('/api/hq/profiles'),
   ]);
+  if (version !== profileWriteVersion) return;
   st.groups.value = {
     teams: (teams && teams.groups) || [],
     roles: (roles && roles.groups) || [],

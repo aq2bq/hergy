@@ -8,13 +8,13 @@ import { term } from '../lib/terms.generated.js';
 import { signal, computed } from '../lib/preact.js';
 import { editProfile, editProfileAssignments, editYaml, profileFiles, type ProfileAssignments, type YamlEditing, type ProfileEditing } from '../lib/editing.js';
 import { resourceIdentity } from '../lib/resource-identity.js';
-import { suggestWithCurrentNames, profileModel, list as apiList, type Answer, type Place, type ProfilePanel, type ProfileRow } from '../lib/api.js';
+import { suggestWithCurrentNames, profileModel, profileModelOptions, list as apiList, type Answer, type Place, type ProfilePanel, type ProfileRow, type Schemas } from '../lib/api.js';
 import { readOpen, rowsFor, writeOpen, rowAddress } from '../lib/address.js';
 import { copyGroupOf } from '../lib/copy';
 import { setDirty } from '../lib/nav.js';
 import type {
   Assign, AssignRow, Carried, Draft, EnvPair, FocusAsk, Island,
-  IslandHQ, HQProfileGroup, IslandRow, OpenTarget, Panel,
+  IslandHQ, HQProfileGroup, IslandRow, KindSettings, OpenTarget, Panel,
   ProfileList, Row, Team, YamlFile,
 } from './types.js';
 
@@ -64,6 +64,26 @@ export const ISLAND: Island = (() => {
 
 export const TAB = view.dataset.tab || '';
 const integratedKinds = (ISLAND.kindChoices ?? []).map((choice) => choice.name);
+export const settingsForKind = (kind: string): KindSettings =>
+  (ISLAND.kindChoices ?? []).find((choice) => choice.name === kind)?.settings ?? {};
+
+const modelOptions = signal<Record<string, Schemas['ProfileModelOptions']>>({});
+const modelPending = new Set<string>();
+
+export const optionsForKind = (kind: string): Schemas['ProfileModelOptions'] => modelOptions.value[kind] ?? {};
+
+export async function loadModelOptions(kind: string): Promise<void> {
+  if (!settingsForKind(kind).model || modelPending.has(kind)) return;
+  modelPending.add(kind);
+  try {
+    const answer = await profileModelOptions(kind);
+    modelOptions.value = { ...modelOptions.value, [kind]: answer };
+  } catch {
+    modelOptions.value = { ...modelOptions.value, [kind]: { unavailable: true } };
+  } finally {
+    modelPending.delete(kind);
+  }
+}
 export const DEFAULT_KIND = ISLAND.initialProfile?.kind || '';
 export const classOf = (kind: string): string => integratedKinds.includes(kind) ? 'k-' + kind : '';
 
@@ -187,8 +207,12 @@ const newKey = (): string => 'new-' + nextId++;
 function panelOf(p: ProfilePanel, group: string | undefined, rowKey: string, retained?: ProfileEditing): Panel {
   const identity = identityOf(p.file, group, p.saved ? p.savedName : undefined);
   const editing = retained || editProfile(identity, {
-    saved: p.saved && identity.name ? { name: identity.name, kind: p.savedKind, args: stringList(p.savedArgs), env: envList(p.savedEnv) } : null,
-    draft: { name: p.name || '', kind: p.kind || DEFAULT_KIND, args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
+    saved: p.saved && identity.name ? {
+      name: identity.name, kind: p.savedKind, model: p.model, effort: p.effort, fast: p.fast, migrate: p.migrate,
+      args: stringList(p.savedArgs), env: envList(p.savedEnv),
+    } : null,
+    draft: { name: p.name || '', kind: p.kind || DEFAULT_KIND, model: p.model, effort: p.effort, fast: p.fast,
+      args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
     hash: p.hash || fileBases.hash(identity), readable: !p.problem, savedLine: p.savedLine,
   });
   return {
@@ -221,6 +245,7 @@ function rowOf(row: ProfileRow & { group?: string }, index: number, retained?: P
     group: row.group || '',
     kind: row.kind || '',
     kindClass: row.kindClass || '',
+    model: row.model, effort: row.effort, fast: row.fast,
     args: row.args || '',
     env: row.env || [],
     more: row.more || 0,
@@ -292,8 +317,15 @@ export const panelFlags = (panel: Panel) => panel.editing.flags.value;
 export const profileChanges = (panel: Panel) => panel.editing.changes.value;
 export const profileDirty = (panel: Panel): boolean => panel.editing.dirty.value;
 export const rowUnsaved = (row: Row): boolean => row.panels.some(profileDirty);
-export const saveBlocked = (panel: Panel): boolean =>
-  panel.errors > 0 || (panel.saved ? !profileDirty(panel) : false) || panel.draft.name === '';
+export const effortNeedsModel = (kind: string, model?: string): boolean =>
+  !!settingsForKind(kind).effortNeedsModel && !model?.trim();
+export const modelDisallowsFast = (kind: string, model?: string): boolean =>
+  !!settingsForKind(kind).fastByModel && !!optionsForKind(kind).models?.some((choice) => choice.name === model?.trim() && !choice.fast);
+export const saveBlocked = (panel: Panel): boolean => {
+  const { name, kind, model, effort, fast } = panel.draft;
+  return panel.errors > 0 || (panel.saved ? !profileDirty(panel) && !panel.saved.migrate : false) || name === '' ||
+    (!!effort?.trim() && effortNeedsModel(kind, model)) || (fast === true && modelDisallowsFast(kind, model));
+};
 
 // ---- what the screen asks the page to do after a press -------------------
 // Focus is put only where a person just pressed (webui-preact-design 5 章 5):
@@ -390,11 +422,12 @@ export async function duplicateRow(panel: Panel): Promise<Row | null> {
   if (at < 0) return null;
   const row: Row = {
     key: newKey(), name: name, group: panel.group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
+    model: saved.model, effort: saved.effort, fast: saved.fast,
     args: saved.args.join(' '), env: saved.env.map((pair) => pair.value), more: 0, users: 0, roles: '', err: 0, warn: 0,
     chips: [], places: [], isNew: true, open: true,
     panels: [panelOf({
       file: panel.file, label: labelOf(panel.file), otherLabel: labelOf(otherOf(panel.file)), path: pathFor(panel.file, panel.group),
-      saved: false, name: name, kind: saved.kind, args: saved.args.slice(),
+      saved: false, name: name, kind: saved.kind, model: saved.model, effort: saved.effort, fast: saved.fast, args: saved.args.slice(),
       env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
       argsJSON: '[]', envJSON: '[]', savedName: '', savedKind: '', savedArgs: '[]', savedEnv: '[]',
       hash: '', users: 0, rename_targets: 0, err: 0, warn: 0,
@@ -421,7 +454,7 @@ export function copyPanel(panel: Panel): Panel | null {
   const group = copyGroupOf(file, panel.group, CURRENT);
   const fresh = panelOf({
     file, label: labelOf(file), otherLabel: labelOf(panel.file), path: pathFor(file, group),
-    saved: false, name: saved.name, kind: saved.kind, args: saved.args.slice(),
+    saved: false, name: saved.name, kind: saved.kind, model: saved.model, effort: saved.effort, fast: saved.fast, args: saved.args.slice(),
     env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
     argsJSON: '[]', envJSON: '[]', savedName: '', savedKind: '', savedArgs: '[]', savedEnv: '[]',
     hash: '', users: 0, rename_targets: 0, err: 0, warn: 0,
@@ -429,6 +462,7 @@ export function copyPanel(panel: Panel): Panel | null {
   }, group, panel.rowKey);
   const row: Row = {
     key: newKey(), name: '', group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
+    model: saved.model, effort: saved.effort, fast: saved.fast,
     args: saved.args.join(' '), env: saved.env.map((pair) => pair.value), more: 0, users: 0, roles: '', err: 0, warn: 0,
     chips: [], places: [], isNew: true, open: true, panels: [fresh],
   };
@@ -579,8 +613,9 @@ export function syncURL(): void {
 // ---- the filter ---------------------------------------------------------
 export const shownRows = computed(() => rows.value.filter((row) => {
   const kind = filterKind.value;
-  const q = query.value;
-  return (!kind || row.kind === kind) && (!q || (row.name || '').includes(q));
+  const q = query.value.toLowerCase();
+  return (!kind || row.kind === kind) &&
+    (!q || [row.name, row.model].some((value) => value?.toLowerCase().includes(q)));
 }));
 
 // chips are the toolbar's filters: すべて and every kind the list holds, in the

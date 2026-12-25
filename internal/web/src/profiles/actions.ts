@@ -7,7 +7,7 @@ import {
   filterKind, query, placeGroups, pathFor, labelOf, classOf, assignKind,
   addRow, duplicateRow, copyPanel, discardPanel, deletePanel, savePanel, checkPanel,
   changeDraft, renamePanel, panelByKey, toggleRow, closeRow, closeAllConfirm, askFocus, syncURL,
-  syncAssignURL, saveTeam, tellDirty,
+  syncAssignURL, saveTeam, tellDirty, settingsForKind,
 } from './state.js';
 import type { Place } from '../lib/api.js';
 import type { Row } from './types.js';
@@ -52,7 +52,13 @@ export function pressToggle(key: string): void {
 
 // ---- the panel ----------------------------------------------------------
 export function pressSetKind(key: string, kind: string): void {
-  changeDraft(key, (draft) => ({ ...draft, kind }));
+  const settings = settingsForKind(kind);
+  changeDraft(key, (draft) => ({
+    ...draft, kind,
+    model: settings.model ? draft.model : undefined,
+    effort: settings.effort ? draft.effort : undefined,
+    fast: settings.fast ? draft.fast : undefined,
+  }));
   scheduleCheck(key);
   tellDirty();
 }
@@ -167,6 +173,12 @@ export function inputField(key: string, field: string, index: number, value: str
   if (!panel) return;
   if (field === 'name') {
     changeDraft(key, (draft) => ({ ...draft, name: value }));
+  } else if (field === 'model') {
+    changeDraft(key, (draft) => ({ ...draft, model: value }));
+  } else if (field === 'effort') {
+    changeDraft(key, (draft) => ({ ...draft, effort: value }));
+  } else if (field === 'fast') {
+    changeDraft(key, (draft) => ({ ...draft, fast: value === '' ? undefined : value === 'on' }));
   } else if (field === 'arg') {
     changeDraft(key, (draft) => ({ ...draft, args: draft.args.map((arg, i) => (i === index ? value : arg)) }));
   } else if (field === 'ek') {

@@ -10,6 +10,7 @@ import (
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
+	profile profileSettings
 	// checkConversation distinguishes a member's conversation from internal hook threads.
 	checkConversation func(context.Context, string) (bool, error)
 	doneReply         DoneReply
@@ -58,14 +59,15 @@ func Lookup(kind agentkind.Kind) Driver {
 // KindChoice describes a registered agent kind for the editor.
 // Keep per-kind facts in the Driver and pass them to the screen through KindChoices.
 type KindChoice struct {
-	Name string `json:"name"`
+	Name     string        `json:"name"`
+	Settings ProfileFields `json:"settings,omitzero"`
 }
 
 // KindChoices returns the editor's choices in driver registration order.
 func KindChoices() []KindChoice {
 	kinds := make([]KindChoice, 0, len(drivers))
 	for _, entry := range drivers {
-		kinds = append(kinds, KindChoice{Name: entry.name})
+		kinds = append(kinds, KindChoice{Name: entry.name, Settings: entry.ProfileFields()})
 	}
 	return kinds
 }

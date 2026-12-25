@@ -104,14 +104,6 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 		}
 		row.Places = append(row.Places, p2Place{Label: p2Label(p2Shared), State: state})
 	}
-	row.Args = strings.Join(effective.Args, " ")
-	for i, pair := range effective.Env {
-		if i < 2 {
-			row.Env = append(row.Env, pair.Key+"="+pair.Value)
-		} else {
-			row.More = len(effective.Env) - 2
-		}
-	}
 	users := p2Users(chips, name)
 	row.Users, row.Roles, row.Chips = len(users), p2Roles(users), users
 	var problems []settings.Problem
@@ -176,7 +168,8 @@ func p2PanelOf(file string, entry profilecheck.Entry, users, renameUsers int, ha
 		env = p2EnvPairs(entry.Env)
 	}
 	return p2Panel{
-		File: file, Label: p2Label(file), Path: path, Saved: true,
+		Draft: p2DocOf(entry),
+		File:  file, Label: p2Label(file), Path: path, Saved: true,
 		Other:       p2Other(file),
 		OtherLabel:  p2Label(p2Other(file)),
 		Name:        entry.Name,
@@ -222,7 +215,7 @@ func (s *Server) p2Yed(file p2File) p2Yed {
 	if missing {
 		text = "version: 1\n"
 	}
-	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path))
+	_, problems := profilecheck.ReadAll(text, s.cat.Display(file.path), s.cat.ProfileRules())
 	if file.problem != "" {
 		// The file is there but cannot be read: say why, and do not let an empty
 		// text stand for it (d-0bf1).

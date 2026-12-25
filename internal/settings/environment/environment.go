@@ -11,6 +11,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
+	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/config"
 	"github.com/aq2bq/hergy/internal/source"
@@ -23,7 +24,8 @@ type Env struct {
 	LocalDir    string              // <project>/.hergy
 	// inRepo says the project root is a real git repository, which is what tells
 	// hergy new where to write (K2).
-	inRepo bool
+	inRepo       bool
+	profileRules settings.ProfileRules
 }
 
 // NewEnv finds the project root and the global config directory.
@@ -60,11 +62,17 @@ func globalDir() string {
 // writes to the local layer then, and to the global layer otherwise (K2).
 func (e Env) InRepo() bool { return e.inRepo }
 
+// WithProfileRules supplies the rules to catalogs built from this environment.
+func (e Env) WithProfileRules(rules settings.ProfileRules) Env {
+	e.profileRules = rules
+	return e
+}
+
 // Catalog builds the lookup over this environment's two layers. It carries
 // whether the project root is a git repository, which is where NewPlace reads
 // K2 from (C13).
 func (e Env) Catalog(reader source.Reader) *catalog.Catalog {
-	return catalog.New(e.GlobalDir, e.LocalDir, e.ProjectRoot, reader, e.Display).InRepo(e.inRepo)
+	return catalog.New(e.GlobalDir, e.LocalDir, e.ProjectRoot, reader, e.Display).InRepo(e.inRepo).WithProfileRules(e.profileRules)
 }
 
 // Display is how a path is shown to a person: relative to the project root when

@@ -8,6 +8,8 @@
 import { test, expect } from './fixtures';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { hergyBin } from '../scripts/fixture.mjs';
 
 test.use({ reads: 'profiles' });
 
@@ -99,4 +101,214 @@ test('PROFILES-ADB6 a profile is deleted from a file hergy could not rewrite', a
     }
     await expect(page.locator(row(one.name))).toHaveCount(0);
   }
+});
+
+test('PROFILES-MODELS keeps model inputs usable while suggestions are unavailable', async ({ page, app }) => {
+  const file = path.join(app.proj, '.hergy', 'profiles.yaml');
+  const before = `version: 1
+profiles:
+  model-probe:
+    kind: codex
+    args: [-m, old-model, -c, model_reasoning_effort=high, -c, service_tier=fast, -c, features.fast_mode=true]
+  custom-agent:
+    kind: gemini
+    args: [--model, manual]
+  effort-probe:
+    kind: opencode
+    args: [--standalone]
+`;
+  writeFileSync(file, before, 'utf8');
+  let answerSuggestions!: () => void;
+  const released = new Promise<void>((resolve) => { answerSuggestions = resolve; });
+  await page.route('**/api/profile/model-options/**', async (route) => {
+    if (route.request().url().includes('/codex')) await released;
+    await route.fulfill({ json: { unavailable: true } });
+  });
+  try {
+    await page.goto(`${app.base}/profiles?open=model-probe`);
+    const panel = page.locator(`${row('model-probe')} .panel`);
+    await expect(panel.getByLabel('モデル', { exact: true })).toHaveValue('old-model');
+    await expect(panel.getByLabel('推論の強さ', { exact: true })).toHaveValue('high');
+    await expect(panel.getByLabel('高速モード', { exact: true })).toHaveValue('on');
+    if (readFileSync(file, 'utf8') !== before) throw new Error('opening the profile changed the file');
+
+    await panel.getByLabel('モデル', { exact: true }).fill('custom-model');
+    await panel.getByLabel('高速モード', { exact: true }).selectOption('off');
+    answerSuggestions();
+    await expect(panel.getByText('候補を取得できませんでした')).toBeVisible();
+    await panel.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(panel.getByText('保存しました')).toBeVisible();
+    const written = readFileSync(file, 'utf8');
+    for (const expected of ['model: custom-model', 'effort: high', 'fast: false']) {
+      if (!written.includes(expected)) throw new Error(`saved YAML is missing ${expected}`);
+    }
+
+    await page.locator(`${row('custom-agent')} .sum`).click();
+    const custom = page.locator(`${row('custom-agent')} .panel`);
+    await expect(custom.locator('[data-f=arg]').first()).toHaveValue('--model');
+    await expect(custom.locator('[data-f=model], [data-f=effort], [data-f=fast]')).toHaveCount(0);
+
+    await page.locator(`${row('effort-probe')} .sum`).click();
+    const openCode = page.locator(`${row('effort-probe')} .panel`);
+    await expect(openCode.getByLabel('推論の強さ', { exact: true })).toBeDisabled();
+    await expect(openCode.getByText('モデルを指定すると選べます')).toBeVisible();
+    await openCode.getByLabel('モデル', { exact: true }).fill('provider/model');
+    await expect(openCode.getByLabel('推論の強さ', { exact: true })).toBeEnabled();
+    await expect(openCode.getByLabel('高速モード', { exact: true })).toHaveCount(0);
+  } finally {
+    answerSuggestions();
+  }
+});
+
+
+test('PROFILES-NEW a new global profile starts with the model entered in its field', async ({ page, app }) => {
+  await page.goto(`${app.base}/profiles`);
+  await page.locator('[data-act=new][data-place=global]').click();
+  const panel = page.locator('.row.open .panel[data-file=global]');
+  await expect(panel.locator('[data-f=arg]')).toHaveCount(0);
+  await panel.locator('[data-f=name]').fill('new-model');
+  await panel.getByLabel('モデル', { exact: true }).fill('opus');
+  await panel.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(panel.getByText('保存しました')).toBeVisible();
+
+  const team = path.join(app.proj, '.hergy', 'teams', 'core', 'team.yaml');
+  writeFileSync(team, readFileSync(team, 'utf8').replace('profile: sonnet-fast', 'profile: new-model'));
+  const shown = execFileSync(hergyBin, ['show', 'core'], {
+    cwd: app.proj, env: { ...process.env, ...app.env }, encoding: 'utf8',
+  });
+  const line = shown.split('\n').find((line) => line.trimStart().startsWith('args: --model opus') &&
+    !line.includes('opus-'));
+  expect(line?.trimStart()).toBe('args: --model opus');
+  console.log(`PROFILES-NEW effective ${line?.trim()}`);
+});
+
+test('PROFILES-LIST shows and finds the model before and after migration', async ({ page, app }, info) => {
+  const file = path.join(app.proj, '.hergy', 'profiles.yaml');
+  writeFileSync(file, `version: 1
+profiles:
+  display-probe:
+    kind: claude
+    args: [--model, model-before, --effort, high, --settings, '{"fastMode":false}', --verbose]
+`);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.base}/profiles`);
+  const profile = page.locator(row('display-probe'));
+  const summary = profile.locator('.sum');
+  const assertSummary = async (model: string) => {
+    await expect(summary.locator('.model-name')).toHaveText(model);
+    await expect(summary.locator('.c-model')).toContainText('推論 high');
+    await expect(summary.locator('.c-model')).toContainText('高速 オフ');
+    await expect(summary.locator('.c-args')).toHaveText('--verbose');
+  };
+  const assertSearch = async (model: string) => {
+    const field = page.locator('#hq-q');
+    if (!await field.isVisible()) await page.getByRole('button', { name: '探す', exact: true }).click();
+    await field.fill(model);
+    await expect(page.getByRole('listbox', { name: '探した結果' }).getByRole('option', { name: /display-probe/ }))
+      .toContainText(model);
+    await field.press('Escape');
+  };
+
+  await assertSummary('model-before');
+  await page.screenshot({ path: info.outputPath('profiles-before.png') });
+  await assertSearch('model-before');
+  await page.locator('#q').fill('model-before');
+  await expect(profile).toBeVisible();
+  await page.locator('#q').fill('');
+
+  const save = profile.getByRole('button', { name: '保存', exact: true });
+  const toggle = summary.locator('button.chev');
+  await toggle.click();
+  await save.click();
+  await expect(profile.getByText('保存しました')).toBeVisible();
+  await toggle.click();
+  await assertSummary('model-before');
+  await page.screenshot({ path: info.outputPath('profiles-after.png') });
+
+  await toggle.click();
+  await profile.getByLabel('モデル', { exact: true }).fill('model-after');
+  await save.click();
+  await expect(profile.getByText('保存しました')).toBeVisible();
+  await assertSummary('model-after');
+  await assertSearch('model-after');
+});
+
+test('PROFILES-PICK chooses from all candidates and keeps related settings during edits', async ({ page, app }) => {
+  writeFileSync(path.join(app.proj, '.hergy', 'profiles.yaml'), `version: 1
+profiles:
+  pick-codex:
+    kind: codex
+    model: alpha
+    effort: high
+    fast: true
+  pick-opencode:
+    kind: opencode
+    model: provider/one
+    effort: high
+`);
+  await page.route('**/api/profile/model-options/codex', (route) => route.fulfill({ json: {
+    models: [
+      { name: 'alpha', fast: true, efforts: ['low', 'high'] },
+      { name: 'alpha-pro', fast: true, efforts: ['low', 'high'] },
+      { name: 'slow', efforts: ['low', 'high'] },
+    ],
+  } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${app.base}/profiles?open=pick-codex`);
+  const codex = page.locator(`${row('pick-codex')} .panel`);
+  const model = codex.getByLabel('モデル', { exact: true });
+  const effort = codex.getByLabel('推論の強さ', { exact: true });
+  const fast = codex.getByLabel('高速モード', { exact: true });
+  const modelChoices = codex.getByLabel('モデルの候補', { exact: true });
+  const effortChoices = codex.getByLabel('推論の強さの候補', { exact: true });
+  const save = codex.getByRole('button', { name: '保存', exact: true });
+  await expect(model).toHaveValue('alpha');
+  await expect(effort).toHaveValue('high');
+  await expect(fast).toHaveValue('on');
+  await expect(modelChoices).toHaveValue('');
+  await expect(modelChoices.locator('option')).toHaveText(['候補から選ぶ', 'alpha', 'alpha-pro', 'slow']);
+  await expect(effortChoices.locator('option')).toHaveText(['候補から選ぶ', 'low', 'high']);
+
+  await model.focus();
+  await page.keyboard.press('Tab');
+  await expect(modelChoices).toBeFocused();
+  await page.keyboard.press('s');
+  await expect(model).toHaveValue('slow');
+  await expect(fast).toHaveValue('on');
+  await expect(fast).toBeEnabled();
+  await expect(fast).toHaveAttribute('aria-invalid', 'true');
+  await expect(codex.getByText('このモデルは高速モードに対応していません')).toBeVisible();
+  await expect(save).toBeDisabled();
+  for (const control of [modelChoices, effortChoices, fast]) {
+    const rect = await control.boundingBox();
+    expect(rect).not.toBeNull();
+    expect(rect!.x).toBeGreaterThanOrEqual(0);
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(390);
+  }
+  await expect(fast).toHaveCSS('appearance', 'auto');
+
+  await model.fill('alpha');
+  await model.press('End');
+  await model.pressSequentially('-pro');
+  await expect(model).toHaveValue('alpha-pro');
+  await expect(fast).toHaveValue('on');
+  await effortChoices.focus();
+  await page.keyboard.press('l');
+  await expect(effort).toHaveValue('low');
+  await model.fill('manual-model');
+  await expect(model).toHaveValue('manual-model');
+  await save.click();
+  await expect(codex.getByText('保存しました')).toBeVisible();
+
+  const openCode = page.locator(row('pick-opencode'));
+  await openCode.locator('.sum').click();
+  const openCodeModel = openCode.getByLabel('モデル', { exact: true });
+  const openCodeEffort = openCode.getByLabel('推論の強さ', { exact: true });
+  await openCodeModel.clear();
+  await expect(openCodeEffort).toHaveValue('high');
+  await expect(openCode.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
+  await openCodeModel.fill('provider/two');
+  await expect(openCodeEffort).toHaveValue('high');
+  await openCode.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(openCode.getByText('保存しました')).toBeVisible();
 });

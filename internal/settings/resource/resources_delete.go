@@ -85,7 +85,7 @@ func (s Scope) Loss(target Target) (Loss, *Failure) {
 	}
 	if kind == domainplace.Profile {
 		_, _, n := target.Values()
-		entries, _ := profilecheck.ReadAll(file.Text, s.Catalog.Display(file.Path))
+		entries, _ := profilecheck.ReadAll(file.Text, s.Catalog.Display(file.Path), s.Catalog.ProfileRules())
 		for _, e := range entries {
 			if e.Name == n {
 				out.Found = true

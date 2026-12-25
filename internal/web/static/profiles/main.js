@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-8tg7d7ng.js";
+} from "../chunk/nav-nyjvg26d.js";
 import {
   S,
   R,
@@ -24,17 +24,19 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-5kan8dhn.js";
+} from "../chunk/nav-v377b26v.js";
 import {
   term,
+  profileModelOptions2,
   suggestWithCurrentNames2,
   problemText2,
-  profileModel2
-} from "../chunk/nav-8d57nwem.js";
+  profileModel2,
+  profileTuning2
+} from "../chunk/nav-3ap05btp.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-sad8189b.js";
+} from "../chunk/nav-xrhx0n96.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -43,7 +45,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-egqq3f5y.js";
+} from "../chunk/nav-29xmh3gc.js";
 import {
   rowAddress,
   readOpen2,
@@ -52,15 +54,15 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-0yjkm0ep.js";
+} from "../chunk/nav-9mwzwvhr.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-4xg4g3py.js";
+} from "../chunk/nav-5fy3b690.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-qnmmvgzg.js";
+import"../chunk/nav-5t5wgaqh.js";
 
 // profiles/state.ts
 function mustElement(id) {
@@ -102,6 +104,23 @@ var ISLAND = (() => {
 })();
 var TAB = view.dataset.tab || "";
 var integratedKinds = (ISLAND.kindChoices ?? []).map((choice) => choice.name);
+var settingsForKind = (kind) => (ISLAND.kindChoices ?? []).find((choice) => choice.name === kind)?.settings ?? {};
+var modelOptions = y({});
+var modelPending = new Set;
+var optionsForKind = (kind) => modelOptions.value[kind] ?? {};
+async function loadModelOptions(kind) {
+  if (!settingsForKind(kind).model || modelPending.has(kind))
+    return;
+  modelPending.add(kind);
+  try {
+    const answer = await profileModelOptions2(kind);
+    modelOptions.value = { ...modelOptions.value, [kind]: answer };
+  } catch {
+    modelOptions.value = { ...modelOptions.value, [kind]: { unavailable: true } };
+  } finally {
+    modelPending.delete(kind);
+  }
+}
 var DEFAULT_KIND = ISLAND.initialProfile?.kind || "";
 var classOf = (kind) => integratedKinds.includes(kind) ? "k-" + kind : "";
 function kindChoicesFor(panel) {
@@ -197,8 +216,25 @@ var newKey = () => "new-" + nextId++;
 function panelOf(p, group, rowKey, retained) {
   const identity = identityOf(p.file, group, p.saved ? p.savedName : undefined);
   const editing = retained || editProfile(identity, {
-    saved: p.saved && identity.name ? { name: identity.name, kind: p.savedKind, args: stringList(p.savedArgs), env: envList(p.savedEnv) } : null,
-    draft: { name: p.name || "", kind: p.kind || DEFAULT_KIND, args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
+    saved: p.saved && identity.name ? {
+      name: identity.name,
+      kind: p.savedKind,
+      model: p.model,
+      effort: p.effort,
+      fast: p.fast,
+      migrate: p.migrate,
+      args: stringList(p.savedArgs),
+      env: envList(p.savedEnv)
+    } : null,
+    draft: {
+      name: p.name || "",
+      kind: p.kind || DEFAULT_KIND,
+      model: p.model,
+      effort: p.effort,
+      fast: p.fast,
+      args: (p.args || []).slice(),
+      env: (p.env || []).map((pair) => ({ ...pair }))
+    },
     hash: p.hash || fileBases.hash(identity),
     readable: !p.problem,
     savedLine: p.savedLine
@@ -261,6 +297,9 @@ function rowOf(row, index, retained) {
     group: row.group || "",
     kind: row.kind || "",
     kindClass: row.kindClass || "",
+    model: row.model,
+    effort: row.effort,
+    fast: row.fast,
     args: row.args || "",
     env: row.env || [],
     more: row.more || 0,
@@ -309,7 +348,12 @@ function readInitial() {
 var panelFlags = (panel) => panel.editing.flags.value;
 var profileDirty = (panel) => panel.editing.dirty.value;
 var rowUnsaved = (row) => row.panels.some(profileDirty);
-var saveBlocked = (panel) => panel.errors > 0 || (panel.saved ? !profileDirty(panel) : false) || panel.draft.name === "";
+var effortNeedsModel = (kind, model) => !!settingsForKind(kind).effortNeedsModel && !model?.trim();
+var modelDisallowsFast = (kind, model) => !!settingsForKind(kind).fastByModel && !!optionsForKind(kind).models?.some((choice) => choice.name === model?.trim() && !choice.fast);
+var saveBlocked = (panel) => {
+  const { name, kind, model, effort, fast } = panel.draft;
+  return panel.errors > 0 || (panel.saved ? !profileDirty(panel) && !panel.saved.migrate : false) || name === "" || !!effort?.trim() && effortNeedsModel(kind, model) || fast === true && modelDisallowsFast(kind, model);
+};
 var focusAsk = y(null);
 function askFocus(key, field, index, select, scroll) {
   focusAsk.value = { key, field, index: index || 0, select: !!select, scroll: !!scroll, seq: (focusAsk.value && focusAsk.value.seq || 0) + 1 };
@@ -424,6 +468,9 @@ async function duplicateRow(panel) {
     kind: saved.kind,
     kindClass: classOf(saved.kind),
     mark: "",
+    model: saved.model,
+    effort: saved.effort,
+    fast: saved.fast,
     args: saved.args.join(" "),
     env: saved.env.map((pair) => pair.value),
     more: 0,
@@ -443,6 +490,9 @@ async function duplicateRow(panel) {
       saved: false,
       name,
       kind: saved.kind,
+      model: saved.model,
+      effort: saved.effort,
+      fast: saved.fast,
       args: saved.args.slice(),
       env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
       argsJSON: "[]",
@@ -484,6 +534,9 @@ function copyPanel(panel) {
     saved: false,
     name: saved.name,
     kind: saved.kind,
+    model: saved.model,
+    effort: saved.effort,
+    fast: saved.fast,
     args: saved.args.slice(),
     env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
     argsJSON: "[]",
@@ -508,6 +561,9 @@ function copyPanel(panel) {
     kind: saved.kind,
     kindClass: classOf(saved.kind),
     mark: "",
+    model: saved.model,
+    effort: saved.effort,
+    fast: saved.fast,
     args: saved.args.join(" "),
     env: saved.env.map((pair) => pair.value),
     more: 0,
@@ -657,8 +713,8 @@ function syncURL() {
 }
 var shownRows = O(() => rows.value.filter((row) => {
   const kind = filterKind.value;
-  const q = query.value;
-  return (!kind || row.kind === kind) && (!q || (row.name || "").includes(q));
+  const q = query.value.toLowerCase();
+  return (!kind || row.kind === kind) && (!q || [row.name, row.model].some((value) => value?.toLowerCase().includes(q)));
 }));
 var chips = O(() => {
   const counts = {};
@@ -902,7 +958,14 @@ function pressToggle(key) {
   tellDirty();
 }
 function pressSetKind(key, kind) {
-  changeDraft(key, (draft) => ({ ...draft, kind }));
+  const settings = settingsForKind(kind);
+  changeDraft(key, (draft) => ({
+    ...draft,
+    kind,
+    model: settings.model ? draft.model : undefined,
+    effort: settings.effort ? draft.effort : undefined,
+    fast: settings.fast ? draft.fast : undefined
+  }));
   scheduleCheck(key);
   tellDirty();
 }
@@ -1001,6 +1064,12 @@ function inputField(key, field, index, value) {
     return;
   if (field === "name") {
     changeDraft(key, (draft) => ({ ...draft, name: value }));
+  } else if (field === "model") {
+    changeDraft(key, (draft) => ({ ...draft, model: value }));
+  } else if (field === "effort") {
+    changeDraft(key, (draft) => ({ ...draft, effort: value }));
+  } else if (field === "fast") {
+    changeDraft(key, (draft) => ({ ...draft, fast: value === "" ? undefined : value === "on" }));
   } else if (field === "arg") {
     changeDraft(key, (draft) => ({ ...draft, args: draft.args.map((arg, i) => i === index ? value : arg) }));
   } else if (field === "ek") {
@@ -1079,7 +1148,7 @@ function Toolbar() {
         id: "q",
         class: "search",
         type: "search",
-        placeholder: term("profile-name"),
+        placeholder: "名前・モデルで探す",
         value: query.value,
         autocomplete: "off",
         onInput: (e) => pressQuery(inputValue(e))
@@ -1153,6 +1222,8 @@ function Row({ row }) {
   const name = row.isNew && first ? first.draft.name : row.name;
   const kind = row.isNew && first ? first.draft.kind : row.kind;
   const kindClass = row.isNew && first ? classOf(first.draft.kind) : row.kindClass;
+  const settings = row.isNew && first ? first.draft : row;
+  const tuning = profileTuning2(settings.effort, settings.fast);
   return /* @__PURE__ */ u("div", {
     class: "row" + (row.open ? " open" : "") + (rowUnsaved(row) ? " unsaved" : ""),
     "data-key": row.key,
@@ -1229,6 +1300,18 @@ function Row({ row }) {
             }) : /* @__PURE__ */ u(PlacePills, {
               row
             })
+          }),
+          /* @__PURE__ */ u("span", {
+            class: "c-model",
+            children: [
+              settings.model ? /* @__PURE__ */ u("span", {
+                class: "model-name",
+                children: settings.model
+              }) : null,
+              tuning ? /* @__PURE__ */ u("small", {
+                children: tuning
+              }) : null
+            ]
           }),
           /* @__PURE__ */ u("span", {
             class: "c-args",
@@ -1548,6 +1631,10 @@ function Panel({ panel }) {
           })
         ]
       }),
+      /* @__PURE__ */ u(ModelFields, {
+        panel,
+        changed
+      }),
       /* @__PURE__ */ u("div", {
         class: "field",
         children: [
@@ -1648,6 +1735,189 @@ function Panel({ panel }) {
           }) : null
         ]
       })
+    ]
+  });
+}
+function ModelFields({ panel, changed }) {
+  const { kind, model, effort, fast } = panel.draft;
+  const settings = settingsForKind(kind);
+  const options = optionsForKind(kind);
+  h(() => {
+    loadModelOptions(kind);
+  }, [kind]);
+  const models = options.models ?? [];
+  const picked = models.find((choice) => choice.name === model?.trim());
+  const efforts = picked?.efforts ?? options.efforts ?? [];
+  const needModel = effortNeedsModel(kind, model);
+  const noFast = modelDisallowsFast(kind, model);
+  const incompatibleFast = noFast && fast === true;
+  const ariaInvalid = (field) => panel.problems.some((problem) => problem.sev === "err" && problem.at === field);
+  return /* @__PURE__ */ u(S, {
+    children: [
+      settings.model ? /* @__PURE__ */ u("div", {
+        class: "field",
+        children: [
+          /* @__PURE__ */ u("label", {
+            for: `model-${panel.key}`,
+            children: "モデル"
+          }),
+          /* @__PURE__ */ u("div", {
+            children: [
+              /* @__PURE__ */ u("div", {
+                class: "model-picker",
+                children: [
+                  /* @__PURE__ */ u(Field, {
+                    id: `model-${panel.key}`,
+                    "data-f": "model",
+                    value: model,
+                    class: `in-model${changed.model ? " changed" : ""}`,
+                    "aria-invalid": ariaInvalid("model"),
+                    placeholder: "指定なし",
+                    autocomplete: "off",
+                    spellcheck: false,
+                    onInput: (e) => inputField(panel.key, "model", 0, inputValue(e))
+                  }),
+                  /* @__PURE__ */ u(ModelCandidates, {
+                    label: "モデルの候補",
+                    values: models.map((choice) => choice.name),
+                    onPick: (value) => inputField(panel.key, "model", 0, value)
+                  })
+                ]
+              }),
+              options.unavailable ? /* @__PURE__ */ u("small", {
+                class: "model-field-hint",
+                children: "候補を取得できませんでした"
+              }) : null,
+              /* @__PURE__ */ u("ul", {
+                class: "vm",
+                "data-for": "model",
+                children: problemsOf(panel, "model")
+              })
+            ]
+          })
+        ]
+      }) : null,
+      settings.effort ? /* @__PURE__ */ u("div", {
+        class: "field",
+        children: [
+          /* @__PURE__ */ u("label", {
+            for: `effort-${panel.key}`,
+            children: "推論の強さ"
+          }),
+          /* @__PURE__ */ u("div", {
+            children: [
+              /* @__PURE__ */ u("div", {
+                class: "model-picker",
+                children: [
+                  /* @__PURE__ */ u(Field, {
+                    id: `effort-${panel.key}`,
+                    "data-f": "effort",
+                    value: effort,
+                    disabled: needModel && !effort,
+                    class: `in-model${changed.effort ? " changed" : ""}`,
+                    "aria-invalid": needModel && !!effort?.trim() || ariaInvalid("effort"),
+                    "aria-describedby": needModel ? `effort-hint-${panel.key}` : undefined,
+                    placeholder: "指定なし",
+                    autocomplete: "off",
+                    spellcheck: false,
+                    onInput: (e) => inputField(panel.key, "effort", 0, inputValue(e))
+                  }),
+                  /* @__PURE__ */ u(ModelCandidates, {
+                    label: "推論の強さの候補",
+                    values: efforts,
+                    disabled: needModel,
+                    onPick: (value) => inputField(panel.key, "effort", 0, value)
+                  })
+                ]
+              }),
+              needModel ? /* @__PURE__ */ u("small", {
+                class: "model-field-hint",
+                id: `effort-hint-${panel.key}`,
+                children: "モデルを指定すると選べます"
+              }) : null,
+              /* @__PURE__ */ u("ul", {
+                class: "vm",
+                "data-for": "effort",
+                children: problemsOf(panel, "effort")
+              })
+            ]
+          })
+        ]
+      }) : null,
+      settings.fast ? /* @__PURE__ */ u("div", {
+        class: "field",
+        children: [
+          /* @__PURE__ */ u("label", {
+            for: `fast-${panel.key}`,
+            children: "高速モード"
+          }),
+          /* @__PURE__ */ u("div", {
+            children: [
+              /* @__PURE__ */ u("select", {
+                id: `fast-${panel.key}`,
+                "data-f": "fast",
+                class: `model-select${changed.fast ? " changed" : ""}`,
+                value: fast === undefined ? "" : fast ? "on" : "off",
+                disabled: noFast && fast === undefined,
+                "aria-invalid": incompatibleFast || ariaInvalid("fast"),
+                "aria-describedby": noFast || settings.fastMayBeUnavailable ? `fast-hint-${panel.key}` : undefined,
+                onChange: (e) => inputField(panel.key, "fast", 0, inputValue(e)),
+                children: [
+                  /* @__PURE__ */ u("option", {
+                    value: "",
+                    children: "指定なし"
+                  }),
+                  /* @__PURE__ */ u("option", {
+                    value: "on",
+                    disabled: noFast,
+                    children: "オン"
+                  }),
+                  /* @__PURE__ */ u("option", {
+                    value: "off",
+                    children: "オフ"
+                  })
+                ]
+              }),
+              noFast || settings.fastMayBeUnavailable ? /* @__PURE__ */ u("small", {
+                class: "model-field-hint",
+                id: `fast-hint-${panel.key}`,
+                children: noFast ? "このモデルは高速モードに対応していません" : "モデルによっては効きません"
+              }) : null,
+              /* @__PURE__ */ u("ul", {
+                class: "vm",
+                "data-for": "fast",
+                children: problemsOf(panel, "fast")
+              })
+            ]
+          })
+        ]
+      }) : null
+    ]
+  });
+}
+function ModelCandidates({ label, values, disabled, onPick }) {
+  if (!values.length)
+    return null;
+  return /* @__PURE__ */ u("select", {
+    class: "model-select",
+    "aria-label": label,
+    value: "",
+    disabled,
+    onChange: (event) => {
+      const select = event.currentTarget;
+      onPick(select.value);
+      select.value = "";
+    },
+    children: [
+      /* @__PURE__ */ u("option", {
+        value: "",
+        disabled: true,
+        children: "候補から選ぶ"
+      }),
+      values.map((value) => /* @__PURE__ */ u("option", {
+        value,
+        children: value
+      }, value))
     ]
   });
 }
@@ -1864,6 +2134,9 @@ function List() {
               }),
               /* @__PURE__ */ u("span", {
                 children: term("place")
+              }),
+              /* @__PURE__ */ u("span", {
+                children: "モデル"
               }),
               /* @__PURE__ */ u("span", {
                 children: "引数"

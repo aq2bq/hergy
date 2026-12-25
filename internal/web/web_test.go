@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/apicontract"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -108,7 +110,7 @@ func readFile(t *testing.T, path string) string {
 
 // catalog is the catalog the screens read through.
 func (f *fixture) catalog() *catalog.Catalog {
-	return catalog.New(f.global, filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path }).InRepo(true)
+	return catalog.New(f.global, filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path }).InRepo(true).WithProfileRules(agentcli.ProfileRules{})
 }
 
 // server builds the server over the fixture, with no activity reading: the

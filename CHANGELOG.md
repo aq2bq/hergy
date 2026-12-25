@@ -2,7 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- Choose model, reasoning effort, and fast mode for supported agents in the
+  Profiles screen. Saving a legacy profile moves compatible options into
+  dedicated YAML keys.
+
 ### Fixed
+
+- Append the hergy Stop hook to inline Claude `--settings` JSON and preserve its
+  existing settings and hooks. Claude settings files still pass as paths.
 
 - Save each confirmed member prompt and its turn destinations as soon as Rex confirms receipt, even if the operation is later interrupted or another member's prompt fails.
 - If an earlier operation confirmed a member prompt without saving its body, run `hergy reprompt` for that member to save the current prompt.

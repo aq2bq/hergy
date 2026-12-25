@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -120,14 +122,14 @@ func (h *hqRead) catalogAt(path domainplace.Project) (*catalog.Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return catalog.New(env.GlobalDir, env.LocalDir, env.ProjectRoot, h.act.fileReader(), env.DisplayPath).InRepo(env.InRepo()), nil
+	return catalog.New(env.GlobalDir, env.LocalDir, env.ProjectRoot, h.act.fileReader(), env.DisplayPath).InRepo(env.InRepo()).WithProfileRules(agentcli.ProfileRules{}), nil
 }
 
 // globalCatalog is the global layer alone, with the headquarters' display.
 func (h *hqRead) globalCatalog() *catalog.Catalog {
 	env := h.act.env
 	base := env.Catalog(h.act.fileReader()).GlobalBase()
-	return catalog.New(env.GlobalDir, filepath.Join(env.GlobalDir, ".hq", "no-layer"), base, h.act.fileReader(), env.DisplayPath).InRepo(env.InRepo())
+	return catalog.New(env.GlobalDir, filepath.Join(env.GlobalDir, ".hq", "no-layer"), base, h.act.fileReader(), env.DisplayPath).InRepo(env.InRepo()).WithProfileRules(agentcli.ProfileRules{})
 }
 
 // hqRefuse is a refusal the boundary answers with this status and sentence.
