@@ -118,6 +118,8 @@ func (r HumanResponses) WaitingFor(member string) (HumanResponse, bool) {
 
 // ActivityState is the effect of readiness on activity for a known live agent.
 // Unrecognised statuses count as stopped here.
+//
+//hergy:observation JudgeActivity ActivityJudgement.Responses for choosing and ordering members by activity
 type ActivityState uint8
 
 // Live activity groups Working, permission waits, and all other readings.

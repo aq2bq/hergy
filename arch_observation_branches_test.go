@@ -26,6 +26,7 @@ type observationType struct {
 }
 
 var rexStatusObservation = observationType{internalImportPrefix + "rexclient", "Status"}
+var turnActivityObservation = observationType{internalImportPrefix + "turntaking", "ActivityState"}
 var activityStateObservation = observationType{internalImportPrefix + "activity", "NodeState"}
 
 type observationPackage struct {
@@ -172,6 +173,7 @@ func checkObservationBranches(t *testing.T, code *architectureCode) {
 		for _, file := range pkg.files {
 			checkObservationFile(t, code.positions, pkg.path, file, pkg.info, hints, redefinitions)
 			checkCollectionDecisions(t, code.positions, pkg, file, hints)
+			checkBoundaryComparisons(t, code.positions, pkg, file)
 		}
 	}
 }
@@ -317,6 +319,9 @@ func allowsObservationBranch(path string, key observationType, parents []ast.Nod
 		}
 		if observationProjection(path) && markedObservationProjection(decl) {
 			return true
+		}
+		if key == turnActivityObservation && decl.Recv == nil {
+			return path == internalImportPrefix+"activity" && decl.Name.Name == "stateOf"
 		}
 		if key == rexStatusObservation && decl.Recv == nil {
 			return rexStatusConversion(strings.TrimPrefix(path, internalImportPrefix), decl.Name.Name)
