@@ -18,6 +18,7 @@ import (
 const claudeResumeOption = "--resume"
 
 var claudeDriver = Driver{
+	profile:   claudeProfile,
 	rexResume: nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
 	app:       agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
 	recovery:   LiveRecovery{process: "claude", screen: claudeObserveScreen, history: claudeHistory},
@@ -63,10 +64,6 @@ func readClaudeTranscript(ctx context.Context, id string) (transcript.Records, e
 	return transcript.ReadClaude(ctx, root, id)
 }
 
-type claudeSettings struct {
-	Hooks map[string][]claudeHookGroup `json:"hooks"`
-}
-
 type claudeHookGroup struct {
 	Hooks []claudeHook `json:"hooks"`
 }
@@ -77,14 +74,28 @@ type claudeHook struct {
 }
 
 func claude(start LaunchInput, team string, here Here) Signal {
-	if slices.ContainsFunc(start.Args, func(a string) bool { return a == "--settings" || strings.HasPrefix(a, "--settings=") }) {
+	_, size, raw := claudeSettingsArg(start.Args)
+	if size > 0 && !start.ManagedSettings {
+		return Signal{Skipped: SkippedArgs}
+	}
+	if size == 0 && slices.ContainsFunc(start.Args, func(a string) bool {
+		return a == claudeSettingsOption || strings.HasPrefix(a, claudeSettingsOption+"=")
+	}) {
+		return Signal{Skipped: SkippedArgs}
+	}
+	config, err := readModelObject(raw)
+	if err != nil {
+		return Signal{Skipped: SkippedArgs}
+	}
+	hooks, stop, err := claudeStopHooks(config)
+	if err != nil {
 		return Signal{Skipped: SkippedArgs}
 	}
 	command := shellWords(here.Bin, "turn-done", team, start.Short)
-	settings := claudeSettings{Hooks: map[string][]claudeHookGroup{
-		"Stop": {{Hooks: []claudeHook{{Command: command, Type: "command"}}}},
-	}}
-	return Signal{Wired: true, Args: []string{"--settings", jsonText(settings)}}
+	stop = append(stop, jsonValue(claudeHookGroup{Hooks: []claudeHook{{Command: command, Type: "command"}}}))
+	hooks["Stop"] = jsonValue(stop)
+	config["hooks"] = jsonValue(hooks)
+	return Signal{Wired: true, Args: []string{claudeSettingsOption, jsonText(config)}}
 }
 
 func matchClaudeHook(fields hookFields) hookMatch {
@@ -107,27 +118,34 @@ func rexClaudeArgs(start LaunchInput, stateDir, generation, attempt string) []st
 	if !start.Signal.Wired || len(start.Signal.Args) != 2 {
 		return start.startArgs()
 	}
-	var settings claudeSettings
-	if err := json.Unmarshal([]byte(start.Signal.Args[1]), &settings); err != nil {
+	config, err := readModelObject(start.Signal.Args[1])
+	if err != nil {
 		return start.startArgs()
 	}
-	stop := settings.Hooks["Stop"]
-	if len(stop) != 1 || len(stop[0].Hooks) != 1 {
+	hooks, stop, err := claudeStopHooks(config)
+	if err != nil || len(stop) == 0 {
 		return start.startArgs()
 	}
-	hook := &stop[0].Hooks[0]
-	hook.Command = shellWords(rexTurnEnv(stateDir, generation, attempt)...) + " " + hook.Command
-	member := start
-	member.Signal.Args = slices.Clone(start.Signal.Args)
-	member.Signal.Args[1] = jsonText(settings)
-	return member.startArgs()
+	var added claudeHookGroup
+	if err := json.Unmarshal(stop[len(stop)-1], &added); err != nil || len(added.Hooks) != 1 {
+		return start.startArgs()
+	}
+	if stateDir != "" {
+		hook := &added.Hooks[0]
+		hook.Command = shellWords(rexTurnEnv(stateDir, generation, attempt)...) + " " + hook.Command
+	}
+	stop[len(stop)-1] = jsonValue(added)
+	hooks["Stop"] = jsonValue(stop)
+	config["hooks"] = jsonValue(hooks)
+	settings := []string{claudeSettingsOption, jsonText(config)}
+	if index, size, _ := claudeSettingsArg(start.Args); size > 0 {
+		return slices.Concat(start.ResumeArgs, start.Args[:index], settings, start.Args[index+size:])
+	}
+	return slices.Concat(start.ResumeArgs, start.Args, settings)
 }
 
 func planClaude(in Invocation) (Program, error) {
-	dir, err := statefile.DefaultDir()
-	if err != nil {
-		return directProgram(in), nil
-	}
+	dir, _ := statefile.DefaultDir()
 	return Program{Command: claudeRexCommand(Here{StateDir: dir}, in)}, nil
 }
 

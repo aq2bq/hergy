@@ -1,0 +1,168 @@
+package agentcli
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
+)
+
+// ProfileFields describes the settings a driver can take directly.
+type ProfileFields struct {
+	Model            bool `json:"model,omitempty"`
+	Effort           bool `json:"effort,omitempty"`
+	Fast             bool `json:"fast,omitempty"`
+	EffortNeedsModel bool `json:"effortNeedsModel,omitempty"`
+}
+
+type profileSettings struct {
+	fields ProfileFields
+	read   func([]string, map[string]string) LegacyProfileSettings
+	expand func(agentmodel.Settings, []string, map[string]string, string) ([]string, map[string]string, error)
+	check  func(agentmodel.Settings, []string, map[string]string) []ProfileSettingsProblem
+}
+
+// ProfileFields reports the settings supported by the selected CLI.
+func (d Driver) ProfileFields() ProfileFields { return d.profile.fields }
+
+// LegacyProfileSettings is the recognized settings and the CLI options left over.
+type LegacyProfileSettings struct {
+	Settings agentmodel.Settings
+	Args     []string
+	Env      map[string]string
+}
+
+// ReadProfileSettings extracts recognized settings from hand-written CLI options.
+func (d Driver) ReadProfileSettings(args []string, env map[string]string) LegacyProfileSettings {
+	if d.profile.read == nil {
+		return LegacyProfileSettings{Args: args, Env: env}
+	}
+	return d.profile.read(args, env)
+}
+
+const duplicateProfileSetting = "%s is set both in a profile field and in CLI arguments or environment variables"
+
+type ProfileSettingsProblem struct {
+	Field   string
+	Message string
+}
+
+// ProfileSettingsProblems checks explicit settings against the CLI and legacy options.
+func (d Driver) ProfileSettingsProblems(settings agentmodel.Settings, args []string, env map[string]string) []ProfileSettingsProblem {
+	if settings == (agentmodel.Settings{}) {
+		return nil
+	}
+	legacy := d.ReadProfileSettings(args, env).Settings
+	fields := d.ProfileFields()
+	var problems []ProfileSettingsProblem
+	for _, item := range []struct {
+		name                             string
+		set, supported, duplicate, valid bool
+	}{
+		{"model", settings.Model != "", fields.Model, legacy.Model != "", !strings.ContainsRune(string(settings.Model), 0)},
+		{"effort", settings.Effort != "", fields.Effort, legacy.Effort != "", !strings.ContainsRune(string(settings.Effort), 0)},
+		{"fast", settings.Fast != agentmodel.FastUnset, fields.Fast, legacy.Fast != agentmodel.FastUnset, settings.Fast <= agentmodel.FastOff},
+	} {
+		if !item.set {
+			continue
+		}
+		switch {
+		case !item.supported:
+			problems = append(problems, ProfileSettingsProblem{item.name, fmt.Sprintf("%s is not supported for %s profiles", item.name, d.kind.String())})
+		case item.duplicate:
+			problems = append(problems, ProfileSettingsProblem{item.name, fmt.Sprintf(duplicateProfileSetting, item.name)})
+		case !item.valid:
+			problems = append(problems, ProfileSettingsProblem{item.name, fmt.Sprintf("%s contains an invalid value", item.name)})
+		}
+	}
+	if fields.EffortNeedsModel && settings.Effort != "" && settings.Model == "" {
+		problems = append(problems, ProfileSettingsProblem{"effort", "effort requires a model"})
+	}
+	if len(problems) == 0 && d.profile.check != nil {
+		problems = d.profile.check(settings, args, env)
+	}
+	return problems
+}
+
+// ExpandProfileSettings projects the dedicated settings into an invocation.
+// A legacy profile goes through unchanged.
+func (d Driver) ExpandProfileSettings(settings agentmodel.Settings, args []string, env map[string]string, cwd string) ([]string, map[string]string, error) {
+	if settings == (agentmodel.Settings{}) {
+		return args, env, nil
+	}
+	if problems := d.ProfileSettingsProblems(settings, args, env); len(problems) > 0 {
+		return nil, nil, fmt.Errorf("%s", problems[0].Message)
+	}
+	return d.profile.expand(settings, args, env, cwd)
+}
+
+type modelFlags struct {
+	model, effort string
+	shortModel    string
+}
+
+var claudeModelFlags = modelFlags{model: "--model", effort: "--effort"}
+var agyModelFlags = modelFlags{model: "--model", effort: "--effort"}
+var codexModelFlags = modelFlags{model: "-m", shortModel: "--model"}
+var opencodeModelFlags = modelFlags{model: "--model", shortModel: "-m"}
+
+func (f modelFlags) append(args []string, settings agentmodel.Settings) []string {
+	if settings.Model != "" {
+		args = append(args, f.model, string(settings.Model))
+	}
+	if f.effort != "" && settings.Effort != "" {
+		args = append(args, f.effort, string(settings.Effort))
+	}
+	return args
+}
+
+// read consumes only recognized model options. The caller handles any
+// remaining driver-specific settings at the same argument index.
+func (f modelFlags) read(settings *agentmodel.Settings, args []string) int {
+	if value, size := optionValue(args, f.model, f.shortModel); size > 0 && value != "" {
+		settings.Model = agentmodel.Model(value)
+		return size
+	}
+	if value, size := optionValue(args, f.effort); size > 0 && value != "" {
+		settings.Effort = agentmodel.Effort(value)
+		return size
+	}
+	return 0
+}
+
+func optionValue(args []string, names ...string) (string, int) {
+	for _, name := range names {
+		if name == "" {
+			continue
+		}
+		if args[0] == name && len(args) > 1 && args[1] != "--" {
+			return args[1], 2
+		}
+		if value, ok := strings.CutPrefix(args[0], name+"="); ok {
+			return value, 1
+		}
+		if len(name) == 2 {
+			if value, ok := strings.CutPrefix(args[0], name); ok && value != "" {
+				return value, 1
+			}
+		}
+	}
+	return "", 0
+}
+
+func readModelArgs(args []string, env map[string]string, flags modelFlags) LegacyProfileSettings {
+	legacy := LegacyProfileSettings{Env: env}
+	for len(args) > 0 {
+		if args[0] == "--" {
+			legacy.Args = append(legacy.Args, args...)
+			break
+		}
+		if size := flags.read(&legacy.Settings, args); size > 0 {
+			args = args[size:]
+			continue
+		}
+		legacy.Args = append(legacy.Args, args[0])
+		args = args[1:]
+	}
+	return legacy
+}

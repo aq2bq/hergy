@@ -12,12 +12,13 @@ import (
 // build its command. Args and Env belong to the profile, and Signal contains
 // the driver additions.
 type LaunchInput struct {
-	Kind       agentkind.Kind
-	Short, Cwd string
-	Args       []string
-	Env        map[string]string
-	ResumeArgs []string
-	Signal     Signal
+	Kind            agentkind.Kind
+	Short, Cwd      string
+	Args            []string
+	Env             map[string]string
+	ResumeArgs      []string
+	Signal          Signal
+	ManagedSettings bool
 }
 
 func (s LaunchInput) startArgs() []string {

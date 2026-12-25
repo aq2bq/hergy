@@ -10,6 +10,7 @@ import (
 
 // Driver owns how one kind starts and reports its state in Rex.
 type Driver struct {
+	profile profileSettings
 	// checkConversation distinguishes a member's conversation from internal hook threads.
 	checkConversation func(context.Context, string) (bool, error)
 	doneReply         DoneReply
