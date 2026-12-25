@@ -18,7 +18,7 @@ import (
 // reads a file with, so a key cannot move in one place and stay in the other.
 var (
 	profilesFileKeys = []string{"version", "profiles"}
-	profileFileKeys  = []string{"kind", "args", "env"}
+	profileFileKeys  = []string{"kind", "model", "effort", "fast", "args", "env"}
 )
 
 // EmitProfiles writes a profiles.yaml back in the one format hergy writes
@@ -55,6 +55,9 @@ func EmitProfiles(profiles map[string]settings.Profile) (string, error) {
 // emitProfileBody is one profile as the keys ParseProfiles reads it with.
 func emitProfileBody(profile settings.Profile) *yaml.Node {
 	values := map[string]*yaml.Node{"kind": emitProfilesText(profile.Kind)}
+	for _, key := range modelSettingKeys {
+		values[key] = modelSettingNode(key, profile.ModelSettings)
+	}
 	if len(profile.Args) > 0 {
 		values["args"] = emitProfilesList(profile.Args)
 	}

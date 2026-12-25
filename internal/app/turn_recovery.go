@@ -15,7 +15,6 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
-	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
@@ -189,12 +188,11 @@ func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, mem
 	if plan.Hired == nil {
 		return staffing.MemberStart{}, false
 	}
-	start, err := launcher.PrepareHire(team, r.resolved.Starts, r.resolved.Profiles,
+	start, err := prepareProfileHire(r.resolved, team,
 		plan.Hired.Short, plan.Hired.Purpose, "", plan.Hired.From)
 	if err != nil {
 		return staffing.MemberStart{}, false
 	}
-	wireStart(start, team.String())
 	return *start, true
 }
 

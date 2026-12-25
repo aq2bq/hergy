@@ -1,0 +1,40 @@
+version: 1
+profiles:
+  fixture-a:
+    kind: codex
+    args: [-m, gpt-6.3-astra, -c, model_reasoning_effort=low, -c, service_tier=fast, -c, features.fast_mode=true]
+  fixture-b:
+    kind: codex
+    args: [-m, gpt-6.3-astra, -c, model_reasoning_effort=medium]
+  fixture-c:
+    kind: opencode
+    args: [--standalone]
+    env:
+      OPENCODE_CONFIG_CONTENT: '{"model":"opencode-go/deepseek-v4.1-flash","providers":{"opencode-go":{"models":{"deepseek-v4.1-flash":{"settings":{"reasoningEffort":"high"}}}}}}'
+  fixture-d:
+    kind: codex
+    args: [-m, gpt-6-luna, -c, model_reasoning_effort=max, -c, service_tier=fast, -c, features.fast_mode=true]
+  fixture-e:
+    kind: claude
+    args: [--model, claude-opus-5-6, --effort, xhigh]
+  fixture-f:
+    kind: codex
+    args: [-m, gpt-6.2-sol, -c, model_reasoning_effort=high]
+  fixture-g:
+    kind: claude
+    args: [--model, claude-sonnet-5-5, --effort, xhigh]
+  fixture-h:
+    kind: claude
+    args: [--model, fable, --effort, high]
+  fixture-i:
+    kind: claude
+    args: [--model, fable, --effort, medium]
+  fixture-j:
+    kind: codex
+    args: [-m, gpt-6.2-sol, -c, model_reasoning_effort=low, -c, service_tier=fast, -c, features.fast_mode=true]
+  fixture-k:
+    kind: codex
+    args: [-m, gpt-6.3-astra, -c, model_reasoning_effort=xhigh]
+  fixture-l:
+    kind: agy
+    args: [--settings, '{"permissions":{"allow":["Read"]}}']

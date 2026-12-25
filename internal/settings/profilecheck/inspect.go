@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -22,15 +23,16 @@ import (
 // Entry is one profile as a file writes it: the values a screen shows, and the
 // lines they stand on. Problems are the ones this entry has.
 type Entry struct {
-	Name     string
-	Kind     string
-	Args     []string
-	Env      []settings.EnvPair
-	Line     int
-	KindLine int
-	ArgsLine int
-	EnvLines []int
-	Problems []settings.Problem
+	Name          string
+	Kind          string
+	ModelSettings agentmodel.Settings
+	Args          []string
+	Env           []settings.EnvPair
+	Line          int
+	KindLine      int
+	ArgsLine      int
+	EnvLines      []int
+	Problems      []settings.Problem
 }
 
 // ReadAll reads one profiles.yaml into the entries it holds and every problem
@@ -135,7 +137,7 @@ func readEntry(name string, key, value *yaml.Node, path string) (Entry, []settin
 		add(settings.Error, "kind", value.Line, i18n.Tf("error.not_plain_kind", label+".kind"))
 		return entry, problems
 	}
-	problems = append(problems, unknownKeys(value, path, "kind", "args", "env")...)
+	problems = append(problems, unknownKeys(value, path, "kind", "args", "env", "model", "effort", "fast")...)
 
 	kindNode := yamlMappingValue(value, "kind")
 	entry.KindLine = value.Line
@@ -151,6 +153,30 @@ func readEntry(name string, key, value *yaml.Node, path string) (Entry, []settin
 	}
 	entry.Args, entry.ArgsLine, problems = readArgs(entry.Args, value, label, problems)
 	entry.Env, entry.EnvLines, problems = readEnv(entry.Env, value, label, problems)
+	for _, field := range []string{"model", "effort", "fast"} {
+		node := yamlMappingValue(value, field)
+		if node == nil {
+			continue
+		}
+		var raw any
+		err := node.Decode(&raw)
+		if err == nil {
+			err = profileyaml.SetModelSettingValue(&entry.ModelSettings, field, raw)
+		}
+		if err != nil {
+			add(settings.Error, field, node.Line, fmt.Sprintf("%s.%s: %v", label, field, err))
+		}
+	}
+	if entry.Kind != "" {
+		for _, problem := range profileyaml.ModelSettingsProblems(name, entry.Kind, entry.ModelSettings, entry.Args, envMap(entry.Env)) {
+			node := yamlMappingValue(value, problem.Field)
+			problem.Line = value.Line
+			if node != nil {
+				problem.Line = node.Line
+			}
+			problems = append(problems, problem)
+		}
+	}
 	if entry.Kind != "" && name == entry.Kind {
 		add(settings.Warning, "name", key.Line, i18n.Tf("validate.profile_named_after_kind", name))
 	}
@@ -238,7 +264,18 @@ func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string) []s
 			Sev: problem.Sev, Field: problem.Field, Text: i18n.Tf(problem.Key, problem.Args...),
 		}
 	}
-	return problems
+	return append(problems, profileyaml.ModelSettingsProblems(draft.Name, draft.Kind, draft.ModelSettings, draft.Args, envMap(draft.Env))...)
+}
+
+func envMap(pairs []settings.EnvPair) map[string]string {
+	if len(pairs) == 0 {
+		return nil
+	}
+	env := make(map[string]string, len(pairs))
+	for _, pair := range pairs {
+		env[pair.Key] = pair.Value
+	}
+	return env
 }
 
 // hasError reports whether any problem stops the file.

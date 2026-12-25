@@ -176,3 +176,27 @@ func TestRenameKeepsEveryOtherLine(t *testing.T) {
 		t.Errorf("a rename of a profile that is not there was allowed")
 	}
 }
+
+func TestModelConflictHasTheSameProblemInFileAndDraft(t *testing.T) {
+	text := `version: 1
+profiles:
+  demo:
+    kind: codex
+    model: new
+    args: [--model, old]
+`
+	entries, fromFile := ReadAll(text, "profiles.yaml")
+	if len(entries) != 1 || len(fromFile) != 1 || fromFile[0].Field != "model" || fromFile[0].Line != 5 {
+		t.Fatalf("file problems = %+v", fromFile)
+	}
+	entry := entries[0]
+	fromDraft := CheckDraft(settings.ProfileDraft{
+		Name: entry.Name, Kind: entry.Kind, Args: entry.Args, ModelSettings: entry.ModelSettings,
+	}, entries, entry.Name)
+	if len(fromDraft) != 1 || fromDraft[0].Text != fromFile[0].Text || fromDraft[0].Field != fromFile[0].Field {
+		t.Fatalf("draft problems = %+v, want %+v", fromDraft, fromFile)
+	}
+	if _, err := profileyaml.ParseProfiles(text, "profiles.yaml"); err == nil || err.Error() != fromFile[0].Text {
+		t.Fatalf("profile parser problem = %v, want %s", err, fromFile[0].Text)
+	}
+}

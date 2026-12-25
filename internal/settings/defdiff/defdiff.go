@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/document"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -224,11 +226,19 @@ func profileParts(before, after View, bm, am settings.MemberNode) []PartChange {
 	if !bok || !aok {
 		return nil
 	}
+	beforeArgs, beforeEnv, beforeErr := agentcli.Lookup(agentkind.FromProfile(bp.Kind)).ExpandProfileSettings(bp.ModelSettings, bp.Args, bp.Env, bm.Cwd)
+	afterArgs, afterEnv, afterErr := agentcli.Lookup(agentkind.FromProfile(ap.Kind)).ExpandProfileSettings(ap.ModelSettings, ap.Args, ap.Env, am.Cwd)
 	var parts []PartChange
-	if bp.Kind != ap.Kind || !slices.Equal(bp.Args, ap.Args) {
+	settingsChanged := false
+	if beforeErr != nil || afterErr != nil {
+		beforeArgs, beforeEnv = bp.Args, bp.Env
+		afterArgs, afterEnv = ap.Args, ap.Env
+		settingsChanged = bp.ModelSettings != ap.ModelSettings
+	}
+	if bp.Kind != ap.Kind || settingsChanged || !slices.Equal(beforeArgs, afterArgs) {
 		parts = append(parts, PartChange{Part: Launch})
 	}
-	if !maps.Equal(bp.Env, ap.Env) {
+	if !maps.Equal(beforeEnv, afterEnv) {
 		parts = append(parts, PartChange{Part: Env})
 	}
 	return parts

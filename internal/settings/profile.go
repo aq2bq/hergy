@@ -5,16 +5,18 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
 
 // Profile is one engine choice, named, kept in a profiles.yaml.
 type Profile struct {
-	Name domainname.ProfileName
-	Kind string
-	Args []string
-	Env  map[string]string
-	Path string // the profiles.yaml it came from
+	Name          domainname.ProfileName
+	Kind          string
+	ModelSettings agentmodel.Settings
+	Args          []string
+	Env           map[string]string
+	Path          string // the profiles.yaml it came from
 }
 
 // MemberProfile resolves the profile named by the member at index.
@@ -79,10 +81,11 @@ type EnvPair struct {
 
 // ProfileDraft is one profile as a screen holds it before it is written.
 type ProfileDraft struct {
-	Name string
-	Kind string
-	Args []string
-	Env  []EnvPair
+	Name          string
+	Kind          string
+	ModelSettings agentmodel.Settings
+	Args          []string
+	Env           []EnvPair
 }
 
 // ProfileDraftProblems checks the settings fields of a profile and its name

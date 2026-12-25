@@ -30,14 +30,8 @@ func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Worksp
 	launch := staffingfile.LaunchInputs{Definition: r.Team.Definition.Name, Project: env.ProjectRoot,
 		Layer: domainplace.Selection(r.Team.Definition.Layer), TeamYAML: r.Team.Definition.TeamYAML.Project(),
 		Workspace: workspace, StartedAt: operationTime(now), Executable: executable(), Lang: i18n.HandedLanguage()}
-	for _, worker := range r.Team.Definition.Graph.Workers {
-		p, ok := r.Profiles[worker.Profile]
-		if !ok {
-			continue
-		}
-		launch.Workers = append(launch.Workers, staffingfile.WorkerDefinition{
-			From: worker.From, Purpose: worker.Purpose.String(), Profile: worker.Profile,
-			Start: staffingfile.StartFingerprint(p.Kind, p.Args), Env: staffingfile.EnvFingerprint(p.Env)})
+	for _, worker := range r.workerProfiles {
+		launch.Workers = append(launch.Workers, staffingfile.WorkerDefinition(worker))
 	}
 	return launch
 }
