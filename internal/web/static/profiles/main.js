@@ -45,7 +45,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-7jrpe9te.js";
+} from "../chunk/nav-29xmh3gc.js";
 import {
   rowAddress,
   readOpen2,
@@ -348,7 +348,12 @@ function readInitial() {
 var panelFlags = (panel) => panel.editing.flags.value;
 var profileDirty = (panel) => panel.editing.dirty.value;
 var rowUnsaved = (row) => row.panels.some(profileDirty);
-var saveBlocked = (panel) => panel.errors > 0 || (panel.saved ? !profileDirty(panel) && !panel.saved.migrate : false) || panel.draft.name === "";
+var effortNeedsModel = (kind, model) => !!settingsForKind(kind).effortNeedsModel && !model?.trim();
+var modelDisallowsFast = (kind, model) => !!settingsForKind(kind).fastByModel && !!optionsForKind(kind).models?.some((choice) => choice.name === model?.trim() && !choice.fast);
+var saveBlocked = (panel) => {
+  const { name, kind, model, effort, fast } = panel.draft;
+  return panel.errors > 0 || (panel.saved ? !profileDirty(panel) && !panel.saved.migrate : false) || name === "" || !!effort?.trim() && effortNeedsModel(kind, model) || fast === true && modelDisallowsFast(kind, model);
+};
 var focusAsk = y(null);
 function askFocus(key, field, index, select, scroll) {
   focusAsk.value = { key, field, index: index || 0, select: !!select, scroll: !!scroll, seq: (focusAsk.value && focusAsk.value.seq || 0) + 1 };
@@ -1060,17 +1065,9 @@ function inputField(key, field, index, value) {
   if (field === "name") {
     changeDraft(key, (draft) => ({ ...draft, name: value }));
   } else if (field === "model") {
-    const model = value.trim();
-    const { fastByModel, effortNeedsModel } = settingsForKind(panel.draft.kind);
-    const selected = optionsForKind(panel.draft.kind).models?.find((candidate) => candidate.name === model);
-    changeDraft(key, (draft) => ({
-      ...draft,
-      model,
-      fast: fastByModel && selected && !selected.fast ? undefined : draft.fast,
-      effort: effortNeedsModel && !model ? undefined : draft.effort
-    }));
+    changeDraft(key, (draft) => ({ ...draft, model: value }));
   } else if (field === "effort") {
-    changeDraft(key, (draft) => ({ ...draft, effort: value.trim() }));
+    changeDraft(key, (draft) => ({ ...draft, effort: value }));
   } else if (field === "fast") {
     changeDraft(key, (draft) => ({ ...draft, fast: value === "" ? undefined : value === "on" }));
   } else if (field === "arg") {
@@ -1151,7 +1148,7 @@ function Toolbar() {
         id: "q",
         class: "search",
         type: "search",
-        placeholder: "名前・モデルで検索",
+        placeholder: "名前・モデルで探す",
         value: query.value,
         autocomplete: "off",
         onInput: (e) => pressQuery(inputValue(e))
@@ -1748,12 +1745,12 @@ function ModelFields({ panel, changed }) {
   h(() => {
     loadModelOptions(kind);
   }, [kind]);
-  const picked = options.models?.find((choice) => choice.name === model);
+  const models = options.models ?? [];
+  const picked = models.find((choice) => choice.name === model?.trim());
   const efforts = picked?.efforts ?? options.efforts ?? [];
-  const modelList = options.models?.length ? `model-options-${panel.key}` : undefined;
-  const effortList = efforts.length ? `effort-options-${panel.key}` : undefined;
-  const needModel = settings.effortNeedsModel && !model;
-  const noFast = !!(settings.fastByModel && picked && !picked.fast);
+  const needModel = effortNeedsModel(kind, model);
+  const noFast = modelDisallowsFast(kind, model);
+  const incompatibleFast = noFast && fast === true;
   const ariaInvalid = (field) => panel.problems.some((problem) => problem.sev === "err" && problem.at === field);
   return /* @__PURE__ */ u(S, {
     children: [
@@ -1766,24 +1763,27 @@ function ModelFields({ panel, changed }) {
           }),
           /* @__PURE__ */ u("div", {
             children: [
-              /* @__PURE__ */ u(Field, {
-                id: `model-${panel.key}`,
-                "data-f": "model",
-                value: model,
-                list: modelList,
-                class: `in-model${changed.model ? " changed" : ""}`,
-                "aria-invalid": ariaInvalid("model"),
-                placeholder: "指定なし",
-                autocomplete: "off",
-                spellcheck: false,
-                onInput: (e) => inputField(panel.key, "model", 0, inputValue(e))
+              /* @__PURE__ */ u("div", {
+                class: "model-picker",
+                children: [
+                  /* @__PURE__ */ u(Field, {
+                    id: `model-${panel.key}`,
+                    "data-f": "model",
+                    value: model,
+                    class: `in-model${changed.model ? " changed" : ""}`,
+                    "aria-invalid": ariaInvalid("model"),
+                    placeholder: "指定なし",
+                    autocomplete: "off",
+                    spellcheck: false,
+                    onInput: (e) => inputField(panel.key, "model", 0, inputValue(e))
+                  }),
+                  /* @__PURE__ */ u(ModelCandidates, {
+                    label: "モデルの候補",
+                    values: models.map((choice) => choice.name),
+                    onPick: (value) => inputField(panel.key, "model", 0, value)
+                  })
+                ]
               }),
-              modelList ? /* @__PURE__ */ u("datalist", {
-                id: modelList,
-                children: options.models?.map((choice) => /* @__PURE__ */ u("option", {
-                  value: choice.name
-                }, choice.name))
-              }) : null,
               options.unavailable ? /* @__PURE__ */ u("small", {
                 class: "model-field-hint",
                 children: "候補を取得できませんでした"
@@ -1806,26 +1806,30 @@ function ModelFields({ panel, changed }) {
           }),
           /* @__PURE__ */ u("div", {
             children: [
-              /* @__PURE__ */ u(Field, {
-                id: `effort-${panel.key}`,
-                "data-f": "effort",
-                value: effort,
-                list: effortList,
-                disabled: needModel,
-                class: `in-model${changed.effort ? " changed" : ""}`,
-                "aria-invalid": ariaInvalid("effort"),
-                "aria-describedby": needModel ? `effort-hint-${panel.key}` : undefined,
-                placeholder: "指定なし",
-                autocomplete: "off",
-                spellcheck: false,
-                onInput: (e) => inputField(panel.key, "effort", 0, inputValue(e))
+              /* @__PURE__ */ u("div", {
+                class: "model-picker",
+                children: [
+                  /* @__PURE__ */ u(Field, {
+                    id: `effort-${panel.key}`,
+                    "data-f": "effort",
+                    value: effort,
+                    disabled: needModel && !effort,
+                    class: `in-model${changed.effort ? " changed" : ""}`,
+                    "aria-invalid": needModel && !!effort?.trim() || ariaInvalid("effort"),
+                    "aria-describedby": needModel ? `effort-hint-${panel.key}` : undefined,
+                    placeholder: "指定なし",
+                    autocomplete: "off",
+                    spellcheck: false,
+                    onInput: (e) => inputField(panel.key, "effort", 0, inputValue(e))
+                  }),
+                  /* @__PURE__ */ u(ModelCandidates, {
+                    label: "推論の強さの候補",
+                    values: efforts,
+                    disabled: needModel,
+                    onPick: (value) => inputField(panel.key, "effort", 0, value)
+                  })
+                ]
               }),
-              effortList ? /* @__PURE__ */ u("datalist", {
-                id: effortList,
-                children: efforts.map((value) => /* @__PURE__ */ u("option", {
-                  value
-                }, value))
-              }) : null,
               needModel ? /* @__PURE__ */ u("small", {
                 class: "model-field-hint",
                 id: `effort-hint-${panel.key}`,
@@ -1852,10 +1856,10 @@ function ModelFields({ panel, changed }) {
               /* @__PURE__ */ u("select", {
                 id: `fast-${panel.key}`,
                 "data-f": "fast",
-                class: `in-model${changed.fast ? " changed" : ""}`,
+                class: `model-select${changed.fast ? " changed" : ""}`,
                 value: fast === undefined ? "" : fast ? "on" : "off",
-                disabled: noFast,
-                "aria-invalid": ariaInvalid("fast"),
+                disabled: noFast && fast === undefined,
+                "aria-invalid": incompatibleFast || ariaInvalid("fast"),
                 "aria-describedby": noFast || settings.fastMayBeUnavailable ? `fast-hint-${panel.key}` : undefined,
                 onChange: (e) => inputField(panel.key, "fast", 0, inputValue(e)),
                 children: [
@@ -1865,6 +1869,7 @@ function ModelFields({ panel, changed }) {
                   }),
                   /* @__PURE__ */ u("option", {
                     value: "on",
+                    disabled: noFast,
                     children: "オン"
                   }),
                   /* @__PURE__ */ u("option", {
@@ -1887,6 +1892,32 @@ function ModelFields({ panel, changed }) {
           })
         ]
       }) : null
+    ]
+  });
+}
+function ModelCandidates({ label, values, disabled, onPick }) {
+  if (!values.length)
+    return null;
+  return /* @__PURE__ */ u("select", {
+    class: "model-select",
+    "aria-label": label,
+    value: "",
+    disabled,
+    onChange: (event) => {
+      const select = event.currentTarget;
+      onPick(select.value);
+      select.value = "";
+    },
+    children: [
+      /* @__PURE__ */ u("option", {
+        value: "",
+        disabled: true,
+        children: "候補から選ぶ"
+      }),
+      values.map((value) => /* @__PURE__ */ u("option", {
+        value,
+        children: value
+      }, value))
     ]
   });
 }

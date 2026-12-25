@@ -16,7 +16,7 @@ import {
   rows, chips, shownRows, filterKind, query, groupName, GROUPS, placeGroups,
   panelFlags, saveBlocked, rowUnsaved, classOf, kindChoicesFor, DEFAULT_KIND,
   focusAsk, panelByKey, HQ, canCopy, files, settingsForKind, optionsForKind, loadModelOptions,
-  pressOverwrite, pressRevertConflict, pressUndoConflict,
+  effortNeedsModel, modelDisallowsFast, pressOverwrite, pressRevertConflict, pressUndoConflict,
 } from './state.js';
 import {
   pressNew, pressFilter, pressQuery, pressToggle, pressSetKind,
@@ -63,7 +63,7 @@ export function Toolbar() {
           </a>
         ))}
       </div>
-      <Field id="q" class="search" type="search" placeholder="名前・モデルで検索" value={query.value} autocomplete="off" onInput={(e: Event) => pressQuery(inputValue(e))} />
+      <Field id="q" class="search" type="search" placeholder="名前・モデルで探す" value={query.value} autocomplete="off" onInput={(e: Event) => pressQuery(inputValue(e))} />
     </div>
   );
 }
@@ -268,39 +268,45 @@ function ModelFields({ panel, changed }: { panel: PanelState; changed: ChangeSet
   const options = optionsForKind(kind);
   useEffect(() => { void loadModelOptions(kind); }, [kind]);
 
-  const picked = options.models?.find((choice) => choice.name === model);
+  const models = options.models ?? [];
+  const picked = models.find((choice) => choice.name === model?.trim());
   const efforts = picked?.efforts ?? options.efforts ?? [];
-  const modelList = options.models?.length ? `model-options-${panel.key}` : undefined;
-  const effortList = efforts.length ? `effort-options-${panel.key}` : undefined;
-  const needModel = settings.effortNeedsModel && !model;
-  const noFast = !!(settings.fastByModel && picked && !picked.fast);
+  const needModel = effortNeedsModel(kind, model);
+  const noFast = modelDisallowsFast(kind, model);
+  const incompatibleFast = noFast && fast === true;
   const ariaInvalid = (field: string) => panel.problems.some((problem) => problem.sev === 'err' && problem.at === field);
   return <>
     {settings.model ? <div class="field"><label for={`model-${panel.key}`}>モデル</label><div>
-      <Field id={`model-${panel.key}`} data-f="model" value={model} list={modelList}
-        class={`in-model${changed.model ? ' changed' : ''}`} aria-invalid={ariaInvalid('model')}
-        placeholder="指定なし" autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'model', 0, inputValue(e))} />
-      {modelList ? <datalist id={modelList}>{options.models?.map((choice) => <option key={choice.name} value={choice.name} />)}</datalist> : null}
+      <div class="model-picker">
+        <Field id={`model-${panel.key}`} data-f="model" value={model}
+          class={`in-model${changed.model ? ' changed' : ''}`} aria-invalid={ariaInvalid('model')}
+          placeholder="指定なし" autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'model', 0, inputValue(e))} />
+        <ModelCandidates label="モデルの候補" values={models.map((choice) => choice.name)}
+          onPick={(value) => inputField(panel.key, 'model', 0, value)} />
+      </div>
       {options.unavailable ? <small class="model-field-hint">候補を取得できませんでした</small> : null}
       <ul class="vm" data-for="model">{problemsOf(panel, 'model')}</ul>
     </div></div> : null}
     {settings.effort ? <div class="field"><label for={`effort-${panel.key}`}>推論の強さ</label><div>
-      <Field id={`effort-${panel.key}`} data-f="effort" value={effort} list={effortList} disabled={needModel}
-        class={`in-model${changed.effort ? ' changed' : ''}`} aria-invalid={ariaInvalid('effort')}
-        aria-describedby={needModel ? `effort-hint-${panel.key}` : undefined} placeholder="指定なし"
-        autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'effort', 0, inputValue(e))} />
-      {effortList ? <datalist id={effortList}>{efforts.map((value) => <option key={value} value={value} />)}</datalist> : null}
+      <div class="model-picker">
+        <Field id={`effort-${panel.key}`} data-f="effort" value={effort} disabled={needModel && !effort}
+          class={`in-model${changed.effort ? ' changed' : ''}`} aria-invalid={(needModel && !!effort?.trim()) || ariaInvalid('effort')}
+          aria-describedby={needModel ? `effort-hint-${panel.key}` : undefined} placeholder="指定なし"
+          autocomplete="off" spellcheck={false} onInput={(e: Event) => inputField(panel.key, 'effort', 0, inputValue(e))} />
+        <ModelCandidates label="推論の強さの候補" values={efforts} disabled={needModel}
+          onPick={(value) => inputField(panel.key, 'effort', 0, value)} />
+      </div>
       {needModel ? <small class="model-field-hint" id={`effort-hint-${panel.key}`}>モデルを指定すると選べます</small> : null}
       <ul class="vm" data-for="effort">{problemsOf(panel, 'effort')}</ul>
     </div></div> : null}
     {settings.fast ? <div class="field"><label for={`fast-${panel.key}`}>高速モード</label><div>
-      <select id={`fast-${panel.key}`} data-f="fast" class={`in-model${changed.fast ? ' changed' : ''}`}
-        value={fast === undefined ? '' : fast ? 'on' : 'off'} disabled={noFast}
-        aria-invalid={ariaInvalid('fast')}
+      <select id={`fast-${panel.key}`} data-f="fast" class={`model-select${changed.fast ? ' changed' : ''}`}
+        value={fast === undefined ? '' : fast ? 'on' : 'off'} disabled={noFast && fast === undefined}
+        aria-invalid={incompatibleFast || ariaInvalid('fast')}
         aria-describedby={noFast || settings.fastMayBeUnavailable ? `fast-hint-${panel.key}` : undefined}
         onChange={(e: Event) => inputField(panel.key, 'fast', 0, inputValue(e))}>
         <option value="">指定なし</option>
-        <option value="on">オン</option>
+        <option value="on" disabled={noFast}>オン</option>
         <option value="off">オフ</option>
       </select>
       {noFast || settings.fastMayBeUnavailable ? <small class="model-field-hint" id={`fast-hint-${panel.key}`}>
@@ -309,6 +315,20 @@ function ModelFields({ panel, changed }: { panel: PanelState; changed: ChangeSet
       <ul class="vm" data-for="fast">{problemsOf(panel, 'fast')}</ul>
     </div></div> : null}
   </>;
+}
+
+function ModelCandidates({ label, values, disabled, onPick }: {
+  label: string; values: string[]; disabled?: boolean; onPick: (value: string) => void;
+}) {
+  if (!values.length) return null;
+  return <select class="model-select" aria-label={label} value="" disabled={disabled} onChange={(event) => {
+    const select = event.currentTarget;
+    onPick(select.value);
+    select.value = '';
+  }}>
+    <option value="" disabled>候補から選ぶ</option>
+    {values.map((value) => <option key={value} value={value}>{value}</option>)}
+  </select>;
 }
 
 // Args is the argument chips and the press that adds one. A dragged chip's order

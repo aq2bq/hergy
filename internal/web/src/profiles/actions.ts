@@ -7,7 +7,7 @@ import {
   filterKind, query, placeGroups, pathFor, labelOf, classOf, assignKind,
   addRow, duplicateRow, copyPanel, discardPanel, deletePanel, savePanel, checkPanel,
   changeDraft, renamePanel, panelByKey, toggleRow, closeRow, closeAllConfirm, askFocus, syncURL,
-  syncAssignURL, saveTeam, tellDirty, settingsForKind, optionsForKind,
+  syncAssignURL, saveTeam, tellDirty, settingsForKind,
 } from './state.js';
 import type { Place } from '../lib/api.js';
 import type { Row } from './types.js';
@@ -174,16 +174,9 @@ export function inputField(key: string, field: string, index: number, value: str
   if (field === 'name') {
     changeDraft(key, (draft) => ({ ...draft, name: value }));
   } else if (field === 'model') {
-    const model = value.trim();
-    const { fastByModel, effortNeedsModel } = settingsForKind(panel.draft.kind);
-    const selected = optionsForKind(panel.draft.kind).models?.find((candidate) => candidate.name === model);
-    changeDraft(key, (draft) => ({
-      ...draft, model,
-      fast: fastByModel && selected && !selected.fast ? undefined : draft.fast,
-      effort: effortNeedsModel && !model ? undefined : draft.effort,
-    }));
+    changeDraft(key, (draft) => ({ ...draft, model: value }));
   } else if (field === 'effort') {
-    changeDraft(key, (draft) => ({ ...draft, effort: value.trim() }));
+    changeDraft(key, (draft) => ({ ...draft, effort: value }));
   } else if (field === 'fast') {
     changeDraft(key, (draft) => ({ ...draft, fast: value === '' ? undefined : value === 'on' }));
   } else if (field === 'arg') {

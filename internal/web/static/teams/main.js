@@ -61,7 +61,7 @@ import {
   editTeam,
   restoreTeam,
   YamlTab2
-} from "../chunk/nav-7jrpe9te.js";
+} from "../chunk/nav-29xmh3gc.js";
 import {
   num,
   sizeGuideNotice,

@@ -12,7 +12,7 @@ import {
   autosize2,
   insertTab2,
   YamlTab2
-} from "../chunk/nav-7jrpe9te.js";
+} from "../chunk/nav-29xmh3gc.js";
 import"../chunk/nav-5t5wgaqh.js";
 import"../chunk/nav-v377b26v.js";
 import"../chunk/nav-zn7g81kr.js";

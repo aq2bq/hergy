@@ -667,15 +667,19 @@ function editing(definition, initial) {
     }
   };
 }
-var profileDoc = (d) => ({
-  name: d.name || "",
-  kind: d.kind || "",
-  args: [...d.args || []],
-  env: (d.env || []).map((p) => ({ ...p })),
-  ...d.model ? { model: d.model } : {},
-  ...d.effort ? { effort: d.effort } : {},
-  ...d.fast === undefined ? {} : { fast: d.fast }
-});
+var profileDoc = (d) => {
+  const model = d.model?.trim();
+  const effort = d.effort?.trim();
+  return {
+    name: d.name || "",
+    kind: d.kind || "",
+    args: [...d.args || []],
+    env: (d.env || []).map((p) => ({ ...p })),
+    ...model ? { model } : {},
+    ...effort ? { effort } : {},
+    ...d.fast === undefined ? {} : { fast: d.fast }
+  };
+};
 function editProfile(identity, initial) {
   const definition = {
     identity,

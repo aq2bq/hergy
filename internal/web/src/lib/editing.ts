@@ -409,11 +409,15 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
   };
 }
 
-const profileDoc = (d: ReadonlyDeep<ProfileDraft>): ProfileWritten => ({
-  name: d.name || '', kind: d.kind || '', args: [...(d.args || [])], env: (d.env || []).map((p) => ({ ...p })),
-  ...(d.model ? { model: d.model } : {}), ...(d.effort ? { effort: d.effort } : {}),
-  ...(d.fast === undefined ? {} : { fast: d.fast }),
-});
+const profileDoc = (d: ReadonlyDeep<ProfileDraft>): ProfileWritten => {
+  const model = d.model?.trim();
+  const effort = d.effort?.trim();
+  return {
+    name: d.name || '', kind: d.kind || '', args: [...(d.args || [])], env: (d.env || []).map((p) => ({ ...p })),
+    ...(model ? { model } : {}), ...(effort ? { effort } : {}),
+    ...(d.fast === undefined ? {} : { fast: d.fast }),
+  };
+};
 export type ProfileEditing = Editing<'profile', ProfileDraft, ProfileDraft> & { readonly flags: { readonly value: ReturnType<typeof profileFlags> } };
 export type SavedProfile = Omit<ProfileDraft, 'name'> & { name: ResourceName<'profile'> };
 type ProfileInitial = Omit<Initial<ProfileDraft>, 'saved'> & { saved: SavedProfile | null };

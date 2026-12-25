@@ -317,8 +317,15 @@ export const panelFlags = (panel: Panel) => panel.editing.flags.value;
 export const profileChanges = (panel: Panel) => panel.editing.changes.value;
 export const profileDirty = (panel: Panel): boolean => panel.editing.dirty.value;
 export const rowUnsaved = (row: Row): boolean => row.panels.some(profileDirty);
-export const saveBlocked = (panel: Panel): boolean =>
-  panel.errors > 0 || (panel.saved ? !profileDirty(panel) && !panel.saved.migrate : false) || panel.draft.name === '';
+export const effortNeedsModel = (kind: string, model?: string): boolean =>
+  !!settingsForKind(kind).effortNeedsModel && !model?.trim();
+export const modelDisallowsFast = (kind: string, model?: string): boolean =>
+  !!settingsForKind(kind).fastByModel && !!optionsForKind(kind).models?.some((choice) => choice.name === model?.trim() && !choice.fast);
+export const saveBlocked = (panel: Panel): boolean => {
+  const { name, kind, model, effort, fast } = panel.draft;
+  return panel.errors > 0 || (panel.saved ? !profileDirty(panel) && !panel.saved.migrate : false) || name === '' ||
+    (!!effort?.trim() && effortNeedsModel(kind, model)) || (fast === true && modelDisallowsFast(kind, model));
+};
 
 // ---- what the screen asks the page to do after a press -------------------
 // Focus is put only where a person just pressed (webui-preact-design 5 章 5):

@@ -250,7 +250,13 @@ input[data-f]:focus, textarea[data-f]:focus { outline: 2px solid var(--accent-so
 .seg button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 500; }
 .seg.small button { font-family: var(--f-body); font-size: 13px; }
 .args { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.in-model { max-width: 100%; width: 23em; }
+.model-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.in-model { min-width: 0; max-width: 100%; width: 23em; }
+select.model-select {
+  appearance: auto; max-width: 100%; padding: 4px 8px;
+  background: var(--surface); font-family: var(--f-body);
+}
+.model-picker .model-select { width: 10rem; }
 .model-field-hint { display: block; margin-top: 4px; color: var(--muted); }
 .bin { font-family: var(--f-mono); font-size: 13px; color: var(--faint); padding-right: 2px; }
 .arg { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); max-width: 100%; }

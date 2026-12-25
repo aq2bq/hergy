@@ -232,3 +232,83 @@ profiles:
   await assertSummary('model-after');
   await assertSearch('model-after');
 });
+
+test('PROFILES-PICK chooses from all candidates and keeps related settings during edits', async ({ page, app }) => {
+  writeFileSync(path.join(app.proj, '.hergy', 'profiles.yaml'), `version: 1
+profiles:
+  pick-codex:
+    kind: codex
+    model: alpha
+    effort: high
+    fast: true
+  pick-opencode:
+    kind: opencode
+    model: provider/one
+    effort: high
+`);
+  await page.route('**/api/profile/model-options/codex', (route) => route.fulfill({ json: {
+    models: [
+      { name: 'alpha', fast: true, efforts: ['low', 'high'] },
+      { name: 'alpha-pro', fast: true, efforts: ['low', 'high'] },
+      { name: 'slow', efforts: ['low', 'high'] },
+    ],
+  } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${app.base}/profiles?open=pick-codex`);
+  const codex = page.locator(`${row('pick-codex')} .panel`);
+  const model = codex.getByLabel('モデル', { exact: true });
+  const effort = codex.getByLabel('推論の強さ', { exact: true });
+  const fast = codex.getByLabel('高速モード', { exact: true });
+  const modelChoices = codex.getByLabel('モデルの候補', { exact: true });
+  const effortChoices = codex.getByLabel('推論の強さの候補', { exact: true });
+  const save = codex.getByRole('button', { name: '保存', exact: true });
+  await expect(model).toHaveValue('alpha');
+  await expect(effort).toHaveValue('high');
+  await expect(fast).toHaveValue('on');
+  await expect(modelChoices).toHaveValue('');
+  await expect(modelChoices.locator('option')).toHaveText(['候補から選ぶ', 'alpha', 'alpha-pro', 'slow']);
+  await expect(effortChoices.locator('option')).toHaveText(['候補から選ぶ', 'low', 'high']);
+
+  await model.focus();
+  await page.keyboard.press('Tab');
+  await expect(modelChoices).toBeFocused();
+  await page.keyboard.press('s');
+  await expect(model).toHaveValue('slow');
+  await expect(fast).toHaveValue('on');
+  await expect(fast).toBeEnabled();
+  await expect(fast).toHaveAttribute('aria-invalid', 'true');
+  await expect(codex.getByText('このモデルは高速モードに対応していません')).toBeVisible();
+  await expect(save).toBeDisabled();
+  for (const control of [modelChoices, effortChoices, fast]) {
+    const rect = await control.boundingBox();
+    expect(rect).not.toBeNull();
+    expect(rect!.x).toBeGreaterThanOrEqual(0);
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(390);
+  }
+  await expect(fast).toHaveCSS('appearance', 'auto');
+
+  await model.fill('alpha');
+  await model.press('End');
+  await model.pressSequentially('-pro');
+  await expect(model).toHaveValue('alpha-pro');
+  await expect(fast).toHaveValue('on');
+  await effortChoices.focus();
+  await page.keyboard.press('l');
+  await expect(effort).toHaveValue('low');
+  await model.fill('manual-model');
+  await expect(model).toHaveValue('manual-model');
+  await save.click();
+  await expect(codex.getByText('保存しました')).toBeVisible();
+
+  const openCode = page.locator(row('pick-opencode'));
+  await openCode.locator('.sum').click();
+  const openCodeModel = openCode.getByLabel('モデル', { exact: true });
+  const openCodeEffort = openCode.getByLabel('推論の強さ', { exact: true });
+  await openCodeModel.clear();
+  await expect(openCodeEffort).toHaveValue('high');
+  await expect(openCode.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
+  await openCodeModel.fill('provider/two');
+  await expect(openCodeEffort).toHaveValue('high');
+  await openCode.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(openCode.getByText('保存しました')).toBeVisible();
+});
