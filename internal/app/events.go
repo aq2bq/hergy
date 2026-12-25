@@ -81,7 +81,7 @@ func operationLauncher(ctx context.Context, r *Resolved, timeout int, observe fu
 func observeLauncher(observe func(Event)) func(launcher.Event) {
 	return func(e launcher.Event) {
 		if e.Report != nil {
-			for _, text := range display.StaffingReport(e.Report) {
+			if text := display.StaffingReport(e.Report); text != "" {
 				emit(observe, Event{Text: text})
 			}
 			return

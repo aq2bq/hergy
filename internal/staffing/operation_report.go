@@ -17,17 +17,23 @@ const (
 	WorkerHired
 	MemberPromptSubmitted
 	StartupResumed
+	MembersRestarted
+	MembersAdded
+	ResendSuggested
+	PromptsResent
 )
 
 // LaunchNotice carries the facts of one milestone.
 type LaunchNotice struct {
-	Kind   LaunchNoticeKind
-	Team   string
-	Member string
-	TabID  string
-	Pane   PaneRef
-	Rows   int
-	Cause  error
+	Kind    LaunchNoticeKind
+	Team    string
+	Member  string
+	Members []string
+	Tab     string
+	TabID   string
+	Pane    PaneRef
+	Rows    int
+	Cause   error
 }
 
 func (LaunchNotice) staffingReport() {}
@@ -39,7 +45,20 @@ type PlacementReport struct {
 	SuggestResend    bool
 }
 
-func (PlacementReport) staffingReport() {}
+// Notices gives the placement summaries in their reporting order.
+func (r PlacementReport) Notices() []LaunchNotice {
+	var notices []LaunchNotice
+	if len(r.Restarted) != 0 {
+		notices = append(notices, LaunchNotice{Kind: MembersRestarted, Members: r.Restarted})
+	}
+	if len(r.Added) != 0 {
+		notices = append(notices, LaunchNotice{Kind: MembersAdded, Members: r.Added, Tab: r.Tab, TabID: r.TabID})
+		if r.SuggestResend {
+			notices = append(notices, LaunchNotice{Kind: ResendSuggested, Team: r.Team})
+		}
+	}
+	return notices
+}
 
 // Record keeps successful restarts and additions with a confirmed bootstrap.
 func (r *PlacementReport) Record(member string, action Action, startErr error, receipt ReceiptResult) {
@@ -57,7 +76,13 @@ func (r *PlacementReport) Record(member string, action Action, startErr error, r
 // ResendReport lists recipients in submission order.
 type ResendReport struct{ Received []string }
 
-func (ResendReport) staffingReport() {}
+// Notice reports a resend only when at least one member received it.
+func (r ResendReport) Notice() (LaunchNotice, bool) {
+	if len(r.Received) == 0 {
+		return LaunchNotice{}, false
+	}
+	return LaunchNotice{Kind: PromptsResent, Members: r.Received}, true
+}
 
 // Record includes a member once its resend completes without an error.
 func (r *ResendReport) Record(member string, err error) {

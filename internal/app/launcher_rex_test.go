@@ -149,13 +149,15 @@ func (f *rexLaunch) Observe(observe func(launch.Event)) {
 }
 
 func (f *rexLaunch) writeReport(e launch.Event) {
-	for _, text := range display.StaffingReport(e.Report) {
-		f.out.WriteString(text)
-	}
+	f.out.WriteString(display.StaffingReport(e.Report))
 }
 
 func (f *rexLaunch) Boot(up string) error {
 	return display.StaffingError(f.Launcher.Boot(up))
+}
+
+func (f *rexLaunch) Refresh(members []staffing.MemberStart, self name.PaneID) error {
+	return display.StaffingError(f.Launcher.Refresh(members, self))
 }
 
 func (f *rexLaunch) Down(order launch.DownReportOrder, self name.PaneID, dry bool) (staffing.DownExecution, error) {

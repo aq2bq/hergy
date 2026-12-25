@@ -406,7 +406,9 @@ func (l *Launcher) Reprompt(members []staffing.MemberStart, preambles map[string
 			continue
 		}
 	}
-	l.report(report)
+	if notice, ok := report.Notice(); ok {
+		l.report(notice)
+	}
 	return errors.Join(undelivered...)
 }
 
@@ -443,14 +445,12 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	if err != nil {
 		return err
 	}
-	var missing []string
+	checks := make(staffing.PlacementChecks, 0, len(targets))
 	for _, target := range targets {
-		if target.action == staffing.Cannot {
-			missing = append(missing, target.member.Short.String())
-		}
+		checks = append(checks, staffing.PlacementCheck{Member: target.member.Short.String(), Action: target.action})
 	}
-	if len(missing) != 0 {
-		return words.Errorf("refresh.no-pane", i18n.English, strings.Join(missing, i18n.T("list.separator")))
+	if refused := checks.Refusal(); refused != nil {
+		return refused
 	}
 	report := staffing.PlacementReport{Team: l.team.String(), Tab: tab.label, TabID: tab.id, SuggestResend: !l.noNext}
 	var undelivered []error
@@ -482,7 +482,9 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 		from, depth = l.paneOf(target.member.Name.String()), depth+1
 		report.Record(target.member.Name.String(), target.action, err, l.receiptOf(target.member.Name.String()))
 	}
-	l.report(report)
+	for _, notice := range report.Notices() {
+		l.report(notice)
+	}
 	return errors.Join(undelivered...)
 }
 
@@ -1072,7 +1074,7 @@ func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (staffing.
 func (l *Launcher) closePane(execution *staffing.DownExecution, target downTarget, dry bool) error {
 	planned := staffing.PlannedPaneClose{Name: target.name, Pane: staffing.PaneRef(target.pane), Worker: target.worker, Stopped: target.stopped}
 	pane := planned.CloseAttempt(l.team, target.self)
-	l.report(staffing.DownNotice{Kind: staffing.DownClosingPane, Pane: pane, Dry: dry})
+	l.report(pane.Notice(dry))
 	var err error
 	if !dry {
 		err = l.closeAgentPane(target)

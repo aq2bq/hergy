@@ -13,10 +13,19 @@ func (p PlannedPaneClose) CloseAttempt(team name.Seen, caller bool) DownPane {
 	return DownPane{PlannedPaneClose: p, Caller: caller, Watcher: !p.Worker && p.Name.String() == team.Watcher().String()}
 }
 
+// CloseRequestResult describes the attempt before Rex is observed again.
+type CloseRequestResult uint8
+
+const (
+	ClosePreviewed CloseRequestResult = iota + 1
+	CloseRequestAccepted
+	CloseRequestRefused
+)
+
 // DownPaneResult records a preview or the outcome of a close request.
 type DownPaneResult struct {
 	DownPane
-	Result PaneCloseResult
+	Request CloseRequestResult
 }
 
 // DownExecution keeps the attempts in execution order and the evidence used
@@ -28,27 +37,27 @@ type DownExecution struct {
 
 // RecordClose adds the result of one close or preview.
 func (d *DownExecution) RecordClose(pane DownPane, dry bool, err error) {
-	result := Closed
+	request := CloseRequestAccepted
 	switch {
 	case dry:
-		result = ClosePlanned
+		request = ClosePreviewed
 	case err != nil:
-		result = CloseRefused
+		request = CloseRequestRefused
 	}
-	d.Panes = append(d.Panes, DownPaneResult{DownPane: pane, Result: result})
+	d.Panes = append(d.Panes, DownPaneResult{DownPane: pane, Request: request})
 }
 
 // DownCounts distinguishes the panes belonging to members, hires and the watcher.
 type DownCounts struct{ Members, Workers, Watchers int }
 
-// Total is the number of panes successfully closed or previewed.
+// Total is the number of accepted or previewed close requests.
 func (c DownCounts) Total() int { return c.Members + c.Workers + c.Watchers }
 
-// Counts accounts only for panes that were closed or are in the preview.
+// Counts includes accepted close requests and planned closes in a preview.
 func (d DownExecution) Counts() DownCounts {
 	var count DownCounts
 	for _, pane := range d.Panes {
-		if pane.Result != Closed && pane.Result != ClosePlanned {
+		if pane.Request != CloseRequestAccepted && pane.Request != ClosePreviewed {
 			continue
 		}
 		switch {
@@ -69,7 +78,11 @@ type DownNoticeKind uint8
 // Notices cover individual close plans and their final counts.
 const (
 	DownMissingMember DownNoticeKind = iota + 1
-	DownClosingPane
+	DownClosingMember
+	DownClosingCaller
+	DownClosingWorkerCaller
+	DownClosingStopped
+	DownClosingWorker
 	DownClosingWorkerTab
 	DownNothingVisible
 	DownSkippedWorker
@@ -86,6 +99,22 @@ type DownNotice struct {
 }
 
 func (DownNotice) staffingReport() {}
+
+// Notice identifies the close to report before issuing the request.
+func (p DownPane) Notice(dry bool) DownNotice {
+	kind := DownClosingMember
+	switch {
+	case p.Caller && p.Worker:
+		kind = DownClosingWorkerCaller
+	case p.Caller:
+		kind = DownClosingCaller
+	case p.Stopped:
+		kind = DownClosingStopped
+	case p.Worker:
+		kind = DownClosingWorker
+	}
+	return DownNotice{Kind: kind, Pane: p, Dry: dry}
+}
 
 // TeamSummary chooses between a close count and an already absent launch.
 func (d DownExecution) TeamSummary(team name.Seen, dry bool, missing int) DownNotice {

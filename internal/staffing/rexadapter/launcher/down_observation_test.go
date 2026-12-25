@@ -54,7 +54,7 @@ func TestDownReportsCallerBeforeIssuingClose(t *testing.T) {
 	const caller name.PaneID = "calling-pane"
 	var notice staffing.DownNotice
 	driver := downClosingTerminal{close: func(pane name.PaneID) error {
-		if pane != caller || notice.Kind != staffing.DownClosingPane || !notice.Pane.Caller || notice.Dry {
+		if pane != caller || notice.Kind != staffing.DownClosingCaller || !notice.Pane.Caller || notice.Dry {
 			t.Fatalf("caller close happened without its report: pane=%s, report=%+v", pane, notice)
 		}
 		return nil
@@ -66,7 +66,7 @@ func TestDownReportsCallerBeforeIssuingClose(t *testing.T) {
 	if err := l.closePane(&result, downTarget{name: name.Observe("demo-lead"), pane: caller, self: true}, false); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Panes) != 1 || result.Panes[0].Result != staffing.Closed {
+	if len(result.Panes) != 1 || result.Panes[0].Request != staffing.CloseRequestAccepted {
 		t.Fatalf("caller close result = %+v", result.Panes)
 	}
 }

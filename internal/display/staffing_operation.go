@@ -7,6 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/progress"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
 // StaffingStage renders the current operation stage.
@@ -35,23 +36,18 @@ func StaffingStage(step progress.Step) string {
 	}
 }
 
-// StaffingReport renders an operation's notice without changing its event order.
-func StaffingReport(report staffing.OperationReport) []string {
+// StaffingReport renders one notice.
+func StaffingReport(report staffing.OperationReport) string {
 	switch r := report.(type) {
 	case staffing.DownNotice:
-		return []string{downNotice(r)}
+		return downNotice(r)
 	case staffing.LaunchNotice:
-		return []string{launchNotice(r)}
-	case staffing.PlacementReport:
-		return placementReport(r)
-	case staffing.ResendReport:
-		if len(r.Received) != 0 {
-			return []string{i18n.Tf("launcher.reprompt_submitted", strings.Join(r.Received, ", "))}
-		}
+		return launchNotice(r)
 	case staffing.StartupWait:
-		return []string{i18n.Tf("launcher.startup_blocked", r.Member, tabNamed(r.Tab, r.TabID), r.Pane, r.Kind)}
+		return i18n.Tf("launcher.startup_blocked", r.Member, tabNamed(r.Tab, r.TabID), r.Pane, r.Kind)
+	default:
+		return ""
 	}
-	return nil
 }
 
 func launchNotice(r staffing.LaunchNotice) string {
@@ -74,23 +70,17 @@ func launchNotice(r staffing.LaunchNotice) string {
 		return i18n.Tf("launcher.submitted", r.Member, r.Pane)
 	case staffing.StartupResumed:
 		return i18n.Tf("launcher.startup_unblocked", r.Member)
+	case staffing.MembersRestarted:
+		return i18n.Tf("launcher.refresh_restarted", strings.Join(r.Members, ", "))
+	case staffing.MembersAdded:
+		return i18n.Tf("launcher.refresh_added", strings.Join(r.Members, ", "), tabNamed(r.Tab, r.TabID))
+	case staffing.ResendSuggested:
+		return i18n.Tf("next", i18n.Tf("launcher.refresh_added_next", r.Team)) + "\n"
+	case staffing.PromptsResent:
+		return i18n.Tf("launcher.reprompt_submitted", strings.Join(r.Members, ", "))
 	default:
 		return ""
 	}
-}
-
-func placementReport(r staffing.PlacementReport) []string {
-	var lines []string
-	if len(r.Restarted) != 0 {
-		lines = append(lines, i18n.Tf("launcher.refresh_restarted", strings.Join(r.Restarted, ", ")))
-	}
-	if len(r.Added) != 0 {
-		lines = append(lines, i18n.Tf("launcher.refresh_added", strings.Join(r.Added, ", "), tabNamed(r.Tab, r.TabID)))
-		if r.SuggestResend {
-			lines = append(lines, i18n.Tf("next", i18n.Tf("launcher.refresh_added_next", r.Team))+"\n")
-		}
-	}
-	return lines
 }
 
 func tabNamed(label, id string) string {
@@ -138,8 +128,16 @@ func downNotice(r staffing.DownNotice) string {
 			return i18n.Tf("down.would_skip", r.Target)
 		}
 		return i18n.Tf("down.skipped", r.Target)
-	case staffing.DownClosingPane:
-		return i18n.Tf(downPaneKey(r.Pane, r.Dry), r.Pane.Name, r.Pane.Pane)
+	case staffing.DownClosingMember:
+		return closePaneText(r, "down.would_close", "down.closing")
+	case staffing.DownClosingCaller:
+		return closePaneText(r, "down.would_close_self", "down.closing_self")
+	case staffing.DownClosingWorkerCaller:
+		return closePaneText(r, "down.would_close_worker_self", "down.closing_worker_self")
+	case staffing.DownClosingStopped:
+		return closePaneText(r, "down.would_close_stopped", "down.closing_stopped")
+	case staffing.DownClosingWorker:
+		return closePaneText(r, "down.would_close_worker", "down.closing_worker")
 	case staffing.DownClosingWorkerTab:
 		if r.Dry {
 			return i18n.Tf("down.would_close_tab", r.Target)
@@ -159,34 +157,11 @@ func downNotice(r staffing.DownNotice) string {
 	}
 }
 
-func downPaneKey(pane staffing.DownPane, dry bool) string {
-	switch {
-	case pane.Caller && pane.Worker:
-		if dry {
-			return "down.would_close_worker_self"
-		}
-		return "down.closing_worker_self"
-	case pane.Caller:
-		if dry {
-			return "down.would_close_self"
-		}
-		return "down.closing_self"
-	case pane.Stopped:
-		if dry {
-			return "down.would_close_stopped"
-		}
-		return "down.closing_stopped"
-	case pane.Worker:
-		if dry {
-			return "down.would_close_worker"
-		}
-		return "down.closing_worker"
-	default:
-		if dry {
-			return "down.would_close"
-		}
-		return "down.closing"
+func closePaneText(r staffing.DownNotice, preview, closing string) string {
+	if r.Dry {
+		return i18n.Tf(preview, r.Pane.Name, r.Pane.Pane)
 	}
+	return i18n.Tf(closing, r.Pane.Name, r.Pane.Pane)
 }
 
 type staffingReportError struct {
@@ -199,6 +174,9 @@ func (e staffingReportError) Unwrap() error { return e.cause }
 
 // StaffingError renders a Staffing failure at the caller's presentation boundary.
 func StaffingError(err error) error {
+	if missing, ok := errors.AsType[*staffing.MissingPlacementPanes](err); ok {
+		return words.Errorf("refresh.no-pane", i18n.English, strings.Join(missing.Members, i18n.T("list.separator")))
+	}
 	if timeout, ok := errors.AsType[*staffing.DownTimeout](err); ok {
 		key := "error.team_not_gone"
 		switch {

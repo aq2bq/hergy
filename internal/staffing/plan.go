@@ -120,3 +120,31 @@ func PlacementAction(pane PaneRef, allowStart bool) Action {
 	}
 	return Cannot
 }
+
+// PlacementCheck records the intended action for a selected member.
+type PlacementCheck struct {
+	Member string
+	Action Action
+}
+
+// PlacementChecks keeps the request's member order.
+type PlacementChecks []PlacementCheck
+
+// Refusal names the members without a pane when the operation requires one.
+func (checks PlacementChecks) Refusal() *MissingPlacementPanes {
+	var missing []string
+	for _, check := range checks {
+		if check.Action == Cannot {
+			missing = append(missing, check.Member)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return &MissingPlacementPanes{Members: missing}
+}
+
+// MissingPlacementPanes lists the members in the order they were requested.
+type MissingPlacementPanes struct{ Members []string }
+
+func (e *MissingPlacementPanes) Error() string { return "selected members have no pane" }

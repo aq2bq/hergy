@@ -132,7 +132,6 @@ const (
 	CloseTimedOut
 	CloseUnreadable
 	PaneStillVisible
-	ClosePlanned
 )
 
 // PaneClose records one pane's observed close outcome.
