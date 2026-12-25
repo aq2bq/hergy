@@ -617,6 +617,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProfileList"
+  /api/profile/model-options/{agent}:
+    get:
+      operationId: listProfileModelOptions
+      summary: List model and effort suggestions for an agent kind
+      parameters:
+        - name: agent
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Suggestions available from the configured CLI
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileModelOptions"
   /api/profile/{name}:
     get:
       operationId: getProfile
@@ -2013,6 +2030,18 @@ components:
         kind:
           type: string
           description: 起動するエージェントの種類（claude、codex、opencode など）
+        model:
+          type: string
+          description: Optional model identifier
+        effort:
+          type: string
+          description: Optional reasoning effort
+        fast:
+          type: boolean
+          description: Optional fast mode override
+        migrate:
+          type: boolean
+          description: Saving this draft moves legacy model settings into their dedicated keys
         args:
           type: array
           nullable: true
@@ -2217,6 +2246,33 @@ components:
           description: 2 つのプロファイルのファイル
           items:
             $ref: "#/components/schemas/File"
+    ProfileModelOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        unavailable:
+          type: boolean
+          description: The CLI catalog could not be loaded
+        models:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name:
+                type: string
+              efforts:
+                type: array
+                items:
+                  type: string
+              fast:
+                type: boolean
+                description: Whether the CLI catalog lists a fast tier for this model
+        efforts:
+          type: array
+          items:
+            type: string
     ProfileDraft:
       description: 欄の下書きとして送るプロファイル。書かない欄は省く。
       type: object
@@ -2228,6 +2284,15 @@ components:
         kind:
           type: string
           description: 起動するエージェントの種類
+        model:
+          type: string
+          description: Optional model identifier
+        effort:
+          type: string
+          description: Optional reasoning effort
+        fast:
+          type: boolean
+          description: Optional fast mode override
         args:
           type: array
           nullable: true

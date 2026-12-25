@@ -117,7 +117,7 @@ func p2ItemOf(row p2Row, project, shared p2File) apiItem {
 	}
 	for _, panel := range row.Panels {
 		it.Places[panel.File] = apiPlace{
-			Doc:           p2Draft{Name: panel.Name, Kind: panel.Kind, Args: panel.Args, Env: append([]p2EnvJSON{}, panel.Env...)},
+			Doc:           panel.Draft,
 			Text:          texts[panel.File],
 			Hash:          panel.Hash,
 			Path:          panel.Path,
@@ -180,7 +180,7 @@ func (k apiProfile) Get(name, place string) (any, *apiErr) {
 	}
 	effective, hidden := k.s.p2Effective(name, place)
 	return apiProfileGet{
-		Doc:       p2DocOf(entry),
+		Doc:       p2StoredDocOf(entry),
 		Text:      text,
 		Hash:      hash,
 		Path:      display,
@@ -196,11 +196,6 @@ func (s *Server) p2Effective(name, place string) (string, []string) {
 	_, inProject := p2Find(project, name)
 	_, inShared := p2Find(shared, name)
 	return layerWords(settings.LayerPresence{Project: inProject, Global: inShared}.Resolve(settings.LayerSelection(place)))
-}
-
-// p2DocOf is one file entry as the screen's draft.
-func p2DocOf(entry profilecheck.Entry) p2Draft {
-	return p2Draft{Name: entry.Name, Kind: entry.Kind, Args: entry.Args, Env: p2EnvPairs(entry.Env)}
 }
 
 // Check is POST /api/profile/check: what is wrong with a panel's draft or with a

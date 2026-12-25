@@ -10,11 +10,11 @@ import (
 )
 
 var openCodeProfile = profileSettings{
-
-	fields: ProfileFields{Model: true, Effort: true, EffortNeedsModel: true},
-	read:   readOpenCodeProfile,
-	expand: expandOpenCodeProfile,
-	check:  checkOpenCodeProfile,
+	catalog: modelCatalog{command: []string{"opencode", "models", "--standalone"}, parse: openCodeModelChoices},
+	fields:  ProfileFields{Model: true, Effort: true, EffortNeedsModel: true},
+	read:    readOpenCodeProfile,
+	expand:  expandOpenCodeProfile,
+	check:   checkOpenCodeProfile,
 }
 
 type modelObject map[string]json.RawMessage

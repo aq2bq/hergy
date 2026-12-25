@@ -81,6 +81,7 @@ type p2UserChip struct {
 // p2Panel is one file's panel of an expanded row: the values a save would write
 // and the values the file holds now.
 type p2Panel struct {
+	Draft       p2Draft            `json:"-"`
 	File        string             `json:"file"`
 	Label       string             `json:"label"`
 	Path        string             `json:"path"`

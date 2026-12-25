@@ -10,8 +10,9 @@ import (
 var agyEfforts = []string{"none", "low", "medium", "high", "xhigh", "max"}
 
 var agyProfile = profileSettings{
-
-	fields: ProfileFields{Model: true, Effort: true},
+	choices: ProfileChoices{Efforts: agyEfforts},
+	catalog: modelCatalog{command: []string{"agy", "models"}, parse: agyModelChoices},
+	fields:  ProfileFields{Model: true, Effort: true},
 	read: func(args []string, env map[string]string) LegacyProfileSettings {
 		return readModelArgs(args, env, agyModelFlags)
 	},

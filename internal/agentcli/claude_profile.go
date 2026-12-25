@@ -12,8 +12,11 @@ import (
 const claudeSettingsOption = "--settings"
 
 var claudeProfile = profileSettings{
-
-	fields: ProfileFields{Model: true, Effort: true, Fast: true},
+	choices: ProfileChoices{
+		Models:  []ProfileModelChoice{{Name: "opus"}, {Name: "sonnet"}, {Name: "haiku"}, {Name: "fable"}},
+		Efforts: []string{"low", "medium", "high", "xhigh", "max"},
+	},
+	fields: ProfileFields{Model: true, Effort: true, Fast: true, FastMayBeUnavailable: true},
 	read:   readClaudeProfile,
 	expand: expandClaudeProfile,
 	check:  checkClaudeProfile,

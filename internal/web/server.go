@@ -56,7 +56,8 @@ type Server struct {
 	// held is what this server built from the settings files, by the files'
 	// version: a list asked for twice checks nothing again until a file changes
 	// (d-e00b).
-	held *heldAnswers
+	held          *heldAnswers
+	profileModels map[string]*profileModelLookup
 }
 
 // heldAnswers is the built answers one run keeps, by the version of the files
@@ -107,7 +108,7 @@ func New(cat *catalog.Catalog, act Activity) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cat: cat, act: act, token: token, tpl: tpl, held: &heldAnswers{items: map[string]any{}}}
+	s := &Server{cat: cat, act: act, token: token, tpl: tpl, held: &heldAnswers{items: map[string]any{}}, profileModels: profileModelReaders()}
 	if applier, ok := act.(Applier); ok {
 		s.apply = applier
 	}
@@ -251,6 +252,7 @@ func (s *Server) routes(static fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/hq/teams", s.hqGroups(apiTeamKind))
 	mux.HandleFunc("GET /api/hq/roles", s.hqGroups(apiRoleKind))
 	mux.HandleFunc("GET /api/hq/profiles", s.hqGroups(apiProfileKind))
+	mux.HandleFunc("GET /api/profile/model-options/{agent}", s.profileModelOptions)
 	mux.HandleFunc("GET /api/hq/running", s.hqRunning)
 	mux.HandleFunc("GET /api/hq/workspaces", s.hqWorkspaces)
 	mux.HandleFunc("GET /api/hq/launch/options", s.hqLaunchOptions)

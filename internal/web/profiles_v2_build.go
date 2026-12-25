@@ -176,7 +176,8 @@ func p2PanelOf(file string, entry profilecheck.Entry, users, renameUsers int, ha
 		env = p2EnvPairs(entry.Env)
 	}
 	return p2Panel{
-		File: file, Label: p2Label(file), Path: path, Saved: true,
+		Draft: p2DocOf(entry),
+		File:  file, Label: p2Label(file), Path: path, Saved: true,
 		Other:       p2Other(file),
 		OtherLabel:  p2Label(p2Other(file)),
 		Name:        entry.Name,

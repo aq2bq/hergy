@@ -15,11 +15,11 @@ const (
 )
 
 var codexProfile = profileSettings{
-
-	fields: ProfileFields{Model: true, Effort: true, Fast: true},
-	read:   readCodexProfile,
-	expand: expandCodexProfile,
-	check:  checkCodexProfile,
+	catalog: modelCatalog{command: []string{"codex", "debug", "models"}, parse: codexModelChoices},
+	fields:  ProfileFields{Model: true, Effort: true, Fast: true, FastByModel: true},
+	read:    readCodexProfile,
+	expand:  expandCodexProfile,
+	check:   checkCodexProfile,
 }
 
 func readCodexProfile(args []string, env map[string]string) LegacyProfileSettings {

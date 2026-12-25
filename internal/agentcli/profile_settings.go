@@ -9,17 +9,21 @@ import (
 
 // ProfileFields describes the settings a driver can take directly.
 type ProfileFields struct {
-	Model            bool `json:"model,omitempty"`
-	Effort           bool `json:"effort,omitempty"`
-	Fast             bool `json:"fast,omitempty"`
-	EffortNeedsModel bool `json:"effortNeedsModel,omitempty"`
+	Model                bool `json:"model,omitempty"`
+	Effort               bool `json:"effort,omitempty"`
+	Fast                 bool `json:"fast,omitempty"`
+	EffortNeedsModel     bool `json:"effortNeedsModel,omitempty"`
+	FastByModel          bool `json:"fastByModel,omitempty"`
+	FastMayBeUnavailable bool `json:"fastMayBeUnavailable,omitempty"`
 }
 
 type profileSettings struct {
-	fields ProfileFields
-	read   func([]string, map[string]string) LegacyProfileSettings
-	expand func(agentmodel.Settings, []string, map[string]string) ([]string, map[string]string, error)
-	check  func(agentmodel.Settings, []string, map[string]string) []agentmodel.Problem
+	choices ProfileChoices
+	catalog modelCatalog
+	fields  ProfileFields
+	read    func([]string, map[string]string) LegacyProfileSettings
+	expand  func(agentmodel.Settings, []string, map[string]string) ([]string, map[string]string, error)
+	check   func(agentmodel.Settings, []string, map[string]string) []agentmodel.Problem
 }
 
 // ProfileFields reports the settings supported by the selected CLI.
