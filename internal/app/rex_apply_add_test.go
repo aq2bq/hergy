@@ -22,6 +22,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
+	"github.com/aq2bq/hergy/internal/words"
 )
 
 func TestRexApplySendsAndStartsInOneOperation(t *testing.T) {
@@ -229,4 +230,36 @@ func checkApplyHistory(t *testing.T, env environment.Env, want ...string) {
 	if !slices.Equal(applied, want) {
 		t.Fatalf("receipts written by apply = %v, want %v", applied, want)
 	}
+}
+
+func TestRexRefreshRefusesMissingPanesAfterCheckingTeamTab(t *testing.T) {
+	env, root := prepareApplyWithNewMember(t)
+	teamYAML := filepath.Join(env.ProjectRoot.String(), ".hergy", "teams", "demo", "team.yaml")
+	definition := readFile(t, teamYAML)
+	builder := "  - name: builder\n    role: builder\n    profile: added\n"
+	withZulu := strings.Replace(definition, builder, "  - name: zulu\n    role: builder\n    profile: added\n"+builder, 1)
+	if withZulu == definition {
+		t.Fatal("fixture definition has no builder")
+	}
+	writeFile(t, teamYAML, strings.Replace(withZulu, "  - lead -> builder\n", "  - lead -> builder\n  - builder -> zulu\n  - zulu -> lead\n", 1))
+	trace := filepath.Join(root, "calls")
+	before := readFile(t, trace)
+	check := func(rule words.RuleID, subject string) {
+		t.Helper()
+		for _, dry := range []bool{false, true} {
+			args := []string{"refresh", "--all", "--team", "demo", "--lang", "en"}
+			if dry {
+				args = append(args, "--dry")
+			}
+			out, stderr, code := run(args...)
+			want := words.Errorf(rule, i18n.English, subject).Error()
+			if code != 1 || out != "" || stderr != "error: "+want+"\n" || readFile(t, trace) != before {
+				t.Fatalf("refresh dry=%t = %d, stdout %q, stderr %q, want %q with no Rex changes", dry, code, out, stderr, want)
+			}
+		}
+	}
+	check("refresh.no-pane", strings.Join([]string{"zulu", "builder"}, i18n.T("list.separator")))
+	lead, _ := teamState(t, "demo").RexAttempt("demo-lead")
+	writeFile(t, filepath.Join(root, lead.WindowID), "renamed-tab\n")
+	check("refresh.no-team-pane", "demo-zulu")
 }
