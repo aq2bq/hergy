@@ -1,6 +1,10 @@
 package staffing
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+)
 
 // Action is a decision about applying configuration to one member.
 type Action uint8
@@ -123,7 +127,8 @@ func PlacementAction(pane PaneRef, allowStart bool) Action {
 
 // PlacementCheck records the intended action for a selected member.
 type PlacementCheck struct {
-	Member string
+	Name   name.Seen
+	Short  string
 	Action Action
 }
 
@@ -131,11 +136,14 @@ type PlacementCheck struct {
 type PlacementChecks []PlacementCheck
 
 // Refusal names the members without a pane when the operation requires one.
-func (checks PlacementChecks) Refusal() *MissingPlacementPanes {
+func (checks PlacementChecks) Refusal(team name.Seen, allowStart bool) *MissingPlacementPanes {
 	var missing []string
 	for _, check := range checks {
-		if check.Action == Cannot {
-			missing = append(missing, check.Member)
+		switch {
+		case check.Action == Cannot:
+			missing = append(missing, check.Short)
+		case check.Action == Start && !allowStart:
+			missing = append(missing, name.ShortIn(check.Name, team).String())
 		}
 	}
 	if len(missing) == 0 {

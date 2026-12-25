@@ -53,7 +53,7 @@ func TestRexRefreshChecksEveryMemberBeforeReplacingAny(t *testing.T) {
 				args = append(args, f.paneOf("demo-builder"))
 			}
 			want := words.Errorf(tc.rule, i18n.English, args...).Error()
-			_, dryErr := f.RefreshDry(f.starts, self)
+			dryErr := f.CheckRefresh(f.starts, self)
 			refreshErr := f.Refresh(f.starts, self)
 			applyErr := f.ApplyPlacements(f.starts, self)
 			for op, err := range map[string]error{"dry refresh": dryErr, "refresh": refreshErr, "apply": applyErr} {
@@ -87,8 +87,8 @@ func TestRexRefreshAcceptsExitedMemberAndReplacesInOrder(t *testing.T) {
 	f.boot(t)
 	lead := f.paneOf("demo-lead")
 	f.set(t, f.paneOf("demo-lead").String()+".process", exitedRexProcess)
-	if plan, err := f.RefreshDry(f.starts[:1], ""); err != nil || len(plan.Members) != 0 || strings.TrimSpace(f.trace(t)) != "" {
-		t.Fatalf("dry = %+v, %v, trace = %s", plan, err, f.trace(t))
+	if err := f.CheckRefresh(f.starts[:1], ""); err != nil || strings.TrimSpace(f.trace(t)) != "" {
+		t.Fatalf("dry = %v, trace = %s", err, f.trace(t))
 	}
 	if err := f.Refresh(f.starts[:1], ""); err != nil {
 		t.Fatal(err)

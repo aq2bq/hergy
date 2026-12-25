@@ -160,16 +160,20 @@ func TestResendReportNoticesRequireRecipients(t *testing.T) {
 }
 
 func TestPlacementRefusalKeepsMissingMembersInRequestOrder(t *testing.T) {
+	team := name.Observe("demo")
 	checks := PlacementChecks{
-		{Member: "zulu", Action: Cannot},
-		{Member: "lead", Action: Refresh},
-		{Member: "new", Action: Start},
-		{Member: "alpha", Action: Cannot},
+		{Short: "zulu", Action: Cannot},
+		{Short: "lead", Action: Refresh},
+		{Name: name.Observe("demo-new"), Action: Start},
+		{Short: "alpha", Action: Cannot},
 	}
-	if got := checks.Refusal(); got == nil || !slices.Equal(got.Members, []string{"zulu", "alpha"}) {
-		t.Fatalf("placement refusal = %+v", got)
+	if got := checks.Refusal(team, false); got == nil || !slices.Equal(got.Members, []string{"zulu", "new", "alpha"}) {
+		t.Fatalf("refresh placement refusal = %+v", got)
 	}
-	if got := checks[1:3].Refusal(); got != nil {
+	if got := checks.Refusal(team, true); got == nil || !slices.Equal(got.Members, []string{"zulu", "alpha"}) {
+		t.Fatalf("apply placement refusal = %+v", got)
+	}
+	if got := checks[1:3].Refusal(team, true); got != nil {
 		t.Fatalf("allowed placements refused: %+v", got)
 	}
 }

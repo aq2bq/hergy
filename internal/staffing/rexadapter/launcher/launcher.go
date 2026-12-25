@@ -445,11 +445,7 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	if err != nil {
 		return err
 	}
-	checks := make(staffing.PlacementChecks, 0, len(targets))
-	for _, target := range targets {
-		checks = append(checks, staffing.PlacementCheck{Member: target.member.Short.String(), Action: target.action})
-	}
-	if refused := checks.Refusal(); refused != nil {
+	if refused := placementChecks(targets).Refusal(l.team, allowStart); refused != nil {
 		return refused
 	}
 	report := staffing.PlacementReport{Team: l.team.String(), Tab: tab.label, TabID: tab.id, SuggestResend: !l.noNext}
@@ -488,11 +484,6 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	return errors.Join(undelivered...)
 }
 
-// NewPanes names the members the definition has and hergy has no pane for.
-type NewPanes struct {
-	Members []domainname.AgentName
-}
-
 // WithoutNextHint says the caller goes on with the members a refresh adds, so a
 // refresh prints no "next: hergy reprompt --all" line (apply): the next command
 // it would name is the one the caller is already doing (d-36ef).
@@ -501,21 +492,28 @@ func (l *Launcher) WithoutNextHint() *Launcher {
 	return l
 }
 
-// RefreshDry checks the same targets a real refresh checks and changes nothing,
-// so --dry shows the same refusal, and says which members a refresh would give a
-// pane to. Like down --dry, it reads the live agents, tabs and panes.
-func (l *Launcher) RefreshDry(members []staffing.MemberStart, selfPane domainname.PaneID) (NewPanes, error) {
+// CheckRefresh checks every target before a refresh, including for --dry.
+// Resolving the tab a missing member would need preserves that refusal's
+// priority before Staffing reports the members that need a pane.
+func (l *Launcher) CheckRefresh(members []staffing.MemberStart, selfPane domainname.PaneID) error {
 	targets, _, err := l.checkTargets(members, selfPane, true)
 	if err != nil {
-		return NewPanes{}, err
+		return err
 	}
-	plan := NewPanes{}
+	if refused := placementChecks(targets).Refusal(l.team, false); refused != nil {
+		return refused
+	}
+	return nil
+}
+
+func placementChecks(targets []refreshTarget) staffing.PlacementChecks {
+	checks := make(staffing.PlacementChecks, 0, len(targets))
 	for _, target := range targets {
-		if target.makesPane() {
-			plan.Members = append(plan.Members, target.member.Name)
-		}
+		checks = append(checks, staffing.PlacementCheck{
+			Name: target.member.Name.Observation(), Short: target.member.Short.String(), Action: target.action,
+		})
 	}
-	return plan, nil
+	return checks
 }
 
 // Focus moves the focus to one member's pane, so a person can answer it there.
