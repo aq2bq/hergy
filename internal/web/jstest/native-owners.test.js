@@ -71,7 +71,7 @@ test('Activity and HQ array operations read the returned order and targets', asy
     const waiters = rows.filter((row) => waitingStates.includes(row.state));
     const oldest = rows.toSorted((a, b) => a.last_activity_at - b.last_activity_at);
     const recent = rows.sort((a, b) => b['status_at'] - a['status_at']);
-  `)).toEqual(Array(5).fill('no-restricted-syntax'));
+  `)).toEqual(['no-restricted-syntax', 'activity/card-order', 'activity/card-order']);
   expect(await errors('lib/hq/state.ts', `
     const waiters = rows.filter(({ long_permission_wait_since }) => long_permission_wait_since);
   `)).toEqual(['no-restricted-syntax']);
@@ -84,8 +84,25 @@ test('Activity and HQ array operations read the returned order and targets', asy
       return rows.slice().sort((a, b) => (firstLongWait(a) - firstLongWait(b))
         || (RANK[a.state] - RANK[b.state]) || a.name.localeCompare(b.name));
     }
-  `)).toEqual(Array(2).fill('no-restricted-syntax'));
+  `)).toEqual(['activity/card-order']);
   expect(await errors('activity/board.tsx', `
     function countsLine(rows) { return rows.filter((r) => r.state === 'blocked').length; }
   `)).toEqual([]);
+});
+
+test('Activity card comparison uses the API rank and locale name', async () => {
+  expect(await errors('activity/state.ts', `
+    const items = response.items.toSorted((first, second) =>
+      first.summary.board_rank - second.summary.board_rank || first.name.localeCompare(second.name));
+  `)).toEqual([]);
+  expect(await errors('activity/state.ts', `
+    const sorted = rows.sort((a, b) => a.reply_targets.length - b.reply_targets.length);
+    const since = (x) => x.replyTargets[0]?.long_permission_wait_since ?? Infinity;
+    const oldest = rows.toSorted((a, b) => since(a) - since(b));
+    const custom = rows.sort(compare);
+    const extra = rows.sort((a, b) =>
+      a.summary.board_rank - b.summary.board_rank || (a.since - b.since) || a.name.localeCompare(b.name));
+    const optional = rows?.toSorted((a, b) => a.replyTargets.length - b.replyTargets.length);
+  `)).toEqual(Array(5).fill('activity/card-order'));
+  expect(await errors('lib/hq/figure.tsx', `const edgeKey = [a, b].sort().join('|');`)).toEqual([]);
 });

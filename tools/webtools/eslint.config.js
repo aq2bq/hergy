@@ -23,6 +23,49 @@ const scoped = [...new Set([...Object.keys(scrollOwners), ...Object.keys(activit
 const restriction = (selector, message) => ({ selector, message });
 const activityPath = (file) => file.startsWith('activity/') || file.startsWith('lib/hq/');
 
+function memberKey(node) {
+  if (node?.type !== 'MemberExpression') return undefined;
+  return node.computed ? node.property.value : node.property.name;
+}
+
+function activityCardComparator(callback) {
+  if (!['ArrowFunctionExpression', 'FunctionExpression'].includes(callback.type) || callback.async ||
+      callback.generator || callback.params.length !== 2 || callback.params.some((p) => p.type !== 'Identifier')) return false;
+  const [a, b] = callback.params;
+  const reads = (node, param, path) => {
+    for (const key of path) node = memberKey(node) === key && !node.optional ? node.object : undefined;
+    return node?.type === 'Identifier' && node.name === param.name;
+  };
+  const body = callback.body.type === 'BlockStatement'
+    ? (callback.body.body.length === 1 && callback.body.body[0].type === 'ReturnStatement' ? callback.body.body[0].argument : null)
+    : callback.body;
+  if (body?.type !== 'LogicalExpression' || body.operator !== '||') return false;
+  const { left: rank, right: name } = body;
+  return rank.type === 'BinaryExpression' && rank.operator === '-' &&
+    reads(rank.left, a, ['board_rank', 'summary']) && reads(rank.right, b, ['board_rank', 'summary']) &&
+    name.type === 'CallExpression' && !name.optional && name.arguments.length === 1 &&
+    reads(name.callee, a, ['localeCompare', 'name']) && reads(name.arguments[0], b, ['name']);
+}
+
+const activityRules = {
+  rules: {
+    'card-order': {
+      meta: { schema: [], messages: {
+        compare: 'Order Activity cards by summary.board_rank and use name.localeCompare for ties. Have Turn-taking decide the rank in the Activity API reading.',
+      } },
+      create(context) {
+        return { CallExpression(node) {
+          const [compare] = node.arguments;
+          if (compare && ['sort', 'toSorted'].includes(memberKey(node.callee)) &&
+              !activityCardComparator(compare)) {
+            context.report({ node: compare, messageId: 'compare' });
+          }
+        } };
+      },
+    },
+  },
+};
+
 function activityReadingRules(file) {
   // The existing figures and counts convert state to display marks. Answer
   // targets and the ability to reply come from Turn-taking's API projection.
@@ -40,7 +83,6 @@ function activityReadingRules(file) {
     restriction(`BinaryExpression[operator=/^(===|!==|==|!=)$/]:matches(${comparisons})${outsidePresentation}`, message),
     restriction(`SwitchStatement:matches([discriminant.property.name='state'],[discriminant.property.value='state'])${outsidePresentation}`, message),
     restriction(`CallExpression[callee.property.name='filter']${outsideCounts} ${callbackReading}`, collectionMessage),
-    restriction(`CallExpression[callee.property.name=/^(sort|toSorted)$/] ${callbackReading}`, collectionMessage),
   ];
 }
 
@@ -76,6 +118,7 @@ function rules(file, activity = activityPath(file)) {
 export default [
   { files: ['**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser } }, linterOptions: { noInlineConfig: true }, rules: { 'no-undef': 'error', 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }] } },
   { files: ['src/**/*.{ts,tsx}'], languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } }, linterOptions: { noInlineConfig: true }, rules: rules('') },
-  { files: ['src/activity/**/*.{ts,tsx}', 'src/lib/hq/**/*.{ts,tsx}'], rules: rules('', true) },
+  { files: ['src/activity/**/*.{ts,tsx}', 'src/lib/hq/**/*.{ts,tsx}'],
+    plugins: { activity: activityRules }, rules: { ...rules('', true), 'activity/card-order': 'error' } },
   ...scoped.map((file) => ({ files: [`src/${file}`], rules: rules(file) })),
 ];
