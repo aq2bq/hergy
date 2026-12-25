@@ -85,7 +85,7 @@ test('the opened team carries the count once, and the sheet applies that team', 
   const asked = serve((method, url) => {
     if (url === '/api/apply/count') return { count: 2 };
     if (url === '/api/apply') return method === 'POST' ? { launch } : applyAnswer();
-    if (url === '/api/activity') return { items: [team, unchangedTeam], rex: { ok: true }, running: 2, waiting: 0 };
+    if (url === '/api/activity?order=board') return { items: [team, unchangedTeam], rex: { ok: true }, running: 2, waiting: 0 };
     if (url === '/api/activity/core') return sheet;
     if (url === '/api/activity/quiet') return { doc: { nodes: [], hired: [], question: '' } };
     if (url === '/api/hq/running') return running;

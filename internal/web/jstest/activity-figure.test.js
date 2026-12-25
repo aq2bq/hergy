@@ -55,7 +55,7 @@ test('AC-6e5b four member columns hold ten workers and keep turns above the memb
   history.replaceState({}, '', '/activity');
   layout();
   serve((method, url) => {
-    if (url === '/api/activity') return {
+    if (url === '/api/activity?order=board') return {
       items: [
         { name: 'large', project: '/work/alpha', project_name: 'alpha', summary: { definition: 'large', state: 'working' } },
         { name: 'idle', project: '/work/alpha', project_name: 'alpha', summary: { definition: 'idle', state: 'working' } },

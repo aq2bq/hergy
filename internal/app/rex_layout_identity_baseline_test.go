@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	displaystatus "github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/rexclient"
@@ -245,17 +246,17 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 			!strings.Contains(team.MoveHint, "rex window move "+member.WindowID) {
 			t.Fatalf("team status = %+v", team)
 		}
-		moved := &StatusSession{ID: teststate.SecondLaunchSession, Label: "second-fixture"}
+		moved := &displaystatus.Session{ID: teststate.SecondLaunchSession, Label: "second-fixture"}
 		for _, want := range []struct {
 			name, state string
 			live        bool
-			session     *StatusSession
+			session     *displaystatus.Session
 		}{
 			{member.Label, "working", true, moved},
 			{exited.Label, "", false, moved},
 			{worker.Label, "idle", true, nil},
 		} {
-			index := slices.IndexFunc(team.Rows, func(row StatusRow) bool { return row.Name == want.name })
+			index := slices.IndexFunc(team.Rows, func(row displaystatus.Row) bool { return row.Name == want.name })
 			if index < 0 {
 				t.Errorf("no status for %s", want.name)
 				continue

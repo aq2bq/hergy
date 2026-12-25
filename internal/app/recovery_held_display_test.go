@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	displaystatus "github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/statefile"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
@@ -51,7 +52,7 @@ func TestRexRecoveryStatusAndWatcherLogForARecipientNeedingHelp(t *testing.T) {
 					t.Fatalf("in-process status = %+v, %v", result, err)
 				}
 				rows := result[0].Rows
-				i := slices.IndexFunc(rows, func(row StatusRow) bool { return row.Name == "demo-lead" })
+				i := slices.IndexFunc(rows, func(row displaystatus.Row) bool { return row.Name == "demo-lead" })
 				if i < 0 || !strings.Contains(rows[i].Text(), tc.text) || (rows[i].Session != nil) != moved {
 					t.Fatalf("in-process recovery status = %+v, want %q and moved=%t", rows, tc.text, moved)
 				}

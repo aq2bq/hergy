@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	displaystatus "github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -82,7 +83,7 @@ func TestRexActivityAndStatusFollowTheLastOwnedWorkerPane(t *testing.T) {
 			}
 			check("demo", "other")
 			status, err := Status(t.Context(), StatusInput{MemberInput: member, Now: fixedOpsTime})
-			if err != nil || len(status) != 1 || !slices.ContainsFunc(status[0].Rows, func(row StatusRow) bool {
+			if err != nil || len(status) != 1 || !slices.ContainsFunc(status[0].Rows, func(row displaystatus.Row) bool {
 				return row.Name == worker.Label && row.Worker && row.Live
 			}) {
 				t.Fatalf("status with only the worker pane left = %+v, %v", status, err)

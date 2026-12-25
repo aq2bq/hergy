@@ -26,8 +26,8 @@ test('cards show every waiting member once and keep the pane action states', asy
   const focused = later();
   let fail = false;
   const asked = serve((method, url) => {
-    if (url === '/api/activity') return {
-      items: [team('core', 'handed', { seconds: 120, at: at(1), lower: false }), team('migrate', 'waiting-for-permission', { seconds: 60, at: at(3), lower: true }), team('stalled', 'stalled', null, { holder: 'lead', from: 'human', text: 'turn: lead' })],
+    if (url === '/api/activity?order=board') return {
+      items: [team('migrate', 'waiting-for-permission', { seconds: 60, at: at(3), lower: true }), team('core', 'handed', { seconds: 120, at: at(1), lower: false }), team('stalled', 'stalled', null, { holder: 'lead', from: 'human', text: 'turn: lead' })],
       rex: { ok: true }, running: 3, waiting: 3,
     };
     if (url === '/api/activity/core') return sheet([

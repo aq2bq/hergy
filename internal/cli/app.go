@@ -23,6 +23,7 @@ import (
 	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/cheat"
 	"github.com/aq2bq/hergy/internal/display"
+	"github.com/aq2bq/hergy/internal/display/status"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -1005,25 +1006,21 @@ func printStatusTeams(stdout io.Writer, rows []app.TeamStatus, asJSON bool) erro
 // how long a working member's screen has stood (absent when hergy has not seen
 // it before, or it changed).
 type statusRowJSON struct {
-	Name             string              `json:"name"`
-	State            string              `json:"state"`
-	UnchangedMinutes *int                `json:"unchanged_minutes,omitempty"`
-	Live             bool                `json:"live"`
-	Worker           bool                `json:"worker,omitempty"`
-	Recovery         *app.MemberRecovery `json:"recovery,omitempty"`
-	Session          *app.StatusSession  `json:"session,omitempty"`
+	Name             string                 `json:"name"`
+	State            string                 `json:"state"`
+	UnchangedMinutes *int                   `json:"unchanged_minutes,omitempty"`
+	Live             bool                   `json:"live"`
+	Worker           bool                   `json:"worker,omitempty"`
+	Recovery         *status.MemberRecovery `json:"recovery,omitempty"`
+	Session          *status.Session        `json:"session,omitempty"`
 }
 
-func statusJSONRows(rows []app.StatusRow) []statusRowJSON {
+func statusJSONRows(rows []status.Row) []statusRowJSON {
 	out := make([]statusRowJSON, 0, len(rows))
 	for _, row := range rows {
-		state := row.State
-		if !row.Live {
-			state = i18n.T("status.not_live")
-		}
 		out = append(out, statusRowJSON{
 			Recovery: row.Recovery, Session: row.Session,
-			Name: row.Name, State: state, UnchangedMinutes: row.UnchangedMinutes,
+			Name: row.Name, State: row.WireState, UnchangedMinutes: row.UnchangedMinutes,
 			Live: row.Live, Worker: row.Worker,
 		})
 	}

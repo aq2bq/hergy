@@ -18,6 +18,8 @@ type Activity interface {
 	// List is GET /api/activity: the running teams, in the order of
 	// activity.Sort, and the band's two numbers.
 	List(ctx context.Context) display.ActivityList
+	// Board supplies the same reading in Activity card order.
+	Board(ctx context.Context) display.ActivityList
 	// One is GET /api/activity/{team}: one team's opened part. ok is false for
 	// a team that is not running, which the handler answers as a 404.
 	One(ctx context.Context, name string) (display.ActivityDoc, bool)
@@ -36,6 +38,8 @@ type noActivity struct{}
 func (noActivity) List(_ context.Context) display.ActivityList {
 	return display.ActivityList{Items: []display.ActivityItem{}, Rex: display.ActivityNote{OK: true}}
 }
+
+func (a noActivity) Board(ctx context.Context) display.ActivityList { return a.List(ctx) }
 
 func (noActivity) One(context.Context, string) (display.ActivityDoc, bool) {
 	return display.ActivityDoc{}, false

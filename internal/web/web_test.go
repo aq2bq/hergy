@@ -2,12 +2,14 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -125,11 +127,19 @@ func (f *fixture) server(t *testing.T) *Server {
 // builds read nothing (nothing is running), and these say what one running team
 // looks like without a herdr being started.
 type fakeActivity struct {
-	list display.ActivityList
-	docs map[string]display.ActivityDoc
+	list  display.ActivityList
+	board *display.ActivityList
+	docs  map[string]display.ActivityDoc
 }
 
 func (f fakeActivity) List(_ context.Context) display.ActivityList { return f.list }
+
+func (f fakeActivity) Board(ctx context.Context) display.ActivityList {
+	if f.board == nil {
+		return f.List(ctx)
+	}
+	return *f.board
+}
 
 func (f fakeActivity) One(_ context.Context, name string) (display.ActivityDoc, bool) {
 	doc, ok := f.docs[name]
@@ -411,5 +421,35 @@ func TestEveryScreenLinksTheFavicon(t *testing.T) {
 	}
 	if !strings.Contains(icon, "prefers-color-scheme: dark") {
 		t.Errorf("the icon has no dark colours:\n%s", icon)
+	}
+}
+
+func TestActivityAPISelectsTheRequestedOrderWithoutChangingTheDefault(t *testing.T) {
+	f := newFixture(t)
+	handed := display.ActivityItem{Name: "handed", Place: "project", Summary: display.ActivitySummary{Definition: "handed", State: "handed"}}
+	permission := display.ActivityItem{Name: "permission", Place: "project", Summary: display.ActivitySummary{Definition: "permission", State: "waiting-for-permission"}}
+	server, err := New(f.catalog(), fakeActivity{
+		list:  display.ActivityList{Items: []display.ActivityItem{handed, permission}, Running: 2, Waiting: 2},
+		board: &display.ActivityList{Items: []display.ActivityItem{permission, handed}, Running: 2, Waiting: 2},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for route, want := range map[string][]string{
+		"/api/activity":             {"handed", "permission"},
+		"/api/activity?order=board": {"permission", "handed"},
+	} {
+		response, body := f.get(t, server, route)
+		var reading display.ActivityList
+		if err := json.Unmarshal([]byte(body), &reading); err != nil || response.StatusCode != http.StatusOK {
+			t.Fatalf("%s = %s, %v", route, body, err)
+		}
+		var got []string
+		for _, item := range reading.Items {
+			got = append(got, item.Name)
+		}
+		if !slices.Equal(got, want) || reading.Running != 2 || reading.Waiting != 2 {
+			t.Errorf("%s = %+v, want order %v and counts 2, 2", route, reading, want)
+		}
 	}
 }

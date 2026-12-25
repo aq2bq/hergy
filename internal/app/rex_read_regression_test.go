@@ -48,6 +48,30 @@ func TestRexActivityKeepsProjectScopeAndOrdersWaitingFirst(t *testing.T) {
 	}
 }
 
+func TestRexActivityBoardKeepsPermissionAheadOfAnOlderHandoff(t *testing.T) {
+	fixture, env, _ := hqFixture(t)
+	turns := filepath.Join(fixture.state, "hergy")
+	ledger := teamState(t, "ledger")
+	watcher, err := turnfile.HoldWatcher(turns, ledger.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = watcher.Close() }()
+	if err := turnfile.WriteLegacy(turnfile.Path(turns, "ledger"), &turnfile.LegacyState{
+		Team: "ledger", Holder: "human", From: "lead", Since: fixedOpsTime().Add(-time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reader := newActivityRead(env)
+	reader.now = fixedOpsTime
+	list, board := reader.List(t.Context()), reader.Board(t.Context())
+	if len(list.Items) != 2 || len(board.Items) != 2 ||
+		list.Items[0].Name != "ledger" || board.Items[0].Name != "core" ||
+		list.Waiting != board.Waiting || list.Running != board.Running {
+		t.Fatalf("activity list = %+v, board = %+v", list, board)
+	}
+}
+
 func TestRexActivityKeepsConnectionErrorsVisible(t *testing.T) {
 	f := newFixture(t)
 	socket := filepath.Join(f.cfg, "missing.sock")

@@ -3,11 +3,14 @@ package status
 import (
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/rexclient"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 )
 
 func TestRexStatusKeepsStatusWordingAndUnchangedDuration(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	at := time.Unix(1000, 0)
 	cases := []struct {
 		raw, want string
 	}{
@@ -19,12 +22,14 @@ func TestRexStatusKeepsStatusWordingAndUnchangedDuration(t *testing.T) {
 		{"", ""},
 		{"future-status", "future-status"},
 	}
-	rows := make([]Row, len(cases))
+	observations := make([]turntaking.StatusObservation, len(cases))
 	for i, tc := range cases {
-		rows[i] = Row{Name: "member-" + tc.raw, State: tc.raw, Live: true, Screen: "unchanged"}
+		observations[i] = turntaking.StatusObservation{Member: staffing.StatusMember{Name: "member-" + tc.raw, Live: true},
+			Report: tc.raw, Readiness: turnrex.ReadinessOf(rexclient.ParseStatus(tc.raw))}
 	}
-	ObserveScreens(rows, func() time.Time { return at })
-	ObserveScreens(rows, func() time.Time { return at.Add(3 * time.Minute) })
+	minutes := 3
+	observations[0].UnchangedMinutes = &minutes
+	rows := Rows((turntaking.StatusRoster{Members: observations}).Read(time.Time{}))
 	for i, row := range rows {
 		tc := cases[i]
 		if row.State != tc.raw || row.Text() != tc.want {
@@ -34,25 +39,7 @@ func TestRexStatusKeepsStatusWordingAndUnchangedDuration(t *testing.T) {
 			t.Errorf("unexpected unchanged timer for %q: %v", tc.raw, got)
 		}
 	}
-	if got := (Row{State: "blocked", Worker: true}).Text(); got != "not running (worker)" {
+	if got := rowOf(turntaking.StatusLine{Report: "blocked", Worker: true, Mark: turntaking.StatusAbsent}).Text(); got != "not running (worker)" {
 		t.Errorf("absent worker = %q, want not running with the worker mark", got)
-	}
-}
-
-func TestAChangedScreenRestartsTheUnchangedClock(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	at := time.Unix(1000, 0)
-	row := []Row{{Name: "member", State: "working", Live: true, Screen: "first"}}
-	ObserveScreens(row, func() time.Time { return at })
-	row[0].Screen = "changed"
-	at = at.Add(9 * time.Minute)
-	ObserveScreens(row, func() time.Time { return at })
-	if got := row[0].UnchangedMinutes; got != nil {
-		t.Fatalf("changed screen duration = %d", *got)
-	}
-	at = at.Add(2*time.Minute + 59*time.Second)
-	ObserveScreens(row, func() time.Time { return at })
-	if got := row[0].UnchangedMinutes; got == nil || *got != 2 {
-		t.Fatalf("unchanged screen = %q", row[0].Text())
 	}
 }

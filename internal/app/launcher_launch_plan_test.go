@@ -13,12 +13,10 @@ import (
 
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/turntaking"
 
-	"github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-
-	"github.com/aq2bq/hergy/internal/display/status/screenlog"
 )
 
 func TestRexBootContinuesOnlyAfterMissingReceipt(t *testing.T) {
@@ -82,23 +80,23 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 			"demo-helper": {ID: "worker", Label: "demo-helper", Kind: agents[0].Kind, Pane: "worker-pane"},
 		},
 	})
-	var reads []string
-	roster := rexadapter.ObserveStatusRows(launch, []staffing.MemberStart{lead, builder}, agents)
-	rows := status.FromObservedRows(roster, func(member name.Seen) (string, error) {
-		reads = append(reads, member.String())
-		return "plan drawn", nil
-	})
-	if len(rows) != 3 || !slices.Equal(reads, []string{"demo-lead"}) {
-		t.Fatalf("rows = %+v, screens = %v", rows, reads)
+	rows := rexadapter.ObserveStatusRows(launch, []staffing.MemberStart{lead, builder}, agents)
+	roster := turntaking.StatusRoster{}
+	for _, row := range rows {
+		roster.Members = append(roster.Members, turntaking.StatusObservation{Member: row.StatusMember})
 	}
-	if r := rows[0]; r.Name != "demo-lead" || !r.Live || r.Worker || r.PaneID != "member-pane" ||
-		r.Role != "planner" || r.Kind != "opencode" || r.State != "done" || r.Screen != screenlog.Hash("plan drawn") {
+	want := []turntaking.StatusScreen{{Index: 0, Name: "demo-lead"}}
+	if screens := roster.Screens(); len(rows) != 3 || !slices.Equal(screens, want) {
+		t.Fatalf("rows = %+v, screen targets = %v", rows, screens)
+	}
+	if r := rows[0]; r.Name != "demo-lead" || !r.Live || r.Worker || r.Agent.PaneID != "member-pane" ||
+		r.Role != "planner" || r.Kind.String() != "opencode" || r.Agent.Status != "done" {
 		t.Errorf("lead row = %+v", r)
 	}
-	if r := rows[1]; r.Name != "demo-builder" || r.Live || r.Role != "builder" || r.Kind != "claude" {
+	if r := rows[1]; r.Name != "demo-builder" || r.Live || r.Role != "builder" || r.Kind.String() != "claude" {
 		t.Errorf("builder row = %+v", r)
 	}
-	if r := rows[2]; r.Name != "demo-helper" || !r.Live || !r.Worker || r.State != "working" {
+	if r := rows[2]; r.Name != "demo-helper" || !r.Live || !r.Worker || r.Agent.Status != "working" {
 		t.Errorf("worker row = %+v", r)
 	}
 }

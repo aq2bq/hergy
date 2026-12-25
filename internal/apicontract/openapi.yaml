@@ -800,6 +800,13 @@ paths:
     get:
       operationId: listActivity
       summary: 動いているチームの一覧
+      parameters:
+        - name: order
+          in: query
+          description: board はカードの状態・名前順。省略時は従来の待ち時間順
+          schema:
+            type: string
+            enum: [board]
       responses:
         "200":
           description: アクティビティの一覧と数

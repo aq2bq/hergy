@@ -16,11 +16,14 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 	allowed := make(map[types.Object]bool)
 	for _, name := range []string{
 		"ActivityObservation", "ActivityTiming", "ActivityJudgement", "DisplayReading",
+		"ActivityCards", "ActivityCard", "ActivityOrder",
 		"JudgeActivity", "TeamActivity", "ActivityPane", "HumanResponses",
 		"HumanResponse", "HumanQuestion", "ActivityStall", "PermissionQuestion", "TurnQuestion",
 		"Meaning", "OutsideReason", "OutsideHolding", "AskedMemberHolding",
 		"Silent", "Nobody", "Unclear", "Unanswered", "DeliveryUndelivered", "RecipientExited", "EndUnconfirmed",
 		"Readiness", "Working", "WaitingForPermission", "Idle", "Done", "Unknown", "ScreenReading",
+		"StatusReading", "StatusLine", "StatusRecovery", "StatusSession",
+		"StatusReported", "StatusAbsent", "StatusUnchanged", "StatusPermission",
 		"ActivityWorking", "ActivityBlocked", "ActivityStopped", "Stalled", "TeamWorking", "WaitingTurn", "WaitingAnswer",
 	} {
 		obj := domain.Scope().Lookup(name)
@@ -32,6 +35,8 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 	for typeName, names := range map[string][]string{
 		"ActivityObservation": {"Label", "Short", "Sequence", "Working", "Blocked", "Stopped", "SeenAt", "Seen", "Lower", "Crew", "Pane"},
 		"ActivityTiming":      {"At", "Elapsed", "Known", "Lower"},
+		"ActivityCards":       {"Ordered"},
+		"ActivityCard":        {"Name", "State", "Elapsed"},
 		"ActivityJudgement":   {"State", "Member", "Timing", "HandedOver", "Responses"},
 		"ActivityPane":        {"Member", "Agent", "Pane"},
 		"HumanResponses":      {"Waiting", "Primary", "Stall", "WaitingFor"},
@@ -40,6 +45,10 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 		"DisplayReading":      {"Holder", "From", "Why", "Meaning"},
 		"Meaning":             {"Kind", "Holder", "From", "Why", "FromOutside", "Waits"},
 		"ScreenReading":       {"Hash", "At"},
+		"StatusReading":       {"Rows", "MovedSession"},
+		"StatusLine":          {"Name", "Report", "Mark", "Live", "Worker", "UnchangedMinutes", "Recovery", "Session"},
+		"StatusRecovery":      {"Phase", "Disposition", "Conversation"},
+		"StatusSession":       {"ID", "Label", "Window", "ReturnTo"},
 	} {
 		typ := domain.Scope().Lookup(typeName).Type()
 		for _, name := range names {
@@ -55,7 +64,7 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"ActivityState", "ScreenObservation"} {
+	for _, name := range []string{"ActivityState"} {
 		obj := adapter.Scope().Lookup(name)
 		if obj == nil {
 			t.Fatalf("missing activity boundary declaration %s.%s", adapter.Path(), name)

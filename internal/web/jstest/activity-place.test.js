@@ -16,7 +16,7 @@ test('activity links and figures use the launch place even when another place ho
     { name: 'missing-run', place: 'global', summary: { definition: 'removed', state: 'working' } },
   ].map((item) => ({ ...item, project, project_name: 'alpha', error: '' }));
   serve((method, url) => {
-    if (url === '/api/activity') return { items, rex: { ok: true }, running: 3, waiting: 0 };
+    if (url === '/api/activity?order=board') return { items, rex: { ok: true }, running: 3, waiting: 0 };
     if (url.startsWith('/api/activity/')) return { doc: { nodes: [{ name: 'lead', state: 'active' }, { name: 'spec', state: 'active' }], hired: [] } };
     if (url === '/api/hq/teams') return { groups: [
       { project: { path: project }, list: { items: [row('shared', 'project', ['lead', 'spec'], 'lead'), row('removed', 'project', ['lead'], 'lead')] } },

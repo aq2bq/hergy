@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 
-	"github.com/aq2bq/hergy/internal/display"
-	"github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
@@ -14,6 +12,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/statefile"
+	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
 func readStatusRecovery(run staffingfile.Reading) recovery.Record {
@@ -24,25 +23,23 @@ func readStatusRecovery(run staffingfile.Reading) recovery.Record {
 	return recoveryfile.LoadForLaunch(recoveryfile.Path(dir, run.Name().String()), run.Staffing().Ref())
 }
 
-func withStatusRecovery(row status.Row, record recovery.Record, run staffingfile.Reading, presence func(staffing.AgentRef) recovery.Presence) StatusRow {
-	result := StatusRow{Row: row}
-	readiness := recoveryrex.ReadinessReport(rexclient.ParseStatus(row.State))
-	if p, ok := record.StatusFor(row.Name, readiness); ok {
-		attempt, _ := run.RexAttempt(row.Name)
-		session := p.StatusConversation(staffing.ConversationRef(attempt.SessionID))
-		result.Recovery = &MemberRecovery{Phase: display.RecoveryPhaseValue(p.Kind), Reason: display.RecoveryReasonValue(p.On), SessionID: string(session)}
-		var disposition recovery.RecipientDisposition
-		if launch := run.Staffing(); launch != nil {
-			if agent, ok := launch.Agent(row.Name); ok {
-				disposition = record.RecipientDisposition(record.Instance, agent.Ref, func() recovery.Presence {
-					if presence == nil {
-						return recovery.Unavailable
-					}
-					return presence(agent.Ref)
-				})
-			}
+func statusRecovery(member, report string, record recovery.Record, run staffingfile.Reading, presence func(staffing.AgentRef) recovery.Presence) *turntaking.StatusRecovery {
+	readiness := recoveryrex.ReadinessReport(rexclient.ParseStatus(report))
+	phase, ok := record.StatusFor(member, readiness)
+	if !ok {
+		return nil
+	}
+	attempt, _ := run.RexAttempt(member)
+	result := &turntaking.StatusRecovery{Phase: phase, Conversation: phase.StatusConversation(staffing.ConversationRef(attempt.SessionID))}
+	if launch := run.Staffing(); launch != nil {
+		if agent, ok := launch.Agent(member); ok {
+			result.Disposition = record.RecipientDisposition(record.Instance, agent.Ref, func() recovery.Presence {
+				if presence == nil {
+					return recovery.Unavailable
+				}
+				return presence(agent.Ref)
+			})
 		}
-		result.recoveryText = display.RecoveryPhaseText(p, disposition)
 	}
 	return result
 }

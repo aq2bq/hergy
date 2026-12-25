@@ -4,7 +4,7 @@ import { later, serve, settle } from './page.js';
 test('the empty board appears only after the first empty answer', async () => {
   document.body.innerHTML = '<div id="list"></div><script id="activity-words" type="application/json">{"none":"No teams are running"}</script>';
   const answer = later();
-  serve((method, url) => url === '/api/activity' ? answer.promise : undefined);
+  serve((method, url) => url === '/api/activity?order=board' ? answer.promise : undefined);
   const state = await import('../src/activity/state');
   const { Board } = await import('../src/activity/board');
   const { h, render } = await import('../src/lib/preact');

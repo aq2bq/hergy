@@ -3313,7 +3313,10 @@ export interface operations {
     };
     listActivity: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description board はカードの状態・名前順。省略時は従来の待ち時間順 */
+                order?: "board";
+            };
             header?: never;
             path?: never;
             cookie?: never;
