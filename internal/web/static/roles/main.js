@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-1qdcmtw0.js";
+} from "../chunk/nav-nyjvg26d.js";
 import {
   S,
   R,
@@ -30,11 +30,11 @@ import {
   problemText2,
   roleModel2,
   teamModel2
-} from "../chunk/nav-jwd8ebtk.js";
+} from "../chunk/nav-3ap05btp.js";
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-hgnga16a.js";
+} from "../chunk/nav-v377b26v.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -43,11 +43,11 @@ import {
   restoreRole,
   editRoleAssignments,
   YamlTab2
-} from "../chunk/nav-fbwk9nm1.js";
+} from "../chunk/nav-7jrpe9te.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-egmwavs2.js";
+} from "../chunk/nav-xrhx0n96.js";
 import {
   rowAddress,
   readOpen2,
@@ -56,7 +56,7 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-jwg4s0vm.js";
+} from "../chunk/nav-9mwzwvhr.js";
 import {
   Measure,
   fromJSON2,
@@ -64,16 +64,16 @@ import {
   Badge2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-exgpfpw2.js";
+} from "../chunk/nav-x63sn8tw.js";
 import {
   copyGroupOf,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-9fc3e956.js";
+} from "../chunk/nav-5fy3b690.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-q457ryga.js";
+import"../chunk/nav-5t5wgaqh.js";
 
 // roles/state.ts
 var view = document.getElementById("view");

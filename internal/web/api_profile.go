@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -24,6 +25,9 @@ type apiProfile struct{ s *Server }
 type apiProfileSummary struct {
 	Kind      string       `json:"kind"`
 	KindClass string       `json:"kindClass"`
+	Model     string       `json:"model,omitempty"`
+	Effort    string       `json:"effort,omitempty"`
+	Fast      *bool        `json:"fast,omitempty"`
 	Args      string       `json:"args"`
 	Env       []string     `json:"env"`
 	More      int          `json:"more"`
@@ -81,7 +85,7 @@ func (s *Server) p2ListLayers(layers []string) apiList {
 				}
 				continue
 			}
-			item := p2ItemOf(p2RowOf(listed.Name, project, shared, chips, false), project, shared)
+			item := p2ItemOf(p2RowOf(listed.Name, project, shared, chips, false), project, shared, selected)
 			place, ok := item.Places[selected]
 			if !ok {
 				continue
@@ -104,18 +108,24 @@ func (s *Server) p2ListLayers(layers []string) apiList {
 
 // p2ItemOf is one row as the list carries it: each panel becomes the item's
 // reading of one place, and the row's columns its summary.
-func p2ItemOf(row p2Row, project, shared p2File) apiItem {
+func p2ItemOf(row p2Row, project, shared p2File, selected string) apiItem {
 	texts := map[string]string{p2Project: project.text, p2Shared: shared.text}
 	it := apiItem{
-		Name:     row.Name,
-		Places:   map[string]apiPlace{},
+		Name: row.Name, Places: map[string]apiPlace{},
 		Problems: apiCounts{Err: row.Err, Warn: row.Warn},
-		Summary: apiProfileSummary{
-			Kind: row.Kind, KindClass: row.KindClass, Args: row.Args, Env: row.Env,
-			More: row.More, Users: row.Users, Roles: row.Roles, Chips: row.Chips,
-		},
 	}
+	summary := apiProfileSummary{Users: row.Users, Roles: row.Roles, Chips: row.Chips}
 	for _, panel := range row.Panels {
+		doc := panel.Draft
+		if panel.File == selected {
+			summary.Kind, summary.KindClass = doc.Kind, panel.KindClass
+			summary.Model, summary.Effort, summary.Fast = doc.Model, doc.Effort, doc.Fast
+			summary.Args = strings.Join(doc.Args, " ")
+			for _, pair := range doc.Env[:min(2, len(doc.Env))] {
+				summary.Env = append(summary.Env, pair.Key+"="+pair.Value)
+			}
+			summary.More = len(doc.Env) - len(summary.Env)
+		}
 		it.Places[panel.File] = apiPlace{
 			Doc:           panel.Draft,
 			Text:          texts[panel.File],
@@ -125,6 +135,7 @@ func p2ItemOf(row p2Row, project, shared p2File) apiItem {
 			Problems:      apiCounts{Err: panel.Err, Warn: panel.Warn},
 		}
 	}
+	it.Summary = summary
 	return it
 }
 

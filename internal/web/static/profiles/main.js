@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-1qdcmtw0.js";
+} from "../chunk/nav-nyjvg26d.js";
 import {
   S,
   R,
@@ -24,18 +24,19 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-hgnga16a.js";
+} from "../chunk/nav-v377b26v.js";
 import {
   term,
   profileModelOptions2,
   suggestWithCurrentNames2,
   problemText2,
-  profileModel2
-} from "../chunk/nav-jwd8ebtk.js";
+  profileModel2,
+  profileTuning2
+} from "../chunk/nav-3ap05btp.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-egmwavs2.js";
+} from "../chunk/nav-xrhx0n96.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -44,7 +45,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-fbwk9nm1.js";
+} from "../chunk/nav-7jrpe9te.js";
 import {
   rowAddress,
   readOpen2,
@@ -53,15 +54,15 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-jwg4s0vm.js";
+} from "../chunk/nav-9mwzwvhr.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-9fc3e956.js";
+} from "../chunk/nav-5fy3b690.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-q457ryga.js";
+import"../chunk/nav-5t5wgaqh.js";
 
 // profiles/state.ts
 function mustElement(id) {
@@ -296,6 +297,9 @@ function rowOf(row, index, retained) {
     group: row.group || "",
     kind: row.kind || "",
     kindClass: row.kindClass || "",
+    model: row.model,
+    effort: row.effort,
+    fast: row.fast,
     args: row.args || "",
     env: row.env || [],
     more: row.more || 0,
@@ -459,6 +463,9 @@ async function duplicateRow(panel) {
     kind: saved.kind,
     kindClass: classOf(saved.kind),
     mark: "",
+    model: saved.model,
+    effort: saved.effort,
+    fast: saved.fast,
     args: saved.args.join(" "),
     env: saved.env.map((pair) => pair.value),
     more: 0,
@@ -549,6 +556,9 @@ function copyPanel(panel) {
     kind: saved.kind,
     kindClass: classOf(saved.kind),
     mark: "",
+    model: saved.model,
+    effort: saved.effort,
+    fast: saved.fast,
     args: saved.args.join(" "),
     env: saved.env.map((pair) => pair.value),
     more: 0,
@@ -698,8 +708,8 @@ function syncURL() {
 }
 var shownRows = O(() => rows.value.filter((row) => {
   const kind = filterKind.value;
-  const q = query.value;
-  return (!kind || row.kind === kind) && (!q || (row.name || "").includes(q));
+  const q = query.value.toLowerCase();
+  return (!kind || row.kind === kind) && (!q || [row.name, row.model].some((value) => value?.toLowerCase().includes(q)));
 }));
 var chips = O(() => {
   const counts = {};
@@ -1141,7 +1151,7 @@ function Toolbar() {
         id: "q",
         class: "search",
         type: "search",
-        placeholder: term("profile-name"),
+        placeholder: "名前・モデルで検索",
         value: query.value,
         autocomplete: "off",
         onInput: (e) => pressQuery(inputValue(e))
@@ -1215,6 +1225,8 @@ function Row({ row }) {
   const name = row.isNew && first ? first.draft.name : row.name;
   const kind = row.isNew && first ? first.draft.kind : row.kind;
   const kindClass = row.isNew && first ? classOf(first.draft.kind) : row.kindClass;
+  const settings = row.isNew && first ? first.draft : row;
+  const tuning = profileTuning2(settings.effort, settings.fast);
   return /* @__PURE__ */ u("div", {
     class: "row" + (row.open ? " open" : "") + (rowUnsaved(row) ? " unsaved" : ""),
     "data-key": row.key,
@@ -1291,6 +1303,18 @@ function Row({ row }) {
             }) : /* @__PURE__ */ u(PlacePills, {
               row
             })
+          }),
+          /* @__PURE__ */ u("span", {
+            class: "c-model",
+            children: [
+              settings.model ? /* @__PURE__ */ u("span", {
+                class: "model-name",
+                children: settings.model
+              }) : null,
+              tuning ? /* @__PURE__ */ u("small", {
+                children: tuning
+              }) : null
+            ]
           }),
           /* @__PURE__ */ u("span", {
             class: "c-args",
@@ -2079,6 +2103,9 @@ function List() {
               }),
               /* @__PURE__ */ u("span", {
                 children: term("place")
+              }),
+              /* @__PURE__ */ u("span", {
+                children: "モデル"
               }),
               /* @__PURE__ */ u("span", {
                 children: "引数"

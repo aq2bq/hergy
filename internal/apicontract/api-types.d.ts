@@ -1013,6 +1013,12 @@ export interface components {
             kind: string;
             /** @description 種類を色分けするための分類 */
             kindClass: string;
+            /** @description Model shown in the list */
+            model?: string;
+            /** @description Reasoning effort shown in the list */
+            effort?: string;
+            /** @description Explicit fast mode choice shown in the list */
+            fast?: boolean;
             /** @description 一覧に出す引数（空白で区切って 1 行にしたもの） */
             args: string;
             /** @description 一覧に出す環境変数（名前=値）。多くても 2 つ。 */

@@ -21,7 +21,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-hgnga16a.js";
+} from "./nav-v377b26v.js";
 import {
   term,
   Refusal2,
@@ -30,13 +30,14 @@ import {
   applyList2,
   applyCount2,
   applyMembers2,
-  problemText2
-} from "./nav-jwd8ebtk.js";
+  problemText2,
+  profileTuning2
+} from "./nav-3ap05btp.js";
 import {
   token2,
   launchLabel,
   stopTeamLabel
-} from "./nav-jwg4s0vm.js";
+} from "./nav-9mwzwvhr.js";
 
 // lib/band-counts.ts
 var scr = (name) => document.querySelector('.screens .scr[data-screen="' + name + '"]');
@@ -204,7 +205,15 @@ function refreshCounts() {
     });
   }, 150);
 }
-document.addEventListener("hergy:wrote", () => refreshCounts());
+var profileWriteVersion = 0;
+document.addEventListener("hergy:wrote", (event) => {
+  const detail = event.detail;
+  if ((detail?.method === "PUT" || detail?.method === "DELETE") && detail.url?.startsWith("/api/profile/")) {
+    profileWriteVersion++;
+    st.groupsLoaded.value = false;
+  }
+  refreshCounts();
+});
 function say() {
   document.dispatchEvent(new CustomEvent("hergy:hq", { detail: st }));
 }
@@ -228,11 +237,14 @@ async function readCore2() {
 async function readGroups2() {
   if (st.groupsLoaded.value)
     return;
+  const version = profileWriteVersion;
   const [teams, roles, profiles] = await Promise.all([
     readJSONOr("/api/hq/teams"),
     readJSONOr("/api/hq/roles"),
     readJSONOr("/api/hq/profiles")
   ]);
+  if (version !== profileWriteVersion)
+    return;
   st.groups.value = {
     teams: teams && teams.groups || [],
     roles: roles && roles.groups || [],
@@ -1541,7 +1553,7 @@ var KINDS = [
 ];
 var CAP = 5;
 var index = null;
-var indexTeams = null;
+var indexedGroups = null;
 var teamDoc = (item) => {
   const places = item.places || {};
   const eff = item.effective || (places.project ? "project" : "global");
@@ -1590,16 +1602,18 @@ function buildIndex() {
       const doc = profileDoc(item);
       const sum = item.summary || {};
       const kind = doc.kind || sum.kind || "";
-      const args = (doc.args || []).join(" ") || sum.args || "";
-      out.push({ kind: "profile", group, project: label, label: item.name, sub: `${kind} ${args}`.trim(), text: `${item.name} ${kind} ${args}`, href: `/profiles?open=${encodeURIComponent(token2(item.name, group))}` });
+      const args = doc.args?.join(" ") ?? sum.args ?? "";
+      const settings = [doc.model ?? sum.model, profileTuning2(doc.effort ?? sum.effort, doc.fast ?? sum.fast)];
+      const detail = [kind, ...settings, args].filter(Boolean).join(" · ");
+      out.push({ kind: "profile", group, project: label, label: item.name, sub: detail, text: `${item.name} ${detail}`, href: `/profiles?open=${encodeURIComponent(token2(item.name, group))}` });
     }
   }
   return out;
 }
 var searchIndex = () => {
-  if (!index || indexTeams !== st.groups.value.teams) {
+  if (!index || indexedGroups !== st.groups.value) {
     index = buildIndex();
-    indexTeams = st.groups.value.teams;
+    indexedGroups = st.groups.value;
   }
   return index;
 };

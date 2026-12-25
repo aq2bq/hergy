@@ -245,6 +245,7 @@ function rowOf(row: ProfileRow & { group?: string }, index: number, retained?: P
     group: row.group || '',
     kind: row.kind || '',
     kindClass: row.kindClass || '',
+    model: row.model, effort: row.effort, fast: row.fast,
     args: row.args || '',
     env: row.env || [],
     more: row.more || 0,
@@ -414,6 +415,7 @@ export async function duplicateRow(panel: Panel): Promise<Row | null> {
   if (at < 0) return null;
   const row: Row = {
     key: newKey(), name: name, group: panel.group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
+    model: saved.model, effort: saved.effort, fast: saved.fast,
     args: saved.args.join(' '), env: saved.env.map((pair) => pair.value), more: 0, users: 0, roles: '', err: 0, warn: 0,
     chips: [], places: [], isNew: true, open: true,
     panels: [panelOf({
@@ -453,6 +455,7 @@ export function copyPanel(panel: Panel): Panel | null {
   }, group, panel.rowKey);
   const row: Row = {
     key: newKey(), name: '', group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
+    model: saved.model, effort: saved.effort, fast: saved.fast,
     args: saved.args.join(' '), env: saved.env.map((pair) => pair.value), more: 0, users: 0, roles: '', err: 0, warn: 0,
     chips: [], places: [], isNew: true, open: true, panels: [fresh],
   };
@@ -603,8 +606,9 @@ export function syncURL(): void {
 // ---- the filter ---------------------------------------------------------
 export const shownRows = computed(() => rows.value.filter((row) => {
   const kind = filterKind.value;
-  const q = query.value;
-  return (!kind || row.kind === kind) && (!q || (row.name || '').includes(q));
+  const q = query.value.toLowerCase();
+  return (!kind || row.kind === kind) &&
+    (!q || [row.name, row.model].some((value) => value?.toLowerCase().includes(q)));
 }));
 
 // chips are the toolbar's filters: すべて and every kind the list holds, in the

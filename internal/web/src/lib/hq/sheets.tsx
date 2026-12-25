@@ -1,3 +1,4 @@
+import { profileTuning } from '../api.js';
 import { stopTeamLabel, launchLabel } from '../screen-words.js';
 import { term } from '../terms.generated.js';
 import { dangerAttrs } from '../../lib/danger.js';
@@ -537,7 +538,7 @@ const KINDS: [SearchKind, string][] = [
 const CAP = 5;
 
 let index: SearchEntry[] | null = null;
-let indexTeams: typeof st.groups.value.teams | null = null;
+let indexedGroups: typeof st.groups.value | null = null;
 
 const teamDoc = (item: TeamItem): Partial<TeamDocument> => {
   const places = item.places || {};
@@ -590,15 +591,17 @@ function buildIndex(): SearchEntry[] {
       const doc = profileDoc(item);
       const sum: Partial<ProfileSummary> = item.summary || {};
       const kind = doc.kind || sum.kind || '';
-      const args = (doc.args || []).join(' ') || sum.args || '';
-      out.push({ kind: 'profile', group, project: label, label: item.name, sub: `${kind} ${args}`.trim(), text: `${item.name} ${kind} ${args}`, href: `/profiles?open=${encodeURIComponent(token(item.name, group))}` });
+      const args = doc.args?.join(' ') ?? sum.args ?? '';
+      const settings = [doc.model ?? sum.model, profileTuning(doc.effort ?? sum.effort, doc.fast ?? sum.fast)];
+      const detail = [kind, ...settings, args].filter(Boolean).join(' · ');
+      out.push({ kind: 'profile', group, project: label, label: item.name, sub: detail, text: `${item.name} ${detail}`, href: `/profiles?open=${encodeURIComponent(token(item.name, group))}` });
     }
   }
   return out;
 }
 
 const searchIndex = (): SearchEntry[] => {
-  if (!index || indexTeams !== st.groups.value.teams) { index = buildIndex(); indexTeams = st.groups.value.teams; }
+  if (!index || indexedGroups !== st.groups.value) { index = buildIndex(); indexedGroups = st.groups.value; }
   return index;
 };
 

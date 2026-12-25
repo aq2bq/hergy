@@ -110,21 +110,19 @@ type p2Panel struct {
 
 // p2Row is one profile of the list.
 type p2Row struct {
-	Name      string       `json:"name"`
-	Kind      string       `json:"kind"`
-	KindClass string       `json:"kindClass"`
-	New       bool         `json:"new"`
-	Open      bool         `json:"open"`
-	Places    []p2Place    `json:"places"`
-	Args      string       `json:"args"`
-	Env       []string     `json:"env"`
-	More      int          `json:"more"`
-	Users     int          `json:"users"`
-	Roles     string       `json:"roles"`
-	Err       int          `json:"err"`
-	Warn      int          `json:"warn"`
-	Chips     []p2UserChip `json:"chips"`
-	Panels    []p2Panel    `json:"panels"`
+	Name      string    `json:"name"`
+	Kind      string    `json:"kind"`
+	KindClass string    `json:"kindClass"`
+	New       bool      `json:"new"`
+	Open      bool      `json:"open"`
+	Places    []p2Place `json:"places"`
+
+	Users  int          `json:"users"`
+	Roles  string       `json:"roles"`
+	Err    int          `json:"err"`
+	Warn   int          `json:"warn"`
+	Chips  []p2UserChip `json:"chips"`
+	Panels []p2Panel    `json:"panels"`
 }
 
 // p2KindBar is one segment of the assign tab's kind bar.

@@ -181,3 +181,54 @@ test('PROFILES-NEW a new global profile starts with the model entered in its fie
   expect(line?.trimStart()).toBe('args: --model opus');
   console.log(`PROFILES-NEW effective ${line?.trim()}`);
 });
+
+test('PROFILES-LIST shows and finds the model before and after migration', async ({ page, app }, info) => {
+  const file = path.join(app.proj, '.hergy', 'profiles.yaml');
+  writeFileSync(file, `version: 1
+profiles:
+  display-probe:
+    kind: claude
+    args: [--model, model-before, --effort, high, --settings, '{"fastMode":false}', --verbose]
+`);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${app.base}/profiles`);
+  const profile = page.locator(row('display-probe'));
+  const summary = profile.locator('.sum');
+  const assertSummary = async (model: string) => {
+    await expect(summary.locator('.model-name')).toHaveText(model);
+    await expect(summary.locator('.c-model')).toContainText('推論 high');
+    await expect(summary.locator('.c-model')).toContainText('高速 オフ');
+    await expect(summary.locator('.c-args')).toHaveText('--verbose');
+  };
+  const assertSearch = async (model: string) => {
+    const field = page.locator('#hq-q');
+    if (!await field.isVisible()) await page.getByRole('button', { name: '探す', exact: true }).click();
+    await field.fill(model);
+    await expect(page.getByRole('listbox', { name: '探した結果' }).getByRole('option', { name: /display-probe/ }))
+      .toContainText(model);
+    await field.press('Escape');
+  };
+
+  await assertSummary('model-before');
+  await page.screenshot({ path: info.outputPath('profiles-before.png') });
+  await assertSearch('model-before');
+  await page.locator('#q').fill('model-before');
+  await expect(profile).toBeVisible();
+  await page.locator('#q').fill('');
+
+  const save = profile.getByRole('button', { name: '保存', exact: true });
+  const toggle = summary.locator('button.chev');
+  await toggle.click();
+  await save.click();
+  await expect(profile.getByText('保存しました')).toBeVisible();
+  await toggle.click();
+  await assertSummary('model-before');
+  await page.screenshot({ path: info.outputPath('profiles-after.png') });
+
+  await toggle.click();
+  await profile.getByLabel('モデル', { exact: true }).fill('model-after');
+  await save.click();
+  await expect(profile.getByText('保存しました')).toBeVisible();
+  await assertSummary('model-after');
+  await assertSearch('model-after');
+});

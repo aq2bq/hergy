@@ -1,4 +1,4 @@
-import { problemText } from '../lib/api.js';
+import { problemText, profileTuning } from '../lib/api.js';
 import { globalPlaceNotice } from '../lib/screen-words.js';
 // profiles/view.tsx — 一覧のタブ（spec 4 章、r-c683）。
 //
@@ -63,7 +63,7 @@ export function Toolbar() {
           </a>
         ))}
       </div>
-      <Field id="q" class="search" type="search" placeholder={term('profile-name')} value={query.value} autocomplete="off" onInput={(e: Event) => pressQuery(inputValue(e))} />
+      <Field id="q" class="search" type="search" placeholder="名前・モデルで検索" value={query.value} autocomplete="off" onInput={(e: Event) => pressQuery(inputValue(e))} />
     </div>
   );
 }
@@ -106,6 +106,8 @@ export function Row({ row }: { row: Row }) {
   const name = row.isNew && first ? first.draft.name : row.name;
   const kind = row.isNew && first ? first.draft.kind : row.kind;
   const kindClass = row.isNew && first ? classOf(first.draft.kind) : row.kindClass;
+  const settings = row.isNew && first ? first.draft : row;
+  const tuning = profileTuning(settings.effort, settings.fast);
   return (
     <div class={'row' + (row.open ? ' open' : '') + (rowUnsaved(row) ? ' unsaved' : '')} data-key={row.key} data-name={row.name} data-group={row.group || ''} data-kind={row.isNew ? DEFAULT_KIND : kind}>
       <div class="sum" role="group" data-act="toggle" onClick={() => pressToggle(row.key)}>
@@ -118,6 +120,10 @@ export function Row({ row }: { row: Row }) {
         </span>
         <span class="c-kind">{kind ? <><i class={'sw ' + kindClass}></i>{kind}</> : ''}</span>
         <span class="c-place">{row.isNew && (row.places || []).length === 0 ? <span class="pill pending">{groupName(row.group)}</span> : <PlacePills row={row} />}</span>
+        <span class="c-model">
+          {settings.model ? <span class="model-name">{settings.model}</span> : null}
+          {tuning ? <small>{tuning}</small> : null}
+        </span>
         <span class="c-args">{row.args || ''}</span>
         <span class="c-env">{(row.env && row.env.length) ? [row.env.map((value) => <span>{value}</span>), row.more > 0 ? <span class="more">+{row.more}</span> : ''] : ''}</span>
         <span class="c-users">{row.users > 0 ? <><b><span class="usage-label">使用 </span>{row.users}<span class="usage-label"> 人</span></b><span class="usage-names">{row.roles}</span></> : <b class="none">未使用</b>}</span>
@@ -401,7 +407,7 @@ export function List() {
       {HQ && HQ.error
         ? <p class="hq-err" data-role="hq-error">{HQ.error}</p>
         : <div class="list">
-          <div class="head"><span></span><span>{term('profile-name')}</span><span>{term('kind')}</span><span>{term('place')}</span><span>引数</span><span>環境変数</span><span>使っている人</span></div>
+          <div class="head"><span></span><span>{term('profile-name')}</span><span>{term('kind')}</span><span>{term('place')}</span><span>モデル</span><span>引数</span><span>環境変数</span><span>使っている人</span></div>
           <div id="rows">
             {visible.length === 0 && rows.value.length > 0 ? <p class="none" id="no-match">{`合う${term('profile')}はありません`}</p> : ''}
             {placeGroups().map((g) => {

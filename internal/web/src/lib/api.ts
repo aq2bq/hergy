@@ -97,7 +97,7 @@ async function send<T = unknown>(method: string, url: string, payload?: unknown,
   if (!a.ok) throw new Refusal(a.status, sentenceOf(a.json) || a.text, a.json);
   // A write is the one moment the band's numbers can move without a reload:
   // the band's module counts again (r-ea17, ac-7fe6).
-  if (method !== 'GET') document.dispatchEvent(new CustomEvent('hergy:wrote'));
+  if (method !== 'GET') document.dispatchEvent(new CustomEvent('hergy:wrote', { detail: { method, url } }));
   return a;
 }
 
@@ -324,11 +324,16 @@ export type ProfilePanel = {
   problem: string;
 };
 
+export function profileTuning(effort?: string, fast?: boolean): string {
+  return [effort && `推論 ${effort}`, fast === undefined ? '' : fast ? '高速 オン' : '高速 オフ'].filter(Boolean).join(' · ');
+}
+
 // ProfileRow is one item read as the row the list draws.
 export type ProfileRow = {
   name: string; kind: string; kindClass: string; mark: string;
   new: boolean; open: boolean;
   places: { label: string; state: string }[];
+  model?: string; effort?: string; fast?: boolean;
   args: string; env: string[]; more: number;
   users: number; roles: string; err: number; warn: number;
   chips: Schemas['ProfileChip'][]; panels: ProfilePanel[];
@@ -364,6 +369,7 @@ function profileRow(item: ListItem<'profile'>, isOpen: boolean): ProfileRow {
     name: item.name || '', kind: s.kind || '', kindClass: s.kindClass || '', mark: item.mark || ((hidden).includes('global') ? 'hidden' : hidden.length ? 'in_effect' : ''),
     new: false, open: !!isOpen,
     places: names.map((file) => ({ label: PLACE_LABEL[file], state: hidden.indexOf(file) >= 0 ? 'shadow' : 'on' })),
+    model: s.model, effort: s.effort, fast: s.fast,
     args: s.args || '', env: s.env || [], more: s.more || 0,
     users: s.users || 0, roles: s.roles || '', err: c.err, warn: c.warn,
     chips: s.chips || [], panels,

@@ -104,14 +104,6 @@ func p2RowOf(name string, project, shared p2File, chips map[string][]p2UserChip,
 		}
 		row.Places = append(row.Places, p2Place{Label: p2Label(p2Shared), State: state})
 	}
-	row.Args = strings.Join(effective.Args, " ")
-	for i, pair := range effective.Env {
-		if i < 2 {
-			row.Env = append(row.Env, pair.Key+"="+pair.Value)
-		} else {
-			row.More = len(effective.Env) - 2
-		}
-	}
 	users := p2Users(chips, name)
 	row.Users, row.Roles, row.Chips = len(users), p2Roles(users), users
 	var problems []settings.Problem

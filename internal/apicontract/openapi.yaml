@@ -2078,6 +2078,15 @@ components:
         kindClass:
           type: string
           description: 種類を色分けするための分類
+        model:
+          type: string
+          description: Model shown in the list
+        effort:
+          type: string
+          description: Reasoning effort shown in the list
+        fast:
+          type: boolean
+          description: Explicit fast mode choice shown in the list
         args:
           type: string
           description: 一覧に出す引数（空白で区切って 1 行にしたもの）

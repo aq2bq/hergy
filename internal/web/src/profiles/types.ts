@@ -97,6 +97,9 @@ export type Row = {
   group: string;
   kind: string;
   kindClass: string;
+  model?: string;
+  effort?: string;
+  fast?: boolean;
   args: string;
   env: string[];
   more: number;
