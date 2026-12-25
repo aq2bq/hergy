@@ -17,7 +17,7 @@ import (
 func TestRexStartupOutputAndStagesKeepTheirOrder(t *testing.T) {
 	f := newRexLaunch(t, "lead")
 	f.set(t, "status", "blocked")
-	f.WithWaitClock(nil, func(wait time.Duration) { f.set(t, "status", "done") })
+	f.WithWaitClock(nil, func(time.Duration) { f.set(t, "status", "done") })
 	if err := f.Boot("hergy up demo"); err != nil {
 		t.Fatal(err)
 	}

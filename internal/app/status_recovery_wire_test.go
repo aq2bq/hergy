@@ -18,7 +18,7 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 	const member = "demo-lead"
 	check := func(t *testing.T, phase recovery.Phase, want string) {
 		t.Helper()
-		row := projectTestStatusRecovery(member, "", true,
+		row := projectTestStatusRecovery("", true,
 			recovery.Record{Members: map[string]recovery.Phase{member: phase}}, staffingfile.Reading{})
 		got, err := json.Marshal(row.Recovery)
 		if err != nil || string(got) != want {
@@ -66,7 +66,8 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 	}
 }
 
-func projectTestStatusRecovery(member, report string, live bool, record recovery.Record, run staffingfile.Reading) status.Row {
+func projectTestStatusRecovery(report string, live bool, record recovery.Record, run staffingfile.Reading) status.Row {
+	const member = "demo-lead"
 	observation := turntaking.StatusObservation{
 		Member: staffing.StatusMember{Name: member, Live: live},
 		Report: report, Readiness: turnrex.ReadinessOf(rexclient.ParseStatus(report)),

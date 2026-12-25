@@ -16,6 +16,7 @@ func (p PlannedPaneClose) CloseAttempt(team name.Seen, caller bool) DownPane {
 // CloseRequestResult describes the attempt before Rex is observed again.
 type CloseRequestResult uint8
 
+// Request results distinguish previews from accepted and refused Rex requests.
 const (
 	ClosePreviewed CloseRequestResult = iota + 1
 	CloseRequestAccepted

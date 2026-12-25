@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -18,7 +19,9 @@ func TestAChangedScreenRestartsTheUnchangedClock(t *testing.T) {
 	screen := "first"
 	read := func(name string) (string, error) {
 		if name != "member" {
-			t.Fatalf("captured screen for %s", name)
+			err := fmt.Errorf("captured screen for %s", name)
+			t.Error(err)
+			return "", err
 		}
 		return screen, nil
 	}

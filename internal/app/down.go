@@ -346,7 +346,7 @@ type downText struct {
 func (w *downText) report(e launcher.Event) {
 	if text := display.StaffingReport(e.Report); text != "" {
 		downEvent(w.input, DownEvent{Text: text})
-		w.WriteString(text)
+		_, _ = w.WriteString(text)
 	}
 }
 
