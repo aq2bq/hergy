@@ -73,14 +73,26 @@ func operationLauncher(ctx context.Context, r *Resolved, timeout int, observe fu
 		return nil, err
 	}
 	emit(observe, Event{Text: pluginNote()})
-	l := launcher.On(r.Starts, r.Team.Name.Observation(), r.Project, driver, timeout, eventWriter{observe}).WithContext(ctx)
-	l.Observe(func(e launcher.Event) { emit(observe, Event{Progress: progressOf(e)}) })
+	l := launcher.On(r.Starts, r.Team.Name.Observation(), r.Project, driver, timeout).WithContext(ctx)
+	l.Observe(observeLauncher(observe))
 	return l, nil
+}
+
+func observeLauncher(observe func(Event)) func(launcher.Event) {
+	return func(e launcher.Event) {
+		if e.Report != nil {
+			for _, text := range display.StaffingReport(e.Report) {
+				emit(observe, Event{Text: text})
+			}
+			return
+		}
+		emit(observe, Event{Progress: progressOf(e)})
+	}
 }
 
 // progressOf adapts the launcher while the remaining callers migrate.
 func progressOf(e launcher.Event) *display.Progress {
-	p := &display.Progress{Stage: e.Stage, Member: e.Member, State: e.State, Pane: e.Pane.String(), TabID: e.TabID, Workspace: e.Workspace, CreatedTab: e.CreatedTab, CreatedPanes: e.CreatedPanes}
+	p := &display.Progress{Stage: display.StaffingStage(e.Stage), Member: e.Member, State: e.State, Pane: e.Pane.String(), TabID: e.TabID, Workspace: e.Workspace, CreatedTab: e.CreatedTab, CreatedPanes: e.CreatedPanes}
 	if e.Waiting != nil {
 		p.Waiting = &display.Waiting{Member: e.Waiting.Member, Agent: e.Waiting.Agent, Workspace: e.Waiting.Workspace, Tab: e.Waiting.Tab, Pane: e.Waiting.Pane}
 	}
@@ -88,7 +100,7 @@ func progressOf(e launcher.Event) *display.Progress {
 }
 
 func execute(ctx context.Context, l *launcher.Launcher, observe func(Event), transform func(error) error, run func() error) error {
-	err := run()
+	err := display.StaffingError(run())
 	if ctx.Err() != nil || errors.Is(err, launcher.ErrCancelled) {
 		var detail bytes.Buffer
 		writeMemberProgress(&detail, l, true)
@@ -112,8 +124,8 @@ func writeMemberProgress(w io.Writer, l *launcher.Launcher, interrupted bool) {
 	for _, line := range display.MemberProgressReport(reading) {
 		fmt.Fprintln(w, line)
 	}
-	if interrupted && waiting != "" {
-		fmt.Fprint(w, waiting)
+	if interrupted && waiting != nil {
+		fmt.Fprint(w, display.StartupWaitLine(waiting))
 	}
 }
 

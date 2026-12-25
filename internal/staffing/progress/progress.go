@@ -4,7 +4,6 @@ package progress
 
 import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/i18n"
 )
 
 // MemberState records what happened to a member during the operation.
@@ -34,13 +33,14 @@ type MemberReading struct {
 
 // Reading holds a snapshot in the order the operation visits its members.
 type Reading struct {
-	Stage, TabID string
-	Members      []MemberReading
+	Stage   Step
+	TabID   string
+	Members []MemberReading
 }
 
 // Progress is the running state of one operation.
 type Progress struct {
-	Stage  string
+	Stage  Step
 	TabID  string
 	Panes  map[string]domainname.PaneID
 	States map[string]MemberState
@@ -53,11 +53,11 @@ func Start(names []string) *Progress {
 	for _, name := range names {
 		states[name] = NotStarted
 	}
-	return &Progress{Stage: i18n.T("progress.stage.preflight"), Panes: map[string]domainname.PaneID{}, States: states, order: append([]string(nil), names...)}
+	return &Progress{Stage: Step{Stage: Preflight}, Panes: map[string]domainname.PaneID{}, States: states, order: append([]string(nil), names...)}
 }
 
 // At moves to a stage.
-func (p *Progress) At(stage string) { p.Stage = stage }
+func (p *Progress) At(stage Step) { p.Stage = stage }
 
 // Place records the pane a member got.
 func (p *Progress) Place(name string, pane domainname.PaneID) { p.Panes[name] = pane }
@@ -72,4 +72,26 @@ func (p *Progress) Reading() Reading {
 		reading.Members = append(reading.Members, MemberReading{Name: name, Pane: p.Panes[name], State: p.States[name]})
 	}
 	return reading
+}
+
+// Stage identifies a step in an operation's progress.
+type Stage uint8
+
+// Stages follow the work visible to the person running the operation.
+const (
+	Preflight Stage = iota + 1
+	CreatingPanes
+	CreatingTab
+	ClosingMembers
+	CheckingMember
+	RecheckingMember
+	StartingMember
+	SubmittingPrompt
+	AwaitingAnswer
+)
+
+// Step identifies a stage and, for member steps, its subject.
+type Step struct {
+	Stage  Stage
+	Member string
 }

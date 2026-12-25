@@ -13,6 +13,7 @@ import (
 	launch "github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 
 	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
@@ -36,6 +37,7 @@ type rexLaunch struct {
 	root     string
 	events   []launch.Event
 	out      bytes.Buffer
+	lastDown staffing.DownExecution
 	log      sessionlog.Log
 	driver   *launchRex
 	starts   []staffing.MemberStart
@@ -86,7 +88,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 		f.starts = append(f.starts, f.member(member))
 	}
 	f.panes = make(map[string]name.PaneID)
-	f.Launcher = launch.OnBoot(f.starts, team.Observation(), project, start, 3000, &f.out)
+	f.Launcher = launch.OnBoot(f.starts, team.Observation(), project, start, 3000)
 	f.Observe(func(e launch.Event) { f.events = append(f.events, e) })
 	now := time.Unix(10, 0)
 	f.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) { now = now.Add(wait) })
@@ -135,11 +137,36 @@ func (f *rexLaunch) tabID() string {
 
 func (f *rexLaunch) Observe(observe func(launch.Event)) {
 	f.Launcher.Observe(func(e launch.Event) {
+		if e.Report != nil {
+			f.writeReport(e)
+			return
+		}
 		if e.Member != "" && e.Pane != "" {
 			f.panes[e.Member] = e.Pane
 		}
 		observe(e)
 	})
+}
+
+func (f *rexLaunch) writeReport(e launch.Event) {
+	for _, text := range display.StaffingReport(e.Report) {
+		f.out.WriteString(text)
+	}
+}
+
+func (f *rexLaunch) Boot(up string) error {
+	return display.StaffingError(f.Launcher.Boot(up))
+}
+
+func (f *rexLaunch) Down(order launch.DownReportOrder, self name.PaneID, dry bool) (staffing.DownExecution, error) {
+	result, err := f.Launcher.Down(order, self, dry)
+	f.lastDown = result
+	return result, display.StaffingError(err)
+}
+
+func (f *rexLaunch) DownWorker(label name.Seen, self name.PaneID, dry bool) (int, error) {
+	result, err := f.Launcher.DownWorker(label, self, dry, staffing.Down{})
+	return result.Counts().Total(), display.StaffingError(err)
 }
 
 func (f *rexLaunch) WithWaitClock(now func() time.Time, pause func(time.Duration)) {
@@ -153,7 +180,7 @@ func (f *rexLaunch) WithWaitClock(now func() time.Time, pause func(time.Duration
 }
 
 func (f *rexLaunch) useLauncher(ms int) {
-	f.Launcher = launch.On(f.starts, f.team.Observation(), f.project, f.driver, ms, &f.out).
+	f.Launcher = launch.On(f.starts, f.team.Observation(), f.project, f.driver, ms).
 		WithWaitClock(f.now, f.pause).WithSessions(f.sessions)
 	f.Observe(func(e launch.Event) { f.events = append(f.events, e) })
 }
@@ -251,13 +278,13 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 	worker := f.member("helper")
 	worker.From, _ = name.ParseMemberName("lead")
 	worker.Purpose = "review"
-	workerLauncher := launch.On(f.starts, f.team.Observation(), f.project, f.driver, 3000, &f.out).WithSessions(f.sessions)
+	workerLauncher := launch.On(f.starts, f.team.Observation(), f.project, f.driver, 3000).WithSessions(f.sessions).Observe(f.writeReport)
 	if err := workerLauncher.Hire(&worker, "Read the plan.", f.now); err != nil {
 		t.Fatal(err)
 	}
 	label := name.Observe("worker:demo/helper")
-	if count, err := workerLauncher.DownWorker(label, "", false); err != nil || count != 1 {
-		t.Fatalf("worker down = %d, %v", count, err)
+	if result, err := workerLauncher.DownWorker(label, "", false, staffing.Down{}); err != nil || result.Counts().Total() != 1 {
+		t.Fatalf("worker down = %+v, %v", result, err)
 	}
 
 	if count, err := f.downFromDefinition(f.starts, fresh, true); err != nil || count != 3 {

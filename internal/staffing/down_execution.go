@@ -1,0 +1,147 @@
+package staffing
+
+import "github.com/aq2bq/hergy/internal/domain/name"
+
+// DownPane identifies one close attempt, including the caller and watcher.
+type DownPane struct {
+	PlannedPaneClose
+	Caller, Watcher bool
+}
+
+// CloseAttempt identifies the pane about to be closed or previewed.
+func (p PlannedPaneClose) CloseAttempt(team name.Seen, caller bool) DownPane {
+	return DownPane{PlannedPaneClose: p, Caller: caller, Watcher: !p.Worker && p.Name.String() == team.Watcher().String()}
+}
+
+// DownPaneResult records a preview or the outcome of a close request.
+type DownPaneResult struct {
+	DownPane
+	Result PaneCloseResult
+}
+
+// DownExecution keeps the attempts in execution order and the evidence used
+// to decide whether to finish the launch or hire.
+type DownExecution struct {
+	Panes   []DownPaneResult
+	Outcome LaunchDown
+}
+
+// RecordClose adds the result of one close or preview.
+func (d *DownExecution) RecordClose(pane DownPane, dry bool, err error) {
+	result := Closed
+	switch {
+	case dry:
+		result = ClosePlanned
+	case err != nil:
+		result = CloseRefused
+	}
+	d.Panes = append(d.Panes, DownPaneResult{DownPane: pane, Result: result})
+}
+
+// DownCounts distinguishes the panes belonging to members, hires and the watcher.
+type DownCounts struct{ Members, Workers, Watchers int }
+
+// Total is the number of panes successfully closed or previewed.
+func (c DownCounts) Total() int { return c.Members + c.Workers + c.Watchers }
+
+// Counts accounts only for panes that were closed or are in the preview.
+func (d DownExecution) Counts() DownCounts {
+	var count DownCounts
+	for _, pane := range d.Panes {
+		if pane.Result != Closed && pane.Result != ClosePlanned {
+			continue
+		}
+		switch {
+		case pane.Watcher:
+			count.Watchers++
+		case pane.Worker:
+			count.Workers++
+		default:
+			count.Members++
+		}
+	}
+	return count
+}
+
+// DownNoticeKind distinguishes reports made before closing from their summaries.
+type DownNoticeKind uint8
+
+// Notices cover individual close plans and their final counts.
+const (
+	DownMissingMember DownNoticeKind = iota + 1
+	DownClosingPane
+	DownClosingWorkerTab
+	DownNothingVisible
+	DownSkippedWorker
+	DownCompleted
+)
+
+// DownNotice is reportable progress from a down or its preview.
+type DownNotice struct {
+	Kind           DownNoticeKind
+	Dry            bool
+	Target         name.Seen
+	Pane           DownPane
+	Count, Missing int
+}
+
+func (DownNotice) staffingReport() {}
+
+// TeamSummary chooses between a close count and an already absent launch.
+func (d DownExecution) TeamSummary(team name.Seen, dry bool, missing int) DownNotice {
+	count := d.Counts().Total()
+	if count == 0 {
+		return DownNotice{Kind: DownNothingVisible, Target: team, Dry: dry}
+	}
+	return DownNotice{Kind: DownCompleted, Dry: dry, Count: count, Missing: missing}
+}
+
+// WorkerSummary reports a worker skipped only when neither pane nor tab closed.
+func (d DownExecution) WorkerSummary(worker name.Seen, dry, tabClosed bool) DownNotice {
+	count := d.Counts().Total()
+	if count == 0 && !tabClosed {
+		return DownNotice{Kind: DownSkippedWorker, Target: worker, Dry: dry}
+	}
+	return DownNotice{Kind: DownCompleted, Dry: dry, Count: count}
+}
+
+// DownTimeout describes remaining panes in the order they are reported.
+type DownTimeout struct {
+	Target         name.Seen
+	Remaining      []name.Seen
+	Milliseconds   int
+	Worker, Caller bool
+}
+
+func (e *DownTimeout) Error() string { return "timed out waiting for panes to close" }
+
+// TeamTimeout keeps the planned close order, then appends panes that were not
+// in that phase's plan in the order they were observed.
+func (p TeamDownPlan) TeamTimeout(team name.Seen, caller PaneRef, milliseconds int, remaining []DownPlacement) *DownTimeout {
+	labels := make(map[PaneRef]name.Seen, len(remaining))
+	for _, pane := range remaining {
+		labels[pane.Pane] = pane.Name
+	}
+	result := &DownTimeout{Target: team, Caller: caller != "", Milliseconds: milliseconds}
+	for _, pane := range p.Panes {
+		if label, exists := labels[pane.Pane]; exists {
+			result.Remaining = append(result.Remaining, label)
+			delete(labels, pane.Pane)
+		}
+	}
+	for _, pane := range remaining {
+		if label, exists := labels[pane.Pane]; exists {
+			result.Remaining = append(result.Remaining, label)
+		}
+	}
+	return result
+}
+
+// WorkerTimeout retains the pane order from the final worker observation.
+func WorkerTimeout(worker name.Seen, milliseconds int, remaining []DownPlacement) *DownTimeout {
+	result := &DownTimeout{Target: worker, Worker: true, Milliseconds: milliseconds}
+	for _, pane := range remaining {
+		result.Remaining = append(result.Remaining, pane.Name)
+	}
+	return result
+}

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -29,8 +30,8 @@ func TestRexStartupOutputAndStagesKeepTheirOrder(t *testing.T) {
 	}
 	var stages []string
 	for _, event := range f.events {
-		if event.Stage != "" {
-			stages = append(stages, event.Stage)
+		if stage := display.StaffingStage(event.Stage); stage != "" {
+			stages = append(stages, stage)
 		}
 	}
 	wantStages := []string{
@@ -102,7 +103,7 @@ func TestRexDownOutputOrdersAbsencesAndCallerInPreviewAndExecution(t *testing.T)
 		name.Observe("demo-lead"), name.Observe("demo-absent"), name.Observe("demo-builder"),
 	}}
 	f.out.Reset()
-	if _, _, err := f.Down(order, leadID, true); err != nil {
+	if _, err := f.Down(order, leadID, true); err != nil {
 		t.Fatal(err)
 	}
 	want := i18n.Tf("down.would_skip", "demo-absent") +
@@ -133,7 +134,7 @@ func TestRexDownOutputOrdersAbsencesAndCallerInPreviewAndExecution(t *testing.T)
 		t.Fatalf("worker down output = %q, want %q", got, want)
 	}
 	f.out.Reset()
-	if _, _, err := f.Down(order, leadID, false); err != nil {
+	if _, err := f.Down(order, leadID, false); err != nil {
 		t.Fatal(err)
 	}
 	want = i18n.Tf("down.skipped", "demo-absent") +

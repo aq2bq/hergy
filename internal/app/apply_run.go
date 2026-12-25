@@ -260,7 +260,7 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, select
 		if phase.Resend || errors.Is(err, launcher.ErrCancelled) {
 			return err
 		}
-		f := l.Failure(err)
+		f := l.Failure(display.StaffingError(err))
 		if f.Member == "" && f.Panes == 0 {
 			return err
 		}

@@ -1,6 +1,11 @@
 package staffing
 
-import "github.com/aq2bq/hergy/internal/domain/name"
+import (
+	"maps"
+	"slices"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+)
 
 // DownRequest resolves a word against registered launches and hires.
 type DownRequest string
@@ -123,4 +128,24 @@ func RegisteredDownCandidates(running []name.Seen, registered []*Launch) []int {
 		additional = append(additional, i)
 	}
 	return additional
+}
+
+// MemberLabels lists named member panes for a preview, in definition order
+// followed by the remaining labels in name order.
+func (s TeamDownState) MemberLabels(team name.Seen, configured []MemberStart) []string {
+	remaining := make(map[string]bool, len(s.Members))
+	for _, pane := range s.Members {
+		if pane.String() != team.Watcher().String() {
+			remaining[name.ShortIn(pane, team).String()] = true
+		}
+	}
+	var labels []string
+	for _, member := range configured {
+		short := member.Short.String()
+		if remaining[short] {
+			labels = append(labels, short)
+			delete(remaining, short)
+		}
+	}
+	return append(labels, slices.Sorted(maps.Keys(remaining))...)
 }

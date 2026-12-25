@@ -50,8 +50,8 @@ func (f *rexLaunch) downFromDefinition(members []staffing.MemberStart, self name
 }
 
 func (f *rexLaunch) downWithOrder(order launch.DownReportOrder, self name.PaneID, dry bool) (int, error) {
-	count, _, err := f.Down(order, self, dry)
-	return count, err
+	result, err := f.Down(order, self, dry)
+	return result.Counts().Total(), err
 }
 
 func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
@@ -91,7 +91,7 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			}
 			registered := registeredDown(t, f.team).Panes()
 			var planned []staffing.PaneRef
-			for _, closed := range f.ClosedPanes() {
+			for _, closed := range f.lastDown.Panes {
 				planned = append(planned, staffing.PaneRef(closed.Pane))
 			}
 			slices.Sort(registered)
@@ -112,12 +112,12 @@ func TestRexTeamDownPlansAndClosesOnlyOwnedPanes(t *testing.T) {
 			if count, err := downRex(f, path, lead, false); err != nil || count != 4 {
 				t.Fatalf("down = %d, %v", count, err)
 			}
-			closed := f.ClosedPanes()
-			if len(closed) != 4 || closed[3].Pane != lead {
+			closed := f.lastDown.Panes
+			if len(closed) != 4 || closed[3].Pane != staffing.PaneRef(lead) {
 				t.Fatalf("closed = %v", closed)
 			}
-			if !slices.ContainsFunc(closed, func(p launch.ClosedPane) bool { return p.Pane == workerPane && p.Worker }) ||
-				!slices.ContainsFunc(closed, func(p launch.ClosedPane) bool { return p.Name.String() == "demo-turns" && p.Watcher }) {
+			if !slices.ContainsFunc(closed, func(p staffing.DownPaneResult) bool { return p.Pane == staffing.PaneRef(workerPane) && p.Worker }) ||
+				!slices.ContainsFunc(closed, func(p staffing.DownPaneResult) bool { return p.Name.String() == "demo-turns" && p.Watcher }) {
 				t.Fatalf("worker or watcher missing: %v", closed)
 			}
 			if strings.Contains(f.trace(t), "90b85942a5ff") || strings.Contains(f.trace(t), "90b85942a5fe") {
@@ -156,7 +156,7 @@ func TestRexTeamDownProjectsRegisteredPanesThroughObservation(t *testing.T) {
 						want = registration
 					}
 					var got []staffing.PaneRef
-					for _, closed := range f.ClosedPanes() {
+					for _, closed := range f.lastDown.Panes {
 						got = append(got, staffing.PaneRef(closed.Pane))
 					}
 					if err != nil || count != len(want) || !slices.Equal(got, want) {
@@ -224,7 +224,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 			count, err := f.downFromDefinition(f.starts, lead, false)
 			elapsed := f.now().Sub(start)
 			if timeout {
-				if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
+				if _, ok := errors.AsType[*staffing.DownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
 					t.Fatalf("down = %d, %v after %s", count, err, elapsed)
 				}
 				if want := i18n.Tf("error.team_not_gone_self", "demo-helper", 350, f.team); err.Error() != want ||
@@ -372,7 +372,7 @@ func TestRexDownReportsReadFailureInsteadOfAssumingRelease(t *testing.T) {
 	if count != 1 || err == nil || strings.Contains(f.trace(t), "close "+lead.String()) {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
-	if _, timeout := errors.AsType[*launch.TeamDownTimeout](err); timeout {
+	if _, timeout := errors.AsType[*staffing.DownTimeout](err); timeout {
 		t.Fatalf("read failure was reported as release timeout: %v", err)
 	}
 }
@@ -407,7 +407,7 @@ func TestRexDownTimeoutWithoutCallerNamesEveryRemainingPane(t *testing.T) {
 	count, err := f.downWithOrder(launch.DownReportOrder{
 		Members: []name.Seen{f.starts[0].Name.Observation(), f.starts[1].Name.Observation()}, RosterFirst: true,
 	}, "", false)
-	if _, ok := errors.AsType[*launch.TeamDownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {
+	if _, ok := errors.AsType[*staffing.DownTimeout](err); !ok || count != 2 || f.now().Sub(start) != 250*time.Millisecond {
 		t.Fatalf("down = %d, %v, elapsed = %s", count, err, f.now().Sub(start))
 	}
 	if want := i18n.Tf("error.team_not_gone", "demo-lead, demo-builder", 250, f.team); err.Error() != want {

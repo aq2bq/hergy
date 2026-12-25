@@ -1,7 +1,6 @@
 package launcher
 
 import (
-	"io"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -27,7 +26,7 @@ func TestLegacyWorkerDownPrefersPaneLabelAndKeepsOtherPanes(t *testing.T) {
 			{PaneID: "unnamed", Name: other},
 		},
 	}
-	l := On(nil, name.Observe("demo"), place.Project{}, driver, 100, io.Discard)
+	l := On(nil, name.Observe("demo"), place.Project{}, driver, 100)
 	targets, otherPanes, err := l.workerDownPanes("worker-tab", worker, staffing.Down{})
 	if err != nil || !otherPanes || len(targets) != 3 ||
 		targets[0].pane != "named-worker" || targets[0].stopped ||
@@ -50,3 +49,31 @@ func (d downObservationTerminal) DownInventory() (staffing.Down, []rexadapter.Pa
 func (d downObservationTerminal) LiveAgents() ([]rexadapter.Agent, error) {
 	return d.agents, nil
 }
+
+func TestDownReportsCallerBeforeIssuingClose(t *testing.T) {
+	const caller name.PaneID = "calling-pane"
+	var notice staffing.DownNotice
+	driver := downClosingTerminal{close: func(pane name.PaneID) error {
+		if pane != caller || notice.Kind != staffing.DownClosingPane || !notice.Pane.Caller || notice.Dry {
+			t.Fatalf("caller close happened without its report: pane=%s, report=%+v", pane, notice)
+		}
+		return nil
+	}}
+	l := On(nil, name.Observe("demo"), place.Project{}, driver, 100).Observe(func(event Event) {
+		notice, _ = event.Report.(staffing.DownNotice)
+	})
+	var result staffing.DownExecution
+	if err := l.closePane(&result, downTarget{name: name.Observe("demo-lead"), pane: caller, self: true}, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Panes) != 1 || result.Panes[0].Result != staffing.Closed {
+		t.Fatalf("caller close result = %+v", result.Panes)
+	}
+}
+
+type downClosingTerminal struct {
+	Terminal
+	close func(name.PaneID) error
+}
+
+func (d downClosingTerminal) ClosePane(pane name.PaneID) error { return d.close(pane) }

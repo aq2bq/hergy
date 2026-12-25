@@ -95,7 +95,7 @@ func TestRexActivityAndStatusFollowTheLastOwnedWorkerPane(t *testing.T) {
 					t.Fatal(err)
 				}
 				out, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
-				if err != nil || out.Closed != (DownClosed{Workers: 1}) {
+				if err != nil || out.Closed != (staffing.DownCounts{Workers: 1}) {
 					t.Fatalf("down with only the worker pane left = %+v, %v", out.Closed, err)
 				}
 				if _, err := os.Stat(workerFile); !os.IsNotExist(err) {

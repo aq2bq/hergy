@@ -7,7 +7,7 @@ import (
 
 // MemberProgressReport renders the failure report for a Staffing operation.
 func MemberProgressReport(reading progress.Reading) []string {
-	lines := []string{i18n.Tf("progress.stopped", reading.Stage)}
+	lines := []string{i18n.Tf("progress.stopped", StaffingStage(reading.Stage))}
 	if reading.TabID != "" {
 		lines = append(lines, i18n.Tf("progress.created_tab", reading.TabID))
 	}

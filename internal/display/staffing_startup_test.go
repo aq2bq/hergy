@@ -1,10 +1,9 @@
-package launcher
+package display
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
@@ -13,24 +12,20 @@ func TestStartupNextNamesTheWayOnForEachCommand(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("demo")
-	memberName, _ := name.ParseMemberName("lead")
-	agent, _ := team.Member(memberName)
-	member := &staffing.MemberStart{Name: agent, Short: memberName.Short()}
 	for _, tc := range []struct {
 		label string
-		next  StartupNext
+		next  staffing.StartupContinuation
 		words string
 	}{
-		{"up", NextUp("demo", "hergy up demo"), "hergy up demo"},
-		{"hire", NextHire(), "hergy hire"},
-		{"refresh", NextRefresh(), "hergy refresh demo-lead"},
+		{"up", staffing.StartupContinuation{Operation: staffing.StartupUp, Team: "demo", Up: "hergy up demo"}, "hergy up demo"},
+		{"hire", staffing.StartupContinuation{Operation: staffing.StartupHire}, "hergy hire"},
+		{"refresh", staffing.StartupContinuation{Operation: staffing.StartupRefresh}, "hergy refresh demo-lead"},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
-			if command := tc.next.Command(member); !strings.Contains(command, tc.words) {
+			if command := startupCommand(tc.next, "demo-lead"); !strings.Contains(command, tc.words) {
 				t.Errorf("command = %q, want %q", command, tc.words)
 			}
-			line := tc.next.Line(member, "fixture-tab")
+			line := StartupWaitLine(&staffing.StartupWait{StartupContinuation: tc.next, Member: "demo-lead", TabID: "fixture-tab"})
 			for _, want := range []string{"fixture-tab", "demo-lead", tc.words} {
 				if !strings.Contains(line, want) {
 					t.Errorf("interrupt line = %q, want %q", line, want)

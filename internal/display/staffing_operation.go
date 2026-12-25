@@ -1,0 +1,220 @@
+package display
+
+import (
+	"errors"
+	"strings"
+
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/progress"
+)
+
+// StaffingStage renders the current operation stage.
+func StaffingStage(step progress.Step) string {
+	switch step.Stage {
+	case progress.Preflight:
+		return i18n.T("progress.stage.preflight")
+	case progress.CreatingPanes:
+		return i18n.T("progress.stage.creating_panes")
+	case progress.CreatingTab:
+		return i18n.T("progress.stage.creating_tab")
+	case progress.ClosingMembers:
+		return i18n.T("progress.stage.closing")
+	case progress.CheckingMember:
+		return i18n.Tf("progress.stage.checking", step.Member)
+	case progress.RecheckingMember:
+		return i18n.Tf("progress.stage.rechecking", step.Member)
+	case progress.StartingMember:
+		return i18n.Tf("progress.stage.starting", step.Member)
+	case progress.SubmittingPrompt:
+		return i18n.Tf("progress.stage.submitting", step.Member)
+	case progress.AwaitingAnswer:
+		return i18n.Tf("progress.stage.awaiting", step.Member)
+	default:
+		return ""
+	}
+}
+
+// StaffingReport renders an operation's notice without changing its event order.
+func StaffingReport(report staffing.OperationReport) []string {
+	switch r := report.(type) {
+	case staffing.DownNotice:
+		return []string{downNotice(r)}
+	case staffing.LaunchNotice:
+		return []string{launchNotice(r)}
+	case staffing.PlacementReport:
+		return placementReport(r)
+	case staffing.ResendReport:
+		if len(r.Received) != 0 {
+			return []string{i18n.Tf("launcher.reprompt_submitted", strings.Join(r.Received, ", "))}
+		}
+	case staffing.StartupWait:
+		return []string{i18n.Tf("launcher.startup_blocked", r.Member, tabNamed(r.Tab, r.TabID), r.Pane, r.Kind)}
+	}
+	return nil
+}
+
+func launchNotice(r staffing.LaunchNotice) string {
+	switch r.Kind {
+	case staffing.BootCompleted:
+		return i18n.Tf("launcher.boot_complete", r.Team, r.TabID)
+	case staffing.BootPromptsSubmitted:
+		return i18n.T("launcher.boot_submitted")
+	case staffing.WatcherFailed:
+		return i18n.Tf("launcher.watcher_failed", r.Team, r.Cause.Error(), r.Team)
+	case staffing.WatcherStarted:
+		return i18n.Tf("launcher.watcher_started", r.Team, r.Pane)
+	case staffing.WatcherSized:
+		return i18n.Tf("launcher.watcher_rows", r.Pane, r.Rows)
+	case staffing.MemberFocused:
+		return i18n.Tf("focus.focused", r.Member)
+	case staffing.WorkerHired:
+		return i18n.Tf("launcher.hired", r.Member, r.TabID)
+	case staffing.MemberPromptSubmitted:
+		return i18n.Tf("launcher.submitted", r.Member, r.Pane)
+	case staffing.StartupResumed:
+		return i18n.Tf("launcher.startup_unblocked", r.Member)
+	default:
+		return ""
+	}
+}
+
+func placementReport(r staffing.PlacementReport) []string {
+	var lines []string
+	if len(r.Restarted) != 0 {
+		lines = append(lines, i18n.Tf("launcher.refresh_restarted", strings.Join(r.Restarted, ", ")))
+	}
+	if len(r.Added) != 0 {
+		lines = append(lines, i18n.Tf("launcher.refresh_added", strings.Join(r.Added, ", "), tabNamed(r.Tab, r.TabID)))
+		if r.SuggestResend {
+			lines = append(lines, i18n.Tf("next", i18n.Tf("launcher.refresh_added_next", r.Team))+"\n")
+		}
+	}
+	return lines
+}
+
+func tabNamed(label, id string) string {
+	if label == "" || id == "" {
+		return id
+	}
+	return i18n.Tf("launcher.tab_named", label, id)
+}
+
+// StartupWaitLine tells the user how to continue after interrupting a question.
+func StartupWaitLine(wait *staffing.StartupWait) string {
+	if wait == nil {
+		return ""
+	}
+	tab := tabNamed(wait.Tab, wait.TabID)
+	switch wait.Operation {
+	case staffing.StartupUp:
+		return i18n.Tf("launcher.startup_next_up", tab, wait.Member, wait.Team, wait.Up)
+	case staffing.StartupHire:
+		return i18n.Tf("launcher.startup_next_hire", tab, wait.Member)
+	case staffing.StartupRefresh:
+		return i18n.Tf("launcher.startup_next_refresh", tab, wait.Member)
+	default:
+		return ""
+	}
+}
+
+func startupCommand(next staffing.StartupContinuation, member string) string {
+	switch next.Operation {
+	case staffing.StartupUp:
+		return i18n.Tf("launcher.startup_command_up", next.Team, next.Up)
+	case staffing.StartupHire:
+		return i18n.T("launcher.startup_command_hire")
+	case staffing.StartupRefresh:
+		return i18n.Tf("launcher.startup_command_refresh", member)
+	default:
+		return ""
+	}
+}
+
+func downNotice(r staffing.DownNotice) string {
+	switch r.Kind {
+	case staffing.DownMissingMember:
+		if r.Dry {
+			return i18n.Tf("down.would_skip", r.Target)
+		}
+		return i18n.Tf("down.skipped", r.Target)
+	case staffing.DownClosingPane:
+		return i18n.Tf(downPaneKey(r.Pane, r.Dry), r.Pane.Name, r.Pane.Pane)
+	case staffing.DownClosingWorkerTab:
+		if r.Dry {
+			return i18n.Tf("down.would_close_tab", r.Target)
+		}
+		return i18n.Tf("down.closing_tab", r.Target)
+	case staffing.DownNothingVisible:
+		return i18n.Tf("down.absent_only", r.Target)
+	case staffing.DownSkippedWorker:
+		return i18n.Tf("down.skipped", r.Target)
+	case staffing.DownCompleted:
+		if r.Dry {
+			return i18n.Tf("down.dry_done", r.Count, r.Missing)
+		}
+		return i18n.Tf("down.done", r.Count, r.Missing)
+	default:
+		return ""
+	}
+}
+
+func downPaneKey(pane staffing.DownPane, dry bool) string {
+	switch {
+	case pane.Caller && pane.Worker:
+		if dry {
+			return "down.would_close_worker_self"
+		}
+		return "down.closing_worker_self"
+	case pane.Caller:
+		if dry {
+			return "down.would_close_self"
+		}
+		return "down.closing_self"
+	case pane.Stopped:
+		if dry {
+			return "down.would_close_stopped"
+		}
+		return "down.closing_stopped"
+	case pane.Worker:
+		if dry {
+			return "down.would_close_worker"
+		}
+		return "down.closing_worker"
+	default:
+		if dry {
+			return "down.would_close"
+		}
+		return "down.closing"
+	}
+}
+
+type staffingReportError struct {
+	message string
+	cause   error
+}
+
+func (e staffingReportError) Error() string { return e.message }
+func (e staffingReportError) Unwrap() error { return e.cause }
+
+// StaffingError renders a Staffing failure at the caller's presentation boundary.
+func StaffingError(err error) error {
+	if timeout, ok := errors.AsType[*staffing.DownTimeout](err); ok {
+		key := "error.team_not_gone"
+		switch {
+		case timeout.Worker:
+			key = "error.worker_not_gone"
+		case timeout.Caller:
+			key = "error.team_not_gone_self"
+		}
+		names := make([]string, len(timeout.Remaining))
+		for i, name := range timeout.Remaining {
+			names[i] = name.String()
+		}
+		return staffingReportError{i18n.Tf(key, strings.Join(names, ", "), timeout.Milliseconds, timeout.Target), err}
+	}
+	if ended, ok := errors.AsType[*staffing.StartupEnded](err); ok {
+		return staffingReportError{i18n.Tf("error.startup_ended", ended.Member, ended.Kind, startupCommand(ended.StartupContinuation, ended.Member)), err}
+	}
+	return err
+}

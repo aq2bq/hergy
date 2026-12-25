@@ -1,15 +1,12 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
-	"maps"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/staffing/worktree"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -53,7 +50,7 @@ type DownInput struct {
 	Observe            func(DownEvent)
 }
 
-// DownEvent lets a caller display a plan and launcher text before a pane closes.
+// DownEvent lets a caller display a plan and reports before a pane closes.
 // Failure is emitted before cleanup; no event writes to a process stream.
 type DownEvent struct {
 	Plan    *DownPlan
@@ -79,16 +76,11 @@ type DownPlan struct {
 // DownedWorker identifies the single worker selected by down.
 type DownedWorker struct{ Team, Agent domainname.Seen }
 
-// DownClosed counts successful pane closes. The watcher is separate so each
-// entry point can select the counts it presents without altering the API.
-type DownClosed struct{ Members, Workers, Watchers int }
-
-// DownResult carries display text from the lower-level launcher without writing
-// to a process stream. OperationErr distinguishes an execution failure from a
+// DownResult carries the counts and rendered report. OperationErr distinguishes an execution failure from a
 // later cleanup failure, preserving the CLI's reporting and exit codes.
 type DownResult struct {
 	Plan         DownPlan
-	Closed       DownClosed
+	Closed       staffing.DownCounts
 	Output       string
 	PluginNote   string
 	ShowHeader   bool
@@ -141,8 +133,8 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 		out.PluginNote = pluginNote()
 		downEvent(in, DownEvent{Text: out.PluginNote})
 	}
-	text := &downText{observe: in.Observe}
-	l, err := downLauncher(ctx, in, plan, text)
+	text := &downText{input: in}
+	l, err := downLauncher(ctx, in, plan, text.report)
 	if err != nil {
 		return out, err
 	}
@@ -150,8 +142,9 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if !plan.Stopped {
 		order = launcher.DownReportOrder{Members: plan.Members, RosterFirst: true}
 	}
-	_, outcome, closeErr := l.Down(order, in.SelfPane, in.Dry)
-	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
+	execution, closeErr := l.Down(order, in.SelfPane, in.Dry)
+	closeErr = display.StaffingError(closeErr)
+	out.Output, out.Closed = text.String(), execution.Counts()
 	if in.Dry {
 		if closeErr == nil {
 			out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
@@ -159,7 +152,7 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 		}
 		return out, closeErr
 	}
-	return completeTeamDown(ctx, in, out, outcome, closeErr, dirs)
+	return completeTeamDown(ctx, in, out, execution.Outcome, closeErr, dirs)
 }
 
 func completeTeamDown(ctx context.Context, in DownInput, out DownResult, outcome staffing.LaunchDown, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
@@ -198,13 +191,15 @@ func teamDownPlan(in DownInput) DownPlan {
 	plan := DownPlan{Team: chosen, Project: project,
 		Workers: staffingrex.WorkerNames(chosen.State.Staffing()), Owner: worktree.TeamOwner(project, chosen.Team.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
-	plan.MemberLabels = stopMemberLabels(chosen, in.Target.tabs, plan.Built)
+	var configured []staffing.MemberStart
 	var defined []domainname.Seen
 	if plan.Built != nil {
-		for _, start := range plan.Built.Starts {
+		configured = plan.Built.Starts
+		for _, start := range configured {
 			defined = append(defined, start.Name.Observation())
 		}
 	}
+	plan.MemberLabels = in.Target.observed.MemberLabels(chosen.Team.Observation(), configured)
 	plan.Members, plan.Stopped = in.Target.observed.Roster(defined, plan.Reason == nil)
 	if plan.Stopped {
 		plan.Reason = nil
@@ -212,28 +207,7 @@ func teamDownPlan(in DownInput) DownPlan {
 	return plan
 }
 
-func stopMemberLabels(run staffingrex.Running, tabs []staffingrex.TeamTab, built *Resolved) []string {
-	name := run.Team.Observation()
-	remaining := map[string]bool{}
-	for _, pane := range staffingrex.MemberPanes(tabs, name) {
-		if pane.String() != name.Watcher().String() {
-			remaining[domainname.ShortIn(pane, name).String()] = true
-		}
-	}
-	var labels []string
-	if built != nil {
-		for _, member := range built.Starts {
-			short := member.Short.String()
-			if remaining[short] {
-				labels = append(labels, short)
-				delete(remaining, short)
-			}
-		}
-	}
-	return append(labels, slices.Sorted(maps.Keys(remaining))...)
-}
-
-func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, text io.Writer) (*launcher.Launcher, error) {
+func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, report func(launcher.Event)) (*launcher.Launcher, error) {
 	r := plan.Built
 	if r == nil {
 		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
@@ -243,7 +217,7 @@ func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, text io.Wri
 	if err != nil {
 		return nil, err
 	}
-	l := launcher.On(r.Starts, plan.Team.Team.Observation(), plan.Project, bound, in.Timeout, text)
+	l := launcher.On(r.Starts, plan.Team.Team.Observation(), plan.Project, bound, in.Timeout).Observe(report)
 	l.WithContext(ctx).WithDownClock(in.Now, in.Pause)
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
@@ -277,21 +251,19 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if !in.Dry && in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
-	text := &downText{observe: in.Observe}
-	l, err := downLauncher(ctx, in, &out.Plan, text)
+	text := &downText{input: in}
+	l, err := downLauncher(ctx, in, &out.Plan, text.report)
 	if err != nil {
 		return out, err
 	}
-	var outcome staffing.LaunchDown
 	if worker.Plan.Valid() {
 		if err := confirmWorkerDown(in.Target.team.State.Name(), worker.Plan); err != nil {
 			return out, err
 		}
-		outcome, err = l.DownWorkerPlanned(worker.Label, in.SelfPane, in.Dry, worker.Plan)
-	} else {
-		_, err = l.DownWorker(worker.Label, in.SelfPane, in.Dry)
 	}
-	out.Output, out.Closed = text.String(), closedOf(l.ClosedPanes())
+	execution, err := l.DownWorker(worker.Label, in.SelfPane, in.Dry, worker.Plan)
+	err = display.StaffingError(err)
+	out.Output, out.Closed = text.String(), execution.Counts()
 	out.Started = !in.Dry
 	if !in.Dry {
 		out.OperationErr = err
@@ -308,7 +280,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 			name, nameErr := domainname.ParseTeamName(worker.Team.String())
 			if nameErr == nil {
 				if worker.Plan.Valid() {
-					stateErr = store.FinishWorkerDown(name, in.Target.team.State.Generation(), worker.Plan, outcome)
+					stateErr = store.FinishWorkerDown(name, in.Target.team.State.Generation(), worker.Plan, execution.Outcome)
 				} else {
 					stateErr = store.RemoveWorker(name, in.Target.team.State.Generation(), worker.Agent.String())
 				}
@@ -351,21 +323,6 @@ func clearTurn(teamName string) error {
 	return errors.Join(turnfile.Clear(dir, teamName), recoveryfile.Clear(dir, teamName))
 }
 
-func closedOf(panes []launcher.ClosedPane) DownClosed {
-	var count DownClosed
-	for _, pane := range panes {
-		switch {
-		case pane.Watcher:
-			count.Watchers++
-		case pane.Worker:
-			count.Workers++
-		default:
-			count.Members++
-		}
-	}
-	return count
-}
-
 // stopProject uses the run's project whenever known. Only an unrecorded run
 // falls back to the caller's project (stage C decision 2).
 func stopProject(teamProject, callerProject domainplace.Project) domainplace.Project {
@@ -382,18 +339,16 @@ func downEvent(in DownInput, event DownEvent) {
 }
 
 type downText struct {
-	bytes.Buffer
-	observe func(DownEvent)
+	strings.Builder
+	input DownInput
 }
 
-func (w *downText) Write(text []byte) (int, error) {
-	if w.observe != nil {
-		w.observe(DownEvent{Text: string(text)})
+func (w *downText) report(e launcher.Event) {
+	for _, text := range display.StaffingReport(e.Report) {
+		downEvent(w.input, DownEvent{Text: text})
+		w.WriteString(text)
 	}
-	return w.Buffer.Write(text)
 }
-
-func (w *downText) WriteString(text string) (int, error) { return w.Write([]byte(text)) }
 
 func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.LaunchDown) error {
 	store, err := staffingfile.Open()
