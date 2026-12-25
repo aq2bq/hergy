@@ -11,29 +11,31 @@ func TestActivityCardsKeepBothTheBoardAndListOrder(t *testing.T) {
 		{Name: "working", State: TeamWorking},
 		{Name: "a-z", State: WaitingAnswer, Elapsed: 8 * time.Minute},
 		{Name: "later-stop", State: Stalled, Elapsed: time.Minute},
-		{Name: "a_zzz", State: WaitingAnswer, Elapsed: 2 * time.Minute},
+		{Name: "a_zzz", State: WaitingAnswer, Elapsed: 3 * time.Minute},
 		{Name: "handoff", State: WaitingTurn, Elapsed: 9 * time.Minute},
+		{Name: "z-permission", State: WaitingAnswer, Elapsed: 9 * time.Minute},
 		{Name: "older-stop", State: Stalled, Elapsed: 4 * time.Minute},
 		{Name: "aa", State: WaitingAnswer, Elapsed: 10 * time.Minute},
 		{Name: "a0", State: WaitingAnswer, Elapsed: 3 * time.Minute},
 	}
 	original := slices.Clone(cards)
-	for _, test := range []struct {
-		order ActivityOrder
-		names []string
+	want := []struct {
+		name string
+		rank int
 	}{
-		{ActivityListOrder, []string{"aa", "handoff", "a-z", "a0", "a_zzz", "older-stop", "later-stop", "working"}},
-		{ActivityBoardOrder, []string{"a_zzz", "a-z", "a0", "aa", "handoff", "later-stop", "older-stop", "working"}},
-	} {
-		var got []string
-		for _, team := range cards.Ordered(test.order) {
-			got = append(got, team.Name)
+		{"aa", 0}, {"z-permission", 0}, {"handoff", 1}, {"a-z", 0}, {"a0", 0}, {"a_zzz", 0},
+		{"older-stop", 2}, {"later-stop", 2}, {"working", 3},
+	}
+	order := cards.Order()
+	if len(order) != len(want) {
+		t.Fatalf("order = %+v", order)
+	}
+	for i, choice := range order {
+		if name := cards[choice.Index].Name; name != want[i].name || choice.BoardRank != want[i].rank {
+			t.Errorf("position %d = %q with rank %d, want %q with rank %d", i, name, choice.BoardRank, want[i].name, want[i].rank)
 		}
-		if !slices.Equal(got, test.names) {
-			t.Errorf("order %v = %v, want %v", test.order, got, test.names)
-		}
-		if !slices.Equal(cards, original) {
-			t.Fatal("ordering changed the underlying reading")
-		}
+	}
+	if !slices.Equal(cards, original) {
+		t.Fatal("ordering changed the underlying reading")
 	}
 }

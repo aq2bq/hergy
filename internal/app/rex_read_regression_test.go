@@ -64,11 +64,11 @@ func TestRexActivityBoardKeepsPermissionAheadOfAnOlderHandoff(t *testing.T) {
 	}
 	reader := newActivityRead(env)
 	reader.now = fixedOpsTime
-	list, board := reader.List(t.Context()), reader.Board(t.Context())
-	if len(list.Items) != 2 || len(board.Items) != 2 ||
-		list.Items[0].Name != "ledger" || board.Items[0].Name != "core" ||
-		list.Waiting != board.Waiting || list.Running != board.Running {
-		t.Fatalf("activity list = %+v, board = %+v", list, board)
+	list := reader.List(t.Context())
+	if len(list.Items) != 2 ||
+		list.Items[0].Name != "ledger" || list.Items[0].Summary.BoardRank != 1 ||
+		list.Items[1].Name != "core" || list.Items[1].Summary.BoardRank != 0 {
+		t.Fatalf("activity list = %+v", list)
 	}
 }
 

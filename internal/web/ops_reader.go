@@ -28,8 +28,6 @@ func ServeOps(ctx context.Context, cat *catalog.Catalog, in app.ReaderInput, por
 type opsReader struct{ read *app.Reader }
 
 func (r *opsReader) List(ctx context.Context) display.ActivityList { return r.read.List(ctx) }
-
-func (r *opsReader) Board(ctx context.Context) display.ActivityList { return r.read.Board(ctx) }
 func (r *opsReader) One(ctx context.Context, name string) (display.ActivityDoc, bool) {
 	return r.read.One(ctx, name)
 }

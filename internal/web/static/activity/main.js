@@ -148,7 +148,7 @@ function sheetOf(item, docs) {
 async function readBoard(stop) {
   if (exports_hq && readGroups2)
     await readGroups2();
-  const answer = await read2("/api/activity?order=board", { signal: stop });
+  const answer = await read2("/api/activity", { signal: stop });
   const items = answer.items || [];
   const note = answer.rex || { ok: true, text: "" };
   const running = await read2("/api/hq/running", { signal: stop }).catch(() => null);
@@ -167,7 +167,7 @@ async function readBoard(stop) {
   for (const name of Array.from(docs.keys()))
     if (wanted.indexOf(name) < 0)
       docs.delete(name);
-  const teams = items.map((t) => sheetOf(t, docs));
+  const teams = items.slice().sort((a, b) => a.summary.board_rank - b.summary.board_rank || a.name.localeCompare(b.name)).map((t) => sheetOf(t, docs));
   if (!selected.value || !teams.some((t) => t.name === selected.value)) {
     const pick = openedTeam();
     const found = pick.name ? teams.find((t) => t.name === pick.name && (!pick.group || t.project === pick.group)) : null;

@@ -73,7 +73,6 @@ const nodeStates: Record<ActivityNode['state'], string> = {
   'waiting-for-permission': 'blocked', handed: 'handed', working: 'active', idle: 'idle', 'not-running': 'absent',
 };
 
-
 const words = JSON.parse((document.getElementById('activity-words') || {}).textContent || '{}') as ActivityWords; // Embedded JSON is typed here at its screen boundary.
 const enc = (s: unknown): string => encodeURIComponent(String(s == null ? '' : s));
 
@@ -140,7 +139,7 @@ async function readBoard(stop: AbortSignal): Promise<ActivityBoard> {
   // The figures' turns are the team definitions' own, so the groups are read
   // with the activity (the other screens read them when their search opens).
   if (A && A.readGroups) await A.readGroups();
-  const answer = await read<ActivityList>('/api/activity?order=board', { signal: stop });
+  const answer = await read<ActivityList>('/api/activity', { signal: stop });
   const items = answer.items || [];
   const note = answer.rex || { ok: true, text: '' };
   // The band's activity numbers come from the headquarters reading alone (r-ea17,
@@ -161,7 +160,8 @@ async function readBoard(stop: AbortSignal): Promise<ActivityBoard> {
   }));
   for (const name of Array.from(docs.keys())) if (wanted.indexOf(name) < 0) docs.delete(name);
 
-  const teams = items.map((t) => sheetOf(t, docs));
+  const teams = items.slice().sort((a, b) => a.summary.board_rank - b.summary.board_rank || a.name.localeCompare(b.name))
+    .map((t) => sheetOf(t, docs));
   // The pick is the address's (an opened team) while the screen has none of it,
   // and the first team otherwise (spec 6 章).
   if (!selected.value || !teams.some((t) => t.name === selected.value)) {

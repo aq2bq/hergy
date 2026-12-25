@@ -5,7 +5,7 @@ test('activity shows a failed fetch, recovers, and retains cards after a later f
   document.body.innerHTML = '<div id="list"></div><script id="activity-words" type="application/json">{"none":"No teams are running"}</script>';
   const answers = [later(), later(), later(), later()];
   let request = 0;
-  serve((method, url) => url === '/api/activity?order=board' ? answers[request++].promise : undefined);
+  serve((method, url) => url === '/api/activity' ? answers[request++].promise : undefined);
   const state = await import('../src/activity/state');
   const { Board } = await import('../src/activity/board');
   const { h, render } = await import('../src/lib/preact');

@@ -103,6 +103,7 @@ type Team struct {
 	Name      domainname.Seen
 	State     turntaking.TeamActivity
 	Responses turntaking.HumanResponses
+	BoardRank int
 	// Line is the one line the section shows.
 	Line string
 	// Last is the blocked node, the turn's sender for a human turn, or the
@@ -173,17 +174,16 @@ func Of(in Input) Team {
 	return team
 }
 
-// Sort projects the team activity order chosen by Turn-taking.
-func Sort(teams []Team, order turntaking.ActivityOrder) {
+// Sort projects the Activity list order and board priorities from Turn-taking.
+func Sort(teams []Team) {
 	cards := make(turntaking.ActivityCards, len(teams))
-	byName := make(map[string]Team, len(teams))
 	for i, team := range teams {
-		label := team.Name.String()
-		cards[i] = turntaking.ActivityCard{Name: label, State: team.State, Elapsed: team.Stalled}
-		byName[label] = team
+		cards[i] = turntaking.ActivityCard{Name: team.Name.String(), State: team.State, Elapsed: team.Stalled}
 	}
-	for i, card := range cards.Ordered(order) {
-		teams[i] = byName[card.Name]
+	original := slices.Clone(teams)
+	for i, choice := range cards.Order() {
+		teams[i] = original[choice.Index]
+		teams[i].BoardRank = choice.BoardRank
 	}
 }
 

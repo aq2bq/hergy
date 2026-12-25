@@ -72,11 +72,12 @@ test('the sheet separates what is pressed from what is told, and handed reads on
   await page.route('**/api/apply', (route) => route.fulfill({ json: answer }));
   // This walk checks the words' connection to the cards, not turn judgement.
   // Give the activity the same handed member as the sheet's controlled answer.
-  await page.route(/\/api\/activity\?order=board$/, async (route) => {
+  await page.route('**/api/activity', async (route) => {
     const response = await route.fetch();
     const json = await response.json();
     const core = json.items.find((item: { name: string }) => item.name === 'core');
     core.summary.state = 'handed';
+    core.summary.board_rank = 1;
     core.summary.turn = null;
     await route.fulfill({ response, json });
   });

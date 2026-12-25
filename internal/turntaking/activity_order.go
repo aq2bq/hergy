@@ -7,15 +7,6 @@ import (
 	"time"
 )
 
-// ActivityOrder describes the two existing orders for a team activity reading.
-type ActivityOrder uint8
-
-// The Activity list orders by wait duration. The board uses state and name.
-const (
-	ActivityListOrder ActivityOrder = iota
-	ActivityBoardOrder
-)
-
 // ActivityCard is one team's ordering information.
 type ActivityCard struct {
 	Name    string
@@ -26,40 +17,34 @@ type ActivityCard struct {
 // ActivityCards contains the complete list of teams to draw.
 type ActivityCards []ActivityCard
 
-// Ordered returns the teams in the order chosen for the requesting surface.
-func (cards ActivityCards) Ordered(order ActivityOrder) ActivityCards {
-	out := slices.Clone(cards)
-	if order == ActivityBoardOrder {
-		slices.SortStableFunc(out, compareBoardCards)
-	} else {
-		slices.SortStableFunc(out, compareActivityList)
+// ActivityOrder carries a team's original position and priority on the board.
+type ActivityOrder struct {
+	Index     int
+	BoardRank int
+}
+
+// Order returns the teams in Activity list order and gives each team its board
+// priority. Cards with the same priority use the browser's name collation.
+func (cards ActivityCards) Order() []ActivityOrder {
+	out := make([]ActivityOrder, len(cards))
+	for i, card := range cards {
+		out[i] = ActivityOrder{Index: i, BoardRank: card.State.boardRank()}
 	}
+	slices.SortStableFunc(out, func(a, b ActivityOrder) int {
+		left, right := cards[a.Index], cards[b.Index]
+		if d := cmp.Compare(left.State.activityGroup(), right.State.activityGroup()); d != 0 {
+			return d
+		}
+		if d := cmp.Compare(right.Elapsed, left.Elapsed); d != 0 {
+			return d
+		}
+		if d := cmp.Compare(a.BoardRank, b.BoardRank); d != 0 {
+			return d
+		}
+		return strings.Compare(left.Name, right.Name)
+	})
 	return out
 }
-
-func compareActivityList(a, b ActivityCard) int {
-	if d := cmp.Compare(a.State.activityGroup(), b.State.activityGroup()); d != 0 {
-		return d
-	}
-	if d := cmp.Compare(b.Elapsed, a.Elapsed); d != 0 {
-		return d
-	}
-	if d := cmp.Compare(a.State.boardRank(), b.State.boardRank()); d != 0 {
-		return d
-	}
-	return strings.Compare(a.Name, b.Name)
-}
-
-func compareBoardCards(a, b ActivityCard) int {
-	if d := cmp.Compare(a.State.boardRank(), b.State.boardRank()); d != 0 {
-		return d
-	}
-	return strings.Compare(boardNameOrder.Replace(a.Name), boardNameOrder.Replace(b.Name))
-}
-
-// Valid team names use lower-case letters, digits, underscores and hyphens.
-// The former browser collation put underscores before hyphens, both before digits.
-var boardNameOrder = strings.NewReplacer("_", "\x01", "-", "\x02")
 
 func (state TeamActivity) activityGroup() int {
 	switch state {

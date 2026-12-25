@@ -294,7 +294,7 @@ func TestSort(t *testing.T) {
 		{Name: fixtureSeen("turn"), State: turntaking.WaitingTurn, Stalled: 30 * time.Minute},
 		{Name: fixtureSeen("stopped-long"), State: turntaking.Stalled, Stalled: time.Hour},
 	}
-	Sort(teams, turntaking.ActivityListOrder)
+	Sort(teams)
 	want := []string{"turn", "answer", "stopped-long", "stopped-short", "working"}
 	for i, name := range want {
 		if teams[i].Name.String() != name {

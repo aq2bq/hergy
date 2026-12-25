@@ -35,7 +35,8 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 	for typeName, names := range map[string][]string{
 		"ActivityObservation": {"Label", "Short", "Sequence", "Working", "Blocked", "Stopped", "SeenAt", "Seen", "Lower", "Crew", "Pane"},
 		"ActivityTiming":      {"At", "Elapsed", "Known", "Lower"},
-		"ActivityCards":       {"Ordered"},
+		"ActivityCards":       {"Order"},
+		"ActivityOrder":       {"Index", "BoardRank"},
 		"ActivityCard":        {"Name", "State", "Elapsed"},
 		"ActivityJudgement":   {"State", "Member", "Timing", "HandedOver", "Responses"},
 		"ActivityPane":        {"Member", "Agent", "Pane"},

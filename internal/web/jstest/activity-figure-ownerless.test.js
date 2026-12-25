@@ -27,7 +27,7 @@ test('AC-7f11 the ownerless workers stand in the last column under a 持ち主�
   history.replaceState({}, '', '/activity');
   layout();
   serve((method, url) => {
-    if (url === '/api/activity?order=board') return {
+    if (url === '/api/activity') return {
       items: [
         { name: 'stray', project: '/work/alpha', project_name: 'alpha', summary: { definition: 'stray', state: 'working' } },
       ],

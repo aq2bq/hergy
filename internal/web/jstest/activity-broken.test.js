@@ -29,7 +29,7 @@ test('the row of a team whose definition cannot be built says why', async () => 
   history.replaceState({}, '', '/activity');
   layout();
   serve((method, url) => {
-    if (url === '/api/activity?order=board') {
+    if (url === '/api/activity') {
       return { items: [team], rex: { ok: true }, running: 1, waiting: 0 };
     }
     if (url === '/api/activity/core') {

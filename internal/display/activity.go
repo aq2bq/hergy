@@ -29,18 +29,19 @@ type ActivityRow struct {
 // waiting for a human first, then the stopped ones, then the working ones) and
 // turns them into the list's items, counting the band's two numbers on the way:
 // the running teams, and the members that are waiting for the human.
-func ActivityItems(rows []ActivityRow, order turntaking.ActivityOrder) ([]ActivityItem, int, int) {
+func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
 	judged := make([]activity.Team, len(rows))
 	byName := make(map[string]ActivityRow, len(rows))
 	for i, row := range rows {
 		judged[i] = row.Team
 		byName[row.Team.Name.String()] = row
 	}
-	activity.Sort(judged, order)
+	activity.Sort(judged)
 	items := make([]ActivityItem, 0, len(judged))
 	waiting := 0
 	for _, judged := range judged {
 		row := byName[judged.Name.String()]
+		row.Team = judged
 		items = append(items, ActivityItemOf(row))
 		waiting += len(judged.Responses.Waiting)
 	}
@@ -56,6 +57,7 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 		Summary: ActivitySummary{
 			Definition: row.Definition,
 			State:      string(activity.TeamTerm(t.State)),
+			BoardRank:  t.BoardRank,
 			StallHint:  t.Responses.Stall != nil,
 		},
 		Error:       row.Error,

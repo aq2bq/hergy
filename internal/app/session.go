@@ -3,13 +3,13 @@ package app
 import (
 	"context"
 	"errors"
-	"github.com/aq2bq/hergy/internal/display"
 	"maps"
 	"slices"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 
 	"github.com/aq2bq/hergy/internal/activity"
+	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"

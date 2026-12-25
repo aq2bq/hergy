@@ -800,13 +800,6 @@ paths:
     get:
       operationId: listActivity
       summary: 動いているチームの一覧
-      parameters:
-        - name: order
-          in: query
-          description: board はカードの状態・名前順。省略時は従来の待ち時間順
-          schema:
-            type: string
-            enum: [board]
       responses:
         "200":
           description: アクティビティの一覧と数
@@ -2346,7 +2339,7 @@ components:
       description: アクティビティの札に出すチームの状態
       type: object
       additionalProperties: false
-      required: [definition, state]
+      required: [definition, state, board_rank]
       properties:
         definition:
           type: string
@@ -2358,6 +2351,9 @@ components:
         stall_hint:
           type: boolean
           description: 停滞の案内を出すか
+        board_rank:
+          type: integer
+          description: カードの表示順位。同じ順位のカードはブラウザーの名前順
         since:
           nullable: true
           allOf:

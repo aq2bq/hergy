@@ -40,15 +40,6 @@ func (a *Reader) teamsOf(read session) []RunningTeam {
 // activity.Sort, and the band's two numbers. It uses the registered runs and
 // their terminal inventories.
 func (a *Reader) List(ctx context.Context) display.ActivityList {
-	return a.listActivity(ctx, turntaking.ActivityListOrder)
-}
-
-// Board reads the same teams in the order used by the HQ activity cards.
-func (a *Reader) Board(ctx context.Context) display.ActivityList {
-	return a.listActivity(ctx, turntaking.ActivityBoardOrder)
-}
-
-func (a *Reader) listActivity(ctx context.Context, order turntaking.ActivityOrder) display.ActivityList {
 	now := a.clock()
 	list := display.ActivityList{Items: []display.ActivityItem{}, Rex: display.ActivityNote{OK: true}}
 	read := a.readActivityAt(ctx)
@@ -69,7 +60,7 @@ func (a *Reader) listActivity(ctx context.Context, order turntaking.ActivityOrde
 			Workspace: display.ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
 		})
 	}
-	list.Items, list.Running, list.Waiting = display.ActivityItems(rows, order)
+	list.Items, list.Running, list.Waiting = display.ActivityItems(rows)
 	return list
 }
 

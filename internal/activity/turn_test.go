@@ -115,7 +115,7 @@ func TestSortPutsPermissionBeforeATurnAtTheSameDuration(t *testing.T) {
 		{Name: fixtureSeen("zeta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
 		{Name: fixtureSeen("beta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
 	}
-	Sort(teams, turntaking.ActivityListOrder)
+	Sort(teams)
 	want := []string{"beta", "zeta", "alpha"}
 	for i, name := range want {
 		if teams[i].Name.String() != name {

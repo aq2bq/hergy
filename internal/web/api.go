@@ -403,10 +403,6 @@ func (s *Server) apiList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
 		return
 	}
-	if activity, ok := kind.(apiActivity); ok {
-		activity.board = r.URL.Query().Get("order") == "board"
-		kind = activity
-	}
 	value, refusal := kind.List()
 	apiAnswer(w, value, refusal)
 }

@@ -1162,6 +1162,8 @@ export interface components {
             state: "waiting-for-permission" | "handed" | "stalled" | "working";
             /** @description 停滞の案内を出すか */
             stall_hint?: boolean;
+            /** @description カードの表示順位。同じ順位のカードはブラウザーの名前順 */
+            board_rank: number;
             /** @description アクティビティ状態が続いている長さと開始時刻。ないときは省略 */
             since?: components["schemas"]["ActivitySince"] | null;
             /** @description ターンの持ち主（hergy の見張りが記録したもの）。見張りが見ていないチームでは省略 */
@@ -3313,10 +3315,7 @@ export interface operations {
     };
     listActivity: {
         parameters: {
-            query?: {
-                /** @description board はカードの状態・名前順。省略時は従来の待ち時間順 */
-                order?: "board";
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

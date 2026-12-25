@@ -258,6 +258,8 @@ type ActivitySummary struct {
 	Definition string `json:"definition"`
 	// State is the vocabulary ID for the team state.
 	State string `json:"state"`
+	// BoardRank is Turn-taking's ordering priority for the activity cards.
+	BoardRank int `json:"board_rank"`
 	// Since is how long the tile has been in this state, and when it began. It is
 	// left out for a working team and for one with no live agent (2.2).
 	Since *ActivitySince `json:"since,omitempty"`

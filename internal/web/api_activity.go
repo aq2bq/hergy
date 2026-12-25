@@ -22,16 +22,12 @@ const apiActivityKind = "activity"
 
 // apiActivity is the activity kind.
 type apiActivity struct {
-	s     *Server
-	ctx   context.Context
-	board bool
+	s   *Server
+	ctx context.Context
 }
 
 // List is GET /api/activity: the running teams and the band's numbers.
 func (a apiActivity) List() (any, *apiErr) {
-	if a.board {
-		return a.s.activity().Board(a.ctx), nil
-	}
 	return a.s.activity().List(a.ctx), nil
 }
 

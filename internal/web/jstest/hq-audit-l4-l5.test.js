@@ -17,7 +17,7 @@ test('a starting team and an unread question say what they are', async () => {
   history.replaceState({}, '', '/activity');
   layout();
   serve((method, url) => {
-    if (url === '/api/activity?order=board') {
+    if (url === '/api/activity') {
       return {
         items: [
           { name: 'migrate', project: '/work/alpha', project_name: 'alpha', workspace: { id: 'w1', label: '本体' }, summary: { definition: 'migrate', state: 'waiting-for-permission' } },

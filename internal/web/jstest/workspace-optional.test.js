@@ -37,7 +37,7 @@ test('an empty workspace has no trailing separator or stop-sheet row, and a name
   history.replaceState({}, '', '/activity');
   activityPage();
   serve((method, url) => {
-    if (url === '/api/activity?order=board') return { items: teams, rex: { ok: true }, running: 2, waiting: 0 };
+    if (url === '/api/activity') return { items: teams, rex: { ok: true }, running: 2, waiting: 0 };
     if (url === '/api/activity/empty' || url === '/api/activity/named') return { doc: { nodes: [], hired: [], question: '' } };
     if (url === '/api/danger/activity/empty') return { lines: ['メンバー 0 人のペインを閉じます。', '会話は残りません。'] };
     if (url === '/api/danger/activity/named') return { lines: ['メンバー 0 人のペインを閉じます。', 'ワークスペース w1 は閉じません。', '会話は残りません。'] };
