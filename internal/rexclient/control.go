@@ -29,8 +29,8 @@ type Frame struct {
 	Seq     uint64          `json:"Seq"`
 	Payload json.RawMessage `json:"Payload"`
 	Error   *APIError       `json:"Error"`
-	// Event and Early come from numbered event frames read on this connection.
-	Event Event   `json:"-"`
+	// Event is present on a recognized event frame. Early belongs to the attach reply.
+	Event *Event  `json:"-"`
 	Early []Event `json:"-"`
 }
 
@@ -142,14 +142,14 @@ func (c *Control) read(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			send, err := sequence.observe(frame.Seq, detail)
+			event, err := sequence.observe(frame.Seq, detail)
 			if err != nil {
 				return err
 			}
-			if !send {
+			if event == nil {
 				continue
 			}
-			message = Frame{Type: "event", Event: Event{Seq: frame.Seq, Detail: detail}}
+			message = Frame{Type: "event", Event: event}
 		case "response":
 			if !sequence.active {
 				message.Early, err = sequence.attach(frame.Seq)
@@ -202,11 +202,11 @@ func (c *Control) Call(ctx context.Context, method string, input any, out any, a
 			if !ok {
 				return Frame{}, c.ReceiveError()
 			}
-			if frame.Type == "event" {
+			if frame.Event != nil {
 				if apply == nil {
 					return Frame{}, fmt.Errorf("unexpected Rex frame type %q", frame.Type)
 				}
-				apply(frame.Event)
+				apply(*frame.Event)
 				continue
 			}
 			if frame.Type != "response" || frame.ID != id {

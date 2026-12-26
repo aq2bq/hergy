@@ -18,8 +18,8 @@ func TestRexAttachSequenceChecksOnlyEventsAfterReplyFloor(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var sequence rexEventSequence
 			for _, seq := range tc.before {
-				if send, err := sequence.observe(seq, nil); send || err != nil {
-					t.Fatalf("observe(%d) = %t, %v", seq, send, err)
+				if event, err := sequence.observe(seq, nil); event != nil || err != nil {
+					t.Fatalf("observe(%d) = %+v, %v", seq, event, err)
 				}
 			}
 			events, err := sequence.attach(tc.floor)
@@ -28,8 +28,9 @@ func TestRexAttachSequenceChecksOnlyEventsAfterReplyFloor(t *testing.T) {
 			}
 			if !tc.wantGap {
 				next := max(tc.floor, tc.before[len(tc.before)-1]) + 1
-				if send, err := sequence.observe(next, ViewChanged{Session: receiveSession, Revision: 3}); !send || err != nil {
-					t.Fatalf("live event = %t, %v", send, err)
+				view := ViewChanged{Session: receiveSession, Revision: 3}
+				if event, err := sequence.observe(next, view); err != nil || event == nil || event.Seq != next || event.Detail != view {
+					t.Fatalf("live event = %+v, %v", event, err)
 				}
 			}
 		})

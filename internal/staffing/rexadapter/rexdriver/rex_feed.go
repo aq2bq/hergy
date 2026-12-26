@@ -108,11 +108,11 @@ func (f *rexFeed) attach(ctx context.Context) error {
 }
 
 func (f *rexFeed) accept(frame rexclient.Frame) {
-	if frame.Type != "event" {
+	if frame.Event == nil {
 		f.failure = fmt.Errorf("unexpected Rex frame type %q", frame.Type)
 		return
 	}
-	f.apply(frame.Event)
+	f.apply(*frame.Event)
 }
 
 func (f *rexFeed) apply(event rexclient.Event) {

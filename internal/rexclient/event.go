@@ -143,27 +143,31 @@ type rexEventSequence struct {
 	early                 []Event
 }
 
-func (s *rexEventSequence) observe(seq uint64, detail EventDetail) (bool, error) {
+func (s *rexEventSequence) observe(seq uint64, detail EventDetail) (*Event, error) {
+	if s.active && seq != s.last+1 {
+		return nil, sequenceError(s.last+1, seq)
+	}
+	if !s.active {
+		// Only the contiguous suffix after the attach reply's floor matters.
+		// Retain its start and the highest number preceding that suffix.
+		if !s.seen || seq != s.last+1 {
+			s.first, s.previous = seq, max(s.previous, s.last)
+		}
+		s.seen = true
+	}
+	s.last = seq
+	if detail == nil {
+		return nil, nil
+	}
+	event := Event{Seq: seq, Detail: detail}
 	if s.active {
-		if seq != s.last+1 {
-			return false, sequenceError(s.last+1, seq)
-		}
-		s.last = seq
-		return detail != nil, nil
+		return &event, nil
 	}
-	// Only the contiguous suffix after the attach reply's floor matters.
-	// Retain its start and the highest number preceding that suffix.
-	if !s.seen || seq != s.last+1 {
-		s.first, s.previous = seq, max(s.previous, s.last)
+	if len(s.early) == pendingLimit {
+		return nil, errors.New("Rex subscription overflow") //nolint:staticcheck // ST1005: preserve Rex as a proper name in the diagnostic.
 	}
-	s.seen, s.last = true, seq
-	if detail != nil {
-		if len(s.early) == pendingLimit {
-			return false, errors.New("Rex subscription overflow") //nolint:staticcheck // ST1005: preserve Rex as a proper name in the diagnostic.
-		}
-		s.early = append(s.early, Event{Seq: seq, Detail: detail})
-	}
-	return false, nil
+	s.early = append(s.early, event)
+	return nil, nil
 }
 
 func (s *rexEventSequence) attach(floor uint64) ([]Event, error) {

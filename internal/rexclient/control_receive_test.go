@@ -54,8 +54,11 @@ func TestRexReceiveChecksIgnoredEventNumbersWithoutQueueing(t *testing.T) {
 					if err := c.ReceiveError(); err == nil || !strings.Contains(err.Error(), "expected 42, received 43") {
 						t.Fatalf("ignored event gap closed the socket with %v", err)
 					}
-				} else if _, view := message.Event.Detail.(ViewChanged); !ok || !view || message.Event.Seq != end+1 {
-					t.Fatalf("receiver got %+v, open=%t, want the view change", message, ok)
+				} else {
+					want := Event{Seq: end + 1, Detail: ViewChanged{Session: receiveSession, Revision: 3}}
+					if !ok || message.Event == nil || *message.Event != want {
+						t.Fatalf("receiver got %+v, open=%t, want %+v", message.Event, ok, want)
+					}
 				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("receiver did not deliver the view change or close")
@@ -86,8 +89,9 @@ func TestRexReceiveKeepsSequenceAcrossUnknownEventPayloads(t *testing.T) {
 				if !ok {
 					t.Fatalf("receiver closed before delivering the view change: %v", c.ReceiveError())
 				}
-				if _, view := frame.Event.Detail.(ViewChanged); !view || frame.Event.Seq != 2 {
-					t.Fatalf("receiver got %+v, want the view change at sequence 2", frame)
+				want := Event{Seq: 2, Detail: ViewChanged{Session: receiveSession, Revision: 3}}
+				if frame.Event == nil || *frame.Event != want {
+					t.Fatalf("receiver got %+v, want %+v", frame.Event, want)
 				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("receiver did not deliver the view change")
