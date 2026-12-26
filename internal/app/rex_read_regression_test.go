@@ -141,7 +141,11 @@ func TestRexApplyReportsWorkerProfileDriftWithoutRestartingTheMember(t *testing.
 		t.Fatalf("worker change missing from %+v", lead.Changes)
 	}
 	raw := mustRun(t, "apply", "--dry", "--json")
-	var report struct{ Teams []struct{ Notes []string } }
+	var report struct {
+		Teams []struct {
+			Notes []string `json:"Notes"`
+		} `json:"Teams"`
+	}
 	if err := json.Unmarshal([]byte(raw), &report); err != nil || len(report.Teams) != 1 ||
 		len(report.Teams[0].Notes) != 1 || !strings.Contains(report.Teams[0].Notes[0], "調査") {
 		t.Fatalf("apply JSON worker note = %s, %v", raw, err)

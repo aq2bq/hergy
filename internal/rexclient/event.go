@@ -21,27 +21,28 @@ const (
 
 // Event carries the change reported by a Rex control event.
 type Event struct {
-	Kind           EventKind
-	Seq            uint64
-	Session, Block string
-	Revision       uint64
-	Change         BlockChange
+	Kind     EventKind   `json:"Kind"`
+	Seq      uint64      `json:"Seq"`
+	Session  string      `json:"Session"`
+	Block    string      `json:"Block"`
+	Revision uint64      `json:"Revision"`
+	Change   BlockChange `json:"Change"`
 }
 
 type rexEventBody struct {
-	Type    string
+	Type    string `json:"Type"`
 	Payload struct {
 		SessionID string `json:"session_id"`
 		Event     struct {
-			Type    string
+			Type    string `json:"Type"`
 			Payload struct {
-				Revision uint64
+				Revision uint64 `json:"Revision"`
 				BlockID  string `json:"block_id"`
 				Creator  string `json:"creator_name"`
-				Name     string
-			}
-		}
-	}
+				Name     string `json:"Name"`
+			} `json:"Payload"`
+		} `json:"Event"`
+	} `json:"Payload"`
 }
 
 func (b rexEventBody) event(seq uint64) Event {

@@ -18,12 +18,40 @@ import (
 // whom. From is a member's short name, or "" for the person. To is a short
 // name, or Human when the member marked its text as the person's.
 type Tell struct {
-	From         string             `json:"from"`
-	To           string             `json:"to"`
-	At           time.Time          `json:"at"`
-	Body         string             `json:"body,omitempty"`
-	OriginPane   string             `json:"origin_pane,omitempty"`
-	OriginMember staffing.MemberRef `json:"origin_member,omitzero"`
+	From         string
+	To           string
+	At           time.Time
+	Body         string
+	OriginPane   string
+	OriginMember staffing.MemberRef
+}
+
+type savedTellNote struct {
+	From         string         `json:"from"`
+	To           string         `json:"to"`
+	At           time.Time      `json:"at"`
+	Body         string         `json:"body,omitempty"`
+	OriginPane   string         `json:"origin_pane,omitempty"`
+	OriginMember savedMemberRef `json:"origin_member,omitzero"`
+}
+
+func (t Tell) saved() savedTellNote {
+	return savedTellNote{
+		From: t.From, To: t.To, At: t.At, Body: t.Body, OriginPane: t.OriginPane,
+		OriginMember: saveMemberRef(t.OriginMember),
+	}
+}
+
+func (t Tell) MarshalJSON() ([]byte, error) { return json.Marshal(t.saved()) }
+
+func (t *Tell) UnmarshalJSON(raw []byte) error {
+	note := t.saved()
+	err := json.Unmarshal(raw, &note)
+	*t = Tell{
+		From: note.From, To: note.To, At: note.At, Body: note.Body, OriginPane: note.OriginPane,
+		OriginMember: note.OriginMember.restore(),
+	}
+	return err
 }
 
 // TellDir is where one team instance's tells wait for the watcher:

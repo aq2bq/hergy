@@ -89,8 +89,8 @@ func TestRecoveryLegacyFileKeepsReleaseKeys(t *testing.T) {
 		}
 	}
 	var model struct {
-		Members  map[string]map[string]json.RawMessage
-		Restarts []map[string]json.RawMessage
+		Members  map[string]map[string]json.RawMessage `json:"Members"`
+		Restarts []map[string]json.RawMessage          `json:"Restarts"`
 	}
 	if err := json.Unmarshal(got["recovery_model"], &model); err != nil {
 		t.Fatal(err)

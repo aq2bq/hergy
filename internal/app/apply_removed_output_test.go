@@ -60,13 +60,13 @@ func TestRexApplyKeepsRemovedMemberOutput(t *testing.T) {
 	var wire struct {
 		Instances []struct {
 			Members []struct {
-				Name             string
-				How              string
-				CanApply         bool   `json:"can_apply"`
-				WhyNot           string `json:"why_not"`
-				Changes          json.RawMessage
-				ConversationLost bool `json:"conversation_lost"`
-			}
+				Name             string          `json:"Name"`
+				How              string          `json:"How"`
+				CanApply         bool            `json:"can_apply"`
+				WhyNot           string          `json:"why_not"`
+				Changes          json.RawMessage `json:"Changes"`
+				ConversationLost bool            `json:"conversation_lost"`
+			} `json:"Members"`
 		} `json:"teams"`
 	}
 	if err := json.Unmarshal([]byte(out), &wire); err != nil || code != 1 || len(wire.Instances) != 1 {

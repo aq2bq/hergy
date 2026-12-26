@@ -67,13 +67,13 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	}
 
 	var early struct {
-		Instance  string `json:"team"`
-		Project   string
-		Template  string `json:"definition"`
-		TeamYAML  string `json:"team_yaml"`
-		Workspace staffingfile.Workspace
-		StartedAt time.Time `json:"started_at"`
-		Members   []staffingfile.Receipt
+		Instance  string                 `json:"team"`
+		Project   string                 `json:"Project"`
+		Template  string                 `json:"definition"`
+		TeamYAML  string                 `json:"team_yaml"`
+		Workspace staffingfile.Workspace `json:"Workspace"`
+		StartedAt time.Time              `json:"started_at"`
+		Members   []staffingfile.Receipt `json:"Members"`
 	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "registration-at-run.json"))), &early); err != nil {
 		t.Fatal(err)

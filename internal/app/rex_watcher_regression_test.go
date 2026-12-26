@@ -71,8 +71,9 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 	batch := box()
 	f.w.effects(nil).Deliver(batch, "")
 	var sent struct {
-		Block, Text string
-		Wait        bool
+		Block string `json:"Block"`
+		Text  string `json:"Text"`
+		Wait  bool   `json:"Wait"`
 	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 		t.Fatal(err)
@@ -174,8 +175,9 @@ func TestWatcherSendsOnlyTheTailOfAHandoffReplyToRex(t *testing.T) {
 	readWorkingTurn(team, agent.Ref(), f.now.Add(time.Second))
 	complete("builder")
 	var sent struct {
-		Block, Text string
-		Wait        bool
+		Block string `json:"Block"`
+		Text  string `json:"Text"`
+		Wait  bool   `json:"Wait"`
 	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 		t.Fatal(err)

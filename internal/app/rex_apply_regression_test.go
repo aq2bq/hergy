@@ -105,7 +105,9 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 	if _, err := Reprompt(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
-	var sent struct{ Text string }
+	var sent struct {
+		Text string `json:"Text"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 		t.Fatal(err)
 	}

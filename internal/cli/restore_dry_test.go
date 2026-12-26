@@ -105,8 +105,11 @@ func TestUpResumeWithoutHistoryShowsEveryBlockedMember(t *testing.T) {
 	mustRun(t, "new", "demo")
 	out := mustRun(t, "up", "demo", "--resume", "--dry", "--json")
 	var got struct {
-		Members []struct{ Name, Resume string }
-		Next    string
+		Members []struct {
+			Name   string `json:"Name"`
+			Resume string `json:"Resume"`
+		} `json:"Members"`
+		Next string `json:"Next"`
 	}
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatal(err)

@@ -112,7 +112,10 @@ func TestRexApplyRestoresDeliveryAndKeepsPreviousConversationHistory(t *testing.
 	}
 	batch := readBoxDelivery(t, team, fresh.Ref, f.now)
 	f.w.effects(nil).Deliver(batch, "")
-	var sent struct{ Block, Text string }
+	var sent struct {
+		Block string `json:"Block"`
+		Text  string `json:"Text"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 		t.Fatal(err)
 	}

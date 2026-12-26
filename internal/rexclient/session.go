@@ -80,7 +80,7 @@ type rexCall func(context.Context, ...string) ([]byte, error)
 // SessionInfo identifies one session reported by Rex.
 type SessionInfo struct {
 	ID    string `json:"session_id"`
-	Label string
+	Label string `json:"Label"`
 }
 
 func rexSessions(ctx context.Context, call rexCall) ([]SessionInfo, error) {
@@ -89,7 +89,7 @@ func rexSessions(ctx context.Context, call rexCall) ([]SessionInfo, error) {
 		return nil, err
 	}
 	var list struct {
-		Sessions []SessionInfo
+		Sessions []SessionInfo `json:"Sessions"`
 	}
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, err

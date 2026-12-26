@@ -57,7 +57,9 @@ func Endpoint(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var server struct{ Endpoint string }
+	var server struct {
+		Endpoint string `json:"Endpoint"`
+	}
 	err = json.Unmarshal(data, &server)
 	return server.Endpoint, err
 }

@@ -131,3 +131,57 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckpointKeepsCompletionAndHookJSON(t *testing.T) {
+	at := time.Unix(123, 0).UTC()
+	hire := staffing.HireRef{Name: "worker", At: at}
+	memberRef := staffing.MemberRef{Launch: "launch", Name: "worker", Hire: hire}
+	agentRef := staffing.AgentRef{Member: memberRef, ID: "invocation", Pane: "pane"}
+	stop := &turntaking.ObservedStop{Kind: turntaking.ReportedDone, Seq: 23, ReportedAt: at, SeenAt: at}
+	sequence := 23
+	member := &turntaking.MemberRecord{Ref: memberRef, Name: memberRef.Name}
+	agent := &turntaking.AgentRecord{Member: member, Ref: agentRef, CompletedReport: stop}
+	member.Agent = agent
+	agent.Last = &turntaking.TurnRecord{
+		Agent: agent, End: &turntaking.TurnEnd{
+			Route: turntaking.LateStopInference, At: at, Source: "fixture", Stop: stop, ObservedSequence: &sequence,
+		},
+	}
+	signal := staffing.TurnDoneSignal{
+		Launch: memberRef.Launch, Label: memberRef.Name, ID: agentRef.ID, Pane: agentRef.Pane,
+		At: at, Source: "fixture", Text: "finished",
+	}
+	checkpoint := captureCheckpoint(turntaking.InstanceRecord{
+		Launch: memberRef.Launch, Participations: []*turntaking.MemberRecord{member},
+		Hooks: []turntaking.HookRecord{{Agent: agentRef, Signal: signal}},
+	})
+	raw, err := json.Marshal(checkpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire struct {
+		Turns []struct {
+			End json.RawMessage `json:"End"`
+		} `json:"Turns"`
+		Hooks []struct {
+			Key json.RawMessage `json:"Key"`
+		} `json:"Hooks"`
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	if len(wire.Turns) != 1 || len(wire.Hooks) != 1 {
+		t.Fatalf("checkpoint needs one turn and one hook: %s", raw)
+	}
+	const wantEnd = `{"Route":1,"At":"1970-01-01T00:02:03Z","Source":"fixture","Stop":` +
+		`{"Kind":1,"Seq":23,"ReportedAt":"1970-01-01T00:02:03Z","SeenAt":"1970-01-01T00:02:03Z"},"ObservedSequence":23}`
+	const wantHook = `{"Agent":{"Member":{"Launch":"launch","Name":"worker","Hire":{"Name":"worker","At":"1970-01-01T00:02:03Z"}},` +
+		`"ID":"invocation","Pane":"pane"},"Fact":{"Launch":"launch","Label":"worker","ID":"invocation","Pane":"pane",` +
+		`"At":"1970-01-01T00:02:03Z","Text":"finished","Source":"fixture","Conversation":{}}}`
+	if got := string(wire.Turns[0].End); got != wantEnd {
+		t.Errorf("checkpoint end = %s, want %s", got, wantEnd)
+	}
+	if got := string(wire.Hooks[0].Key); got != wantHook {
+		t.Errorf("checkpoint hook key = %s, want %s", got, wantHook)
+	}
+}

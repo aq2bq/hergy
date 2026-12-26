@@ -77,8 +77,10 @@ func (r *runner) deadcodeGate() error {
 
 func checkProductionDeadcode(out string, allowlist map[string][]string) error {
 	var packages []struct {
-		Path  string
-		Funcs []struct{ Name string }
+		Path  string `json:"Path"`
+		Funcs []struct {
+			Name string `json:"Name"`
+		} `json:"Funcs"`
 	}
 	if err := json.Unmarshal([]byte(out), &packages); err != nil {
 		return fmt.Errorf("read deadcode report: %w", err)

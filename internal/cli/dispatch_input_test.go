@@ -88,8 +88,10 @@ func TestTurnDoneDispatchUsesParsedMemberAndPayload(t *testing.T) {
 	block := cliBlock(1, "alias-lead", "idle")
 	registerCLIRun(t, f.proj, "alias", "demo", cliWindow(1, "alias", block))
 	var registration struct {
-		Generation string
-		Attempts   map[string]struct{ ID string } `json:"rex_attempts"`
+		Generation string `json:"Generation"`
+		Attempts   map[string]struct {
+			ID string `json:"ID"`
+		} `json:"rex_attempts"`
 	}
 	raw := readFile(t, filepath.Join(f.state, "hergy", "teams", "alias.json"))
 	if err := json.Unmarshal([]byte(raw), &registration); err != nil {
@@ -111,7 +113,11 @@ func TestTurnDoneDispatchUsesParsedMemberAndPayload(t *testing.T) {
 	if err != nil || len(signals) != 1 {
 		t.Fatalf("signals for alias: %v (%v)", signals, err)
 	}
-	var signal struct{ Member, Text, Source string }
+	var signal struct {
+		Member string `json:"Member"`
+		Text   string `json:"Text"`
+		Source string `json:"Source"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dir, signals[0].Name()))), &signal); err != nil {
 		t.Fatal(err)
 	}

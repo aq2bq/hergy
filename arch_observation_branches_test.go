@@ -30,9 +30,12 @@ var turnActivityObservation = observationType{internalImportPrefix + "turntaking
 var activityStateObservation = observationType{internalImportPrefix + "activity", "NodeState"}
 
 type observationPackage struct {
-	Dir, ImportPath, Export string
-	CompiledGoFiles         []string
-	DepOnly, Standard       bool
+	Dir             string   `json:"Dir"`
+	ImportPath      string   `json:"ImportPath"`
+	Export          string   `json:"Export"`
+	CompiledGoFiles []string `json:"CompiledGoFiles"`
+	DepOnly         bool     `json:"DepOnly"`
+	Standard        bool     `json:"Standard"`
 }
 
 // Go selects the source files. Use the same build's export data as go/types'

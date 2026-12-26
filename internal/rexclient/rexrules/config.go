@@ -20,23 +20,25 @@ type Config struct {
 var sourceLine = regexp.MustCompile(`:[0-9]+:`)
 
 type diagnostic struct {
-	Severity string
-	Message  string
+	Severity string `json:"Severity"`
+	Message  string `json:"Message"`
 }
 
 type configuredRule struct {
-	Name    string
-	Source  string
-	Changes []struct{ Source string }
-	Rule    Rule
+	Name    string `json:"Name"`
+	Source  string `json:"Source"`
+	Changes []struct {
+		Source string `json:"Source"`
+	} `json:"Changes"`
+	Rule Rule `json:"Rule"`
 }
 
 // ReadConfig decodes a Rex config check, including checks with diagnostics.
 func ReadConfig(raw []byte) (Config, error) {
 	var reply struct {
-		Path        string
-		Incomplete  bool `json:"settings_incomplete"`
-		Diagnostics []diagnostic
+		Path        string           `json:"Path"`
+		Incomplete  bool             `json:"settings_incomplete"`
+		Diagnostics []diagnostic     `json:"Diagnostics"`
 		Rules       []configuredRule `json:"resume_rules"`
 	}
 	err := json.Unmarshal(raw, &reply)
