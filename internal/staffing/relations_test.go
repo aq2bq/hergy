@@ -95,7 +95,8 @@ func TestRelationCounterpartsAndRemoval(t *testing.T) {
 	if err := r.Unlink(audit, studio); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Unlink(studio, audit); err != (LinkRefusal{Reason: NoRelation}) {
+	var refusal LinkRefusal
+	if err := r.Unlink(studio, audit); !errors.As(err, &refusal) || refusal != (LinkRefusal{Reason: NoRelation}) {
 		t.Fatalf("second unlink = %v, relations %v", err, r.All())
 	}
 	r.Retire(studio)
