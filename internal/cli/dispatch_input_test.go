@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,6 +36,11 @@ func TestMemberCommandsDispatchParsedSelection(t *testing.T) {
 	t.Run("down", func(t *testing.T) {
 		out := mustRun(t, "down", "alias", "--dry")
 		wantCLIContains(t, out, "alias-lead: would close", "alias-builder: would skip", "next: down alias")
+		var plan downPlan
+		out = mustRun(t, "down", "alias", "--dry", "--json")
+		if err := json.Unmarshal([]byte(out), &plan); err != nil || plan.Instance != "alias" {
+			t.Fatalf("down plan = %s (%v)", out, err)
+		}
 	})
 	t.Run("refresh", func(t *testing.T) {
 		out := mustRun(t, "refresh", "lead", "--team", "alias", "--dry")
@@ -42,10 +48,19 @@ func TestMemberCommandsDispatchParsedSelection(t *testing.T) {
 		if strings.Contains(out, "member: alias-builder") {
 			t.Errorf("refresh planned an unselected member: %s", out)
 		}
+		verifyMemberPlan(t, mustRun(t, "refresh", "lead", "--team", "alias", "--timeout", "5432", "--dry", "--json"),
+			"restart", 5432, "alias-lead")
+		_, stderr, code := run("refresh", "--all", "--team", "alias", "--dry")
+		if code != 1 {
+			t.Fatalf("refresh --all should report the member without a pane, exit %d", code)
+		}
+		wantCLIContains(t, stderr, "builder has no pane")
 	})
 	t.Run("reprompt", func(t *testing.T) {
 		out := mustRun(t, "reprompt", "--all", "--team", "alias", "--dry")
 		wantCLIContains(t, out, "mode: reprompt", "member: alias-lead", "member: alias-builder", "next: reprompt --all --team alias")
+		verifyMemberPlan(t, mustRun(t, "reprompt", "lead", "--team", "alias", "--dry", "--json"),
+			"reprompt", options.DefaultTimeoutMS, "alias-lead")
 	})
 	t.Run("nudge", func(t *testing.T) {
 		out := mustRun(t, "nudge", "lead", "continue this work", "--team", "alias", "--dry")
@@ -59,7 +74,15 @@ func TestMemberCommandsDispatchParsedSelection(t *testing.T) {
 		wantLines(t, out, "would send to alias-builder: From alias-lead: fixture message")
 	})
 	t.Run("apply", func(t *testing.T) {
-		out := mustRun(t, "apply", "builder", "--team", "alias", "--dry", "--json")
+		argv := []string{"apply", "builder", "--team", "alias", "--timeout", "5432", "--dry", "--json"}
+		parsed, err := options.Read(argv).Command()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if request := applyRequest(parsed.(*options.Apply)); request.Timeout != 5432 {
+			t.Errorf("apply request timeout = %d ms, want 5432", request.Timeout)
+		}
+		out := mustRun(t, argv...)
 		var plan jsonApplyList
 		if err := json.Unmarshal([]byte(out), &plan); err != nil {
 			t.Fatal(err)
@@ -81,6 +104,56 @@ func TestMemberCommandsDispatchParsedSelection(t *testing.T) {
 		out := mustRun(t, "turns", "alias", "-C", f.proj, "--lang", "ja", "--log")
 		wantLines(t, out, "fixture turn")
 	})
+}
+
+func verifyMemberPlan(t *testing.T, output, mode string, timeout int, members ...string) {
+	t.Helper()
+	var plan struct {
+		Mode    string `json:"mode"`
+		Timeout int    `json:"startup_timeout_ms"`
+		Members []struct {
+			Name string `json:"Name"`
+		} `json:"members"`
+	}
+	if err := json.Unmarshal([]byte(output), &plan); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, member := range plan.Members {
+		names = append(names, member.Name)
+	}
+	if plan.Mode != mode || plan.Timeout != timeout || !slices.Equal(names, members) {
+		t.Errorf("plan = %s, want %s with members %v and timeout %d ms", output, mode, members, timeout)
+	}
+}
+
+func TestRemoteUpDispatchUsesParsedDestination(t *testing.T) {
+	f := newFixture(t)
+	trace := filepath.Join(f.cfg, "rex-args")
+	t.Setenv("HERGY_CLI_TEST_REX_ARGS", trace)
+	// Record Rex's argv and stop at session creation. The fixture never runs
+	// the command that a live Rex would launch on the remote host.
+	if err := os.WriteFile(filepath.Join(os.Getenv("REX_BIN_DIR"), "rex"), []byte(`#!/bin/sh
+shift 2 # Rex client global flags
+case "$3" in
+ls) printf '%s\n' '{"Sessions":[]}' ;;
+new) printf '%s\n' "$@" > "$HERGY_CLI_TEST_REX_ARGS"; exit 1 ;;
+*) exit 2 ;;
+esac
+`), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, code := run("up", "sample", "--as", "alias", "--session", "fixture-next", "--host", "fixture-remote",
+		"-C", "/remote/project", "--timeout", "5432", "--lang", "ja")
+	if code == 0 {
+		t.Fatal("up should report the fixture's refused session creation")
+	}
+	if _, err := os.Stat(trace); err != nil {
+		t.Fatalf("fixture did not record the Rex start: %v (%s)", err, stderr)
+	}
+	wantLines(t, readFile(t, trace), "-S", "fixture-remote", "new", "fixture-next", "--keep-open", "--json", "--interactive",
+		"--cwd", "/remote/project", "--env", "HERGY_UP_NEW_REX_SESSION=1", "--", "hergy", "up", "sample", "--as", "alias",
+		"--timeout", "5432", "--lang", "ja")
 }
 
 func TestTurnDoneDispatchUsesParsedMemberAndPayload(t *testing.T) {
@@ -169,5 +242,37 @@ func TestServeDispatchUsesParsedPortAndNoOpen(t *testing.T) {
 	gotPort, parseErr := strconv.Atoi(value)
 	if !ok || parseErr != nil || gotPort <= 0 || stderr != "" {
 		t.Errorf("serve --port 0 stdout = %q, stderr = %q", stdout, stderr)
+	}
+}
+
+func TestEveryProjectFlagReachesTheCommandEnvironment(t *testing.T) {
+	f := newFixture(t)
+	t.Chdir(t.TempDir())
+	initLocales(t)
+	// The synopsis comes from the same Spec rows that accept -C.
+	needsWords := map[string][]string{
+		"new": {"sample"}, "show": {"sample"},
+		"refresh": {"lead"}, "reprompt": {"lead"}, "focus": {"lead"},
+		"nudge": {"lead"}, "stop": {"lead"}, "tell": {"human"},
+		"hire": {"helper", "--purpose", "research", "--task", "read"},
+	}
+	for _, command := range options.Commands() {
+		if !strings.Contains(options.Synopsis(command, "en"), "[-C ") {
+			continue
+		}
+		t.Run(command, func(t *testing.T) {
+			argv := append([]string{command}, needsWords[command]...)
+			opts, err := options.Read(append(argv, "-C", f.proj)).Command()
+			if err != nil {
+				t.Fatal(err)
+			}
+			env, err := commandEnvironment(opts, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := env.ProjectRoot.String(); got != f.proj {
+				t.Errorf("command environment project = %q, want %q", got, f.proj)
+			}
+		})
 	}
 }
