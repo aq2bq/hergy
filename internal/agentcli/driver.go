@@ -21,6 +21,7 @@ type Driver struct {
 	transcript        Transcript
 	resume            Resume
 	rexResume         RexResume
+	noRexResume       bool // Registered drivers without Rex resume must set this explicitly.
 	launchFiles       func(Here) error
 	kind              agentkind.Kind
 	app               agentkind.RexName

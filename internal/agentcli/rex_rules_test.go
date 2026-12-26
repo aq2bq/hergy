@@ -2,13 +2,14 @@ package agentcli
 
 import (
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
-func checkRexResumePlan(t *testing.T, kind agentkind.Kind, args []string, adjustRule func(rexrules.Rule) rexrules.Rule) {
+func checkRexResumePlan(t *testing.T, kind agentkind.Kind, args []string, wantRule func(Here) rexrules.Rule, builtInFlags rexrules.Flags) {
 	t.Helper()
 	stateHome := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateHome)
@@ -20,8 +21,15 @@ func checkRexResumePlan(t *testing.T, kind agentkind.Kind, args []string, adjust
 		t.Fatal("driver has no Rex resume rule")
 	}
 	rule := resume.Rule(here)
-	if adjustRule != nil {
-		rule = adjustRule(rule)
+	want := wantRule(here)
+	// The launch check below exercises the rule's flags with real argv.
+	got := rule
+	got.Flags = nil
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("driver's Rex rule = %+v, want %+v", got, want)
+	}
+	if builtInFlags != nil {
+		rule.Flags = builtInFlags
 	}
 	member := LaunchInput{Kind: kind, Short: "lead", Cwd: t.TempDir(), Args: args}
 	member.Signal = Wire(member, "demo", here)

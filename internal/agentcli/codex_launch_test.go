@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
@@ -123,5 +124,10 @@ func TestRexCodexCredentialAndOSC(t *testing.T) {
 }
 
 func TestCodexRexResumeRuleCoversPlan(t *testing.T) {
-	checkRexResumePlan(t, agentkind.FromProfile("codex"), []string{"--model", "fixture"}, nil)
+	checkRexResumePlan(t, agentkind.FromProfile("codex"), []string{"--model", "fixture"}, func(Here) rexrules.Rule {
+		return rexrules.Rule{
+			Name: "codex", BuiltIn: true, Extend: true, Detect: true,
+			Command: []rexrules.Word{rexrules.Literal("codex"), rexrules.Literal("resume"), rexrules.UUID()},
+		}
+	}, nil)
 }
