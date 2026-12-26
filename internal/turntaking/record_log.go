@@ -1,6 +1,10 @@
 package turntaking
 
-import "time"
+import (
+	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
+)
 
 // TurnLogKind identifies the fact stored in a checkpoint log entry.
 type TurnLogKind uint8
@@ -45,6 +49,16 @@ type TurnLogRecord struct {
 	Resolution TurnResultKind
 	Reason     OutsideReason
 	Legacy     *LegacyDisplayRecord
+}
+
+// LegacyResolution lets a watcher that skips passed resolutions show the same
+// outside holder after a handoff to another team instance.
+func (r TurnLogRecord) LegacyResolution() TurnResultKind {
+	if r.Kind == TurnResolved && r.Resolution == TurnPassed && r.Turn != nil &&
+		r.Turn.Tell != nil && r.Turn.Tell.To.Address != (staffing.TeamAddress{}) {
+		return TurnRested
+	}
+	return r.Resolution
 }
 
 // LegacyDisplayRecord is the display observed in an imported file.

@@ -12,6 +12,8 @@ import sys
 import tempfile
 import time
 
+from turn_rollback import pending_questions
+
 HERE = Path(__file__).parent
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "hergy"
 KEEP = ("holder", "from", "why", "opened", "pending", "asked", "told")
@@ -50,6 +52,15 @@ def recovery_since(team):
 
 
 def switch(team, working_ok, rollback):
+    if rollback:
+        for question in pending_questions(team, STATE.parent):
+            waiting = question.get("waiting") or []
+            if waiting and all(name.startswith("@") for name in waiting):
+                print(
+                    f"LATER {team}: {question['member']} has an unasked question "
+                    f"(waiting: {', '.join(waiting)}). Run again after the question is asked."
+                )
+                return
     before = status(team)
     busy = [m["name"] for m in before["members"] if m["state"] == "working"]
     if busy and not working_ok:

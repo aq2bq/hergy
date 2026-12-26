@@ -65,8 +65,7 @@ func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
 	return &display, nil
 }
 
-// Write publishes both representations together. Only the legacy view is
-// read by an older watcher.
+// Write publishes the checkpoint and the v0.17 projection together.
 func Write(path, name string, teamInstance *turntaking.Instance) error {
 	record := teamInstance.Record()
 	value := struct {
