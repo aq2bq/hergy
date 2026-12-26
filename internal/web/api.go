@@ -245,12 +245,12 @@ type apiFile struct {
 
 // apiProblem is a finding with its field or line and server-written message.
 type apiProblem struct {
-	Sev        string `json:"sev"`
-	At         string `json:"at"`
-	Field      string `json:"field,omitempty"`
-	Text       string `json:"text"`
-	Line       int    `json:"line,omitempty"`
-	Definition string `json:"definition,omitempty"`
+	Sev      string `json:"sev"`
+	At       string `json:"at"`
+	Field    string `json:"field,omitempty"`
+	Text     string `json:"text"`
+	Line     int    `json:"line,omitempty"`
+	Template string `json:"definition,omitempty"`
 	// Role names the role whose document the finding concerns.
 	Role string `json:"role,omitempty"`
 }

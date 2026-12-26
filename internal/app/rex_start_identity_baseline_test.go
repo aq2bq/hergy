@@ -297,7 +297,7 @@ func rexIdentityReservedRefusal(err error) bool {
 func rexIdentityStartInput(t *testing.T) StartInput {
 	t.Helper()
 	return StartInput{Env: serveEnv(t), Now: fixedOpsTime, Request: startrequest.Request{
-		Definition: fixtureDefinitionName(), Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
+		Template: fixtureTemplateName(), Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
 }
 
 // Call the same Rex start adapter with the test executable, then leave its

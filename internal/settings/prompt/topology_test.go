@@ -6,10 +6,10 @@ import (
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
-func TestPromptProjectsDefinitionTurnsAndWorkerSlotsInOrder(t *testing.T) {
+func TestPromptProjectsTemplateTurnsAndWorkerSlotsInOrder(t *testing.T) {
 	lead, _ := domainname.ParseMemberName("lead")
 	peer, _ := domainname.ParseMemberName("peer")
 	purposeA, _ := domainname.ParsePurpose("review")
@@ -25,9 +25,9 @@ func TestPromptProjectsDefinitionTurnsAndWorkerSlotsInOrder(t *testing.T) {
 		{From: members[1].ID(), To: (settings.Human{}).ID()},
 		{From: members[0].ID(), To: (settings.Human{}).ID()},
 	}
-	def := &definitionfile.File{Definition: settings.Definition{Graph: settings.NewGraph(members, slots, turns)}}
-	name, _ := domainname.ParseDefinitionName("demo")
-	if got, want := TurnsOf(def, "lead", domainname.DefinitionNames(name)), []TurnPart{{Name: "demo-peer", Role: "builder"}, {}}; !slices.Equal(got, want) {
+	def := &templatefile.File{Template: settings.Template{Graph: settings.NewGraph(members, slots, turns)}}
+	name, _ := domainname.ParseTemplateName("demo")
+	if got, want := TurnsOf(def, "lead", domainname.TemplateNames(name)), []TurnPart{{Name: "demo-peer", Role: "builder"}, {}}; !slices.Equal(got, want) {
 		t.Errorf("turns = %v, want %v", got, want)
 	}
 	if got, want := def.Graph.WorkersFor("lead"), []settings.WorkerSlot{slots[0], slots[2]}; !slices.Equal(got, want) {

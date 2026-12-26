@@ -290,7 +290,7 @@ func TestTeamCommandWithoutArgumentStopsWhenNone(t *testing.T) {
 	}
 }
 
-func TestUpStopsOnAGraphTheDefinitionCannotHold(t *testing.T) {
+func TestUpStopsOnAGraphTheTemplateCannotHold(t *testing.T) {
 	f := newFixture(t)
 	seedRunningTeam(t, f.proj, "demo", "demo")
 

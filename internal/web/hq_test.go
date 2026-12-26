@@ -62,9 +62,9 @@ type launchHQ struct {
 func (f *launchHQ) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 	f.started = append(f.started, in)
 	return hqprogress.Launch{
-		ID: "l-1", Action: display.ActionLaunch, Team: in.Definition, Definition: in.Definition,
+		ID: "l-1", Action: display.ActionLaunch, Team: in.Template, Template: in.Template,
 		Place: in.Place.String(), Project: projectPath(string(in.Project)), ProjectName: "proj",
-		Workspace: hqprogress.Workspace{ID: "w-1", Label: "workspace"}, Tab: hqprogress.Tab{ID: "t-1", Label: in.Definition},
+		Workspace: hqprogress.Workspace{ID: "w-1", Label: "workspace"}, Tab: hqprogress.Tab{ID: "t-1", Label: in.Template},
 		Phase: "starting", Steps: []hqprogress.Step{}, Error: "",
 	}, nil
 }
@@ -312,10 +312,10 @@ func TestHQBandCountsEveryGroup(t *testing.T) {
 		Mode:    "listed",
 		Current: display.HQProject{Path: projectPath(f.proj), Name: "proj", Listed: true},
 		Projects: []display.HQProject{
-			{Path: projectPath(f.proj), Name: "proj", Listed: true, Defs: 1, Roles: 2, Profiles: 2},
-			{Path: projectPath(other), Name: "other", Listed: true, Defs: 1, Roles: 1, Profiles: 0},
+			{Path: projectPath(f.proj), Name: "proj", Listed: true, Templates: 1, Roles: 2, Profiles: 2},
+			{Path: projectPath(other), Name: "other", Listed: true, Templates: 1, Roles: 1, Profiles: 0},
 		},
-		Global: display.HQGlobal{Path: f.global, Display: "~/.config/hergy", Defs: 1, Roles: 3, Profiles: 2},
+		Global: display.HQGlobal{Path: f.global, Display: "~/.config/hergy", Templates: 1, Roles: 3, Profiles: 2},
 	}
 	hq.cats[projectPath(other)] = catalog.New(f.global, filepath.Join(other, ".hergy"), projectPath(other), source.Disk{}, func(p string) string { return p })
 	server.hq, server.projects = hq, hq
@@ -376,10 +376,10 @@ func TestTheBandSaysHowManyProjects(t *testing.T) {
 // TestHQRunningCarriesWhyADefinitionCannotBeBuilt: a running team whose
 // definition does not build answers its reason in error (r-fc16), and that
 // answer goes through the API, so openapi.yaml holds the field (n-e3de).
-func TestHQRunningCarriesWhyADefinitionCannotBeBuilt(t *testing.T) {
+func TestHQRunningCarriesWhyATemplateCannotBeBuilt(t *testing.T) {
 	f := newFixture(t)
 	hq := fakeHQ{running: display.HQRunning{Rex: display.ActivityNote{OK: true}, Teams: []display.HQRunningTeam{{
-		Team: fixtureTeam("core"), Definition: "core", Place: "project", Project: projectPath(f.proj), ProjectName: "proj",
+		Team: fixtureTeam("core"), Template: "core", Place: "project", Project: projectPath(f.proj), ProjectName: "proj",
 		Members: []display.HQMember{{Name: "lead", Agent: "core-lead", Live: true, State: "idle"}},
 		Workers: []display.HQWorker{}, Waiting: []string{}, NotUp: []string{},
 		Error: "ロール名「進行管理」は使えません",

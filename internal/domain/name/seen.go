@@ -72,7 +72,7 @@ func (n Seen) WorkerTab() (ObservedWorker, bool) {
 }
 
 // Team is the fallible conversion from an existing definition to a run name.
-func (n DefinitionName) Team() (TeamName, error) { return ParseTeamName(n.s) }
+func (n TemplateName) Team() (TeamName, error) { return ParseTeamName(n.s) }
 
 // PaneLabel is either a model agent label, a watcher label, or a label read from
 // Rex. It cannot be implemented outside this package.
@@ -150,7 +150,7 @@ func (n WorkerName) Short() ShortName { return ShortName(n) }
 
 // CheckRenameSource preserves the rename endpoint's existing source-name
 // restriction. Existing definition readers themselves accept directory names.
-func CheckRenameSource(raw string) error { return plain(raw, 32, Definition) }
+func CheckRenameSource(raw string) error { return plain(raw, 32, Template) }
 
 func targetSpelling(team, short string) string { return team + "-" + short }
 func workerLabel(team, short string) string    { return "worker:" + team + "/" + short }
@@ -176,7 +176,7 @@ func (n *ShortName) UnmarshalText(text []byte) error {
 func (n TeamRef) MarshalText() ([]byte, error) { return []byte(n.String()), nil }
 
 // TeamLabel reads the legacy team label, keeping its spelling as an observation.
-func (n Seen) TeamLabel() (team Seen, definition string, ok bool) {
+func (n Seen) TeamLabel() (team Seen, template string, ok bool) {
 	rest, older := strings.CutPrefix(n.s, "team:")
 	if !older {
 		return n, n.s, n.s != ""

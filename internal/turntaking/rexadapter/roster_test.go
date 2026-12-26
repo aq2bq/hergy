@@ -6,7 +6,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
 
-func TestTargetPrefersRexObservationThenDefinitionAndWorker(t *testing.T) {
+func TestTargetPrefersRexObservationThenTemplateAndWorker(t *testing.T) {
 	bandInJapanese(t)
 	team, err := domainname.ParseTeamName("demo")
 	if err != nil {

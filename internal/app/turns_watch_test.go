@@ -76,7 +76,7 @@ func (f *turnsFixture) registerKind(t *testing.T, kind string, placeBuilder bool
 		t.Fatal(err)
 	}
 	project := projectPath(t.TempDir())
-	gen, err := store.Begin(f.w.team, staffingfile.LaunchInputs{Definition: fixtureDefinitionName(), Project: project, TeamYAML: project,
+	gen, err := store.Begin(f.w.team, staffingfile.LaunchInputs{Template: fixtureTemplateName(), Project: project, TeamYAML: project,
 		Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
 		t.Fatal(err)

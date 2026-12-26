@@ -128,12 +128,12 @@ func TestWorkerProfileAtLaunchKeepsItsSavedKeys(t *testing.T) {
 		t.Fatalf("read: %v, active=%t", err, active)
 	}
 	wire := FromLaunch(l)
-	want := WorkerDefinition{From: "lead", Purpose: "review", Profile: "initial", Start: "args", Env: "vars"}
-	if len(wire.WorkerDefinitions) != 1 || wire.WorkerDefinitions[0] != want {
-		t.Fatalf("legacy worker definitions = %+v", wire.WorkerDefinitions)
+	want := WorkerTemplate{From: "lead", Purpose: "review", Profile: "initial", Start: "args", Env: "vars"}
+	if len(wire.WorkerTemplates) != 1 || wire.WorkerTemplates[0] != want {
+		t.Fatalf("legacy worker definitions = %+v", wire.WorkerTemplates)
 	}
-	if len(wire.Staffing.WorkerDefinitions) != 1 || wire.Staffing.WorkerDefinitions[0] != want {
-		t.Fatalf("staffing worker definitions = %+v", wire.Staffing.WorkerDefinitions)
+	if len(wire.Staffing.WorkerTemplates) != 1 || wire.Staffing.WorkerTemplates[0] != want {
+		t.Fatalf("staffing worker definitions = %+v", wire.Staffing.WorkerTemplates)
 	}
 	if len(wire.Workers) != 1 || wire.Workers[0].Name != "demo-worker" {
 		t.Fatalf("worker participation = %+v", wire.Workers)

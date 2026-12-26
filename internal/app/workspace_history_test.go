@@ -66,11 +66,11 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	if got := h.lastWorkspaceOf(session{}, path); got == nil || got.ID != hqProjectSession {
 		t.Fatalf("hire replaced definition workspace: %+v", got)
 	}
-	r, err := ReadDefinition(env.Catalog(source.Disk{}), env.ProjectRoot, "core", "core")
+	r, err := ReadTemplate(env.Catalog(source.Disk{}), env.ProjectRoot, "core", "core")
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := RecordedTeamNames(r.Team.Definition)
+	names := RecordedTeamNames(r.Team.Template)
 	if len(names) != 1 || names[0].String() != "core" {
 		t.Fatalf("hire introduced an alias: %+v", names)
 	}

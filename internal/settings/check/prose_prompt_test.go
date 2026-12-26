@@ -16,7 +16,7 @@ func TestRawProseReachesPromptAndRosterUsesTitle(t *testing.T) {
 	f.write(f.leadRolePath(), raw)
 	agree := "\n\t合意 %{roster}  \n"
 	f.write(f.agreementPath(), agree)
-	def, err := f.cat.Definition("demo", source.LayerLocal)
+	def, err := f.cat.Template("demo", source.LayerLocal)
 	if err != nil {
 		t.Fatal(err)
 	}

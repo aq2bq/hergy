@@ -260,8 +260,8 @@ var specs = []Spec{
 			Name: words.Label("argument.definition"),
 			Desc: words.Label("argument.show-definition"),
 		}},
-	}, optionalWord(func(o *Show, value string) { o.Definition = target.Unresolved(value) }), func(o *Show, _ arguments) error {
-		if o.Definition.String() == "" {
+	}, optionalWord(func(o *Show, value string) { o.Template = target.Unresolved(value) }), func(o *Show, _ arguments) error {
+		if o.Template.String() == "" {
 			return problem("error.show_needs_team")
 		}
 		return nil
@@ -276,8 +276,8 @@ var specs = []Spec{
 			Desc: words.Label("argument.new-definition"),
 		}},
 		layerHint: "error.new_writes",
-	}, optionalWord(func(o *New, value string) { o.Definition = target.Unresolved(value) }), func(o *New, _ arguments) error {
-		if o.Definition.String() == "" {
+	}, optionalWord(func(o *New, value string) { o.Template = target.Unresolved(value) }), func(o *New, _ arguments) error {
+		if o.Template.String() == "" {
 			return problem("error.new_needs_name")
 		}
 		return nil

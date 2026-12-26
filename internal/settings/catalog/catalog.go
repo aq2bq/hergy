@@ -24,10 +24,10 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -83,7 +83,7 @@ type dirResult struct {
 }
 
 type defResult struct {
-	def *definitionfile.File
+	def *templatefile.File
 	err error
 }
 
@@ -364,8 +364,8 @@ func (r Listing) EffectiveLayer() domainplace.Selection {
 	return domainplace.Selection((settings.LayerPresence{Project: r.Local, Global: r.Global}).Resolve("global").Effective)
 }
 
-// Definitions returns the visible team templates, local and global, by name.
-func (c *Catalog) Definitions() []Listing {
+// Templates returns the visible team templates, local and global, by name.
+func (c *Catalog) Templates() []Listing {
 	byName := map[string]*Listing{}
 	add := func(name string, local bool, path string) {
 		row, ok := byName[name]
@@ -395,25 +395,25 @@ func (c *Catalog) Definitions() []Listing {
 	return rows
 }
 
-// Definition reads a team template by name. layer forces one layer ("local" or
+// Template reads a team template by name. layer forces one layer ("local" or
 // "global", for a screen that shows one); empty means the one way, local first.
 // It is the read validate and the screens that show one layer take; a screen
 // reads by name alone (Read). A definition whose turns cannot hold does not read
 // (I12a, I12b): it stops here, the way a file that does not read does.
 // DefinitionForEffect is the one reading that takes such a definition.
-func (c *Catalog) Definition(name, layer string) (*definitionfile.File, error) {
-	return c.definition(name, layer, readStops)
+func (c *Catalog) Template(name, layer string) (*templatefile.File, error) {
+	return c.template(name, layer, readStops)
 }
 
-// DefinitionForEffect reads a team template the way a screen's card needs it:
+// TemplateForEffect reads a team template the way a screen's card needs it:
 // one whose turns cannot hold is read with its graph rather than refused, because
 // the parts of a prompt a change would move are readable from a graph that stops
 // the definition (spec-teams 1.4.4, 監査 R11). check.TeamEffect reads the two
 // views of a change through this, so a card shows the line a change takes away
 // even when the change itself is what stops the definition. Every command, and
 // every other reading of a definition, goes through Definition, which refuses.
-func (c *Catalog) DefinitionForEffect(name, layer string) (*definitionfile.File, error) {
-	return c.definition(name, layer, readForEffect)
+func (c *Catalog) TemplateForEffect(name, layer string) (*templatefile.File, error) {
+	return c.template(name, layer, readForEffect)
 }
 
 // readMode is which reading a caller needs of a definition whose turns cannot
@@ -427,14 +427,14 @@ const (
 	readForEffect
 )
 
-func (c *Catalog) definition(name, layer string, mode readMode) (*definitionfile.File, error) {
+func (c *Catalog) template(name, layer string, mode readMode) (*templatefile.File, error) {
 	if name == "" {
-		return c.defaultDefinition(layer, mode)
+		return c.defaultTemplate(layer, mode)
 	}
-	return c.definitionIn(name, layer, mode)
+	return c.templateIn(name, layer, mode)
 }
 
-func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionfile.File, error) {
+func (c *Catalog) templateIn(name, layer string, mode readMode) (*templatefile.File, error) {
 	local := c.TeamYAML(name, source.LayerLocal)
 	global := c.TeamYAML(name, source.LayerGlobal)
 	hasLocal := c.hasFile(local)
@@ -462,27 +462,27 @@ func (c *Catalog) definitionIn(name, layer string, mode readMode) (*definitionfi
 			return nil, c.missing(name)
 		}
 	}
-	return c.readDefinition(name, chosen, chosenLayer, mode)
+	return c.readTemplate(name, chosen, chosenLayer, mode)
 }
 
 // defaultDefinition is what a missing name does: the single local definition, or
 // a list of candidates to choose from.
-func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionfile.File, error) {
+func (c *Catalog) defaultTemplate(layer string, mode readMode) (*templatefile.File, error) {
 	switch layer {
 	case source.LayerGlobal:
 		names := c.teamNames(c.globalDir)
 		if len(names) == 1 {
-			return c.definitionIn(names[0], source.LayerGlobal, mode)
+			return c.templateIn(names[0], source.LayerGlobal, mode)
 		}
 	case source.LayerLocal:
 		names := c.teamNames(c.localDir)
 		if len(names) == 1 {
-			return c.definitionIn(names[0], source.LayerLocal, mode)
+			return c.templateIn(names[0], source.LayerLocal, mode)
 		}
 	default:
 		names := c.teamNames(c.localDir)
 		if len(names) == 1 {
-			return c.definitionIn(names[0], source.LayerLocal, mode)
+			return c.templateIn(names[0], source.LayerLocal, mode)
 		}
 	}
 	return nil, c.candidates(layer)
@@ -492,12 +492,12 @@ func (c *Catalog) defaultDefinition(layer string, mode readMode) (*definitionfil
 // reading is held under a hash of everything it stands on — the team.yaml, the
 // two profiles files, and whether the team's agreement is there — so the next
 // request with the same inputs parses nothing (d-e00b).
-func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*definitionfile.File, error) {
+func (c *Catalog) readTemplate(name, path, layer string, mode readMode) (*templatefile.File, error) {
 	text, err := c.readText(path)
 	if err != nil {
 		return nil, &ReadError{Path: path, Err: err}
 	}
-	key := c.definitionKey(name, path, layer, mode, text)
+	key := c.templateKey(name, path, layer, mode, text)
 	if c.held != nil {
 		c.held.mu.Lock()
 		h, ok := c.held.defs[key]
@@ -506,7 +506,7 @@ func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*defi
 			return h.def, h.err
 		}
 	}
-	def, err := c.parseDefinition(name, path, layer, mode, text)
+	def, err := c.parseTemplate(name, path, layer, mode, text)
 	if c.held != nil {
 		c.held.mu.Lock()
 		c.held.defs[key] = defResult{def: def, err: err}
@@ -519,7 +519,7 @@ func (c *Catalog) readDefinition(name, path, layer string, mode readMode) (*defi
 // on: its own text and place, the reading mode, the language (a reading that
 // stops carries a sentence in it), the two profiles files, and whether its
 // agreement.yaml is there.
-func (c *Catalog) definitionKey(name, path, layer string, mode readMode, text string) [32]byte {
+func (c *Catalog) templateKey(name, path, layer string, mode readMode, text string) [32]byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\x00%s\x00%s\x00%d\x00%s\x00%s\x00", name, path, layer, mode, i18n.HandedLanguage(), text)
 	for _, dir := range []string{c.globalDir, c.localDir} {
@@ -533,14 +533,14 @@ func (c *Catalog) definitionKey(name, path, layer string, mode readMode, text st
 }
 
 // parseDefinition reads one team.yaml with the profiles its layer reads.
-func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text string) (*definitionfile.File, error) {
+func (c *Catalog) parseTemplate(name, path, layer string, mode readMode, text string) (*templatefile.File, error) {
 	// profiles.yaml must read before a definition does, so a team file is not
 	// read against names a broken profiles file hides. The names a definition
 	// writes are the check's business, not the reading's (spec-teams 1.9).
 	if _, _, err := c.Profiles(); err != nil {
 		return nil, err
 	}
-	def, err := definitionyaml.Read(definitionyaml.Input{
+	def, err := templateyaml.Read(templateyaml.Input{
 		YAML:         string(text),
 		Name:         name,
 		Layer:        layer,
@@ -550,7 +550,7 @@ func (c *Catalog) parseDefinition(name, path, layer string, mode readMode, text 
 		Reader:       c.reader,
 	})
 	if err != nil {
-		var gerr *definitionyaml.GraphError
+		var gerr *templateyaml.GraphError
 		if mode == readForEffect && def != nil && errors.As(err, &gerr) {
 			// The turns cannot hold, so every command stops on the sentence
 			// (I12a, I12b). The definition is handed back all the same, because

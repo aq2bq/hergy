@@ -56,7 +56,7 @@ func TestDownTimeoutKeepsPlanOrderBeforeOtherObservedPanes(t *testing.T) {
 	}
 }
 
-func TestDownMemberLabelsKeepDefinitionOrderThenSortExtraLabels(t *testing.T) {
+func TestDownMemberLabelsKeepTemplateOrderThenSortExtraLabels(t *testing.T) {
 	team := name.Observe("demo")
 	read := TeamDownState{Members: []name.Seen{
 		name.Observe("demo-z"), name.Observe("demo-builder"), name.Observe("demo-turns"),

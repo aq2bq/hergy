@@ -19,7 +19,7 @@ import type { components, operations } from '../../../../apicontract/api-types';
 import { token } from '../address.js';
 import {
   st, projectName, readJSONOr, readGroups, readCore, readRunning,
-  noteStarting, definitionDoc, listProject, unlistProject, groupOf, projectOfGroup,
+  noteStarting, templateDoc, listProject, unlistProject, groupOf, projectOfGroup,
   groupLabel, runningTeam,
 } from './state.js';
 
@@ -187,7 +187,7 @@ function ProjectsSheet(): JSX.Element {
 // startSheet is the definition and its project, the members, the workspace in the
 // spec's order, and the name when one is taken. A global definition chooses its
 // project first; its members and workspaces follow the pick (r-5b96 audit 8).
-function StartSheet({ definition, place, project }: { definition: string; place: string; project: string }): JSX.Element {
+function StartSheet({ templateName, place, project }: { templateName: string; place: string; project: string }): JSX.Element {
   const isGlobal = (place || 'project') === 'global';
   const [options, setOptions] = useState<LaunchOptionsState | null>(null);
   const [chosen, setChosen] = useState('');
@@ -199,8 +199,8 @@ function StartSheet({ definition, place, project }: { definition: string; place:
   const [busy, setBusy] = useState(false);
   const title = launchLabel(place);
 
-  // A name is seeded only when the definition's own name is taken: the sheet's
-  // team name is empty otherwise, so the start uses the definition's name
+  // A name is seeded only when the template's own name is taken: the sheet's
+  // team name is empty otherwise, so the start uses the template's name
   // (hergy up <定義> と同じ。r-df61).
   const seedName = (next: HQLaunchOptions): string => ((next.clash || []).length ? (next.suggested_name || '') : '');
 
@@ -209,13 +209,13 @@ function StartSheet({ definition, place, project }: { definition: string; place:
     setChosen(next.project ? next.project.path : '');
     setPicked(next.last_workspace ? next.last_workspace.id : '__new');
     setAsName(seedName(next));
-    setWsName(next.new_workspace_name || definition);
+    setWsName(next.new_workspace_name || templateName);
   };
   useEffect(() => {
     let alive = true;
     (async () => {
       await readGroups();
-      const q = new URLSearchParams({ definition, place: place || 'project' });
+      const q = new URLSearchParams({ definition: templateName, place: place || 'project' });
       if (project) q.set('project', project);
       const next = await readJSONOr<HQLaunchOptions>('/api/hq/launch/options?' + q.toString());
       if (!alive) return;
@@ -223,7 +223,7 @@ function StartSheet({ definition, place, project }: { definition: string; place:
       take(next);
     })();
     return () => { alive = false; };
-  }, [definition, place, project]);
+  }, [templateName, place, project]);
 
   const pickProject = async (path: string): Promise<void> => {
     setChosen(path);
@@ -234,39 +234,39 @@ function StartSheet({ definition, place, project }: { definition: string; place:
     setError('');
     setNameError('');
     if (!path) {
-      setOptions((was) => Object.assign({}, was, { members: [], clash: [], suggested_name: '', new_workspace_name: definition, workspaces: [] }));
+      setOptions((was) => Object.assign({}, was, { members: [], clash: [], suggested_name: '', new_workspace_name: templateName, workspaces: [] }));
       setAsName('');
       return;
     }
-    const q = new URLSearchParams({ definition, place: 'global', project: path });
+    const q = new URLSearchParams({ definition: templateName, place: 'global', project: path });
     const next = await readJSONOr<HQLaunchOptions>('/api/hq/launch/options?' + q.toString());
     if (!next) return;
     setOptions((was) => Object.assign({}, was, {
       members: next.members || [], clash: next.clash || [], suggested_name: next.suggested_name || '',
-      new_workspace_name: next.new_workspace_name || definition, workspaces: next.workspaces || [],
+      new_workspace_name: next.new_workspace_name || templateName, workspaces: next.workspaces || [],
     }));
     setPicked(next.last_workspace ? next.last_workspace.id : '__new');
     setAsName(seedName(next));
-    setWsName(next.new_workspace_name || definition);
+    setWsName(next.new_workspace_name || templateName);
   };
 
   if (!options) {
-    return <><Head title={title} label={definition} />{error
+    return <><Head title={title} label={templateName} />{error
       ? <p class="hq-err">{error}</p>
       : <p class="hq-sub">読み込んでいます…</p>}</>;
   }
 
-  // membersOf is the people the definition starts: the answer's own list, or,
-  // before a project is chosen for a global definition, the definition's own
+  // membersOf is the people the template starts: the answer's own list, or,
+  // before a project is chosen for a global template, the template's own
   // members (they do not depend on the project).
   const membersOf = (): MemberChoice[] => {
     if ((options.members || []).length) return options.members || [];
-    const doc = definitionDoc(definition, chosen);
+    const doc = templateDoc(templateName, chosen);
     return ((doc && doc.members) || []).map((m) => ({ name: m.name, role: m.role, profile: m.profile }));
   };
   const members = membersOf();
   const clash = options.clash || [];
-  const wsWhy = (w: HQWorkspaceChoice): string => (w.why === 'last' ? `前に ${definition} が動いた${term('workspace')}` : w.why === 'project' ? `${term('project')}の名前で始まる${term('workspace')}` : w.why === 'busy' ? `${w.team} が動いている（1 つの${term('workspace')}に${term('team-instance')}は 1 つ）` : `hergy の${term('team-instance')}はいない`);
+  const wsWhy = (w: HQWorkspaceChoice): string => (w.why === 'last' ? `前に ${templateName} が動いた${term('workspace')}` : w.why === 'project' ? `${term('project')}の名前で始まる${term('workspace')}` : w.why === 'busy' ? `${w.team} が動いている（1 つの${term('workspace')}に${term('team-instance')}は 1 つ）` : `hergy の${term('team-instance')}はいない`);
   const start = async (): Promise<void> => {
     const proj = isGlobal ? chosen : project;
     if (!proj) { setError(`どの${term('project')}で${term('start')}するかを選んでください`); return; }
@@ -279,7 +279,7 @@ function StartSheet({ definition, place, project }: { definition: string; place:
       if (!name) { setError(`新しい${term('workspace')}の名前を書いてください`); return; }
       workspace = { new: name };
     } else workspace = { id: picked };
-    const body: HQLaunchRequest = { project: proj, definition, place: place || 'project', workspace };
+    const body: HQLaunchRequest = { project: proj, definition: templateName, place: place || 'project', workspace };
     const name = asName.trim();
     if (name) body.name = name;
     setError('');
@@ -306,9 +306,9 @@ function StartSheet({ definition, place, project }: { definition: string; place:
   };
 
   return <>
-      <Head title={title} label={definition} />
+      <Head title={title} label={templateName} />
       <dl class="hq-kv">
-        <dt>{term('team-template')}</dt><dd><code>{definition}</code>（{isGlobal ? term('global') : projectName(chosen)}）</dd>
+        <dt>{term('team-template')}</dt><dd><code>{templateName}</code>（{isGlobal ? term('global') : projectName(chosen)}）</dd>
         <dt>{term('description')}</dt><dd data-role="description">{options.description || '—'}</dd>
         <dt>{term('project')}</dt><dd>{isGlobal
           ? <><select id="hq-proj" class="hq-sel" onChange={(e) => pickProject(e.currentTarget.value)}><option value="">選んでください</option>{(options.projects || []).map((x: HQLaunchProject) => (x.available
@@ -318,8 +318,8 @@ function StartSheet({ definition, place, project }: { definition: string; place:
         <dt>{term('member')}</dt><dd data-role="members">{members.length ? <>{`${members.length} 人: `}{spaced(members.map((m) => <code>{m.name}</code>))}</> : '—'}</dd>
         <dt>{term('team-instance-name')}</dt><dd data-role="team-name">
           <Seeded id="hq-as" class="hq-sel" value={asName} onInput={(e) => { setAsName(e.currentTarget.value); setNameError(''); }} aria-label={term('team-instance-name')} />
-          <p class="hq-sub">{`空なら、${term('team-instance-name')}は${term('team-template-name')} `}<code>{definition}</code> です。</p>
-          {clash.length ? <p class="hq-sub" data-role="clash">{definition}{` という名前の${term('team-instance')}が `}{clash.map((c) => projectName(c.project)).join(' · ')}{` で動いています。この名前で${term('start')}します（hergy up --as と同じ）。`}</p> : ''}
+          <p class="hq-sub">{`空なら、${term('team-instance-name')}は${term('team-template-name')} `}<code>{templateName}</code> です。</p>
+          {clash.length ? <p class="hq-sub" data-role="clash">{templateName}{` という名前の${term('team-instance')}が `}{clash.map((c) => projectName(c.project)).join(' · ')}{` で動いています。この名前で${term('start')}します（hergy up --as と同じ）。`}</p> : ''}
           {nameError ? <p class="hq-err" data-role="name-error">{nameError}</p> : ''}
         </dd>
       </dl>
@@ -327,9 +327,9 @@ function StartSheet({ definition, place, project }: { definition: string; place:
         ? <p class="hq-sub">{`${term('project')}を選ぶと、${term('workspace')}が出ます`}</p>
         : <>{(options.workspaces || []).map((w) => (w.selectable
           ? <label class="hq-wo"><input type="radio" name="hq-ws" value={w.id} checked={w.id === picked} onChange={() => setPicked(w.id)} /><span class="hq-wn">{w.label}</span><span class="hq-wd">{wsWhy(w)}</span></label>
-          : <label class="hq-wo no"><input type="radio" name="hq-ws" disabled /><span class="hq-wn">{w.label}</span><span class="hq-wd">{wsWhy(w)}</span></label>))}<label class="hq-wo"><input type="radio" name="hq-ws" value="__new" checked={picked === '__new'} onChange={() => setPicked('__new')} /><span class="hq-wn">新しく作る</span><span class="hq-wd"><Seeded id="hq-wsname" class="hq-in" value={options.new_workspace_name || definition} onInput={(e) => setWsName(e.currentTarget.value)} aria-label={`新しい${term('workspace')}の名前`} /></span></label></>}</div></div>
+          : <label class="hq-wo no"><input type="radio" name="hq-ws" disabled /><span class="hq-wn">{w.label}</span><span class="hq-wd">{wsWhy(w)}</span></label>))}<label class="hq-wo"><input type="radio" name="hq-ws" value="__new" checked={picked === '__new'} onChange={() => setPicked('__new')} /><span class="hq-wn">新しく作る</span><span class="hq-wd"><Seeded id="hq-wsname" class="hq-in" value={options.new_workspace_name || templateName} onInput={(e) => setWsName(e.currentTarget.value)} aria-label={`新しい${term('workspace')}の名前`} /></span></label></>}</div></div>
       <Err text={error} />
-      <div class="hq-acts"><button type="button" class="hq-btn primary" data-hq="go" data-def={definition} data-place={place || 'project'} disabled={busy} onClick={start}>{`${term('start')}する`}</button><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>やめる</button></div>
+      <div class="hq-acts"><button type="button" class="hq-btn primary" data-hq="go" data-def={templateName} data-place={place || 'project'} disabled={busy} onClick={start}>{`${term('start')}する`}</button><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>やめる</button></div>
     </>;
 }
 
@@ -515,8 +515,8 @@ function StopResult({ result, team }: { result: HQStopped; team: string }): JSX.
 }
 
 // ---- 開く -------------------------------------------------------------
-export function startSheet(definition: string, place: string, project: string): void {
-  openSheet(<StartSheet definition={definition} place={place || 'project'} project={project || ''} />);
+export function startSheet(templateName: string, place: string, project: string): void {
+  openSheet(<StartSheet templateName={templateName} place={place || 'project'} project={project || ''} />);
 }
 
 // stopSheet asks in the shared dialog, listing the panes it will close, and runs

@@ -41,11 +41,11 @@ func feedTeam(t *testing.T) *Rex {
 		t.Fatal(err)
 	}
 	team, _ := name.ParseTeamName("demo")
-	def, _ := name.ParseDefinitionName("demo")
+	def, _ := name.ParseTemplateName("demo")
 	session, _ := rexid.ParseSession(feedSession)
 	window, _ := rexid.ParseWindow(feedWindow)
 	block, _ := rexid.ParseBlock(feedBlock)
-	gen, err := store.Begin(team, staffingfile.LaunchInputs{Definition: def, Project: project, TeamYAML: project,
+	gen, err := store.Begin(team, staffingfile.LaunchInputs{Template: def, Project: project, TeamYAML: project,
 		Workspace: staffingfile.Workspace{ID: feedSession}})
 	if err != nil {
 		t.Fatal(err)

@@ -63,7 +63,7 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 			return nil, err
 		}
 		state := read.ByTeam[r.Team.Name.String()].state
-		one := RunningTeam{Name: r.Team.Name.Observation(), Definition: r.Team.Definition.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
+		one := RunningTeam{Name: r.Team.Name.Observation(), Template: r.Team.Template.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
 		result, err := statusTeam(ctx, in, one, read.forRun(state), reader, assessment)
 		if err != nil {
 			return nil, err

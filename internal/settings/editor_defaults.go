@@ -82,9 +82,9 @@ func (names EditorNames) DuplicateProfileName(original string) string {
 // DuplicateRoleName is the role editor's initial suggestion.
 func DuplicateRoleName(original string) string { return original + "-2" }
 
-// DuplicateDefinitionName uses the first free name fitting the editor's limit.
+// DuplicateTemplateName uses the first free name fitting the editor's limit.
 // If no name fits, the original stays in the draft for the user to edit.
-func (names EditorNames) DuplicateDefinitionName(original string) string {
+func (names EditorNames) DuplicateTemplateName(original string) string {
 	if suggestion := names.numbered(original, 2, 999, func(candidate string) bool {
 		return len(utf16.Encode([]rune(candidate))) <= name.MaxNewTeamNameLength
 	}); suggestion != "" {

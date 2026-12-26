@@ -43,7 +43,7 @@ import {
   restoreRole,
   editRoleAssignments,
   YamlTab2
-} from "../chunk/nav-ftbb3y7p.js";
+} from "../chunk/nav-eg7jes7f.js";
 import {
   takeDraft2,
   setDirty2
@@ -53,10 +53,10 @@ import {
   readOpen2,
   writeOpen2,
   rowsFor,
-  globalDefinitionNotice,
+  globalTemplateNotice,
   globalPlaceNotice,
-  noTeamDefinitions
-} from "../chunk/nav-d8zqqnsx.js";
+  noTeamTemplates
+} from "../chunk/nav-x7g766j3.js";
 import {
   Measure,
   fromJSON2,
@@ -1014,7 +1014,7 @@ function Team({ t }) {
           t.place === "global" ? /* @__PURE__ */ u("span", {
             class: "tnote",
             "data-role": "place-note",
-            children: globalDefinitionNotice()
+            children: globalTemplateNotice()
           }) : "",
           refusal ? /* @__PURE__ */ u("span", {
             class: "errline",
@@ -1075,7 +1075,7 @@ function AssignPage() {
         }),
         /* @__PURE__ */ u("p", {
           class: "none",
-          children: noTeamDefinitions()
+          children: noTeamTemplates()
         })
       ]
     });

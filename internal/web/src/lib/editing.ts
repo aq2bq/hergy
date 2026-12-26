@@ -179,7 +179,7 @@ function newDraftId(restored?: string): string {
   try { window.sessionStorage.setItem(key, String(nextDraft)); } catch { /* IDs within this page still differ */ }
   return id;
 }
-type Definition<K extends ResourceKind, D, W> = {
+type EditingSpec<K extends ResourceKind, D, W> = {
   part?: string;
   origin?: (state: EditingState<D>) => string | null;
   busySave?: string;
@@ -248,13 +248,13 @@ type Control<K extends ResourceKind, D, W> = Editing<K, D, W> & {
   notice: () => void;
   invalidateOriginal: () => void;
 };
-function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, initial: Initial<D>): Control<K, D, W> {
+function editing<K extends ResourceKind, D, W>(spec: EditingSpec<K, D, W>, initial: Initial<D>): Control<K, D, W> {
   const state = signal<EditingState<D>>({ saved: snapshot(initial.saved), draft: snapshot(initial.draft), hash: initial.hash, text: initial.text || '', path: initial.path || '', born: snapshot(initial.born ?? initial.draft), problems: snapshot(initial.problems || []),
     baseProblems: snapshot(initial.problems || []), refusal: '', conflict: null, rename: true, savedLine: !!initial.savedLine });
-  const draftId = (definition.origin ? definition.origin(state.value) === null : initial.saved === null) ? newDraftId(initial.draftId) : '';
+  const draftId = (spec.origin ? spec.origin(state.value) === null : initial.saved === null) ? newDraftId(initial.draftId) : '';
   const target = (): CarryTarget => {
-    const name = definition.origin ? definition.origin(state.value) : definition.identity.name;
-    return { kind: definition.identity.kind, ...(definition.identity.run ? { run: definition.identity.run } : {}), place: definition.identity.place, project: definition.identity.project, name, ...(definition.part ? { part: definition.part } : {}), ...(name === null ? { draftId } : {}) };
+    const name = spec.origin ? spec.origin(state.value) : spec.identity.name;
+    return { kind: spec.identity.kind, ...(spec.identity.run ? { run: spec.identity.run } : {}), place: spec.identity.place, project: spec.identity.project, name, ...(spec.part ? { part: spec.part } : {}), ...(name === null ? { draftId } : {}) };
   };
   const matches = (carry: Carry<D>): boolean => {
     if (!carry.target) return true; // drafts written by the preceding UI version
@@ -266,11 +266,11 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
   let saving = 0;
   let refusedName: string | undefined;
   let checkedName: string | undefined;
-  const inputName = (s: EditingState<D>) => (definition.inputName || definition.name)(s);
+  const inputName = (s: EditingState<D>) => (spec.inputName || spec.name)(s);
   const pendingSaves = signal(0);
   const patch = (next: Partial<EditingState<D>>) => { state.value = { ...state.value, ...next }; };
-  const written = () => definition.written(state.value.draft);
-  const original = () => { const basis = definition.baseline ? definition.baseline(state.value) : state.value.saved; return basis === null ? null : definition.written(basis); };
+  const written = () => spec.written(state.value.draft);
+  const original = () => { const basis = spec.baseline ? spec.baseline(state.value) : state.value.saved; return basis === null ? null : spec.written(basis); };
   const readable = initial.readable !== false;
   const loadCheck = async (signal: AbortSignal, input: EditedRequest<K, 'check'>) => {
     try { return { json: (await apiCheck<K>(input.kind, input, { signal })).json as unknown }; }
@@ -299,7 +299,7 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
     const basis = snapshot(state.value);
     basis.draft = snapshot(basis.saved!);
     basePending = (async () => {
-      const answer = await baseReading.run(request<K, 'check'>(definition.identity.kind, definition.name(basis), definition.check(basis)));
+      const answer = await baseReading.run(request<K, 'check'>(spec.identity.kind, spec.name(basis), spec.check(basis)));
       if (!alive || epoch !== originalEpoch || state.value.hash !== basis.hash) return;
       const problems = checkedProblems(answer?.json);
       if (problems !== undefined) patch({ baseProblems: snapshot(problems) });
@@ -315,7 +315,7 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
   };
   async function check(): Promise<void> {
     const current = revision;
-    const input = request<K, 'check'>(definition.identity.kind, definition.name(state.value), definition.check(state.value));
+    const input = request<K, 'check'>(spec.identity.kind, spec.name(state.value), spec.check(state.value));
     const answer = await reading.run(input);
     if (!alive || current !== revision || !answer?.json) return;
     const problems = checkedProblems(answer.json);
@@ -325,10 +325,10 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
     // of that name resolves the preceding name's refusal.
     checkedName = problems.some((p) => p.sev === 'err' && (p.field === 'name' || p.at === 'name')) ? undefined : inputName(state.value);
     const resolvedName = state.value.refusalAt === 'name' && checkedName !== undefined && checkedName !== refusedName;
-    patch({ checked: snapshot(answer.json), ...(resolvedName ? { refusal: '', refusalAt: undefined } : {}), problems: snapshot(problems), ...(dirty(definition.shape, original(), written()) ? {} : { baseProblems: snapshot(problems) }) });
+    patch({ checked: snapshot(answer.json), ...(resolvedName ? { refusal: '', refusalAt: undefined } : {}), problems: snapshot(problems), ...(dirty(spec.shape, original(), written()) ? {} : { baseProblems: snapshot(problems) }) });
   }
   async function save(over?: string): Promise<RawAnswer<Answer<K, 'save'>> | undefined> {
-    if (definition.busySave && pendingSaves.value > 0) { patch({ refusal: definition.busySave, refusalAt: 'doc' }); return undefined; }
+    if (spec.busySave && pendingSaves.value > 0) { patch({ refusal: spec.busySave, refusalAt: 'doc' }); return undefined; }
     pendingSaves.value++;
     const mine = ++saving;
     const sent = snapshot(state.value);
@@ -337,10 +337,10 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
     if (over !== undefined) sent.hash = over;
     patch({ refusal: '', refusalAt: undefined });
     try {
-      const answer = await apiSave<K>(definition.identity.kind, request<K, 'save'>(definition.identity.kind, definition.name(sent), definition.save(sent)));
+      const answer = await apiSave<K>(spec.identity.kind, request<K, 'save'>(spec.identity.kind, spec.name(sent), spec.save(sent)));
       if (!alive || mine !== saving) return undefined;
       forgetOriginal();
-      const saved = definition.saved(answer.json, sent.draft);
+      const saved = spec.saved(answer.json, sent.draft);
       reading.abort();
       patch({ saved: snapshot(saved), draft: current === revision ? snapshot(saved) : state.value.draft,
         refusal: '', refusalAt: undefined, text: savedText(answer.json, sent.text || ''), hash: savedHash(answer.json) || sent.hash, path: savedPath(answer.json, sent.path), baseProblems: snapshot(sent.problems), conflict: null, savedLine: current === revision });
@@ -359,7 +359,7 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
   function readConflict(): void {
     const c = state.value.conflict?.c;
     if (!c) return;
-    const draft = definition.recovered(c);
+    const draft = spec.recovered(c);
     if (draft === null) return;
     const before = snapshot({ saved: state.value.saved, draft: state.value.draft, hash: state.value.hash, text: state.value.text, path: state.value.path });
     forgetOriginal();
@@ -378,17 +378,17 @@ function editing<K extends ResourceKind, D, W>(definition: Definition<K, D, W>, 
       patch({ saved: snapshot(saved), draft: revision === version ? snapshot(saved) : state.value.draft, hash, text, path: path ?? state.value.path, conflict: null });
     },
     read: computed(() => snapshot(state.value) as ReadonlyDeep<EditingState<D>>),
-    changes: computed(() => diff(definition.shape, original(), written(), readable)),
-    dirty: computed(() => dirty(definition.shape, original(), written(), readable)),
-    lost: computed(() => lost(definition.shape, original(), written(), readable)),
-    bornLost: computed(() => lost(definition.shape, definition.written(state.value.born), written(), readable)),
+    changes: computed(() => diff(spec.shape, original(), written(), readable)),
+    dirty: computed(() => dirty(spec.shape, original(), written(), readable)),
+    lost: computed(() => lost(spec.shape, original(), written(), readable)),
+    bornLost: computed(() => lost(spec.shape, spec.written(state.value.born), written(), readable)),
     loading: computed(() => reading.loading.value || baseReading.loading.value), saving: computed(() => pendingSaves.value > 0), checkingError: computed(() => reading.error.value || baseReading.error.value),
     remove: async () => {
-      if (!definition.remove) return undefined;
+      if (!spec.remove) return undefined;
       patch({ refusal: '', refusalAt: undefined });
       const mine = ++saving;
       try {
-        const answer = await definition.remove(snapshot(state.value));
+        const answer = await spec.remove(snapshot(state.value));
         return alive && mine === saving ? answer : undefined;
       } catch (e) {
         if (alive && mine === saving) patch({ refusal: problemText(e, '削除できませんでした'), refusalAt: refusalAt(e) });
@@ -422,7 +422,7 @@ export type ProfileEditing = Editing<'profile', ProfileDraft, ProfileDraft> & { 
 export type SavedProfile = Omit<ProfileDraft, 'name'> & { name: ResourceName<'profile'> };
 type ProfileInitial = Omit<Initial<ProfileDraft>, 'saved'> & { saved: SavedProfile | null };
 export function editProfile(identity: ResourceIdentity<'profile'>, initial: ProfileInitial): ProfileEditing {
-  const definition: Definition<'profile', ProfileDraft, ProfileDraft> = {
+  const spec: EditingSpec<'profile', ProfileDraft, ProfileDraft> = {
     identity, origin: (s) => s.saved?.name || null, shape: PROFILE, written: profileDoc,
     name: (s) => s.saved?.name || s.draft.name || '_',
     inputName: (s) => s.draft.name,
@@ -432,7 +432,7 @@ export function editProfile(identity: ResourceIdentity<'profile'>, initial: Prof
     recovered: (c) => c.file.doc ? { ...profileDoc(c.file.doc as ProfileDraft), migrate: (c.file.doc as ProfileDraft).migrate } : null,
     saved: (_a, sent) => profileDoc(sent),
   };
-  const one = editing(definition, initial);
+  const one = editing(spec, initial);
   return { ...one, flags: computed(() => { const s = one.read.value; return profileFlags(s.saved ? profileDoc(s.saved) : null, profileDoc(s.draft), initial.readable !== false); }) };
 }
 

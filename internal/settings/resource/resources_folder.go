@@ -12,51 +12,51 @@ import (
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/newteam"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// DefinitionDraft is the base of a new or copied folder. AgreementExists is
+// TemplateDraft is the base of a new or copied folder. AgreementExists is
 // distinct from empty text, so absence never silently creates a new document.
-type DefinitionDraft struct {
+type TemplateDraft struct {
 	Team, Agreement string
 	AgreementExists bool
 }
 
-// ReadDefinitionDraft reads or changes the selected resource.
-func ReadDefinitionDraft(cat *catalog.Catalog, target Target) (DefinitionDraft, *Failure) {
+// ReadTemplateDraft reads or changes the selected resource.
+func ReadTemplateDraft(cat *catalog.Catalog, target Target) (TemplateDraft, *Failure) {
 	s := Scope{Catalog: cat}
 	team, bad := s.ReadResource(target, Main)
 	if bad != nil {
-		return DefinitionDraft{}, &Failure{Missing: true, Text: i18n.Tf("error.copy_base_unreadable", cat.Display(bad.Path))}
+		return TemplateDraft{}, &Failure{Missing: true, Text: i18n.Tf("error.copy_base_unreadable", cat.Display(bad.Path))}
 	}
 	if !team.Exists {
-		return DefinitionDraft{}, &Failure{Text: i18n.Tf("error.copy_base_unreadable", cat.Display(team.Path)), Missing: true}
+		return TemplateDraft{}, &Failure{Text: i18n.Tf("error.copy_base_unreadable", cat.Display(team.Path)), Missing: true}
 	}
 	agree, bad := s.ReadResource(target, Agreement)
 	if bad != nil {
-		return DefinitionDraft{}, bad
+		return TemplateDraft{}, bad
 	}
-	return DefinitionDraft{Team: team.Text, Agreement: agree.Text, AgreementExists: agree.Exists}, nil
+	return TemplateDraft{Team: team.Text, Agreement: agree.Text, AgreementExists: agree.Exists}, nil
 }
 
 // definitionFolder carries the kind-specific plan, never a caller-supplied write
 // function. The operation checks the draft before writing the folder; dependency
 // I/O remains in newteam.Write, with its existing failure and cleanup behavior.
-type definitionFolder struct {
+type templateFolder struct {
 	Draft     Draft
 	Input     DraftInput
-	Ops       []settings.DefinitionEdit
+	Ops       []settings.TemplateEdit
 	Agreement *string
 }
 
 // createDefinition reads or changes the selected resource.
-func (s Scope) createDefinition(ref domainplace.Ref, in definitionFolder) (Saved, *Failure) {
-	if ref.Kind() != domainplace.Definition {
+func (s Scope) createTemplate(ref domainplace.Ref, in templateFolder) (Saved, *Failure) {
+	if ref.Kind() != domainplace.Template {
 		return Saved{}, &Failure{Text: "not a definition"}
 	}
-	if _, err := domainname.NewDefinitionName(ref.Name()); err != nil {
+	if _, err := domainname.NewTemplateName(ref.Name()); err != nil {
 		return Saved{}, &Failure{Field: "name", Text: i18n.Tf("error.new_name_pattern", ref.Name())}
 	}
 	dir := filepath.Dir(s.Catalog.TeamYAML(ref.Name(), ref.Place().Layer()))
@@ -74,7 +74,7 @@ func (s Scope) createDefinition(ref domainplace.Ref, in definitionFolder) (Saved
 			return File{Path: filepath.Join(dir, "team.yaml"), Hash: source.Hash("")}, nil
 		},
 		Edit: func(before File) (string, *Failure) {
-			text, err := definitionyaml.ApplyEdits(in.Draft.Team, s.Catalog.Display(before.Path), in.Ops)
+			text, err := templateyaml.ApplyEdits(in.Draft.Team, s.Catalog.Display(before.Path), in.Ops)
 			if err != nil {
 				return "", &Failure{Text: err.Error()}
 			}
@@ -82,7 +82,7 @@ func (s Scope) createDefinition(ref domainplace.Ref, in definitionFolder) (Saved
 		},
 		Check: func(_ File, text string) *Failure {
 			var bad *Failure
-			written, bad = s.checkDefinitionFolder(ref, in, text)
+			written, bad = s.checkTemplateFolder(ref, in, text)
 			return bad
 		},
 		Write: func(_ File, _ string) *Failure {
@@ -95,7 +95,7 @@ func (s Scope) createDefinition(ref domainplace.Ref, in definitionFolder) (Saved
 	return Save(source.Hash(""), false, spec)
 }
 
-func (s Scope) checkDefinitionFolder(ref domainplace.Ref, in definitionFolder, text string) (newteam.In, *Failure) {
+func (s Scope) checkTemplateFolder(ref domainplace.Ref, in templateFolder, text string) (newteam.In, *Failure) {
 	agree := in.Draft.Agree
 	if in.Agreement != nil {
 		agree = *in.Agreement
@@ -108,11 +108,11 @@ func (s Scope) checkDefinitionFolder(ref domainplace.Ref, in definitionFolder, t
 	// The screen compares the checked starter/copy basis with its edits.
 	// Keep its existing errors, including missing unchosen dependencies;
 	// only a new stopping sentence outside node: closes the save.
-	baseline, bad := s.checkDefinitionDraft(in.Input, in.Draft, nil)
+	baseline, bad := s.checkTemplateDraft(in.Input, in.Draft, nil)
 	if bad != nil {
 		return written, bad
 	}
-	edited, bad := s.checkDefinitionDraft(in.Input, in.Draft, in.Ops)
+	edited, bad := s.checkTemplateDraft(in.Input, in.Draft, in.Ops)
 	if bad != nil {
 		return written, bad
 	}
@@ -127,7 +127,7 @@ func (s Scope) checkDefinitionFolder(ref domainplace.Ref, in definitionFolder, t
 			return written, &Failure{Text: finding.Text, Field: finding.Field}
 		}
 	}
-	for _, problem := range s.checkDefinitionDraftAgreement(in.Input, in.Draft, agree).Problems {
+	for _, problem := range s.checkTemplateDraftAgreement(in.Input, in.Draft, agree).Problems {
 		if problem.Sev == settings.Error {
 			return written, &Failure{Text: problem.Text}
 		}

@@ -1,35 +1,44 @@
 package settings
 
-import "strings"
+import (
+	"strings"
 
-// TemplateSource identifies where a member's prompt template was written.
-type TemplateSource uint8
-
-// The possible sources of a member template.
-const (
-	DefaultTemplate TemplateSource = iota
-	TeamTemplate
-	MemberTemplate
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
 
-// SelectTemplate chooses the member's template over the team's and the default.
-func (m MemberNode) SelectTemplate(team, fallback string) (string, TemplateSource) {
+// Template is the configured graph, team template, and ledger rules.
+type Template struct {
+	Name        domainname.TemplateName
+	Description string
+	Graph       *Graph
+	Prompt      string
+	Ledger      []Ledger
+}
+
+// ReadDescription trims a definition's description and checks its one-line form.
+func ReadDescription(text string) (string, string) {
+	text = strings.TrimSpace(text)
 	switch {
-	case m.HasPrompt:
-		return m.Prompt, MemberTemplate
-	case team != "":
-		return team, TeamTemplate
+	case text == "":
+		return "", "error.description_missing"
+	case strings.Contains(text, "\n"):
+		return "", "error.description_multiline"
 	default:
-		return fallback, DefaultTemplate
+		return text, ""
 	}
 }
 
-// MissingTemplatePart returns the first required placeholder absent from a template.
-func MissingTemplatePart(template string) string {
-	for _, part := range []string{"role_doc", "docs"} {
-		if !strings.Contains(template, "%{"+part+"}") {
-			return part
+// TemplateProblem reports a rejected explicit override. An absent override
+// is represented by the caller and still inherits the next template.
+func TemplateProblem(template, memberLabel string) *Problem {
+	if strings.TrimSpace(template) == "" {
+		if memberLabel == "" {
+			return &Problem{Sev: Error, Key: "error.prompt_empty_team"}
 		}
+		return &Problem{Sev: Error, Key: "error.prompt_empty_member", Args: []any{memberLabel}}
 	}
-	return ""
+	if strings.Contains(template, "%{spawn}") {
+		return &Problem{Sev: Error, Key: "error.spawn_placeholder_gone"}
+	}
+	return nil
 }

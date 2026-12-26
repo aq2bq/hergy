@@ -13,15 +13,15 @@ func (state Reading) ReceiptsByName() map[string]Receipt {
 	return out
 }
 
-// MatchesDefinition reports whether the name, project, and exact file agree with the registration.
-func (launch LaunchInputs) MatchesDefinition(definition string, project, path domainplace.Project) bool {
-	return launch.Definition.String() == definition && launch.Project.Compare(project) == domainplace.Same &&
+// MatchesTemplate reports whether the name, project, and exact file agree with the registration.
+func (launch LaunchInputs) MatchesTemplate(template string, project, path domainplace.Project) bool {
+	return launch.Template.String() == template && launch.Project.Compare(project) == domainplace.Same &&
 		launch.TeamYAML.Compare(path) == domainplace.Same
 }
 
 // ReceiptFor reads a member's confirmed prompt for the exact registered definition.
-func (state Reading) ReceiptFor(project, target domainplace.Project, definition, member string) (Receipt, bool) {
-	if !state.Launch().MatchesDefinition(definition, project, target) {
+func (state Reading) ReceiptFor(project, target domainplace.Project, template, member string) (Receipt, bool) {
+	if !state.Launch().MatchesTemplate(template, project, target) {
 		return Receipt{}, false
 	}
 	for _, receipt := range state.Members() {

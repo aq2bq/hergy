@@ -12,8 +12,8 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/projectinput"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/environment"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
@@ -26,13 +26,13 @@ import (
 // rather than taken from the calling pane.
 
 // LaunchOptions is GET /api/hq/launch/options.
-func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place string) (display.HQLaunchOptions, error) {
+func (h *hqRead) LaunchOptions(input domainplace.Input, templateName, place string) (display.HQLaunchOptions, error) {
 	layer, err := placeLayer(place)
 	if err != nil {
 		return display.HQLaunchOptions{}, err
 	}
 	if input == "" && place == source.LayerGlobal {
-		return h.globalOptions(definitionName), nil
+		return h.globalOptions(templateName), nil
 	}
 	project, err := projectinput.Read(input)
 	if err != nil {
@@ -43,23 +43,23 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, definitionName, place st
 		return display.HQLaunchOptions{}, err
 	}
 	cat := env.Catalog(h.act.fileReader())
-	def, err := cat.Definition(definitionName, layer)
+	def, err := cat.Template(templateName, layer)
 	if err != nil {
 		return display.HQLaunchOptions{}, hqRefuse(http.StatusUnprocessableEntity, err.Error())
 	}
 	read := h.act.readActivity()
-	last := h.lastWorkspaceOf(read, cat.TeamPath(definitionName, layer))
+	last := h.lastWorkspaceOf(read, cat.TeamPath(templateName, layer))
 	out := display.HQLaunchOptions{
-		Definition: definitionName, Place: place, Description: def.Description,
+		Template: templateName, Place: place, Description: def.Description,
 		Project:          &display.HQRef{Path: env.ProjectRoot, Name: h.projectNameIn(env.ProjectRoot), Display: h.act.env.DisplayPath(env.ProjectRoot.String())},
 		Members:          memberOptions(def),
-		Clash:            clashesIn(read, h.act, definitionName, env.ProjectRoot),
-		SuggestedName:    (staffing.LaunchNaming{Definition: definitionName}).Alternative(h.projectNameIn(env.ProjectRoot)),
-		NewWorkspaceName: definitionName,
+		Clash:            clashesIn(read, h.act, templateName, env.ProjectRoot),
+		SuggestedName:    (staffing.LaunchNaming{Template: templateName}).Alternative(h.projectNameIn(env.ProjectRoot)),
+		NewWorkspaceName: templateName,
 		Workspaces:       display.WorkspaceChoices(read.Workspaces, h.visibleWorkspaceTeams(read), last, env.ProjectRoot),
 	}
 	if layer == source.LayerGlobal {
-		out.Projects = h.projectChoices(definitionName)
+		out.Projects = h.projectChoices(templateName)
 	}
 	out.LastWorkspace = last
 	return out, nil
@@ -84,14 +84,14 @@ func placeLayer(place string) (string, error) {
 // itself cannot (spec 5 章). The description is read from the global definition
 // itself, so the sheet names the case the team is meant for before a project is
 // picked (d-5f55).
-func (h *hqRead) globalOptions(definitionName string) display.HQLaunchOptions {
+func (h *hqRead) globalOptions(templateName string) display.HQLaunchOptions {
 	out := display.HQLaunchOptions{
-		Definition: definitionName, Place: source.LayerGlobal,
+		Template: templateName, Place: source.LayerGlobal,
 		Members: []display.HQMember{}, Clash: []display.HQClash{}, Workspaces: []display.HQWorkspaceChoice{},
-		SuggestedName: definitionName, NewWorkspaceName: definitionName,
-		Projects: h.projectChoices(definitionName),
+		SuggestedName: templateName, NewWorkspaceName: templateName,
+		Projects: h.projectChoices(templateName),
 	}
-	if def, err := h.act.env.Catalog(h.act.fileReader()).Definition(definitionName, source.LayerGlobal); err == nil && def != nil {
+	if def, err := h.act.env.Catalog(h.act.fileReader()).Template(templateName, source.LayerGlobal); err == nil && def != nil {
 		out.Description = def.Description
 	}
 	return out
@@ -100,7 +100,7 @@ func (h *hqRead) globalOptions(definitionName string) display.HQLaunchOptions {
 // projectChoices is the projects a global definition can be started in: one that
 // defines the same name itself cannot (spec 5 章). The reason sentence is what
 // the sheet writes beside a project that cannot take it.
-func (h *hqRead) projectChoices(definitionName string) []display.HQLaunchProject {
+func (h *hqRead) projectChoices(templateName string) []display.HQLaunchProject {
 	out := []display.HQLaunchProject{}
 	for _, project := range h.shownProjects() {
 		env, err := h.act.envAt(project.Path)
@@ -109,9 +109,9 @@ func (h *hqRead) projectChoices(definitionName string) []display.HQLaunchProject
 		}
 		cat := env.Catalog(h.act.fileReader())
 		one := display.HQLaunchProject{Path: project.Path, Name: project.Name, Available: true}
-		if cat.HoldsDefinition(definitionName, source.LayerLocal) {
+		if cat.HoldsTemplate(templateName, source.LayerLocal) {
 			one.Available = false
-			one.Reason = i18n.Tf("web.hq.project_shadows", project.Name, project.Name, definitionName)
+			one.Reason = i18n.Tf("web.hq.project_shadows", project.Name, project.Name, templateName)
 		}
 		out = append(out, one)
 	}
@@ -138,13 +138,13 @@ func (h *hqRead) shownProjects() []display.HQProject {
 }
 
 // memberOptions is a definition's members, as the start sheet names them.
-func memberOptions(def *definitionfile.File) []display.HQMember {
+func memberOptions(def *templatefile.File) []display.HQMember {
 	if def == nil || def.Graph == nil {
 		return []display.HQMember{}
 	}
 	out := make([]display.HQMember, 0, len(def.Graph.Members))
 	for _, member := range def.Graph.Members {
-		out = append(out, display.HQMember{Name: member.Name.String(), Agent: domainname.DefinitionNames(def.Name).Member(member.Name)})
+		out = append(out, display.HQMember{Name: member.Name.String(), Agent: domainname.TemplateNames(def.Name).Member(member.Name)})
 	}
 	return out
 }
@@ -204,7 +204,7 @@ func (h *hqRead) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 			if event.Start != nil {
 				start := event.Start
 				r := start.Resolved
-				op = h.launches.Start(hqprogress.Launch{Action: display.ActionLaunch, Team: r.Team.Name.String(), Definition: r.Team.Definition.Name.String(), Place: in.Place.String(),
+				op = h.launches.Start(hqprogress.Launch{Action: display.ActionLaunch, Team: r.Team.Name.String(), Template: r.Team.Template.Name.String(), Place: in.Place.String(),
 					Project: env.ProjectRoot, ProjectName: h.projectNameIn(env.ProjectRoot), Workspace: hqprogress.Workspace{ID: start.Workspace.ID, Label: start.Workspace.Label},
 					Tab: hqprogress.Tab{Label: r.Team.Name.String()}, Phase: "starting", Steps: []hqprogress.Step{}},
 					nil, cancel, i18n.T("progress.stage.creating_tab"))
@@ -226,9 +226,9 @@ func (h *hqRead) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 }
 
 func (h *hqRead) startInput(env environment.Env, in display.HQLaunchIn) StartInput {
-	definition, _ := domainname.ParseDefinitionName(in.Definition)
+	template, _ := domainname.ParseTemplateName(in.Template)
 	return StartInput{Env: env, Place: in.Place,
-		Request:          startrequest.Request{Definition: definition, Name: in.Name, Destination: hqStartDestination(in.Workspace), Timeout: staffing.DefaultStartupTimeoutMS},
+		Request:          startrequest.Request{Template: template, Name: in.Name, Destination: hqStartDestination(in.Workspace), Timeout: staffing.DefaultStartupTimeoutMS},
 		keepNewWorkspace: true, ProjectName: h.projectNameIn(env.ProjectRoot), Locks: h.locks}
 }
 

@@ -142,7 +142,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 				}
 			})
 			t.Run("up again", func(t *testing.T) {
-				in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(),
+				in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 					Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
 				_, err := StartTeam(t.Context(), in)
 				if err == nil || !strings.Contains(err.Error(), "is already running") {

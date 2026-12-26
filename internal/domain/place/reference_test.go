@@ -36,7 +36,7 @@ func TestPlaceAndTypedResourceReferences(t *testing.T) {
 	if place.Selection("global").At(p) != global {
 		t.Fatal("global selection changed")
 	}
-	definition, _ := name.ParseDefinitionName("demo")
+	template, _ := name.ParseTemplateName("demo")
 	role, _ := name.ParseRoleName("builder")
 	profile, _ := name.ParseProfileName("default")
 	for _, tc := range []struct {
@@ -44,7 +44,7 @@ func TestPlaceAndTypedResourceReferences(t *testing.T) {
 		kind place.Kind
 		name string
 	}{
-		{place.DefinitionRef(local, definition), place.Definition, "demo"},
+		{place.TemplateRef(local, template), place.Template, "demo"},
 		{place.RoleRef(local, role), place.Role, "builder"},
 		{place.ProfileRef(local, profile), place.Profile, "default"},
 	} {

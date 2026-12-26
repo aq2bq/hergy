@@ -46,7 +46,7 @@ type ActivityStall struct{ Latest time.Time }
 // Responses selects the crew members who need answers in roster order. The
 // legacy team question reads the first pane with the named node, while the
 // individual questions use the current pane of each waiting member.
-func (j ActivityJudgement) Responses(members []ActivityObservation, panes []ActivityPane, orderedDefinition bool) HumanResponses {
+func (j ActivityJudgement) Responses(members []ActivityObservation, panes []ActivityPane, orderedTemplate bool) HumanResponses {
 	var responses HumanResponses
 	if j.state == Stalled {
 		responses.Stall = &ActivityStall{}
@@ -69,7 +69,7 @@ func (j ActivityJudgement) Responses(members []ActivityObservation, panes []Acti
 			responses.Waiting = append(responses.Waiting, HumanResponse{ActivityPane: pane, Question: TurnQuestion, sequence: member.Sequence})
 		}
 	}
-	if !orderedDefinition {
+	if !orderedTemplate {
 		slices.SortStableFunc(responses.Waiting, func(a, b HumanResponse) int {
 			if order := cmp.Compare(b.sequence, a.sequence); order != 0 {
 				return order

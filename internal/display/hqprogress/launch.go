@@ -25,7 +25,7 @@ type Launch struct {
 	ID          string              `json:"id"`
 	Action      string              `json:"action"`
 	Team        string              `json:"team"`
-	Definition  string              `json:"definition"`
+	Template    string              `json:"definition"`
 	Place       string              `json:"place"`
 	Project     domainplace.Project `json:"project"`
 	ProjectName string              `json:"project_name"`

@@ -16,7 +16,7 @@ func TestWorkerMetadataDoesNotTrustUnreadableState(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	project, _ := domainplace.NewProject(t.TempDir())
 	name, _ := domainname.ParseTeamName("demo")
-	if err := teststate.Write(teststate.Team{Name: "demo", Definition: "demo", Project: project.String()}); err != nil {
+	if err := teststate.Write(teststate.Team{Name: "demo", Template: "demo", Project: project.String()}); err != nil {
 		t.Fatal(err)
 	}
 	store, err := staffingfile.Open()

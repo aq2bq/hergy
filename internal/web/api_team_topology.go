@@ -11,7 +11,7 @@ func (k apiTeam) topology(name, at, run string) (app.RunTopology, *apiErr) {
 	if at != "project" && at != "global" {
 		return empty, refuse(422, i18n.T("web.prompt.choose_place"))
 	}
-	ref, bad := k.s.resourceRef(place.Definition, at, name)
+	ref, bad := k.s.resourceRef(place.Template, at, name)
 	if bad != nil {
 		return empty, bad
 	}
@@ -28,7 +28,7 @@ func (k apiTeam) getTopology(name, at, run string) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	return apiTeamGet{Doc: k.s.t2DocWithAgree(t.Definition, nil), Text: t.Text, Hash: t.Hash,
+	return apiTeamGet{Doc: k.s.t2DocWithAgree(t.Template, nil), Text: t.Text, Hash: t.Hash,
 		Path: run, Effective: at, Modified: t.Modified, Problem: t.Problem}, nil
 }
 
@@ -45,6 +45,6 @@ func (k apiTeam) saveTopology(name string, in apiIn) (any, *apiErr) {
 	if failure != nil {
 		return nil, k.s.resourceFailure(failure, nil, false)
 	}
-	return apiSaved{Doc: k.s.t2DocWithAgree(saved.Definition, nil), Text: saved.Text, Hash: saved.Hash,
+	return apiSaved{Doc: k.s.t2DocWithAgree(saved.Template, nil), Text: saved.Text, Hash: saved.Hash,
 		Path: in.Run, Modified: saved.Modified}, nil
 }

@@ -6,9 +6,9 @@ import (
 	"github.com/aq2bq/hergy/internal/app/teststate"
 )
 
-func seedRunningTeam(t *testing.T, project, name, definition string) {
+func seedRunningTeam(t *testing.T, project, name, template string) {
 	t.Helper()
-	if err := teststate.Write(teststate.Team{Name: name, Definition: definition, Project: project, WorkspaceID: "w1", WorkspaceLabel: "workspace"}); err != nil {
+	if err := teststate.Write(teststate.Team{Name: name, Template: template, Project: project, WorkspaceID: "w1", WorkspaceLabel: "workspace"}); err != nil {
 		t.Fatal(err)
 	}
 }

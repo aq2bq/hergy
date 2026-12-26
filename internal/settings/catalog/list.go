@@ -1,7 +1,7 @@
 package catalog
 
 import (
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -60,6 +60,6 @@ func (c *Catalog) Entries() []Entry {
 // I11): the project's own first, then the one outside it. A screen reads by name
 // alone through this, so no screen is handed a layer; validate and the screens
 // that show one layer take Definition.
-func (c *Catalog) Read(name string) (*definitionfile.File, error) {
-	return c.Definition(name, "")
+func (c *Catalog) Read(name string) (*templatefile.File, error) {
+	return c.Template(name, "")
 }

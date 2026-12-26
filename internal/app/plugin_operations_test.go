@@ -27,7 +27,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 	activityRex(t, f)
 	env := serveEnv(t)
 	state := teamState(t, "rex-core")
-	chosen := staffingrex.Running{Team: state.Name().Ref(), Definition: "core", Project: state.Launch().Project, State: state}
+	chosen := staffingrex.Running{Team: state.Name().Ref(), Template: "core", Project: state.Launch().Project, State: state}
 	resolved := &Resolved{Team: ResolvedTeam{Name: chosen.Team}, Project: chosen.Project,
 		Starts: []staffing.MemberStart{{Kind: agentkind.FromProfile("claude"), Cwd: filepath.Join(f.proj, "absent")}}, generation: state.Generation()}
 	pluginDir := filepath.Join(f.state, "hergy", "opencode", "hergy-turns")

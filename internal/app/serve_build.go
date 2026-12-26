@@ -18,7 +18,7 @@ type serveBuildKey struct {
 	view              *catalog.Catalog
 	generation        staffing.LaunchRef
 	topology          stafffile.Topology
-	definition        domainname.DefinitionName
+	template          domainname.TemplateName
 	project, teamYAML domainplace.Project
 	layer             domainplace.Selection
 	language          string
@@ -47,7 +47,7 @@ func (a *Reader) readBuild(view *catalog.Catalog, entry staffingrex.Running, che
 	state := entry.State
 	launch := state.Launch()
 	key := serveBuildKey{view: view, generation: state.Generation(), topology: state.Topology(),
-		definition: launch.Definition, project: launch.Project, teamYAML: launch.TeamYAML,
+		template: launch.Template, project: launch.Project, teamYAML: launch.TeamYAML,
 		layer: launch.Layer, language: i18n.HandedLanguage()}
 	if known := builds[state.Name()]; known.key == key && known.inputs.Current(checks) {
 		return known.catalog, known.resolved, nil

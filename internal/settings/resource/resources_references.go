@@ -11,15 +11,15 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/words"
 )
 
 type resourceRewrite struct{ path, before, after string }
 
-func (s Scope) referenceDefinitions(old Observed) ([]catalog.ResourceReference, []string) {
+func (s Scope) referenceTemplates(old Observed) ([]catalog.ResourceReference, []string) {
 	projects := []*catalog.Catalog{s.Catalog}
 	if old.at.IsGlobal() && s.Projects != nil {
 		all, err := s.Projects()
@@ -34,7 +34,7 @@ func (s Scope) referenceDefinitions(old Observed) ([]catalog.ResourceReference, 
 // ResourceUsers counts actual readers throughout the registered project scope.
 func (s Scope) ResourceUsers(target Target) (int, *Failure) {
 	kind, at, n := target.Values()
-	refs, _ := s.referenceDefinitions(Observed{kind: kind, at: at, name: n})
+	refs, _ := s.referenceTemplates(Observed{kind: kind, at: at, name: n})
 	count := 0
 	for _, ref := range refs {
 		count += len(ref.Ops)
@@ -42,7 +42,7 @@ func (s Scope) ResourceUsers(target Target) (int, *Failure) {
 	return count, nil
 }
 func (s Scope) prepareResourceReferences(old Observed, next domainplace.Ref) ([]resourceRewrite, *Failure) {
-	refs, failures := s.referenceDefinitions(old)
+	refs, failures := s.referenceTemplates(old)
 	var writes []resourceRewrite
 	for _, ref := range refs {
 		text, err := ref.Catalog.Reader().Read(document.Doc{Path: ref.Path})
@@ -54,7 +54,7 @@ func (s Scope) prepareResourceReferences(old Observed, next domainplace.Ref) ([]
 		for _, op := range ref.Ops {
 			// The parser records who refers to the name; only the destination changes.
 			op = resourceReferenceDestination(op, next.Name())
-			data, err := definitionyaml.EditYAML([]byte(edited), ref.Catalog.Display(ref.Path), op)
+			data, err := templateyaml.EditYAML([]byte(edited), ref.Catalog.Display(ref.Path), op)
 			if err != nil {
 				failures = append(failures, ref.Path+": "+err.Error())
 				break
@@ -94,7 +94,7 @@ func referenceWriteFailure(err error, refs []resourceRewrite, done int, target s
 	return &Failure{Text: words.Errorf("resources.references-write", i18n.English, strings.Join(completed, "\n"), strings.Join(pending, "\n"), fmt.Sprint(err)).Error(), Path: target, Internal: true, Conflict: errors.Is(err, resourcewrite.ErrChanged)}
 }
 
-func resourceReferenceDestination(op settings.DefinitionEdit, n string) settings.DefinitionEdit {
+func resourceReferenceDestination(op settings.TemplateEdit, n string) settings.TemplateEdit {
 	if op.Kind == settings.OpSetMemberRole {
 		op.Role = n
 	} else {

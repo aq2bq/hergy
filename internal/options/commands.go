@@ -142,7 +142,7 @@ func (*Ls) kind() Kind { return KindLs }
 // Show selects a team template to display.
 type Show struct {
 	projectOption
-	Definition target.Input
+	Template target.Input
 }
 
 func (*Show) kind() Kind { return KindShow }
@@ -150,7 +150,7 @@ func (*Show) kind() Kind { return KindShow }
 // New names a starter team template.
 type New struct {
 	projectOption
-	Definition target.Input
+	Template target.Input
 }
 
 func (*New) kind() Kind { return KindNew }

@@ -15,7 +15,7 @@ import (
 // CountRows is the band's three numbers for one layer: the rows that layer's lists
 // draw (listedrows.go owns the rule). A number is a number of rows, never a
 // separate count of files (r-ea17, d-4d88).
-func CountRows(c *Catalog, layer string) (definitions, roles, profiles int) {
+func CountRows(c *Catalog, layer string) (templates, roles, profiles int) {
 	// The other layer's shadowing flags decorate lists and do not affect counts.
 	return c.countRows(KindTeam, layer), c.countRows(KindRole, layer), c.countRows(KindProfile, layer)
 }
@@ -67,8 +67,8 @@ func (counts *Counts) Read(c *Catalog, layer string, checks source.FileChecks) (
 	return held.defs, held.roles, held.profiles
 }
 
-// HoldsDefinition reports whether one layer holds a team template of this name.
-func (c *Catalog) HoldsDefinition(name, layer string) bool {
+// HoldsTemplate reports whether one layer holds a team template of this name.
+func (c *Catalog) HoldsTemplate(name, layer string) bool {
 	return c.hasFile(c.TeamYAML(name, layer))
 }
 

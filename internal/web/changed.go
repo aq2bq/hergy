@@ -109,7 +109,7 @@ func ruleDoc(display string) func(text string) any {
 // the members, the workers and the turns), with the team's own rules under it.
 func (s *Server) teamDoc(name, layer string) func(text string) any {
 	return func(string) any {
-		def, _ := s.cat.Definition(name, layer)
+		def, _ := s.cat.Template(name, layer)
 		if def == nil {
 			return nil
 		}

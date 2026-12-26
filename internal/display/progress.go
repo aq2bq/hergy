@@ -40,7 +40,7 @@ func wayOn(launch hqprogress.Launch, member string) string {
 	case ActionApply:
 		return i18n.Tf("web.apply.command", member)
 	}
-	return StartCommand(launch.Definition, launch.Team)
+	return StartCommand(launch.Template, launch.Team)
 }
 
 // ObserveLaunch projects one startup event to the headquarters progress view.
@@ -76,9 +76,9 @@ func ObserveLaunch(op *hqprogress.Operation, event Progress) {
 }
 
 // StartCommand renders the command to start the named launch.
-func StartCommand(definition, name string) string {
-	command := "hergy up " + definition
-	if name != definition {
+func StartCommand(template, name string) string {
+	command := "hergy up " + template
+	if name != template {
 		command += " --as " + name
 	}
 	return command

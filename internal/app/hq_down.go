@@ -47,7 +47,7 @@ func (h *hqRead) Down(teamName string) (display.HQDown, error) {
 		return display.HQDown{}, hqRefuse(http.StatusInternalServerError, err.Error())
 	}
 	workspace := one.State.Launch().Workspace
-	return display.HQDown{Team: teamName, Definition: one.Definition, Project: project.Path,
+	return display.HQDown{Team: teamName, Template: one.Template, Project: project.Path,
 		Workspace: hqprogress.Workspace{ID: workspace.ID, Label: workspace.Label},
 		Closed:    display.HQClosed{Members: result.Closed.Members, Workers: result.Closed.Workers},
 		StoppedAt: time.Now().Format(time.RFC3339), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
@@ -75,7 +75,7 @@ func (h *hqRead) findRunning(read session, name string) (RunningTeam, bool) {
 type stopTarget struct{ members, workers []string }
 
 func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session) stopTarget {
-	running := staffingrex.Running{Team: domainname.TeamFromObservation(one.Name), Definition: one.Definition, Project: one.Project, State: one.state}
+	running := staffingrex.Running{Team: domainname.TeamFromObservation(one.Name), Template: one.Template, Project: one.Project, State: one.state}
 	target := teamDownTarget(running, read.forRun(one.state).Tabs)
 	in := h.stopInput(env, target)
 	in.PlanOnly = true

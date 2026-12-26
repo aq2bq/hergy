@@ -44,7 +44,7 @@ func (s *Server) apiEditorSuggestion(w http.ResponseWriter, r *http.Request) {
 	case "duplicate-member":
 		out.Name = names.DuplicateMemberName(in.Team, in.Name)
 	case "duplicate-definition":
-		out.Name = names.DuplicateDefinitionName(in.Name)
+		out.Name = names.DuplicateTemplateName(in.Name)
 	case "duplicate-profile":
 		out.Name = names.DuplicateProfileName(in.Name)
 	case "duplicate-role":

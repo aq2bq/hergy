@@ -15,12 +15,12 @@ import (
 func TestRexRefreshAndApplyRefuseToReplaceTheCallingPane(t *testing.T) {
 	f, root := newCLIRex(t)
 	mustRun(t, "new", "demo")
-	definition, err := name.ParseDefinitionName("demo")
+	template, err := name.ParseTemplateName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.StartTeam(t.Context(), app.StartInput{Env: serveEnv(t), Request: startrequest.Request{
-		Definition: definition, Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000,
+		Template: template, Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000,
 	}}); err != nil {
 		t.Fatal(err)
 	}

@@ -80,7 +80,7 @@ func (s Store) begin(team domainname.TeamName, launch LaunchInputs, previous *st
 		}
 		generation = staffing.LaunchRef(s.newGeneration())
 		reg := staffing.Registration{
-			Ref: generation, Team: team.String(), Definition: launch.Definition.String(),
+			Ref: generation, Team: team.String(), Template: launch.Template.String(),
 			Place: staffing.LaunchPlace{Project: launch.Project.String(), Layer: string(launch.Layer),
 				TeamYAML: launch.TeamYAML.String(), Workspace: staffing.Workspace(launch.Workspace)},
 			StartedAt: launch.StartedAt, Executable: launch.Executable, Lang: launch.Lang, Reserved: previous != nil,
@@ -169,13 +169,13 @@ func (s Store) read(name domainname.TeamName, cached Reading) (Reading, bool, er
 
 // launchLocation keeps path resolution tied to the file version read.
 type launchLocation struct {
-	definition        domainname.DefinitionName
+	template          domainname.TemplateName
 	project, teamYAML domainplace.Project
 }
 
 func readLaunchLocation(model *staffing.Launch) (launchLocation, error) {
 	location := model.Location()
-	def, err := domainname.ParseDefinitionName(model.Definition())
+	def, err := domainname.ParseTemplateName(model.Template())
 	if err != nil {
 		return launchLocation{}, err
 	}
@@ -187,7 +187,7 @@ func readLaunchLocation(model *staffing.Launch) (launchLocation, error) {
 	if err != nil {
 		return launchLocation{}, err
 	}
-	return launchLocation{definition: def, project: project, teamYAML: path}, nil
+	return launchLocation{template: def, project: project, teamYAML: path}, nil
 }
 
 func launchPath(path string) (domainplace.Project, error) {

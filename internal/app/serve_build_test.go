@@ -11,7 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-func TestServeRebuildsOnTheNextReadAfterDefinitionReplacement(t *testing.T) {
+func TestServeRebuildsOnTheNextReadAfterTemplateReplacement(t *testing.T) {
 	f := newActivityFixture(t)
 	activityRex(t, f)
 	reader := NewReader(ReaderInput{Env: serveEnv(t), Source: source.NewMemo(), Context: t.Context()})
@@ -47,8 +47,8 @@ func TestServeRebuildsOnTheNextReadAfterDefinitionReplacement(t *testing.T) {
 	if err := os.Rename(tmp, path); err != nil {
 		t.Fatal(err)
 	}
-	if after := read(); after == before || !strings.Contains(after.Team.Definition.Description, "請求 API") {
-		t.Fatalf("replacement did not rebuild: %q", after.Team.Definition.Description)
+	if after := read(); after == before || !strings.Contains(after.Team.Template.Description, "請求 API") {
+		t.Fatalf("replacement did not rebuild: %q", after.Team.Template.Description)
 	}
 }
 

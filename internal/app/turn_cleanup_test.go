@@ -36,7 +36,7 @@ func newCleanupWatcherFixture(t *testing.T) cleanupWatcherFixture {
 		t.Fatal(err)
 	}
 	project := projectPath(t.TempDir())
-	gen, err := store.Begin(f.w.team, staffingfile.LaunchInputs{Definition: fixtureDefinitionName(),
+	gen, err := store.Begin(f.w.team, staffingfile.LaunchInputs{Template: fixtureTemplateName(),
 		Project: project, TeamYAML: project, Workspace: staffingfile.Workspace{ID: teststate.LaunchSession}})
 	if err != nil {
 		t.Fatal(err)

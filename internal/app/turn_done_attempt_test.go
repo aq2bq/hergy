@@ -32,8 +32,8 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	}
 	project := projectPath(t.TempDir())
 	team := fixtureDemoTeam()
-	definition, _ := name.ParseDefinitionName("demo")
-	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: definition, Project: project, TeamYAML: project,
+	template, _ := name.ParseTemplateName("demo")
+	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Template: template, Project: project, TeamYAML: project,
 		Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)

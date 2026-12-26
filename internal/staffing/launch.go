@@ -96,7 +96,7 @@ type LaunchPlace struct {
 // Registration is the detached set of facts used when restoring a Launch.
 type Registration struct {
 	Ref                    LaunchRef
-	Team, Definition       string
+	Team, Template         string
 	Place                  LaunchPlace
 	StartedAt              time.Time
 	Executable, Lang       string

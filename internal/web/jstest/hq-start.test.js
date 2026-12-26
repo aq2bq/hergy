@@ -45,10 +45,10 @@ test('the start button says what it does, and a team of its own name is shown', 
   const host = document.createElement('div');
   document.getElementById('view').appendChild(host);
 
-  render(h(RunCell, { definition: 'core', place: 'project', project: '/work/alpha' }), host);
+  render(h(RunCell, { templateName: 'core', place: 'project', project: '/work/alpha' }), host);
   expect(host.querySelector('[data-hq=start]').textContent).toBe('このプロジェクトで起動する');
 
-  render(h(RunCell, { definition: 'shared', place: 'global', project: '' }), host);
+  render(h(RunCell, { templateName: 'shared', place: 'global', project: '' }), host);
   expect(host.querySelector('[data-hq=start]').textContent).toBe('プロジェクトを選んで起動する');
 
   // A team started under a name of its own stands in the 動き column, beside
@@ -61,7 +61,7 @@ test('the start button says what it does, and a team of its own name is shown', 
     }],
   });
   await settle();
-  render(h(RunCell, { definition: 'core', place: 'project', project: '/work/alpha' }), host);
+  render(h(RunCell, { templateName: 'core', place: 'project', project: '/work/alpha' }), host);
   expect(host.querySelector('[data-role=team-name]').textContent).toBe('dev2');
 });
 

@@ -15,7 +15,7 @@ import (
 
 func testLaunch(t *testing.T) LaunchInputs {
 	t.Helper()
-	def, _ := domainname.ParseDefinitionName("definition")
+	def, _ := domainname.ParseTemplateName("definition")
 	root, err := domainplace.NewProject(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -24,9 +24,9 @@ func testLaunch(t *testing.T) LaunchInputs {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return LaunchInputs{Definition: def, Project: root, Layer: "local", TeamYAML: path, Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
+	return LaunchInputs{Template: def, Project: root, Layer: "local", TeamYAML: path, Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
 		StartedAt: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), Executable: "/bin/hergy", Lang: "en",
-		Workers: []WorkerDefinition{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
+		Workers: []WorkerTemplate{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
 }
 
 func testName(t *testing.T, raw string) domainname.TeamName {
@@ -219,12 +219,12 @@ func TestExistingNamesKeepTheirSpelling(t *testing.T) {
 	store := At(t.TempDir())
 	name := testName(t, "abcdefghijklmnopqrstuvwxyz")
 	launch := testLaunch(t)
-	launch.Definition, _ = domainname.ParseDefinitionName("Existing.Definition")
+	launch.Template, _ = domainname.ParseTemplateName("Existing.Definition")
 	if _, err := store.Begin(name, launch); err != nil {
 		t.Fatal(err)
 	}
 	got := requireState(t, store, name)
-	if got.Name() != name || got.Launch().Definition != launch.Definition {
+	if got.Name() != name || got.Launch().Template != launch.Template {
 		t.Fatalf("narrowed existing names: %+v", got.model.Registration())
 	}
 }

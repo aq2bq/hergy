@@ -17,20 +17,20 @@ import (
 
 // PromptRuns is every team of one definition that runs, in Rex's order: the
 // same filter PromptHistory used when it chose a team itself.
-func (a *Reader) PromptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
+func (a *Reader) PromptRuns(project domainplace.Project, template, place string) ([]display.PromptRun, error) {
 	live := a.Running(context.Background())
 	if !live.Rex.OK {
 		return nil, fmt.Errorf("%s", live.Rex.Text)
 	}
-	return promptRunsOf(live, project, definition, place), nil
+	return promptRunsOf(live, project, template, place), nil
 }
 
 // promptRunsOf projects live runs that use the requested Settings definition.
-func promptRunsOf(live display.HQRunning, project domainplace.Project, definition, place string) []display.PromptRun {
+func promptRunsOf(live display.HQRunning, project domainplace.Project, template, place string) []display.PromptRun {
 	out := []display.PromptRun{}
 	at := domainplace.Selection(place).At(project)
 	for _, r := range live.Teams {
-		if r.Definition == definition && r.Place == place && at.IncludesProject(r.Project) {
+		if r.Template == template && r.Place == place && at.IncludesProject(r.Project) {
 			out = append(out, display.PromptRun{Team: r.Team, Project: r.Project})
 		}
 	}
@@ -40,7 +40,7 @@ func promptRunsOf(live display.HQRunning, project domainplace.Project, definitio
 // PromptHistory is the recorded body of one member and the live state of the
 // team it was asked for. The team is chosen by the web owner now; this reads the
 // record and says whether the member is live.
-func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member, running string) (display.PromptHistory, error) {
+func (a *Reader) PromptHistory(_ domainplace.Project, template, place, member, running string) (display.PromptHistory, error) {
 	out := display.PromptHistory{Runs: []display.PromptRun{}, Status: "missing", Reason: i18n.T("web.prompt.no_record")}
 	live := a.Running(context.Background())
 	if !live.Rex.OK {
@@ -90,8 +90,8 @@ func (a *Reader) PromptHistory(_ domainplace.Project, definition, place, member,
 		return out, err
 	}
 	cat = catalogOfRun(cat, state.Launch())
-	path := cat.TeamPath(definition, domainplace.Selection(place).Layer())
-	entry, ok := state.ReceiptFor(team.Project, path, definition, member)
+	path := cat.TeamPath(template, domainplace.Selection(place).Layer())
+	entry, ok := state.ReceiptFor(team.Project, path, template, member)
 	if !ok {
 		out.Status = "missing"
 		out.Reason = i18n.T("web.prompt.ambiguous_record")

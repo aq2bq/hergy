@@ -100,7 +100,7 @@ func TestValidateCountsTheSizeAndWarnsWithoutFailing(t *testing.T) {
 // TestValidateTellsTwoDefinitionsOfTheSameNameApart: hergy allows one definition
 // name in both layers, so each definition's size line names the file it belongs
 // to, and a warning stands under the definition it is about (S1).
-func TestValidateTellsTwoDefinitionsOfTheSameNameApart(t *testing.T) {
+func TestValidateTellsTwoTemplatesOfTheSameNameApart(t *testing.T) {
 	f := newFixture(t)
 	initLocales(t)
 	global := writeSizedTeam(t, f, true, "dup", 3, "short")
@@ -135,7 +135,7 @@ func TestValidateTellsTwoDefinitionsOfTheSameNameApart(t *testing.T) {
 // stops (a worker names a profile that is not there) still has its size in the
 // list: the file reads, so the size can be measured (T13 R1). The size is the
 // effective definition's, the one the screen's list shows.
-func TestValidateSizesADefinitionThatDoesNotRead(t *testing.T) {
+func TestValidateSizesATemplateThatDoesNotRead(t *testing.T) {
 	f := newFixture(t)
 	initLocales(t)
 	team := writeSizedTeam(t, f, false, "broken", 2, "short")
@@ -180,7 +180,7 @@ func blockOf(t *testing.T, output, header string) string {
 // own hides gets only the line that says it is not used, and what stops it when
 // it is broken; its warnings are not printed, because a person cannot fix them
 // there (T13 R3).
-func TestValidateHidesWarningsOfAnUnusedDefinition(t *testing.T) {
+func TestValidateHidesWarningsOfAnUnusedTemplate(t *testing.T) {
 	f := newFixture(t)
 	initLocales(t)
 	global := writeSizedTeam(t, f, true, "dup", 2, "short")

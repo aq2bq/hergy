@@ -30,7 +30,7 @@ func TestRexStartCancellationAfterFirstConfirmationKeepsItsResult(t *testing.T) 
 	defer cancel()
 	_, err := StartTeam(ctx, StartInput{
 		Env: serveEnv(t), Now: fixedOpsTime,
-		Request: startrequest.Request{Definition: fixtureDefinitionName(),
+		Request: startrequest.Request{Template: fixtureTemplateName(),
 			Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Progress != nil && e.Progress.Member == "demo-lead" && e.Progress.State == progress.StartupPromptReceived {
@@ -131,7 +131,7 @@ func TestRexStartRecordsEachMembersConfirmationTime(t *testing.T) {
 	}
 	_, err := StartTeam(t.Context(), StartInput{
 		Env: serveEnv(t), Now: func() time.Time { return at },
-		Request: startrequest.Request{Definition: fixtureDefinitionName(),
+		Request: startrequest.Request{Template: fixtureTemplateName(),
 			Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Progress != nil && e.Progress.State == progress.PromptRequested {
@@ -353,7 +353,7 @@ func TestRexStartWarnsOnceWhenPromptSaveAndPublishBothFail(t *testing.T) {
 	defer cancel()
 	var warnings []string
 	var builderResult, disrupted bool
-	_, err := StartTeam(ctx, StartInput{Env: serveEnv(t), Request: startrequest.Request{Definition: fixtureDefinitionName(),
+	_, err := StartTeam(ctx, StartInput{Env: serveEnv(t), Request: startrequest.Request{Template: fixtureTemplateName(),
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Now: func() time.Time {
 			if builderResult && !disrupted {

@@ -10,14 +10,14 @@
 import {
   RunCell2,
   TeamFigure2
-} from "../chunk/nav-qx1xnw9b.js";
+} from "../chunk/nav-ygderw2e.js";
 import {
   bandActivity2,
   st,
   setRunning2,
   projectName2,
   runningTeam2,
-  definitionOf2,
+  templateOf2,
   readCore2,
   readGroups2,
   readAll2,
@@ -25,13 +25,13 @@ import {
   closeSheet2,
   startSheet2,
   stopSheet2
-} from "../chunk/nav-hrqdkns2.js";
+} from "../chunk/nav-rsdp2c19.js";
 import {
   token2,
   parseOpen2,
   readOpen2,
   writeOpen2
-} from "../chunk/nav-d8zqqnsx.js";
+} from "../chunk/nav-x7g766j3.js";
 import"../chunk/nav-mw8xkdfk.js";
 import"../chunk/nav-zn7g81kr.js";
 import"../chunk/nav-9h2qsf9e.js";
@@ -40,7 +40,6 @@ export {
   TeamFigure2 as TeamFigure,
   bandActivity2 as bandActivity,
   closeSheet2 as closeSheet,
-  definitionOf2 as definitionOf,
   parseOpen2 as parseOpen,
   projectName2 as projectName,
   readAll2 as readAll,
@@ -53,6 +52,7 @@ export {
   startSheet2 as startSheet,
   st as state,
   stopSheet2 as stopSheet,
+  templateOf2 as templateOf,
   token2 as token,
   writeOpen2 as writeOpen
 };

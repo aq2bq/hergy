@@ -8,23 +8,23 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// DefinitionRenamePreview is the shared resource model.
-type DefinitionRenamePreview struct {
+// TemplateRenamePreview is the shared resource model.
+type TemplateRenamePreview struct {
 	From, To string
 	Notes    []string
 }
 
-// PreviewDefinitionRename reads or changes the selected resource.
-func (s Scope) PreviewDefinitionRename(old Observed, next domainplace.Ref) (*DefinitionRenamePreview, *Failure) {
+// PreviewTemplateRename reads or changes the selected resource.
+func (s Scope) PreviewTemplateRename(old Observed, next domainplace.Ref) (*TemplateRenamePreview, *Failure) {
 	if domainname.CheckRenameSource(old.Name()) != nil || old.Name() == next.Name() {
 		return nil, &Failure{Field: "name", Text: i18n.T("web.rename.name")}
 	}
-	if _, err := domainname.NewDefinitionName(next.Name()); err != nil {
+	if _, err := domainname.NewTemplateName(next.Name()); err != nil {
 		return nil, &Failure{Field: "name", Text: i18n.T("web.rename.name")}
 	}
 	cat := s.Catalog
@@ -38,12 +38,12 @@ func (s Scope) PreviewDefinitionRename(old Observed, next domainplace.Ref) (*Def
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, &Failure{Internal: true, Text: err.Error()}
 	}
-	out := &DefinitionRenamePreview{From: cat.Display(from), To: cat.Display(to), Notes: []string{i18n.T("web.rename.history")}}
+	out := &TemplateRenamePreview{From: cat.Display(from), To: cat.Display(to), Notes: []string{i18n.T("web.rename.history")}}
 	if !next.Place().IsGlobal() {
-		if cat.HoldsDefinition(old.Name(), source.LayerGlobal) {
+		if cat.HoldsTemplate(old.Name(), source.LayerGlobal) {
 			out.Notes = append(out.Notes, i18n.Tf("web.rename.reveals", old.Name()))
 		}
-		if cat.HoldsDefinition(next.Name(), source.LayerGlobal) {
+		if cat.HoldsTemplate(next.Name(), source.LayerGlobal) {
 			out.Notes = append(out.Notes, i18n.Tf("web.rename.hides", next.Name()))
 		}
 		return out, nil
@@ -57,22 +57,22 @@ func (s Scope) PreviewDefinitionRename(old Observed, next domainplace.Ref) (*Def
 		return nil, &Failure{Status: 503, Text: err.Error()}
 	}
 	for _, one := range cats {
-		if one.HoldsDefinition(next.Name(), source.LayerLocal) {
+		if one.HoldsTemplate(next.Name(), source.LayerLocal) {
 			out.Notes = append(out.Notes, i18n.Tf("web.rename.shadowed", filepath.Base(one.Base().String()), next.Name()))
 		}
 	}
 	return out, nil
 }
 
-// DefinitionRename is the shared resource model.
-type DefinitionRename struct {
+// TemplateRename is the shared resource model.
+type TemplateRename struct {
 	Hash, AgreementHash string
 	AgreementExists     bool
 }
 
-// RenameDefinition reads or changes the selected resource.
-func (s Scope) RenameDefinition(old Observed, next domainplace.Ref, in DefinitionRename) (*DefinitionRenamePreview, *Failure) {
-	if _, bad := s.PreviewDefinitionRename(old, next); bad != nil {
+// RenameTemplate reads or changes the selected resource.
+func (s Scope) RenameTemplate(old Observed, next domainplace.Ref, in TemplateRename) (*TemplateRenamePreview, *Failure) {
+	if _, bad := s.PreviewTemplateRename(old, next); bad != nil {
 		return nil, bad
 	}
 	cat := s.Catalog
@@ -85,7 +85,7 @@ func (s Scope) RenameDefinition(old Observed, next domainplace.Ref, in Definitio
 		return nil, &Failure{Status: 409, Text: i18n.T("web.rename.busy")}
 	}
 	defer release()
-	preview, bad := s.PreviewDefinitionRename(old, next)
+	preview, bad := s.PreviewTemplateRename(old, next)
 	if bad != nil {
 		return nil, bad
 	}
@@ -106,7 +106,7 @@ func (s Scope) RenameDefinition(old Observed, next domainplace.Ref, in Definitio
 	if bad := s.RenameChecker(cat.TeamPath(old.Name(), old.Place().Layer())); bad != nil {
 		return nil, bad
 	}
-	edited, err := definitionyaml.RenameYAML(text, cat.Display(oldPath), next.Name())
+	edited, err := templateyaml.RenameYAML(text, cat.Display(oldPath), next.Name())
 	if err != nil {
 		return nil, &Failure{Text: err.Error()}
 	}
@@ -114,23 +114,23 @@ func (s Scope) RenameDefinition(old Observed, next domainplace.Ref, in Definitio
 	if agreeErr == nil {
 		trial = trial.With(filepath.Join(filepath.Dir(newPath), "agreement.md"), string(agree))
 	}
-	def, err := trial.Definition(next.Name(), next.Place().Layer())
+	def, err := trial.Template(next.Name(), next.Place().Layer())
 	if err != nil {
 		return nil, &Failure{Text: err.Error()}
 	}
-	renamed, _ := domainname.NewDefinitionName(next.Name())
-	names := domainname.DefinitionNames(renamed)
+	renamed, _ := domainname.NewTemplateName(next.Name())
+	names := domainname.TemplateNames(renamed)
 	for _, m := range def.Graph.Members {
 		if _, err := names.MemberTarget(m.Name); err != nil {
 			return nil, &Failure{Field: "name", Text: i18n.Tf("error.agent_name_pattern", names.Member(m.Name))}
 		}
 	}
-	if err := moveDefinition(oldPath, newPath, in.Hash, text, edited); err != nil {
+	if err := moveTemplate(oldPath, newPath, in.Hash, text, edited); err != nil {
 		return nil, &Failure{Internal: true, Text: err.Error()}
 	}
 	return preview, nil
 }
-func moveDefinition(oldPath, newPath, hash string, before, after []byte) error {
+func moveTemplate(oldPath, newPath, hash string, before, after []byte) error {
 	if err := resourcewrite.WriteIfUnchanged(oldPath, hash, string(after)); err != nil {
 		return err
 	}

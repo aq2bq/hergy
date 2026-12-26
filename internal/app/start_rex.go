@@ -26,7 +26,7 @@ const envNewRexSession = "HERGY_UP_NEW_REX_SESSION"
 
 func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.RexSession, local *Resolved) error {
 	req := rexdriver.RexSessionRequest{Label: dest.Label(), Server: dest.Server(), Dir: in.RemoteDir, Env: []string{envNewRexSession + "=1"}}
-	bin, definition, name, lang := "hergy", in.Definition.String(), strings.TrimSpace(in.Name), in.Lang
+	bin, template, name, lang := "hergy", in.Template.String(), strings.TrimSpace(in.Name), in.Lang
 	if local != nil {
 		var err error
 		bin, err = os.Executable()
@@ -39,9 +39,9 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 				req.Env = append(req.Env, key+"="+value)
 			}
 		}
-		definition, name, lang = local.Team.Definition.Name.String(), local.Team.Name.String(), i18n.HandedLanguage()
+		template, name, lang = local.Team.Template.Name.String(), local.Team.Name.String(), i18n.HandedLanguage()
 	}
-	req.Command = rexUpCommand(bin, definition, name, lang, in)
+	req.Command = rexUpCommand(bin, template, name, lang, in)
 	req.Output = func(screen string, failed bool) {
 		if failed {
 			emit(in.Observe, Event{Diagnostics: screen})
@@ -87,10 +87,10 @@ func startRexSession(ctx context.Context, req rexdriver.RexSessionRequest, in St
 	return session.Start(ctx)
 }
 
-func rexUpCommand(bin, definition, name, lang string, in StartInput) []string {
+func rexUpCommand(bin, template, name, lang string, in StartInput) []string {
 	args := []string{bin, "up"}
-	if definition != "" {
-		args = append(args, definition)
+	if template != "" {
+		args = append(args, template)
 	}
 	if name != "" {
 		args = append(args, "--as", name)

@@ -58,7 +58,7 @@ type ApplyList struct {
 // worker, so it is not applied to anyone).
 type ApplyTeam struct {
 	Team        string              `json:"team"`
-	Definition  string              `json:"definition"`
+	Template    string              `json:"definition"`
 	Project     domainplace.Project `json:"project"`
 	ProjectName string              `json:"project_name"`
 	// Error is why the definition cannot be built, in the words hergy status

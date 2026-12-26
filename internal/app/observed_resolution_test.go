@@ -43,7 +43,7 @@ func TestDownChoiceKeepsLegacyWorkersAndRefusesAmbiguity(t *testing.T) {
 	}
 }
 
-func TestUnreadableDefinitionKeepsObservedRowsOutsideMemberPattern(t *testing.T) {
+func TestUnreadableTemplateKeepsObservedRowsOutsideMemberPattern(t *testing.T) {
 	got := activity.Of(activity.Input{Team: fixtureSeen("Upper"), Graph: nil, Now: activityNow, Agents: []activity.Agent{
 		{Agent: fixtureSeen("Upper-1"), Node: fixtureSeen("1"), Status: "working", Seq: 1},
 		{Agent: fixtureSeen("Upper-Other"), Node: fixtureSeen("Other"), Status: "idle", Seq: 2},

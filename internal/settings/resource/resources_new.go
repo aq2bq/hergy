@@ -12,15 +12,15 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/newteam"
 )
 
-// StarterDefinition is the shared resource model.
-type StarterDefinition struct {
+// StarterTemplate is the shared resource model.
+type StarterTemplate struct {
 	Written               newteam.Written
 	HasRoles, HasProfiles bool
 }
 
-// CreateStarterDefinition owns the CLI's starter selection and file writes.
-func CreateStarterDefinition(cat *catalog.Catalog, name domainname.DefinitionName, layer, lang string) (StarterDefinition, error) {
-	var out StarterDefinition
+// CreateStarterTemplate owns the CLI's starter selection and file writes.
+func CreateStarterTemplate(cat *catalog.Catalog, name domainname.TemplateName, layer, lang string) (StarterTemplate, error) {
+	var out StarterTemplate
 	dir := filepath.Join(cat.LayerDir(layer), "teams", name.String())
 	if _, err := os.Stat(dir); err == nil {
 		return out, i18n.Errorf("error.new_exists", name.String(), cat.Display(dir))

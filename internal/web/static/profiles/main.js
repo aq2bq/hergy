@@ -45,16 +45,16 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-ftbb3y7p.js";
+} from "../chunk/nav-eg7jes7f.js";
 import {
   rowAddress,
   readOpen2,
   writeOpen2,
   rowsFor,
-  globalDefinitionNotice,
+  globalTemplateNotice,
   globalPlaceNotice,
-  noTeamDefinitions
-} from "../chunk/nav-d8zqqnsx.js";
+  noTeamTemplates
+} from "../chunk/nav-x7g766j3.js";
 import {
   copyGroupOf,
   ProjectView
@@ -2443,7 +2443,7 @@ function TeamCard({ team }) {
           team.place === "global" ? /* @__PURE__ */ u("span", {
             class: "tnote",
             "data-role": "place-note",
-            children: globalDefinitionNotice()
+            children: globalTemplateNotice()
           }) : ""
         ]
       }),
@@ -2479,7 +2479,7 @@ function AssignPageBody() {
         children: [
           assign.value.empty ? /* @__PURE__ */ u("p", {
             class: "none",
-            children: noTeamDefinitions()
+            children: noTeamTemplates()
           }) : "",
           (assign.value.teams || []).map((team) => /* @__PURE__ */ u(TeamCard, {
             team

@@ -14,12 +14,12 @@ import (
 func (s *Server) resources() resource.Scope {
 	return resource.Scope{Catalog: s.cat, Global: s.globalCatalog(), Registered: s.hq != nil, RenameChecker: func(target domainplace.Project) *resource.Failure {
 		checker, ok := s.act.(interface {
-			CheckDefinitionRename(domainplace.Project) error
+			CheckTemplateRename(domainplace.Project) error
 		})
 		if !ok {
 			return &resource.Failure{Status: 503, Text: t("web.rename.unavailable")}
 		}
-		err := checker.CheckDefinitionRename(target)
+		err := checker.CheckTemplateRename(target)
 		if bad, ok := errors.AsType[*display.HQError](err); ok {
 			return &resource.Failure{Status: bad.Status, Text: bad.Text}
 		}

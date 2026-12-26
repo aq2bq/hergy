@@ -11,7 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/prose"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // RoleInput is what one role document's check needs (C6): the catalog to read
@@ -66,8 +66,8 @@ type RoleDiff struct {
 // to another project), not how much it is handed: the amount is what the prompt
 // preview shows, and no team-dependent amount is part of this check (d-8bbf).
 type RoleReader struct {
-	Definition string `json:"definition"`
-	Member     string `json:"member"`
+	Template string `json:"definition"`
+	Member   string `json:"member"`
 }
 
 // DocReport holds a document's problems, raw preview, changed lines and readers.
@@ -96,7 +96,7 @@ func Role(in RoleInput) DocReport {
 		report.Problems = append(report.Problems, settings.Problem{Sev: settings.Error, Field: "name", Text: err.Error()})
 	}
 	report.Problems = append(report.Problems, roleSizeProblems((prose.Document{Text: text}).Chars())...)
-	for _, def := range roleDefinitions(in.Catalog, in.Name) {
+	for _, def := range roleTemplates(in.Catalog, in.Name) {
 		report.Readers = append(report.Readers, roleReaders(def, in.Name)...)
 	}
 	return report
@@ -109,15 +109,15 @@ func rolePath(cat *catalog.Catalog, place, name string) string {
 
 // roleDefinitions is every readable team template that plays one role, once
 // each, in the order a name is looked up (the project's own first).
-func roleDefinitions(cat *catalog.Catalog, role string) []*definitionfile.File {
+func roleTemplates(cat *catalog.Catalog, role string) []*templatefile.File {
 	seen := map[string]bool{}
-	var out []*definitionfile.File
+	var out []*templatefile.File
 	for _, ref := range cat.RoleUsers(role) {
-		if seen[ref.Definition] {
+		if seen[ref.Template] {
 			continue
 		}
-		seen[ref.Definition] = true
-		def, err := cat.Definition(ref.Definition, "")
+		seen[ref.Template] = true
+		def, err := cat.Template(ref.Template, "")
 		if err != nil {
 			continue
 		}
@@ -129,14 +129,14 @@ func roleDefinitions(cat *catalog.Catalog, role string) []*definitionfile.File {
 // roleReaders is the members that read the document, by the definition they
 // play it in and their name: who uses the role, not how much each is handed
 // (d-8bbf).
-func roleReaders(def *definitionfile.File, role string) []RoleReader {
+func roleReaders(def *templatefile.File, role string) []RoleReader {
 	var out []RoleReader
 	for i := range def.Graph.Members {
 		member := &def.Graph.Members[i]
 		if member.Role != role {
 			continue
 		}
-		out = append(out, RoleReader{Definition: def.Name.String(), Member: domainname.DefinitionNames(def.Name).Member(member.Name)})
+		out = append(out, RoleReader{Template: def.Name.String(), Member: domainname.TemplateNames(def.Name).Member(member.Name)})
 	}
 	return out
 }

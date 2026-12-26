@@ -8,7 +8,7 @@ import (
 
 // Request describes which team to start and how to start its members.
 type Request struct {
-	Definition       name.DefinitionName
+	Template         name.TemplateName
 	Name             string
 	Destination      place.StartDestination
 	Dry              bool

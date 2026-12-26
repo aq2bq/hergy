@@ -97,7 +97,7 @@ func TestHireEdgeRemainsAfterOneHandoffAndOutsideTellTakesPrecedence(t *testing.
 	}
 }
 
-func TestDefinitionEdgeOffersACandidateWithoutCreatingAHandoff(t *testing.T) {
+func TestTemplateEdgeOffersACandidateWithoutCreatingAHandoff(t *testing.T) {
 	r := newRing()
 	r.start(r.dev, at)
 	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "result"), TurnRested)

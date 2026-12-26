@@ -39,13 +39,13 @@ func cacheCatalog(t *testing.T) (*Catalog, *source.Memo) {
 // TestADefinitionIsParsedOnceAndAgainWhenAFileChanges: a second request parses
 // nothing and opens no file; a team.yaml written again is read, and only it, on
 // the next answer (d-e00b).
-func TestADefinitionIsParsedOnceAndAgainWhenAFileChanges(t *testing.T) {
+func TestATemplateIsParsedOnceAndAgainWhenAFileChanges(t *testing.T) {
 	cat, memo := cacheCatalog(t)
-	if _, err := cat.Definition("demo", ""); err != nil {
+	if _, err := cat.Template("demo", ""); err != nil {
 		t.Fatal(err)
 	}
 	memo.ResetStats()
-	if _, err := cat.Definition("demo", ""); err != nil {
+	if _, err := cat.Template("demo", ""); err != nil {
 		t.Fatal(err)
 	}
 	if reads, lists, _ := memo.Stats(); reads != 0 || lists != 0 {
@@ -54,7 +54,7 @@ func TestADefinitionIsParsedOnceAndAgainWhenAFileChanges(t *testing.T) {
 	path := cat.TeamYAML("demo", source.LayerLocal)
 	cacheWrite(t, path, "version: 1\ndescription: a new description\nmembers:\n  - name: lead\n    role: lead\n    profile: coder\nturns:\n  - human -> lead\n  - lead -> human\n")
 	memo.ResetStats()
-	def, err := cat.Definition("demo", "")
+	def, err := cat.Template("demo", "")
 	if err != nil {
 		t.Fatal(err)
 	}

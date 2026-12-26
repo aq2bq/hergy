@@ -106,7 +106,7 @@ func (f *fixture) roleText(name, rules string) string {
 // findings is the definition's findings, by the one way a name is looked up.
 func (f *fixture) findings() []Finding {
 	f.t.Helper()
-	return Definition(Input{Catalog: f.cat, Name: "demo"})
+	return Template(Input{Catalog: f.cat, Name: "demo"})
 }
 
 const (
@@ -117,7 +117,7 @@ const (
 // TestDefinitionWarnsAboutTheStarterDescription: a definition whose description is still
 // the starter's example reads, and warns once. The finding names the description
 // field, so a screen can put the sentence beside what the person writes.
-func TestDefinitionWarnsAboutTheStarterDescription(t *testing.T) {
+func TestTemplateWarnsAboutTheStarterDescription(t *testing.T) {
 	f := newFixture(t)
 	f.write(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml"),
 		"version: 1\ndescription: "+scaffold.DescriptionPlaceholder[i18n.Fallback]+"\nmembers:\n"+
@@ -138,7 +138,7 @@ func TestDefinitionWarnsAboutTheStarterDescription(t *testing.T) {
 // TestDefinitionStopsOnAGraphProblem: a definition whose graph cannot hold stops,
 // with one finding per problem, and the finding names the field the problem is
 // about. A definition that stops is not a warning list.
-func TestDefinitionStopsOnAGraphProblem(t *testing.T) {
+func TestTemplateStopsOnAGraphProblem(t *testing.T) {
 	f := newFixture(t)
 	f.team("")
 	f.role("lead", "      - id: PAAF\n        text: 何かをする。\n")
@@ -170,7 +170,7 @@ func TestDefinitionStopsOnAGraphProblem(t *testing.T) {
 // TestDefinitionSaysWhenTheGlobalOneIsHidden: a name in both layers is read from
 // the project's own; the global one is reported where a person reading it finds
 // it (I11). The one way a name is looked up reports nothing.
-func TestDefinitionSaysWhenTheGlobalOneIsHidden(t *testing.T) {
+func TestTemplateSaysWhenTheGlobalOneIsHidden(t *testing.T) {
 	f := newFixture(t)
 	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.role("lead", "      - id: PAAF\n        text: 何かをする。\n")
@@ -179,7 +179,7 @@ func TestDefinitionSaysWhenTheGlobalOneIsHidden(t *testing.T) {
 	f.write(global, "version: 1\ndescription: a team for the test\nmembers:\n"+leadMember+specMember+
 		"turns:\n  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 
-	got := Definition(Input{Catalog: f.cat, Name: "demo", Layer: source.LayerGlobal})
+	got := Template(Input{Catalog: f.cat, Name: "demo", Layer: source.LayerGlobal})
 	var joined strings.Builder
 	for _, finding := range got {
 		joined.WriteString(finding.Text + "\n")
@@ -196,7 +196,7 @@ func TestDefinitionSaysWhenTheGlobalOneIsHidden(t *testing.T) {
 // members have no role document is reported whole, with a stop for each member
 // and the definition's warnings beside them, so a screen shows the list at once
 // rather than one more sentence per fixing (N1).
-func TestDefinitionReportsEveryMemberThatCannotBeBuilt(t *testing.T) {
+func TestTemplateReportsEveryMemberThatCannotBeBuilt(t *testing.T) {
 	f := newFixture(t)
 	// The description is still the starter's example: a warning that must be there
 	// even though a prompt cannot be built.

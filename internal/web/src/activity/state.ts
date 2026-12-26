@@ -25,7 +25,7 @@ type ActivitySummary = components['schemas']['ActivitySummary'];
 type HQRunning = components['schemas']['HQRunning'];
 type HQMember = components['schemas']['HQMember'];
 type HQWorker = components['schemas']['HQWorker'];
-type ActivityDefinition = components['schemas']['TeamDocument'];
+type ActivityTemplate = components['schemas']['TeamDocument'];
 
 export type CrewMember = {
   name: string;
@@ -38,7 +38,7 @@ export type ActivityTeam = {
   project: string;
   projectName: string;
   workspace: string;
-  definition: string;
+  templateName: string;
   place: ActivityItem['place'];
   state: string;
   since: components['schemas']['ActivitySince'] | null;
@@ -86,11 +86,11 @@ export function openedTeam(): { name: string; group: string } {
   return one || { name: '', group: '' };
 }
 
-function turnsOf(def: ActivityDefinition | null): [string, string][] {
-  return ((def && def.turns) || []).map((t) => [t.from, t.to]);
+function turnsOf(template: ActivityTemplate | null): [string, string][] {
+  return ((template && template.turns) || []).map((t) => [t.from, t.to]);
 }
-function memberOrderOf(def: ActivityDefinition | null, nodes: CrewMember[]): string[] {
-  const named = ((def && def.members) || []).map((m) => m.name);
+function memberOrderOf(template: ActivityTemplate | null, nodes: CrewMember[]): string[] {
+  const named = ((template && template.members) || []).map((m) => m.name);
   const rest = (nodes || []).map((n) => n.name).filter((n) => named.indexOf(n) < 0);
   return named.concat(rest);
 }
@@ -100,14 +100,14 @@ function memberOrderOf(def: ActivityDefinition | null, nodes: CrewMember[]): str
 function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): ActivityTeam {
   const doc = docs.get(item.name);
   const run = A ? A.runningTeam(item.name) : null;
-  const defName = item.summary.definition || item.name;
-  const def = (A && A.definitionOf(item.project, defName, item.place)) || null;
+  const templateName = item.summary.definition || item.name;
+  const template = (A && A.templateOf(item.project, templateName, item.place)) || null;
   const nodes: CrewMember[] = doc ? (doc.nodes || []).map((n) => ({
     name: n.name, state: nodeStates[n.state], doing: n.doing || '',
   })) : ((run && run.members) || []).map((m: HQMember) => ({
     name: m.name, state: m.state, doing: '',
   }));
-  const order = memberOrderOf(def, nodes);
+  const order = memberOrderOf(template, nodes);
   const byName = new Map(nodes.map((n) => [n.name, n] as const));
   const crew = order.flatMap((name) => {
     const member = byName.get(name);
@@ -122,8 +122,8 @@ function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): Activ
   return {
     name: item.name, project: item.project, projectName: item.project_name || (A ? A.projectName(item.project) : ''),
     workspace: (item.workspace && item.workspace.label) || (run && run.workspace && run.workspace.label) || '',
-    definition: defName, place: item.place, state, since: item.summary.since || null, turn: item.summary.turn || null,
-    crew, workers, turns: turnsOf(def),
+    templateName, place: item.place, state, since: item.summary.since || null, turn: item.summary.turn || null,
+    crew, workers, turns: turnsOf(template),
     starting: !!(run && run.starting),
     error: item.error || '',
     replyTargets: (doc ? doc.reply_targets : run?.reply_targets) || [],

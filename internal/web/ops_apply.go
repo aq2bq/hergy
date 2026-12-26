@@ -9,7 +9,7 @@ import (
 func ApplyDTO(in app.ApplyList) ApplyList {
 	out := ApplyList{Rex: display.ActivityNote{OK: in.Rex.OK, Text: in.Rex.Text}, Count: in.Count, Teams: []ApplyTeam{}}
 	for _, team := range in.Teams {
-		row := ApplyTeam{Team: team.Team, Definition: team.Definition, Project: team.Project, ProjectName: team.ProjectName, Error: team.Error, Notes: team.Notes, Members: []ApplyMember{}}
+		row := ApplyTeam{Team: team.Team, Template: team.Template, Project: team.Project, ProjectName: team.ProjectName, Error: team.Error, Notes: team.Notes, Members: []ApplyMember{}}
 		for _, member := range team.Members {
 			changes := display.ApplyChanges(member.Changes)
 			if changes == nil {

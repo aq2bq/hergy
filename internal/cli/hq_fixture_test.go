@@ -67,7 +67,7 @@ func TestHQ_FixtureListsThreeProjectsAndGlobal(t *testing.T) {
 			HasHergy bool   `json:"has_hergy"`
 		} `json:"projects"`
 		Global struct {
-			Defs, Roles, Profiles int
+			Templates, Roles, Profiles int
 		} `json:"global"`
 	}
 	read("/api/hq/projects", &projects)

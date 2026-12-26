@@ -14,7 +14,7 @@ type Kind string
 // The kinds of name whose validation can fail.
 const (
 	Team        Kind = "team"
-	Definition  Kind = "definition"
+	Template    Kind = "definition"
 	Member      Kind = "member"
 	Worker      Kind = "worker"
 	Role        Kind = "role"
@@ -103,36 +103,36 @@ func (n *TeamName) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// DefinitionName identifies an existing definition directory. Its zero value denotes no name.
-type DefinitionName struct{ s string }
+// TemplateName identifies an existing definition directory. Its zero value denotes no name.
+type TemplateName struct{ s string }
 
-// NewDefinitionName checks a newly assigned name (at most 25 characters).
-func NewDefinitionName(s string) (DefinitionName, error) {
-	if err := plain(s, MaxNewTeamNameLength, Definition); err != nil {
-		return DefinitionName{}, err
+// NewTemplateName checks a newly assigned name (at most 25 characters).
+func NewTemplateName(s string) (TemplateName, error) {
+	if err := plain(s, MaxNewTeamNameLength, Template); err != nil {
+		return TemplateName{}, err
 	}
-	return DefinitionName{s: s}, nil
+	return TemplateName{s: s}, nil
 }
 
-// ParseDefinitionName preserves an existing directory name, without narrowing the reader's accepted names.
-func ParseDefinitionName(s string) (DefinitionName, error) {
-	return DefinitionName{s: s}, nil
+// ParseTemplateName preserves an existing directory name, without narrowing the reader's accepted names.
+func ParseTemplateName(s string) (TemplateName, error) {
+	return TemplateName{s: s}, nil
 }
 
 // String returns the unchanged stored spelling.
-func (n DefinitionName) String() string { return n.s }
+func (n TemplateName) String() string { return n.s }
 
 // MarshalText preserves the string representation in saved records and JSON.
-func (n DefinitionName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
+func (n TemplateName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
 // UnmarshalText reads the stored spelling. An empty stored value denotes absence.
-func (n *DefinitionName) UnmarshalText(text []byte) error {
+func (n *TemplateName) UnmarshalText(text []byte) error {
 	s := string(text)
 	if s == "" {
-		*n = DefinitionName{}
+		*n = TemplateName{}
 		return nil
 	}
-	parsed, err := ParseDefinitionName(s)
+	parsed, err := ParseTemplateName(s)
 	if err != nil {
 		return err
 	}

@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // This file holds the team screen's own words (r-0f8c): one edit as a panel
@@ -26,7 +26,7 @@ type t2Op struct {
 }
 
 // op is the op in the model's words.
-func (o t2Op) op() (settings.DefinitionEdit, error) {
+func (o t2Op) op() (settings.TemplateEdit, error) {
 	switch o.Kind {
 	case "description":
 		return settings.Description(o.Text), nil
@@ -55,12 +55,12 @@ func (o t2Op) op() (settings.DefinitionEdit, error) {
 	case "moveWorker":
 		return settings.MoveWorker(o.From, o.Purpose, o.To), nil
 	}
-	return settings.DefinitionEdit{}, fmt.Errorf("unknown op %q", o.Kind)
+	return settings.TemplateEdit{}, fmt.Errorf("unknown op %q", o.Kind)
 }
 
 // t2Ops is a panel's ops in the model's words.
-func t2Ops(in []t2Op) ([]settings.DefinitionEdit, error) {
-	out := make([]settings.DefinitionEdit, 0, len(in))
+func t2Ops(in []t2Op) ([]settings.TemplateEdit, error) {
+	out := make([]settings.TemplateEdit, 0, len(in))
 	for _, o := range in {
 		op, err := o.op()
 		if err != nil {
@@ -87,7 +87,7 @@ type t2Turn struct {
 }
 
 // t2TurnsOf is the definition's turns: as written, short names.
-func t2TurnsOf(def *definitionfile.File) []t2Turn {
+func t2TurnsOf(def *templatefile.File) []t2Turn {
 	if def == nil || def.Graph == nil {
 		return nil
 	}

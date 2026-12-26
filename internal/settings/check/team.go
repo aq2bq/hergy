@@ -4,16 +4,16 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/document"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 )
 
 // TeamInput is what one team template's check needs.
 type TeamInput struct {
-	Catalog *catalog.Catalog          // reads the two layers
-	Name    string                    // the definition name (the teams/<name>/ directory)
-	Layer   string                    // source.LayerLocal or source.LayerGlobal
-	Ops     []settings.DefinitionEdit // applied to the saved team.yaml, in order, before checking
+	Catalog *catalog.Catalog        // reads the two layers
+	Name    string                  // the definition name (the teams/<name>/ directory)
+	Layer   string                  // source.LayerLocal or source.LayerGlobal
+	Ops     []settings.TemplateEdit // applied to the saved team.yaml, in order, before checking
 }
 
 // TeamNode is one node of the figure: the human or a member.
@@ -74,15 +74,15 @@ func Team(in TeamInput) TeamReport {
 	var opErr error
 	if saved, err := cat.Reader().Read(document.Doc{Path: path}); err == nil {
 		var applied string
-		applied, opErr = definitionyaml.ApplyEdits(saved, cat.Display(path), in.Ops)
+		applied, opErr = templateyaml.ApplyEdits(saved, cat.Display(path), in.Ops)
 		overlay = cat.With(path, applied)
 	}
 
-	draft, _ := overlay.Definition(in.Name, in.Layer)
-	saved, _ := cat.Definition(in.Name, in.Layer)
+	draft, _ := overlay.Template(in.Name, in.Layer)
+	saved, _ := cat.Template(in.Name, in.Layer)
 
 	report := TeamReport{
-		Problems: Definition(Input{Catalog: overlay, Name: in.Name, Layer: in.Layer}),
+		Problems: Template(Input{Catalog: overlay, Name: in.Name, Layer: in.Layer}),
 		Graph:    teamGraph(draft, saved),
 		Counts:   teamCounts(draft),
 	}
@@ -98,7 +98,7 @@ func Team(in TeamInput) TeamReport {
 // teamGraph is the figure's data: the draft (the ops applied), and the turns of
 // the saved file (the ops not applied), so a screen tells a turn the draft added
 // from one it took away.
-func teamGraph(draft, saved *definitionfile.File) TeamGraph {
+func teamGraph(draft, saved *templatefile.File) TeamGraph {
 	var g TeamGraph
 	if draft != nil {
 		g.Nodes = append(g.Nodes, TeamNode{ID: "human", Kind: "human"})
@@ -118,7 +118,7 @@ func teamGraph(draft, saved *definitionfile.File) TeamGraph {
 
 // teamTurnPairs is one definition's turns: the ends as the short names a settings
 // file writes ("human" for the human), which is what a screen draws them by.
-func teamTurnPairs(def *definitionfile.File) [][2]string {
+func teamTurnPairs(def *templatefile.File) [][2]string {
 	out := make([][2]string, 0, len(def.Graph.DefinedEdges))
 	for _, edge := range def.Graph.DefinedEdges {
 		out = append(out, [2]string{edge.From.String(), edge.To.String()})
@@ -127,7 +127,7 @@ func teamTurnPairs(def *definitionfile.File) [][2]string {
 }
 
 // teamCounts is the numbers a list row shows, from the definition's figure.
-func teamCounts(def *definitionfile.File) TeamCounts {
+func teamCounts(def *templatefile.File) TeamCounts {
 	if def == nil {
 		return TeamCounts{}
 	}

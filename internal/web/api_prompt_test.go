@@ -26,7 +26,7 @@ func TestPromptComparisonCurrentMatchesMemberAndNeverWrites(t *testing.T) {
 	if failure != nil {
 		t.Fatal(failure)
 	}
-	target, _ := s.resourceSeen(domainplace.Definition, "project", "demo")
+	target, _ := s.resourceSeen(domainplace.Template, "project", "demo")
 	reference, resourceFailure := app.PreviewResourcePrompts(s.resources(), app.ResourcePromptInput{Target: resource.ExistingTarget(target), Hash: source.Hash(before), Member: "lead", Executable: promptExecutable()})
 	if resourceFailure != nil {
 		t.Fatal(resourceFailure)
@@ -211,16 +211,16 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 	}
 	want := func(t *testing.T, team, leadRole, purpose string) string {
 		t.Helper()
-		target, _ := resource.Observe(domainplace.Definition, domainplace.In(f.catalog().Base()), "demo")
+		target, _ := resource.Observe(domainplace.Template, domainplace.In(f.catalog().Base()), "demo")
 		cat := f.catalog()
-		def, _ := cat.Definition("demo", "local")
+		def, _ := cat.Template("demo", "local")
 		for i := range def.Graph.Members {
 			if def.Graph.Members[i].Name.String() == "lead" {
 				def.Graph.Members[i].Role = leadRole
 			}
 		}
 		run := display.PromptRun{Team: fixtureTeam(team)}
-		built, failure := app.PreviewResourcePrompts(resource.Scope{Catalog: cat}, app.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Definition: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]display.PromptRun, error) {
+		built, failure := app.PreviewResourcePrompts(resource.Scope{Catalog: cat}, app.ResourcePromptInput{Target: resource.ExistingTarget(target), Catalog: cat, Template: def, WithRuns: true, Runs: func(domainplace.Project, string, string) ([]display.PromptRun, error) {
 			return []display.PromptRun{{Team: run.Team}}, nil
 		}, Worker: &app.ResourceWorkerPrompt{Name: "helper", From: "lead", Purpose: purpose, Task: "作る", Preview: true}})
 		if failure != nil || built.WorkerErr != nil {

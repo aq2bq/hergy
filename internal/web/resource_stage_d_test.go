@@ -164,7 +164,7 @@ func TestResourcesGlobalProfilesIncludeMembersAndWorkersAcrossProjects(t *testin
 	}
 }
 
-func TestResourcesProjectRenameLeavesSharedDefinitionsIntact(t *testing.T) {
+func TestResourcesProjectRenameLeavesSharedTemplatesIntact(t *testing.T) {
 	for _, kind := range []string{"role", "profile"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newFixture(t)

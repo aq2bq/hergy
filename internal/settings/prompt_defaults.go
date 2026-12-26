@@ -11,9 +11,9 @@ func PromptExecutable(path string, readingError error) string {
 }
 
 // PromptRunName uses the definition name when no run name was supplied.
-func PromptRunName(definition domainname.DefinitionName, runName string) string {
+func PromptRunName(template domainname.TemplateName, runName string) string {
 	if runName == "" {
-		return definition.String()
+		return template.String()
 	}
 	return runName
 }

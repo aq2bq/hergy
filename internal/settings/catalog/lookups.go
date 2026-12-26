@@ -1,7 +1,7 @@
 package catalog
 
 import (
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // MemberRef is one member of one team template (定義 × メンバー), as a reverse
@@ -9,9 +9,9 @@ import (
 // purpose. A member's own name is the short name team.yaml writes; a worker is
 // named by the member that hires it and the purpose it is hired for.
 type MemberRef struct {
-	Definition string
-	Member     string
-	Purpose    string // a worker's purpose; "" when the ref is a member
+	Template string
+	Member   string
+	Purpose  string // a worker's purpose; "" when the ref is a member
 }
 
 // Readers is the members of every readable team template that read one rule
@@ -38,9 +38,9 @@ func (c *Catalog) Readers(path string) []MemberRef {
 			}
 			switch {
 			case def.HasAgreement && def.Agreement.Path == path:
-				out = append(out, MemberRef{Definition: def.Name.String(), Member: member.Name.String()})
+				out = append(out, MemberRef{Template: def.Name.String(), Member: member.Name.String()})
 			case doc != "" && doc == path:
-				out = append(out, MemberRef{Definition: def.Name.String(), Member: member.Name.String()})
+				out = append(out, MemberRef{Template: def.Name.String(), Member: member.Name.String()})
 			}
 		}
 	}
@@ -55,7 +55,7 @@ func (c *Catalog) RoleUsers(role string) []MemberRef {
 	for _, def := range c.readable() {
 		for _, member := range def.Graph.Members {
 			if member.Role == role {
-				out = append(out, MemberRef{Definition: def.Name.String(), Member: member.Name.String()})
+				out = append(out, MemberRef{Template: def.Name.String(), Member: member.Name.String()})
 			}
 		}
 	}
@@ -70,12 +70,12 @@ func (c *Catalog) ProfileUsers(name string) (members, workers []MemberRef) {
 	for _, def := range c.readable() {
 		for _, member := range def.Graph.Members {
 			if member.Profile == name {
-				members = append(members, MemberRef{Definition: def.Name.String(), Member: member.Name.String()})
+				members = append(members, MemberRef{Template: def.Name.String(), Member: member.Name.String()})
 			}
 		}
 		for _, worker := range def.Graph.Workers {
 			if worker.Profile == name {
-				workers = append(workers, MemberRef{Definition: def.Name.String(), Member: worker.From, Purpose: worker.Purpose.String()})
+				workers = append(workers, MemberRef{Template: def.Name.String(), Member: worker.From, Purpose: worker.Purpose.String()})
 			}
 		}
 	}
@@ -85,9 +85,9 @@ func (c *Catalog) ProfileUsers(name string) (members, workers []MemberRef) {
 // readable is every team template a name resolves to that reads, in the order
 // the list holds them (by name). A definition that does not read is left out: a
 // reverse lookup names members of teams hergy can read.
-func (c *Catalog) readable() []*definitionfile.File {
+func (c *Catalog) readable() []*templatefile.File {
 	names := c.candidateNames()
-	out := make([]*definitionfile.File, 0, len(names))
+	out := make([]*templatefile.File, 0, len(names))
 	for _, name := range names {
 		def, err := c.Read(name)
 		if err != nil {

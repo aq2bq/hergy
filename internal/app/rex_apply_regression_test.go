@@ -268,7 +268,7 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 	env := serveEnv(t)
 	marker := filepath.Join(root, "no-receipt-alias-lead")
 	writeFile(t, marker, "")
-	in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Definition: fixtureDefinitionName(), Name: "alias",
+	in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(), Name: "alias",
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
 	_, err := StartTeam(t.Context(), in)
 	if err == nil || !launcher.IsUndelivered(err) {
@@ -493,12 +493,12 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 	startRexTestTeam(t, serveEnv(t), "demo")
 	original := openFigure(t, "demo")
 	a, b, helper := memberNodeID("a"), memberNodeID("b"), memberNodeID("helper")
-	edits := []settings.DefinitionEdit{settings.AddMember("helper", "lead", "claude-default"),
+	edits := []settings.TemplateEdit{settings.AddMember("helper", "lead", "claude-default"),
 		settings.AddEdge(a, helper), settings.AddEdge(helper, b)}
 	if _, bad := original.Save(original.Hash, edits[:1], false); bad == nil {
 		t.Fatal("saved a run member with no turn")
 	}
-	if _, bad := original.Save(original.Hash, []settings.DefinitionEdit{settings.Description("other")}, false); bad == nil {
+	if _, bad := original.Save(original.Hash, []settings.TemplateEdit{settings.Description("other")}, false); bad == nil {
 		t.Fatal("accepted a change to the run's description")
 	}
 	saved, bad := original.Save(original.Hash, edits, false)
@@ -560,7 +560,7 @@ func TestRexDeliveryDoesNotIncludeAnotherMembersDocumentInTheDiff(t *testing.T) 
 		t.Fatalf("drift included the peer's document: lead changes=%+v, builder changes=%+v", lead.Changes, builder.Changes)
 	}
 	cat := env.Catalog(source.Disk{})
-	current, err := ReadDefinition(cat, env.ProjectRoot, "demo", "demo")
+	current, err := ReadTemplate(cat, env.ProjectRoot, "demo", "demo")
 	if err != nil {
 		t.Fatal(err)
 	}

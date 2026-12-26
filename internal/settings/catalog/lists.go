@@ -146,7 +146,7 @@ func (c *Catalog) ProfileEntries() []ProfileEntry {
 // the role screen shows a row for a role a member points at (spec-roles 1.2.10).
 func (c *Catalog) namedRoles() []string {
 	var out []string
-	for _, listing := range c.Definitions() {
+	for _, listing := range c.Templates() {
 		path := listing.GlobalPath
 		if listing.Local {
 			path = listing.LocalPath

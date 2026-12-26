@@ -73,7 +73,7 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	in.Definition = r.Team.Definition.Name
+	in.Template = r.Team.Template.Name
 	if isRex && !in.Dry && !in.keepNewWorkspace {
 		return nil, startInNewRexSession(ctx, in, rex, r)
 	}
@@ -81,9 +81,9 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 }
 
 func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
-	command := startCommand(in.Definition.String(), r.Team.Name.String())
+	command := startCommand(in.Template.String(), r.Team.Name.String())
 	if in.Resume {
-		command = resumeCommand(in.Definition.String(), r.Team.Name.String())
+		command = resumeCommand(in.Template.String(), r.Team.Name.String())
 	}
 	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: strings.TrimPrefix(command, "hergy ")}
 	if in.Dry {
@@ -93,7 +93,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		}
 		return plan, err
 	}
-	release, err := source.LockTeamStart(r.Team.Definition.TeamYAML.String())
+	release, err := source.LockTeamStart(r.Team.Template.TeamYAML.String())
 	if err != nil {
 		return nil, refuse("conflict", i18n.Errorf("web.rename.busy"))
 	}
@@ -206,19 +206,19 @@ func resolveStart(in StartInput) (*Resolved, error) {
 	if err := sharedAgreementStops(cat); err != nil {
 		return nil, refuse("invalid", err)
 	}
-	if in.Definition.String() == "" {
-		def, err := cat.Definition("", layer)
+	if in.Template.String() == "" {
+		def, err := cat.Template("", layer)
 		if err != nil {
 			return nil, refuse("invalid", err)
 		}
-		in.Definition = def.Name
+		in.Template = def.Name
 	}
 	name, err := startName(in)
 	if err != nil {
 		return nil, err
 	}
 	build := func() (*Resolved, error) {
-		def, err := cat.Definition(in.Definition.String(), layer)
+		def, err := cat.Template(in.Template.String(), layer)
 		if err != nil {
 			return nil, refuse("invalid", err)
 		}
@@ -228,8 +228,8 @@ func resolveStart(in StartInput) (*Resolved, error) {
 		}
 		return r, nil
 	}
-	if in.Place == domainplace.Selection(source.LayerGlobal) && cat.HoldsDefinition(in.Definition.String(), source.LayerLocal) {
-		return nil, refuse("invalid", i18n.Errorf("web.hq.project_shadows", in.ProjectName, in.ProjectName, in.Definition))
+	if in.Place == domainplace.Selection(source.LayerGlobal) && cat.HoldsTemplate(in.Template.String(), source.LayerLocal) {
+		return nil, refuse("invalid", i18n.Errorf("web.hq.project_shadows", in.ProjectName, in.ProjectName, in.Template))
 	}
 	r, err := build()
 	if err != nil {
@@ -247,7 +247,7 @@ func sharedAgreementStops(cat *catalog.Catalog) error {
 }
 
 func startName(in StartInput) (string, error) {
-	name, err := (staffing.LaunchNaming{Definition: in.Definition.String()}).Resolve(in.Name)
+	name, err := (staffing.LaunchNaming{Template: in.Template.String()}).Resolve(in.Name)
 	if err != nil {
 		return "", &Refusal{Kind: "invalid", At: "name", Err: i18n.Errorf("error.team_name_pattern", name)}
 	}
@@ -290,7 +290,7 @@ func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, l
 }
 
 func occupiedStartName(in StartInput, r *Resolved) error {
-	return &Refusal{Kind: "conflict", At: "name", SuggestedName: (staffing.LaunchNaming{Definition: in.Definition.String()}).Alternative(in.ProjectName), Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
+	return &Refusal{Kind: "conflict", At: "name", SuggestedName: (staffing.LaunchNaming{Template: in.Template.String()}).Alternative(in.ProjectName), Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
 }
 
 func reservedStartName(r *Resolved) error {
@@ -331,12 +331,12 @@ func chooseWorkspace(ctx context.Context, env environment.Env, destination domai
 }
 
 // startCommand is the recovery command shared by startup progress and errors.
-func startCommand(definition, name string) string {
-	return display.StartCommand(definition, name)
+func startCommand(template, name string) string {
+	return display.StartCommand(template, name)
 }
 
-func resumeCommand(definition, name string) string {
-	return startCommand(definition, name) + " --resume"
+func resumeCommand(template, name string) string {
+	return startCommand(template, name) + " --resume"
 }
 
 func watcherCommand(name string, project domainplace.Project) []string {

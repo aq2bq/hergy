@@ -100,7 +100,7 @@ func (s *Server) navOf(current string) navData {
 				// reading every list again (r-5b96, Enter lag).
 				nav.Teams, nav.Roles, nav.Profiles = hqNavTotals(projects)
 			} else {
-				nav.Teams = projects.Current.Defs + projects.Global.Defs
+				nav.Teams = projects.Current.Templates + projects.Global.Templates
 				nav.Roles = projects.Current.Roles + projects.Global.Roles
 				nav.Profiles = projects.Current.Profiles + projects.Global.Profiles
 			}
@@ -116,11 +116,11 @@ func hqNavTotals(projects display.HQProjects) (teams, roles, profiles int) {
 		if !project.Listed {
 			continue
 		}
-		teams += project.Defs
+		teams += project.Templates
 		roles += project.Roles
 		profiles += project.Profiles
 	}
-	return teams + projects.Global.Defs, roles + projects.Global.Roles, profiles + projects.Global.Profiles
+	return teams + projects.Global.Templates, roles + projects.Global.Roles, profiles + projects.Global.Profiles
 }
 
 // navKey is the name this project's band remembers things under, so two

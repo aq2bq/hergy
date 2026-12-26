@@ -12,17 +12,17 @@ import (
 )
 
 func TestStartNameDefaultsAndNormalizesExplicitNames(t *testing.T) {
-	def, err := name.ParseDefinitionName("demo")
+	def, err := name.ParseTemplateName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for raw, want := range map[string]string{"": "demo", " \t": "demo", " demo-alt ": "demo-alt"} {
-		in := StartInput{Request: startrequest.Request{Definition: def, Name: raw}}
+		in := StartInput{Request: startrequest.Request{Template: def, Name: raw}}
 		if got, err := startName(in); got != want || err != nil {
 			t.Errorf("startName(%q) = %q, %v, want %q", raw, got, err, want)
 		}
 	}
-	in := StartInput{Request: startrequest.Request{Definition: def, Name: "two words"}}
+	in := StartInput{Request: startrequest.Request{Template: def, Name: "two words"}}
 	_, err = startName(in)
 	if refusal, ok := errors.AsType[*Refusal](err); !ok || refusal.Kind != "invalid" || refusal.At != "name" {
 		t.Fatalf("invalid name refusal = %v", err)
@@ -42,7 +42,7 @@ func TestApplyGroupsKeepFirstTeamAndMemberOrder(t *testing.T) {
 	}
 }
 
-func TestApplyBrokenDefinitionRequiresAnObservedAgent(t *testing.T) {
+func TestApplyBrokenTemplateRequiresAnObservedAgent(t *testing.T) {
 	running := RunningTeam{Name: name.Observe("demo"), Broken: "cannot read demo"}
 	agent := name.Observe("demo-lead")
 	for _, live := range []bool{false, true} {

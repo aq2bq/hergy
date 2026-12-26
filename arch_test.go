@@ -140,7 +140,7 @@ func TestImportDirection(t *testing.T) {
 	t.Run("web uses the display types directly", checkDisplayTypeOwners)
 
 	t.Run("app and web use settings entry points", func(t *testing.T) {
-		yaml := []string{"settings/definitionyaml", "settings/profileyaml", "settings/ruleyaml"}
+		yaml := []string{"settings/templateyaml", "settings/profileyaml", "settings/ruleyaml"}
 		for _, file := range files {
 			root, _, _ := strings.Cut(packageOf(file), "/")
 			if root != "app" && root != "web" {
@@ -148,7 +148,7 @@ func TestImportDirection(t *testing.T) {
 			}
 			for _, imp := range imports[file] {
 				// The running topology combines Staffing's registered edit with the current YAML.
-				if file == "internal/app/resources_topology.go" && imp == "settings/definitionyaml" {
+				if file == "internal/app/resources_topology.go" && imp == "settings/templateyaml" {
 					continue
 				}
 				if slices.Contains(yaml, imp) {

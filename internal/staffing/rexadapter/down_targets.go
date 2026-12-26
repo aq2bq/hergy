@@ -118,7 +118,7 @@ func IncludeRegisteredRuns(running []Running, registrations []staffingfile.Readi
 // RegisteredRun projects the launch facts used to close a team without its tab.
 func RegisteredRun(state staffingfile.Reading) Running {
 	launch := state.Launch()
-	return Running{State: state, Team: state.Name().Ref(), Definition: launch.Definition.String(), Project: launch.Project}
+	return Running{State: state, Team: state.Name().Ref(), Template: launch.Template.String(), Project: launch.Project}
 }
 
 // ObserveTeamDown supplies named member panes and live agents for the plan.

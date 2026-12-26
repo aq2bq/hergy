@@ -104,7 +104,7 @@ func (s *Server) dangerLossRole(place, name string) ([]string, *apiErr) {
 // agreement.md when one stands there, whether the folder goes (nothing else in
 // it), and what stays in the folder (ac-ddb6).
 func (s *Server) teamTargets(place, name string) (files, leftovers []string, dirRemoved, found bool) {
-	target, bad := s.resourceSeen(domainplace.Definition, place, name)
+	target, bad := s.resourceSeen(domainplace.Template, place, name)
 	if bad != nil {
 		return nil, nil, false, false
 	}
@@ -127,7 +127,7 @@ func (s *Server) dangerLossTeam(place, name string) ([]string, *apiErr) {
 	}
 	lines := []string{tf("danger.team_files", strings.Join(shown, ", "))}
 	for _, item := range s.activity().List(context.Background()).Items {
-		if item.Summary.Definition == name {
+		if item.Summary.Template == name {
 			lines = append(lines, tf("danger.team_running", item.Name))
 		}
 	}

@@ -70,12 +70,12 @@ type p2Place struct {
 
 // p2UserChip is one person a profile is used by, as the expanded row shows it.
 type p2UserChip struct {
-	Def    string `json:"def"`
-	ID     string `json:"id"` // m-<i> or w-<i>
-	Who    string `json:"who"`
-	Role   string `json:"role"`
-	Worker bool   `json:"worker"`
-	Local  bool   `json:"local"` // the definition is the project's own, so it reads the project's file
+	Template string `json:"def"`
+	ID       string `json:"id"` // m-<i> or w-<i>
+	Who      string `json:"who"`
+	Role     string `json:"role"`
+	Worker   bool   `json:"worker"`
+	Local    bool   `json:"local"` // the definition is the project's own, so it reads the project's file
 }
 
 // p2Panel is one file's panel of an expanded row: the values a save would write
@@ -240,7 +240,7 @@ type p2Worker struct {
 }
 
 // p2Def is one team template and the people that read profiles.
-type p2Def struct {
+type p2Template struct {
 	name    string
 	path    string
 	display string
@@ -251,10 +251,10 @@ type p2Def struct {
 }
 
 // p2Read reads both profiles.yaml files and every team template.
-func (s *Server) p2Read() (p2File, p2File, []p2Def) {
+func (s *Server) p2Read() (p2File, p2File, []p2Template) {
 	project := s.p2ReadFile(p2Project, s.cat.ProjectProfileFile())
 	shared := s.p2ReadFile(p2Shared, s.cat.SharedProfileFile())
-	return project, shared, s.p2Defs()
+	return project, shared, s.p2Templates()
 }
 
 // p2ReadFile reads one profiles.yaml through the catalog's reader, so a text a
@@ -299,16 +299,16 @@ func p2Label(file string) string {
 // p2Defs reads every team template's members and workers. It reads the YAML
 // directly rather than through definition.Read, because a definition whose
 // profile is missing still has to be shown and fixed here.
-func (s *Server) p2Defs() []p2Def {
-	rows := s.cat.Definitions()
-	out := make([]p2Def, 0, len(rows))
+func (s *Server) p2Templates() []p2Template {
+	rows := s.cat.Templates()
+	out := make([]p2Template, 0, len(rows))
 	for _, row := range rows {
 		path := row.GlobalPath
 		local := false
 		if row.Local {
 			path, local = row.LocalPath, true
 		}
-		def := p2Def{name: row.Name, path: path, display: s.cat.Display(path), local: local}
+		def := p2Template{name: row.Name, path: path, display: s.cat.Display(path), local: local}
 		text, err := s.cat.Reader().Read(document.Doc{Path: path})
 		if err != nil {
 			out = append(out, def)
@@ -344,7 +344,7 @@ func (s *Server) p2Defs() []p2Def {
 
 // p2Chips is every person that names a profile, by the profile's name, in the
 // order the definitions and their people are read.
-func p2Chips(defs []p2Def) map[string][]p2UserChip {
+func p2Chips(defs []p2Template) map[string][]p2UserChip {
 	out := map[string][]p2UserChip{}
 	for _, def := range defs {
 		for i, member := range def.members {
@@ -352,7 +352,7 @@ func p2Chips(defs []p2Def) map[string][]p2UserChip {
 				continue
 			}
 			out[member.Profile] = append(out[member.Profile], p2UserChip{
-				Def: def.name, ID: fmt.Sprintf("m-%d", i), Who: member.Name, Role: member.Role, Local: def.local,
+				Template: def.name, ID: fmt.Sprintf("m-%d", i), Who: member.Name, Role: member.Role, Local: def.local,
 			})
 		}
 		for i, worker := range def.workers {
@@ -360,7 +360,7 @@ func p2Chips(defs []p2Def) map[string][]p2UserChip {
 				continue
 			}
 			out[worker.Profile] = append(out[worker.Profile], p2UserChip{
-				Def: def.name, ID: fmt.Sprintf("w-%d", i), Who: worker.From, Role: worker.Purpose, Worker: true, Local: def.local,
+				Template: def.name, ID: fmt.Sprintf("w-%d", i), Who: worker.From, Role: worker.Purpose, Worker: true, Local: def.local,
 			})
 		}
 	}
@@ -379,7 +379,7 @@ func p2Find(file p2File, name string) (profilecheck.Entry, bool) {
 
 // p2People is how many members and workers every definition has, the number the
 // 割り当て tab carries.
-func p2People(defs []p2Def) int {
+func p2People(defs []p2Template) int {
 	total := 0
 	for _, def := range defs {
 		total += len(def.members) + len(def.workers)

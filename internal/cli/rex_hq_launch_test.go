@@ -26,7 +26,7 @@ func TestRexHQLaunchReturnsItsFirstStepThenReportsPartialFailure(t *testing.T) {
 	defer reader.Close()
 
 	launch, err := reader.StartLaunch(display.HQLaunchIn{
-		Project: domainplace.Input(f.proj), Definition: "demo", Place: "project",
+		Project: domainplace.Input(f.proj), Template: "demo", Place: "project",
 		Workspace: display.HQWorkspaceIn{ID: teststate.LaunchSession},
 	})
 	if err != nil {

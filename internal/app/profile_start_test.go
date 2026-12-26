@@ -18,7 +18,7 @@ func TestStructuredProfileLaunchUsesTheSameArgumentsForMembersAndWorkers(t *test
 	load := func(text string) *Resolved {
 		t.Helper()
 		writeFile(t, path, text)
-		resolved, err := ReadDefinition(env.Catalog(source.Disk{}), env.ProjectRoot, "demo", "")
+		resolved, err := ReadTemplate(env.Catalog(source.Disk{}), env.ProjectRoot, "demo", "")
 		if err != nil {
 			t.Fatal(err)
 		}

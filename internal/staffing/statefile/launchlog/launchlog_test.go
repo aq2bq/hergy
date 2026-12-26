@@ -111,7 +111,7 @@ func TestReadNamesABrokenLine(t *testing.T) {
 // TestLatestPicksTheNewestOfOneDefinition: the last launch of a team template
 // with a workspace wins. Later prompt operations and another project's
 // same-named definition cannot hide it.
-func TestLatestPicksTheNewestOfOneDefinition(t *testing.T) {
+func TestLatestPicksTheNewestOfOneTemplate(t *testing.T) {
 	log := testLog(t)
 	const (
 		demo   = "/proj/.hergy/teams/demo/team.yaml"
@@ -145,7 +145,7 @@ func TestLatestPicksTheNewestOfOneDefinition(t *testing.T) {
 }
 
 // Old records keep their spelling, but the file they identify is canonical.
-func TestLatestMatchesCanonicalDefinitionPath(t *testing.T) {
+func TestLatestMatchesCanonicalTemplatePath(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

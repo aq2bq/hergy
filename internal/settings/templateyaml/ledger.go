@@ -1,0 +1,74 @@
+package templateyaml
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/settings"
+)
+
+// ledgerWords is the writes of ledger: as one comma-joined list, for the
+// sentence that refuses an unknown one.
+func ledgerWords() string {
+	return strings.Join(settings.LedgerWrites(), i18n.T("list.separator"))
+}
+
+// parseLedger reads the ledger: lines, each "- <write> by <member>[, <member>...]",
+// into rules. A line hergy cannot read, a write it does not know, a name that is
+// no member, and a worker's name all stop the definition, the way a broken
+// turns: line does (spec-ledger: 形の検査).
+func parseLedger(entries *stringList, members []settings.MemberNode, workers []settings.WorkerSlot) ([]settings.Ledger, error) {
+	if entries == nil {
+		return nil, nil
+	}
+	rules := make([]settings.Ledger, 0, len(*entries))
+	for i, line := range *entries {
+		// The label names the line as a person counts lines, so a broken line
+		// reads "ledger: の 2 行目"/"line 2 in ledger:".
+		label := i18n.Tf("label.ledger_line", i+1)
+		rule, err := parseLedgerLine(line, label, members, workers)
+		if err != nil {
+			return nil, field(fmt.Sprintf("ledger[%d]", i), err)
+		}
+		rules = append(rules, rule)
+	}
+	return rules, nil
+}
+
+// parseLedgerLine reads one ledger: line into its rule: the write before " by ",
+// and the member names after it.
+func parseLedgerLine(line, label string, members []settings.MemberNode, workers []settings.WorkerSlot) (settings.Ledger, error) {
+	write, rest, found := strings.Cut(line, " by ")
+	if !found {
+		return settings.Ledger{}, i18n.Errorf("error.ledger_shape", label, strings.TrimSpace(line))
+	}
+	write = strings.TrimSpace(write)
+	if !settings.AllowsLedgerWrite(write) {
+		return settings.Ledger{}, i18n.Errorf("error.ledger_write_unknown", label, strings.TrimSpace(line), ledgerWords())
+	}
+	names := ledgerNames(rest)
+	for _, name := range names {
+		// An empty piece is a missing name: no member at all, or a comma with
+		// nothing between, which is the line's shape rather than a member.
+		if name == "" {
+			return settings.Ledger{}, i18n.Errorf("error.ledger_shape", label, strings.TrimSpace(line))
+		}
+		if key := settings.LedgerPartyProblem(members, workers, name); key != "" {
+			return settings.Ledger{}, i18n.Errorf(key, label, name)
+		}
+	}
+	return settings.Ledger{Write: write, Members: names}, nil
+}
+
+// ledgerNames is the member names a ledger: line lists: the text after " by ",
+// split on commas with the ends trimmed. An empty piece is kept, so a trailing
+// comma or a doubled comma is refused rather than silently dropped.
+func ledgerNames(rest string) []string {
+	pieces := strings.Split(rest, ",")
+	names := make([]string, 0, len(pieces))
+	for _, piece := range pieces {
+		names = append(names, strings.TrimSpace(piece))
+	}
+	return names
+}

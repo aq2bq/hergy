@@ -85,7 +85,7 @@ func TestRexStatusReportsMembersAndJudgement(t *testing.T) {
 	}
 }
 
-func TestRexStatusAndLsDistinguishTeamNamesFromDefinitions(t *testing.T) {
+func TestRexStatusAndLsDistinguishTeamNamesFromTemplates(t *testing.T) {
 	f, root := newCLIRex(t)
 	mustRun(t, "new", "demo")
 	alpha := cliWindow(1, "alpha", cliBlock(1, "alpha-lead", "idle"))
@@ -114,7 +114,7 @@ func TestRexStatusAndLsDistinguishTeamNamesFromDefinitions(t *testing.T) {
 	}
 }
 
-func TestRexStatusContinuesPastUnavailableDefinitions(t *testing.T) {
+func TestRexStatusContinuesPastUnavailableTemplates(t *testing.T) {
 	f, root := newCLIRex(t)
 	mustRun(t, "new", "demo")
 	mustRun(t, "new", "broken")
@@ -145,7 +145,7 @@ func TestRexStatusWithoutRunningTeams(t *testing.T) {
 	wantCLIContains(t, mustRun(t, "status", "--json"), `"teams": []`)
 }
 
-func TestRexStatusKeepsDefinitionAndHireOrderInTextAndJSON(t *testing.T) {
+func TestRexStatusKeepsTemplateAndHireOrderInTextAndJSON(t *testing.T) {
 	f, root := newCLIRex(t)
 	mustRun(t, "new", "demo")
 	windows := []cliRexWindow{

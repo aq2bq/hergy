@@ -61,11 +61,11 @@ type t2TestCheck struct {
 		Problems []t2TestProblem `json:"problems"`
 	} `json:"effect"`
 	Readers []struct {
-		Definition string `json:"definition"`
-		Member     string `json:"member"`
-		Rules      int    `json:"rules"`
-		Chars      int    `json:"chars"`
-		Over       bool   `json:"over"`
+		Template string `json:"definition"`
+		Member   string `json:"member"`
+		Rules    int    `json:"rules"`
+		Chars    int    `json:"chars"`
+		Over     bool   `json:"over"`
 	} `json:"readers"`
 }
 
@@ -1077,7 +1077,7 @@ func TestTeamsDraftCheckReadsTheRowsOwnFiles(t *testing.T) {
 // TestTEAMS_SaveKeepsATurnProblemForTheDefinition: a save may add a member with
 // no turn (d-9abb). The save writes the member, and the definition then carries
 // I12a as its own problem: the row counts it and the check says how to fix it.
-func TestTEAMS_SaveKeepsATurnProblemForTheDefinition(t *testing.T) {
+func TestTEAMS_SaveKeepsATurnProblemForTheTemplate(t *testing.T) {
 	f := newFixture(t)
 	server := f.server(t)
 	before := readFile(t, f.teamYAML())
@@ -1118,7 +1118,7 @@ func TestTEAMS_SaveKeepsATurnProblemForTheDefinition(t *testing.T) {
 
 // TestTEAMS_SaveKeepsAHumanTurnProblemForTheDefinition: removing the member that
 // handed the turn to the human is a save too; I12b stays a definition problem.
-func TestTEAMS_SaveKeepsAHumanTurnProblemForTheDefinition(t *testing.T) {
+func TestTEAMS_SaveKeepsAHumanTurnProblemForTheTemplate(t *testing.T) {
 	f := newFixture(t)
 	server := f.server(t)
 	before := readFile(t, f.teamYAML())

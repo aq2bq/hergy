@@ -20,8 +20,8 @@ type Workspace struct {
 	Label string `json:"label"`
 }
 
-// WorkerDefinition keeps the startup definition's worker profile fingerprints.
-type WorkerDefinition struct {
+// WorkerTemplate keeps the startup definition's worker profile fingerprints.
+type WorkerTemplate struct {
 	From    string `json:"from"`
 	Purpose string `json:"purpose"`
 	Profile string `json:"profile"`
@@ -64,23 +64,23 @@ type Worker struct {
 
 // LegacyRegistration carries the original top-level registration keys.
 type LegacyRegistration struct {
-	RexAttempts       map[string]RexAttempt `json:"rex_attempts,omitempty"`
-	Reserved          bool                  `json:"reserved,omitempty"`
-	Backend           string                `json:"backend"`
-	Topology          *Topology             `json:"topology,omitempty"`
-	Generation        string                `json:"generation"`
-	Team              string                `json:"team"`
-	Definition        string                `json:"definition"`
-	Project           string                `json:"project"`
-	Layer             domainplace.Selection `json:"layer"`
-	TeamYAML          string                `json:"team_yaml"`
-	Workspace         Workspace             `json:"workspace"`
-	StartedAt         time.Time             `json:"started_at"`
-	Executable        string                `json:"executable"`
-	Lang              string                `json:"lang"`
-	Members           []Receipt             `json:"members"`
-	WorkerDefinitions []WorkerDefinition    `json:"worker_definitions"`
-	Workers           []Worker              `json:"workers"`
+	RexAttempts     map[string]RexAttempt `json:"rex_attempts,omitempty"`
+	Reserved        bool                  `json:"reserved,omitempty"`
+	Backend         string                `json:"backend"`
+	Topology        *Topology             `json:"topology,omitempty"`
+	Generation      string                `json:"generation"`
+	Team            string                `json:"team"`
+	Template        string                `json:"definition"`
+	Project         string                `json:"project"`
+	Layer           domainplace.Selection `json:"layer"`
+	TeamYAML        string                `json:"team_yaml"`
+	Workspace       Workspace             `json:"workspace"`
+	StartedAt       time.Time             `json:"started_at"`
+	Executable      string                `json:"executable"`
+	Lang            string                `json:"lang"`
+	Members         []Receipt             `json:"members"`
+	WorkerTemplates []WorkerTemplate      `json:"worker_definitions"`
+	Workers         []Worker              `json:"workers"`
 }
 
 // Topology is the existing on-disk shape of the launch's definition edits.
@@ -212,10 +212,10 @@ func ImportLegacy(old LegacyRegistration) *staffing.Launch {
 
 func fromFields(f LegacyRegistration) staffing.Registration {
 	out := staffing.Registration{
-		Ref: staffing.LaunchRef(f.Generation), Team: f.Team, Definition: f.Definition,
+		Ref: staffing.LaunchRef(f.Generation), Team: f.Team, Template: f.Template,
 		Place:     staffing.LaunchPlace{Project: f.Project, Layer: string(f.Layer), TeamYAML: f.TeamYAML, Workspace: staffing.Workspace(f.Workspace)},
 		StartedAt: f.StartedAt, Executable: f.Executable, Lang: f.Lang, Reserved: f.Reserved,
-		WorkerProfilesAtLaunch: convert(f.WorkerDefinitions, func(w WorkerDefinition) staffing.WorkerProfileAtLaunch { return staffing.WorkerProfileAtLaunch(w) }),
+		WorkerProfilesAtLaunch: convert(f.WorkerTemplates, func(w WorkerTemplate) staffing.WorkerProfileAtLaunch { return staffing.WorkerProfileAtLaunch(w) }),
 		Hires:                  convert(f.Workers, func(w Worker) staffing.Hire { return staffing.Hire(w) }),
 		Received:               convert(f.Members, ToReceipt),
 	}
@@ -275,12 +275,12 @@ func FromLaunch(l *staffing.Launch) File {
 // Project makes the original registration keys from the launch's facts.
 func Project(l staffing.Registration) LegacyRegistration {
 	out := LegacyRegistration{
-		Backend: "rex", Generation: string(l.Ref), Team: l.Team, Definition: l.Definition,
+		Backend: "rex", Generation: string(l.Ref), Team: l.Team, Template: l.Template,
 		Project: l.Place.Project, Layer: domainplace.Selection(l.Place.Layer), TeamYAML: l.Place.TeamYAML,
 		Workspace: Workspace(l.Place.Workspace), StartedAt: l.StartedAt,
 		Executable: l.Executable, Lang: l.Lang, Reserved: l.Reserved,
 		Members: convert(l.Received, FromReceipt), Workers: convert(l.Hires, func(w staffing.Hire) Worker { return Worker(w) }),
-		WorkerDefinitions: convert(l.WorkerProfilesAtLaunch, func(w staffing.WorkerProfileAtLaunch) WorkerDefinition { return WorkerDefinition(w) }),
+		WorkerTemplates: convert(l.WorkerProfilesAtLaunch, func(w staffing.WorkerProfileAtLaunch) WorkerTemplate { return WorkerTemplate(w) }),
 	}
 	if l.Topology != nil {
 		t := Topology(*l.Topology)

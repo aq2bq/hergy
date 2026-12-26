@@ -37,7 +37,7 @@ func (s Scope) DeleteResource(target Target, in Delete) *Failure {
 	}
 	parts := []Part{Main}
 	hashes := []string{in.Hash}
-	if kind == domainplace.Definition {
+	if kind == domainplace.Template {
 		parts = append(parts, Agreement)
 		hashes = append(hashes, in.AgreementHash)
 	}
@@ -49,7 +49,7 @@ func (s Scope) DeleteResource(target Target, in Delete) *Failure {
 		}
 		// Definition deletion historically accepts an omitted hash. Missing files
 		// have no slot in the removal list, but retain their own version identity.
-		if (kind != domainplace.Definition || hashes[i] != "") && before.Hash != hashes[i] {
+		if (kind != domainplace.Template || hashes[i] != "") && before.Hash != hashes[i] {
 			return &Failure{Text: "changed", Path: before.Path, Conflict: true}
 		}
 		files = append(files, before)
@@ -62,7 +62,7 @@ func (s Scope) DeleteResource(target Target, in Delete) *Failure {
 			return &Failure{Text: err.Error(), Internal: true}
 		}
 	}
-	if kind == domainplace.Definition && len(files) > 0 {
+	if kind == domainplace.Template && len(files) > 0 {
 		_ = os.Remove(filepath.Dir(files[0].Path))
 	}
 	return nil
@@ -97,7 +97,7 @@ func (s Scope) Loss(target Target) (Loss, *Failure) {
 		out.Found = file.Exists
 		out.Files = []string{file.Path}
 	}
-	if kind == domainplace.Definition {
+	if kind == domainplace.Template {
 		agree, bad := s.ReadResource(target, Agreement)
 		if bad != nil {
 			return out, bad

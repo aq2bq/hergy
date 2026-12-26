@@ -61,7 +61,7 @@ import {
   editTeam,
   restoreTeam,
   YamlTab2
-} from "../chunk/nav-ftbb3y7p.js";
+} from "../chunk/nav-eg7jes7f.js";
 import {
   num,
   sizeGuideNotice,
@@ -89,17 +89,17 @@ import {
   teamStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-d8zqqnsx.js";
+} from "../chunk/nav-x7g766j3.js";
 import {
   st,
   projectName2,
   runningFor,
   teamCount,
   openSheet
-} from "../chunk/nav-hrqdkns2.js";
+} from "../chunk/nav-rsdp2c19.js";
 import {
   RunCell2
-} from "../chunk/nav-qx1xnw9b.js";
+} from "../chunk/nav-ygderw2e.js";
 import {
   copyGroupOf,
   groupPlace,
@@ -1032,7 +1032,7 @@ var recs = y([]);
 var missingOpen = y([]);
 var uids = 0;
 var NO_AGREEMENT = { path: "", hash: "", has: false };
-function defOf(item, project) {
+function templateOfItem(item, project) {
   const group = project || "";
   const places = item.places || {};
   const eff = item.effective || "project";
@@ -1517,7 +1517,7 @@ async function doDelete(r) {
   setProblems(json.items, groupOfRecord(r));
   const item = (json.items || []).find((it) => it.name === name);
   if (item) {
-    const nr = defOf(item, groupOfRecord(r));
+    const nr = templateOfItem(item, groupOfRecord(r));
     orderRows(nr, at);
     if (!state.value.dtab[nr.dom])
       setDtab(nr.dom, "shape");
@@ -1533,7 +1533,7 @@ async function renamed(r, name, json) {
   const item = (json.items || []).find((x) => x.name === name);
   if (!item)
     throw new Error(`保存した${term("team-template")}を読めませんでした。画面を読み直してください`);
-  const next = defOf(itemInGroup(item, group), group);
+  const next = templateOfItem(itemInGroup(item, group), group);
   next.renameNotes.value = json.rename?.notes || [];
   if (GROUPS) {
     try {
@@ -2030,10 +2030,10 @@ function boot() {
   if (HQ && HQ.teams && HQ.teams.length) {
     HQ.teams.forEach((g) => {
       const key = GROUPED ? groupKeyOf(g) : g.global ? "global" : "";
-      rowsIn(g).forEach((item) => defOf(item, key));
+      rowsIn(g).forEach((item) => templateOfItem(item, key));
     });
   } else {
-    (LIST.items || []).forEach((item) => defOf(item, item.effective === "global" ? "global" : ""));
+    (LIST.items || []).forEach((item) => templateOfItem(item, item.effective === "global" ? "global" : ""));
   }
   seedFiles(LIST.files || []);
   readURL();
@@ -5614,7 +5614,7 @@ function Sum({ r, open }) {
       HQ && !r.draftRow ? /* @__PURE__ */ u("span", {
         class: "hq-runc",
         children: /* @__PURE__ */ u(RunCell2, {
-          definition: r.name.value,
+          templateName: r.name.value,
           place: r.place.value,
           project: runProject(r)
         })

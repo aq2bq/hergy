@@ -235,10 +235,10 @@ func checkApplyHistory(t *testing.T, env environment.Env, want ...string) {
 func TestRexRefreshRefusesMissingPanesAfterCheckingTeamTab(t *testing.T) {
 	env, root := prepareApplyWithNewMember(t)
 	teamYAML := filepath.Join(env.ProjectRoot.String(), ".hergy", "teams", "demo", "team.yaml")
-	definition := readFile(t, teamYAML)
+	template := readFile(t, teamYAML)
 	builder := "  - name: builder\n    role: builder\n    profile: added\n"
-	withZulu := strings.Replace(definition, builder, "  - name: zulu\n    role: builder\n    profile: added\n"+builder, 1)
-	if withZulu == definition {
+	withZulu := strings.Replace(template, builder, "  - name: zulu\n    role: builder\n    profile: added\n"+builder, 1)
+	if withZulu == template {
 		t.Fatal("fixture definition has no builder")
 	}
 	writeFile(t, teamYAML, strings.Replace(withZulu, "  - lead -> builder\n", "  - lead -> builder\n  - builder -> zulu\n  - zulu -> lead\n", 1))

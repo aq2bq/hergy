@@ -242,9 +242,9 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 func runLs(env environment.Env, stdout io.Writer) error {
 	// The running teams, grouped by the team template they were booted from.
 	// Outside Rex the tabs cannot be read; then only the definitions show.
-	running := app.RunningDefinitions()
+	running := app.RunningTemplates()
 	shown := 0
-	for _, row := range env.Catalog(source.Disk{}).Definitions() {
+	for _, row := range env.Catalog(source.Disk{}).Templates() {
 		var path, other string
 		if row.Local {
 			path = row.LocalPath
@@ -272,7 +272,7 @@ func runLs(env environment.Env, stdout io.Writer) error {
 
 func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 	cat := env.Catalog(source.Disk{})
-	r, err := app.ReadDefinition(cat, env.ProjectRoot, opts.Definition.DefinitionName().String(), "")
+	r, err := app.ReadTemplate(cat, env.ProjectRoot, opts.Template.TemplateName().String(), "")
 	if err != nil {
 		return err
 	}
@@ -319,8 +319,8 @@ func agreementDocs(r *app.Resolved) []document.Doc {
 // already in the layer is left as it is. The files themselves come from the
 // embedded scaffold for the language in use.
 func runNew(env environment.Env, opts *options.New, stdout io.Writer) error {
-	name := opts.Definition.String()
-	if _, err := domainname.NewDefinitionName(name); err != nil {
+	name := opts.Template.String()
+	if _, err := domainname.NewTemplateName(name); err != nil {
 		return i18n.Errorf("error.new_name_pattern", name)
 	}
 	// hergy new writes where the person is (K2): inside a git repository that
@@ -333,8 +333,8 @@ func runNew(env environment.Env, opts *options.New, stdout io.Writer) error {
 	}
 	cat := env.Catalog(source.Disk{})
 	dir := cat.NewPlace(catalog.NewTeam, name)
-	checkedName, _ := domainname.NewDefinitionName(name)
-	result, err := resource.CreateStarterDefinition(cat, checkedName, layer, i18n.HandedLanguage())
+	checkedName, _ := domainname.NewTemplateName(name)
+	result, err := resource.CreateStarterTemplate(cat, checkedName, layer, i18n.HandedLanguage())
 	if err != nil {
 		return err
 	}
@@ -437,7 +437,7 @@ func effectiveTeamSize(cat *catalog.Catalog, env environment.Env, row catalog.Li
 	if layer != row.EffectiveLayer().Layer() {
 		return teamSize{}, false
 	}
-	def, err := cat.Definition(row.Name, layer)
+	def, err := cat.Template(row.Name, layer)
 	if err != nil {
 		return teamSize{}, false
 	}
@@ -511,7 +511,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 	}
 	for _, layer := range []string{source.LayerGlobal, source.LayerLocal} {
 		reportOldCommon(stdout, env, cat.LayerDir(layer))
-		for _, row := range cat.Definitions() {
+		for _, row := range cat.Templates() {
 			path := listingPath(row, layer)
 			if path == "" {
 				continue
@@ -520,7 +520,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 			// The team template's own check: its team.yaml, its rules and the
 			// documents its members read together. A role document's own
 			// problems are not here; they are the role definition's (d-a575).
-			findings := teamFindingsFor(row, layer, check.Definition(check.Input{Catalog: cat, Name: row.Name, Layer: layer}))
+			findings := teamFindingsFor(row, layer, check.Template(check.Input{Catalog: cat, Name: row.Name, Layer: layer}))
 			stops := printFindings(stdout, env, path, findings)
 			// The size belongs to the definition the screen's list shows: the
 			// effective place, once per name, even when the check stops it
@@ -537,7 +537,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 			if err != nil {
 				continue
 			}
-			printLedger(stdout, r.Team.Definition, ledger)
+			printLedger(stdout, r.Team.Template, ledger)
 		}
 	}
 	// Every role document is its own unit, checked once however many teams use
@@ -759,7 +759,7 @@ func printSize(w io.Writer, teams []teamSize, roles []roleSize) {
 
 // validateTeam builds one team from one layer the way up does.
 func validateTeam(cat *catalog.Catalog, base domainplace.Project, name, layer string) (*app.Resolved, error) {
-	def, err := cat.Definition(name, layer)
+	def, err := cat.Template(name, layer)
 	if err != nil {
 		return nil, err
 	}
@@ -912,7 +912,7 @@ func printStopPlan(stdout io.Writer, plan app.DownPlan, env environment.Env) {
 	case plan.Stopped:
 		field(stdout, label("team"), plan.Team.Team.String())
 	case plan.Reason != nil:
-		field(stdout, label("team"), startedFrom(plan.Team.Team.String(), plan.Team.Definition))
+		field(stdout, label("team"), startedFrom(plan.Team.Team.String(), plan.Team.Template))
 		detail := plan.Reason.Error()
 		if i := strings.Index(detail, "\nnext:"); i >= 0 {
 			detail = detail[:i]
@@ -937,7 +937,7 @@ func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) erro
 		one := rows[0]
 		r := one.Team.Built
 		if opts.JSON {
-			return writeStatusJSON(stdout, statusJSONTeam{Team: one.Team.Name.String(), Definition: one.Team.Definition, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
+			return writeStatusJSON(stdout, statusJSONTeam{Team: one.Team.Name.String(), Template: one.Team.Template, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
 		}
 		printHeader(stdout, r, env, true)
 		for _, row := range one.Rows {
@@ -971,16 +971,16 @@ func printStatusTeams(stdout io.Writer, rows []app.TeamStatus, asJSON bool) erro
 		entry := one.Team
 		if asJSON {
 			if entry.Built == nil {
-				teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Watching: one.Watching})
+				teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching})
 				continue
 			}
-			teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Definition: entry.Definition, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
+			teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
 			continue
 		}
 		if i > 0 {
 			fmt.Fprintln(stdout)
 		}
-		field(stdout, label("team"), startedFrom(entry.Name.String(), entry.Definition))
+		field(stdout, label("team"), startedFrom(entry.Name.String(), entry.Template))
 		if entry.Built == nil {
 			if entry.Elsewhere {
 				fmt.Fprintf(stdout, "  %s\n", i18n.T("status.definition_elsewhere"))
@@ -1034,7 +1034,7 @@ func statusJSONRows(rows []status.Row) []statusRowJSON {
 // booted from (empty when that cannot be read, with the reason in Error).
 type statusJSONTeam struct {
 	Team              string                     `json:"team"`
-	Definition        string                     `json:"definition,omitempty"`
+	Template          string                     `json:"definition,omitempty"`
 	Error             string                     `json:"error,omitempty"`
 	Members           []statusRowJSON            `json:"members"`
 	Watching          bool                       `json:"watching"`
@@ -1149,7 +1149,7 @@ func printRexResumeWarnings(w io.Writer, warnings []display.RexResumeWarning) {
 // here: a team command shows a running team, and the description is read where
 // a person picks or reads a definition (d-5f55).
 func printHeader(w io.Writer, r *app.Resolved, env environment.Env, withTeam bool) {
-	def := r.Team.Definition
+	def := r.Team.Template
 	if withTeam {
 		// A team is called by its name. The definition it was booted from is
 		// named only when the two differ (I2).
@@ -1174,11 +1174,11 @@ func printHeader(w io.Writer, r *app.Resolved, env environment.Env, withTeam boo
 
 // startedFrom is how a running team is shown: its name, and the definition it
 // was booted from, only when the two differ (I2).
-func startedFrom(team, definition string) string {
-	if team == definition {
+func startedFrom(team, template string) string {
+	if team == template {
 		return team
 	}
-	return i18n.Tf("note.started_from", team, definition)
+	return i18n.Tf("note.started_from", team, template)
 }
 
 // printMember is one member: what it runs, where it runs, and the files its
@@ -1258,7 +1258,7 @@ func printPlanJSON(w io.Writer, dry *app.Plan, timeout int) error {
 	if len(dry.RexResumeWarnings) != 0 {
 		plan["rex_resume_warnings"] = dry.RexResumeWarnings
 	}
-	if def := dry.Resolved.Team.Definition; def != nil && len(def.Graph.DefinedEdges) > 0 {
+	if def := dry.Resolved.Team.Template; def != nil && len(def.Graph.DefinedEdges) > 0 {
 		turns := make([]string, len(def.Graph.DefinedEdges))
 		for i, turn := range def.Graph.DefinedEdges {
 			turns[i] = turn.String()

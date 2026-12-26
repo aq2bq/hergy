@@ -101,7 +101,7 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 	// The removed line is the very line the member's own prompt writes: the
 	// short "ターンを渡す相手" note the prompt carries, built from the same graph,
 	// names reviewer with the same words.
-	def, err := cat.Definition("core", source.LayerLocal)
+	def, err := cat.Template("core", source.LayerLocal)
 	if err != nil {
 		t.Fatalf("core does not read: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 	// The last turn a member hands out: analyst keeps no turn, so the line that
 	// goes and the sentence that stops the definition both stand in the answer
 	// (the earlier two turns are the ops already applied).
-	ops := []settings.DefinitionEdit{
+	ops := []settings.TemplateEdit{
 		settings.RemoveEdge(memberNode("analyst"), memberNode("lead")),
 		settings.RemoveEdge(memberNode("analyst"), memberNode("impl-a")),
 	}
@@ -151,7 +151,7 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 // preview nor the prompt (TEAMS-M4).
 func TestTEAMS_M4_ThePreviewIsThePromptsAgreementPart(t *testing.T) {
 	cat := teamsV2Catalog(t)
-	def, err := cat.Definition("core", source.LayerLocal)
+	def, err := cat.Template("core", source.LayerLocal)
 	if err != nil {
 		t.Fatalf("core does not read: %v", err)
 	}

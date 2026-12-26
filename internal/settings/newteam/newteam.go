@@ -359,7 +359,7 @@ func membersNamed(in In) (roles, profiles map[string]bool, membersKnown bool) {
 		return nil, nil, false
 	}
 	path := filepath.Join(in.Catalog.LayerDir(in.Layer), "teams", in.Name, "team.yaml")
-	def, err := in.Catalog.With(path, text).Definition(in.Name, in.Layer)
+	def, err := in.Catalog.With(path, text).Template(in.Name, in.Layer)
 	if err != nil || def == nil || def.Graph == nil {
 		return nil, nil, false
 	}

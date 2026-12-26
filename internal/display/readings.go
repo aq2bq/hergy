@@ -45,7 +45,7 @@ type HQProject struct {
 	Current       bool                  `json:"current"`
 	Exists        bool                  `json:"exists"`
 	HasHergy      bool                  `json:"has_hergy"`
-	Defs          int                   `json:"definitions"`
+	Templates     int                   `json:"definitions"`
 	Roles         int                   `json:"roles"`
 	Profiles      int                   `json:"profiles"`
 	Running       int                   `json:"running"`
@@ -58,11 +58,11 @@ type HQProject struct {
 
 // HQGlobal is the global layer's own counts: shown once, after every project.
 type HQGlobal struct {
-	Path     string `json:"path"`
-	Display  string `json:"display"`
-	Defs     int    `json:"definitions"`
-	Roles    int    `json:"roles"`
-	Profiles int    `json:"profiles"`
+	Path      string `json:"path"`
+	Display   string `json:"display"`
+	Templates int    `json:"definitions"`
+	Roles     int    `json:"roles"`
+	Profiles  int    `json:"profiles"`
 }
 
 // HQRef is one project as a group names it, and as the workspace and launch
@@ -83,7 +83,7 @@ type HQRunning struct {
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
 	Team         domainname.TeamRef    `json:"team"`
-	Definition   string                `json:"definition"`
+	Template     string                `json:"definition"`
 	Place        string                `json:"place"`
 	Project      domainplace.Project   `json:"project"`
 	ProjectName  string                `json:"project_name"`
@@ -129,7 +129,7 @@ type HQWorkspaces struct {
 // draws, with the workspace order of spec 5 章 and the name hygy suggests when
 // the definition's name is taken.
 type HQLaunchOptions struct {
-	Definition       string                `json:"definition"`
+	Template         string                `json:"definition"`
 	Description      string                `json:"description"`
 	Place            string                `json:"place"`
 	Project          *HQRef                `json:"project,omitempty"`
@@ -167,11 +167,11 @@ type HQWorkspaceChoice struct {
 
 // HQLaunchIn is POST /api/hq/launch's body.
 type HQLaunchIn struct {
-	Project    domainplace.Input     `json:"project"`
-	Definition string                `json:"definition"`
-	Place      domainplace.Selection `json:"place"`
-	Name       string                `json:"name"`
-	Workspace  HQWorkspaceIn         `json:"workspace"`
+	Project   domainplace.Input     `json:"project"`
+	Template  string                `json:"definition"`
+	Place     domainplace.Selection `json:"place"`
+	Name      string                `json:"name"`
+	Workspace HQWorkspaceIn         `json:"workspace"`
 }
 
 // HQWorkspaceIn is the workspace a start asks for: one that is there, or one to
@@ -183,12 +183,12 @@ type HQWorkspaceIn struct {
 
 // HQDown is POST /api/hq/stop's answer.
 type HQDown struct {
-	Team       string               `json:"team"`
-	Definition string               `json:"definition,omitempty"`
-	Project    domainplace.Project  `json:"project"`
-	Workspace  hqprogress.Workspace `json:"workspace"`
-	Closed     HQClosed             `json:"closed"`
-	StoppedAt  string               `json:"stopped_at"`
+	Team      string               `json:"team"`
+	Template  string               `json:"definition,omitempty"`
+	Project   domainplace.Project  `json:"project"`
+	Workspace hqprogress.Workspace `json:"workspace"`
+	Closed    HQClosed             `json:"closed"`
+	StoppedAt string               `json:"stopped_at"`
 	// Leftovers is what the closed panes left in git, for the stop sheet's result
 	// (r-b65e).
 	Leftovers HQLeftovers `json:"leftovers"`
@@ -255,7 +255,7 @@ type ActivitySpace struct {
 type ActivitySummary struct {
 	// Definition is the team template the team was booted from, which the row
 	// writes under the team's name when the two differ (2.2).
-	Definition string `json:"definition"`
+	Template string `json:"definition"`
 	// State is the vocabulary ID for the team state.
 	State string `json:"state"`
 	// BoardRank is Turn-taking's ordering priority for the activity cards.

@@ -54,7 +54,7 @@ func TestRoleWarnsAboutItsOwnSize(t *testing.T) {
 		t.Fatalf("readers = %+v, want the one member that reads it", report.Readers)
 	}
 	reader := report.Readers[0]
-	if reader.Definition != "demo" || reader.Member != "demo-lead" {
+	if reader.Template != "demo" || reader.Member != "demo-lead" {
 		t.Errorf("reader = %+v, want demo/demo-lead", reader)
 	}
 }

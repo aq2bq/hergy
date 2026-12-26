@@ -137,7 +137,7 @@ func (out *apiRoleContext) addUses(cat *catalog.Catalog, path string, project do
 	if !os.SameFile(actual, target) {
 		return
 	}
-	for _, listing := range cat.Definitions() {
+	for _, listing := range cat.Templates() {
 		places := []string{}
 		if place == "project" && listing.Local {
 			places = append(places, "project")
@@ -146,7 +146,7 @@ func (out *apiRoleContext) addUses(cat *catalog.Catalog, path string, project do
 			places = append(places, "global")
 		}
 		for _, defPlace := range places {
-			def, err := cat.Definition(listing.Name, domainplace.Selection(defPlace).Layer())
+			def, err := cat.Template(listing.Name, domainplace.Selection(defPlace).Layer())
 			if def == nil {
 				if err != nil {
 					out.Errors = append(out.Errors, label+" / "+listing.Name+": "+err.Error())

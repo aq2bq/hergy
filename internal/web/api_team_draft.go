@@ -77,7 +77,7 @@ func (k apiTeam) checkDraft(in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	result, failure := s.resources().CheckDefinitionDraft(query, body.ops)
+	result, failure := s.resources().CheckTemplateDraft(query, body.ops)
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
@@ -91,7 +91,7 @@ func (k apiTeam) checkDraft(in apiIn) (any, *apiErr) {
 	if result.Carry != nil {
 		carry = &apiCheckCarry{Roles: result.Carry.Roles, Profiles: result.Carry.Profiles}
 	}
-	return apiCheck{Problems: problems, Doc: s.t2DocWithAgree(result.Definition, s.t2AgreeOfText(in.Name, row.Layer, row.Agree)), Draft: &apiCheckDraft{Name: in.Name, Place: in.Place.String(), Starter: row.Starter, Path: result.Display, Hash: source.Hash(""), Writes: result.Writes, HasRoles: result.HasRoles, HasProfiles: result.HasProfiles, Carry: carry}, Preview: apiTeamPreview{Lines: check.YAMLLines(result.Draft), Diff: check.LineDiff(t2LineTexts(check.YAMLLines(row.Team)), t2LineTexts(check.YAMLLines(result.Draft)))}}, nil
+	return apiCheck{Problems: problems, Doc: s.t2DocWithAgree(result.Template, s.t2AgreeOfText(in.Name, row.Layer, row.Agree)), Draft: &apiCheckDraft{Name: in.Name, Place: in.Place.String(), Starter: row.Starter, Path: result.Display, Hash: source.Hash(""), Writes: result.Writes, HasRoles: result.HasRoles, HasProfiles: result.HasProfiles, Carry: carry}, Preview: apiTeamPreview{Lines: check.YAMLLines(result.Draft), Diff: check.LineDiff(t2LineTexts(check.YAMLLines(row.Team)), t2LineTexts(check.YAMLLines(result.Draft)))}}, nil
 }
 
 // checkDraftAgreement answers what is wrong with the rules of a definition that
@@ -110,7 +110,7 @@ func (k apiTeam) checkDraftAgreement(in apiIn) (any, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	checked, failure := k.s.resources().CheckDefinitionDraftAgreement(query, body.in.Doc.Text)
+	checked, failure := k.s.resources().CheckTemplateDraftAgreement(query, body.in.Doc.Text)
 	if failure != nil {
 		return nil, k.s.resourceFailure(failure, nil, false)
 	}
@@ -124,7 +124,7 @@ func (k apiTeam) checkDraftAgreement(in apiIn) (any, *apiErr) {
 // that has appeared since the check, stops it before anything is written.
 func (k apiTeam) saveFolder(name string, in apiIn) (any, *apiErr) {
 	s := k.s
-	ref, bad := s.resourceRef(domainplace.Definition, in.Place.String(), name)
+	ref, bad := s.resourceRef(domainplace.Template, in.Place.String(), name)
 	if bad != nil {
 		return nil, bad
 	}
@@ -140,7 +140,7 @@ func (k apiTeam) saveFolder(name string, in apiIn) (any, *apiErr) {
 	if body.in.Doc != nil {
 		agreement = &body.in.Doc.Text
 	}
-	_, failure := s.resources().SaveDefinitionDraft(ref, query, body.ops, agreement)
+	_, failure := s.resources().SaveTemplateDraft(ref, query, body.ops, agreement)
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}

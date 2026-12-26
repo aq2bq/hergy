@@ -106,7 +106,7 @@ func TestEntriesAreOneRowPerName(t *testing.T) {
 // TestEntriesKeepABrokenDefinitionAsARow: a definition whose file does not read
 // is still a row, with the reason (C1). A screen shows it rather than dropping
 // it from the list.
-func TestEntriesKeepABrokenDefinitionAsARow(t *testing.T) {
+func TestEntriesKeepABrokenTemplateAsARow(t *testing.T) {
 	l := newLayers(t)
 	write(t, filepath.Join(l.local, "teams", "broken", "team.yaml"), "version: 1\ndescription:\nmembers: []\n")
 
@@ -154,7 +154,7 @@ func TestReadTakesNoLayer(t *testing.T) {
 
 // TestReadWithNoNameIsTheOneDefinition reads the single definition when no name
 // is given, the way the older read does.
-func TestReadWithNoNameIsTheOneDefinition(t *testing.T) {
+func TestReadWithNoNameIsTheOneTemplate(t *testing.T) {
 	l := newLayers(t)
 	l.writeFullTeam(t, source.LayerLocal, "only", "the only description")
 

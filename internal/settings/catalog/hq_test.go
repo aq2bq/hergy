@@ -34,10 +34,10 @@ func TestCountsAreOneLayersOwn(t *testing.T) {
 	if defs != 1 || roles != 2 || profiles != 1 {
 		t.Errorf("Counts(project) = %d, %d, %d, want 1, 2, 1", defs, roles, profiles)
 	}
-	if !cat.HoldsDefinition("core", source.LayerLocal) || !cat.HoldsRole("builder", source.LayerLocal) || !cat.HoldsProfile("fast", source.LayerLocal) {
+	if !cat.HoldsTemplate("core", source.LayerLocal) || !cat.HoldsRole("builder", source.LayerLocal) || !cat.HoldsProfile("fast", source.LayerLocal) {
 		t.Error("a name the project holds was not found there")
 	}
-	if cat.HoldsDefinition("core", source.LayerGlobal) == false {
+	if cat.HoldsTemplate("core", source.LayerGlobal) == false {
 		t.Error("the global layer lost its own core")
 	}
 }

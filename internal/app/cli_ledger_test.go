@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 
 	"github.com/aq2bq/hergy/internal/settings"
 
@@ -21,7 +21,7 @@ import (
 // TestValidateSaysNothingAboutALedgerNoDefinitionWrites: a project whose
 // definitions write no ledger: line never starts gy and prints no ledger line,
 // so the output of the common case does not change (spec-ledger 5).
-func TestValidateSaysNothingAboutALedgerNoDefinitionWrites(t *testing.T) {
+func TestValidateSaysNothingAboutALedgerNoTemplateWrites(t *testing.T) {
 	f := newFixture(t)
 	writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
 		"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n")
@@ -45,9 +45,9 @@ func TestValidateSaysNothingAboutALedgerNoDefinitionWrites(t *testing.T) {
 // it (--as). A record of another definition, or of no team, adds nothing.
 func TestTeamNamesAddsTheNamesTheRecordShows(t *testing.T) {
 	f := newFixture(t)
-	def := &definitionfile.File{
-		Definition: settings.Definition{Name: fixtureDefinitionName()},
-		TeamYAML:   projectPath(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")).Seen(),
+	def := &templatefile.File{
+		Template: settings.Template{Name: fixtureTemplateName()},
+		TeamYAML: projectPath(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")).Seen(),
 	}
 	log, err := launchlog.Open()
 	if err != nil {

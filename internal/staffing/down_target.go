@@ -103,11 +103,11 @@ func (s TeamDownState) Stopped() bool {
 
 // Roster gives down its reporting order. A stopped launch uses its named
 // panes, and an unreadable definition falls back to the observed live members.
-func (s TeamDownState) Roster(defined []name.Seen, definitionReadable bool) ([]name.Seen, bool) {
+func (s TeamDownState) Roster(defined []name.Seen, templateReadable bool) ([]name.Seen, bool) {
 	if s.Stopped() {
 		return s.Members, true
 	}
-	if !definitionReadable {
+	if !templateReadable {
 		return s.LiveMembers, false
 	}
 	return defined, false

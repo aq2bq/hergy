@@ -12,7 +12,7 @@ import (
 func refs(list []MemberRef) []string {
 	out := make([]string, 0, len(list))
 	for _, ref := range list {
-		one := ref.Definition + "/" + ref.Member
+		one := ref.Template + "/" + ref.Member
 		if ref.Purpose != "" {
 			one += "/" + ref.Purpose
 		}
@@ -67,7 +67,7 @@ func TestReadersOfAnAgreement(t *testing.T) {
 
 // TestReadersAcrossDefinitions: a role document is the layer's (K5), so the same
 // role played in two definitions is read in both (C8).
-func TestReadersAcrossDefinitions(t *testing.T) {
+func TestReadersAcrossTemplates(t *testing.T) {
 	l := newLayers(t)
 	l.writeFullTeam(t, source.LayerLocal, "t", "m")
 	l.writeFullTeam(t, source.LayerLocal, "second", "another description")
@@ -80,7 +80,7 @@ func TestReadersAcrossDefinitions(t *testing.T) {
 
 // TestReadersLeaveOutADefinitionThatDoesNotRead: what cannot be read has no
 // members to name (C8).
-func TestReadersLeaveOutADefinitionThatDoesNotRead(t *testing.T) {
+func TestReadersLeaveOutATemplateThatDoesNotRead(t *testing.T) {
 	l := newLayers(t)
 	l.writeFullTeam(t, source.LayerLocal, "t", "m")
 	write(t, filepath.Join(l.local, "teams", "broken", "team.yaml"), "version: 1\ndescription:\nmembers: []\n")

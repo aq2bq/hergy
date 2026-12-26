@@ -18,8 +18,8 @@ import (
 	target "github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -27,8 +27,8 @@ import (
 
 // ResolvedTeam is the selected identity and its definition.
 type ResolvedTeam struct {
-	Name       domainname.TeamRef
-	Definition *definitionfile.File
+	Name     domainname.TeamRef
+	Template *templatefile.File
 }
 
 // Resolved is one team template read for a command: the team (the definition
@@ -45,11 +45,11 @@ type Resolved struct {
 	ProfilesYAML   string
 }
 
-// ReadDefinition reads a team template by name (up, show) and builds its
+// ReadTemplate reads a team template by name (up, show) and builds its
 // members. layer forces one layer; empty is the one way, local first. runName
 // names the team at run time; empty means the definition name.
-func ReadDefinition(cat *catalog.Catalog, base domainplace.Project, name, runName string) (*Resolved, error) {
-	def, err := cat.Definition(name, "")
+func ReadTemplate(cat *catalog.Catalog, base domainplace.Project, name, runName string) (*Resolved, error) {
+	def, err := cat.Template(name, "")
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func ReadDefinition(cat *catalog.Catalog, base domainplace.Project, name, runNam
 // BuildResolved builds the running members of one definition under a team name.
 // The prompt reads the rule files from disk: a screen's check reads its edited
 // text through its own catalog, not through this.
-func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definitionfile.File, runName string) (*Resolved, error) {
+func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *templatefile.File, runName string) (*Resolved, error) {
 	profiles, profilesYAML, err := cat.Profiles()
 	if err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *definiti
 	return &Resolved{
 		workerProfiles: workers,
 		Project:        base,
-		Team:           ResolvedTeam{Name: model.Ref(), Definition: def},
+		Team:           ResolvedTeam{Name: model.Ref(), Template: def},
 		Starts:         starts,
 		Profiles:       profiles,
 		ProfilesYAML:   profilesYAML,
@@ -93,9 +93,9 @@ func executable() string {
 // startsOf builds the running members: the frame of each member, the engine its
 // profile names, and the prompt hergy hands it (a projection of the definition
 // and the catalog).
-func startsOf(cat *catalog.Catalog, def *definitionfile.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
-	d, _ := domainname.ParseDefinitionName(runName)
-	names := domainname.DefinitionNames(d)
+func startsOf(cat *catalog.Catalog, def *templatefile.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
+	d, _ := domainname.ParseTemplateName(runName)
+	names := domainname.TemplateNames(d)
 	if model, err := d.Team(); err == nil {
 		names = domainname.RunningNames(model.Ref())
 	}
@@ -131,7 +131,7 @@ func startsOf(cat *catalog.Catalog, def *definitionfile.File, runName string, ba
 }
 
 // turnsOf projects definition destinations to the short names used by Staffing.
-func turnsOf(def *definitionfile.File, member string) []string {
+func turnsOf(def *templatefile.File, member string) []string {
 	var out []string
 	for _, to := range def.Graph.DefinedDestinations(member) {
 		out = append(out, to.String())
@@ -164,14 +164,14 @@ func (r *Resolved) SelectStarts(name string) ([]staffing.MemberStart, error) {
 // reads a definition print it (hergy show and the screens): a team command's
 // header leaves it out (d-5f55).
 func (r *Resolved) DescriptionLine() string {
-	line, _, _ := strings.Cut(r.Team.Definition.Description, "\n")
+	line, _, _ := strings.Cut(r.Team.Template.Description, "\n")
 	return strings.TrimSpace(line)
 }
 
 // UsesProfiles reports whether any member reads a named profile, so the caller
 // shows profiles.yaml only when it is actually in effect.
 func (r *Resolved) UsesProfiles() bool {
-	return r.ProfilesYAML != "" && (len(r.Starts) > 0 || len(r.Team.Definition.Graph.Workers) > 0)
+	return r.ProfilesYAML != "" && (len(r.Starts) > 0 || len(r.Team.Template.Graph.Workers) > 0)
 }
 
 // ModelTeamName is the boundary from the existing operation read model to a
@@ -206,7 +206,7 @@ func resolveTeam(cat *catalog.Catalog, base domainplace.Project, word target.Inp
 // resolveTeamDry uses registered state without reading Rex. An explicit
 // definition name with no registered run remains available for dry planning.
 func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
-	recorded := recordedDefinitions(base)
+	recorded := recordedTemplates(base)
 	name := word.String()
 	if name == "" {
 		if len(recorded) != 1 {
@@ -216,14 +216,14 @@ func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.
 	}
 	for _, state := range currentTeamStates() {
 		if state.Name().String() == name && state.Launch().Project.Compare(base) == domainplace.Same {
-			return buildRunning(cat, base, staffingrex.Running{Team: state.Name().Ref(), Definition: state.Launch().Definition.String(), Project: state.Launch().Project, State: state})
+			return buildRunning(cat, base, staffingrex.Running{Team: state.Name().Ref(), Template: state.Launch().Template.String(), Project: state.Launch().Project, State: state})
 		}
 	}
-	definition := name
+	template := name
 	if one, ok := recorded[name]; ok {
-		definition = one
+		template = one
 	}
-	def, err := cat.Definition(definition, "")
+	def, err := cat.Template(template, "")
 	if err != nil {
 		return nil, err
 	}
@@ -234,12 +234,12 @@ func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.
 // had, from this machine's launch record: the team name and the team template
 // it stood on. It reads the record, not Rex, which is what a --dry plan has to
 // stand on; a record from another project is not this plan's.
-func recordedDefinitions(base domainplace.Project) map[string]string {
+func recordedTemplates(base domainplace.Project) map[string]string {
 	out := map[string]string{}
 	for _, state := range currentTeamStates() {
 		launch := state.Launch()
 		if launch.Project.Compare(base) == domainplace.Same {
-			out[state.Name().String()] = launch.Definition.String()
+			out[state.Name().String()] = launch.Template.String()
 		}
 	}
 	return out
@@ -292,7 +292,7 @@ func buildFromRun(cat *catalog.Catalog, state staffingfile.Reading) (*Resolved, 
 	if err != nil {
 		return nil, err
 	}
-	def, err := cat.Definition(launch.Definition.String(), launch.Layer.String())
+	def, err := cat.Template(launch.Template.String(), launch.Layer.String())
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func buildFromRun(cat *catalog.Catalog, state staffingfile.Reading) (*Resolved, 
 }
 
 func catalogOfRun(cat *catalog.Catalog, launch staffingfile.LaunchInputs) *catalog.Catalog {
-	return environment.CatalogForRegistration(cat, launch.Project, launch.Definition.String(), launch.Layer, launch.TeamYAML)
+	return environment.CatalogForRegistration(cat, launch.Project, launch.Template.String(), launch.Layer, launch.TeamYAML)
 }
 
 // currentTeamStates reads this machine's active run registrations. History is

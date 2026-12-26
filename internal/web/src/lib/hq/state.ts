@@ -95,8 +95,8 @@ export const itemGroup = (_kind: GroupKind, _name: string, group: string): AnyGr
 
 // runningFor is the running teams a team template has: its own, of its place
 // and its project (spec 5 章).
-export function runningFor(definition: string, place: string, project: string): RunningTeam[] {
-  return (st.running.value.teams || []).filter((t) => t.definition === definition
+export function runningFor(templateName: string, place: string, project: string): RunningTeam[] {
+  return (st.running.value.teams || []).filter((t) => t.definition === templateName
     && (t.place || 'project') === (place || 'project')
     && (place === 'global' || !project || t.project === project));
 }
@@ -110,24 +110,24 @@ function teamDocumentAt(item: TeamItem, place: string): TeamDocument | null {
 // lastWorkspaceOf is where a team template ran last, as the launch record wrote
 // it (the workspace whose last_team is this definition). Empty when the record
 // has none.
-export function lastWorkspaceOf(definition: string): string {
-  const ws = (st.workspaces.value || []).find((w) => w.last_team === definition);
+export function lastWorkspaceOf(templateName: string): string {
+  const ws = (st.workspaces.value || []).find((w) => w.last_team === templateName);
   return ws ? ws.label : '';
 }
 
 // definitionOf is one team template's document, from the groups the search
 // reads: the activity's figure uses its turns (spec 6 章). An explicit place
 // selects only that source; callers without a place keep the effective lookup.
-export function definitionOf(project: string, definition: string, place?: 'project' | 'global'): TeamDocument | null {
+export function templateOf(project: string, templateName: string, place?: 'project' | 'global'): TeamDocument | null {
   const groups = groupOf('teams');
   if (place) {
     const group = groups.find((g) => place === 'global' ? g.global : !g.global && projectOfGroup(g) === project);
-    const item = group?.list?.items?.find((x) => x.name === definition);
+    const item = group?.list?.items?.find((x) => x.name === templateName);
     return item ? teamDocumentAt(item, place) : null;
   }
   for (const g of groups) {
     if (project && projectOfGroup(g) !== project && !g.global) continue;
-    const item = ((g.list && g.list.items) || []).find((x) => x.name === definition);
+    const item = ((g.list && g.list.items) || []).find((x) => x.name === templateName);
     if (!item) continue;
     const places = item.places || {};
     const eff = item.effective || (places.project ? 'project' : 'global');
@@ -138,22 +138,22 @@ export function definitionOf(project: string, definition: string, place?: 'proje
 
 // globalDefinition is one global team template's own document, for the start
 // sheet of a global definition (its members do not depend on the project).
-export function globalDefinition(definition: string): TeamDocument | null {
+export function globalTemplate(templateName: string): TeamDocument | null {
   const g = groupOf('teams').find((x) => x.global);
   if (!g) return null;
-  const item = ((g.list && g.list.items) || []).find((x) => x.name === definition);
+  const item = ((g.list && g.list.items) || []).find((x) => x.name === templateName);
   if (!item) return null;
   return teamDocumentAt(item, 'global') || teamDocumentAt(item, item.effective);
 }
 
 // definitionDoc is the definition's own reading for a start sheet: the project's
 // own for a project's definition, the global one otherwise.
-export function definitionDoc(definition: string, project: string): TeamDocument | null {
+export function templateDoc(templateName: string, project: string): TeamDocument | null {
   if (project) {
-    const own = definitionOf(project, definition);
+    const own = templateOf(project, templateName);
     if (own) return own;
   }
-  return globalDefinition(definition) || definitionOf('', definition);
+  return globalTemplate(templateName) || templateOf('', templateName);
 }
 
 // refreshCounts is what a save, delete, copy or rename asks for: the projects
