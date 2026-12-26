@@ -130,14 +130,15 @@ type savedEdge struct {
 }
 
 type savedLog struct {
-	Kind       turntaking.TurnLogKind    `json:"Kind"`
-	At         time.Time                 `json:"At"`
-	Turn       int                       `json:"Turn"`
-	Handoff    int                       `json:"Handoff"`
-	Member     int                       `json:"Member"`
-	Resolution turntaking.TurnResultKind `json:"Resolution"`
-	Reason     string                    `json:"Reason"`
-	Legacy     *savedDisplay             `json:"Legacy"`
+	Kind           turntaking.TurnLogKind     `json:"Kind"`
+	At             time.Time                  `json:"At"`
+	Turn           int                        `json:"Turn"`
+	Handoff        int                        `json:"Handoff"`
+	Member         int                        `json:"Member"`
+	Resolution     turntaking.TurnResultKind  `json:"Resolution"`
+	TeamResolution *turntaking.TurnResultKind `json:"TeamResolution,omitempty"`
+	Reason         string                     `json:"Reason"`
+	Legacy         *savedDisplay              `json:"Legacy"`
 }
 
 type savedDisplay struct {
@@ -246,7 +247,10 @@ func captureCheckpoint(t turntaking.InstanceRecord) Checkpoint {
 	for _, entry := range t.Log {
 		line := savedLog{Kind: entry.Kind, At: entry.At, Turn: w.turn(entry.Turn),
 			Handoff: w.handoff(entry.Handoff), Member: w.member(entry.Member),
-			Resolution: entry.Resolution, Reason: outsideReasonCode(entry.Reason)}
+			Resolution: entry.LegacyResolution(), Reason: outsideReasonCode(entry.Reason)}
+		if line.Resolution != entry.Resolution {
+			line.TeamResolution = &entry.Resolution
+		}
 		if d := entry.Legacy; d != nil {
 			line.Legacy = &savedDisplay{Holder: d.Holder, From: d.From,
 				HolderParty: w.party(d.HolderParty), FromParty: w.party(d.FromParty), Since: d.Since, Why: outsideReasonCode(d.Why)}
@@ -432,6 +436,9 @@ func restoreCheckpoint(c Checkpoint) (*turntaking.Instance, error) {
 		line := turntaking.TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: savedRef(&r, r.turns, entry.Turn),
 			Handoff: savedRef(&r, r.handoffs, entry.Handoff), Member: savedRef(&r, r.members, entry.Member),
 			Resolution: entry.Resolution, Reason: readOutsideReason(entry.Reason)}
+		if entry.TeamResolution != nil {
+			line.Resolution = *entry.TeamResolution
+		}
 		if d := entry.Legacy; d != nil {
 			line.Legacy = &turntaking.LegacyDisplayRecord{Holder: d.Holder, From: d.From, HolderParty: r.party(d.HolderParty),
 				FromParty: r.party(d.FromParty), Since: d.Since, Why: readOutsideReason(d.Why)}
