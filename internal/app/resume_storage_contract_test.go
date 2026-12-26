@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -64,11 +65,11 @@ func TestFindResumeAlternativesChecksNativeStorage(t *testing.T) {
 func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
-		wantPhase recovery.Kind
+		wantPhase recovery.PhaseState
 		launches  int
 	}{
-		{"present", recovery.Restarting, 1},
-		{"missing", recovery.NeedsPerson, 0},
+		{"present", recovery.RestartingPhase{}, 1},
+		{"missing", recovery.NeedsPersonPhase{}, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r, driver, snapshot, now := recoveryFixture(t)
@@ -86,7 +87,7 @@ func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			p := saved.Members["demo-lead"]
-			if p.Kind() != tt.wantPhase || p.StatusConversation("") != "saved-session" || driver.starts != tt.launches {
+			if reflect.TypeOf(p.State) != reflect.TypeOf(tt.wantPhase) || p.StatusConversation("") != "saved-session" || driver.starts != tt.launches {
 				t.Fatalf("persisted phase = %+v, launches = %d, want %s and %d launches", p, driver.starts, tt.wantPhase, tt.launches)
 			}
 			if tt.launches == 0 && p.Reason() != recovery.MissingConversation {

@@ -166,7 +166,7 @@ func TestRecoveryReloadPreservesClaimAcrossWriterSwitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	phase := record.Members["lead"]
-	if phase.Kind() != recovery.Restarting || phase.Try != 1 || phase.State.(recovery.RestartingPhase).Previous != "old" || phase.State.(recovery.RestartingPhase).AwaitingReport.ID != "" {
+	if reflect.TypeOf(phase.State) != reflect.TypeFor[recovery.RestartingPhase]() || phase.Try != 1 || phase.State.(recovery.RestartingPhase).Previous != "old" || phase.State.(recovery.RestartingPhase).AwaitingReport.ID != "" {
 		t.Fatalf("legacy rewrite lost the claim or made up its result: %+v", phase)
 	}
 	if claimed, err := writeModel(path, observation{33, "second", "new", "live", "idle", false}); err != nil || claimed {
@@ -175,7 +175,7 @@ func TestRecoveryReloadPreservesClaimAcrossWriterSwitches(t *testing.T) {
 	if err := statefile.Load(path, &record); err != nil {
 		t.Fatal(err)
 	}
-	if got := record.Members["lead"]; got.Kind() != recovery.Settled || got.State.(recovery.SettledPhase).Outcome != "" {
+	if got := record.Members["lead"]; reflect.TypeOf(got.State) != reflect.TypeFor[recovery.SettledPhase]() || got.State.(recovery.SettledPhase).Outcome != "" {
 		t.Fatalf("the registered ready invocation did not settle the claim without inventing the close result: %+v", got)
 	}
 }
@@ -218,7 +218,7 @@ func TestLegacyRecoveryKeepsTheInvocationOfAFailedClaim(t *testing.T) {
 	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: generation, Name: "worker",
 		Hire: staffing.HireRef{Name: "worker", At: start.Add(time.Second)}}, ID: "original", Pane: "pane"}
 	restored.Step(generation, "new", claimedAt, []recovery.Observation{{Agent: ref, Presence: recovery.Shell}})
-	if phase := restored.Members["worker"]; phase.Kind() != recovery.NeedsPerson || phase.Agent != ref || phase.Try != 1 {
+	if phase := restored.Members["worker"]; reflect.TypeOf(phase.State) != reflect.TypeFor[recovery.NeedsPersonPhase]() || phase.Agent != ref || phase.Try != 1 {
 		t.Fatalf("the original invocation lost its failed claim: %+v", phase)
 	}
 }

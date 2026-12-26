@@ -1,6 +1,7 @@
 package recovery
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -24,7 +25,7 @@ func TestRecoveryTellAndExitUseTheSameDecisionForAnExitedAgent(t *testing.T) {
 		{EndedPhase{}, false},
 		{NeedsPersonPhase{Cause: UnknownCause{}}, false},
 	} {
-		t.Run(string(tc.phase.kind()), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%T", tc.phase), func(t *testing.T) {
 			record := Record{Generation: ref.Member.Launch, Instance: "current",
 				Members: map[string]Phase{ref.Member.Name: {State: tc.phase, Agent: ref}}}
 			tell := record.RecipientDisposition(record.Instance, ref, func() Presence { return Exited })
@@ -109,7 +110,7 @@ func TestRecipientDispositionAfterServerChanges(t *testing.T) {
 		phase PhaseState
 		hold  bool
 	}{{NeedsPersonPhase{Cause: UnknownCause{}}, true}, {EndedPhase{}, false}} {
-		t.Run(string(tc.phase.kind()), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%T", tc.phase), func(t *testing.T) {
 			record := Record{Generation: ref.Member.Launch, Instance: "original",
 				Members: map[string]Phase{ref.Member.Name: {State: tc.phase, Agent: ref}}}
 			got := record.RecipientDisposition("replacement", ref, func() Presence {

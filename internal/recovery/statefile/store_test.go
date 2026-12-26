@@ -162,13 +162,13 @@ func TestRecoveryStateRestoresKnownReportAndParticipant(t *testing.T) {
 	for _, unrelated := range []staffing.AgentRef{old, {Member: member, ID: "other", Pane: "other-pane"}} {
 		restored.Step(member.Launch, "new", at.Add(time.Second),
 			[]recovery.Observation{{Agent: unrelated, Presence: recovery.Live, Report: recovery.ReadyReport}})
-		if restored.Members[member.Name].Kind() != recovery.Restarting {
+		if reflect.TypeOf(restored.Members[member.Name].State) != reflect.TypeFor[recovery.RestartingPhase]() {
 			t.Fatal("a different invocation's ready report settled the stored claim")
 		}
 	}
 	restored.Step(member.Launch, "new", at.Add(2*time.Second),
 		[]recovery.Observation{{Agent: next, Presence: recovery.Live, Report: recovery.ReadyReport}})
-	if got := restored.Members[member.Name]; got.Kind() != recovery.Settled || got.State.(recovery.SettledPhase).Outcome != recovery.Recovered {
+	if got := restored.Members[member.Name]; reflect.TypeOf(got.State) != reflect.TypeFor[recovery.SettledPhase]() || got.State.(recovery.SettledPhase).Outcome != recovery.Recovered {
 		t.Fatalf("ready replacement did not settle the stored claim: %+v", got)
 	}
 }
@@ -183,7 +183,7 @@ func TestLegacyRecoveryDoesNotAttachToAHireMadeAfterTheRestart(t *testing.T) {
 	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: "gen", Name: "worker",
 		Hire: staffing.HireRef{Name: "worker", At: at.Add(time.Second)}}, ID: "new-hire", Pane: "new-pane"}
 	req := record.Step("gen", "new", at.Add(time.Minute), []recovery.Observation{{Agent: ref, Presence: recovery.Shell}})
-	if p := record.Members["worker"]; req != nil || p.Kind() != recovery.Settled || p.Try != 0 {
+	if p := record.Members["worker"]; req != nil || reflect.TypeOf(p.State) != reflect.TypeFor[recovery.SettledPhase]() || p.Try != 0 {
 		t.Fatalf("the new hire inherited the legacy recovery: request=%+v, phase=%+v", req, p)
 	}
 }
@@ -200,13 +200,13 @@ func TestEmptySavedPhaseStepsLikeAMissingRecoveryRow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if phase := record.Members["lead"]; phase.Kind() != recovery.Settled {
+		if phase := record.Members["lead"]; reflect.TypeOf(phase.State) != reflect.TypeFor[recovery.SettledPhase]() {
 			t.Fatalf("empty row decoded as %+v", phase)
 		}
 		missing := recovery.Record{Generation: "gen", Instance: "server"}
 		gotOffer := record.Step("gen", "server", at, observed)
 		wantOffer := missing.Step("gen", "server", at, observed)
-		if got := record.Members["lead"]; gotOffer != nil || wantOffer != nil || got.Kind() != recovery.Settled ||
+		if got := record.Members["lead"]; gotOffer != nil || wantOffer != nil || reflect.TypeOf(got.State) != reflect.TypeFor[recovery.SettledPhase]() ||
 			!reflect.DeepEqual(got, missing.Members["lead"]) {
 			t.Fatalf("empty row = %+v, offer %v; missing row = %+v, offer %v", got, gotOffer, missing.Members["lead"], wantOffer)
 		}

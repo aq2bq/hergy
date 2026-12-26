@@ -91,8 +91,8 @@ func (r *Record) replacementEvidence(req Request, pane PaneObservation, now time
 	case Exited:
 	case Live:
 		delete(r.shellChecks, req.Agent())
-		if state, ok := req.phase.State.(WaitingPhase); ok && Reason(state.Reason) == Resting && state.Rest != nil {
-			evidence.rest, evidence.pid = *state.Rest, state.PID
+		if live := req.live; live != nil && Reason(live.state.Reason) == Resting && live.state.Rest != nil {
+			evidence.rest, evidence.pid = *live.state.Rest, live.state.PID
 		}
 	case Shell:
 		sample, seen := r.shellChecks[req.Agent()]
@@ -120,7 +120,10 @@ type ReplacementApproval struct {
 // ApproveReplacement checks the claimed attempt, its pane and the stored
 // conversation after Staffing issues a request for the current agent.
 func (r *Record) ApproveReplacement(claim Request, current staffing.Agent, request staffing.ReplacementRequest, pane PaneObservation, check staffing.ConversationCheck, registered staffing.ConversationRef) ReplacementApproval {
-	p := r.Members[claim.Member()]
+	p, found := r.Members[claim.Member()]
+	if !found {
+		return ReplacementApproval{}
+	}
 	state, restarting := p.State.(RestartingPhase)
 	if !request.Valid() || request.Agent() != claim.Agent() || !check.Stored() || !restarting ||
 		p.Try != claim.key.try+1 || state.Previous != claim.Agent().ID || p.Agent != claim.Agent() ||
@@ -182,8 +185,8 @@ const (
 // ReplacementFailed cancels a changed live-pane check without spending a
 // try. A failed read or a changed shell or exited pane uses the retry budget.
 func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) ReplacementFailure {
-	if claim.pane.observed.Presence == Live && errors.Is(cause, ErrPaneChanged) {
-		r.cancelRestart(claim)
+	if claim.live != nil && claim.pane.observed.Presence == Live && errors.Is(cause, ErrPaneChanged) {
+		r.cancelRestart(claim.Agent(), *claim.live)
 		return ReplacementCanceled
 	}
 	r.Retry(claim.Member(), now)
@@ -192,7 +195,10 @@ func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) Re
 
 // AcceptReplacement records the invocation whose ready report we are waiting for.
 func (r *Record) AcceptReplacement(claim Request, result staffing.ReplacementResult) bool {
-	p := r.Members[claim.Member()]
+	p, found := r.Members[claim.Member()]
+	if !found {
+		return false
+	}
 	state, restarting := p.State.(RestartingPhase)
 	if !result.Valid() || !restarting || p.Try != claim.key.try+1 ||
 		state.Previous != claim.Agent().ID || result.Current().Member != claim.Agent().Member ||

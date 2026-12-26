@@ -34,19 +34,19 @@ func TestRecoveryKeepsAnUnreadableSampleWhenResumingChecking(t *testing.T) {
 	record.Retry(o.Member(), now)
 	record.Step(o.Agent.Member.Launch, "server", now, []Observation{o})
 	record.Step(o.Agent.Member.Launch, "server", now.Add(ReportGrace), []Observation{o})
-	if got := record.Members[o.Member()]; got.Kind() != NeedsPerson || got.Reason() != NoObservation {
+	if got := record.Members[o.Member()]; !isRecoveryPhase[NeedsPersonPhase](got) || got.Reason() != NoObservation {
 		t.Fatalf("unreadable pane did not reach NeedsPerson: %+v", got)
 	}
 
 	o.On = NoClassifier
 	record.Step(o.Agent.Member.Launch, "server", now.Add(ReportGrace+time.Second), []Observation{o})
-	if got := record.Members[o.Member()]; got.Kind() != Checking || got.Reason() != NoObservation || got.State.(CheckingPhase).Unreadable.PID != o.PID || !got.State.(CheckingPhase).Unreadable.UnclearSince.Equal(now) {
+	if got := record.Members[o.Member()]; !isRecoveryPhase[CheckingPhase](got) || got.Reason() != NoObservation || got.State.(CheckingPhase).Unreadable.PID != o.PID || !got.State.(CheckingPhase).Unreadable.UnclearSince.Equal(now) {
 		t.Fatalf("checking lost the unreadable sample: %+v", got)
 	}
 
 	o.On = NoObservation
 	record.Step(o.Agent.Member.Launch, "server", now.Add(ReportGrace+2*time.Second), []Observation{o})
-	if got := record.Members[o.Member()]; got.Kind() != NeedsPerson || got.Reason() != NoObservation {
+	if got := record.Members[o.Member()]; !isRecoveryPhase[NeedsPersonPhase](got) || got.Reason() != NoObservation {
 		t.Fatalf("repeated unreadable sample started a new grace period: %+v", got)
 	}
 }

@@ -56,7 +56,7 @@ func TestRecoveryStartsSettledWhenAWorkerNameIsRegisteredAgain(t *testing.T) {
 	if offer := record.Step(newHire.Agent.Member.Launch, "server", now, []Observation{newHire}); offer != nil {
 		t.Fatal("the new registration received a recovery offer")
 	}
-	if phase := record.Members[newHire.Member()]; phase.Kind() != Settled || phase.Agent != newHire.Agent {
+	if phase := record.Members[newHire.Member()]; !isRecoveryPhase[SettledPhase](phase) || phase.Agent != newHire.Agent {
 		t.Fatalf("the new registration did not start settled: %+v", phase)
 	}
 }

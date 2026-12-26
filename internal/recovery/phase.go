@@ -21,7 +21,9 @@ type Attempts struct {
 }
 
 // PhaseState identifies the facts that belong to a single recovery phase.
-type PhaseState interface{ kind() Kind }
+//
+//sumtype:decl
+type PhaseState interface{ phaseState() }
 
 // SettledPhase records a member that has returned or is within exit grace.
 type SettledPhase struct {
@@ -59,17 +61,17 @@ type NeedsPersonPhase struct{ Cause NeedsPersonCause }
 
 // UnknownPhase preserves a phase written by a version with different phase names.
 type UnknownPhase struct {
-	Name   Kind
+	Name   string
 	Reason Reason
 }
 
-func (SettledPhase) kind() Kind     { return Settled }
-func (EndedPhase) kind() Kind       { return Ended }
-func (CheckingPhase) kind() Kind    { return Checking }
-func (WaitingPhase) kind() Kind     { return Waiting }
-func (RestartingPhase) kind() Kind  { return Restarting }
-func (NeedsPersonPhase) kind() Kind { return NeedsPerson }
-func (s UnknownPhase) kind() Kind   { return s.Name }
+func (SettledPhase) phaseState()     {}
+func (EndedPhase) phaseState()       {}
+func (CheckingPhase) phaseState()    {}
+func (WaitingPhase) phaseState()     {}
+func (RestartingPhase) phaseState()  {}
+func (NeedsPersonPhase) phaseState() {}
+func (UnknownPhase) phaseState()     {}
 
 // WaitingReason describes a live observation that leaves recovery waiting.
 type WaitingReason string
@@ -94,7 +96,9 @@ func (r RestInterval) reachedGrace(now time.Time) bool {
 }
 
 // NeedsPersonCause describes what prevents automatic recovery.
-type NeedsPersonCause interface{ why() NeedsPersonReason }
+//
+//sumtype:decl
+type NeedsPersonCause interface{ needsPersonCause() }
 
 // NeedsPersonReason is the saved reason automatic recovery needs a person.
 type NeedsPersonReason string
@@ -126,20 +130,12 @@ type FailedClaim struct {
 // UnknownCause preserves an unrecognized reason for needing a person.
 type UnknownCause struct{ Reason NeedsPersonReason }
 
-func (s ObservationUnavailable) why() NeedsPersonReason  { return NeedsPersonReason(s.Reading.Reason) }
-func (AttemptsExhaustedCause) why() NeedsPersonReason    { return NeedsPersonReason(AttemptsExhausted) }
-func (s ConversationUnavailable) why() NeedsPersonReason { return s.Reason }
-func (s UnknownCause) why() NeedsPersonReason            { return s.Reason }
+func (ObservationUnavailable) needsPersonCause()  {}
+func (AttemptsExhaustedCause) needsPersonCause()  {}
+func (ConversationUnavailable) needsPersonCause() {}
+func (UnknownCause) needsPersonCause()            {}
 
-// Kind identifies the phase for status and persistence projections.
-func (p Phase) Kind() Kind {
-	if p.State == nil {
-		return ""
-	}
-	return p.State.kind()
-}
-
-// Reason returns the phase's reason as shown in status and persisted to disk.
+// Reason is the shared projection of a phase's reason for status JSON and state files.
 func (p Phase) Reason() Reason {
 	switch s := p.State.(type) {
 	case CheckingPhase:
@@ -147,12 +143,21 @@ func (p Phase) Reason() Reason {
 	case WaitingPhase:
 		return Reason(s.Reason)
 	case NeedsPersonPhase:
-		return Reason(s.Cause.why())
+		switch cause := s.Cause.(type) {
+		case ObservationUnavailable:
+			return Reason(cause.Reading.Reason)
+		case AttemptsExhaustedCause:
+			return AttemptsExhausted
+		case ConversationUnavailable:
+			return Reason(cause.Reason)
+		case UnknownCause:
+			return Reason(cause.Reason)
+		}
 	case UnknownPhase:
 		return s.Reason
-	default:
-		return NoClassifier
+	case SettledPhase, EndedPhase, RestartingPhase:
 	}
+	return NoClassifier
 }
 
 func (s ObservationUnavailable) unreadable() bool { return Reason(s.Reading.Reason) == NoObservation }
@@ -165,43 +170,9 @@ func (p Phase) ObservesLive() bool {
 	case NeedsPersonPhase:
 		_, observes := s.Cause.(ObservationUnavailable)
 		return observes
-	default:
-		return false
+	case SettledPhase, EndedPhase, RestartingPhase, UnknownPhase:
 	}
-}
-
-func (p Phase) since() time.Time {
-	switch s := p.State.(type) {
-	case CheckingPhase:
-		return s.Since
-	case WaitingPhase:
-		return s.Since
-	case RestartingPhase:
-		return s.Since
-	case NeedsPersonPhase:
-		switch cause := s.Cause.(type) {
-		case ObservationUnavailable:
-			return cause.Since
-		case ConversationUnavailable:
-			if cause.Claim != nil {
-				return cause.Claim.At
-			}
-			return cause.ObservedSince
-		}
-	}
-	return time.Time{}
-}
-
-func (p Phase) previousInvocation() staffing.InvocationID {
-	switch s := p.State.(type) {
-	case RestartingPhase:
-		return s.Previous
-	case NeedsPersonPhase:
-		if cause, ok := s.Cause.(ConversationUnavailable); ok && cause.Claim != nil {
-			return cause.Claim.Previous
-		}
-	}
-	return ""
+	return false
 }
 
 // A changed registration ends the association of live evidence with a process.
@@ -218,6 +189,7 @@ func (p Phase) forgetProcess() Phase {
 			cause.Reading.PID = 0
 			p.State = NeedsPersonPhase{Cause: cause}
 		}
+	case SettledPhase, EndedPhase, RestartingPhase, UnknownPhase:
 	}
 	return p
 }

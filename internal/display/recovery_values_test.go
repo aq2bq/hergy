@@ -8,20 +8,19 @@ import (
 
 func TestRecoveryPhaseValueKeepsExistingSpelling(t *testing.T) {
 	for _, tc := range []struct {
-		kind recovery.Kind
-		wire string
+		state recovery.PhaseState
+		wire  string
 	}{
-		{"", ""},
-		{recovery.Settled, "settled"},
-		{recovery.Ended, "ended"},
-		{recovery.Checking, "checking"},
-		{recovery.Waiting, "waiting"},
-		{recovery.Restarting, "restarting"},
-		{recovery.NeedsPerson, "needs-person"},
-		{"legacy-phase", "legacy-phase"},
+		{recovery.SettledPhase{}, "settled"},
+		{recovery.EndedPhase{}, "ended"},
+		{recovery.CheckingPhase{}, "checking"},
+		{recovery.WaitingPhase{}, "waiting"},
+		{recovery.RestartingPhase{}, "restarting"},
+		{recovery.NeedsPersonPhase{}, "needs-person"},
+		{recovery.UnknownPhase{Name: "legacy-phase"}, "legacy-phase"},
 	} {
-		if got := RecoveryPhaseValue(tc.kind); got != tc.wire {
-			t.Errorf("phase %q = %q, want %q", tc.kind, got, tc.wire)
+		if got := RecoveryPhaseValue(tc.state); got != tc.wire {
+			t.Errorf("phase %T = %q, want %q", tc.state, got, tc.wire)
 		}
 	}
 }

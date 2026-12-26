@@ -1,6 +1,7 @@
 package recovery
 
 import (
+	"reflect"
 	"slices"
 	"strconv"
 	"testing"
@@ -40,7 +41,7 @@ func TestPermissionQuestionBreaksRestAndKeepsMessagesHeld(t *testing.T) {
 	o.Report = PermissionReport
 	now := start.Add(RestingGrace - time.Second)
 	offer := r.Step(agent.Member.Launch, "new", now, []Observation{o})
-	if p := r.Members[o.Member()]; offer != nil || p.Kind() != Waiting || p.Reason() != Question || p.State.(WaitingPhase).Rest != nil {
+	if p := r.Members[o.Member()]; offer != nil || !isRecoveryPhase[WaitingPhase](p) || p.Reason() != Question || p.State.(WaitingPhase).Rest != nil {
 		t.Fatalf("question gave offer %+v and phase %+v", offer, p)
 	}
 	if !r.RecipientDisposition("new", agent, nil).ReplacementPending() {
@@ -68,7 +69,7 @@ func TestRexRestoreKeepsTheRegisteredInvocation(t *testing.T) {
 	r.Step(agent.Member.Launch, "new", start, []Observation{o})
 	o.Report = ReadyReport
 	offer := r.Step(agent.Member.Launch, "new", start.Add(time.Second), []Observation{o})
-	if p := r.Members[o.Member()]; offer != nil || p.Kind() != Settled || p.State.(SettledPhase).Outcome != Restored || p.Agent != agent ||
+	if p := r.Members[o.Member()]; offer != nil || !isRecoveryPhase[SettledPhase](p) || p.State.(SettledPhase).Outcome != Restored || p.Agent != agent ||
 		len(r.Restarts) != 0 || r.RecipientDisposition("new", agent, nil).ReplacementPending() {
 		t.Fatalf("Rex restore: offer = %+v, phase = %+v, restarts = %v", offer, p, r.Restarts)
 	}
@@ -92,7 +93,7 @@ func TestMissingConversationRecordNeverSelectsAnAlternative(t *testing.T) {
 				t.Fatal("unusable conversation was approved")
 			}
 			p := record.Members[claim.Member()]
-			if p.Kind() != NeedsPerson || p.Reason() != tc.want || p.State.(NeedsPersonPhase).Cause.(ConversationUnavailable).Conversation != tc.check.Ref() ||
+			if !isRecoveryPhase[NeedsPersonPhase](p) || p.Reason() != tc.want || p.State.(NeedsPersonPhase).Cause.(ConversationUnavailable).Conversation != tc.check.Ref() ||
 				!slices.Equal(p.State.(NeedsPersonPhase).Cause.(ConversationUnavailable).Alternatives, tc.alternatives) || len(record.Restarts) != 0 {
 				t.Fatalf("unusable conversation: %+v, restarts = %v", p, record.Restarts)
 			}
@@ -130,7 +131,7 @@ func TestPreflightReadFailuresConsumeBoundedAttempts(t *testing.T) {
 			}
 		}
 	}
-	if p := r.Members[agent.Member.Name]; p.Kind() != NeedsPerson || p.Reason() != AttemptsExhausted || !p.KnowsReportsMissed {
+	if p := r.Members[agent.Member.Name]; !isRecoveryPhase[NeedsPersonPhase](p) || p.Reason() != AttemptsExhausted || !p.KnowsReportsMissed {
 		t.Fatalf("exhausted preparation phase = %+v", p)
 	}
 }
@@ -144,18 +145,18 @@ func TestReadyStatusHidesRecordedRecoveryText(t *testing.T) {
 	} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
 		if _, show := r.StatusFor(agent.Member.Name, ReadyReport); show {
-			t.Errorf("ready report displayed %s/%s", p.Kind(), p.Reason())
+			t.Errorf("ready report displayed %T/%s", p.State, p.Reason())
 		}
 		for _, status := range []Report{NoReport, PermissionReport, UnreadyReport} {
-			if got, show := r.StatusFor(agent.Member.Name, status); !show || got.Kind() != p.Kind() || got.Reason() != p.Reason() {
-				t.Errorf("unready report %v did not display %s/%s: %+v, %t", status, p.Kind(), p.Reason(), got, show)
+			if got, show := r.StatusFor(agent.Member.Name, status); !show || reflect.TypeOf(got.State) != reflect.TypeOf(p.State) || got.Reason() != p.Reason() {
+				t.Errorf("unready report %v did not display %T/%s: %+v, %t", status, p.State, p.Reason(), got, show)
 			}
 		}
 	}
 	for _, p := range []Phase{{State: SettledPhase{}}, {State: EndedPhase{}}, {State: NeedsPersonPhase{Cause: UnknownCause{Reason: NeedsPersonReason(UnsentText)}}}} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
 		if _, show := r.StatusFor(agent.Member.Name, NoReport); show {
-			t.Errorf("status displayed %s/%s", p.Kind(), p.Reason())
+			t.Errorf("status displayed %T/%s", p.State, p.Reason())
 		}
 	}
 }
@@ -304,7 +305,7 @@ func TestRecoveryDoesNotFollowAReusedWorkerName(t *testing.T) {
 	current.ID, current.Pane, current.Member.Hire.At = "current", "current-pane", now
 	o.Agent = current
 	offer := r.Step(current.Member.Launch, "new", now, []Observation{o})
-	if p := r.Members[o.Member()]; offer != nil || p.Kind() != Settled || p.Agent != current || p.Try != 0 {
+	if p := r.Members[o.Member()]; offer != nil || !isRecoveryPhase[SettledPhase](p) || p.Agent != current || p.Try != 0 {
 		t.Fatalf("new hire inherited recovery from old hire: offer=%+v, phase=%+v", offer, p)
 	}
 }
@@ -340,7 +341,7 @@ func TestLiveReplacementWithoutReportsStopsAtFive(t *testing.T) {
 			t.Fatalf("attempt %d report accounting: %+v", i, p)
 		}
 		if i == MaxTries {
-			if p.Kind() != NeedsPerson || p.Reason() != AttemptsExhausted || len(record.Restarts) != MaxTries {
+			if !isRecoveryPhase[NeedsPersonPhase](p) || p.Reason() != AttemptsExhausted || len(record.Restarts) != MaxTries {
 				t.Fatalf("replacements did not stop: %+v, restarts=%v", p, record.Restarts)
 			}
 			if offer := record.Step(record.Generation, record.Instance, now.Add(time.Hour), observation); offer != nil {

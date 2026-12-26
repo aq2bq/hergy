@@ -3,6 +3,7 @@ package statefile
 import (
 	"fmt"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/recovery"
@@ -83,8 +84,8 @@ func TestRecoveryPhaseAndReasonKeepTheirSavedValues(t *testing.T) {
 			for _, input := range []string{legacy, expected} {
 				got, err := Read([]byte(input))
 				phase := got.Members["demo-lead"]
-				if err != nil || phase.Kind() != want.Kind() || phase.Reason() != want.Reason() {
-					t.Fatalf("read Kind=%q, Reason=%q, %v; want Kind=%q, Reason=%q", phase.Kind(), phase.Reason(), err, want.Kind(), want.Reason())
+				if err != nil || !reflect.DeepEqual(phase.State, want.State) {
+					t.Fatalf("read state = %+v, %v; want %+v", phase.State, err, want.State)
 				}
 			}
 		})

@@ -17,16 +17,16 @@ import (
 
 func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 	const member = "demo-lead"
-	check := func(t *testing.T, run staffingfile.Reading, phase recovery.Phase, want string) {
+	check := func(t *testing.T, run staffingfile.Reading, state recovery.PhaseState, want string) {
 		t.Helper()
 		var record recovery.Record
-		if phase.State != nil {
-			record.Members = map[string]recovery.Phase{member: phase}
+		if state != nil {
+			record.Members = map[string]recovery.Phase{member: {State: state}}
 		}
 		row := projectTestStatusRecovery("", true, record, run)
 		got, err := json.Marshal(row.Recovery)
 		if err != nil || string(got) != want {
-			t.Errorf("recovery phase %+v = %s, %v, want %s", phase, got, err, want)
+			t.Errorf("recovery phase %+v = %s, %v, want %s", state, got, err, want)
 		}
 	}
 	for _, tc := range []struct {
@@ -41,7 +41,7 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 		{recovery.RestartingPhase{}, `{"phase":"restarting"}`},
 		{recovery.NeedsPersonPhase{Cause: recovery.ConversationUnavailable{Reason: recovery.NeedsPersonReason(recovery.NoConversation)}}, `{"phase":"needs-person","reason":"no-session"}`},
 	} {
-		check(t, staffingfile.Reading{}, recovery.Phase{State: tc.state}, tc.want)
+		check(t, staffingfile.Reading{}, tc.state, tc.want)
 	}
 	r, driver, snapshot, _ := recoveryFixture(t)
 	block, err := rexid.ParseBlock(string(driver.ref.Pane))
@@ -77,7 +77,7 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 		if tc.wire != "" {
 			want = `{"phase":"waiting","reason":"` + tc.wire + `","session_id":"native-id"}`
 		}
-		check(t, run, recovery.Phase{State: recovery.WaitingPhase{LiveReading: recovery.LiveReading{Reason: recovery.WaitingReason(tc.reason)}}}, want)
+		check(t, run, recovery.WaitingPhase{LiveReading: recovery.LiveReading{Reason: recovery.WaitingReason(tc.reason)}}, want)
 	}
 }
 

@@ -23,16 +23,19 @@ func (p Phase) reportable() bool {
 		switch state.Cause.(type) {
 		case ObservationUnavailable, ConversationUnavailable, AttemptsExhaustedCause:
 			return true
-		default:
-			return false
+		case UnknownCause:
 		}
+	case SettledPhase, EndedPhase, UnknownPhase:
 	}
 	return false
 }
 
 // StatusFor supplies the recovery phase unless the current report is ready.
 func (r Record) StatusFor(member string, report Report) (Phase, bool) {
-	p := r.Members[member]
+	p, found := r.Members[member]
+	if !found {
+		return Phase{State: SettledPhase{}}, false
+	}
 	return p, report != ReadyReport && p.reportable()
 }
 
@@ -51,15 +54,21 @@ type Change struct {
 func (r Record) Changes(previous Record, at time.Time, before, now map[staffing.AgentRef]Presence) []Change {
 	var changes []Change
 	for _, label := range slices.Sorted(maps.Keys(r.Members)) {
-		old, current := previous.Members[label], r.Members[label]
+		old, found := previous.Members[label]
+		if !found {
+			old = Phase{State: SettledPhase{}}
+		}
+		current := r.Members[label]
+		_, settled := current.State.(SettledPhase)
+		_, restarting := current.State.(RestartingPhase)
 		switch {
-		case current.Kind() == Settled && old.reportable():
-			since := r.Since
-			if since.IsZero() {
-				since = old.since()
+		case settled && old.reportable():
+			elapsed := at.Sub(r.Since)
+			if r.Since.IsZero() {
+				elapsed = elapsedWithoutEpoch(old.State, at)
 			}
-			changes = append(changes, Change{Member: label, Back: true, Elapsed: at.Sub(since)})
-		case current.Kind() != Restarting && current.reportable():
+			changes = append(changes, Change{Member: label, Back: true, Elapsed: elapsed})
+		case !restarting && current.reportable():
 			changes = append(changes, Change{Member: label, Previous: old, Current: current,
 				PreviousDisposition: previous.RecipientDisposition(previous.Instance, old.Agent, func() Presence { return before[old.Agent] }),
 				CurrentDisposition:  r.RecipientDisposition(r.Instance, current.Agent, func() Presence { return now[current.Agent] }),
@@ -67,6 +76,32 @@ func (r Record) Changes(previous Record, at time.Time, before, now map[staffing.
 		}
 	}
 	return changes
+}
+
+// Older files may lack the epoch that normally sets the start of the recovery.
+func elapsedWithoutEpoch(previous PhaseState, at time.Time) time.Duration {
+	var start time.Time
+	switch state := previous.(type) {
+	case CheckingPhase:
+		start = state.Since
+	case WaitingPhase:
+		start = state.Since
+	case RestartingPhase:
+		start = state.Since
+	case NeedsPersonPhase:
+		switch cause := state.Cause.(type) {
+		case ObservationUnavailable:
+			start = cause.Since
+		case ConversationUnavailable:
+			start = cause.ObservedSince
+			if cause.Claim != nil {
+				start = cause.Claim.At
+			}
+		case AttemptsExhaustedCause, UnknownCause:
+		}
+	case SettledPhase, EndedPhase, UnknownPhase:
+	}
+	return at.Sub(start)
 }
 
 // StatusConversation prefers the conversation recorded by this recovery phase.
@@ -79,6 +114,7 @@ func (p Phase) StatusConversation(registered staffing.ConversationRef) staffing.
 		if cause, ok := state.Cause.(ConversationUnavailable); ok {
 			conversation = cause.Conversation
 		}
+	case SettledPhase, EndedPhase, CheckingPhase, WaitingPhase, UnknownPhase:
 	}
 	if conversation != "" {
 		return conversation

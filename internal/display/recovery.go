@@ -16,8 +16,6 @@ func recoveryFailureText(reason recovery.Reason) string {
 	switch reason {
 	case recovery.NoConversation:
 		return "status.recovery_no_session"
-	case recovery.AttemptsExhausted:
-		return "status.recovery_exhausted"
 	case recovery.CannotTellIdle:
 		return "status.recovery_unknown"
 	case recovery.NoObservation:
@@ -54,25 +52,38 @@ func RecoveryPhaseText(p recovery.Phase, disposition recovery.RecipientDispositi
 	case recovery.RestartingPhase:
 		text = i18n.Tf("status.recovery_restarting", p.Try, recovery.MaxTries)
 	case recovery.WaitingPhase:
-		if p.Reason() == recovery.Question {
+		if recovery.Reason(phase.Reason) == recovery.Question {
 			return words.TermWaitingForPermission.Text(i18n.English)
 		}
-		key := recoveryWaitingText(p.Reason())
+		key := recoveryWaitingText(recovery.Reason(phase.Reason))
 		if key == "" {
 			key = "status.recovery_checking"
 		}
 		text = i18n.T(key)
 	case recovery.NeedsPersonPhase:
-		if cause, ok := phase.Cause.(recovery.ConversationUnavailable); ok && recovery.Reason(cause.Reason) == recovery.MissingConversation {
-			text = i18n.Tf("status.recovery_missing_session", cause.Conversation)
-			if len(cause.Alternatives) > 0 {
-				text += i18n.Tf("status.recovery_alternatives", strings.Join(cause.Alternatives, ", "))
+		switch cause := phase.Cause.(type) {
+		case recovery.ConversationUnavailable:
+			reason := recovery.Reason(cause.Reason)
+			if reason == recovery.MissingConversation {
+				text = i18n.Tf("status.recovery_missing_session", cause.Conversation)
+				if len(cause.Alternatives) > 0 {
+					text += i18n.Tf("status.recovery_alternatives", strings.Join(cause.Alternatives, ", "))
+				}
+			} else if key := recoveryFailureText(reason); key != "" {
+				text = i18n.T(key)
 			}
-		} else if p.Reason() == recovery.AttemptsExhausted && !p.MissedEveryReport() {
-			text = i18n.Tf("status.recovery_attempts_failed", p.Try)
-		} else if key := recoveryFailureText(p.Reason()); key != "" {
-			text = i18n.T(key)
+		case recovery.ObservationUnavailable:
+			if key := recoveryFailureText(recovery.Reason(cause.Reading.Reason)); key != "" {
+				text = i18n.T(key)
+			}
+		case recovery.AttemptsExhaustedCause:
+			text = i18n.T("status.recovery_exhausted")
+			if !p.MissedEveryReport() {
+				text = i18n.Tf("status.recovery_attempts_failed", p.Try)
+			}
+		case recovery.UnknownCause:
 		}
+	case recovery.SettledPhase, recovery.EndedPhase, recovery.UnknownPhase:
 	}
 	if text != "" && disposition.ReplacementPending() {
 		text += i18n.T("status.recovery_held_suffix")

@@ -73,7 +73,7 @@ func TestRecoveryPhaseTextLeavesUnclassifiedPhaseEmpty(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	if got := RecoveryPhaseText(recovery.Phase{}, recovery.RecipientDisposition{}); got != "" {
+	if got := RecoveryPhaseText(recovery.Phase{State: recovery.UnknownPhase{Name: "legacy-phase"}}, recovery.RecipientDisposition{}); got != "" {
 		t.Fatalf("unclassified recovery phase = %q, want no status or log message", got)
 	}
 }

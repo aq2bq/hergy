@@ -55,7 +55,7 @@ func TestUnreadablePaneConsumesOnlyAClaimableAttempt(t *testing.T) {
 		t.Fatal("failed observation did not consume a try")
 	}
 	phase := record.Members[req.Member()]
-	if phase.Kind() != Checking || phase.Try != 1 || record.RestartInProgress() {
+	if !isRecoveryPhase[CheckingPhase](phase) || phase.Try != 1 || record.RestartInProgress() {
 		t.Fatalf("after read failure: %+v", phase)
 	}
 	if record.ObservationFailed(*req, now) || !reflect.DeepEqual(record.Members[req.Member()], phase) {
@@ -76,8 +76,8 @@ func TestReviewConversationSkipsStorageUntilAResumableConversationIsKnown(t *tes
 		record, _, claim, _, _ := recoveryApprovalFixture(t, Exited)
 		got := record.ReviewConversation(claim, tc.selected, tc.resumable)
 		phase := record.Members[claim.Member()]
-		if got != tc.want || got && phase.Kind() != Restarting ||
-			!got && (phase.Kind() != NeedsPerson || phase.Reason() != NoConversation || phase.StatusConversation("") != tc.selected || phase.Try != 1) {
+		if got != tc.want || got && !isRecoveryPhase[RestartingPhase](phase) ||
+			!got && (!isRecoveryPhase[NeedsPersonPhase](phase) || phase.Reason() != NoConversation || phase.StatusConversation("") != tc.selected || phase.Try != 1) {
 			t.Fatalf("%+v: read storage=%v, phase=%+v", tc, got, phase)
 		}
 	}
@@ -120,7 +120,7 @@ func TestPlacementCompletionFollowsTheAcceptedInvocation(t *testing.T) {
 			record, _, claim, _, now := recoveryApprovalFixture(t, tf.presence)
 			got := record.CompletePlacement(claim, staffing.ReplacementResult{}, tf.cause, now)
 			phase := record.Members[claim.Member()]
-			if !got.Save || got.Announce || !errors.Is(got.Err, tf.wantErr) || phase.Kind() != tf.want.Kind() ||
+			if !got.Save || got.Announce || !errors.Is(got.Err, tf.wantErr) || reflect.TypeOf(phase.State) != reflect.TypeOf(tf.want.State) ||
 				phase.Try != tf.want.Try || phase.Reason() != tf.want.Reason() || record.RestartInProgress() {
 				t.Fatalf("completion=%+v phase=%+v", got, phase)
 			}

@@ -12,7 +12,10 @@ import (
 func (record Record) NextReview(observed []Observation, now time.Time) time.Time {
 	var next time.Time
 	for _, o := range observed {
-		p := record.Members[o.Member()]
+		p, found := record.Members[o.Member()]
+		if !found {
+			continue
+		}
 		var deadline time.Time
 		switch state := p.State.(type) {
 		case SettledPhase:
@@ -34,6 +37,7 @@ func (record Record) NextReview(observed []Observation, now time.Time) time.Time
 			}
 		case RestartingPhase:
 			deadline = state.Since.Add(ReportGrace)
+		case EndedPhase, UnknownPhase:
 		}
 		if !deadline.IsZero() {
 			if !now.Before(deadline) {
