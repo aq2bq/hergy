@@ -120,7 +120,7 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 			return out, err
 		}
 	}
-	probe, err := operationLauncher(ctx, r, in.Timeout, launcher.PromptRecording{}, in.Observe)
+	probe, err := paneOperations(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return out, err
 	}
@@ -332,7 +332,7 @@ func Focus(ctx context.Context, input FocusInput) error {
 	if err != nil {
 		return err
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, launcher.PromptRecording{}, in.Observe)
+	l, err := paneOperations(ctx, r, in.Timeout, in.Observe)
 	if err != nil {
 		return err
 	}

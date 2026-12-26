@@ -20,7 +20,7 @@ func TestSubmitRecordsInitialPromptAndProgress(t *testing.T) {
 	instance, member := outcomeMember()
 	now := time.Unix(10, 0)
 	driver := &promptTerminal{}
-	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, PromptRecording{})
+	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, PromptRecording{Command: "up"})
 	l.WithWaitClock(func() time.Time { return now }, nil)
 	l.place(member.Name.String(), "fixture-pane")
 
@@ -28,7 +28,8 @@ func TestSubmitRecordsInitialPromptAndProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := driver.input
-	if driver.target != member.Name || input.Operation != staffing.PromptInitial || input.Body != member.Prompt ||
+	if driver.target != member.Name || input.Operation != staffing.PromptInitial || input.Command != "up" ||
+		input.Body != member.Prompt ||
 		input.Start != statefile.StartFingerprint(member.Kind.String(), member.Args) || input.Env != statefile.EnvFingerprint(member.Env) {
 		t.Fatalf("initial prompt to %v = %+v", driver.target, input)
 	}
@@ -46,7 +47,8 @@ func TestSubmitRecordsResentPromptAndProgress(t *testing.T) {
 	now := time.Unix(20, 0)
 	driver := &promptTerminal{}
 	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, PromptRecording{
-		Now: func() time.Time { return now },
+		Command: "reprompt",
+		Now:     func() time.Time { return now },
 	})
 	const pane name.PaneID = "fixture-pane"
 	l.place(member.Name.String(), pane)
@@ -62,7 +64,7 @@ func TestSubmitRecordsResentPromptAndProgress(t *testing.T) {
 	}
 	input := driver.input
 	if driver.target != pane || driver.preamble != preamble || input.Operation != staffing.PromptResend ||
-		input.Start != "" || input.Env != "" {
+		input.Command != "reprompt" || input.Start != "" || input.Env != "" {
 		t.Fatalf("resent prompt to %v with %q = %+v", driver.target, driver.preamble, input)
 	}
 	if driver.clock == nil || !driver.clock().Equal(now) {
@@ -81,6 +83,7 @@ func TestSubmitReportsReceiptSaveFailure(t *testing.T) {
 	driver := &promptTerminal{saveErr: saveErr}
 	var reported []error
 	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, PromptRecording{
+		Command:    "up",
 		SaveFailed: func(err error) { reported = append(reported, err) },
 	})
 
@@ -91,6 +94,18 @@ func TestSubmitReportsReceiptSaveFailure(t *testing.T) {
 		t.Fatalf("reported = %v, want [%v]", reported, saveErr)
 	}
 	requireConfirmedPrompt(t, l, member, progress.StartupPromptReceived)
+}
+
+func TestSubmitRequiresRecordingCommand(t *testing.T) {
+	instance, member := outcomeMember()
+	driver := &promptTerminal{saveErr: errors.New("cannot save receipt")}
+	var missing PromptRecording
+	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, missing)
+
+	err := l.submit(&member, member.Name, staffing.PromptInitial, "")
+	if err == nil || driver.target != nil {
+		t.Fatalf("submit with no recording command returned %v and sent to %v with metadata (%q, %q, %q), want error before send", err, driver.target, driver.input.Command, driver.input.Executable, driver.input.Lang)
+	}
 }
 
 func TestCloseAgentPaneCallsFailureCallbackAfterCloseError(t *testing.T) {
@@ -117,7 +132,8 @@ func TestCloseAgentPaneCallsFailureCallbackAfterCloseError(t *testing.T) {
 		return closeErr
 	}}}
 	recorder.Start(driver, &member, pane, now, sessionlog.Undelivered)
-	l := testLauncher(nil, instance.Observation(), driver, PromptRecording{}).WithSessions(&recorder)
+	l := OnPanes(nil, instance.Observation(), driver, 0)
+	l.WithSessions(&recorder)
 
 	if err := l.closeAgentPane(downTarget{name: member.Name.Observation(), pane: pane}); !errors.Is(err, closeErr) {
 		t.Fatalf("closeAgentPane = %v, want %v", err, closeErr)

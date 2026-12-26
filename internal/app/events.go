@@ -68,14 +68,34 @@ func operationDriver(ctx context.Context, r *Resolved) (*rexdriver.Rex, error) {
 }
 
 func operationLauncher(ctx context.Context, r *Resolved, timeout int, recording launcher.PromptRecording, observe func(Event)) (*launcher.Launcher, error) {
+	driver, err := observedOperationDriver(ctx, r, observe)
+	if err != nil {
+		return nil, err
+	}
+	l := launcher.On(r.Starts, r.Instance.Name.Observation(), r.Project, driver, timeout, recording)
+	l.WithContext(ctx)
+	l.Observe(observeLauncher(observe))
+	return l, nil
+}
+
+func paneOperations(ctx context.Context, r *Resolved, timeout int, observe func(Event)) (*launcher.PaneOperations, error) {
+	driver, err := observedOperationDriver(ctx, r, observe)
+	if err != nil {
+		return nil, err
+	}
+	l := launcher.OnPanes(r.Starts, r.Instance.Name.Observation(), driver, timeout)
+	l.WithContext(ctx)
+	l.Observe(observeLauncher(observe))
+	return l, nil
+}
+
+func observedOperationDriver(ctx context.Context, r *Resolved, observe func(Event)) (*rexdriver.Rex, error) {
 	driver, err := operationDriver(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 	emit(observe, Event{Text: pluginNote()})
-	l := launcher.On(r.Starts, r.Instance.Name.Observation(), r.Project, driver, timeout, recording).WithContext(ctx)
-	l.Observe(observeLauncher(observe))
-	return l, nil
+	return driver, nil
 }
 
 func observeLauncher(observe func(Event)) func(launcher.Event) {
