@@ -13,9 +13,8 @@
   these commands could fail with “model settings require agent CLI rules”.
 - Point to `roles/<role>.md` when a role document is missing. The message
   previously pointed to `roles/<role>.yaml`.
-- Keep the watcher running when a member answers a restored handoff question
-  with their own name after it was listed as a choice. The handoff returns to
-  the human.
+- Return the handoff to the human when a member answers a restored handoff
+  question by choosing their own name. In 0.18.0, this could crash the watcher.
 
 ## 0.18.0 - 2026-12-25
 
