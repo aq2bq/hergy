@@ -193,7 +193,7 @@ func TestApplyReportsGenericPromptChangeWhenRebuildFails(t *testing.T) {
 	plan := running.state.Staffing().PlanApply(label, comparison, true, staffing.MemberStopped)
 	changes := display.RenderDeliveryChanges(plan.Changes(), false)
 	if !plan.Changed() || plan.Action() != staffing.Reprompt || len(changes) != 1 ||
-		changes[0].Kind != staffing.PromptChanged || changes[0].Text != "the prompt changed" {
+		changes[0].Kind != "prompt" || changes[0].Text != "the prompt changed" {
 		t.Fatalf("rebuild failure = %+v, changes = %+v", plan, changes)
 	}
 }

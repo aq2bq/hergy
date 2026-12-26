@@ -9,7 +9,7 @@ import (
 // DeliveryChange carries a Staffing change in the reader's language, with
 // handed text when it will be used in a bootstrap preamble.
 type DeliveryChange struct {
-	Kind     staffing.ChangeKind
+	Kind     string
 	Document string
 	Turn     string
 	Worker   string
@@ -25,9 +25,8 @@ func RenderDeliveryChanges(changes []staffing.DeliveryChange, handed bool) []Del
 	}
 	out := make([]DeliveryChange, len(changes))
 	for i, change := range changes {
-		key, args := deliveryMessage(change)
-		out[i] = DeliveryChange{Kind: change.Kind, Document: change.Document, Turn: change.Turn,
-			Worker: change.Worker, Diff: change.Diff}
+		line, key, args := deliveryMessage(change)
+		out[i] = line
 		if len(args) == 0 {
 			out[i].Text = i18n.T(key)
 			if handed {
@@ -43,37 +42,38 @@ func RenderDeliveryChanges(changes []staffing.DeliveryChange, handed bool) []Del
 	return out
 }
 
-func deliveryMessage(change staffing.DeliveryChange) (string, []any) {
-	switch change.Detail {
+func deliveryMessage(change staffing.DeliveryChange) (DeliveryChange, string, []any) {
+	switch change := change.(type) {
 	case staffing.MissingPrompt:
-		return "delivery.no_record", nil
+		return DeliveryChange{Kind: "no_record"}, "delivery.no_record", nil
 	case staffing.PromptTextChanged:
-		return "delivery.prompt_changed", nil
+		return DeliveryChange{Kind: "prompt"}, "delivery.prompt_changed", nil
 	case staffing.PromptRosterChanged:
-		return "delivery.roster_changed", nil
+		return DeliveryChange{Kind: "roster"}, "delivery.roster_changed", nil
 	case staffing.PromptTemplateChanged:
-		return "delivery.template_changed", nil
+		return DeliveryChange{Kind: "template"}, "delivery.template_changed", nil
 	case staffing.TurnAdded:
-		return "delivery.turn_added", []any{change.Turn}
+		return DeliveryChange{Kind: "turn", Turn: change.Turn}, "delivery.turn_added", []any{change.Turn}
 	case staffing.TurnRemoved:
-		return "delivery.turn_removed", []any{change.Turn}
+		return DeliveryChange{Kind: "turn", Turn: change.Turn}, "delivery.turn_removed", []any{change.Turn}
 	case staffing.WorkerProfileReplaced:
-		return "delivery.worker_profile_changed", []any{change.Worker}
+		return DeliveryChange{Kind: "worker_profile", Worker: change.Worker}, "delivery.worker_profile_changed", []any{change.Worker}
 	case staffing.WorkerAdded:
-		return "delivery.worker_added", []any{change.Worker}
+		return DeliveryChange{Kind: "worker", Worker: change.Worker}, "delivery.worker_added", []any{change.Worker}
 	case staffing.WorkerRemoved:
-		return "delivery.worker_removed", []any{change.Worker}
+		return DeliveryChange{Kind: "worker", Worker: change.Worker}, "delivery.worker_removed", []any{change.Worker}
 	case staffing.RuleTextChanged:
-		return "delivery.document_changed", []any{change.DocumentName}
+		return DeliveryChange{Kind: "document", Document: change.Document, Diff: change.Diff}, "delivery.document_changed", []any{change.DocumentName}
 	case staffing.RuleTextUnreadable:
-		return "delivery.document_unreadable", []any{change.DocumentName}
+		return DeliveryChange{Kind: "document", Document: change.Document}, "delivery.document_unreadable", []any{change.DocumentName}
 	case staffing.StartCommandChanged:
-		return "apply.start_changed", nil
+		return DeliveryChange{Kind: "start"}, "apply.start_changed", nil
 	case staffing.PaneEnvironmentChanged:
-		return "apply.env_changed", nil
-	default:
-		return "", nil
+		return DeliveryChange{Kind: "env"}, "apply.env_changed", nil
+	case nil:
+		return DeliveryChange{}, "", nil
 	}
+	return DeliveryChange{}, "", nil
 }
 
 // ApplyWorkerNote describes the launch-scoped effect of a worker profile change.
@@ -100,40 +100,11 @@ func ApplyChanges(changes []DeliveryChange) []ApplyChange {
 	out := make([]ApplyChange, len(changes))
 	for i, change := range changes {
 		out[i] = ApplyChange{
-			Kind: applyChangeCode(change.Kind), Document: change.Document,
+			Kind: change.Kind, Document: change.Document,
 			Turn: change.Turn, Worker: change.Worker, Text: change.Text, Diff: change.Diff,
 		}
 	}
 	return out
-}
-
-func applyChangeCode(kind staffing.ChangeKind) string {
-	switch kind {
-	case staffing.NoChange:
-		return ""
-	case staffing.NoPromptReceipt:
-		return "no_record"
-	case staffing.PromptChanged:
-		return "prompt"
-	case staffing.RosterChanged:
-		return "roster"
-	case staffing.TemplateChanged:
-		return "template"
-	case staffing.TurnChanged:
-		return "turn"
-	case staffing.WorkerChanged:
-		return "worker"
-	case staffing.WorkerProfileChanged:
-		return "worker_profile"
-	case staffing.DocumentChanged:
-		return "document"
-	case staffing.StartChanged:
-		return "start"
-	case staffing.EnvironmentChanged:
-		return "env"
-	default:
-		return ""
-	}
 }
 
 // ApplyBlockRule projects Staffing's decision to the existing Apply message.

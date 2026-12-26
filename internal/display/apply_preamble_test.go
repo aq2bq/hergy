@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // TestPreambleSaysWhatChangedAndWhatToDo: a send with changes is headed with the
@@ -16,7 +15,7 @@ func TestPreambleSaysWhatChangedAndWhatToDo(t *testing.T) {
 	if got := Preamble(nil); got != "" {
 		t.Errorf("a send with no change is headed with %q, want nothing", got)
 	}
-	got := Preamble([]DeliveryChange{{Kind: staffing.DocumentChanged, Handed: "L1 を直した"}, {Kind: staffing.RosterChanged, Handed: "名簿が変わった"}})
+	got := Preamble([]DeliveryChange{{Kind: "document", Handed: "L1 を直した"}, {Kind: "roster", Handed: "名簿が変わった"}})
 	for _, want := range []string{
 		string(i18n.Handed("apply.preamble_lead")),
 		"- L1 を直した",

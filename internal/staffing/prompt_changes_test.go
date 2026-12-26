@@ -1,6 +1,7 @@
 package staffing
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -35,21 +36,31 @@ func TestCompareReadsRulesTurnsAndWorkers(t *testing.T) {
 		Path: ".hergy/teams/demo/agreement.md", Display: "demo/agreement.md", Text: nowDoc,
 	}})
 	for _, want := range []struct {
-		kind         ChangeKind
+		kind         string
 		turn, worker string
 	}{
-		{kind: DocumentChanged},
-		{kind: TurnChanged, turn: "lead → builder"},
-		{kind: WorkerChanged, worker: "校正"},
+		{kind: "document"},
+		{kind: "turn", turn: "lead → builder"},
+		{kind: "worker", worker: "校正"},
 	} {
 		if !slices.ContainsFunc(changes, func(change DeliveryChange) bool {
-			return change.Kind == want.kind && change.Turn == want.turn && change.Worker == want.worker
+			switch want.kind {
+			case "document":
+				_, _, _, ok := documentChangeFields(change)
+				return ok
+			case "turn":
+				turn, ok := turnChangePair(change)
+				return ok && turn == want.turn
+			case "worker":
+				return change == (WorkerAdded{Worker: want.worker}) || change == (WorkerRemoved{Worker: want.worker})
+			}
+			return false
 		}) {
 			t.Errorf("changes = %+v, want %+v", changes, want)
 		}
 	}
 	for _, change := range changes {
-		if change.Detail == NoChangeDetail {
+		if change == nil {
 			t.Errorf("change %+v has no change detail", change)
 		}
 	}
@@ -61,7 +72,7 @@ func TestCompareIsEmptyForTheSamePrompt(t *testing.T) {
 	if changes := compareFixture("same", nil, current, nil); len(changes) != 0 {
 		t.Errorf("changes = %+v, want none", changes)
 	}
-	if changes := compareFixture("", nil, current, nil); len(changes) != 1 || changes[0].Kind != NoPromptReceipt {
+	if changes := compareFixture("", nil, current, nil); len(changes) != 1 || changes[0] != (MissingPrompt{}) {
 		t.Errorf("no record = %+v, want the no_record change", changes)
 	}
 }
@@ -87,8 +98,8 @@ func TestCompareReadsOnlyTheTurnItemsOfTheOldNote(t *testing.T) {
 	changes := compareFixture(oldPrompt, nil, current, nil)
 	var turns []string
 	for _, change := range changes {
-		if change.Kind == TurnChanged {
-			turns = append(turns, change.Turn)
+		if turn, ok := turnChangePair(change); ok {
+			turns = append(turns, turn)
 		}
 	}
 	want := []string{"builder → checker", "builder → lead"}
@@ -108,10 +119,13 @@ func TestAChangedWorkerProfileIsNotAnAddedWorker(t *testing.T) {
 	current.Prompt = "new prompt"
 	current.Segments = []prompttext.Segment{{Kind: "workers", Text: segment}}
 	changes := compareFixture(old, nil, current, nil)
-	if len(changes) != 1 || changes[0].Kind != WorkerProfileChanged {
+	if len(changes) != 1 {
 		t.Fatalf("changes = %+v, want one worker_profile change", changes)
 	}
-	if changes[0].Detail != WorkerProfileReplaced || changes[0].Worker != "校正" {
+	if _, ok := changes[0].(WorkerProfileReplaced); !ok {
+		t.Fatalf("changes = %+v, want one worker_profile change", changes)
+	}
+	if changes[0] != (WorkerProfileReplaced{Worker: "校正"}) {
 		t.Errorf("profile change = %+v, want the purpose named", changes[0])
 	}
 }
@@ -125,26 +139,30 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 		old    map[string]string
 		docs   []PromptDocument
 		diff   string
-		detail ChangeDetail
+		detail DeliveryChange
 	}{
-		{"empty", map[string]string{path: "Before.\n"}, []PromptDocument{{Path: path, Display: path}}, "- Before.", RuleTextChanged},
-		{"deleted", map[string]string{path: "Before.\n"}, nil, "- Before.", RuleTextChanged},
-		{"legacy", map[string]string{"/roles/builder.yaml": legacy}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "- - Before.", RuleTextChanged},
-		{"unreadable", map[string]string{"/roles/builder.yaml": "["}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "", RuleTextUnreadable},
-		{"unreadable removed", map[string]string{"/roles/builder.yaml": "["}, nil, "", RuleTextUnreadable},
+		{"empty", map[string]string{path: "Before.\n"}, []PromptDocument{{Path: path, Display: path}}, "- Before.", RuleTextChanged{}},
+		{"deleted", map[string]string{path: "Before.\n"}, nil, "- Before.", RuleTextChanged{}},
+		{"legacy", map[string]string{"/roles/builder.yaml": legacy}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "- - Before.", RuleTextChanged{}},
+		{"unreadable", map[string]string{"/roles/builder.yaml": "["}, []PromptDocument{{Path: path, Display: path, Text: "After.\n"}}, "", RuleTextUnreadable{}},
+		{"unreadable removed", map[string]string{"/roles/builder.yaml": "["}, nil, "", RuleTextUnreadable{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			received := receiptFixture("previous prompt", tc.old)
 			before := slices.Clone(received.Input.Docs)
 			got := compareDeliveredFixture(received, MemberStart{Prompt: "next prompt"}, tc.docs)
-			if len(got) != 1 || got[0].Kind != DocumentChanged {
+			if len(got) != 1 {
 				t.Fatalf("changes: %+v", got)
 			}
-			if tc.diff != "" && !strings.Contains(got[0].Diff, tc.diff) {
+			documentName, diff, detail, ok := documentChangeFields(got[0])
+			if !ok {
+				t.Fatalf("changes: %+v", got)
+			}
+			if tc.diff != "" && !strings.Contains(diff, tc.diff) {
 				t.Fatalf("diff: %+v", got)
 			}
-			if got[0].Detail != tc.detail || got[0].DocumentName != "builder.md" {
+			if detail != reflect.TypeOf(tc.detail) || documentName != "builder.md" {
 				t.Fatalf("change detail: %+v", got)
 			}
 			if !slices.Equal(received.Input.Docs, before) {
@@ -152,6 +170,22 @@ func TestProseChangesIncludeEmptyDeletedAndLegacyDocuments(t *testing.T) {
 			}
 		})
 	}
+}
+
+func turnChangePair(change DeliveryChange) (string, bool) {
+	if added, ok := change.(TurnAdded); ok {
+		return added.Turn, true
+	}
+	removed, ok := change.(TurnRemoved)
+	return removed.Turn, ok
+}
+
+func documentChangeFields(change DeliveryChange) (name, diff string, detail reflect.Type, ok bool) {
+	if changed, ok := change.(RuleTextChanged); ok {
+		return changed.DocumentName, changed.Diff, reflect.TypeOf(changed), true
+	}
+	unreadable, ok := change.(RuleTextUnreadable)
+	return unreadable.DocumentName, "", reflect.TypeOf(unreadable), ok
 }
 
 func compareFixture(oldPrompt string, oldDocs map[string]string, current MemberStart, docs []PromptDocument) []DeliveryChange {

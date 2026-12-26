@@ -7,14 +7,13 @@ import (
 
 	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestApplyChangeKindsKeepTheirCLIJSON(t *testing.T) {
 	var out bytes.Buffer
 	team := app.RunningInstance{Name: name.Observe("demo")}
 	members := []plannedMember{
-		{Instance: team, Changes: []app.Change{{Kind: staffing.DocumentChanged, Document: "rules.md", Text: "changed", Diff: "diff"}}},
+		{Instance: team, Changes: []app.Change{{Kind: "document", Document: "rules.md", Text: "changed", Diff: "diff"}}},
 		{Instance: team},
 	}
 	if err := printApplyPlan(&out, deliveryPlan{}, members, nil, true); err != nil {

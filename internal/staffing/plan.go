@@ -63,8 +63,8 @@ func (p Plan) HasLegacyReceipt() bool { return p.oldRecord }
 func (p Plan) ChangedWorkerProfiles() []string {
 	var purposes []string
 	for _, change := range p.changes {
-		if change.Kind == WorkerProfileChanged {
-			purposes = append(purposes, change.Worker)
+		if profile, ok := change.(WorkerProfileReplaced); ok {
+			purposes = append(purposes, profile.Worker)
 		}
 	}
 	return purposes
