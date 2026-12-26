@@ -261,6 +261,9 @@ func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault, boxQuest
 	}
 	waiting := waitingParties(handoffs)
 	switch {
+	case turn.tell != nil && turn.tell.to.teamParty():
+		setHandoffs(handoffs, Passed)
+		return turnResult{Turn: turn, Outcome: passedOutcome{Waiting: waiting}}
 	case len(waiting) == 0:
 		setHandoffs(handoffs, Rested)
 		return turnResult{Turn: turn, Outcome: restedOutcome{}}

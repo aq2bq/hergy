@@ -44,7 +44,9 @@ func OutsideMember(address name.TeamAddress, ref staffing.MemberRef) Party {
 // NoOne is the choice to hand on to nobody.
 func NoOne() Party { return Party{noOne: true} }
 
-func (p Party) waitsForReply() bool { return p.member != nil }
+func (p Party) teamParty() bool { return p.address != (name.TeamAddress{}) }
+
+func (p Party) waitsForReply() bool { return p.member != nil || p.teamParty() }
 
 // Label names the party for display.
 func (p Party) Label() string {

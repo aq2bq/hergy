@@ -123,7 +123,11 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 				return DisplayTurn{Holder: member, From: resolution.Handoff.From(), Handoff: resolution.Handoff.view(), Since: entry.At}
 			case restoredAskedWithoutHandoff:
 				return DisplayTurn{Holder: member, From: outside, Since: entry.At}
-			case passedResolution, answerBoxedResolution, answerDeliveredResolution, endUnseenResolution, questionBoxedResolution, questionUpdatedResolution, unknownResolution:
+			case passedResolution:
+				if tell := fact.Turn.tell; tell != nil && tell.to.teamParty() {
+					return DisplayTurn{Holder: tell.to, From: member, Since: entry.At}
+				}
+			case answerBoxedResolution, answerDeliveredResolution, endUnseenResolution, questionBoxedResolution, questionUpdatedResolution, unknownResolution:
 				// These records leave the preceding display in effect.
 			}
 		case deliveryAttemptedFact:

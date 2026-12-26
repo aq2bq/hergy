@@ -91,7 +91,7 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 	q.state = QuestionAnswered
 	waiting := q.Waiting()
 	if tell := turn.tell; tell != nil {
-		if tell.to.member == nil {
+		if tell.to.member == nil && !tell.to.teamParty() {
 			return returnOutside(turn, q.handoffs, waiting, "", nil)
 		}
 		setHandoffs(q.handoffs, Passed)
