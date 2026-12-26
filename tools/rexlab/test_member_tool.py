@@ -36,13 +36,15 @@ class MemberToolTest(unittest.TestCase):
     @patch.object(member_tool.sp, "run")
     def test_invokes_only_the_lab_binary_with_the_bound_sender_and_consumes_request(self, run, from_pane):
         run.return_value = sp.CompletedProcess([], 7, stdout="output", stderr="error")
-        with patch.dict(os.environ, {"XDG_STATE_HOME": "/elsewhere", "REX_SERVER": "unix:///other"}):
+        with patch.dict(os.environ, {"XDG_STATE_HOME": "/elsewhere", "REX_SERVER": "unix:///other",
+                                    "CODEX_HOME": "/agent-config"}):
             result = self.execute()
         argv = run.call_args.args[0]
         self.assertEqual(argv, [str(self.lab.binary), "tell", "@studio", "a; b",
                                 "-C", str(self.team.project), "--lang", "en"])
         env = run.call_args.kwargs["env"]
         self.assertEqual(env["REX_SERVER"], self.lab.endpoint)
+        self.assertEqual(env["CODEX_HOME"], "/agent-config")
         self.assertEqual(env["XDG_STATE_HOME"], str(self.lab.state.parent))
         self.assertEqual(env["REX_BLOCK"], "block:a")
         self.assertEqual(env["REX_SESSION"], "session:a")

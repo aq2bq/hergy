@@ -8,7 +8,7 @@ import sys
 import uuid
 import subprocess as sp
 
-from probe import ACCOUNT, HERE, process_identity, read, rows, wait
+from probe import ACCOUNT, HERE, SAFE_ENV, process_identity, read, rows, wait
 
 
 MEMBERS = ("claude", "codex")
@@ -138,7 +138,7 @@ class Team:
         profiles["codex"]["args"] += [
             "-c", "mcp_servers.rexlab.command=" + json.dumps(sys.executable),
             "-c", "mcp_servers.rexlab.args=" + json.dumps(tool_args("codex")),
-            "-c", 'mcp_servers.rexlab.env_vars=["REX_BLOCK", "REX_SERVER", "REXLAB_ROOT"]',
+            "-c", "mcp_servers.rexlab.env_vars=" + json.dumps([*SAFE_ENV, "REX_BLOCK", "REX_SERVER", "REXLAB_ROOT"]),
             "-c", 'mcp_servers.rexlab.tools.hergy.approval_mode="approve"',
         ]
         directory = data / "teams" / self.name
