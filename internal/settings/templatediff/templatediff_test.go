@@ -137,7 +137,7 @@ func teamText() string {
 func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := templateyaml.EditYAML([]byte(teamText()), "team.yaml", settings.RemoveEdge(memberID("lead"), memberID("spec")))
+	edited, err := templateyaml.EditYAML([]byte(teamText()), "team.yaml", settings.RemoveEdgeEdit{From: memberID("lead"), To: memberID("spec")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 func TestOfProfileChangeMovesTheLaunch(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := templateyaml.EditYAML([]byte(teamText()), "team.yaml", settings.MemberProfile("lead", "codex-default"))
+	edited, err := templateyaml.EditYAML([]byte(teamText()), "team.yaml", settings.MemberProfileEdit{Member: "lead", Profile: "codex-default"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestOfProfileChangeMovesTheLaunch(t *testing.T) {
 func TestOfRoleChangeMovesTheRosterAndTheRoleDocument(t *testing.T) {
 	l := newLayer(t)
 	before := l.read(t, teamText())
-	edited, err := templateyaml.EditYAML([]byte(teamText()), "team.yaml", settings.MemberRole("spec", "lead"))
+	edited, err := templateyaml.EditYAML([]byte(teamText()), "team.yaml", settings.MemberRoleEdit{Member: "spec", Role: "lead"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestOfLeavesOutAPartTheBuiltPromptDoesNotShow(t *testing.T) {
 	l := newLayer(t)
 	text := strings.Replace(teamText(), "team: demo\n", "team: demo\nprompt: \"%{role_doc}%{docs}\"\n", 1)
 	before := l.read(t, text)
-	edited, err := templateyaml.EditYAML([]byte(text), "team.yaml", settings.RemoveEdge(memberID("lead"), memberID("spec")))
+	edited, err := templateyaml.EditYAML([]byte(text), "team.yaml", settings.RemoveEdgeEdit{From: memberID("lead"), To: memberID("spec")})
 	if err != nil {
 		t.Fatal(err)
 	}

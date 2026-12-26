@@ -13,6 +13,7 @@ linters:
     - errorlint
     - gosec
     - exhaustive
+    - gochecksumtype
     - misspell
     - gocritic
     - unparam
@@ -30,6 +31,8 @@ linters:
         - fmt.Fprintln
     exhaustive:
       default-signifies-exhaustive: true
+    gochecksumtype:
+      default-signifies-exhaustive: false
     gosec:
       excludes:
         # G304: hergy は利用者の設定（team.yaml、profiles.yaml、config.yaml）を

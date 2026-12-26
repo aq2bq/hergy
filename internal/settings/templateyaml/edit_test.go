@@ -46,7 +46,7 @@ func editCases() []editCase {
 	return []editCase{
 		{
 			name:   "description",
-			op:     settings.Description("あたらしい説明"),
+			op:     settings.DescriptionEdit{Text: "あたらしい説明"},
 			golden: "description.yaml",
 			removed: []string{
 				`description: "いまの説明" # 説明は 1 行`,
@@ -57,7 +57,7 @@ func editCases() []editCase {
 		},
 		{
 			name:   "member-role-keeps-the-quotes",
-			op:     settings.MemberRole("lead", "reviewer"),
+			op:     settings.MemberRoleEdit{Member: "lead", Role: "reviewer"},
 			golden: "member_role.yaml",
 			removed: []string{
 				`    role: "lead" # ロールは引用してある`,
@@ -68,7 +68,7 @@ func editCases() []editCase {
 		},
 		{
 			name:   "member-profile",
-			op:     settings.MemberProfile("spec", "coder"),
+			op:     settings.MemberProfileEdit{Member: "spec", Profile: "coder"},
 			golden: "member_profile.yaml",
 			removed: []string{
 				`    profile: reviewer`,
@@ -79,7 +79,7 @@ func editCases() []editCase {
 		},
 		{
 			name:   "add-turn",
-			op:     settings.AddEdge(memberID("spec"), humanID()),
+			op:     settings.AddEdgeEdit{From: memberID("spec"), To: humanID()},
 			golden: "add_turn.yaml",
 			added: []string{
 				`  - spec -> human`,
@@ -87,7 +87,7 @@ func editCases() []editCase {
 		},
 		{
 			name:   "remove-turn",
-			op:     settings.RemoveEdge(memberID("lead"), memberID("spec")),
+			op:     settings.RemoveEdgeEdit{From: memberID("lead"), To: memberID("spec")},
 			golden: "remove_turn.yaml",
 			removed: []string{
 				`  - lead -> spec`,
@@ -95,7 +95,7 @@ func editCases() []editCase {
 		},
 		{
 			name:   "add-worker",
-			op:     settings.AddWorker("spec", "試作", "planner"),
+			op:     settings.AddWorkerEdit{From: "spec", Purpose: "試作", Profile: "planner"},
 			golden: "add_worker.yaml",
 			added: []string{
 				`  - from: spec`,
@@ -105,7 +105,7 @@ func editCases() []editCase {
 		},
 		{
 			name:   "remove-worker",
-			op:     settings.RemoveWorker("lead", "実装"),
+			op:     settings.RemoveWorkerEdit{From: "lead", Purpose: "実装"},
 			golden: "remove_worker.yaml",
 			removed: []string{
 				`  - from: lead`,
@@ -115,7 +115,7 @@ func editCases() []editCase {
 		},
 		{
 			name:   "worker-profile",
-			op:     settings.WorkerProfile("spec", "調査", "coder"),
+			op:     settings.WorkerProfileEdit{From: "spec", Purpose: "調査", Profile: "coder"},
 			golden: "worker_profile.yaml",
 			removed: []string{
 				`    profile: reader`,
@@ -200,7 +200,7 @@ func handCases() []editCase {
 	return []editCase{
 		{
 			name:   "description",
-			op:     settings.Description("あたらしい説明"),
+			op:     settings.DescriptionEdit{Text: "あたらしい説明"},
 			golden: "hand_description.yaml",
 			removed: []string{
 				`description: "いまの説明" # 説明は 1 行`,
@@ -211,7 +211,7 @@ func handCases() []editCase {
 		},
 		{
 			name:   "member-role-keeps-the-quotes",
-			op:     settings.MemberRole("lead", "reviewer"),
+			op:     settings.MemberRoleEdit{Member: "lead", Role: "reviewer"},
 			golden: "hand_member_role.yaml",
 			removed: []string{
 				`      role: "lead" # ロールは引用してある`,
@@ -222,7 +222,7 @@ func handCases() []editCase {
 		},
 		{
 			name:   "member-profile",
-			op:     settings.MemberProfile("spec", "coder"),
+			op:     settings.MemberProfileEdit{Member: "spec", Profile: "coder"},
 			golden: "hand_member_profile.yaml",
 			removed: []string{
 				`      profile: reviewer`,
@@ -233,7 +233,7 @@ func handCases() []editCase {
 		},
 		{
 			name:   "add-turn",
-			op:     settings.AddEdge(memberID("spec"), humanID()),
+			op:     settings.AddEdgeEdit{From: memberID("spec"), To: humanID()},
 			golden: "hand_add_turn.yaml",
 			added: []string{
 				`    - spec -> human`,
@@ -241,7 +241,7 @@ func handCases() []editCase {
 		},
 		{
 			name:   "remove-turn",
-			op:     settings.RemoveEdge(memberID("lead"), memberID("spec")),
+			op:     settings.RemoveEdgeEdit{From: memberID("lead"), To: memberID("spec")},
 			golden: "hand_remove_turn.yaml",
 			removed: []string{
 				`    - lead -> spec`,
@@ -249,7 +249,7 @@ func handCases() []editCase {
 		},
 		{
 			name:   "add-worker",
-			op:     settings.AddWorker("spec", "試作", "planner"),
+			op:     settings.AddWorkerEdit{From: "spec", Purpose: "試作", Profile: "planner"},
 			golden: "hand_add_worker.yaml",
 			added: []string{
 				`    - from: spec`,
@@ -259,7 +259,7 @@ func handCases() []editCase {
 		},
 		{
 			name:   "remove-worker",
-			op:     settings.RemoveWorker("lead", "実装"),
+			op:     settings.RemoveWorkerEdit{From: "lead", Purpose: "実装"},
 			golden: "hand_remove_worker.yaml",
 			removed: []string{
 				`    - from: lead`,
@@ -269,7 +269,7 @@ func handCases() []editCase {
 		},
 		{
 			name:   "worker-profile",
-			op:     settings.WorkerProfile("spec", "調査", "coder"),
+			op:     settings.WorkerProfileEdit{From: "spec", Purpose: "調査", Profile: "coder"},
 			golden: "hand_worker_profile.yaml",
 			removed: []string{
 				`      profile: reader`,
@@ -329,7 +329,7 @@ func TestEditYAMLKeepsEveryLineItDoesNotTouch(t *testing.T) {
 // line the op does not touch can come back unchanged.
 func TestEditYAMLLeavesAFileInItsOwnForm(t *testing.T) {
 	before := editGolden(t, "before.yaml")
-	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.Description("いまの説明"))
+	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.DescriptionEdit{Text: "いまの説明"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,16 +349,16 @@ func TestEditYAMLStopsOnANameTheFileDoesNotHold(t *testing.T) {
 		path string
 		want string
 	}{
-		{"no member", settings.MemberRole("nope", "lead"), "", i18n.Tf("error.edit_no_member", "nope")},
-		{"no member profile", settings.MemberProfile("nope", "lead"), "", i18n.Tf("error.edit_no_member", "nope")},
-		{"turn twice", settings.AddEdge(memberID("lead"), memberID("spec")), "", i18n.Tf("error.edit_turn_twice", "lead -> spec")},
-		{"no turn", settings.RemoveEdge(memberID("spec"), humanID()), "", i18n.Tf("error.edit_no_turn", "spec -> human")},
-		{"turn end is not a node", settings.AddEdge(memberID("nope"), humanID()), "", i18n.Tf("error.graph_edge_from", "nope -> human", "nope")},
-		{"turn start is not a node", settings.AddEdge(humanID(), memberID("nope")), "", i18n.Tf("error.graph_edge_to", "human -> nope", "nope")},
-		{"worker from is not a member", settings.AddWorker("nope", "試作", "planner"), "", i18n.Tf("error.graph_worker_from", "nope")},
-		{"worker twice", settings.AddWorker("lead", "実装", "coder"), "", i18n.Tf("error.edit_worker_twice", "実装", "lead")},
-		{"no worker", settings.RemoveWorker("lead", "試作"), "", i18n.Tf("error.edit_no_worker", "試作", "lead")},
-		{"no worker profile", settings.WorkerProfile("lead", "試作", "coder"), "", i18n.Tf("error.edit_no_worker", "試作", "lead")},
+		{"no member", settings.MemberRoleEdit{Member: "nope", Role: "lead"}, "", i18n.Tf("error.edit_no_member", "nope")},
+		{"no member profile", settings.MemberProfileEdit{Member: "nope", Profile: "lead"}, "", i18n.Tf("error.edit_no_member", "nope")},
+		{"turn twice", settings.AddEdgeEdit{From: memberID("lead"), To: memberID("spec")}, "", i18n.Tf("error.edit_turn_twice", "lead -> spec")},
+		{"no turn", settings.RemoveEdgeEdit{From: memberID("spec"), To: humanID()}, "", i18n.Tf("error.edit_no_turn", "spec -> human")},
+		{"turn end is not a node", settings.AddEdgeEdit{From: memberID("nope"), To: humanID()}, "", i18n.Tf("error.graph_edge_from", "nope -> human", "nope")},
+		{"turn start is not a node", settings.AddEdgeEdit{From: humanID(), To: memberID("nope")}, "", i18n.Tf("error.graph_edge_to", "human -> nope", "nope")},
+		{"worker from is not a member", settings.AddWorkerEdit{From: "nope", Purpose: "試作", Profile: "planner"}, "", i18n.Tf("error.graph_worker_from", "nope")},
+		{"worker twice", settings.AddWorkerEdit{From: "lead", Purpose: "実装", Profile: "coder"}, "", i18n.Tf("error.edit_worker_twice", "実装", "lead")},
+		{"no worker", settings.RemoveWorkerEdit{From: "lead", Purpose: "試作"}, "", i18n.Tf("error.edit_no_worker", "試作", "lead")},
+		{"no worker profile", settings.WorkerProfileEdit{From: "lead", Purpose: "試作", Profile: "coder"}, "", i18n.Tf("error.edit_no_worker", "試作", "lead")},
 		{"add member twice", settings.AddMember("lead", "lead", "coder"), "teams/demo/team.yaml", i18n.Tf("error.edit_member_twice", "lead")},
 		{"add member needs a role", settings.AddMember("ops", "", "coder"), "teams/demo/team.yaml", i18n.Tf("error.edit_member_required")},
 		{"add member name outside the herdr pattern", settings.AddMember("Ops", "lead", "coder"), "teams/demo/team.yaml", i18n.Tf("error.name_pattern", "members")},
@@ -488,7 +488,7 @@ func TestEditYAMLKeepsTheLinesOfAHandWrittenFile(t *testing.T) {
 // a person wrote it in.
 func TestEditYAMLLeavesAHandWrittenFileInItsOwnForm(t *testing.T) {
 	before := editGolden(t, "before_hand.yaml")
-	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.Description("いまの説明"))
+	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.DescriptionEdit{Text: "いまの説明"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -514,37 +514,37 @@ func TestEditYAMLRefusesAShapeItCannotRewrite(t *testing.T) {
 		{
 			name:   "a block description",
 			before: "version: 1\ndescription: |\n  いまの説明\nmembers:\n  - name: lead\n    role: lead\n    profile: planner\n",
-			op:     settings.Description("あたらしい説明"),
+			op:     settings.DescriptionEdit{Text: "あたらしい説明"},
 			label:  "description",
 		},
 		{
 			name:   "a block role",
 			before: "version: 1\ndescription: m\nmembers:\n  - name: lead\n    role: |\n      lead\n    profile: planner\n",
-			op:     settings.MemberRole("lead", "spec"),
+			op:     settings.MemberRoleEdit{Member: "lead", Role: "spec"},
 			label:  "role",
 		},
 		{
 			name:   "a merge key",
 			before: "base: &b\n  role: lead\nversion: 1\ndescription: m\nmembers:\n  - <<: *b\n    name: lead\n    profile: planner\n",
-			op:     settings.MemberRole("lead", "spec"),
+			op:     settings.MemberRoleEdit{Member: "lead", Role: "spec"},
 			label:  "members",
 		},
 		{
 			name:   "an anchored value",
 			before: "version: 1\ndescription: &m いまの説明\nmembers:\n  - name: lead\n    role: lead\n    profile: planner\n",
-			op:     settings.Description("あたらしい説明"),
+			op:     settings.DescriptionEdit{Text: "あたらしい説明"},
 			label:  "description",
 		},
 		{
 			name:   "an alias elsewhere",
 			before: "version: 1\ndescription: m\nanchor: &a x\nother: *a\nmembers:\n  - name: lead\n    role: lead\n    profile: planner\n",
-			op:     settings.Description("あたらしい説明"),
+			op:     settings.DescriptionEdit{Text: "あたらしい説明"},
 			label:  "other",
 		},
 		{
 			name:   "a value with a line break",
 			before: "version: 1\ndescription: m\nmembers:\n  - name: lead\n    role: lead\n    profile: planner\n",
-			op:     settings.Description("one\ntwo"),
+			op:     settings.DescriptionEdit{Text: "one\ntwo"},
 			label:  "description",
 		},
 	}
@@ -579,7 +579,7 @@ func TestEditYAMLRemovesAnItemsCommentWhateverTheLineEnding(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := templateyaml.EditYAML([]byte(tc.before), "team.yaml", settings.RemoveEdge(memberID("lead"), memberID("spec")))
+			got, err := templateyaml.EditYAML([]byte(tc.before), "team.yaml", settings.RemoveEdgeEdit{From: memberID("lead"), To: memberID("spec")})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -604,7 +604,7 @@ func TestEditShapeNamesAYAMLKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := "base: &b\n  role: lead\nversion: 1\ndescription: m\nmembers:\n  - <<: *b\n    name: lead\n    profile: planner\n"
-	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.MemberRole("lead", "spec"))
+	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.MemberRoleEdit{Member: "lead", Role: "spec"})
 	if err == nil {
 		t.Fatalf("EditYAML wrote %q, want an error", got)
 	}
@@ -633,31 +633,31 @@ func TestEditYAMLAddsAKeyTheFileDoesNotHave(t *testing.T) {
 		{
 			name:   "description after version",
 			before: "version: 1\n" + members,
-			op:     settings.Description("あたらしい説明"),
+			op:     settings.DescriptionEdit{Text: "あたらしい説明"},
 			want:   "version: 1\ndescription: あたらしい説明\n" + members,
 		},
 		{
 			name:   "description at the head",
 			before: members,
-			op:     settings.Description("あたらしい説明"),
+			op:     settings.DescriptionEdit{Text: "あたらしい説明"},
 			want:   "description: あたらしい説明\n" + members,
 		},
 		{
 			name:   "turns at the end",
 			before: "version: 1\n" + members,
-			op:     settings.AddEdge(memberID("lead"), humanID()),
+			op:     settings.AddEdgeEdit{From: memberID("lead"), To: humanID()},
 			want:   "version: 1\n" + members + "turns:\n  - lead -> human\n",
 		},
 		{
 			name:   "workers at the end",
 			before: "version: 1\n" + members,
-			op:     settings.AddWorker("lead", "試作", "planner"),
+			op:     settings.AddWorkerEdit{From: "lead", Purpose: "試作", Profile: "planner"},
 			want:   "version: 1\n" + members + "workers:\n  - from: lead\n    purpose: 試作\n    profile: planner\n",
 		},
 		{
 			name:   "a member's role",
 			before: "version: 1\ndescription: m\nmembers:\n  - name: lead\n    profile: planner\n",
-			op:     settings.MemberRole("lead", "lead"),
+			op:     settings.MemberRoleEdit{Member: "lead", Role: "lead"},
 			want:   "version: 1\ndescription: m\nmembers:\n  - name: lead\n    profile: planner\n    role: lead\n",
 		},
 	}
@@ -689,7 +689,7 @@ func TestEditYAMLChangesOneWorkersPurposeOnly(t *testing.T) {
 		"turns:\n" +
 		"  - human -> lead\n  - lead -> spec\n  - spec -> human\n  - lead -> human\n"
 
-	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.WorkerPurpose("lead", "実装", "実装する"))
+	got, err := templateyaml.EditYAML([]byte(before), "team.yaml", settings.WorkerPurposeEdit{From: "lead", Purpose: "実装", NewPurpose: "実装する"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -704,8 +704,8 @@ func TestEditYAMLChangesOneWorkersPurposeOnly(t *testing.T) {
 		op   settings.TemplateEdit
 		want string
 	}{
-		{"no such worker", settings.WorkerPurpose("lead", "ない", "x"), i18n.Tf("error.edit_no_worker", "ない", "lead")},
-		{"no such member", settings.WorkerPurpose("nope", "実装", "x"), i18n.Tf("error.edit_no_worker", "実装", "nope")},
+		{"no such worker", settings.WorkerPurposeEdit{From: "lead", Purpose: "ない", NewPurpose: "x"}, i18n.Tf("error.edit_no_worker", "ない", "lead")},
+		{"no such member", settings.WorkerPurposeEdit{From: "nope", Purpose: "実装", NewPurpose: "x"}, i18n.Tf("error.edit_no_worker", "実装", "nope")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, err := templateyaml.EditYAML([]byte(before), "team.yaml", tc.op)
@@ -734,37 +734,37 @@ func TestEditYAMLKeepsTheShapeTheFileWroteASequenceIn(t *testing.T) {
 		{
 			name:   "a flow worker stays flow",
 			before: head + "workers:\n  - {from: lead, purpose: 実装, profile: coder}\n",
-			op:     settings.AddWorker("spec", "試作", "planner"),
+			op:     settings.AddWorkerEdit{From: "spec", Purpose: "試作", Profile: "planner"},
 			want:   head + "workers:\n  - {from: lead, purpose: 実装, profile: coder}\n  - {from: spec, purpose: 試作, profile: planner}\n",
 		},
 		{
 			name:   "a scalar turns is written as a block",
 			before: head + "turns: human -> lead\n",
-			op:     settings.AddEdge(memberID("lead"), humanID()),
+			op:     settings.AddEdgeEdit{From: memberID("lead"), To: humanID()},
 			want:   head + "turns:\n  - human -> lead\n  - lead -> human\n",
 		},
 		{
 			name:   "a flow turns is written as a block",
 			before: head + "turns: [human -> lead]\n",
-			op:     settings.AddEdge(memberID("lead"), humanID()),
+			op:     settings.AddEdgeEdit{From: memberID("lead"), To: humanID()},
 			want:   head + "turns:\n  - human -> lead\n  - lead -> human\n",
 		},
 		{
 			name:   "a flow turns keeps flow when one leaves",
 			before: head + "turns: [human -> lead, lead -> human]\n",
-			op:     settings.RemoveEdge(memberID("lead"), humanID()),
+			op:     settings.RemoveEdgeEdit{From: memberID("lead"), To: humanID()},
 			want:   head + "turns: [human -> lead]\n",
 		},
 		{
 			name:   "the last turn leaves the key empty",
 			before: head + "turns:\n  - human -> lead\n",
-			op:     settings.RemoveEdge(humanID(), memberID("lead")),
+			op:     settings.RemoveEdgeEdit{From: humanID(), To: memberID("lead")},
 			want:   head + "turns: []\n",
 		},
 		{
 			name:   "the last worker leaves the key empty",
 			before: head + "workers:\n  - from: lead\n    purpose: 実装\n    profile: coder\n",
-			op:     settings.RemoveWorker("lead", "実装"),
+			op:     settings.RemoveWorkerEdit{From: "lead", Purpose: "実装"},
 			want:   head + "workers: []\n",
 		},
 	}

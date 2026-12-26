@@ -52,9 +52,9 @@ func TestTemplateDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 	f.roles()
 	added := [2]string{"spec", "lead"}
 	ops := []settings.TemplateEdit{
-		settings.AddEdge(memberNode("spec"), memberNode("lead")),
-		settings.AddEdge(memberNode("spec"), memberNode("lead")),
-		settings.RemoveEdge(memberNode("lead"), memberNode("spec")),
+		settings.AddEdgeEdit{From: memberNode("spec"), To: memberNode("lead")},
+		settings.AddEdgeEdit{From: memberNode("spec"), To: memberNode("lead")},
+		settings.RemoveEdgeEdit{From: memberNode("lead"), To: memberNode("spec")},
 	}
 	got := InspectTemplate(teamInput(f, ops...))
 	if len(got.Problems) != 1 || !got.Problems[0].Stops {

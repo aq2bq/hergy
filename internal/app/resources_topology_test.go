@@ -156,7 +156,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	original := openFigure(t, "demo")
 	other := openFigure(t, "second")
 	before := teamState(t, "demo").Members()
-	edit := []settings.TemplateEdit{settings.AddWorker("a", "review", "claude-default")}
+	edit := []settings.TemplateEdit{settings.AddWorkerEdit{From: "a", Purpose: "review", Profile: "claude-default"}}
 	checked, bad := original.Inspect(original.Hash, edit, nil)
 	if bad != nil || len(checked.Template.Graph.Workers) != 2 {
 		t.Fatalf("check: %v", bad)
@@ -217,7 +217,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 		t.Fatal("hire invalidated topology")
 	}
 	node := func(name string) settings.NodeID { return settings.NodeID{Kind: settings.KindMember, Name: name} }
-	collision := []settings.TemplateEdit{settings.AddMember("reader", "lead", "claude-default"), settings.AddEdge(node("a"), node("reader")), settings.AddEdge(node("reader"), node("b"))}
+	collision := []settings.TemplateEdit{settings.AddMember("reader", "lead", "claude-default"), settings.AddEdgeEdit{From: node("a"), To: node("reader")}, settings.AddEdgeEdit{From: node("reader"), To: node("b")}}
 	if _, bad := withWorker.Save(withWorker.Hash, collision, false); bad == nil || !strings.Contains(bad.Text, "demo-reader") {
 		t.Fatalf("live worker name reused: %v", bad)
 	}
@@ -240,7 +240,7 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	seedTopologyRun(t, "demo")
 	placeTopologyPanes(t, "demo", 1)
 	r := openFigure(t, "demo")
-	op := settings.AddWorker("a", "review", "claude-default")
+	op := settings.AddWorkerEdit{From: "a", Purpose: "review", Profile: "claude-default"}
 	if _, bad := r.Save(r.Hash, []settings.TemplateEdit{op}, false); bad != nil {
 		t.Fatal(bad)
 	}

@@ -494,11 +494,11 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 	original := openFigure(t, "demo")
 	a, b, helper := memberNodeID("a"), memberNodeID("b"), memberNodeID("helper")
 	edits := []settings.TemplateEdit{settings.AddMember("helper", "lead", "claude-default"),
-		settings.AddEdge(a, helper), settings.AddEdge(helper, b)}
+		settings.AddEdgeEdit{From: a, To: helper}, settings.AddEdgeEdit{From: helper, To: b}}
 	if _, bad := original.Save(original.Hash, edits[:1], false); bad == nil {
 		t.Fatal("saved a run member with no turn")
 	}
-	if _, bad := original.Save(original.Hash, []settings.TemplateEdit{settings.Description("other")}, false); bad == nil {
+	if _, bad := original.Save(original.Hash, []settings.TemplateEdit{settings.DescriptionEdit{Text: "other"}}, false); bad == nil {
 		t.Fatal("accepted a change to the run's description")
 	}
 	saved, bad := original.Save(original.Hash, edits, false)
