@@ -185,3 +185,46 @@ func TestCheckpointKeepsCompletionAndHookJSON(t *testing.T) {
 		t.Errorf("checkpoint hook key = %s, want %s", got, wantHook)
 	}
 }
+
+func TestUnknownTurnResolutionSurvivesCheckpointSave(t *testing.T) {
+	at := time.Unix(123, 0).UTC()
+	member := &turntaking.MemberRecord{Name: "dev", Ref: staffing.MemberRef{Launch: "fixture", Name: "dev"}}
+	agent := &turntaking.AgentRecord{Member: member, Ref: staffing.AgentRef{Member: member.Ref, ID: "dev-1", Pane: "dev-pane"}}
+	member.Agent = agent
+	turn := &turntaking.TurnRecord{Agent: agent, Start: turntaking.OutsideStartInference, StartedAt: at}
+	const unknown turntaking.TurnResultKind = 241
+	record := turntaking.InstanceRecord{Launch: member.Ref.Launch, Participations: []*turntaking.MemberRecord{member}, Log: []turntaking.TurnLogRecord{
+		{Kind: turntaking.OutsideTurnStarted, At: at, Turn: turn},
+		{Kind: turntaking.TurnResolved, At: at.Add(time.Second), Turn: turn, Resolution: unknown},
+	}}
+	var wire struct {
+		Model savedInstance `json:"turntaking"`
+	}
+	wire.Model = savedInstance{Checkpoint: captureCheckpoint(record), Instance: "fixture"}
+	path := filepath.Join(t.TempDir(), "turns.json")
+	if err := writeTurns(path, wire); err != nil {
+		t.Fatal(err)
+	}
+
+	instance, legacy, err := ReadInstance(path)
+	if err != nil || instance == nil || legacy != nil {
+		t.Fatalf("read unknown resolution = %v, %+v, %v", instance, legacy, err)
+	}
+	if display := instance.DisplayReading(); display.Holder != member.Name || !display.Since.Equal(at) {
+		t.Fatalf("unknown resolution changed the preceding display: %+v", display)
+	}
+	if err := Write(path, "fixture", instance); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire.Model = savedInstance{}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	if log := wire.Model.Log; len(log) != 2 || log[1].Kind != turntaking.TurnResolved || log[1].Resolution != unknown {
+		t.Fatalf("saved log = %+v, want original resolution %d in the second entry", log, unknown)
+	}
+}
