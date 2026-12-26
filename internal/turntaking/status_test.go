@@ -34,7 +34,7 @@ func TestStatusRosterReadsOnlyLiveMembersAndKeepsLineOrderAndMarks(t *testing.T)
 		t.Fatalf("status screens = %+v, want %+v", got, want)
 	}
 	reading := roster.Read(time.Time{})
-	if reading.Activity != WaitingAnswer || reading.MovedSession != first {
+	if reading.Activity.State() != WaitingAnswer || reading.MovedSession != first {
 		t.Fatalf("status summary = %+v", reading)
 	}
 	if len(reading.Rows) != len(roster.Members) {
@@ -49,12 +49,12 @@ func TestStatusRosterReadsOnlyLiveMembersAndKeepsLineOrderAndMarks(t *testing.T)
 		}
 	}
 	roster.Members[3].Readiness = Unknown
-	if got := roster.Read(time.Time{}).Activity; got != TeamWorking {
+	if got := roster.Read(time.Time{}).Activity.State(); got != TeamWorking {
 		t.Fatalf("absent member's permission status changed the team to %v", got)
 	}
 	roster.Watching = true
 	roster.Turn = &DisplayReading{OutsideHeld: true, From: "lead"}
-	if got := roster.Read(time.Time{}).Activity; got != WaitingTurn {
+	if got := roster.Read(time.Time{}).Activity.State(); got != WaitingTurn {
 		t.Fatalf("watched outside handoff = %v, want waiting for the human", got)
 	}
 }

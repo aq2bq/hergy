@@ -11,6 +11,14 @@ func InstanceText(state turntaking.InstanceActivity) string {
 	return InstanceTerm(state).Text(i18n.English)
 }
 
+// JudgementText renders a team reply wait with its recipient and elapsed time.
+func JudgementText(judgement turntaking.ActivityJudgement) string {
+	if judgement.State() == turntaking.WaitingForTeam {
+		return i18n.Tf("activity.line_waiting_team", judgement.Team(), durationWords(judgement.Timing()))
+	}
+	return InstanceText(judgement.State())
+}
+
 // InstanceTerm is the vocabulary ID the activity API gives the screen.
 func InstanceTerm(state turntaking.InstanceActivity) words.TermID {
 	switch state {
@@ -20,6 +28,8 @@ func InstanceTerm(state turntaking.InstanceActivity) words.TermID {
 		return words.TermHanded
 	case turntaking.Stalled:
 		return words.TermStalled
+	case turntaking.WaitingForTeam:
+		return words.TermWaitingForTeam
 	default:
 		return words.TermWorking
 	}

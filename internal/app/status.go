@@ -152,7 +152,7 @@ func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, re
 	reading := roster.Read(operationTime(in.Now))
 	out.Rows = status.Rows(reading)
 	out.Members, out.Workers, out.MoveHint = reading.Members, reading.Workers, status.MoveHint(reading)
-	out.Judgement = activity.InstanceText(reading.Activity)
+	out.Judgement = activity.JudgementText(reading.Activity)
 	if in.Instance.String() != "" {
 		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
 	}

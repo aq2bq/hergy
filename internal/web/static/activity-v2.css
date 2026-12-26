@@ -83,7 +83,7 @@ a { color: inherit; text-decoration: none; }
 .st { display: inline-block; font-size: 12px; line-height: 1.5; padding: 1px 8px; border-radius: 4px; white-space: nowrap; font-weight: 500; }
 .st.answer, .st.turn { background: var(--warn); color: var(--on-warn); }
 .st.stalled { border: 1px solid var(--ink); color: var(--ink); padding: 0 8px; }
-.st.working { background: var(--accent-soft); color: var(--ink); }
+.st.working, .st.team-wait { background: var(--accent-soft); color: var(--ink); }
 .c-who { grid-area: who; display: flex; align-items: baseline; gap: 8px; min-width: 0; font-family: var(--f-mono); font-size: 14px; }
 .c-who b { font-weight: 600; }
 .c-who .ar { color: var(--faint); }

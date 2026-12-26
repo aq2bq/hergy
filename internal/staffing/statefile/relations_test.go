@@ -24,7 +24,7 @@ func startRelationRun(t *testing.T, store Store, raw string) staffing.Run {
 
 func relationFile(t *testing.T, store Store) []byte {
 	t.Helper()
-	raw, err := os.ReadFile(store.relationsPath())
+	raw, err := os.ReadFile(store.RelationsPath())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestRelationsLeaveUnreadableFilesUntouched(t *testing.T) {
 			if err := store.Link(link); err != nil {
 				t.Fatal(err)
 			}
-			path := store.relationsPath()
+			path := store.RelationsPath()
 			if damaged == "registration" {
 				path = store.Path(testName(t, "audit"))
 				// Even when A is missing, an unreadable B is an error.
@@ -212,12 +212,12 @@ func TestRelationConcurrentProcesses(t *testing.T) {
 
 func TestRelationsWriterCleansTempAfterRenameFailure(t *testing.T) {
 	store := At(filepath.Join(t.TempDir(), "teams"))
-	if err := os.Mkdir(store.relationsPath(), 0o700); err != nil {
+	if err := os.Mkdir(store.RelationsPath(), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var failure *os.LinkError
 	err := store.writeRelations(nil)
-	if !errors.As(err, &failure) || failure.Op != "rename" || failure.New != store.relationsPath() {
+	if !errors.As(err, &failure) || failure.Op != "rename" || failure.New != store.RelationsPath() {
 		t.Fatalf("expected failed rename, got %v", err)
 	}
 	if matches, err := filepath.Match(filepath.Join(filepath.Dir(store.dir), ".relations-*"), failure.Old); err != nil || !matches {

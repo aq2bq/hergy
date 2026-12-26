@@ -25,7 +25,8 @@ type savedRun struct {
 	Launch   staffing.LaunchRef `json:"launch"`
 }
 
-func (s Store) relationsPath() string { return filepath.Join(filepath.Dir(s.dir), "relations.json") }
+// RelationsPath is the file that publishes changes to the live relations.
+func (s Store) RelationsPath() string { return filepath.Join(filepath.Dir(s.dir), "relations.json") }
 
 // Run is the launch identity used by the relations model.
 func (s Reading) Run() staffing.Run {
@@ -58,7 +59,7 @@ func (s Store) Relations() (staffing.Relations, error) {
 
 func (s Store) readRelations() (staffing.Relations, bool, error) {
 	var active staffing.Relations
-	path := s.relationsPath()
+	path := s.RelationsPath()
 	raw, err := os.ReadFile(path) //nolint:gosec // G703: a fixed file name in the configured state directory.
 	if errors.Is(err, fs.ErrNotExist) {
 		return active, false, nil
@@ -221,5 +222,5 @@ func (s Store) writeRelations(relations []staffing.Relation) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(s.relationsPath(), ".relations-*", append(raw, '\n'))
+	return atomicfile.Write(s.RelationsPath(), ".relations-*", append(raw, '\n'))
 }

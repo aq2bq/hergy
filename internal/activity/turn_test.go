@@ -123,3 +123,48 @@ func TestSortPutsPermissionBeforeATurnAtTheSameDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestOfShowsTeamReplyWaitOnlyWhenNoOneNeedsPermissionOrIsWorking(t *testing.T) {
+	for _, tc := range []struct {
+		name, status string
+		watching     bool
+		want         string
+	}{
+		{"waiting for audit", "idle", true, "waiting-for-team"},
+		{"working despite the handoff", "working", true, "working"},
+		{"permission before the handoff", "blocked", true, "waiting-for-permission"},
+		{"checkpoint of an unwatched team", "idle", false, "stalled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Of(Input{Instance: fixtureSeen("studio"), Now: now, Watching: tc.watching,
+				Graph: graphOf([]string{"lead"}), Turn: fixtureTurn("@audit/writer", "lead", now.Add(-4*time.Minute)),
+				Agents: []Agent{{Agent: fixtureSeen("studio-lead"), Node: fixtureSeen("lead"), Status: tc.status}}})
+			if state := string(InstanceTerm(got.State)); state != tc.want {
+				t.Fatalf("state = %q, want %q", state, tc.want)
+			}
+			if tc.want == "waiting-for-team" && (got.Line != "waiting for another team (@audit/writer) for 4 minutes" ||
+				got.Stalled != 4*time.Minute || len(got.Responses.Waiting) != 0 || got.Responses.Stall != nil) {
+				t.Fatalf("team wait = %+v", got)
+			}
+		})
+	}
+}
+
+func TestSortPlacesTeamReplyWaitAmongWorkingTeams(t *testing.T) {
+	waiting := turntaking.JudgeActivity(fixtureTurn("@audit", "lead", now.Add(-time.Hour)), true, nil, now).State()
+	instances := []Instance{
+		{Name: fixtureSeen("z-waiting"), State: waiting, Stalled: time.Hour},
+		{Name: fixtureSeen("stalled"), State: turntaking.Stalled},
+		{Name: fixtureSeen("a-working"), State: turntaking.TeamWorking},
+		{Name: fixtureSeen("answer"), State: turntaking.WaitingAnswer},
+	}
+	Sort(instances)
+	for i, want := range []string{"answer", "stalled", "a-working", "z-waiting"} {
+		if instances[i].Name.String() != want {
+			t.Fatalf("order = %v, want %q at %d", names(instances), want, i)
+		}
+	}
+	if instances[3].BoardRank != instances[2].BoardRank {
+		t.Fatalf("waiting rank = %d, working rank = %d", instances[3].BoardRank, instances[2].BoardRank)
+	}
+}

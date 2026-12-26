@@ -189,6 +189,7 @@ type DisplayTurn struct {
 	legacyFrom    string
 	legacyHolder  string
 	legacyDisplay bool
+	teamPass      *turn
 }
 
 // Instance owns the turns and handoffs of one launch.

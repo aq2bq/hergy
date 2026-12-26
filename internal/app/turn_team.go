@@ -4,20 +4,27 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
-func (w *turnWatcher) applyTeamCandidates(launch *staffing.Launch) {
+func (w *turnWatcher) applyTeamCandidates(run staffing.Run) (staffing.Relations, error) {
 	if w.relay == nil {
-		return
+		return staffing.Relations{}, nil
 	}
-	instance := w.watch.Instance()
-	choices, failures, err := w.relay.teamCandidates(staffing.Run{Instance: w.team.String(), Launch: launch.Ref()})
+	relations, err := w.relay.store.Relations()
+	var choices []turntaking.Party
+	var failures map[staffing.Run]error
+	if err == nil {
+		choices, failures = w.relay.teamCandidates(run, relations)
+	}
 	w.reportTeamCandidateErrors(failures, err)
+	instance := w.watch.Instance()
 	byMember := make(map[staffing.MemberRef][]turntaking.Party)
 	for _, member := range instance.Members() {
 		if slices.Contains(w.graph.DefinedDestinations(member.Name), w.graph.Human.ID()) {
@@ -25,6 +32,39 @@ func (w *turnWatcher) applyTeamCandidates(launch *staffing.Launch) {
 		}
 	}
 	instance.SetTeamCandidates(byMember)
+	return relations, err
+}
+
+func (w *turnWatcher) returnMissingTeamHolder(run staffing.Run, relations staffing.Relations, at time.Time) {
+	if w.relay == nil {
+		return
+	}
+	instance := w.watch.Instance()
+	held := instance.DisplayTurn()
+	address, recipient, ok := held.TeamRecipient()
+	if !ok {
+		return
+	}
+	if _, linked := relations.Between(run, recipient); linked {
+		return
+	}
+	// A down retires the relation before removing the registration. Wait
+	// for the recipient's name lock before distinguishing a down from unlink.
+	why := turntaking.RecipientExited
+	err := w.relay.store.WithGeneration(address.Instance, recipient.Launch, func(staffingfile.Reading) error {
+		why = ""
+		return nil
+	})
+	if err != nil {
+		return
+	}
+	relations, err = w.relay.store.Relations()
+	if err != nil {
+		return
+	}
+	if _, linked := relations.Between(run, recipient); !linked && instance.ReturnTurnFromTeam(held, why, at) {
+		w.teamReturnLog = i18n.Tf("turns.team_holder_returned", address)
+	}
 }
 
 func (w *turnWatcher) reportTeamCandidateErrors(failures map[staffing.Run]error, relationsErr error) {
@@ -50,11 +90,7 @@ func (w *turnWatcher) reportTeamReadError(run staffing.Run, err error) {
 	fmt.Fprint(w.out, line)
 }
 
-func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, map[staffing.Run]error, error) {
-	relations, err := r.store.Relations()
-	if err != nil {
-		return nil, nil, err
-	}
+func (r teamRelay) teamCandidates(run staffing.Run, relations staffing.Relations) ([]turntaking.Party, map[staffing.Run]error) {
 	var choices []turntaking.Party
 	var failures map[staffing.Run]error
 	others := relations.Of(run)
@@ -74,7 +110,7 @@ func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, map[sta
 			}
 		}
 	}
-	return choices, failures, nil
+	return choices, failures
 }
 
 func (r teamRelay) teamCandidate(run staffing.Run) (turntaking.Party, error) {

@@ -92,6 +92,35 @@ func TestRexTurnFilesDetectAtomicPlacement(t *testing.T) {
 	waitTurnFile(t, files)
 }
 
+func TestRexTurnFilesWakeForRelationsAndPeerDown(t *testing.T) {
+	for _, change := range []string{"relation replaced", "peer removed"} {
+		t.Run(change, func(t *testing.T) {
+			root := t.TempDir()
+			peer := filepath.Join(root, "teams", "audit.json")
+			writeFile(t, peer, "{}")
+			files, err := turnfile.WatchChanges(filepath.Join(root, "teams", "studio.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = files.Close() }()
+			relation := filepath.Join(root, "relations.json")
+			if err := files.WatchRelations(relation); err != nil {
+				t.Fatal(err)
+			}
+			if change == "relation replaced" {
+				temp := filepath.Join(root, ".relations")
+				writeFile(t, temp, "[]")
+				if err := os.Rename(temp, relation); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Remove(peer); err != nil {
+				t.Fatal(err)
+			}
+			waitTurnFile(t, files)
+		})
+	}
+}
+
 func TestTurnProcessesUseTheSubscribedRexSnapshot(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.registerKind(t, "codex", false)

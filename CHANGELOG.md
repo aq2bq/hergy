@@ -8,7 +8,9 @@
   between running team instances. `hergy status` shows their relations.
 - Use `hergy tell @instance` or `hergy tell @instance/member` to hand off to a
   related team instance. The receiving watcher delivers the message through its
-  box and offers replies to linked teams in handoff questions.
+  box and offers replies to linked teams in handoff questions. Status and
+  Activity show when a team is waiting for another team's reply, and the turn
+  returns to the human if the recipient team stops or the relation is removed.
 - Start a child team instance in another project with `hergy up --parent`.
   Members who can hand off to the human also receive instructions for sending
   to their parent or pair. Stopping a parent lists its children that stay running.

@@ -36,3 +36,7 @@ A linked team address goes to its entry member. Add a member name, as in
 `@studio/writer`, to send to that member. Run `hergy tell` from your own pane
 so hergy can identify the sender.
 
+
+When a team has handed off to another team and its members are idle,
+`hergy status` and Activity show that it is waiting for the other team. If the
+recipient team stops or the teams are unlinked, the turn returns to the human.

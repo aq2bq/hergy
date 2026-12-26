@@ -106,7 +106,7 @@ type Instance struct {
 	BoardRank int
 	// Line is the one line the section shows.
 	Line string
-	// Last is the blocked node, the turn's sender for a human turn, or the
+	// Last is the blocked node, the sender of a turn held outside, or the
 	// last stopped node for a stalled team instance. It may be empty.
 	Last string
 	// Stalled is how long the node the line is about has been where it is.
@@ -158,6 +158,8 @@ func Of(in Input) Instance {
 		}
 	case turntaking.TeamWorking:
 		teamInstance.Line = workingLine(lives)
+	case turntaking.WaitingForTeam:
+		teamInstance.Line = JudgementText(judgement)
 	case turntaking.Stalled:
 		teamInstance.Line = i18n.Tf("activity.line_no_agent", in.Instance)
 		if selected {
