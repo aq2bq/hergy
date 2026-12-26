@@ -70,13 +70,13 @@ func TestPendingOldPaneTerminalEventsWakeTheRexTurnFeed(t *testing.T) {
 	key := rexBlockKey{session: feedSession, block: feedBlock}
 	next := make(chan struct{})
 	f := rexFeed{next: next, cleanupBlocks: map[rexBlockKey]bool{key: true}}
-	f.apply(rexclient.Event{Kind: rexclient.TerminalChanged, Session: key.session, Block: "another-block"})
+	f.apply(rexclient.Event{Seq: 1, Detail: rexclient.TerminalChanged{Session: key.session, Block: "another-block", Change: rexclient.StatusChanged}})
 	select {
 	case <-next:
 		t.Fatal("an unrelated pane woke the turn feed")
 	default:
 	}
-	f.apply(rexclient.Event{Kind: rexclient.TerminalChanged, Session: key.session, Block: key.block})
+	f.apply(rexclient.Event{Seq: 2, Detail: rexclient.TerminalChanged{Session: key.session, Block: key.block, Change: rexclient.StatusChanged}})
 	select {
 	case <-next:
 	default:

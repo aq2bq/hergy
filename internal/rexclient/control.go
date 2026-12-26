@@ -29,8 +29,9 @@ type Frame struct {
 	Seq     uint64          `json:"Seq"`
 	Payload json.RawMessage `json:"Payload"`
 	Error   *APIError       `json:"Error"`
-	Event   Event           `json:"Event"`
-	Early   []Event         `json:"Early"`
+	// Event is present on a recognized event frame. Early belongs to the attach reply.
+	Event *Event  `json:"-"`
+	Early []Event `json:"-"`
 }
 
 // APIError is an error response from the Rex control server.
@@ -120,7 +121,6 @@ func (c *Control) ReceiveError() error {
 func (c *Control) read(ctx context.Context) error {
 	var buffer bytes.Buffer
 	var frame Frame
-	var body rexEventBody
 	var sequence rexEventSequence
 	for {
 		_, reader, err := c.conn.NextReader()
@@ -138,16 +138,15 @@ func (c *Control) read(ctx context.Context) error {
 		message := frame
 		switch frame.Type {
 		case "event":
-			body = rexEventBody{}
-			if err := json.Unmarshal(frame.Payload, &body); err != nil {
-				return err
-			}
-			event := body.event(frame.Seq)
-			send, err := sequence.observe(event)
+			detail, err := decodeRexEvent(frame.Payload)
 			if err != nil {
 				return err
 			}
-			if !send {
+			event, err := sequence.observe(frame.Seq, detail)
+			if err != nil {
+				return err
+			}
+			if event == nil {
 				continue
 			}
 			message = Frame{Type: "event", Event: event}
@@ -203,11 +202,11 @@ func (c *Control) Call(ctx context.Context, method string, input any, out any, a
 			if !ok {
 				return Frame{}, c.ReceiveError()
 			}
-			if frame.Type == "event" {
+			if frame.Event != nil {
 				if apply == nil {
 					return Frame{}, fmt.Errorf("unexpected Rex frame type %q", frame.Type)
 				}
-				apply(frame.Event)
+				apply(*frame.Event)
 				continue
 			}
 			if frame.Type != "response" || frame.ID != id {

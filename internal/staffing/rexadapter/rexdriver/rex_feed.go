@@ -108,22 +108,22 @@ func (f *rexFeed) attach(ctx context.Context) error {
 }
 
 func (f *rexFeed) accept(frame rexclient.Frame) {
-	if frame.Type != "event" {
+	if frame.Event == nil {
 		f.failure = fmt.Errorf("unexpected Rex frame type %q", frame.Type)
 		return
 	}
-	f.apply(frame.Event)
+	f.apply(*frame.Event)
 }
 
 func (f *rexFeed) apply(event rexclient.Event) {
 	if f.failure != nil {
 		return
 	}
-	id := event.Session
-	switch event.Kind {
+	switch detail := event.Detail.(type) {
 	case rexclient.EventDropped:
 		f.failure = errors.New("Rex event: event_dropped")
 	case rexclient.SessionDestroyed:
+		id := detail.Session
 		if f.session.String() == id {
 			f.failure = errors.New("Rex event: session_destroyed")
 			return
@@ -138,11 +138,11 @@ func (f *rexFeed) apply(event rexclient.Event) {
 			f.signal()
 		}
 	case rexclient.ViewChanged:
-		f.invalidateView(id, event.Revision)
+		f.invalidateView(detail.Session, detail.Revision)
 	case rexclient.TerminalChanged:
-		key := rexBlockKey{id, event.Block}
+		key := rexBlockKey{detail.Session, detail.Block}
 		if block := f.blocks[key]; block != nil {
-			block.dirty |= event.Change
+			block.dirty |= detail.Change
 			f.bump(block)
 			f.signal()
 		} else if f.cleanupBlocks[key] {

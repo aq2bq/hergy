@@ -2,6 +2,7 @@ package rexclient
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -53,13 +54,68 @@ func TestRexReceiveChecksIgnoredEventNumbersWithoutQueueing(t *testing.T) {
 					if err := c.ReceiveError(); err == nil || !strings.Contains(err.Error(), "expected 42, received 43") {
 						t.Fatalf("ignored event gap closed the socket with %v", err)
 					}
-				} else if !ok || message.Event.Kind != ViewChanged || message.Event.Seq != end+1 {
-					t.Fatalf("receiver got %+v, open=%t, want the view change", message, ok)
+				} else {
+					want := Event{Seq: end + 1, Detail: ViewChanged{Session: receiveSession, Revision: 3}}
+					if !ok || message.Event == nil || *message.Event != want {
+						t.Fatalf("receiver got %+v, open=%t, want %+v", message.Event, ok, want)
+					}
 				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("receiver did not deliver the view change or close")
 			}
 		})
+	}
+}
+
+func TestRexReceiveKeepsSequenceAcrossUnknownEventPayloads(t *testing.T) {
+	for _, tc := range []struct {
+		name, event string
+	}{
+		{"unknown session event", `{"type":"session_custom_changed","payload":{"revision":"opaque"}}`},
+		{"foreign block creator", fmt.Sprintf(`{"type":"block_event","payload":{"creator_name":"example.custom","block_id":%q,"name":{"opaque":true}}}`, receiveBlock)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			endpoint := receiveSocket(t, func(conn *websocket.Conn) {
+				unknown := fmt.Appendf(nil, `{"type":"event","seq":1,"payload":{"type":"session_event","payload":{"session_id":%q,"event":%s}}}`, receiveSession, tc.event)
+				if err := conn.WriteMessage(websocket.TextMessage, unknown); err != nil {
+					t.Error(err)
+					return
+				}
+				_ = conn.WriteMessage(websocket.TextMessage, receiveViewEvent(2))
+			})
+			c := attachForReceiveTest(t, endpoint)
+			select {
+			case frame, ok := <-c.Frames():
+				if !ok {
+					t.Fatalf("receiver closed before delivering the view change: %v", c.ReceiveError())
+				}
+				want := Event{Seq: 2, Detail: ViewChanged{Session: receiveSession, Revision: 3}}
+				if frame.Event == nil || *frame.Event != want {
+					t.Fatalf("receiver got %+v, want %+v", frame.Event, want)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("receiver did not deliver the view change")
+			}
+		})
+	}
+}
+
+func TestRexReceiveClosesOnMalformedViewEventPayload(t *testing.T) {
+	endpoint := receiveSocket(t, func(conn *websocket.Conn) {
+		badView := strings.Replace(string(receiveViewEvent(1)), `"revision":3`, `"revision":"opaque"`, 1)
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(badView)); err != nil {
+			t.Error(err)
+		}
+	})
+	c := attachForReceiveTest(t, endpoint)
+	select {
+	case <-c.Done():
+		err := c.ReceiveError()
+		if typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err); !ok || typeErr.Value != "string" {
+			t.Fatalf("malformed view event closed the receiver with %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("malformed view event did not close the receiver")
 	}
 }
 
