@@ -3,6 +3,7 @@ package turntaking
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -68,7 +69,7 @@ func (r *DisplayReading) OutsideHolding() bool {
 
 func (r *DisplayReading) teamAddress() staffing.TeamAddress {
 	var address staffing.TeamAddress
-	if r != nil {
+	if r != nil && strings.HasPrefix(r.Holder, "@") {
 		_ = address.UnmarshalText([]byte(r.Holder))
 	}
 	return address
