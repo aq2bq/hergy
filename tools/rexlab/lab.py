@@ -243,6 +243,13 @@ def add_team(lab, team, project):
     return Team(lab, team)
 
 
+def forget_team(team):
+    lab = team.lab
+    lab.meta["teams"].remove(team.name)
+    lab.meta.get("projects", {}).pop(team.name, None)
+    lab.save()
+
+
 def up_result(team, sessions):
     lab = team.lab
     return {"lab": lab.root.name, "commit": lab.meta["commit"], "version": lab.meta["version"],
@@ -259,6 +266,8 @@ def member_up(caller, member, name, project, extra):
     target = add_team(lab, name, project)
     target.configure()
     result = member_tool.request(caller, member, target.up_args(extra), target=target)
+    if result["exit_code"] != 0 and not target.registered.exists():
+        forget_team(target)
     return {**up_result(target, target.finish_up(result)), "command": result}
 
 
@@ -271,9 +280,7 @@ def member_down(caller, member, name):
     if result["exit_code"] == 0:
         if target.registered.exists():
             raise RuntimeError(f"hergy down left the team registered: {name}")
-        lab.meta["teams"].remove(name)
-        lab.meta.get("projects", {}).pop(name, None)
-        lab.save()
+        forget_team(target)
     return result
 
 

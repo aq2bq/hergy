@@ -74,3 +74,12 @@ class ProjectsTest(unittest.TestCase):
         self.assertEqual(result["exit_code"], 1)
         self.assertEqual(self.lab.meta["teams"], ["studio", "audit"])
         self.assertEqual(self.lab.meta["projects"], {"audit": "review"})
+
+    @patch("lab.doctor")
+    @patch("lab.member_tool.identity")
+    @patch("lab.member_tool.request", return_value={"exit_code": 1, "stdout": "", "stderr": "session exists"})
+    def test_member_up_failure_before_registration_releases_the_name(self, request, identity, doctor):
+        with self.assertRaisesRegex(RuntimeError, "session exists"):
+            member_up(Team(self.lab, "studio"), "claude", "audit", "review", ["--session", "audit"])
+        self.assertEqual(self.lab.meta["teams"], ["studio"])
+        self.assertEqual(self.lab.meta["projects"], {})
