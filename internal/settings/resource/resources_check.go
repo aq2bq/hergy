@@ -18,7 +18,7 @@ type Inspection struct {
 	Name, Original, Text string
 	WholeText            bool
 	Ops                  []settings.TemplateEdit
-	Effect               *settings.TemplateEdit
+	Effect               settings.TemplateEdit
 	Profile              *settings.ProfileDraft
 	Part                 Part
 }
@@ -89,7 +89,7 @@ func (s Scope) checkTemplate(in Inspection) (Checked, *Failure) {
 		out.Size = check.TemplateSizeChars(cat, out.Template)
 	}
 	if in.Effect != nil {
-		report := check.TemplateEffect(check.TemplateInput{Catalog: s.Catalog, Name: in.Name, Layer: in.Place.Layer(), Ops: in.Ops}, *in.Effect)
+		report := check.TemplateEffect(check.TemplateInput{Catalog: s.Catalog, Name: in.Name, Layer: in.Place.Layer(), Ops: in.Ops}, in.Effect)
 		out.Effect = &report
 	}
 	return out, nil

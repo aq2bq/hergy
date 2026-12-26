@@ -91,7 +91,7 @@ func TestTeamLosesATurnAnOpTookAway(t *testing.T) {
 	f.role("lead", "      - id: PAAF\n        text: 実装は spec に渡す（lead → spec）。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 
-	op := settings.RemoveEdge(memberNode("lead"), memberNode("spec"))
+	op := settings.RemoveEdgeEdit{From: memberNode("lead"), To: memberNode("spec")}
 	got := InspectTemplate(teamInput(f, op))
 
 	want := Template(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
@@ -121,7 +121,7 @@ func TestTeamStopsOnATurnTheDraftCannotHold(t *testing.T) {
 	f.template("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> lead\n")
 	f.roles()
 
-	op := settings.RemoveEdge(memberNode("lead"), humanNode())
+	op := settings.RemoveEdgeEdit{From: memberNode("lead"), To: humanNode()}
 	got := InspectTemplate(teamInput(f, op))
 
 	want := Template(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
@@ -146,7 +146,7 @@ func TestTeamStopsOnAnOpTheFileCannotHold(t *testing.T) {
 	f.template("  - human -> lead\n  - lead -> human\n  - human -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := InspectTemplate(teamInput(f, settings.RemoveEdge(memberNode("lead"), memberNode("spec"))))
+	got := InspectTemplate(teamInput(f, settings.RemoveEdgeEdit{From: memberNode("lead"), To: memberNode("spec")}))
 	want := Finding{Stops: true, Text: i18n.Tf("error.edit_no_turn", "lead -> spec")}
 	if len(got.Problems) != 1 || got.Problems[0] != want {
 		t.Fatalf("problems = %+v, want the one refusal %+v", got.Problems, want)

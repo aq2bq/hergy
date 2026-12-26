@@ -18,7 +18,7 @@ func TestTeamEffectTakesATurnAway(t *testing.T) {
 	f.role("lead", "      - id: PAAF\n        text: 実装は spec に渡す（lead → spec）。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 
-	got := TemplateEffect(teamInput(f), settings.RemoveEdge(memberNode("lead"), memberNode("spec")))
+	got := TemplateEffect(teamInput(f), settings.RemoveEdgeEdit{From: memberNode("lead"), To: memberNode("spec")})
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of lead", got.Lines)
 	}
@@ -51,7 +51,7 @@ func TestTeamEffectChangesAWorkersPurpose(t *testing.T) {
 		"turns:\n  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := TemplateEffect(teamInput(f), settings.WorkerPurpose("lead", "実装", "実装する"))
+	got := TemplateEffect(teamInput(f), settings.WorkerPurposeEdit{From: "lead", Purpose: "実装", NewPurpose: "実装する"})
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of lead", got.Lines)
 	}
@@ -80,7 +80,7 @@ func TestTeamEffectShowsTheLineAStoppingChangeTakesAway(t *testing.T) {
 	f.template("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := TemplateEffect(teamInput(f), settings.RemoveEdge(memberNode("spec"), humanNode()))
+	got := TemplateEffect(teamInput(f), settings.RemoveEdgeEdit{From: memberNode("spec"), To: humanNode()})
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of spec", got.Lines)
 	}

@@ -29,7 +29,7 @@ func TestNewTemplateRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	draft := func(name string) resource.DraftInput {
 		return resource.DraftInput{Place: at, Name: name, New: true, StarterRoles: true, StarterProfile: true}
 	}
-	rewrite := []settings.TemplateEdit{settings.MemberProfile("lead", "nowhere")}
+	rewrite := []settings.TemplateEdit{settings.MemberProfileEdit{Member: "lead", Profile: "nowhere"}}
 
 	// 1. The rewritten member stops the check and the save, and both say which
 	// member and which field.

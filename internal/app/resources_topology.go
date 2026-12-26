@@ -112,7 +112,7 @@ func topologyChanged() *resource.Failure {
 }
 
 // Inspect checks an edit against the exact figure read by the editor.
-func (r RunTopology) Inspect(hash string, ops []settings.TemplateEdit, effect *settings.TemplateEdit) (resource.Checked, *resource.Failure) {
+func (r RunTopology) Inspect(hash string, ops []settings.TemplateEdit, effect settings.TemplateEdit) (resource.Checked, *resource.Failure) {
 	if hash != r.Hash || r.Problem != "" {
 		return resource.Checked{}, topologyChanged()
 	}

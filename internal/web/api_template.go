@@ -611,7 +611,7 @@ func (k apiTemplate) checkFigure(in apiIn) (any, *apiErr) {
 		if err != nil {
 			return nil, refuse(422, err.Error())
 		}
-		query.Effect = &op
+		query.Effect = op
 	}
 	var checked resource.Checked
 	var failure *resource.Failure
@@ -915,15 +915,15 @@ func apiTemplateRowOps(doc apiTemplateDraft) []settings.TemplateEdit {
 	var ops []settings.TemplateEdit
 	for _, row := range doc.Members {
 		if row.Profile != nil {
-			ops = append(ops, settings.MemberProfile(row.Name, *row.Profile))
+			ops = append(ops, settings.MemberProfileEdit{Member: row.Name, Profile: *row.Profile})
 		}
 		if row.Role != nil {
-			ops = append(ops, settings.MemberRole(row.Name, *row.Role))
+			ops = append(ops, settings.MemberRoleEdit{Member: row.Name, Role: *row.Role})
 		}
 	}
 	for _, row := range doc.Workers {
 		if row.Profile != nil {
-			ops = append(ops, settings.WorkerProfile(row.From, row.Purpose, *row.Profile))
+			ops = append(ops, settings.WorkerProfileEdit{From: row.From, Purpose: row.Purpose, Profile: *row.Profile})
 		}
 	}
 	return ops

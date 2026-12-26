@@ -79,7 +79,7 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 
 	// One turn away: impl-b's own line changes, and SAAA, which writes the
 	// turn, warns.
-	got := TemplateEffect(in, settings.RemoveEdge(memberNode("impl-b"), memberNode("reviewer")))
+	got := TemplateEffect(in, settings.RemoveEdgeEdit{From: memberNode("impl-b"), To: memberNode("reviewer")})
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of impl-b", got.Lines)
 	}
@@ -114,11 +114,11 @@ func TestTEAMS_M2_TheEffectIsThePromptsOwnLine(t *testing.T) {
 	// goes and the sentence that stops the template both stand in the answer
 	// (the earlier two turns are the ops already applied).
 	ops := []settings.TemplateEdit{
-		settings.RemoveEdge(memberNode("analyst"), memberNode("lead")),
-		settings.RemoveEdge(memberNode("analyst"), memberNode("impl-a")),
+		settings.RemoveEdgeEdit{From: memberNode("analyst"), To: memberNode("lead")},
+		settings.RemoveEdgeEdit{From: memberNode("analyst"), To: memberNode("impl-a")},
 	}
 	last := TemplateEffect(TemplateInput{Catalog: cat, Name: "core", Layer: source.LayerLocal, Ops: ops},
-		settings.RemoveEdge(memberNode("analyst"), memberNode("impl-b")))
+		settings.RemoveEdgeEdit{From: memberNode("analyst"), To: memberNode("impl-b")})
 	if len(last.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of analyst", last.Lines)
 	}

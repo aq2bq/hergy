@@ -56,23 +56,102 @@ func EditYAML(text []byte, path string, op settings.TemplateEdit) ([]byte, error
 		return nil, i18n.Errorf("error.edit_shape", path, key)
 	}
 
-	if op.Kind == settings.OpRemoveMember {
-		return removeMemberEdit(text, path, op.Member)
+	// Each case keeps the byte edit with the expected change to the parsed tree.
+	switch op := op.(type) {
+	case settings.DescriptionEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return setDescriptionLines(src, root, op.Text)
+		}, func(want *yaml.Node) error {
+			putKey(want, "description", op.Text)
+			return nil
+		})
+	case settings.MemberRoleEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return setMemberLines(src, root, op.Member, "role", op.Role)
+		}, func(want *yaml.Node) error {
+			return editMember(want, op.Member, "role", op.Role)
+		})
+	case settings.MemberProfileEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return setMemberLines(src, root, op.Member, "profile", op.Profile)
+		}, func(want *yaml.Node) error {
+			return editMember(want, op.Member, "profile", op.Profile)
+		})
+	case settings.AddEdgeEdit:
+		edge := settings.Edge(op)
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return addTurnLines(src, root, edge)
+		}, func(want *yaml.Node) error {
+			return addTurn(want, edge)
+		})
+	case settings.RemoveEdgeEdit:
+		edge := settings.Edge(op)
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return removeTurnLines(src, root, edge)
+		}, func(want *yaml.Node) error {
+			return removeTurn(want, edge)
+		})
+	case settings.AddWorkerEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return addWorkerLines(src, root, op.From, op.Purpose, op.Profile)
+		}, func(want *yaml.Node) error {
+			return addWorker(want, op.From, op.Purpose, op.Profile)
+		})
+	case settings.RemoveWorkerEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return removeWorkerLines(src, root, op.From, op.Purpose)
+		}, func(want *yaml.Node) error {
+			return removeWorker(want, op.From, op.Purpose)
+		})
+	case settings.WorkerProfileEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return setWorkerProfileLines(src, root, op.From, op.Purpose, op.Profile)
+		}, func(want *yaml.Node) error {
+			return setWorkerProfile(want, op.From, op.Purpose, op.Profile)
+		})
+	case settings.WorkerPurposeEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return setWorkerPurposeLines(src, root, op.From, op.Purpose, op.NewPurpose)
+		}, func(want *yaml.Node) error {
+			return setWorkerPurpose(want, op.From, op.Purpose, op.NewPurpose)
+		})
+	case settings.AddMemberEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return addMemberLines(src, root, op.Member, op.Role, op.Profile, path)
+		}, func(want *yaml.Node) error {
+			return addMember(want, op.Member, op.Role, op.Profile)
+		})
+	case settings.RemoveMemberEdit:
+		return removeMemberEdit(text, path, root, op.Member)
+	case settings.RenameMemberEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return renameMemberLines(src, root, op.Member, op.NewMember, path)
+		}, func(want *yaml.Node) error {
+			return renameMember(want, op.Member, op.NewMember)
+		})
+	case settings.MoveWorkerEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return moveWorkerLines(src, root, op.From, op.Purpose, op.To)
+		}, func(want *yaml.Node) error {
+			return moveWorker(want, op.From, op.Purpose, op.To)
+		})
+	default:
+		return nil, i18n.Errorf("error.edit_unknown_op")
 	}
+}
 
+func writeEdit(text []byte, path string, lines func(*yamledit.Source) error, tree func(*yaml.Node) error) ([]byte, error) {
 	src := yamledit.New(text, path)
-	if err := applyLines(src, root, op, path); err != nil {
+	if err := lines(src); err != nil {
 		return nil, err
 	}
-
 	var want yaml.Node
 	if err := yaml.Unmarshal(text, &want); err != nil {
 		return nil, i18n.Errorf("error.edit_yaml", path, err)
 	}
-	if err := applyTree(want.Content[0], op); err != nil {
+	if err := tree(want.Content[0]); err != nil {
 		return nil, err
 	}
-
 	out := src.Bytes()
 	if err := yamledit.SameValues(&want, out, path, templateSaveBug()); err != nil {
 		return nil, err
@@ -87,77 +166,6 @@ func templateSaveBug() yamledit.Bug {
 	return yamledit.Bug{
 		Operation:  i18n.T("bug.operation_team_save"),
 		Workaround: i18n.T("bug.workaround_team_yaml"),
-	}
-}
-
-// applyTree is the edit a reader means, on the tree: the value the written
-// lines have to read back as. It is the tree edit C3 was first written with.
-func applyTree(root *yaml.Node, op settings.TemplateEdit) error {
-	switch op.Kind {
-	case settings.OpSetDescription:
-		putKey(root, "description", op.Description)
-		return nil
-	case settings.OpSetMemberRole:
-		return editMember(root, op.Member, "role", op.Role)
-	case settings.OpSetMemberProfile:
-		return editMember(root, op.Member, "profile", op.Profile)
-	case settings.OpAddEdge:
-		return addTurn(root, op.Edge)
-	case settings.OpRemoveEdge:
-		return removeTurn(root, op.Edge)
-	case settings.OpAddWorker:
-		return addWorker(root, op.From, op.Purpose, op.Profile)
-	case settings.OpRemoveWorker:
-		return removeWorker(root, op.From, op.Purpose)
-	case settings.OpSetWorkerProfile:
-		return setWorkerProfile(root, op.From, op.Purpose, op.Profile)
-	case settings.OpSetWorkerPurpose:
-		return setWorkerPurpose(root, op.From, op.Purpose, op.NewPurpose)
-	case settings.OpAddMember:
-		return addMember(root, op.Member, op.Role, op.Profile)
-	case settings.OpRenameMember:
-		return renameMember(root, op.Member, op.NewMember)
-	case settings.OpMoveWorker:
-		return moveWorker(root, op.From, op.Purpose, op.To)
-	case settings.OpRemoveMember:
-		return removeMemberItem(root, op.Member)
-	default:
-		return i18n.Errorf("error.edit_unknown_op")
-	}
-}
-
-// applyLines is the edit on the file's own lines: one place, and every other
-// line left as it was.
-func applyLines(src *yamledit.Source, root *yaml.Node, op settings.TemplateEdit, path string) error {
-	switch op.Kind {
-	case settings.OpSetDescription:
-		return setDescriptionLines(src, root, op.Description)
-	case settings.OpSetMemberRole:
-		return setMemberLines(src, root, op.Member, "role", op.Role)
-	case settings.OpSetMemberProfile:
-		return setMemberLines(src, root, op.Member, "profile", op.Profile)
-	case settings.OpAddEdge:
-		return addTurnLines(src, root, op.Edge)
-	case settings.OpRemoveEdge:
-		return removeTurnLines(src, root, op.Edge)
-	case settings.OpAddWorker:
-		return addWorkerLines(src, root, op.From, op.Purpose, op.Profile)
-	case settings.OpRemoveWorker:
-		return removeWorkerLines(src, root, op.From, op.Purpose)
-	case settings.OpSetWorkerProfile:
-		return setWorkerProfileLines(src, root, op.From, op.Purpose, op.Profile)
-	case settings.OpSetWorkerPurpose:
-		return setWorkerPurposeLines(src, root, op.From, op.Purpose, op.NewPurpose)
-	case settings.OpAddMember:
-		return addMemberLines(src, root, op.Member, op.Role, op.Profile, path)
-	case settings.OpRenameMember:
-		return renameMemberLines(src, root, op.Member, op.NewMember, path)
-	case settings.OpMoveWorker:
-		return moveWorkerLines(src, root, op.From, op.Purpose, op.To)
-	case settings.OpRemoveMember:
-		return removeMemberItemLines(src, root, op.Member)
-	default:
-		return i18n.Errorf("error.edit_unknown_op")
 	}
 }
 
@@ -820,21 +828,10 @@ func moveWorkerLines(src *yamledit.Source, root *yaml.Node, from, purpose, to st
 	return i18n.Errorf("error.edit_no_worker", purpose, from)
 }
 
-// removeMemberEdit is OpRemoveMember: the member's turns in both directions and
+// removeMemberEdit takes the member's turns in both directions and
 // its workers go first, each by the single-purpose edit, and then the member's
 // own entry. Every step keeps the lines it does not touch, comments included.
-func removeMemberEdit(text []byte, path, member string) ([]byte, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(text, &doc); err != nil {
-		return nil, i18n.Errorf("error.edit_yaml", path, err)
-	}
-	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, i18n.Errorf("error.edit_not_mapping", path)
-	}
-	root := doc.Content[0]
-	if key, ok := yamledit.ShapeKeyOf(root); ok {
-		return nil, i18n.Errorf("error.edit_shape", path, key)
-	}
+func removeMemberEdit(text []byte, path string, root *yaml.Node, member string) ([]byte, error) {
 	if _, ok := findMember(root, member); !ok {
 		return nil, i18n.Errorf("error.edit_no_member", member)
 	}
@@ -843,7 +840,7 @@ func removeMemberEdit(text []byte, path, member string) ([]byte, error) {
 	out := text
 	for _, edge := range edges {
 		if edge.From.Kind == settings.KindMember && edge.From.Name == member || edge.To.Kind == settings.KindMember && edge.To.Name == member {
-			next, err := EditYAML(out, path, settings.RemoveEdge(edge.From, edge.To))
+			next, err := EditYAML(out, path, settings.RemoveEdgeEdit(edge))
 			if err != nil {
 				return nil, err
 			}
@@ -854,7 +851,7 @@ func removeMemberEdit(text []byte, path, member string) ([]byte, error) {
 		if worker[0] != member {
 			continue
 		}
-		next, err := EditYAML(out, path, settings.RemoveWorker(worker[0], worker[1]))
+		next, err := EditYAML(out, path, settings.RemoveWorkerEdit{From: worker[0], Purpose: worker[1]})
 		if err != nil {
 			return nil, err
 		}
@@ -877,22 +874,11 @@ func removeMemberEntry(text []byte, path, member string) ([]byte, error) {
 	if key, ok := yamledit.ShapeKeyOf(root); ok {
 		return nil, i18n.Errorf("error.edit_shape", path, key)
 	}
-	src := yamledit.New(text, path)
-	if err := removeMemberItemLines(src, root, member); err != nil {
-		return nil, err
-	}
-	var want yaml.Node
-	if err := yaml.Unmarshal(text, &want); err != nil {
-		return nil, i18n.Errorf("error.edit_yaml", path, err)
-	}
-	if err := removeMemberItem(want.Content[0], member); err != nil {
-		return nil, err
-	}
-	out := src.Bytes()
-	if err := yamledit.SameValues(&want, out, path, templateSaveBug()); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return writeEdit(text, path, func(src *yamledit.Source) error {
+		return removeMemberItemLines(src, root, member)
+	}, func(want *yaml.Node) error {
+		return removeMemberItem(want, member)
+	})
 }
 
 // turnsOf is every turn the file writes, a lone scalar included.
@@ -931,7 +917,7 @@ func workersOf(root *yaml.Node) [][2]string {
 	return out
 }
 
-// addMember is the tree form of settings.OpAddMember.
+// addMember is the tree form of settings.AddMemberEdit.
 func addMember(root *yaml.Node, name, role, profileName string) error {
 	if name == "" || role == "" || profileName == "" {
 		return i18n.Errorf("error.edit_member_required")
@@ -953,7 +939,7 @@ func memberEntry(name, role, profileName string) *yaml.Node {
 	}}
 }
 
-// renameMember is the tree form of settings.OpRenameMember.
+// renameMember is the tree form of settings.RenameMemberEdit.
 func renameMember(root *yaml.Node, old, next string) error {
 	item, ok := findMember(root, old)
 	if !ok {
@@ -996,7 +982,7 @@ func renameMember(root *yaml.Node, old, next string) error {
 	return nil
 }
 
-// moveWorker is the tree form of settings.OpMoveWorker.
+// moveWorker is the tree form of settings.MoveWorkerEdit.
 func moveWorker(root *yaml.Node, from, purpose, to string) error {
 	seq := yamledit.MappingValue(root, "workers")
 	if seq == nil || seq.Kind != yaml.SequenceNode {

@@ -29,23 +29,23 @@ type t2Op struct {
 func (o t2Op) op() (settings.TemplateEdit, error) {
 	switch o.Kind {
 	case "description":
-		return settings.Description(o.Text), nil
+		return settings.DescriptionEdit{Text: o.Text}, nil
 	case "addTurn":
-		return settings.AddEdge(t2Node(o.From), t2Node(o.To)), nil
+		return settings.AddEdgeEdit{From: t2Node(o.From), To: t2Node(o.To)}, nil
 	case "removeTurn":
-		return settings.RemoveEdge(t2Node(o.From), t2Node(o.To)), nil
+		return settings.RemoveEdgeEdit{From: t2Node(o.From), To: t2Node(o.To)}, nil
 	case "addWorker":
-		return settings.AddWorker(o.From, o.Purpose, o.Profile), nil
+		return settings.AddWorkerEdit{From: o.From, Purpose: o.Purpose, Profile: o.Profile}, nil
 	case "removeWorker":
-		return settings.RemoveWorker(o.From, o.Purpose), nil
+		return settings.RemoveWorkerEdit{From: o.From, Purpose: o.Purpose}, nil
 	case "workerProfile":
-		return settings.WorkerProfile(o.From, o.Purpose, o.Profile), nil
+		return settings.WorkerProfileEdit{From: o.From, Purpose: o.Purpose, Profile: o.Profile}, nil
 	case "workerPurpose":
-		return settings.WorkerPurpose(o.From, o.Old, o.New), nil
+		return settings.WorkerPurposeEdit{From: o.From, Purpose: o.Old, NewPurpose: o.New}, nil
 	case "memberRole":
-		return settings.MemberRole(o.Member, o.Role), nil
+		return settings.MemberRoleEdit{Member: o.Member, Role: o.Role}, nil
 	case "memberProfile":
-		return settings.MemberProfile(o.Member, o.Profile), nil
+		return settings.MemberProfileEdit{Member: o.Member, Profile: o.Profile}, nil
 	case "addMember":
 		return settings.AddMember(o.Member, o.Role, o.Profile), nil
 	case "removeMember":
@@ -55,7 +55,7 @@ func (o t2Op) op() (settings.TemplateEdit, error) {
 	case "moveWorker":
 		return settings.MoveWorker(o.From, o.Purpose, o.To), nil
 	}
-	return settings.TemplateEdit{}, fmt.Errorf("unknown op %q", o.Kind)
+	return nil, fmt.Errorf("unknown op %q", o.Kind)
 }
 
 // t2Ops is a panel's ops in the model's words.

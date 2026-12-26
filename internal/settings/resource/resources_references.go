@@ -9,7 +9,6 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
 	"github.com/aq2bq/hergy/internal/settings/templateyaml"
@@ -53,8 +52,7 @@ func (s Scope) prepareResourceReferences(old Observed, next domainplace.Ref) ([]
 		edited := text
 		for _, op := range ref.Ops {
 			// The parser records who refers to the name; only the destination changes.
-			op = resourceReferenceDestination(op, next.Name())
-			data, err := templateyaml.EditYAML([]byte(edited), ref.Catalog.Display(ref.Path), op)
+			data, err := templateyaml.EditYAML([]byte(edited), ref.Catalog.Display(ref.Path), op.WithResourceName(next.Name()))
 			if err != nil {
 				failures = append(failures, ref.Path+": "+err.Error())
 				break
@@ -92,13 +90,4 @@ func referenceWriteFailure(err error, refs []resourceRewrite, done int, target s
 		pending = append(pending, target)
 	}
 	return &Failure{Text: words.Errorf("resources.references-write", i18n.English, strings.Join(completed, "\n"), strings.Join(pending, "\n"), fmt.Sprint(err)).Error(), Path: target, Internal: true, Conflict: errors.Is(err, resourcewrite.ErrChanged)}
-}
-
-func resourceReferenceDestination(op settings.TemplateEdit, n string) settings.TemplateEdit {
-	if op.Kind == settings.OpSetMemberRole {
-		op.Role = n
-	} else {
-		op.Profile = n
-	}
-	return op
 }

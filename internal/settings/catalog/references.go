@@ -16,7 +16,7 @@ import (
 type ResourceReference struct {
 	Catalog *Catalog
 	Path    string
-	Ops     []settings.TemplateEdit
+	Ops     []settings.TemplateReferenceEdit
 }
 
 // ResourceReferences visits every physical template that can read a role
@@ -83,7 +83,7 @@ func (c *Catalog) resourceReferencesAt(layer string, kind domainplace.Kind, name
 	return out, failures
 }
 
-func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string) ([]settings.TemplateEdit, error) {
+func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string) ([]settings.TemplateReferenceEdit, error) {
 	if _, ok, why := c.FileState(path); !ok {
 		return nil, errors.New(why)
 	}
