@@ -48,6 +48,10 @@ var terms = {
     en: "check",
     ja: "検証方法"
   },
+  child: {
+    en: "child",
+    ja: "子"
+  },
   conversation: {
     en: "conversation",
     ja: "会話"
@@ -167,6 +171,14 @@ var terms = {
   outside: {
     en: "outside",
     ja: "outside"
+  },
+  pair: {
+    en: "pair",
+    ja: "ペア"
+  },
+  parent: {
+    en: "parent",
+    ja: "親"
   },
   participation: {
     en: "participation",
@@ -311,6 +323,10 @@ var terms = {
   "team-instance-name": {
     en: "team instance name",
     ja: "チームインスタンス名"
+  },
+  "team-instance-relation": {
+    en: "team instance relation",
+    ja: "チームインスタンスの関係"
   },
   "team-template": {
     en: "team template",

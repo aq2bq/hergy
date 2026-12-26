@@ -19,7 +19,15 @@ from urllib.parse import unquote
 HERE = Path(__file__).resolve().parent
 SAFE_ENV = ("HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "SHELL",
             "XDG_DATA_HOME", "XDG_CACHE_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR")
+NAME = re.compile(r"[a-z][a-z0-9-]{0,22}")
+COMMAND_DIR_FLAGS = {"C", "dir"}
 ACCOUNT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+
+
+def blocked_option(argv, names):
+    # hergy strips every leading dash and accepts joined values.
+    return next((arg for arg in argv if arg == "--" or
+                 (arg.startswith("-") and arg.lstrip("-").partition("=")[0] in names)), None)
 
 
 def read(path):
@@ -105,6 +113,36 @@ class Probe:
         self.log = None
         self.server = None
 
+    def project(self, name=None):
+        if name is None:
+            return self.proj
+        if not NAME.fullmatch(name):
+            raise RuntimeError(f"invalid lab project name: {name}")
+        path = self.root / "projects" / name
+        if path.resolve() != self.root.resolve() / "projects" / name:
+            raise RuntimeError("lab project cannot follow a symlink")
+        return path
+
+    def team_project(self, team):
+        return self.project(self.meta.get("projects", {}).get(team))
+
+    def create_project(self, name):
+        project = self.project(name)
+        if not (project / ".git").is_dir():
+            project.mkdir(parents=True, exist_ok=True)
+            sp.run(["git", "init", "-q", str(project)], check=True)
+        return project
+
+    def project_roots(self):
+        # A stopped team's project can still contain processes and fixtures.
+        named = self.root / "projects"
+        if not named.is_dir():
+            return {self.proj}
+        return {self.proj, *(self.project(path.name) for path in named.iterdir() if path.is_dir())}
+
+    def owns_project_process(self, pid):
+        return any(cwd_matches(pid, path) for path in self.project_roots())
+
     @property
     def installed_rules(self):
         return self.meta.get("installed_rules", False)
@@ -171,7 +209,7 @@ class Probe:
             "rex": str(Path(rex).resolve()), "endpoint": self.endpoint, "socket": str(self.sock),
             "pid": None, "started": None, "source": str(source), "commit": commit,
             "dirty": bool(sp.check_output(["git", "-C", str(source), "status", "--porcelain"], text=True).strip()),
-            "hergy": str(self.binary), "version": "", "teams": [], "evidence": str(self.log),
+            "hergy": str(self.binary), "version": "", "teams": [], "projects": {}, "evidence": str(self.log),
         }
         if installed_rules:
             self.meta["installed_rules"] = True
@@ -198,19 +236,16 @@ class Probe:
         self.evidence("build", self.meta)
 
     def write_config(self, no_resume=()):
-        project = json.dumps(str(self.proj))
         binary = json.dumps(str(self.binary))
         config = [
-            f'rex.set("resume.trust.claude.dir", {project})',
-            f'rex.set("resume.trust.codex.dir", {project})',
             'rex.set("resume.trust.codex.flags.--no-daemon", "keep")',
             'rex.set("resume.trust.codex.flags.--model", { "keep", values = 1 })',
             'rex.set("resume.trust.codex.flags.-c", { "keep", values = 1 })',
             'rex.set("resume.trust.codex.flags.--config", { "keep", values = 1 })',
             'rex.set("resume.trust.codex.flags.-C", { "keep", values = 1 })',
             'rex.set("resume.trust.hergy-turns", {',
-            f'  command = {{ {binary}, "turns", rex.match.name, "-C", {project}, "--lang", "en" }},',
-            f'  dir = {project},',
+            f'  command = {{ {binary}, "turns", rex.match.name }},',
+            '  flags = { ["-C"] = { "keep", values = 1 }, ["--lang"] = { "keep", values = 1 } },',
             '  detect = true,',
             '})',
         ]
@@ -292,14 +327,14 @@ class Probe:
             raise RuntimeError("Rex replied for a different endpoint")
         return result
 
-    def launch(self, label, argv):
-        out = self.rex("new", label, "-c", str(self.proj), "--shell=none", "--keep-open",
+    def launch(self, label, argv, project=None):
+        out = self.rex("new", label, "-c", str(project or self.proj), "--shell=none", "--keep-open",
                        "--json", "--", *argv, save=True)
         data = json.loads(out.stdout)
         return data["session_id"], data["initial_windows"][0]["block_ids"][0]
 
-    def run_block(self, sid, label, argv):
-        out = self.rex("run", "-s", sid, "-c", str(self.proj), "--label", label, "--keep-open",
+    def run_block(self, sid, label, argv, project=None):
+        out = self.rex("run", "-s", sid, "-c", str(project or self.proj), "--label", label, "--keep-open",
                        "--focus=false", "--shell=none", "--json", "--", *argv, save=True)
         data = json.loads(out.stdout)
         return sid, data["block_ids"][0]
@@ -365,10 +400,8 @@ class Probe:
             owned.update(children)
 
     def fixture_processes(self):
-        if not self.proj.is_dir():
-            return {}
-        pids = {int(line[1:]) for line in lsof("-a", "-d", "cwd", "+D", str(self.proj), "-Fpn")
-                if line.startswith("p")}
+        pids = {int(line[1:]) for project in self.project_roots() if project.is_dir()
+                for line in lsof("-a", "-d", "cwd", "+D", str(project), "-Fpn") if line.startswith("p")}
         processes = self.processes()
         return {pid: processes[pid][1] for pid in pids if pid in processes}
 
@@ -380,7 +413,7 @@ class Probe:
                 self.rex("kill", row["session_id"], save=True)
         self.stop()
         for pid, started in owned.items():
-            if process_identity(pid) == started and cwd_matches(pid, self.proj):
+            if process_identity(pid) == started and self.owns_project_process(pid):
                 try:
                     os.kill(pid, signal.SIGTERM)
                 except ProcessLookupError:

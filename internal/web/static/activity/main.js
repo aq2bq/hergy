@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-q2xpagc0.js";
+} from "../chunk/nav-zpa7wagk.js";
 import {
   S,
   R,
@@ -26,8 +26,8 @@ import {
   call2,
   read2,
   problemText2
-} from "../chunk/nav-rccadyqj.js";
-import"../chunk/nav-56szhnvb.js";
+} from "../chunk/nav-j9b1r6xp.js";
+import"../chunk/nav-8qxppc5j.js";
 import {
   bandActivity2,
   setRunning2,
@@ -40,7 +40,7 @@ import {
   openSheet,
   memberStateWord,
   instanceStateWord
-} from "../chunk/nav-jemrw39m.js";
+} from "../chunk/nav-rcc8nx1f.js";
 import {
   rowAddress,
   token2,
@@ -50,14 +50,14 @@ import {
   instanceStatusReadFailure,
   launchWaitingLabel,
   stopInstanceLabel
-} from "../chunk/nav-yjqh8n6j.js";
+} from "../chunk/nav-qfe4g8jr.js";
 import {
   InstanceFigure2,
   exports_hq
-} from "../chunk/nav-xqp5chvr.js";
+} from "../chunk/nav-061px7y1.js";
 import {
   resource
-} from "../chunk/nav-zatgxhfq.js";
+} from "../chunk/nav-af60pg7g.js";
 
 // activity/state.ts
 var POLL = 1e4;

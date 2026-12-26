@@ -5,7 +5,9 @@ Usage: hergy <command> [options]
 
   up [template]                        Start a team instance or resume its members
   down [team|worker]                   Stop a team instance, or one of its workers
-  status [team]                        Show how the members and workers are doing
+  status [team]                        Show team instance relations and how the members and workers are doing
+  link <team>                          Link two running team instances
+  unlink <team> <other-team>           Remove the relation between two running team instances
   transcript <team>                    Read a team instance's member and worker session records
   refresh <member>|--all               Restart a member
   reprompt <member>|--all              Send the bootstrap prompt again; the conversation stays
@@ -85,7 +87,7 @@ Options
   -h, --help       Show this text
 
 == hergy status --help ==
-hergy status - Show how the members and workers are doing
+hergy status - Show team instance relations and how the members and workers are doing
 
 Usage: hergy status [team] [options]
 
@@ -97,6 +99,33 @@ Options
   -C, --dir <dir>  The project root to resolve against
   --lang en|ja     Language of the text handed to agents and of the starter files (default en)
   -h, --help       Show this text
+
+== hergy link --help ==
+hergy link - Link two running team instances
+
+Usage: hergy link <team> (--parent <team> | --pair <team>) [options]
+
+Arguments
+  <team>           The team instance name
+
+Options
+  --parent <team>  Make this team instance the parent of <team>
+  --pair <team>    Make this team instance the pair of <team>
+  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  -h, --help       Show this text
+
+== hergy unlink --help ==
+hergy unlink - Remove the relation between two running team instances
+
+Usage: hergy unlink <team> <other-team> [options]
+
+Arguments
+  <team>        The team instance name
+  <other-team>  The other team instance name
+
+Options
+  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  -h, --help    Show this text
 
 == hergy transcript --help ==
 hergy transcript - Read a team instance's member and worker session records
@@ -394,7 +423,11 @@ hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] 
 hergy down [team|worker] [--dry] [--json] [-C <dir>]
     Stop a team instance, or one of its workers
 hergy status [team] [--json] [-C <dir>]
-    Show how the members and workers are doing
+    Show team instance relations and how the members and workers are doing
+hergy link <team> (--parent <team> | --pair <team>)
+    Link two running team instances
+hergy unlink <team> <other-team>
+    Remove the relation between two running team instances
 hergy transcript <team> [--run <number>] [--json]
     Read a team instance's member and worker session records
 hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
@@ -446,7 +479,11 @@ hergy cheat --ai
   hergy down [team|worker] [--dry] [--json] [-C <dir>]
       Stop a team instance, or one of its workers
   hergy status [team] [--json] [-C <dir>]
-      Show how the members and workers are doing
+      Show team instance relations and how the members and workers are doing
+  hergy link <team> (--parent <team> | --pair <team>)
+      Link two running team instances
+  hergy unlink <team> <other-team>
+      Remove the relation between two running team instances
   hergy transcript <team> [--run <number>] [--json]
       Read a team instance's member and worker session records
   hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
