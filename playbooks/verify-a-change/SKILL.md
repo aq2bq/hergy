@@ -17,7 +17,7 @@ gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は
    - `diff` は、変えたパッケージに依存するパッケージのテストを実行しない。help、cheat、エラー文のように、ほかのパッケージのテストも読む出力を変えたら、`go test ./...` も実行する。
    - `diff` が spec の実行コマンドを表示したら、そのとおりに実行する。`every spec` と出たら CI に任せる。
    - テストを消した、または弱めたら、「テストを消す・弱めるとき」を済ませる。
-4. **push のあと**　PR の `gh pr checks <番号> --watch` が全部 pass になったら merge する。main の CI も全部成功したら終わり。失敗したら、次の作業の前に直す。
+4. **push のあと**　PR の `gh pr checks <番号> --watch` が全部 pass になったら merge する。PR の CI は push した時点の main を相手に走る。merge の前に `git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>` を実行し、exit 0 でなければ（CI のあとに main が動いていれば）、いまの main に merge した状態で `go build ./...`、`go vet ./...`、root と変えた package の `go test` を実行してから merge する。別の行を変えた 2 つの PR は Git では衝突しないが、片方が足した検査がもう片方の変更を拒否することがある。同じ package を続けて変えるときは、前の PR が merge されてから次の PR を作る。main の CI も全部成功したら終わり。失敗したら、次の作業の前に直す。
 
 ## 識別子を改名するとき
 
