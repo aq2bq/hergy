@@ -192,8 +192,8 @@ func TestRelationConcurrentProcesses(t *testing.T) {
 	}
 	var successes, refused int
 	for i, process := range processes {
-		switch err := process.Wait(); {
-		case err == nil:
+		switch err := process.Wait(); err {
+		case nil:
 			successes++
 		default:
 			var exit *exec.ExitError

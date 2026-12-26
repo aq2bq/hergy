@@ -35,7 +35,7 @@ func Open() (Store, error) {
 	return At(filepath.Join(dir, "teams")), nil
 }
 
-// At selects an explicit state directory, principally for tests.
+// At selects the directory of team registrations, principally for tests.
 func At(dir string) Store { return AtWithIDs(dir, rand.Text, rand.Text) }
 
 // AtWithIDs selects the state directory and supplies the IDs generated when
@@ -124,7 +124,7 @@ func (s Store) read(name domainname.InstanceName, cached Reading) (Reading, bool
 	if _, err := domainname.ParseInstanceName(name.String()); err != nil {
 		return Reading{}, false, err
 	}
-	file, err := os.Open(s.Path(name))
+	file, err := os.Open(s.Path(name)) //nolint:gosec // G703: the name was validated above and the directory is configured state.
 	if errors.Is(err, fs.ErrNotExist) {
 		return Reading{}, false, nil
 	}

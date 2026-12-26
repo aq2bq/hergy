@@ -85,11 +85,11 @@ func TestParserAcceptsExactlyTheTable(t *testing.T) {
 					n-- // --all stands in for <member>; the two together are an error
 				}
 			}
-			base := argvOf(s, n, nil)
+			argv := argvOf(s, n, nil)
 			if slices.Contains(s.oneOf, f) {
-				base = argvWithoutChoice(s, n, nil)
+				argv = argvWithoutChoice(s, n, nil)
 			}
-			argv := append(base, flagArgs(f)...)
+			argv = append(argv, flagArgs(f)...)
 			if f == flagJSON && accepts(s, flagDry) {
 				argv = append(argv, "--dry") // --json is an error without --dry
 			}

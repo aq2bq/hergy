@@ -199,10 +199,8 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 		return runDown(ctx, env, opts, options.DefaultTimeoutMS, stdout, stderr)
 	case *options.Status:
 		return runStatus(env, opts, stdout)
-	case *options.Link:
-		return runLink(ctx, opts, stdout)
-	case *options.Unlink:
-		return runUnlink(ctx, opts, stdout)
+	case *options.Link, *options.Unlink:
+		return runRelationCommand(ctx, opts, stdout)
 	case *options.Transcript:
 		return runTranscript(ctx, opts, stdout)
 	case *options.Refresh:

@@ -29,8 +29,8 @@ type atomicWriteCase struct {
 	write            func() error
 }
 
-// These paths and prefixes are from v0.17.0 (2d43673e). An actual failed
-// rename captures the source name after the writer has finished creating it.
+// The table keeps the v0.17.0 paths and prefixes and covers new writers.
+// A failed rename captures the source name used by the writer.
 func TestStateWritersKeepV017PathsAndTempNames(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", root)

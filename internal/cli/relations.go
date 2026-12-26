@@ -13,6 +13,16 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
+func runRelationCommand(ctx context.Context, command options.Command, stdout io.Writer) error {
+	if link, ok := command.(*options.Link); ok {
+		return runLink(ctx, link, stdout)
+	}
+	if unlink, ok := command.(*options.Unlink); ok {
+		return runUnlink(ctx, unlink, stdout)
+	}
+	return i18n.Errorf("error.unhandled_command")
+}
+
 func runLink(ctx context.Context, opts *options.Link, stdout io.Writer) error {
 	if err := app.Link(ctx, opts.Other, opts.Instance, opts.Kind); err != nil {
 		return relationError(err)

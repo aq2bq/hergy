@@ -8,8 +8,10 @@ type Run struct {
 	Launch   LaunchRef
 }
 
+// RelationKind specifies the rules and roles of a relation.
 type RelationKind uint8
 
+// ParentChild is directional and Pair is symmetric.
 const (
 	ParentChild RelationKind = iota + 1
 	Pair
@@ -48,8 +50,10 @@ type Counterpart struct {
 	Run  Run
 }
 
+// LinkReason identifies the rule that refused a link.
 type LinkReason string
 
+// Reasons returned by Link and its registration checks.
 const (
 	UnknownRelation LinkReason = "unknown relation kind"
 	SelfRelation    LinkReason = "cannot link a team instance to itself"
@@ -73,6 +77,7 @@ type Relations struct {
 	rows []Relation
 }
 
+// Link adds the relation once after checking both launches and their roles.
 func (r *Relations) Link(link Relation, live func(Run) bool) error {
 	rule, ok := relationRules[link.Kind]
 	if !ok {
@@ -136,16 +141,19 @@ func (r Relations) reaches(kind RelationKind, from, target Run) bool {
 	return false
 }
 
+// Unlink removes a relation in either order and reports whether it existed.
 func (r *Relations) Unlink(a, b Run) bool {
 	before := len(r.rows)
 	r.rows = slices.DeleteFunc(r.rows, func(row Relation) bool { return row.between(a, b) })
 	return len(r.rows) != before
 }
 
+// Retire removes every relation of this launch.
 func (r *Relations) Retire(run Run) {
 	r.rows = slices.DeleteFunc(r.rows, func(row Relation) bool { return row.involves(run) })
 }
 
+// Of returns the counterparts of this launch in insertion order.
 func (r Relations) Of(run Run) []Counterpart {
 	var out []Counterpart
 	for _, row := range r.rows {
@@ -159,6 +167,7 @@ func (r Relations) Of(run Run) []Counterpart {
 	return out
 }
 
+// Between finds a relation between the two launches in either order.
 func (r Relations) Between(a, b Run) (Relation, bool) {
 	for _, row := range r.rows {
 		if row.between(a, b) {

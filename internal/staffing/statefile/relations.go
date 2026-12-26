@@ -59,7 +59,7 @@ func (s Store) Relations() (staffing.Relations, error) {
 func (s Store) readRelations() (staffing.Relations, bool, error) {
 	var active staffing.Relations
 	path := s.relationsPath()
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) //nolint:gosec // G703: a fixed file name in the configured state directory.
 	if errors.Is(err, fs.ErrNotExist) {
 		return active, false, nil
 	}
