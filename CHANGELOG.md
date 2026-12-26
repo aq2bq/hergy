@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 - 2026-12-27
 
 ### Added
 
@@ -15,9 +15,28 @@
   Members who can hand off to the human also receive instructions for sending
   to their parent or pair. Stopping a parent lists its children that stay running.
 
+### Changed
+
+- From the pane of a registered member or worker, `hergy tell --team` to another
+  team instance now requires a relation, and the message arrives under the
+  sender's team name. It previously arrived as a message from the human. Tells
+  from other panes are unchanged.
+
 ### Fixed
 
 - Deliver boxed messages and handoff questions once the recipient is ready, and serialize watcher input with `hergy tell`.
+- On a live Rex server, switching the watcher from 0.18.2 to 0.19.0 and back
+  kept the members, their conversations, and the turn, and 0.18.2 delivered the
+  messages waiting in the box. Going back with a handoff question waiting for its
+  answer was checked with a prepared state file. The new Activity state was
+  checked through the API, not in a browser on a live server.
+- After going back to 0.18.2, teams cannot send to each other as teams, and
+  another team appears as the human. 0.18.2 drops a handoff question that has not
+  been asked yet when only another team waits for the answer, so go back after it
+  is asked.
+- Messages still waiting for delivery are removed when the recipient team stops.
+  A message can arrive twice if two `hergy turns` run for one team instance, or
+  if the watcher stops right after typing it.
 
 ## 0.18.2 - 2026-12-26
 
