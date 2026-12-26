@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -65,6 +66,7 @@ type PartyRecord struct {
 	Member        *MemberRecord
 	Outside       Outside
 	OutsideMember staffing.MemberRef
+	Address       name.TeamAddress
 }
 
 // HandoffRecord retains ownership, associations and any submitted message.
@@ -179,7 +181,7 @@ func timestamp(at *time.Time) *time.Time {
 }
 
 func (w *recordWriter) party(p Party) PartyRecord {
-	return PartyRecord{Member: w.member(p.member), Outside: p.outside, OutsideMember: p.outsideMember}
+	return PartyRecord{Member: w.member(p.member), Outside: p.outside, OutsideMember: p.outsideMember, Address: p.address}
 }
 
 func (w *recordWriter) member(m *Member) *MemberRecord {
@@ -308,7 +310,7 @@ func Restore(record InstanceRecord) (*Instance, error) {
 }
 
 func (r *recordReader) party(p PartyRecord) Party {
-	return Party{member: r.member(p.Member), outside: p.Outside, outsideMember: p.OutsideMember}
+	return Party{member: r.member(p.Member), outside: p.Outside, outsideMember: p.OutsideMember, address: p.Address}
 }
 
 func (r *recordReader) member(m *MemberRecord) *Member {

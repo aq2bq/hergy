@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -98,6 +99,12 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
 	w.signals = turnfile.SignalDir(dir, r.Instance.Name.String())
 	w.tells = turnfile.TellDir(dir, r.Instance.Name.String())
+	w.inbox = turnfile.InboxDir(dir, r.Instance.Name.String())
+	if err := w.claimInbox(); err != nil {
+		return err
+	}
+	defer w.closeInbox()
+
 	var wired []string
 	for _, start := range r.Starts {
 		if start.Signal.Wired {
@@ -172,6 +179,11 @@ type turnWatcher struct {
 	clock      func() time.Time
 	signals    string
 	tells      string
+	inbox      string
+	inboxLock  *os.File
+	inboxItems []turnfile.InboxItem
+	inboxDirty bool
+	inboxRetry time.Time
 	band       *turnrex.Band
 }
 
@@ -246,21 +258,35 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	if changed {
 		if err := w.watch.Save(w.team.String()); err != nil {
 			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
+			if len(w.inboxItems) != 0 {
+				w.retryInbox()
+			}
+		} else {
+			w.finishInbox()
 		}
 	}
 	w.draw()
 }
 
 func (w *turnWatcher) turnInputs(at time.Time) (launch *staffing.Launch, tells []turnfile.Tell, signals []staffing.AcceptedTurnDone, changed, ready bool) {
+	w.inboxItems = nil
 	take := func(current staffingfile.Reading) error {
 		currentLaunch := current.Staffing()
 		if currentLaunch == nil {
 			return staffingfile.ErrRunChanged
 		}
+		if err := w.resumeInbox(); err != nil {
+			return err
+		}
 		var err error
 		changed, err = w.prepareTurnModel(currentLaunch, at)
 		if err != nil {
 			return err
+		}
+		if w.inboxLock != nil && !currentLaunch.Reserved() {
+			if err := w.takeInbox(); err != nil {
+				return err
+			}
 		}
 		launch, ready = currentLaunch, true
 		if w.tells != "" {

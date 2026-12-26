@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -31,6 +32,7 @@ type savedParty struct {
 	Member        int                `json:"Member"`
 	Outside       turntaking.Outside `json:"Outside"`
 	OutsideMember savedMemberRef     `json:"OutsideMember"`
+	Address       name.TeamAddress   `json:"Address,omitzero"`
 }
 
 type savedMember struct {
@@ -281,7 +283,7 @@ func checkpointIDs[V any](entries []V, lookup func(V) int) []int {
 }
 
 func (w *checkpointWriter) party(p turntaking.PartyRecord) savedParty {
-	return savedParty{Member: w.member(p.Member), Outside: p.Outside, OutsideMember: saveMemberRef(p.OutsideMember)}
+	return savedParty{Member: w.member(p.Member), Outside: p.Outside, OutsideMember: saveMemberRef(p.OutsideMember), Address: p.Address}
 }
 
 func (w *checkpointWriter) member(m *turntaking.MemberRecord) int {
@@ -411,7 +413,7 @@ func savedRefs[T any](r *checkpointReader, rows []*T, ids []int) []*T {
 }
 
 func (r *checkpointReader) party(p savedParty) turntaking.PartyRecord {
-	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember.restore()}
+	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember.restore(), Address: p.Address}
 }
 
 func restoreCheckpoint(c Checkpoint) (*turntaking.Instance, error) {
