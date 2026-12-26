@@ -24,6 +24,32 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func TestProfileKindMustBeAStringForLaunchAndEditor(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind string
+		accept     bool
+	}{
+		{name: "boolean kind", kind: "true"},
+		{name: "quoted custom kind", kind: `"true"`, accept: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const path = "profiles.yaml"
+			text := "version: 1\nprofiles:\n  sample:\n    kind: " + tc.kind + "\n"
+			_, problems := ReadAll(text, path, nil)
+			if hasError(problems) == tc.accept {
+				t.Errorf("editor diagnostics = %+v, accept = %t", problems, tc.accept)
+			}
+			profiles, err := profileyaml.ParseProfiles(text, path)
+			if (err == nil) != tc.accept {
+				t.Fatalf("launch reader parsed kind %q with error %v, accept = %t", profiles["sample"].Kind, err, tc.accept)
+			}
+			if tc.accept && profiles["sample"].Kind != "true" {
+				t.Fatalf("launch kind = %q, want true", profiles["sample"].Kind)
+			}
+		})
+	}
+}
+
 func TestReadAllCollectsEveryProblemAndItsLine(t *testing.T) {
 	text := "version: 1\n" +
 		"# 手で書いたファイル\n" +
