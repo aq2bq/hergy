@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.1 - 2026-12-26
 
 ### Changed
 
@@ -19,6 +19,13 @@
   have left. Starting in 0.18.0, asking that question could crash the watcher.
 - Keep automatic restarts working for other members after a worker is closed
   while waiting for its replacement. This could block restarts since 0.15.0.
+- On a live Rex server, switching the watcher from 0.18.0 to 0.18.1 and back
+  kept the members, their conversations, and the turn, and 0.18.0 read the
+  records 0.18.1 saved. The `hergy tell` fix was confirmed there. The watcher
+  and restart fixes have unit test coverage only.
+- Going back to 0.18.0 is safe. A member waiting for a person because its
+  conversation could not be chosen loses its rest interval, which 0.18.0 does
+  not use in that state.
 
 ## 0.18.0 - 2026-12-25
 
