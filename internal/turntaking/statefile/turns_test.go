@@ -1,6 +1,7 @@
 package statefile
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"os"
@@ -43,6 +44,17 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	var wire map[string]json.RawMessage
 	if err = json.Unmarshal(raw, &wire); err != nil {
 		t.Fatal(err)
+	}
+	var checkpoint bytes.Buffer
+	if err := json.Indent(&checkpoint, wire["turntaking"], "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	golden, err := os.ReadFile("testdata/checkpoint.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(checkpoint.Bytes(), bytes.TrimSpace(golden)) {
+		t.Fatalf("checkpoint wire = %s, want %s", checkpoint.Bytes(), golden)
 	}
 	want := maps.Clone(wire)
 	delete(want, "turntaking")

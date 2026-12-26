@@ -1,0 +1,248 @@
+{
+  "Launch": "one",
+  "Roster": [
+    1,
+    2
+  ],
+  "HandoffOrder": [
+    1
+  ],
+  "EdgeOrder": [],
+  "Members": [
+    {
+      "Name": "dev",
+      "AnswerName": "",
+      "Ref": {
+        "Launch": "one",
+        "Name": "dev",
+        "Hire": {
+          "Name": "",
+          "At": "0001-01-01T00:00:00Z"
+        }
+      },
+      "Agent": 1,
+      "Hire": 0,
+      "Question": 0,
+      "LastTell": 0,
+      "Box": null,
+      "WaitingQuestions": [],
+      "PreviousStart": "0001-01-01T00:00:00Z",
+      "PreviousPane": null,
+      "PreviousReport": null
+    },
+    {
+      "Name": "lead",
+      "AnswerName": "",
+      "Ref": {
+        "Launch": "one",
+        "Name": "lead",
+        "Hire": {
+          "Name": "",
+          "At": "0001-01-01T00:00:00Z"
+        }
+      },
+      "Agent": 2,
+      "Hire": 0,
+      "Question": 0,
+      "LastTell": 1,
+      "Box": null,
+      "WaitingQuestions": [],
+      "PreviousStart": "0001-01-01T00:00:00Z",
+      "PreviousPane": null,
+      "PreviousReport": null
+    }
+  ],
+  "Agents": [
+    {
+      "Member": 1,
+      "Current": 1,
+      "Last": 0,
+      "StopTurn": 0,
+      "Ref": {
+        "Member": {
+          "Launch": "one",
+          "Name": "dev",
+          "Hire": {
+            "Name": "",
+            "At": "0001-01-01T00:00:00Z"
+          }
+        },
+        "ID": "dev-1",
+        "Pane": "dev-pane"
+      },
+      "Turns": [
+        1
+      ],
+      "Exited": false,
+      "ExitSettled": false,
+      "Readiness": 1,
+      "StoppedAt": "0001-01-01T00:00:00Z",
+      "LastStart": "2026-01-01T00:00:01Z",
+      "LegacyStartFromHook": "0001-01-01T00:00:00Z",
+      "LegacySignalAt": "0001-01-01T00:00:00Z",
+      "Stop": null,
+      "CompletedPane": null,
+      "CompletedReport": null,
+      "LegacyHanded": null
+    },
+    {
+      "Member": 2,
+      "Current": 0,
+      "Last": 0,
+      "StopTurn": 0,
+      "Ref": {
+        "Member": {
+          "Launch": "one",
+          "Name": "lead",
+          "Hire": {
+            "Name": "",
+            "At": "0001-01-01T00:00:00Z"
+          }
+        },
+        "ID": "",
+        "Pane": ""
+      },
+      "Turns": [],
+      "Exited": false,
+      "ExitSettled": false,
+      "Readiness": 0,
+      "StoppedAt": "0001-01-01T00:00:00Z",
+      "LastStart": "0001-01-01T00:00:00Z",
+      "LegacyStartFromHook": "0001-01-01T00:00:00Z",
+      "LegacySignalAt": "0001-01-01T00:00:00Z",
+      "Stop": null,
+      "CompletedPane": null,
+      "CompletedReport": null,
+      "LegacyHanded": null
+    }
+  ],
+  "Turns": [
+    {
+      "Agent": 1,
+      "Tell": 0,
+      "Answering": 0,
+      "Start": 0,
+      "StartedAt": "2026-01-01T00:00:01Z",
+      "End": null,
+      "Reply": "",
+      "Handoffs": [
+        1
+      ],
+      "SeenStopped": false,
+      "LegacyRest": false
+    }
+  ],
+  "Handoffs": [
+    {
+      "From": {
+        "Member": 2,
+        "Outside": 0,
+        "OutsideMember": {
+          "Launch": "",
+          "Name": "",
+          "Hire": {
+            "Name": "",
+            "At": "0001-01-01T00:00:00Z"
+          }
+        }
+      },
+      "To": {
+        "Member": 1,
+        "Outside": 0,
+        "OutsideMember": {
+          "Launch": "",
+          "Name": "",
+          "Hire": {
+            "Name": "",
+            "At": "0001-01-01T00:00:00Z"
+          }
+        }
+      },
+      "Edge": 0,
+      "Turn": 1,
+      "AcceptedDuring": 0,
+      "UnseenEnd": 0,
+      "CarriedFrom": 0,
+      "State": 0,
+      "Inference": 1,
+      "LegacyOpenedAt": null,
+      "Message": {
+        "From": {
+          "Member": 2,
+          "Outside": 0,
+          "OutsideMember": {
+            "Launch": "",
+            "Name": "",
+            "Hire": {
+              "Name": "",
+              "At": "0001-01-01T00:00:00Z"
+            }
+          }
+        },
+        "To": {
+          "Member": 1,
+          "Outside": 0,
+          "OutsideMember": {
+            "Launch": "",
+            "Name": "",
+            "Hire": {
+              "Name": "",
+              "At": "0001-01-01T00:00:00Z"
+            }
+          }
+        },
+        "Text": "body",
+        "At": "2026-01-01T00:00:00Z",
+        "LastAttempt": "2026-01-01T00:00:00Z",
+        "Delivery": 0,
+        "State": 2
+      }
+    }
+  ],
+  "Questions": null,
+  "Tells": [
+    {
+      "From": {
+        "Member": 2,
+        "Outside": 0,
+        "OutsideMember": {
+          "Launch": "",
+          "Name": "",
+          "Hire": {
+            "Name": "",
+            "At": "0001-01-01T00:00:00Z"
+          }
+        }
+      },
+      "To": {
+        "Member": 1,
+        "Outside": 0,
+        "OutsideMember": {
+          "Launch": "",
+          "Name": "",
+          "Hire": {
+            "Name": "",
+            "At": "0001-01-01T00:00:00Z"
+          }
+        }
+      },
+      "At": "2026-01-01T00:00:00Z",
+      "Handoff": 1
+    }
+  ],
+  "Edges": null,
+  "Log": [
+    {
+      "Kind": 2,
+      "At": "2026-01-01T00:00:00Z",
+      "Turn": 0,
+      "Handoff": 1,
+      "Member": 0,
+      "Resolution": 0,
+      "Reason": "",
+      "Legacy": null
+    }
+  ],
+  "Hooks": null,
+  "team": "demo"
+}
