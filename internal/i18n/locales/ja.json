@@ -47,7 +47,7 @@
   "roster.line": "- %s: %s（%s）— %s%s",
   "roster.mark": "（あなた）",
   "send.from": "%s より:",
-  "send.team_heading": "%s の %s より（返事は hergy tell %s \"<本文>\"）: %s",
+  "send.team_heading": "%s の %s より（返事が要るときだけ hergy tell %s \"<本文>\"）: %s",
   "send.who_human": "人間",
   "status.pane_session": "（Rex セッション: %s）",
   "turns.handoff": "hergy より: %s のターンが終わり、あなたのターンです。%s がペインに書いた内容:\n\n%s\n\n（%s結果は `hergy tell <名前> \"<本文>\"` で渡してから止まってください）",
