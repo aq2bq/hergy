@@ -37,7 +37,7 @@ class SwitchTeamsTest(unittest.TestCase):
         stack.enter_context(patch.object(sys, "argv", [str(self.script), "demo"]))
         stack.enter_context(patch.object(tempfile, "gettempdir", return_value=str(root)))
         stack.enter_context(patch("time.sleep"))
-        stack.enter_context(patch("subprocess.run", side_effect=self.fake_run))
+        self.commands = stack.enter_context(patch("subprocess.run", side_effect=self.fake_run))
         self.output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
 
     def fake_run(self, argv, **kwargs):
@@ -90,6 +90,49 @@ class SwitchTeamsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "HALT demo: recovery since"):
             runpy.run_path(str(self.script), run_name="__main__")
         self.assertTrue(self.applied)
+
+    def write_questions(self, *questions):
+        (self.state / "turns/demo.json").write_text(json.dumps({
+            "turntaking": {"rollback_questions": questions},
+        }))
+
+    def test_rollback_defers_a_remote_only_question_even_with_working_ok(self):
+        self.write_questions({"member": "demo-a", "waiting": ["@studio", "@audit/writer"]})
+        sys.argv.extend(["--rollback", "--working-ok"])
+        runpy.run_path(str(self.script), run_name="__main__")
+        self.commands.assert_not_called()
+        self.assertIn(
+            "LATER demo: demo-a has an unasked question (waiting: @studio, @audit/writer). "
+            "Run again after the question is asked.",
+            self.output.getvalue(),
+        )
+
+    def test_rollback_switches_with_mixed_waiters_or_no_waiter(self):
+        self.record_path.write_text(json.dumps(self.record))
+        self.write_questions(
+            {"member": "demo-a", "waiting": ["@studio", "demo-b"]},
+            {"member": "demo-b", "waiting": []},
+        )
+        sys.argv.append("--rollback")
+        runpy.run_path(str(self.script), run_name="__main__")
+        self.assertTrue(self.applied)
+        self.assertIn("ok demo", self.output.getvalue())
+
+    def test_rollback_switches_without_saved_questions(self):
+        self.record_path.write_text(json.dumps(self.record))
+        sys.argv.append("--rollback")
+        runpy.run_path(str(self.script), run_name="__main__")
+        self.assertTrue(self.applied)
+        self.assertIn("ok demo", self.output.getvalue())
+
+    def test_forward_switch_does_not_read_rollback_questions(self):
+        self.record_path.write_text(json.dumps(self.record))
+        self.write_questions({"member": "demo-a", "waiting": ["@studio"]})
+        with patch("turn_rollback.pending_questions") as pending:
+            runpy.run_path(str(self.script), run_name="__main__")
+        pending.assert_not_called()
+        self.assertTrue(self.applied)
+        self.assertIn("ok demo", self.output.getvalue())
 
 
 class TurnLogStartTest(unittest.TestCase):
