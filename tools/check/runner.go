@@ -55,6 +55,8 @@ type runner struct {
 	// write is whether the gates that write (webbuild, apitypes) may write their
 	// files (go run ./tools/check webbuild -write).
 	write bool
+	// webPackagesReady records a successful webvendor install in this run.
+	webPackagesReady bool
 }
 
 func newRunner() (*runner, error) {

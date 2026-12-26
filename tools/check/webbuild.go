@@ -57,10 +57,9 @@ func (r *runner) webbuildGate() error {
 
 // webPackages installs the packages the WebUI is built from, exactly as
 // tools/webvendor/package.json and bun.lock pin them, and answers the bun that
-// installed them and the environment to run the WebUI's tools in. Both the build
-// and the types gate need them: tsc reads preact's types through
-// internal/web/tsconfig.json's paths, into this node_modules, so a gate that
-// runs on its own (types, without webbuild before it) has to install them too.
+// installed them and the environment to run the WebUI's tools in. The build, types,
+// and unit gates need them: types and unit resolve the packages through
+// internal/web/tsconfig.json, including when run on their own.
 //
 // bun's own install cache stands in .bin/ (which CI caches) and nowhere in the
 // user's home, so a run leaves nothing behind outside the repository.
@@ -73,6 +72,7 @@ func (r *runner) webPackages() (bun string, env []string, err error) {
 	if err := r.execIn(filepath.Join(r.root, webBuildDir), env, bun, "install", "--frozen-lockfile"); err != nil {
 		return "", nil, fmt.Errorf("bun install --frozen-lockfile in %s: %w", webBuildDir, err)
 	}
+	r.webPackagesReady = true
 	return bun, env, nil
 }
 
