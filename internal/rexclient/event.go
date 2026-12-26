@@ -1,6 +1,7 @@
 package rexclient
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -29,25 +30,18 @@ type Event struct {
 	Change   BlockChange `json:"Change"`
 }
 
-type rexEventBody struct {
-	Type    string `json:"Type"`
-	Payload struct {
-		SessionID string `json:"session_id"`
-		Event     struct {
-			Type    string `json:"Type"`
-			Payload struct {
-				Revision uint64 `json:"Revision"`
-				BlockID  string `json:"block_id"`
-				Creator  string `json:"creator_name"`
-				Name     string `json:"Name"`
-			} `json:"Payload"`
-		} `json:"Event"`
-	} `json:"Payload"`
+type rexEventEnvelope struct {
+	Type    string          `json:"Type"`
+	Payload json.RawMessage `json:"Payload"`
 }
 
-func (b rexEventBody) event(seq uint64) Event {
-	event := Event{Seq: seq, Session: b.Payload.SessionID}
-	switch b.Type {
+func decodeRexEvent(seq uint64, payload json.RawMessage) (Event, error) {
+	var envelope rexEventEnvelope
+	if err := json.Unmarshal(payload, &envelope); err != nil {
+		return Event{}, err
+	}
+	event := Event{Seq: seq}
+	switch envelope.Type {
 	case "event_dropped":
 		event.Kind = EventDropped
 	case "session_destroyed":
@@ -55,31 +49,76 @@ func (b rexEventBody) event(seq uint64) Event {
 	case "session_created", "session_moved", "session_label_changed":
 		event.Kind = SessionsChanged
 	case "session_event":
-		b.sessionEvent(&event)
+		err := decodeRexSessionEvent(&event, envelope.Payload)
+		return event, err
+	default:
+		return event, nil
 	}
-	return event
+	var session struct {
+		ID string `json:"session_id"`
+	}
+	err := decodeEventPayload(envelope.Payload, &session)
+	event.Session = session.ID
+	return event, err
 }
 
-func (b rexEventBody) sessionEvent(event *Event) {
-	change := b.Payload.Event
-	p := change.Payload
-	switch change.Type {
-	case "session_view_changed":
-		event.Kind, event.Revision = ViewChanged, p.Revision
-	case "block_event":
-		if p.Creator != "com.superlogical.terminal" {
-			return
-		}
-		switch p.Name {
-		case "process_changed", "child_exited":
-			event.Change = BlockChanged
-		case "program_status_changed", "program_status_removed":
-			event.Change = StatusChanged
-		default:
-			return
-		}
-		event.Kind, event.Block = TerminalChanged, p.BlockID
+func decodeRexSessionEvent(event *Event, payload json.RawMessage) error {
+	var session struct {
+		ID    json.RawMessage  `json:"session_id"`
+		Event rexEventEnvelope `json:"Event"`
 	}
+	if err := decodeEventPayload(payload, &session); err != nil {
+		return err
+	}
+	switch session.Event.Type {
+	case "session_view_changed":
+		var view struct {
+			Revision uint64 `json:"Revision"`
+		}
+		if err := decodeEventPayload(session.Event.Payload, &view); err != nil {
+			return err
+		}
+		event.Kind, event.Revision = ViewChanged, view.Revision
+	case "block_event":
+		if err := decodeRexBlockEvent(event, session.Event.Payload); err != nil {
+			return err
+		}
+	}
+	if event.Kind == rexIgnored {
+		return nil
+	}
+	return decodeEventPayload(session.ID, &event.Session)
+}
+
+func decodeRexBlockEvent(event *Event, payload json.RawMessage) error {
+	var block struct {
+		ID      json.RawMessage `json:"block_id"`
+		Creator string          `json:"creator_name"`
+		Name    string          `json:"Name"`
+	}
+	if err := decodeEventPayload(payload, &block); err != nil {
+		return err
+	}
+	if block.Creator != "com.superlogical.terminal" {
+		return nil
+	}
+	switch block.Name {
+	case "process_changed", "child_exited":
+		event.Change = BlockChanged
+	case "program_status_changed", "program_status_removed":
+		event.Change = StatusChanged
+	default:
+		return nil
+	}
+	event.Kind = TerminalChanged
+	return decodeEventPayload(block.ID, &event.Block)
+}
+
+func decodeEventPayload(payload json.RawMessage, dst any) error {
+	if len(payload) == 0 {
+		return nil
+	}
+	return json.Unmarshal(payload, dst)
 }
 
 // The receiver tracks every event number. Only events that can change the

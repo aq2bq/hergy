@@ -120,7 +120,6 @@ func (c *Control) ReceiveError() error {
 func (c *Control) read(ctx context.Context) error {
 	var buffer bytes.Buffer
 	var frame Frame
-	var body rexEventBody
 	var sequence rexEventSequence
 	for {
 		_, reader, err := c.conn.NextReader()
@@ -138,11 +137,10 @@ func (c *Control) read(ctx context.Context) error {
 		message := frame
 		switch frame.Type {
 		case "event":
-			body = rexEventBody{}
-			if err := json.Unmarshal(frame.Payload, &body); err != nil {
+			event, err := decodeRexEvent(frame.Seq, frame.Payload)
+			if err != nil {
 				return err
 			}
-			event := body.event(frame.Seq)
 			send, err := sequence.observe(event)
 			if err != nil {
 				return err

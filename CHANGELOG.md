@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Keep the Rex event feed connected when a newer Rex sends an unrecognized
+  event with a different payload shape. This could interrupt the feed since
+  0.12.11.
+
 ## 0.18.1 - 2026-12-26
 
 ### Changed
