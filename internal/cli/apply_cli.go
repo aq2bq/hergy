@@ -25,9 +25,11 @@ import (
 // runApply is hergy apply [<member>...] [--team instance <team instance>] [--dry] [--json].
 func runApply(ctx context.Context, env environment.Env, opts *options.Apply, stdout, stderr io.Writer) error {
 	printed := false
-	result, err := app.Apply(ctx, app.ApplyInput{Env: env, Selection: staffing.ApplySelectionInput{Names: opts.Members, Instance: opts.Instance.String(), Policy: staffing.ContinueAvailable},
-		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, Observe: cliEvents(stdout, stderr, env),
-		Accepted: func(selection app.ApplySelection) { printBroken(stdout, selection.Broken); printed = true }})
+	input := applyRequest(opts)
+	input.Env = env
+	input.Observe = cliEvents(stdout, stderr, env)
+	input.Accepted = func(selection app.ApplySelection) { printBroken(stdout, selection.Broken); printed = true }
+	result, err := app.Apply(ctx, input)
 	if !printed {
 		printBroken(stdout, result.Selection.Broken)
 	}
@@ -46,6 +48,14 @@ func runApply(ctx context.Context, env environment.Env, opts *options.Apply, std
 	}
 	printRemaining(stdout, selection.Remaining)
 	return result.FinalError
+}
+
+// applyRequest transfers the checked flags and selection to the apply operation.
+func applyRequest(opts *options.Apply) app.ApplyInput {
+	return app.ApplyInput{
+		Selection: staffing.ApplySelectionInput{Names: opts.Members, Instance: opts.Instance.String(), Policy: staffing.ContinueAvailable},
+		Timeout:   opts.Timeout, Dry: opts.Dry, RequirePane: true,
+	}
 }
 
 // printBroken says why a team instance's template cannot be built, and what to do: the

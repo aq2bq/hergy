@@ -19,7 +19,7 @@ type Install struct {
 	Dry    bool
 }
 
-func (*Install) kind() Kind { return KindInstall }
+func (*Install) command() {}
 
 func installSpec() Spec {
 	choices := []InstallTarget{InstallRex}

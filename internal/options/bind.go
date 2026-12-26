@@ -48,8 +48,6 @@ type commandPointer[T any] interface {
 }
 
 func commandSpec[T any, P commandPointer[T]](spec Spec, positionals func(P, []string) error, validate func(P, arguments) error, bindings ...binding[P]) Spec {
-	var zero T
-	spec.Kind = P(&zero).kind()
 	setters := make(map[*Flag]func(P, flagValue), len(bindings))
 	for _, b := range bindings {
 		spec.Flags = append(spec.Flags, b.use)
@@ -67,11 +65,14 @@ func commandSpec[T any, P commandPointer[T]](spec Spec, positionals func(P, []st
 			if err := positionals(out, args.words); err != nil {
 				return nil, err
 			}
+		} else if len(args.words) != 0 {
+			return nil, problem("error.no_positionals", spec.Name, args.words, spec.Name)
 		}
 		if err := spec.validateFlags(args); err != nil {
 			return nil, err
 		}
 		if validate != nil {
+			args.command = spec.Name
 			if err := validate(out, args); err != nil {
 				return nil, err
 			}

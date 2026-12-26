@@ -41,9 +41,6 @@ var productionDeadcodeAllowlist = map[string][]string{
 		"sessionID",
 		"traceLaunchCapture",
 	},
-	"internal/options": {
-		"Help.kind",
-	},
 	"internal/rexclient/rexfixture": {
 		"RexRequest.Args",
 		"RexRequest.Result",
