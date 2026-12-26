@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-q2xpagc0.js";
+} from "../chunk/nav-zpa7wagk.js";
 import {
   S,
   R,
@@ -24,7 +24,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-56szhnvb.js";
+} from "../chunk/nav-8qxppc5j.js";
 import {
   term,
   profileModelLabels,
@@ -34,11 +34,11 @@ import {
   problemText2,
   profileModel2,
   profileTuning2
-} from "../chunk/nav-rccadyqj.js";
+} from "../chunk/nav-j9b1r6xp.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-hk6rwgg3.js";
+} from "../chunk/nav-87ehw9fq.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -47,7 +47,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-1bkn7rgq.js";
+} from "../chunk/nav-20wyvynh.js";
 import {
   rowAddress,
   readOpen2,
@@ -56,15 +56,15 @@ import {
   globalTemplateNotice,
   globalPlaceNotice,
   noTeamTemplates
-} from "../chunk/nav-yjqh8n6j.js";
+} from "../chunk/nav-qfe4g8jr.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-6hcn63xh.js";
+} from "../chunk/nav-kp1cggzk.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-zatgxhfq.js";
+import"../chunk/nav-af60pg7g.js";
 
 // profiles/state.ts
 function mustElement(id) {
