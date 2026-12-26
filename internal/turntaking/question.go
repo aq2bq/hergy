@@ -101,8 +101,12 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 			result.Text = []string{q.turn.reply}
 			return returnOutside(result, q.handoffs, RecipientExited)
 		}
-		setHandoffs(q.handoffs, Passed)
-		result.Delivery, result.Message = t.deliverAnswer(q, answer.To, at)
+		message := t.deliverAnswer(q, answer.To, at)
+		if message == nil {
+			result.Text = []string{q.turn.reply}
+			return returnOutside(result, q.handoffs, DeliveryUndelivered)
+		}
+		result.Delivery, result.Message = message.boxDelivery, message
 		result.Kind = AnswerDelivered
 		if result.Delivery == nil {
 			result.Kind = AnswerBoxed

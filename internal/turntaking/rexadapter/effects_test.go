@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -43,5 +44,60 @@ func TestOutsideReasonsKeepWatcherLogAndMarks(t *testing.T) {
 				t.Fatalf("band = %q, want return mark %q", got, tc.mark)
 			}
 		})
+	}
+}
+
+func TestAnswerToSelfInRestoredQuestionReturnsHandoffToHuman(t *testing.T) {
+	if err := i18n.Init(); err != nil {
+		t.Fatal(err)
+	}
+	askedAt := time.Date(2026, 1, 1, 9, 10, 11, 0, time.UTC)
+	member := &turntaking.MemberRecord{Name: "recipient", Ref: staffing.MemberRef{Launch: "fixture", Name: "recipient"}}
+	sender := &turntaking.MemberRecord{Name: "sender", Ref: staffing.MemberRef{Launch: "fixture", Name: "sender"}}
+	ref := staffing.AgentRef{Member: member.Ref, ID: "start", Pane: "recipient-pane"}
+	agent := &turntaking.AgentRecord{Member: member, Ref: ref, Readiness: turntaking.Idle}
+	member.Agent = agent
+	completed := &turntaking.TurnRecord{Agent: agent, Reply: "original reply", End: &turntaking.TurnEnd{Route: turntaking.TurnDone, At: askedAt}}
+	handoff := &turntaking.HandoffRecord{From: turntaking.PartyRecord{Member: sender}, To: turntaking.PartyRecord{Member: member},
+		Turn: completed, State: turntaking.Asked}
+	member.Question = &turntaking.QuestionRecord{Turn: completed, AskedAt: askedAt,
+		Candidates: []*turntaking.MemberRecord{member}, Handoffs: []*turntaking.HandoffRecord{handoff}}
+	instance, err := turntaking.Restore(turntaking.InstanceRecord{Launch: "fixture",
+		Participations: []*turntaking.MemberRecord{sender, member}, Handoffs: []*turntaking.HandoffRecord{handoff}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	launch := staffing.Restore(staffing.Registration{Ref: ref.Member.Launch, Invocations: map[string]staffing.Invocation{
+		member.Name: {Label: member.Name, ID: ref.ID, Pane: ref.Pane},
+	}})
+	at := askedAt.Add(time.Second)
+	signal, disposition := launch.AcceptTurnDone(staffing.TurnDoneSignal{
+		Launch: ref.Member.Launch, Label: member.Name, ID: ref.ID, Pane: ref.Pane, At: at, Text: member.Name,
+	})
+	if disposition != staffing.SignalAccepted {
+		t.Fatalf("fixture hook disposition = %v, want accepted", disposition)
+	}
+	results := instance.ReadPanes(turntaking.PaneReadings{At: at, Signals: []staffing.AcceptedTurnDone{signal}})
+	if len(results) != 1 || results[0].Completion == nil {
+		t.Fatalf("effects = %+v, want one completion", results)
+	}
+	result := results[0].Completion
+	if result.Kind != turntaking.TurnReturnedToOutside || result.Why != turntaking.DeliveryUndelivered ||
+		len(result.Text) != 1 || result.Text[0] != completed.Reply {
+		t.Fatalf("completion = %+v, want the original reply returned outside after failed delivery", result)
+	}
+	handoffs := instance.Record().Handoffs
+	if len(handoffs) != 1 || handoffs[0].State != turntaking.ReturnedToOutside {
+		t.Fatalf("handoffs = %+v, want the original handoff returned outside", handoffs)
+	}
+	var log bytes.Buffer
+	band := NewBand("fixture", nil, nil, nil)
+	effects := Effects{Instance: instance, Log: &log, Band: band, Clock: func() time.Time { return at }}
+	effects.Perform(member.Name, results[0])
+	if got, want := log.String(), "recipient -> the human: the turn went to the human\n"; got != want {
+		t.Fatalf("log = %q, want %q", got, want)
+	}
+	if got, want := band.eventsLine(120), " 09:10:12 recipient→human ✗"; got != want {
+		t.Fatalf("band = %q, want %q", got, want)
 	}
 }
