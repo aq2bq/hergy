@@ -8,13 +8,19 @@ import sys
 import uuid
 import subprocess as sp
 
-from probe import ACCOUNT, HERE, SAFE_ENV, process_identity, read, rows, wait
+from probe import ACCOUNT, COMMAND_DIR_FLAGS, HERE, SAFE_ENV, blocked_option, process_identity, read, rows, wait
 
 
 MEMBERS = ("claude", "codex")
 MODELS = {"claude": "claude-haiku-5-5", "codex": "gpt-6-luna"}
 READY = "REXLAB_READY"
 CLEANUP_LINE = re.compile(r"^\d{2}:\d{2}:\d{2} staffing: pane cleanup ")
+
+
+def validate_up_extra(extra):
+    controlled = COMMAND_DIR_FLAGS | {"as", "host", "dry", "dry-run", "json", "lang"}
+    if blocked := blocked_option(extra, controlled):
+        raise RuntimeError(f"up argument is controlled by the lab: {blocked}")
 
 
 def watcher_events(log):
@@ -142,7 +148,7 @@ class Team:
             "-c", 'mcp_servers.rexlab.tools.hergy.approval_mode="approve"',
         ]
         directory = data / "teams" / self.name
-        directory.mkdir(parents=True)
+        directory.mkdir(parents=True, exist_ok=True)
         # Profile names are shared by the project.
         project_profiles = data / "profiles.yaml"
         catalog = read(project_profiles) or {"version": 1, "profiles": {}}

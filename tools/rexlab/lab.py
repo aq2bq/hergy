@@ -19,8 +19,8 @@ sys.dont_write_bytecode = True
 import member_tool
 import no_status
 from checks import check, check_result, recovery_graces, source_records_recovery
-from probe import COMMAND_DIR_FLAGS, HERE, NAME, Probe, blocked_option, same_endpoint, wait, write_json
-from team import MEMBERS, Team
+from probe import HERE, NAME, Probe, same_endpoint, wait, write_json
+from team import MEMBERS, Team, validate_up_extra
 
 
 CHECKS = """\
@@ -190,9 +190,7 @@ def doctor(lab, expect_version=None):
 
 
 def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False, project=None, extra=()):
-    controlled = COMMAND_DIR_FLAGS | {"as", "host", "dry", "dry-run", "json", "lang"}
-    if blocked := blocked_option(extra, controlled):
-        raise RuntimeError(f"up argument is controlled by the lab: {blocked}")
+    validate_up_extra(extra)
     if claude_restore_fixture and project is not None:
         raise RuntimeError("the Claude restore fixture requires the default lab project")
     if lab.meta:
@@ -202,8 +200,7 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
             raise RuntimeError("the initial installed-rules setup did not finish; run down first")
         if source is not None and Path(lab.meta["source"]) != source:
             raise RuntimeError("an existing lab uses its original source build")
-        if team in lab.meta["teams"] or len(lab.meta["teams"]) >= 3:
-            raise RuntimeError("choose a new team name; a lab holds at most three teams")
+        check_team_slot(lab, team)
     else:
         source = source or HERE.parent.parent
         commit = git(source, "rev-parse", "HEAD")
@@ -225,6 +222,17 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
             install_rules(lab)
         launch_witness(lab)
     doctor(lab)
+    chosen = add_team(lab, team, project)
+    sessions = chosen.up(extra)
+    return up_result(chosen, sessions)
+
+
+def check_team_slot(lab, name):
+    if name in lab.meta["teams"] or len(lab.meta["teams"]) >= 3:
+        raise RuntimeError("choose a new team name; a lab holds at most three teams")
+
+
+def add_team(lab, team, project):
     if project is not None:
         if "projects" not in lab.meta and not lab.installed_rules:
             raise RuntimeError("start a new lab to use named projects with project-aware Rex rules")
@@ -232,11 +240,41 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
         lab.meta.setdefault("projects", {})[team] = project
     lab.meta["teams"].append(team)
     lab.save()
-    chosen = Team(lab, team)
-    sessions = chosen.up(extra)
+    return Team(lab, team)
+
+
+def up_result(team, sessions):
+    lab = team.lab
     return {"lab": lab.root.name, "commit": lab.meta["commit"], "version": lab.meta["version"],
-            "server_pid": lab.meta["pid"], "endpoint": lab.endpoint, "team": team,
-            "sessions": sessions, "evidence": str(lab.log), "project": str(chosen.project)}
+            "server_pid": lab.meta["pid"], "endpoint": lab.endpoint, "team": team.name,
+            "sessions": sessions, "evidence": str(lab.log), "project": str(team.project)}
+
+
+def member_up(caller, member, name, project, extra):
+    lab = caller.lab
+    validate_up_extra(extra)
+    check_team_slot(lab, name)
+    member_tool.identity(caller, member)
+    doctor(lab)
+    target = add_team(lab, name, project)
+    target.configure()
+    result = member_tool.request(caller, member, target.up_args(extra), target=target)
+    return {**up_result(target, target.finish_up(result)), "command": result}
+
+
+def member_down(caller, member, name):
+    lab = caller.lab
+    if name == caller.name or name not in lab.meta["teams"]:
+        raise RuntimeError("member-down requires another recorded lab team")
+    target = Team(lab, name)
+    result = member_tool.request(caller, member, ["down", name], target=target)
+    if result["exit_code"] == 0:
+        if target.registered.exists():
+            raise RuntimeError(f"hergy down left the team registered: {name}")
+        lab.meta["teams"].remove(name)
+        lab.meta.get("projects", {}).pop(name, None)
+        lab.save()
+    return result
 
 
 def restart_server(lab, no_resume):
@@ -322,6 +360,16 @@ def parse():
     member_run.add_argument("--team", type=name_arg)
     member_run.add_argument("member", choices=MEMBERS)
     member_run.add_argument("command", nargs=argparse.REMAINDER, help="hergy subcommand and arguments after --")
+    member_up_cmd = cmds.add_parser("member-up", help="start a lab team from a registered member's pane")
+    member_up_cmd.add_argument("--team", type=name_arg, help="team of the member executing up")
+    member_up_cmd.add_argument("--project", type=name_arg, help="named lab project for the new team (default: p)")
+    member_up_cmd.add_argument("member", choices=MEMBERS)
+    member_up_cmd.add_argument("target", type=name_arg, help="new team name")
+    member_up_cmd.add_argument("extra", nargs=argparse.REMAINDER, help="extra hergy up arguments after --")
+    member_down_cmd = cmds.add_parser("member-down", help="stop a lab team from a registered member's pane")
+    member_down_cmd.add_argument("--team", type=name_arg, help="team of the member executing down")
+    member_down_cmd.add_argument("member", choices=MEMBERS)
+    member_down_cmd.add_argument("target", type=name_arg, help="team to stop")
     observe = cmds.add_parser("observe", help="find a received message in the native conversation and read the watcher log")
     observe.add_argument("--team", type=name_arg)
     observe.add_argument("member", choices=MEMBERS)
@@ -398,6 +446,12 @@ def main():
                     result = chosen.tell(args.member, args.text)
                 elif args.action == "member-run":
                     result = member_tool.request(chosen, args.member, args.command)
+                    print(json.dumps(result, ensure_ascii=False, indent=2))
+                    return result["exit_code"]
+                elif args.action == "member-up":
+                    result = member_up(chosen, args.member, args.target, args.project, args.extra)
+                elif args.action == "member-down":
+                    result = member_down(chosen, args.member, args.target)
                     print(json.dumps(result, ensure_ascii=False, indent=2))
                     return result["exit_code"]
                 elif args.action == "observe":

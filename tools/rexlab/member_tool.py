@@ -6,20 +6,36 @@ from pathlib import Path
 import re
 import subprocess as sp
 import sys
+import threading
 import uuid
 
 from probe import COMMAND_DIR_FLAGS, Probe, blocked_option, read, same_endpoint, wait, write_json
-from team import MEMBERS, Team
+from team import MEMBERS, Team, validate_up_extra
 
 
 COMMANDS = ("status", "tell", "link", "unlink", "transcript")
+LIFECYCLE_TIMEOUT = 180
+REQUEST_TIMEOUT = 75
 
 
 def validate(argv):
     if not argv or argv[0] not in COMMANDS:
         raise RuntimeError("member-run accepts hergy " + ", ".join(COMMANDS))
-    if flag := blocked_option(argv[1:], COMMAND_DIR_FLAGS | {"from", "lang"}):
+    if flag := blocked_option(argv[1:], COMMAND_DIR_FLAGS | {"lang"}):
         raise RuntimeError(f"member-run argument is controlled by the lab: {flag}")
+
+
+def lifecycle_target(team, argv):
+    if len(argv) < 2 or argv[0] not in ("up", "down"):
+        return None
+    name = argv[1]
+    if name == team.name or name not in team.lab.meta["teams"]:
+        raise RuntimeError("member lifecycle command requires another recorded lab team")
+    if argv[0] == "up":
+        validate_up_extra(argv[2:])
+    elif len(argv) != 2:
+        raise RuntimeError("member-down accepts only the target team name")
+    return Team(team.lab, name)
 
 
 def paths(lab, ticket):
@@ -39,8 +55,11 @@ def identity(team, member):
     return {"session": target[0], "block": target[1], "generation": generation, "attempt": attempt}
 
 
-def request(team, member, argv):
-    validate(argv)
+def request(team, member, argv, *, target=None):
+    if target is None:
+        validate(argv)
+    else:
+        lifecycle_target(team, argv)
     caller = identity(team, member)
     ticket = uuid.uuid4().hex
     pending, outcome = paths(team.lab, ticket)
@@ -54,15 +73,23 @@ def request(team, member, argv):
         team.check_tool_prompt(member)
         return None
 
+    result = None
     try:
         team.hergy("tell", member, f"Use only the rexlab MCP tool named hergy. Call it once with request ID {ticket}. "
                                   "Then briefly report the tool result.", "--team", team.name)
-        result = wait(75, observed, lambda: f"{team.name}/{member}: no command result from the registered pane")
+        failure = f"{team.name}/{member}: no command result from the registered pane"
+        if target is None:
+            result = wait(REQUEST_TIMEOUT, observed, failure)
+        elif argv[0] == "up":
+            result = target.wait_up(observed, REQUEST_TIMEOUT + LIFECYCLE_TIMEOUT, failure)
+        else:
+            result = wait(REQUEST_TIMEOUT + LIFECYCLE_TIMEOUT, observed, failure)
         team.lab.evidence("member-run", {"team": team.name, "member": member, "argv": argv, **result})
         return result
     finally:
         pending.unlink(missing_ok=True)
-        outcome.unlink(missing_ok=True)
+        if result is not None:
+            outcome.unlink(missing_ok=True)
 
 
 def from_pane(lab, caller):
@@ -90,13 +117,26 @@ def execute(lab, team, member, arguments):
     caller = identity(team, member)
     if caller != job["caller"] or not from_pane(lab, caller) or identity(team, member) != caller:
         raise RuntimeError("tool is not running in the request's registered Rex pane")
-    validate(job["argv"])
+    argv = job["argv"]
+    target = lifecycle_target(team, argv)
+    if target is None:
+        validate(argv)
     # Only one tool call can claim the controller's request.
     pending.unlink()
+    if target is None:
+        return run_command(team, caller, argv, outcome, 35)
+    # Acknowledge immediately so the model's MCP deadline cannot cancel hergy.
+    command_team = target if argv[0] == "up" else team
+    threading.Thread(target=run_command, args=(command_team, caller, argv, outcome, LIFECYCLE_TIMEOUT)).start()
+    return {"status": "accepted", "command": argv[0], "team": target.name}
+
+
+def run_command(team, caller, argv, outcome, timeout):
+    lab = team.lab
     env = lab.env()
     env.update(REX_BLOCK=caller["block"], REX_SESSION=caller["session"])
     try:
-        out = sp.run(team.command(*job["argv"]), env=env, cwd=team.project, text=True, capture_output=True, timeout=35)
+        out = sp.run(team.command(*argv), env=env, cwd=team.project, text=True, capture_output=True, timeout=timeout)
         result = {"exit_code": out.returncode if out.returncode >= 0 else 128 - out.returncode,
                   "stdout": out.stdout, "stderr": out.stderr}
     except sp.TimeoutExpired:
@@ -109,8 +149,6 @@ def execute(lab, team, member, arguments):
 
 
 def serve(root, name, member):
-    lab = Probe(Path(root))
-    team = Team(lab, name)
     tool = {
         "name": "hergy",
         "description": "Run the single lab hergy command selected by the controller for this request ID.",
@@ -135,7 +173,8 @@ def serve(root, name, member):
             try:
                 if params["name"] != tool["name"]:
                     raise RuntimeError("unknown rexlab tool")
-                result = execute(lab, team, member, params.get("arguments", {}))
+                lab = Probe(Path(root))
+                result = execute(lab, Team(lab, name), member, params.get("arguments", {}))
                 reply["result"] = {"content": [{"type": "text", "text": json.dumps(result)}]}
             except (KeyError, OSError, RuntimeError, ValueError, sp.SubprocessError) as err:
                 reply["result"] = {"content": [{"type": "text", "text": str(err)}], "isError": True}

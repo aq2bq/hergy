@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lab import begin
+from lab import begin, member_down, member_up
 from probe import Probe
 from team import Team
 
@@ -46,3 +46,31 @@ class ProjectsTest(unittest.TestCase):
         (self.lab.root / "projects/studio").symlink_to(Path(self.lab.root).parent)
         with self.assertRaisesRegex(RuntimeError, "cannot follow a symlink"):
             self.lab.project("studio")
+
+    @patch("lab.doctor")
+    @patch("lab.member_tool.identity")
+    @patch("lab.member_tool.request", return_value={"exit_code": 0})
+    @patch.object(Team, "finish_up", return_value={"claude": "one", "codex": "two"})
+    def test_member_down_releases_the_name_and_keeps_the_project_for_cleanup(self, finish, request, identity, doctor):
+        caller = Team(self.lab, "studio")
+        for member in ("claude", "codex"):
+            result = member_up(caller, member, "audit", "review", ["--session", "audit"])
+            audit = request.call_args.kwargs["target"]
+            self.assertEqual(result["project"], str(audit.project))
+            self.assertTrue((audit.project / ".hergy/teams/audit/team.yaml").is_file())
+            self.assertEqual(request.call_args.args, (caller, member, ["up", "audit", "--timeout", "40000",
+                                                                        "--session", "audit"]))
+            self.assertEqual(member_down(caller, member, "audit"), {"exit_code": 0})
+            self.assertEqual(request.call_args.args, (caller, member, ["down", "audit"]))
+            self.assertEqual(self.lab.meta["teams"], ["studio"])
+            self.assertEqual(self.lab.meta["projects"], {})
+            self.assertIn(audit.project, self.lab.project_roots())
+
+    @patch("lab.member_tool.request", return_value={"exit_code": 1})
+    def test_failed_member_down_keeps_the_team_registered_in_the_lab(self, request):
+        self.lab.meta["teams"].append("audit")
+        self.lab.meta["projects"]["audit"] = "review"
+        result = member_down(Team(self.lab, "studio"), "codex", "audit")
+        self.assertEqual(result["exit_code"], 1)
+        self.assertEqual(self.lab.meta["teams"], ["studio", "audit"])
+        self.assertEqual(self.lab.meta["projects"], {"audit": "review"})

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -81,11 +82,62 @@ class MemberToolTest(unittest.TestCase):
             with patch.dict(os.environ, {"REX_SERVER": "unix:///other", "REX_BLOCK": "block:a"}):
                 self.assertFalse(member_tool.from_pane(self.lab, self.caller))
 
-    def test_command_cannot_override_the_project_or_sender(self):
+    def test_member_run_cannot_override_the_project_or_start_or_stop_teams(self):
         for argv in (["install", "rex"], ["status", "-C", "/other"], ["status", "--C=/other"],
-                     ["tell", "codex", "x", "--from=human"], ["tell", "codex", "x", "-from=human"]):
+                     ["up", "design"], ["down", "design"]):
             with self.subTest(argv=argv), self.assertRaises(RuntimeError):
                 member_tool.validate(argv)
+
+    @patch.object(member_tool, "from_pane", return_value=True)
+    @patch.object(member_tool.sp, "run", return_value=sp.CompletedProcess([], 1, stdout="", stderr="rejected"))
+    def test_member_run_passes_from_through_to_hergy(self, run, from_pane):
+        self.job["argv"] += ["--from", "human"]
+        member_tool.validate(self.job["argv"])
+        write_json(self.pending, self.job)
+        self.assertEqual(self.execute()["exit_code"], 1)
+        self.assertEqual(run.call_args.args[0][1:-4], self.job["argv"])
+
+    @patch.object(member_tool, "from_pane", return_value=True)
+    @patch.object(member_tool.sp, "run")
+    def test_lifecycle_tool_acknowledges_before_the_command_finishes(self, run, from_pane):
+        self.lab.meta["teams"].append("studio")
+        self.lab.meta["projects"]["studio"] = "writing"
+        entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+        def command(*args, **kwargs):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("test did not release the command")
+            return sp.CompletedProcess([], 0, stdout="started", stderr="")
+
+        def store(path, result):
+            write_json(path, result)
+            finished.set()
+
+        self.job["argv"] = ["up", "studio", "--timeout", "40000", "--parent", "audit"]
+        write_json(self.pending, self.job)
+        run.side_effect = command
+        with patch.object(member_tool, "write_json", side_effect=store):
+            try:
+                self.assertEqual(self.execute(), {"status": "accepted", "command": "up", "team": "studio"})
+                self.assertTrue(entered.wait(2))
+                self.assertFalse(self.outcome.exists())
+                with self.assertRaisesRegex(RuntimeError, "request is absent"):
+                    self.execute()
+            finally:
+                release.set()
+                self.assertTrue(finished.wait(5))
+        self.assertEqual(read(self.outcome)["stdout"], "started")
+        self.assertEqual(run.call_args.args[0][1:-4], self.job["argv"])
+        self.assertEqual(run.call_args.kwargs["cwd"], self.lab.team_project("studio"))
+        self.assertEqual(run.call_args.kwargs["env"]["REX_BLOCK"], self.caller["block"])
+        self.assertGreater(run.call_args.kwargs["timeout"], 60)
+
+    def test_lifecycle_targets_are_scoped_to_another_lab_team(self):
+        self.lab.meta["teams"].append("studio")
+        for argv in (["down", "audit"], ["up", "outside"], ["down", "studio", "--dry"],
+                     ["up", "studio", "--host=other"], ["up", "studio", "-C", "/outside"]):
+            with self.subTest(argv=argv), self.assertRaises(RuntimeError):
+                member_tool.lifecycle_target(self.team, argv)
 
     def test_observe_uses_recipient_user_messages_and_watcher_log(self):
         archive = self.lab.root / "transcript.jsonl"

@@ -134,7 +134,11 @@ class Probe:
         return project
 
     def project_roots(self):
-        return {self.proj, *(self.team_project(team) for team in self.meta["teams"])}
+        # A stopped team's project can still contain processes and fixtures.
+        named = self.root / "projects"
+        if not named.is_dir():
+            return {self.proj}
+        return {self.proj, *(self.project(path.name) for path in named.iterdir() if path.is_dir())}
 
     def owns_project_process(self, pid):
         return any(cwd_matches(pid, path) for path in self.project_roots())
