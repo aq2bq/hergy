@@ -24,7 +24,7 @@ func TestSubmitRecordsInitialPromptAndProgress(t *testing.T) {
 	l.WithWaitClock(func() time.Time { return now }, nil)
 	l.place(member.Name.String(), "fixture-pane")
 
-	if err := l.start(&member, staffing.StartupContinuation{}, "demo"); err != nil {
+	if err := l.start(&member, staffing.StartupUp{Instance: instance.String(), Command: "hergy up demo"}, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	input := driver.input

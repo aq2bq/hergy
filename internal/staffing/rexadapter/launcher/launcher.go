@@ -226,7 +226,7 @@ func (l *Launcher) BootIn(workspace, up string) error {
 	}
 	l.trimStripAgain()
 	l.notify(Event{CreatedPanes: len(members), Workspace: l.workspace})
-	next := staffing.StartupContinuation{Operation: staffing.StartupUp, Instance: l.teamInstance.String(), Up: up}
+	next := staffing.StartupUp{Instance: l.teamInstance.String(), Command: up}
 	var undelivered []error
 	for i := range members {
 		if err := l.start(&members[i], next, l.teamTabLabel()); err != nil {
@@ -461,7 +461,7 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	from, depth := tab.from, 0
 	for _, target := range targets {
 		if !target.makesPane() {
-			err := l.restart(target, selfPane, staffing.StartupContinuation{Operation: staffing.StartupRefresh})
+			err := l.restart(target, selfPane, staffing.StartupRefresh{})
 			if err != nil {
 				if !IsUndelivered(err) {
 					return err
@@ -694,7 +694,7 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 	if err := l.namePane(member.Name.String()); err != nil {
 		return err
 	}
-	return l.start(member, staffing.StartupContinuation{Operation: staffing.StartupRefresh}, tabLabel)
+	return l.start(member, staffing.StartupRefresh{}, tabLabel)
 }
 
 // restart replaces this run's block in place and bootstraps its replacement.
@@ -797,7 +797,7 @@ func (l *Launcher) Hire(worker *staffing.MemberStart, task string, now func() ti
 	if err := l.driver.Rename(pane, worker.Name); err != nil {
 		return err
 	}
-	if err := l.start(worker, staffing.StartupContinuation{Operation: staffing.StartupHire}, label); err != nil {
+	if err := l.start(worker, staffing.StartupHire{}, label); err != nil {
 		if missing, ok := errors.AsType[*Undelivered](err); ok {
 			missing.Recovery = hireRetry(l.project.String(), l.teamInstance.String(), worker, task)
 		}
