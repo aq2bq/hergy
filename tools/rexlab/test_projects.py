@@ -100,3 +100,9 @@ class ProjectsTest(unittest.TestCase):
         with patch("probe.time.sleep"), patch("probe.time.monotonic", side_effect=range(100)):
             Team(self.lab, "studio").accept("pane", r"❯\s*Yes, I trust this folder", no)
         self.assertEqual(keys, ["down", "down", "enter"])
+
+    def test_only_commands_with_a_project_get_the_directory(self):
+        studio = Team(self.lab, "studio")
+        self.assertIn("-C", studio.command("status", "studio"))
+        for name in ("link", "unlink", "transcript"):
+            self.assertNotIn("-C", studio.command(name, "studio"))

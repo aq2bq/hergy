@@ -14,6 +14,8 @@ from probe import ACCOUNT, COMMAND_DIR_FLAGS, HERE, SAFE_ENV, blocked_option, pr
 MEMBERS = ("claude", "codex")
 MODELS = {"claude": "claude-haiku-5-5", "codex": "gpt-6-luna"}
 READY = "REXLAB_READY"
+# These commands select team instances by name alone and refuse -C.
+NO_DIRECTORY = ("link", "unlink", "transcript")
 CLEANUP_LINE = re.compile(r"^\d{2}:\d{2}:\d{2} staffing: pane cleanup ")
 
 
@@ -264,7 +266,8 @@ class Team:
         return sessions
 
     def command(self, *args):
-        return [str(self.lab.binary), *args, "-C", str(self.project), "--lang", "en"]
+        directory = [] if args[0] in NO_DIRECTORY else ["-C", str(self.project)]
+        return [str(self.lab.binary), *args, *directory, "--lang", "en"]
 
     def hergy(self, *args):
         self.lab.guard()
