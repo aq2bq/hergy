@@ -17,7 +17,6 @@
 
 ### Fixed
 
-- Use the registered project for named `hergy status`.
 - Deliver boxed messages and handoff questions once the recipient is ready, and serialize watcher input with `hergy tell`.
 
 ## 0.18.2 - 2026-12-26
