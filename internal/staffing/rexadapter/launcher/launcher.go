@@ -930,7 +930,7 @@ func (l *Launcher) workerPanesIn(tabID string, name domainname.Seen) ([]downTarg
 // there.
 func (l *Launcher) closeWorkerTab(tab rexadapter.Tab, name domainname.Seen, dry bool, plan staffing.Down) (bool, error) {
 	if dry {
-		l.report(staffing.DownNotice{Kind: staffing.DownClosingWorkerTab, Target: name, Dry: true})
+		l.report(staffing.ClosingWorkerTabNotice(name, dry))
 		return true, nil
 	}
 	still, err := l.driver.Tabs()
@@ -947,7 +947,7 @@ func (l *Launcher) closeWorkerTab(tab rexadapter.Tab, name domainname.Seen, dry 
 	if err := closeTab(tab.ID); err != nil {
 		return false, err
 	}
-	l.report(staffing.DownNotice{Kind: staffing.DownClosingWorkerTab, Target: name})
+	l.report(staffing.ClosingWorkerTabNotice(name, dry))
 	return true, nil
 }
 
@@ -1044,7 +1044,7 @@ func downAgentPlacements(agents []rexadapter.Agent) []staffing.DownPlacement {
 func (l *Launcher) closeTargets(plan staffing.InstanceDownPlan, dry bool) (staffing.DownExecution, error) {
 	var execution staffing.DownExecution
 	for _, member := range plan.Missing {
-		l.report(staffing.DownNotice{Kind: staffing.DownMissingMember, Target: member, Dry: dry})
+		l.report(staffing.MissingMemberNotice(member, dry))
 	}
 	l.stage(progress.Step{Stage: progress.ClosingMembers})
 	var deadline time.Time

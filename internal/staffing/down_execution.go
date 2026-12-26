@@ -73,66 +73,115 @@ func (d DownExecution) Counts() DownCounts {
 	return count
 }
 
-// DownNoticeKind distinguishes reports made before closing from their summaries.
-type DownNoticeKind uint8
-
-// Notices cover individual close plans and their final counts.
-const (
-	DownMissingMember DownNoticeKind = iota + 1
-	DownClosingMember
-	DownClosingCaller
-	DownClosingWorkerCaller
-	DownClosingStopped
-	DownClosingWorker
-	DownClosingWorkerTab
-	DownNothingVisible
-	DownSkippedWorker
-	DownCompleted
-)
-
 // DownNotice is reportable progress from a down or its preview.
 type DownNotice struct {
-	Kind           DownNoticeKind
-	Dry            bool
-	Target         name.Seen
-	Pane           DownPane
-	Count, Missing int
+	detail DownNoticeDetail
 }
 
 func (DownNotice) staffingReport() {}
 
+// Detail gives the facts for rendering this notice.
+func (n DownNotice) Detail() DownNoticeDetail { return n.detail }
+
+// DownNoticeDetail describes a close, an absent target, or the final counts.
+//
+//sumtype:decl
+type DownNoticeDetail interface{ downNoticeDetail() }
+
+// PaneCloseNotice identifies the pane being closed or previewed.
+type PaneCloseNotice struct {
+	Name name.Seen
+	Pane PaneRef
+	Dry  bool
+}
+
+type (
+	// DownClosingMember reports a close of a member's pane.
+	DownClosingMember struct{ PaneCloseNotice }
+	// DownClosingCaller reports a close of the calling member's pane.
+	DownClosingCaller struct{ PaneCloseNotice }
+	// DownClosingWorkerCaller reports a close of the calling worker's pane.
+	DownClosingWorkerCaller struct{ PaneCloseNotice }
+	// DownClosingStopped reports a close of a stopped pane.
+	DownClosingStopped struct{ PaneCloseNotice }
+	// DownClosingWorker reports a close of a worker's pane.
+	DownClosingWorker struct{ PaneCloseNotice }
+
+	// DownMissingMember reports a requested member that is absent.
+	DownMissingMember struct {
+		Target name.Seen
+		Dry    bool
+	}
+	// DownClosingWorkerTab reports a close of a worker's tab.
+	DownClosingWorkerTab struct {
+		Target name.Seen
+		Dry    bool
+	}
+	// DownNothingVisible reports an instance with no visible panes to close.
+	DownNothingVisible struct{ Target name.Seen }
+	// DownSkippedWorker reports a worker with neither a pane nor a tab to close.
+	DownSkippedWorker struct{ Target name.Seen }
+
+	// DownCompleted reports the accepted or previewed pane closes and absent members.
+	DownCompleted struct {
+		Count, Missing int
+		Dry            bool
+	}
+)
+
+func (DownClosingMember) downNoticeDetail()       {}
+func (DownClosingCaller) downNoticeDetail()       {}
+func (DownClosingWorkerCaller) downNoticeDetail() {}
+func (DownClosingStopped) downNoticeDetail()      {}
+func (DownClosingWorker) downNoticeDetail()       {}
+func (DownMissingMember) downNoticeDetail()       {}
+func (DownClosingWorkerTab) downNoticeDetail()    {}
+func (DownNothingVisible) downNoticeDetail()      {}
+func (DownSkippedWorker) downNoticeDetail()       {}
+func (DownCompleted) downNoticeDetail()           {}
+
+// MissingMemberNotice identifies the absent member in a down plan.
+func MissingMemberNotice(target name.Seen, dry bool) DownNotice {
+	return DownNotice{DownMissingMember{Target: target, Dry: dry}}
+}
+
+// ClosingWorkerTabNotice identifies the worker whose tab will close.
+func ClosingWorkerTabNotice(target name.Seen, dry bool) DownNotice {
+	return DownNotice{DownClosingWorkerTab{Target: target, Dry: dry}}
+}
+
 // Notice identifies the close to report before issuing the request.
 func (p DownPane) Notice(dry bool) DownNotice {
-	kind := DownClosingMember
+	pane := PaneCloseNotice{Name: p.Name, Pane: p.Pane, Dry: dry}
 	switch {
 	case p.Caller && p.Worker:
-		kind = DownClosingWorkerCaller
+		return DownNotice{DownClosingWorkerCaller{pane}}
 	case p.Caller:
-		kind = DownClosingCaller
+		return DownNotice{DownClosingCaller{pane}}
 	case p.Stopped:
-		kind = DownClosingStopped
+		return DownNotice{DownClosingStopped{pane}}
 	case p.Worker:
-		kind = DownClosingWorker
+		return DownNotice{DownClosingWorker{pane}}
 	}
-	return DownNotice{Kind: kind, Pane: p, Dry: dry}
+	return DownNotice{DownClosingMember{pane}}
 }
 
 // InstanceSummary chooses between a close count and an already absent launch.
 func (d DownExecution) InstanceSummary(teamInstance name.Seen, dry bool, missing int) DownNotice {
 	count := d.Counts().Total()
 	if count == 0 {
-		return DownNotice{Kind: DownNothingVisible, Target: teamInstance, Dry: dry}
+		return DownNotice{DownNothingVisible{Target: teamInstance}}
 	}
-	return DownNotice{Kind: DownCompleted, Dry: dry, Count: count, Missing: missing}
+	return DownNotice{DownCompleted{Count: count, Missing: missing, Dry: dry}}
 }
 
 // WorkerSummary reports a worker skipped only when neither pane nor tab closed.
 func (d DownExecution) WorkerSummary(worker name.Seen, dry, tabClosed bool) DownNotice {
 	count := d.Counts().Total()
 	if count == 0 && !tabClosed {
-		return DownNotice{Kind: DownSkippedWorker, Target: worker, Dry: dry}
+		return DownNotice{DownSkippedWorker{Target: worker}}
 	}
-	return DownNotice{Kind: DownCompleted, Dry: dry, Count: count}
+	return DownNotice{DownCompleted{Count: count, Dry: dry}}
 }
 
 // DownTimeout describes remaining panes in the order they are reported.

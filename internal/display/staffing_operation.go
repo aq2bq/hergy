@@ -40,7 +40,7 @@ func StaffingStage(step progress.Step) string {
 func StaffingReport(report staffing.OperationReport) string {
 	switch r := report.(type) {
 	case staffing.DownNotice:
-		return downNotice(r)
+		return downNotice(r.Detail())
 	case staffing.StartupWait:
 		return i18n.Tf("launcher.startup_blocked", r.Member, tabNamed(r.Tab, r.TabID), r.Pane, r.Kind)
 	case staffing.BootCompleted:
@@ -69,9 +69,8 @@ func StaffingReport(report staffing.OperationReport) string {
 		return i18n.Tf("next", i18n.Tf("launcher.refresh_added_next", r.Instance)) + "\n"
 	case staffing.PromptsResent:
 		return i18n.Tf("launcher.reprompt_submitted", strings.Join(r.Members, ", "))
-	default:
-		return ""
 	}
+	return ""
 }
 
 func tabNamed(label, id string) string {
@@ -110,23 +109,23 @@ func startupCommand(next staffing.StartupContinuation, member string) string {
 	panic("missing startup continuation")
 }
 
-func downNotice(r staffing.DownNotice) string {
-	switch r.Kind {
+func downNotice(notice staffing.DownNoticeDetail) string {
+	switch r := notice.(type) {
 	case staffing.DownMissingMember:
 		if r.Dry {
 			return i18n.Tf("down.would_skip", r.Target)
 		}
 		return i18n.Tf("down.skipped", r.Target)
 	case staffing.DownClosingMember:
-		return closePaneText(r, "down.would_close", "down.closing")
+		return closePaneText(r.PaneCloseNotice, "down.would_close", "down.closing")
 	case staffing.DownClosingCaller:
-		return closePaneText(r, "down.would_close_self", "down.closing_self")
+		return closePaneText(r.PaneCloseNotice, "down.would_close_self", "down.closing_self")
 	case staffing.DownClosingWorkerCaller:
-		return closePaneText(r, "down.would_close_worker_self", "down.closing_worker_self")
+		return closePaneText(r.PaneCloseNotice, "down.would_close_worker_self", "down.closing_worker_self")
 	case staffing.DownClosingStopped:
-		return closePaneText(r, "down.would_close_stopped", "down.closing_stopped")
+		return closePaneText(r.PaneCloseNotice, "down.would_close_stopped", "down.closing_stopped")
 	case staffing.DownClosingWorker:
-		return closePaneText(r, "down.would_close_worker", "down.closing_worker")
+		return closePaneText(r.PaneCloseNotice, "down.would_close_worker", "down.closing_worker")
 	case staffing.DownClosingWorkerTab:
 		if r.Dry {
 			return i18n.Tf("down.would_close_tab", r.Target)
@@ -141,16 +140,15 @@ func downNotice(r staffing.DownNotice) string {
 			return i18n.Tf("down.dry_done", r.Count, r.Missing)
 		}
 		return i18n.Tf("down.done", r.Count, r.Missing)
-	default:
-		return ""
 	}
+	panic("missing down notice detail")
 }
 
-func closePaneText(r staffing.DownNotice, preview, closing string) string {
+func closePaneText(r staffing.PaneCloseNotice, preview, closing string) string {
 	if r.Dry {
-		return i18n.Tf(preview, r.Pane.Name, r.Pane.Pane)
+		return i18n.Tf(preview, r.Name, r.Pane)
 	}
-	return i18n.Tf(closing, r.Pane.Name, r.Pane.Pane)
+	return i18n.Tf(closing, r.Name, r.Pane)
 }
 
 type staffingReportError struct {
