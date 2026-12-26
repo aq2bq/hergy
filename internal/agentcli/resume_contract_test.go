@@ -1,6 +1,7 @@
 package agentcli
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -113,24 +114,46 @@ func exactResumeRule(argv []string) []rexrules.Rule {
 }
 
 func TestRexResumeRulesContract(t *testing.T) {
-	rules := RexResumeRules(Here{Bin: contractBin, StateDir: contractState})
-	if len(rules) != 4 {
-		t.Fatalf("got %d harness rules, want 4", len(rules))
+	here := Here{Bin: contractBin, StateDir: contractState}
+	byKind := make(map[string]rexrules.Rule)
+	for _, entry := range drivers {
+		t.Run(entry.name, func(t *testing.T) {
+			driver := entry.Driver
+			resume, supported := driver.RexResume()
+			if driver.noRexResume {
+				if supported || resume.LaunchArgv != nil || resume.RestoreArgv != nil ||
+					resume.ReportedSession != nil || resume.SelectProcess != nil {
+					t.Fatal("driver opts out of Rex resume but supplies Rex resume callbacks")
+				}
+				return
+			}
+			if !supported {
+				t.Fatal("driver must implement Rex resume or set noRexResume")
+			}
+			if resume.LaunchArgv == nil || resume.RestoreArgv == nil ||
+				resume.ReportedSession == nil || resume.SelectProcess == nil {
+				t.Fatal("driver has an incomplete Rex resume implementation")
+			}
+			rule := resume.Rule(here)
+			if rule.Name == "" {
+				t.Fatal("Rex resume rule must have a name")
+			}
+			byKind[entry.name] = rule
+			member := LaunchInput{Kind: agentkind.FromProfile(entry.name), Cwd: "/fixture/project"}
+			own := []rexrules.Rule{rule}
+			if got, managed := driver.ForecastRexResume(here, member, own, own); !got.Fits() || !managed {
+				t.Errorf("driver's own Rex rule does not cover its forecast: %+v, managed=%t", got, managed)
+			}
+		})
 	}
-	for i, tt := range []struct {
-		name                    string
-		command                 []rexrules.Word
-		detect, builtIn, extend bool
-	}{
-		{"agy", []rexrules.Word{rexrules.Literal("agy"), rexrules.Literal("--conversation"), rexrules.UUID()}, true, false, false},
-		{"claude", []rexrules.Word{rexrules.Literal("claude"), rexrules.Literal("--resume"), rexrules.UUID()}, false, true, false},
-		{"codex", []rexrules.Word{rexrules.Literal("codex"), rexrules.Literal("resume"), rexrules.UUID()}, true, true, true},
-		{"hergy-opencode", []rexrules.Word{rexrules.Literal(contractBin), rexrules.Literal("__rex-opencode"), rexrules.Literal(contractState), rexrules.Name(), rexrules.Name()}, true, false, false},
-	} {
-		got := rules[i]
-		if got.Name != tt.name || !reflect.DeepEqual(got.Command, tt.command) ||
-			got.Detect != tt.detect || got.BuiltIn != tt.builtIn || got.Extend != tt.extend {
-			t.Errorf("rule %d = %+v, want %+v", i, got, tt)
-		}
+	if t.Failed() {
+		return
+	}
+	var want []rexrules.Rule
+	for _, kind := range slices.Sorted(maps.Keys(byKind)) {
+		want = append(want, byKind[kind])
+	}
+	if got := RexResumeRules(here); !reflect.DeepEqual(got, want) {
+		t.Errorf("RexResumeRules = %+v, want registered rules in kind name order: %+v", got, want)
 	}
 }

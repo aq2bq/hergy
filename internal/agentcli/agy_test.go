@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 )
 
 const agyFixtureID = "11111111-2222-3333-4444-555555555555"
@@ -182,5 +183,10 @@ func TestAgyReportsResumeOnceAfterRexRestoresTheProcess(t *testing.T) {
 }
 
 func TestAgyRexResumeRuleCoversPlan(t *testing.T) {
-	checkRexResumePlan(t, agentkind.FromProfile("agy"), []string{"--model", "fixture"}, nil)
+	checkRexResumePlan(t, agentkind.FromProfile("agy"), []string{"--model", "fixture"}, func(Here) rexrules.Rule {
+		return rexrules.Rule{
+			Name: "agy", Detect: true,
+			Command: []rexrules.Word{rexrules.Literal("agy"), rexrules.Literal("--conversation"), rexrules.UUID()},
+		}
+	}, nil)
 }

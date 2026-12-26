@@ -26,6 +26,12 @@ type Driver struct {
 	app               agentkind.RexName
 	recovery          LiveRecovery
 	ready             func(rexclient.Status, func() (string, error)) (rexclient.Status, error)
+
+	// Registered drivers declare any intentional use of these fallbacks.
+	directLaunch bool
+	noForget     bool
+	noHook       bool
+	noRexResume  bool
 }
 
 // drivers is ordered for presentation. Each entry owns one integrated kind.

@@ -8,12 +8,11 @@ import (
 )
 
 func TestClaudeRexResumeRuleCoversPlan(t *testing.T) {
-	checkRexResumePlan(t, agentkind.FromProfile("claude"), []string{"--model", "fixture"}, func(rule rexrules.Rule) rexrules.Rule {
-		if !rule.BuiltIn || rule.Extend {
-			t.Fatal("Claude must use Rex's own rule")
+	// Rex keeps these flags in its built-in Claude rule.
+	checkRexResumePlan(t, agentkind.FromProfile("claude"), []string{"--model", "fixture"}, func(Here) rexrules.Rule {
+		return rexrules.Rule{
+			Name: "claude", BuiltIn: true,
+			Command: []rexrules.Word{rexrules.Literal("claude"), rexrules.Literal("--resume"), rexrules.UUID()},
 		}
-		// Rex 1.0.1 keeps these flags in its built-in Claude rule.
-		rule.Flags = rexrules.Keep("--settings --model", "")
-		return rule
-	})
+	}, rexrules.Keep("--settings --model", ""))
 }

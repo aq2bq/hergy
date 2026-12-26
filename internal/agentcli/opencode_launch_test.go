@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"go.uber.org/goleak"
 )
 
@@ -122,5 +123,13 @@ func TestRexOpenCodeChildReportsWhileReadingItsOwnInput(t *testing.T) {
 }
 
 func TestOpenCodeRexResumeRuleCoversPlan(t *testing.T) {
-	checkRexResumePlan(t, agentkind.FromProfile("opencode"), []string{"--standalone"}, nil)
+	checkRexResumePlan(t, agentkind.FromProfile("opencode"), []string{"--standalone"}, func(here Here) rexrules.Rule {
+		return rexrules.Rule{
+			Name: "hergy-opencode", Detect: true,
+			Command: []rexrules.Word{
+				rexrules.Literal(here.Bin), rexrules.Literal("__rex-opencode"), rexrules.Literal(here.StateDir),
+				rexrules.Name(), rexrules.Name(),
+			},
+		}
+	}, nil)
 }

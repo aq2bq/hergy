@@ -21,6 +21,7 @@ var claudeDriver = Driver{
 	profile:   claudeProfile,
 	rexResume: nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
 	app:       agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
+	noForget:   true,
 	recovery:   LiveRecovery{process: "claude", screen: claudeObserveScreen, history: claudeHistory},
 	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
 	transcript: readClaudeTranscript, resume: nativeResume{claudeResumeOption, findClaudeSessions},
