@@ -1,6 +1,7 @@
 package turntaking
 
 import (
+	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/recovery"
@@ -188,10 +189,15 @@ func (t *Instance) deliverAnswer(q *question, to *Member, at time.Time) *message
 	msg := &message{from: from, to: to.Party(), text: q.turn.reply, at: at, delivery: QuestionDelivery, state: Boxed, handoff: h}
 	h.message = msg
 	to.box = append(to.box, msg)
-	if to.agent != nil && !to.agent.exited && to.agent.readiness != Working && to.agent.readiness != WaitingForPermission {
+	if to.agent != nil && !to.agent.exited && to.agent.readiness != Working && to.agent.readiness != WaitingForPermission &&
+		!slices.ContainsFunc(to.box, fromTeam) {
 		t.deliverBox(to, at)
 	}
 	return msg
+}
+
+func fromTeam(m *message) bool {
+	return m.from.outside == OutsideAgent && m.from.outsideMember != (staffing.MemberRef{})
 }
 
 // legacyMessageTime retains an actual wire timestamp, without assigning a

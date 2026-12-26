@@ -23,7 +23,11 @@ func (w *turnWatcher) watchRex(ctx context.Context, bound *rexdriver.Rex) error 
 	if err != nil {
 		return err
 	}
-	files, err := turnfile.WatchChanges(store.Path(w.team), w.signals, w.tells)
+	dirs := []string{w.signals, w.tells}
+	if w.inbox != "" {
+		dirs = append(dirs, w.inbox)
+	}
+	files, err := turnfile.WatchChanges(store.Path(w.team), dirs...)
 	if err != nil {
 		return err
 	}
@@ -85,7 +89,7 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 			}
 		}
 		w.tick(witnessedTurnExits(observed)...)
-		if err := files.Wait(ctx, next, earlierDeadline(w.watch.NextDeadline(), deadline)); err != nil {
+		if err := files.Wait(ctx, next, earlierDeadline(earlierDeadline(w.watch.NextDeadline(), deadline), w.inboxRetry)); err != nil {
 			return err
 		}
 	}

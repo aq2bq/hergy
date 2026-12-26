@@ -52,6 +52,10 @@ export const terms = {
     "en": "edge",
     "ja": "エッジ"
   },
+  "entry-member": {
+    "en": "entry member",
+    "ja": "窓口のメンバー"
+  },
   "find": {
     "en": "Find",
     "ja": "探す"

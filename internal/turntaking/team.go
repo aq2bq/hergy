@@ -25,6 +25,7 @@ type Party struct {
 	member        *Member
 	outside       Outside
 	outsideMember staffing.MemberRef
+	address       staffing.TeamAddress
 	noOne         bool
 }
 
@@ -34,10 +35,17 @@ func (m *Member) Party() Party { return Party{member: m} }
 // FromOutside returns a party outside the team instance.
 func FromOutside(who Outside) Party { return Party{outside: who} }
 
+// OutsideMember identifies a particular participant across the team instance boundary.
+func OutsideMember(address staffing.TeamAddress, ref staffing.MemberRef) Party {
+	return Party{outside: OutsideAgent, outsideMember: ref, address: address}
+}
+
 // NoOne is the choice to hand on to nobody.
 func NoOne() Party { return Party{noOne: true} }
 
-func (p Party) waitsForReply() bool { return p.member != nil }
+func (p Party) teamParty() bool { return p.address != (staffing.TeamAddress{}) }
+
+func (p Party) waitsForReply() bool { return p.member != nil || p.teamParty() }
 
 // Label names the party for display.
 func (p Party) Label() string {
@@ -46,6 +54,9 @@ func (p Party) Label() string {
 	}
 	if p.member != nil {
 		return p.member.Name
+	}
+	if p.address != (staffing.TeamAddress{}) {
+		return p.address.String()
 	}
 	if p.outsideMember.Name != "" {
 		return p.outsideMember.Name
@@ -182,12 +193,13 @@ type DisplayTurn struct {
 
 // Instance owns the turns and handoffs of one launch.
 type Instance struct {
-	launch      staffing.LaunchRef
-	members     []*Member
-	edges       []*Edge
-	handoffs    []*handoff
-	turnsLog    []turnLogEntry
-	hookReplies map[hookKey]HookReplyDestination
+	launch         staffing.LaunchRef
+	members        []*Member
+	edges          []*Edge
+	handoffs       []*handoff
+	turnsLog       []turnLogEntry
+	hookReplies    map[hookKey]HookReplyDestination
+	teamCandidates map[staffing.MemberRef][]Party
 }
 
 // NewInstance creates an empty turn-taking model for a launch.
@@ -414,6 +426,11 @@ func (m *Member) forgetDepartedParties(keep func(Party) bool) {
 	}
 }
 
+// SetTeamCandidates supplies the permitted parent and pair choices for this reading.
+func (t *Instance) SetTeamCandidates(choices map[staffing.MemberRef][]Party) {
+	t.teamCandidates = choices
+}
+
 // Candidates lists eligible destinations for a handoff question.
 func (t *Instance) Candidates(member *Member, waiting []Party) []Party {
 	out := slices.Clone(waiting)
@@ -430,6 +447,11 @@ func (t *Instance) Candidates(member *Member, waiting []Party) []Party {
 	}
 	if member.hire != nil {
 		add(member.hire.From)
+	}
+	for _, party := range t.teamCandidates[member.ref] {
+		if !slices.ContainsFunc(out, func(current Party) bool { return current.address == party.address }) {
+			out = append(out, party)
+		}
 	}
 	return out
 }

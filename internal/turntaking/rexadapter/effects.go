@@ -33,6 +33,7 @@ type Effects struct {
 	Target   func(short string) (domainname.Target, error)
 	Recovery func(staffing.AgentRef) recovery.RecipientDisposition
 	Clock    func() time.Time
+	SendTeam func(turntaking.TeamReply) error
 }
 
 // TellRecorded renders the accepted tell.
@@ -82,6 +83,17 @@ func (w Effects) completeTurn(member, source string, result *turntaking.TurnResu
 		w.Ask(member, outcome.Question, route)
 	case turntaking.AnswerDeliveredOutcome:
 		w.Deliver(outcome.Delivery, route)
+	case turntaking.TeamAnswerOutcome:
+		err := w.SendTeam(outcome.Reply)
+		w.Instance.FinishTeamAnswer(result, err == nil)
+		if err != nil {
+			fmt.Fprintln(w.Log, outcome.Reply.Text)
+			fmt.Fprint(w.Log, i18n.Tf("turns.to_human_undelivered", member, outcome.Reply.Address, err.Error()))
+			w.Band.Note(member, outsideTurnLabel, "✗", w.Clock())
+		} else {
+			fmt.Fprint(w.Log, i18n.Tf("turns.boxed", member, outcome.Reply.Address, route))
+			w.Band.Note(member, outcome.Reply.Address.String(), "→", w.Clock())
+		}
 	case turntaking.AnswerBoxedOutcome:
 		from, to := outcome.Message.From().Label(), outcome.Message.To().Label()
 		fmt.Fprint(w.Log, i18n.Tf("turns.boxed", from, to, route))
@@ -166,6 +178,10 @@ func (w Effects) Deliver(batch turntaking.BoxDelivery, route string) {
 		route = i18n.Tf("turns.route_answer", route)
 	}
 	input := batch.Input()
+	if input.FromTeam && w.Recovery != nil && w.Recovery(batch.Recipient()).ReplacementPending() {
+		w.Instance.RequeueDelivery(batch)
+		return
+	}
 	from, to := input.From.Label(), input.To.Label()
 	w.promptBatch(batch, handoffText(input.Messages), from, to, route)
 	w.Band.Note(from, to, "→", w.Clock())

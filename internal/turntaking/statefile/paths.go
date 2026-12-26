@@ -24,7 +24,7 @@ func LogPath(stateDir, teamInstance string) string {
 // next team instance of that name starts with the human holding the turn.
 func Clear(stateDir, teamInstance string) error {
 	var first error
-	for _, path := range []string{Path(stateDir, teamInstance), SignalDir(stateDir, teamInstance), TellDir(stateDir, teamInstance)} {
+	for _, path := range []string{Path(stateDir, teamInstance), SignalDir(stateDir, teamInstance), TellDir(stateDir, teamInstance), InboxDir(stateDir, teamInstance)} {
 		if err := os.RemoveAll(path); err != nil && first == nil {
 			first = err
 		}

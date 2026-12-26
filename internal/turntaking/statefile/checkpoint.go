@@ -28,9 +28,10 @@ type Checkpoint struct {
 }
 
 type savedParty struct {
-	Member        int                `json:"Member"`
-	Outside       turntaking.Outside `json:"Outside"`
-	OutsideMember savedMemberRef     `json:"OutsideMember"`
+	Member        int                  `json:"Member"`
+	Outside       turntaking.Outside   `json:"Outside"`
+	OutsideMember savedMemberRef       `json:"OutsideMember"`
+	Address       staffing.TeamAddress `json:"Address,omitzero"`
 }
 
 type savedMember struct {
@@ -106,11 +107,12 @@ type savedMessage struct {
 }
 
 type savedQuestion struct {
-	Turn       int                      `json:"Turn"`
-	Handoffs   []int                    `json:"Handoffs"`
-	Candidates []int                    `json:"Candidates"`
-	AskedAt    time.Time                `json:"AskedAt"`
-	State      turntaking.QuestionState `json:"State"`
+	Turn            int                      `json:"Turn"`
+	Handoffs        []int                    `json:"Handoffs"`
+	Candidates      []int                    `json:"Candidates"`
+	PartyCandidates []savedParty             `json:"PartyCandidates,omitempty"`
+	AskedAt         time.Time                `json:"AskedAt"`
+	State           turntaking.QuestionState `json:"State"`
 }
 
 type savedTell struct {
@@ -281,7 +283,7 @@ func checkpointIDs[V any](entries []V, lookup func(V) int) []int {
 }
 
 func (w *checkpointWriter) party(p turntaking.PartyRecord) savedParty {
-	return savedParty{Member: w.member(p.Member), Outside: p.Outside, OutsideMember: saveMemberRef(p.OutsideMember)}
+	return savedParty{Member: w.member(p.Member), Outside: p.Outside, OutsideMember: saveMemberRef(p.OutsideMember), Address: p.Address}
 }
 
 func (w *checkpointWriter) member(m *turntaking.MemberRecord) int {
@@ -346,6 +348,9 @@ func (w *checkpointWriter) question(q *turntaking.QuestionRecord) int {
 	if fresh {
 		value := savedQuestion{Turn: w.turn(q.Turn), Handoffs: checkpointIDs(q.Handoffs, w.handoff),
 			Candidates: checkpointIDs(q.Candidates, w.member), AskedAt: q.AskedAt, State: q.State}
+		for _, party := range q.PartyCandidates {
+			value.PartyCandidates = append(value.PartyCandidates, w.party(party))
+		}
 		w.save.Questions[i-1] = value
 	}
 	return i
@@ -411,7 +416,7 @@ func savedRefs[T any](r *checkpointReader, rows []*T, ids []int) []*T {
 }
 
 func (r *checkpointReader) party(p savedParty) turntaking.PartyRecord {
-	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember.restore()}
+	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember.restore(), Address: p.Address}
 }
 
 func restoreCheckpoint(c Checkpoint) (*turntaking.Instance, error) {
@@ -475,6 +480,9 @@ func (r *checkpointReader) restoreRelations(c Checkpoint) {
 	for i, row := range c.Questions {
 		*r.questions[i] = turntaking.QuestionRecord{Turn: savedRef(r, r.turns, row.Turn), Handoffs: savedRefs(r, r.handoffs, row.Handoffs),
 			Candidates: savedRefs(r, r.members, row.Candidates), State: row.State, AskedAt: row.AskedAt}
+		for _, party := range row.PartyCandidates {
+			r.questions[i].PartyCandidates = append(r.questions[i].PartyCandidates, r.party(party))
+		}
 	}
 	for i, row := range c.Tells {
 		*r.tells[i] = turntaking.TellRecord{From: r.party(row.From), To: r.party(row.To), At: row.At, Handoff: savedRef(r, r.handoffs, row.Handoff)}

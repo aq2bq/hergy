@@ -1,6 +1,7 @@
 package turntaking
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -19,11 +20,13 @@ func (q questionReader) Input() QuestionInput {
 type BoxInput struct {
 	From, To Party
 	Messages []Message
+	FromTeam bool
 }
 
 func (d boxDeliveryReader) Input() BoxInput {
 	last := d.messages[len(d.messages)-1]
-	return BoxInput{From: last.from, To: last.to, Messages: d.Messages()}
+	return BoxInput{From: last.from, To: last.to, Messages: d.Messages(),
+		FromTeam: slices.ContainsFunc(d.messages, fromTeam)}
 }
 
 func (m messageReader) InputText() string {

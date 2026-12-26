@@ -21,8 +21,8 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-// TellInput names an unresolved recipient and optional sender. Dry mode keeps
-// the existing template-only contract: it reads neither Rex nor workers.
+// TellInput names an unresolved recipient and optional sender. Dry mode
+// resolves the plan from files without querying Rex.
 type TellInput struct {
 	MemberInput
 	From, Body string
@@ -41,6 +41,9 @@ type TellResult struct {
 // Tell resolves both parties, sends once and records the handoff for the
 // watcher. Its existing turn rules apply equally to members and hired workers.
 func Tell(ctx context.Context, in TellInput) (TellResult, error) {
+	if out, handled, err := teamTellRoute(ctx, &in); handled {
+		return out, err
+	}
 	r, read, err := resolveTell(ctx, in)
 	if err != nil {
 		return TellResult{}, err

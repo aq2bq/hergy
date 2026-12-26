@@ -196,6 +196,12 @@ type (
 		Message  Message
 		Delivery BoxDelivery
 	}
+	// TeamAnswerOutcome offers an answer for another instance's inbox.
+	TeamAnswerOutcome struct {
+		Reply     TeamReply
+		question  *question
+		recipient Party
+	}
 	// EndUnseenOutcome means the turn ended without a known completion.
 	EndUnseenOutcome struct{}
 	// QuestionBoxedOutcome carries a question queued for later asking.
@@ -216,6 +222,7 @@ func (ReturnedToOutsideOutcome) turnOutcome() {}
 func (AskedOutcome) turnOutcome()             {}
 func (AnswerBoxedOutcome) turnOutcome()       {}
 func (AnswerDeliveredOutcome) turnOutcome()   {}
+func (TeamAnswerOutcome) turnOutcome()        {}
 func (EndUnseenOutcome) turnOutcome()         {}
 func (QuestionBoxedOutcome) turnOutcome()     {}
 func (QuestionUpdatedOutcome) turnOutcome()   {}
@@ -241,6 +248,13 @@ func (o answerBoxedOutcome) outcomeView() TurnOutcome {
 
 func (o answerDeliveredOutcome) outcomeView() TurnOutcome {
 	return AnswerDeliveredOutcome{Question: o.Question.view(), Waiting: slices.Clone(o.Waiting), Message: o.Message.view(), Delivery: o.Delivery.view()}
+}
+
+func (o teamAnswerOutcome) outcomeView() TurnOutcome {
+	return TeamAnswerOutcome{question: o.Question, recipient: o.Recipient, Reply: TeamReply{
+		Address: o.Recipient.address, Sender: o.Question.turn.agent.member.ref, Recipient: o.Recipient.outsideMember,
+		Text: o.Question.turn.reply, At: o.At,
+	}}
 }
 
 func (o questionBoxedOutcome) outcomeView() TurnOutcome {

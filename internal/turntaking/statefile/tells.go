@@ -24,21 +24,25 @@ type Tell struct {
 	Body         string
 	OriginPane   string
 	OriginMember staffing.MemberRef
+	TeamAddress  staffing.TeamAddress
+	TeamMember   staffing.MemberRef
 }
 
 type savedTellNote struct {
-	From         string         `json:"from"`
-	To           string         `json:"to"`
-	At           time.Time      `json:"at"`
-	Body         string         `json:"body,omitempty"`
-	OriginPane   string         `json:"origin_pane,omitempty"`
-	OriginMember savedMemberRef `json:"origin_member,omitzero"`
+	From         string               `json:"from"`
+	To           string               `json:"to"`
+	At           time.Time            `json:"at"`
+	Body         string               `json:"body,omitempty"`
+	OriginPane   string               `json:"origin_pane,omitempty"`
+	OriginMember savedMemberRef       `json:"origin_member,omitzero"`
+	TeamAddress  staffing.TeamAddress `json:"team_address,omitzero"`
+	TeamMember   savedMemberRef       `json:"team_member,omitzero"`
 }
 
 func (note Tell) saved() savedTellNote {
 	return savedTellNote{
 		From: note.From, To: note.To, At: note.At, Body: note.Body, OriginPane: note.OriginPane,
-		OriginMember: saveMemberRef(note.OriginMember),
+		OriginMember: saveMemberRef(note.OriginMember), TeamAddress: note.TeamAddress, TeamMember: saveMemberRef(note.TeamMember),
 	}
 }
 
@@ -51,7 +55,7 @@ func (note *Tell) UnmarshalJSON(raw []byte) error {
 	err := json.Unmarshal(raw, &saved)
 	*note = Tell{
 		From: saved.From, To: saved.To, At: saved.At, Body: saved.Body, OriginPane: saved.OriginPane,
-		OriginMember: saved.OriginMember.restore(),
+		OriginMember: saved.OriginMember.restore(), TeamAddress: saved.TeamAddress, TeamMember: saved.TeamMember.restore(),
 	}
 	return err
 }
@@ -156,7 +160,9 @@ func takeNotesIf[T any](dir string, selectNote func(T) NoteAction) ([]T, error) 
 func (note Tell) Record(teamInstance *turntaking.Instance, origin staffing.AcceptedTellOrigin) *turntaking.Tell {
 	to := turntaking.FromOutside(turntaking.Human)
 	var disposition recovery.RecipientDisposition
-	if note.To != to.Label() {
+	if note.TeamAddress != (staffing.TeamAddress{}) {
+		to = turntaking.OutsideMember(note.TeamAddress, note.TeamMember)
+	} else if note.To != to.Label() {
 		member := teamInstance.NamedMember(note.To)
 		if member == nil {
 			return nil
