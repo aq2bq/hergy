@@ -15,10 +15,8 @@ func (w *turnWatcher) applyTeamCandidates(launch *staffing.Launch) {
 		return
 	}
 	instance := w.watch.Instance()
-	choices, err := w.relay.teamCandidates(staffing.Run{Instance: w.team.String(), Launch: launch.Ref()})
-	if err != nil {
-		fmt.Fprint(w.out, i18n.Tf("turns.read_error", "relations", err.Error()))
-	}
+	choices, failures, err := w.relay.teamCandidates(staffing.Run{Instance: w.team.String(), Launch: launch.Ref()})
+	w.reportTeamCandidateErrors(failures, err)
 	byMember := make(map[staffing.MemberRef][]turntaking.Party)
 	for _, member := range instance.Members() {
 		if slices.Contains(w.graph.DefinedDestinations(member.Name), w.graph.Human.ID()) {
@@ -28,39 +26,70 @@ func (w *turnWatcher) applyTeamCandidates(launch *staffing.Launch) {
 	instance.SetTeamCandidates(byMember)
 }
 
-func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, error) {
+func (w *turnWatcher) reportTeamCandidateErrors(failures []error, relationsErr error) {
+	if relationsErr != nil {
+		line := i18n.Tf("turns.read_error", "relations", relationsErr.Error())
+		if line != w.relationsReadError {
+			fmt.Fprint(w.out, line)
+			w.relationsReadError = line
+		}
+		return
+	}
+	w.relationsReadError = ""
+	var current []string
+	for _, err := range failures {
+		line := i18n.Tf("turns.read_error", "relations", err.Error())
+		if !slices.Contains(w.teamCandidateErrors, line) {
+			fmt.Fprint(w.out, line)
+		}
+		current = append(current, line)
+	}
+	w.teamCandidateErrors = current
+}
+
+func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, []error, error) {
 	relations, err := r.store.Relations()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var choices []turntaking.Party
+	var failures []error
 	others := relations.Of(run)
 	for _, role := range []string{"parent", "pair"} {
 		for _, other := range others {
 			if other.Kind != role {
 				continue
 			}
-			instance, err := name.ParseInstanceName(other.Run.Instance)
+			party, err := r.teamCandidate(other.Run)
 			if err != nil {
-				return nil, err
-			}
-			reading, err := r.endpointRun(instance, other.Run.Launch)
-			if err != nil {
-				return nil, err
-			}
-			entry, err := entryMember(r.cat, reading)
-			if err != nil {
-				return nil, err
-			}
-			for _, part := range reading.Staffing().Participations() {
-				if part.Label == entry.String() {
-					choices = append(choices, turntaking.OutsideMember(staffing.TeamAddress{Instance: instance}, part.Member))
-					break
-				}
+				failures = append(failures, fmt.Errorf("%s: %w", other.Run.Instance, err))
+			} else if party != (turntaking.Party{}) {
+				choices = append(choices, party)
 			}
 		}
 	}
-	return choices, nil
+	return choices, failures, nil
+}
+
+func (r teamRelay) teamCandidate(run staffing.Run) (turntaking.Party, error) {
+	instance, err := name.ParseInstanceName(run.Instance)
+	if err != nil {
+		return turntaking.Party{}, err
+	}
+	reading, err := r.endpointRun(instance, run.Launch)
+	if err != nil {
+		return turntaking.Party{}, err
+	}
+	entry, err := entryMember(r.cat, reading)
+	if err != nil {
+		return turntaking.Party{}, err
+	}
+	for _, part := range reading.Staffing().Participations() {
+		if part.Label == entry.String() {
+			return turntaking.OutsideMember(staffing.TeamAddress{Instance: instance}, part.Member), nil
+		}
+	}
+	return turntaking.Party{}, nil
 }
 
 func (w *turnWatcher) sendTeamAnswer(reply turntaking.TeamReply) error {

@@ -21,8 +21,8 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-// TellInput names an unresolved recipient and optional sender. Dry mode keeps
-// the existing template-only contract: it reads neither Rex nor workers.
+// TellInput names an unresolved recipient and optional sender. Dry mode
+// resolves the plan from files without querying Rex.
 type TellInput struct {
 	MemberInput
 	From, Body string

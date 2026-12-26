@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,90 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 	if err := relay.deposit(from, to, "after down", now.Add(3*time.Second)); err == nil {
 		t.Fatal("sent to a stopped launch")
 	}
+}
+
+func TestTeamTellDryChecksRelationsForRegisteredCallers(t *testing.T) {
+	_, studio, _, _ := teamRelayFixture(t)
+	part := studio.Staffing().Participations()[0]
+	t.Setenv("REX_BLOCK", string(part.Agent.Pane))
+	argv := []string{"tell", "lead", "report", "--from", "lead", "--team", "design"}
+	_, sendErr, sendCode := run(argv...)
+	_, dryErr, dryCode := run(append(argv, "--dry")...)
+	if sendCode == 0 || dryCode != sendCode || dryErr != sendErr || !strings.Contains(dryErr, "no active relation") {
+		t.Fatalf("send: exit %d, %q; dry: exit %d, %q", sendCode, sendErr, dryCode, dryErr)
+	}
+	if got := mustRun(t, "tell", "lead", "report", "--team", "audit", "--dry"); !strings.Contains(got, "would send to @audit") {
+		t.Fatalf("related dry run = %q", got)
+	}
+
+	t.Setenv("REX_BLOCK", "block:01a27827-3a33-7c5c-b1d2-0000000000ff")
+	if got := mustRun(t, append(argv, "--dry")...); !strings.Contains(got, "would send to design-lead") {
+		t.Fatalf("unregistered dry run = %q", got)
+	}
+}
+
+func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.T) {
+	relay, studio, _, design := teamRelayFixture(t)
+	if err := relay.store.Link(staffing.Relation{Kind: staffing.ParentChild, A: design.Run(), B: studio.Run()}); err != nil {
+		t.Fatal(err)
+	}
+	def, err := registeredTemplate(relay.cat, design)
+	if err != nil {
+		t.Fatal(err)
+	}
+	templatePath := filepath.Join(def.Dir, "team.yaml")
+	template := readFile(t, templatePath)
+	relationsPath := filepath.Join(relay.dir, "relations.json")
+	relations := readFile(t, relationsPath)
+
+	def, err = registeredTemplate(relay.cat, studio)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	w := newTurnWatcher(studio.Name(), def.Graph, nil, turnfile.Path(relay.dir, studio.Name().String()), &log)
+	w.relay = &relay
+	if _, err := w.watch.Prepare(studio.Generation(), studio.Name().String(), studio.Staffing().Participations(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	apply := func() { w.applyTeamCandidates(studio.Staffing()) }
+	checkErrors := func(peer, snapshot int) {
+		t.Helper()
+		got := log.String()
+		if strings.Count(got, "relations cannot be read: design:") != peer ||
+			strings.Count(got, "relations cannot be read: "+relationsPath+":") != snapshot {
+			t.Fatalf("want %d peer errors and %d snapshot errors, got %q", peer, snapshot, got)
+		}
+	}
+
+	writeFile(t, templatePath, "broken: [")
+	choices, failures, err := relay.teamCandidates(studio.Run())
+	if err != nil || len(failures) != 1 || len(choices) != 1 || choices[0].Label() != "@audit" {
+		t.Fatalf("partial choices = %v, failures = %v, error = %v", choices, failures, err)
+	}
+	apply()
+	apply()
+	checkErrors(1, 0)
+
+	writeFile(t, relationsPath, "[")
+	apply()
+	apply()
+	checkErrors(1, 1)
+	writeFile(t, relationsPath, relations)
+	apply()
+	checkErrors(1, 1)
+
+	writeFile(t, templatePath, template)
+	choices, failures, err = relay.teamCandidates(studio.Run())
+	if err != nil || len(failures) != 0 || len(choices) != 2 || choices[0].Label() != "@design" || choices[1].Label() != "@audit" {
+		t.Fatalf("recovered choices = %v, failures = %v, error = %v", choices, failures, err)
+	}
+	apply()
+	writeFile(t, templatePath, "broken: [")
+	apply()
+	writeFile(t, relationsPath, "[")
+	apply()
+	checkErrors(2, 2)
 }
 
 func TestWatcherTeamQuestionRoutesOriginalReplyOrReturnsItOutside(t *testing.T) {

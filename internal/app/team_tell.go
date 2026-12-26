@@ -173,7 +173,7 @@ func (r teamRelay) deposit(from, to teamEndpoint, body string, at time.Time) err
 func teamTellRoute(ctx context.Context, in *TellInput) (TellResult, bool, error) {
 	pane := CurrentPane()
 	explicit := strings.HasPrefix(in.Member, "@")
-	if !explicit && (in.Dry || pane.String() == "" || in.Instance.String() == "") {
+	if !explicit && (pane.String() == "" || in.Instance.String() == "") {
 		return TellResult{}, false, nil
 	}
 	store, err := staffingfile.Open()
