@@ -128,7 +128,7 @@ var localeMessages = map[string]Text{
 	"status.recovery_unknown":            english("not recovered: hergy cannot tell whether it is {{idle}}"),
 	"status.recovery_unreadable":         english("not recovered: hergy cannot read the pane"),
 	"status.recovery_held_suffix":        english(" (messages are held)"),
-	"send.team_heading":                  bilingual("From %s, %s (reply with hergy tell %s \"<message>\"): %s", "%s の %s より（返事は hergy tell %s \"<本文>\"）: %s"),
+	"send.team_heading":                  bilingual("From %s, %s (only if it needs a reply: hergy tell %s \"<message>\"): %s", "%s の %s より（返事が要るときだけ hergy tell %s \"<本文>\"）: %s"),
 	"send.team_queued":                   english("Queued for %s\n"),
 	"send.recovery_held":                 english("%s is recovering after the Rex restart; the message is held and delivered when it is back"),
 	"send.recovery_not_held":             english("%s has exited and will not restart automatically. The message was not held."),

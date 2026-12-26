@@ -8,7 +8,7 @@
   "error.team_tell_no_entry": "%s has no entry member. Specify a member with @instance/member.",
   "error.team_tell_unrelated": "%s and %s have no active relation. Link them with `hergy link %s --pair %s` or with `--parent`.",
   "error.team_tell_old_watcher": "%s has a watcher that cannot read the inbox. Update the watcher before sending.",
-  "send.team_heading": "From %s, %s (reply with hergy tell %s \"<message>\"): %s",
+  "send.team_heading": "From %s, %s (only if it needs a reply: hergy tell %s \"<message>\"): %s",
   "send.team_queued": "Queued for %s\n",
   "profile.model-value-string": "must be a non-empty string",
   "profile.fast-value-boolean": "must be true or false",
