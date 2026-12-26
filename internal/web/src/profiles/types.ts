@@ -5,6 +5,7 @@
 // 帯に渡す下書き）だけをここで名付ける。
 import type { components } from '../../../apicontract/api-types';
 import type { Place, Schemas } from '../lib/api.js';
+import type { ProfileModel, ProfileModelSupport } from '../lib/profile-model.js';
 import type { ProfileDraft, ProfileEditing, ReadonlyDeep } from '../lib/editing.js';
 
 // ---- the API's own shapes ----------------------------------------------
@@ -67,8 +68,8 @@ export type IslandHQ = {
   error?: string;
 };
 
-export type KindSettings = {
-  model?: boolean; effort?: boolean; fast?: boolean; effortNeedsModel?: boolean;
+export type KindSettings = ProfileModelSupport & {
+  effortNeedsModel?: boolean;
   fastByModel?: boolean; fastMayBeUnavailable?: boolean;
 };
 type KindChoice = { name: string; settings?: KindSettings };
@@ -97,9 +98,6 @@ export type Row = {
   group: string;
   kind: string;
   kindClass: string;
-  model?: string;
-  effort?: string;
-  fast?: boolean;
   args: string;
   env: string[];
   more: number;
@@ -112,18 +110,9 @@ export type Row = {
   isNew: boolean;
   open: boolean;
   panels: Panel[];
-};
+} & ProfileModel;
 
-export type ChangeSet = {
-  name: boolean;
-  kind: boolean;
-  model: boolean;
-  effort: boolean;
-  fast: boolean;
-  args: boolean[];
-  env: { key: boolean; value: boolean }[];
-  count: number;
-};
+export type ChangeSet = ProfileEditing['flags']['value'];
 
 export type FocusAsk = { key: string; field: string; index: number; select: boolean; scroll?: boolean; seq: number };
 

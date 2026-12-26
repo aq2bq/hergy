@@ -23,17 +23,15 @@ type apiProfile struct{ s *Server }
 // apiProfileSummary is the profile list's columns: the kind a profile runs and
 // the words it runs with, and the people that name it (spec-boundary 5).
 type apiProfileSummary struct {
-	Kind      string       `json:"kind"`
-	KindClass string       `json:"kindClass"`
-	Model     string       `json:"model,omitempty"`
-	Effort    string       `json:"effort,omitempty"`
-	Fast      *bool        `json:"fast,omitempty"`
-	Args      string       `json:"args"`
-	Env       []string     `json:"env"`
-	More      int          `json:"more"`
-	Users     int          `json:"users"`
-	Roles     string       `json:"roles"`
-	Chips     []p2UserChip `json:"chips"`
+	Kind      string `json:"kind"`
+	KindClass string `json:"kindClass"`
+	profileModelJSON
+	Args  string       `json:"args"`
+	Env   []string     `json:"env"`
+	More  int          `json:"more"`
+	Users int          `json:"users"`
+	Roles string       `json:"roles"`
+	Chips []p2UserChip `json:"chips"`
 }
 
 // List is GET /api/profile: both files' profiles as items, the files' hashes,
@@ -119,7 +117,7 @@ func p2ItemOf(row p2Row, project, shared p2File, selected string) apiItem {
 		doc := panel.Draft
 		if panel.File == selected {
 			summary.Kind, summary.KindClass = doc.Kind, panel.KindClass
-			summary.Model, summary.Effort, summary.Fast = doc.Model, doc.Effort, doc.Fast
+			summary.profileModelJSON = doc.profileModelJSON
 			summary.Args = strings.Join(doc.Args, " ")
 			for _, pair := range doc.Env[:min(2, len(doc.Env))] {
 				summary.Env = append(summary.Env, pair.Key+"="+pair.Value)

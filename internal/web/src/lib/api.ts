@@ -1,5 +1,6 @@
 import { term } from './terms.generated.js';
 import { mark } from './diagnostics.js';
+import { profileModelValues, type ProfileModelField } from './profile-model.js';
 import type { PromptRequest } from '../templates/prompt-source.js';
 import type { EditedRequest } from './editing.js';
 // lib/api.ts — the one way a screen talks to the server (spec-boundary 7, r-2cc2).
@@ -312,7 +313,7 @@ export type ProfilePanel = {
   file: Place; label: string; path: string; saved: boolean;
   other: Place; otherLabel: string;
   name: string; kind: string;
-  model?: string; effort?: string; fast?: boolean; migrate?: boolean;
+  migrate?: boolean;
   args: string[]; env: Schemas['ProfileEnvPair'][];
   argsJSON: string; envJSON: string;
   savedName: string; savedKind: string; savedArgs: string; savedEnv: string;
@@ -322,7 +323,7 @@ export type ProfilePanel = {
   // problem is why this place's file cannot be read: the row stands and says so
   // (r-ea17, d-17ab).
   problem: string;
-};
+} & Pick<Schemas['ProfileDoc'], ProfileModelField>;
 
 export function profileTuning(effort?: string, fast?: boolean): string {
   return [effort && `推論 ${effort}`, fast === undefined ? '' : fast ? '高速 オン' : '高速 オフ'].filter(Boolean).join(' · ');
@@ -333,11 +334,10 @@ export type ProfileRow = {
   name: string; kind: string; kindClass: string; mark: string;
   new: boolean; open: boolean;
   places: { label: string; state: string }[];
-  model?: string; effort?: string; fast?: boolean;
   args: string; env: string[]; more: number;
   users: number; roles: string; err: number; warn: number;
   chips: Schemas['ProfileChip'][]; panels: ProfilePanel[];
-};
+} & Pick<Schemas['ProfileSummary'], ProfileModelField>;
 
 // profileRow is one item read as the row the list draws: each place becomes a
 // panel, and the item's summary its columns.
@@ -354,7 +354,7 @@ function profileRow(item: ListItem<'profile'>, isOpen: boolean): ProfileRow {
       file, label: PLACE_LABEL[file], path: place.path || '', saved: true,
       other, otherLabel: PLACE_LABEL[other],
       name: doc.name || '', kind: doc.kind || '',
-      model: doc.model, effort: doc.effort, fast: doc.fast, migrate: doc.migrate,
+      ...profileModelValues(doc), migrate: doc.migrate,
       args: doc.args || [], env: doc.env || [],
       argsJSON: jsonOf(doc.args), envJSON: jsonOf(doc.env),
       savedName: doc.name || '', savedKind: doc.kind || '',
@@ -369,7 +369,7 @@ function profileRow(item: ListItem<'profile'>, isOpen: boolean): ProfileRow {
     name: item.name || '', kind: s.kind || '', kindClass: s.kindClass || '', mark: item.mark || ((hidden).includes('global') ? 'hidden' : hidden.length ? 'in_effect' : ''),
     new: false, open: !!isOpen,
     places: names.map((file) => ({ label: PLACE_LABEL[file], state: hidden.indexOf(file) >= 0 ? 'shadow' : 'on' })),
-    model: s.model, effort: s.effort, fast: s.fast,
+    ...profileModelValues(s),
     args: s.args || '', env: s.env || [], more: s.more || 0,
     users: s.users || 0, roles: s.roles || '', err: c.err, warn: c.warn,
     chips: s.chips || [], panels,
