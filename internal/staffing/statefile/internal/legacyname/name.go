@@ -1,4 +1,5 @@
 // Package legacyname provides the name API used by the frozen v0.17 writer.
+// Remove this adapter when the frozen Staffing writer is removed (B1).
 package legacyname
 
 import "github.com/aq2bq/hergy/internal/domain/name"

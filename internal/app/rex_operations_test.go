@@ -67,16 +67,17 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	}
 
 	var early struct {
-		Team, Definition, Project string
-		TeamYAML                  string `json:"team_yaml"`
-		Workspace                 staffingfile.Workspace
-		StartedAt                 time.Time `json:"started_at"`
-		Members                   []staffingfile.Receipt
+		Team, Project string
+		Template      string `json:"definition"`
+		TeamYAML      string `json:"team_yaml"`
+		Workspace     staffingfile.Workspace
+		StartedAt     time.Time `json:"started_at"`
+		Members       []staffingfile.Receipt
 	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "registration-at-run.json"))), &early); err != nil {
 		t.Fatal(err)
 	}
-	if early.Team != "alpha" || early.Definition != "demo" || early.Project != f.proj ||
+	if early.Team != "alpha" || early.Template != "demo" || early.Project != f.proj ||
 		early.TeamYAML != filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml") ||
 		early.Workspace.ID != teststate.LaunchSession || !early.StartedAt.Equal(activityNow) || len(early.Members) != 0 {
 		t.Fatalf("Rex placement saw incomplete startup facts: %+v", early)
