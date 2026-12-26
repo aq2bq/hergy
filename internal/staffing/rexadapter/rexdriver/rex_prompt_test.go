@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
+	"github.com/aq2bq/hergy/internal/statefile"
 
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 
@@ -151,5 +154,100 @@ func TestRexStatusMatchesArgv0AfterTheExecutableIsRenamed(t *testing.T) {
 				t.Fatalf("matched status = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestWatcherPromptRefusesInputWhenRexRechecksWorking(t *testing.T) {
+	member := stopHookMember(t)
+	r, a, _ := rexClaudeFixture(t, member, true)
+	block := name.PaneID(a.BlockID)
+	pastes := 0
+	r.run = func(_ context.Context, in []byte, args ...string) ([]byte, error) {
+		var input struct {
+			RequireIdle bool `json:"require_idle"`
+		}
+		if args[0] != "do" {
+			t.Fatalf("expected a prompt operation, got %q", args)
+		}
+		if err := json.Unmarshal(in, &input); err != nil {
+			t.Fatal(err)
+		}
+		// The watcher saw idle, but the same foreground now reports working
+		// on the status read within the Rex prompt operation.
+		beforePaste, _, _ := strings.Cut(args[len(args)-1], `input("paste"`)
+		if input.RequireIdle && strings.Contains(beforePaste, `if working and rex.args.require_idle then return refuse("hergy:working") end`) {
+			return []byte("hergy:working\n"), errors.New("rex stopped before input")
+		}
+		pastes++
+		return []byte("hergy:submitted\nhergy:sent\n"), nil
+	}
+	if err := r.ConfirmPrompt(block, "boxed reply"); !staffingrex.Is(err, staffingrex.NotReady) {
+		t.Errorf("box delivery = %v, want refusal before input", err)
+	}
+	if err := r.PromptWait(block, "handoff question", 5000); !staffingrex.Is(err, staffingrex.NotReady) {
+		t.Errorf("question = %v, want refusal before input", err)
+	}
+	if pastes != 0 {
+		t.Errorf("watcher pasted %d times while the recipient was working", pastes)
+	}
+	if err := r.Prompt(block, "direct tell"); err != nil || pastes != 1 {
+		t.Errorf("direct input = %v with %d pastes, want one paste", err, pastes)
+	}
+}
+
+func TestWatcherPromptHoldsGenerationLockUntilReceipt(t *testing.T) {
+	member := stopHookMember(t)
+	r, a, _ := rexClaudeFixture(t, member, true)
+	block := name.PaneID(a.BlockID)
+	lockPath := filepath.Join(filepath.Dir(r.store.Path(r.team)), ".locks", r.team.String())
+	r.run = func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+		if args[0] != "do" {
+			t.Fatalf("expected a prompt operation, got %q", args)
+		}
+		// A second writer tries to take the tell lock before Rex returns
+		// the receipt for this prompt.
+		other, err := statefile.TryLock(lockPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if other != nil {
+			_ = other.Close()
+			t.Error("a concurrent tell could take the name lock before the watcher received its receipt")
+		}
+		return []byte("hergy:submitted\nhergy:received\n"), nil
+	}
+	if err := r.ConfirmPrompt(block, "boxed reply"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.PromptWait(block, "handoff question", 5000); err != nil {
+		t.Fatal(err)
+	}
+	free, err := statefile.TryLock(lockPath)
+	if err != nil || free == nil {
+		t.Fatalf("name lock did not become available after the watcher received its receipts: %v", err)
+	}
+	_ = free.Close()
+}
+
+func TestWatcherPromptRejectsMissingOrStaleGeneration(t *testing.T) {
+	for _, missing := range []bool{true, false} {
+		member := stopHookMember(t)
+		r, a, _ := rexClaudeFixture(t, member, true)
+		if missing {
+			if err := r.store.EndGeneration(r.team, r.generation); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			r.generation = "previous"
+		}
+		r.run = func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+			t.Fatalf("missing registration = %v: unexpected Rex prompt %q", missing, args)
+			return nil, nil
+		}
+		r.query = queryFromCommands(r.run)
+		err := r.ConfirmPrompt(name.PaneID(a.BlockID), "boxed reply")
+		if !errors.Is(err, staffing.ErrRunChanged) {
+			t.Fatalf("missing registration = %v: prompt error = %v, want changed run", missing, err)
+		}
 	}
 }

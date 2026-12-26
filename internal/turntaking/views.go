@@ -282,6 +282,14 @@ func (t *Instance) QuestionFailed(q Question, at time.Time) {
 	}
 }
 
+// RequeueQuestion defers a question refused before any input was sent.
+func (t *Instance) RequeueQuestion(q Question) {
+	refused, ok := q.(questionReader)
+	if ok && refused.question != nil && t.contains(refused.turn.agent.member) {
+		t.requeueQuestion(refused.question)
+	}
+}
+
 // DeliveryReceived confirms that a submitted batch landed.
 func (t *Instance) DeliveryReceived(delivery BoxDelivery) {
 	if batch, ok := delivery.(boxDeliveryReader); ok && batch.boxDelivery != nil && batch.team == t {

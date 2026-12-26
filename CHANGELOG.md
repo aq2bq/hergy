@@ -7,6 +7,10 @@
 - Use `hergy link` and `hergy unlink` to manage parent-child and pair relations
   between running team instances. `hergy status` shows their relations.
 
+### Fixed
+
+- Deliver boxed messages and handoff questions once the recipient is ready, and serialize watcher input with `hergy tell`.
+
 ## 0.18.2 - 2026-12-26
 
 ### Fixed

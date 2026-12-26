@@ -121,6 +121,28 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 	}
 }
 
+func (t *Instance) requeueQuestion(q *question) {
+	member := q.turn.agent.member
+	if member.question != q {
+		return
+	}
+	member.question = nil
+	member.waitingQuestions = slices.Insert(member.waitingQuestions, 0, q)
+	// The watcher has not saved the offered question as an asked fact yet.
+	for i, entry := range slices.Backward(t.turnsLog) {
+		fact, ok := entry.Fact.(turnResolvedFact)
+		if !ok || fact.Turn != q.turn || !entry.At.Equal(q.askedAt) {
+			continue
+		}
+		if _, asked := fact.Resolution.(askedResolution); asked {
+			fact.Resolution = questionBoxedResolution{}
+			t.turnsLog[i].Fact = fact
+			break
+		}
+	}
+	q.askedAt = time.Time{}
+}
+
 func (t *Instance) questionFailed(q *question, at time.Time) {
 	member := q.turn.agent.member
 	if member.question != q {

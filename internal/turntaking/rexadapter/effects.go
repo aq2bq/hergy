@@ -11,6 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
@@ -144,10 +145,14 @@ func (w Effects) Ask(member string, question turntaking.Question, route string) 
 		waiting = i18n.Handedf("turns.waiting_for", strings.Join(labels, ", "))
 	}
 	text := i18n.Handedf("turns.question", waiting, strings.Join(candidates, string(i18n.Handed("turns.or"))))
-	fmt.Fprint(w.Log, i18n.Tf("turns.asked", member, waitingText(labels), route))
 	if err == nil {
 		err = w.Prompt.PromptWait(target, text, int(input.Wait.Milliseconds()))
 	}
+	if staffingrex.Is(err, staffingrex.Busy) {
+		w.Instance.RequeueQuestion(question)
+		return
+	}
+	fmt.Fprint(w.Log, i18n.Tf("turns.asked", member, waitingText(labels), route))
 	if err != nil {
 		w.Instance.QuestionFailed(question, w.Clock())
 		fmt.Fprint(w.Log, i18n.Tf("turns.to_human_unanswered", member, err.Error()))

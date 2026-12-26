@@ -40,6 +40,7 @@ const (
 	Unconfirmed
 	NotReady // input was refused before submission
 	NoStatus // the intended process had no status before submission
+	Busy     // the intended process was working before submission
 )
 
 func (e *Failure) Error() string { return e.Cause.Error() }
@@ -48,7 +49,7 @@ func (e *Failure) Unwrap() error { return e.Cause }
 // Is reports whether the driver classified an error as kind.
 func Is(err error, kind FailureKind) bool {
 	f, ok := errors.AsType[*Failure](err)
-	return ok && (f.Kind == kind || kind == NotReady && f.Kind == NoStatus)
+	return ok && (f.Kind == kind || kind == NotReady && (f.Kind == NoStatus || f.Kind == Busy))
 }
 
 // Optional reports whether an observation exists. Only authoritative absence
