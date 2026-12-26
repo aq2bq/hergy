@@ -42,18 +42,18 @@ func (s Reading) RexAttempts() []RexAttempt {
 var ErrRunChanged = staffing.ErrRunChanged
 
 // NewRexAttempt assigns an invocation ID before the terminal places its pane.
-func (s Store) NewRexAttempt(team name.TeamName, gen staffing.LaunchRef, label string, kind agentkind.Kind) (RexAttempt, error) {
+func (s Store) NewRexAttempt(team name.InstanceName, gen staffing.LaunchRef, label string, kind agentkind.Kind) (RexAttempt, error) {
 	return s.StageMemberStart(team, gen, label, kind, staffing.ConversationSelection{})
 }
 
 // StageMemberStart records the chosen conversation before Rex starts the process.
-func (s Store) StageMemberStart(team name.TeamName, gen staffing.LaunchRef, label string, kind agentkind.Kind, resume staffing.ConversationSelection) (RexAttempt, error) {
+func (s Store) StageMemberStart(team name.InstanceName, gen staffing.LaunchRef, label string, kind agentkind.Kind, resume staffing.ConversationSelection) (RexAttempt, error) {
 	attempt, _, err := s.reserveRexAttempt(team, gen, label, kind, RexAttempt{}, "", resume, nil)
 	return attempt, err
 }
 
 // StageWatcher records a watcher request in the existing launch.
-func (s Store) StageWatcher(team name.TeamName, gen staffing.LaunchRef, label string) (RexAttempt, error) {
+func (s Store) StageWatcher(team name.InstanceName, gen staffing.LaunchRef, label string) (RexAttempt, error) {
 	a := RexAttempt{ID: s.newInvocation(), Label: label, Watcher: true}
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		return l.StageWatcher(label, staffing.WatcherRef(a.ID))
@@ -62,7 +62,7 @@ func (s Store) StageWatcher(team name.TeamName, gen staffing.LaunchRef, label st
 }
 
 // StageHire saves a hire and its first Rex request in one generation-checked write.
-func (s Store) StageHire(team name.TeamName, gen staffing.LaunchRef, hire staffing.Hire, kind agentkind.Kind) (RexAttempt, error) {
+func (s Store) StageHire(team name.InstanceName, gen staffing.LaunchRef, hire staffing.Hire, kind agentkind.Kind) (RexAttempt, error) {
 	attempt := RexAttempt{ID: s.newInvocation(), Label: hire.Name, Kind: kind, InitialHire: hire.Ref()}
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		return l.StageHire(hire, staffing.InvocationID(attempt.ID), kind)
@@ -72,7 +72,7 @@ func (s Store) StageHire(team name.TeamName, gen staffing.LaunchRef, hire staffi
 
 // StageMemberAfterPaneLoss starts a fresh invocation after the matching pane is
 // confirmed gone. The latest registration is checked under the generation lock.
-func (s Store) StageMemberAfterPaneLoss(team name.TeamName, previous staffing.AgentRef, observed staffing.PaneClose, kind agentkind.Kind) (RexAttempt, error) {
+func (s Store) StageMemberAfterPaneLoss(team name.InstanceName, previous staffing.AgentRef, observed staffing.PaneClose, kind agentkind.Kind) (RexAttempt, error) {
 	attempt := RexAttempt{ID: s.newInvocation(), Label: previous.Member.Name, Kind: kind}
 	err := s.mutateRex(team, previous.Member.Launch, func(l *staffing.Launch) error {
 		_, err := l.StageAfterPaneLoss(previous, observed, staffing.InvocationID(attempt.ID), kind)
@@ -82,7 +82,7 @@ func (s Store) StageMemberAfterPaneLoss(team name.TeamName, previous staffing.Ag
 }
 
 // ReplaceRexAttempt checks and reserves the exact old invocation under the generation lock.
-func (s Store) ReplaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, previous RexAttempt, caller staffing.PaneRef, kind agentkind.Kind) (RexAttempt, error) {
+func (s Store) ReplaceRexAttempt(team name.InstanceName, gen staffing.LaunchRef, previous RexAttempt, caller staffing.PaneRef, kind agentkind.Kind) (RexAttempt, error) {
 	if previous.ID == "" || previous.BlockID == "" {
 		return RexAttempt{}, ErrRunChanged
 	}
@@ -94,7 +94,7 @@ func (s Store) ReplaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, pre
 // the generation lock, and returns the confirmation for that reservation.
 //
 //hergy:reference internal/staffing/rexadapter/rexdriver
-func (s Store) ReplaceAttempt(team name.TeamName, gen staffing.LaunchRef, previous RexAttempt, caller staffing.PaneRef, kind agentkind.Kind,
+func (s Store) ReplaceAttempt(team name.InstanceName, gen staffing.LaunchRef, previous RexAttempt, caller staffing.PaneRef, kind agentkind.Kind,
 	approval staffing.RecoveryReplacement) (RexAttempt, staffing.ReplacementConfirmation, error) {
 	if previous.ID == "" || previous.BlockID == "" || !approval.Valid() {
 		return RexAttempt{}, staffing.ReplacementConfirmation{}, ErrRunChanged
@@ -102,7 +102,7 @@ func (s Store) ReplaceAttempt(team name.TeamName, gen staffing.LaunchRef, previo
 	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous, caller, staffing.ConversationSelection{}, &approval)
 }
 
-func (s Store) reserveRexAttempt(team name.TeamName, gen staffing.LaunchRef, label string, kind agentkind.Kind, previous RexAttempt, caller staffing.PaneRef, resume staffing.ConversationSelection,
+func (s Store) reserveRexAttempt(team name.InstanceName, gen staffing.LaunchRef, label string, kind agentkind.Kind, previous RexAttempt, caller staffing.PaneRef, resume staffing.ConversationSelection,
 	approval *staffing.RecoveryReplacement) (RexAttempt, staffing.ReplacementConfirmation, error) {
 	var confirmation staffing.ReplacementConfirmation
 	a := RexAttempt{ID: s.newInvocation(), Label: label, Kind: kind}
@@ -130,7 +130,7 @@ func (s Store) reserveRexAttempt(team name.TeamName, gen staffing.LaunchRef, lab
 }
 
 // CancelRexAttempt discards a request that did not place a pane.
-func (s Store) CancelRexAttempt(team name.TeamName, gen staffing.LaunchRef, a, previous RexAttempt) error {
+func (s Store) CancelRexAttempt(team name.InstanceName, gen staffing.LaunchRef, a, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		if a.Watcher {
 			return l.CancelWatcher(staffing.WatcherRef(a.ID))
@@ -144,7 +144,7 @@ func (s Store) CancelRexAttempt(team name.TeamName, gen staffing.LaunchRef, a, p
 
 // RollBackReplacement settles the registration after the replacement pane's
 // close attempt.
-func (s Store) RollBackReplacement(team name.TeamName, gen staffing.LaunchRef, replacement, previous RexAttempt, oldClose, newClose staffing.PaneCloseResult) (staffing.ReplacementResult, error) {
+func (s Store) RollBackReplacement(team name.InstanceName, gen staffing.LaunchRef, replacement, previous RexAttempt, oldClose, newClose staffing.PaneCloseResult) (staffing.ReplacementResult, error) {
 	var result staffing.ReplacementResult
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		var err error
@@ -158,7 +158,7 @@ func (s Store) RollBackReplacement(team name.TeamName, gen staffing.LaunchRef, r
 }
 
 // PlaceRexAttempt attaches Rex's returned pane and window to the request.
-func (s Store) PlaceRexAttempt(team name.TeamName, gen staffing.LaunchRef, a RexAttempt, window rexid.Window, block rexid.Block) error {
+func (s Store) PlaceRexAttempt(team name.InstanceName, gen staffing.LaunchRef, a RexAttempt, window rexid.Window, block rexid.Block) error {
 	return s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		if a.Watcher {
 			return l.PlaceWatcher(staffing.WatcherRef(a.ID), staffing.PaneRef(block.String()), window.String())
@@ -173,7 +173,7 @@ func startRequest(l *staffing.Launch, a RexAttempt) staffing.StartRequest {
 }
 
 // ObserveRexTurn records the conversation reported by the addressed invocation.
-func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, source string, block rexid.Block, sessionID string) (bool, error) {
+func (s Store) ObserveRexTurn(team name.InstanceName, generation, label, attempt, source string, block rexid.Block, sessionID string) (bool, error) {
 	changed := false
 	err := s.mutateRex(team, staffing.LaunchRef(generation), func(l *staffing.Launch) error {
 		ref := staffing.AgentRef{Member: l.Member(label), ID: staffing.InvocationID(attempt), Pane: staffing.PaneRef(block.String())}
@@ -185,7 +185,7 @@ func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, so
 }
 
 // RecordTurnDone applies Staffing's admission rule before saving any report.
-func (s Store) RecordTurnDone(team name.TeamName, signal staffing.TurnDoneSignal) (staffing.SignalDisposition, error) {
+func (s Store) RecordTurnDone(team name.InstanceName, signal staffing.TurnDoneSignal) (staffing.SignalDisposition, error) {
 	disposition := staffing.DiscardSignal
 	err := s.WithGeneration(team, signal.Launch, func(state Reading) error {
 		l := state.model
@@ -204,7 +204,7 @@ func (s Store) RecordTurnDone(team name.TeamName, signal staffing.TurnDoneSignal
 }
 
 // ReplacementClosed records the new agent and any old pane still awaiting closure.
-func (s Store) ReplacementClosed(team name.TeamName, gen staffing.LaunchRef, r RexAttempt, oldClose staffing.PaneCloseResult) (staffing.ReplacementResult, error) {
+func (s Store) ReplacementClosed(team name.InstanceName, gen staffing.LaunchRef, r RexAttempt, oldClose staffing.PaneCloseResult) (staffing.ReplacementResult, error) {
 	var result staffing.ReplacementResult
 	err := s.mutateRex(team, gen, func(l *staffing.Launch) error {
 		ref := staffing.AgentRef{Member: l.Member(r.Label), ID: staffing.InvocationID(r.ID), Pane: staffing.PaneRef(r.BlockID)}
@@ -219,7 +219,7 @@ func (s Store) ReplacementClosed(team name.TeamName, gen staffing.LaunchRef, r R
 }
 
 // RecordPromptResult saves the prompt history and confirmed receipt together.
-func (s Store) RecordPromptResult(team name.TeamName, input staffing.PromptInput, result staffing.ReceiptResult, at time.Time) error {
+func (s Store) RecordPromptResult(team name.InstanceName, input staffing.PromptInput, result staffing.ReceiptResult, at time.Time) error {
 	return s.locked(team, func() error {
 		state, exists, err := s.Read(team)
 		if err != nil {
@@ -237,7 +237,7 @@ func (s Store) RecordPromptResult(team name.TeamName, input staffing.PromptInput
 	})
 }
 
-func (s Store) mutateRex(team name.TeamName, gen staffing.LaunchRef, change func(*staffing.Launch) error) error {
+func (s Store) mutateRex(team name.InstanceName, gen staffing.LaunchRef, change func(*staffing.Launch) error) error {
 	applied := false
 	err := s.WithGeneration(team, gen, func(state Reading) error {
 		if err := change(state.model); err != nil {

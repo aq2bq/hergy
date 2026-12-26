@@ -7,7 +7,7 @@ import (
 
 // Target uses the witnessed name before building a target from the definition
 // or worker spelling. An invalid orphan follows the absent-recipient path.
-func Target(team domainname.TeamName, witnessed domainname.Seen, member domainname.MemberName, short string) (domainname.Target, error) {
+func Target(team domainname.InstanceName, witnessed domainname.Seen, member domainname.MemberName, short string) (domainname.Target, error) {
 	if witnessed.String() != "" {
 		return witnessed, nil
 	}

@@ -39,7 +39,7 @@ func planResume(ctx context.Context, in StartInput, r *Resolved) ([]display.Memb
 	if err != nil {
 		return nil, i18n.Errorf("up.resume.read_failed", err)
 	}
-	previous, err := log.ResumeSessions(r.ModelTeamName(), r.Project)
+	previous, err := log.ResumeSessions(r.ModelInstanceName(), r.Project)
 	if err != nil {
 		return nil, i18n.Errorf("up.resume.read_failed", err)
 	}

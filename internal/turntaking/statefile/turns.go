@@ -11,14 +11,14 @@ import (
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
-type savedTeam struct {
+type savedInstance struct {
 	Checkpoint
 	Team              string                  `json:"team"`
 	RollbackQuestions []savedRollbackQuestion `json:"rollback_questions,omitempty"`
 }
 
-// ReadTeam reads the model or exposes the old facts for a one-time import.
-func ReadTeam(path string) (*turntaking.Team, *LegacyState, error) {
+// ReadInstance reads the model or exposes the old facts for a one-time import.
+func ReadInstance(path string) (*turntaking.Instance, *LegacyState, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil, nil
@@ -33,7 +33,7 @@ func ReadTeam(path string) (*turntaking.Team, *LegacyState, error) {
 		return nil, nil, err
 	}
 	if len(header.Model) != 0 {
-		var checkpoint savedTeam
+		var checkpoint savedInstance
 		if err := json.Unmarshal(header.Model, &checkpoint); err != nil {
 			return nil, nil, err
 		}
@@ -50,7 +50,7 @@ func ReadTeam(path string) (*turntaking.Team, *LegacyState, error) {
 // ReadDisplay reads the model's display facts or their legacy equivalents.
 // A missing turns file has no display reading.
 func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
-	team, legacy, err := ReadTeam(path)
+	team, legacy, err := ReadInstance(path)
 	if err != nil {
 		return nil, err
 	}
@@ -67,12 +67,12 @@ func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
 
 // Write publishes both representations together. Only the legacy view is
 // read by an older watcher.
-func Write(path, name string, team *turntaking.Team) error {
+func Write(path, name string, team *turntaking.Instance) error {
 	record := team.Record()
 	value := struct {
 		LegacyState
-		Model savedTeam `json:"turntaking"`
-	}{projectLegacy(team.DisplayReading(), record, name), savedTeam{Checkpoint: captureCheckpoint(record), Team: name, RollbackQuestions: rollbackWire(team)}}
+		Model savedInstance `json:"turntaking"`
+	}{projectLegacy(team.DisplayReading(), record, name), savedInstance{Checkpoint: captureCheckpoint(record), Team: name, RollbackQuestions: rollbackWire(team)}}
 	return writeTurns(path, value)
 }
 
@@ -98,7 +98,7 @@ type savedRollbackQuestion struct {
 	Waiting []string `json:"waiting"`
 }
 
-func rollbackWire(team *turntaking.Team) []savedRollbackQuestion {
+func rollbackWire(team *turntaking.Instance) []savedRollbackQuestion {
 	var rows []savedRollbackQuestion
 	for _, question := range team.RollbackQuestions() {
 		rows = append(rows, savedRollbackQuestion(question))

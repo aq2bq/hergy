@@ -4,8 +4,8 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
 
-func fixtureRunningTeam(s string) domainname.TeamRef {
-	return domainname.TeamFromObservation(fixtureSeen(s))
+func fixtureRunningTeam(s string) domainname.InstanceRef {
+	return domainname.InstanceFromObservation(fixtureSeen(s))
 }
 
 func fixtureSeen(s string) domainname.Seen { return domainname.Observe(s) }

@@ -8,7 +8,7 @@ import "github.com/aq2bq/hergy/internal/domain/name"
 type DefinitionName = name.TemplateName
 
 // TeamName names the running instance in the frozen writer.
-type TeamName = name.TeamName
+type TeamName = name.InstanceName
 
 // ParseDefinitionName reads a template name with the frozen spelling.
 func ParseDefinitionName(value string) (DefinitionName, error) {
@@ -17,5 +17,5 @@ func ParseDefinitionName(value string) (DefinitionName, error) {
 
 // ParseTeamName reads an instance name with the frozen spelling.
 func ParseTeamName(value string) (TeamName, error) {
-	return name.ParseTeamName(value)
+	return name.ParseInstanceName(value)
 }

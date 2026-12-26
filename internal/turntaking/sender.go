@@ -9,7 +9,7 @@ import (
 
 // tellParty imports Staffing's attribution. A sender in a different launch
 // stays outside and keeps that launch and member identity.
-func (t *Team) tellParty(origin staffing.AcceptedTellOrigin) (Party, bool) {
+func (t *Instance) tellParty(origin staffing.AcceptedTellOrigin) (Party, bool) {
 	if !origin.Valid() {
 		return Party{}, false
 	}
@@ -29,7 +29,7 @@ func (t *Team) tellParty(origin staffing.AcceptedTellOrigin) (Party, bool) {
 
 // RecordLegacyTell consumes a v0.17 note or the explicit --from spelling.
 // The older wire format has no sender verification evidence.
-func (t *Team) RecordLegacyTell(from, to, body string, at time.Time, disposition recovery.RecipientDisposition) *Tell {
+func (t *Instance) RecordLegacyTell(from, to, body string, at time.Time, disposition recovery.RecipientDisposition) *Tell {
 	target := FromOutside(Human)
 	if to != "human" {
 		member := t.NamedMember(to)

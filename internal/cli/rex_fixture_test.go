@@ -61,7 +61,7 @@ func registerCLIRun(t *testing.T, project, team, template string, windows ...cli
 
 func registerCLIRunAt(t *testing.T, project, team, template string, at time.Time, windows ...cliRexWindow) {
 	t.Helper()
-	if err := teststate.Write(teststate.Team{Name: team, Template: template, Project: project,
+	if err := teststate.Write(teststate.Instance{Name: team, Template: template, Project: project,
 		WorkspaceID: teststate.LaunchSession, WorkspaceLabel: "fixture", StartedAt: at}); err != nil {
 		t.Fatal(err)
 	}

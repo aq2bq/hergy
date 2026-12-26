@@ -15,7 +15,7 @@ import (
 )
 
 func runTranscript(ctx context.Context, opts *options.Transcript, out io.Writer) error {
-	name, err := domainname.ParseTeamName(opts.Team.String())
+	name, err := domainname.ParseInstanceName(opts.Team.String())
 	if err != nil {
 		return err
 	}

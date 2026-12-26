@@ -155,7 +155,7 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 	name := fixtureSeen("demo")
 	path := turnfile.Path(filepath.Join(stateHome, "hergy"), name.String())
 	at := time.Unix(42, 0)
-	team := turntaking.NewTeam("launch")
+	team := turntaking.NewInstance("launch")
 	team.SetParticipations([]staffing.Participation{
 		{Label: "a", Member: staffing.MemberRef{Launch: "launch", Name: "a"}},
 		{Label: "b", Member: staffing.MemberRef{Launch: "launch", Name: "b"}},
@@ -185,7 +185,7 @@ func TestTurnDisplayReadsTheModelBeforeRollbackKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	turn, watching := readTeamTurn(name, true)
+	turn, watching := readInstanceTurn(name, true)
 	if !watching || turn == nil {
 		t.Fatalf("recorded model turn missing: watching=%t, turn=%+v", watching, turn)
 	}
@@ -206,14 +206,14 @@ func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", stateHome)
 	name := fixtureSeen("demo")
 	path := turnfile.Path(filepath.Join(stateHome, "hergy"), name.String())
-	turn, watching := readTeamTurn(name, true)
+	turn, watching := readInstanceTurn(name, true)
 	if turn != nil || !watching {
 		t.Fatalf("missing file: got (%+v, %t), want (nil, true)", turn, watching)
 	}
 	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: name.String(), Holder: "human", From: "a"}); err != nil {
 		t.Fatal(err)
 	}
-	turn, watching = readTeamTurn(name, true)
+	turn, watching = readInstanceTurn(name, true)
 	input := activity.Input{Team: name, Watching: watching, Turn: turn}
 	if got := activity.Of(input); got.State != turntaking.WaitingTurn || got.Last != "a" {
 		t.Errorf("legacy outside holder activity = %+v, want a reply to a", got)

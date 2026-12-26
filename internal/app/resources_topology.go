@@ -60,7 +60,7 @@ func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog
 // The running project matters even when the definition is global.
 func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []display.PromptRun) (RunTopology, *resource.Failure) {
 	var out RunTopology
-	name, err := domainname.ParseTeamName(team)
+	name, err := domainname.ParseInstanceName(team)
 	if err != nil {
 		return out, &resource.Failure{Text: err.Error()}
 	}

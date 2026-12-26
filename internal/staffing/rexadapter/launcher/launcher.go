@@ -779,7 +779,7 @@ func (l *Launcher) Hire(worker *staffing.MemberStart, task string, now func() ti
 	if err := l.preflightIn(workspace, []staffing.MemberStart{*worker}, l.driver.PaneLabels); err != nil {
 		return err
 	}
-	label := domainname.RunningNames(domainname.TeamFromObservation(l.team)).WorkerTab(worker.Short.String())
+	label := domainname.RunningNames(domainname.InstanceFromObservation(l.team)).WorkerTab(worker.Short.String())
 	hire := staffing.Hire{Name: worker.Name.String(), From: worker.From.String(), Purpose: worker.Purpose, Tab: label, Time: now()}
 	pane, err := l.createTab(workspace, worker, label, &hire)
 	if err != nil {
@@ -974,7 +974,7 @@ type DownReportOrder struct {
 // requested members priority and report absent members, or follow pane order
 // for a stopped launch. It does not change which panes are eligible to close.
 func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool) (staffing.DownExecution, error) {
-	var observed staffing.TeamDownObservation
+	var observed staffing.InstanceDownObservation
 	var agents []rexadapter.Agent
 	var err error
 	if order.RosterFirst {
@@ -1007,7 +1007,7 @@ func (l *Launcher) Down(order DownReportOrder, self domainname.PaneID, dry bool)
 		}
 	}
 	observed.LiveAtPaneRead = downAgentPlacements(agents)
-	plan := staffing.PlanTeamDown(l.team, order.Members, observed, staffing.PaneRef(self))
+	plan := staffing.PlanInstanceDown(l.team, order.Members, observed, staffing.PaneRef(self))
 	return l.closeTargets(plan, dry)
 }
 
@@ -1033,7 +1033,7 @@ func downAgentPlacements(agents []rexadapter.Agent) []staffing.DownPlacement {
 
 // closeTargets closes the other panes first, verifies they are gone, then
 // closes the caller's pane so errors can be reported before it disappears.
-func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (staffing.DownExecution, error) {
+func (l *Launcher) closeTargets(plan staffing.InstanceDownPlan, dry bool) (staffing.DownExecution, error) {
 	var execution staffing.DownExecution
 	for _, member := range plan.Missing {
 		l.report(staffing.DownNotice{Kind: staffing.DownMissingMember, Target: member, Dry: dry})
@@ -1055,7 +1055,7 @@ func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (staffing.
 		if !dry {
 			outcome, err := l.waitDownPanes(deadline, domainname.PaneID(phase.Keep), staffing.Down{}, nil,
 				func(panes []staffing.DownPlacement) *staffing.DownTimeout {
-					return plan.TeamTimeout(l.team, phase.Keep, l.timeout, panes)
+					return plan.InstanceTimeout(l.team, phase.Keep, l.timeout, panes)
 				})
 			execution.Outcome = outcome
 			if err != nil {
@@ -1063,7 +1063,7 @@ func (l *Launcher) closeTargets(plan staffing.TeamDownPlan, dry bool) (staffing.
 			}
 		}
 	}
-	l.report(execution.TeamSummary(l.team, dry, len(plan.Missing)))
+	l.report(execution.InstanceSummary(l.team, dry, len(plan.Missing)))
 	return execution, nil
 }
 

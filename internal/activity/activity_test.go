@@ -287,7 +287,7 @@ func TestOfWorkerAgent(t *testing.T) {
 // TestSort: the teams waiting for a human come first, the one waiting longest
 // first, then the stopped ones, then the working ones (5.2).
 func TestSort(t *testing.T) {
-	teams := []Team{
+	teams := []Instance{
 		{Name: fixtureSeen("working"), State: turntaking.TeamWorking},
 		{Name: fixtureSeen("stopped-short"), State: turntaking.Stalled, Stalled: time.Minute},
 		{Name: fixtureSeen("answer"), State: turntaking.WaitingAnswer, Stalled: 2 * time.Minute},
@@ -304,7 +304,7 @@ func TestSort(t *testing.T) {
 }
 
 // names is the order of the teams, for a failure message.
-func names(teams []Team) []string {
+func names(teams []Instance) []string {
 	out := make([]string, 0, len(teams))
 	for _, team := range teams {
 		out = append(out, team.Name.String())

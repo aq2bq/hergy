@@ -160,7 +160,7 @@ func (r Record) withSession(agent rexadapter.Agent) Record {
 
 // ConfirmsLiveAttempt matches the recorded pane, member and agent kind in
 // the launch's observed team or worker tab.
-func (r Record) ConfirmsLiveAttempt(team domainname.TeamName, tabs []rexadapter.Tab, agents []rexadapter.Agent) bool {
+func (r Record) ConfirmsLiveAttempt(team domainname.InstanceName, tabs []rexadapter.Tab, agents []rexadapter.Agent) bool {
 	if r.Pane == "" {
 		return false
 	}

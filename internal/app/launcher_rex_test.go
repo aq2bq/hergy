@@ -32,7 +32,7 @@ import (
 
 type rexLaunch struct {
 	*launch.Launcher
-	team     name.TeamName
+	team     name.InstanceName
 	project  place.Project
 	root     string
 	events   []launch.Event
@@ -66,7 +66,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	}
 	root := teststate.RexLaunch(t)
 
-	team, _ := name.NewTeamName("demo")
+	team, _ := name.NewInstanceName("demo")
 	project, err := place.NewProject(root)
 	if err != nil {
 		t.Fatal(err)

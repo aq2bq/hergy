@@ -82,7 +82,7 @@ func namesWord(text, word string) bool {
 	return word != "" && regexp.MustCompile(`(^|[^A-Za-z0-9_-])`+regexp.QuoteMeta(strings.ToLower(word))+`([^A-Za-z0-9_-]|$)`).MatchString(text)
 }
 
-func (t *Team) answer(turn *turn, q *question, at time.Time) turnResult {
+func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 	turn.agent.member.question = nil
 	q.state = QuestionAnswered
 	result := turnResult{Turn: turn, Question: q, Waiting: q.Waiting()}
@@ -120,7 +120,7 @@ func (t *Team) answer(turn *turn, q *question, at time.Time) turnResult {
 	}
 }
 
-func (t *Team) questionFailed(q *question, at time.Time) {
+func (t *Instance) questionFailed(q *question, at time.Time) {
 	member := q.turn.agent.member
 	if member.question != q {
 		return
@@ -131,7 +131,7 @@ func (t *Team) questionFailed(q *question, at time.Time) {
 	t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: QuestionFailed, At: at, Turn: q.turn})
 }
 
-func (t *Team) abandonQuestion(q *question) {
+func (t *Instance) abandonQuestion(q *question) {
 	q.state = QuestionUnanswered
 	for receipt := range t.hookReplies {
 		if receipt.Agent == q.turn.agent.ref && receipt.Fact.At.Equal(q.turn.end.At) && receipt.Fact.Text == q.turn.reply {

@@ -12,7 +12,7 @@ import (
 )
 
 func TestPlanHireUsesTheSelectedMembersCurrentPurpose(t *testing.T) {
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,10 +132,10 @@ func TestUpMayReplaceOnlyPublishedLaunchesWithNoVisiblePane(t *testing.T) {
 		plan := launch.PlanDown()
 		visible, _ := plan.CheckClosed([]PaneRef{"pane"}, time.Time{}, time.Time{})
 		absent, _ := plan.CheckClosed(nil, time.Time{}, time.Time{})
-		if launch.CanUpWithTeamName(LaunchDown{}) || launch.CanUpWithTeamName(visible) {
+		if launch.CanUpWithInstanceName(LaunchDown{}) || launch.CanUpWithInstanceName(visible) {
 			t.Errorf("up accepted an unconfirmed absence with reserved=%t", reserved)
 		}
-		if got := launch.CanUpWithTeamName(absent); got == reserved {
+		if got := launch.CanUpWithInstanceName(absent); got == reserved {
 			t.Errorf("up with reserved=%t and confirmed absence = %t", reserved, got)
 		}
 	}

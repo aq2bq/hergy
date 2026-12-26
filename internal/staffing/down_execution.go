@@ -117,8 +117,8 @@ func (p DownPane) Notice(dry bool) DownNotice {
 	return DownNotice{Kind: kind, Pane: p, Dry: dry}
 }
 
-// TeamSummary chooses between a close count and an already absent launch.
-func (d DownExecution) TeamSummary(team name.Seen, dry bool, missing int) DownNotice {
+// InstanceSummary chooses between a close count and an already absent launch.
+func (d DownExecution) InstanceSummary(team name.Seen, dry bool, missing int) DownNotice {
 	count := d.Counts().Total()
 	if count == 0 {
 		return DownNotice{Kind: DownNothingVisible, Target: team, Dry: dry}
@@ -145,9 +145,9 @@ type DownTimeout struct {
 
 func (e *DownTimeout) Error() string { return "timed out waiting for panes to close" }
 
-// TeamTimeout keeps the planned close order, then appends panes that were not
+// InstanceTimeout keeps the planned close order, then appends panes that were not
 // in that phase's plan in the order they were observed.
-func (p TeamDownPlan) TeamTimeout(team name.Seen, caller PaneRef, milliseconds int, remaining []DownPlacement) *DownTimeout {
+func (p InstanceDownPlan) InstanceTimeout(team name.Seen, caller PaneRef, milliseconds int, remaining []DownPlacement) *DownTimeout {
 	labels := make(map[PaneRef]name.Seen, len(remaining))
 	for _, pane := range remaining {
 		labels[pane.Pane] = pane.Name

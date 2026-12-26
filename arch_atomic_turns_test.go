@@ -17,7 +17,7 @@ func turnAtomicWrites(stateDir string) []atomicWriteCase {
 		{
 			name: "turns model", caller: "turntaking/statefile.writeTurns", path: path, prefix: ".turns-",
 			write: func() error {
-				return turnfile.Write(turnfile.Path(stateDir, team), team, turntaking.NewTeam("launch"))
+				return turnfile.Write(turnfile.Path(stateDir, team), team, turntaking.NewInstance("launch"))
 			},
 		},
 		{

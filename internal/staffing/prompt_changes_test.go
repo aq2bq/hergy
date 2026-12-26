@@ -198,7 +198,7 @@ func testPurpose(s string) domainname.Purpose {
 }
 
 func fixtureMemberTarget(team, short string) domainname.AgentName {
-	t, e := domainname.ParseTeamName(team)
+	t, e := domainname.ParseInstanceName(team)
 	if e != nil {
 		panic(e)
 	}
@@ -223,8 +223,8 @@ func fixtureShortName(s string) domainname.ShortName {
 	return n.Short()
 }
 
-func fixtureDemoTeam() domainname.TeamName {
-	n, e := domainname.ParseTeamName("demo")
+func fixtureDemoTeam() domainname.InstanceName {
+	n, e := domainname.ParseInstanceName("demo")
 	if e != nil {
 		panic(e)
 	}

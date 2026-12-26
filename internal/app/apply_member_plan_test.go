@@ -19,7 +19,7 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,10 +38,10 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 	changed := activity.Node{Agent: name.Observe("demo-changed"), State: activity.Idle}
 	removed := activity.Node{Agent: name.Observe("demo-removed"), State: activity.Idle}
 	worker := activity.Node{Agent: name.Observe("demo-worker"), State: activity.Idle}
-	judged := activity.Team{Nodes: []activity.Node{changed}, Hired: []activity.Node{removed, worker}}
+	judged := activity.Instance{Nodes: []activity.Node{changed}, Hired: []activity.Node{removed, worker}}
 	template := &templatefile.File{}
 	template.Graph = settings.NewGraph(nil, nil, nil)
-	running := RunningTeam{Name: name.Observe("demo"), Built: &Resolved{Starts: starts, Team: ResolvedTeam{Template: template}}}
+	running := RunningInstance{Name: name.Observe("demo"), Built: &Resolved{Starts: starts, Team: ResolvedTeam{Template: template}}}
 	project := t.TempDir()
 	store := staffingfile.At(project)
 	record := staffingfile.LegacyRegistration{
@@ -63,11 +63,11 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan := DeliveryPlan{Members: map[string]PlannedMember{}}
-	planTeam(&plan, running, judged, byAgentOf(judged), map[string]staffing.MemberReadiness{
+	planInstance(&plan, running, judged, byAgentOf(judged), map[string]staffing.MemberReadiness{
 		"demo-changed": staffing.MemberStopped,
 		"demo-removed": staffing.MemberStopped,
 		"demo-worker":  staffing.MemberStopped,
-	}, func(r RunningTeam) map[string]staffing.ApplyComparison {
+	}, func(r RunningInstance) map[string]staffing.ApplyComparison {
 		return compareDelivery(r, nil)
 	})
 	if len(plan.Members) != 3 || plan.Apply.Count != 3 || len(plan.Apply.Teams) != 1 {

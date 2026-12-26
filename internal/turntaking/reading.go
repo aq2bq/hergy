@@ -38,7 +38,7 @@ type DisplayReading struct {
 }
 
 // DisplayReading reads the holder and its handoff from the team's ordered log.
-func (t *Team) DisplayReading() DisplayReading {
+func (t *Instance) DisplayReading() DisplayReading {
 	display := t.DisplayTurn()
 	holder, from := display.labels()
 	asked := display.Holder.member != nil && display.Holder.member.question != nil &&
@@ -77,7 +77,7 @@ type PendingReading struct {
 }
 
 // Pending reads the first question by member label, or the members with boxes.
-func (t *Team) Pending() PendingReading {
+func (t *Instance) Pending() PendingReading {
 	members := t.Members()
 	slices.SortFunc(members, func(a, b *Member) int { return cmp.Compare(a.Name, b.Name) })
 	var boxed []string

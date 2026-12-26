@@ -32,7 +32,7 @@ import (
 func startRexTestTeam(t *testing.T, env environment.Env, alias string) {
 	t.Helper()
 	destination := place.ExistingRexSession(teststate.LaunchSession)
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime,
+	_, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime,
 		Request: startrequest.Request{Template: fixtureTemplateName(), Name: alias, Destination: destination, Timeout: 2000}})
 	if err != nil {
 		t.Fatalf("start %s: %v", alias, err)
@@ -275,7 +275,7 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 	if len(next.Workers()) != 1 || next.Workers()[0].Name != "demo-reader" || next.Generation() != state.Generation() || len(next.Members()) != len(state.Members()) {
 		t.Fatalf("worker stop changed the team: generation=%s, workers=%+v, members=%d", next.Generation(), next.Workers(), len(next.Members()))
 	}
-	model, saved, err := turnfile.ReadTeam(turn)
+	model, saved, err := turnfile.ReadInstance(turn)
 	if err != nil || model != nil || saved == nil || len(saved.Opened["helper"]) != 0 || len(saved.Opened["a"]) != 1 {
 		t.Fatalf("worker stop waits = %+v, %v", saved, err)
 	}
@@ -333,7 +333,7 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 			env := serveEnv(t)
 			in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 				Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000, Dry: true}}
-			if _, err := StartTeam(t.Context(), in); err != nil {
+			if _, err := StartInstance(t.Context(), in); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
@@ -348,7 +348,7 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 				writeFile(t, filepath.Join(root, outcome.file), outcome.value+"\n")
 			}
 			in.Dry = false
-			if _, err := StartTeam(ctx, in); err == nil {
+			if _, err := StartInstance(ctx, in); err == nil {
 				t.Fatal("up succeeded despite the fake Rex failure")
 			}
 			log, err := launchlog.Open()
@@ -413,7 +413,7 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 			cancelled, described := 0, false
 			trace := filepath.Join(root, "calls")
 			original := readFile(t, trace)
-			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: target,
+			out, err := DownInstance(t.Context(), DownInput{Env: env, Target: target,
 				Now:   func() time.Time { return now },
 				Pause: func(d time.Duration) { now = now.Add(d) },
 				Observe: func(event DownEvent) {
@@ -456,7 +456,7 @@ func TestRexLaunchStillRunsWithoutWritableHistory(t *testing.T) {
 	env := serveEnv(t)
 	writeFile(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "launches"), "not a directory\n")
 	var warnings []string
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
+	_, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Warning != "" {
@@ -479,7 +479,7 @@ func TestRexStartCancellationWhileWaitingKeepsTheRunWithoutHistory(t *testing.T)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	sawQuestion, sawCancellation := false, false
-	_, err := StartTeam(ctx, StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
+	_, err := StartInstance(ctx, StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Progress != nil && e.Progress.Waiting != nil {
@@ -599,7 +599,7 @@ func TestRexStateUnavailableRefusesBeforePlacingABlock(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	writeFile(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "teams"), "not a directory")
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
+	_, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}})
 	if err == nil {
 		t.Fatal("startup accepted an unwritable registration directory")
@@ -622,7 +622,7 @@ func TestRexStopsOnlyTheNamedAliasInItsWorkspace(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "alpha")
-	if _, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(), Name: "beta",
+	if _, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(), Name: "beta",
 		Destination: place.ExistingRexSession(teststate.SecondLaunchSession), Timeout: 2000}}); err != nil {
 		t.Fatal(err)
 	}
@@ -729,7 +729,7 @@ func TestRexStopCancellationKeepsTurnAfterFirstClose(t *testing.T) {
 	t.Cleanup(cancel)
 	trace := filepath.Join(root, "calls")
 	original := readFile(t, trace)
-	out, err := DownTeam(ctx, DownInput{Env: env, Target: target, Now: fixedOpsTime, Observe: func(e DownEvent) {
+	out, err := DownInstance(ctx, DownInput{Env: env, Target: target, Now: fixedOpsTime, Observe: func(e DownEvent) {
 		if e.Text != "" && strings.Count(strings.TrimPrefix(readFile(t, trace), original), "close ") == 1 {
 			cancel()
 		}
@@ -815,7 +815,7 @@ func TestRexDownAfterRenamingAnExitedTeamsTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
+	result, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
 	closed := result.Closed
 	if err != nil || closed.Members+closed.Workers+closed.Watchers != len(owned) {
 		t.Fatalf("down = %+v, %v, calls = %s", closed, err, readFile(t, trace))

@@ -18,7 +18,7 @@ type ApplyLeft struct {
 type ApplySelection struct {
 	Selected  []PlannedMember
 	Remaining []ApplyLeft
-	Broken    []ApplyTeam
+	Broken    []ApplyInstance
 	Refusals  []string
 }
 
@@ -92,8 +92,8 @@ func (s ApplySelection) batches() []staffing.ApplyBatch {
 	return staffing.ApplyBatches(candidates)
 }
 
-// Teams is the complete set reserved and cancelled by this selection.
-func (s ApplySelection) Teams() []string {
+// Instances is the complete set reserved and cancelled by this selection.
+func (s ApplySelection) Instances() []string {
 	var out []string
 	for _, batch := range s.batches() {
 		out = append(out, batch.Team)

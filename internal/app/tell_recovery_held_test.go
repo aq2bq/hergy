@@ -208,7 +208,7 @@ func runHeldTell(t *testing.T, watcher *turnsFixture) {
 
 func assertTellRecoveryWork(t *testing.T, watcher *turnsFixture, box, handoffs int) turntaking.TeamRecord {
 	t.Helper()
-	team, _, err := turnfile.ReadTeam(watcher.w.watch.Path)
+	team, _, err := turnfile.ReadInstance(watcher.w.watch.Path)
 	if err != nil || team == nil {
 		t.Fatalf("read saved watcher state: team=%v err=%v", team, err)
 	}

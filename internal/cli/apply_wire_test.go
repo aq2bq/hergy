@@ -12,7 +12,7 @@ import (
 
 func TestApplyChangeKindsKeepTheirCLIJSON(t *testing.T) {
 	var out bytes.Buffer
-	team := app.RunningTeam{Name: name.Observe("demo")}
+	team := app.RunningInstance{Name: name.Observe("demo")}
 	members := []plannedMember{
 		{Team: team, Changes: []app.Change{{Kind: staffing.DocumentChanged, Document: "rules.md", Text: "changed", Diff: "diff"}}},
 		{Team: team},

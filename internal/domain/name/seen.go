@@ -72,7 +72,7 @@ func (n Seen) WorkerTab() (ObservedWorker, bool) {
 }
 
 // Team is the fallible conversion from an existing definition to a run name.
-func (n TemplateName) Team() (TeamName, error) { return ParseTeamName(n.s) }
+func (n TemplateName) Team() (InstanceName, error) { return ParseInstanceName(n.s) }
 
 // PaneLabel is either a model agent label, a watcher label, or a label read from
 // Rex. It cannot be implemented outside this package.
@@ -105,21 +105,21 @@ func WorkerShort(label, team Seen) (Seen, bool) {
 // IsWorkerTab reports whether a tab is in an already scoped team's worker tabs.
 func IsWorkerTab(label, team Seen) bool { _, ok := WorkerShort(label, team); return ok }
 
-// TeamRef is a running team's identity: a model team name when the spelling
+// InstanceRef is a running team's identity: a model team name when the spelling
 // fits, otherwise the original legacy observation. Neither branch is dropped.
-type TeamRef struct {
-	model  TeamName
+type InstanceRef struct {
+	model  InstanceName
 	legacy Seen
 }
 
-// TeamFromObservation keeps invalid legacy labels as observations.
-func TeamFromObservation(seen Seen) TeamRef {
-	if model, err := ParseTeamName(seen.String()); err == nil {
-		return TeamRef{model: model}
+// InstanceFromObservation keeps invalid legacy labels as observations.
+func InstanceFromObservation(seen Seen) InstanceRef {
+	if model, err := ParseInstanceName(seen.String()); err == nil {
+		return InstanceRef{model: model}
 	}
-	return TeamRef{legacy: seen}
+	return InstanceRef{legacy: seen}
 }
-func (n TeamRef) String() string {
+func (n InstanceRef) String() string {
 	if n.model.s != "" {
 		return n.model.String()
 	}
@@ -127,10 +127,10 @@ func (n TeamRef) String() string {
 }
 
 // Model returns the checked name, if this row has one.
-func (n TeamRef) Model() (TeamName, bool) { return n.model, n.model.s != "" }
+func (n InstanceRef) Model() (InstanceName, bool) { return n.model, n.model.s != "" }
 
 // Observation returns the original spelling for read-only and close operations.
-func (n TeamRef) Observation() Seen {
+func (n InstanceRef) Observation() Seen {
 	if n.model.s != "" {
 		return n.model.Observation()
 	}
@@ -173,10 +173,10 @@ func (n *ShortName) UnmarshalText(text []byte) error {
 }
 
 // MarshalText preserves either branch of a running team identity.
-func (n TeamRef) MarshalText() ([]byte, error) { return []byte(n.String()), nil }
+func (n InstanceRef) MarshalText() ([]byte, error) { return []byte(n.String()), nil }
 
-// TeamLabel reads the legacy team label, keeping its spelling as an observation.
-func (n Seen) TeamLabel() (team Seen, template string, ok bool) {
+// InstanceLabel reads the legacy team label, keeping its spelling as an observation.
+func (n Seen) InstanceLabel() (team Seen, template string, ok bool) {
 	rest, older := strings.CutPrefix(n.s, "team:")
 	if !older {
 		return n, n.s, n.s != ""
@@ -230,12 +230,12 @@ func (n *Seen) UnmarshalText(raw []byte) error {
 
 // UnmarshalText restores checked team names only. Private readers retain
 // legacy observations with Observe and TeamFromObservation.
-func (n *TeamRef) UnmarshalText(raw []byte) error {
+func (n *InstanceRef) UnmarshalText(raw []byte) error {
 	if len(raw) == 0 {
-		*n = TeamRef{}
+		*n = InstanceRef{}
 		return nil
 	}
-	checked, err := ParseTeamName(string(raw))
+	checked, err := ParseInstanceName(string(raw))
 	if err != nil {
 		return err
 	}

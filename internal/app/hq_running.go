@@ -38,12 +38,12 @@ func (h *hqRead) Running(ctx context.Context) display.HQRunning {
 }
 
 // runningOf is one running team as the headquarters names it.
-func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) display.HQRunningTeam {
+func (h *hqRead) runningOf(one RunningInstance, read session, now time.Time) display.HQRunningTeam {
 	judged := judgeRead(one, read, now)
 	teamName := one.Name
 	out := display.HQRunningTeam{
 
-		Team:        domainname.TeamFromObservation(teamName),
+		Team:        domainname.InstanceFromObservation(teamName),
 		Template:    one.Template,
 		Place:       one.Place.API(),
 		Project:     one.Project,
@@ -87,7 +87,7 @@ func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) display
 
 // protocolWorkerTab is the label hergy gives one worker's tab.
 func protocolWorkerTab(teamName, worker domainname.Seen) string {
-	return domainname.RunningNames(domainname.TeamFromObservation(teamName)).WorkerTab(worker.String())
+	return domainname.RunningNames(domainname.InstanceFromObservation(teamName)).WorkerTab(worker.String())
 }
 
 // Workspaces is GET /api/hq/workspaces: Rex's workspaces, the team in each, and
@@ -98,17 +98,17 @@ func (h *hqRead) Workspaces(ctx context.Context) display.HQWorkspaces {
 	if read.Err != nil {
 		return out
 	}
-	teams := h.visibleWorkspaceTeams(read)
-	last := launchlog.LastTeamsByWorkspace(h.launchRecords())
+	teams := h.visibleWorkspaceInstances(read)
+	last := launchlog.LastInstancesByWorkspace(h.launchRecords())
 	for _, space := range read.Workspaces {
 		out.Workspaces = append(out.Workspaces, display.WorkspaceFrom(space, teams[space.ID], last[space.Label]))
 	}
 	return out
 }
 
-// visibleWorkspaceTeams projects Staffing's matching tab registrations into the
+// visibleWorkspaceInstances projects Staffing's matching tab registrations into the
 // workspaces visible to this headquarters.
-func (h *hqRead) visibleWorkspaceTeams(read session) map[string]hqprogress.Workspace {
+func (h *hqRead) visibleWorkspaceInstances(read session) map[string]hqprogress.Workspace {
 	teams := make(map[string]hqprogress.Workspace)
 	views := h.act.projectViews()
 	for _, run := range read.Runs {

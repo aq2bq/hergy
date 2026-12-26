@@ -4,7 +4,7 @@ import "time"
 
 // NextDeadline is the earliest time an unchanged reading can settle a turn
 // or a handoff. The caller schedules it alongside the observation feeds.
-func (t *Team) NextDeadline() time.Time {
+func (t *Instance) NextDeadline() time.Time {
 	var first time.Time
 	consider := func(at time.Time) {
 		if first.IsZero() || at.Before(first) {

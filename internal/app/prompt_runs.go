@@ -74,7 +74,7 @@ func (a *Reader) PromptHistory(_ domainplace.Project, template, place, member, r
 	if err != nil {
 		return out, err
 	}
-	key, err := domainname.ParseTeamName(team.Team.String())
+	key, err := domainname.ParseInstanceName(team.Team.String())
 	if err != nil {
 		return out, err
 	}

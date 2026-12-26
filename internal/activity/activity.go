@@ -98,8 +98,8 @@ type Node struct {
 	Lower bool
 }
 
-// Team is one team's activity (設計 5.2).
-type Team struct {
+// Instance is one team's activity (設計 5.2).
+type Instance struct {
 	Name      domainname.Seen
 	State     turntaking.TeamActivity
 	Responses turntaking.HumanResponses
@@ -127,7 +127,7 @@ type Team struct {
 }
 
 // Of renders the judgement for a team from its observed roster.
-func Of(in Input) Team {
+func Of(in Input) Instance {
 	lives := livesOf(in)
 	members := make([]turntaking.ActivityObservation, len(lives))
 	for i, member := range lives {
@@ -146,13 +146,13 @@ func Of(in Input) Team {
 	}
 	timing := judgement.Timing()
 	label, selected := judgement.Member()
-	team := Team{Name: in.Team, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
+	team := Instance{Name: in.Team, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
 	length := durationWords(timing)
 	switch team.State {
 	case turntaking.WaitingAnswer:
 		team.Line = i18n.Tf("activity.line_stuck", label, length)
 	case turntaking.WaitingTurn:
-		team.Line = TeamText(team.State)
+		team.Line = InstanceText(team.State)
 		if selected {
 			team.Line = i18n.Tf("activity.line_waiting_human", label, length)
 		}
@@ -175,7 +175,7 @@ func Of(in Input) Team {
 }
 
 // Sort projects the Activity list order and board priorities from Turn-taking.
-func Sort(teams []Team) {
+func Sort(teams []Instance) {
 	cards := make(turntaking.ActivityCards, len(teams))
 	for i, team := range teams {
 		cards[i] = turntaking.ActivityCard{Name: team.Name.String(), State: team.State, Elapsed: team.Stalled}

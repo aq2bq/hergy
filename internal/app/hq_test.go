@@ -117,7 +117,7 @@ func hqFixture(t *testing.T) (*fixture, environment.Env, string) {
 	for _, one := range []struct{ teamName, project string }{
 		{"core", f.proj}, {"ledger", other},
 	} {
-		if err := teststate.Write(teststate.Team{Name: one.teamName, Template: one.teamName, Project: one.project,
+		if err := teststate.Write(teststate.Instance{Name: one.teamName, Template: one.teamName, Project: one.project,
 			WorkspaceID: map[string]string{f.proj: hqScratchSession, other: hqLedgerSession}[one.project], WorkspaceLabel: map[string]string{f.proj: "scratch", other: "ledger-dev"}[one.project]}); err != nil {
 			t.Fatal(err)
 		}

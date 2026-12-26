@@ -320,7 +320,7 @@ func (r *checkpointReader) party(p savedParty) turntaking.PartyRecord {
 	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember}
 }
 
-func restoreCheckpoint(c Checkpoint) (*turntaking.Team, error) {
+func restoreCheckpoint(c Checkpoint) (*turntaking.Instance, error) {
 	r := checkpointReader{valid: c.Launch != "",
 		members: restoredObjects[turntaking.MemberRecord](len(c.Members)), agents: restoredObjects[turntaking.AgentRecord](len(c.Agents)),
 		turns: restoredObjects[turntaking.TurnRecord](len(c.Turns)), handoffs: restoredObjects[turntaking.HandoffRecord](len(c.Handoffs)),

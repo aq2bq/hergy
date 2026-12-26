@@ -50,8 +50,8 @@ func (l *OperationLocks) Acquire(ctx context.Context, names []string) (context.C
 	}, nil
 }
 
-// CancelTeam cancels the entire operation that includes this team.
-func (l *OperationLocks) CancelTeam(name string) {
+// CancelInstance cancels the entire operation that includes this team.
+func (l *OperationLocks) CancelInstance(name string) {
 	if l == nil {
 		return
 	}

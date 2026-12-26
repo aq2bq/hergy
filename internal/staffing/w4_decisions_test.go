@@ -182,7 +182,7 @@ func TestDownCandidatesAddOnlyRegisteredUnseenLaunches(t *testing.T) {
 func TestDownWaitHoldsCallerAndLimitsWorkerScope(t *testing.T) {
 	caller := PlannedPaneClose{Pane: "caller"}
 	others := []PlannedPaneClose{{Pane: "a"}, {Pane: "b"}}
-	plan := TeamDownPlan{Caller: &caller, Panes: others}
+	plan := InstanceDownPlan{Caller: &caller, Panes: others}
 	phases := plan.ClosePhases()
 	if len(phases) != 2 || phases[0].Keep != caller.Pane || !slices.Equal(phases[0].Panes, others) ||
 		phases[1].Keep != "" || !slices.Equal(phases[1].Panes, []PlannedPaneClose{caller}) {
@@ -210,8 +210,8 @@ func TestDownWaitHoldsCallerAndLimitsWorkerScope(t *testing.T) {
 	if _, hasOther := panes.ObservedWorkerPanes(visible[1:], "tab"); hasOther {
 		t.Fatal("unrelated windows kept the worker tab")
 	}
-	state := TeamDownState{Members: []name.Seen{name.Observe("demo-lead")}}
-	if !state.Stopped() || (TeamDownState{}).Stopped() {
+	state := InstanceDownState{Members: []name.Seen{name.Observe("demo-lead")}}
+	if !state.Stopped() || (InstanceDownState{}).Stopped() {
 		t.Fatal("stopped team needs a visible pane")
 	}
 	state.LiveMembers = state.Members

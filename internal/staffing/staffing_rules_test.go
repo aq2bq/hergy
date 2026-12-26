@@ -36,7 +36,7 @@ func TestPlanTeamDownOrdersVisiblePanesAndHoldsTheCaller(t *testing.T) {
 	lead, builder, worker := name.Observe("demo-lead"), name.Observe("demo-builder"), name.Observe("demo-worker")
 	lost, watching := name.Observe("demo-lost"), name.Observe("demo-turns")
 	agents := []DownPlacement{{lead, "lead", "team"}, {worker, "worker", "worker"}, {lost, "gone", "team"}}
-	observed := TeamDownObservation{
+	observed := InstanceDownObservation{
 		Live: agents, LiveAtPaneRead: agents,
 		Visible: []DownPlacement{
 			{watching, "watcher", "renamed"},
@@ -48,7 +48,7 @@ func TestPlanTeamDownOrdersVisiblePanesAndHoldsTheCaller(t *testing.T) {
 		Hires:    map[PaneRef]HireRef{"worker": {Name: worker.String(), At: time.Unix(1, 0)}},
 		PaneTabs: map[string]name.Seen{"team": team, "worker": name.Observe("worker:demo/worker"), "renamed": name.Observe("renamed")},
 	}
-	plan := PlanTeamDown(team, []name.Seen{builder, lead, lost}, observed, "worker")
+	plan := PlanInstanceDown(team, []name.Seen{builder, lead, lost}, observed, "worker")
 	want := []PlannedPaneClose{
 		{Name: builder, Pane: "builder", Stopped: true},
 		{Name: lead, Pane: "lead"},
@@ -82,7 +82,7 @@ func TestCheckReplacementPaneRefusesTheCallerBeforeOccupancy(t *testing.T) {
 }
 
 func TestConflictingStartNamesRetainsRequestOrder(t *testing.T) {
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

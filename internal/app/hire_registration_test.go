@@ -117,7 +117,7 @@ func TestRexHireRefusesBeforeOpeningPaneWhenRegistrationCannotBeSaved(t *testing
 	in := rexIdentityStartInput(t)
 	in.Name = "unsaved"
 	in.Destination = place.ExistingRexSession(teststate.SecondLaunchSession)
-	if _, err := StartTeam(t.Context(), in); err == nil || !strings.Contains(temporaryID.ReplaceAllString(err.Error(), ".team-<id>"), writeError) {
+	if _, err := StartInstance(t.Context(), in); err == nil || !strings.Contains(temporaryID.ReplaceAllString(err.Error(), ".team-<id>"), writeError) {
 		t.Fatalf("in-process up write failure = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "unsaved.json")); !os.IsNotExist(err) {

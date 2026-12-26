@@ -72,7 +72,7 @@ func TestRexUpCanReplaceARegisteredLaunchOnlyAfterReadingItsTabAbsent(t *testing
 	in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{
 		Template: fixtureTemplateName(), Name: "demo", Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000,
 	}}
-	if _, err := StartTeam(t.Context(), in); err == nil {
+	if _, err := StartInstance(t.Context(), in); err == nil {
 		t.Fatal("up accepted an unreadable layout as absent")
 	}
 	if unchanged := teamState(t, "demo"); unchanged.Generation() != old.Generation() {

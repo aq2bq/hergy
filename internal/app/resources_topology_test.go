@@ -51,7 +51,7 @@ func seedTopologyRun(t *testing.T, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.generation, err = store.Begin(r.ModelTeamName(), launchFacts(env, r, staffingfile.Workspace{ID: testRexSession}, nil))
+	r.generation, err = store.Begin(r.ModelInstanceName(), launchFacts(env, r, staffingfile.Workspace{ID: testRexSession}, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,9 +77,9 @@ func seedTopologyReceipts(r *Resolved, command string, resend bool) error {
 		receipts = append(receipts, receipt)
 	}
 	if resend {
-		return store.Resend(r.ModelTeamName(), r.generation, receipts)
+		return store.Resend(r.ModelInstanceName(), r.generation, receipts)
 	}
-	return store.Receive(r.ModelTeamName(), r.generation, receipts)
+	return store.Receive(r.ModelInstanceName(), r.generation, receipts)
 }
 
 func placeTopologyPanes(t *testing.T, name string, firstBlock int) {
@@ -122,7 +122,7 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 	for _, name := range names {
 		run := teamState(t, name)
 		read.Runs = append(read.Runs, staffingrex.Running{Team: run.Name().Ref(), Template: run.Launch().Template.String(), Project: run.Launch().Project, State: run})
-		var tab staffingrex.TeamTab
+		var tab staffingrex.InstanceTab
 		tab.Label, tab.WorkspaceID = run.Name().Observation(), testRexSession
 		var agents []staffingrex.Agent
 		for _, invocation := range run.Staffing().Invocations() {
@@ -133,7 +133,7 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 				Name: agent, Status: "idle", PaneID: domainname.PaneID(invocation.Pane), TabID: invocation.Window,
 			})
 		}
-		read.ByTeam[name] = session{state: run, Agents: agents, Tabs: []staffingrex.TeamTab{tab}, AgentsRead: true}
+		read.ByTeam[name] = session{state: run, Agents: agents, Tabs: []staffingrex.InstanceTab{tab}, AgentsRead: true}
 	}
 	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}), Session: read, Now: time.Now()}).Apply
 }
@@ -168,7 +168,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if bad != nil {
 		t.Fatal(bad)
 	}
-	if _, err := applyTeamState(RunningTeam{state: original.state}); err == nil {
+	if _, err := applyInstanceState(RunningInstance{state: original.state}); err == nil {
 		t.Fatal("an obsolete apply plan survived the edit")
 	}
 	if checked, bad := saved.Inspect(saved.Hash, nil, nil); bad != nil || len(checked.Template.Graph.Workers) != 2 {
@@ -193,7 +193,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	}
 	workerFor := func(name string) (*staffing.MemberStart, *Resolved, error) {
 		r := readTopologyTeam(t, name)
-		worker, err := launcher.PrepareHire(r.ModelTeamName(), r.Starts, r.Profiles, "reader", "review", "inspect", "a")
+		worker, err := launcher.PrepareHire(r.ModelInstanceName(), r.Starts, r.Profiles, "reader", "review", "inspect", "a")
 		return worker, r, err
 	}
 	if _, _, err := workerFor("second"); err == nil {
@@ -209,7 +209,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	}
 	hire := staffing.Hire{Name: worker.Name.String(), From: worker.From.String(), Purpose: worker.Purpose,
 		Tab: "worker:demo/reader", Time: fixedOpsTime()}
-	if _, err := store.StageHire(run.ModelTeamName(), run.generation, hire, worker.Kind); err != nil {
+	if _, err := store.StageHire(run.ModelInstanceName(), run.generation, hire, worker.Kind); err != nil {
 		t.Fatal(err)
 	}
 	withWorker := openFigure(t, "demo")
@@ -277,10 +277,10 @@ func TestApplyNamedRunDoesNotSelectItsSibling(t *testing.T) {
 		comparison := launch.CompareApply(staffing.ApplySettings{Name: full.String()}, func(_, _ string) (*staffing.RebuiltPrompt, error) {
 			return &staffing.RebuiltPrompt{Member: staffing.MemberStart{Prompt: "after"}}, nil
 		}, nil)
-		plan.Members[full.String()] = PlannedMember{Team: RunningTeam{Name: fixtureSeen(run)},
+		plan.Members[full.String()] = PlannedMember{Team: RunningInstance{Name: fixtureSeen(run)},
 			Start: staffing.MemberStart{Name: full, Short: a.Short()}, State: "idle",
 			Plan: launch.PlanApply(full.String(), comparison, true, staffing.MemberStopped)}
-		plan.Apply.Teams = append(plan.Apply.Teams, ApplyTeam{Team: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
+		plan.Apply.Teams = append(plan.Apply.Teams, ApplyInstance{Team: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
 	}
 	if _, err := selectApply(plan, staffing.ApplySelectionInput{Names: []string{"a"}}); err == nil {
 		t.Fatal("ambiguous short name selected a team")

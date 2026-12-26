@@ -33,7 +33,7 @@ type DeliveryPlan struct {
 
 // PlannedMember binds a member to its run, drift and execution choice.
 type PlannedMember struct {
-	Team    RunningTeam
+	Team    RunningInstance
 	Start   staffing.MemberStart
 	State   string
 	Plan    staffing.Plan
@@ -51,7 +51,7 @@ func (m PlannedMember) CanApply() bool {
 
 // byAgentOf is the judged members by the name Rex knows them by: the members
 // an agent is live for.
-func byAgentOf(judged activity.Team) map[string]activity.Node {
+func byAgentOf(judged activity.Instance) map[string]activity.Node {
 	out := map[string]activity.Node{}
 	for _, node := range judged.Nodes {
 		if node.Agent.String() != "" {
@@ -61,11 +61,11 @@ func byAgentOf(judged activity.Team) map[string]activity.Node {
 	return out
 }
 
-// planTeam adds one running team's drift to the plan: the members whose prompt,
+// planInstance adds one running team's drift to the plan: the members whose prompt,
 // start or env differs, the members the definition has and no agent is live for,
 // and the members the definition no longer has.
-func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningTeam) map[string]staffing.ApplyComparison) {
-	row := ApplyTeam{
+func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.Instance, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningInstance) map[string]staffing.ApplyComparison) {
+	row := ApplyInstance{
 		Team: running.Name.String(), Template: running.Template,
 		Project: running.Project, ProjectName: running.ProjectName,
 		Notes: []string{}, Members: []ApplyMember{},
@@ -139,7 +139,7 @@ func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAg
 	}
 }
 
-func plannedMember(team RunningTeam, start staffing.MemberStart, state, short string, changes []Change, choice staffing.Plan) PlannedMember {
+func plannedMember(team RunningInstance, start staffing.MemberStart, state, short string, changes []Change, choice staffing.Plan) PlannedMember {
 	member := PlannedMember{
 		Team: team, Start: start, State: state,
 		Plan: choice, Changes: changes,
@@ -165,7 +165,7 @@ func applyMemberReading(planned PlannedMember, label, short string) ApplyMember 
 }
 
 // compareDelivery reads settings and receipts without consulting live status.
-func compareDelivery(running RunningTeam, cat *catalog.Catalog) map[string]staffing.ApplyComparison {
+func compareDelivery(running RunningInstance, cat *catalog.Catalog) map[string]staffing.ApplyComparison {
 	launch := running.state.Staffing()
 	out := make(map[string]staffing.ApplyComparison, len(running.Built.Starts))
 	for _, start := range running.Built.Starts {
@@ -182,7 +182,7 @@ func compareDelivery(running RunningTeam, cat *catalog.Catalog) map[string]staff
 
 // rebuildDeliveryPrompt builds the current settings with the receipt's executable
 // and language and the running team's own project.
-func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, command, language string) (*staffing.RebuiltPrompt, error) {
+func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningInstance, start staffing.MemberStart, command, language string) (*staffing.RebuiltPrompt, error) {
 	node, ok := running.Built.Team.Template.Graph.Member(start.Short.String())
 	if !ok {
 		return nil, nil
@@ -223,13 +223,13 @@ type deliveryInput struct {
 	Views   []ProjectView
 	Session session
 	build   teamBuild
-	compare func(RunningTeam) map[string]staffing.ApplyComparison
+	compare func(RunningInstance) map[string]staffing.ApplyComparison
 	Now     time.Time
 }
 
 // computeDelivery calculates drift without depending on a web DTO.
 func computeDelivery(in deliveryInput) DeliveryPlan {
-	one := DeliveryPlan{Apply: ApplyList{Teams: []ApplyTeam{}, Rex: ReadNote{OK: true}}, Members: map[string]PlannedMember{}}
+	one := DeliveryPlan{Apply: ApplyList{Teams: []ApplyInstance{}, Rex: ReadNote{OK: true}}, Members: map[string]PlannedMember{}}
 	if in.Session.Err != nil {
 		one.Apply.Rex = ReadNote{Text: in.Session.Err.Error()}
 		return one
@@ -240,18 +240,18 @@ func computeDelivery(in deliveryInput) DeliveryPlan {
 	}
 	compare := in.compare
 	if compare == nil {
-		compare = func(running RunningTeam) map[string]staffing.ApplyComparison {
+		compare = func(running RunningInstance) map[string]staffing.ApplyComparison {
 			return compareDelivery(running, running.Catalog)
 		}
 	}
-	for _, running := range buildRunningTeams(in.Views, in.Session, build) {
+	for _, running := range buildRunningInstances(in.Views, in.Session, build) {
 		read := in.Session.forRun(running.state)
 		judged := judgeOf(running, read, in.Now)
 		readiness := make(map[string]staffing.MemberReadiness, len(read.Agents))
 		for _, agent := range agentsOf(read, running.Name) {
 			readiness[agent.Agent.String()] = rexadapter.MemberReadiness(rexclient.ParseStatus(agent.Status))
 		}
-		planTeam(&one, running, judged.Team, byAgentOf(judged.Team), readiness, compare)
+		planInstance(&one, running, judged.Instance, byAgentOf(judged.Instance), readiness, compare)
 	}
 	return one
 }

@@ -37,7 +37,7 @@ func (h *hqRead) ApplyMembers(names []string) (hqprogress.Launch, error) {
 			}
 		})
 		input.Accepted = func(selection ApplySelection) {
-			op = h.launches.Start(applyLaunch(selection.Selected), selection.Teams(), cancel, "")
+			op = h.launches.Start(applyLaunch(selection.Selected), selection.Instances(), cancel, "")
 			ready <- answer{launch: op.Snapshot()}
 		}
 		_, err := Apply(ctx, input)

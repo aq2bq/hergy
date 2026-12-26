@@ -33,7 +33,7 @@ func TestOutsideReasonsKeepLegacyAndCheckpointWire(t *testing.T) {
 			if err := WriteLegacy(path, &old); err != nil {
 				t.Fatal(err)
 			}
-			_, legacy, err := ReadTeam(path)
+			_, legacy, err := ReadInstance(path)
 			if err != nil || legacy == nil {
 				t.Fatalf("legacy read = %+v, %v", legacy, err)
 			}
@@ -89,7 +89,7 @@ func TestOutsideReasonsKeepLegacyAndCheckpointWire(t *testing.T) {
 			if entry.Reason == nil || entry.Legacy.Why == nil || *entry.Reason != tc.wire || *entry.Legacy.Why != tc.wire {
 				t.Fatalf("checkpoint reason must be %q: %s", tc.wire, raw)
 			}
-			restored, legacy, err := ReadTeam(path)
+			restored, legacy, err := ReadInstance(path)
 			if err != nil || restored == nil || legacy != nil {
 				t.Fatalf("checkpoint read = %v, %+v, %v", restored, legacy, err)
 			}

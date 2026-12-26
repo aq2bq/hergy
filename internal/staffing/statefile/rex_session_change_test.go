@@ -16,7 +16,7 @@ func TestRexSessionChangeIsReportedOnlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	def, _ := name.ParseTemplateName("demo")
 	gen, err := store.Reserve(team, LaunchInputs{Template: def, Project: project, TeamYAML: project,
 		Workspace: Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}}, "", staffing.LaunchDown{})

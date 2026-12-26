@@ -87,7 +87,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 		return saved, staffing.DiscardSignal, err
 	}
 	sig.Block = block.String()
-	team, err := name.ParseTeamName(in.Team)
+	team, err := name.ParseInstanceName(in.Team)
 	if err != nil {
 		return saved, staffing.DiscardSignal, err
 	}

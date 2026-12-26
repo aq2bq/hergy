@@ -8,7 +8,7 @@ import (
 
 func TestTargetPrefersRexObservationThenTemplateAndWorker(t *testing.T) {
 	bandInJapanese(t)
-	team, err := domainname.ParseTeamName("demo")
+	team, err := domainname.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

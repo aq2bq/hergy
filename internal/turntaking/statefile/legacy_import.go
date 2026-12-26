@@ -20,7 +20,7 @@ type LegacyRoster struct {
 // ImportLegacy reads a v0.17 turns file under the current Staffing roster.
 // Names and timestamps establish inferences, because the old file records no
 // identity for the invocation, hire, or turn.
-func ImportLegacy(old LegacyState) (*turntaking.Team, error) {
+func ImportLegacy(old LegacyState) (*turntaking.Instance, error) {
 	if old.Roster.Launch == "" || old.Team == "" || old.Team != old.Roster.Name {
 		return nil, errors.New("legacy turns team does not match a Staffing launch")
 	}

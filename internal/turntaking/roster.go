@@ -7,13 +7,13 @@ import (
 )
 
 // Launch returns the Staffing identity of the team’s current run.
-func (t *Team) Launch() staffing.LaunchRef { return t.launch }
+func (t *Instance) Launch() staffing.LaunchRef { return t.launch }
 
 // Members returns a copy of the current participants.
-func (t *Team) Members() []*Member { return append([]*Member(nil), t.members...) }
+func (t *Instance) Members() []*Member { return append([]*Member(nil), t.members...) }
 
 // NamedMember looks up a member’s watcher label.
-func (t *Team) NamedMember(label string) *Member {
+func (t *Instance) NamedMember(label string) *Member {
 	for _, m := range t.members {
 		if m.Name == label {
 			return m
@@ -24,7 +24,7 @@ func (t *Team) NamedMember(label string) *Member {
 
 // SetParticipations reconciles Staffing's registrations with the current team.
 // Invocation replacement preserves handoffs owned by the member.
-func (t *Team) SetParticipations(participations []staffing.Participation, at time.Time) bool {
+func (t *Instance) SetParticipations(participations []staffing.Participation, at time.Time) bool {
 	changed := false
 	var members []*Member
 	for _, row := range participations {
@@ -49,7 +49,7 @@ func (t *Team) SetParticipations(participations []staffing.Participation, at tim
 }
 
 // RemoveWorker forgets exactly the hire authorized by a completed down plan.
-func (t *Team) RemoveWorker(plan staffing.Down, at time.Time) bool {
+func (t *Instance) RemoveWorker(plan staffing.Down, at time.Time) bool {
 	ref := plan.Worker()
 	if !plan.Valid() || ref.Hire == (staffing.HireRef{}) || ref.Launch != t.launch || t.Member(ref) == nil {
 		return false

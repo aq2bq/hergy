@@ -80,7 +80,7 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 		if label == "" {
 			label = workspace.Label
 		}
-		previous, _, err := store.Read(r.ModelTeamName())
+		previous, _, err := store.Read(r.ModelInstanceName())
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
@@ -89,9 +89,9 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 			return nil, err
 		}
 		facts := launchFacts(in.Env, r, staffingfile.Workspace{ID: id, Label: label}, in.Now)
-		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation(), result)
+		driver, gen, err := start.Begin(store, r.ModelInstanceName(), facts, previous.Generation(), result)
 		if errors.Is(err, staffingfile.ErrReserved) {
-			current, _, readErr := store.ReadLaunch(r.ModelTeamName())
+			current, _, readErr := store.ReadLaunch(r.ModelInstanceName())
 			if readErr != nil {
 				return nil, words.Errorf("up.state-unavailable", i18n.English, readErr)
 			}
@@ -111,8 +111,8 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 			return nil
 		}
 		if l.CreatedTeamTab() {
-			return store.PublishStartup(r.ModelTeamName(), r.generation, result)
+			return store.PublishStartup(r.ModelInstanceName(), r.generation, result)
 		}
-		return store.EndGeneration(r.ModelTeamName(), r.generation)
+		return store.EndGeneration(r.ModelInstanceName(), r.generation)
 	}
 }

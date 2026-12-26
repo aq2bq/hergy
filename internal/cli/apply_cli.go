@@ -50,7 +50,7 @@ func runApply(ctx context.Context, env environment.Env, opts *options.Apply, std
 
 // printBroken says why a team's definition cannot be built, and what to do: the
 // reason hergy status writes, then hergy validate.
-func printBroken(stdout io.Writer, broken []app.ApplyTeam) {
+func printBroken(stdout io.Writer, broken []app.ApplyInstance) {
 	for _, team := range broken {
 		fmt.Fprintln(stdout, i18n.Tf("apply.broken_team", team.Team, team.Error))
 	}
@@ -98,7 +98,7 @@ func applyPlanWord(how staffing.Action) string {
 // teamNotes is each team's own notes, by team name: a worker's changed profile
 // is the team's note, not a member's change (d-36ef), and the command line says
 // it where the sheet does (r-7aad).
-func teamNotes(teams []app.ApplyTeam) map[string][]string {
+func teamNotes(teams []app.ApplyInstance) map[string][]string {
 	out := map[string][]string{}
 	for _, team := range teams {
 		if len(team.Notes) > 0 {

@@ -20,7 +20,7 @@ import (
 
 // TranscriptInput selects a team's recorded run. Run zero selects the last run.
 type TranscriptInput struct {
-	Team domainname.TeamName
+	Team domainname.InstanceName
 	Run  int
 	Now  func() time.Time
 }
@@ -125,7 +125,7 @@ type transcriptCandidate struct {
 	reason string
 }
 
-func transcriptCandidates(team domainname.TeamName, archive sessionlog.ArchivedRun, live transcriptInventory) []transcriptCandidate {
+func transcriptCandidates(team domainname.InstanceName, archive sessionlog.ArchivedRun, live transcriptInventory) []transcriptCandidate {
 	var out []transcriptCandidate
 	for _, entry := range archive.Conversations(team, live.observe(team)) {
 		candidate := transcriptCandidate{name: entry.Name, use: entry.Use, reason: entry.Reason}
@@ -221,11 +221,11 @@ type transcriptInventory struct {
 	at   time.Time
 }
 
-func (l transcriptInventory) observe(name domainname.TeamName) func(sessionlog.Record) time.Time {
+func (l transcriptInventory) observe(name domainname.InstanceName) func(sessionlog.Record) time.Time {
 	return func(record sessionlog.Record) time.Time { return l.confirm(name, record) }
 }
 
-func (l transcriptInventory) current(name domainname.TeamName, generation string) *session {
+func (l transcriptInventory) current(name domainname.InstanceName, generation string) *session {
 	inventory := l.read()
 	if inventory.Err != nil {
 		return nil
@@ -237,9 +237,9 @@ func (l transcriptInventory) current(name domainname.TeamName, generation string
 	return &read
 }
 
-func (l transcriptInventory) confirmLaunch(name domainname.TeamName, generation string) time.Time {
+func (l transcriptInventory) confirmLaunch(name domainname.InstanceName, generation string) time.Time {
 	read := l.current(name, generation)
-	if read != nil && slices.ContainsFunc(read.Tabs, func(tab rexadapter.TeamTab) bool {
+	if read != nil && slices.ContainsFunc(read.Tabs, func(tab rexadapter.InstanceTab) bool {
 		return tab.Label.String() == name.String() || domainname.IsWorkerTab(tab.Label, name.Observation())
 	}) {
 		return l.at
@@ -247,7 +247,7 @@ func (l transcriptInventory) confirmLaunch(name domainname.TeamName, generation 
 	return time.Time{}
 }
 
-func (l transcriptInventory) confirm(name domainname.TeamName, start sessionlog.Record) time.Time {
+func (l transcriptInventory) confirm(name domainname.InstanceName, start sessionlog.Record) time.Time {
 	read := l.current(name, start.Generation)
 	if read == nil || !read.AgentsRead {
 		return time.Time{}

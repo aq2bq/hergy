@@ -8,16 +8,16 @@ import (
 // serially. Operations that change a run read through Store.
 type Registrations struct {
 	store Store
-	runs  map[domainname.TeamName]Reading
+	runs  map[domainname.InstanceName]Reading
 }
 
 // Registrations begins an empty reading of the registrations in this store.
 func (s Store) Registrations() *Registrations {
-	return &Registrations{store: s, runs: make(map[domainname.TeamName]Reading)}
+	return &Registrations{store: s, runs: make(map[domainname.InstanceName]Reading)}
 }
 
 // Read opens this registration and decodes it only if its version changed.
-func (r *Registrations) Read(team domainname.TeamName) (Reading, bool, error) {
+func (r *Registrations) Read(team domainname.InstanceName) (Reading, bool, error) {
 	state, found, err := r.store.read(team, r.runs[team])
 	if err != nil || !found {
 		delete(r.runs, team)
@@ -31,7 +31,7 @@ func (r *Registrations) Read(team domainname.TeamName) (Reading, bool, error) {
 func (r *Registrations) List() ([]Reading, error) {
 	runs, err := r.store.list(r.Read)
 	if err == nil && len(runs) != len(r.runs) {
-		live := make(map[domainname.TeamName]Reading, len(runs))
+		live := make(map[domainname.InstanceName]Reading, len(runs))
 		for _, run := range runs {
 			live[run.Name()] = run
 		}

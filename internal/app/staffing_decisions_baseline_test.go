@@ -30,11 +30,11 @@ func TestStartNameDefaultsAndNormalizesExplicitNames(t *testing.T) {
 }
 
 func TestApplyGroupsKeepFirstTeamAndMemberOrder(t *testing.T) {
-	first := PlannedMember{Team: RunningTeam{Name: name.Observe("b")}, State: "first"}
-	second := PlannedMember{Team: RunningTeam{Name: name.Observe("a")}, State: "second"}
-	third := PlannedMember{Team: RunningTeam{Name: name.Observe("b")}, State: "third"}
+	first := PlannedMember{Team: RunningInstance{Name: name.Observe("b")}, State: "first"}
+	second := PlannedMember{Team: RunningInstance{Name: name.Observe("a")}, State: "second"}
+	third := PlannedMember{Team: RunningInstance{Name: name.Observe("b")}, State: "third"}
 	selected := ApplySelection{Selected: []PlannedMember{first, second, third}}
-	if got, want := selected.Teams(), []string{"b", "a"}; !reflect.DeepEqual(got, want) {
+	if got, want := selected.Instances(), []string{"b", "a"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("team order = %v, want %v", got, want)
 	}
 	if got, want := selected.Groups(), [][]PlannedMember{{first, third}, {second}}; !reflect.DeepEqual(got, want) {
@@ -43,17 +43,17 @@ func TestApplyGroupsKeepFirstTeamAndMemberOrder(t *testing.T) {
 }
 
 func TestApplyBrokenTemplateRequiresAnObservedAgent(t *testing.T) {
-	running := RunningTeam{Name: name.Observe("demo"), Broken: "cannot read demo"}
+	running := RunningInstance{Name: name.Observe("demo"), Broken: "cannot read demo"}
 	agent := name.Observe("demo-lead")
 	for _, live := range []bool{false, true} {
-		var judged activity.Team
+		var judged activity.Instance
 		var readiness map[string]staffing.MemberReadiness
 		if live {
 			judged.Nodes = []activity.Node{{Agent: agent}}
 			readiness = map[string]staffing.MemberReadiness{agent.String(): staffing.MemberUnobserved}
 		}
 		var plan DeliveryPlan
-		planTeam(&plan, running, judged, byAgentOf(judged), readiness, nil)
+		planInstance(&plan, running, judged, byAgentOf(judged), readiness, nil)
 		if shown := len(plan.Apply.Teams) != 0; shown != live {
 			t.Errorf("observed agent %t: broken definition shown %t", live, shown)
 		}

@@ -127,7 +127,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Dry: true, Timeout: 2000})
+					result, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Dry: true, Timeout: 2000})
 					if err != nil || result.Closed != (staffing.DownCounts{Members: 3, Workers: 1, Watchers: 1}) {
 						t.Fatalf("team down classifies the moved worker as %+v, err = %v", result.Closed, err)
 					}
@@ -144,7 +144,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 			t.Run("up again", func(t *testing.T) {
 				in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 					Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
-				_, err := StartTeam(t.Context(), in)
+				_, err := StartInstance(t.Context(), in)
 				if err == nil || !strings.Contains(err.Error(), "is already running") {
 					t.Fatalf("up did not report the existing launch: %v", err)
 				}
@@ -352,13 +352,13 @@ func TestRexRetainsLaunchWhenMovedPaneLocationCannotBeRead(t *testing.T) {
 			case "status":
 				assertRexIdentityLocationFailure(t, "status", "demo", "--lang", "en")
 			case "up":
-				if _, err := StartTeam(t.Context(), in); err == nil {
+				if _, err := StartInstance(t.Context(), in); err == nil {
 					t.Error("up admitted a replacement after target.resolve failed")
 				}
 			case "down":
 				target, err := ResolveDown(downInput("demo"))
 				if err == nil {
-					_, err = DownTeam(t.Context(), DownInput{Env: in.Env, Target: target, Timeout: 2000})
+					_, err = DownInstance(t.Context(), DownInput{Env: in.Env, Target: target, Timeout: 2000})
 				}
 				if err == nil {
 					t.Error("down treated a lookup error as confirmed absence")
@@ -462,7 +462,7 @@ func TestRexDownClosesPanesInTheirCurrentSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
+	res, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
 	if err != nil || res.Closed != (staffing.DownCounts{Members: 2, Watchers: 1}) {
 		t.Fatalf("down = %+v, %v", res.Closed, err)
 	}

@@ -17,7 +17,7 @@ func (n LaunchNaming) Resolve(requested string) (string, error) {
 	if requested == "" {
 		return n.Template, nil
 	}
-	_, err := name.NewTeamName(requested)
+	_, err := name.NewInstanceName(requested)
 	return requested, err
 }
 

@@ -37,7 +37,7 @@ func TestRexTranscriptConfirmsTheExactLiveBlockAfterFailedClose(t *testing.T) {
 	}
 
 	write(current.ID)
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestRexTranscriptWithholdsDamagedTailWhileTheOtherRunIsLive(t *testing.T) {
 		older.Replace(transcriptRecord(t, "other", generation, "builder", "codex", codexFixtureID, block.ID, "closing", false)),
 		"corrupt",
 	}, "\n"))
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

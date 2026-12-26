@@ -22,11 +22,11 @@ func WorkerNames(launch *staffing.Launch) []domainname.Seen {
 	return out
 }
 
-// TeamPaneDirs is where the panes of one team stood: every named pane in the
+// InstancePaneDirs is where the panes of one team stood: every named pane in the
 // tab labelled with the team's name and in the worker tabs hergy made for it.
 // It is read before the panes close, so the worktrees are known afterwards
 // (r-b65e).
-func TeamPaneDirs(tabs []TeamTab, name domainname.Seen) []domainplace.Seen {
+func InstancePaneDirs(tabs []InstanceTab, name domainname.Seen) []domainplace.Seen {
 	var dirs []domainplace.Seen
 	for _, tab := range tabs {
 		if tab.Label.String() != name.String() && !domainname.IsWorkerTab(tab.Label.Observation(), name) {
@@ -38,7 +38,7 @@ func TeamPaneDirs(tabs []TeamTab, name domainname.Seen) []domainplace.Seen {
 }
 
 // WorkerPaneDirs is where one worker's pane stood, read before it closes.
-func WorkerPaneDirs(tabs []TeamTab, label domainname.Seen) []domainplace.Seen {
+func WorkerPaneDirs(tabs []InstanceTab, label domainname.Seen) []domainplace.Seen {
 	for _, tab := range tabs {
 		if tab.Label == label {
 			return append([]domainplace.Seen(nil), tab.PaneDirs...)

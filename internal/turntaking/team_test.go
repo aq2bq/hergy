@@ -11,13 +11,13 @@ func TestRosterRemovalReturnsAnUndeliveredWorkerTurnOutside(t *testing.T) {
 	worker := r.Hire(r.lead, "worker", 1)
 	h := r.tell(r.lead, worker, at).handoff
 	r.Roster(at, r.lead, r.spec, r.dev, worker)
-	requireWaits(t, r.Team, "lead → worker")
+	requireWaits(t, r.Instance, "lead → worker")
 	r.Roster(at.Add(time.Second), r.lead, r.spec, r.dev)
 	if h.state != Removed || worker.Agent() != nil || worker.hire != nil {
 		t.Fatal("stopped worker remains")
 	}
-	requireWaits(t, r.Team)
-	requireDisplay(t, r.Team, "human", "worker", Unanswered)
+	requireWaits(t, r.Instance)
+	requireDisplay(t, r.Instance, "human", "worker", Unanswered)
 }
 
 func TestRosterPrunesReferencesFromRetainedRun(t *testing.T) {
@@ -47,8 +47,8 @@ func TestRosterPrunesReferencesFromRetainedRun(t *testing.T) {
 		len(r.lead.box) != 1 || r.lead.box[0] != keepBoxed.message || keepOutside.handoff.state != Awaiting || keepSpec.handoff.state != Awaiting {
 		t.Fatal("roster pruning removed unrelated references")
 	}
-	requireWaits(t, r.Team, "spec → lead")
-	requireDisplay(t, r.Team, "lead", "human", "")
+	requireWaits(t, r.Instance, "spec → lead")
+	requireDisplay(t, r.Instance, "lead", "human", "")
 	if r.DisplayTurn().Since != at {
 		t.Fatal("retained display was reset")
 	}
@@ -75,7 +75,7 @@ func TestRosterDoesNotDependOnAnAgentReading(t *testing.T) {
 		if r.Roster(at.Add(time.Minute), r.lead, r.spec, r.dev, worker) {
 			t.Fatal("roster unexpectedly changed")
 		}
-		requireWaits(t, r.Team, "lead → worker")
+		requireWaits(t, r.Instance, "lead → worker")
 		if r.DisplayTurn().Holder != p || r.DisplayTurn().Since != at {
 			t.Fatal("display changed without roster change")
 		}
@@ -87,7 +87,7 @@ func TestAwaitingDeduplicatesDisplayWithoutMergingHandoffs(t *testing.T) {
 	first := r.tell(r.lead, r.dev, at).handoff
 	second := r.tell(r.spec, r.dev, at).handoff
 	third := r.tell(r.lead, r.dev, at).handoff
-	requireWaits(t, r.Team, "lead → dev", "spec → dev")
+	requireWaits(t, r.Instance, "lead → dev", "spec → dev")
 	if first == third || !slices.Equal(r.start(r.dev, at).handoffs, []*handoff{first, second, third}) {
 		t.Fatal("display collapsed handoffs")
 	}
@@ -123,12 +123,12 @@ func TestFreshRunHasOutsideDisplayAndIndependentTurnState(t *testing.T) {
 	if restarted.DisplayTurn().Holder.Label() != "human" || restarted.dev.question != nil || len(restarted.spec.box) != 0 {
 		t.Fatal("fresh run inherited old state")
 	}
-	requireWaits(t, restarted.Team)
+	requireWaits(t, restarted.Instance)
 }
 
 func TestOutsideDisplayExistsForAnInitializedRun(t *testing.T) {
-	var missing *Team
-	fresh := &Team{}
+	var missing *Instance
+	fresh := &Instance{}
 	if missing != nil || fresh.DisplayTurn().Holder.Label() != "human" {
 		t.Fatal("a missing run is different from a fresh run held by the outside")
 	}

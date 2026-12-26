@@ -53,8 +53,8 @@ func newTurnsFixture(t *testing.T) *turnsFixture {
 	f.w.band = newTurnBand(f.w.team.String(), func() int { return 120 }, f.scr)
 	f.w.tells = turnfile.TellDir(dir, "demo")
 	f.w.signals = turnfile.SignalDir(dir, "demo")
-	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
-		tabs := []staffingrex.TeamTab{{ID: "t1", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead", "demo-builder"})}}
+	f.w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
+		tabs := []staffingrex.InstanceTab{{ID: "t1", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead", "demo-builder"})}}
 		return tabs, f.agents, true, nil
 	}
 	f.w.clock = func() time.Time { return f.now }

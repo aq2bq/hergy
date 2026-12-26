@@ -71,7 +71,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	f.now = f.now.Add(time.Second)
 	f.set("demo-lead", "working", 2)
 	f.w.tick()
-	first := recordedTurnMember(f.w.watch.Team().Record(), "lead").Agent.Current
+	first := recordedTurnMember(f.w.watch.Instance().Record(), "lead").Agent.Current
 	if first == nil {
 		t.Fatal("expected an open first turn")
 	}
@@ -80,7 +80,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	f.set("demo-lead", "idle", 3)
 	notify(conversation, "first reply")
 	f.w.tick()
-	ended := recordedTurnMember(f.w.watch.Team().Record(), "lead").Agent.Last
+	ended := recordedTurnMember(f.w.watch.Instance().Record(), "lead").Agent.Last
 	if ended == nil || !ended.StartedAt.Equal(first.StartedAt) || ended.End == nil ||
 		ended.End.Route != turntaking.TurnDone || ended.Reply != "first reply" {
 		t.Fatal("a hook for the stored conversation did not end the first turn")
@@ -92,14 +92,14 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 	}
 	f.set("demo-lead", "working", 4)
 	f.w.tick()
-	record := f.w.watch.Team().Record()
+	record := f.w.watch.Instance().Record()
 	second := recordedTurnMember(record, "lead").Agent.Current
 	handoffs := record.Handoffs
 	if second == nil || second.StartedAt.Equal(first.StartedAt) || len(handoffs) != 1 || handoffs[0].Turn != second {
 		t.Fatal("expected a new turn with its own handoff")
 	}
 	reject()
-	record = f.w.watch.Team().Record()
+	record = f.w.watch.Instance().Record()
 	current := recordedTurnMember(record, "lead").Agent.Current
 	if current == nil || !current.StartedAt.Equal(second.StartedAt) || current.End != nil ||
 		record.Handoffs[0].Turn != current || record.Handoffs[0].State != turntaking.Awaiting {

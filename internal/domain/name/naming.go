@@ -4,12 +4,12 @@ package name
 // TeamRef (a checked name or a legacy observation); a definition preview carries its existing directory name.
 // Only the constructors can choose a branch.
 type Naming struct {
-	team     TeamRef
+	team     InstanceRef
 	template TemplateName
 }
 
 // RunningNames names members of a running team.
-func RunningNames(team TeamRef) Naming { return Naming{team: team} }
+func RunningNames(team InstanceRef) Naming { return Naming{team: team} }
 
 // TemplateNames names the prospective members of a definition.
 func TemplateNames(template TemplateName) Naming { return Naming{template: template} }
@@ -48,7 +48,7 @@ func (n Naming) MemberTarget(member MemberName) (AgentName, error) {
 }
 
 // Observation retains a checked name when passing it to read-only operations.
-func (n TeamName) Observation() Seen { return Seen(n) }
+func (n InstanceName) Observation() Seen { return Seen(n) }
 
 // Observation retains the constructed target for read-only operations.
 func (n AgentName) Observation() Seen { return Seen(n) }
@@ -76,7 +76,7 @@ func (n Naming) WorkerTarget(worker WorkerName) (AgentName, error) {
 }
 
 // Ref is the model branch of a running team identity.
-func (n TeamName) Ref() TeamRef { return TeamRef{model: n} }
+func (n InstanceName) Ref() InstanceRef { return InstanceRef{model: n} }
 
 // WorkerTab is a display-only prospective tab label.
 func (n Naming) WorkerTab(short string) string { return workerLabel(n.String(), short) }

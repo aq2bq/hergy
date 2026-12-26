@@ -29,16 +29,16 @@ func testLaunch(t *testing.T) LaunchInputs {
 		Workers: []WorkerTemplate{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
 }
 
-func testName(t *testing.T, raw string) domainname.TeamName {
+func testName(t *testing.T, raw string) domainname.InstanceName {
 	t.Helper()
-	name, err := domainname.ParseTeamName(raw)
+	name, err := domainname.ParseInstanceName(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return name
 }
 
-func requireState(t *testing.T, store Store, name domainname.TeamName) Reading {
+func requireState(t *testing.T, store Store, name domainname.InstanceName) Reading {
 	t.Helper()
 	state, exists, err := store.Read(name)
 	if err != nil || !exists {

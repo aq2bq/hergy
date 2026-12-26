@@ -24,7 +24,7 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 	if err := WriteLegacy(path, st); err != nil {
 		t.Fatal(err)
 	}
-	_, loaded, err := ReadTeam(path)
+	_, loaded, err := ReadInstance(path)
 	if err != nil {
 		t.Fatal(err)
 	}

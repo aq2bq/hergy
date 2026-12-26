@@ -34,7 +34,7 @@ type turnLogEntry struct {
 	Legacy     *DisplayTurn
 }
 
-func (t *Team) logTurnResult(result turnResult, at time.Time) turnResult {
+func (t *Instance) logTurnResult(result turnResult, at time.Time) turnResult {
 	entry := turnLogEntry{Kind: TurnResolved, At: at, Turn: result.Turn, Resolution: result.Kind, Reason: result.Why}
 	if result.Kind == TurnAsked {
 		result.Question.askedAt = at
@@ -49,7 +49,7 @@ func (t *Team) logTurnResult(result turnResult, at time.Time) turnResult {
 }
 
 // DisplayTurn reads the last log entry that sets the display.
-func (t *Team) DisplayTurn() DisplayTurn {
+func (t *Instance) DisplayTurn() DisplayTurn {
 	return projectDisplayTurn(t.turnsLog)
 }
 
@@ -104,4 +104,4 @@ func (d DisplayTurn) labels() (holder, from string) {
 }
 
 // LogLength reports how many records the watcher has written.
-func (t *Team) LogLength() int { return len(t.turnsLog) }
+func (t *Instance) LogLength() int { return len(t.turnsLog) }

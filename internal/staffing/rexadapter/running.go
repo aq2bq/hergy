@@ -14,7 +14,7 @@ import (
 // Running is a registered launch observed through one or more owned panes.
 type Running struct {
 	State    staffingfile.Reading
-	Team     domainname.TeamRef
+	Team     domainname.InstanceRef
 	Template string
 	TabID    string
 	Project  domainplace.Project
@@ -37,7 +37,7 @@ func RunningLaunch(state staffingfile.Reading, panes []Pane) (Running, bool) {
 }
 
 // MemberAgents finds live members in the tab whose label exactly names the run.
-func MemberAgents(tabs []TeamTab, name domainname.Seen) []domainname.Seen {
+func MemberAgents(tabs []InstanceTab, name domainname.Seen) []domainname.Seen {
 	var out []domainname.Seen
 	for _, tab := range tabs {
 		if tab.Label.String() != name.String() {
@@ -54,7 +54,7 @@ func MemberAgents(tabs []TeamTab, name domainname.Seen) []domainname.Seen {
 
 // MemberPanes is the panes hergy named for one team in the tab labelled for it:
 // the panes that are still there after their agent ended (d-da92).
-func MemberPanes(tabs []TeamTab, name domainname.Seen) []domainname.Seen {
+func MemberPanes(tabs []InstanceTab, name domainname.Seen) []domainname.Seen {
 	var out []domainname.Seen
 	for _, tab := range tabs {
 		if tab.Label.String() != name.String() {
@@ -79,8 +79,8 @@ func FindRunning(running []Running, name string) (Running, bool) {
 	return Running{}, false
 }
 
-// TeamAgents keeps only live observations of this launch's current invocations.
-func TeamAgents(launch *staffing.Launch, agents []Agent) []Agent {
+// InstanceAgents keeps only live observations of this launch's current invocations.
+func InstanceAgents(launch *staffing.Launch, agents []Agent) []Agent {
 	if launch == nil {
 		return nil
 	}

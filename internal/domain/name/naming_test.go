@@ -11,11 +11,11 @@ import (
 func TestNamingKeepsTheRunningAndProspectiveBranches(t *testing.T) {
 	member, _ := name.ParseMemberName("lead")
 	worker, _ := name.ParseWorkerName("build")
-	team, _ := name.ParseTeamName("hotfix")
+	team, _ := name.ParseInstanceName("hotfix")
 	template, _ := name.ParseTemplateName("Upper")
 	running := name.RunningNames(team.Ref())
 	prospective := name.TemplateNames(template)
-	legacy := name.RunningNames(name.TeamFromObservation(fixtureObservation("Upper")))
+	legacy := name.RunningNames(name.InstanceFromObservation(fixtureObservation("Upper")))
 	for _, tc := range []struct {
 		names          name.Naming
 		member, worker string

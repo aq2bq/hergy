@@ -82,7 +82,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 		if plan.NeedsSender(out.From.String()) {
 			return out, i18n.Errorf("error.tell_human_from_person")
 		}
-		if err := recordTeamTell(r, func(staffingfile.Reading) error {
+		if err := recordInstanceTell(r, func(staffingfile.Reading) error {
 			return recordTell(r.Team.Name.Observation(), out, outsideTurnLabel, "", in.Now)
 		}); err != nil {
 			return out, err
@@ -145,7 +145,7 @@ func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties
 }
 
 func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput, text i18n.AgentText) error {
-	return recordTeamTell(r, func(run staffingfile.Reading) error {
+	return recordInstanceTell(r, func(run staffingfile.Reading) error {
 		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
 			observation := turnrex.DeliveryObservation(err)
@@ -275,13 +275,13 @@ func recoveringRecipient(r *Resolved, driver *rexdriver.Rex, launch *staffing.La
 }
 
 // Keep the Rex watcher from taking a fast hook before the tell is recorded.
-func recordTeamTell(r *Resolved, send func(staffingfile.Reading) error) error {
+func recordInstanceTell(r *Resolved, send func(staffingfile.Reading) error) error {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
 	applied := false
-	err = store.WithGeneration(r.ModelTeamName(), r.generation, func(run staffingfile.Reading) error {
+	err = store.WithGeneration(r.ModelInstanceName(), r.generation, func(run staffingfile.Reading) error {
 		applied = true
 		return send(run)
 	})

@@ -70,7 +70,7 @@ func (c *ledgerCheck) load() {
 // names the launch record shows teams were started as from this definition
 // (--as). A record belongs to the definition it read, so the team.yaml path is
 // what a record is matched by, the way launchlog.Latest matches one (M1).
-func teamNames(def *templatefile.File) []domainname.Naming { return app.RecordedTeamNames(def) }
+func teamNames(def *templatefile.File) []domainname.Naming { return app.RecordedInstanceNames(def) }
 
 // printLedger writes one definition's ledger lines under its file line: a
 // warning for each write a rule was broken by, or one line saying the ledger

@@ -29,7 +29,7 @@ func (h *hqRead) Down(teamName string) (display.HQDown, error) {
 	if read.Err != nil {
 		return display.HQDown{}, hqRefuse(http.StatusServiceUnavailable, read.Err.Error())
 	}
-	target, found, err := registeredTeamDown(read, teamName)
+	target, found, err := registeredInstanceDown(read, teamName)
 	if err != nil {
 		return display.HQDown{}, hqRefuse(http.StatusServiceUnavailable, err.Error())
 	}
@@ -42,7 +42,7 @@ func (h *hqRead) Down(teamName string) (display.HQDown, error) {
 	if err != nil {
 		return display.HQDown{}, hqError(err)
 	}
-	result, err := DownTeam(context.Background(), h.stopInput(env, target))
+	result, err := DownInstance(context.Background(), h.stopInput(env, target))
 	if err != nil {
 		return display.HQDown{}, hqRefuse(http.StatusInternalServerError, err.Error())
 	}
@@ -61,25 +61,25 @@ func (h *hqRead) stopInput(env environment.Env, target DownTarget) DownInput {
 }
 
 // findRunning is one running team the headquarters shows, by name.
-func (h *hqRead) findRunning(read session, name string) (RunningTeam, bool) {
+func (h *hqRead) findRunning(read session, name string) (RunningInstance, bool) {
 	for _, one := range h.act.teamsOf(read) {
 		if one.Name.String() == name {
 			return one, true
 		}
 	}
 
-	return RunningTeam{}, false
+	return RunningInstance{}, false
 }
 
 // stopTarget is presentation of the operation's plan, without its execution.
 type stopTarget struct{ members, workers []string }
 
-func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session) stopTarget {
-	running := staffingrex.Running{Team: domainname.TeamFromObservation(one.Name), Template: one.Template, Project: one.Project, State: one.state}
+func (h *hqRead) stopTargets(env environment.Env, one RunningInstance, read session) stopTarget {
+	running := staffingrex.Running{Team: domainname.InstanceFromObservation(one.Name), Template: one.Template, Project: one.Project, State: one.state}
 	target := teamDownTarget(running, read.forRun(one.state).Tabs)
 	in := h.stopInput(env, target)
 	in.PlanOnly = true
-	result, _ := DownTeam(context.Background(), in)
+	result, _ := DownInstance(context.Background(), in)
 	plan := result.Plan
 	return stopTarget{members: plan.MemberLabels, workers: seenStrings(plan.Workers)}
 }

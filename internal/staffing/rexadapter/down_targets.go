@@ -121,7 +121,7 @@ func RegisteredRun(state staffingfile.Reading) Running {
 	return Running{State: state, Team: state.Name().Ref(), Template: launch.Template.String(), Project: launch.Project}
 }
 
-// ObserveTeamDown supplies named member panes and live agents for the plan.
-func ObserveTeamDown(tabs []TeamTab, team domainname.Seen) staffing.TeamDownState {
-	return staffing.TeamDownState{Members: MemberPanes(tabs, team), LiveMembers: MemberAgents(tabs, team)}
+// ObserveInstanceDown supplies named member panes and live agents for the plan.
+func ObserveInstanceDown(tabs []InstanceTab, team domainname.Seen) staffing.InstanceDownState {
+	return staffing.InstanceDownState{Members: MemberPanes(tabs, team), LiveMembers: MemberAgents(tabs, team)}
 }

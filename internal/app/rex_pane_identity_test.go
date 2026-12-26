@@ -114,7 +114,7 @@ func TestRexTeamDownAfterPaneLayoutChanges(t *testing.T) {
 				writeFile(t, filepath.Join(root, "keep-block"), lead.BlockID+"\n")
 			}
 			now := activityNow
-			result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 200,
+			result, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Timeout: 200,
 				Now: func() time.Time { return now }, Pause: func(d time.Duration) { now = now.Add(d) }})
 			if (err != nil) != tc.retained || result.Closed.Members != 2 || !strings.Contains(result.Output, "demo-lead") {
 				t.Fatalf("down = %+v, %v", result, err)

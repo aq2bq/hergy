@@ -4,6 +4,6 @@ import (
 	"time"
 )
 
-func judgeRead(one RunningTeam, read session, now time.Time) judgedTeam {
+func judgeRead(one RunningInstance, read session, now time.Time) judgedInstance {
 	return judgeOf(one, read.forRun(one.state), now)
 }

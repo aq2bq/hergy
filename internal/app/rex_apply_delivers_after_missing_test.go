@@ -80,7 +80,7 @@ func TestRexApplyRestoresDeliveryAndKeepsPreviousConversationHistory(t *testing.
 		t.Fatal(err)
 	}
 	const body = "Keep this delivery through the new invocation."
-	team := f.w.watch.Team()
+	team := f.w.watch.Instance()
 	lead := team.NamedMember("lead")
 	if team.RecordLegacyTell("builder", "lead", body, f.now, recovery.RestoreHeldTell(old.Ref)) == nil {
 		t.Fatal("fixture did not box the handoff")

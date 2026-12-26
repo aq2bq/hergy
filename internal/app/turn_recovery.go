@@ -44,14 +44,14 @@ func (r *turnRecovery) save(run staffingfile.Reading) error {
 	return r.saveGeneration(run.Name(), run.Generation())
 }
 
-func (r *turnRecovery) interrupted(team name.TeamName, generation staffing.LaunchRef) error {
+func (r *turnRecovery) interrupted(team name.InstanceName, generation staffing.LaunchRef) error {
 	if !r.watch.Record.ObservationInterrupted(generation) {
 		return nil
 	}
 	return r.saveGeneration(team, generation)
 }
 
-func (r *turnRecovery) saveGeneration(team name.TeamName, generation staffing.LaunchRef) error {
+func (r *turnRecovery) saveGeneration(team name.InstanceName, generation staffing.LaunchRef) error {
 	return r.store.WithGeneration(team, generation, func(staffingfile.Reading) error {
 		return r.watch.Save()
 	})
@@ -180,7 +180,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 	return nil
 }
 
-func (r *turnRecovery) startFor(team name.TeamName, launch *staffing.Launch, member string) (staffing.MemberStart, bool) {
+func (r *turnRecovery) startFor(team name.InstanceName, launch *staffing.Launch, member string) (staffing.MemberStart, bool) {
 	plan := launch.RecoveryStart(team, r.resolved.Starts, member)
 	if plan.Configured != nil {
 		return *plan.Configured, true

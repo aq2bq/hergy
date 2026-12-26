@@ -37,7 +37,7 @@ type turn struct {
 	legacyRest bool
 }
 
-func (t *Team) begin(a *Agent, start TurnStart, at time.Time) *turn {
+func (t *Instance) begin(a *Agent, start TurnStart, at time.Time) *turn {
 	m := a.member
 	turn := &turn{agent: a, start: start, startedAt: at, answering: m.question}
 	a.current = turn
@@ -59,7 +59,7 @@ func (t *Team) begin(a *Agent, start TurnStart, at time.Time) *turn {
 
 // WorkingStarted takes a transition or a first working reading. It returns the
 // legacy outside-start display flag separately from the turn's evidence.
-func (t *Team) workingStarted(a *Agent, at time.Time, firstReading bool) (*turn, bool) {
+func (t *Instance) workingStarted(a *Agent, at time.Time, firstReading bool) (*turn, bool) {
 	if !t.ownsAgent(a) || a.exited {
 		return nil, false
 	}
@@ -119,7 +119,7 @@ func (a *Agent) ReadStatus(readiness Readiness, at time.Time) {
 
 // A fresh working observation bounds the earlier turn even when its hook
 // was missed. Reassign the waiting handoffs without giving up their origin.
-func (t *Team) endBeforeNextStart(ended *turn, at time.Time) {
+func (t *Instance) endBeforeNextStart(ended *turn, at time.Time) {
 	a := ended.agent
 	ended.end = &TurnEnd{Route: UnseenEndInference, At: at}
 	if a.stop != nil {
@@ -192,11 +192,11 @@ type turnResult struct {
 	Message   *message
 }
 
-func (t *Team) finish(turn *turn, end TurnEnd, reply string) turnResult {
+func (t *Instance) finish(turn *turn, end TurnEnd, reply string) turnResult {
 	return t.finishRead(turn, end, reply, end.At)
 }
 
-func (t *Team) finishRead(turn *turn, end TurnEnd, reply string, readAt time.Time) turnResult {
+func (t *Instance) finishRead(turn *turn, end TurnEnd, reply string, readAt time.Time) turnResult {
 	a := turn.agent
 	if turn.tell == nil && a.member.lastTell != nil &&
 		(turn.start == SeenMidTurnInference || turn.start == LegacyStartInference) {
@@ -230,7 +230,7 @@ func (t *Team) finishRead(turn *turn, end TurnEnd, reply string, readAt time.Tim
 	return t.logTurnResult(result, readAt)
 }
 
-func (t *Team) handOn(turn *turn, handoffs []*handoff, hireDefault bool) turnResult {
+func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault bool) turnResult {
 	m := turn.agent.member
 	handoffs = slices.DeleteFunc(slices.Clone(handoffs), func(h *handoff) bool { return h.state != Awaiting })
 	if hireDefault && len(handoffs) == 0 && m.hire != nil {
@@ -291,7 +291,7 @@ const OpenGrace = 10 * time.Second
 
 // SettleHandoffs resolves handoffs once stopped status has held through the
 // grace period and neither a box nor a question can still take precedence.
-func (t *Team) settleHandoffs(a *Agent, at time.Time) *turnResult {
+func (t *Instance) settleHandoffs(a *Agent, at time.Time) *turnResult {
 	if !t.ownsAgent(a) || !a.readiness.acceptsBox() || a.stoppedAt.IsZero() || a.member.question != nil || len(a.member.box) != 0 ||
 		at.Sub(a.stoppedAt) < OpenGrace {
 		return nil
@@ -322,7 +322,7 @@ func (t *Team) settleHandoffs(a *Agent, at time.Time) *turnResult {
 // resolveAwaiting uses the same rule for a final delivery result and an
 // expired wait: account for input in a known turn when there is evidence,
 // otherwise return it outside with the reason supported by the evidence.
-func (t *Team) resolveAwaiting(handoffs []*handoff, last *turn, at time.Time) *turnResult {
+func (t *Instance) resolveAwaiting(handoffs []*handoff, last *turn, at time.Time) *turnResult {
 	var folded []*handoff
 	for _, h := range handoffs {
 		if foldedTellInference(h, last) {

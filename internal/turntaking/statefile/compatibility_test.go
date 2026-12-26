@@ -22,7 +22,7 @@ import (
 // resume the last file. No model, test double, or new format defines legacy
 // behaviour.
 func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
-	name, err := domainname.ParseTeamName("demo")
+	name, err := domainname.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 			if !writeModel {
 				writeOld(mixed)
 			} else {
-				team, legacy, err := turnfile.ReadTeam(mixed)
+				team, legacy, err := turnfile.ReadInstance(mixed)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -9,7 +9,7 @@ import (
 )
 
 func TestStatusRosterUsesCurrentInvocationsInTemplateAndHireOrder(t *testing.T) {
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

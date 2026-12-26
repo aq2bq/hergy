@@ -69,7 +69,7 @@ func TestAcceptedHookFromAReplacedInvocationKeepsOutsideReply(t *testing.T) {
 	ref := a.Ref()
 	ref.ID += "-replaced"
 	next := r.placeAgent(member, ref)
-	got, dropped := readHook(r.Team, notice, false)
+	got, dropped := readHook(r.Instance, notice, false)
 	if dropped || got == nil || got.Kind != TurnReturnedToOutside || len(got.Text) != 1 || got.Text[0] != notice.Signal().Text ||
 		next.current != nil {
 		t.Fatalf("unmatched accepted hook did not retain the reply outside: %+v", got)

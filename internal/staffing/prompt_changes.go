@@ -59,7 +59,7 @@ type ReadLegacyRule func(text, path string) (string, error)
 
 // comparePrompt summarizes how the current prompt differs from the member's
 // confirmed receipt. Current is rebuilt using the receipt's language.
-func comparePrompt(team domainname.TeamName, received Receipt, current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
+func comparePrompt(team domainname.InstanceName, received Receipt, current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
 	oldPrompt := received.Input.Body
 	if oldPrompt == "" {
 		return []DeliveryChange{{Kind: NoPromptReceipt, Detail: MissingPrompt}}

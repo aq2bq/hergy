@@ -12,7 +12,7 @@ func TestPublicTextConstructorsCheckSpelling(t *testing.T) {
 		if err := seen.UnmarshalText([]byte(raw)); err == nil {
 			t.Fatalf("unchecked observation: %q", raw)
 		}
-		var team name.TeamRef
+		var team name.InstanceRef
 		if err := team.UnmarshalText([]byte(raw)); err == nil {
 			t.Fatalf("unchecked team: %q", raw)
 		}

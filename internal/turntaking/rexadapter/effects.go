@@ -25,7 +25,7 @@ type Prompter interface {
 // Effects makes the chosen Turn-taking effects visible and supplies the
 // results of terminal input back to the same Team.
 type Effects struct {
-	Team     *turntaking.Team
+	Team     *turntaking.Instance
 	Band     *Band
 	Log      io.Writer
 	Prompt   Prompter

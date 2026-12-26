@@ -123,7 +123,7 @@ func takeNotesIf[T any](dir string, selectNote func(T) NoteAction) ([]T, error) 
 
 // Record feeds the note into the watched Team. Only old notes have no pane
 // origin. New notes carry the origin Staffing accepted.
-func (note Tell) Record(team *turntaking.Team, origin staffing.AcceptedTellOrigin) *turntaking.Tell {
+func (note Tell) Record(team *turntaking.Instance, origin staffing.AcceptedTellOrigin) *turntaking.Tell {
 	to := turntaking.FromOutside(turntaking.Human)
 	var disposition recovery.RecipientDisposition
 	if note.To != to.Label() {

@@ -10,7 +10,7 @@ import (
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
-func discoverTeams(ctx context.Context, wanted string) ([]staffingrex.Running, error) {
+func discoverInstances(ctx context.Context, wanted string) ([]staffingrex.Running, error) {
 	read := discoverSession(ctx, wanted)
 	return read.Runs, read.Err
 }
@@ -20,7 +20,7 @@ func (r *Resolved) runState() (staffingfile.Reading, error) {
 	if err != nil {
 		return staffingfile.Reading{}, err
 	}
-	state, exists, err := store.Read(r.ModelTeamName())
+	state, exists, err := store.Read(r.ModelInstanceName())
 	if err != nil {
 		return state, err
 	}
@@ -30,7 +30,7 @@ func (r *Resolved) runState() (staffingfile.Reading, error) {
 	return state, nil
 }
 
-func currentTeamHint(read session) name.Seen {
+func currentInstanceHint(read session) name.Seen {
 	pane := CurrentPane()
 	if len(read.Runs) < 2 || pane == "" {
 		return name.Seen{}

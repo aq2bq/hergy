@@ -89,7 +89,7 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	if in.RequirePane && CurrentPane() == "" {
 		return out, words.Errorf("runtime.managed-pane", i18n.English)
 	}
-	child, release, err := in.Locks.Acquire(ctx, selection.Teams())
+	child, release, err := in.Locks.Acquire(ctx, selection.Instances())
 	if err != nil {
 		return out, operationRefusal(err)
 	}
@@ -120,7 +120,7 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 }
 func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, batch staffing.ApplyBatch, warnings *recordingWarnings) error {
 	group := selection.membersAt(batch.Members)
-	state, err := applyTeamState(group[0].Team)
+	state, err := applyInstanceState(group[0].Team)
 	if err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, ba
 		return err
 	}
 	cat := env.Catalog(source.Disk{})
-	r, err := buildRunningIn(cat, env.ProjectRoot, staffingrex.Running{Team: domainname.TeamFromObservation(group[0].Team.Name), Template: group[0].Team.Template, State: state}, group[0].Team.Place.Layer())
+	r, err := buildRunningIn(cat, env.ProjectRoot, staffingrex.Running{Team: domainname.InstanceFromObservation(group[0].Team.Name), Template: group[0].Team.Template, State: state}, group[0].Team.Place.Layer())
 	if err != nil {
 		return err
 	}
@@ -156,10 +156,10 @@ func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, ba
 	return err
 }
 
-// applyTeamState checks the planned generation before resolving or touching the
+// applyInstanceState checks the planned generation before resolving or touching the
 // replacement's members. Building from this reading keeps the execution and its
 // eventual receipt writes on that generation.
-func applyTeamState(planned RunningTeam) (staffingfile.Reading, error) {
+func applyInstanceState(planned RunningInstance) (staffingfile.Reading, error) {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return staffingfile.Reading{}, err

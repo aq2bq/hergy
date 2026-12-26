@@ -38,7 +38,7 @@ func (p *sessionPort) RetainedSession(domainname.Target) (rexadapter.Agent, erro
 func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	dir := t.TempDir()
 	store := statefile.At(filepath.Join(dir, "teams"))
-	team, _ := domainname.ParseTeamName("demo")
+	team, _ := domainname.ParseInstanceName("demo")
 	project, _ := domainplace.NewProject(dir)
 	gen, err := store.Begin(team, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
@@ -91,7 +91,7 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 
 func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	dir := t.TempDir()
-	team, _ := domainname.ParseTeamName("demo")
+	team, _ := domainname.ParseInstanceName("demo")
 	project, _ := domainplace.NewProject(dir)
 	gen, err := statefile.At(filepath.Join(dir, "teams")).Begin(team, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
@@ -133,7 +133,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 
 func TestReadObservationWithoutRequestedTime(t *testing.T) {
 	dir := t.TempDir()
-	team, _ := domainname.ParseTeamName("demo")
+	team, _ := domainname.ParseInstanceName("demo")
 	data := `{"team":"demo","generation":"first","phase":"started","at":"2026-12-08T11:00:00+09:00","future_field":true}` + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "demo.jsonl"), []byte(data), 0o600); err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestReadObservationWithoutRequestedTime(t *testing.T) {
 }
 
 func TestReplyConversationUsesTheLiveIDOrTheSamePanesResume(t *testing.T) {
-	team, _ := domainname.ParseTeamName("fixture")
+	team, _ := domainname.ParseInstanceName("fixture")
 	run := Run{Team: team, Generation: "launch"}
 	recorder := Recorder{
 		Log: At(t.TempDir()), Run: func() Run { return run },

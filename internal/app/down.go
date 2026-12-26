@@ -91,9 +91,9 @@ type DownResult struct {
 	Next         string
 }
 
-// DownTeam owns preconditions, execution and cleanup for every whole-team stop.
+// DownInstance owns preconditions, execution and cleanup for every whole-team stop.
 // The run ends only after its registered panes have disappeared from Rex.
-func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
+func DownInstance(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if in.Target.team.Team.String() == "" {
 		return out, i18n.Errorf("error.no_running_teams")
 	}
@@ -102,7 +102,7 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	}
 	out.Plan = teamDownPlan(in)
 	plan := &out.Plan
-	dirs := staffingrex.TeamPaneDirs(in.Target.tabs, plan.Team.Team.Observation())
+	dirs := staffingrex.InstancePaneDirs(in.Target.tabs, plan.Team.Team.Observation())
 	if in.PlanOnly {
 		out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 		out.HasLeftovers = true
@@ -152,10 +152,10 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 		}
 		return out, closeErr
 	}
-	return completeTeamDown(ctx, in, out, execution.Outcome, closeErr, dirs)
+	return completeInstanceDown(ctx, in, out, execution.Outcome, closeErr, dirs)
 }
 
-func completeTeamDown(ctx context.Context, in DownInput, out DownResult, outcome staffing.LaunchDown, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
+func completeInstanceDown(ctx context.Context, in DownInput, out DownResult, outcome staffing.LaunchDown, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
 	plan := &out.Plan
 	out.Started, out.OperationErr = true, closeErr
 	if ctx.Err() != nil {
@@ -170,7 +170,7 @@ func completeTeamDown(ctx context.Context, in DownInput, out DownResult, outcome
 	if err := finishDownRun(in.Target.team.State.Staffing(), plan.Team.Team.String(), outcome); err != nil {
 		return out, err
 	}
-	in.Locks.CancelTeam(plan.Team.Team.String())
+	in.Locks.CancelInstance(plan.Team.Team.String())
 	if in.CancelPendingStart != nil {
 		in.CancelPendingStart(plan.Team.Team.String(), in.Now)
 	}
@@ -235,7 +235,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 		return out, i18n.Errorf("error.unhandled_command")
 	}
 	project := stopProject(in.Target.team.Project, in.Env.ProjectRoot)
-	out.Plan = DownPlan{Team: staffingrex.Running{Team: domainname.TeamFromObservation(worker.Team)},
+	out.Plan = DownPlan{Team: staffingrex.Running{Team: domainname.InstanceFromObservation(worker.Team)},
 		Project: project, Worker: &DownedWorker{Team: worker.Team, Agent: worker.Agent},
 		Workers: []domainname.Seen{worker.Agent}, Owner: worktree.WorkerOwner(project, worker.Team.String(), worker.Agent.String())}
 	dirs := staffingrex.WorkerPaneDirs(in.Target.tabs, worker.Label)
@@ -277,7 +277,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if err == nil && !in.Dry {
 		store, stateErr := staffingfile.Open()
 		if stateErr == nil {
-			name, nameErr := domainname.ParseTeamName(worker.Team.String())
+			name, nameErr := domainname.ParseInstanceName(worker.Team.String())
 			if nameErr == nil {
 				if worker.Plan.Valid() {
 					stateErr = store.FinishWorkerDown(name, in.Target.team.State.Generation(), worker.Plan, execution.Outcome)
@@ -300,7 +300,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	return out, err
 }
 
-func confirmWorkerDown(team domainname.TeamName, plan staffing.Down) error {
+func confirmWorkerDown(team domainname.InstanceName, plan staffing.Down) error {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return err

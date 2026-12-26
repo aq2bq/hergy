@@ -32,7 +32,7 @@ func TestStateWritersKeepV017PathsAndTempNames(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", root)
 	dir := filepath.Join(root, "hergy")
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -69,7 +69,7 @@ func (a *Reader) pruneBuilds(read session) {
 	}
 	builds, unlock := a.builds.Lock()
 	defer unlock()
-	maps.DeleteFunc(builds, func(team domainname.TeamName, _ serveBuild) bool {
+	maps.DeleteFunc(builds, func(team domainname.InstanceName, _ serveBuild) bool {
 		_, found := read.ByTeam[team.String()]
 		return !found
 	})
@@ -81,7 +81,7 @@ type serveDrift struct {
 	value  map[string]staffing.ApplyComparison
 }
 
-func (a *Reader) readDrift(running RunningTeam, checks source.FileChecks) map[string]staffing.ApplyComparison {
+func (a *Reader) readDrift(running RunningInstance, checks source.FileChecks) map[string]staffing.ApplyComparison {
 	if a.builds == nil {
 		return compareDelivery(running, running.Catalog)
 	}

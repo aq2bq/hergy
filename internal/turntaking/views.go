@@ -188,7 +188,7 @@ func (m *Member) Box() []Message { return messageViews(m.box) }
 
 // RecordTell accepts the outcome of the direct input attempt. A nil result
 // rejects self-tells and parties that do not belong to this team.
-func (t *Team) RecordTell(origin staffing.AcceptedTellOrigin, to Party, text string, at time.Time, disposition recovery.RecipientDisposition) *Tell {
+func (t *Instance) RecordTell(origin staffing.AcceptedTellOrigin, to Party, text string, at time.Time, disposition recovery.RecipientDisposition) *Tell {
 	from, ok := t.tellParty(origin)
 	if !ok {
 		return nil
@@ -197,7 +197,7 @@ func (t *Team) RecordTell(origin staffing.AcceptedTellOrigin, to Party, text str
 }
 
 // QuestionFailed records that the watcher could not ask this question.
-func (t *Team) QuestionFailed(q Question, at time.Time) {
+func (t *Instance) QuestionFailed(q Question, at time.Time) {
 	failed, ok := q.(questionReader)
 	if ok && failed.question != nil && t.contains(failed.turn.agent.member) {
 		t.questionFailed(failed.question, at)
@@ -205,21 +205,21 @@ func (t *Team) QuestionFailed(q Question, at time.Time) {
 }
 
 // DeliveryReceived confirms that a submitted batch landed.
-func (t *Team) DeliveryReceived(delivery BoxDelivery) {
+func (t *Instance) DeliveryReceived(delivery BoxDelivery) {
 	if batch, ok := delivery.(boxDeliveryReader); ok && batch.boxDelivery != nil && batch.team == t {
 		t.deliveryReceived(batch.boxDelivery)
 	}
 }
 
 // RequeueDelivery restores messages when input was rejected before delivery.
-func (t *Team) RequeueDelivery(delivery BoxDelivery) {
+func (t *Instance) RequeueDelivery(delivery BoxDelivery) {
 	if batch, ok := delivery.(boxDeliveryReader); ok && batch.boxDelivery != nil && batch.team == t {
 		t.requeueDelivery(batch.boxDelivery)
 	}
 }
 
 // DeliveryFailed closes handoffs whose submitted batch did not land.
-func (t *Team) DeliveryFailed(delivery BoxDelivery, at time.Time) {
+func (t *Instance) DeliveryFailed(delivery BoxDelivery, at time.Time) {
 	if batch, ok := delivery.(boxDeliveryReader); ok && batch.boxDelivery != nil && batch.team == t {
 		t.deliveryFailed(batch.boxDelivery, at)
 	}

@@ -12,14 +12,14 @@ import (
 // Watch holds the turn record loaded by one watcher.
 type Watch struct {
 	Path     string
-	team     *turntaking.Team
+	team     *turntaking.Instance
 	legacy   *LegacyState
 	previous []turntaking.PaneReading
 }
 
 // Load reads the team record before the watcher takes any notes.
 func (w *Watch) Load() error {
-	model, legacy, err := ReadTeam(w.Path)
+	model, legacy, err := ReadInstance(w.Path)
 	if err != nil {
 		return err
 	}
@@ -34,7 +34,7 @@ func (w *Watch) Prepare(launch staffing.LaunchRef, name string, participations [
 		return w.team.SetParticipations(participations, at), nil
 	}
 	if w.legacy == nil {
-		w.team = turntaking.NewTeam(launch)
+		w.team = turntaking.NewInstance(launch)
 		w.team.SetParticipations(participations, at)
 		return true, nil
 	}
@@ -48,8 +48,8 @@ func (w *Watch) Prepare(launch staffing.LaunchRef, name string, participations [
 	return true, nil
 }
 
-// Team returns the team once a model has been loaded or prepared.
-func (w *Watch) Team() *turntaking.Team { return w.team }
+// Instance returns the team once a model has been loaded or prepared.
+func (w *Watch) Instance() *turntaking.Instance { return w.team }
 
 // Display supplies the watcher with the currently available display.
 func (w *Watch) Display() turntaking.DisplayReading {

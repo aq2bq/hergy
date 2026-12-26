@@ -62,9 +62,9 @@ type StartPlan struct {
 	Command   string
 }
 
-// StartTeam owns definition checks, its start lock, name collision checking,
+// StartInstance owns definition checks, its start lock, name collision checking,
 // workspace selection, boot, cancellation and the confirmed-recipient record.
-func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
+func StartInstance(ctx context.Context, in StartInput) (*Plan, error) {
 	rex, isRex := in.Destination.(domainplace.RexSession)
 	if isRex && rex.Server() != "" {
 		return nil, startInNewRexSession(ctx, in, rex, nil)
@@ -259,7 +259,7 @@ func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) er
 	if err != nil {
 		return refuse("unavailable", err)
 	}
-	saved, _, err := store.Read(r.ModelTeamName())
+	saved, _, err := store.Read(r.ModelInstanceName())
 	if err != nil {
 		return refuse("unavailable", err)
 	}

@@ -12,8 +12,8 @@ import (
 
 func TestPlainNames(t *testing.T) {
 	parsers := map[string]func(string) error{
-		"new team":       func(s string) error { _, e := name.NewTeamName(s); return e },
-		"team":           func(s string) error { _, e := name.ParseTeamName(s); return e },
+		"new team":       func(s string) error { _, e := name.NewInstanceName(s); return e },
+		"team":           func(s string) error { _, e := name.ParseInstanceName(s); return e },
 		"new definition": func(s string) error { _, e := name.NewTemplateName(s); return e },
 		"member":         func(s string) error { _, e := name.ParseMemberName(s); return e },
 		"worker":         func(s string) error { _, e := name.ParseWorkerName(s); return e },
@@ -56,8 +56,8 @@ func TestPurpose(t *testing.T) {
 }
 
 func TestHerdrCompositionAndResolution(t *testing.T) {
-	a, _ := name.ParseTeamName("a")
-	ab, _ := name.ParseTeamName("a-b")
+	a, _ := name.ParseInstanceName("a")
+	ab, _ := name.ParseInstanceName("a-b")
 	member, _ := name.ParseMemberName("c-d")
 	worker, _ := name.ParseWorkerName("build")
 	h, err := ab.Member(member)
@@ -83,7 +83,7 @@ func TestHerdrCompositionAndResolution(t *testing.T) {
 			t.Errorf("resolved %q", value)
 		}
 	}
-	long, _ := name.ParseTeamName(strings.Repeat("a", 25))
+	long, _ := name.ParseInstanceName(strings.Repeat("a", 25))
 	six, _ := name.ParseMemberName("aaaaaa")
 	seven, _ := name.ParseMemberName("aaaaaaa")
 	if _, err := long.Member(six); err != nil {
@@ -95,13 +95,13 @@ func TestHerdrCompositionAndResolution(t *testing.T) {
 	if _, err := a.Member(name.MemberName{}); err == nil {
 		t.Fatal("accepted absent member")
 	}
-	if _, err := (name.TeamName{}).Member(member); err == nil {
+	if _, err := (name.InstanceName{}).Member(member); err == nil {
 		t.Fatal("accepted absent team")
 	}
 }
 
 func TestSavedStrings(t *testing.T) {
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	member, _ := name.ParseMemberName("lead")
 	herdr, _ := team.Member(member)
 	purpose, _ := name.ParsePurpose("two words")
@@ -113,7 +113,7 @@ func TestSavedStrings(t *testing.T) {
 		into encoding.TextUnmarshaler
 		want string
 	}{
-		{team, new(name.TeamName), "demo"},
+		{team, new(name.InstanceName), "demo"},
 		{member, new(name.MemberName), "lead"},
 		{herdr, new(name.AgentName), "demo-lead"},
 		{purpose, new(name.Purpose), "two words"},
@@ -145,7 +145,7 @@ func TestSavedStrings(t *testing.T) {
 }
 
 func TestResolveKeepsUnmatchedObservation(t *testing.T) {
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	for _, raw := range []string{"other-lead", "human", "", "demo-"} {
 		owner, short, ok := name.Resolve(fixtureObservation(raw), []name.Seen{fixtureObservation(team.String())})
 		if ok || owner.String() != "" || short.String() != raw {
@@ -185,15 +185,15 @@ func TestObservedNamesKeepLegacyTargets(t *testing.T) {
 			t.Fatalf("lost legacy label %q", raw)
 		}
 	}
-	team := name.TeamFromObservation(fixtureObservation("Upper"))
+	team := name.InstanceFromObservation(fixtureObservation("Upper"))
 	if _, ok := team.Model(); ok || team.Observation().String() != "Upper" {
 		t.Fatal(team)
 	}
-	checked := name.TeamFromObservation(fixtureObservation("demo"))
+	checked := name.InstanceFromObservation(fixtureObservation("demo"))
 	if model, ok := checked.Model(); !ok || model.String() != "demo" {
 		t.Fatal(checked)
 	}
-	long, _ := name.ParseTeamName(strings.Repeat("a", 32))
+	long, _ := name.ParseInstanceName(strings.Repeat("a", 32))
 	if got := long.Watcher().String(); got != strings.Repeat("a", 32)+"-turns" {
 		t.Fatal(got)
 	}

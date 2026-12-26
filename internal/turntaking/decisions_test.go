@@ -27,7 +27,7 @@ func TestDeliveryObservationControlsBoxAndHandoff(t *testing.T) {
 		r := newRing()
 		note := r.recordTell(r.lead.Party(), r.dev.Party(), "work", at, true)
 		r.dev.Agent().ReadStatus(Idle, at)
-		batch := readDelivery(r.Team, r.dev, Idle, at)
+		batch := readDelivery(r.Instance, r.dev, Idle, at)
 		var disposition recovery.RecipientDisposition
 		if tc.recovering {
 			disposition = recovery.RestoreHeldTell(batch.Recipient())
@@ -96,7 +96,7 @@ func TestRecordRestoresQuestionBoxAndHookWithoutAliasing(t *testing.T) {
 	r.start(r.dev, at)
 	r.dev.Agent().ReadStatus(Idle, at.Add(time.Second))
 	hook := acceptedHook(t, r.dev.Agent(), at.Add(2*time.Second), "reply")
-	readHook(r.Team, hook, false)
+	readHook(r.Instance, hook, false)
 	r.recordTell(r.spec.Party(), r.lead.Party(), "wait", at.Add(3*time.Second), true)
 	record := r.Record()
 	restored, err := Restore(record)
@@ -211,13 +211,13 @@ func TestCorrectedReplyAppearsInRollbackOnlyUntilItsQuestionIsAsked(t *testing.T
 	r.tell(r.spec, r.dev, stopped.Add(time.Second))
 	r.start(r.dev, stopped.Add(2*time.Second))
 	hook := acceptedHook(t, a, stopped, "first reply")
-	readHook(r.Team, hook, false)
+	readHook(r.Instance, hook, false)
 	want := []RollbackQuestion{{Member: "dev", Reply: "first reply", Waiting: []string{"lead"}}}
 	if got := r.RollbackQuestions(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("rollback questions = %+v", got)
 	}
 	// Receipt of the second reply makes room for the earlier question.
-	readHook(r.Team, acceptedHook(t, a, stopped.Add(3*time.Second), "second reply"), false)
+	readHook(r.Instance, acceptedHook(t, a, stopped.Add(3*time.Second), "second reply"), false)
 	r.questionFailed(r.dev.question, stopped.Add(4*time.Second))
 	a.ReadStatus(Idle, stopped.Add(5*time.Second))
 	r.startQueuedQuestion(a, stopped.Add(5*time.Second))

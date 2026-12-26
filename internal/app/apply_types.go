@@ -17,11 +17,11 @@ type ReadNote struct {
 type ApplyList struct {
 	Rex   ReadNote
 	Count int
-	Teams []ApplyTeam
+	Teams []ApplyInstance
 }
 
-// ApplyTeam is one running team's changes and team-wide notes.
-type ApplyTeam struct {
+// ApplyInstance is one running team's changes and team-wide notes.
+type ApplyInstance struct {
 	Team, Template     string
 	Project            domainplace.Project
 	ProjectName, Error string

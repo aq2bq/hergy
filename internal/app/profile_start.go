@@ -33,7 +33,7 @@ func configureProfileStart(start *staffing.MemberStart, profile settings.Profile
 	return nil
 }
 
-func prepareProfileHire(r *Resolved, team domainname.TeamName, name, purpose, task, from string) (*staffing.MemberStart, error) {
+func prepareProfileHire(r *Resolved, team domainname.InstanceName, name, purpose, task, from string) (*staffing.MemberStart, error) {
 	start, err := launcher.PrepareHire(team, r.Starts, r.Profiles, name, purpose, task, from)
 	if err != nil {
 		return nil, err

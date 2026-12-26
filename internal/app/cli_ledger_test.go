@@ -63,7 +63,7 @@ func TestTeamNamesAddsTheNamesTheRecordShows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := RecordedTeamNames(def)
+	got := RecordedInstanceNames(def)
 	want := []string{"demo", "demo-2"}
 	if strings.Join(namingStrings(got), ",") != strings.Join(want, ",") {
 		t.Errorf("teamNames = %v, want %v", got, want)

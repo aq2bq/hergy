@@ -45,7 +45,7 @@ func TestRexActivityAndStatusFollowTheLastOwnedWorkerPane(t *testing.T) {
 			other := rexIdentityStartInput(t)
 			other.Name = "other"
 			other.Destination = place.ExistingRexSession(teststate.SecondLaunchSession)
-			if _, err := StartTeam(t.Context(), other); err != nil {
+			if _, err := StartInstance(t.Context(), other); err != nil {
 				t.Fatal(err)
 			}
 			member := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
@@ -95,7 +95,7 @@ func TestRexActivityAndStatusFollowTheLastOwnedWorkerPane(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				out, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
+				out, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
 				if err != nil || out.Closed != (staffing.DownCounts{Workers: 1}) {
 					t.Fatalf("down with only the worker pane left = %+v, %v", out.Closed, err)
 				}
@@ -130,7 +130,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 		t.Fatalf("missing run in %+v", list.Items)
 	}
 	item := list.Items[index]
-	if item.Workspace.ID != testRexSession || item.Summary.State != string(activity.TeamTerm(turntaking.WaitingTurn)) ||
+	if item.Workspace.ID != testRexSession || item.Summary.State != string(activity.InstanceTerm(turntaking.WaitingTurn)) ||
 		item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("wrong Rex activity: %+v", item)
 	}
@@ -156,7 +156,7 @@ func TestActivityShowsRegisteredRexTeam(t *testing.T) {
 func TestSnapshotSessionUsesTheWatcherLock(t *testing.T) {
 	f := newActivityFixture(t)
 	activityRexWithWatcher(t, f, false)
-	team, err := name.ParseTeamName("rex-core")
+	team, err := name.ParseInstanceName("rex-core")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestSnapshotSessionUsesTheWatcherLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	snapshot, err := reader.Team(t.Context(), team)
+	snapshot, err := reader.Instance(t.Context(), team)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("rex-core")
+	team, _ := name.ParseInstanceName("rex-core")
 	template, _ := name.ParseTemplateName("core")
 	const (
 		windowID = "window:01a27827-3a32-7de2-8311-7bab3356b0bd"

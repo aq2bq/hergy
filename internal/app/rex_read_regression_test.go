@@ -175,7 +175,7 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 	team := fixtureDemoTeam()
 	at := activityNow
 	for _, from := range []string{"a", "b"} {
-		if err := teststate.Write(teststate.Team{Name: "demo", Template: "demo", Project: f.proj, StartedAt: at}); err != nil {
+		if err := teststate.Write(teststate.Instance{Name: "demo", Template: "demo", Project: f.proj, StartedAt: at}); err != nil {
 			t.Fatal(err)
 		}
 		if hirers := hireSources(teamState(t, "demo")); len(hirers) != 0 {
@@ -205,7 +205,7 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 		}) {
 			t.Fatalf("current worker missing from Turn-taking roster: %+v", roster)
 		}
-		if got, ok := staffingfile.TeamStartedAt(projectPath(f.proj), "demo"); !ok || !got.Equal(at) {
+		if got, ok := staffingfile.InstanceStartedAt(projectPath(f.proj), "demo"); !ok || !got.Equal(at) {
 			t.Fatalf("start = %s, %t", got, ok)
 		}
 		if got, ok := staffingfile.WorkerHiredAt(projectPath(f.proj), "demo", "demo-helper"); !ok || !got.Equal(hired) {
@@ -236,7 +236,7 @@ func TestActivityBadgeAndTurnLineUseOneStateReading(t *testing.T) {
 	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "rex-core", Holder: "lead", From: "human", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
-	item := display.ActivityItemOf(display.ActivityRow{Team: judged.Team, Turn: judged.turn})
+	item := display.ActivityItemOf(display.ActivityRow{Team: judged.Instance, Turn: judged.turn})
 	if item.Summary.State != "handed" || item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("badge and turn diverged after the source changed: %+v", item.Summary)
 	}
@@ -427,12 +427,12 @@ func TestRunningTeamReadsItsRegisteredProjectTemplate(t *testing.T) {
 	}
 	path := filepath.Join(other, ".hergy", "teams", "demo", "team.yaml")
 	writeFile(t, path, strings.Replace(readFile(t, path), "description: ", "description: Other project. ", 1))
-	if err := teststate.Write(teststate.Team{Name: "demo-live", Template: "demo", Project: other}); err != nil {
+	if err := teststate.Write(teststate.Instance{Name: "demo-live", Template: "demo", Project: other}); err != nil {
 		t.Fatal(err)
 	}
 	state := teamState(t, "demo-live")
 	run := staffingrex.Running{Team: state.Name().Ref(), Template: "demo", Project: state.Launch().Project, State: state}
-	got := readRunningTeams(serveEnv(t), session{Runs: []staffingrex.Running{run}})
+	got := readRunningInstances(serveEnv(t), session{Runs: []staffingrex.Running{run}})
 	if len(got) != 1 || got[0].Built == nil || got[0].Project.Compare(projectPath(other)) != place.Same ||
 		!strings.HasPrefix(got[0].Built.Team.Template.Description, "Other project.") {
 		t.Fatalf("run picked the wrong project definition: %+v", got)

@@ -46,7 +46,7 @@ type MemberResult struct {
 func resolveMember(in MemberInput, dryRead bool) (*Resolved, error) {
 	cat := in.Env.Catalog(source.Disk{})
 	if dryRead {
-		return resolveTeamDry(cat, in.Env.ProjectRoot, in.Team)
+		return resolveInstanceDry(cat, in.Env.ProjectRoot, in.Team)
 	}
 	read := discoverSession(context.Background(), in.Team.String())
 	return resolveObservedMember(in, read)
@@ -56,11 +56,11 @@ func resolveObservedMember(in MemberInput, read session) (*Resolved, error) {
 	if read.Err != nil {
 		return nil, read.Err
 	}
-	names := make([]domainname.TeamRef, len(read.Runs))
+	names := make([]domainname.InstanceRef, len(read.Runs))
 	for i, one := range read.Runs {
 		names[i] = one.Team
 	}
-	selected, err := in.Team.ResolveTeam(names, currentTeamHint(read))
+	selected, err := in.Team.ResolveInstance(names, currentInstanceHint(read))
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 	if err != nil {
 		return out, err
 	}
-	worker, err := prepareProfileHire(r, r.ModelTeamName(), in.Name, in.Purpose, in.Task, in.From)
+	worker, err := prepareProfileHire(r, r.ModelInstanceName(), in.Name, in.Purpose, in.Task, in.From)
 	if err != nil {
 		return out, err
 	}
@@ -375,7 +375,7 @@ func focusLive(ctx context.Context, in FocusInput) error {
 	run, found := staffingrex.FindRunning(read.Runs, in.TeamName)
 	if found {
 		inventory := read.forRun(run.State)
-		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []staffingrex.Running{run}}, false) {
+		for _, one := range readRunningInstancesIn(in.Views, session{Runs: []staffingrex.Running{run}}, false) {
 			target, ok := judgeOf(one, inventory, time.Now()).Responses.Focus(in.Member)
 			if !ok {
 				continue

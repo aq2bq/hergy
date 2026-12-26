@@ -20,9 +20,9 @@ import (
 	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 )
 
-// TeamStatus contains every value a CLI or DTO needs to display one team.
-type TeamStatus struct {
-	Team              RunningTeam
+// InstanceStatus contains every value a CLI or DTO needs to display one team.
+type InstanceStatus struct {
+	Team              RunningInstance
 	Rows              []status.Row
 	Members, Workers  int
 	Judgement         string
@@ -40,7 +40,7 @@ type StatusInput struct {
 }
 
 // Status reads live teams, rows and turn state and updates screen observations.
-func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
+func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	reader, err := openRex(ctx)
 	if err != nil {
 		return nil, err
@@ -63,18 +63,18 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 			return nil, err
 		}
 		state := read.ByTeam[r.Team.Name.String()].state
-		one := RunningTeam{Name: r.Team.Name.Observation(), Template: r.Team.Template.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
-		result, err := statusTeam(ctx, in, one, read.forRun(state), reader, assessment)
+		one := RunningInstance{Name: r.Team.Name.Observation(), Template: r.Team.Template.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
+		result, err := statusInstance(ctx, in, one, read.forRun(state), reader, assessment)
 		if err != nil {
 			return nil, err
 		}
-		return []TeamStatus{result}, nil
+		return []InstanceStatus{result}, nil
 	}
-	running := readRunningTeams(in.Env, read)
-	out := make([]TeamStatus, 0, len(running))
+	running := readRunningInstances(in.Env, read)
+	out := make([]InstanceStatus, 0, len(running))
 	var unavailable []error
 	for _, one := range running {
-		result, err := statusTeam(ctx, in, one, read.forRun(one.state), reader, assessment)
+		result, err := statusInstance(ctx, in, one, read.forRun(one.state), reader, assessment)
 		if err != nil {
 			unavailable = append(unavailable, err)
 			continue
@@ -87,8 +87,8 @@ func Status(ctx context.Context, in StatusInput) ([]TeamStatus, error) {
 	return out, nil
 }
 
-func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read session, reader *rexdriver.RexReader, assessment recoveryrex.ResumeAssessment) (TeamStatus, error) {
-	out := TeamStatus{Team: one, Watching: read.watching}
+func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, read session, reader *rexdriver.RexReader, assessment recoveryrex.ResumeAssessment) (InstanceStatus, error) {
+	out := InstanceStatus{Team: one, Watching: read.watching}
 	if one.Built == nil {
 		return out, nil
 	}
@@ -137,12 +137,12 @@ func statusTeam(ctx context.Context, in StatusInput, one RunningTeam, read sessi
 		}
 	}
 	out.RexResumeWarnings = runningRexResume(ctx, assessment, read, reader)
-	turn, watching := readTeamTurn(one.Name, read.watching)
+	turn, watching := readInstanceTurn(one.Name, read.watching)
 	roster.Turn, roster.Watching = turn, watching
 	reading := roster.Read(operationTime(in.Now))
 	out.Rows = status.Rows(reading)
 	out.Members, out.Workers, out.MoveHint = reading.Members, reading.Workers, status.MoveHint(reading)
-	out.Judgement = activity.TeamText(reading.Activity)
+	out.Judgement = activity.InstanceText(reading.Activity)
 	if in.Team.String() != "" {
 		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
 	}

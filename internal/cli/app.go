@@ -779,7 +779,7 @@ func sharedAgreementError(cat *catalog.Catalog, docs []document.Doc) error {
 }
 
 func runUp(ctx context.Context, env environment.Env, opts *options.Up, stdout, stderr io.Writer) error {
-	plan, err := app.StartTeam(ctx, app.StartInput{Env: env, Request: opts.Request,
+	plan, err := app.StartInstance(ctx, app.StartInput{Env: env, Request: opts.Request,
 		Command: hergyCommand(opts.Argv), RemoteDir: opts.Dir, Lang: opts.Lang,
 		ReportRexResume: true, Observe: cliEvents(stdout, stderr, env)})
 	if opts.Dry && err == nil {
@@ -869,7 +869,7 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 	if target.IsWorker() {
 		result, err = app.DownWorker(ctx, in)
 	} else {
-		result, err = app.DownTeam(ctx, in)
+		result, err = app.DownInstance(ctx, in)
 	}
 	plan := result.Plan
 	if opts.JSON && err == nil {
@@ -958,7 +958,7 @@ func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) erro
 	}
 	return printStatusTeams(stdout, rows, opts.JSON)
 }
-func printStatusTeams(stdout io.Writer, rows []app.TeamStatus, asJSON bool) error {
+func printStatusTeams(stdout io.Writer, rows []app.InstanceStatus, asJSON bool) error {
 	if len(rows) == 0 {
 		if asJSON {
 			return printStatusJSONList(stdout, nil)

@@ -6,11 +6,11 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// TeamText is the state label a person reads in hergy status.
-func TeamText(state turntaking.TeamActivity) string { return TeamTerm(state).Text(i18n.English) }
+// InstanceText is the state label a person reads in hergy status.
+func InstanceText(state turntaking.TeamActivity) string { return InstanceTerm(state).Text(i18n.English) }
 
-// TeamTerm is the vocabulary ID the activity API gives the screen.
-func TeamTerm(state turntaking.TeamActivity) words.TermID {
+// InstanceTerm is the vocabulary ID the activity API gives the screen.
+func InstanceTerm(state turntaking.TeamActivity) words.TermID {
 	switch state {
 	case turntaking.WaitingAnswer:
 		return words.TermWaitingForPermission

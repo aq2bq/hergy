@@ -56,7 +56,7 @@ func (h *hqRead) LaunchOptions(input domainplace.Input, templateName, place stri
 		Clash:            clashesIn(read, h.act, templateName, env.ProjectRoot),
 		SuggestedName:    (staffing.LaunchNaming{Template: templateName}).Alternative(h.projectNameIn(env.ProjectRoot)),
 		NewWorkspaceName: templateName,
-		Workspaces:       display.WorkspaceChoices(read.Workspaces, h.visibleWorkspaceTeams(read), last, env.ProjectRoot),
+		Workspaces:       display.WorkspaceChoices(read.Workspaces, h.visibleWorkspaceInstances(read), last, env.ProjectRoot),
 	}
 	if layer == source.LayerGlobal {
 		out.Projects = h.projectChoices(templateName)
@@ -214,7 +214,7 @@ func (h *hqRead) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 				display.ObserveLaunch(op, *event.Progress)
 			}
 		}
-		_, err := StartTeam(ctx, input)
+		_, err := StartInstance(ctx, input)
 		if op == nil {
 			ready <- answer{err: hqOperationError(err)}
 			return

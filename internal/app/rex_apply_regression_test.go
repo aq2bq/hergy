@@ -165,8 +165,8 @@ func TestApplyRejectsAPlanFromBeforeTheTeamWasStartedAgain(t *testing.T) {
 	if before.Generation() == after.Generation() {
 		t.Fatal("replacement did not start a new generation")
 	}
-	planned := RunningTeam{Name: fixtureSeen("demo"), state: before}
-	_, err = applyTeamState(planned)
+	planned := RunningInstance{Name: fixtureSeen("demo"), state: before}
+	_, err = applyInstanceState(planned)
 	refusal, ok := errors.AsType[*Refusal](err)
 	if !ok || refusal.Kind != "conflict" {
 		t.Fatalf("stale apply plan = %v", err)
@@ -270,7 +270,7 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 	writeFile(t, marker, "")
 	in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(), Name: "alias",
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
-	_, err := StartTeam(t.Context(), in)
+	_, err := StartInstance(t.Context(), in)
 	if err == nil || !launcher.IsUndelivered(err) {
 		t.Fatalf("startup receipt result = %v", err)
 	}

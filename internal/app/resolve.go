@@ -27,7 +27,7 @@ import (
 
 // ResolvedTeam is the selected identity and its definition.
 type ResolvedTeam struct {
-	Name     domainname.TeamRef
+	Name     domainname.InstanceRef
 	Template *templatefile.File
 }
 
@@ -72,7 +72,7 @@ func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *template
 	if err != nil {
 		return nil, err
 	}
-	model, _ := domainname.ParseTeamName(runName)
+	model, _ := domainname.ParseInstanceName(runName)
 	return &Resolved{
 		workerProfiles: workers,
 		Project:        base,
@@ -174,28 +174,28 @@ func (r *Resolved) UsesProfiles() bool {
 	return r.ProfilesYAML != "" && (len(r.Starts) > 0 || len(r.Team.Template.Graph.Workers) > 0)
 }
 
-// ModelTeamName is the boundary from the existing operation read model to a
+// ModelInstanceName is the boundary from the existing operation read model to a
 // checked name. A resolved team's starts have already passed the checked member constructors.
-func (r *Resolved) ModelTeamName() domainname.TeamName {
+func (r *Resolved) ModelInstanceName() domainname.InstanceName {
 	model, _ := r.Team.Name.Model()
 	return model
 }
 
-// resolveTeam finds a running team by its team name (down, status, refresh,
+// resolveInstance finds a running team by its team name (down, status, refresh,
 // reprompt, hire) and builds the team template it was booted from. An empty
 // name picks the one running team, or stops and names the candidates.
-func resolveTeam(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
+func resolveInstance(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
 	read := discoverSession(context.Background(), word.String())
 	if read.Err != nil {
 		return nil, read.Err
 	}
 	running := read.Runs
-	inferred := currentTeamHint(read)
-	names := make([]domainname.TeamRef, len(running))
+	inferred := currentInstanceHint(read)
+	names := make([]domainname.InstanceRef, len(running))
 	for i, one := range running {
 		names[i] = one.Team
 	}
-	selected, err := word.ResolveTeam(names, inferred)
+	selected, err := word.ResolveInstance(names, inferred)
 	if err != nil {
 		return nil, err
 	}
@@ -203,18 +203,18 @@ func resolveTeam(cat *catalog.Catalog, base domainplace.Project, word target.Inp
 	return buildRunning(cat, base, chosen)
 }
 
-// resolveTeamDry uses registered state without reading Rex. An explicit
+// resolveInstanceDry uses registered state without reading Rex. An explicit
 // definition name with no registered run remains available for dry planning.
-func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
+func resolveInstanceDry(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
 	recorded := recordedTemplates(base)
 	name := word.String()
 	if name == "" {
 		if len(recorded) != 1 {
-			return nil, dryTeamError(recorded)
+			return nil, dryInstanceError(recorded)
 		}
 		name = slices.Sorted(maps.Keys(recorded))[0]
 	}
-	for _, state := range currentTeamStates() {
+	for _, state := range currentInstanceStates() {
 		if state.Name().String() == name && state.Launch().Project.Compare(base) == domainplace.Same {
 			return buildRunning(cat, base, staffingrex.Running{Team: state.Name().Ref(), Template: state.Launch().Template.String(), Project: state.Launch().Project, State: state})
 		}
@@ -236,7 +236,7 @@ func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.
 // stand on; a record from another project is not this plan's.
 func recordedTemplates(base domainplace.Project) map[string]string {
 	out := map[string]string{}
-	for _, state := range currentTeamStates() {
+	for _, state := range currentInstanceStates() {
 		launch := state.Launch()
 		if launch.Project.Compare(base) == domainplace.Same {
 			out[state.Name().String()] = launch.Template.String()
@@ -245,10 +245,10 @@ func recordedTemplates(base domainplace.Project) map[string]string {
 	return out
 }
 
-// dryTeamError is the sentence a --dry with no team name stops on: it names the
+// dryInstanceError is the sentence a --dry with no team name stops on: it names the
 // teams this project's launch record holds, so a person can pick one without
 // Rex.
-func dryTeamError(recorded map[string]string) error {
+func dryInstanceError(recorded map[string]string) error {
 	if len(recorded) == 0 {
 		return i18n.Errorf("error.dry_team_needed")
 	}
@@ -310,9 +310,9 @@ func catalogOfRun(cat *catalog.Catalog, launch staffingfile.LaunchInputs) *catal
 	return environment.CatalogForRegistration(cat, launch.Project, launch.Template.String(), launch.Layer, launch.TeamYAML)
 }
 
-// currentTeamStates reads this machine's active run registrations. History is
+// currentInstanceStates reads this machine's active run registrations. History is
 // not a fallback when state is missing or unavailable.
-func currentTeamStates() []staffingfile.Reading {
+func currentInstanceStates() []staffingfile.Reading {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return nil

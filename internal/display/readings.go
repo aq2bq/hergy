@@ -82,7 +82,7 @@ type HQRunning struct {
 
 // HQRunningTeam is one running team with the project and workspace it runs in.
 type HQRunningTeam struct {
-	Team         domainname.TeamRef    `json:"team"`
+	Team         domainname.InstanceRef    `json:"team"`
 	Template     string                `json:"definition"`
 	Place        string                `json:"place"`
 	Project      domainplace.Project   `json:"project"`
@@ -347,7 +347,7 @@ type ActivityNode struct {
 
 // PromptRun identifies a live instance and its execution project.
 type PromptRun struct {
-	Team    domainname.TeamRef  `json:"team"`
+	Team    domainname.InstanceRef  `json:"team"`
 	Project domainplace.Project `json:"project"`
 }
 

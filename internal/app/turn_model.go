@@ -18,7 +18,7 @@ func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, at time.Time) (b
 }
 
 func (w *turnWatcher) applyTurnEdges(launch *staffing.Launch) bool {
-	team := w.watch.Team()
+	team := w.watch.Instance()
 	for _, member := range team.Members() {
 		member.SetAnswerName(member.Ref().Name)
 	}
@@ -29,7 +29,7 @@ func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneRead
 	var readings []turntaking.PaneReading
 	for _, agent := range live {
 		short := domainname.ShortIn(agent.Name, w.team.Observation()).String()
-		if member := w.watch.Team().NamedMember(short); member != nil && member.Agent() != nil {
+		if member := w.watch.Instance().NamedMember(short); member != nil && member.Agent() != nil {
 			_, reportsDone := agentcli.Lookup(agent.Kind).DoneReply()
 			readings = append(readings, rexadapter.ReadPane(member.Agent().Ref(), agent.RexStatus(), agent.Seq, agent.StatusAt, reportsDone))
 		}
@@ -39,11 +39,11 @@ func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneRead
 
 func (w *turnWatcher) modelTell(launch *staffing.Launch, note turnfile.Tell, panes []staffing.PaneObservation) *turntaking.Tell {
 	if note.OriginPane == "" {
-		return note.Record(w.watch.Team(), staffing.AcceptedTellOrigin{})
+		return note.Record(w.watch.Instance(), staffing.AcceptedTellOrigin{})
 	}
 	origin, ok := launch.ResolveTellOrigin(staffing.PaneRef(note.OriginPane), panes)
 	if !ok || origin.Member() != note.OriginMember {
 		return nil
 	}
-	return note.Record(w.watch.Team(), origin)
+	return note.Record(w.watch.Instance(), origin)
 }

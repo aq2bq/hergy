@@ -110,7 +110,7 @@ func TestOfUsesTheLastMatchingSenderWatchForAnUndatedHandoff(t *testing.T) {
 }
 
 func TestSortPutsPermissionBeforeATurnAtTheSameDuration(t *testing.T) {
-	teams := []Team{
+	teams := []Instance{
 		{Name: fixtureSeen("alpha"), State: turntaking.WaitingTurn, Stalled: time.Minute},
 		{Name: fixtureSeen("zeta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
 		{Name: fixtureSeen("beta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},

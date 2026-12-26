@@ -6,7 +6,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-func readDelivery(team *Team, member *Member, readiness Readiness, at time.Time) BoxDelivery {
+func readDelivery(team *Instance, member *Member, readiness Readiness, at time.Time) BoxDelivery {
 	for _, effect := range team.ReadPanes(PaneReadings{
 		Now: []PaneReading{{Agent: member.Agent().Ref(), Readiness: readiness}}, At: at,
 	}) {
@@ -17,7 +17,7 @@ func readDelivery(team *Team, member *Member, readiness Readiness, at time.Time)
 	return nil
 }
 
-func readWorking(team *Team, agent *Agent, at time.Time, firstReading bool) *turn {
+func readWorking(team *Instance, agent *Agent, at time.Time, firstReading bool) *turn {
 	input := PaneReadings{Now: []PaneReading{{Agent: agent.Ref(), Readiness: Working}}, At: at}
 	if !firstReading {
 		input.Before = []PaneReading{{Agent: agent.Ref(), Readiness: Idle}}
@@ -26,7 +26,7 @@ func readWorking(team *Team, agent *Agent, at time.Time, firstReading bool) *tur
 	return agent.current
 }
 
-func readHook(team *Team, notice staffing.AcceptedTurnDone, correlate bool) (*TurnResult, bool) {
+func readHook(team *Instance, notice staffing.AcceptedTurnDone, correlate bool) (*TurnResult, bool) {
 	input := PaneReadings{Signals: []staffing.AcceptedTurnDone{notice}, At: notice.Signal().At}
 	if agent := team.agent(notice.Agent()); correlate && agent != nil {
 		input.Now = []PaneReading{{Agent: agent.Ref(), Readiness: agent.readiness, ReportsDone: true}}

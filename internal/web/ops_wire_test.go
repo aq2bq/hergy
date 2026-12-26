@@ -53,14 +53,14 @@ func operationResponses(t *testing.T) []operationResponse {
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, err := domainname.ParseTeamName("demo")
+	team, err := domainname.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	removed := 0
 	observed := time.Unix(13, 123456789)
 	at := observed.UnixMilli()
-	since := display.ActivityItemOf(display.ActivityRow{Team: activity.Team{
+	since := display.ActivityItemOf(display.ActivityRow{Team: activity.Instance{
 		State: turntaking.WaitingAnswer, Last: "lead", Stalled: 1500 * time.Millisecond, At: observed, Lower: true,
 	}}).Summary.Since
 	workspace := hqprogress.Workspace{ID: "ws-1", Label: "作業", Focused: true, Team: "demo", TeamProject: project, LastTeam: "old"}

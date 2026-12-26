@@ -50,7 +50,7 @@ func (a *Agent) inferredEndFor(written time.Time) *turn {
 	return nil
 }
 
-func (t *Team) correctInferredEnd(turn *turn, written, read time.Time, source, reply string) *turnResult {
+func (t *Instance) correctInferredEnd(turn *turn, written, read time.Time, source, reply string) *turnResult {
 	a := turn.agent
 	m := a.member
 	turn.end = &TurnEnd{Route: TurnDone, At: written, Source: source, Stop: turn.end.Stop,
@@ -94,7 +94,7 @@ func (t *Team) correctInferredEnd(turn *turn, written, read time.Time, source, r
 	return &logged
 }
 
-func (t *Team) startQueuedQuestion(a *Agent, at time.Time) *turnResult {
+func (t *Instance) startQueuedQuestion(a *Agent, at time.Time) *turnResult {
 	m := a.member
 	if a.current != nil || !a.readiness.acceptsBox() || m.question != nil || len(m.waitingQuestions) == 0 {
 		return nil
@@ -108,7 +108,7 @@ func (t *Team) startQueuedQuestion(a *Agent, at time.Time) *turnResult {
 
 // Before a queued question is sent, a late hook can still take back its own
 // handoff. An active question has already been asked and is left alone.
-func (t *Team) releaseUnaskedHandoff(h *handoff) bool {
+func (t *Instance) releaseUnaskedHandoff(h *handoff) bool {
 	m := h.to.member
 	for i, q := range m.waitingQuestions {
 		if !slices.Contains(q.handoffs, h) {

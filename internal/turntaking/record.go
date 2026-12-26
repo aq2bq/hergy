@@ -148,7 +148,7 @@ type recordWriter struct {
 }
 
 // Record copies the team and its references without exposing mutable turns.
-func (t *Team) Record() TeamRecord {
+func (t *Instance) Record() TeamRecord {
 	w := recordWriter{
 		members: map[*Member]*MemberRecord{}, agents: map[*Agent]*AgentRecord{}, turns: map[*turn]*TurnRecord{},
 		handoffs: map[*handoff]*HandoffRecord{}, questions: map[*question]*QuestionRecord{},
@@ -287,7 +287,7 @@ func (w *recordWriter) edge(e *Edge) *EdgeRecord {
 }
 
 type recordReader struct {
-	team      *Team
+	team      *Instance
 	valid     bool
 	members   map[*MemberRecord]*Member
 	agents    map[*AgentRecord]*Agent
@@ -299,8 +299,8 @@ type recordReader struct {
 }
 
 // Restore rebuilds a team from observed facts and references in a detached record.
-func Restore(record TeamRecord) (*Team, error) {
-	t := NewTeam(record.Launch)
+func Restore(record TeamRecord) (*Instance, error) {
+	t := NewInstance(record.Launch)
 	r := recordReader{team: t, valid: record.Launch != "",
 		members: map[*MemberRecord]*Member{}, agents: map[*AgentRecord]*Agent{}, turns: map[*TurnRecord]*turn{},
 		handoffs: map[*HandoffRecord]*handoff{}, questions: map[*QuestionRecord]*question{},

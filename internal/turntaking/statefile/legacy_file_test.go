@@ -14,11 +14,11 @@ var at = time.Date(2026, 11, 6, 21, 20, 0, 0, time.UTC)
 func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 	dir := t.TempDir()
 	path := Path(dir, "demo")
-	team, old, err := ReadTeam(path)
+	team, old, err := ReadInstance(path)
 	if err != nil || team != nil || old != nil {
 		t.Fatalf("ReadTeam of missing file = %v, %v, %v", team, old, err)
 	}
-	st := &LegacyState{Team: "demo", Holder: turntaking.NewTeam("").DisplayReading().Holder}
+	st := &LegacyState{Team: "demo", Holder: turntaking.NewInstance("").DisplayReading().Holder}
 	if st.Holder != "human" {
 		t.Fatalf("new team holder = %q, want the human", st.Holder)
 	}
@@ -30,7 +30,7 @@ func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 	if err := WriteLegacy(path, st); err != nil {
 		t.Fatal(err)
 	}
-	model, back, err := ReadTeam(path)
+	model, back, err := ReadInstance(path)
 	if err != nil || model != nil || back == nil || back.Holder != "lead" || back.Pending["spec"][0].Text != "x" || back.Opened["dev"][0].By != "lead" || back.Asked["spec"].Text != "y" || back.Handed["dev"] != 3 {
 		t.Errorf("ReadTeam after WriteLegacy = %+v, %v", back, err)
 	}
@@ -45,7 +45,7 @@ func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 			t.Errorf("%s is still there after Clear", gone)
 		}
 	}
-	if _, _, err := ReadTeam(filepath.Join(dir, "turns", "other.json")); err != nil {
+	if _, _, err := ReadInstance(filepath.Join(dir, "turns", "other.json")); err != nil {
 		t.Fatal(err)
 	}
 }

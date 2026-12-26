@@ -62,26 +62,26 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 		}},
 		{"down stopped team", func(t *testing.T) {
-			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen, observed: staffing.TeamDownState{Members: []domainname.Seen{domainname.Observe("rex-core-lead")}}}, RequirePane: true})
+			out, err := DownInstance(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen, observed: staffing.InstanceDownState{Members: []domainname.Seen{domainname.Observe("rex-core-lead")}}}, RequirePane: true})
 			if err == nil || !out.Plan.Stopped || out.PluginNote != "" {
 				t.Fatalf("stopped-team down = %+v, %v", out, err)
 			}
 		}},
 		{"down broken team", func(t *testing.T) {
 			broken := chosen
-			absent, err := domainname.ParseTeamName("absent")
+			absent, err := domainname.ParseInstanceName("absent")
 			if err != nil {
 				t.Fatal(err)
 			}
 			broken.Team = absent.Ref()
 			broken.State = staffingfile.Reading{}
-			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: broken}, RequirePane: true})
+			out, err := DownInstance(t.Context(), DownInput{Env: env, Target: DownTarget{team: broken}, RequirePane: true})
 			if err == nil || out.Plan.Reason == nil || out.PluginNote != "" {
 				t.Fatalf("broken-team down = %+v, %v", out, err)
 			}
 		}},
 		{"down live team", func(t *testing.T) {
-			out, _ := DownTeam(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen}, Dry: true})
+			out, _ := DownInstance(t.Context(), DownInput{Env: env, Target: DownTarget{team: chosen}, Dry: true})
 			if out.Plan.Stopped || out.Plan.Reason != nil || out.Plan.Built == nil || out.PluginNote != "" {
 				t.Fatalf("live-team down = %+v", out)
 			}

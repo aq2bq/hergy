@@ -36,7 +36,7 @@ type PaneEffect struct {
 }
 
 // ReadPanes applies one watcher iteration in hook, stop, start, and delivery order.
-func (t *Team) ReadPanes(input PaneReadings) []PaneEffect {
+func (t *Instance) ReadPanes(input PaneReadings) []PaneEffect {
 	before := make(map[staffing.AgentRef]PaneReading, len(input.Before))
 	now := make(map[staffing.AgentRef]PaneReading, len(input.Now))
 	for _, reading := range input.Before {
@@ -88,7 +88,7 @@ func (t *Team) ReadPanes(input PaneReadings) []PaneEffect {
 	return effects
 }
 
-func (t *Team) readHooks(input PaneReadings, now map[staffing.AgentRef]PaneReading) []PaneEffect {
+func (t *Instance) readHooks(input PaneReadings, now map[staffing.AgentRef]PaneReading) []PaneEffect {
 	var effects []PaneEffect
 	for _, signal := range input.Signals {
 		ref := signal.Agent()
@@ -115,7 +115,7 @@ func (t *Team) readHooks(input PaneReadings, now map[staffing.AgentRef]PaneReadi
 	return effects
 }
 
-func (t *Team) readStops(input PaneReadings, before map[staffing.AgentRef]PaneReading, appendCompletion func(staffing.AgentRef, *turnResult)) {
+func (t *Instance) readStops(input PaneReadings, before map[staffing.AgentRef]PaneReading, appendCompletion func(staffing.AgentRef, *turnResult)) {
 	for _, reading := range input.Now {
 		a := t.agent(reading.Agent)
 		if a == nil {

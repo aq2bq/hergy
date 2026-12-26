@@ -134,7 +134,7 @@ func teamState(t *testing.T, name string) staffingfile.Reading {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := domainname.NewTeamName(name)
+	key, err := domainname.NewInstanceName(name)
 	if err != nil {
 		t.Fatal(err)
 	}

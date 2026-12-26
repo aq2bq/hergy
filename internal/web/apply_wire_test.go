@@ -21,7 +21,7 @@ func TestApplyChangeKindsKeepTheirWebJSON(t *testing.T) {
 		{Kind: staffing.StartChanged, Text: "changed"},
 		{Kind: staffing.EnvironmentChanged, Text: "changed"},
 	}
-	list := ApplyDTO(app.ApplyList{Teams: []app.ApplyTeam{{Members: []app.ApplyMember{{Changes: changes}, {}}}}})
+	list := ApplyDTO(app.ApplyList{Teams: []app.ApplyInstance{{Members: []app.ApplyMember{{Changes: changes}, {}}}}})
 	data, err := json.Marshal(list.Teams[0].Members[0].Changes)
 	if err != nil {
 		t.Fatal(err)

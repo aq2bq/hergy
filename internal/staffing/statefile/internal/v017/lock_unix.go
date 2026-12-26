@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainname "github.com/aq2bq/hergy/internal/staffing/statefile/internal/legacyname"
 )
 
 // The lock inode survives End and Begin. Locking the JSON inode would lose the

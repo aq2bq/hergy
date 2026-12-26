@@ -24,7 +24,7 @@ func TestRunningLaunchRequiresAnOwnedPane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, _ := domainname.ParseTeamName("fresh")
+	name, _ := domainname.ParseInstanceName("fresh")
 	state, found, err := store.Read(name)
 	if err != nil || !found {
 		t.Fatalf("registration = %t, %v", found, err)
@@ -67,7 +67,7 @@ func TestFindRunning(t *testing.T) {
 }
 
 func TestMemberAgentsAndPanesRemainAvailableForCleanup(t *testing.T) {
-	tabs := []TeamTab{{ID: "team", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead"}), Panes: fixtureSeenList([]string{"demo-lead", "mine"})},
+	tabs := []InstanceTab{{ID: "team", Label: fixtureSeen("demo"), Agents: fixtureSeenList([]string{"demo-lead"}), Panes: fixtureSeenList([]string{"demo-lead", "mine"})},
 		{ID: "other", Label: fixtureSeen("demo-x"), Agents: fixtureSeenList([]string{"demo-x-lead"})}}
 	if got := MemberAgents(tabs, fixtureSeen("demo")); !reflect.DeepEqual(fixtureSpellings(got), []string{"demo-lead"}) {
 		t.Fatal(got)
@@ -78,7 +78,7 @@ func TestMemberAgentsAndPanesRemainAvailableForCleanup(t *testing.T) {
 }
 
 func beginObservedRun(rawName, project, workspace, label string) error {
-	team, err := domainname.ParseTeamName(rawName)
+	team, err := domainname.ParseInstanceName(rawName)
 	if err != nil {
 		return err
 	}

@@ -60,7 +60,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	if got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]; !found || got.Team != "core" {
 		t.Fatalf("hire replaced project history: %+v %t", got, found)
 	}
-	if got := launchlog.LastTeamsByWorkspace(h.launchRecords())["proj-dev"]; got != "core" {
+	if got := launchlog.LastInstancesByWorkspace(h.launchRecords())["proj-dev"]; got != "core" {
 		t.Fatalf("hire replaced workspace team: %q", got)
 	}
 	if got := h.lastWorkspaceOf(session{}, path); got == nil || got.ID != hqProjectSession {
@@ -70,7 +70,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := RecordedTeamNames(r.Team.Template)
+	names := RecordedInstanceNames(r.Team.Template)
 	if len(names) != 1 || names[0].String() != "core" {
 		t.Fatalf("hire introduced an alias: %+v", names)
 	}

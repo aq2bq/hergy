@@ -17,7 +17,7 @@ func recordedTurnMember(record turntaking.TeamRecord, name string) *turntaking.M
 	return nil
 }
 
-func readWorkingTurn(team *turntaking.Team, agent staffing.AgentRef, at time.Time) {
+func readWorkingTurn(team *turntaking.Instance, agent staffing.AgentRef, at time.Time) {
 	team.ReadPanes(turntaking.PaneReadings{
 		Before: []turntaking.PaneReading{{Agent: agent, Readiness: turntaking.Idle}},
 		Now:    []turntaking.PaneReading{{Agent: agent, Readiness: turntaking.Working}},
@@ -25,7 +25,7 @@ func readWorkingTurn(team *turntaking.Team, agent staffing.AgentRef, at time.Tim
 	})
 }
 
-func readBoxDelivery(t *testing.T, team *turntaking.Team, agent staffing.AgentRef, at time.Time) turntaking.BoxDelivery {
+func readBoxDelivery(t *testing.T, team *turntaking.Instance, agent staffing.AgentRef, at time.Time) turntaking.BoxDelivery {
 	t.Helper()
 	for _, effect := range team.ReadPanes(turntaking.PaneReadings{
 		Now: []turntaking.PaneReading{{Agent: agent, Readiness: turntaking.Idle}}, At: at,

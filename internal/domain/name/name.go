@@ -51,8 +51,8 @@ const MaxMemberNameLength = 32
 // MaxAgentNameLength bounds the composed agent name.
 const MaxAgentNameLength = 32
 
-// MaxNewTeamNameLength bounds newly assigned team and definition names.
-const MaxNewTeamNameLength = 25
+// MaxNewInstanceNameLength bounds newly assigned team and definition names.
+const MaxNewInstanceNameLength = 25
 
 var identifier = regexp.MustCompile(IdentifierPattern)
 
@@ -63,39 +63,39 @@ func plain(s string, limit int, kind Kind) error {
 	return nil
 }
 
-// TeamName is a validated team name. Its zero value denotes no name.
-type TeamName struct{ s string }
+// InstanceName is a validated team name. Its zero value denotes no name.
+type InstanceName struct{ s string }
 
-// NewTeamName checks a newly assigned name (at most 25 characters).
-func NewTeamName(s string) (TeamName, error) {
-	if err := plain(s, MaxNewTeamNameLength, Team); err != nil {
-		return TeamName{}, err
+// NewInstanceName checks a newly assigned name (at most 25 characters).
+func NewInstanceName(s string) (InstanceName, error) {
+	if err := plain(s, MaxNewInstanceNameLength, Team); err != nil {
+		return InstanceName{}, err
 	}
-	return TeamName{s: s}, nil
+	return InstanceName{s: s}, nil
 }
 
-// ParseTeamName reads an existing name (at most 32 characters).
-func ParseTeamName(s string) (TeamName, error) {
+// ParseInstanceName reads an existing name (at most 32 characters).
+func ParseInstanceName(s string) (InstanceName, error) {
 	if err := plain(s, 32, Team); err != nil {
-		return TeamName{}, err
+		return InstanceName{}, err
 	}
-	return TeamName{s: s}, nil
+	return InstanceName{s: s}, nil
 }
 
 // String returns the unchanged stored spelling.
-func (n TeamName) String() string { return n.s }
+func (n InstanceName) String() string { return n.s }
 
 // MarshalText preserves the string representation in saved records and JSON.
-func (n TeamName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
+func (n InstanceName) MarshalText() ([]byte, error) { return []byte(n.s), nil }
 
 // UnmarshalText reads the stored spelling. An empty stored value denotes absence.
-func (n *TeamName) UnmarshalText(text []byte) error {
+func (n *InstanceName) UnmarshalText(text []byte) error {
 	s := string(text)
 	if s == "" {
-		*n = TeamName{}
+		*n = InstanceName{}
 		return nil
 	}
-	parsed, err := ParseTeamName(s)
+	parsed, err := ParseInstanceName(s)
 	if err != nil {
 		return err
 	}
@@ -108,7 +108,7 @@ type TemplateName struct{ s string }
 
 // NewTemplateName checks a newly assigned name (at most 25 characters).
 func NewTemplateName(s string) (TemplateName, error) {
-	if err := plain(s, MaxNewTeamNameLength, Template); err != nil {
+	if err := plain(s, MaxNewInstanceNameLength, Template); err != nil {
 		return TemplateName{}, err
 	}
 	return TemplateName{s: s}, nil
@@ -336,19 +336,19 @@ func purposeProblem(s string) error {
 }
 
 // Member constructs the agent name of a member, checking the composed length.
-func (n TeamName) Member(member MemberName) (AgentName, error) {
+func (n InstanceName) Member(member MemberName) (AgentName, error) {
 	return n.compose(member.s)
 }
 
 // Worker constructs the agent name of a hired worker.
-func (n TeamName) Worker(worker WorkerName) (AgentName, error) {
+func (n InstanceName) Worker(worker WorkerName) (AgentName, error) {
 	return n.compose(worker.s)
 }
 
 // Watcher constructs the name of the team's turn watcher.
-func (n TeamName) Watcher() PaneName { return PaneName{s: targetSpelling(n.s, "turns")} }
+func (n InstanceName) Watcher() PaneName { return PaneName{s: targetSpelling(n.s, "turns")} }
 
-func (n TeamName) compose(short string) (AgentName, error) {
+func (n InstanceName) compose(short string) (AgentName, error) {
 	s := targetSpelling(n.s, short)
 	if err := plain(s, MaxAgentNameLength, Agent); err != nil {
 		return AgentName{}, err
@@ -360,4 +360,4 @@ func (n TeamName) compose(short string) (AgentName, error) {
 }
 
 // WorkerTab labels the separate tab of one hired worker.
-func (n TeamName) WorkerTab(worker WorkerName) Seen { return Seen{s: workerLabel(n.s, worker.s)} }
+func (n InstanceName) WorkerTab(worker WorkerName) Seen { return Seen{s: workerLabel(n.s, worker.s)} }

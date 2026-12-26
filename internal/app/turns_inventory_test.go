@@ -18,7 +18,7 @@ func TestUnreadInventoryRetainsTurnInputs(t *testing.T) {
 	if err := turnfile.WriteTell(f.w.tells, turnfile.Tell{From: "lead", To: "dev", At: f.now}); err != nil {
 		t.Fatal(err)
 	}
-	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
+	f.w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
 		return nil, nil, false, errors.New("directory unavailable")
 	}
 	f.w.tick()
@@ -51,7 +51,7 @@ func TestModelImportFailureRetainsTurnInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.w.tick()
-	if f.w.watch.Team() != nil {
+	if f.w.watch.Instance() != nil {
 		t.Fatal("the file for a different team was imported")
 	}
 	signals, err := takeFixtureSignals(f.w.signals)

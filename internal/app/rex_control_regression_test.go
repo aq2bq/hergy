@@ -406,7 +406,7 @@ func TestRexTeamCommandsResolveWithoutLaunchHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	alpha, err := name.ParseTeamName("alpha")
+	alpha, err := name.ParseInstanceName("alpha")
 	if err != nil {
 		t.Fatal(err)
 	}

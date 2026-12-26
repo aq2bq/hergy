@@ -6,14 +6,14 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
-// RecordedTeamNames reads every team name this definition has been run under.
-func RecordedTeamNames(def *templatefile.File) []domainname.Naming {
+// RecordedInstanceNames reads every team name this definition has been run under.
+func RecordedInstanceNames(def *templatefile.File) []domainname.Naming {
 	names := []domainname.Naming{domainname.TemplateNames(def.Name)}
 	log, err := launchlog.Open()
 	if err != nil {
 		return names
 	}
-	recorded, err := log.TeamNamesForTemplate(def.TeamYAML)
+	recorded, err := log.InstanceNamesForTemplate(def.TeamYAML)
 	if err != nil {
 		return names
 	}

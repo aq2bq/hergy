@@ -32,8 +32,8 @@ func (a *Reader) readActivityAt(ctx context.Context) session {
 
 // teamsOf builds the definitions of the visible running teams in registration
 // name order, from one Rex observation.
-func (a *Reader) teamsOf(read session) []RunningTeam {
-	return buildRunningTeams(a.projectViews(), read, a.buildReader(make(source.FileChecks)))
+func (a *Reader) teamsOf(read session) []RunningInstance {
+	return buildRunningInstances(a.projectViews(), read, a.buildReader(make(source.FileChecks)))
 }
 
 // List is GET /api/activity: the running teams of this project, in the order of
@@ -54,7 +54,7 @@ func (a *Reader) List(ctx context.Context) display.ActivityList {
 	for _, one := range teams {
 		judged := judgeRead(one, read, now)
 		rows = append(rows, display.ActivityRow{
-			Team: judged.Team, Turn: judged.turn,
+			Team: judged.Instance, Turn: judged.turn,
 			Template: one.Template, Error: one.Broken, Project: one.Project,
 			ProjectName: one.ProjectName, Place: one.Place,
 			Workspace: display.ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
@@ -88,7 +88,7 @@ func (a *Reader) DownTargets(name string) ([]string, int, bool) {
 
 // One reads one team's members, workers and current question.
 func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, bool) {
-	key, err := domainname.ParseTeamName(name)
+	key, err := domainname.ParseInstanceName(name)
 	if err != nil {
 		return display.ActivityDoc{}, false
 	}
@@ -97,7 +97,7 @@ func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, boo
 		return display.ActivityDoc{}, false
 	}
 	defer release()
-	snapshot, err := reader.Team(ctx, key)
+	snapshot, err := reader.Instance(ctx, key)
 	if err != nil {
 		return display.ActivityDoc{}, false
 	}
@@ -108,7 +108,7 @@ func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, boo
 	}
 	one := teams[0]
 	inventory := read.forRun(one.state)
-	t := judgeOf(one, inventory, a.clock()).Team
+	t := judgeOf(one, inventory, a.clock()).Instance
 	targets := make(map[string]rexdriver.ScreenTarget, len(inventory.Agents))
 	for _, agent := range inventory.Agents {
 		targets[agent.PaneID.String()] = inventory.targets[agent.Name.String()]

@@ -19,7 +19,7 @@ func TestOperationLocksReserveEveryTeamAndCancelTheWholeOperation(t *testing.T) 
 			t.Errorf("%s was not reserved: %v", name, err)
 		}
 	}
-	locks.CancelTeam("second")
+	locks.CancelInstance("second")
 	if !errors.Is(ctx.Err(), context.Canceled) {
 		t.Fatalf("the other team did not cancel the operation: %v", ctx.Err())
 	}

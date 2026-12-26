@@ -17,8 +17,8 @@ import (
 type DownTarget struct {
 	team     staffingrex.Running
 	worker   *staffingrex.DownWorker
-	tabs     []staffingrex.TeamTab
-	observed staffing.TeamDownState
+	tabs     []staffingrex.InstanceTab
+	observed staffing.InstanceDownState
 }
 
 // IsWorker reports which of the two stop operations accepts this target.
@@ -40,7 +40,7 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 	_, found := read.ByTeam[input.String()]
 	switch staffing.DownRequest(input.String()).AfterRegistrationRead(found) {
 	case staffing.DownUseRegistration:
-		target, _, err := registeredTeamDown(read, input.String())
+		target, _, err := registeredInstanceDown(read, input.String())
 		return target, err
 	case staffing.DownReadAll:
 		read = observeSession(ctx, reader, "")
@@ -50,7 +50,7 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 	case staffing.DownUseCandidates:
 	}
 	running := downRuns(read)
-	var tabs []staffingrex.TeamTab
+	var tabs []staffingrex.InstanceTab
 	for _, one := range running {
 		tabs = append(tabs, read.forRun(one.State).Tabs...)
 	}
@@ -77,8 +77,8 @@ func downRuns(read session) []staffingrex.Running {
 	return staffingrex.IncludeRegisteredRuns(read.Runs, registrations)
 }
 
-// registeredTeamDown resolves a named run even when it has no Rex window.
-func registeredTeamDown(read session, name string) (DownTarget, bool, error) {
+// registeredInstanceDown resolves a named run even when it has no Rex window.
+func registeredInstanceDown(read session, name string) (DownTarget, bool, error) {
 	inventory, found := read.ByTeam[name]
 	if !found || inventory.Err != nil {
 		return DownTarget{}, found, inventory.Err
@@ -87,6 +87,6 @@ func registeredTeamDown(read session, name string) (DownTarget, bool, error) {
 }
 
 // teamDownTarget assembles the close target from one team's observation.
-func teamDownTarget(one staffingrex.Running, tabs []staffingrex.TeamTab) DownTarget {
-	return DownTarget{team: one, tabs: tabs, observed: staffingrex.ObserveTeamDown(tabs, one.Team.Observation())}
+func teamDownTarget(one staffingrex.Running, tabs []staffingrex.InstanceTab) DownTarget {
+	return DownTarget{team: one, tabs: tabs, observed: staffingrex.ObserveInstanceDown(tabs, one.Team.Observation())}
 }

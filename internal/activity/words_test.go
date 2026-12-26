@@ -105,8 +105,8 @@ func TestStateWordsAndVocabularyIDs(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"status state", TeamText(turntaking.WaitingAnswer) + "/" + TeamText(turntaking.WaitingTurn) + "/" + TeamText(turntaking.Stalled) + "/" + TeamText(turntaking.TeamWorking), "waiting for permission/waiting for a reply/stalled/working"},
-		{"team term", string(TeamTerm(turntaking.WaitingAnswer)), "waiting-for-permission"},
+		{"status state", InstanceText(turntaking.WaitingAnswer) + "/" + InstanceText(turntaking.WaitingTurn) + "/" + InstanceText(turntaking.Stalled) + "/" + InstanceText(turntaking.TeamWorking), "waiting for permission/waiting for a reply/stalled/working"},
+		{"team term", string(InstanceTerm(turntaking.WaitingAnswer)), "waiting-for-permission"},
 		{"member term", string(Active.Term()), "working"},
 		{"a node's state", Blocked.Slug() + "/" + HandedOver.Slug() + "/" + Active.Slug() + "/" + Idle.Slug() + "/" + Absent.Slug(), "blocked/handed/active/idle/absent"},
 	}

@@ -25,11 +25,11 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// RunningTeam is one running team with its team template built: what hergy
+// RunningInstance is one running team with its team template built: what hergy
 // status lists and what the activity screen shows. Broken says why a definition
 // that cannot be built could not be, in the words hergy status writes; the team
 // is still listed then, so one such team does not hide the rest.
-type RunningTeam struct {
+type RunningInstance struct {
 	state staffingfile.Reading
 	// Name is the team's registered name.
 	Name domainname.Seen
@@ -58,14 +58,14 @@ type RunningTeam struct {
 	TabID string
 }
 
-// readRunningTeams reads this machine's running teams and builds each one's team
+// readRunningInstances reads this machine's running teams and builds each one's team
 // definition. It is the one reading hergy status and the activity screen call
 // (6 A1), so the two cannot disagree about which teams are running, which
 // definition a team was booted from, or why one's definition does not read.
 //
 // The reading of Agent is handed in rather than done here, so one snapshot can
 // be used for all the team lookups in this answer.
-func readRunningTeams(env environment.Env, read session) []RunningTeam {
+func readRunningInstances(env environment.Env, read session) []RunningInstance {
 	cat := env.Catalog(source.Disk{})
 	view := ProjectView{Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()), Env: env, Cat: cat}
 	views := []ProjectView{view}
@@ -82,7 +82,7 @@ func readRunningTeams(env environment.Env, read session) []RunningTeam {
 		}
 		views = append(views, ProjectView{Path: project, Name: filepath.Base(project.String()), Env: other, Cat: other.Catalog(source.Disk{})})
 	}
-	return readRunningTeamsIn(views, read, true)
+	return readRunningInstancesIn(views, read, true)
 }
 
 // ProjectView is one project the activity reads: its root, the name a person
@@ -94,10 +94,10 @@ type ProjectView struct {
 	Cat  *catalog.Catalog
 }
 
-// readRunningTeamsIn keeps the runs whose registered projects are visible.
+// readRunningInstancesIn keeps the runs whose registered projects are visible.
 // Agent supplies tab existence; state supplies each run's provenance.
-func readRunningTeamsIn(views []ProjectView, read session, _ bool) []RunningTeam {
-	return buildRunningTeams(views, read, buildTeam)
+func readRunningInstancesIn(views []ProjectView, read session, _ bool) []RunningInstance {
+	return buildRunningInstances(views, read, buildTeam)
 }
 
 type teamBuild func(*catalog.Catalog, staffingrex.Running) (*catalog.Catalog, *Resolved, error)
@@ -112,16 +112,16 @@ func buildTeam(cat *catalog.Catalog, entry staffingrex.Running) (*catalog.Catalo
 	return cat, built, err
 }
 
-func buildRunningTeams(views []ProjectView, read session, build teamBuild) []RunningTeam {
+func buildRunningInstances(views []ProjectView, read session, build teamBuild) []RunningInstance {
 	running := read.Runs
-	out := make([]RunningTeam, 0, len(running))
+	out := make([]RunningInstance, 0, len(running))
 	for _, entry := range running {
 		view, ok := projectOf(entry, views)
 		if !ok {
 			continue
 		}
 		launch := entry.State.Launch()
-		one := RunningTeam{
+		one := RunningInstance{
 			Name: entry.Team.Observation(), Template: entry.Template, state: entry.State,
 			Project: view.Path, ProjectName: view.Name, Place: launch.Layer.At(view.Path),
 		}
@@ -136,7 +136,7 @@ func buildRunningTeams(views []ProjectView, read session, build teamBuild) []Run
 			// A definition that does not read is not this reading's failure: the
 			// row says why in the definition's own words (2.2), as hergy status
 			// says it, so the reason is kept on the team rather than returned.
-			one.Broken = brokenTeamLine(view.Env, err)
+			one.Broken = brokenInstanceLine(view.Env, err)
 			one.Elsewhere = errors.Is(err, catalog.ErrNotFound)
 			out = append(out, one)
 			continue
@@ -158,8 +158,8 @@ func projectOf(entry staffingrex.Running, views []ProjectView) (ProjectView, boo
 	return ProjectView{}, false
 }
 
-// brokenTeamLine is a definition read failure as the status result presents it.
-func brokenTeamLine(env environment.Env, err error) string {
+// brokenInstanceLine is a definition read failure as the status result presents it.
+func brokenInstanceLine(env environment.Env, err error) string {
 	if readErr, ok := errors.AsType[*catalog.ReadError](err); ok {
 		return check.BreakLine(env.Display, readErr.Path, err)
 	}
@@ -167,7 +167,7 @@ func brokenTeamLine(env environment.Env, err error) string {
 }
 
 // judgeOf derives the live state of one team from a snapshot.
-func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
+func judgeOf(one RunningInstance, read session, now time.Time) judgedInstance {
 	var graph *settings.Graph
 	agents := agentsOf(read, one.Name)
 	if one.Built != nil {
@@ -179,8 +179,8 @@ func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
 		// hergy gave them, rather than showing nothing at all (2.2).
 		graph = nil
 	}
-	turn, watching := readTeamTurn(one.Name, read.watching)
-	return judgedTeam{Team: activity.Of(activity.Input{
+	turn, watching := readInstanceTurn(one.Name, read.watching)
+	return judgedInstance{Instance: activity.Of(activity.Input{
 		Team:   one.Name,
 		Graph:  graph,
 		Agents: agents,
@@ -194,7 +194,7 @@ func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
 // knows each by, the node it stands for when the graph names it, its state and
 // its state_change_seq.
 func agentsOf(read session, name domainname.Seen) []activity.Agent {
-	live := staffingrex.TeamAgents(read.state.Staffing(), read.Agents)
+	live := staffingrex.InstanceAgents(read.state.Staffing(), read.Agents)
 	out := make([]activity.Agent, 0, len(live))
 	for _, agent := range live {
 		out = append(out, activity.Agent{

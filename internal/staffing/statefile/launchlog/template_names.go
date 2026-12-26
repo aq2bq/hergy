@@ -7,7 +7,7 @@ import (
 
 // TeamNamesForTemplate reads distinct run names for the recorded definition path,
 // in first-launch order.
-func (l Log) TeamNamesForTemplate(path domainplace.Seen) ([]domainname.Naming, error) {
+func (l Log) InstanceNamesForTemplate(path domainplace.Seen) ([]domainname.Naming, error) {
 	records, err := l.Read()
 	if err != nil {
 		return nil, err
@@ -23,7 +23,7 @@ func (l Log) TeamNamesForTemplate(path domainplace.Seen) ([]domainname.Naming, e
 			continue
 		}
 		seen[record.Team] = true
-		names = append(names, domainname.RunningNames(domainname.TeamFromObservation(domainname.Observe(record.Team))))
+		names = append(names, domainname.RunningNames(domainname.InstanceFromObservation(domainname.Observe(record.Team))))
 	}
 	return names, nil
 }

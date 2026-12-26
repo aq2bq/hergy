@@ -102,7 +102,7 @@ func TestServeApplyReusesComparisonAcrossReadinessObservations(t *testing.T) {
 		t.Helper()
 		checks := make(source.FileChecks)
 		got := computeDelivery(deliveryInput{Views: reader.projectViews(), Session: read, Now: fixedOpsTime(),
-			build: reader.buildReader(checks), compare: func(r RunningTeam) map[string]staffing.ApplyComparison {
+			build: reader.buildReader(checks), compare: func(r RunningInstance) map[string]staffing.ApplyComparison {
 				return reader.readDrift(r, checks)
 			}})
 		if member := got.Members["demo-lead"]; !member.Plan.Changed() || member.Plan.Action() != want {

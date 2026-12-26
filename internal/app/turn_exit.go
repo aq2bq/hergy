@@ -20,7 +20,7 @@ func witnessedTurnExits(snapshot turnObservation) []staffing.AgentExited {
 func (w *turnWatcher) observeTurnExits(exits []staffing.AgentExited) bool {
 	changed := false
 	for _, exit := range exits {
-		changed = w.watch.Team().ObserveExit(exit) || changed
+		changed = w.watch.Instance().ObserveExit(exit) || changed
 	}
 	return changed
 }
@@ -32,13 +32,13 @@ func (w *turnWatcher) settleTurnExits(launch *staffing.Launch, at time.Time) boo
 	// A previously witnessed exit survives loss of the pane reading and
 	// watcher restart. Staffing still has to recognize the same invocation.
 	changed := false
-	for _, ref := range w.watch.Team().UnsettledExits() {
+	for _, ref := range w.watch.Instance().UnsettledExits() {
 		exit, ok := launch.ObserveAgentExit(ref)
 		if !ok {
 			continue
 		}
 		if disposition, ok := w.recovery.watch.Record.ExitDisposition(exit); ok {
-			changed = w.watch.Team().SettleExit(disposition, at) || changed
+			changed = w.watch.Instance().SettleExit(disposition, at) || changed
 		}
 	}
 	return changed

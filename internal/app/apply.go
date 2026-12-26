@@ -17,7 +17,7 @@ func resendPreambles(cat *catalog.Catalog, project domainplace.Project, r *Resol
 	if err != nil {
 		return nil
 	}
-	state, exists, err := store.Read(r.ModelTeamName())
+	state, exists, err := store.Read(r.ModelInstanceName())
 	if err != nil || !exists || state.Launch().Project.Compare(project) != domainplace.Same {
 		return nil
 	}

@@ -63,9 +63,9 @@ func TestAnswerTurnDoesNotDisplayAnOutsideStart(t *testing.T) {
 				r.lead.question != nil {
 				t.Fatalf("answer = %+v", got)
 			}
-			requireDisplay(t, r.Team, "human", "lead", Nobody)
+			requireDisplay(t, r.Instance, "human", "lead", Nobody)
 			if tc.tell {
-				requireWaits(t, r.Team, "spec → lead")
+				requireWaits(t, r.Instance, "spec → lead")
 			}
 		})
 	}
