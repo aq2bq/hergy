@@ -116,25 +116,27 @@ func (r *ResendReport) Record(member string, err error) {
 	}
 }
 
-// StartupOperation identifies how the user can continue an interrupted startup.
-type StartupOperation uint8
+// StartupContinuation identifies how to continue an interrupted startup.
+//
+//sumtype:decl
+type StartupContinuation interface{ startupContinuation() }
 
-// Startup questions can interrupt up, hire, or refresh.
-const (
-	StartupUp StartupOperation = iota + 1
-	StartupHire
-	StartupRefresh
-)
+// StartupUp carries the instance and the original up command to run again.
+type StartupUp struct{ Instance, Command string }
 
-// StartupContinuation carries the operation and its original command when needed.
-type StartupContinuation struct {
-	Operation    StartupOperation
-	Instance, Up string
-}
+// StartupHire continues an interrupted hire.
+type StartupHire struct{}
+
+// StartupRefresh continues an interrupted refresh or apply for the member.
+type StartupRefresh struct{}
+
+func (StartupUp) startupContinuation()      {}
+func (StartupHire) startupContinuation()    {}
+func (StartupRefresh) startupContinuation() {}
 
 // StartupWait identifies the question and where it needs an answer.
 type StartupWait struct {
-	StartupContinuation
+	Continuation             StartupContinuation
 	Member, Kind, Tab, TabID string
 	Pane                     PaneRef
 }
@@ -143,7 +145,7 @@ func (StartupWait) staffingReport() {}
 
 // StartupEnded is an agent exit while waiting for an answer.
 type StartupEnded struct {
-	StartupContinuation
+	Continuation StartupContinuation
 	Member, Kind string
 }
 

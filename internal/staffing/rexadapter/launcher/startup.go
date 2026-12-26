@@ -46,7 +46,7 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next staffing.Star
 			return err
 		}
 	}
-	wait := staffing.StartupWait{StartupContinuation: next, Member: name, Tab: tabLabel, TabID: id,
+	wait := staffing.StartupWait{Continuation: next, Member: name, Tab: tabLabel, TabID: id,
 		Kind: member.Kind.String(), Pane: staffing.PaneRef(l.paneOf(name))}
 	l.stage(progress.Step{Stage: progress.AwaitingAnswer, Member: name})
 	l.mark(name, progress.Blocked)
@@ -100,7 +100,7 @@ func (l *Launcher) labelOfTab(id string) (string, error) {
 func (l *Launcher) endedStartup(member *staffing.MemberStart, next staffing.StartupContinuation) error {
 	l.stage(progress.Step{Stage: progress.StartingMember, Member: member.Name.String()})
 	l.mark(member.Name.String(), progress.StartRequested)
-	return &staffing.StartupEnded{StartupContinuation: next, Member: member.Name.String(), Kind: member.Kind.String()}
+	return &staffing.StartupEnded{Continuation: next, Member: member.Name.String(), Kind: member.Kind.String()}
 }
 
 // waitOn records the line an interrupt prints while hergy waits on a member's

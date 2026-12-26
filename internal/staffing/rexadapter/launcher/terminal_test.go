@@ -29,7 +29,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 		waits = append(waits, wait)
 	})
 
-	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Instance: teamInstance.String(), Up: "hergy up demo"}, teamInstance.String()); err != nil {
+	if err := l.start(&start, staffing.StartupUp{Instance: teamInstance.String(), Command: "hergy up demo"}, teamInstance.String()); err != nil {
 		t.Fatal(err)
 	}
 	if driver.prompt != i18n.AgentText(start.Prompt) || !l.Received(start.Name.String()) {
@@ -75,7 +75,7 @@ func TestStartupWaitNamesTheTabWhereTheAnswerGoes(t *testing.T) {
 					waits = append(waits, wait)
 				}
 			})
-			if err := l.awaitStartup(&start, staffing.StartupContinuation{}, tc.givenLabel); err != nil {
+			if err := l.awaitStartup(&start, staffing.StartupRefresh{}, tc.givenLabel); err != nil {
 				t.Fatal(err)
 			}
 			if len(waits) != 1 || waits[0].TabID != tc.wantID || waits[0].Tab != tc.wantLabel {
@@ -99,7 +99,7 @@ func TestStartupImmediatelyRereadsAfterLosingReadiness(t *testing.T) {
 		now = now.Add(wait)
 	})
 
-	if err := l.awaitStartup(&start, staffing.StartupContinuation{}, "demo"); err != nil {
+	if err := l.awaitStartup(&start, staffing.StartupUp{Instance: teamInstance.String(), Command: "hergy up demo"}, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	if want := []time.Duration{time.Second, time.Second}; !slices.Equal(waits, want) {

@@ -87,29 +87,27 @@ func StartupWaitLine(wait *staffing.StartupWait) string {
 		return ""
 	}
 	tab := tabNamed(wait.Tab, wait.TabID)
-	switch wait.Operation {
+	switch next := wait.Continuation.(type) {
 	case staffing.StartupUp:
-		return i18n.Tf("launcher.startup_next_up", tab, wait.Member, wait.Instance, wait.Up)
+		return i18n.Tf("launcher.startup_next_up", tab, wait.Member, next.Instance, next.Command)
 	case staffing.StartupHire:
 		return i18n.Tf("launcher.startup_next_hire", tab, wait.Member)
 	case staffing.StartupRefresh:
 		return i18n.Tf("launcher.startup_next_refresh", tab, wait.Member)
-	default:
-		return ""
 	}
+	panic("missing startup continuation")
 }
 
 func startupCommand(next staffing.StartupContinuation, member string) string {
-	switch next.Operation {
+	switch next := next.(type) {
 	case staffing.StartupUp:
-		return i18n.Tf("launcher.startup_command_up", next.Instance, next.Up)
+		return i18n.Tf("launcher.startup_command_up", next.Instance, next.Command)
 	case staffing.StartupHire:
 		return i18n.T("launcher.startup_command_hire")
 	case staffing.StartupRefresh:
 		return i18n.Tf("launcher.startup_command_refresh", member)
-	default:
-		return ""
 	}
+	panic("missing startup continuation")
 }
 
 func downNotice(r staffing.DownNotice) string {
@@ -183,7 +181,7 @@ func StaffingError(err error) error {
 		return staffingReportError{i18n.Tf(key, strings.Join(names, ", "), timeout.Milliseconds, timeout.Target), err}
 	}
 	if ended, ok := errors.AsType[*staffing.StartupEnded](err); ok {
-		return staffingReportError{i18n.Tf("error.startup_ended", ended.Member, ended.Kind, startupCommand(ended.StartupContinuation, ended.Member)), err}
+		return staffingReportError{i18n.Tf("error.startup_ended", ended.Member, ended.Kind, startupCommand(ended.Continuation, ended.Member)), err}
 	}
 	return err
 }
