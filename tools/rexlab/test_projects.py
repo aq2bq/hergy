@@ -34,7 +34,7 @@ class ProjectsTest(unittest.TestCase):
             begin(self.lab, None, "fourth")
 
     def test_up_cannot_redirect_the_lab(self):
-        for flag in ("-C", "--dir=/other", "--host=other", "--as", "--dry-run"):
+        for flag in ("-C", "--dir=/other", "--host=other", "-host=other", "--as", "--dry-run"):
             with self.subTest(flag=flag), self.assertRaisesRegex(RuntimeError, "controlled by the lab"):
                 begin(self.lab, None, "audit", extra=[flag])
         self.assertEqual(self.lab.meta["teams"], ["studio"])

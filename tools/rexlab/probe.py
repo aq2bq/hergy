@@ -20,8 +20,14 @@ HERE = Path(__file__).resolve().parent
 SAFE_ENV = ("HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "SHELL",
             "XDG_DATA_HOME", "XDG_CACHE_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR")
 NAME = re.compile(r"[a-z][a-z0-9-]{0,22}")
-COMMAND_DIR_FLAGS = {"-C", "--dir"}
+COMMAND_DIR_FLAGS = {"C", "dir"}
 ACCOUNT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+
+
+def blocked_option(argv, names):
+    # hergy strips every leading dash and accepts joined values.
+    return next((arg for arg in argv if arg == "--" or
+                 (arg.startswith("-") and arg.lstrip("-").partition("=")[0] in names)), None)
 
 
 def read(path):

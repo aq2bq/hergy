@@ -16,9 +16,10 @@ import uuid
 
 sys.dont_write_bytecode = True
 
+import member_tool
 import no_status
 from checks import check, check_result, recovery_graces, source_records_recovery
-from probe import COMMAND_DIR_FLAGS, HERE, NAME, Probe, same_endpoint, wait, write_json
+from probe import COMMAND_DIR_FLAGS, HERE, NAME, Probe, blocked_option, same_endpoint, wait, write_json
 from team import MEMBERS, Team
 
 
@@ -170,7 +171,7 @@ def doctor(lab, expect_version=None):
         rule = next((item["rule"] for item in parsed["resume_rules"] if item["name"] == "hergy-turns"), {})
         watcher_command = [str(lab.binary), "turns", {"match": "name"}]
         if "projects" in lab.meta or rule.get("dir") is None:
-            keep = {"action": "keep", "values": 1}
+            keep = {"1": "keep", "values": 1}
             layout = rule.get("dir") is None and rule.get("flags") == {"-C": keep, "--lang": keep}
         else:
             watcher_command += ["-C", str(lab.proj), "--lang", "en"]
@@ -189,8 +190,8 @@ def doctor(lab, expect_version=None):
 
 
 def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False, project=None, extra=()):
-    controlled = COMMAND_DIR_FLAGS | {"--as", "--host", "--dry", "--dry-run", "--json", "--lang", "--"}
-    if blocked := next((arg for arg in extra if arg.partition("=")[0] in controlled), None):
+    controlled = COMMAND_DIR_FLAGS | {"as", "host", "dry", "dry-run", "json", "lang"}
+    if blocked := blocked_option(extra, controlled):
         raise RuntimeError(f"up argument is controlled by the lab: {blocked}")
     if claude_restore_fixture and project is not None:
         raise RuntimeError("the Claude restore fixture requires the default lab project")
@@ -317,6 +318,16 @@ def parse():
     run = cmds.add_parser("run", help="run a command in a dedicated team block")
     run.add_argument("--team", type=name_arg)
     run.add_argument("command", nargs=argparse.REMAINDER)
+    member_run = cmds.add_parser("member-run", help="ask a member's lab tool to run one hergy command")
+    member_run.add_argument("--team", type=name_arg)
+    member_run.add_argument("member", choices=MEMBERS)
+    member_run.add_argument("command", nargs=argparse.REMAINDER, help="hergy subcommand and arguments after --")
+    observe = cmds.add_parser("observe", help="find a received message in the native conversation and read the watcher log")
+    observe.add_argument("--team", type=name_arg)
+    observe.add_argument("member", choices=MEMBERS)
+    observe.add_argument("text", help="unique substring of a received message")
+    observe.add_argument("--watcher-contains", help="wait for this substring in a watcher log line")
+    observe.add_argument("--timeout", type=int, default=45, help="seconds to wait (default: 45)")
     server = cmds.add_parser("restart-server", help="restart the dedicated Rex server")
     server.add_argument("--no-resume", default="", metavar="CLAUDE,CODEX")
     turns = cmds.add_parser("restart-turns", help="replace the team's turn watcher")
@@ -385,6 +396,12 @@ def main():
                     result = chosen.status()
                 elif args.action == "tell":
                     result = chosen.tell(args.member, args.text)
+                elif args.action == "member-run":
+                    result = member_tool.request(chosen, args.member, args.command)
+                    print(json.dumps(result, ensure_ascii=False, indent=2))
+                    return result["exit_code"]
+                elif args.action == "observe":
+                    result = chosen.observe(args.member, args.text, args.watcher_contains, args.timeout)
                 elif args.action == "capture":
                     sys.stdout.write(chosen.capture(args.name))
                     return 0
@@ -406,6 +423,8 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:2] == ["_witness"]:
             witness(sys.argv[2])
+        elif sys.argv[1:2] == ["_member-mcp"]:
+            member_tool.serve(*sys.argv[2:])
         elif sys.argv[1:2] == ["_run"]:
             execute_in_pane(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])
         else:

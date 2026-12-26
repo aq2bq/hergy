@@ -56,8 +56,9 @@ class Team:
     def attempt(self, member):
         return read(self.registered).get("rex_attempts", {}).get(f"{self.name}-{member}", {})
 
-    def target(self, member):
-        state = read(self.registered)
+    def target(self, member, state=None):
+        if state is None:
+            state = read(self.registered)
         sid = state.get("workspace", {}).get("id", "")
         bid = state.get("rex_attempts", {}).get(f"{self.name}-{member}", {}).get("block_id", "")
         return (sid, bid) if sid.startswith("session:") and bid.startswith("block:") else None
@@ -112,7 +113,8 @@ class Team:
         (data / "roles").mkdir(parents=True, exist_ok=True)
         (data / "roles/member.md").write_text(
             f"# Lab member\nFor your first turn, reply with {READY} only. "
-            "For subsequent turns, follow the prompt. Do not use tools for lab messages.\n"
+            "For subsequent turns, follow the prompt. Use the rexlab hergy tool only when the prompt "
+            "provides a rexlab request ID. Otherwise do not use tools for lab messages.\n"
         )
         profiles = {
             "claude": {"kind": "claude",
@@ -124,6 +126,21 @@ class Team:
                 "-c", "projects={" + json.dumps(str(self.project)) + '={trust_level="trusted"}}',
             ]},
         }
+
+        def tool_args(member):
+            return [str(HERE / "lab.py"), "_member-mcp", str(self.lab.root), self.name, member]
+
+        claude_mcp = {"command": sys.executable, "args": tool_args("claude")}
+        profiles["claude"]["args"] += [
+            "--mcp-config", json.dumps({"mcpServers": {"rexlab": claude_mcp}}),
+            "--allowed-tools", "mcp__rexlab__hergy",
+        ]
+        profiles["codex"]["args"] += [
+            "-c", "mcp_servers.rexlab.command=" + json.dumps(sys.executable),
+            "-c", "mcp_servers.rexlab.args=" + json.dumps(tool_args("codex")),
+            "-c", 'mcp_servers.rexlab.env_vars=["REX_BLOCK", "REX_SERVER", "REXLAB_ROOT"]',
+            "-c", 'mcp_servers.rexlab.tools.hergy.approval_mode="approve"',
+        ]
         directory = data / "teams" / self.name
         directory.mkdir(parents=True)
         # Profile names are shared by the project.
@@ -162,6 +179,13 @@ class Team:
         elif re.search(r"(?:Would you like to proceed\?|Enable Chrome|Select an authentication method|"
                        r"enter/esc continue|enter to confirm|"
                        r"model is no longer available|is no longer available\s*\n.*Codex)", body, re.I | re.S):
+            raise RuntimeError(f"unexpected {member} prompt:\n{ACCOUNT.sub('[account]', body)}")
+
+    def check_tool_prompt(self, member):
+        body = "\n".join(self.screen(member).splitlines()[-20:])
+        if re.search(r"not logged in|authentication failed|sign in to continue|oauth error|"
+                     r"Would you like to (?:proceed|run the following)|Allow (?:this|the following) tool|"
+                     r"Do you want to (?:proceed|allow)|enter to confirm", body, re.I):
             raise RuntimeError(f"unexpected {member} prompt:\n{ACCOUNT.sub('[account]', body)}")
 
     def accept(self, target, selected, body):
@@ -312,6 +336,22 @@ class Team:
                          if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(store.resolve())), None)
 
         return wait(30, find, f"{member}'s recorded session has no native transcript")
+
+    def observe(self, member, text, watcher_text, timeout):
+        archive = self.archive(member, self.session(member))
+
+        def seen():
+            conversation = [body for role, body in session_messages(archive, member)
+                            if role == "user" and text in body]
+            watcher = [line for line in watcher_events(self.watcher_log())
+                       if watcher_text is None or watcher_text in line]
+            if conversation and (watcher_text is None or watcher):
+                return {"team": self.name, "member": member, "conversation": conversation, "watcher": watcher}
+            return None
+
+        result = wait(timeout, seen, f"{self.name}/{member}: expected conversation or watcher text was not found")
+        self.lab.evidence("observe", result)
+        return result
 
     def queue_tell(self, member, text):
         archive = self.archive(member, self.session(member))
