@@ -11,13 +11,16 @@ import (
 type PromptInput struct {
 	Session, Block, App, Text string
 	TimeoutMS                 int
-	Wait                      bool
+	Wait, RequireIdle         bool
 }
 
-// SubmitPrompt pastes text and presses Enter. When requested, it waits for a
-// newer working report from the same process to confirm the input.
+// SubmitPrompt rechecks the foreground before pasting text and pressing Enter.
+// RequireIdle refuses a working foreground. Wait confirms the input with a
+// newer working report from the same process.
 func SubmitPrompt(ctx context.Context, input PromptInput, run func(context.Context, []byte, ...string) ([]byte, error)) ([]byte, error) {
-	args, err := json.Marshal(map[string]any{"block": input.Block, "app": input.App, "text": input.Text, "wait": input.Wait})
+	args, err := json.Marshal(map[string]any{
+		"block": input.Block, "app": input.App, "text": input.Text, "wait": input.Wait, "require_idle": input.RequireIdle,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +81,7 @@ rex.after(0, function()
       end
     end
   end
+  if working and rex.args.require_idle then return refuse("hergy:working") end
   if not working and not since then return refuse("hergy:no-status") end
   local function input(ty, payload)
     local _, failure = rex.call("block.event", {session_id = rex.session_id, block_id = block,
@@ -108,6 +112,7 @@ const (
 	PromptBlocked
 	PromptWithoutStatus
 	PromptNotReady
+	PromptWorking
 )
 
 // ReadPromptReport interprets the lines emitted by the prompt script.
@@ -125,6 +130,8 @@ func ReadPromptReport(output []byte) PromptReport {
 			return PromptWithoutStatus
 		case "hergy:not-ready":
 			return PromptNotReady
+		case "hergy:working":
+			return PromptWorking
 		}
 	}
 	return report

@@ -11,6 +11,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	"github.com/aq2bq/hergy/internal/statefile"
 
@@ -226,4 +227,27 @@ func TestWatcherPromptHoldsGenerationLockUntilReceipt(t *testing.T) {
 		t.Fatalf("name lock did not become available after the watcher received its receipts: %v", err)
 	}
 	_ = free.Close()
+}
+
+func TestWatcherPromptRejectsMissingOrStaleGeneration(t *testing.T) {
+	for _, missing := range []bool{true, false} {
+		member := stopHookMember(t)
+		r, a, _ := rexClaudeFixture(t, member, true)
+		if missing {
+			if err := r.store.EndGeneration(r.team, r.generation); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			r.generation = "previous"
+		}
+		r.run = func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+			t.Fatalf("missing registration = %v: unexpected Rex prompt %q", missing, args)
+			return nil, nil
+		}
+		r.query = queryFromCommands(r.run)
+		err := r.ConfirmPrompt(name.PaneID(a.BlockID), "boxed reply")
+		if !errors.Is(err, staffing.ErrRunChanged) {
+			t.Fatalf("missing registration = %v: prompt error = %v, want changed run", missing, err)
+		}
+	}
 }

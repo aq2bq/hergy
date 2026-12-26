@@ -19,7 +19,11 @@ import (
 
 // Prompt delivers a prompt to the target.
 func (r *Rex) Prompt(target name.Target, text i18n.AgentText) error {
-	return r.sendPrompt(target, text, staffing.PromptConfirmationMS, false)
+	a, err := r.placement(target)
+	if err != nil {
+		return err
+	}
+	return r.submitPrompt(a, rexclient.PromptInput{Text: string(text), TimeoutMS: staffing.PromptConfirmationMS})
 }
 
 // ConfirmPrompt delivers a prompt and waits for its receipt.
@@ -42,7 +46,9 @@ func (r *Rex) SubmitMemberPrompt(target name.Target, input staffing.PromptInput,
 		return staffingrex.PromptSubmission{}, staffing.ErrRunChanged
 	}
 	input.Agent = agent.Ref
-	err = r.submitPrompt(a, preamble+i18n.AgentText(input.Body), staffing.PromptConfirmationMS, true)
+	err = r.submitPrompt(a, rexclient.PromptInput{
+		Text: string(preamble) + input.Body, TimeoutMS: staffing.PromptConfirmationMS, Wait: true,
+	})
 	submission := staffingrex.PromptSubmission{Result: receiptResult(err)}
 	if submission.Result != "" {
 		submission.SaveErr = r.store.RecordPromptResult(r.team, input, submission.Result, now())
@@ -50,23 +56,34 @@ func (r *Rex) SubmitMemberPrompt(target name.Target, input staffing.PromptInput,
 	return submission, err
 }
 
-// PromptWait delivers a prompt with an explicit wait limit.
+// PromptWait rechecks readiness and holds the recipient's generation through
+// the watcher prompt and its receipt.
 func (r *Rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) error {
-	return r.sendPrompt(target, text, timeout, true)
-}
-
-func (r *Rex) sendPrompt(target name.Target, text i18n.AgentText, timeout int, wait bool) error {
-	a, err := r.placement(target)
-	if err != nil {
-		return err
+	matched := false
+	err := r.store.WithGeneration(r.team, r.generation, func(run staffingfile.Reading) error {
+		matched = true
+		view, err := r.readView(r.session)
+		if err != nil {
+			return err
+		}
+		a, err := rexPlacement(view, run, target)
+		if err != nil {
+			return err
+		}
+		return r.submitPrompt(a, rexclient.PromptInput{
+			Text: string(text), TimeoutMS: timeout, Wait: true, RequireIdle: true,
+		})
+	})
+	if err == nil && !matched {
+		return staffingfile.ErrRunChanged
 	}
-	return r.submitPrompt(a, text, timeout, wait)
+	return err
 }
 
-func (r *Rex) submitPrompt(a staffingfile.RexAttempt, text i18n.AgentText, timeout int, wait bool) error {
-	app := harness.Lookup(a.Kind).App()
-	out, err := rexclient.SubmitPrompt(r.ctx, rexclient.PromptInput{Session: r.session.String(), Block: a.BlockID,
-		App: app.String(), Text: string(text), TimeoutMS: timeout, Wait: wait}, r.run)
+func (r *Rex) submitPrompt(a staffingfile.RexAttempt, input rexclient.PromptInput) error {
+	input.Session, input.Block = r.session.String(), a.BlockID
+	input.App = harness.Lookup(a.Kind).App().String()
+	out, err := rexclient.SubmitPrompt(r.ctx, input, r.run)
 	return rexReceipt(out, err)
 }
 
@@ -93,6 +110,8 @@ func rexReceipt(out []byte, err error) error {
 		return &staffingrex.Failure{Kind: staffingrex.NoStatus, Cause: i18n.Errorf("launcher.prompt_unseen")}
 	case rexclient.PromptNotReady:
 		return &staffingrex.Failure{Kind: staffingrex.NotReady, Cause: i18n.Errorf("launcher.prompt_unseen")}
+	case rexclient.PromptWorking:
+		return &staffingrex.Failure{Kind: staffingrex.Busy, Cause: errors.New(words.TermWorking.Text(i18n.English))}
 	case rexclient.NoPromptReport:
 		if err != nil {
 			return err
