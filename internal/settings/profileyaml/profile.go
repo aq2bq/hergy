@@ -6,9 +6,9 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"maps"
+	"slices"
 	"sync"
 
-	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
@@ -21,12 +21,10 @@ type rawProfiles struct {
 }
 
 type rawProfile struct {
-	Kind   string         `yaml:"kind"`
-	Model  yaml.Node      `yaml:"model"`
-	Effort yaml.Node      `yaml:"effort"`
-	Fast   yaml.Node      `yaml:"fast"`
-	Args   []any          `yaml:"args"`
-	Env    map[string]any `yaml:"env"`
+	Kind   yaml.Node            `yaml:"kind"`
+	Args   []any                `yaml:"args"`
+	Env    map[string]any       `yaml:"env"`
+	Fields map[string]yaml.Node `yaml:",inline"`
 }
 
 // profileCache holds one profiles.yaml's reading under the text's hash and the
@@ -76,11 +74,16 @@ func parseProfiles(text, path string) (map[string]settings.Profile, error) {
 	out := make(map[string]settings.Profile, len(raw.Profiles))
 	for name, value := range raw.Profiles {
 		label := "profiles." + name
+		for _, key := range slices.Sorted(maps.Keys(value.Fields)) {
+			if !knownModelField(key) {
+				return nil, fmt.Errorf("%s: line %d: field %s not found in %s", path, value.Fields[key].Line, key, label)
+			}
+		}
 		profileName, err := domainname.ParseProfileName(name)
 		if err != nil {
 			return nil, i18n.Errorf("error.profile_name_pattern", label)
 		}
-		kind, err := kindOf(value.Kind, label+".kind")
+		kind, err := ReadKind(&value.Kind, label+".kind")
 		if err != nil {
 			return nil, err
 		}
@@ -92,27 +95,25 @@ func parseProfiles(text, path string) (map[string]settings.Profile, error) {
 		if err != nil {
 			return nil, err
 		}
-		var model agentmodel.Settings
-		nodes := []yaml.Node{value.Model, value.Effort, value.Fast}
-		for i, field := range modelSettingKeys {
-			if nodes[i].Kind == 0 {
-				continue
+		model, problems := ReadModelSettings(func(key string) *yaml.Node {
+			node, found := value.Fields[key]
+			if !found {
+				return nil
 			}
-			var value any
-			if err := nodes[i].Decode(&value); err != nil {
-				return nil, fmt.Errorf("%s.%s: %w", label, field, err)
-			}
-			if err := SetModelSettingValue(&model, field, value); err != nil {
-				return nil, fmt.Errorf("%s.%s: %w", label, field, err)
-			}
+			return &node
+		})
+		if len(problems) > 0 {
+			return nil, fmt.Errorf("%s.%s: %w", label, problems[0].Field, problems[0].Err)
 		}
 		out[name] = settings.Profile{Name: profileName, Kind: kind, ModelSettings: model, Args: args, Env: env, Path: path}
 	}
 	return out, nil
 }
 
-func kindOf(value, label string) (string, error) {
-	if !settings.ValidAgentKind(value) {
+// ReadKind resolves YAML aliases and requires a string agent name.
+func ReadKind(node *yaml.Node, label string) (string, error) {
+	var value string
+	if node == nil || node.ShortTag() != "!!str" || node.Decode(&value) != nil || !settings.ValidAgentKind(value) {
 		return "", i18n.Errorf("error.not_plain_kind", label)
 	}
 	return value, nil

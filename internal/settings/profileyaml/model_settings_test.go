@@ -9,7 +9,13 @@ import (
 
 func TestModelSettingsYAMLBooleansAndComments(t *testing.T) {
 	raw := []byte("version: 1\r\nprofiles:\r\n  p:\r\n    kind: claude\r\n    fast: true # keep\r\n")
-	edited, err := EditYAML(raw, "profiles.yaml", SetFast("p", agentmodel.FastOff))
+	before := agentmodel.Settings{Fast: agentmodel.FastOn}
+	after := agentmodel.Settings{Fast: agentmodel.FastOff}
+	edits := ModelSettingEdits("p", before, after)
+	if len(edits) != 1 {
+		t.Fatalf("got %d edits, want one", len(edits))
+	}
+	edited, err := EditYAML(raw, "profiles.yaml", edits[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,11 +33,20 @@ func TestModelSettingsYAMLBooleansAndComments(t *testing.T) {
 	if err != nil || !strings.Contains(emitted, "fast: false") {
 		t.Fatalf("emit = %q (%v)", emitted, err)
 	}
+	edits = ModelSettingEdits("p", after, agentmodel.Settings{})
+	if len(edits) != 1 {
+		t.Fatalf("got %d edits, want one to clear fast", len(edits))
+	}
+	cleared, err := EditYAML(edited, "profiles.yaml", edits[0])
+	if err != nil || strings.Contains(string(cleared), "fast:") {
+		t.Fatalf("clear fast = %q (%v)", cleared, err)
+	}
 }
 
 func TestModelSettingsCanMigrateAFlowProfile(t *testing.T) {
 	raw := []byte("version: 1\nprofiles: {p: {kind: claude, args: [--model, opus]}, q: {kind: codex}} # keep\n")
-	edits := []Op{SetModel("p", "opus"), SetEffort("p", "high"), SetFast("p", agentmodel.FastOff), ArgsEdit{Name: "p", Args: nil}}
+	next := agentmodel.Settings{Model: "opus", Effort: "high", Fast: agentmodel.FastOff}
+	edits := append(ModelSettingEdits("p", agentmodel.Settings{}, next), ArgsEdit{Name: "p", Args: nil})
 	for _, edit := range edits {
 		var err error
 		raw, err = EditYAML(raw, "profiles.yaml", edit)

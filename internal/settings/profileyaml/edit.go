@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -56,30 +55,12 @@ type RenameEdit struct{ Name, NewName string }
 func (RenameEdit) profileEdit() {}
 
 type modelSettingEdit struct {
-	name, key string
-	value     *yaml.Node
+	name  string
+	field *modelField
+	value *yaml.Node
 }
 
 func (modelSettingEdit) profileEdit() {}
-
-// SetModel writes or clears the model.
-func SetModel(name string, value agentmodel.Model) Op {
-	return setModelSetting(name, "model", agentmodel.Settings{Model: value})
-}
-
-// SetEffort writes or clears the reasoning effort.
-func SetEffort(name string, value agentmodel.Effort) Op {
-	return setModelSetting(name, "effort", agentmodel.Settings{Effort: value})
-}
-
-// SetFast writes or clears the fast mode override.
-func SetFast(name string, value agentmodel.Fast) Op {
-	return setModelSetting(name, "fast", agentmodel.Settings{Fast: value})
-}
-
-func setModelSetting(name, key string, settings agentmodel.Settings) Op {
-	return modelSettingEdit{name: name, key: key, value: modelSettingNode(key, settings)}
-}
 
 // EditYAML changes one place in a profiles.yaml and writes the file back
 // (spec/41 S1).
@@ -172,8 +153,9 @@ func EditYAML(text []byte, path string, op Op) ([]byte, error) {
 			return yamledit.ReplaceMap(src, item, "env", orderedEnvPairs(op.Pairs))
 		})
 	case modelSettingEdit:
-		return writeField(text, path, profiles, op.name, op.key, op.value, func(src *yamledit.Source, item *yaml.Node) error {
-			return putModelSettingLines(src, item, op.key, op.value, "profiles."+op.name+"."+op.key)
+		key := op.field.key
+		return writeField(text, path, profiles, op.name, key, op.value, func(src *yamledit.Source, item *yaml.Node) error {
+			return putModelSettingLines(src, item, key, op.value, "profiles."+op.name+"."+key)
 		})
 	default:
 		return nil, i18n.Errorf("error.edit_unknown_op")

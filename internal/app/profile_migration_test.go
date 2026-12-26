@@ -34,10 +34,10 @@ func TestModelSettingsPreserveLegacyInvocations(t *testing.T) {
 				t.Fatal("the model was not moved into settings")
 			}
 			edited := raw
-			for _, op := range []profileyaml.Op{
-				profileyaml.SetModel(name, legacy.Settings.Model), profileyaml.SetEffort(name, legacy.Settings.Effort), profileyaml.SetFast(name, legacy.Settings.Fast),
+			ops := append(profileyaml.ModelSettingEdits(name, before.ModelSettings, legacy.Settings),
 				profileyaml.ArgsEdit{Name: name, Args: legacy.Args}, profileyaml.EnvEdit{Name: name, Pairs: orderedTestEnv(legacy.Env)},
-			} {
+			)
+			for _, op := range ops {
 				edited, err = profileyaml.EditYAML(edited, path, op)
 				if err != nil {
 					t.Fatal(err)
