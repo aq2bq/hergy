@@ -269,7 +269,7 @@ func testPackagesFor(paths []string) []string {
 		case strings.HasPrefix(p, "internal/web/templates/") || strings.HasPrefix(p, "internal/web/static/"):
 			add("./internal/web")
 		case strings.HasPrefix(p, "internal/web/src/"):
-			add("./.") // vocabulary and locale keys
+			add("./.") // driver kinds and locale keys
 			add("./internal/words")
 		case strings.HasPrefix(p, "internal/apicontract/"):
 			add("./internal/apicontract")
