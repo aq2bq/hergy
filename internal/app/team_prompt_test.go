@@ -25,7 +25,9 @@ func TestRexRepromptShowsCurrentRelationsWithoutChangingReceiptOrDrift(t *testin
 	reprompt := func(short string) string {
 		t.Helper()
 		mustRun(t, "reprompt", short, "--team", "demo")
-		var sent struct{ Text string }
+		var sent struct {
+			Text string `json:"Text"`
+		}
 		if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 			t.Fatal(err)
 		}
