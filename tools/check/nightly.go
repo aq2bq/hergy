@@ -73,6 +73,29 @@ func (r *runner) nightly() error {
 	return nil
 }
 
+// mutation runs the daily run's mutation testing for one configured package,
+// so a failed row can be measured again without the whole daily run.
+func (r *runner) mutation(pkg string) error {
+	cfg, err := r.loadNightly()
+	if err != nil {
+		return err
+	}
+	floor, ok := cfg.Mutation.Packages[pkg]
+	if !ok {
+		return fmt.Errorf("mutation: %s is not in %s", pkg, nightlyFile)
+	}
+	gremlins, err := r.tool("gremlins")
+	if err != nil {
+		return err
+	}
+	row := r.mutationRow(gremlins, pkg, floor, cfg.Mutation.TimeoutCoefficient)
+	fmt.Fprintf(r.stdout, "\nmutation %s: %s\n", row.target, row.result)
+	if !row.ok {
+		return fmt.Errorf("mutation: %s failed", pkg)
+	}
+	return nil
+}
+
 func (r *runner) loadNightly() (*nightlyConfig, error) {
 	text, err := os.ReadFile(filepath.Join(r.root, nightlyFile))
 	if err != nil {

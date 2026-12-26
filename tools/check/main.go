@@ -6,6 +6,7 @@
 //	go run ./tools/check diff        the gates a change can fail here, picked from what differs from the upstream
 //	go run ./tools/check e2e tests/profiles.spec.ts   only those browser walks
 //	go run ./tools/check nightly     the daily run: mutation testing and fuzzing
+//	go run ./tools/check mutation <package>   one package of the daily run's mutation testing
 //	go run ./tools/check turns-compatibility    all saved Turn-taking compatibility seeds
 //	go run ./tools/check -h          the gates, each with its rule
 //
@@ -85,6 +86,9 @@ func run(args []string) error {
 	args, r.e2eSpecs = splitSpecs(args)
 	if r.e2eSpecs != nil && (len(args) != 1 || args[0] != "e2e") {
 		return errors.New("a spec path goes with the e2e gate alone (go run ./tools/check e2e tests/<name>.spec.ts)")
+	}
+	if len(args) == 2 && args[0] == "mutation" {
+		return r.mutation(args[1])
 	}
 	if len(args) == 1 {
 		switch args[0] {
@@ -204,6 +208,7 @@ func usage() string {
 	b.WriteString("                                 test runs over the changed packages with go test's cache; webbuild and apitypes write their files\n")
 	b.WriteString("go run ./tools/check e2e tests/<name>.spec.ts ...   only those browser walks\n")
 	b.WriteString("go run ./tools/check nightly      the daily run: gremlins mutation testing and go test -fuzz (tools/check/nightly.yml)\n")
+	b.WriteString("go run ./tools/check mutation <package>  one package of the daily run's mutation testing, against its threshold\n")
 	b.WriteString("go run ./tools/check turns-compatibility  all saved Turn-taking compatibility seeds, with -race\n")
 	b.WriteString("go run ./tools/check webbuild -write  write internal/web/static's scripts again from internal/web/src\n")
 	b.WriteString("go run ./tools/check apitypes -write  write internal/apicontract/api-types.d.ts again from openapi.yaml\n")

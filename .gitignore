@@ -17,3 +17,6 @@ tools/webvendor/node_modules/
 
 # A binary go build ./tools/check leaves at the root by accident (never commit it)
 /check
+
+# Python bytecode from tools/release and tools/rexlab
+__pycache__/

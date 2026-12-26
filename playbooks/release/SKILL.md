@@ -9,7 +9,7 @@ description: hergy の新しいバージョンを公開し、動いているチ�
 
 次を全部満たすときは、承認を待たずに公開と適用を進める。
 
-1. main の CI がすべて成功し、直近の nightly にも失敗がない。
+1. main の CI がすべて成功し、直近の nightly にも失敗がない。直近の nightly の失敗が mutation の対象だけで、そのあとに直したなら、`go run ./tools/check mutation <package>` の結果がしきい値を上回ることで代えてよい。CI が 1 job だけ落ち、その commit の差分が失敗と関係しないとき（例：`CHANGELOG.md` だけ）は、失敗した job を 1 回だけ rerun してよい。もう一度落ちたら、原因を調べる。通ったときも、原因を別に調べて直す。
 2. 作ったチームとは別の確認者が、差分と検証の結果を確かめた。
 3. チームの起動、watcher（`hergy turns`）、保存する記録に関わる変更なら、専用の Rex Server で、新しいバージョンへの切り替えと、前のバージョンに戻すことの両方を試した。
 4. 動いているメンバーを止めずに適用できる。
@@ -32,13 +32,14 @@ description: hergy の新しいバージョンを公開し、動いているチ�
 保存した記録を前のバージョンが読めるかは、同じ試行の中で確かめる。記録には形式のバージョンが無く、知らない field は error にならずに無視されるので、exit 0 では読めたことにならない。
 - `git diff <前の tag> HEAD -- '*.go' ':!*_test.go' | grep -E '^[+-].*json:"'` で、変わった field のうち、状態のディレクトリに保存するものを拾う。戻す前に、それを書く操作を新しいバージョンで行う。
 - `hergy status probe --json`、`hergy up probe --resume --dry --json`、`hergy transcript probe --json` を、戻す直前に新しいバージョンで、直後に前のバージョンで読み、終了コードではなく値を比べる。
+- lab の操作で作れない状態（特定の Recovery の phase、復元した質問など）は、2 つの worktree の間で file を受け渡して確かめる。新しいバージョンの worktree に一時の test を書き、その状態を domain の操作で作って、production の保存の関数で file に書く。前のバージョンの worktree の一時の test で、その file を production の関数で読み、そのあとの操作（表示、次の turn、`Step`）を続ける。error が無いことではなく、読んだ値と、続けたあとの状態を見る。状態の作り方は、その変更の回帰 test の組み立てを写す。一時の test は commit しない。前のバージョン自身が書いた file と key ごとに比べるのは、同じ状態を両方のバージョンが作れるときだけにする。
 - 戻すと失われる値があれば、失わずに戻せる状態を決めて、戻し方に書く。v0.15.0 では、預かった伝言の本文を v0.14.0 が読まないので、復帰の途中のメンバーがいないときだけ戻せた。決められなければ、条件 3 を満たさない。v0.18.0 から前に戻すと、`turns/<チーム>.json` の `turntaking` は消える。従来の field に同じ内容があるので、これは想定どおり。前の版が続けられない「まだ送っていない質問」だけは、`--rollback` が表示する。
 
 ## 2. 公開する
 
 1. 番号は、機能の追加か、使えなくなるものがあれば minor、直しだけなら patch を上げる。
 2. `CHANGELOG.md` の `Unreleased` を `X.Y.Z - YYYY-MM-DD` に変える。利用者が気づく変化を 1 件 1 行で書き、確かめていないことも書く。`git diff <前の tag> -- CHANGELOG.md` で、公開済みの節が変わっていないことを見る。`docs(changelog): Prepare hergy X.Y.Z` で main に push し、その commit の CI が全部成功するのを待つ。
-3. `git tag -a vX.Y.Z -m "hergy X.Y.Z" <commit>` を push する。`go mod download -json github.com/aq2bq/hergy@vX.Y.Z` の `Origin.Hash` が、その commit と同じことを見る。GitHub Release は作らない。
+3. `git tag -a vX.Y.Z -m "hergy X.Y.Z" <commit>` を push する。tag は annotated なので、commit と比べるときは `git rev-parse 'vX.Y.Z^{commit}'` を使う（`git rev-parse vX.Y.Z` は tag の object を返す）。`go mod download -json github.com/aq2bq/hergy@vX.Y.Z` の `Origin.Hash` が、その commit と同じことを見る。GitHub Release は作らない。
 4. 公開したバージョンに問題が見つかったら、tag を付け直さず、直した patch を公開する。公開したバージョンは proxy.golang.org に残る。
 
 ## 3. 適用する
