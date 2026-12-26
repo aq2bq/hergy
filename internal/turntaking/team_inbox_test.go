@@ -155,3 +155,49 @@ func TestLocalAnswerDoesNotFlushAnInboxWhileRecipientHasAQuestion(t *testing.T) 
 		t.Fatalf("box while answering a question = %v", inbox)
 	}
 }
+
+func TestReturningTeamHeldTurnRespectsANewerLocalStart(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		localStart bool
+	}{
+		{"held by audit", false},
+		{"local start after watcher restart", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRing()
+			input := sampleTeamMessage(t, r.dev)
+			r.start(r.dev, at)
+			r.recordTell(r.dev.Party(), OutsideMember(input.Address, input.Sender), "report", at.Add(time.Second), false)
+			requireResult[passedOutcome](t, r.stop(r.dev, 2, at.Add(2*time.Second), "sent"))
+			held := r.DisplayTurn()
+			address, recipient, ok := held.TeamRecipient()
+			if !ok || address != input.Address || recipient != (staffing.Run{Instance: "audit", Launch: input.Sender.Launch}) {
+				t.Fatalf("recipient = %v, %v, %t", address, recipient, ok)
+			}
+			if tc.localStart {
+				r.workingStarted(r.lead.Agent(), at.Add(3*time.Second), true)
+				requireDisplay(t, r.Instance, input.Address.String(), "dev", "")
+			}
+			before := r.LogLength()
+			returnAt := at.Add(4 * time.Second)
+			if returned := r.ReturnTurnFromTeam(held, RecipientExited, returnAt); returned == tc.localStart {
+				t.Fatalf("returned = %t with newer local start = %t", returned, tc.localStart)
+			}
+			if tc.localStart {
+				if r.LogLength() != before {
+					t.Fatal("the active local turn gained a return from audit")
+				}
+				return
+			}
+			requireDisplay(t, r.Instance, "human", "dev", RecipientExited)
+			display := r.DisplayTurn()
+			if _, _, ok := display.TeamRecipient(); ok || !display.Since.Equal(returnAt) {
+				t.Fatalf("display after return = %+v", display)
+			}
+			if r.ReturnTurnFromTeam(held, RecipientExited, returnAt) || r.LogLength() != before+1 {
+				t.Fatal("the same handoff returned twice")
+			}
+		})
+	}
+}
