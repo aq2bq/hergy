@@ -113,8 +113,8 @@ func TestWithFindsARoleDocumentThatIsNotWritten(t *testing.T) {
 	}
 }
 
-// TestWithFindsAnAgreementThatIsNotWritten: a team's own agreement the screen is
-// about to make is read as the team's (C3b). Whether a definition has one is
+// TestWithFindsAnAgreementThatIsNotWritten: a team template's own agreement the screen is
+// about to make is read as the team template's (C3b). Whether a template has one is
 // asked of the reader, so it is answered by the edit.
 func TestWithFindsAnAgreementThatIsNotWritten(t *testing.T) {
 	l := newLayers(t)
@@ -162,5 +162,5 @@ func TestWithFindsAFileThatIsNotWritten(t *testing.T) {
 	}
 }
 
-// TestDefinitionEditAndProfilesEditAreWith: the two older mouths are thin covers
+// TestTemplateEditAndProfilesEditAreWith: the two older mouths are thin covers
 // over With (C3b), so a caller that still uses them reads the same text.

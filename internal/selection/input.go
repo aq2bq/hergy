@@ -17,7 +17,7 @@ func Unresolved(raw string) Input { return Input{raw: raw} }
 
 func (w Input) String() string { return w.raw }
 
-// TemplateName resolves a definition command's word without narrowing the
+// TemplateName resolves a template command's word without narrowing the
 // names of existing directories. New names are checked separately by new.
 func (w Input) TemplateName() domainname.TemplateName {
 	n, _ := domainname.ParseTemplateName(w.raw)

@@ -1,4 +1,4 @@
-// Package statefile stores a team alongside the v0.17 view in one atomic write.
+// Package statefile stores a team instance alongside the v0.17 view in one atomic write.
 package statefile
 
 import (
@@ -37,8 +37,8 @@ func ReadInstance(path string) (*turntaking.Instance, *LegacyState, error) {
 		if err := json.Unmarshal(header.Model, &checkpoint); err != nil {
 			return nil, nil, err
 		}
-		team, err := restoreCheckpoint(checkpoint.Checkpoint)
-		return team, nil, err
+		teamInstance, err := restoreCheckpoint(checkpoint.Checkpoint)
+		return teamInstance, nil, err
 	}
 	var legacy LegacyState
 	if err := json.Unmarshal(raw, &legacy); err != nil || legacy.Instance == "" {
@@ -50,12 +50,12 @@ func ReadInstance(path string) (*turntaking.Instance, *LegacyState, error) {
 // ReadDisplay reads the model's display facts or their legacy equivalents.
 // A missing turns file has no display reading.
 func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
-	team, legacy, err := ReadInstance(path)
+	teamInstance, legacy, err := ReadInstance(path)
 	if err != nil {
 		return nil, err
 	}
-	if team != nil {
-		display := team.DisplayReading()
+	if teamInstance != nil {
+		display := teamInstance.DisplayReading()
 		return &display, nil
 	}
 	if legacy == nil {
@@ -67,12 +67,12 @@ func ReadDisplay(path string) (*turntaking.DisplayReading, error) {
 
 // Write publishes both representations together. Only the legacy view is
 // read by an older watcher.
-func Write(path, name string, team *turntaking.Instance) error {
-	record := team.Record()
+func Write(path, name string, teamInstance *turntaking.Instance) error {
+	record := teamInstance.Record()
 	value := struct {
 		LegacyState
 		Model savedInstance `json:"turntaking"`
-	}{projectLegacy(team.DisplayReading(), record, name), savedInstance{Checkpoint: captureCheckpoint(record), Instance: name, RollbackQuestions: rollbackWire(team)}}
+	}{projectLegacy(teamInstance.DisplayReading(), record, name), savedInstance{Checkpoint: captureCheckpoint(record), Instance: name, RollbackQuestions: rollbackWire(teamInstance)}}
 	return writeTurns(path, value)
 }
 
@@ -98,9 +98,9 @@ type savedRollbackQuestion struct {
 	Waiting []string `json:"waiting"`
 }
 
-func rollbackWire(team *turntaking.Instance) []savedRollbackQuestion {
+func rollbackWire(teamInstance *turntaking.Instance) []savedRollbackQuestion {
 	var rows []savedRollbackQuestion
-	for _, question := range team.RollbackQuestions() {
+	for _, question := range teamInstance.RollbackQuestions() {
 		rows = append(rows, savedRollbackQuestion(question))
 	}
 	return rows

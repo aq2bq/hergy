@@ -30,8 +30,8 @@ type rawProfile struct {
 }
 
 // profileCache holds one profiles.yaml's reading under the text's hash and the
-// language (its errors are sentences in it): a serve asks for it for every team
-// definition, and the YAML decode is the work it would otherwise do again. A
+// language (its errors are sentences in it): a serve asks for it for every team template
+// template, and the YAML decode is the work it would otherwise do again. A
 // caller gets its own map, because the catalog writes each profile's own path
 // into what it read.
 var (

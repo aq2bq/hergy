@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Topology returns a detached reading. The zero value follows the definition.
+// Topology returns a detached reading. The zero value follows the template.
 func (s Reading) Topology() Topology {
 	if s.model == nil {
 		return Topology{}

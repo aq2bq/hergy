@@ -16,8 +16,8 @@ func TestTemplateReportsMissingMemberAndWorkerProfilesOnReadableGraph(t *testing
 		"workers:\n  - from: lead\n    purpose: review\n    profile: unknown-worker\n"+
 		"turns:\n  - human -> lead\n  - lead -> human\n")
 
-	got := Team(teamInput(f))
-	if got.Counts != (TeamCounts{Members: 1, Workers: 1, Turns: 2}) {
+	got := InspectTemplate(teamInput(f))
+	if got.Counts != (TemplateCounts{Members: 1, Workers: 1, Turns: 2}) {
 		t.Fatalf("readable graph was lost: %+v", got.Counts)
 	}
 	var stops []Finding
@@ -48,7 +48,7 @@ func TestTemplateReportsMissingMemberAndWorkerProfilesOnReadableGraph(t *testing
 
 func TestTemplateDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 	f := newFixture(t)
-	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
+	f.template("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 	added := [2]string{"spec", "lead"}
 	ops := []settings.TemplateEdit{
@@ -56,7 +56,7 @@ func TestTemplateDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 		settings.AddEdge(memberNode("spec"), memberNode("lead")),
 		settings.RemoveEdge(memberNode("lead"), memberNode("spec")),
 	}
-	got := Team(teamInput(f, ops...))
+	got := InspectTemplate(teamInput(f, ops...))
 	if len(got.Problems) != 1 || !got.Problems[0].Stops {
 		t.Fatalf("findings = %+v, want the first refusal", got.Problems)
 	}
@@ -65,6 +65,6 @@ func TestTemplateDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 	}
 	def, err := f.cat.Template("demo", source.LayerLocal)
 	if err != nil || len(def.Graph.DefinedEdges) != 4 {
-		t.Fatalf("saved definition = %+v, err = %v", def, err)
+		t.Fatalf("saved template = %+v, err = %v", def, err)
 	}
 }

@@ -97,7 +97,7 @@ func sourceFile(source, base string) bool {
 	return filepath.Base(path) == base || strings.HasPrefix(strings.TrimSpace(source), base+":")
 }
 
-// EffectiveRules returns rule definitions without user configuration metadata.
+// EffectiveRules returns rule templates without user configuration metadata.
 func (f Config) EffectiveRules() []Rule {
 	rules := make([]Rule, 0, len(f.rules))
 	for _, entry := range f.rules {

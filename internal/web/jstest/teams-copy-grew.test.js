@@ -1,4 +1,4 @@
-// TEAMS-COPY-P4 — r-a028 (ac-456e): a copy that grows an error the definition it
+// TEAMS-COPY-P4 — r-a028 (ac-456e): a copy that grows an error the template it
 // stands on did not hold keeps its save shut (spec-teams X3), and its foot says
 // the error and what to fix. The errors the base already held are the ones the
 // save may keep (d-9abb): those shut nothing, and need no sentence.
@@ -18,8 +18,8 @@ test('a copy that grows an error the base did not hold keeps its save shut, and 
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  const S = await import('../src/teams/state');
-  await import('../src/teams/main');
+  const S = await import('../src/templates/state');
+  await import('../src/templates/main');
   await settle();
 
   let copy = await copyOf();

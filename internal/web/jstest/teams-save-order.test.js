@@ -10,17 +10,17 @@ test('saving new folders in two places updates their drawn address without leavi
   if (method === 'PUT') return { hash: 't2', text: '', path: 'team.yaml', items: [{ name: body.name, places: { [body.place]: { doc: team, hash: 't2', path: 'team.yaml' } }, effective: body.place }] };
   if (url.startsWith('/api/role')) return { items: [] };
  });
- await import('../src/teams/main'); const state = await import('../src/teams/state'); await settle();
+ await import('../src/templates/main'); const state = await import('../src/templates/state'); await settle();
  for (const place of ['project', 'global']) {
   const r = await state.addDraft('new', place, 'sample', null, place === 'global' ? 'global' : '');
-  await state.saveTeam(r); await settle();
+  await state.saveTemplate(r); await settle();
   expect(r.draftRow).toBe(false); expect(r.dom).toBe('sample');
   expect(document.querySelectorAll('.tdef[data-name^="~new"]')).toHaveLength(0);
  }
  for (const typed of [false, true]) {
   const name = typed ? 'with-name' : 'without-name';
   const r = await state.addDraft('new', 'project', name, null, '');
-  pendingSave = later(); const saving = state.saveTeam(r);
+  pendingSave = later(); const saving = state.saveTemplate(r);
   if (typed) state.pressName(r, 'later-name');
   pendingSave.resolve({ name, hash: 't2', text: '', path: 'team.yaml', items: [] });
   await saving; pendingSave = undefined; await settle();

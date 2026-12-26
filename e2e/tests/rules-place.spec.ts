@@ -4,7 +4,7 @@ import { ready } from './helpers';
 // r-e9a2: the rules tab changes what stands in the board, never where the page
 // is. The tab body keeps a floor of the tallest it has been, so a shorter tab
 // cannot pull the page up (ac-4ba8), and picking documents does not send the
-// page either (ac-c66a). Opening the tab shows every document of the definition
+// page either (ac-c66a). Opening the tab shows every document of the template
 // from the start (ac-d93b).
 test.use({ reads: 'teams' });
 

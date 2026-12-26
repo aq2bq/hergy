@@ -101,7 +101,7 @@ func TestActivityResponseOrderUsesTheTemplateOrObservedSequence(t *testing.T) {
 			order = append(order, response.Member)
 		}
 		if !slices.Equal(order, tc.order) {
-			t.Errorf("response order with definition %t = %v, want %v", tc.template, order, tc.order)
+			t.Errorf("response order with template %t = %v, want %v", tc.template, order, tc.order)
 		}
 	}
 }

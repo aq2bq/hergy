@@ -59,7 +59,7 @@ type DownEvent struct {
 }
 
 // DownPlan is the input's resolved provenance and names, shared by text, JSON
-// and the screen's confirmation. Built is absent when closing needs no definition.
+// and the screen's confirmation. Built is absent when closing needs no template.
 type DownPlan struct {
 	Instance     staffingrex.Running
 	Built        *Resolved
@@ -91,7 +91,7 @@ type DownResult struct {
 	Next         string
 }
 
-// DownInstance owns preconditions, execution and cleanup for every whole-team stop.
+// DownInstance owns preconditions, execution and cleanup for every whole-team instance stop.
 // The run ends only after its registered panes have disappeared from Rex.
 func DownInstance(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if in.Target.team.Instance.String() == "" {
@@ -112,8 +112,8 @@ func DownInstance(ctx context.Context, in DownInput) (out DownResult, err error)
 		}
 		return out, nil
 	}
-	// The old CLI printed a broken definition before the pane guard, and a
-	// stopped-team plugin warning before it. Retain that output ordering.
+	// The old CLI printed a broken template before the pane guard, and a
+	// stopped-team instance plugin warning before it. Retain that output ordering.
 	out.ShowHeader = plan.Reason != nil
 	if out.ShowHeader {
 		downEvent(in, DownEvent{Plan: plan})
@@ -228,7 +228,7 @@ func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, report func
 }
 
 // DownWorker closes one worker and lists its leftovers; it never clears the
-// team's turn or cancels the team's pending launch.
+// team instance's turn or cancels the team instance's pending launch.
 func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	worker := in.Target.worker
 	if worker == nil {
@@ -300,12 +300,12 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	return out, err
 }
 
-func confirmWorkerDown(team domainname.InstanceName, plan staffing.Down) error {
+func confirmWorkerDown(teamInstance domainname.InstanceName, plan staffing.Down) error {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return err
 	}
-	current, exists, err := store.ReadLaunch(team)
+	current, exists, err := store.ReadLaunch(teamInstance)
 	if err != nil {
 		return err
 	}
@@ -355,14 +355,14 @@ func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.La
 	if err != nil {
 		return err
 	}
-	scope, team := launch.DownRecords(teamName)
+	scope, teamInstance := launch.DownRecords(teamName)
 	switch scope {
 	case staffing.RegisteredDownRecords:
-		return store.Finish(team, launch.Ref(), outcome, func() error {
+		return store.Finish(teamInstance, launch.Ref(), outcome, func() error {
 			return errors.Join(clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
 		})
 	case staffing.UnregisteredDownRecords:
-		return store.IfUnregistered(team, func() error { return clearTurn(teamName) })
+		return store.IfUnregistered(teamInstance, func() error { return clearTurn(teamName) })
 	default:
 		return clearTurn(teamName)
 	}

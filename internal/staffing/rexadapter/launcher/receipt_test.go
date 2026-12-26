@@ -14,9 +14,9 @@ func TestHireRetryPreservesTaskAsOneShellArgument(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseInstanceName("demo")
+	teamInstance, _ := name.ParseInstanceName("demo")
 	member, _ := name.ParseMemberName("helper")
-	agent, _ := team.Member(member)
+	agent, _ := teamInstance.Member(member)
 	worker := staffing.MemberStart{Name: agent, Short: member.Short()}
 	worker.Purpose = "read 'quoted' docs"
 	worker.From, _ = name.ParseMemberName("lead")

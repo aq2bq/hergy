@@ -12,13 +12,13 @@ import (
 
 func TestPlainNames(t *testing.T) {
 	parsers := map[string]func(string) error{
-		"new team":       func(s string) error { _, e := name.NewInstanceName(s); return e },
-		"team":           func(s string) error { _, e := name.ParseInstanceName(s); return e },
-		"new definition": func(s string) error { _, e := name.NewTemplateName(s); return e },
-		"member":         func(s string) error { _, e := name.ParseMemberName(s); return e },
-		"worker":         func(s string) error { _, e := name.ParseWorkerName(s); return e },
-		"role":           func(s string) error { _, e := name.ParseRoleName(s); return e },
-		"profile":        func(s string) error { _, e := name.ParseProfileName(s); return e },
+		"new team":     func(s string) error { _, e := name.NewInstanceName(s); return e },
+		"team":         func(s string) error { _, e := name.ParseInstanceName(s); return e },
+		"new template": func(s string) error { _, e := name.NewTemplateName(s); return e },
+		"member":       func(s string) error { _, e := name.ParseMemberName(s); return e },
+		"worker":       func(s string) error { _, e := name.ParseWorkerName(s); return e },
+		"role":         func(s string) error { _, e := name.ParseRoleName(s); return e },
+		"profile":      func(s string) error { _, e := name.ParseProfileName(s); return e },
 	}
 	for kind, parse := range parsers {
 		t.Run(kind, func(t *testing.T) {

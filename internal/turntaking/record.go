@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// InstanceRecord is a detached copy of the team's facts. Its references point to
+// InstanceRecord is a detached copy of the team instance's facts. Its references point to
 // records in this copy, independently of any storage format.
 type InstanceRecord struct {
 	Launch         staffing.LaunchRef
@@ -103,7 +103,7 @@ type TellRecord struct {
 	Handoff  *HandoffRecord
 }
 
-// EdgeRecord preserves a definition or hire edge's parties.
+// EdgeRecord preserves a template or hire edge's parties.
 type EdgeRecord struct {
 	Kind     EdgeKind
 	Hire     staffing.HireRef
@@ -147,7 +147,7 @@ type recordWriter struct {
 	edges     map[*Edge]*EdgeRecord
 }
 
-// Record copies the team and its references without exposing mutable turns.
+// Record copies the team instance and its references without exposing mutable turns.
 func (t *Instance) Record() InstanceRecord {
 	w := recordWriter{
 		members: map[*Member]*MemberRecord{}, agents: map[*Agent]*AgentRecord{}, turns: map[*turn]*TurnRecord{},
@@ -298,7 +298,7 @@ type recordReader struct {
 	edges     map[*EdgeRecord]*Edge
 }
 
-// Restore rebuilds a team from observed facts and references in a detached record.
+// Restore rebuilds a team instance from observed facts and references in a detached record.
 func Restore(record InstanceRecord) (*Instance, error) {
 	t := NewInstance(record.Launch)
 	r := recordReader{team: t, valid: record.Launch != "",

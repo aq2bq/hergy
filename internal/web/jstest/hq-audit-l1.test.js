@@ -22,7 +22,7 @@ test('a headquarters read that failed says the sentence instead of the old lists
     team: { items: [], files: [] },
   });
   serve(() => undefined);
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   const error = document.querySelector('[data-role=hq-error]');

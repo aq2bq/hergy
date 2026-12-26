@@ -24,12 +24,12 @@ import (
 )
 
 // This file is the headquarters reading (d-73fc, r-b7e1): the projects a global
-// config.yaml lists, their names, the running teams, the workspaces, and the
+// config.yaml lists, their names, the running team instances, the workspaces, and the
 // starts this serve is carrying out. It stands on activityRead, so the running
-// teams and their states are one reading with the activity screen.
+// team instances and their states are one reading with the activity screen.
 //
 // The starts are kept here, in memory: a serve that stops forgets them, and the
-// teams it started stay in Rex to be read as running teams by the next serve
+// team instances it started stay in Rex to be read as running team instances by the next serve
 // (lead's answer to api.md 10 節).
 
 // hqRead is one serve's headquarters reading.
@@ -66,13 +66,13 @@ func (a *Reader) RemoveProject(path string) (display.HQProjects, int, error) {
 	return a.hq.RemoveProject(path)
 }
 
-// Running reads all visible running teams.
+// Running reads all visible running team instances.
 func (a *Reader) Running(ctx context.Context) display.HQRunning { return a.hq.Running(ctx) }
 
 // Workspaces reads current workspace occupancy.
 func (a *Reader) Workspaces(ctx context.Context) display.HQWorkspaces { return a.hq.Workspaces(ctx) }
 
-// LaunchOptions reads the choices for starting a definition.
+// LaunchOptions reads the choices for starting a template.
 func (a *Reader) LaunchOptions(project domainplace.Input, template, place string) (display.HQLaunchOptions, error) {
 	return a.hq.LaunchOptions(project, template, place)
 }
@@ -90,11 +90,11 @@ func (a *Reader) CancelLaunch(id string) (hqprogress.Launch, bool) {
 	return a.hq.CancelLaunch(id)
 }
 
-// Down closes one team with the shared down operation.
+// Down closes one team instance with the shared down operation.
 func (a *Reader) Down(teamName string) (display.HQDown, error) { return a.hq.Down(teamName) }
 
 // ProjectCatalog is one listed project's layer, for a screen that names a
-// project beside a team, role or profile. Only the listed projects (or, when the
+// project beside a team instance, role or profile. Only the listed projects (or, when the
 // config names none, the project serve was started in) are reachable; a write
 // that names any other directory is refused (api.md, r-b7e1).
 func (a *Reader) ProjectCatalog(path domainplace.Project) (*catalog.Catalog, error) {

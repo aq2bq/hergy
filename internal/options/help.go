@@ -34,7 +34,7 @@ func flagLabel(f *Flag, lang string) string {
 	return withValue(label, f, lang)
 }
 
-// argWords writes the positional arguments of a command: [definition] when it
+// argWords writes the positional arguments of a command: [template] when it
 // may be left out, <member>|--all when a flag can stand in for it.
 func argWords(s *Spec, lang string) []string {
 	var words []string

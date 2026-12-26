@@ -1,7 +1,7 @@
 package name
 
 // Naming chooses how prompts and checks spell names. A running team carries a
-// TeamRef (a checked name or a legacy observation); a definition preview carries its existing directory name.
+// TeamRef (a checked name or a legacy observation); a template preview carries its existing directory name.
 // Only the constructors can choose a branch.
 type Naming struct {
 	team     InstanceRef
@@ -11,7 +11,7 @@ type Naming struct {
 // RunningNames names members of a running team.
 func RunningNames(team InstanceRef) Naming { return Naming{team: team} }
 
-// TemplateNames names the prospective members of a definition.
+// TemplateNames names the prospective members of a template.
 func TemplateNames(template TemplateName) Naming { return Naming{template: template} }
 
 func (n Naming) String() string {

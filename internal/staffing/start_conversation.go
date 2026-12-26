@@ -141,7 +141,7 @@ func StoredResumeAlternatives(candidates []ConversationRef, found map[string]boo
 	return alternatives
 }
 
-// StartResumeBlock is the reason the team's resume plan cannot run.
+// StartResumeBlock is the reason the team instance's resume plan cannot run.
 type StartResumeBlock uint8
 
 // A member can block the plan, or the plan may contain no usable choice.

@@ -71,7 +71,7 @@ func (n Seen) WorkerTab() (ObservedWorker, bool) {
 	return ObservedWorker{label: n, team: Seen{s: a}, short: Seen{s: b}}, true
 }
 
-// InstanceName is the fallible conversion from an existing definition to a run name.
+// InstanceName is the fallible conversion from an existing template to a run name.
 func (n TemplateName) InstanceName() (InstanceName, error) { return ParseInstanceName(n.s) }
 
 // PaneLabel is either a model agent label, a watcher label, or a label read from
@@ -149,7 +149,7 @@ func (n MemberName) Short() ShortName { return ShortName(n) }
 func (n WorkerName) Short() ShortName { return ShortName(n) }
 
 // CheckRenameSource preserves the rename endpoint's existing source-name
-// restriction. Existing definition readers themselves accept directory names.
+// restriction. Existing template readers themselves accept directory names.
 func CheckRenameSource(raw string) error { return plain(raw, 32, Template) }
 
 func targetSpelling(team, short string) string { return team + "-" + short }

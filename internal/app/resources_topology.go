@@ -19,8 +19,8 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// RunTopology is one reading of a running team's figure. A failed merge still
-// has a version, so the person can explicitly return to the source definition.
+// RunTopology is one reading of a running team instance's figure. A failed merge still
+// has a version, so the person can explicitly return to the source template.
 type RunTopology struct {
 	resource.File
 	Template *templatefile.File
@@ -57,16 +57,16 @@ func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog
 }
 
 // OpenTopology checks both live membership and the exact registered source.
-// The running project matters even when the definition is global.
-func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []display.PromptRun) (RunTopology, *resource.Failure) {
+// The running project matters even when the template is global.
+func OpenTopology(s resource.Scope, ref domainplace.Ref, teamTemplate string, runs []display.PromptRun) (RunTopology, *resource.Failure) {
 	var out RunTopology
-	name, err := domainname.ParseInstanceName(team)
+	name, err := domainname.ParseInstanceName(teamTemplate)
 	if err != nil {
 		return out, &resource.Failure{Text: err.Error()}
 	}
 	missing := &resource.Failure{Missing: true, Text: i18n.T("web.prompt.no_running")}
 	if ref.Kind() != domainplace.Template || !slices.ContainsFunc(runs, func(run display.PromptRun) bool {
-		return run.Instance.String() == team && run.Project.Compare(s.Catalog.Base()) == domainplace.Same
+		return run.Instance.String() == teamTemplate && run.Project.Compare(s.Catalog.Base()) == domainplace.Same
 	}) {
 		return out, missing
 	}
@@ -108,7 +108,7 @@ func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []dis
 }
 
 func topologyChanged() *resource.Failure {
-	return &resource.Failure{Status: 409, Text: i18n.T("web.prompt.definition_changed")}
+	return &resource.Failure{Status: 409, Text: i18n.T("web.prompt.template_changed")}
 }
 
 // Inspect checks an edit against the exact figure read by the editor.
@@ -120,7 +120,7 @@ func (r RunTopology) Inspect(hash string, ops []settings.TemplateEdit, effect *s
 	return r.scope.CheckResource(resource.Inspection{Kind: domainplace.Template, Place: launch.Layer.At(launch.Project), Name: launch.Template.String(), Ops: ops, Effect: effect})
 }
 
-// Save writes only this run, never either layer of the definition.
+// Save writes only this run, never either layer of the template.
 func (r RunTopology) Save(hash string, ops []settings.TemplateEdit, reset bool) (RunTopology, *resource.Failure) {
 	if hash != r.Hash || (r.Problem != "" && !reset) {
 		return r, topologyChanged()

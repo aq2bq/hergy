@@ -110,16 +110,16 @@ func TestOfUsesTheLastMatchingSenderWatchForAnUndatedHandoff(t *testing.T) {
 }
 
 func TestSortPutsPermissionBeforeATurnAtTheSameDuration(t *testing.T) {
-	teams := []Instance{
+	teamInstances := []Instance{
 		{Name: fixtureSeen("alpha"), State: turntaking.WaitingTurn, Stalled: time.Minute},
 		{Name: fixtureSeen("zeta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
 		{Name: fixtureSeen("beta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
 	}
-	Sort(teams)
+	Sort(teamInstances)
 	want := []string{"beta", "zeta", "alpha"}
 	for i, name := range want {
-		if teams[i].Name.String() != name {
-			t.Fatalf("team order = %v, want %v", names(teams), want)
+		if teamInstances[i].Name.String() != name {
+			t.Fatalf("team order = %v, want %v", names(teamInstances), want)
 		}
 	}
 }

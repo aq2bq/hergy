@@ -23,7 +23,7 @@ type StatusMember struct {
 	Live, Worker bool
 }
 
-// StatusRoster answers in definition order, followed by other registered
+// StatusRoster answers in template order, followed by other registered
 // members by name and then by workers in hire order.
 func (l *Launch) StatusRoster(configured []MemberStart, observed []StatusAgent) []StatusMember {
 	live := make(map[string]int, len(observed))

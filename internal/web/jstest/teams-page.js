@@ -4,7 +4,7 @@
 // for its page), so the three column tests stand in three files; this holds
 // what they share.
 
-// island is the teams page's data: one definition with a lead and a builder,
+// island is the teams page's data: one template with a lead and a builder,
 // one worker, and the roles the column offers.
 export function island(over) {
   return {
@@ -49,7 +49,7 @@ export const memberSegments = [
   { kind: 'contact', text: '## 連絡のしかた\n\nRex で送る。\n', origin: { kind: 'hergy' } },
 ];
 
-// checkAnswer is the answer `/api/team/check` gives for the saved definition.
+// checkAnswer is the answer `/api/team/check` gives for the saved template.
 export function checkAnswer(segments) {
   return { problems: [], members: [{ name: 'lead', segments }] };
 }

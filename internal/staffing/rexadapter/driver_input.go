@@ -23,8 +23,8 @@ func LaunchInput(start *staffing.MemberStart) agentcli.LaunchInput {
 }
 
 // WireStart records the driver's additions separately from the profile values.
-func WireStart(start *staffing.MemberStart, team string, here agentcli.Here) {
-	start.Signal = staffing.Signal(agentcli.Wire(LaunchInput(start), team, here))
+func WireStart(start *staffing.MemberStart, teamInstance string, here agentcli.Here) {
+	start.Signal = staffing.Signal(agentcli.Wire(LaunchInput(start), teamInstance, here))
 }
 
 // HookConversation checks a driver observation without confusing an unperformed

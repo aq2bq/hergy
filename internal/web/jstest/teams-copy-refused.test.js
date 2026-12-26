@@ -15,7 +15,7 @@ test('a copy whose base cannot be read keeps its save shut, and its foot says wh
     return undefined;
   });
   refused(SAID);
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   const copy = await copyOf();

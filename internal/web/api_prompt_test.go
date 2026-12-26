@@ -131,7 +131,7 @@ func TestPromptComparisonSegmentsUseRunningAlias(t *testing.T) {
 		joined.WriteString(segment.Text)
 	}
 	if joined.String() != *out.Current || !strings.Contains(joined.String(), "sample-run-lead") {
-		t.Fatal("segments must describe the running alias, not the definition preview")
+		t.Fatal("segments must describe the running alias, not the template preview")
 	}
 }
 
@@ -150,13 +150,13 @@ func TestPromptsForChoosesTheName(t *testing.T) {
 		kind    string
 		status  string
 	}{
-		{"none running", nil, nil, "", "demo", "definition", "none"},
+		{"none running", nil, nil, "", "demo", "template", "none"},
 		{"one running", []display.PromptRun{{Instance: fixtureTeam("demo"), Project: projectPath(f.proj)}}, nil, "", "demo", "run", "single"},
 		{"one alias", []display.PromptRun{{Instance: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "", "demo-hotfix", "run", "single"},
-		{"two unchosen", []display.PromptRun{{Instance: fixtureTeam("demo"), Project: projectPath(f.proj)}, {Instance: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "", "demo", "definition", "choose"},
+		{"two unchosen", []display.PromptRun{{Instance: fixtureTeam("demo"), Project: projectPath(f.proj)}, {Instance: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "", "demo", "template", "choose"},
 		{"two chosen", []display.PromptRun{{Instance: fixtureTeam("demo"), Project: projectPath(f.proj)}, {Instance: fixtureTeam("demo-hotfix"), Project: projectPath(f.proj)}}, nil, "demo-hotfix", "demo-hotfix", "run", "picked"},
-		{"pick stopped", []display.PromptRun{{Instance: fixtureTeam("demo"), Project: projectPath(f.proj)}}, nil, "demo-old", "demo", "definition", "choose"},
-		{"unreadable", nil, errors.New("herdr is not there"), "", "demo", "definition", "error"},
+		{"pick stopped", []display.PromptRun{{Instance: fixtureTeam("demo"), Project: projectPath(f.proj)}}, nil, "demo-old", "demo", "template", "choose"},
+		{"unreadable", nil, errors.New("herdr is not there"), "", "demo", "template", "error"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestWorkerPreviewUsesTheRunningNameAndTheDraft(t *testing.T) {
 	}
 	preview := func(t *testing.T, s *Server, doc string) string {
 		t.Helper()
-		answer, refusal := (apiTeam{s: s}).checkWorkerPrompt(ask(doc))
+		answer, refusal := (apiTemplate{s: s}).checkWorkerPrompt(ask(doc))
 		if refusal != nil {
 			t.Fatal(refusal)
 		}
@@ -261,7 +261,7 @@ func TestWorkerPromptChecksShortNameOnlyOutsidePreview(t *testing.T) {
 	f := newFixture(t)
 	for _, preview := range []bool{false, true} {
 		doc, _ := json.Marshal(map[string]any{"name": "1", "purpose": "試作", "task": "作る", "from": "lead", "preview": preview})
-		_, refusal := (apiTeam{s: f.server(t)}).checkWorkerPrompt(apiIn{Name: "demo", Place: "project", Hash: source.Hash(readFile(t, f.teamYAML())), Doc: doc})
+		_, refusal := (apiTemplate{s: f.server(t)}).checkWorkerPrompt(apiIn{Name: "demo", Place: "project", Hash: source.Hash(readFile(t, f.teamYAML())), Doc: doc})
 		if preview && refusal != nil {
 			t.Fatalf("preview: %v", refusal)
 		}

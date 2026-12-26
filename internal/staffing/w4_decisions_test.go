@@ -114,7 +114,7 @@ func TestApplyRosterSeparatesMissingPanesAndMissingReports(t *testing.T) {
 func TestApplyRosterListsBrokenTemplateOnlyWithLiveObservations(t *testing.T) {
 	var launch *Launch
 	if launch.PlanApplyRoster(nil, nil, false).Broken {
-		t.Fatal("listed a broken definition without a live agent")
+		t.Fatal("listed a broken template without a live agent")
 	}
 	roster := launch.PlanApplyRoster(nil, map[string]MemberReadiness{"worker": MemberUnobserved}, false)
 	if !roster.Broken || len(roster.Members) != 0 {
@@ -152,17 +152,17 @@ func TestDownTargetSelectionPrefersRegistrationAndRejectsAmbiguity(t *testing.T)
 		request.AfterRegistrationRead(false) != DownReadAll || DownRequest("").AfterRegistrationRead(false) != DownUseCandidates {
 		t.Fatal("registration lookup changed")
 	}
-	team := name.Observe("demo")
-	worker := DownWorkerName{Instance: team, Short: team, Agent: name.Observe("demo-demo")}
-	teams := []name.Seen{team}
+	teamInstance := name.Observe("demo")
+	worker := DownWorkerName{Instance: teamInstance, Short: teamInstance, Agent: name.Observe("demo-demo")}
+	teamInstances := []name.Seen{teamInstance}
 	workers := []DownWorkerName{worker}
-	if got := request.Select(teams, workers); got.Refusal != DownBoth {
+	if got := request.Select(teamInstances, workers); got.Refusal != DownBoth {
 		t.Fatalf("team and worker collision = %+v", got)
 	}
-	if got := DownRequest("demo-demo").Select(teams, workers); !slices.Equal(got.Workers, workers) || got.Refusal != DownNoRefusal {
+	if got := DownRequest("demo-demo").Select(teamInstances, workers); !slices.Equal(got.Workers, workers) || got.Refusal != DownNoRefusal {
 		t.Fatalf("full worker name = %+v", got)
 	}
-	if got := DownRequest("").Select(teams, workers); got.Instance != team || got.Refusal != DownNoRefusal {
+	if got := DownRequest("").Select(teamInstances, workers); got.Instance != teamInstance || got.Refusal != DownNoRefusal {
 		t.Fatalf("implicit team = %+v", got)
 	}
 	if got := request.Select(nil, append(workers, worker)); got.Refusal != DownAmbiguousWorker {

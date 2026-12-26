@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-xr52m5hk.js";
+} from "../chunk/nav-7m3chgns.js";
 import {
   S,
   R,
@@ -29,7 +29,7 @@ import {
   dropUndo,
   dangerAttrs,
   runDanger
-} from "../chunk/nav-mw8xkdfk.js";
+} from "../chunk/nav-95tqqrdh.js";
 import {
   term,
   call2,
@@ -44,24 +44,24 @@ import {
   saved2,
   bases2,
   problemText2
-} from "../chunk/nav-9h2qsf9e.js";
+} from "../chunk/nav-bbw1tvbh.js";
 import {
   carryTo2,
   takeDraft2,
   setDirty2
-} from "../chunk/nav-b2dnha2d.js";
+} from "../chunk/nav-s4bd1gvt.js";
 import {
   ConflictNotice,
   roleProblems,
   resourceIdentity,
   editYaml,
   editRole,
-  teamActions,
-  teamDocument,
-  editTeam,
-  restoreTeam,
+  templateActions,
+  templateDocument,
+  editTemplate,
+  restoreTemplate,
   YamlTab2
-} from "../chunk/nav-n27shx47.js";
+} from "../chunk/nav-y6h5ahsb.js";
 import {
   num,
   sizeGuideNotice,
@@ -78,7 +78,7 @@ import {
   Counts2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-g6chwq6x.js";
+} from "../chunk/nav-kq1z9mpx.js";
 import {
   rowAddress,
   token2,
@@ -89,31 +89,31 @@ import {
   instanceStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-rptt8n1v.js";
+} from "../chunk/nav-ekwx5p3a.js";
 import {
   st,
   projectName2,
   runningFor,
   instanceCount,
   openSheet
-} from "../chunk/nav-hzkfsyt8.js";
+} from "../chunk/nav-jq36m75n.js";
 import {
   RunCell2
-} from "../chunk/nav-615sbcvz.js";
+} from "../chunk/nav-606ca3yb.js";
 import {
   copyGroupOf,
   groupPlace,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-xe35k53m.js";
+} from "../chunk/nav-52jmnxrb.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
 import {
   resource
-} from "../chunk/nav-1yheef89.js";
+} from "../chunk/nav-0ne5smmv.js";
 
-// teams/selection-table.ts
+// templates/selection-table.ts
 var SIDE_RULES = [
   { how: "press", what: ["member", "worker", "human"], side: "keep" },
   { how: "press", what: ["edge"], side: "attr" },
@@ -129,7 +129,7 @@ function nextSide(how, what, from) {
   return side === "keep" ? from : side;
 }
 
-// teams/selection.ts
+// templates/selection.ts
 var selectionBrand = Symbol("Selection");
 function createSelection(changed) {
   const picked = y(null);
@@ -197,7 +197,7 @@ function samePick(a, b) {
   return b.type === "edge" && a.k === b.k;
 }
 
-// teams/rule-selection.ts
+// templates/rule-selection.ts
 var ruleSelection = y({});
 var selectedRules = (uid, available) => {
   const chosen = ruleSelection.value[uid];
@@ -214,8 +214,8 @@ function showOnly(uid, name) {
   ruleSelection.value = { ...ruleSelection.value, [uid]: [name] };
 }
 
-// teams/prose-transfer.ts
-function teamTransfer(r) {
+// templates/prose-transfer.ts
+function templateTransfer(r) {
   return {
     id: documentID("team", r.name.value, r.place.value, projectOfGroup(groupOfRecord(r)) || CURRENT),
     label: `${term("team-template")} ${r.name.value}（${r.place.value === "global" ? term("global") : placeGroups().find((g) => g.key === groupOfRecord(r))?.name || currentProjectName() || CURRENT}）`,
@@ -234,7 +234,7 @@ function teamTransfer(r) {
 }
 async function transferTargets() {
   const out = recs.value.filter((r) => !r.draftRow).map((r) => {
-    const doc = teamTransfer(r);
+    const doc = templateTransfer(r);
     return { id: doc.id, label: doc.label, kind: "team", group: r.place.value === "global" ? term("global") : placeGroups().find((g) => g.key === groupOfRecord(r))?.name || currentProjectName(), otherProject: r.place.value !== "global" && (projectOfGroup(groupOfRecord(r)) || CURRENT) !== CURRENT, load: async () => doc };
   });
   const groups = await hqList2("roles");
@@ -281,7 +281,7 @@ async function transferTargets() {
   return out;
 }
 
-// teams/role-modal.tsx
+// templates/role-modal.tsx
 var ids = 1e6;
 var focusTarget = y("");
 function RoleButton({ r, name, children = `${term("role")}を確認・編集` }) {
@@ -384,7 +384,7 @@ function Editor({ session, onScanned, visible }) {
     if (!ctx?.doc || ctx.state !== "readable")
       return;
     if (session.expectedPlace && session.expectedPlace !== ctx.place) {
-      await checkTeam(session.r);
+      await checkTemplate(session.r);
       model.error.value = `${term("prompt")}の文書が変わったため、${term("prompt")}を再検査しました。閉じて、もう一度開いてください`;
       return;
     }
@@ -659,7 +659,7 @@ function Editor({ session, onScanned, visible }) {
   });
 }
 
-// teams/place.ts
+// templates/place.ts
 var textW = (s, mono) => [...String(s)].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 13 : mono ? 8.4 : 7.4), 0);
 function boxOf(id, t) {
   if (id === "human")
@@ -791,7 +791,7 @@ function place(t, placed, narrowPage, wide) {
   return out;
 }
 
-// teams/state.ts
+// templates/state.ts
 var view = document.getElementById("view");
 var tabsEl = document.getElementById("tabs");
 var DATA = JSON.parse((document.getElementById("teams-data") || {}).textContent || "{}");
@@ -917,9 +917,9 @@ var debounce = (k, fn, ms = 260) => {
 var dkey = (d) => d.dom + "." + d.place.value;
 var domOf = (name, group) => GROUPED ? name + "|" + (group || "") : name;
 var promptComparisonInput = (r) => r.editing.promptInput();
-var cloneTeam = teamDocument;
+var cloneTemplate = templateDocument;
 function recOf(init, held) {
-  const editing = held || editTeam(resourceIdentity("team", { name: init.draftRow ? undefined : init.name, place: init.place, project: projectOfGroup(init.place === "global" ? "global" : init.project || CURRENT) }), {
+  const editing = held || editTemplate(resourceIdentity("team", { name: init.draftRow ? undefined : init.name, place: init.place, project: projectOfGroup(init.place === "global" ? "global" : init.project || CURRENT) }), {
     name: init.name,
     team: init.saved,
     hash: init.hash,
@@ -971,8 +971,8 @@ function recOf(init, held) {
     mark: y(init.mark),
     hidden: y(init.hidden),
     ops: read(() => clone2([...r.editing.operations.value])),
-    saved: read(() => teamDocument(r.editing.team.read.value.saved)),
-    draft: read(() => teamDocument(r.editing.team.read.value.draft)),
+    saved: read(() => templateDocument(r.editing.team.read.value.saved)),
+    draft: read(() => templateDocument(r.editing.team.read.value.draft)),
     agreeSaved: read(() => r.editing.agreement.read.value.saved ? clone2(r.editing.agreement.read.value.saved) : null),
     agreeDraft: read(() => clone2(r.editing.agreement.read.value.draft)),
     agreeSavedIssues: read(() => convProblems(r.editing.agreement.read.value.baseProblems)),
@@ -1068,7 +1068,7 @@ function templateOfItem(item, project) {
     problem: place?.problem || "",
     mark: item.mark || "",
     hidden,
-    saved: cloneTeam(doc),
+    saved: cloneTemplate(doc),
     agreeSaved: saved,
     size: sum && sum.size || 0,
     limit: sum && sum.limit || 0,
@@ -1137,13 +1137,13 @@ async function chooseFigure(parent, choice, carry) {
     row.editing.restore(carry);
   runRows.value = [...runRows.value, row];
   if (!row.broken.value)
-    await checkTeam(row);
+    await checkTemplate(row);
 }
 var runKey = (parent, team) => parent.dom + "|run:" + team;
 function figureOf(parent, choice, data) {
   const { team, project } = choice;
   const place = parent.place.value, name = parent.name.value;
-  const editing = editTeam(resourceIdentity("team", { name, place, project, run: team }), {
+  const editing = editTemplate(resourceIdentity("team", { name, place, project, run: team }), {
     name,
     team: data.doc,
     hash: data.hash,
@@ -1173,7 +1173,7 @@ function figureOf(parent, choice, data) {
     problem: data.problem || "",
     mark: "",
     hidden: [],
-    saved: cloneTeam(data.doc),
+    saved: cloneTemplate(data.doc),
     agreeSaved: null,
     problems: { err: 0, warn: 0 },
     size: 0,
@@ -1253,7 +1253,7 @@ function draftRecord(how, place, name, base, project, held) {
     problem: "",
     mark: "",
     hidden: [],
-    saved: cloneTeam(null),
+    saved: cloneTemplate(null),
     agreeSaved: null,
     problems: { err: 0, warn: 0 },
     size: 0,
@@ -1281,7 +1281,7 @@ function groupStart(group) {
 var bornTouched = (r) => r.editing.bornTouched.value;
 async function addDraft(how, place, name, base, project) {
   const r = draftRecord(how, place, name, base, project);
-  await checkTeam(r);
+  await checkTemplate(r);
   if (!recs.value.includes(r))
     return r;
   let at = groupStart(project || (place === "global" ? "global" : ""));
@@ -1307,7 +1307,7 @@ var convProblems = (list) => (list || []).map((p) => ({
   k: 0,
   f: p.field || "",
   text: p.text || "",
-  definition: p.definition || ""
+  templateName: p.definition || ""
 }));
 var buildCheck = (json) => {
   const effect = json.effect && "diff" in json.effect ? json.effect : null;
@@ -1345,14 +1345,14 @@ function figFindings(r, problems) {
   });
 }
 var agreeIssues = (r) => r.check.value ? r.check.value.issues : [];
-var teamIssues = (r) => r.findings.value;
+var templateIssues = (r) => r.findings.value;
 var pcountList = (c) => [...Array(c && c.err || 0)].map(() => ({ sev: "err" })).concat([...Array(c && c.warn || 0)].map(() => ({ sev: "warn" })));
-var rowIssues = (r) => r.draftRow ? teamIssues(r) : pcountList(r.problems.value);
+var rowIssues = (r) => r.draftRow ? templateIssues(r) : pcountList(r.problems.value);
 var dirtyDef = (r) => r.draftRow || r.editing.team.dirty.value || agreementChanged(r);
-var teamChanges = (r) => r.editing.team.changes.value.length;
+var templateChanges = (r) => r.editing.team.changes.value.length;
 var agreementChanged = (r) => r.editing.agreement.read.value.saved ? r.editing.agreement.dirty.value : !!r.editing.agreement.read.value.draft.text;
 var vlistParts = (r) => {
-  const issues = teamIssues(r);
+  const issues = templateIssues(r);
   const out = issues.filter((m) => !!m.role);
   const own = issues.filter((m) => !m.role);
   const purposeOf = (i) => {
@@ -1387,8 +1387,8 @@ var vlistParts = (r) => {
 function forgetChecks(r) {
   r.editing.dispose();
 }
-async function checkTeam(r) {
-  await r.editing.checkTeam();
+async function checkTemplate(r) {
+  await r.editing.checkTemplate();
   seedPlaces(r);
   r.drawMark.value++;
 }
@@ -1399,8 +1399,8 @@ var scheduleAgree = (r) => {
   r.editing.agreement.dismissSaved();
   debounce("a" + dkey(r), () => syncAgree(r));
 };
-function syncTeam(r) {
-  checkTeam(r);
+function syncTemplate(r) {
+  checkTemplate(r);
 }
 function syncAgree(r) {
   checkAgree(r);
@@ -1431,7 +1431,7 @@ function setOps(r, ops) {
   r.editing.replaceOperations(ops);
   seedPlaces(r);
 }
-async function saveTeam(r, overwrite = false) {
+async function saveTemplate(r, overwrite = false) {
   return savePart(r, "team", overwrite);
 }
 async function savePart(r, part, overwrite = false) {
@@ -1445,7 +1445,7 @@ async function savePart(r, part, overwrite = false) {
     if (!r.editing.team.dirty.value)
       resetCanvas(r);
     saved2();
-    checkTeam(r);
+    checkTemplate(r);
     return;
   }
   if (fresh) {
@@ -1555,7 +1555,7 @@ async function renamed(r, name, json) {
   setDtab(next.dom, tab);
   yfiles.value = yfiles.value.filter((f) => !(f.place === r.place.value && f.name === old));
   seedFiles((json.files || []).filter((f) => f.place === r.place.value && f.name === name), group);
-  await checkTeam(next);
+  await checkTemplate(next);
   if (next.agreeSaved.value)
     await checkAgree(next);
   syncURL();
@@ -1613,7 +1613,7 @@ function canvasAct(r, ops, o) {
   ctyping = { key: null, field: null };
   if (o.focus)
     focusAsk.value = { dom: r.parent?.dom || r.dom, sel: o.focus };
-  checkTeam(r);
+  checkTemplate(r);
   if (o.message)
     canvasToast(r, o.message, true);
 }
@@ -1627,14 +1627,14 @@ function canvasTyping(r, op, field) {
     ctyping = { key: k, field };
   }
   pushOp(r, op);
-  debounce("ct" + k, () => checkTeam(r));
+  debounce("ct" + k, () => checkTemplate(r));
 }
 function canvasEndTyping(r) {
   if (!r)
     return;
   if (ctyping.key === dkey(r)) {
     ctyping = { key: null, field: null };
-    checkTeam(r);
+    checkTemplate(r);
   }
 }
 function canvasUndo(r) {
@@ -1647,7 +1647,7 @@ function canvasUndo(r) {
     return;
   setOps(r, cloneOps(point.ops));
   ctyping = { key: null, field: null };
-  checkTeam(r);
+  checkTemplate(r);
   dropUndo();
   canvasToast(r, point.label || "元に戻しました", false);
 }
@@ -1724,7 +1724,7 @@ function pressYfile(file) {
   put({ yfile: file });
   syncURL();
 }
-var teamLabel = (r) => r.name.value || `新しい${term("team-template")}`;
+var templateLabel = (r) => r.name.value || `新しい${term("team-template")}`;
 var currentProjectName = () => {
   const p = HQ && HQ.projects || null;
   return p && p.current && p.current.name || "";
@@ -1836,7 +1836,7 @@ function restore(carried) {
     const target = carry.team.target, group = target.place === "global" ? "global" : target.project || "";
     if (!placeGroups().some((g) => (g.key || CURRENT) === (group || CURRENT)))
       continue;
-    const editing = restoreTeam(resourceIdentity("team", { place: target.place, project: target.project }), carry);
+    const editing = restoreTemplate(resourceIdentity("team", { place: target.place, project: target.project }), carry);
     if (!editing)
       continue;
     r = draftRecord(carry.folder.how, target.place, carry.folder.name, null, GROUPED ? group : target.place === "global" ? "global" : "", editing);
@@ -1880,15 +1880,15 @@ async function pressNew(group) {
 }
 function pressStarterRoles(r) {
   r.editing.starter("role");
-  checkTeam(r);
+  checkTemplate(r);
 }
 function pressStarterProfile(r) {
   r.editing.starter("profile");
-  checkTeam(r);
+  checkTemplate(r);
 }
 function pressCarry(r, kind, name) {
   r.editing.chooseCarry(kind, name);
-  checkTeam(r);
+  checkTemplate(r);
 }
 var baseOf = (r, place) => {
   const group = groupOfRecord(r);
@@ -1923,7 +1923,7 @@ function pressName(r, value) {
   r.editing.changeName(value);
   if (open)
     withOpen(r, true);
-  debounce("n" + r.dom, () => checkTeam(r));
+  debounce("n" + r.dom, () => checkTemplate(r));
 }
 function pressDtab(r, t) {
   setDtab(r.dom, t);
@@ -1935,13 +1935,13 @@ function pressPmode(r, v) {
   put({ pmode: { ...state.value.pmode, [dkey(r)]: v } });
 }
 function pressTSave(r) {
-  saveTeam(r);
+  saveTemplate(r);
 }
 function pressOverwrite(r, which) {
   if (which === "a")
     saveAgree(r, true);
   else
-    saveTeam(r, true);
+    saveTemplate(r, true);
 }
 function pressRevertConflict(r, which) {
   editorOf(r, which).readConflict();
@@ -1949,7 +1949,7 @@ function pressRevertConflict(r, which) {
   if (which === "a")
     checkAgree(r);
   else
-    checkTeam(r);
+    checkTemplate(r);
 }
 function pressUndoConflict(r, which) {
   editorOf(r, which).undoConflict();
@@ -1957,7 +1957,7 @@ function pressUndoConflict(r, which) {
   if (which === "a")
     checkAgree(r);
   else
-    checkTeam(r);
+    checkTemplate(r);
 }
 function pressTRevert(r, host) {
   const ops = clone2(r.ops.value);
@@ -1966,12 +1966,12 @@ function pressTRevert(r, host) {
       setOps(r, []);
       resetCanvas(r);
       forgetUndo(r);
-      syncTeam(r);
+      syncTemplate(r);
       tellDirty();
     },
     restore: () => {
       setOps(r, ops);
-      syncTeam(r);
+      syncTemplate(r);
       tellDirty();
     },
     said: "保存した内容に戻しました",
@@ -2068,7 +2068,7 @@ function boot() {
     }).catch(() => {}));
   }
   const first = recs.value.slice();
-  const checks = first.flatMap((r) => [checkTeam(r), checkAgree(r)]);
+  const checks = first.flatMap((r) => [checkTemplate(r), checkAgree(r)]);
   Promise.all(checks).then(() => {
     jumpWantRule();
   });
@@ -2105,7 +2105,7 @@ function readAddress() {
   jumpWantRule();
 }
 
-// teams/canvas/shared.ts
+// templates/canvas/shared.ts
 var menuOf = (r) => r.menu.value;
 var setMenu = (r, menu) => {
   r.menu.value = menu;
@@ -2134,7 +2134,7 @@ var edgePt = (a, box, b) => {
 };
 var pair = (a, b) => [a, b].sort().join("|");
 
-// teams/canvas/yaml.tsx
+// templates/canvas/yaml.tsx
 var GLOW = { last: {}, step: {}, glow: {}, timer: {} };
 function TPrev({ r }) {
   const key = dkey(r);
@@ -2153,7 +2153,7 @@ function TPrev({ r }) {
   const step = new Set(GLOW.step[key] || []);
   const marks = lineMarks(r), cur = pickOf(r), n = at.length;
   const nadd = added.length, ndel = removed.length + (lastDel ? 1 : 0);
-  const issues = teamIssues(r);
+  const issues = templateIssues(r);
   return /* @__PURE__ */ u("aside", {
     class: "yprev tprev",
     "aria-label": "team.yaml",
@@ -2314,7 +2314,7 @@ function stepOf(prev, now) {
 }
 function lineMarks(r) {
   const out = {};
-  for (const m of teamIssues(r)) {
+  for (const m of templateIssues(r)) {
     const at = markAt(m);
     if (at && out[at] !== "err")
       out[at] = m.sev;
@@ -2384,7 +2384,7 @@ function afterTPrev(r) {
   }
 }
 
-// teams/edge-route.ts
+// templates/edge-route.ts
 function crosses(a, b, box) {
   let lo = 0, hi = 1;
   for (const [origin, delta, min, max] of [[a[0], b[0] - a[0], box.left + 0.01, box.right - 0.01], [a[1], b[1] - a[1], box.top + 0.01, box.bottom - 0.01]]) {
@@ -2445,7 +2445,7 @@ function routeEdge(from, to, positions, boxes) {
   return [from, to];
 }
 
-// teams/canvas/figure.tsx
+// templates/canvas/figure.tsx
 function Bdg({ m, b }) {
   const w = 34;
   return /* @__PURE__ */ u("g", {
@@ -2482,7 +2482,7 @@ function frameOf(r) {
   return { boxes, vx, vy, vw, vh };
 }
 function Figure({ r }) {
-  const t = r.draft.value, changes = r.editing.changes.value, p = layoutOf(r), sel = pickOf(r), issues = teamIssues(r) || [];
+  const t = r.draft.value, changes = r.editing.changes.value, p = layoutOf(r), sel = pickOf(r), issues = templateIssues(r) || [];
   const { boxes, vx, vy, vw, vh } = frameOf(r);
   const ids = ["human", ...t.members.map((m) => m.name)];
   const mi = dkey(r).replace(/[^A-Za-z0-9_-]/g, "_");
@@ -2732,7 +2732,7 @@ function Figure({ r }) {
   });
 }
 
-// teams/canvas/menu.tsx
+// templates/canvas/menu.tsx
 function Menu({ r }) {
   const box = A(null);
   const m = menuOf(r);
@@ -2786,7 +2786,7 @@ function Menu({ r }) {
   });
 }
 
-// teams/canvas/attr.tsx
+// templates/canvas/attr.tsx
 function Opt({ v, on, children }) {
   return /* @__PURE__ */ u("option", {
     value: v,
@@ -2851,7 +2851,7 @@ function addTurnSel(t, id) {
   });
 }
 function fieldFindings(r, id) {
-  return (teamIssues(r) || []).filter((m) => m.node === id && (m.field === "members" || m.field === "name" || m.field === "node"));
+  return (templateIssues(r) || []).filter((m) => m.node === id && (m.field === "members" || m.field === "name" || m.field === "node"));
 }
 function memberMsgs(r, t, m) {
   const msgs = [];
@@ -3417,7 +3417,7 @@ function SideAttr({ r }) {
   });
 }
 
-// teams/canvas/prompt-origins.tsx
+// templates/canvas/prompt-origins.tsx
 var topologySections = [
   ["roster", "名簿"],
   ["contact", "連絡"],
@@ -3543,7 +3543,7 @@ function CurrentPrompt({ text, lines }) {
   });
 }
 
-// teams/prompt-source.ts
+// templates/prompt-source.ts
 var promptRequestBrand = Symbol("PromptRequest");
 var WORKER_NAME = "zz-worker-name-0";
 var WORKER_TASK = "zzTaskPlaceholder0";
@@ -3736,7 +3736,7 @@ function noteOf(answer, name, error) {
   return `${term("team-template-name")} ${name} で作っています。`;
 }
 
-// teams/canvas/prompt-comparison.tsx
+// templates/canvas/prompt-comparison.tsx
 function PromptComparison({ r, member, close }) {
   const dialog = A(null);
   const prompt = usePrompt(r, { member });
@@ -4060,7 +4060,7 @@ function Difference({ answer, lines }) {
   });
 }
 
-// teams/canvas/prompt.tsx
+// templates/canvas/prompt.tsx
 function lineAtMaker(full) {
   const starts = [0];
   for (let i = 0;i < full.length; i++)
@@ -4432,7 +4432,7 @@ function PromptView({ r }) {
   });
 }
 
-// teams/canvas/act.ts
+// templates/canvas/act.ts
 function askDraft(r, action) {
   action.catch((error) => canvasToast(r, problemText2(error, String(error)), false));
 }
@@ -4477,7 +4477,7 @@ async function addMember(r, at) {
   if (at)
     putPlace(r, name, at);
   select(r, { how: "field", what: { type: "node", id: name } });
-  canvasAct(r, [teamActions.addMember(name, role, profile)], {
+  canvasAct(r, [templateActions.addMember(name, role, profile)], {
     message: `${term("member")} ${name} を足しました。`,
     undo: `${term("member")} ${name} を足したのを取り消しました`,
     focus: '[data-cv-f="m-name"]'
@@ -4500,16 +4500,16 @@ async function copyMember(r) {
     canvasToast(r, `${term("member")} ${m.name} の複製に使える名前がありません（${term("agent-name")}が ${memberAgentNameMax} 文字を超えます）`, false);
     return;
   }
-  const ops = [teamActions.addMember(name, m.role, m.profile)];
+  const ops = [templateActions.addMember(name, m.role, m.profile)];
   t.turns.forEach(([a, b]) => {
     if (a === m.name)
-      ops.push(teamActions.addTurn(name, b));
+      ops.push(templateActions.addTurn(name, b));
     else if (b === m.name)
-      ops.push(teamActions.addTurn(a, name));
+      ops.push(templateActions.addTurn(a, name));
   });
   t.workers.forEach((w) => {
     if (w.from === m.name)
-      ops.push(teamActions.addWorker(name, w.purpose, w.profile));
+      ops.push(templateActions.addWorker(name, w.purpose, w.profile));
   });
   select(r, { how: "field", what: { type: "node", id: name } });
   canvasAct(r, ops, {
@@ -4523,7 +4523,7 @@ async function addWorker(r, from, at) {
   if (!memberOf(r.draft.value, from))
     return;
   const idx = r.draft.value.workers.length;
-  const ops = [teamActions.addWorker(from, "", profile)];
+  const ops = [templateActions.addWorker(from, "", profile)];
   if (at)
     putPlace(r, "w" + idx, at);
   select(r, { how: "field", what: { type: "worker", i: idx } });
@@ -4564,13 +4564,13 @@ function del(r) {
   if (sel.type === "node" && sel.id !== "human") {
     const id = sel.id, nt = t.turns.filter(([a, b]) => a === id || b === id).length, nw = t.workers.filter((w) => w.from === id).length;
     select(r, { how: "let" });
-    remove(r, "removeMember", [teamActions.removeMember(id)], { said: `${id} を外しました（${term("turn")} ${nt} 本・${term("worker")} ${nw} 件も）`, undo: `${id} を外したのを取り消しました` });
+    remove(r, "removeMember", [templateActions.removeMember(id)], { said: `${id} を外しました（${term("turn")} ${nt} 本・${term("worker")} ${nw} 件も）`, undo: `${id} を外したのを取り消しました` });
   } else if (sel.type === "edge") {
     const [a, b] = sel.k.split("|"), ops = [];
     if (hasTurn(t, a, b))
-      ops.push(teamActions.removeTurn(a, b));
+      ops.push(templateActions.removeTurn(a, b));
     if (hasTurn(t, b, a))
-      ops.push(teamActions.removeTurn(b, a));
+      ops.push(templateActions.removeTurn(b, a));
     select(r, { how: "let" });
     if (ops.length) {
       const direction = turnDirection(ops);
@@ -4581,7 +4581,7 @@ function del(r) {
     if (!w)
       return;
     select(r, { how: "let" });
-    remove(r, "removeWorker", [teamActions.removeWorker(w.from, w.purpose)], workerRemovalNotice(w.purpose));
+    remove(r, "removeWorker", [templateActions.removeWorker(w.from, w.purpose)], workerRemovalNotice(w.purpose));
   }
 }
 var lastPress = null;
@@ -4703,7 +4703,7 @@ function onPointerUp(e) {
     return;
   }
   const k = pair(d.from, to);
-  canvasAct(r, [teamActions.addTurn(d.from, to)], turnAddedNotice(d.from, to));
+  canvasAct(r, [templateActions.addTurn(d.from, to)], turnAddedNotice(d.from, to));
   select(r, { how: "press", what: { type: "edge", k } });
   r.flash.value = k;
   setTimeout(() => {
@@ -4778,9 +4778,9 @@ function onClick(r, e) {
   if (a === "edge-del") {
     const [p, q] = (b.dataset.k || "").split("|"), ops = [];
     if (hasTurn(t, p, q))
-      ops.push(teamActions.removeTurn(p, q));
+      ops.push(templateActions.removeTurn(p, q));
     if (hasTurn(t, q, p))
-      ops.push(teamActions.removeTurn(q, p));
+      ops.push(templateActions.removeTurn(q, p));
     select(r, { how: "let" });
     if (ops.length) {
       const direction = turnDirection(ops);
@@ -4789,18 +4789,18 @@ function onClick(r, e) {
     return;
   }
   if (a === "turn-del") {
-    remove(r, "removeTurn", [teamActions.removeTurn(b.dataset.a || "", b.dataset.b || "")], turnRemovalNotice(`${nodeName(b.dataset.a || "")} → ${nodeName(b.dataset.b || "")}`));
+    remove(r, "removeTurn", [templateActions.removeTurn(b.dataset.a || "", b.dataset.b || "")], turnRemovalNotice(`${nodeName(b.dataset.a || "")} → ${nodeName(b.dataset.b || "")}`));
     return;
   }
   if (a === "turn-add") {
-    canvasAct(r, [teamActions.addTurn(b.dataset.a || "", b.dataset.b || "")], turnAddedNotice(b.dataset.a || "", b.dataset.b || ""));
+    canvasAct(r, [templateActions.addTurn(b.dataset.a || "", b.dataset.b || "")], turnAddedNotice(b.dataset.a || "", b.dataset.b || ""));
     return;
   }
   if (a === "w-del") {
     const w = t.workers[Number(b.dataset.i)];
     if (!w)
       return;
-    remove(r, "removeWorker", [teamActions.removeWorker(w.from, w.purpose)], workerRemovalNotice(w.purpose));
+    remove(r, "removeWorker", [templateActions.removeWorker(w.from, w.purpose)], workerRemovalNotice(w.purpose));
     return;
   }
   if (a === "pick-w")
@@ -4816,7 +4816,7 @@ function onInput(r, e) {
   const t = r.draft.value, sel = pickOf(r), v = el.value;
   if (f === "turn-add") {
     if (v && sel && sel.type === "node") {
-      canvasAct(r, [teamActions.addTurn(sel.id, v)], turnAddedNotice(sel.id, v));
+      canvasAct(r, [templateActions.addTurn(sel.id, v)], turnAddedNotice(sel.id, v));
       el.value = "";
     }
     return;
@@ -4826,7 +4826,7 @@ function onInput(r, e) {
   if (e.type === "input" && el.tagName === "SELECT")
     return;
   if (f === "description") {
-    canvasTyping(r, teamActions.description(v), "description");
+    canvasTyping(r, templateActions.description(v), "description");
     return;
   }
   if (f === "m-name") {
@@ -4839,7 +4839,7 @@ function onInput(r, e) {
     if (ok) {
       renamePlace(r, m.name, v);
       setTyped(r, null);
-      canvasTyping(r, teamActions.renameMember(m.name, v), "m-name");
+      canvasTyping(r, templateActions.renameMember(m.name, v), "m-name");
       select(r, { how: "field", what: { type: "node", id: v } });
       return;
     }
@@ -4849,7 +4849,7 @@ function onInput(r, e) {
   if (f === "m-role" || f === "m-profile") {
     if (!sel || sel.type !== "node")
       return;
-    canvasAct(r, [f === "m-role" ? teamActions.memberRole(sel.id, v) : teamActions.memberProfile(sel.id, v)], { message: `${term("member")} ${sel.id} の${f === "m-role" ? term("role") : term("profile")}を変えました`, undo: `${term("member")} ${sel.id} の${f === "m-role" ? term("role") : term("profile")}を変えたのを取り消しました` });
+    canvasAct(r, [f === "m-role" ? templateActions.memberRole(sel.id, v) : templateActions.memberProfile(sel.id, v)], { message: `${term("member")} ${sel.id} の${f === "m-role" ? term("role") : term("profile")}を変えました`, undo: `${term("member")} ${sel.id} の${f === "m-role" ? term("role") : term("profile")}を変えたのを取り消しました` });
     return;
   }
   if (f === "w-purpose" || f === "w-from" || f === "w-profile") {
@@ -4857,14 +4857,14 @@ function onInput(r, e) {
     if (!w)
       return;
     if (f === "w-purpose") {
-      canvasTyping(r, teamActions.workerPurpose(w.from, w.purpose, v), "w-purpose");
+      canvasTyping(r, templateActions.workerPurpose(w.from, w.purpose, v), "w-purpose");
       return;
     }
     if (f === "w-from") {
-      canvasAct(r, [teamActions.moveWorker(w.from, w.purpose, v)], { message: `${term("worker")} ${w.purpose || `（${term("purpose")}）`} を ${v} の下へ移しました`, undo: `${term("worker")} ${w.purpose || `（${term("purpose")}）`} を移したのを取り消しました` });
+      canvasAct(r, [templateActions.moveWorker(w.from, w.purpose, v)], { message: `${term("worker")} ${w.purpose || `（${term("purpose")}）`} を ${v} の下へ移しました`, undo: `${term("worker")} ${w.purpose || `（${term("purpose")}）`} を移したのを取り消しました` });
       return;
     }
-    canvasAct(r, [teamActions.workerProfile(w.from, w.purpose, v)], { message: `${term("worker")} ${w.purpose || `（${term("purpose")}）`} の${term("profile")}を変えました`, undo: `${term("worker")}の${term("profile")}を変えたのを取り消しました` });
+    canvasAct(r, [templateActions.workerProfile(w.from, w.purpose, v)], { message: `${term("worker")} ${w.purpose || `（${term("purpose")}）`} の${term("profile")}を変えました`, undo: `${term("worker")}の${term("profile")}を変えたのを取り消しました` });
   }
 }
 function nameMsgs(r, v, issues) {
@@ -4959,7 +4959,7 @@ function mountCanvas(el) {
     }
   });
 }
-// teams/canvas.tsx
+// templates/canvas.tsx
 var MIN_SCALE = 0.8;
 function fitFigure(main, r, f) {
   const cv = main.querySelector(".cv-canvas");
@@ -5125,7 +5125,7 @@ function Canvas({ r, vlist }) {
   });
 }
 
-// teams/rename.tsx
+// templates/rename.tsx
 function Rename({ r }) {
   const [open, setOpen] = d(r.editing.read.value.renameDraft !== null), [name, setName] = d(r.editing.read.value.renameDraft ?? r.name.value);
   const [saving, setSaving] = d(false), [error, setError] = d("");
@@ -5251,7 +5251,7 @@ function Rename({ r }) {
   });
 }
 
-// teams/view.tsx
+// templates/view.tsx
 function messagesOf(list) {
   return list.map((m) => ({ sev: m.sev, text: m.text || "" }));
 }
@@ -5552,7 +5552,7 @@ function Sum({ r, open }) {
       /* @__PURE__ */ u("button", {
         type: "button",
         class: "chev disclosure",
-        "aria-label": `${teamLabel(r)} を開閉する`,
+        "aria-label": `${templateLabel(r)} を開閉する`,
         "aria-expanded": open,
         onClick: (e) => {
           e.stopPropagation();
@@ -5664,7 +5664,7 @@ function Detail({ r }) {
         style: floor ? { minHeight: `${floor}px` } : undefined,
         children: dtabOf(r) !== "shape" ? /* @__PURE__ */ u(AgreePanel, {
           r
-        }) : figure ? /* @__PURE__ */ u(TeamPanel, {
+        }) : figure ? /* @__PURE__ */ u(TemplatePanel, {
           r: figure
         }, dkey(figure)) : /* @__PURE__ */ u("p", {
           role: "status",
@@ -5698,7 +5698,7 @@ function FigurePicker({ r }) {
             term("team-template"),
             " · ",
             r.name.value,
-            teamChanges(r) ? " •" : ""
+            templateChanges(r) ? " •" : ""
           ]
         }),
         live.map((t) => /* @__PURE__ */ u("option", {
@@ -5727,7 +5727,7 @@ function FigurePicker({ r }) {
 function DtabsNav({ r }) {
   const cur = dtabOf(r);
   const tabs = [
-    ["shape", term("topology"), "", teamChanges(r) > 0 || unsavedFigure(r)],
+    ["shape", term("topology"), "", templateChanges(r) > 0 || unsavedFigure(r)],
     ["agree", term("rule"), num(chars(r.agreeDraft.value.text)), r.agreeSaved.value ? agreementChanged(r) : false]
   ];
   return /* @__PURE__ */ u(S, {
@@ -5777,7 +5777,7 @@ function Dacts({ r }) {
   const del = () => runDanger("deleteTeam", {
     run: () => pressDelYes(r),
     loss: { kind: "team", name: r.name.value, place: r.place.value, project: groupOfRecord(r) },
-    confirm: { title: `${teamLabel(r)} を削除しますか`, label: "削除する" }
+    confirm: { title: `${templateLabel(r)} を削除しますか`, label: "削除する" }
   });
   const touched = () => bornTouched(r);
   const discard = () => {
@@ -5825,7 +5825,7 @@ function Dacts({ r }) {
     ]
   });
 }
-function TeamPanel({ r }) {
+function TemplatePanel({ r }) {
   const k = dkey(r);
   const both = !!r.mark.value;
   const head = r.run ? /* @__PURE__ */ u("header", {
@@ -5856,7 +5856,7 @@ function TeamPanel({ r }) {
             type: "button",
             "data-act": "reset-topology",
             ...dangerAttrs("resetTopology"),
-            disabled: !!teamChanges(r) || r.editing.team.saving.value || r.resetting.value,
+            disabled: !!templateChanges(r) || r.editing.team.saving.value || r.resetting.value,
             onClick: () => resetFigure(r),
             children: [
               term("team-template"),
@@ -6146,7 +6146,7 @@ function VList({ r }) {
   });
 }
 function Foot({ r, agree }) {
-  const n = teamChanges(r), k = dkey(r);
+  const n = templateChanges(r), k = dkey(r);
   const hold = conflictAt(r, agree ? "a" : "t");
   const mine = fileText(`${r.name.value}.${r.place.value}.${agree ? "agreement" : "team"}`);
   const notice = hold ? /* @__PURE__ */ u(ConflictNotice, {
@@ -6443,7 +6443,7 @@ function AgreePanel({ r }) {
               /* @__PURE__ */ u("div", {
                 class: "pmain",
                 children: /* @__PURE__ */ u(RuleDoc2, {
-                  transfer: r.draftRow ? undefined : teamTransfer(r),
+                  transfer: r.draftRow ? undefined : templateTransfer(r),
                   row: rowOfPanel(r),
                   issues: agreeIssues(r),
                   hasName: false,
@@ -6624,7 +6624,7 @@ function CanvasToast() {
   });
 }
 
-// teams/main.tsx
+// templates/main.tsx
 if (view) {
   const page = { screen: "teams", dirty, lost, settled: false, take, tellDirty };
   Object.assign(window, { hergyPage: page });

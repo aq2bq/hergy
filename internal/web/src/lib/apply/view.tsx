@@ -112,9 +112,9 @@ function Instance({ group }: { group: ApplyInstance }): JSX.Element {
     : '';
   const where = group.project_name ? <span class="apl-where">{group.project_name}</span> : '';
   const notes = (group.notes || []).map((t) => <p class="apl-tnote">{t}</p>);
-  // A definition that cannot be built has no member to apply: the team's reason
+  // A template that cannot be built has no member to apply: the team's reason
   // stands in the same words hergy status uses (the row of 動き says the same).
-  const broken = group.error ? <p class="apl-err" data-role="definition-error">{group.error}</p> : '';
+  const broken = group.error ? <p class="apl-err" data-role="template-error">{group.error}</p> : '';
   return <div class="apl-team">
     <div class="apl-th">{`${term('team-instance')} `}<code>{group.team}</code>{templateLabel}{where}</div>
     {broken}

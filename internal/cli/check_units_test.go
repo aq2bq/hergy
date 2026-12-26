@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// checkFixture lays the team screen's real-scale fixture out and starts the
+// checkFixture lays the team template screen's real-scale fixture out and starts the
 // serve the checks are read through.
 func checkFixture(t *testing.T) (*fixture, string) {
 	t.Helper()
@@ -136,7 +136,7 @@ func teamList(t *testing.T, base string) []teamListItem {
 	return list.Items
 }
 
-// TestCHECK_TheCountsAreOnePerDefinition: the row's badge, the validate column
+// TestCHECK_TheCountsAreOnePerTemplate: the row's badge, the validate column
 // and the YAML tab's team.yaml head count the same team template's check — for
 // the saved file and for the unsaved text the YAML tab carries (d-a575).
 func TestCHECK_TheCountsAreOnePerTemplate(t *testing.T) {
@@ -165,7 +165,7 @@ func TestCHECK_TheCountsAreOnePerTemplate(t *testing.T) {
 }
 
 // TestCHECK_ALeftoverAgreementIsOnEveryUnit: a leftover shared agreement.md
-// is one break on every definition (d-31ad), counted the same by the row, the
+// is one break on every template (d-31ad), counted the same by the row, the
 // validate column and the YAML head.
 func TestCHECK_ALeftoverAgreementIsOnEveryUnit(t *testing.T) {
 	cwd, err := os.Getwd()
@@ -220,7 +220,7 @@ func TestCHECK_ALeftoverAgreementIsOnEveryUnit(t *testing.T) {
 }
 
 // TestCHECK_EachAnswerNamesItsOwnUnit: a role document's own problems name no
-// team or member (ac-be51 1); a team template's answer does not carry a role
+// team template or member (ac-be51 1); a team template's answer does not carry a role
 // document's own warning (ac-be51 2); and a combination problem stands on the
 // team template, naming the role document and rule it came from (ac-be51 3).
 func TestCHECK_EachAnswerNamesItsOwnUnit(t *testing.T) {
@@ -270,7 +270,7 @@ var teamSizeLine = regexp.MustCompile(`^  team template (.+): ([\d,]+) character
 var roleSizeLine = regexp.MustCompile(`^  role (.+): ([\d,]+) characters \(the provisional budget is [\d,]+\)$`)
 
 // TestCHECK_ValidateSplitsTheUnitsAndSizes: hergy validate keeps a role
-// document's own warning in its own section, checked once however many teams
+// document's own warning in its own section, checked once however many team templates
 // read it, gives a hidden document the not-used line alone, and its size list
 // is the screens' list (T13 R1, T13 R3, T13 R4).
 func TestCHECK_ValidateSplitsTheUnitsAndSizes(t *testing.T) {

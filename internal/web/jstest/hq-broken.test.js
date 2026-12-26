@@ -1,5 +1,5 @@
-// TEAMS-R2, a definition that cannot be built says why (r-fc16): the 動き column
-// of a running team whose definition hergy cannot build names no member to offer
+// TEAMS-R2, a template that cannot be built says why (r-fc16): the 動き column
+// of a running team whose template hergy cannot build names no member to offer
 // 起動 for. The headquarters' answer carries the reason in hergy status's words,
 // with the way to fix it, and the column shows it rather than going silent.
 import { expect, test } from 'bun:test';
@@ -40,11 +40,11 @@ function page() {
 }
 
 // reason is the sentence the reading carries: hergy status's words for a
-// definition it cannot build, which also say how to fix the name.
+// template it cannot build, which also say how to fix the name.
 const reason = '.hergy/teams/core/team.yaml: ロール名「進行管理」は使えません。ロール名は小文字で始めます。人に読ませる名前は title に書きます';
 
 // running is the headquarters' reading: core is up, only its lead is live, and
-// the definition cannot be built, so no member is named as not up.
+// the template cannot be built, so no member is named as not up.
 const running = () => ({
   rex: { ok: true, text: '' },
   teams: [{
@@ -71,7 +71,7 @@ test('the 動き column says why the definition cannot be built instead of going
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   const cell = () => document.querySelector('.tdef[data-name="core|/work/alpha"] .hq-runc');
@@ -79,7 +79,7 @@ test('the 動き column says why the definition cannot be built instead of going
   const broken = cell().querySelector('[data-role=running-error]');
   expect(broken).not.toBe(null);
   expect(broken.textContent).toBe(reason);
-  // No member is named as one to start, because the definition names none it can
+  // No member is named as one to start, because the template names none it can
   // start: the sentence is what a person reads instead.
   expect(cell().querySelectorAll('[data-hq=raise]').length).toBe(0);
   expect(cell().querySelector('[data-role=not-up]')).toBe(null);

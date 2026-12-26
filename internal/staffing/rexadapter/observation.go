@@ -14,7 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// Workspace is the terminal container for a team’s tabs. On Rex it is a session.
+// Workspace is the terminal container for a team instance’s tabs. On Rex it is a session.
 type Workspace struct {
 	ID, Label string
 	Focused   bool

@@ -32,9 +32,9 @@ func noDecider(t *testing.T) Decider {
 	}
 }
 
-// TestLedgerFindingsWarnOnABrokenRule: a write a team member made that the rule
+// TestLedgerFindingsWarnOnABrokenRule: a write a team template member made that the rule
 // gives to other members is one warning, naming the node, the write, the writer,
-// the team and the members the rule allows.
+// the team template and the members the rule allows.
 func TestLedgerFindingsWarnOnABrokenRule(t *testing.T) {
 	def := ledgerTemplate(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{{Actor: "hergy-dev-designer", Node: "r-1c42", Why: "req approve r-1c42"}}
@@ -68,15 +68,15 @@ func TestLedgerFindingsWarnOnABrokenRule(t *testing.T) {
 	}
 }
 
-// TestLedgerFindingsIgnoreWritersOutsideTheTeam: the human, another team and an
-// older way of writing a name are not this team's writer, so the rules are not
+// TestLedgerFindingsIgnoreWritersOutsideTheTeam: the human, another team template and an
+// older way of writing a name are not this team template's writer, so the rules are not
 // about them (spec-ledger).
 func TestLedgerFindingsIgnoreWritersOutsideTheTeam(t *testing.T) {
 	def := ledgerTemplate(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{
 		{Actor: "po", Node: "r-1", Why: "req approve r-1"},              // the human
-		{Actor: "hergy-dev", Node: "r-2", Why: "req approve r-2"},       // the definition name alone
-		{Actor: "other-lead", Node: "r-3", Why: "req approve r-3"},      // another team
+		{Actor: "hergy-dev", Node: "r-2", Why: "req approve r-2"},       // the template name alone
+		{Actor: "other-lead", Node: "r-3", Why: "req approve r-3"},      // another team template
 		{Actor: "hergy-dev-ghost", Node: "r-4", Why: "req approve r-4"}, // a name that is no member
 		{Actor: "", Node: "r-5", Why: "req approve r-5"},                // nobody
 	}
@@ -89,9 +89,9 @@ func TestLedgerFindingsIgnoreWritersOutsideTheTeam(t *testing.T) {
 	}
 }
 
-// TestLedgerFindingsSeeTheTeamNameItWasStartedAs: a team started with --as is
-// the same definition, so a write by its members is judged, and the warning names
-// the team it was started as (spec-ledger).
+// TestLedgerFindingsSeeTheTeamNameItWasStartedAs: a team template started with --as is
+// the same template, so a write by its members is judged, and the warning names
+// the team template it was started as (spec-ledger).
 func TestLedgerFindingsSeeTheTeamNameItWasStartedAs(t *testing.T) {
 	def := ledgerTemplate(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{{Actor: "hergy-dev-2-designer", Node: "r-1c42", Why: "req approve r-1c42"}}
@@ -109,7 +109,7 @@ func TestLedgerFindingsSeeTheTeamNameItWasStartedAs(t *testing.T) {
 }
 
 // TestLedgerFindingsTellAQuestionApartByItsDecider: a question add is judged
-// against question add when its decider is a member of the team, and against
+// against question add when its decider is a member of the team template, and against
 // question to human when it is anybody else.
 func TestLedgerFindingsTellAQuestionApartByItsDecider(t *testing.T) {
 	def := ledgerTemplate(
@@ -131,7 +131,7 @@ func TestLedgerFindingsTellAQuestionApartByItsDecider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The question to a member breaks question add; the two to nobody in the team
+	// The question to a member breaks question add; the two to nobody in the team template
 	// break question to human.
 	if len(got) != 3 {
 		t.Fatalf("LedgerFindings = %d warnings, want 3", len(got))
@@ -159,8 +159,8 @@ func TestLedgerFindingsStopOnADeciderThatCannotBeRead(t *testing.T) {
 	}
 }
 
-// TestLedgerFindingsWithNoRulesReadNothing: a definition that writes no ledger:
-// rule is not a definition with nothing broken; there is nothing to check.
+// TestLedgerFindingsWithNoRulesReadNothing: a template that writes no ledger:
+// rule is not a template with nothing broken; there is nothing to check.
 func TestLedgerFindingsWithNoRulesReadNothing(t *testing.T) {
 	def := ledgerTemplate()
 	writes := []LedgerWrite{{Actor: "hergy-dev-designer", Node: "r-1", Why: "req approve r-1"}}

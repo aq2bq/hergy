@@ -22,7 +22,7 @@ func ledgerTeam(ledger string) string {
 }
 
 // TestLedgerReadsRules: ledger: lines read into rules in the written order, one
-// rule per line, each a write and the members it names. A definition that writes
+// rule per line, each a write and the members it names. A template that writes
 // no ledger: carries none (the key is optional).
 func TestLedgerReadsRules(t *testing.T) {
 	l := newLayer(t)
@@ -48,12 +48,12 @@ func TestLedgerReadsRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(none.Ledger) != 0 {
-		t.Errorf("a definition with no ledger: carries %v, want none", none.Ledger)
+		t.Errorf("a template with no ledger: carries %v, want none", none.Ledger)
 	}
 }
 
 // TestLedgerBrokenLineStops: a line hergy cannot read, a write it does not know,
-// a name that is no member and a worker's name each stop the definition, the way
+// a name that is no member and a worker's name each stop the template, the way
 // a broken turns: line does. The sentence names what is wrong.
 func TestLedgerBrokenLineStops(t *testing.T) {
 	cases := []struct{ name, line, want string }{
@@ -92,7 +92,7 @@ func TestLedgerBrokenLineNamesTheLine(t *testing.T) {
 }
 
 // TestLedgerReadsTheUnknownProfile: a profile that is not there does not stop
-// the parse, with a ledger: line beside it or without one (spec-teams 1.9): the
+// the parse, with a ledger: line beside it or without one (spec-team templates 1.9): the
 // check reports the name, and the ledger is read.
 func TestLedgerReadsTheUnknownProfile(t *testing.T) {
 	l := newLayer(t)

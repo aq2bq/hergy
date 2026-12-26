@@ -33,7 +33,7 @@ const file = [
 ];
 
 // linesOfFile is the preview's answer for the file as it stands: every line,
-// and what it stands for (definition.YAMLLines: the description, each member's own
+// and what it stands for (template.YAMLLines: the description, each member's own
 // entry, each turn).
 const linesOfFile = [];
 let member = '';
@@ -88,7 +88,7 @@ test('the preview draws the check\'s lines and is sent to the line a turn adds',
     if (url.startsWith('/api/role')) return { items: [{ name: 'lead' }] };
     return undefined;
   });
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   const panel = '.tdef[data-name="core"] .panel.team-p';

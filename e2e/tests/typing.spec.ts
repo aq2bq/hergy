@@ -104,7 +104,7 @@ test.describe('the team screen’s text fields', () => {
     await readTo<number>(page, held(side), 'the 属性 description does not hold the sixty letters').toBe(sideBefore + [...SIXTY].length);
   });
 
-  test('TYPING-2 a definition being named holds every letter with the focus', async ({ page, app }) => {
+  test('TYPING-2 a template being named holds every letter with the focus', async ({ page, app }) => {
     await page.route('**/api/hq/running', (route) => route.fulfill({ json: { rex: { ok: true, text: '' }, teams: [] } }));
     await page.goto(`${app.base}/teams`);
     await wait(page, there('[data-act=new]'));
@@ -132,8 +132,8 @@ test.describe('the team screen’s text fields', () => {
     await page.click('.tdef[data-name^="~new"] .in-description');
     const descriptionBefore = Number(await page.evaluate(held(description)));
     const descriptionProblems = await typist(page, description, SIXTY);
-    expect(descriptionProblems, 'the new definition’s description lost the focus or a letter').toEqual([]);
-    await readTo<number>(page, held(description), 'the new definition’s description does not hold the sixty letters').toBe(descriptionBefore + [...SIXTY].length);
+    expect(descriptionProblems, 'the new template’s description lost the focus or a letter').toEqual([]);
+    await readTo<number>(page, held(description), 'the new template’s description does not hold the sixty letters').toBe(descriptionBefore + [...SIXTY].length);
   });
 });
 

@@ -36,9 +36,9 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.payload), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			team, old, err := ReadInstance(path)
-			if err != nil || team != nil || old == nil || old.Instance != "fixture" {
-				t.Fatalf("legacy import input = %v, %+v, %v", team, old, err)
+			teamInstance, old, err := ReadInstance(path)
+			if err != nil || teamInstance != nil || old == nil || old.Instance != "fixture" {
+				t.Fatalf("legacy import input = %v, %+v, %v", teamInstance, old, err)
 			}
 			view, err := ReadDisplay(path)
 			if err != nil {

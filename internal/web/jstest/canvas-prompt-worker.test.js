@@ -23,7 +23,7 @@ test('a worker\'s prompt shows the slots its name and task stand in', async () =
     return undefined;
   });
   await promptClock();
- await import('../src/teams/main');
+ await import('../src/templates/main');
   const flush = async () => { await settle(); await new Promise((r) => setTimeout(r, 5)); await settle(); };
   await flush();
 

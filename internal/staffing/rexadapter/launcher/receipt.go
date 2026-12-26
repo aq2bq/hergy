@@ -76,19 +76,19 @@ func (l *Launcher) receiptOf(name string) staffing.ReceiptResult {
 
 // hireRetry reconstructs the original task and effective hiring member, rather
 // than the generated bootstrap prompt. Quotes keep tasks as data in the shell.
-func hireRetry(project, team string, worker *staffing.MemberStart, task string) string {
+func hireRetry(project, teamInstance string, worker *staffing.MemberStart, task string) string {
 	projectSetup, projectWord := recoveryWord(project, "project")
 	purposeSetup, purposeWord := recoveryWord(worker.Purpose, "purpose")
 	taskSetup, taskWord := recoveryWord(task, "task")
 	return projectSetup + purposeSetup + taskSetup +
 		"hergy down " + worker.Name.String() + " -C " + projectWord + " && hergy hire " + worker.Short.String() +
-		" --team " + team + " -C " + projectWord + " --purpose " + purposeWord +
+		" --team " + teamInstance + " -C " + projectWord + " --purpose " + purposeWord +
 		" --task " + taskWord + " --from " + worker.From.String()
 }
 
-func repromptRetry(project, team, member string) string {
+func repromptRetry(project, teamInstance, member string) string {
 	setup, word := recoveryWord(project, "project")
-	return setup + "hergy reprompt " + member + " --team " + team + " -C " + word
+	return setup + "hergy reprompt " + member + " --team " + teamInstance + " -C " + word
 }
 
 // recoveryWord keeps a recovery command on one physical line in POSIX shells.

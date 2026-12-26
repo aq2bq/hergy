@@ -28,7 +28,7 @@ type Down struct {
 // Valid reports whether the plan was issued for a launch.
 func (d Down) Valid() bool { return d.launch != "" }
 
-// Worker identifies the hire, or is empty for a team down.
+// Worker identifies the hire, or is empty for a team instance down.
 func (d Down) Worker() MemberRef { return d.worker }
 
 // Panes returns a detached list of the panes in the plan.

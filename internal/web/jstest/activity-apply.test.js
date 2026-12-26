@@ -1,6 +1,6 @@
 // ACTIVITY-A1, the opened team on the activity screen (n-4b22, d-36ef): a
-// member the definition has and no agent is live for is not started from its
-// row any more, and a member whose definition changed carries no mark of its
+// member the template has and no agent is live for is not started from its
+// row any more, and a member whose template changed carries no mark of its
 // own; the team carries 反映していない変更 N once, and the press opens the sheet
 // narrowed to that team. Applying posts POST /api/apply, and the start's own
 // sheet says how far it got. The answers are the test's, so what the screen makes
@@ -22,8 +22,8 @@ function layout() {
 }
 
 // team is the activity reading's one team, and sheet its own reading: the two
-// members the definition has, the second one with no agent, and the first one
-// whose definition changed.
+// members the template has, the second one with no agent, and the first one
+// whose template changed.
 const team = {
   name: 'core', project: '/work/alpha', project_name: '注文 API',
   workspace: { id: 'w1', label: '本体' },

@@ -32,7 +32,7 @@ type apiRoleSummary struct {
 
 // apiEffect is the effect of a document's change (spec-boundary 5): how the
 // Markdown a person reads moved, and the arrows the rules write judged for each
-// definition that reads them.
+// template that reads them.
 type apiEffect struct {
 	Diff check.RoleDiff `json:"diff"`
 }

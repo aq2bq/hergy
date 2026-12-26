@@ -28,7 +28,7 @@ type ArchivedRun struct {
 	Damaged    []SessionID
 }
 
-// Instances lists the checked team names with a regular history file.
+// Instances lists the checked team instance names with a regular history file.
 func (l Log) Instances() ([]domainname.InstanceName, error) {
 	entries, err := os.ReadDir(l.dir)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -37,39 +37,39 @@ func (l Log) Instances() ([]domainname.InstanceName, error) {
 	if err != nil {
 		return nil, err
 	}
-	var teams []domainname.InstanceName
+	var teamInstances []domainname.InstanceName
 	for _, entry := range entries {
 		raw, ok := strings.CutSuffix(entry.Name(), ".jsonl")
 		if !ok || !entry.Type().IsRegular() {
 			continue
 		}
 		if name, err := domainname.ParseInstanceName(raw); err == nil {
-			teams = append(teams, name)
+			teamInstances = append(teamInstances, name)
 		}
 	}
-	return teams, nil
+	return teamInstances, nil
 }
 
 // History reads one line at a time so a damaged run does not obscure an
 // intact run. The recorder's strict Read still rejects damaged input.
-func (l Log) History(team domainname.InstanceName) (History, error) {
-	path, err := l.path(team)
+func (l Log) History(teamInstance domainname.InstanceName) (History, error) {
+	path, err := l.path(teamInstance)
 	if err != nil {
-		return History{Instance: team}, err
+		return History{Instance: teamInstance}, err
 	}
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return History{Instance: team}, nil
+		return History{Instance: teamInstance}, nil
 	}
 	if err != nil {
-		return History{Instance: team}, err
+		return History{Instance: teamInstance}, err
 	}
 	defer func() { _ = f.Close() }()
-	return readHistory(f, team)
+	return readHistory(f, teamInstance)
 }
 
-func readHistory(f *os.File, team domainname.InstanceName) (History, error) {
-	h := historyReader{History: History{Instance: team}, indices: make(map[string]int)}
+func readHistory(f *os.File, teamInstance domainname.InstanceName) (History, error) {
+	h := historyReader{History: History{Instance: teamInstance}, indices: make(map[string]int)}
 	reader := bufio.NewReader(f)
 	for {
 		line, err := reader.ReadBytes('\n')
@@ -106,9 +106,9 @@ func (h *historyReader) add(line []byte) {
 		return
 	}
 
-	team, generation, id := damagedFields(line)
+	teamInstance, generation, id := damagedFields(line)
 	switch {
-	case team == h.Instance.String() && generation != "":
+	case teamInstance == h.Instance.String() && generation != "":
 		run := h.run(generation)
 		run.Damaged = append(run.Damaged, id)
 	case id != (SessionID{}):
@@ -141,7 +141,7 @@ func (h *historyReader) assignUnreadable(after string) {
 
 // damagedFields recovers complete identity fields even if an unrelated
 // value is invalid or the line ends partway through the object.
-func damagedFields(line []byte) (team, generation string, id SessionID) {
+func damagedFields(line []byte) (teamInstance, generation string, id SessionID) {
 	dec := json.NewDecoder(bytes.NewReader(line))
 	if opening, err := dec.Token(); err != nil || opening != json.Delim('{') {
 		return
@@ -157,8 +157,8 @@ func damagedFields(line []byte) (team, generation string, id SessionID) {
 		}
 		switch key {
 		case "team":
-			team = ""
-			_ = json.Unmarshal(raw, &team)
+			teamInstance = ""
+			_ = json.Unmarshal(raw, &teamInstance)
 		case "generation":
 			generation = ""
 			_ = json.Unmarshal(raw, &generation)

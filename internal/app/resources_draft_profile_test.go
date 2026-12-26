@@ -12,10 +12,10 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere is ac-5aa7: a new team
-// definition that takes the starter profile is saved only while its members name
+// TestNewTemplateRefusesAMemberWhoseProfileIsNowhere is ac-5aa7: a new team template
+// template that takes the starter profile is saved only while its members name
 // that profile. A member rewritten to a profile neither place holds is refused,
-// by the check a screen shows and by the save, as an existing definition's edit
+// by the check a screen shows and by the save, as an existing template's edit
 // refuses it.
 func TestNewTemplateRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	f := newFixture(t)
@@ -77,8 +77,8 @@ func TestNewTemplateRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 		t.Fatalf("the starter's own profile was refused: %s", bad.Text)
 	}
 
-	// 3. The same rewrite on the saved definition is refused too.
+	// 3. The same rewrite on the saved template is refused too.
 	if _, bad := scope.SaveResource(two, resource.Edit{Ops: rewrite, Hash: saved.Hash}); bad == nil {
-		t.Error("an existing definition's edit took the profile the new one refuses")
+		t.Error("an existing template's edit took the profile the new one refuses")
 	}
 }

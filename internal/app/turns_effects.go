@@ -8,8 +8,8 @@ import (
 
 const outsideTurnLabel = "human"
 
-func turnMemberLabel(ref staffing.AgentRef, team domainname.Seen) string {
-	return domainname.ShortIn(domainname.Observe(ref.Member.Name), team).String()
+func turnMemberLabel(ref staffing.AgentRef, teamInstance domainname.Seen) string {
+	return domainname.ShortIn(domainname.Observe(ref.Member.Name), teamInstance).String()
 }
 
 func (w *turnWatcher) effects(names map[string]domainname.Seen) turnrex.Effects {

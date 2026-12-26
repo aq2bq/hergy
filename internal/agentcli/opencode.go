@@ -125,7 +125,7 @@ func readOpenCodeTranscript(ctx context.Context, id string) (transcript.Records,
 	return transcript.ReadOpenCode(ctx, filepath.Join(data, "opencode", "opencode.db"), id)
 }
 
-func opencode(start LaunchInput, team string, here Here) Signal {
+func opencode(start LaunchInput, teamInstance string, here Here) Signal {
 	if !slices.Contains(start.Args, "--standalone") {
 		return Signal{Skipped: SkippedStandalone}
 	}
@@ -136,7 +136,7 @@ func opencode(start LaunchInput, team string, here Here) Signal {
 	return Signal{Wired: true, Env: map[string]string{
 		EnvConfigContent: content,
 		EnvBin:           here.Bin,
-		EnvTeam:          team,
+		EnvTeam:          teamInstance,
 		EnvMember:        start.Short,
 	}}
 }

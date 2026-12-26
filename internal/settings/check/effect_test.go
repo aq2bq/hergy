@@ -14,11 +14,11 @@ import (
 // (turns.member_item), and names the problem the change would add (1.4.4, X3).
 func TestTeamEffectTakesATurnAway(t *testing.T) {
 	f := newFixture(t)
-	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n  - human -> spec\n")
+	f.template("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n  - human -> spec\n")
 	f.role("lead", "      - id: PAAF\n        text: 実装は spec に渡す（lead → spec）。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 
-	got := TeamEffect(teamInput(f), settings.RemoveEdge(memberNode("lead"), memberNode("spec")))
+	got := TemplateEffect(teamInput(f), settings.RemoveEdge(memberNode("lead"), memberNode("spec")))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of lead", got.Lines)
 	}
@@ -51,7 +51,7 @@ func TestTeamEffectChangesAWorkersPurpose(t *testing.T) {
 		"turns:\n  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := TeamEffect(teamInput(f), settings.WorkerPurpose("lead", "実装", "実装する"))
+	got := TemplateEffect(teamInput(f), settings.WorkerPurpose("lead", "実装", "実装する"))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of lead", got.Lines)
 	}
@@ -71,16 +71,16 @@ func TestTeamEffectChangesAWorkersPurpose(t *testing.T) {
 }
 
 // TestTeamEffectShowsTheLineAStoppingChangeTakesAway: the last turn a member
-// hands out is a change that stops the definition, so no prompt reads after it
-// (spec-teams 1.9). The card still shows the line the change takes away — the
+// hands out is a change that stops the template, so no prompt reads after it
+// (spec-team templates 1.9). The card still shows the line the change takes away — the
 // parts a change moves are read from a graph that cannot hold — with the
 // sentence the change adds beside it (1.4.4, X3, 監査 R11).
 func TestTeamEffectShowsTheLineAStoppingChangeTakesAway(t *testing.T) {
 	f := newFixture(t)
-	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
+	f.template("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 
-	got := TeamEffect(teamInput(f), settings.RemoveEdge(memberNode("spec"), humanNode()))
+	got := TemplateEffect(teamInput(f), settings.RemoveEdge(memberNode("spec"), humanNode()))
 	if len(got.Lines) != 1 {
 		t.Fatalf("lines = %+v, want the one line of spec", got.Lines)
 	}

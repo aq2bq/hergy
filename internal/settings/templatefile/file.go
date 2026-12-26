@@ -12,7 +12,7 @@ type File struct {
 	settings.Template
 	// Version is the format version team.yaml wrote.
 	Version int
-	// Dir is the definition's own directory, and TeamYAML the file it was read
+	// Dir is the template's own directory, and TeamYAML the file it was read
 	// from.
 	Dir      string
 	TeamYAML domainplace.Seen
@@ -20,9 +20,9 @@ type File struct {
 	// hergy: it is not a word a person reads (I11).
 	Layer string
 
-	// Agreement is the team's own agreement: agreement.md in the definition's
-	// own directory, with HasAgreement saying whether the team wrote one. It is
-	// optional. A member's role document is not the definition's to carry: the
+	// Agreement is the team template's own agreement: agreement.md in the template's
+	// own directory, with HasAgreement saying whether the team template wrote one. It is
+	// optional. A member's role document is not the template's to carry: the
 	// catalog looks it up (catalog.Role), because a name is looked up in one
 	// place (K1).
 	Agreement    document.Doc

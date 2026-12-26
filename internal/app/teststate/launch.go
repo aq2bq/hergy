@@ -22,7 +22,7 @@ const LaunchInstance = "launch-fixture"
 // SecondLaunchSession is the fixture's other workspace.
 const SecondLaunchSession = "session:01a27827-3a32-7de2-8311-7bab3356b0ff"
 
-// LaunchCaller is a synthetic block outside the managed team windows.
+// LaunchCaller is a synthetic block outside the managed team instance windows.
 const LaunchCaller = "block:11111111-1111-7111-8111-111111111111"
 
 const launchSessions = `{"sessions":[{"session_id":"` + LaunchSession + `","label":"launch-fixture"},{"session_id":"` + SecondLaunchSession + `","label":"second-fixture"}]}`

@@ -9,8 +9,8 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
-// This file is GET /api/apply: the drift between a saved definition and the
-// teams running from it, member by member, and the way hergy would put each
+// This file is GET /api/apply: the drift between a saved template and the
+// team instances running from it, member by member, and the way hergy would put each
 // member right (d-36ef, d-3d30). A person reads it, ticks the members to apply,
 // and does not decide what kind of operation a change needs.
 
@@ -19,7 +19,7 @@ import (
 const (
 	// ApplyResend hands the current prompt again; the conversation stays.
 	ApplyResend = "resend"
-	// ApplyStart starts a member the definition has and no agent is live for.
+	// ApplyStart starts a member the template has and no agent is live for.
 	ApplyStart = "start"
 	// ApplyRestart ends the agent and starts it again; the conversation goes.
 	ApplyRestart = "restart"
@@ -28,9 +28,9 @@ const (
 )
 
 // Applier is the reading behind the band's count and the sheet that applies a
-// saved definition to the teams running from it. FromOps adapts the operation reading to it; a server built without one answers nothing to apply.
+// saved template to the team instances running from it. FromOps adapts the operation reading to it; a server built without one answers nothing to apply.
 type Applier interface {
-	// Apply is the drift of every running team, by member, and the count the
+	// Apply is the drift of every running team instance, by member, and the count the
 	// band shows.
 	Apply(context.Context) ApplyList
 	// ApplyCount is the band's number alone.
@@ -45,15 +45,15 @@ type ApplyIn struct {
 	Members []string `json:"members"`
 }
 
-// ApplyList is GET /api/apply: the running teams that differ from their saved
-// definition, and the band's count. Only teams and members with drift are here.
+// ApplyList is GET /api/apply: the running team instances that differ from their saved
+// template, and the band's count. Only team instances and members with drift are here.
 type ApplyList struct {
 	Rex       display.ActivityNote `json:"rex"`
 	Count     int                  `json:"count"`
 	Instances []ApplyInstance      `json:"teams"`
 }
 
-// ApplyInstance is one running team's drift, and the notes that are the team's
+// ApplyInstance is one running team instance's drift, and the notes that are the team instance's
 // rather than a member's (a worker profile change takes effect from the next
 // worker, so it is not applied to anyone).
 type ApplyInstance struct {
@@ -61,15 +61,15 @@ type ApplyInstance struct {
 	Template    string              `json:"definition"`
 	Project     domainplace.Project `json:"project"`
 	ProjectName string              `json:"project_name"`
-	// Error is why the definition cannot be built, in the words hergy status
-	// uses. Such a team has no member to apply.
+	// Error is why the template cannot be built, in the words hergy status
+	// uses. Such a team instance has no member to apply.
 	Error   string        `json:"error,omitempty"`
 	Notes   []string      `json:"notes"`
 	Members []ApplyMember `json:"members"`
 }
 
-// ApplyMember is one member of a running team that differs from its saved
-// definition, and how hergy would put it right. State is the activity's own word
+// ApplyMember is one member of a running team instance that differs from its saved
+// template, and how hergy would put it right. State is the activity's own word
 // (idle, handed, active, blocked, absent). CanApply says hergy can apply it now;
 // WhyNot says why it cannot when it cannot. ConversationLost says applying this
 // member ends the conversation it holds.

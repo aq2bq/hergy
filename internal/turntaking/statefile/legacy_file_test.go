@@ -14,9 +14,9 @@ var at = time.Date(2026, 11, 6, 21, 20, 0, 0, time.UTC)
 func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 	dir := t.TempDir()
 	path := Path(dir, "demo")
-	team, old, err := ReadInstance(path)
-	if err != nil || team != nil || old != nil {
-		t.Fatalf("ReadTeam of missing file = %v, %v, %v", team, old, err)
+	teamInstance, old, err := ReadInstance(path)
+	if err != nil || teamInstance != nil || old != nil {
+		t.Fatalf("ReadTeam of missing file = %v, %v, %v", teamInstance, old, err)
 	}
 	st := &LegacyState{Instance: "demo", Holder: turntaking.NewInstance("").DisplayReading().Holder}
 	if st.Holder != "human" {

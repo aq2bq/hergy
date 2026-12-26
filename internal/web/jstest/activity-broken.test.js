@@ -1,4 +1,4 @@
-// ACTIVITY-R2, a team whose definition cannot be built says why (r-fc16): the
+// ACTIVITY-R2, a team whose template cannot be built says why (r-fc16): the
 // activity reading carries the reason in hergy status's words, with the way to
 // fix it, and the team's row shows it rather than leaving a person to guess why
 // the figure has no member of its own.
@@ -16,8 +16,8 @@ function layout() {
 
 const reason = '.hergy/teams/core/team.yaml: ロール名「進行管理」は使えません。ロール名は小文字で始めます。人に読ませる名前は title に書きます';
 
-// team is one item of the activity reading: the definition it runs, the live
-// agent it has, and why its definition cannot be built.
+// team is one item of the activity reading: the template it runs, the live
+// agent it has, and why its template cannot be built.
 const team = {
   name: 'core', project: '/work/alpha', project_name: '注文 API',
   workspace: { id: 'w1', label: '本体' },
@@ -42,7 +42,7 @@ test('the row of a team whose definition cannot be built says why', async () => 
 
   const tile = document.querySelector('.hq-tile[data-team="core"]');
   expect(tile).not.toBe(null);
-  const broken = tile.querySelector('[data-role=definition-error]');
+  const broken = tile.querySelector('[data-role=template-error]');
   expect(broken).not.toBe(null);
   expect(broken.textContent).toBe(reason);
   // The live agent is still named: the reason stands beside the team it is about.

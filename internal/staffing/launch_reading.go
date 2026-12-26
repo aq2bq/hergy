@@ -7,16 +7,16 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
-// Name is the checked team name assigned to the launch.
+// Name is the checked team instance name assigned to the launch.
 func (l *Launch) Name() name.InstanceName {
-	team, _ := name.ParseInstanceName(l.registration.Instance)
-	return team
+	teamInstance, _ := name.ParseInstanceName(l.registration.Instance)
+	return teamInstance
 }
 
 // Template names the team template used at up.
 func (l *Launch) Template() string { return l.registration.Template }
 
-// Location records the definition's project and the chosen terminal workspace.
+// Location records the template's project and the chosen terminal workspace.
 func (l *Launch) Location() LaunchPlace { return l.registration.Place }
 
 // StartedAt is the recorded start time for this launch.
@@ -54,7 +54,7 @@ func (l *Launch) Invocations() []Invocation {
 	return invocations
 }
 
-// Topology returns the launch's definition edits and their common ancestor.
+// Topology returns the launch's template edits and their common ancestor.
 func (l *Launch) Topology() Topology {
 	if l.registration.Topology == nil {
 		return Topology{}

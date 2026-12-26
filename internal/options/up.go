@@ -35,8 +35,8 @@ func upSpec() Spec {
 		Name:    "up",
 		Summary: words.Label("up.summary"),
 		Args: []Arg{{
-			Name: words.Label("argument.definition"), Optional: true,
-			Desc: words.Label("argument.up-definition"),
+			Name: words.Label("argument.template"), Optional: true,
+			Desc: words.Label("argument.up-template"),
 		}},
 	}, optionalWord(func(o *Up, raw string) { o.Template, _ = name.ParseTemplateName(raw) }), validateUp,
 		word(&Flag{Name: "as", Value: words.Label("value.team")}, words.Sentences("flag.as.up"), func(o *Up) *string { return &o.Name }),
@@ -79,7 +79,7 @@ func validateUp(o *Up, args arguments) error {
 	return nil
 }
 
-// RemoteUp indicates that the directory and definition belong to a remote host.
+// RemoteUp indicates that the directory and template belong to a remote host.
 func (o *Up) RemoteUp() bool {
 	session, ok := o.Destination.(place.RexSession)
 	return ok && session.Server() != ""

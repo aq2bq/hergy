@@ -32,7 +32,7 @@ test('a start, a stop and a pick change the key and read again', async () => {
     return undefined;
   });
   await promptClock();
- await import('../src/teams/main');
+ await import('../src/templates/main');
   await flush();
   const row = () => document.querySelector('.tdef[data-name="core"]');
   const panel = () => row().querySelector('.cv-topology-prompt');
@@ -52,7 +52,7 @@ test('a start, a stop and a pick change the key and read again', async () => {
   expect(reads()).toBeGreaterThan(first);
   expect(note()).toContain('実行中のチームインスタンス core の名前で作っています。');
 
-  // It stops: the key moves again, and the definition's name comes back.
+  // It stops: the key moves again, and the template's name comes back.
   live = [];
   setRunning({ rex: { ok: true }, teams: [] });
   await flush(); await flush();
@@ -74,7 +74,7 @@ test('a start, a stop and a pick change the key and read again', async () => {
 });
 
 test('prompt components keep independent private picks and expose no arbitrary-key setter', async () => {
-  const { createPromptSource } = await import('../src/teams/prompt-source');
+  const { createPromptSource } = await import('../src/templates/prompt-source');
   const a = createPromptSource({ wait: 0 }), b = createPromptSource({ wait: 0 });
   const row = { dom: 'core', place: { value: 'project' } };
   a.pickRun(row, 'core-hotfix');

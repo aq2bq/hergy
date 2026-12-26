@@ -1,11 +1,11 @@
-// Package settings owns the definitions and rules that configure a team.
+// Package settings owns the templates and rules that configure a team template.
 package settings
 
 import domainname "github.com/aq2bq/hergy/internal/domain/name"
 
-// MemberNode is one member of a definition: the frame team.yaml writes. The
+// MemberNode is one member of a template: the frame team.yaml writes. The
 // engine it runs (its profile) and the prompt it is handed are projections of
-// the definition and the catalog, not fields of the frame.
+// the template and the catalog, not fields of the frame.
 type MemberNode struct {
 	Name    domainname.MemberName // the short name team.yaml writes
 	Role    string
@@ -20,7 +20,7 @@ type MemberNode struct {
 // ID is the node's identity in the graph: a member is its name.
 func (m MemberNode) ID() NodeID { return NodeID{Kind: KindMember, Name: m.Name.String()} }
 
-// WorkerSlot is the purpose and profile a definition offers a member for a hire.
+// WorkerSlot is the purpose and profile a template offers a member for a hire.
 // The hiring member and purpose identify the slot (I12c).
 type WorkerSlot struct {
 	From    string // the member that hires it
@@ -33,8 +33,8 @@ func (w WorkerSlot) ID() NodeID {
 	return NodeID{Kind: KindWorker, Name: w.From + "/" + w.Purpose.String()}
 }
 
-// Human is the human: one person, outside every team, who decides. In the graph
-// it is the team's boundary (I12b, d-11f8). Its name in a settings file is
+// Human is the human: one person, outside every team template, who decides. In the graph
+// it is the team template's boundary (I12b, d-11f8). Its name in a settings file is
 // fixed.
 type Human struct{}
 

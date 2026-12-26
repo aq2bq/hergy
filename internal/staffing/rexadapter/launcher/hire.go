@@ -17,14 +17,14 @@ import (
 // PrepareHire returns the worker start or the reason Staffing refused the hire. A member may hire only for
 // a purpose its workers: names (I6): a purpose outside that entry stops the hire
 // and names the purposes the member may hire for. The profile comes from that
-// entry, so a hire does not choose one (I12c). team is the team name the hiring
-// member runs under; starts are the team's members. name is the short worker
-// name; the agent name is "<team>-<name>", like the team's own members. from
+// entry, so a hire does not choose one (I12c). team instance is the team instance name the hiring
+// member runs under; starts are the team instance's members. name is the short worker
+// name; the agent name is "<team>-<name>", like the team instance's own members. from
 // names the hiring member; empty means the one member whose workers: name this
 // purpose (d-6f03).
-func PrepareHire(team domainname.InstanceName, starts []staffing.MemberStart, profiles map[string]settings.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
-	selection := staffing.PlanHire(team, starts, name, purpose, from)
-	if err := hireRefusal(selection, team, starts, name, purpose, from); err != nil {
+func PrepareHire(teamInstance domainname.InstanceName, starts []staffing.MemberStart, profiles map[string]settings.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
+	selection := staffing.PlanHire(teamInstance, starts, name, purpose, from)
+	if err := hireRefusal(selection, teamInstance, starts, name, purpose, from); err != nil {
 		return nil, err
 	}
 	workerName, agentName, lead := selection.Worker(), selection.Agent(), selection.Hirer()
@@ -34,7 +34,7 @@ func PrepareHire(team domainname.InstanceName, starts []staffing.MemberStart, pr
 	}
 
 	built, err := prompt.Worker(prompt.WorkerInput{
-		Instance: team.String(), Lead: lead.Name.String(), LeadRole: lead.Role,
+		Instance: teamInstance.String(), Lead: lead.Name.String(), LeadRole: lead.Role,
 		Purpose: purpose, Name: agentName.String(), Task: task,
 	})
 	if err != nil {
@@ -59,12 +59,12 @@ func PrepareHire(team domainname.InstanceName, starts []staffing.MemberStart, pr
 	return worker, nil
 }
 
-func hireRefusal(plan staffing.HirePlan, team domainname.InstanceName, members []staffing.MemberStart, worker, purpose, from string) error {
+func hireRefusal(plan staffing.HirePlan, teamInstance domainname.InstanceName, members []staffing.MemberStart, worker, purpose, from string) error {
 	switch plan.Refusal() {
 	case staffing.HireInvalidWorkerName:
 		return i18n.Errorf("error.worker_name_pattern")
 	case staffing.HireInvalidAgentName:
-		return i18n.Errorf("error.agent_name_pattern", domainname.RunningNames(team.Ref()).Worker(worker))
+		return i18n.Errorf("error.agent_name_pattern", domainname.RunningNames(teamInstance.Ref()).Worker(worker))
 	case staffing.HireNameUsedByMember:
 		return i18n.Errorf("error.worker_exists", worker)
 	case staffing.HireUnknownMember:

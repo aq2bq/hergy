@@ -1,7 +1,7 @@
 // Package screenlog remembers, for each member, what screen hergy status last
 // saw it with and when that screen was first seen. status reads it to tell a
 // member that is working and whose screen has not changed, so a person looking
-// at a quiet team can tell a long turn from a stall.
+// at a quiet team instance can tell a long turn from a stall.
 //
 // The file lives under $XDG_STATE_HOME/hergy, next to the launch record: like a
 // launch, a screen hergy has seen is a fact about this machine. It holds no

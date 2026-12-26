@@ -189,8 +189,8 @@ func TestReplyProvenanceInGeneratedTurns(t *testing.T) {
 	}
 }
 
-// The reply oracle is authored before the Team sees any input. No question
-// reading from the Team is consulted to decide what a hook's text means.
+// The reply oracle is authored before the Team instance sees any input. No question
+// reading from the Team instance is consulted to decide what a hook's text means.
 func replyTrace(plan []plannedTurn) []replyEvent {
 	var events []replyEvent
 	for _, p := range plan {

@@ -82,7 +82,7 @@ func TestResourceSavingSequenceAcrossKinds(t *testing.T) {
 func kindLabel(kind domainplace.Kind) string {
 	switch kind {
 	case domainplace.Template:
-		return "definition"
+		return "template"
 	case domainplace.Role:
 		return "role"
 	default:

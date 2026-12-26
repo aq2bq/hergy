@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { routeEdge } from '../src/teams/edge-route';
+import { routeEdge } from '../src/templates/edge-route';
 
 const boxes = { a: { w: 80, h: 40 }, middle: { w: 80, h: 40 }, b: { w: 80, h: 40 } };
 const positions = { a: [-150, 0], middle: [0, 0], b: [150, 0] };

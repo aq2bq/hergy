@@ -74,7 +74,7 @@ func (l rbRoleList) row(name string) (int, bool) {
 }
 
 // TestROLES_P16_TheAssignmentSaveTouchesOneRoleLineAndRefusesTheUndocumented: a
-// save from the 割り当て tab that changes the docs team's checker role writes
+// save from the 割り当て tab that changes the docs team template's checker role writes
 // only that role: line of team.yaml, and a save that names a role no layer holds
 // a document for is refused with error.no_role_doc and writes nothing
 // (ROLES-P16).
@@ -248,13 +248,13 @@ func TestROLES_V6_ThePathsReadAsTheProjectAndTheHome(t *testing.T) {
 }
 
 // TestROLES_E1_ARowIsReturnedForAMarkdownOnlyRoleAndForANoDocumentRole: a role
-// whose document is still Markdown, and a role a team member names and no layer
+// whose document is still Markdown, and a role a team template member names and no layer
 // holds a document for, are both rows of the list: the first carries the
 // sentence that says it is Markdown and no document a screen can edit, and the
 // second is offered as 新規 with one empty rule (ROLES-E1).
 func TestROLES_E1_ARowIsReturnedForAMarkdownOnlyRoleAndForANoDocumentRole(t *testing.T) {
 	f := rbFixtureRoles(t)
-	// A role document still left as Markdown, and a definition that names a
+	// A role document still left as Markdown, and a template that names a
 	// role no layer holds a document for.
 	f.write(t, filepath.Join("roles", "mdonly.md"), "# mdonly\n\n- 何かをする。\n")
 	f.write(t, filepath.Join("teams", "ghost", "team.yaml"),

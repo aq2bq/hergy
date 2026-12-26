@@ -9,7 +9,7 @@ import { ProjectView } from '../lib/project-view';
 // （webui-preact-design 5 章 1）。
 import { assign, assignKind, teamDirty, teamMissing, ISLAND, setPick, tellDirty, labelOf } from './state.js';
 import { pressKind, pressTeamSave } from './actions.js';
-import type { AssignRow, KindBar, OptionGroup, Team } from './types.js';
+import type { AssignRow, KindBar, OptionGroup, Template } from './types.js';
 
 // inputValue is what a select holds after a person chose in it.
 function inputValue(e: Event): string {
@@ -76,7 +76,7 @@ function AssignRowView({ row, team }: { row: AssignRow; team: string }) {
   );
 }
 
-function TeamCard({ team }: { team: Team }) {
+function TemplateCard({ team }: { team: Template }) {
   const dirty = teamDirty(team);
   const missing = teamMissing(team);
   const rows = team.rows || [];
@@ -101,7 +101,7 @@ function AssignPageBody() {
       <Kindbar />
       <div class="teams">
         {assign.value.empty ? <p class="none">{noTeamTemplates()}</p> : ''}
-        {(assign.value.teams || []).map((team) => <TeamCard key={team.name} team={team} />)}
+        {(assign.value.teams || []).map((team) => <TemplateCard key={team.name} team={team} />)}
       </div>
     </>
   );

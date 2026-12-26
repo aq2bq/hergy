@@ -101,7 +101,7 @@ func (p Phase) ObservesLive() bool {
 // ServerInstance identifies the observed Rex server between restarts.
 type ServerInstance string
 
-// Record holds one team's observations for the current run generation.
+// Record holds one team instance's observations for the current run generation.
 type Record struct {
 	Generation  staffing.LaunchRef
 	Instance    ServerInstance

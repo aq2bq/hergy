@@ -6,18 +6,18 @@ import parser from '@typescript-eslint/parser';
 
 const scrollOwners = {
   'lib/page-position.ts': ['scrollBy', 'scrollTo', 'scrollIntoView', 'scrollTop', 'scrollLeft'],
-  'teams/canvas/prompt-comparison.tsx': ['scrollTop'],
-  'teams/canvas/yaml.tsx': ['scrollTop'],
+  'templates/canvas/prompt-comparison.tsx': ['scrollTop'],
+  'templates/canvas/yaml.tsx': ['scrollTop'],
   'lib/yamltab.tsx': ['scrollTop', 'scrollLeft'],
   'lib/prose-transfer-view.tsx': ['scrollTop'],
   'lib/hq/sheets.tsx': ['scrollTop', 'scrollIntoView'],
-  'teams/role-modal.tsx': ['scrollIntoView'],
+  'templates/role-modal.tsx': ['scrollIntoView'],
 };
 const activityPresentation = {
   'activity/board.tsx': 'countsLine',
   'lib/hq/figure.tsx': 'InstanceFigure|PackedFigure',
 };
-const settingsChoices = ['profiles/state.ts', 'roles/state.ts', 'teams/state.ts'];
+const settingsChoices = ['profiles/state.ts', 'roles/state.ts', 'templates/state.ts'];
 const scoped = [...new Set([...Object.keys(scrollOwners), ...Object.keys(activityPresentation), ...settingsChoices,
   'lib/address.ts', 'lib/editing.ts', 'lib/prose-transfer.ts', 'lib/danger.ts'])];
 const restriction = (selector, message) => ({ selector, message });

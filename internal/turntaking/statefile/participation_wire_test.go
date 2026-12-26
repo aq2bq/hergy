@@ -17,14 +17,14 @@ func TestParticipationKeepsCheckpointRosterKey(t *testing.T) {
 		Launch: "launch", Name: "worker",
 		Hire: staffing.HireRef{Name: "worker", At: at},
 	}
-	team := turntaking.NewInstance(ref.Launch)
-	team.SetParticipations([]staffing.Participation{{
+	teamInstance := turntaking.NewInstance(ref.Launch)
+	teamInstance.SetParticipations([]staffing.Participation{{
 		Label: ref.Name, Member: ref,
 		Agent: staffing.AgentRef{Member: ref, ID: "invocation", Pane: "pane"},
 	}}, at)
 
 	path := filepath.Join(t.TempDir(), "turns.json")
-	if err := Write(path, "team", team); err != nil {
+	if err := Write(path, "team", teamInstance); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(path)

@@ -12,7 +12,7 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// DownTarget is the resolved team or worker. Only the resolver can construct
+// DownTarget is the resolved team instance or worker. Only the resolver can construct
 // one, so execution cannot replace its observed identity with an unchecked name.
 type DownTarget struct {
 	team     staffingrex.Running
@@ -86,7 +86,7 @@ func registeredInstanceDown(read session, name string) (DownTarget, bool, error)
 	return teamDownTarget(staffingrex.RegisteredRun(inventory.state), inventory.Tabs), true, nil
 }
 
-// teamDownTarget assembles the close target from one team's observation.
+// teamDownTarget assembles the close target from one team instance's observation.
 func teamDownTarget(one staffingrex.Running, tabs []staffingrex.InstanceTab) DownTarget {
 	return DownTarget{team: one, tabs: tabs, observed: staffingrex.ObserveInstanceDown(tabs, one.Instance.Observation())}
 }

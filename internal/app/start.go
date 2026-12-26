@@ -39,7 +39,7 @@ func (e *Refusal) Error() string          { return e.Err.Error() }
 func (e *Refusal) Unwrap() error          { return e.Err }
 func refuse(kind string, err error) error { return &Refusal{Kind: kind, Err: err} }
 
-// StartInput is a team start, shared by CLI and screens.
+// StartInput is a team instance start, shared by CLI and screens.
 type StartInput struct {
 	startrequest.Request
 	Locks            *staffing.OperationLocks
@@ -62,7 +62,7 @@ type StartPlan struct {
 	Command   string
 }
 
-// StartInstance owns definition checks, its start lock, name collision checking,
+// StartInstance owns template checks, its start lock, name collision checking,
 // workspace selection, boot, cancellation and the confirmed-recipient record.
 func StartInstance(ctx context.Context, in StartInput) (*Plan, error) {
 	rex, isRex := in.Destination.(domainplace.RexSession)

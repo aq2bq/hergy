@@ -1,6 +1,6 @@
 // Changes are answered only by the editor that owns the saved value and draft.
 import { describe, expect, test } from 'bun:test';
-import { editRole, editProfile, editTeam } from '../src/lib/editing';
+import { editRole, editProfile, editTemplate } from '../src/lib/editing';
 import { resourceIdentity } from '../src/lib/resource-identity';
 const doc = (over = {}) => ({ name: 'builder', title: '設計', text: '# 設計\n', ...over });
 const role = (input = {}) => editRole(resourceIdentity('role', { name: 'builder', place: 'project' }), { saved: doc(), draft: doc(), hash: 'h1', ...input });
@@ -24,7 +24,7 @@ describe('editing changes', () => {
  });
  test('team and profile editors compare the complete value their save writes', () => {
   const team = { description: 'd', turns: [['human', 'lead']], members: [{ name: 'lead', role: 'lead', profile: 'coder' }], workers: [] };
-  const e = editTeam(resourceIdentity('team', { name: 'sample', place: 'project' }), { name: 'sample', team, hash: 'h1', agreement: null, agreementHash: '' });
+  const e = editTemplate(resourceIdentity('team', { name: 'sample', place: 'project' }), { name: 'sample', team, hash: 'h1', agreement: null, agreementHash: '' });
   expect(e.team.dirty.value).toBe(false); e.act([{ kind: 'memberProfile', member: 'lead', profile: 'other' }]); expect(e.team.lost.value).toEqual(['メンバー']); e.dispose();
   const profile = { name: 'coder', kind: 'claude', args: ['--model', 'x'], env: [{ key: 'A', value: '1' }] };
   const p = editProfile(resourceIdentity('profile', { name: 'coder', place: 'project' }), { saved: profile, draft: profile, hash: 'p1' });

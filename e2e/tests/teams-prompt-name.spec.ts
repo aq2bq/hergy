@@ -19,7 +19,7 @@ test('a team running under another name builds both texts with that name', async
   const plan = JSON.parse(execFileSync(hergyBin, ['up', 'core', '--dry', '--json', '--lang', 'ja'], { cwd: app.proj, env: { ...process.env, ...app.env }, encoding: 'utf8' }));
   const alias = 'core-hotfix';
  registerRunningTeam(app,alias,'core');
-  // The launch record and rex answer of the aliased team: the same definition,
+  // The launch record and rex answer of the aliased team: the same template,
   // booted as core-hotfix, with its members named core-hotfix-*.
   const dir = path.join(app.state, 'hergy/launches');
   mkdirSync(path.join(dir, 'blobs'), { recursive: true });

@@ -8,8 +8,8 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { ready } from './helpers';
-import { SIDE_RULES } from '../../internal/web/src/teams/selection-table';
-import type { PickHow, Side } from '../../internal/web/src/teams/selection-table';
+import { SIDE_RULES } from '../../internal/web/src/templates/selection-table';
+import type { PickHow, Side } from '../../internal/web/src/templates/selection-table';
 
 test.use({ reads: 'teams' });
 

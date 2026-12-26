@@ -5,7 +5,7 @@ import (
 )
 
 // MemberRef is one member of one team template (定義 × メンバー), as a reverse
-// lookup names it (C8): which definition, which member, and, for a worker, which
+// lookup names it (C8): which template, which member, and, for a worker, which
 // purpose. A member's own name is the short name team.yaml writes; a worker is
 // named by the member that hires it and the purpose it is hired for.
 type MemberRef struct {
@@ -15,17 +15,17 @@ type MemberRef struct {
 }
 
 // Readers is the members of every readable team template that read one rule
-// document (C8): a role document or a team's own agreement. The document is told
-// by its path, the way a screen holds it. A definition that does not read is
+// document (C8): a role document or a team template's own agreement. The document is told
+// by its path, the way a screen holds it. A template that does not read is
 // left out: what cannot be read has no members to name.
 //
 // A member reads its own role document, so the path is matched against the
-// document its role resolves to (K1); every member of a definition reads the
-// definition's own agreement.
+// document its role resolves to (K1); every member of a template reads the
+// template's own agreement.
 func (c *Catalog) Readers(path string) []MemberRef {
 	var out []MemberRef
 	for _, def := range c.readable() {
-		// A definition's members share roles, so a role's document is looked up
+		// A template's members share roles, so a role's document is looked up
 		// once for each role, not once for each member.
 		roles := map[string]string{}
 		for _, member := range def.Graph.Members {
@@ -47,9 +47,9 @@ func (c *Catalog) Readers(path string) []MemberRef {
 	return out
 }
 
-// RoleUsers is the members that play one role, across every readable team
-// definition (C8). A role document belongs to a layer, not to a team (K5), so a
-// role is played in more than one definition; the refs say where.
+// RoleUsers is the members that play one role, across every readable team template
+// template (C8). A role document belongs to a layer, not to a team template (K5), so a
+// role is played in more than one template; the refs say where.
 func (c *Catalog) RoleUsers(role string) []MemberRef {
 	var out []MemberRef
 	for _, def := range c.readable() {
@@ -83,8 +83,8 @@ func (c *Catalog) ProfileUsers(name string) (members, workers []MemberRef) {
 }
 
 // readable is every team template a name resolves to that reads, in the order
-// the list holds them (by name). A definition that does not read is left out: a
-// reverse lookup names members of teams hergy can read.
+// the list holds them (by name). A template that does not read is left out: a
+// reverse lookup names members of team templates hergy can read.
 func (c *Catalog) readable() []*templatefile.File {
 	names := c.candidateNames()
 	out := make([]*templatefile.File, 0, len(names))

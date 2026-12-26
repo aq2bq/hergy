@@ -70,7 +70,7 @@ var packageLayers = map[string]packageLayer{
 	"settings/templateyaml":  settingsLayer,
 	"settings/environment":   settingsLayer,
 	"settings/migrate":       settingsLayer,
-	"settings/newteam":       settingsLayer,
+	"settings/newtemplate":   settingsLayer,
 	"settings/profilecheck":  settingsLayer,
 	"settings/profileyaml":   settingsLayer,
 	"settings/prompt":        settingsLayer,

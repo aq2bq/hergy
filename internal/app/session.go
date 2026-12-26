@@ -86,8 +86,8 @@ func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wan
 	}
 	read.Runs = nil
 	var unread error
-	for _, team := range slices.Sorted(maps.Keys(read.ByInstance)) {
-		run := read.ByInstance[team]
+	for _, teamInstance := range slices.Sorted(maps.Keys(read.ByInstance)) {
+		run := read.ByInstance[teamInstance]
 		local, visible := staffingrex.RunningLaunch(run.state, run.panes)
 		if run.Err == nil {
 			locations, err := reader.LaunchPaneLocations(ctx, run.state)
@@ -97,7 +97,7 @@ func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wan
 			}
 		}
 		run.Workspaces = read.Workspaces
-		read.ByInstance[team] = run
+		read.ByInstance[teamInstance] = run
 		if run.Err != nil {
 			unread = errors.Join(unread, run.Err)
 			continue

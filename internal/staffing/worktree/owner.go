@@ -7,13 +7,13 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// LeftoverOwner identifies the team or worker and its time in the current
+// LeftoverOwner identifies the team instance or worker and its time in the current
 // run. Without readable state, worktrees are listed without a time cutoff.
 type LeftoverOwner struct {
 	Name  string
 	Since time.Time
 	Known bool
-	// Hired says the time is when the worker was hired, not when a team started.
+	// Hired says the time is when the worker was hired, not when a team instance started.
 	Hired bool
 }
 

@@ -16,11 +16,11 @@ func TestSettingsProjectionUsesTheTemplateScopeForProfileChoices(t *testing.T) {
 	global := p2File{entries: []profilecheck.Entry{{Name: "global-only", Kind: "global"}, {Name: "shared", Kind: "global"}}}
 	local, localKinds := p2Resolved(p2Template{local: true}, project, global)
 	if want := []p2Option{{Name: "shared", Kind: "local"}, {Name: "local-only", Kind: "local"}, {Name: "global-only", Kind: "global"}}; !slices.Equal(local, want) || localKinds["shared"] != "local" {
-		t.Fatalf("local definition's options = %+v, kinds = %+v", local, localKinds)
+		t.Fatalf("local template's options = %+v, kinds = %+v", local, localKinds)
 	}
 	shared, globalKinds := p2Resolved(p2Template{}, project, global)
 	if want := []p2Option{{Name: "global-only", Kind: "global"}, {Name: "shared", Kind: "global"}}; !slices.Equal(shared, want) || globalKinds["shared"] != "global" {
-		t.Fatalf("global definition's options = %+v, kinds = %+v", shared, globalKinds)
+		t.Fatalf("global template's options = %+v, kinds = %+v", shared, globalKinds)
 	}
 	if row := p2RowOf("shared", project, global, nil, false); row.Kind != "local" || len(row.Places) != 2 || row.Places[1].State != "shadow" {
 		t.Fatalf("shadowed profile row = %+v", row)

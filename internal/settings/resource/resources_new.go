@@ -9,12 +9,12 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/newteam"
+	"github.com/aq2bq/hergy/internal/settings/newtemplate"
 )
 
 // StarterTemplate is the shared resource model.
 type StarterTemplate struct {
-	Written               newteam.Written
+	Written               newtemplate.Written
 	HasRoles, HasProfiles bool
 }
 
@@ -27,15 +27,15 @@ func CreateStarterTemplate(cat *catalog.Catalog, name domainname.TemplateName, l
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return out, err
 	}
-	files, err := scaffold.Team(lang)
+	files, err := scaffold.Template(lang)
 	if err != nil {
 		return out, err
 	}
-	out.HasRoles = newteam.HasRoles(cat)
-	out.HasProfiles, err = newteam.HasProfiles(cat)
+	out.HasRoles = newtemplate.HasRoles(cat)
+	out.HasProfiles, err = newtemplate.HasProfiles(cat)
 	if err != nil {
 		return out, err
 	}
-	out.Written, err = newteam.Write(newteam.In{Catalog: cat, Layer: layer, Name: name.String(), Lang: lang, Files: files, Starter: true, StarterRoles: !out.HasRoles, StarterProfile: !out.HasProfiles})
+	out.Written, err = newtemplate.Write(newtemplate.In{Catalog: cat, Layer: layer, Name: name.String(), Lang: lang, Files: files, Starter: true, StarterRoles: !out.HasRoles, StarterProfile: !out.HasProfiles})
 	return out, err
 }

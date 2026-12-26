@@ -25,8 +25,8 @@ beforeAll(async () => {
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  S = await import('../src/teams/state');
-  await import('../src/teams/main');
+  S = await import('../src/templates/state');
+  await import('../src/templates/main');
   await settle();
 });
 beforeEach(() => {

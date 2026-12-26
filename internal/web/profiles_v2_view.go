@@ -75,7 +75,7 @@ type p2UserChip struct {
 	Who      string `json:"who"`
 	Role     string `json:"role"`
 	Worker   bool   `json:"worker"`
-	Local    bool   `json:"local"` // the definition is the project's own, so it reads the project's file
+	Local    bool   `json:"local"` // the template is the project's own, so it reads the project's file
 }
 
 // p2Panel is one file's panel of an expanded row: the values a save would write
@@ -144,7 +144,7 @@ type p2Assign struct {
 
 // p2Team is one team template's card. Place is the layer whose team.yaml the
 // card's save writes: a name resolves to the project's own first and the global
-// one otherwise (d-0f32), so a global definition is saved into the global file,
+// one otherwise (d-0f32), so a global template is saved into the global file,
 // and every project that reads it changes. The screen shows the place for that
 // reason (r-f8b9).
 type p2Team struct {
@@ -297,7 +297,7 @@ func p2Label(file string) string {
 }
 
 // p2Defs reads every team template's members and workers. It reads the YAML
-// directly rather than through definition.Read, because a definition whose
+// directly rather than through template.Read, because a template whose
 // profile is missing still has to be shown and fixed here.
 func (s *Server) p2Templates() []p2Template {
 	rows := s.cat.Templates()
@@ -343,7 +343,7 @@ func (s *Server) p2Templates() []p2Template {
 }
 
 // p2Chips is every person that names a profile, by the profile's name, in the
-// order the definitions and their people are read.
+// order the templates and their people are read.
 func p2Chips(defs []p2Template) map[string][]p2UserChip {
 	out := map[string][]p2UserChip{}
 	for _, def := range defs {
@@ -377,7 +377,7 @@ func p2Find(file p2File, name string) (profilecheck.Entry, bool) {
 	return profilecheck.Entry{}, false
 }
 
-// p2People is how many members and workers every definition has, the number the
+// p2People is how many members and workers every template has, the number the
 // 割り当て tab carries.
 func p2People(defs []p2Template) int {
 	total := 0

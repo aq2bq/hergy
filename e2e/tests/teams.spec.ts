@@ -6,7 +6,7 @@
 // (R6), the band following a save and a delete (R7), and the files a 共通 save
 // writes and does not write. What a screen reads from the check without a browser
 // is the module's: the preview and the line a turn adds
-// (internal/web/jstest/teams-preview.test.js, TestTEAMS_Y6), and a definition
+// (internal/web/jstest/teams-preview.test.js, TestTEAMS_Y6), and a template
 // whose names do not resolve (internal/web/jstest/teams-names.test.js).
 import { test, expect } from './fixtures';
 import { realpathSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -88,14 +88,14 @@ test('the team template action opens the end sheet', async ({ page, app }) => {
   await expect(ask).toHaveCount(0);
 });
 
-// tRow is one list row, by the definition's name (e2eTeamsRowJS).
+// tRow is one list row, by the template's name (e2eTeamsRowJS).
 const tRow = (name: string) =>
   `[...document.querySelectorAll('#view .tdef')].find(function(r){return r.dataset.name===${JSON.stringify(name)}})`;
 // shape is one row's shape panel, and agree its agreement panel.
 const shape = (name: string) => q(`.tdef[data-name="${name}"] .panel.team-p`);
 
 
-// draft is the row a person is making: a new definition stands under a name
+// draft is the row a person is making: a new template stands under a name
 // beginning ~new until it is saved.
 const draft = q('.tdef[data-name^="~new"]');
 
@@ -103,7 +103,7 @@ const draft = q('.tdef[data-name^="~new"]');
 const there2 = (panel: string, find: string) => `!!${panel}.querySelector(${JSON.stringify(find)})`;
 
 // roleNames is the role documents one place holds, sorted: what a new
-// definition must not add to (r-54b8).
+// template must not add to (r-54b8).
 const roleNames = (dir: string): string[] => {
   try {
     return readdirSync(path.join(dir, 'roles')).sort();
@@ -112,7 +112,7 @@ const roleNames = (dir: string): string[] => {
   }
 };
 
-// pickProfile picks one profile for one member of a definition a person is
+// pickProfile picks one profile for one member of a template a person is
 // making: the card's select holds the profiles the places hold, and a starter
 // name no place holds says to choose one (r-54b8).
 async function pickProfile(page: Parameters<typeof read>[0], panel: string, member: string, profile: string): Promise<void> {
@@ -227,9 +227,9 @@ async function saveShape(page: Parameters<typeof read>[0], app: { base: string; 
   ).toBe(true);
 }
 
-test('TEAMS-D1 the description is read where a definition is picked', async ({ page, app }) => {
+test('TEAMS-D1 the description is read where a template is picked', async ({ page, app }) => {
   // d-5f55: the description is the line the places a person picks or reads a
-  // definition show. The list names its column 説明, the row carries the saved
+  // template show. The list names its column 説明, the row carries the saved
   // line; the attribute field is its single editing location.
   await page.goto(`${app.base}/teams`);
   await wait(page, there('#view .tdef'));
@@ -239,12 +239,12 @@ test('TEAMS-D1 the description is read where a definition is picked', async ({ p
   await press(page, `${tRow('core')}.querySelector('.sum')`);
   await wait(page, `!!(${tRow('core')} && ${tRow('core')}.querySelector('.in-description'))`);
   await readTo<string>(page, `${tRow('core')}.querySelector('.in-description').value`, 'the opened row does not carry the description').toBe('注文 API を作り直す');
-  // The definition's own name is a column of its own: the description does not
+  // The template's own name is a column of its own: the description does not
   // take its place.
   await readTo<string>(page, `${tRow('core')}.querySelector('.c-name .nm').textContent`, 'the row lost its name').toBe('core');
 });
 
-test('TEAMS-P5 the definition a person edits', async ({ page, app }) => {
+test('TEAMS-P5 the template a person edits', async ({ page, app }) => {
   // The edit walk's save writes the file, so the Go run stood it in a project of
   // its own; here the test's own project is that project.
   await workerPurpose(page, app.base);
@@ -253,10 +253,10 @@ test('TEAMS-P5 the definition a person edits', async ({ page, app }) => {
 });
 
 test('TEAMS-N1 add, the shared place and delete', async ({ page, app }) => {
-  // B1: a new definition saved from the ルール tab (監査 R9), the roles and
+  // B1: a new template saved from the ルール tab (監査 R9), the roles and
   // profiles both places hold left as they are (r-54b8), the band following the
   // save (R7), the shared place's own files written, 取り消し writing nothing
-  // (N8), and a delete taking one definition away (N7).
+  // (N8), and a delete taking one template away (N7).
   await page.goto(`${app.base}/teams`);
   await wait(page, there('#view .tdef'));
   await wait(page, `document.querySelectorAll('#view .tdef').length===7`);
@@ -282,7 +282,7 @@ test('TEAMS-N1 add, the shared place and delete', async ({ page, app }) => {
   await wait(page, there2(draft, '.cv-canvas svg'));
   await pickProfile(page, draft, 'lead', 'sonnet-fast');
   await pickProfile(page, draft, 'builder', 'sonnet-fast');
-  // The band lists the definition's own two files alone: no role document, no
+  // The band lists the template's own two files alone: no role document, no
   // profiles.yaml (r-54b8).
   await wait(page, `${draft}.querySelectorAll('footer.pf .also code').length===2`);
   await wait(page, `${draft}.querySelector('[data-act=t-save]').disabled===false`);
@@ -298,7 +298,7 @@ test('TEAMS-N1 add, the shared place and delete', async ({ page, app }) => {
     `${q('#view .tdef')}.dataset.name`,
     'the saved row stands first as, want ops',
   ).toBe('ops');
-  // R3/r-54b8: the save wrote the definition's own files alone, so both places'
+  // R3/r-54b8: the save wrote the template's own files alone, so both places'
   // roles/ and profiles.yaml stand as they were.
   expect(roleNames(proj), "the project's save wrote role documents").toEqual(projRoles);
   expect(roleNames(global), "the project's save wrote the shared role documents").toEqual(globalRoles);
@@ -308,7 +308,7 @@ test('TEAMS-N1 add, the shared place and delete', async ({ page, app }) => {
   await readTo<string>(
     page,
     `document.querySelector('.screens .scr[data-screen=teams] .n').textContent`,
-    'the band counts the saved definition, want 8',
+    'the band counts the saved template, want 8',
   ).toBe('8');
 
   // N4: the same name saved into グローバル writes that place's own files; the
@@ -343,7 +343,7 @@ test('TEAMS-N1 add, the shared place and delete', async ({ page, app }) => {
     "取り消し left the project's teams as, want the fixture's and the walk's",
   ).toEqual(['core', 'docs', 'migrate', 'ops', 'research']);
 
-  // R7: 削除 draws the band's number again: taking a definition the project
+  // R7: 削除 draws the band's number again: taking a template the project
   // alone holds away leaves one fewer, and the band follows the list.
   before = await read<number>(page, list);
   await press(page, `${tRow('migrate')}.querySelector('.sum')`);
@@ -356,7 +356,7 @@ test('TEAMS-N1 add, the shared place and delete', async ({ page, app }) => {
   await readTo<string>(
     page,
     `document.querySelector('.screens .scr[data-screen=teams] .n').textContent`,
-    'the band counts the definition the delete took away',
+    'the band counts the template the delete took away',
   ).toBe(String(before - 1));
 });
 
@@ -545,7 +545,7 @@ test('TEAMS-R1 team prose and roles use one full-text editor per document', asyn
   await page.goto(`${app.base}/teams?open=core&agree=core`); await ready(page);
   const row = page.locator('.tdef[data-name="core"]');
   await expect(row.locator('.prose-column')).toHaveCount(5);
-  // The rules tab opens with every document of the definition (r-e9a2).
+  // The rules tab opens with every document of the template (r-e9a2).
   await expect(row.getByRole('textbox', { name: '規則の全文' })).toHaveCount(5);
   await row.getByRole('button', { name: 'すべて表示', exact: true }).click();
   await expect(row.getByRole('textbox', { name: '規則の全文' })).toHaveCount(5);

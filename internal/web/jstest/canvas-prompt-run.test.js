@@ -65,7 +65,7 @@ test('the note names the team the shown text was built with, in every case', asy
     return undefined;
   });
   await promptClock();
- await import('../src/teams/main');
+ await import('../src/templates/main');
   await flush();
   const row = () => document.querySelector('.tdef[data-name="core"]');
   const panel = () => row().querySelector('.cv-topology-prompt');

@@ -9,7 +9,7 @@ import (
 )
 
 // YAMLLine is one line of a team.yaml as the topology tab's preview shows it
-// (spec-teams B7, C10): the line's own text, and what the line stands for.
+// (spec-team templates B7, C10): the line's own text, and what the line stands for.
 //
 // At is "description" for the description's lines, "node:<member>" for the lines of one
 // members[] entry, "worker:<index>" for the lines of one workers[] entry (the
@@ -24,7 +24,7 @@ type YAMLLine struct {
 // YAMLLines reads one team.yaml's lines and says what each stands for. A text
 // that does not read answers every line with an empty At, so a screen shows the
 // text and marks nothing: the line positions come from the YAML tree, and a text
-// with no tree has none (spec-teams B7).
+// with no tree has none (spec-team templates B7).
 func YAMLLines(text string) []YAMLLine {
 	lines := strings.Split(text, "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {

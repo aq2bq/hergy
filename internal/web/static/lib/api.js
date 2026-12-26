@@ -32,8 +32,8 @@ import {
   profileModel2,
   profileTuning2,
   roleModel2,
-  teamModel2
-} from "../chunk/nav-9h2qsf9e.js";
+  templateModel2
+} from "../chunk/nav-bbw1tvbh.js";
 export {
   Refusal2 as Refusal,
   applyCount2 as applyCount,
@@ -58,6 +58,6 @@ export {
   saved2 as saved,
   suggestSettingsEdit2 as suggestSettingsEdit,
   suggestWithCurrentNames2 as suggestWithCurrentNames,
-  teamModel2 as teamModel,
+  templateModel2 as templateModel,
   token3 as token
 };

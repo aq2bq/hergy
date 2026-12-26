@@ -30,7 +30,7 @@ type StatusSession struct {
 	Window, ReturnTo string
 }
 
-// StatusRoster is the complete team input to a status reading, in Staffing order.
+// StatusRoster is the complete team instance input to a status reading, in Staffing order.
 type StatusRoster struct {
 	Members  []StatusObservation
 	Turn     *DisplayReading
@@ -54,7 +54,7 @@ func (r StatusRoster) Screens() []StatusScreen {
 	return screens
 }
 
-// StatusReading supplies the ordered member lines and summary of one team.
+// StatusReading supplies the ordered member lines and summary of one team instance.
 type StatusReading struct {
 	Rows             []StatusLine
 	Members, Workers int
@@ -83,7 +83,7 @@ type StatusLine struct {
 	Session          *StatusSession
 }
 
-// Read keeps Staffing's roster order and decides the marks and team activity.
+// Read keeps Staffing's roster order and decides the marks and team instance activity.
 func (r StatusRoster) Read(now time.Time) StatusReading {
 	reading := StatusReading{Rows: make([]StatusLine, 0, len(r.Members))}
 	activity := make([]ActivityObservation, 0, len(r.Members))

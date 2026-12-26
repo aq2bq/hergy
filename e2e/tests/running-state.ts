@@ -5,14 +5,14 @@ import { clockStart } from '../scripts/fixture.mjs';
 
 // Register provenance separately from the fixture's history and Rex observations.
 export function registerRunningTeam(
-  app: { state: string; proj: string }, name: string, definition: string,
-  layer = 'local', teamYAML = path.join(app.proj, '.hergy', 'teams', definition, 'team.yaml'),
+  app: { state: string; proj: string }, name: string, templateName: string,
+  layer = 'local', teamYAML = path.join(app.proj, '.hergy', 'teams', templateName, 'team.yaml'),
 ): void {
   const dir = path.join(app.state, 'hergy', 'teams');
   mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${name}.json`);
   writeFileSync(file + '.tmp', JSON.stringify(registerFixture({
-    generation: `fixture-${name}`, team: name, definition, project: app.proj,
+    generation: `fixture-${name}`, team: name, definition: templateName, project: app.proj,
     layer, team_yaml: teamYAML, workspace: { id: 'w1', label: 'workspace' },
     started_at: clockStart, executable: 'hergy', lang: 'ja',
     members: [], worker_definitions: [], workers: [],

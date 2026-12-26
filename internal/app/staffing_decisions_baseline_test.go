@@ -55,7 +55,7 @@ func TestApplyBrokenTemplateRequiresAnObservedAgent(t *testing.T) {
 		var plan DeliveryPlan
 		planInstance(&plan, running, judged, byAgentOf(judged), readiness, nil)
 		if shown := len(plan.Apply.Instances) != 0; shown != live {
-			t.Errorf("observed agent %t: broken definition shown %t", live, shown)
+			t.Errorf("observed agent %t: broken template shown %t", live, shown)
 		}
 	}
 }

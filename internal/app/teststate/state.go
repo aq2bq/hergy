@@ -32,7 +32,7 @@ type Instance struct {
 }
 
 // Write begins a run in the test's XDG_STATE_HOME. Empty Layer means local;
-// empty TeamYAML means the named definition in the project's .hergy directory.
+// empty TeamYAML means the named template in the project's .hergy directory.
 func Write(in Instance) error {
 	if err := requireStateHome(); err != nil {
 		return err

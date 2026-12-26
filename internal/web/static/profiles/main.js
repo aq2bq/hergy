@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-xr52m5hk.js";
+} from "../chunk/nav-7m3chgns.js";
 import {
   S,
   R,
@@ -24,7 +24,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-mw8xkdfk.js";
+} from "../chunk/nav-95tqqrdh.js";
 import {
   term,
   profileModelOptions2,
@@ -32,11 +32,11 @@ import {
   problemText2,
   profileModel2,
   profileTuning2
-} from "../chunk/nav-9h2qsf9e.js";
+} from "../chunk/nav-bbw1tvbh.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-b2dnha2d.js";
+} from "../chunk/nav-s4bd1gvt.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -45,7 +45,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-n27shx47.js";
+} from "../chunk/nav-y6h5ahsb.js";
 import {
   rowAddress,
   readOpen2,
@@ -54,15 +54,15 @@ import {
   globalTemplateNotice,
   globalPlaceNotice,
   noTeamTemplates
-} from "../chunk/nav-rptt8n1v.js";
+} from "../chunk/nav-ekwx5p3a.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-xe35k53m.js";
+} from "../chunk/nav-52jmnxrb.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-1yheef89.js";
+import"../chunk/nav-0ne5smmv.js";
 
 // profiles/state.ts
 function mustElement(id) {
@@ -852,7 +852,7 @@ function teamDirty(team) {
 function teamMissing(team) {
   return (team.rows || []).filter((row) => row.missing).length;
 }
-async function saveTeam(name) {
+async function saveTemplate(name) {
   const team = assignTeams().find((t) => t.name === name);
   if (!team)
     return false;
@@ -1053,7 +1053,7 @@ function pressKind(kind) {
   tellDirty();
 }
 function pressTeamSave(name) {
-  return saveTeam(name).then((ok) => {
+  return saveTemplate(name).then((ok) => {
     tellDirty();
     return ok;
   });
@@ -2373,7 +2373,7 @@ function AssignRowView({ row, team }) {
     ]
   });
 }
-function TeamCard({ team }) {
+function TemplateCard({ team }) {
   const dirty = teamDirty(team);
   const missing = teamMissing(team);
   const rows = team.rows || [];
@@ -2481,7 +2481,7 @@ function AssignPageBody() {
             class: "none",
             children: noTeamTemplates()
           }) : "",
-          (assign.value.teams || []).map((team) => /* @__PURE__ */ u(TeamCard, {
+          (assign.value.teams || []).map((team) => /* @__PURE__ */ u(TemplateCard, {
             team
           }, team.name))
         ]

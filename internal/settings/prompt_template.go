@@ -12,13 +12,13 @@ const (
 	MemberPromptTemplate
 )
 
-// SelectPromptTemplate chooses the member's template over the team's and the default.
-func (m MemberNode) SelectPromptTemplate(team, fallback string) (string, PromptTemplateSource) {
+// SelectPromptTemplate chooses the member's template over the team template's and the default.
+func (m MemberNode) SelectPromptTemplate(teamTemplate, fallback string) (string, PromptTemplateSource) {
 	switch {
 	case m.HasPrompt:
 		return m.Prompt, MemberPromptTemplate
-	case team != "":
-		return team, TeamPromptTemplate
+	case teamTemplate != "":
+		return teamTemplate, TeamPromptTemplate
 	default:
 		return fallback, DefaultPromptTemplate
 	}

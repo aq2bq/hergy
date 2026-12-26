@@ -102,7 +102,7 @@ func TestTemplateEdgeOffersACandidateWithoutCreatingAHandoff(t *testing.T) {
 	r.start(r.dev, at)
 	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "result"), TurnRested)
 	if r.dev.question != nil || !slices.Equal(r.Candidates(r.dev, nil), []*Member{r.spec}) {
-		t.Fatal("definition edge must offer spec without making it wait")
+		t.Fatal("template edge must offer spec without making it wait")
 	}
 }
 

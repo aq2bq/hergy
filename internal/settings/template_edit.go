@@ -2,7 +2,7 @@ package settings
 
 import "strings"
 
-// TemplateEditKind identifies the operation in a DefinitionEdit.
+// TemplateEditKind identifies the operation in a TemplateEdit.
 type TemplateEditKind int
 
 const (

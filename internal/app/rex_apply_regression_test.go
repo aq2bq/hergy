@@ -182,7 +182,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 	oneMember = strings.ReplaceAll(oneMember, "  - lead -> builder\n", "")
 	oneMember = strings.ReplaceAll(oneMember, "  - builder -> lead\n", "")
 	if oneMember == original {
-		t.Fatal("fixture definition has no builder to remove")
+		t.Fatal("fixture template has no builder to remove")
 	}
 	writeFile(t, teamYAML, oneMember)
 

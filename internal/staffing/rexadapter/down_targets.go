@@ -12,7 +12,7 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// DownWorker is one worker hergy down closes on its own: the team it belongs to,
+// DownWorker is one worker hergy down closes on its own: the team instance it belongs to,
 // the short name on its tab ("worker:<team>/<short>"), its agent name, and the
 // tab's label.
 type DownWorker struct {
@@ -27,36 +27,36 @@ type DownWorker struct {
 func runningWorkersOf(running []Running) []DownWorker {
 	var out []DownWorker
 	for _, run := range running {
-		team := run.Instance.Observation()
+		teamInstance := run.Instance.Observation()
 		for _, hire := range run.State.Workers() {
 			agent := domainname.Observe(hire.Name)
-			short := domainname.ShortIn(agent, team)
+			short := domainname.ShortIn(agent, teamInstance)
 			plan, ok := run.State.PlanWorkerDown(hire.Name)
 			if ok {
 				label := domainname.Observe(domainname.RunningNames(run.Instance).WorkerTab(short.String()))
-				out = append(out, DownWorker{Instance: team, Agent: agent, Short: short, Label: label, Plan: plan})
+				out = append(out, DownWorker{Instance: teamInstance, Agent: agent, Short: short, Label: label, Plan: plan})
 			}
 		}
 	}
 	return out
 }
 
-// PickDown is hergy down's argument: a running team first, then, when no team
-// carries the name, one worker of a running team, by its short name or its Rex
+// PickDown is hergy down's argument: a running team instance first, then, when no team instance
+// carries the name, one worker of a running team instance, by its short name or its Rex
 // name. A name that is both is refused, naming both, and so is a short name two
-// teams' workers carry (d-fa05).
+// team instances' workers carry (d-fa05).
 func PickDown(running []Running, input target.Input) (Running, *DownWorker, error) {
-	teams := make([]domainname.Seen, len(running))
+	teamInstances := make([]domainname.Seen, len(running))
 	for i, one := range running {
-		teams[i] = one.Instance.Observation()
+		teamInstances[i] = one.Instance.Observation()
 	}
 	var workers []staffing.DownWorkerName
 	owned := runningWorkersOf(running)
 	for _, worker := range owned {
 		workers = append(workers, staffing.DownWorkerName{Instance: worker.Instance, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
 	}
-	choice := staffing.DownRequest(input.String()).Select(teams, workers)
-	if err := DownSelectionError(input.String(), teams, choice); err != nil {
+	choice := staffing.DownRequest(input.String()).Select(teamInstances, workers)
+	if err := DownSelectionError(input.String(), teamInstances, choice); err != nil {
 		return Running{}, nil, err
 	}
 	if len(choice.Workers) != 0 {
@@ -73,14 +73,14 @@ func PickDown(running []Running, input target.Input) (Running, *DownWorker, erro
 }
 
 // DownSelectionError renders a rejection from Staffing's name resolution.
-func DownSelectionError(raw string, teams []domainname.Seen, selection staffing.DownSelection) error {
+func DownSelectionError(raw string, teamInstances []domainname.Seen, selection staffing.DownSelection) error {
 	switch selection.Refusal {
 	case staffing.DownNoTeam:
 		return i18n.Errorf("error.no_running_teams")
 	case staffing.DownNeedTeam:
-		names := make([]string, len(teams))
-		for i, team := range teams {
-			names[i] = team.String()
+		names := make([]string, len(teamInstances))
+		for i, teamInstance := range teamInstances {
+			names[i] = teamInstance.String()
 		}
 		return errors.New(i18n.Tf("error.need_running_team", strings.Join(names, i18n.T("list.separator"))) + "\n" + i18n.Tf("next", "status"))
 	case staffing.DownBoth:
@@ -115,13 +115,13 @@ func IncludeRegisteredRuns(running []Running, registrations []staffingfile.Readi
 	return runs
 }
 
-// RegisteredRun projects the launch facts used to close a team without its tab.
+// RegisteredRun projects the launch facts used to close a team instance without its tab.
 func RegisteredRun(state staffingfile.Reading) Running {
 	launch := state.Launch()
 	return Running{State: state, Instance: state.Name().Ref(), Template: launch.Template.String(), Project: launch.Project}
 }
 
 // ObserveInstanceDown supplies named member panes and live agents for the plan.
-func ObserveInstanceDown(tabs []InstanceTab, team domainname.Seen) staffing.InstanceDownState {
-	return staffing.InstanceDownState{Members: MemberPanes(tabs, team), LiveMembers: MemberAgents(tabs, team)}
+func ObserveInstanceDown(tabs []InstanceTab, teamInstance domainname.Seen) staffing.InstanceDownState {
+	return staffing.InstanceDownState{Members: MemberPanes(tabs, teamInstance), LiveMembers: MemberAgents(tabs, teamInstance)}
 }

@@ -30,7 +30,7 @@ func projectInstanceState(project domainplace.Project, raw string) (Reading, boo
 	return state, true
 }
 
-// InstanceStartedAt is the beginning of this team's current run in this project.
+// InstanceStartedAt is the beginning of this team instance's current run in this project.
 func InstanceStartedAt(projectRoot domainplace.Project, teamName string) (time.Time, bool) {
 	state, exists := projectInstanceState(projectRoot, teamName)
 	if !exists {
@@ -41,7 +41,7 @@ func InstanceStartedAt(projectRoot domainplace.Project, teamName string) (time.T
 }
 
 // WorkerHiredAt uses only this run's hire. An unregistered worker has no time;
-// the beginning of a team is not evidence that the worker was hired then.
+// the beginning of a team instance is not evidence that the worker was hired then.
 func WorkerHiredAt(projectRoot domainplace.Project, teamName, agentName string) (time.Time, bool) {
 	state, exists := projectInstanceState(projectRoot, teamName)
 	if !exists {

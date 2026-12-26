@@ -14,13 +14,13 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Workspace is the workspace chosen before the team tab is made.
+// Workspace is the workspace chosen before the team instance tab is made.
 type Workspace struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
 }
 
-// WorkerTemplate keeps the startup definition's worker profile fingerprints.
+// WorkerTemplate keeps the startup template's worker profile fingerprints.
 type WorkerTemplate struct {
 	From    string `json:"from"`
 	Purpose string `json:"purpose"`
@@ -38,7 +38,7 @@ type Doc struct {
 
 // Receipt is one member's latest confirmed body, before a delivery preamble.
 // Executable and Lang belong to that receipt: later operations may use other
-// prompt-building inputs than the operation that began the team.
+// prompt-building inputs than the operation that began the team instance.
 type Receipt struct {
 	Name             string    `json:"name"`
 	Short            string    `json:"short"`
@@ -83,7 +83,7 @@ type LegacyRegistration struct {
 	Workers         []Worker              `json:"workers"`
 }
 
-// Topology is the existing on-disk shape of the launch's definition edits.
+// Topology is the existing on-disk shape of the launch's template edits.
 type Topology struct {
 	Base   string `json:"base"`
 	Edited string `json:"edited"`

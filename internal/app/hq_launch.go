@@ -19,7 +19,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 )
 
-// This file starts a team from the screens: the options the start sheet draws,
+// This file starts a team instance from the screens: the options the start sheet draws,
 // the start itself in the background, its progress and its startup question, and
 // giving it up (d-73fc, d-d589, spec 5 章). A start does what hergy up does —
 // the same tab, members, prompts and launch record — with the workspace chosen
@@ -79,10 +79,10 @@ func placeLayer(place string) (string, error) {
 	}
 }
 
-// globalOptions is the start sheet before a global definition's project is
+// globalOptions is the start sheet before a global template's project is
 // chosen: the projects that can take it. A project that defines the same name
-// itself cannot (spec 5 章). The description is read from the global definition
-// itself, so the sheet names the case the team is meant for before a project is
+// itself cannot (spec 5 章). The description is read from the global template
+// itself, so the sheet names the case the team instance is meant for before a project is
 // picked (d-5f55).
 func (h *hqRead) globalOptions(templateName string) display.HQLaunchOptions {
 	out := display.HQLaunchOptions{
@@ -97,7 +97,7 @@ func (h *hqRead) globalOptions(templateName string) display.HQLaunchOptions {
 	return out
 }
 
-// projectChoices is the projects a global definition can be started in: one that
+// projectChoices is the projects a global template can be started in: one that
 // defines the same name itself cannot (spec 5 章). The reason sentence is what
 // the sheet writes beside a project that cannot take it.
 func (h *hqRead) projectChoices(templateName string) []display.HQLaunchProject {
@@ -137,7 +137,7 @@ func (h *hqRead) shownProjects() []display.HQProject {
 	return out
 }
 
-// memberOptions is a definition's members, as the start sheet names them.
+// memberOptions is a template's members, as the start sheet names them.
 func memberOptions(def *templatefile.File) []display.HQMember {
 	if def == nil || def.Graph == nil {
 		return []display.HQMember{}
@@ -149,7 +149,7 @@ func memberOptions(def *templatefile.File) []display.HQMember {
 	return out
 }
 
-// clashesIn is the running teams already using one name, read from the Agent
+// clashesIn is the running team instances already using one name, read from the Agent
 // snapshot the caller just made: a clash is a decision, so it uses current state
 // (r-b7e1).
 func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []display.HQClash {
@@ -291,7 +291,7 @@ func (h *hqRead) CancelLaunch(id string) (hqprogress.Launch, bool) {
 	return h.launches.Cancel(id)
 }
 
-// activeLaunch is the start this serve is carrying out for one team, if any.
+// activeLaunch is the start this serve is carrying out for one team instance, if any.
 func (h *hqRead) activeLaunch(teamName string) (string, bool) {
 	return h.launches.ActiveInstance(teamName)
 }

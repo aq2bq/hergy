@@ -19,7 +19,7 @@ test('member comparison retains full recorded text and rejects a stale response'
   if(url.startsWith('/api/role'))return {items:[]};
  });
  await promptClock();
- await import('../src/teams/main');await settle();await settle();
+ await import('../src/templates/main');await settle();await settle();
  click(document.querySelector('.tdef[data-name="core"] .cv-n.member[data-cv-n="lead"]'));await settle();
  click(document.querySelector('.tdef[data-name="core"] [data-cv-side="prompt"]'));await settle();await settle();await settle();
  // The first read is out (the test holds its answer): no text stands yet.

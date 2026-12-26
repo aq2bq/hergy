@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Plan prepares every legacy definition in one explicitly selected layer.
+// Plan prepares every legacy template in one explicitly selected layer.
 // It deliberately excludes team.yaml, profiles.yaml and the retired common
 // agreement.yaml. A partial conversion is found through its adjacent backup.
 func Plan(layer string) ([]File, error) {

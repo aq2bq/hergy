@@ -10,8 +10,8 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// A folder left after deleting a definition is still a row when it holds a
-// file. A newly made catalog must agree with one that saw the definition.
+// A folder left after deleting a template is still a row when it holds a
+// file. A newly made catalog must agree with one that saw the template.
 func TestTeamRowsKeepAFileLeftWithoutTeamYAML(t *testing.T) {
 	l := newLayers(t)
 	l.writeTeam(t, source.LayerLocal, "demo")
@@ -26,7 +26,7 @@ func TestTeamRowsKeepAFileLeftWithoutTeamYAML(t *testing.T) {
 	}
 	for _, cat := range []*Catalog{l.catalog(), held} {
 		if templates := cat.Templates(); len(templates) != 0 {
-			t.Errorf("the removed team.yaml is still a definition: %v", templates)
+			t.Errorf("the removed team.yaml is still a template: %v", templates)
 		}
 		rows := cat.shownRows(KindTeam, source.LayerLocal)
 		if len(rows) != 1 || rows[0].Name != "demo" {
@@ -94,7 +94,7 @@ func TestTeamRowsNoticeChildFilesWithAnUnchangedParent(t *testing.T) {
 				templates = append(templates, template.Name)
 			}
 			if !reflect.DeepEqual(templates, step.templates) {
-				t.Errorf("after %s remove=%v: definitions = %v, want %v", step.file, step.remove, templates, step.templates)
+				t.Errorf("after %s remove=%v: templates = %v, want %v", step.file, step.remove, templates, step.templates)
 			}
 		}
 	}

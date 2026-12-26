@@ -34,7 +34,7 @@ func TestTeamLockAcrossProcesses(t *testing.T) {
 				dir := t.TempDir()
 				t.Setenv("XDG_CONFIG_HOME", dir)
 				t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-				// Both projects can start the same global definition concurrently.
+				// Both projects can start the same global template concurrently.
 				path := filepath.Join(dir, "demo", "team.yaml")
 				lock := LockTeamStart
 				if parent == "rename" {
@@ -69,23 +69,23 @@ func TestTeamLocksUseStateAndAbsolutePaths(t *testing.T) {
 	state := filepath.Join(dir, "state")
 	t.Setenv("XDG_STATE_HOME", state)
 	for _, root := range []string{filepath.Join(dir, "project", ".hergy"), filepath.Join(dir, "config", "hergy")} {
-		teams := filepath.Join(root, "teams")
-		if err := os.MkdirAll(teams, 0o755); err != nil {
+		teamTemplates := filepath.Join(root, "teams")
+		if err := os.MkdirAll(teamTemplates, 0o755); err != nil {
 			t.Fatal(err)
 		}
 		// Configuration can be read-only: the lock must never be written here.
-		if err := os.Chmod(teams, 0o555); err != nil {
+		if err := os.Chmod(teamTemplates, 0o555); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = os.Chmod(teams, 0o755) })
-		path := filepath.Join(teams, "demo", "team.yaml")
+		t.Cleanup(func() { _ = os.Chmod(teamTemplates, 0o755) })
+		path := filepath.Join(teamTemplates, "demo", "team.yaml")
 		release, err := LockTeams(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(release)
-		// Different absolute paths with the same definition name are independent.
-		resolved, err := filepath.EvalSymlinks(teams)
+		// Different absolute paths with the same template name are independent.
+		resolved, err := filepath.EvalSymlinks(teamTemplates)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +93,7 @@ func TestTeamLocksUseStateAndAbsolutePaths(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(state, "hergy", "team-locks", expected)); err != nil {
 			t.Fatal(err)
 		}
-		entries, err := os.ReadDir(teams)
+		entries, err := os.ReadDir(teamTemplates)
 		if err != nil || len(entries) != 0 {
 			t.Fatalf("lock changed configuration: %v %v", entries, err)
 		}

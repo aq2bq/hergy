@@ -10,7 +10,7 @@ import (
 
 // writeFullTeam writes a team template with everything a reverse lookup can
 // name: two members with their own role documents, a worker one of them may
-// hire, the team's own agreement, and the profiles all three name.
+// hire, the team template's own agreement, and the profiles all three name.
 func (l layers) writeFullTeam(t *testing.T, layer, name, description string) {
 	t.Helper()
 	dir := l.dir(layer)
@@ -59,7 +59,7 @@ func readFile(t *testing.T, path string) string {
 
 // TestEntriesAreOneRowPerName checks the list a screen reads (C1): one row per
 // name, the project's own where both layers hold the name, with the path that is
-// not used beside it, and the row of a definition that stands outside the
+// not used beside it, and the row of a template that stands outside the
 // project marked as such (I11).
 func TestEntriesAreOneRowPerName(t *testing.T) {
 	l := newLayers(t)
@@ -90,7 +90,7 @@ func TestEntriesAreOneRowPerName(t *testing.T) {
 
 	local := entries[1]
 	if local.Outside {
-		t.Error("the project's own definition is marked as outside")
+		t.Error("the project's own template is marked as outside")
 	}
 	if want := filepath.Join(l.local, "teams", "t", "team.yaml"); local.Path != want {
 		t.Errorf("path = %q, want %q", local.Path, want)
@@ -103,7 +103,7 @@ func TestEntriesAreOneRowPerName(t *testing.T) {
 	}
 }
 
-// TestEntriesKeepABrokenDefinitionAsARow: a definition whose file does not read
+// TestEntriesKeepABrokenTemplateAsARow: a template whose file does not read
 // is still a row, with the reason (C1). A screen shows it rather than dropping
 // it from the list.
 func TestEntriesKeepABrokenTemplateAsARow(t *testing.T) {
@@ -115,7 +115,7 @@ func TestEntriesKeepABrokenTemplateAsARow(t *testing.T) {
 		t.Fatalf("entries = %d, want 1", len(entries))
 	}
 	if entries[0].Err == nil {
-		t.Fatal("a definition that does not read has no reason")
+		t.Fatal("a template that does not read has no reason")
 	}
 	if entries[0].Description != "" {
 		t.Errorf("description = %q, want none", entries[0].Description)
@@ -152,7 +152,7 @@ func TestReadTakesNoLayer(t *testing.T) {
 	}
 }
 
-// TestReadWithNoNameIsTheOneDefinition reads the single definition when no name
+// TestReadWithNoNameIsTheOneTemplate reads the single template when no name
 // is given, the way the older read does.
 func TestReadWithNoNameIsTheOneTemplate(t *testing.T) {
 	l := newLayers(t)
@@ -163,10 +163,10 @@ func TestReadWithNoNameIsTheOneTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Name.String() != "only" {
-		t.Errorf("Read(\"\") = %q, want the single definition", got.Name.String())
+		t.Errorf("Read(\"\") = %q, want the single template", got.Name.String())
 	}
 	l.writeFullTeam(t, source.LayerLocal, "second", "another description")
 	if _, err := l.catalog().Read(""); err == nil {
-		t.Error("reading no name with two definitions succeeded, want the candidates")
+		t.Error("reading no name with two templates succeeded, want the candidates")
 	}
 }

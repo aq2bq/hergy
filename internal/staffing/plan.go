@@ -136,14 +136,14 @@ type PlacementCheck struct {
 type PlacementChecks []PlacementCheck
 
 // Refusal names the members without a pane when the operation requires one.
-func (checks PlacementChecks) Refusal(team name.Seen, allowStart bool) *MissingPlacementPanes {
+func (checks PlacementChecks) Refusal(teamInstance name.Seen, allowStart bool) *MissingPlacementPanes {
 	var missing []string
 	for _, check := range checks {
 		switch {
 		case check.Action == Cannot:
 			missing = append(missing, check.Short)
 		case check.Action == Start && !allowStart:
-			missing = append(missing, name.ShortIn(check.Name, team).String())
+			missing = append(missing, name.ShortIn(check.Name, teamInstance).String())
 		}
 	}
 	if len(missing) == 0 {

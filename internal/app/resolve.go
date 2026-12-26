@@ -25,16 +25,16 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// ResolvedInstance is the selected identity and its definition.
+// ResolvedInstance is the selected identity and its template.
 type ResolvedInstance struct {
 	Name     domainname.InstanceRef
 	Template *templatefile.File
 }
 
-// Resolved is one team template read for a command: the team (the definition
+// Resolved is one team template read for a command: the team instance (the template
 // and the name it runs under), the members as starts, and where the values came
 // from.
-// ResolvedTeam is a definition and the identity under which it runs.
+// ResolvedTeam is a template and the identity under which it runs.
 type Resolved struct {
 	generation     staffing.LaunchRef
 	workerProfiles []staffing.WorkerProfileReading
@@ -47,7 +47,7 @@ type Resolved struct {
 
 // ReadTemplate reads a team template by name (up, show) and builds its
 // members. layer forces one layer; empty is the one way, local first. runName
-// names the team at run time; empty means the definition name.
+// names the team instance at run time; empty means the template name.
 func ReadTemplate(cat *catalog.Catalog, base domainplace.Project, name, runName string) (*Resolved, error) {
 	def, err := cat.Template(name, "")
 	if err != nil {
@@ -56,7 +56,7 @@ func ReadTemplate(cat *catalog.Catalog, base domainplace.Project, name, runName 
 	return BuildResolved(cat, base, def, settings.PromptRunName(def.Name, runName))
 }
 
-// BuildResolved builds the running members of one definition under a team name.
+// BuildResolved builds the running members of one template under a team instance name.
 // The prompt reads the rule files from disk: a screen's check reads its edited
 // text through its own catalog, not through this.
 func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *templatefile.File, runName string) (*Resolved, error) {
@@ -91,7 +91,7 @@ func executable() string {
 }
 
 // startsOf builds the running members: the frame of each member, the engine its
-// profile names, and the prompt hergy hands it (a projection of the definition
+// profile names, and the prompt hergy hands it (a projection of the template
 // and the catalog).
 func startsOf(cat *catalog.Catalog, def *templatefile.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
 	d, _ := domainname.ParseTemplateName(runName)
@@ -130,7 +130,7 @@ func startsOf(cat *catalog.Catalog, def *templatefile.File, runName string, base
 	return starts, nil
 }
 
-// turnsOf projects definition destinations to the short names used by Staffing.
+// turnsOf projects template destinations to the short names used by Staffing.
 func turnsOf(def *templatefile.File, member string) []string {
 	var out []string
 	for _, to := range def.Graph.DefinedDestinations(member) {
@@ -160,8 +160,8 @@ func (r *Resolved) SelectStarts(name string) ([]staffing.MemberStart, error) {
 }
 
 // DescriptionLine is the description as one line. It is required, so it is
-// never empty for a definition that read. Only the places a person picks or
-// reads a definition print it (hergy show and the screens): a team command's
+// never empty for a template that read. Only the places a person picks or
+// reads a template print it (hergy show and the screens): a team instance command's
 // header leaves it out (d-5f55).
 func (r *Resolved) DescriptionLine() string {
 	line, _, _ := strings.Cut(r.Instance.Template.Description, "\n")
@@ -175,15 +175,15 @@ func (r *Resolved) UsesProfiles() bool {
 }
 
 // ModelInstanceName is the boundary from the existing operation read model to a
-// checked name. A resolved team's starts have already passed the checked member constructors.
+// checked name. A resolved team instance's starts have already passed the checked member constructors.
 func (r *Resolved) ModelInstanceName() domainname.InstanceName {
 	model, _ := r.Instance.Name.Model()
 	return model
 }
 
-// resolveInstance finds a running team by its team name (down, status, refresh,
+// resolveInstance finds a running team instance by its team instance name (down, status, refresh,
 // reprompt, hire) and builds the team template it was booted from. An empty
-// name picks the one running team, or stops and names the candidates.
+// name picks the one running team instance, or stops and names the candidates.
 func resolveInstance(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
 	read := discoverSession(context.Background(), word.String())
 	if read.Err != nil {
@@ -204,7 +204,7 @@ func resolveInstance(cat *catalog.Catalog, base domainplace.Project, word target
 }
 
 // resolveInstanceDry uses registered state without reading Rex. An explicit
-// definition name with no registered run remains available for dry planning.
+// template name with no registered run remains available for dry planning.
 func resolveInstanceDry(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
 	recorded := recordedTemplates(base)
 	name := word.String()
@@ -230,8 +230,8 @@ func resolveInstanceDry(cat *catalog.Catalog, base domainplace.Project, word tar
 	return BuildResolved(cat, base, def, name)
 }
 
-// recordedDefinitions is the newest launch of each team name this project has
-// had, from this machine's launch record: the team name and the team template
+// recordedTemplates is the newest launch of each team instance name this project has
+// had, from this machine's launch record: the team instance name and the team template
 // it stood on. It reads the record, not Rex, which is what a --dry plan has to
 // stand on; a record from another project is not this plan's.
 func recordedTemplates(base domainplace.Project) map[string]string {
@@ -245,8 +245,8 @@ func recordedTemplates(base domainplace.Project) map[string]string {
 	return out
 }
 
-// dryInstanceError is the sentence a --dry with no team name stops on: it names the
-// teams this project's launch record holds, so a person can pick one without
+// dryInstanceError is the sentence a --dry with no team instance name stops on: it names the
+// team instances this project's launch record holds, so a person can pick one without
 // Rex.
 func dryInstanceError(recorded map[string]string) error {
 	if len(recorded) == 0 {
@@ -256,13 +256,13 @@ func dryInstanceError(recorded map[string]string) error {
 	return i18n.Errorf("error.dry_team_candidates", strings.Join(names, i18n.T("list.separator")))
 }
 
-// buildRunning resolves one running team's definition and builds the members
-// under the team's run name.
+// buildRunning resolves one running team instance's template and builds the members
+// under the team instance's run name.
 func buildRunning(cat *catalog.Catalog, base domainplace.Project, running staffingrex.Running) (*Resolved, error) {
 	return buildRunningIn(cat, base, running, "")
 }
 
-// buildRunningIn uses only the registered project's definition, layer and path.
+// buildRunningIn uses only the registered project's template, layer and path.
 func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running staffingrex.Running, _ string) (*Resolved, error) {
 	state := running.State
 	if state.Name().String() == "" {

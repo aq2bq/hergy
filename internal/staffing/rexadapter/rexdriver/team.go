@@ -16,7 +16,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Start selects the Rex session for a launch. Begin binds its new team.
+// Start selects the Rex session for a launch. Begin binds its new team instance.
 type Start struct{ driver *Rex }
 
 // AttachedStart verifies the caller's Rex block before choosing its workspace.
@@ -66,17 +66,17 @@ func (s Start) SessionID() string { return s.driver.SessionID() }
 // SessionID returns the verified session for this run.
 func (r *Rex) SessionID() string { return r.session.String() }
 
-// Begin reserves the team and returns Rex bound to that generation.
-func (s Start) Begin(store staffingfile.Store, team name.InstanceName, facts staffingfile.LaunchInputs, previous staffing.LaunchRef, result staffing.LaunchDown) (*Rex, staffing.LaunchRef, error) {
+// Begin reserves the team instance and returns Rex bound to that generation.
+func (s Start) Begin(store staffingfile.Store, teamInstance name.InstanceName, facts staffingfile.LaunchInputs, previous staffing.LaunchRef, result staffing.LaunchDown) (*Rex, staffing.LaunchRef, error) {
 	if s.driver == nil || s.driver.session.String() != facts.Workspace.ID {
 		return nil, "", ErrUnbound
 	}
-	gen, err := store.Reserve(team, facts, previous, result)
+	gen, err := store.Reserve(teamInstance, facts, previous, result)
 	if err != nil {
 		return nil, "", err
 	}
 	bound := *s.driver
-	bound.bind(team, gen, bound.session, store)
+	bound.bind(teamInstance, gen, bound.session, store)
 	return &bound, gen, nil
 }
 

@@ -6,7 +6,7 @@ import { Field } from './field.js';
 import { ProseEditor, title, type ProseHeading } from './prose-editor.js';
 
 export type EditableDocument = { name: string; title: string; text: string; __path?: string };
-export type RuleIssue = { sev: string; k: number; f: string; text: string; definition?: string };
+export type RuleIssue = { sev: string; k: number; f: string; text: string; templateName?: string };
 export type RulePanel = ReadonlyDeep<{ saved: EditableDocument | null; draft: EditableDocument }>;
 export type RuleDocProps = {
  transfer?: TransferSource; row: RulePanel; issues: RuleIssue[]; nameError?: string; heading: ProseHeading;

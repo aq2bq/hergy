@@ -95,10 +95,10 @@ func (names EditorNames) DuplicateTemplateName(original string) string {
 
 // DuplicateMemberName returns a free member name, or an empty name if the
 // composed pane label would exceed its limit.
-func (names EditorNames) DuplicateMemberName(team, original string) string {
+func (names EditorNames) DuplicateMemberName(teamTemplate, original string) string {
 	return names.numbered(original, 2, 0, func(candidate string) bool {
 		_, err := name.ParseMemberName(candidate)
-		return err == nil && len(utf16.Encode([]rune(team+"-"+candidate))) <= name.MaxAgentNameLength
+		return err == nil && len(utf16.Encode([]rune(teamTemplate+"-"+candidate))) <= name.MaxAgentNameLength
 	})
 }
 

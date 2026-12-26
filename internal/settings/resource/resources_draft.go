@@ -15,7 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
-	"github.com/aq2bq/hergy/internal/settings/newteam"
+	"github.com/aq2bq/hergy/internal/settings/newtemplate"
 	"github.com/aq2bq/hergy/internal/settings/templatefile"
 	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
@@ -29,7 +29,7 @@ type Draft struct {
 	AgreementExists                       bool
 }
 
-// DraftBase is the already selected source catalog of a definition copy.
+// DraftBase is the already selected source catalog of a template copy.
 type DraftBase struct {
 	Place   domainplace.Place
 	Name    string
@@ -75,15 +75,15 @@ func (s Scope) t2NameProblems(in DraftInput) []settings.Problem {
 	return nil
 }
 
-func (s Scope) t2DraftWrites(row Draft, in DraftInput, name, team string) []string {
+func (s Scope) t2DraftWrites(row Draft, in DraftInput, name, teamTemplate string) []string {
 	// The team.yaml text is the row with its ops applied, so the starter roles
 	// and profile the save would write follow the members the row now has: a
 	// starter name no member uses is not one the person chose (r-54b8, d-86b1).
-	files := []scaffold.File{{Path: "team.yaml", Data: []byte(team)}}
+	files := []scaffold.File{{Path: "team.yaml", Data: []byte(teamTemplate)}}
 	if row.AgreementExists {
 		files = append(files, scaffold.File{Path: "agreement.md"})
 	}
-	written, err := newteam.Plan(newteam.In{
+	written, err := newtemplate.Plan(newtemplate.In{
 		Catalog: s.Catalog, Layer: row.Layer, Name: name, Lang: i18n.HandedLanguage(),
 		Files: files, Starter: row.Starter, StarterRoles: row.StarterRoles, StarterProfile: row.StarterProfile,
 		Carry: s.carryIn(in),
@@ -272,7 +272,7 @@ func t2WorkerIndex(field string) (int, bool) {
 	return i, err == nil
 }
 
-func (s Scope) carryIn(in DraftInput) *newteam.Carry {
+func (s Scope) carryIn(in DraftInput) *newtemplate.Carry {
 	chosen := t2ChosenOf(in)
 	if in.Base == nil || len(chosen.Roles)+len(chosen.Profiles) == 0 {
 		return nil
@@ -281,7 +281,7 @@ func (s Scope) carryIn(in DraftInput) *newteam.Carry {
 		return nil
 	}
 	from := in.Base.Catalog
-	return &newteam.Carry{
+	return &newtemplate.Carry{
 		Catalog: from, Layer: source.LayerLocal,
 		Roles: in.CarryRoles, Profiles: in.CarryProfiles,
 	}
@@ -335,7 +335,7 @@ type DraftChecked struct {
 	Carry                 *CopyCandidates
 }
 
-// CopyCandidates lists dependencies a definition copy can bring.
+// CopyCandidates lists dependencies a template copy can bring.
 type CopyCandidates struct{ Roles, Profiles []string }
 
 // CheckTemplateDraft inspects the folder and its chosen dependencies together.
@@ -359,7 +359,7 @@ func (s Scope) checkTemplateDraft(in DraftInput, row Draft, ops []settings.Templ
 	path := base.TeamYAML(name, row.Layer)
 	display := base.Display(base.TeamYAML(in.Name, row.Layer))
 	cat := base.With(path, row.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), row.Agree)
-	report := check.Team(check.TeamInput{Catalog: cat, Name: name, Layer: row.Layer, Ops: ops})
+	report := check.InspectTemplate(check.TemplateInput{Catalog: cat, Name: name, Layer: row.Layer, Ops: ops})
 	def, _ := cat.Template(name, row.Layer)
 	draft, err := templateyaml.ApplyEdits(row.Team, display, ops)
 	if err != nil {
@@ -378,8 +378,8 @@ func (s Scope) checkTemplateDraft(in DraftInput, row Draft, ops []settings.Templ
 	}
 	carry := s.t2CarryOf(in, row, judged)
 	findings = s.carryFindings(carry, t2ChosenOf(in), judged, findings)
-	hasProfiles, _ := newteam.HasProfiles(cat)
-	out := DraftChecked{Row: row, Findings: findings, NameProblems: s.t2NameProblems(in), Template: def, Draft: draft, Display: display, Writes: s.t2DraftWrites(row, in, in.Name, draft), HasRoles: newteam.HasRoles(cat), HasProfiles: hasProfiles}
+	hasProfiles, _ := newtemplate.HasProfiles(cat)
+	out := DraftChecked{Row: row, Findings: findings, NameProblems: s.t2NameProblems(in), Template: def, Draft: draft, Display: display, Writes: s.t2DraftWrites(row, in, in.Name, draft), HasRoles: newtemplate.HasRoles(cat), HasProfiles: hasProfiles}
 	if carry != nil {
 		out.Carry = &CopyCandidates{Roles: carry.Roles, Profiles: carry.Profiles}
 	}
@@ -402,7 +402,7 @@ func (s Scope) SaveTemplateDraft(ref domainplace.Ref, in DraftInput, ops []setti
 func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
 	out := Draft{Place: in.Place.API(), Layer: in.Place.Layer(), Starter: in.New, StarterRoles: in.StarterRoles, StarterProfile: in.StarterProfile}
 	if in.New {
-		files, err := scaffold.Team(i18n.HandedLanguage())
+		files, err := scaffold.Template(i18n.HandedLanguage())
 		if err != nil {
 			return out, &Failure{Text: err.Error()}
 		}
@@ -418,7 +418,7 @@ func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
 		return out, nil
 	}
 	if in.Base == nil {
-		return out, &Failure{Status: 400, Text: "team: a new definition needs new or base"}
+		return out, &Failure{Status: 400, Text: "team: a new template needs new or base"}
 	}
 	from, err := Observe(domainplace.Template, in.Base.Place, in.Base.Name)
 	if err != nil {

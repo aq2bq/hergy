@@ -18,9 +18,9 @@ func (l *Launch) DownRecords(observedName string) (DownRecordScope, name.Instanc
 	if l != nil && l.Ref() != "" {
 		return RegisteredDownRecords, l.Name()
 	}
-	team, err := name.ParseInstanceName(observedName)
+	teamInstance, err := name.ParseInstanceName(observedName)
 	if err != nil {
 		return LegacyDownRecords, name.InstanceName{}
 	}
-	return UnregisteredDownRecords, team
+	return UnregisteredDownRecords, teamInstance
 }

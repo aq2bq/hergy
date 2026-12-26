@@ -13,7 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// PromptOverlay edits a draft or a checked saved definition before building prompts.
+// PromptOverlay edits a draft or a checked saved template before building prompts.
 func PromptOverlay(cat *catalog.Catalog, name string, at domainplace.Place, hash string, draft *TemplateDraft, ops []settings.TemplateEdit) (*catalog.Catalog, *Failure) {
 	path := cat.TeamYAML(name, at.Layer())
 	if draft != nil {
@@ -24,7 +24,7 @@ func PromptOverlay(cat *catalog.Catalog, name string, at domainplace.Place, hash
 		return nil, &Failure{Text: err.Error()}
 	}
 	if draft == nil && hash != source.Hash(text) {
-		return nil, &Failure{Status: 409, Text: i18n.T("web.prompt.definition_changed")}
+		return nil, &Failure{Status: 409, Text: i18n.T("web.prompt.template_changed")}
 	}
 	edited, err := templateyaml.ApplyEdits(text, cat.Display(path), ops)
 	if err != nil {

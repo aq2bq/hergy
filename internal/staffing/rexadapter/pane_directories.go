@@ -22,8 +22,8 @@ func WorkerNames(launch *staffing.Launch) []domainname.Seen {
 	return out
 }
 
-// InstancePaneDirs is where the panes of one team stood: every named pane in the
-// tab labelled with the team's name and in the worker tabs hergy made for it.
+// InstancePaneDirs is where the panes of one team instance stood: every named pane in the
+// tab labelled with the team instance's name and in the worker tabs hergy made for it.
 // It is read before the panes close, so the worktrees are known afterwards
 // (r-b65e).
 func InstancePaneDirs(tabs []InstanceTab, name domainname.Seen) []domainplace.Seen {

@@ -352,21 +352,21 @@ func oldEngine() engine {
 }
 
 func (f *fixture) newEngine() engine {
-	team := tt.NewInstance(f.launch.Ref())
-	team.SetParticipations(f.roster(), epoch)
-	f.edges(team)
-	return engine{next: team}
+	teamInstance := tt.NewInstance(f.launch.Ref())
+	teamInstance.SetParticipations(f.roster(), epoch)
+	f.edges(teamInstance)
+	return engine{next: teamInstance}
 }
 
-func (f *fixture) edges(team *tt.Instance) {
+func (f *fixture) edges(teamInstance *tt.Instance) {
 	var defined []tt.Edge
 	for _, edge := range f.graph.DefinedEdges {
-		from, to := team.Member(f.refs[edge.From.Name].Member), team.Member(f.refs[edge.To.Name].Member)
+		from, to := teamInstance.Member(f.refs[edge.From.Name].Member), teamInstance.Member(f.refs[edge.To.Name].Member)
 		if from != nil && to != nil {
 			defined = append(defined, tt.Edge{From: from.Party(), To: to.Party()})
 		}
 	}
-	team.SetDefinedEdges(defined)
+	teamInstance.SetDefinedEdges(defined)
 }
 
 func (f *fixture) apply(r *engine, e event, step tick) {

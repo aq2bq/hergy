@@ -16,8 +16,8 @@ type jsonApplyInstance struct {
 	Template    string              `json:"definition"`
 	Project     domainplace.Project `json:"project"`
 	ProjectName string              `json:"project_name"`
-	// Error is why the definition cannot be built, in the words hergy status
-	// uses. Such a team has no member to apply.
+	// Error is why the template cannot be built, in the words hergy status
+	// uses. Such a team instance has no member to apply.
 	Error   string            `json:"error,omitempty"`
 	Notes   []string          `json:"notes"`
 	Members []jsonApplyMember `json:"members"`

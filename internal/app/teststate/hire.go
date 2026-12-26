@@ -12,11 +12,11 @@ type Worker staffingfile.Worker
 
 // Hire adds a worker with the current generation, including for CLI tests that
 // cannot import ops/internal/runningstate directly. It never creates a run.
-func Hire(team string, worker Worker) error {
+func Hire(teamInstance string, worker Worker) error {
 	if err := requireStateHome(); err != nil {
 		return err
 	}
-	name, err := domainname.ParseInstanceName(team)
+	name, err := domainname.ParseInstanceName(teamInstance)
 	if err != nil {
 		return err
 	}
@@ -29,7 +29,7 @@ func Hire(team string, worker Worker) error {
 		return err
 	}
 	if !exists {
-		return fmt.Errorf("test run %s does not exist", team)
+		return fmt.Errorf("test run %s does not exist", teamInstance)
 	}
 	return store.Hire(name, state.Generation(), staffingfile.Worker(worker))
 }

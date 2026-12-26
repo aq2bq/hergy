@@ -352,18 +352,18 @@ test.describe('the one project, teams', () => {
     await expect(added.locator('.in-name'), 'the new row offers its name').toBeFocused();
     await added.locator('.in-name').fill('place-t1');
     await added.locator('.detail [data-act=t-save]').click();
-    // A definition being named shows its name in the field, not in .nm, so the
+    // A template being named shows its name in the field, not in .nm, so the
     // row is found by its name once the save has drawn it.
     const row = page.locator('#view .list .tdef').filter({ has: page.locator('.c-name .nm', { hasText: 'place-t1' }) });
     await expect(row.locator('.ok'), 'the save answered').toBeVisible();
 
-    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head holds the added definition').toBe(beforeProject + 1);
-    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head keeps its definitions').toBe(beforeGlobal);
+    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head holds the added template').toBe(beforeProject + 1);
+    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head keeps its templates').toBe(beforeGlobal);
     expect(existsSync(file), 'the save wrote the project file').toBe(true);
     expect(existsSync(global), 'the save wrote no global file').toBe(false);
     await page.reload();
     await wait(page, there(TEAMS));
-    await readTo<number>(page, countIn(TEAMS, 'project'), 'the added definition stands under the project after opening the page again').toBe(beforeProject + 1);
+    await readTo<number>(page, countIn(TEAMS, 'project'), 'the added template stands under the project after opening the page again').toBe(beforeProject + 1);
   });
 
   test('PLACE-T2 a team template added under the global head', async ({ page, app }) => {
@@ -390,13 +390,13 @@ test.describe('the one project, teams', () => {
     const row = page.locator('#view .list .tdef').filter({ has: page.locator('.c-name .nm', { hasText: 'place-t2' }) });
     await expect(row.locator('.ok'), 'the save answered').toBeVisible();
 
-    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head holds the added definition').toBe(beforeGlobal + 1);
-    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head keeps its definitions').toBe(beforeProject);
+    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head holds the added template').toBe(beforeGlobal + 1);
+    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head keeps its templates').toBe(beforeProject);
     expect(existsSync(file), 'the save wrote the global file').toBe(true);
     expect(existsSync(project), 'the save wrote no project file').toBe(false);
     await page.reload();
     await wait(page, there(TEAMS));
-    await readTo<number>(page, countIn(TEAMS, 'global'), 'the added definition stands under the global layer after opening the page again').toBe(beforeGlobal + 1);
+    await readTo<number>(page, countIn(TEAMS, 'global'), 'the added template stands under the global layer after opening the page again').toBe(beforeGlobal + 1);
   });
 });
 
@@ -428,13 +428,13 @@ test.describe('the headquarters, teams', () => {
     const row = page.locator('#view .list .tdef').filter({ has: page.locator('.c-name .nm', { hasText: 'place-t3' }) });
     await expect(row.locator('.ok'), 'the save answered').toBeVisible();
 
-    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head holds the added definition').toBe(beforeProject + 1);
-    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head keeps its definitions').toBe(beforeGlobal);
+    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head holds the added template').toBe(beforeProject + 1);
+    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head keeps its templates').toBe(beforeGlobal);
     expect(existsSync(file), 'the save wrote the listed project file').toBe(true);
     expect(existsSync(global), 'the save wrote no global file').toBe(false);
     await page.reload();
     await wait(page, there(TEAMS));
-    await readTo<number>(page, countIn(TEAMS, 'project'), 'the added definition stands under the project after opening the page again').toBe(beforeProject + 1);
+    await readTo<number>(page, countIn(TEAMS, 'project'), 'the added template stands under the project after opening the page again').toBe(beforeProject + 1);
   });
 
   test('PLACE-T4 a team template added under the global head', async ({ page, app }) => {
@@ -459,12 +459,12 @@ test.describe('the headquarters, teams', () => {
     const row = page.locator('#view .list .tdef').filter({ has: page.locator('.c-name .nm', { hasText: 'place-t4' }) });
     await expect(row.locator('.ok'), 'the save answered').toBeVisible();
 
-    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head holds the added definition').toBe(beforeGlobal + 1);
-    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head keeps its definitions').toBe(beforeProject);
+    await readTo<number>(page, countIn(TEAMS, 'global'), 'the global head holds the added template').toBe(beforeGlobal + 1);
+    await readTo<number>(page, countIn(TEAMS, 'project'), 'the project head keeps its templates').toBe(beforeProject);
     expect(existsSync(file), 'the save wrote the global file').toBe(true);
     expect(existsSync(project), 'the save wrote no project file').toBe(false);
     await page.reload();
     await wait(page, there(TEAMS));
-    await readTo<number>(page, countIn(TEAMS, 'global'), 'the added definition stands under the global layer after opening the page again').toBe(beforeGlobal + 1);
+    await readTo<number>(page, countIn(TEAMS, 'global'), 'the added template stands under the global layer after opening the page again').toBe(beforeGlobal + 1);
   });
 });

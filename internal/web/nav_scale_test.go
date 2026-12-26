@@ -11,7 +11,7 @@ import (
 )
 
 // fixtureNav is the band's fixture: the profile screen's fixture with the role
-// fixture over it, and the band's own two shared definitions on top
+// fixture over it, and the band's own two shared templates on top
 // (spec-nav.md 5.1). testdata/roles-v2 already carries the profile screen's
 // profiles.yaml, so it stands in for testdata/profiles-v2 — the same way the
 // browser test's copyNavFixture lays the two down, so the numbers a screen reads

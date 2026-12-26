@@ -11,7 +11,7 @@ for (const width of [1440, 1000, 640]) {
   const row = page.locator('.tdef[data-name="core"]');
   const team = row.locator('.agree-p textarea');
   const role = row.locator('.role-column').filter({ has: page.getByRole('heading', { name: /builder/ }) });
-  // The rules tab opens with every document of the definition (r-e9a2).
+  // The rules tab opens with every document of the template (r-e9a2).
   const documents = await row.locator('.prose-documents .prose-choice').count();
   await expect(row.locator('.prose-column:visible')).toHaveCount(documents);
   await expect(row.locator('.hq-runc')).toBeVisible();
@@ -72,7 +72,7 @@ test('all screens keep compact, unclipped bands, including pending changes and n
  }
 });
 
-test('definition description has one editing field and narrow selection leads to it', async ({ page, app }) => {
+test('template description has one editing field and narrow selection leads to it', async ({ page, app }) => {
  await page.setViewportSize({ width: 640, height: 1000 });
  await page.goto(app.base + '/teams?open=core'); await ready(page);
  const row = page.locator('.tdef[data-name="core"]');

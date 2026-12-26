@@ -49,7 +49,7 @@ test('team editors use the resolved Settings choices for roles and profiles', as
   return all.filter((x) => !seen.has(x.name) && seen.add(x.name));
 }`;
   for (const source of [legacyRoles, legacyProfiles]) {
-    const [result] = await lint.lintText(source, { filePath: 'src/teams/state.ts' });
+    const [result] = await lint.lintText(source, { filePath: 'src/templates/state.ts' });
     expect(result.messages.map((m) => [m.ruleId, m.message])).toEqual([
       ['no-restricted-syntax', 'Resolve the effective role or profile in Settings and read the API choice in the editor.'],
     ]);

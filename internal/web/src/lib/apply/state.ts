@@ -20,7 +20,7 @@ type ApplyInstance = components['schemas']['ApplyTeam'];
 // 帯の数の読み直し（画面が見えている間だけ）。
 export const POLL = 15000;
 
-// count is the band's number: every member whose definition change is not in
+// count is the band's number: every member whose template change is not in
 // the running team yet, whether or not it can be applied now.
 export const count = signal<number>(0);
 

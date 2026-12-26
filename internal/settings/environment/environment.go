@@ -17,7 +17,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// Env is where teams and profiles live for this invocation.
+// Env is where team templates and profiles live for this invocation.
 type Env struct {
 	ProjectRoot domainplace.Project // the git root, or the current directory
 	GlobalDir   string              // $XDG_CONFIG_HOME/hergy, or ~/.config/hergy

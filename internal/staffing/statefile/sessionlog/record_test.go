@@ -38,9 +38,9 @@ func (p *sessionPort) RetainedSession(domainname.Target) (rexadapter.Agent, erro
 func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	dir := t.TempDir()
 	store := statefile.At(filepath.Join(dir, "teams"))
-	team, _ := domainname.ParseInstanceName("demo")
+	teamInstance, _ := domainname.ParseInstanceName("demo")
 	project, _ := domainplace.NewProject(dir)
-	gen, err := store.Begin(team, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
+	gen, err := store.Begin(teamInstance, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,12 +48,12 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	now := requested.Add(time.Second)
 	r := Recorder{
 		Log: At(filepath.Join(dir, "sessions")),
-		Run: func() Run { return Run{team, gen, project} },
+		Run: func() Run { return Run{teamInstance, gen, project} },
 		Now: func() time.Time { return now }, Report: func(err error) { t.Fatal(err) },
 	}
 	from, _ := domainname.ParseMemberName("lead")
 	short, _ := domainname.ParseWorkerName("reader")
-	target, err := domainname.RunningNames(team.Ref()).WorkerTarget(short)
+	target, err := domainname.RunningNames(teamInstance.Ref()).WorkerTarget(short)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,10 +70,10 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 	if r.BeforeClose(h, target.Observation(), "w1:p2", true) == nil {
 		t.Fatal("worker's late session was missed")
 	}
-	if err := store.End(team); err != nil {
+	if err := store.End(teamInstance); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := r.Log.Read(team)
+	rows, err := r.Log.Read(teamInstance)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,16 +91,16 @@ func TestWorkerObservationsSurviveTeamEnd(t *testing.T) {
 
 func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	dir := t.TempDir()
-	team, _ := domainname.ParseInstanceName("demo")
+	teamInstance, _ := domainname.ParseInstanceName("demo")
 	project, _ := domainplace.NewProject(dir)
-	gen, err := statefile.At(filepath.Join(dir, "teams")).Begin(team, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
+	gen, err := statefile.At(filepath.Join(dir, "teams")).Begin(teamInstance, statefile.LaunchInputs{Project: project, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	short, _ := domainname.ParseMemberName("lead")
-	target, _ := domainname.RunningNames(team.Ref()).MemberTarget(short)
+	target, _ := domainname.RunningNames(teamInstance.Ref()).MemberTarget(short)
 	start := staffing.MemberStart{Name: target, Short: short.Short(), Kind: agentkind.FromProfile("codex")}
-	r := Recorder{Log: At(dir), Run: func() Run { return Run{team, gen, project} },
+	r := Recorder{Log: At(dir), Run: func() Run { return Run{teamInstance, gen, project} },
 		Now: func() time.Time { return time.Unix(10, 0) }, Report: func(err error) { t.Fatal(err) }}
 	port := &sessionPort{name: target.Observation(), pane: "w1:p1", id: "first"}
 	h := port
@@ -115,7 +115,7 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 	if r.BeforeClose(h, target.Observation(), "w1:p1", false) == nil {
 		t.Fatal("missing session at close was dropped")
 	}
-	rows, err := r.Log.Read(team)
+	rows, err := r.Log.Read(teamInstance)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,20 +133,20 @@ func TestMissingOrChangedReferenceIsRecordedAtClose(t *testing.T) {
 
 func TestReadObservationWithoutRequestedTime(t *testing.T) {
 	dir := t.TempDir()
-	team, _ := domainname.ParseInstanceName("demo")
+	teamInstance, _ := domainname.ParseInstanceName("demo")
 	data := `{"team":"demo","generation":"first","phase":"started","at":"2026-12-08T11:00:00+09:00","future_field":true}` + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "demo.jsonl"), []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := At(dir).Read(team)
+	rows, err := At(dir).Read(teamInstance)
 	if err != nil || len(rows) != 1 || rows[0].RequestedAt != nil {
 		t.Fatalf("could not read older record: %+v, %v", rows, err)
 	}
 }
 
 func TestReplyConversationUsesTheLiveIDOrTheSamePanesResume(t *testing.T) {
-	team, _ := domainname.ParseInstanceName("fixture")
-	run := Run{Instance: team, Generation: "launch"}
+	teamInstance, _ := domainname.ParseInstanceName("fixture")
+	run := Run{Instance: teamInstance, Generation: "launch"}
 	recorder := Recorder{
 		Log: At(t.TempDir()), Run: func() Run { return run },
 		Now: time.Now, Report: func(err error) { t.Fatal(err) },

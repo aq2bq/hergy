@@ -37,7 +37,7 @@ test('an edit made while the first check is out keeps the file as the save\'s ba
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   const description = document.querySelector('.tdef.open [data-cv-f="description"]');

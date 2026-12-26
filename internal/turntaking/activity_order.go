@@ -7,23 +7,23 @@ import (
 	"time"
 )
 
-// ActivityCard is one team's ordering information.
+// ActivityCard is one team instance's ordering information.
 type ActivityCard struct {
 	Name    string
 	State   InstanceActivity
 	Elapsed time.Duration
 }
 
-// ActivityCards contains the complete list of teams to draw.
+// ActivityCards contains the complete list of team instances to draw.
 type ActivityCards []ActivityCard
 
-// ActivityOrder carries a team's original position and priority on the board.
+// ActivityOrder carries a team instance's original position and priority on the board.
 type ActivityOrder struct {
 	Index     int
 	BoardRank int
 }
 
-// Order returns the teams in Activity list order and gives each team its board
+// Order returns the team instances in Activity list order and gives each team instance its board
 // priority. Cards with the same priority use the browser's name collation.
 func (cards ActivityCards) Order() []ActivityOrder {
 	out := make([]ActivityOrder, len(cards))

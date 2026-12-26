@@ -19,7 +19,7 @@ import (
 	atomicfile "github.com/aq2bq/hergy/internal/statefile"
 )
 
-// Store writes one file per team. There is no log replay or backfill.
+// Store writes one file per team instance. There is no log replay or backfill.
 type Store struct {
 	dir           string
 	newGeneration func() string
@@ -44,33 +44,33 @@ func AtWithIDs(dir string, newGeneration, newInvocation func() string) Store {
 	return Store{dir: dir, newGeneration: newGeneration, newInvocation: newInvocation}
 }
 
-// Path is the one JSON file for a checked team name.
+// Path is the one JSON file for a checked team instance name.
 func (s Store) Path(name domainname.InstanceName) string {
 	return filepath.Join(s.dir, name.String()+".json")
 }
 
 // Begin replaces the recorded run. Production starts use Reserve.
-func (s Store) Begin(team domainname.InstanceName, launch LaunchInputs) (staffing.LaunchRef, error) {
-	return s.begin(team, launch, nil, staffing.LaunchDown{})
+func (s Store) Begin(teamInstance domainname.InstanceName, launch LaunchInputs) (staffing.LaunchRef, error) {
+	return s.begin(teamInstance, launch, nil, staffing.LaunchDown{})
 }
 
-// ErrReserved reports contention for a team name.
+// ErrReserved reports contention for a team instance name.
 var ErrReserved = errors.New("team already reserved")
 
-// Reserve claims a team name and rechecks under the write lock that the
+// Reserve claims a team instance name and rechecks under the write lock that the
 // observation covers every pane of the previous launch.
-func (s Store) Reserve(team domainname.InstanceName, launch LaunchInputs, previous staffing.LaunchRef, result staffing.LaunchDown) (staffing.LaunchRef, error) {
-	return s.begin(team, launch, &previous, result)
+func (s Store) Reserve(teamInstance domainname.InstanceName, launch LaunchInputs, previous staffing.LaunchRef, result staffing.LaunchDown) (staffing.LaunchRef, error) {
+	return s.begin(teamInstance, launch, &previous, result)
 }
 
-func (s Store) begin(team domainname.InstanceName, launch LaunchInputs, previous *staffing.LaunchRef, result staffing.LaunchDown) (staffing.LaunchRef, error) {
+func (s Store) begin(teamInstance domainname.InstanceName, launch LaunchInputs, previous *staffing.LaunchRef, result staffing.LaunchDown) (staffing.LaunchRef, error) {
 	if _, err := rexid.ParseSession(launch.Workspace.ID); err != nil {
 		return "", err
 	}
 	var generation staffing.LaunchRef
-	err := s.locked(team, func() error {
+	err := s.locked(teamInstance, func() error {
 		if previous != nil {
-			current, _, err := s.Read(team)
+			current, _, err := s.Read(teamInstance)
 			if err != nil {
 				return err
 			}
@@ -80,7 +80,7 @@ func (s Store) begin(team domainname.InstanceName, launch LaunchInputs, previous
 		}
 		generation = staffing.LaunchRef(s.newGeneration())
 		reg := staffing.Registration{
-			Ref: generation, Instance: team.String(), Template: launch.Template.String(),
+			Ref: generation, Instance: teamInstance.String(), Template: launch.Template.String(),
 			Place: staffing.LaunchPlace{Project: launch.Project.String(), Layer: string(launch.Layer),
 				TeamYAML: launch.TeamYAML.String(), Workspace: staffing.Workspace(launch.Workspace)},
 			StartedAt: launch.StartedAt, Executable: launch.Executable, Lang: launch.Lang, Reserved: previous != nil,
@@ -88,7 +88,7 @@ func (s Store) begin(team domainname.InstanceName, launch LaunchInputs, previous
 		for _, slot := range launch.Workers {
 			reg.WorkerProfilesAtLaunch = append(reg.WorkerProfilesAtLaunch, staffing.WorkerProfileAtLaunch(slot))
 		}
-		return s.writeLaunch(team, staffing.Restore(reg))
+		return s.writeLaunch(teamInstance, staffing.Restore(reg))
 	})
 	if err != nil {
 		return "", err
@@ -97,13 +97,13 @@ func (s Store) begin(team domainname.InstanceName, launch LaunchInputs, previous
 }
 
 // Publish marks the reserved run as placed.
-func (s Store) Publish(team domainname.InstanceName, generation staffing.LaunchRef) error {
-	return s.update(team, generation, (*staffing.Launch).Publish)
+func (s Store) Publish(teamInstance domainname.InstanceName, generation staffing.LaunchRef) error {
+	return s.update(teamInstance, generation, (*staffing.Launch).Publish)
 }
 
 // PublishStartup records the up outcome in the same write that publishes the run.
-func (s Store) PublishStartup(team domainname.InstanceName, generation staffing.LaunchRef, result staffing.StartupResult) error {
-	return s.update(team, generation, func(l *staffing.Launch) {
+func (s Store) PublishStartup(teamInstance domainname.InstanceName, generation staffing.LaunchRef, result staffing.StartupResult) error {
+	return s.update(teamInstance, generation, func(l *staffing.Launch) {
 		l.RecordStartup(result)
 		l.Publish()
 	})
@@ -203,7 +203,7 @@ func (s Store) SameFile(state Reading) bool {
 	return err == nil && source.SameVersion(current, state.file)
 }
 
-// List reads current teams in filename order. Lock files are in a subdirectory.
+// List reads current team instances in filename order. Lock files are in a subdirectory.
 func (s Store) List() ([]Reading, error) {
 	return s.list(s.Read)
 }
@@ -259,7 +259,7 @@ func (s Store) receive(name domainname.InstanceName, generation staffing.LaunchR
 	return s.update(name, generation, func(l *staffing.Launch) { l.Receive(received, process) })
 }
 
-// Hire records one worker without changing the team's receipts.
+// Hire records one worker without changing the team instance's receipts.
 func (s Store) Hire(name domainname.InstanceName, generation staffing.LaunchRef, worker Worker) error {
 	return s.update(name, generation, func(l *staffing.Launch) { l.Hire(staffing.Hire(worker)) })
 }
@@ -269,7 +269,7 @@ func (s Store) RemoveWorker(name domainname.InstanceName, generation staffing.La
 	return s.update(name, generation, func(l *staffing.Launch) { l.RemoveHire(worker) })
 }
 
-// End removes the team's state after its panes have been closed.
+// End removes the team instance's state after its panes have been closed.
 func (s Store) End(name domainname.InstanceName) error {
 	return s.locked(name, func() error {
 		err := os.Remove(s.Path(name))
@@ -307,14 +307,14 @@ func (s Store) write(name domainname.InstanceName, data any) error {
 }
 
 // EndGeneration removes only the specified generation.
-func (s Store) EndGeneration(team domainname.InstanceName, generation staffing.LaunchRef) error {
-	return s.WithGeneration(team, generation, func(Reading) error { return os.Remove(s.Path(team)) })
+func (s Store) EndGeneration(teamInstance domainname.InstanceName, generation staffing.LaunchRef) error {
+	return s.WithGeneration(teamInstance, generation, func(Reading) error { return os.Remove(s.Path(teamInstance)) })
 }
 
 // WithGeneration holds the name's lock while using generation-sensitive data.
-func (s Store) WithGeneration(team domainname.InstanceName, generation staffing.LaunchRef, fn func(Reading) error) error {
-	return s.locked(team, func() error {
-		state, exists, err := s.Read(team)
+func (s Store) WithGeneration(teamInstance domainname.InstanceName, generation staffing.LaunchRef, fn func(Reading) error) error {
+	return s.locked(teamInstance, func() error {
+		state, exists, err := s.Read(teamInstance)
 		if err != nil || !exists || state.Generation() != generation {
 			return err
 		}
@@ -323,19 +323,19 @@ func (s Store) WithGeneration(team domainname.InstanceName, generation staffing.
 }
 
 // Finish runs cleanup and removes the matching generation under its lock.
-func (s Store) Finish(team domainname.InstanceName, generation staffing.LaunchRef, outcome staffing.LaunchDown, cleanup func() error) error {
-	return s.WithGeneration(team, generation, func(current Reading) error {
+func (s Store) Finish(teamInstance domainname.InstanceName, generation staffing.LaunchRef, outcome staffing.LaunchDown, cleanup func() error) error {
+	return s.WithGeneration(teamInstance, generation, func(current Reading) error {
 		if !current.model.CanFinishDown(outcome) {
 			return ErrRunChanged
 		}
-		return errors.Join(cleanup(), os.Remove(s.Path(team)))
+		return errors.Join(cleanup(), os.Remove(s.Path(teamInstance)))
 	})
 }
 
 // IfUnregistered runs legacy cleanup only while the name has no registration.
-func (s Store) IfUnregistered(team domainname.InstanceName, apply func() error) error {
-	return s.locked(team, func() error {
-		_, exists, err := s.Read(team)
+func (s Store) IfUnregistered(teamInstance domainname.InstanceName, apply func() error) error {
+	return s.locked(teamInstance, func() error {
+		_, exists, err := s.Read(teamInstance)
 		if err != nil || exists {
 			return err
 		}

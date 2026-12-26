@@ -10,7 +10,7 @@ import (
 )
 
 // TestWithCallsAddUp checks two texts read at once (spec/38 N2): a screen that
-// checks a definition's role change and the document the new role needs reads
+// checks a template's role change and the document the new role needs reads
 // both, and the change is not lost.
 func TestWithCallsAddUp(t *testing.T) {
 	l := newLayers(t)
@@ -122,7 +122,7 @@ func TestRolesIsOneRowPerRole(t *testing.T) {
 	}
 }
 
-// TestRolesKeepsARoleWithoutADocument: a role a definition names stays a row
+// TestRolesKeepsARoleWithoutADocument: a role a template names stays a row
 // when no layer holds a document for it, so a screen can offer to make one
 // (3.5, spec/38 T2).
 func TestRolesKeepsARoleWithoutADocument(t *testing.T) {
@@ -142,13 +142,13 @@ func TestRolesKeepsARoleWithoutADocument(t *testing.T) {
 	}
 	absent, ok := byName["absent-role"]
 	if !ok {
-		t.Fatalf("the role a definition names is not a row: %+v", roles)
+		t.Fatalf("the role a template names is not a row: %+v", roles)
 	}
 	if absent.HasDocument || absent.Path != "" || absent.Outside || absent.UnusedPath != "" {
 		t.Errorf("absent-role = %+v, want a row with no document", absent)
 	}
 	// The document the renamed member left is still the layer's, so it is a row
-	// of its own even though no definition names it now.
+	// of its own even though no template names it now.
 	if left := byName["impl-role"]; !left.HasDocument || left.Path == "" {
 		t.Errorf("impl-role = %+v, want the document the layer still holds", left)
 	}
@@ -175,7 +175,7 @@ func TestRolesTakesARoleLeftAsMarkdown(t *testing.T) {
 }
 
 // TestRolesTakesTheDocumentsTheLayersHold: a document a layer holds is a row
-// even when no definition names it, and the project's document wins where both
+// even when no template names it, and the project's document wins where both
 // layers hold one (3.5, K1, spec/38 T2).
 func TestRolesTakesTheDocumentsTheLayersHold(t *testing.T) {
 	l := newLayers(t)

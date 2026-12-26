@@ -11,8 +11,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// This file applies the drift between the saved definitions and the running
-// teams (d-36ef): the screens' POST /api/apply. The operation is the one sheet a
+// This file applies the drift between the saved templates and the running
+// team instances (d-36ef): the screens' POST /api/apply. The operation is the one sheet a
 // person works with; what hergy does for each member follows from the drift the
 // reading found (ApplyMember.How). The work goes on after the answer, so the
 // sheet reads its progress and any startup question the way it reads a start's.
@@ -64,9 +64,9 @@ func observeApply(op *hqprogress.Operation, event Event) {
 	}
 }
 
-// applyLaunch is the answer's starting state: the teams and members it applies,
-// and nothing else. A request of one team names it; one that spans teams leaves
-// the team and its project empty, because naming one would be a lie about the
+// applyLaunch is the answer's starting state: the team instances and members it applies,
+// and nothing else. A request of one team instance names it; one that spans team instances leaves
+// the team instance and its project empty, because naming one would be a lie about the
 // other.
 func applyLaunch(selected []PlannedMember) hqprogress.Launch {
 	launch := hqprogress.Launch{

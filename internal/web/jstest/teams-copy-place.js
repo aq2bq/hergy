@@ -1,5 +1,5 @@
 // teams-copy-place.js lays out the teams screen for the copy's own tests
-// (r-a028, ac-f07b, ac-456e): a headquarters with one definition under beta's
+// (r-a028, ac-f07b, ac-456e): a headquarters with one template under beta's
 // head and nothing in the global layer, the check's answer for the copy, and the
 // presses a person makes.
 //
@@ -22,7 +22,7 @@ const projects = {
   ],
 };
 
-// definition is beta's own definition: the row a person copies into the global
+// template is beta's own template: the row a person copies into the global
 // layer.
 const definition = {
   name: 'beta-dev', effective: 'project',

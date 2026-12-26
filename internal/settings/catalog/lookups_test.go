@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// refs is the refs of one definition written as "definition/member[/purpose]",
+// refs is the refs of one template written as "template/member[/purpose]",
 // so a test says what it wants in one line.
 func refs(list []MemberRef) []string {
 	out := make([]string, 0, len(list))
@@ -48,8 +48,8 @@ func TestReadersOfARoleDocument(t *testing.T) {
 	sameRefs(t, "readers of a document nobody reads", cat.Readers(filepath.Join(l.local, "roles", "absent.md")))
 }
 
-// TestReadersOfAnAgreement: a team's own agreement is read by that team's
-// members alone (C8). The agreement every team used to share is read by nobody
+// TestReadersOfAnAgreement: a team template's own agreement is read by that team template's
+// members alone (C8). The agreement every team template used to share is read by nobody
 // now, so it names nobody (d-31ad).
 func TestReadersOfAnAgreement(t *testing.T) {
 	l := newLayers(t)
@@ -65,8 +65,8 @@ func TestReadersOfAnAgreement(t *testing.T) {
 	sameRefs(t, "readers of the team's own agreement", cat.Readers(own), "t/a", "t/b")
 }
 
-// TestReadersAcrossDefinitions: a role document is the layer's (K5), so the same
-// role played in two definitions is read in both (C8).
+// TestReadersAcrossTemplates: a role document is the layer's (K5), so the same
+// role played in two templates is read in both (C8).
 func TestReadersAcrossTemplates(t *testing.T) {
 	l := newLayers(t)
 	l.writeFullTeam(t, source.LayerLocal, "t", "m")
@@ -78,7 +78,7 @@ func TestReadersAcrossTemplates(t *testing.T) {
 	sameRefs(t, "role users", cat.RoleUsers("lead-role"), "second/a", "t/a")
 }
 
-// TestReadersLeaveOutADefinitionThatDoesNotRead: what cannot be read has no
+// TestReadersLeaveOutATemplateThatDoesNotRead: what cannot be read has no
 // members to name (C8).
 func TestReadersLeaveOutATemplateThatDoesNotRead(t *testing.T) {
 	l := newLayers(t)

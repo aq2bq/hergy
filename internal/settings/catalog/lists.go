@@ -27,7 +27,7 @@ type RoleEntry struct {
 	// UnusedPath is the same-named document that is not used: the other
 	// layer's when both hold one, and "" when they do not.
 	UnusedPath string
-	// HasDocument says a document is there to read. A role a definition names
+	// HasDocument says a document is there to read. A role a template names
 	// may have none; the row stays, and a screen offers to make one (3.5, W8).
 	HasDocument bool
 }
@@ -35,7 +35,7 @@ type RoleEntry struct {
 // Roles is every role a name resolves to, as the roles list shows it (3.5,
 // spec/38 T2): one row per name, the project's document where both layers hold
 // the name. A role a team template names is a row whether or not a document is
-// there — a role is born when a member names one (3.5), and a definition that
+// there — a role is born when a member names one (3.5), and a template that
 // does not read still names its members' roles (spec-roles 1.2.10) — and a role
 // document a layer holds is a row too. The order is the project's document names
 // first, then the names only the shared layer holds, then the names no document
@@ -100,7 +100,7 @@ type ProfileEntry struct {
 // layers define the name.
 //
 // A layer whose profiles.yaml does not read contributes no rows: what cannot be
-// read has no names to show, and the definitions that name one of them say so
+// read has no names to show, and the templates that name one of them say so
 // where they are read.
 func (c *Catalog) ProfileEntries() []ProfileEntry {
 	byName := map[string]*ProfileEntry{}
@@ -142,7 +142,7 @@ func (c *Catalog) ProfileEntries() []ProfileEntry {
 }
 
 // namedRoles is every role the team templates name, read from each file as it
-// is: a definition that does not read still names the roles its members play, so
+// is: a template that does not read still names the roles its members play, so
 // the role screen shows a row for a role a member points at (spec-roles 1.2.10).
 func (c *Catalog) namedRoles() []string {
 	var out []string

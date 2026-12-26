@@ -35,7 +35,7 @@ func TestLastPromptReceiptIsPerMemberAndExactTarget(t *testing.T) {
 		t.Fatal("foreign path adopted")
 	}
 	if _, ok := state.ReceiptFor(projectPath(f.proj), path, "other", "lead"); ok {
-		t.Fatal("foreign definition adopted")
+		t.Fatal("foreign template adopted")
 	}
 }
 func TestPromptHistoryReadsLiveMembersOnly(t *testing.T) {

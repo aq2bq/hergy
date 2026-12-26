@@ -56,7 +56,7 @@ func buildGlossary() []term {
 		{id: "team-instance"},
 		{id: "description", banned: []ban{
 			// mission: was the old key on team.yaml and the old word for this
-			// line (d-5f55): a definition that still writes it is stopped with
+			// line (d-5f55): a template that still writes it is stopped with
 			// the sentence that says how to rewrite it, and no other sentence
 			// names it. The refusal's own message is the one place the old key
 			// is written, because it is what a person has to remove.
@@ -473,11 +473,11 @@ var localeTeamExceptions = map[string]struct {
 	fragments []string
 	reason    string
 }{
-	"usage":                              {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
-	"cheat.people":                       {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
-	"error.rename_definition_workaround": {[]string{"team:"}, "team.yaml key"},
-	"error.team_name_mismatch":           {[]string{"`team`"}, "team.yaml key"},
-	"error.shared_agreement_gone":        {[]string{"全チームの規則"}, "historical label for the retired shared agreement"},
+	"usage":                            {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
+	"cheat.people":                     {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
+	"error.rename_template_workaround": {[]string{"team:"}, "team.yaml key"},
+	"error.team_name_mismatch":         {[]string{"`team`"}, "team.yaml key"},
+	"error.shared_agreement_gone":      {[]string{"全チームの規則"}, "historical label for the retired shared agreement"},
 }
 
 var localeTeamSyntax = regexp.MustCompile(`--team\b|\bteam\.yaml\b|%+\{team\}|<team>|\bteam/worker\b|/api/team\b|/teams\b|\bteams/`)

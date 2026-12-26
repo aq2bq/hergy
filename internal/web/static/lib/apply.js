@@ -32,12 +32,12 @@ import {
   close,
   send,
   memberStateWord
-} from "../chunk/nav-hzkfsyt8.js";
+} from "../chunk/nav-jq36m75n.js";
 import {
   term
-} from "../chunk/nav-9h2qsf9e.js";
-import"../chunk/nav-mw8xkdfk.js";
-import"../chunk/nav-rptt8n1v.js";
+} from "../chunk/nav-bbw1tvbh.js";
+import"../chunk/nav-95tqqrdh.js";
+import"../chunk/nav-ekwx5p3a.js";
 
 // lib/apply/view.tsx
 var STATE = {
@@ -196,7 +196,7 @@ function Instance({ group }) {
   }));
   const broken = group.error ? /* @__PURE__ */ u("p", {
     class: "apl-err",
-    "data-role": "definition-error",
+    "data-role": "template-error",
     children: group.error
   }) : "";
   return /* @__PURE__ */ u("div", {

@@ -5,13 +5,13 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 )
 
-// TurnEdge identifies two registered members connected by a definition edge.
+// TurnEdge identifies two registered members connected by a template edge.
 type TurnEdge struct {
 	From, To MemberRef
 }
 
 // TurnEdges resolves the registered endpoints of the last confirmed prompt's
-// edges. An older receipt without destinations uses the loaded definition.
+// edges. An older receipt without destinations uses the loaded template.
 func (l *Launch) TurnEdges(fallback []settings.Edge) []TurnEdge {
 	naming := name.RunningNames(l.Name().Ref())
 	members := make(map[string]MemberRef)

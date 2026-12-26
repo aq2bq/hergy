@@ -190,7 +190,7 @@ export const test = base.extend<{ reads: Screen; app: App; observations: void }>
 });
 
 // hergyNew is `hergy new <name> --lang ja` run in a project of its own, and the
-// files it wrote, read back: the definition's two files, the role documents it
+// files it wrote, read back: the template's two files, the role documents it
 // writes beside them, and its profiles.yaml. A walk holds a save of the team
 // screen to these byte for byte (internal/cli/e2e_teams_test.go read
 // scaffold.Team's own files; this is the command a person runs instead).

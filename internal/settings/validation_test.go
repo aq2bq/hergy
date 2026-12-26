@@ -111,17 +111,17 @@ func TestRoleHeadingAndRuleExclusion(t *testing.T) {
 func TestTemplateSelectsOverridesAndReportsInvalidSettings(t *testing.T) {
 	const valid = "%{role_doc}\n%{docs}"
 	for _, tc := range []struct {
-		name, team, want string
-		member           MemberNode
-		source           PromptTemplateSource
+		name, teamPrompt, want string
+		member                 MemberNode
+		source                 PromptTemplateSource
 	}{
-		{name: "explicit member", team: "team", member: MemberNode{Prompt: "member", HasPrompt: true}, want: "member", source: MemberPromptTemplate},
-		{name: "explicit empty", team: "team", member: MemberNode{HasPrompt: true}, source: MemberPromptTemplate},
-		{name: "team template", team: "team", want: "team", source: TeamPromptTemplate},
+		{name: "explicit member", teamPrompt: "team", member: MemberNode{Prompt: "member", HasPrompt: true}, want: "member", source: MemberPromptTemplate},
+		{name: "explicit empty", teamPrompt: "team", member: MemberNode{HasPrompt: true}, source: MemberPromptTemplate},
+		{name: "team template", teamPrompt: "team", want: "team", source: TeamPromptTemplate},
 		{name: "default", want: valid, source: DefaultPromptTemplate},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got, source := tc.member.SelectPromptTemplate(tc.team, valid); got != tc.want || source != tc.source {
+			if got, source := tc.member.SelectPromptTemplate(tc.teamPrompt, valid); got != tc.want || source != tc.source {
 				t.Errorf("SelectTemplate() = %q, %v; want %q, %v", got, source, tc.want, tc.source)
 			}
 		})

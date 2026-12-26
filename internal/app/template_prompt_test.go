@@ -40,7 +40,7 @@ func testProfiles(dir string) map[string]settings.Profile {
 }
 
 // layer is one test's layer: the root a team template stands in, and that
-// definition's own directory. The layer holds the documents that are not the
+// template's own directory. The layer holds the documents that are not the
 // team's own (段 4): roles/<role>.md, and agreement.md when the layer writes
 // one.
 type layer struct {
@@ -48,7 +48,7 @@ type layer struct {
 	team string // the team template's own directory (teams/t)
 }
 
-// newLayer builds a layer with the definition's directory, a role document for
+// newLayer builds a layer with the template's directory, a role document for
 // the role every test team names (r), and the shared agreement when one is given
 // (empty for none).
 func newLayer(t *testing.T, shared string) layer {
@@ -83,14 +83,14 @@ func (l layer) rel(t *testing.T, path string) string {
 	return filepath.ToSlash(out)
 }
 
-// built is one team template read: the definition itself and its members as
+// built is one team template read: the template itself and its members as
 // the launcher would take them (the same projection app builds).
 type built struct {
 	def    *templatefile.File
 	starts []staffing.MemberStart
 }
 
-// parseTeam reads a team.yaml body written into the layer's definition, with the
+// parseTeam reads a team.yaml body written into the layer's template, with the
 // one test profile.
 func parseTeam(t *testing.T, l layer, text string) (*built, error) {
 	t.Helper()

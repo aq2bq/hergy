@@ -5,17 +5,17 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// Target uses the witnessed name before building a target from the definition
+// Target uses the witnessed name before building a target from the template
 // or worker spelling. An invalid orphan follows the absent-recipient path.
-func Target(team domainname.InstanceName, witnessed domainname.Seen, member domainname.MemberName, short string) (domainname.Target, error) {
+func Target(teamInstance domainname.InstanceName, witnessed domainname.Seen, member domainname.MemberName, short string) (domainname.Target, error) {
 	if witnessed.String() != "" {
 		return witnessed, nil
 	}
-	if target, err := team.Member(member); err == nil {
+	if target, err := teamInstance.Member(member); err == nil {
 		return target, nil
 	}
 	if worker, err := domainname.ParseWorkerName(short); err == nil {
-		if target, err := team.Worker(worker); err == nil {
+		if target, err := teamInstance.Worker(worker); err == nil {
 			return target, nil
 		}
 	}

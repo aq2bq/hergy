@@ -15,7 +15,7 @@ import (
 )
 
 // Part is one part of a member's prompt a change can move. The set is what the
-// model says a definition change moves (I13, I16): the parties a member hands
+// model says a template change moves (I13, I16): the parties a member hands
 // the turn to, the workers it may hire, the roster, the role document, the
 // agreements, and, from the profile the member names, how it is started and the
 // environment its pane is made with.
@@ -32,8 +32,8 @@ const (
 	// RoleDocument is the role document a member reads; a role change reads a
 	// different one.
 	RoleDocument
-	// Agreements is the team's own agreement a member reads. The agreement
-	// every team used to share is not read any more (d-31ad).
+	// Agreements is the team template's own agreement a member reads. The agreement
+	// every team template used to share is not read any more (d-31ad).
 	Agreements
 	// Launch is how a member's agent is started: its profile's kind and args.
 	Launch
@@ -61,18 +61,18 @@ type PartChange struct {
 	Changed []Named
 }
 
-// Change is one member whose prompt a definition change moves, and the
-// definition it belongs to: a change to one definition's team.yaml is only that
-// definition's teams' to take up (I16).
+// Change is one member whose prompt a template change moves, and the
+// template it belongs to: a change to one template's team.yaml is only that
+// template's team templates' to take up (I16).
 type Change struct {
 	Member   string
 	Template string
 	Parts    []PartChange
 }
 
-// View is one read state of a definition, as the effects are read from it: the
-// definition itself, the profiles its members name, and the facts a prompt is
-// built with (prompt.Run). Of compares two views of the same definition, before
+// View is one read state of a template, as the effects are read from it: the
+// template itself, the profiles its members name, and the facts a prompt is
+// built with (prompt.Run). Of compares two views of the same template, before
 // and after an edit.
 type View struct {
 	Template     *templatefile.File
@@ -88,18 +88,18 @@ type View struct {
 // after (prompt.Member for the documents, prompt.TurnsOf and prompt.RosterOf, and the graph for workers), and the launch and env parts come from the
 // profile the member names. When the two prompts read the same text, the parts
 // that live in that text (the turns, the workers, the roster) are left out: a
-// definition that writes no %{turns} does not move the text when a turn moves,
+// template that writes no %{turns} does not move the text when a turn moves,
 // so a screen should say nothing (C4). A member that reads the same on both
 // sides has no Change.
 func Of(before, after View) []Change {
-	team := before.Run.Instance
-	if team.String() == "" {
-		team = domainname.TemplateNames(before.Template.Name)
+	teamTemplate := before.Run.Instance
+	if teamTemplate.String() == "" {
+		teamTemplate = domainname.TemplateNames(before.Template.Name)
 	}
-	before.Run.Instance = team
-	after.Run.Instance = team
+	before.Run.Instance = teamTemplate
+	after.Run.Instance = teamTemplate
 
-	rosterMoves := !slices.Equal(prompt.RosterOf(before.Template, team, before.Run), prompt.RosterOf(after.Template, team, after.Run))
+	rosterMoves := !slices.Equal(prompt.RosterOf(before.Template, teamTemplate, before.Run), prompt.RosterOf(after.Template, teamTemplate, after.Run))
 
 	var changes []Change
 	for i := range before.Template.Graph.Members {
@@ -114,7 +114,7 @@ func Of(before, after View) []Change {
 		ab, aErr := prompt.Member(after.Template, &am, after.Run)
 		var parts []PartChange
 		parts = append(parts, documentParts(before, after, bb, bErr, ab, aErr, bm, am)...)
-		if p := diffTurns(prompt.TurnsOf(before.Template, bm.Name.String(), team), prompt.TurnsOf(after.Template, am.Name.String(), team), team); p != nil {
+		if p := diffTurns(prompt.TurnsOf(before.Template, bm.Name.String(), teamTemplate), prompt.TurnsOf(after.Template, am.Name.String(), teamTemplate), teamTemplate); p != nil {
 			parts = append(parts, *p)
 		}
 		if p := diffWorkers(before.Template.Graph.WorkersFor(bm.Name.String()), after.Template.Graph.WorkersFor(am.Name.String())); p != nil {
@@ -137,9 +137,9 @@ func Of(before, after View) []Change {
 // promptPartsOnly is the parts that stay when the two prompts read the same
 // text: the ones that do not live in the text. The parts that do live in it —
 // the turns, the workers, the roster, the role document and the agreements —
-// are left out, because a change they carry reaches no member of this team
+// are left out, because a change they carry reaches no member of this team template
 // (spec/42 N1: a document written back with the same values reads the same, so
-// a team is not told to take it up). A launch or an env reaches a pane, not the
+// a team template is not told to take it up). A launch or an env reaches a pane, not the
 // sentences, so it is reported either way.
 func promptPartsOnly(parts []PartChange) []PartChange {
 	out := parts[:0:0]
@@ -251,22 +251,22 @@ func profileParts(before, after View, bm, am settings.MemberNode) []PartChange {
 // named as a member reads them (the short member name, not the agent name). A
 // turn is its party: a role that moved under the same party is not a turn change
 // (the roster part carries that), so the party's role is only read for the line.
-func diffTurns(before, after []prompt.TurnPart, team domainname.Naming) *PartChange {
-	removed := turnsOnly(before, after, team)
-	added := turnsOnly(after, before, team)
+func diffTurns(before, after []prompt.TurnPart, teamTemplate domainname.Naming) *PartChange {
+	removed := turnsOnly(before, after, teamTemplate)
+	added := turnsOnly(after, before, teamTemplate)
 	if len(removed) == 0 && len(added) == 0 {
 		return nil
 	}
 	return &PartChange{Part: Turns, Removed: removed, Added: added}
 }
 
-func turnsOnly(from, other []prompt.TurnPart, team domainname.Naming) []Named {
+func turnsOnly(from, other []prompt.TurnPart, teamTemplate domainname.Naming) []Named {
 	var out []Named
 	for _, turn := range from {
 		if hasTurnParty(other, turn.Name) {
 			continue
 		}
-		out = append(out, Named{Name: team.Short(turn.Name), Role: turn.Role})
+		out = append(out, Named{Name: teamTemplate.Short(turn.Name), Role: turn.Role})
 	}
 	return out
 }

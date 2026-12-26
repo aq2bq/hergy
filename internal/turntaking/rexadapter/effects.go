@@ -23,7 +23,7 @@ type Prompter interface {
 }
 
 // Effects makes the chosen Turn-taking effects visible and supplies the
-// results of terminal input back to the same Team.
+// results of terminal input back to the same Team instance.
 type Effects struct {
 	Instance *turntaking.Instance
 	Band     *Band

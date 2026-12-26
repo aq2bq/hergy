@@ -1,5 +1,5 @@
 // Package launchlog stores append-only launch history. It records the project,
-// team, definition path, time and workspace; current run state lives elsewhere.
+// team instance, template path, time and workspace; current run state lives elsewhere.
 package launchlog
 
 import (
@@ -50,14 +50,14 @@ type Record struct {
 	projectPath, templatePath domainplace.Project
 }
 
-// StartedInWorkspace reports a team start with both workspace identifiers.
+// StartedInWorkspace reports a team instance start with both workspace identifiers.
 // Later prompt operations create no tab and cannot replace its workspace.
 func (r Record) StartedInWorkspace() bool {
 	return r.Command == CommandUp && r.Workspace != "" && r.WorkspaceID != ""
 }
 
 // Workspace is one Rex workspace as a launch names it: the label a person
-// reads, and the id it had when the team was started there.
+// reads, and the id it had when the team instance was started there.
 type Workspace struct {
 	Label string
 	ID    string
@@ -158,7 +158,7 @@ func parseRecords(text string) ([]Record, error) {
 			return nil, fmt.Errorf("%s line %d: %w", logName, i+1, err)
 		}
 		// Old versions wrote hires into this file. They are not launch history,
-		// even when their team, definition or workspace fields are populated.
+		// even when their team instance, template or workspace fields are populated.
 		if rec.Command == "hire" {
 			continue
 		}
@@ -167,12 +167,12 @@ func parseRecords(text string) ([]Record, error) {
 	return out, nil
 }
 
-// Latest is the newest workspace-bearing up of a definition, and whether one
-// exists. A team running under another name (--as) belongs to the definition it
+// Latest is the newest workspace-bearing up of a template, and whether one
+// exists. A team instance running under another name (--as) belongs to the template it
 // was launched from.
 //
-// The definition is named by the team.yaml its launch read: this machine's record
-// holds every project's launches, and two projects can hold a definition of the
+// The template is named by the team.yaml its launch read: this machine's record
+// holds every project's launches, and two projects can hold a template of the
 // same name, so the layer and the name alone would hand back another project's
 // launch (M1).
 func (l Log) Latest(teamYAML domainplace.Project) (Record, bool, error) {

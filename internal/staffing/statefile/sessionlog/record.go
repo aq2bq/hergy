@@ -20,7 +20,7 @@ type Recorder struct {
 	Report func(error)
 }
 
-// Begin records the creation of the team's tab, even if its agents fail to start.
+// Begin records the creation of the team instance's tab, even if its agents fail to start.
 func (r Recorder) Begin(starts ...staffing.MemberStart) {
 	refs := make(map[string]SessionID)
 	for _, start := range starts {
@@ -31,7 +31,7 @@ func (r Recorder) Begin(starts ...staffing.MemberStart) {
 	r.save(r.Run(), Record{Phase: Began, PlannedResume: refs})
 }
 
-// Booted marks a resumed team's completed boot.
+// Booted marks a resumed team instance's completed boot.
 func (r Recorder) Booted(starts []staffing.MemberStart) {
 	if slices.ContainsFunc(starts, func(s staffing.MemberStart) bool { return s.Resume != nil }) {
 		r.save(r.Run(), Record{Phase: Booted})
@@ -159,18 +159,18 @@ func (r Record) withSession(agent rexadapter.Agent) Record {
 }
 
 // ConfirmsLiveAttempt matches the recorded pane, member and agent kind in
-// the launch's observed team or worker tab.
-func (r Record) ConfirmsLiveAttempt(team domainname.InstanceName, tabs []rexadapter.Tab, agents []rexadapter.Agent) bool {
+// the launch's observed team instance or worker tab.
+func (r Record) ConfirmsLiveAttempt(teamInstance domainname.InstanceName, tabs []rexadapter.Tab, agents []rexadapter.Agent) bool {
 	if r.Pane == "" {
 		return false
 	}
-	label := team.String()
+	label := teamInstance.String()
 	if r.Worker {
 		worker, err := domainname.ParseWorkerName(r.Name)
 		if err != nil {
 			return false
 		}
-		label = team.WorkerTab(worker).String()
+		label = teamInstance.WorkerTab(worker).String()
 	}
 	tabID := ""
 	for _, tab := range tabs {

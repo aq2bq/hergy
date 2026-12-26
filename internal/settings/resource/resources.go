@@ -75,7 +75,7 @@ func (r Target) Values() (domainplace.Kind, domainplace.Place, string) {
 	return domainplace.Kind(255), domainplace.Place{}, ""
 }
 
-// Part selects the independently versioned document of a definition.
+// Part selects the independently versioned document of a template.
 type Part uint8
 
 // Resource parts have independent hashes.
@@ -172,7 +172,7 @@ func (s Scope) ReadResource(target Target, part Part) (File, *Failure) {
 }
 
 // Edit expresses the kind-specific change. Profile edits apply to the
-// complete containing file; definition operations preserve untouched lines.
+// complete containing file; template operations preserve untouched lines.
 type Edit struct {
 	Part     Part
 	Text     string
@@ -218,7 +218,7 @@ type SaveOperation struct {
 	After func() *Failure
 }
 
-// Save is the only saving sequence. Kind definitions cannot reorder
+// Save is the only saving sequence. Kind templates cannot reorder
 // reading, unreadable refusal, conflict, validation, conditional write or cleanup.
 func Save(expected string, missingHash bool, d SaveOperation) (Saved, *Failure) {
 	before, bad := d.Read()
@@ -384,7 +384,7 @@ func (s Scope) resourceProblems(ref domainplace.Ref, part Part, path, text strin
 			return documentStops(check.Agreement(check.AgreementInput{Catalog: s.Catalog, Name: ref.Name(), Place: ref.Place().Layer(), Text: text}))
 		}
 		var out []string
-		for _, p := range check.Team(check.TeamInput{Catalog: s.Catalog.With(path, text), Name: ref.Name(), Layer: ref.Place().Layer()}).Problems {
+		for _, p := range check.InspectTemplate(check.TemplateInput{Catalog: s.Catalog.With(path, text), Name: ref.Name(), Layer: ref.Place().Layer()}).Problems {
 			if p.Stops && (p.Kind != check.KindGraph || !strings.HasPrefix(p.Field, "node:")) {
 				out = append(out, p.Text)
 			}
@@ -464,7 +464,7 @@ func (s Scope) ApplyEdit(path string, before File, in Edit) (string, *Failure) {
 }
 
 // CopyResource saves the role/profile snapshot supplied by the caller. A
-// definition copy uses SaveDefinitionDraft and reads its source again.
+// template copy uses SaveTemplateDraft and reads its source again.
 func (s Scope) CopyResource(ref domainplace.Ref, in Edit) (Saved, *Failure) {
 	in.Original = nil
 	in.Create = true

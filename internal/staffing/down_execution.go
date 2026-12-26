@@ -9,8 +9,8 @@ type DownPane struct {
 }
 
 // CloseAttempt identifies the pane about to be closed or previewed.
-func (p PlannedPaneClose) CloseAttempt(team name.Seen, caller bool) DownPane {
-	return DownPane{PlannedPaneClose: p, Caller: caller, Watcher: !p.Worker && p.Name.String() == team.Watcher().String()}
+func (p PlannedPaneClose) CloseAttempt(teamInstance name.Seen, caller bool) DownPane {
+	return DownPane{PlannedPaneClose: p, Caller: caller, Watcher: !p.Worker && p.Name.String() == teamInstance.Watcher().String()}
 }
 
 // CloseRequestResult describes the attempt before Rex is observed again.
@@ -118,10 +118,10 @@ func (p DownPane) Notice(dry bool) DownNotice {
 }
 
 // InstanceSummary chooses between a close count and an already absent launch.
-func (d DownExecution) InstanceSummary(team name.Seen, dry bool, missing int) DownNotice {
+func (d DownExecution) InstanceSummary(teamInstance name.Seen, dry bool, missing int) DownNotice {
 	count := d.Counts().Total()
 	if count == 0 {
-		return DownNotice{Kind: DownNothingVisible, Target: team, Dry: dry}
+		return DownNotice{Kind: DownNothingVisible, Target: teamInstance, Dry: dry}
 	}
 	return DownNotice{Kind: DownCompleted, Dry: dry, Count: count, Missing: missing}
 }
@@ -147,12 +147,12 @@ func (e *DownTimeout) Error() string { return "timed out waiting for panes to cl
 
 // InstanceTimeout keeps the planned close order, then appends panes that were not
 // in that phase's plan in the order they were observed.
-func (p InstanceDownPlan) InstanceTimeout(team name.Seen, caller PaneRef, milliseconds int, remaining []DownPlacement) *DownTimeout {
+func (p InstanceDownPlan) InstanceTimeout(teamInstance name.Seen, caller PaneRef, milliseconds int, remaining []DownPlacement) *DownTimeout {
 	labels := make(map[PaneRef]name.Seen, len(remaining))
 	for _, pane := range remaining {
 		labels[pane.Pane] = pane.Name
 	}
-	result := &DownTimeout{Target: team, Caller: caller != "", Milliseconds: milliseconds}
+	result := &DownTimeout{Target: teamInstance, Caller: caller != "", Milliseconds: milliseconds}
 	for _, pane := range p.Panes {
 		if label, exists := labels[pane.Pane]; exists {
 			result.Remaining = append(result.Remaining, label)

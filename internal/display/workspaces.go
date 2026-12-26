@@ -10,7 +10,7 @@ import (
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
-// WorkspaceFrom is one workspace with the team in it and the team that last ran
+// WorkspaceFrom is one workspace with the team instance in it and the team instance that last ran
 // there.
 func WorkspaceFrom(space staffingrex.Workspace, running hqprogress.Workspace, last string) hqprogress.Workspace {
 	one := hqprogress.Workspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastInstance: last}
@@ -21,7 +21,7 @@ func WorkspaceFrom(space staffingrex.Workspace, running hqprogress.Workspace, la
 
 // WorkspaceChoices is the start sheet's workspaces in the order spec 5 章 gives:
 // the one it last ran in, the ones starting with the project's name, the other
-// free ones, and the ones with a team (which cannot be chosen).
+// free ones, and the ones with a team instance (which cannot be chosen).
 func WorkspaceChoices(workspaces []staffingrex.Workspace, occupied map[string]hqprogress.Workspace, last *hqprogress.Workspace, project domainplace.Project) []HQWorkspaceChoice {
 	prefix := filepath.Base(project.String())
 	choices := make([]HQWorkspaceChoice, 0, len(workspaces))

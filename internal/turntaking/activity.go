@@ -2,10 +2,10 @@ package turntaking
 
 import "time"
 
-// InstanceActivity classifies the team's current activity.
+// InstanceActivity classifies the team instance's current activity.
 type InstanceActivity uint8
 
-// Activity states distinguish the two ways a team waits for a person from work and rest.
+// Activity states distinguish the two ways a team instance waits for a person from work and rest.
 const (
 	Stalled InstanceActivity = iota
 	TeamWorking
@@ -32,7 +32,7 @@ type ActivityTiming struct {
 	Known, Lower bool
 }
 
-// ActivityJudgement binds the state of a team to the member and timing it is about.
+// ActivityJudgement binds the state of a team instance to the member and timing it is about.
 type ActivityJudgement struct {
 	state     InstanceActivity
 	member    string
@@ -40,7 +40,7 @@ type ActivityJudgement struct {
 	timing    ActivityTiming
 }
 
-// State returns the state decided for the team.
+// State returns the state decided for the team instance.
 func (j ActivityJudgement) State() InstanceActivity { return j.state }
 
 // Member returns the selected member's display label, when there is one.

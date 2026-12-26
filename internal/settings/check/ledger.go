@@ -22,19 +22,19 @@ type LedgerWrite struct {
 
 // Decider reads the decider of one question node. It is asked for the writes
 // that need it: a question add, whose name is "question to human" instead when
-// its decider is nobody in the team.
+// its decider is nobody in the team instance.
 type Decider func(node string) (string, error)
 
 // LedgerFindings is what one team template's ledger: rules say about the
-// ledger: every write of a writer of this team that a rule gives to other
-// members. teams are the names the definition runs under: its own, and the names
-// the launch record shows it was started as (--as). A writer of no name in teams
-// is not this team's writer and is not judged (spec-ledger: チームの外の書き手は見ない).
+// ledger: every write of a writer of this team instance that a rule gives to other
+// members. team instances are the names the template runs under: its own, and the names
+// the launch record shows it was started as (--as). A writer of no name in team instances
+// is not this team instance's writer and is not judged (spec-ledger: チームの外の書き手は見ない).
 //
 // It is a warning, not a stop: d-db1b keeps hergy from refusing a write. An
 // error is a question whose decider could not be read, which the caller reports
 // as a ledger that was not checked.
-func LedgerFindings(def *templatefile.File, teams []domainname.Naming, writes []LedgerWrite, decider Decider) ([]Finding, error) {
+func LedgerFindings(def *templatefile.File, teamInstances []domainname.Naming, writes []LedgerWrite, decider Decider) ([]Finding, error) {
 	if len(def.Ledger) == 0 {
 		return nil, nil
 	}
@@ -43,13 +43,13 @@ func LedgerFindings(def *templatefile.File, teams []domainname.Naming, writes []
 	judgesQuestion := hasLedgerRule(def, settings.QuestionAdd) || hasLedgerRule(def, settings.QuestionToHuman)
 	var out []Finding
 	for _, write := range writes {
-		team, member, ok := teamWriter(def, teams, write.Actor)
+		teamInstance, member, ok := teamWriter(def, teamInstances, write.Actor)
 		if !ok {
 			continue
 		}
 		name := writeName(write.Why)
 		if name == settings.QuestionAdd && judgesQuestion {
-			outside, err := asksOutsideInstance(def, teams, write.Node, decider)
+			outside, err := asksOutsideInstance(def, teamInstances, write.Node, decider)
 			if err != nil {
 				return nil, err
 			}
@@ -65,20 +65,20 @@ func LedgerFindings(def *templatefile.File, teams []domainname.Naming, writes []
 				Field: fmt.Sprintf("ledger[%d]", i),
 				Kind:  KindLedger,
 				Text: i18n.Tf("validate.ledger_breach",
-					write.Node, name, write.Actor, team, strings.Join(rule.Members, i18n.T("list.separator"))),
+					write.Node, name, write.Actor, teamInstance, strings.Join(rule.Members, i18n.T("list.separator"))),
 			})
 		}
 	}
 	return out, nil
 }
 
-// teamWriter is the team name and member name a writer of this team goes by, and
-// whether the actor is one at all. The longest team name whose "<name>-" the
-// actor starts with wins, so a team launched as "a-b" is not read as team "a"
-// with a member "b-lead"; a name that is no member of the definition is another
-// team's writer, or an older way of writing one, and is not this team's.
-func teamWriter(def *templatefile.File, teams []domainname.Naming, actor string) (string, string, bool) {
-	owner, short, ok := domainname.NamingSet(teams).Resolve(actor)
+// teamWriter is the team instance name and member name a writer of this team instance goes by, and
+// whether the actor is one at all. The longest team instance name whose "<name>-" the
+// actor starts with wins, so a team instance launched as "a-b" is not read as team instance "a"
+// with a member "b-lead"; a name that is no member of the template is another
+// team instance's writer, or an older way of writing one, and is not this team instance's.
+func teamWriter(def *templatefile.File, teamInstances []domainname.Naming, actor string) (string, string, bool) {
+	owner, short, ok := domainname.NamingSet(teamInstances).Resolve(actor)
 	if !ok {
 		return "", "", false
 	}
@@ -90,9 +90,9 @@ func teamWriter(def *templatefile.File, teams []domainname.Naming, actor string)
 }
 
 // asksOutsideInstance is whether a question's decider is no member of the team: the
-// human, another team, or nobody. A decider is written the way gy records a
+// human, another team instance, or nobody. A decider is written the way gy records a
 // writer, so a member's is its agent name.
-func asksOutsideInstance(def *templatefile.File, teams []domainname.Naming, node string, decider Decider) (bool, error) {
+func asksOutsideInstance(def *templatefile.File, teamInstances []domainname.Naming, node string, decider Decider) (bool, error) {
 	who, err := decider(node)
 	if err != nil {
 		return false, err
@@ -100,9 +100,9 @@ func asksOutsideInstance(def *templatefile.File, teams []domainname.Naming, node
 	if who == "" {
 		return true, nil
 	}
-	for _, team := range teams {
+	for _, teamInstance := range teamInstances {
 		for i := range def.Graph.Members {
-			if who == team.Member(def.Graph.Members[i].Name) {
+			if who == teamInstance.Member(def.Graph.Members[i].Name) {
 				return false, nil
 			}
 		}
@@ -123,7 +123,7 @@ func writeName(why string) string {
 	}
 }
 
-// hasLedgerRule reports whether the definition gives a rule about one write.
+// hasLedgerRule reports whether the template gives a rule about one write.
 func hasLedgerRule(def *templatefile.File, write string) bool {
 	for _, rule := range def.Ledger {
 		if rule.Write == write {
@@ -133,7 +133,7 @@ func hasLedgerRule(def *templatefile.File, write string) bool {
 	return false
 }
 
-// hasMember reports whether a name is one of the definition's member names.
+// hasMember reports whether a name is one of the template's member names.
 func hasMember(def *templatefile.File, name string) bool {
 	for i := range def.Graph.Members {
 		if def.Graph.Members[i].Name.String() == name {

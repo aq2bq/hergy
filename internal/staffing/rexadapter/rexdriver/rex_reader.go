@@ -263,8 +263,8 @@ func (r *RexReader) Layout(ctx context.Context) (Layout, error) {
 }
 
 // InstanceLayout reads one registration and its placement.
-func (r *RexReader) InstanceLayout(ctx context.Context, team name.InstanceName) (Layout, error) {
-	return r.layout(ctx, func() ([]staffingfile.Reading, error) { return r.teamRun(team) })
+func (r *RexReader) InstanceLayout(ctx context.Context, teamInstance name.InstanceName) (Layout, error) {
+	return r.layout(ctx, func() ([]staffingfile.Reading, error) { return r.teamRun(teamInstance) })
 }
 
 func (r *RexReader) layout(ctx context.Context, read func() ([]staffingfile.Reading, error)) (Layout, error) {
@@ -286,12 +286,12 @@ func (r *RexReader) All(ctx context.Context) (Snapshot, error) {
 }
 
 // Instance reads one registered run and its members.
-func (r *RexReader) Instance(ctx context.Context, team name.InstanceName) (Snapshot, error) {
-	return r.observe(ctx, func() ([]staffingfile.Reading, error) { return r.teamRun(team) }, false)
+func (r *RexReader) Instance(ctx context.Context, teamInstance name.InstanceName) (Snapshot, error) {
+	return r.observe(ctx, func() ([]staffingfile.Reading, error) { return r.teamRun(teamInstance) }, false)
 }
 
-func (r *RexReader) teamRun(team name.InstanceName) ([]staffingfile.Reading, error) {
-	run, found, err := r.registrations.Read(team)
+func (r *RexReader) teamRun(teamInstance name.InstanceName) ([]staffingfile.Reading, error) {
+	run, found, err := r.registrations.Read(teamInstance)
 	if err != nil || !found {
 		return nil, err
 	}

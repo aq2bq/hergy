@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Window is the inclusive period a native session belonged to a team member
+// Window is the inclusive period a native session belonged to a team instance member
 // or worker. A missing or reversed boundary leaves the session unreadable.
 type Window struct {
 	start time.Time

@@ -27,7 +27,7 @@ type HQTeamGroup = components['schemas']['HQTeamGroup'];
 type HQRoleGroup = components['schemas']['HQRoleGroup'];
 type HQProfileGroup = components['schemas']['HQProfileGroup'];
 type TeamItem = components['schemas']['TeamItem'];
-type TeamDocument = components['schemas']['TeamDocument'];
+type TemplateDocument = components['schemas']['TeamDocument'];
 type AnyGroup = HQTeamGroup | HQRoleGroup | HQProfileGroup;
 type HQLaunch = components['schemas']['HQLaunch'];
 type GroupKind = 'teams' | 'roles' | 'profiles';
@@ -102,28 +102,28 @@ export function runningFor(templateName: string, place: string, project: string)
 }
 export const runningInstance = (name: string): RunningInstance | null => st.running.value.teams.find((t) => t.team === name) || null;
 
-function teamDocumentAt(item: TeamItem, place: string): TeamDocument | null {
+function templateDocumentAt(item: TeamItem, place: string): TemplateDocument | null {
   const row = item.places[place];
   return row ? row.doc : null;
 }
 
 // lastWorkspaceOf is where a team template ran last, as the launch record wrote
-// it (the workspace whose last_team is this definition). Empty when the record
+// it (the workspace whose last_team is this template). Empty when the record
 // has none.
 export function lastWorkspaceOf(templateName: string): string {
   const ws = (st.workspaces.value || []).find((w) => w.last_team === templateName);
   return ws ? ws.label : '';
 }
 
-// definitionOf is one team template's document, from the groups the search
+// templateOf is one team template's document, from the groups the search
 // reads: the activity's figure uses its turns (spec 6 章). An explicit place
 // selects only that source; callers without a place keep the effective lookup.
-export function templateOf(project: string, templateName: string, place?: 'project' | 'global'): TeamDocument | null {
+export function templateOf(project: string, templateName: string, place?: 'project' | 'global'): TemplateDocument | null {
   const groups = groupOf('teams');
   if (place) {
     const group = groups.find((g) => place === 'global' ? g.global : !g.global && projectOfGroup(g) === project);
     const item = group?.list?.items?.find((x) => x.name === templateName);
-    return item ? teamDocumentAt(item, place) : null;
+    return item ? templateDocumentAt(item, place) : null;
   }
   for (const g of groups) {
     if (project && projectOfGroup(g) !== project && !g.global) continue;
@@ -131,24 +131,24 @@ export function templateOf(project: string, templateName: string, place?: 'proje
     if (!item) continue;
     const places = item.places || {};
     const eff = item.effective || (places.project ? 'project' : 'global');
-    return teamDocumentAt(item, eff);
+    return templateDocumentAt(item, eff);
   }
   return null;
 }
 
-// globalDefinition is one global team template's own document, for the start
-// sheet of a global definition (its members do not depend on the project).
-export function globalTemplate(templateName: string): TeamDocument | null {
+// globalTemplate is one global team template's own document, for the start
+// sheet of a global template (its members do not depend on the project).
+export function globalTemplate(templateName: string): TemplateDocument | null {
   const g = groupOf('teams').find((x) => x.global);
   if (!g) return null;
   const item = ((g.list && g.list.items) || []).find((x) => x.name === templateName);
   if (!item) return null;
-  return teamDocumentAt(item, 'global') || teamDocumentAt(item, item.effective);
+  return templateDocumentAt(item, 'global') || templateDocumentAt(item, item.effective);
 }
 
-// definitionDoc is the definition's own reading for a start sheet: the project's
-// own for a project's definition, the global one otherwise.
-export function templateDoc(templateName: string, project: string): TeamDocument | null {
+// templateDoc is the template's own reading for a start sheet: the project's
+// own for a project's template, the global one otherwise.
+export function templateDoc(templateName: string, project: string): TemplateDocument | null {
   if (project) {
     const own = templateOf(project, templateName);
     if (own) return own;

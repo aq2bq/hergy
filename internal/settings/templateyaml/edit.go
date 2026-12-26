@@ -41,7 +41,7 @@ func ApplyEdits(text, path string, ops []settings.TemplateEdit) (string, error) 
 // error.edit_shape instead of being rewritten whole; that sentence names the
 // file as path writes it, so a screen hands in the path it shows (spec/42 R2).
 //
-// It does not check the definition: whether the result still reads is another
+// It does not check the template: whether the result still reads is another
 // gate's to stop (C2), and a screen checks before it writes rather than after.
 func EditYAML(text []byte, path string, op settings.TemplateEdit) ([]byte, error) {
 	var doc yaml.Node
@@ -74,16 +74,16 @@ func EditYAML(text []byte, path string, op settings.TemplateEdit) ([]byte, error
 	}
 
 	out := src.Bytes()
-	if err := yamledit.SameValues(&want, out, path, teamSaveBug()); err != nil {
+	if err := yamledit.SameValues(&want, out, path, templateSaveBug()); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// teamSaveBug is what a save of team.yaml says when hergy's own write does not
+// templateSaveBug is what a save of team.yaml says when hergy's own write does not
 // read back: the screen that stopped, and the YAML tab that edits the same file
 // by hand (d-040e E3).
-func teamSaveBug() yamledit.Bug {
+func templateSaveBug() yamledit.Bug {
 	return yamledit.Bug{
 		Operation:  i18n.T("bug.operation_team_save"),
 		Workaround: i18n.T("bug.workaround_team_yaml"),
@@ -639,16 +639,16 @@ func valueScalar(value string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
 }
 
-// teamNameOf is the team a team.yaml belongs to: the directory it stands in.
+// templateNameOf is the team template a team.yaml belongs to: the directory it stands in.
 // A member's agent name is <team>-<name>, and the check for it needs the name
 // the file itself does not write (the folder's).
-func teamNameOf(path string) string {
+func templateNameOf(path string) string {
 	return filepath.Base(filepath.Dir(path))
 }
 
 // addMemberLines appends one members: entry. The three fields are required, the
 // agent name has to fit its pattern, and the member's name has to be new in this
-// definition. The entry is written the way the entries beside it are.
+// template. The entry is written the way the entries beside it are.
 func addMemberLines(src *yamledit.Source, root *yaml.Node, name, role, profileName, path string) error {
 	if name == "" || role == "" || profileName == "" {
 		return i18n.Errorf("error.edit_member_required")
@@ -889,7 +889,7 @@ func removeMemberEntry(text []byte, path, member string) ([]byte, error) {
 		return nil, err
 	}
 	out := src.Bytes()
-	if err := yamledit.SameValues(&want, out, path, teamSaveBug()); err != nil {
+	if err := yamledit.SameValues(&want, out, path, templateSaveBug()); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1052,6 +1052,6 @@ func sequenceFlow(v *yaml.Node) bool {
 }
 
 func memberNaming(path string) domainname.Naming {
-	n, _ := domainname.ParseTemplateName(teamNameOf(path))
+	n, _ := domainname.ParseTemplateName(templateNameOf(path))
 	return domainname.TemplateNames(n)
 }

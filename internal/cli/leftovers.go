@@ -36,7 +36,7 @@ func writeDownPlan(w io.Writer, plan downPlan) error {
 }
 
 // leftoverHeading is the list's first line: it says when the worktrees were
-// made, because hergy cannot say which of them the team made (d-970c).
+// made, because hergy cannot say which of them the team instance made (d-970c).
 func leftoverHeading(owner worktree.LeftoverOwner, dry bool) string {
 	switch {
 	case !owner.Known && dry:
@@ -54,7 +54,7 @@ func leftoverHeading(owner worktree.LeftoverOwner, dry bool) string {
 }
 
 // printLeftovers lists what the closed panes left in git: the worktrees of the
-// project that came while the team was running or after the worker was hired,
+// project that came while the team instance was running or after the worker was hired,
 // the project's stashes, and the commands that remove them. hergy removes
 // nothing (d-778e), and says nothing when nothing is left. dry shows the same
 // list as a plan.

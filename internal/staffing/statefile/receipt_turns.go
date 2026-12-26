@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// turnDestination distinguishes the human from a definition member's short name.
+// turnDestination distinguishes the human from a template member's short name.
 type turnDestination struct {
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`

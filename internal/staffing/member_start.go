@@ -14,7 +14,7 @@ import (
 )
 
 // MemberStart is the proposed configuration for a member or worker. Settings
-// supplies the definition and profile. A StartRequest and Agent record the
+// supplies the template and profile. A StartRequest and Agent record the
 // invocation and registration separately from this plan.
 type MemberStart struct {
 	// Name is the name Rex sees: "<team>-<member>".
@@ -22,10 +22,10 @@ type MemberStart struct {
 	// Short is the short name team.yaml writes.
 	Short domainname.ShortName
 	// From is the short name of the member that hires this worker, for a worker
-	// a member hired (d-b4b9). Empty for a member of the definition.
+	// a member hired (d-b4b9). Empty for a member of the template.
 	From domainname.MemberName
 	// Purpose is what a hired worker is for, as the member's workers: names it
-	// (d-b4b9). Empty for a member of the definition.
+	// (d-b4b9). Empty for a member of the template.
 	Purpose string
 	Role    string
 	// Profile is the profile the member names; Kind and Args are that profile's

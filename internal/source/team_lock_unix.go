@@ -66,7 +66,7 @@ func teamLockFile(path string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Resolve the teams directory, which exists for both old and new names.
+	// Resolve the team templates directory, which exists for both old and new names.
 	// /var and /private/var must not produce different locks on macOS.
 	parentPath := filepath.Dir(filepath.Dir(absolute))
 	_, err = filepath.EvalSymlinks(parentPath)
@@ -87,7 +87,7 @@ func teamLockFile(path string) (*os.File, error) {
 		state = filepath.Join(home, ".local", "state")
 	}
 	dir := filepath.Join(state, "hergy", "team-locks")
-	//nolint:gosec // G703: XDG_STATE_HOME or the user's home selects the state directory, not a requested team path.
+	//nolint:gosec // G703: XDG_STATE_HOME or the user's home selects the state directory, not a requested team template path.
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}

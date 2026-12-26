@@ -38,7 +38,7 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-// WatchInput selects the team and presentation sink for its watcher.
+// WatchInput selects the team instance and presentation sink for its watcher.
 type WatchInput struct {
 	Env      environment.Env
 	Instance target.Input
@@ -157,7 +157,7 @@ func hirersIn(launch *staffing.Launch) (map[string]string, map[string]domainname
 	return out, names
 }
 
-// turnWatcher is one team's watcher: its current state, the last observation,
+// turnWatcher is one team instance's watcher: its current state, the last observation,
 // and the terminal operations for actions.
 type turnWatcher struct {
 	team       domainname.InstanceName
@@ -183,8 +183,8 @@ func newTurnWatcher(teamName domainname.InstanceName, graph *settings.Graph, h t
 	}
 }
 
-func newTurnBand(team string, width func() int, out io.Writer) *turnrex.Band {
-	return turnrex.NewBand(team, width, out, display.BandReadinessMark)
+func newTurnBand(teamInstance string, width func() int, out io.Writer) *turnrex.Band {
+	return turnrex.NewBand(teamInstance, width, out, display.BandReadinessMark)
 }
 
 func (w *turnWatcher) display() turntaking.DisplayReading { return w.watch.Display() }

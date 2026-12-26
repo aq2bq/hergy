@@ -30,13 +30,13 @@ func (a *Reader) readActivityAt(ctx context.Context) session {
 	return read
 }
 
-// teamsOf builds the definitions of the visible running teams in registration
+// teamsOf builds the templates of the visible running team instances in registration
 // name order, from one Rex observation.
 func (a *Reader) teamsOf(read session) []RunningInstance {
 	return buildRunningInstances(a.projectViews(), read, a.buildReader(make(source.FileChecks)))
 }
 
-// List is GET /api/activity: the running teams of this project, in the order of
+// List is GET /api/activity: the running team instances of this project, in the order of
 // activity.Sort, and the band's two numbers. It uses the registered runs and
 // their terminal inventories.
 func (a *Reader) List(ctx context.Context) display.ActivityList {
@@ -49,9 +49,9 @@ func (a *Reader) List(ctx context.Context) display.ActivityList {
 		list.Rex = display.ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
 		return list
 	}
-	teams := a.teamsOf(read)
-	rows := make([]display.ActivityRow, 0, len(teams))
-	for _, one := range teams {
+	teamInstances := a.teamsOf(read)
+	rows := make([]display.ActivityRow, 0, len(teamInstances))
+	for _, one := range teamInstances {
 		judged := judgeRead(one, read, now)
 		rows = append(rows, display.ActivityRow{
 			Instance: judged.Instance, Turn: judged.turn,
@@ -65,7 +65,7 @@ func (a *Reader) List(ctx context.Context) display.ActivityList {
 }
 
 // DownTargets describes the panes the down operation would close.
-// One is GET /api/activity/{team}: one team's opened part. ok is false for a team
+// One is GET /api/activity/{team instance}: one team instance's opened part. ok is false for a team instance
 // that is not running in this project, which the handler answers as a 404.
 // It is the down operation's answer, read without closing anything: the
 // members and worker panes Stop would close (r-ccf8).
@@ -86,7 +86,7 @@ func (a *Reader) DownTargets(name string) ([]string, int, bool) {
 	return target.members, len(target.workers), true
 }
 
-// One reads one team's members, workers and current question.
+// One reads one team instance's members, workers and current question.
 func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, bool) {
 	key, err := domainname.ParseInstanceName(name)
 	if err != nil {
@@ -102,11 +102,11 @@ func (a *Reader) One(ctx context.Context, name string) (display.ActivityDoc, boo
 		return display.ActivityDoc{}, false
 	}
 	read := snapshotSession(snapshot)
-	teams := a.teamsOf(read)
-	if len(teams) == 0 {
+	teamInstances := a.teamsOf(read)
+	if len(teamInstances) == 0 {
 		return display.ActivityDoc{}, false
 	}
-	one := teams[0]
+	one := teamInstances[0]
 	inventory := read.forRun(one.state)
 	t := judgeOf(one, inventory, a.clock()).Instance
 	targets := make(map[string]rexdriver.ScreenTarget, len(inventory.Agents))

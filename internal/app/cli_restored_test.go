@@ -309,7 +309,7 @@ func TestUpStopsOnAGraphTheTemplateCannotHold(t *testing.T) {
 	}
 	stdout, stderr, code := run("up", "demo", "--dry")
 	if code == 0 {
-		t.Fatal("up --dry succeeded with a graph the definition cannot hold")
+		t.Fatal("up --dry succeeded with a graph the template cannot hold")
 	}
 	if stdout != "" {
 		t.Errorf("up --dry wrote to stdout:\n%s", stdout)
@@ -327,7 +327,7 @@ func TestUpStopsOnAGraphTheTemplateCannotHold(t *testing.T) {
 
 	out, _, code := run("validate")
 	if code == 0 {
-		t.Fatal("validate found no problem in a graph the definition cannot hold")
+		t.Fatal("validate found no problem in a graph the template cannot hold")
 	}
 	for _, sentence := range want {
 		if !strings.Contains(out, sentence) {

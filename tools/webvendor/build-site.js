@@ -17,7 +17,7 @@
 // The packages are the ones pinned in tools/webvendor/package.json and
 // bun.lock, resolved through internal/web/tsconfig.json's paths, so a version
 // change is seen by `webbuild` as a change of the committed files.
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync, unlinkSync } from 'node:fs';
 
 // JSX is compiled to preact/jsx-runtime, which exists; Bun's dev runtime
 // (preact/jsx-dev-runtime) is not in the package's files, so the build always
@@ -43,7 +43,9 @@ const staticDir = join(web, 'static');
 // resolve is the src file a template's /static/<key> stands for. A screen moves
 // to TypeScript or TSX by its own change, so the extension the template writes
 // (.js) is the first candidate and the TypeScript ones follow it.
+const sourceEntries = new Map([['teams/main.js', 'templates/main.js']]);
 function resolve(key) {
+  key = sourceEntries.get(key) ?? key;
   const base = key.replace(/\.js$/, '');
   for (const candidate of [key, `${base}.tsx`, `${base}.ts`, `${base}.jsx`]) {
     const path = join(src, candidate);
@@ -157,7 +159,10 @@ for (const output of outputs) {
     ? ['', '// ---- licences ---------------------------------------------------------',
       ...packages.flatMap((p) => ['//', `// ${p.name} ${p.version} — ${p.license}`, '//', note(p.text)])].join('\n')
     : '';
-  await Bun.write(output.path, `${head}\n\n${code}\n${tail}${tail ? '\n' : ''}`);
+  const builtKey = relative(where, output.path).split(sep).join('/');
+  const staticKey = [...sourceEntries].find(([, sourceKey]) => sourceKey === builtKey)?.[0] ?? builtKey;
+  await Bun.write(join(where, staticKey), `${head}\n\n${code}\n${tail}${tail ? '\n' : ''}`);
+  if (staticKey !== builtKey) unlinkSync(output.path);
   written += 1;
 }
 console.error(`build: wrote ${written} files to ${where}`);

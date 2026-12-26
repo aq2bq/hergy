@@ -1,13 +1,13 @@
 // COPY-P1 .. COPY-P6 — r-f781 (ac-5a1e): copying a role, a profile or a team
-// definition between a project and the global layer draws the copy on the side
+// template between a project and the global layer draws the copy on the side
 // it was copied to, leaves the side it came from as it was, and writes only the
 // destination's file. Each walk reads the two sides' counts before the copy,
 // presses the copy where the source stands, saves it, and reads the counts and
 // the files again after opening the page once more.
 //
 // The walks stand on the headquarters fixture (testdata/hq): alpha holds one
-// role, one profile and one definition; the global layer holds two roles, two
-// profiles and one definition.
+// role, one profile and one template; the global layer holds two roles, two
+// profiles and one template.
 import { test, expect, type Page } from './fixtures';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -238,8 +238,8 @@ test('COPY-P5 a team template copied from the project to the global layer', asyn
   );
 
   await readTo<number>(page, countIn(TEAMS, GLOBAL), 'the copy stands under the global layer').toBe(dstCount + 1);
-  await readTo<number>(page, countIn(TEAMS, ALPHA), 'the project holds the definitions it had').toBe(srcCount);
-  expect(existsSync(dstFile), 'the copy made the definition on the global side').toBe(true);
+  await readTo<number>(page, countIn(TEAMS, ALPHA), 'the project holds the templates it had').toBe(srcCount);
+  expect(existsSync(dstFile), 'the copy made the template on the global side').toBe(true);
   expect(readFileSync(dstFile, 'utf8'), 'the global team.yaml holds the copied description').toContain('注文の流れを作り直す');
   expect(readFileSync(srcFile, 'utf8'), 'copying left the project file alone').toBe(before);
   await countsAfterReload(page, TEAMS, ALPHA, GLOBAL, srcCount, dstCount + 1);
@@ -264,8 +264,8 @@ test('COPY-P6 a team template copied from the global layer to the project', asyn
   );
 
   await readTo<number>(page, countIn(TEAMS, ALPHA), 'the copy stands under the project').toBe(dstCount + 1);
-  await readTo<number>(page, countIn(TEAMS, GLOBAL), 'the global layer holds the definitions it had').toBe(srcCount);
-  expect(existsSync(dstFile), 'the copy made the definition on the project side').toBe(true);
+  await readTo<number>(page, countIn(TEAMS, GLOBAL), 'the global layer holds the templates it had').toBe(srcCount);
+  expect(existsSync(dstFile), 'the copy made the template on the project side').toBe(true);
   expect(readFileSync(dstFile, 'utf8'), 'the project team.yaml holds the copied description').toContain('困りごとの相談');
   expect(readFileSync(srcFile, 'utf8'), 'copying left the global file alone').toBe(before);
   await countsAfterReload(page, TEAMS, GLOBAL, ALPHA, srcCount, dstCount + 1);
@@ -274,7 +274,7 @@ test('COPY-P6 a team template copied from the global layer to the project', asyn
 
 // ---- COPY-V1 .. COPY-V6 — r-edbb (ac-fe3e) ------------------------------
 //
-// Copying a role, a profile or a definition between the places closes the row
+// Copying a role, a profile or a template between the places closes the row
 // the person pressed, opens the copy under the other place's head, brings the
 // copy into the window and puts the cursor in its name with all of it chosen.
 //
@@ -417,7 +417,7 @@ test('COPY-V6 a team template copied from the global layer to the project comes 
 
 // ---- COPY-S1 .. COPY-S7 — r-a028 (ac-f07b, ac-456e) ----------------------
 //
-// A definition that stands under a listed project's head is that project's own
+// A template that stands under a listed project's head is that project's own
 // file. Copying one of those rows into the global layer used to read the file of
 // the project serve was started in: the copy had no base, so its 保存 was shut
 // for good and the screen said nothing about it. Each walk below presses the copy
@@ -516,7 +516,7 @@ test('COPY-S1 a team template copied from another listed project to the global l
   await press(page, saveOfCopy('beta-dev'));
   await wait(page, `!!${rowIn(TEAMS, GLOBAL, 'beta-dev')}.querySelector('.ok')`);
 
-  expect(existsSync(dstFile), 'the copy made the definition in the global layer').toBe(true);
+  expect(existsSync(dstFile), 'the copy made the template in the global layer').toBe(true);
   expect(readFileSync(dstFile, 'utf8'), 'the global team.yaml holds the copied description').toContain('見積もりの計算をそろえる');
   expect(readFileSync(srcFile, 'utf8'), 'copying left the listed project file alone').toBe(before);
 
@@ -559,7 +559,7 @@ test('COPY-S2 a team template whose source is broken is copied and saved as it i
   await readTo<boolean>(page, `${saveOfCopy('old-dev')}.disabled`, 'the save of a copy whose source is broken is not shut').toBe(false);
   await press(page, saveOfCopy('old-dev'));
   // The save writes the folder as it stands. The row then reads as the saved
-  // definition it wrote, and a saved definition that does not read draws the
+  // template it wrote, and a saved template that does not read draws the
   // check column alone (spec-teams 1.9).
   await expect.poll(() => existsSync(dstFile), { timeout: 8_000, message: 'the copy wrote the global folder' }).toBe(true);
   await wait(page, `${rowIn(TEAMS, GLOBAL, 'old-dev')}.classList.contains('open')`);
@@ -578,7 +578,7 @@ test('COPY-S3 a copy whose name the global layer already holds says why its save
   await press(page, copyButton(TEAMS, BETA, 'beta-dev', 'project'));
   await wait(page, `!!${rowIn(TEAMS, GLOBAL, 'beta-dev')}`);
 
-  // The person types the name of a definition the global layer already holds.
+  // The person types the name of a template the global layer already holds.
   const copy = draftRowIn(GLOBAL);
   await set(page, `${copy}.querySelector('.in-name[data-f=name]')`, 'shared');
   await readTo<string>(page, `${copy}.querySelector('.in-name').value`, 'the name field holds the name the person typed').toBe('shared');
@@ -639,7 +639,7 @@ test('COPY-S6 a copy that grows an error says why its save is shut, and the reas
   await readTo<boolean>(page, `${saveOfCopy('beta-dev')}.disabled`, 'the save of a sound copy is offered').toBe(false);
 
   // The person clears the description the copy stands on: that error was not in
-  // the definition it stands on, so the save shuts (spec-teams X3, d-9abb).
+  // the template it stands on, so the save shuts (spec-teams X3, d-9abb).
   await set(page, `${copy}.querySelector('.in-description')`, '');
   await readTo<boolean>(page, `${saveOfCopy('beta-dev')}.disabled`, 'the save is shut by the error the copy grew').toBe(true);
   await reasonRead(page, copy, 'add a one-line description: to team.yaml', 'a copy that grew an error');
@@ -694,8 +694,8 @@ test('COPY-S7 a team template with its own rules is copied with the rules of its
 
 // ---- COPY-C1 .. COPY-C4 — r-7e4a (ac-8ae7, ac-2a35, d-dc81) --------------
 //
-// A copy of a project's definition into the global layer writes the definition's
-// two files alone. The role documents and profiles the definition's members use,
+// A copy of a project's template into the global layer writes the template's
+// two files alone. The role documents and profiles the template's members use,
 // which the global layer does not hold, are the person's to choose, and only what
 // is chosen is written with it. Each walk stands on beta-dev, whose members use
 // the profile beta-fast and the role builder: both stand in beta alone.
@@ -707,19 +707,19 @@ const CARRY_PROBLEMS = (name: string) => `${rowIn(TEAMS, GLOBAL, name)}.querySel
 const writesOfCopy = (name: string) => `[...${rowIn(TEAMS, GLOBAL, name)}.querySelectorAll('.detail .pf .also code')].map((el) => el.textContent).join(' ')`;
 
 
-test('COPY-C1 the copy says it brings the definition alone, and names what the global layer does not hold', async ({ page, app }) => {
+test('COPY-C1 the copy says it brings the template alone, and names what the global layer does not hold', async ({ page, app }) => {
   await page.goto(`${app.base}/teams`);
   await wait(page, there(TEAMS));
   await open(page, TEAMS, BETA, 'beta-dev');
   await press(page, copyButton(TEAMS, BETA, 'beta-dev', 'project'));
   await wait(page, `!!${rowIn(TEAMS, GLOBAL, 'beta-dev')}`);
 
-  // The row says what the copy is: the definition's two files alone, and the
+  // The row says what the copy is: the template's two files alone, and the
   // names it can bring, listed one by one (ac-8ae7, d-dc81).
-  await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy says the definition is what is written').toContain('グローバルに書くのは、このチームテンプレートだけです');
+  await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy says the template is what is written').toContain('グローバルに書くのは、このチームテンプレートだけです');
   await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy names the role the global layer does not hold').toContain('ロール builder');
   await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy names the profile the global layer does not hold').toContain('プロファイル beta-fast');
-  await readTo<string>(page, writesOfCopy('beta-dev'), 'before anything is chosen the save writes the definition alone').toBe('team.yaml');
+  await readTo<string>(page, writesOfCopy('beta-dev'), 'before anything is chosen the save writes the template alone').toBe('team.yaml');
 
   // The problems say where the name is, rather than that there is none: the team
   // can be started from beta, and not from a project that has no beta-fast.
@@ -728,7 +728,7 @@ test('COPY-C1 the copy says it brings the definition alone, and names what the g
   await readTo<string>(page, CARRY_PROBLEMS('beta-dev'), 'the role problem names the place it is missing from').toContain('the role builder has no document in the global settings');
 });
 
-test('COPY-C2 a copy with nothing chosen writes the definition alone', async ({ page, app }) => {
+test('COPY-C2 a copy with nothing chosen writes the template alone', async ({ page, app }) => {
   const profiles = path.join(app.cfg, 'hergy', 'profiles.yaml');
   const role = path.join(app.cfg, 'hergy', 'roles', 'builder.md');
   const beforeProfiles = readFileSync(profiles, 'utf8');
@@ -742,9 +742,9 @@ test('COPY-C2 a copy with nothing chosen writes the definition alone', async ({ 
   await press(page, saveOfCopy('beta-dev'));
   await wait(page, `!!${rowIn(TEAMS, GLOBAL, 'beta-dev')}.querySelector('.ok')`);
 
-  // The definition is there, and the global layer's own profiles and roles are
+  // The template is there, and the global layer's own profiles and roles are
   // as they were, byte for byte (ac-2a35).
-  expect(existsSync(path.join(app.cfg, 'hergy', 'teams', 'beta-dev', 'team.yaml')), 'the copy wrote the definition').toBe(true);
+  expect(existsSync(path.join(app.cfg, 'hergy', 'teams', 'beta-dev', 'team.yaml')), 'the copy wrote the template').toBe(true);
   expect(readFileSync(profiles, 'utf8'), 'nothing chosen left the global profiles.yaml as it was').toBe(beforeProfiles);
   expect(existsSync(role), 'nothing chosen wrote no role document into the global layer').toBe(false);
 });
@@ -761,12 +761,12 @@ test('COPY-C3 the names a person chooses are written with the copy, as the proje
   await press(page, copyButton(TEAMS, BETA, 'beta-dev', 'project'));
   await wait(page, `!!${rowIn(TEAMS, GLOBAL, 'beta-dev')}`);
 
-  // The two names are chosen: the foot says they go with the definition, and the
+  // The two names are chosen: the foot says they go with the template, and the
   // sentences about them go (ac-2a35).
   await press(page, CARRY_ROLE('builder'));
   await press(page, CARRY_PROFILE('beta-fast'));
-  await readTo<string>(page, writesOfCopy('beta-dev'), 'the chosen names go with the definition').toContain('builder.md');
-  await readTo<string>(page, writesOfCopy('beta-dev'), 'the chosen profile goes with the definition').toContain('profiles.yaml');
+  await readTo<string>(page, writesOfCopy('beta-dev'), 'the chosen names go with the template').toContain('builder.md');
+  await readTo<string>(page, writesOfCopy('beta-dev'), 'the chosen profile goes with the template').toContain('profiles.yaml');
   await readTo<string>(page, CARRY_PROBLEMS('beta-dev'), 'the sentence about the role is gone once it is chosen').not.toContain('is not in the global settings');
 
   await press(page, saveOfCopy('beta-dev'));

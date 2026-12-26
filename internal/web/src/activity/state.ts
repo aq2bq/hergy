@@ -94,7 +94,7 @@ function memberOrderOf(template: ActivityTemplate | null, nodes: CrewMember[]): 
   const rest = (nodes || []).map((n) => n.name).filter((n) => named.indexOf(n) < 0);
   return named.concat(rest);
 }
-// sheetOf reads one team as the board draws it: the members in the definition's
+// sheetOf reads one team as the board draws it: the members in the template's
 // order with their live state, the workers under the member that added them, the
 // turns of team.yaml, and the sentence of the waiting row (spec 6 章).
 function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): ActivityInstance {

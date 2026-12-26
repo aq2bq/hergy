@@ -184,13 +184,13 @@ test('HQ-WRITE-P1 a listed project’s team template is saved and deleted with i
   const { alpha, beta: betaDir } = projects(app);
   listedFiles(betaDir);
   const served = servedFiles(alpha);
-  // A definition of the same name stands in both projects: its files are each
+  // A template of the same name stands in both projects: its files are each
   // project's own, and a save of one is not a save of the other.
   const shared = path.join(betaDir, '.hergy', 'teams', 'alpha-dev', 'team.yaml');
   mkdirSync(path.dirname(shared), { recursive: true });
   writeFileSync(shared, 'version: 1\ndescription: "beta 側の同じ名前"\nmembers:\n  - name: lead\n    role: lead\n    profile: beta-fast\nturns:\n  - human -> lead\n  - lead -> human\n');
 
-  // The list names a definition by its name and the project it stands in.
+  // The list names a template by its name and the project it stands in.
   const alphaName = `alpha-dev|${alpha}`;
   const betaName = `alpha-dev|${betaDir}`;
 

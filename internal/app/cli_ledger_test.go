@@ -11,15 +11,15 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog" // TestValidateWarnsWhenALedgerRuleIsBroken: a write a member of the team made
-	// that the rule gives to another member is one warning under the definition's
+	// that the rule gives to another member is one warning under the template's
 	// file line, and it does not make a problem (spec-ledger, d-db1b).
 	// TestValidateIgnoresWritersOutsideTheTeam: the human, another team and the
-	// definition's own name alone are not this team's writer, so no rule is broken
+	// template's own name alone are not this team's writer, so no rule is broken
 	// (spec-ledger).
 )
 
-// TestValidateSaysNothingAboutALedgerNoDefinitionWrites: a project whose
-// definitions write no ledger: line never starts gy and prints no ledger line,
+// TestValidateSaysNothingAboutALedgerNoTemplateWrites: a project whose
+// templates write no ledger: line never starts gy and prints no ledger line,
 // so the output of the common case does not change (spec-ledger 5).
 func TestValidateSaysNothingAboutALedgerNoTemplateWrites(t *testing.T) {
 	f := newFixture(t)
@@ -36,13 +36,13 @@ func TestValidateSaysNothingAboutALedgerNoTemplateWrites(t *testing.T) {
 		t.Fatalf("validate stopped:\n%s", stdout)
 	}
 	if strings.Contains(stdout, i18n.T("label.ledger")+":") {
-		t.Errorf("validate names a ledger no definition writes:\n%s", stdout)
+		t.Errorf("validate names a ledger no template writes:\n%s", stdout)
 	}
 }
 
-// TestTeamNamesAddsTheNamesTheRecordShows: every name a definition runs under is
+// TestTeamNamesAddsTheNamesTheRecordShows: every name a template runs under is
 // its own name plus the names the launch record shows teams were started as from
-// it (--as). A record of another definition, or of no team, adds nothing.
+// it (--as). A record of another template, or of no team, adds nothing.
 func TestTeamNamesAddsTheNamesTheRecordShows(t *testing.T) {
 	f := newFixture(t)
 	def := &templatefile.File{

@@ -68,5 +68,5 @@ export function roleCheckData(value: unknown): RoleCheckData {
 
 export function roleProblems(_doc: unknown, list: readonly Schemas['Problem'][]): RuleIssue[] {
   return list.map((p) => ({ sev: p.sev, k: 0,
-    f: p.field || '', text: p.text, definition: p.definition || '' }));
+    f: p.field || '', text: p.text, templateName: p.definition || '' }));
 }

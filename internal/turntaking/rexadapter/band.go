@@ -14,7 +14,7 @@ import (
 
 // The band is what the watcher shows in its own pane (r-4e04, d-1a54ca): three
 // lines, redrawn in place, so a person reads the relay at a glance and the pane
-// stays small. The sentences the watcher used to print there go to the team's
+// stays small. The sentences the watcher used to print there go to the team instance's
 // log file instead (statefile.LogPath), stamped with the time; this file only reads
 // the state and the actions and draws.
 //
@@ -22,7 +22,7 @@ import (
 //	 21:28:47 lead→dev →   21:29:11 dev→human ✓
 //	 ? asking dev (lead waiting)
 //
-// Line 1: the team, each member's state (● working, ○ stopped, ◐ blocked,
+// Line 1: the team instance, each member's state (● working, ○ stopped, ◐ blocked,
 // · unknown), who holds the turn and from whom, who waits for whose answer.
 // Line 2: the latest handoffs, oldest left, as many as fit; each is the time,
 // from→to and a mark (→ handed, ✓ to the human, ? asked, ⟲ rested, ✗ not
@@ -49,21 +49,21 @@ type bandEvent struct {
 
 // Band is the watcher's picture of the relay.
 type Band struct {
-	team    string
-	members []turntaking.PaneReading
-	events  []bandEvent
-	problem string // the last read error, until the next good read
-	width   func() int
-	mark    func(turntaking.Readiness) string
-	screen  screen
+	teamInstance string
+	members      []turntaking.PaneReading
+	events       []bandEvent
+	problem      string // the last read error, until the next good read
+	width        func() int
+	mark         func(turntaking.Readiness) string
+	screen       screen
 }
 
 // NewBand prepares the pane display. A nil writer keeps the display off.
-func NewBand(team string, width func() int, out io.Writer, mark func(turntaking.Readiness) string) *Band {
+func NewBand(teamInstance string, width func() int, out io.Writer, mark func(turntaking.Readiness) string) *Band {
 	if width == nil {
 		width = func() int { return bandDefaultWidth }
 	}
-	return &Band{team: team, width: width, mark: mark, screen: screen{out: out}}
+	return &Band{teamInstance: teamInstance, width: width, mark: mark, screen: screen{out: out}}
 }
 
 // Seen records the current member readings and clears the last read error.
@@ -107,9 +107,9 @@ func (b *Band) render(display turntaking.DisplayReading, pending string, width i
 
 func (b *Band) statusLine(display turntaking.DisplayReading) string {
 	var sb strings.Builder
-	sb.WriteString(" " + b.team + "  ")
+	sb.WriteString(" " + b.teamInstance + "  ")
 	for _, m := range b.members {
-		sb.WriteString(" " + domainname.ShortIn(domainname.Observe(m.Agent.Member.Name), domainname.Observe(b.team)).String() + " " + b.mark(m.Readiness) + " ")
+		sb.WriteString(" " + domainname.ShortIn(domainname.Observe(m.Agent.Member.Name), domainname.Observe(b.teamInstance)).String() + " " + b.mark(m.Readiness) + " ")
 	}
 	sb.WriteString(" │ turn: " + bandParty(display.Holder))
 	if display.From != "" && display.From != display.Holder {

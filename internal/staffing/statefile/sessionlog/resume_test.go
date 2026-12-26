@@ -12,14 +12,14 @@ func TestLatestMemberSessions(t *testing.T) {
 	log := At(t.TempDir())
 	project, _ := domainplace.NewProject(t.TempDir())
 	other, _ := domainplace.NewProject(t.TempDir())
-	team, _ := domainname.ParseInstanceName("core")
+	teamInstance, _ := domainname.ParseInstanceName("core")
 	record := func(project domainplace.Project, run, name string, phase Phase, pane domainname.PaneID, worker bool, id string) {
 		t.Helper()
-		row := Record{Instance: team.String(), Project: project.String(), Generation: run, Phase: phase, Agent: name, Pane: pane, Kind: "codex", Worker: worker}
+		row := Record{Instance: teamInstance.String(), Project: project.String(), Generation: run, Phase: phase, Agent: name, Pane: pane, Kind: "codex", Worker: worker}
 		if id != "" {
 			row.Reference = &reference{Source: "integration", Agent: "codex", Kind: "session_id", Value: id}
 		}
-		if err := log.append(team, row); err != nil {
+		if err := log.append(teamInstance, row); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -36,7 +36,7 @@ func TestLatestMemberSessions(t *testing.T) {
 	record(project, "old", "core-old", Observed, "%0", false, "late-old-observation")
 	record(other, "elsewhere", "core-lead", Started, "%7", false, "different-project")
 
-	history, err := log.ResumeSessions(team, project)
+	history, err := log.ResumeSessions(teamInstance, project)
 	want := map[string]SessionID{
 		"core-lead":     {Agent: "codex", Kind: "session_id", Value: "closing"},
 		"core-builder":  {},
@@ -47,7 +47,7 @@ func TestLatestMemberSessions(t *testing.T) {
 	}
 
 	record(project, "empty", "", Began, "", false, "")
-	history, err = log.ResumeSessions(team, project)
+	history, err = log.ResumeSessions(teamInstance, project)
 	if err != nil || len(history.Latest) != 0 {
 		t.Fatalf("ResumeSessions.Latest after an empty run = %v, %v; want no sessions", history.Latest, err)
 	}

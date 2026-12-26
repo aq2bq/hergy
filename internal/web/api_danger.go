@@ -30,7 +30,7 @@ func (s *Server) apiDanger(w http.ResponseWriter, r *http.Request) {
 		lines, refusal := scoped.dangerLossActivity(name)
 		apiAnswer(w, apiDangerLoss{Lines: lines}, refusal)
 	case "team":
-		lines, refusal := scoped.dangerLossTeam(place, name)
+		lines, refusal := scoped.dangerLossTemplate(place, name)
 		apiAnswer(w, apiDangerLoss{Lines: lines}, refusal)
 	case "role":
 		lines, refusal := scoped.dangerLossRole(place, name)
@@ -100,7 +100,7 @@ func (s *Server) dangerLossRole(place, name string) ([]string, *apiErr) {
 	return lines, nil
 }
 
-// teamTargets is what deleting one definition takes: its team.yaml and the
+// teamTargets is what deleting one template takes: its team.yaml and the
 // agreement.md when one stands there, whether the folder goes (nothing else in
 // it), and what stays in the folder (ac-ddb6).
 func (s *Server) teamTargets(place, name string) (files, leftovers []string, dirRemoved, found bool) {
@@ -115,8 +115,8 @@ func (s *Server) teamTargets(place, name string) (files, leftovers []string, dir
 	return loss.Files, loss.Leftovers, loss.RemoveDirectory, loss.Found
 }
 
-// dangerLossTeam is the team loss in the confirmation's words.
-func (s *Server) dangerLossTeam(place, name string) ([]string, *apiErr) {
+// dangerLossTemplate is the team loss in the confirmation's words.
+func (s *Server) dangerLossTemplate(place, name string) ([]string, *apiErr) {
 	files, leftovers, dirRemoved, found := s.teamTargets(place, name)
 	if !found {
 		return nil, refuse(http.StatusNotFound, t("web.error.not_found"))

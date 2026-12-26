@@ -7,7 +7,7 @@ import (
 )
 
 // UnmarshalJSON preserves the original paths and label, and resolves the paths
-// once for the readers that compare launches by project or definition.
+// once for the readers that compare launches by project or template.
 func (r *Record) UnmarshalJSON(raw []byte) error {
 	type plain Record
 	var record plain

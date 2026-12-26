@@ -61,7 +61,7 @@ type apiIn struct {
 	AgreementHash string `json:"agreement_hash"`
 	// Members is the Rex names a POST /api/delivery hands the prompt to.
 	Members []string `json:"members"`
-	// StarterRoles says the person chose the starter roles for a definition that
+	// StarterRoles says the person chose the starter roles for a template that
 	// is not there yet: a starter role document neither place holds is written
 	// (r-54b8, d-86b1).
 	StarterRoles bool `json:"starter_roles"`
@@ -69,7 +69,7 @@ type apiIn struct {
 	StarterProfile bool `json:"starter_profile"`
 	// CarryRoles and CarryProfiles are the names a person chose to write into
 	// this place with a copy: the role documents and profiles the place does not
-	// hold, read from the layer the definition the row stands on reads (r-7e4a,
+	// hold, read from the layer the template the row stands on reads (r-7e4a,
 	// d-dc81). A name not here is not written.
 	CarryRoles    []string `json:"carry_roles"`
 	CarryProfiles []string `json:"carry_profiles"`
@@ -268,7 +268,7 @@ func problemSeverity(sev settings.Severity) string {
 	}
 }
 
-// apiCheckDraft is what a check of a definition that is not there yet knows
+// apiCheckDraft is what a check of a template that is not there yet knows
 // about the row it would make: its name and place, whether it is a starter, the
 // files it would write, and the hash of the empty files it stands on. HasRoles
 // and HasProfiles say which of the starter roles and the starter profile a
@@ -283,8 +283,8 @@ type apiCheckDraft struct {
 	HasRoles    bool     `json:"has_roles"`
 	HasProfiles bool     `json:"has_profiles"`
 	// Carry is what this copy can bring with it (r-7e4a): the role documents and
-	// profiles the definition's members name that the place it would be written
-	// to does not hold. It stands only for a copy of a project's definition into
+	// profiles the template's members name that the place it would be written
+	// to does not hold. It stands only for a copy of a project's template into
 	// the global layer, which is the one copy that carries nothing by itself; a
 	// copy that needs nothing carries an empty list, and a row that is not a copy
 	// of that kind has none at all.
@@ -317,16 +317,16 @@ type apiCheck struct {
 	// the part of a guide that goes into the prompt. It is 0 when the kind has
 	// no size to show.
 	Size int `json:"size,omitempty"`
-	// Draft is the block a check of a definition that is not there yet carries:
-	// where a save would stand, and what it would write. A saved definition's
+	// Draft is the block a check of a template that is not there yet carries:
+	// where a save would stand, and what it would write. A saved template's
 	// answer has none (n-3f6c).
 	Draft *apiCheckDraft `json:"draft,omitempty"`
 	// Doc is the document a draft would save, for the screen that draws the row
-	// before anything is written. A saved definition's answer leaves it out.
+	// before anything is written. A saved template's answer leaves it out.
 	Doc any `json:"doc,omitempty"`
 	// Prompt is one prompt's pieces, for a kind that answers a single prompt
 	// (the worker preview). PromptTeam is the name those pieces were built
-	// with: the running team's when one runs, the definition's otherwise
+	// with: the running team's when one runs, the template's otherwise
 	// (⑤ r-ba9b).
 	Prompt             []prompttext.Segment `json:"prompt,omitempty"`
 	PromptInstanceName string               `json:"prompt_team,omitempty"`
@@ -349,7 +349,7 @@ type apiSaved struct {
 }
 
 // apiKind is one kind of thing a screen reads and writes: profiles, roles, team
-// definitions (and, in the request after this one, the team's agreement). One
+// templates (and, in the request after this one, the team's agreement). One
 // type holds each kind's own rules; the handlers below know none of them
 // (spec-boundary 8).
 type apiKind interface {
@@ -376,7 +376,7 @@ func (s *Server) apiKindOf(ctx context.Context, name string) (apiKind, bool) {
 	case apiRoleKind:
 		return apiRole{s: s}, true
 	case apiTeamKind:
-		return apiTeam{s: s}, true
+		return apiTemplate{s: s}, true
 	case apiActivityKind:
 		return apiActivity{s: s, ctx: ctx}, true
 	}
@@ -419,7 +419,7 @@ func (s *Server) apiGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, t("web.error.not_found"), http.StatusNotFound)
 		return
 	}
-	if team, ok := kind.(apiTeam); ok && r.URL.Query().Has("run") {
+	if team, ok := kind.(apiTemplate); ok && r.URL.Query().Has("run") {
 		value, bad := team.getTopology(r.PathValue("name"), r.URL.Query().Get("place"), r.URL.Query().Get("run"))
 		apiAnswer(w, value, bad)
 		return

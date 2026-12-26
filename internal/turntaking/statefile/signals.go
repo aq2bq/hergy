@@ -23,13 +23,13 @@ type Signal struct {
 	Block      string `json:"block,omitempty"`
 }
 
-// SignalDir is where one team's signals wait: <stateDir>/turns/<team>.signals/,
+// SignalDir is where one team instance's signals wait: <stateDir>/turns/<team>.signals/,
 // one file each, so a hook's write and the watcher's read never meet halfway.
-func SignalDir(stateDir, team string) string {
-	return filepath.Join(stateDir, "turns", team+".signals")
+func SignalDir(stateDir, teamInstance string) string {
+	return filepath.Join(stateDir, "turns", teamInstance+".signals")
 }
 
-// WriteSignal puts one signal in the team's directory, through a temporary
+// WriteSignal puts one signal in the team instance's directory, through a temporary
 // file and a rename. The name orders them by time.
 func WriteSignal(dir string, sig Signal) error {
 	return writeNote(dir, sig, sig.At, sig.Member)

@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-xr52m5hk.js";
+} from "../chunk/nav-7m3chgns.js";
 import {
   S,
   R,
@@ -29,12 +29,12 @@ import {
   bases2,
   problemText2,
   roleModel2,
-  teamModel2
-} from "../chunk/nav-9h2qsf9e.js";
+  templateModel2
+} from "../chunk/nav-bbw1tvbh.js";
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-mw8xkdfk.js";
+} from "../chunk/nav-95tqqrdh.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -43,11 +43,11 @@ import {
   restoreRole,
   editRoleAssignments,
   YamlTab2
-} from "../chunk/nav-n27shx47.js";
+} from "../chunk/nav-y6h5ahsb.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-b2dnha2d.js";
+} from "../chunk/nav-s4bd1gvt.js";
 import {
   rowAddress,
   readOpen2,
@@ -56,7 +56,7 @@ import {
   globalTemplateNotice,
   globalPlaceNotice,
   noTeamTemplates
-} from "../chunk/nav-rptt8n1v.js";
+} from "../chunk/nav-ekwx5p3a.js";
 import {
   Measure,
   fromJSON2,
@@ -64,16 +64,16 @@ import {
   Badge2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-g6chwq6x.js";
+} from "../chunk/nav-kq1z9mpx.js";
 import {
   copyGroupOf,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-xe35k53m.js";
+} from "../chunk/nav-52jmnxrb.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-1yheef89.js";
+import"../chunk/nav-0ne5smmv.js";
 
 // roles/state.ts
 var view = document.getElementById("view");
@@ -236,7 +236,7 @@ var askFocus = (id, sel, opts) => {
 var askGoto = (team, member, i) => {
   gotoAsk.value = { team, member, i, seq: (gotoAsk.value && gotoAsk.value.seq || 0) + 1 };
 };
-var TEAMS = teamModel2(ISLAND.team || null).teams.map((t) => {
+var TEAMS = templateModel2(ISLAND.team || null).teams.map((t) => {
   const editing = editRoleAssignments(resourceIdentity("team", { place: t.place, project: projectOfGroup(currentGroup()), name: t.id }), t.members, t.hash);
   return {
     ...t,
@@ -939,7 +939,7 @@ function ARow({ t, m, i }) {
     ]
   });
 }
-function Team({ t }) {
+function TemplateCardView({ t }) {
   const el = A(null);
   h(() => {
     const ask = gotoAsk.value;
@@ -1087,7 +1087,7 @@ function AssignPage() {
       /* @__PURE__ */ u(RoleBar, {}),
       /* @__PURE__ */ u("div", {
         class: "teams",
-        children: list.map((t) => /* @__PURE__ */ u(Team, {
+        children: list.map((t) => /* @__PURE__ */ u(TemplateCardView, {
           t
         }, t.id))
       })

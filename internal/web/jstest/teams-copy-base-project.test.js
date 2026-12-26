@@ -1,4 +1,4 @@
-// TEAMS-COPY-P1 — r-a028 (ac-f07b): a definition that stands under a listed
+// TEAMS-COPY-P1 — r-a028 (ac-f07b): a template that stands under a listed
 // project's head is that project's file, so the copy the screen makes of it
 // carries that project as its base, stands on the answer, and offers its save.
 //
@@ -14,7 +14,7 @@ test('a copy of a listed project’s definition carries that project as its base
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   const copy = await copyOf();

@@ -11,13 +11,13 @@ import { readOpen, rowsFor, writeOpen, rowAddress } from '../lib/address.js';
 import { copyGroupOf, projectOfGroup } from '../lib/copy';
 import {
   saved as apiSaved,
-  roleModel, teamModel, bases,
+  roleModel, templateModel, bases,
 } from '../lib/api.js';
 import {
   fromJSON,
 } from '../lib/ruledoc.js';
 import type { EditableDocument, RuleIssue, RulePanel } from '../lib/ruledoc.js';
-import type { RoleRow as ApiRoleRow, TeamCard as ApiTeamCard } from '../lib/api.js';
+import type { RoleRow as ApiRoleRow, TemplateCard as ApiTeamCard } from '../lib/api.js';
 import type { components, operations } from '../../../apicontract/api-types';
 
 export type Place = operations['getTeam']['parameters']['query']['place'];
@@ -59,7 +59,7 @@ export type RoleRow = {
   isNew?: boolean;
 };
 type RoleMember = { name: string; readonly saved: string; readonly draft: string; readonly changed: boolean };
-type TeamCard = Omit<ApiTeamCard, 'group' | 'members' | 'hash'> & { group: string; readonly hash: string; readonly members: RoleMember[]; readonly editing: RoleAssignments };
+type TemplateCard = Omit<ApiTeamCard, 'group' | 'members' | 'hash'> & { group: string; readonly hash: string; readonly members: RoleMember[]; readonly editing: RoleAssignments };
 type RoleState = {
   tab: 'roles' | 'assign' | 'yaml';
   open: Set<number>;
@@ -111,7 +111,7 @@ const other = (l: Place): Place => (l === 'project' ? 'global' : 'project');
 let uid = 0;
 
 // HQ is the headquarters lists (d-73fc): every listed project's roles and team
-// definitions, then the global layer's. Without it the screen is the one
+// templates, then the global layer's. Without it the screen is the one
 // project's, as it always was.
 export const HQ = ISLAND.hq || null;
 // GROUPED is a headquarters with projects: listed: every row stands in a group
@@ -257,16 +257,16 @@ export const askGoto = (team: string, member: string, i: number): void => {
   gotoAsk.value = { team, member, i, seq: ((gotoAsk.value && gotoAsk.value.seq) || 0) + 1 };
 };
 
-const TEAMS: TeamCard[] = teamModel(ISLAND.team || null).teams.map((t) => {
+const TEAMS: TemplateCard[] = templateModel(ISLAND.team || null).teams.map((t) => {
   const editing = editRoleAssignments(resourceIdentity('team', { place: t.place, project: projectOfGroup(currentGroup()), name: t.id }), t.members, t.hash);
   return { ...t, group: currentGroup(), editing,
     get hash() { return editing.read.value.hash; },
     get members() { return [...editing.rows.value]; },
   };
 });
-// The definitions that read the roles: the current project's for the 割り当て
+// The templates that read the roles: the current project's for the 割り当て
 // tab, and every group's for the 使っているチーム column.
-export const teams = signal<TeamCard[]>(TEAMS);
+export const teams = signal<TemplateCard[]>(TEAMS);
 const roleReaders = signal<components['schemas']['RoleReadership']>((GROUPED ? HQ?.role_readers : ISLAND.team?.role_readers) || {});
 const roleChoices = signal(HQ?.roles?.find((g) => groupKeyOf(g) === CURRENT)?.assignable_roles || []);
 let roleReadersRead = 0;

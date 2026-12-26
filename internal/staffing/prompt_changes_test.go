@@ -66,7 +66,7 @@ func TestCompareIsEmptyForTheSamePrompt(t *testing.T) {
 	}
 }
 
-// TestCompareReadsOnlyTheTurnItemsOfTheOldNote: a team that writes its own
+// TestCompareReadsOnlyTheTurnItemsOfTheOldNote: a team instance that writes its own
 // prompt can put its roster right after the turns note, with no heading between.
 // A roster line ("- lead: demo-lead") is not a turn, so changing one turn names
 // the one turn added and the one taken away, and invents none (r-7aad).
@@ -197,8 +197,8 @@ func testPurpose(s string) domainname.Purpose {
 	return n
 }
 
-func fixtureMemberTarget(team, short string) domainname.AgentName {
-	t, e := domainname.ParseInstanceName(team)
+func fixtureMemberTarget(teamInstance, short string) domainname.AgentName {
+	t, e := domainname.ParseInstanceName(teamInstance)
 	if e != nil {
 		panic(e)
 	}

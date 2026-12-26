@@ -15,7 +15,7 @@ type Template struct {
 	Ledger      []Ledger
 }
 
-// ReadDescription trims a definition's description and checks its one-line form.
+// ReadDescription trims a template's description and checks its one-line form.
 func ReadDescription(text string) (string, string) {
 	text = strings.TrimSpace(text)
 	switch {

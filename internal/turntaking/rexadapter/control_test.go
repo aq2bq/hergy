@@ -61,9 +61,9 @@ func controlTestMember(t *testing.T) name.AgentName {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseInstanceName("demo")
+	teamInstance, _ := name.ParseInstanceName("demo")
 	short, _ := name.ParseMemberName("lead")
-	member, _ := team.Member(short)
+	member, _ := teamInstance.Member(short)
 	return member
 }
 

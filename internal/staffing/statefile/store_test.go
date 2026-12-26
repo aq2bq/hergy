@@ -15,7 +15,7 @@ import (
 
 func testLaunch(t *testing.T) LaunchInputs {
 	t.Helper()
-	def, _ := domainname.ParseTemplateName("definition")
+	def, _ := domainname.ParseTemplateName("template")
 	root, err := domainplace.NewProject(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestRunOwnsOnlyItsFacts(t *testing.T) {
 	if _, exists, err := store.Read(name); exists || err != nil {
 		t.Fatalf("ended state: %t %v", exists, err)
 	}
-	// Late receipts and hires must not resurrect a stopped team.
+	// Late receipts and hires must not resurrect a stopped team instance.
 	if err := store.Receive(name, generation, receipts); err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestListAndBrokenState(t *testing.T) {
 		t.Fatalf("list: %+v", states)
 	}
 	name := testName(t, "first")
-	for _, raw := range []string{`broken`, `{"team":"other"}`, `{"team":"first","definition":"definition","project":"relative","team_yaml":"/team.yaml"}`} {
+	for _, raw := range []string{`broken`, `{"team":"other"}`, `{"team":"first","definition":"template","project":"relative","team_yaml":"/team.yaml"}`} {
 		if err := os.WriteFile(store.Path(name), []byte(raw), 0o600); err != nil {
 			t.Fatal(err)
 		}

@@ -18,7 +18,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/statefile/sessionlog"
 )
 
-// TranscriptInput selects a team's recorded run. Run zero selects the last run.
+// TranscriptInput selects a team instance's recorded run. Run zero selects the last run.
 type TranscriptInput struct {
 	Instance domainname.InstanceName
 	Run      int
@@ -125,9 +125,9 @@ type transcriptCandidate struct {
 	reason string
 }
 
-func transcriptCandidates(team domainname.InstanceName, archive sessionlog.ArchivedRun, live transcriptInventory) []transcriptCandidate {
+func transcriptCandidates(teamInstance domainname.InstanceName, archive sessionlog.ArchivedRun, live transcriptInventory) []transcriptCandidate {
 	var out []transcriptCandidate
-	for _, entry := range archive.Conversations(team, live.observe(team)) {
+	for _, entry := range archive.Conversations(teamInstance, live.observe(teamInstance)) {
 		candidate := transcriptCandidate{name: entry.Name, use: entry.Use, reason: entry.Reason}
 		if candidate.reason == "" {
 			candidate.window, candidate.reason = transcriptWindow(entry.Use.Start, entry.Use.End)

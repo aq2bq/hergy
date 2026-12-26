@@ -111,7 +111,7 @@ func Rename(old, next string) Op {
 // sentence names the file as path writes it, so a screen hands in the path it
 // shows (spec/42 R2).
 //
-// It does not check the profiles: whether a definition that reads one still reads
+// It does not check the profiles: whether a template that reads one still reads
 // is another gate's to stop (C2), and a screen checks before it writes rather
 // than after.
 func EditYAML(text []byte, path string, op Op) ([]byte, error) {

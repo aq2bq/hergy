@@ -80,9 +80,9 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 
 func stopHookMember(t *testing.T) *staffing.MemberStart {
 	t.Helper()
-	team, _ := name.ParseInstanceName("demo")
+	teamInstance, _ := name.ParseInstanceName("demo")
 	short, _ := name.ParseMemberName("lead")
-	full, _ := team.Member(short)
+	full, _ := teamInstance.Member(short)
 	member := &staffing.MemberStart{Kind: agentkind.FromProfile("claude"), Name: full, Short: short.Short(), Cwd: t.TempDir()}
 	staffingrex.WireStart(member, "demo", harness.Here{Bin: "/opt/hergy bin/hergy"})
 	return member
@@ -117,13 +117,13 @@ func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bo
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseInstanceName("demo")
+	teamInstance, _ := name.ParseInstanceName("demo")
 	def, _ := name.ParseTemplateName("demo")
 	session, _ := rexid.ParseSession("session:01a27827-3a32-7de2-8311-7bab3356b0bd")
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	first, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	second, _ := rexid.ParseBlock("block:01a27827-3a34-7c5c-b1d2-efc82d98023c")
-	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Template: def, Project: project, TeamYAML: project,
+	gen, err := store.Reserve(teamInstance, staffingfile.LaunchInputs{Template: def, Project: project, TeamYAML: project,
 		Workspace: staffingfile.Workspace{ID: session.String()}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)
@@ -152,14 +152,14 @@ func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bo
 		}
 	}}
 	driver.query = queryFromCommands(driver.run)
-	driver.bind(team, gen, session, store)
+	driver.bind(teamInstance, gen, session, store)
 	var old staffingfile.RexAttempt
 	if replacement {
-		old, err = store.NewRexAttempt(team, gen, member.Name.String(), agentkind.FromProfile("claude"))
+		old, err = store.NewRexAttempt(teamInstance, gen, member.Name.String(), agentkind.FromProfile("claude"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := store.PlaceRexAttempt(team, gen, old, window, first); err != nil {
+		if err := store.PlaceRexAttempt(teamInstance, gen, old, window, first); err != nil {
 			t.Fatal(err)
 		}
 		old.BlockID = first.String()

@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 )
 
-// ApplyTopologyEdit limits the editable part of a running definition to its graph.
+// ApplyTopologyEdit limits the editable part of a running template to its graph.
 func (s Scope) ApplyTopologyEdit(before File, ops []settings.TemplateEdit) (string, *Failure) {
 	if len(ops) == 0 || slices.ContainsFunc(ops, func(op settings.TemplateEdit) bool { return op.Kind == settings.OpSetDescription }) {
 		return "", &Failure{Text: i18n.T("web.prompt.check_names")}
