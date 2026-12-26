@@ -7,6 +7,9 @@
 - Keep the Rex event feed connected when a newer Rex sends an unrecognized
   event with a different payload shape. This could interrupt the feed since
   0.12.11.
+- Keep Save available in the Web UI when a selected role document appears in
+  the global settings during validation of a team template being copied there.
+  A stale missing-role error could block the copy since 0.9.6.
 
 ## 0.18.1 - 2026-12-26
 

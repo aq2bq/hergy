@@ -104,15 +104,18 @@ func (s Scope) checkTemplateFolder(ref domainplace.Ref, in templateFolder, text 
 	if in.Draft.AgreementExists || in.Agreement != nil {
 		files = append(files, scaffold.File{Path: "agreement.md", Data: []byte(agree)})
 	}
-	written := newtemplate.In{Catalog: s.Catalog, Layer: ref.Place().Layer(), Name: ref.Name(), Lang: i18n.HandedLanguage(), Files: files, Starter: in.Draft.Starter, StarterRoles: in.Draft.StarterRoles, StarterProfile: in.Draft.StarterProfile, Carry: s.carryIn(in.Input)}
+	written := newtemplate.In{Catalog: s.Catalog, Layer: ref.Place().Layer(), Name: ref.Name(), Lang: i18n.HandedLanguage(), Files: files, Starter: in.Draft.Starter, StarterRoles: in.Draft.StarterRoles, StarterProfile: in.Draft.StarterProfile, Carry: carryIn(in.Input, in.Input.sourceCatalog())}
 	// The screen compares the checked starter/copy basis with its edits.
 	// Keep its existing errors, including missing unchosen dependencies;
 	// only a new stopping sentence outside node: closes the save.
-	baseline, bad := s.checkTemplateDraft(in.Input, in.Draft, nil)
+	var observation catalog.FileObservation
+	base := observation.View(s.draftCatalog(in.Input))
+	from := observation.View(in.Input.sourceCatalog())
+	baseline, bad := checkTemplateDraft(base, from, in.Input, in.Draft, nil)
 	if bad != nil {
 		return written, bad
 	}
-	edited, bad := s.checkTemplateDraft(in.Input, in.Draft, in.Ops)
+	edited, bad := checkTemplateDraft(base, from, in.Input, in.Draft, in.Ops)
 	if bad != nil {
 		return written, bad
 	}
@@ -127,7 +130,7 @@ func (s Scope) checkTemplateFolder(ref domainplace.Ref, in templateFolder, text 
 			return written, &Failure{Text: finding.Text, Field: finding.Field}
 		}
 	}
-	for _, problem := range s.checkTemplateDraftAgreement(in.Input, in.Draft, agree).Problems {
+	for _, problem := range checkTemplateDraftAgreement(observation.View(s.Catalog), in.Input, in.Draft, agree).Problems {
 		if problem.Sev == settings.Error {
 			return written, &Failure{Text: problem.Text}
 		}
