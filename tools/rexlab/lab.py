@@ -292,6 +292,10 @@ def parse():
                              epilog="A hired worker is not listed. Read rex_attempts in "
                                     "<lab>/state-hergy/hergy/teams/<team>.json for its session and block.")
     status.add_argument("--team", type=name_arg)
+    capture = cmds.add_parser("capture", help="print the pane of a member, a hired worker, or the watcher",
+                              epilog="The block is resolved from hergy's state, so no session or block ID is passed.")
+    capture.add_argument("name", type=name_arg, help="member or worker short name, or turns for the watcher")
+    capture.add_argument("--team", type=name_arg)
     cmds.add_parser("down", help="stop lab processes and keep evidence")
     run = cmds.add_parser("run", help="run a command in a dedicated team block")
     run.add_argument("--team", type=name_arg)
@@ -360,6 +364,9 @@ def main():
                     result = chosen.status()
                 elif args.action == "tell":
                     result = chosen.tell(args.member, args.text)
+                elif args.action == "capture":
+                    sys.stdout.write(chosen.capture(args.name))
+                    return 0
                 elif args.action == "restart-turns":
                     result = chosen.restart_turns()
                 else:

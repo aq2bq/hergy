@@ -70,6 +70,19 @@ class Team:
     def screen(self, member):
         return self.lab.screen(self.require_target(member))
 
+    def capture(self, name):
+        """Reads the pane of a member, a hired worker, or the watcher ("turns") by name."""
+        if name == "turns":
+            found = self.watcher_block()
+            if found is None:
+                raise RuntimeError(f"{self.name}: no running watcher block")
+            target = found[0]
+        else:
+            target = self.require_target(name)
+        sid, bid = target
+        out = self.lab.rex("capture", "-s", sid, "-b", bid, "--format", "text", "--trim", "--unwrap")
+        return out.stdout
+
     def record(self, member, method):
         return self.lab.record(self.require_target(member), method)
 
