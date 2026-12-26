@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -26,34 +27,36 @@ func (w *turnWatcher) applyTeamCandidates(launch *staffing.Launch) {
 	instance.SetTeamCandidates(byMember)
 }
 
-func (w *turnWatcher) reportTeamCandidateErrors(failures []error, relationsErr error) {
+func (w *turnWatcher) reportTeamCandidateErrors(failures map[staffing.Run]error, relationsErr error) {
 	if relationsErr != nil {
-		line := i18n.Tf("turns.read_error", "relations", relationsErr.Error())
-		if line != w.relationsReadError {
-			fmt.Fprint(w.out, line)
-			w.relationsReadError = line
-		}
+		w.reportTeamReadError(staffing.Run{}, relationsErr)
 		return
 	}
-	w.relationsReadError = ""
-	var current []string
-	for _, err := range failures {
-		line := i18n.Tf("turns.read_error", "relations", err.Error())
-		if !slices.Contains(w.teamCandidateErrors, line) {
-			fmt.Fprint(w.out, line)
-		}
-		current = append(current, line)
+	maps.DeleteFunc(w.teamReadErrors, func(run staffing.Run, _ []string) bool { return failures[run] == nil })
+	for run, err := range failures {
+		w.reportTeamReadError(run, err)
 	}
-	w.teamCandidateErrors = current
 }
 
-func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, []error, error) {
+func (w *turnWatcher) reportTeamReadError(run staffing.Run, err error) {
+	line := i18n.Tf("turns.read_error", "relations", err.Error())
+	if slices.Contains(w.teamReadErrors[run], line) {
+		return
+	}
+	if w.teamReadErrors == nil {
+		w.teamReadErrors = make(map[staffing.Run][]string)
+	}
+	w.teamReadErrors[run] = append(w.teamReadErrors[run], line)
+	fmt.Fprint(w.out, line)
+}
+
+func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, map[staffing.Run]error, error) {
 	relations, err := r.store.Relations()
 	if err != nil {
 		return nil, nil, err
 	}
 	var choices []turntaking.Party
-	var failures []error
+	var failures map[staffing.Run]error
 	others := relations.Of(run)
 	for _, role := range []string{"parent", "pair"} {
 		for _, other := range others {
@@ -62,7 +65,10 @@ func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, []error
 			}
 			party, err := r.teamCandidate(other.Run)
 			if err != nil {
-				failures = append(failures, fmt.Errorf("%s: %w", other.Run.Instance, err))
+				if failures == nil {
+					failures = make(map[staffing.Run]error)
+				}
+				failures[other.Run] = fmt.Errorf("%s: %w", other.Run.Instance, err)
 			} else if party != (turntaking.Party{}) {
 				choices = append(choices, party)
 			}

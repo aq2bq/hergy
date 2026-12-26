@@ -192,14 +192,24 @@ func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.
 	apply()
 	apply()
 	checkErrors(1, 0)
+	writeFile(t, templatePath, "members: false")
+	apply()
+	writeFile(t, templatePath, "broken: [")
+	apply()
+	checkErrors(2, 0)
 
 	writeFile(t, relationsPath, "[")
 	apply()
 	apply()
-	checkErrors(1, 1)
+	checkErrors(2, 1)
+	writeFile(t, relationsPath, "{}")
+	apply()
+	writeFile(t, relationsPath, "[")
+	apply()
+	checkErrors(2, 2)
 	writeFile(t, relationsPath, relations)
 	apply()
-	checkErrors(1, 1)
+	checkErrors(2, 2)
 
 	writeFile(t, templatePath, template)
 	choices, failures, err = relay.teamCandidates(studio.Run())
@@ -211,7 +221,7 @@ func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.
 	apply()
 	writeFile(t, relationsPath, "[")
 	apply()
-	checkErrors(2, 2)
+	checkErrors(3, 3)
 }
 
 func TestWatcherTeamQuestionRoutesOriginalReplyOrReturnsItOutside(t *testing.T) {

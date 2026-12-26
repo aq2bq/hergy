@@ -188,8 +188,7 @@ type turnWatcher struct {
 	inboxRetry time.Time
 	band       *turnrex.Band
 
-	relationsReadError  string
-	teamCandidateErrors []string
+	teamReadErrors map[staffing.Run][]string
 }
 
 func newTurnWatcher(teamName domainname.InstanceName, graph *settings.Graph, h turnrex.Prompter, path string, out io.Writer) *turnWatcher {
