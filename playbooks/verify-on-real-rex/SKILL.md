@@ -11,6 +11,11 @@ description: hergy のターン、再起動、会話の復帰、伝言を、専�
 lab() { python3 tools/rexlab/lab.py --lab trial "$@"; }
 lab up --source <対象の worktree>
 lab doctor
+lab up --team audit --project review  # 別の project。1 つの lab に 3 チームまで
+lab up --team design --project plans -- --parent audit  # -- の後は hergy up の引数
+lab member-run --team audit codex -- status audit  # 登録済みペインの専用ツールで 1 回実行
+lab member-run --team audit claude -- tell @design 'REXLAB_AUDIT_HANDOFF'  # 関係を結んだチームへ
+lab observe --team design claude REXLAB_AUDIT_HANDOFF  # 受信した本文と watcher のログ
 lab tell codex 'Reply with OK only.'
 lab restart-server
 lab run -- hergy status probe
