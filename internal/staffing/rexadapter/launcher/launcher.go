@@ -215,7 +215,7 @@ func (l *Launcher) BootIn(workspace, up string) error {
 		// The watcher's strip is cut off the bottom before the members are laid
 		// out above it, so the members' layout is the one it always was.
 		if err := l.startWatcher(root, &members[0]); err != nil {
-			l.report(staffing.LaunchNotice{Kind: staffing.WatcherFailed, Instance: l.teamInstance.String(), Cause: err})
+			l.report(staffing.WatcherFailed{Instance: l.teamInstance.String(), Cause: err})
 		}
 	}
 	l.stage(progress.Step{Stage: progress.CreatingPanes})
@@ -242,8 +242,8 @@ func (l *Launcher) BootIn(workspace, up string) error {
 	if l.sessions != nil {
 		l.sessions.Booted(members)
 	}
-	l.report(staffing.LaunchNotice{Kind: staffing.BootCompleted, Instance: l.teamInstance.String(), TabID: l.tabID()})
-	l.report(staffing.LaunchNotice{Kind: staffing.BootPromptsSubmitted})
+	l.report(staffing.BootCompleted{Instance: l.teamInstance.String(), TabID: l.tabID()})
+	l.report(staffing.BootPromptsSubmitted{})
 	return nil
 }
 
@@ -285,7 +285,7 @@ func (l *Launcher) startWatcher(root domainname.PaneID, first *staffing.MemberSt
 	if err != nil {
 		return err
 	}
-	l.report(staffing.LaunchNotice{Kind: staffing.WatcherStarted, Instance: l.teamInstance.String(), Pane: staffing.PaneRef(pane)})
+	l.report(staffing.WatcherStarted{Instance: l.teamInstance.String(), Pane: staffing.PaneRef(pane)})
 	return nil
 }
 
@@ -298,7 +298,7 @@ func (l *Launcher) trimStripAgain() {
 		return
 	}
 	if rows := l.trimStrip(l.strip, l.tabRows, nil); rows > 0 {
-		l.report(staffing.LaunchNotice{Kind: staffing.WatcherSized, Pane: staffing.PaneRef(l.strip), Rows: rows})
+		l.report(staffing.WatcherSized{Pane: staffing.PaneRef(l.strip), Rows: rows})
 	}
 }
 
@@ -530,7 +530,7 @@ func (l *Launcher) Focus(member *staffing.MemberStart) error {
 	if err := l.driver.Focus(member.Name); err != nil {
 		return err
 	}
-	l.report(staffing.LaunchNotice{Kind: staffing.MemberFocused, Member: member.Name.String()})
+	l.report(staffing.MemberFocused{Member: member.Name.String()})
 	return nil
 }
 
@@ -803,7 +803,7 @@ func (l *Launcher) Hire(worker *staffing.MemberStart, task string, now func() ti
 		}
 		return err
 	}
-	l.report(staffing.LaunchNotice{Kind: staffing.WorkerHired, Member: worker.Name.String(), TabID: l.tabID()})
+	l.report(staffing.WorkerHired{Member: worker.Name.String(), TabID: l.tabID()})
 	return nil
 }
 
@@ -1257,7 +1257,7 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 	if err != nil {
 		return err
 	}
-	l.report(staffing.LaunchNotice{Kind: staffing.MemberPromptSubmitted, Member: label, Pane: staffing.PaneRef(l.paneOf(label))})
+	l.report(staffing.MemberPromptSubmitted{Member: label, Pane: staffing.PaneRef(l.paneOf(label))})
 	return nil
 }
 

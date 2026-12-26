@@ -41,17 +41,8 @@ func StaffingReport(report staffing.OperationReport) string {
 	switch r := report.(type) {
 	case staffing.DownNotice:
 		return downNotice(r)
-	case staffing.LaunchNotice:
-		return launchNotice(r)
 	case staffing.StartupWait:
 		return i18n.Tf("launcher.startup_blocked", r.Member, tabNamed(r.Tab, r.TabID), r.Pane, r.Kind)
-	default:
-		return ""
-	}
-}
-
-func launchNotice(r staffing.LaunchNotice) string {
-	switch r.Kind {
 	case staffing.BootCompleted:
 		return i18n.Tf("launcher.boot_complete", r.Instance, r.TabID)
 	case staffing.BootPromptsSubmitted:
