@@ -263,7 +263,6 @@ func TestRecoveryRestingGapStartsNewInterval(t *testing.T) {
 			o.Presence = Unavailable
 			return []Observation{o}
 		}},
-		{"process omitted", func(Observation) []Observation { return nil }},
 		{"classifier not read", func(o Observation) []Observation {
 			o.On = NoClassifier
 			return []Observation{o}

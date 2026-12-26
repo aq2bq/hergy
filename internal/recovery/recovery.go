@@ -229,8 +229,8 @@ func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance ServerInstance
 		(r.Instance != instance || r.Members[observed.Member()].ObservesLive())
 }
 
-// Step updates the observed phases and offers at most one restart. Begin
-// claims that request only once the caller has obtained the machine lock.
+// Step updates recovery from observations of every registered member in the generation, including members with unavailable panes.
+// Begin claims an offer under the machine lock.
 func (r *Record) Step(generation staffing.LaunchRef, instance ServerInstance, now time.Time, observed []Observation) *Request {
 	if generation == "" || !r.CanReview(instance) {
 		return nil
@@ -247,7 +247,7 @@ func (r *Record) Step(generation staffing.LaunchRef, instance ServerInstance, no
 		clear(r.shellChecks)
 	}
 	r.Instance = instance
-	r.breakUnobservedRest(observed)
+	r.removeUnregisteredMembers(observed)
 	var next *Request
 	active := false
 	for _, member := range observed {
@@ -280,11 +280,14 @@ func (r *Record) Step(generation staffing.LaunchRef, instance ServerInstance, no
 	return next
 }
 
-func (r *Record) breakUnobservedRest(observed []Observation) {
-	for label, phase := range r.Members {
-		if !phase.RestingSince.IsZero() && !slices.ContainsFunc(observed, func(o Observation) bool { return o.Member() == label }) {
-			phase.breakRest()
-			r.Members[label] = phase
+func (r *Record) removeUnregisteredMembers(observed []Observation) {
+	registered := make(map[string]bool, len(observed))
+	for _, o := range observed {
+		registered[o.Member()] = true
+	}
+	for label := range r.Members {
+		if !registered[label] {
+			delete(r.Members, label)
 		}
 	}
 }

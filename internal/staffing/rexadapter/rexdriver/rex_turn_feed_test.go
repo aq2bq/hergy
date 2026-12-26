@@ -698,3 +698,35 @@ func TestTurnRecoveryReusesTheConnectionAndCachedProcess(t *testing.T) {
 		}
 	}
 }
+
+func TestTurnRecoveryReadsEveryRegistrationEvenWithoutAPane(t *testing.T) {
+	driver := feedTeam(t)
+	worker, err := driver.store.NewRexAttempt(driver.team, driver.generation, "demo-worker", agentkind.FromProfile("codex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint := feedSocket(t, []feedScript{
+		{"session.attach", []string{feedReply(0, `{"view":`+feedView(1, "demo")+`}`)}},
+		{"server.status", []string{feedReply(0, `{"instance_id":"example-instance"}`)}},
+		processStep(0), statusStep(0, "done"),
+	})
+	feed, err := driver.TurnFeed(t.Context(), endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer feed.Close()
+
+	snapshot, _, err := feed.CurrentWithProcesses(t.Context())
+	if err != nil || len(snapshot.Processes) != 2 {
+		t.Fatalf("process readings = %+v, %v", snapshot.Processes, err)
+	}
+	for _, reading := range snapshot.Processes {
+		if reading.Agent.Member.Name == worker.Label {
+			if string(reading.Agent.ID) != worker.ID || reading.Agent.Pane != "" || reading.ProcessRead || reading.StatusRead {
+				t.Fatalf("unplaced worker's reading = %+v", reading)
+			}
+			return
+		}
+	}
+	t.Fatalf("process readings omitted the unplaced worker: %+v", snapshot.Processes)
+}
