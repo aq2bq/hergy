@@ -96,6 +96,11 @@ func (r *runner) namesGate() error {
 }
 
 func (r *runner) unitGate() error {
+	if !r.webPackagesReady {
+		if _, _, err := r.webPackages(); err != nil {
+			return err
+		}
+	}
 	bun, dir, env, err := r.webtools()
 	if err != nil {
 		return err
