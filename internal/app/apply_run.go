@@ -133,11 +133,10 @@ func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, ba
 	if err != nil {
 		return err
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(launchlog.CommandApply, in.Now, warnings), in.Observe)
 	if err != nil {
 		return err
 	}
-	configurePromptRecording(l, launchlog.CommandApply, in.Now, warnings)
 	l.WithoutNextHint()
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	run := func() error { return applyChanges(l, r, env, selection, batch) }

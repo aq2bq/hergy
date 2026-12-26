@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
@@ -26,7 +25,7 @@ func TestLegacyWorkerDownPrefersPaneLabelAndKeepsOtherPanes(t *testing.T) {
 			{PaneID: "unnamed", Name: other},
 		},
 	}
-	l := On(nil, name.Observe("demo"), place.Project{}, driver, 100)
+	l := testLauncher(nil, name.Observe("demo"), driver, PromptRecording{})
 	targets, otherPanes, err := l.workerDownPanes("worker-tab", worker, staffing.Down{})
 	if err != nil || !otherPanes || len(targets) != 3 ||
 		targets[0].pane != "named-worker" || targets[0].stopped ||
@@ -59,7 +58,7 @@ func TestDownReportsCallerBeforeIssuingClose(t *testing.T) {
 		}
 		return nil
 	}}
-	l := On(nil, name.Observe("demo"), place.Project{}, driver, 100).Observe(func(event Event) {
+	l := testLauncher(nil, name.Observe("demo"), driver, PromptRecording{}).Observe(func(event Event) {
 		notice, _ = event.Report.(staffing.DownNotice)
 	})
 	var result staffing.DownExecution

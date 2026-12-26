@@ -61,11 +61,11 @@ func (w *recordingWarnings) emit(observe func(Event)) {
 	}
 }
 
-func configurePromptRecording(l *launcher.Launcher, command string, now func() time.Time, warnings *recordingWarnings) {
-	l.WithPromptRecording(launcher.PromptRecording{
+func promptRecording(command string, now func() time.Time, warnings *recordingWarnings) launcher.PromptRecording {
+	return launcher.PromptRecording{
 		Command: command, Executable: executable(), Lang: i18n.HandedLanguage(),
 		Now: func() time.Time { return operationTime(now) }, SaveFailed: warnings.stateFailed,
-	})
+	}
 }
 
 // prepareRunningState installs the start operation's write at the launcher's

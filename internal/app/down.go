@@ -217,7 +217,7 @@ func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, report func
 	if err != nil {
 		return nil, err
 	}
-	l := launcher.On(r.Starts, plan.Instance.Instance.Observation(), plan.Project, bound, in.Timeout).Observe(report)
+	l := launcher.On(r.Starts, plan.Instance.Instance.Observation(), plan.Project, bound, in.Timeout, launcher.PromptRecording{}).Observe(report)
 	l.WithContext(ctx).WithDownClock(in.Now, in.Pause)
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {

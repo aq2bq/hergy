@@ -37,15 +37,11 @@ func IsUndelivered(err error) bool {
 }
 
 // PromptRecording supplies the operation's prompt metadata and local save reporting.
+// A nil clock uses the launcher's clock. A nil reporter discards save errors.
 type PromptRecording struct {
 	Command, Executable, Lang string
 	Now                       func() time.Time
 	SaveFailed                func(error)
-}
-
-// WithPromptRecording attaches the metadata that accompanies each submission.
-func (l *Launcher) WithPromptRecording(recording PromptRecording) {
-	l.prompt = recording
 }
 
 func (r PromptRecording) inputOf(member *staffing.MemberStart, operation staffing.PromptOperation) staffing.PromptInput {
