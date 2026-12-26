@@ -8,7 +8,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/i18n"
-	"github.com/aq2bq/hergy/internal/options"
 )
 
 func TestHireDryWorkerPromptAddsNoTeammates(t *testing.T) {
@@ -241,7 +240,7 @@ func TestCheatPeopleLeadsWithTheFirstSteps(t *testing.T) {
 				}
 				at = next
 			}
-			for _, command := range options.Commands() {
+			for _, command := range commandNames() {
 				if !strings.Contains(got, "hergy "+command) {
 					t.Errorf("cheat (%s) does not name the command %q", tt.lang, command)
 				}

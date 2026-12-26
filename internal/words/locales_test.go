@@ -16,7 +16,7 @@ func TestLocaleMessagesExpandVocabularyAndKeepFormatSlots(t *testing.T) {
 			t.Fatalf("%s: invalid formatted output: %q", lang, got)
 		}
 		for key := range messages {
-			if !GeneratedLocaleKey(key) {
+			if !generatedLocaleKey(key) {
 				t.Errorf("%s is not generated", key)
 			}
 		}
@@ -50,4 +50,20 @@ func TestTextCapitalizationPreservesVocabulary(t *testing.T) {
 	if got := text.In("ja"); got != "プロジェクト / プロジェクト" {
 		t.Fatal(got)
 	}
+}
+
+// generatedLocaleKey distinguishes projected messages from handwritten messages.
+func generatedLocaleKey(key string) bool {
+	if _, ok := localeMessages[key]; ok {
+		return true
+	}
+	if key == "cheat.people" || key == "usage" {
+		return true
+	}
+	for _, rule := range rules {
+		if rule.ErrorKey == key {
+			return true
+		}
+	}
+	return false
 }

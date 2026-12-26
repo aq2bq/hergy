@@ -1,16 +1,16 @@
-package main
+package words
 
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/aq2bq/hergy/internal/words"
 )
 
 // Canonical names live in internal/words; bans guard handwritten text only.
@@ -38,6 +38,8 @@ type term struct {
 	english, japanese, meaning string
 	banned                     []ban
 }
+
+var repository = os.DirFS("../..")
 
 var glossary = buildGlossary()
 
@@ -203,7 +205,7 @@ func buildGlossary() []term {
 		byID[t.id] = t.banned
 	}
 	var out []term
-	for _, t := range words.Terms() {
+	for _, t := range terms {
 		out = append(out, term{id: string(t.ID), english: t.English, japanese: t.Japanese, meaning: t.Meaning, banned: byID[string(t.ID)]})
 	}
 	return out
@@ -355,7 +357,7 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 	// The locales: every string a run can print.
 	for _, lang := range []string{"en", "ja"} {
 		path := "internal/i18n/locales/" + lang + ".json"
-		raw, err := os.ReadFile(path)
+		raw, err := fs.ReadFile(repository, path)
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)
 		}
@@ -372,7 +374,7 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 			if bare := bareTeamInLocale(lang, key, messages[key]); bare != "" {
 				hits = append(hits, hit{where: path + ":" + key, word: bare, want: "team template / team instance (チームテンプレート／チームインスタンス)"})
 			}
-			if lang == "ja" || !words.GeneratedLocaleKey(key) {
+			if lang == "ja" || !generatedLocaleKey(key) {
 				check(path+":"+key, key, lang, messages[key])
 			}
 		}
@@ -382,10 +384,10 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 	// the generated parts of README and SKILL are written, once. Those outputs
 	// are not read again below, so a banned word is caught here, at the one
 	// place a person writes it, and the hit names the rule (n-42bb).
-	for _, rule := range words.Rules() {
+	for _, rule := range rules {
 		for _, lang := range []string{"en"} {
 			where := "internal/words rule " + string(rule.ID)
-			check(where, "", lang, words.Describe([]words.RuleID{rule.ID}, lang))
+			check(where, "", lang, Describe([]RuleID{rule.ID}, lang))
 			check(where+" (statement)", "", lang, rule.Statement[lang])
 			check(where+" (recovery)", "", lang, rule.Recovery[lang])
 		}
@@ -393,9 +395,9 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 
 	// The labels: the summaries and the fixed lines of help and the cheatsheets
 	// are written in internal/words too (a command's row in hergy --help).
-	for _, id := range words.Labels() {
+	for _, id := range labelIDs() {
 		for _, lang := range []string{"en"} {
-			check("internal/words label "+id, "", lang, words.Label(id)[lang])
+			check("internal/words label "+id, "", lang, Label(id)[lang])
 		}
 	}
 
@@ -408,7 +410,7 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 		// place words a person reads there stay in the glossary (r-dfe5).
 		{"internal/apicontract/openapi.yaml", "ja"},
 	} {
-		raw, err := os.ReadFile(src.path)
+		raw, err := fs.ReadFile(repository, src.path)
 		if err != nil {
 			t.Fatalf("read %s: %v", src.path, err)
 		}
@@ -422,20 +424,20 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 	// (r-5d1a's follow-up). The screens are written in src/ and built into
 	// static/, so their words are read there, once (r-893d).
 	for _, dir := range screensSources {
-		err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		err := fs.WalkDir(repository, dir, func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
 			if entry.IsDir() {
 				if entry.Name() != "." && strings.HasPrefix(entry.Name(), ".") {
-					return filepath.SkipDir
+					return fs.SkipDir
 				}
 				return nil
 			}
 			if path == "internal/web/src/lib/terms.generated.ts" || !screenSource(path) {
 				return nil
 			}
-			raw, err := os.ReadFile(path)
+			raw, err := fs.ReadFile(repository, path)
 			if err != nil {
 				return err
 			}
@@ -536,20 +538,20 @@ func TestScreensNameTheirNameFields(t *testing.T) {
 	bare := regexp.MustCompile(`>名前<|placeholder="名前"|aria-label="名前"`)
 	var hits []string
 	for _, dir := range screensSources {
-		err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		err := fs.WalkDir(repository, dir, func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
 			if entry.IsDir() {
 				if entry.Name() != "." && strings.HasPrefix(entry.Name(), ".") {
-					return filepath.SkipDir
+					return fs.SkipDir
 				}
 				return nil
 			}
 			if path == "internal/web/src/lib/terms.generated.ts" || !screenSource(path) {
 				return nil
 			}
-			raw, err := os.ReadFile(path)
+			raw, err := fs.ReadFile(repository, path)
 			if err != nil {
 				return err
 			}
@@ -573,4 +575,15 @@ func TestScreensNameTheirNameFields(t *testing.T) {
 		b.WriteString("  " + hit + "\n")
 	}
 	t.Fatal(b.String())
+}
+
+// labelIDs lists every label's id, sorted: the summaries and fixed lines the
+// help and the cheatsheets print. The glossary's check reads them all.
+func labelIDs() []string {
+	ids := make([]string, 0, len(labels))
+	for id := range labels {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
 }

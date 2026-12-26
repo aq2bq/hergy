@@ -94,9 +94,6 @@ func (i Invocation) Command() (Command, error) { return i.command, i.err }
 // ExplicitLanguage is the first literal language spelling anywhere in argv.
 func (i Invocation) ExplicitLanguage() string { return i.first.value }
 
-// ParsedLanguage is the last language value accepted by the command grammar.
-func (i Invocation) ParsedLanguage() string { return i.parsed }
-
 type languageScan struct {
 	value   string
 	found   bool
