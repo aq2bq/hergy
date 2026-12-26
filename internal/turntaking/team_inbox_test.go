@@ -1,0 +1,150 @@
+package turntaking
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
+)
+
+func sampleTeamMessage(t *testing.T, to *Member) TeamMessage {
+	t.Helper()
+	address, err := name.ParseTeamAddress("@audit/writer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return TeamMessage{Address: address, Sender: staffing.MemberRef{Launch: "audit-run", Name: "audit-writer"},
+		Recipient: to.Ref(), At: at, Text: "report"}
+}
+
+func TestInboxReceiptSurvivesRestoreAndRepairsAnOlderAddress(t *testing.T) {
+	r := newRing()
+	input := sampleTeamMessage(t, r.dev)
+	if r.TeamMessageState(input) != InboxMissing || !r.ReceiveTeamMessage(input) ||
+		r.ReceiveTeamMessage(input) || r.TeamMessageState(input) != InboxPending {
+		t.Fatal("a new inbox message was lost or entered the box twice")
+	}
+	record := r.Record()
+	record.Handoffs[0].From.Address = name.TeamAddress{}
+	record.Handoffs[0].Message.From.Address = name.TeamAddress{}
+	restarted, err := Restore(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !restarted.ReceiveTeamMessage(input) {
+		t.Fatal("restoring the old inbox address did not change the model")
+	}
+	dev := restarted.Member(input.Recipient)
+	box := dev.Box()
+	if len(box) != 1 || box[0].From().Label() != "@audit/writer" || box[0].Text() != "report" {
+		t.Fatalf("restored box = %v", box)
+	}
+	dev.agent.ReadStatus(Idle, at)
+	restarted.DeliveryReceived(restarted.drainBox(dev, at).view())
+	if restarted.TeamMessageState(input) != InboxFinished || restarted.ReceiveTeamMessage(input) {
+		t.Fatal("the delivered message came back to the box")
+	}
+	input.Recipient.Launch = "old-run"
+	if restarted.TeamMessageState(input) != InboxStale || restarted.ReceiveTeamMessage(input) {
+		t.Fatal("accepted an item for a replaced launch")
+	}
+}
+
+func TestTeamQuestionOffersOutsideRepliesAndRestoresOrderedCandidates(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		accepted bool
+	}{{"accepted", true}, {"refused", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRing()
+			input := sampleTeamMessage(t, r.dev)
+			pair, err := name.ParseTeamAddress("@design")
+			if err != nil {
+				t.Fatal(err)
+			}
+			waiter := OutsideMember(input.Address, input.Sender)
+			paired := OutsideMember(pair, staffing.MemberRef{Launch: "design-run", Name: "design-lead"})
+			r.SetTeamCandidates(map[staffing.MemberRef][]Party{r.dev.Ref(): {paired}})
+			r.ReceiveTeamMessage(input)
+			r.dev.agent.ReadStatus(Idle, at)
+			r.DeliveryReceived(r.drainBox(r.dev, at).view())
+			r.start(r.dev, at.Add(time.Second))
+			_, asked := requireResult[askedOutcome](t, r.stop(r.dev, 1, at.Add(2*time.Second), "result"))
+			want := []Party{waiter, r.spec.Party(), paired}
+			if !slices.Equal(asked.Question.Candidates(), want) {
+				t.Fatalf("candidates = %v, want %v", asked.Question.Candidates(), want)
+			}
+			record := r.Record()
+			restored, err := Restore(record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			qs := restored.Member(r.dev.Ref()).Question().Candidates()
+			if len(qs) != 3 || qs[0] != waiter || qs[1].Label() != "spec" || qs[2] != paired {
+				t.Fatalf("restored candidates = %v", qs)
+			}
+			r.start(r.dev, at.Add(3*time.Second))
+			result, answered := requireResult[teamAnswerOutcome](t, r.stop(r.dev, 2, at.Add(4*time.Second), "@audit/writer"))
+			if answered.Recipient != waiter {
+				t.Fatalf("chosen party = %+v", answered.Recipient)
+			}
+			r.FinishTeamAnswer(result.view(), tc.accepted)
+			if tc.accepted {
+				requireDisplay(t, r.Instance, "@audit/writer", "dev", "")
+				display := r.DisplayReading()
+				meaning, ok := display.Meaning()
+				if holder, team := meaning.Holder.(TeamHolding); !ok || !team || holder.Address != input.Address {
+					t.Fatalf("display meaning = %+v", meaning)
+				}
+			} else {
+				requireDisplay(t, r.Instance, "human", "dev", DeliveryUndelivered)
+			}
+		})
+	}
+}
+
+func TestTeamAnswerTakesPrecedenceOverLocalWords(t *testing.T) {
+	r := newRing()
+	input := sampleTeamMessage(t, r.dev)
+	remote := OutsideMember(input.Address, input.Sender)
+	writer := r.AddMember("writer").Party()
+	humanTeam, err := name.ParseTeamAddress("@human")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := OutsideMember(humanTeam, staffing.MemberRef{Launch: "other", Name: "human-lead"})
+	choices := []Party{writer, remote, other, FromOutside(Human), NoOne()}
+	for _, tc := range []struct {
+		reply string
+		want  Party
+	}{
+		{"@audit/writer", remote},
+		{"@audit/writer, not human", remote},
+		{"@human", other},
+		{"@missing/writer", Party{}},
+		{"@audit/writer and @human", Party{}},
+		{"@audit/writer and @human\n@audit/writer", remote},
+		{"writer", writer},
+		{"human", FromOutside(Human)},
+	} {
+		if got := readAnswer(tc.reply, choices); got != tc.want {
+			t.Errorf("%q = %v, want %v", tc.reply, got, tc.want)
+		}
+	}
+}
+
+func TestLocalAnswerDoesNotFlushAnInboxWhileRecipientHasAQuestion(t *testing.T) {
+	r := newRing()
+	r.askDev()
+	r.tell(r.spec, r.lead, at.Add(2*time.Minute))
+	r.start(r.lead, at.Add(3*time.Minute))
+	requireResult[askedOutcome](t, r.stop(r.lead, 2, at.Add(4*time.Minute), "question first"))
+	r.ReceiveTeamMessage(sampleTeamMessage(t, r.lead))
+	r.start(r.dev, at.Add(5*time.Minute))
+	requireResult[answerBoxedOutcome](t, r.stop(r.dev, 5, at.Add(6*time.Minute), "lead"))
+	if inbox := r.lead.Box(); len(inbox) != 2 || inbox[0].Text() != "report" {
+		t.Fatalf("box while answering a question = %v", inbox)
+	}
+}

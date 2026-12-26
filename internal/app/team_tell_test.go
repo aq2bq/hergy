@@ -98,6 +98,16 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 	if err := relay.deposit(to, from, "after unlink", now.Add(2*time.Second)); err == nil {
 		t.Fatal("sent an answer after unlink")
 	}
+	outcome, _ := audit.Staffing().PlanDown().CheckClosed(nil, now, now)
+	if err := finishDownRun(audit.Staffing(), audit.Name().String(), outcome); err != nil {
+		t.Fatal(err)
+	}
+	if items, err := turnfile.ReadInbox(inbox); err != nil || len(items) != 0 {
+		t.Fatalf("down left accepted inbox items: %v, %v", items, err)
+	}
+	if err := relay.deposit(from, to, "after down", now.Add(3*time.Second)); err == nil {
+		t.Fatal("sent to a stopped launch")
+	}
 }
 
 func TestWatcherTeamQuestionRoutesOriginalReplyOrReturnsItOutside(t *testing.T) {

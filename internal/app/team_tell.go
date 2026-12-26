@@ -198,12 +198,7 @@ func teamTellRoute(ctx context.Context, in *TellInput) (TellResult, bool, error)
 		if turntaking.NamesOutside(in.Member) {
 			return TellResult{}, true, i18n.Errorf("error.team_tell_human")
 		}
-		short := name.ShortIn(name.Observe(in.Member), target.Observation())
-		member, err := name.ParseMemberName(short.String())
-		if err != nil {
-			return TellResult{}, true, err
-		}
-		address = name.TeamAddress{Instance: target, Member: member}
+		address = name.TeamAddress{Instance: target}
 	}
 	if address.Member != (name.MemberName{}) && turntaking.NamesOutside(address.Member.String()) {
 		return TellResult{}, true, i18n.Errorf("error.team_tell_human")
@@ -225,6 +220,29 @@ func teamTellRoute(ctx context.Context, in *TellInput) (TellResult, bool, error)
 	}
 	if caller.Run() != run.Run() {
 		if err := r.related(caller.Run(), run.Run()); err != nil {
+			return TellResult{}, true, err
+		}
+	}
+	if !explicit {
+		var exact, full string
+		for _, part := range run.Staffing().Participations() {
+			if part.Label == in.Member {
+				exact = part.Label
+				break
+			}
+			if part.Member.Name == in.Member {
+				full = part.Label
+			}
+		}
+		short := exact
+		if short == "" {
+			short = full
+		}
+		if short == "" {
+			return TellResult{}, true, i18n.Errorf("error.tell_target_unknown", in.Member)
+		}
+		address.Member, err = name.ParseMemberName(short)
+		if err != nil {
 			return TellResult{}, true, err
 		}
 	}

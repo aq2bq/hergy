@@ -78,7 +78,14 @@ func (w *turnWatcher) finishInbox() {
 	waiting := w.inboxItems[:0]
 	for _, item := range w.inboxItems {
 		switch w.watch.Instance().TeamMessageState(item.Message) {
-		case turntaking.InboxFinished, turntaking.InboxStale:
+		case turntaking.InboxStale:
+			if item.Message.Recipient.Launch == w.generation {
+				fmt.Fprintln(w.out, item.Message.Text)
+				fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", item.Message.Address, item.Message.Recipient.Name,
+					i18n.T("error.team_tell_recipient_left")))
+			}
+			fallthrough
+		case turntaking.InboxFinished:
 			if err := item.Remove(); err != nil {
 				fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
 				w.retryInbox()

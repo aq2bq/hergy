@@ -63,27 +63,11 @@ func readAnswer(text string, choices []Party) Party {
 var teamAddressWord = regexp.MustCompile(`(?:^|[^A-Za-z0-9_@/-])(@[A-Za-z0-9_/-]+)`)
 
 func answerIn(text string, choices []Party) Party {
-	var matches []Party
 	text = strings.ToLower(text)
-	if slices.ContainsFunc(choices, Party.teamParty) {
-		if words := teamAddressWord.FindAllStringSubmatch(text, -1); len(words) > 0 {
-			for _, word := range words {
-				address, err := name.ParseTeamAddress(word[1])
-				if err != nil {
-					continue
-				}
-				for _, choice := range choices {
-					if choice.address == address && !slices.Contains(matches, choice) {
-						matches = append(matches, choice)
-					}
-				}
-			}
-			if len(matches) == 1 {
-				return matches[0]
-			}
-			return Party{}
-		}
+	if answer, addressed := teamAnswerIn(text, choices); addressed {
+		return answer
 	}
+	var matches []Party
 	for _, choice := range choices {
 		if choice.matchesAnswer(text) {
 			matches = append(matches, choice)
@@ -93,6 +77,32 @@ func answerIn(text string, choices []Party) Party {
 		return Party{}
 	}
 	return matches[0]
+}
+
+func teamAnswerIn(text string, choices []Party) (Party, bool) {
+	if !slices.ContainsFunc(choices, Party.teamParty) {
+		return Party{}, false
+	}
+	words := teamAddressWord.FindAllStringSubmatch(text, -1)
+	if len(words) == 0 {
+		return Party{}, false
+	}
+	addresses := make(map[name.TeamAddress]bool, len(words))
+	for _, word := range words {
+		if address, err := name.ParseTeamAddress(word[1]); err == nil {
+			addresses[address] = true
+		}
+	}
+	var answer Party
+	for _, choice := range choices {
+		if addresses[choice.address] {
+			if answer != (Party{}) {
+				return Party{}, true
+			}
+			answer = choice
+		}
+	}
+	return answer, true
 }
 
 func (p Party) matchesAnswer(text string) bool {
