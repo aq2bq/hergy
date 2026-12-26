@@ -62,7 +62,8 @@ type Catalog struct {
 	// template read for one request is the same value the next request draws
 	// from, until a file it was read from changes (d-e00b). A catalog is copied
 	// by value (With), so the map stands behind a pointer.
-	held *heldReadings
+	held        *heldReadings
+	observation *FileObservation
 }
 
 // heldReadings is what one reader's catalogs keep parsed, by the version of the
@@ -188,17 +189,26 @@ func (c *Catalog) Track() (*Catalog, *source.Dependencies) {
 }
 
 func (c *Catalog) readDir(path string) ([]os.DirEntry, error) {
+	read := os.ReadDir
 	if deps, ok := c.reader.(*source.Dependencies); ok {
-		return deps.ReadDir(path)
+		read = deps.ReadDir
 	}
-	return os.ReadDir(path)
+	if c.observation != nil {
+		return c.observation.readDir(path, read)
+	}
+	return read(path)
 }
 
-func (c *Catalog) stat(path string) (os.FileInfo, error) {
+// Stat reads the disk metadata of a settings path through this catalog's observation.
+func (c *Catalog) Stat(path string) (os.FileInfo, error) {
+	stat := os.Stat
 	if deps, ok := c.reader.(*source.Dependencies); ok {
-		return deps.Stat(path)
+		stat = deps.Stat
 	}
-	return os.Stat(path)
+	if c.observation != nil {
+		return c.observation.stat(path, stat)
+	}
+	return stat(path)
 }
 
 // readThrough is the text an overlay carries for a path, if one does. A hidden
@@ -643,7 +653,7 @@ func (c *Catalog) teamNames(dir string) []string {
 			if entry.Type()&os.ModeSymlink == 0 {
 				continue
 			}
-			info, err := c.stat(path)
+			info, err := c.Stat(path)
 			if err != nil || !info.IsDir() {
 				continue
 			}
@@ -667,6 +677,9 @@ func globPath(path string) bool {
 // directory hergy cannot stat (a test's reader stands in for it) is read every
 // time, because there is no version to tell it apart by.
 func (c *Catalog) dirNames(dir string, read func() []string) []string {
+	if c.observation != nil {
+		return read()
+	}
 	info, err := os.Stat(dir)
 	if err != nil || c.held == nil {
 		return read()

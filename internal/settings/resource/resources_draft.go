@@ -1,7 +1,6 @@
 package resource
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -54,13 +53,21 @@ type t2Chosen struct{ Roles, Profiles map[string]bool }
 var memberField = regexp.MustCompile(`^members\[(\d+)\]`)
 var t2WorkerField = regexp.MustCompile(`^workers\((\d+)\)$`)
 
-func (s Scope) resourceGlobalCatalog() *catalog.Catalog {
-	if s.Global != nil {
+func (s Scope) draftCatalog(in DraftInput) *catalog.Catalog {
+	if t2IsCopyToGlobal(in) && s.Global != nil {
 		return s.Global
 	}
 	return s.Catalog
 }
-func (s Scope) t2NameProblems(in DraftInput) []settings.Problem {
+
+func (in DraftInput) sourceCatalog() *catalog.Catalog {
+	if in.Base == nil {
+		return nil
+	}
+	return in.Base.Catalog
+}
+
+func t2NameProblems(cat *catalog.Catalog, in DraftInput) []settings.Problem {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.T("error.team_name_needed")}}
@@ -68,14 +75,14 @@ func (s Scope) t2NameProblems(in DraftInput) []settings.Problem {
 	if _, err := domainname.NewTemplateName(name); err != nil {
 		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.Tf("error.new_name_pattern", name)}}
 	}
-	dir := filepath.Join(s.Catalog.LayerDir(in.Place.Layer()), "teams", name)
-	if _, err := os.Stat(dir); err == nil {
-		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.Tf("error.new_exists", name, s.Catalog.Display(dir))}}
+	dir := filepath.Join(cat.LayerDir(in.Place.Layer()), "teams", name)
+	if _, err := cat.Stat(dir); err == nil {
+		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.Tf("error.new_exists", name, cat.Display(dir))}}
 	}
 	return nil
 }
 
-func (s Scope) t2DraftWrites(row Draft, in DraftInput, name, teamTemplate string) []string {
+func t2DraftWrites(cat, from *catalog.Catalog, row Draft, in DraftInput, teamTemplate string) []string {
 	// The team.yaml text is the row with its ops applied, so the starter roles
 	// and profile the save would write follow the members the row now has: a
 	// starter name no member uses is not one the person chose (r-54b8, d-86b1).
@@ -84,9 +91,9 @@ func (s Scope) t2DraftWrites(row Draft, in DraftInput, name, teamTemplate string
 		files = append(files, scaffold.File{Path: "agreement.md"})
 	}
 	written, err := newtemplate.Plan(newtemplate.In{
-		Catalog: s.Catalog, Layer: row.Layer, Name: name, Lang: i18n.HandedLanguage(),
+		Catalog: cat, Layer: row.Layer, Name: in.Name, Lang: i18n.HandedLanguage(),
 		Files: files, Starter: row.Starter, StarterRoles: row.StarterRoles, StarterProfile: row.StarterProfile,
-		Carry: s.carryIn(in),
+		Carry: carryIn(in, from),
 	})
 	if err != nil {
 		return nil
@@ -94,19 +101,19 @@ func (s Scope) t2DraftWrites(row Draft, in DraftInput, name, teamTemplate string
 	out := make([]string, 0, len(written.Files)+len(written.Roles)+2)
 	for _, paths := range [][]string{written.Files, written.Roles, written.CarryRoles} {
 		for _, path := range paths {
-			out = append(out, s.Catalog.Display(path))
+			out = append(out, cat.Display(path))
 		}
 	}
 	if written.Profile != "" {
-		out = append(out, s.Catalog.Display(written.Profile))
+		out = append(out, cat.Display(written.Profile))
 	}
 	if written.CarryProfileFile != "" {
-		out = append(out, s.Catalog.Display(written.CarryProfileFile))
+		out = append(out, cat.Display(written.CarryProfileFile))
 	}
 	return out
 }
 
-func (s Scope) t2StarterFindings(row Draft, cat *catalog.Catalog, def *templatefile.File, findings []check.Finding) []check.Finding {
+func t2StarterFindings(row Draft, cat *catalog.Catalog, def *templatefile.File, findings []check.Finding) []check.Finding {
 	roles := t2RoleNames(cat)
 	profiles := t2ProfileNames(cat)
 	out := make([]check.Finding, 0, len(findings))
@@ -202,23 +209,22 @@ func t2ChosenOf(in DraftInput) t2Chosen {
 	return out
 }
 
-func t2IsCopyToGlobal(in DraftInput, row Draft) bool {
-	return in.Base != nil && row.Layer == source.LayerGlobal && in.Base.Place.Layer() == source.LayerLocal
+func t2IsCopyToGlobal(in DraftInput) bool {
+	return in.Base != nil && in.Place.IsGlobal() && !in.Base.Place.IsGlobal()
 }
 
-func (s Scope) t2CarryOf(in DraftInput, row Draft, def *templatefile.File) *t2Carry {
-	if !t2IsCopyToGlobal(in, row) {
+func t2CarryOf(cat, from *catalog.Catalog, in DraftInput, def *templatefile.File) *t2Carry {
+	if !t2IsCopyToGlobal(in) {
 		return nil
 	}
 	if def == nil || def.Graph == nil {
 		return nil
 	}
-	from := in.Base.Catalog
 	srcProfiles, err := from.LayerProfiles(source.LayerLocal)
 	if err != nil {
 		return nil
 	}
-	destProfiles, err := s.Catalog.LayerProfiles(source.LayerGlobal)
+	destProfiles, err := cat.LayerProfiles(source.LayerGlobal)
 	if err != nil {
 		return nil
 	}
@@ -229,7 +235,7 @@ func (s Scope) t2CarryOf(in DraftInput, row Draft, def *templatefile.File) *t2Ca
 			return
 		}
 		roles[name] = true
-		if _, held := s.Catalog.LayerRole(source.LayerGlobal, name); held {
+		if _, held := cat.LayerRole(source.LayerGlobal, name); held {
 			return
 		}
 		if _, there := from.LayerRole(source.LayerLocal, name); !there {
@@ -272,22 +278,17 @@ func t2WorkerIndex(field string) (int, bool) {
 	return i, err == nil
 }
 
-func (s Scope) carryIn(in DraftInput) *newtemplate.Carry {
-	chosen := t2ChosenOf(in)
-	if in.Base == nil || len(chosen.Roles)+len(chosen.Profiles) == 0 {
+func carryIn(in DraftInput, from *catalog.Catalog) *newtemplate.Carry {
+	if !t2IsCopyToGlobal(in) || len(in.CarryRoles)+len(in.CarryProfiles) == 0 {
 		return nil
 	}
-	if in.Base.Place.Layer() != source.LayerLocal || in.Place.Layer() != source.LayerGlobal {
-		return nil
-	}
-	from := in.Base.Catalog
 	return &newtemplate.Carry{
 		Catalog: from, Layer: source.LayerLocal,
 		Roles: in.CarryRoles, Profiles: in.CarryProfiles,
 	}
 }
 
-func (s Scope) carryFindings(carry *t2Carry, chosen t2Chosen, def *templatefile.File, findings []check.Finding) []check.Finding {
+func carryFindings(carry *t2Carry, chosen t2Chosen, def *templatefile.File, findings []check.Finding) []check.Finding {
 	if carry == nil || def == nil || def.Graph == nil {
 		return findings
 	}
@@ -340,21 +341,19 @@ type CopyCandidates struct{ Roles, Profiles []string }
 
 // CheckTemplateDraft inspects the folder and its chosen dependencies together.
 func (s Scope) CheckTemplateDraft(in DraftInput, ops []settings.TemplateEdit) (DraftChecked, *Failure) {
-	row, bad := s.ReadResourceDraft(in)
+	var observation catalog.FileObservation
+	from := observation.View(in.sourceCatalog())
+	row, bad := readResourceDraft(in, from)
 	if bad != nil {
 		return DraftChecked{}, bad
 	}
-	return s.checkTemplateDraft(in, row, ops)
+	return checkTemplateDraft(observation.View(s.draftCatalog(in)), from, in, row, ops)
 }
 
-func (s Scope) checkTemplateDraft(in DraftInput, row Draft, ops []settings.TemplateEdit) (DraftChecked, *Failure) {
+func checkTemplateDraft(base, from *catalog.Catalog, in DraftInput, row Draft, ops []settings.TemplateEdit) (DraftChecked, *Failure) {
 	name := in.Name
 	if name == "" {
 		name = "t2draft"
-	}
-	base := s.Catalog
-	if t2IsCopyToGlobal(in, row) {
-		base = s.resourceGlobalCatalog()
 	}
 	path := base.TeamYAML(name, row.Layer)
 	display := base.Display(base.TeamYAML(in.Name, row.Layer))
@@ -374,12 +373,12 @@ func (s Scope) checkTemplateDraft(in DraftInput, row Draft, ops []settings.Templ
 	}
 	findings := report.Problems
 	if row.Starter {
-		findings = s.t2StarterFindings(row, cat, judged, findings)
+		findings = t2StarterFindings(row, cat, judged, findings)
 	}
-	carry := s.t2CarryOf(in, row, judged)
-	findings = s.carryFindings(carry, t2ChosenOf(in), judged, findings)
+	carry := t2CarryOf(base, from, in, judged)
+	findings = carryFindings(carry, t2ChosenOf(in), judged, findings)
 	hasProfiles, _ := newtemplate.HasProfiles(cat)
-	out := DraftChecked{Row: row, Findings: findings, NameProblems: s.t2NameProblems(in), Template: def, Draft: draft, Display: display, Writes: s.t2DraftWrites(row, in, in.Name, draft), HasRoles: newtemplate.HasRoles(cat), HasProfiles: hasProfiles}
+	out := DraftChecked{Row: row, Findings: findings, NameProblems: t2NameProblems(base, in), Template: def, Draft: draft, Display: display, Writes: t2DraftWrites(base, from, row, in, draft), HasRoles: newtemplate.HasRoles(cat), HasProfiles: hasProfiles}
 	if carry != nil {
 		out.Carry = &CopyCandidates{Roles: carry.Roles, Profiles: carry.Profiles}
 	}
@@ -400,6 +399,10 @@ func (s Scope) SaveTemplateDraft(ref domainplace.Ref, in DraftInput, ops []setti
 
 // ReadResourceDraft reads the authoritative starter or copy basis.
 func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
+	return readResourceDraft(in, in.sourceCatalog())
+}
+
+func readResourceDraft(in DraftInput, fromCatalog *catalog.Catalog) (Draft, *Failure) {
 	out := Draft{Place: in.Place.API(), Layer: in.Place.Layer(), Starter: in.New, StarterRoles: in.StarterRoles, StarterProfile: in.StarterProfile}
 	if in.New {
 		files, err := scaffold.Template(i18n.HandedLanguage())
@@ -424,7 +427,7 @@ func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
 	if err != nil {
 		return out, &Failure{Text: err.Error()}
 	}
-	draft, bad := ReadTemplateDraft(in.Base.Catalog, ExistingTarget(from))
+	draft, bad := ReadTemplateDraft(fromCatalog, ExistingTarget(from))
 	if bad != nil {
 		return out, bad
 	}
@@ -434,19 +437,20 @@ func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
 
 // CheckTemplateDraftAgreement checks the rules beside the same copy/starter basis.
 func (s Scope) CheckTemplateDraftAgreement(in DraftInput, text string) (check.DocReport, *Failure) {
-	row, bad := s.ReadResourceDraft(in)
+	var observation catalog.FileObservation
+	row, bad := readResourceDraft(in, observation.View(in.sourceCatalog()))
 	if bad != nil {
 		return check.DocReport{}, bad
 	}
-	return s.checkTemplateDraftAgreement(in, row, text), nil
+	return checkTemplateDraftAgreement(observation.View(s.Catalog), in, row, text), nil
 }
 
-func (s Scope) checkTemplateDraftAgreement(in DraftInput, row Draft, text string) check.DocReport {
+func checkTemplateDraftAgreement(base *catalog.Catalog, in DraftInput, row Draft, text string) check.DocReport {
 	name := in.Name
 	if name == "" {
 		name = "t2draft"
 	}
-	path := s.Catalog.TeamYAML(name, row.Layer)
-	cat := s.Catalog.With(path, row.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), row.Agree)
+	path := base.TeamYAML(name, row.Layer)
+	cat := base.With(path, row.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), row.Agree)
 	return check.Agreement(check.AgreementInput{Catalog: cat, Name: name, Place: row.Layer, Text: text})
 }

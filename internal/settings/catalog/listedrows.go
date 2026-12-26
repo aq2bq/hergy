@@ -112,7 +112,7 @@ func (c *Catalog) rowShown(_ ListedRow) bool { return true }
 // reason it cannot: the one place a screen asks before it writes (r-ea17,
 // d-0bf1). A file that is not there is the empty file a save would make.
 func (c *Catalog) FileState(path string) (there, readable bool, why string) {
-	if _, err := os.Stat(path); err != nil {
+	if _, err := c.Stat(path); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return false, true, ""
 		}
@@ -189,7 +189,7 @@ func (c *Catalog) teamRowNames(dir string) []string {
 	var names []string
 	for _, entry := range entries {
 		path := filepath.Join(root, entry.Name())
-		info, err := c.stat(path)
+		info, err := c.Stat(path)
 		if err != nil || !info.IsDir() {
 			continue
 		}
