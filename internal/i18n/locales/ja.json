@@ -14,6 +14,7 @@
   "delivery.worker_added": "ワーカー %s を足した",
   "delivery.worker_profile_changed": "ワーカー %s のプロファイルが変わった",
   "delivery.worker_removed": "ワーカー %s を外した",
+  "down.children_remaining": "起動中の配下のチームインスタンス：%s",
   "error.one_of_flags": "次のオプションから 1 つだけ指定してください（%s）",
   "error.team_not_gone": "%[1]s は %[2]d ミリ秒待っても Rex に表示されています。登録は残しました。hergy down %[3]s をもう一度実行してください。",
   "error.team_not_gone_self": "%[1]s は %[2]d ミリ秒待っても Rex に表示されています。自分のペインと登録は残しました。hergy down %[3]s をもう一度実行してください。",

@@ -280,6 +280,7 @@
   "status.blocked_suffix": " (waiting for permission)",
   "status.unchanged": "working (unchanged for %d min)",
   "launcher.interrupted": "state: interrupted\n",
+  "down.children_remaining": "Child team instances still running: %s",
   "down.closing": "%s: closing (pane %s)\n",
   "down.closing_self": "%s: closing (pane %s, own pane; last)\n",
   "down.closing_stopped": "%s: closing (pane %s, no agent running)\n",

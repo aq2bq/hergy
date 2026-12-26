@@ -88,6 +88,7 @@ type DownResult struct {
 	Started      bool
 	Leftovers    worktree.Leftovers
 	HasLeftovers bool
+	Children     []string
 	Next         string
 }
 
@@ -167,9 +168,11 @@ func completeInstanceDown(ctx context.Context, in DownInput, out DownResult, out
 	}
 	out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	if err := finishDownRun(in.Target.team.State.Staffing(), plan.Instance.Instance.String(), outcome); err != nil {
+	children, err := finishDownRun(in.Target.team.State.Staffing(), plan.Instance.Instance.String(), outcome)
+	if err != nil {
 		return out, err
 	}
+	out.Children = children
 	in.Locks.CancelInstance(plan.Instance.Instance.String())
 	if in.CancelPendingStart != nil {
 		in.CancelPendingStart(plan.Instance.Instance.String(), in.Now)
@@ -352,20 +355,29 @@ func (w *downText) report(e launcher.Event) {
 	}
 }
 
-func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.LaunchDown) error {
+func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.LaunchDown) ([]string, error) {
 	store, err := staffingfile.Open()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	scope, teamInstance := launch.DownRecords(teamName)
 	switch scope {
 	case staffing.RegisteredDownRecords:
-		return store.Finish(teamInstance, launch.Ref(), outcome, func() error {
-			return errors.Join(clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
+		var children []string
+		err := store.Finish(teamInstance, launch.Ref(), outcome, func() error {
+			relations, err := store.Relations()
+			run := staffing.Run{Instance: teamInstance.String(), Launch: launch.Ref()}
+			for _, other := range relations.Of(run) {
+				if other.Kind == "child" {
+					children = append(children, other.Run.Instance)
+				}
+			}
+			return errors.Join(err, clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
 		})
+		return children, err
 	case staffing.UnregisteredDownRecords:
-		return store.IfUnregistered(teamInstance, func() error { return clearTurn(teamName) })
+		return nil, store.IfUnregistered(teamInstance, func() error { return clearTurn(teamName) })
 	default:
-		return clearTurn(teamName)
+		return nil, clearTurn(teamName)
 	}
 }

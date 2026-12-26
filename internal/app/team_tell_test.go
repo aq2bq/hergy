@@ -119,7 +119,7 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 		t.Fatal("sent an answer after unlink")
 	}
 	outcome, _ := audit.Staffing().PlanDown().CheckClosed(nil, now, now)
-	if err := finishDownRun(audit.Staffing(), audit.Name().String(), outcome); err != nil {
+	if _, err := finishDownRun(audit.Staffing(), audit.Name().String(), outcome); err != nil {
 		t.Fatal(err)
 	}
 	if items, err := turnfile.ReadInbox(inbox); err != nil || len(items) != 0 {

@@ -115,3 +115,23 @@ func TestRexRelationCallerRegistrationReadFailure(t *testing.T) {
 		t.Fatalf("relations changed after caller read failure: %v, %v", relations.All(), err)
 	}
 }
+
+func TestRexParentDownNamesTheRemainingChildren(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "review")
+	studio := cliWindow(1, "studio", cliBlock(1, "studio-lead", "idle"))
+	audit := cliWindow(2, "audit", cliBlock(2, "audit-lead", "idle"))
+	registerCLIRun(t, f.proj, "studio", "review", studio)
+	registerCLIRun(t, f.proj, "audit", "review", audit)
+	placeCLIWindows(t, root, studio, audit)
+	cliRexCaller(t, root)
+	mustRun(t, "link", "audit", "--parent", "studio")
+	wantCLIContains(t, mustRun(t, "down", "studio"), "Child team instances still running: audit\n")
+	got := mustRun(t, "status", "audit")
+	if strings.Contains(got, "parent: studio") {
+		t.Fatalf("down left a relation to the stopped parent: %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, audit.Blocks[0].ID)); err != nil {
+		t.Fatalf("down affected the child pane: %v", err)
+	}
+}

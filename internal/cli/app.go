@@ -908,6 +908,9 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 		}
 		printNext(stdout, "down "+name)
 	}
+	if len(result.Children) > 0 {
+		fmt.Fprintln(stdout, i18n.Tf("down.children_remaining", strings.Join(result.Children, ", ")))
+	}
 	if result.Next != "" {
 		printNext(stdout, result.Next)
 	}

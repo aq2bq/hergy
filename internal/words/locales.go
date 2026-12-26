@@ -267,6 +267,7 @@ var localeMessages = map[string]Text{
 	"stop.dry":         english("would {{stop}} %s\n"),
 	"stop.not_working": english("%s: {{status}}=%q; nothing to {{stop}}\n"),
 
+	"down.children_remaining":      bilingual("Child team instances still running: %s", "起動中の配下の{{team-instance}}：%s"),
 	"down.closing":                 english("%s: closing (pane %s)\n"),
 	"down.closing_self":            english("%s: closing (pane %s, own pane; last)\n"),
 	"down.closing_stopped":         english("%s: closing (pane %s, no {{agent}} running)\n"),
