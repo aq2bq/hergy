@@ -2,9 +2,10 @@ package turntaking
 
 import (
 	"cmp"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // TurnHolder identifies the holder for the visible turn line.

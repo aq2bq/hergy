@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
