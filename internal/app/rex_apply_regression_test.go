@@ -433,12 +433,11 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
 	original := readFile(t, role)
 	writeFile(t, role, "- Written after the prompt was built.\n")
-	l, err := operationLauncher(t.Context(), resolved, 2000, nil)
+	var warnings recordingWarnings
+	l, err := operationLauncher(t.Context(), resolved, 2000, promptRecording(launchlog.CommandReprompt, fixedOpsTime, &warnings), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var warnings recordingWarnings
-	configurePromptRecording(l, launchlog.CommandReprompt, fixedOpsTime, &warnings)
 	if err := l.Reprompt([]staffing.MemberStart{*start}, nil); err != nil || warnings.state != nil {
 		t.Fatalf("resend = %v, save = %v", err, warnings.state)
 	}

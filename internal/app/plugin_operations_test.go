@@ -13,6 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
@@ -47,7 +48,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 		}},
 		{"operation launcher", func(t *testing.T) {
-			if _, err := operationLauncher(t.Context(), resolved, 0, nil); err != nil {
+			if _, err := operationLauncher(t.Context(), resolved, 0, launcher.PromptRecording{}, nil); err != nil {
 				t.Fatal(err)
 			}
 		}},

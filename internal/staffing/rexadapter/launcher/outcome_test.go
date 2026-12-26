@@ -8,7 +8,6 @@ import (
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
-	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/progress"
@@ -21,7 +20,7 @@ func TestSubmitRecordsInitialPromptAndProgress(t *testing.T) {
 	instance, member := outcomeMember()
 	now := time.Unix(10, 0)
 	driver := &promptTerminal{}
-	l := On([]staffing.MemberStart{member}, instance.Observation(), place.Project{}, driver, 100)
+	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, PromptRecording{})
 	l.WithWaitClock(func() time.Time { return now }, nil)
 	l.place(member.Name.String(), "fixture-pane")
 
@@ -46,8 +45,9 @@ func TestSubmitRecordsResentPromptAndProgress(t *testing.T) {
 	instance, member := outcomeMember()
 	now := time.Unix(20, 0)
 	driver := &promptTerminal{}
-	l := On([]staffing.MemberStart{member}, instance.Observation(), place.Project{}, driver, 100)
-	l.WithPromptRecording(PromptRecording{Now: func() time.Time { return now }})
+	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, PromptRecording{
+		Now: func() time.Time { return now },
+	})
 	const pane name.PaneID = "fixture-pane"
 	l.place(member.Name.String(), pane)
 	var notices []staffing.LaunchNotice
@@ -79,9 +79,10 @@ func TestSubmitReportsReceiptSaveFailure(t *testing.T) {
 	instance, member := outcomeMember()
 	saveErr := errors.New("cannot save receipt")
 	driver := &promptTerminal{saveErr: saveErr}
-	l := On([]staffing.MemberStart{member}, instance.Observation(), place.Project{}, driver, 100)
 	var reported []error
-	l.WithPromptRecording(PromptRecording{SaveFailed: func(err error) { reported = append(reported, err) }})
+	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, PromptRecording{
+		SaveFailed: func(err error) { reported = append(reported, err) },
+	})
 
 	if err := l.submit(&member, member.Name, staffing.PromptInitial, ""); err != nil {
 		t.Fatalf("receipt save failure changed the submit outcome: %v", err)
@@ -116,7 +117,7 @@ func TestCloseAgentPaneCallsFailureCallbackAfterCloseError(t *testing.T) {
 		return closeErr
 	}}}
 	recorder.Start(driver, &member, pane, now, sessionlog.Undelivered)
-	l := On(nil, instance.Observation(), place.Project{}, driver, 100).WithSessions(&recorder)
+	l := testLauncher(nil, instance.Observation(), driver, PromptRecording{}).WithSessions(&recorder)
 
 	if err := l.closeAgentPane(downTarget{name: member.Name.Observation(), pane: pane}); !errors.Is(err, closeErr) {
 		t.Fatalf("closeAgentPane = %v, want %v", err, closeErr)

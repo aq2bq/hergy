@@ -152,12 +152,12 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		emit(in.Observe, Event{Text: note})
 	}
 	emit(in.Observe, Event{Text: pluginNote()})
-	l := launcher.OnBoot(r.Starts, r.Instance.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout).WithContext(ctx).WithWatcher(watcherCommand(r.Instance.Name.String(), in.Env.ProjectRoot))
+	var warnings recordingWarnings
+	l := launcher.OnBoot(r.Starts, r.Instance.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout,
+		promptRecording(launchlog.CommandUp, in.Now, &warnings)).WithContext(ctx).WithWatcher(watcherCommand(r.Instance.Name.String(), in.Env.ProjectRoot))
 	l.Observe(observeLauncher(in.Observe))
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	var warnings recordingWarnings
 	defer warnings.emit(in.Observe)
-	configurePromptRecording(l, launchlog.CommandUp, in.Now, &warnings)
 	finishState := prepareRunningState(ctx, l, start, in, r, workspace)
 	startupResult := staffing.StartupPartial
 	defer func() { warnings.stateFailed(finishState(startupResult)) }()

@@ -75,10 +75,10 @@ type Launcher struct {
 	tabRows int
 }
 
-// On builds a launcher over the members of one team: the team instance name, and the
-// members as starts. project is the absolute project path used by recovery commands.
-func On(starts []staffing.MemberStart, teamInstance domainname.Seen, project domainplace.Project, h Terminal, timeoutMS int) *Launcher {
-	return &Launcher{
+// On builds a launcher with the operation's prompt recording. The project is
+// the absolute path used by recovery commands.
+func On(starts []staffing.MemberStart, teamInstance domainname.Seen, project domainplace.Project, h Terminal, timeoutMS int, recording PromptRecording) *Launcher {
+	l := &Launcher{
 		starts:       starts,
 		teamInstance: teamInstance,
 		project:      project,
@@ -89,6 +89,14 @@ func On(starts []staffing.MemberStart, teamInstance domainname.Seen, project dom
 		progress:     progress.Start(namesOf(starts)),
 		receipts:     make(map[string]staffing.ReceiptResult),
 	}
+	if recording.Now == nil {
+		recording.Now = func() time.Time { return l.now() }
+	}
+	if recording.SaveFailed == nil {
+		recording.SaveFailed = func(error) {}
+	}
+	l.prompt = recording
+	return l
 }
 
 // ErrCancelled is a start stopped by its caller while the launcher was waiting:
@@ -159,8 +167,8 @@ func (l *Launcher) WorkspaceID() string { return l.workspace }
 func (l *Launcher) WorkspaceLabel() string { return l.wsLabel }
 
 // OnBoot requires the run's driver only after preflight is complete.
-func OnBoot(starts []staffing.MemberStart, teamInstance domainname.Seen, project domainplace.Project, start StartWorkspace, timeout int) *Launcher {
-	l := On(starts, teamInstance, project, nil, timeout)
+func OnBoot(starts []staffing.MemberStart, teamInstance domainname.Seen, project domainplace.Project, start StartWorkspace, timeout int, recording PromptRecording) *Launcher {
+	l := On(starts, teamInstance, project, nil, timeout, recording)
 	l.boot = start
 	return l
 }
@@ -1238,12 +1246,8 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 	label := member.Name.String()
 	l.stage(progress.Step{Stage: progress.SubmittingPrompt, Member: label})
 	l.promptProgress(label, operation, staffing.ReceiptPending)
-	clock := l.prompt.Now
-	if clock == nil {
-		clock = l.now
-	}
-	submission, err := l.driver.SubmitMemberPrompt(target, l.prompt.inputOf(member, operation), preamble, clock)
-	if submission.SaveErr != nil && l.prompt.SaveFailed != nil {
+	submission, err := l.driver.SubmitMemberPrompt(target, l.prompt.inputOf(member, operation), preamble, l.prompt.Now)
+	if submission.SaveErr != nil {
 		l.prompt.SaveFailed(submission.SaveErr)
 	}
 	l.promptProgress(label, operation, submission.Result)

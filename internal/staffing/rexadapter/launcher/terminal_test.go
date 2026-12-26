@@ -19,7 +19,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 	}
 	teamInstance, start := questionMember()
 	driver := &questionTerminal{states: []string{"blocked", "idle", "idle"}}
-	l := On([]staffing.MemberStart{start}, teamInstance.Observation(), place.Project{}, driver, 100)
+	l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{})
 	l.place(start.Name.String(), "fixture-pane")
 	var waits []time.Duration
 	l.WithWaitClock(nil, func(wait time.Duration) {
@@ -65,7 +65,7 @@ func TestStartupWaitNamesTheTabWhereTheAnswerGoes(t *testing.T) {
 					{ID: "rex-tab", Label: name.Observe("Rex label")},
 				},
 			}
-			l := On([]staffing.MemberStart{start}, teamInstance.Observation(), place.Project{}, driver, 100)
+			l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{})
 			l.progress.TabID = tc.launcherTab
 			l.WithWaitClock(nil, func(time.Duration) {})
 
@@ -91,7 +91,7 @@ func TestStartupWaitNamesTheTabWhereTheAnswerGoes(t *testing.T) {
 func TestStartupImmediatelyRereadsAfterLosingReadiness(t *testing.T) {
 	teamInstance, start := questionMember()
 	driver := &questionTerminal{states: []string{"idle", "blocked", "idle", "idle"}}
-	l := On([]staffing.MemberStart{start}, teamInstance.Observation(), place.Project{}, driver, 100)
+	l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{})
 	now := time.Unix(10, 0)
 	var waits []time.Duration
 	l.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) {
@@ -144,4 +144,8 @@ func (r *questionTerminal) Tabs() ([]rexadapter.Tab, error) {
 func (r *questionTerminal) SubmitMemberPrompt(_ name.Target, input staffing.PromptInput, preamble i18n.AgentText, _ func() time.Time) (rexadapter.PromptSubmission, error) {
 	r.prompt = preamble + i18n.AgentText(input.Body)
 	return rexadapter.PromptSubmission{Result: staffing.ReceiptConfirmed}, nil
+}
+
+func testLauncher(starts []staffing.MemberStart, teamInstance name.Seen, driver Terminal, recording PromptRecording) *Launcher {
+	return On(starts, teamInstance, place.Project{}, driver, 100, recording)
 }

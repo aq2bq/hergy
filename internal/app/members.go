@@ -120,7 +120,7 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 			return out, err
 		}
 	}
-	probe, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	probe, err := operationLauncher(ctx, r, in.Timeout, launcher.PromptRecording{}, in.Observe)
 	if err != nil {
 		return out, err
 	}
@@ -139,14 +139,13 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: plan})
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	var warnings recordingWarnings
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(launchlog.CommandRefresh, in.Now, &warnings), in.Observe)
 	if err != nil {
 		return out, err
 	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	var warnings recordingWarnings
 	defer warnings.emit(in.Observe)
-	configurePromptRecording(l, launchlog.CommandRefresh, in.Now, &warnings)
 	err = execute(ctx, l, in.Observe, nil, func() error { return l.Refresh(plan.Members, CurrentPane()) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
 		warnings.launchFailed(recordReceivedLaunch(in.Env, r, launchlog.CommandRefresh, plan.Members, l, launchlog.Workspace{}))
@@ -174,13 +173,12 @@ func Reprompt(ctx context.Context, in MemberInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: plan})
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	var warnings recordingWarnings
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(launchlog.CommandReprompt, in.Now, &warnings), in.Observe)
 	if err != nil {
 		return out, err
 	}
-	var warnings recordingWarnings
 	defer warnings.emit(in.Observe)
-	configurePromptRecording(l, launchlog.CommandReprompt, in.Now, &warnings)
 	preambles := resendPreambles(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, r, plan.Members)
 	err = execute(ctx, l, in.Observe, nil, func() error { return l.Reprompt(plan.Members, preambles) })
 	if ctx.Err() == nil && (err == nil || launcher.IsUndelivered(err)) {
@@ -220,14 +218,13 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 		return out, err
 	}
 	emit(in.Observe, Event{Plan: out.Plan})
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	var warnings recordingWarnings
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording("hire", in.Now, &warnings), in.Observe)
 	if err != nil {
 		return out, err
 	}
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
-	var warnings recordingWarnings
 	defer warnings.emit(in.Observe)
-	configurePromptRecording(l, "hire", in.Now, &warnings)
 	err = execute(ctx, l, in.Observe, nil, func() error {
 		return l.Hire(worker, in.Task, func() time.Time { return operationTime(in.Now) })
 	})
@@ -335,7 +332,7 @@ func Focus(ctx context.Context, input FocusInput) error {
 	if err != nil {
 		return err
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, launcher.PromptRecording{}, in.Observe)
 	if err != nil {
 		return err
 	}

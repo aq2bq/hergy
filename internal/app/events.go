@@ -67,13 +67,13 @@ func operationDriver(ctx context.Context, r *Resolved) (*rexdriver.Rex, error) {
 	return rexdriver.Open(ctx, state)
 }
 
-func operationLauncher(ctx context.Context, r *Resolved, timeout int, observe func(Event)) (*launcher.Launcher, error) {
+func operationLauncher(ctx context.Context, r *Resolved, timeout int, recording launcher.PromptRecording, observe func(Event)) (*launcher.Launcher, error) {
 	driver, err := operationDriver(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 	emit(observe, Event{Text: pluginNote()})
-	l := launcher.On(r.Starts, r.Instance.Name.Observation(), r.Project, driver, timeout).WithContext(ctx)
+	l := launcher.On(r.Starts, r.Instance.Name.Observation(), r.Project, driver, timeout, recording).WithContext(ctx)
 	l.Observe(observeLauncher(observe))
 	return l, nil
 }

@@ -88,7 +88,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 		f.starts = append(f.starts, f.member(member))
 	}
 	f.panes = make(map[string]name.PaneID)
-	f.Launcher = launch.OnBoot(f.starts, team.Observation(), project, start, 3000)
+	f.Launcher = launch.OnBoot(f.starts, team.Observation(), project, start, 3000, launch.PromptRecording{})
 	f.Observe(func(e launch.Event) { f.events = append(f.events, e) })
 	now := time.Unix(10, 0)
 	f.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) { now = now.Add(wait) })
@@ -181,8 +181,12 @@ func (f *rexLaunch) WithWaitClock(now func() time.Time, pause func(time.Duration
 	f.Launcher.WithWaitClock(now, pause)
 }
 
+func (f *rexLaunch) on(ms int) *launch.Launcher {
+	return launch.On(f.starts, f.team.Observation(), f.project, f.driver, ms, launch.PromptRecording{})
+}
+
 func (f *rexLaunch) useLauncher(ms int) {
-	f.Launcher = launch.On(f.starts, f.team.Observation(), f.project, f.driver, ms).
+	f.Launcher = f.on(ms).
 		WithWaitClock(f.now, f.pause).WithSessions(f.sessions)
 	f.Observe(func(e launch.Event) { f.events = append(f.events, e) })
 }
@@ -280,7 +284,7 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 	worker := f.member("helper")
 	worker.From, _ = name.ParseMemberName("lead")
 	worker.Purpose = "review"
-	workerLauncher := launch.On(f.starts, f.team.Observation(), f.project, f.driver, 3000).WithSessions(f.sessions).Observe(f.writeReport)
+	workerLauncher := f.on(3000).WithSessions(f.sessions).Observe(f.writeReport)
 	if err := workerLauncher.Hire(&worker, "Read the plan.", f.now); err != nil {
 		t.Fatal(err)
 	}
