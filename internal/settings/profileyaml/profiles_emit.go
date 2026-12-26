@@ -12,14 +12,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The keys of a profiles.yaml, in the order hergy writes them (d-cbac, spec/10
-// の 6 節): the format version, then the profiles, and under one profile its
-// engine, its arguments and its environment. The order is the one ParseProfiles
-// reads a file with, so a key cannot move in one place and stay in the other.
-var (
-	profilesFileKeys = []string{"version", "profiles"}
-	profileFileKeys  = []string{"kind", "model", "effort", "fast", "args", "env"}
-)
+var profilesFileKeys = []string{"version", "profiles"}
 
 // EmitProfiles writes a profiles.yaml back in the one format hergy writes
 // (d-cbac): the version first, then the profiles by name, and under each one its
@@ -55,8 +48,8 @@ func EmitProfiles(profiles map[string]settings.Profile) (string, error) {
 // emitProfileBody is one profile as the keys ParseProfiles reads it with.
 func emitProfileBody(profile settings.Profile) *yaml.Node {
 	values := map[string]*yaml.Node{"kind": emitProfilesText(profile.Kind)}
-	for _, key := range modelSettingKeys {
-		values[key] = modelSettingNode(key, profile.ModelSettings)
+	for _, field := range modelFields {
+		values[field.key] = field.encode(profile.ModelSettings)
 	}
 	if len(profile.Args) > 0 {
 		values["args"] = emitProfilesList(profile.Args)
@@ -69,7 +62,7 @@ func emitProfileBody(profile settings.Profile) *yaml.Node {
 		}
 		values["env"] = emitProfilesMapping(names, env)
 	}
-	return emitProfilesMapping(profileFileKeys, values)
+	return emitProfilesMapping(ProfileKeys(), values)
 }
 
 // The helpers below write a value the way rules.Emit writes it
