@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -61,6 +62,39 @@ func relationRuns(ctx context.Context, first, second string) (store staffingfile
 	}
 	b, err = runningRelationRun(ctx, reader, secondName)
 	return store, a, b, err
+}
+
+func startParentRun(ctx context.Context, parent, child name.InstanceName) (staffing.Run, error) {
+	if parent == child {
+		return staffing.Run{}, i18n.Errorf("relations.self")
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		return staffing.Run{}, err
+	}
+	caller, err := store.Caller(staffing.PaneRef(CurrentPane()))
+	if err != nil {
+		return staffing.Run{}, err
+	}
+	if caller.Generation() != "" && caller.Name() != parent {
+		return staffing.Run{}, i18n.Errorf("up.parent.caller", caller.Name(), parent)
+	}
+	reader, err := rexdriver.OpenRex(ctx, store)
+	if err != nil {
+		return staffing.Run{}, err
+	}
+	defer reader.Close()
+	run, err := runningRelationRun(ctx, reader, parent)
+	if refusal, ok := errors.AsType[staffing.LinkRefusal](err); ok && refusal.Reason == staffing.RunNotLive {
+		err = i18n.Errorf("relations.not_running", parent)
+	}
+	if err != nil {
+		return staffing.Run{}, err
+	}
+	if caller.Generation() != "" && caller.Run() != run {
+		return staffing.Run{}, staffing.ErrRunChanged
+	}
+	return run, nil
 }
 
 func runningRelationRun(ctx context.Context, reader *rexdriver.RexReader, team name.InstanceName) (staffing.Run, error) {

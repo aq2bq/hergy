@@ -105,6 +105,7 @@ var rules = []Rule{
 	{ID: "hire.from-many", Statement: english("--from is required ({{member}}s hiring for this {{purpose}}: %s)"), ErrorKey: "error.from_required_many", Slots: []TermID{"member"}},
 	{ID: "flag.as.up", Statement: english("{{start|cap}} the {{team-instance}} under this {{team-instance-name}} (default: the {{team-template-name}})")},
 	{ID: "flag.session.up", Statement: bilingual("Create a new Rex session with this name and start the {{team-instance}} in it", "Rex に、この名前のセッションを新しく作り、その中で{{team-instance}}を起動する")},
+	{ID: "flag.parent.up", Statement: bilingual("Start under a running {{parent}} on this Rex server", "この Rex サーバーで動いている{{parent}}の配下に起動する")},
 	{ID: "flag.host.up", Statement: bilingual("Create the --session session on another machine known to Rex", "--session のセッションを、Rex に登録したほかのマシンに作る")},
 	{ID: "flag.resume.up", Statement: bilingual("Resume members from the last run of this {{team-instance}} in the project", "このプロジェクトでの{{team-instance}}の最後の回からメンバーの会話を再開する")},
 	{ID: "flag.resume-from.up", Statement: bilingual("Resume this member from the given conversation (<member>=<ID>; repeatable)", "このメンバーを、指定した会話で再開する（<メンバー>=<会話の ID>。何回でも付けられる）")},

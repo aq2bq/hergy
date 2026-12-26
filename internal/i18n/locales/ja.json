@@ -59,6 +59,8 @@
   "turns.waiting_for": "%s が答えを待っています。",
   "up.destination.child_failed": "セッション %s の中の hergy up が失敗しました（終了コード %d）",
   "up.destination.host_requires_session": "--host は --session と一緒に使います",
+  "up.parent.local_only": "--parent と --host は同時に使えません",
+  "up.parent.caller": "%s から %s の配下は起動できません。親のチームインスタンスから実行してください",
   "up.destination.session_taken": "Rex のセッション %s はすでにあります。別の名前を指定してください",
   "up.name_reserved": "チームインスタンス名 %q は起動中の launch が確保しています。再試行する前に `hergy down %s` でその launch を終えてください。",
   "up.resume.blocked": "再開できないメンバーがいます。--resume-from <メンバー>=<会話の ID> で会話を指定するか、--fresh <メンバー> で新しい会話を選んでください",

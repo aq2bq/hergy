@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,6 +61,7 @@ type StartPlan struct {
 	Resolved  *Resolved
 	Workspace WorkspaceInfo
 	Command   string
+	parent    staffing.Run
 }
 
 // StartInstance owns template checks, its start lock, name collision checking,
@@ -67,6 +69,9 @@ type StartPlan struct {
 func StartInstance(ctx context.Context, in StartInput) (*Plan, error) {
 	rex, isRex := in.Destination.(domainplace.RexSession)
 	if isRex && rex.Server() != "" {
+		if in.Parent.String() != "" {
+			return nil, i18n.Errorf("up.parent.local_only")
+		}
 		return nil, startInNewRexSession(ctx, in, rex, nil)
 	}
 	r, err := resolveStart(in)
@@ -74,7 +79,7 @@ func StartInstance(ctx context.Context, in StartInput) (*Plan, error) {
 		return nil, err
 	}
 	in.Template = r.Instance.Template.Name
-	if isRex && !in.Dry && !in.keepNewWorkspace {
+	if isRex && !in.Dry && !in.keepNewWorkspace && in.Parent.String() == "" {
 		return nil, startInNewRexSession(ctx, in, rex, r)
 	}
 	return startHere(ctx, in, r)
@@ -112,6 +117,17 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	if err := prepareResume(ctx, in, plan); err != nil {
 		return plan, err
 	}
+	var parent staffing.Run
+	automaticSession := in.Parent.String() != "" && in.Destination == nil
+	if in.Parent.String() != "" {
+		parent, err = startParentRun(ctx, in.Parent, r.ModelInstanceName())
+		if err != nil {
+			return nil, err
+		}
+		if automaticSession {
+			in.Destination = domainplace.NewRexSession(r.Instance.Name.String(), "")
+		}
+	}
 	var start rexdriver.Start
 	var workspace staffingrex.Workspace
 	if in.Destination == nil {
@@ -124,7 +140,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		return nil, err
 	}
 	if in.Destination != nil {
-		workspace, err = chooseWorkspace(ctx, in.Env, in.Destination)
+		workspace, err = chooseWorkspace(ctx, in.Env, in.Destination, automaticSession)
 		if err != nil {
 			return nil, err
 		}
@@ -137,7 +153,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	if in.Command != "" {
 		command = in.Command
 	}
-	launch := StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command}
+	launch := StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command, parent: parent}
 	if in.ReportRexResume {
 		checkPlannedRexResume(ctx, plan)
 	}
@@ -160,7 +176,7 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 	l.Observe(observeLauncher(in.Observe))
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	defer warnings.emit(in.Observe)
-	finishState := prepareRunningState(ctx, l, start, in, r, workspace)
+	finishState := prepareRunningState(ctx, l, start, in, r, workspace, launch.parent)
 	startupResult := staffing.StartupPartial
 	defer func() { warnings.stateFailed(finishState(startupResult)) }()
 
@@ -300,7 +316,7 @@ func reservedStartName(r *Resolved) error {
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.
-func chooseWorkspace(ctx context.Context, env environment.Env, destination domainplace.StartDestination) (staffingrex.Workspace, error) {
+func chooseWorkspace(ctx context.Context, env environment.Env, destination domainplace.StartDestination, automatic bool) (staffingrex.Workspace, error) {
 	read := discoverSession(ctx, "")
 	if read.Err != nil {
 		return staffingrex.Workspace{}, refuse("unavailable", read.Err)
@@ -308,10 +324,15 @@ func chooseWorkspace(ctx context.Context, env environment.Env, destination domai
 	spaces := read.Workspaces
 	if newSession, ok := destination.(domainplace.RexSession); ok {
 		label := newSession.Label()
+		used := make(map[string]bool, len(spaces))
 		for _, space := range spaces {
-			if space.Label == label {
-				return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_taken", label))
-			}
+			used[space.Label] = true
+		}
+		if used[label] && !automatic {
+			return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_taken", label))
+		}
+		for suffix := 2; used[label]; suffix++ {
+			label = newSession.Label() + "-" + strconv.Itoa(suffix)
 		}
 		space, err := rexdriver.CreateSession(ctx, label, env.ProjectRoot.String())
 		if err != nil {

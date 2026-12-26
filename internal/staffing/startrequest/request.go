@@ -10,6 +10,7 @@ import (
 type Request struct {
 	Template         name.TemplateName
 	Name             string
+	Parent           name.InstanceName
 	Destination      place.StartDestination
 	Dry              bool
 	Resume           bool

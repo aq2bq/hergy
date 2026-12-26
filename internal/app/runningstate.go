@@ -70,9 +70,9 @@ func promptRecording(command string, now func() time.Time, warnings *recordingWa
 
 // prepareRunningState installs the start operation's write at the launcher's
 // workspace boundary; cleanup removes it only if no tab was created.
-func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdriver.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) error {
+func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdriver.Start, in StartInput, r *Resolved, workspace WorkspaceInfo, parent staffing.Run) func(staffing.StartupResult) error {
 	store, stateErr := staffingfile.Open()
-	began := false
+	began, linked := false, false
 	l.BeforeBoot(func(id, label string) (launcher.Terminal, error) {
 		if stateErr != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, stateErr)
@@ -104,15 +104,26 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
 		r.generation, began = gen, true
+		if parent.Launch != "" {
+			child := staffing.Run{Instance: r.Instance.Name.String(), Launch: gen}
+			if err := store.LinkParentForStartup(parent, child); err != nil {
+				return nil, err
+			}
+			linked = true
+		}
 		return driver, nil
 	})
 	return func(result staffing.StartupResult) error {
 		if !began {
 			return nil
 		}
-		if l.CreatedInstanceTab() {
-			return store.PublishStartup(r.ModelInstanceName(), r.generation, result)
+		var relationErr error
+		if linked && result != staffing.StartupComplete {
+			relationErr = store.RetireStartupRelations(r.ModelInstanceName(), r.generation)
 		}
-		return store.EndGeneration(r.ModelInstanceName(), r.generation)
+		if l.CreatedInstanceTab() {
+			return errors.Join(relationErr, store.PublishStartup(r.ModelInstanceName(), r.generation, result))
+		}
+		return errors.Join(relationErr, store.EndGeneration(r.ModelInstanceName(), r.generation))
 	}
 }

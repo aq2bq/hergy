@@ -799,6 +799,8 @@
   "projects.added": "added to projects: %s (%s)",
   "start.project_unlisted": "hergy serve does not show this project: it is not in the projects: of %s. To list it: hergy projects add %s",
   "projects.already": "already in projects: %s (%s)",
+  "up.parent.local_only": "--parent and --host cannot be used together",
+  "up.parent.caller": "%s cannot start a child of %s. Run this from the parent team instance",
   "up.destination.session_taken": "Rex session %s already exists. Write another name",
   "up.destination.host_requires_session": "--host needs --session",
   "up.destination.child_failed": "hergy up in session %s failed (exit code %d)",

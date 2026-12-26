@@ -227,3 +227,40 @@ func TestRelationsWriterCleansTempAfterRenameFailure(t *testing.T) {
 		t.Fatalf("temporary file left after failed rename: %v", err)
 	}
 }
+
+func TestLinkParentForStartupRequiresTheReservedChild(t *testing.T) {
+	store := At(filepath.Join(t.TempDir(), "teams"))
+	parent := startRelationRun(t, store, "studio")
+	childName := testName(t, "audit")
+	gen, err := store.Reserve(childName, testLaunch(t), "", staffing.LaunchDown{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := staffing.Run{Instance: childName.String(), Launch: gen}
+	relation := staffing.Relation{Kind: staffing.ParentChild, A: parent, B: child}
+	if err := store.Link(relation); err == nil {
+		t.Fatal("ordinary link accepted a reservation")
+	}
+	if err := store.LinkParentForStartup(child, parent); err == nil {
+		t.Fatal("startup link accepted a reserved parent")
+	}
+	if err := store.LinkParentForStartup(parent, child); err != nil {
+		t.Fatal(err)
+	}
+	relations, err := store.Relations()
+	if got, linked := relations.Between(parent, child); err != nil || !linked || got != relation {
+		t.Fatalf("relation during startup = %+v, %t, %v", got, linked, err)
+	}
+	if err := store.RetireStartupRelations(childName, gen); err != nil {
+		t.Fatal(err)
+	}
+	if raw := relationFile(t, store); string(raw) != "[]\n" {
+		t.Fatalf("failed startup left relation rows: %s", raw)
+	}
+	if err := store.Publish(childName, gen); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.LinkParentForStartup(parent, child); err == nil {
+		t.Fatal("startup link accepted a published child")
+	}
+}

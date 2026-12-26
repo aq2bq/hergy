@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -177,6 +179,64 @@ func TestRexDownOfReservationCreatesNoRecoveryRows(t *testing.T) {
 		t.Fatalf("up reached Rex after losing its reservation: %s", trace)
 	}
 	requireNoRecoveryRows(t, "demo")
+}
+
+func TestRexFailedChildStartupRetiresItsRelation(t *testing.T) {
+	for _, cancelStart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cancel=%t", cancelStart), func(t *testing.T) {
+			f := newFixture(t)
+			mustRun(t, "new", "demo")
+			root := teststate.RexLaunch(t)
+			if err := teststate.Write(teststate.Instance{Name: "studio", Template: "demo", Project: f.proj}); err != nil {
+				t.Fatal(err)
+			}
+			parent := teamState(t, "studio").Run()
+			in := rexIdentityStartInput(t)
+			r, err := resolveStart(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			start, err := rexdriver.InSession(ctx, teststate.LaunchSession)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store, err := staffingfile.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var observed bool
+			in.Observe = func(e Event) {
+				if e.Progress == nil || e.Progress.Stage != i18n.T("progress.stage.creating_panes") {
+					return
+				}
+				child := teamState(t, "demo")
+				relations, err := store.Relations()
+				if _, linked := relations.Between(parent, child.Run()); err != nil || !linked || !child.Staffing().Reserved() {
+					t.Fatalf("child before prompting: linked=%t, reserved=%t, err=%v", linked, child.Staffing().Reserved(), err)
+				}
+				observed = true
+				if cancelStart {
+					cancel()
+				}
+			}
+			if !cancelStart {
+				writeFile(t, filepath.Join(root, "fail-start"), r.Starts[0].Name.String()+"\n")
+			}
+			launch := StartPlan{Resolved: r, Workspace: WorkspaceInfo{ID: teststate.LaunchSession}, parent: parent}
+			err = bootHere(ctx, in, &Plan{Resolved: r}, launch, start)
+			if !observed || err == nil || errors.Is(err, context.Canceled) != cancelStart {
+				t.Fatalf("child startup: observed=%t, err=%v", observed, err)
+			}
+			if current, err := store.Relations(); err != nil || len(current.All()) != 0 {
+				t.Fatalf("relation after interrupted startup = %v, %v", current.All(), err)
+			}
+			if child := teamState(t, "demo"); child.Staffing().Reserved() {
+				t.Fatal("child with panes is still reserved after startup ended")
+			}
+		})
+	}
 }
 
 func requireNoRecoveryRows(t *testing.T, instance string) {
