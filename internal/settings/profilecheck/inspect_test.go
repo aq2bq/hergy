@@ -150,7 +150,7 @@ func TestReadAllCollectsEveryProblemAndItsLine(t *testing.T) {
 	if entries[0].Name != "codex" || entries[0].Line != 4 {
 		t.Errorf("the first entry is %q on line %d", entries[0].Name, entries[0].Line)
 	}
-	if entries[1].Args[0] != "1" || entries[1].Env[0].Key != "A" {
+	if !slices.Equal(entries[1].Args, []string{"", "--ok"}) || entries[1].Env[0].Key != "A" {
 		t.Errorf("the second entry reads as %+v", entries[1])
 	}
 	want := []struct {
@@ -315,4 +315,14 @@ profiles:
 	if len(fromDraft) != 1 || fromDraft[0].Text != fromFile[0].Text || fromDraft[0].Field != fromFile[0].Field {
 		t.Fatalf("draft problems = %+v, want %+v", fromDraft, fromFile)
 	}
+}
+
+// hasError reports whether any problem stops the file.
+func hasError(problems []settings.Problem) bool {
+	for _, problem := range problems {
+		if problem.Sev == settings.Error {
+			return true
+		}
+	}
+	return false
 }

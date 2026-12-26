@@ -92,7 +92,7 @@ func EditYAML(text []byte, path string, op Op) ([]byte, error) {
 		return nil, i18n.Errorf("error.edit_not_mapping", path)
 	}
 	root := doc.Content[0]
-	if _, err := ReadVersion(string(text), "profiles.yaml", path); err != nil {
+	if _, err := ReadVersionNode(root, "profiles.yaml", path); err != nil {
 		return nil, err
 	}
 	if key, ok := yamledit.ShapeKeyOf(root); ok {

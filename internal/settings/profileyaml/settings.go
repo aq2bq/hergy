@@ -19,11 +19,19 @@ import (
 // reported before any unknown-key complaint. what names the file in the message
 // ("team.yaml"), and path is where it was.
 func ReadVersion(text, what, path string) (int, error) {
+	return readVersion(yaml.NewDecoder(strings.NewReader(text)).Decode, what, path)
+}
+
+// ReadVersionNode uses the same version decoder on an already parsed YAML node.
+func ReadVersionNode(node *yaml.Node, what, path string) (int, error) {
+	return readVersion(node.Decode, what, path)
+}
+
+func readVersion(decode func(any) error, what, path string) (int, error) {
 	var only struct {
 		Version *int `yaml:"version"`
 	}
-	dec := yaml.NewDecoder(strings.NewReader(text))
-	if err := dec.Decode(&only); err != nil {
+	if err := decode(&only); err != nil {
 		if errors.Is(err, io.EOF) {
 			return 0, i18n.Errorf("error.file_empty", what, path)
 		}
