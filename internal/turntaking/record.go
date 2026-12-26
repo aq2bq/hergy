@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -66,7 +65,7 @@ type PartyRecord struct {
 	Member        *MemberRecord
 	Outside       Outside
 	OutsideMember staffing.MemberRef
-	Address       name.TeamAddress
+	Address       staffing.TeamAddress
 }
 
 // HandoffRecord retains ownership, associations and any submitted message.

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -26,7 +25,7 @@ type Party struct {
 	member        *Member
 	outside       Outside
 	outsideMember staffing.MemberRef
-	address       name.TeamAddress
+	address       staffing.TeamAddress
 	noOne         bool
 }
 
@@ -37,14 +36,14 @@ func (m *Member) Party() Party { return Party{member: m} }
 func FromOutside(who Outside) Party { return Party{outside: who} }
 
 // OutsideMember identifies a particular participant across the team instance boundary.
-func OutsideMember(address name.TeamAddress, ref staffing.MemberRef) Party {
+func OutsideMember(address staffing.TeamAddress, ref staffing.MemberRef) Party {
 	return Party{outside: OutsideAgent, outsideMember: ref, address: address}
 }
 
 // NoOne is the choice to hand on to nobody.
 func NoOne() Party { return Party{noOne: true} }
 
-func (p Party) teamParty() bool { return p.address != (name.TeamAddress{}) }
+func (p Party) teamParty() bool { return p.address != (staffing.TeamAddress{}) }
 
 func (p Party) waitsForReply() bool { return p.member != nil || p.teamParty() }
 
@@ -56,7 +55,7 @@ func (p Party) Label() string {
 	if p.member != nil {
 		return p.member.Name
 	}
-	if p.address != (name.TeamAddress{}) {
+	if p.address != (staffing.TeamAddress{}) {
 		return p.address.String()
 	}
 	if p.outsideMember.Name != "" {

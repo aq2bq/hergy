@@ -4,7 +4,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -29,10 +28,10 @@ type Checkpoint struct {
 }
 
 type savedParty struct {
-	Member        int                `json:"Member"`
-	Outside       turntaking.Outside `json:"Outside"`
-	OutsideMember savedMemberRef     `json:"OutsideMember"`
-	Address       name.TeamAddress   `json:"Address,omitzero"`
+	Member        int                  `json:"Member"`
+	Outside       turntaking.Outside   `json:"Outside"`
+	OutsideMember savedMemberRef       `json:"OutsideMember"`
+	Address       staffing.TeamAddress `json:"Address,omitzero"`
 }
 
 type savedMember struct {

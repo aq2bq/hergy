@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -57,12 +58,7 @@ func (w *turnWatcher) takeInbox() error {
 		w.retryInbox()
 	}
 	w.inboxItems = items
-	for _, item := range items {
-		if w.watch.Instance().ReceiveTeamMessage(item.Message) ||
-			w.watch.Instance().TeamMessageState(item.Message) == turntaking.InboxFinished {
-			w.inboxDirty = true
-		}
-	}
+	w.inboxDirty = w.watch.Instance().ReceiveTeamMessages(inboxMessages(items)) || w.inboxDirty
 	if w.inboxDirty {
 		if err := w.watch.Save(w.team.String()); err != nil {
 			w.retryInbox()
@@ -74,26 +70,28 @@ func (w *turnWatcher) takeInbox() error {
 	return nil
 }
 
+func inboxMessages(items []turnfile.InboxItem) []turntaking.TeamMessage {
+	messages := make([]turntaking.TeamMessage, len(items))
+	for i, item := range items {
+		messages[i] = item.Message
+	}
+	return messages
+}
+
 func (w *turnWatcher) finishInbox() {
-	waiting := w.inboxItems[:0]
-	for _, item := range w.inboxItems {
-		switch w.watch.Instance().TeamMessageState(item.Message) {
-		case turntaking.InboxStale:
-			if item.Message.Recipient.Launch == w.generation {
-				fmt.Fprintln(w.out, item.Message.Text)
-				fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", item.Message.Address, item.Message.Recipient.Name,
-					i18n.T("error.team_tell_recipient_left")))
-			}
-			fallthrough
-		case turntaking.InboxFinished:
-			if err := item.Remove(); err != nil {
-				fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
-				w.retryInbox()
-				waiting = append(waiting, item)
-			}
-		default:
-			waiting = append(waiting, item)
+	for _, removal := range w.watch.Instance().InboxRemovals(inboxMessages(w.inboxItems)) {
+		item := w.inboxItems[removal.Index]
+		if removal.RecipientLeft {
+			fmt.Fprintln(w.out, item.Message.Text)
+			fmt.Fprint(w.out, i18n.Tf("turns.to_human_undelivered", item.Message.Address, item.Message.Recipient.Name,
+				i18n.T("error.team_tell_recipient_left")))
+		}
+		if err := item.Remove(); err != nil {
+			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
+			w.retryInbox()
+		} else {
+			w.inboxItems[removal.Index] = turnfile.InboxItem{}
 		}
 	}
-	w.inboxItems = waiting
+	w.inboxItems = slices.DeleteFunc(w.inboxItems, func(item turnfile.InboxItem) bool { return item == (turnfile.InboxItem{}) })
 }

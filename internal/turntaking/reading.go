@@ -2,10 +2,9 @@ package turntaking
 
 import (
 	"cmp"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"slices"
 	"time"
-
-	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
 // TurnHolder identifies the holder for the visible turn line.
@@ -23,7 +22,7 @@ type AskedMemberHolding struct{ Name string }
 type OutsideHolding struct{ Why OutsideReason }
 
 // TeamHolding identifies the recipient of a completed handoff to another instance.
-type TeamHolding struct{ Address name.TeamAddress }
+type TeamHolding struct{ Address staffing.TeamAddress }
 
 func (MemberHolding) turnHolder()      {}
 func (AskedMemberHolding) turnHolder() {}
@@ -73,11 +72,12 @@ func (r *DisplayReading) Meaning() (Meaning, bool) {
 		return Meaning{}, false
 	}
 	view := Meaning{From: r.From, Waits: r.Waits}
-	team, teamErr := name.ParseTeamAddress(r.Holder)
+	var team staffing.TeamAddress
+	teamErr := team.UnmarshalText([]byte(r.Holder))
 	switch {
 	case r.OutsideHolding():
 		view.Holder = OutsideHolding{Why: r.Why}
-	case teamErr == nil:
+	case teamErr == nil && team != (staffing.TeamAddress{}):
 		view.Holder = TeamHolding{Address: team}
 	case r.Asked:
 		view.Holder = AskedMemberHolding{Name: r.Holder}

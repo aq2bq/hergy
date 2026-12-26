@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -22,8 +21,8 @@ func TestInboxWatcherKeepsMessageUntilSavedDeliveryAndDeduplicatesOnRestart(t *t
 	f.w.terminal = &watcherPrompt{}
 	f.set("demo-lead", "working", 1)
 	f.w.tick()
-	addr, err := name.ParseTeamAddress("@audit")
-	if err != nil {
+	var addr staffing.TeamAddress
+	if err := addr.UnmarshalText([]byte("@audit")); err != nil {
 		t.Fatal(err)
 	}
 	input := turntaking.TeamMessage{Address: addr, Sender: staffing.MemberRef{Launch: "audit-launch", Name: "audit-writer"},

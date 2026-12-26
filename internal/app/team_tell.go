@@ -27,7 +27,7 @@ type teamRelay struct {
 }
 
 type teamEndpoint struct {
-	address name.TeamAddress
+	address staffing.TeamAddress
 	member  staffing.MemberRef
 }
 
@@ -85,14 +85,14 @@ func (r teamRelay) endpoint(run staffingfile.Reading, part staffing.Participatio
 	if err != nil {
 		return teamEndpoint{}, err
 	}
-	address := name.TeamAddress{Instance: run.Name()}
+	address := staffing.TeamAddress{Instance: run.Name()}
 	if short != entry {
 		address.Member = short
 	}
 	return teamEndpoint{address: address, member: part.Member}, nil
 }
 
-func (r teamRelay) recipient(run staffingfile.Reading, address name.TeamAddress) (teamEndpoint, error) {
+func (r teamRelay) recipient(run staffingfile.Reading, address staffing.TeamAddress) (teamEndpoint, error) {
 	short := address.Member
 	if short == (name.MemberName{}) {
 		var err error
@@ -184,27 +184,9 @@ func teamTellRoute(ctx context.Context, in *TellInput) (TellResult, bool, error)
 	if err != nil {
 		return TellResult{}, true, err
 	}
-	var address name.TeamAddress
-	if explicit {
-		address, err = name.ParseTeamAddress(in.Member)
-		if err != nil {
-			return TellResult{}, true, err
-		}
-	} else {
-		target, err := name.ParseInstanceName(in.Instance.String())
-		if err != nil || caller.Generation() == "" || caller.Name() == target {
-			return TellResult{}, false, nil
-		}
-		if turntaking.NamesOutside(in.Member) {
-			return TellResult{}, true, i18n.Errorf("error.team_tell_human")
-		}
-		address = name.TeamAddress{Instance: target}
-	}
-	if address.Member != (name.MemberName{}) && turntaking.NamesOutside(address.Member.String()) {
-		return TellResult{}, true, i18n.Errorf("error.team_tell_human")
-	}
-	if caller.Generation() == "" {
-		return TellResult{}, true, i18n.Errorf("error.team_tell_sender")
+	address, handled, err := tellTeamAddress(*in, caller, explicit)
+	if err != nil || !handled {
+		return TellResult{}, handled, err
 	}
 	dir, err := statefile.DefaultDir()
 	if err != nil {
@@ -224,24 +206,7 @@ func teamTellRoute(ctx context.Context, in *TellInput) (TellResult, bool, error)
 		}
 	}
 	if !explicit {
-		var exact, full string
-		for _, part := range run.Staffing().Participations() {
-			if part.Label == in.Member {
-				exact = part.Label
-				break
-			}
-			if part.Member.Name == in.Member {
-				full = part.Label
-			}
-		}
-		short := exact
-		if short == "" {
-			short = full
-		}
-		if short == "" {
-			return TellResult{}, true, i18n.Errorf("error.tell_target_unknown", in.Member)
-		}
-		address.Member, err = name.ParseMemberName(short)
+		address, err = legacyTellAddress(run, in.Member)
 		if err != nil {
 			return TellResult{}, true, err
 		}
@@ -257,6 +222,49 @@ func teamTellRoute(ctx context.Context, in *TellInput) (TellResult, bool, error)
 	}
 	out, err := r.sendCLI(ctx, *in, caller, to, pane)
 	return out, true, err
+}
+
+func tellTeamAddress(in TellInput, caller staffingfile.Reading, explicit bool) (staffing.TeamAddress, bool, error) {
+	var address staffing.TeamAddress
+	if explicit {
+		if err := address.UnmarshalText([]byte(in.Member)); err != nil {
+			return address, true, err
+		}
+	} else {
+		target, err := name.ParseInstanceName(in.Instance.String())
+		if err != nil || caller.Generation() == "" || caller.Name() == target {
+			return address, false, nil
+		}
+		if turntaking.NamesOutside(in.Member) {
+			return address, true, i18n.Errorf("error.team_tell_human")
+		}
+		address.Instance = target
+	}
+	if address.Member != (name.MemberName{}) && turntaking.NamesOutside(address.Member.String()) {
+		return address, true, i18n.Errorf("error.team_tell_human")
+	}
+	if caller.Generation() == "" {
+		return address, true, i18n.Errorf("error.team_tell_sender")
+	}
+	return address, true, nil
+}
+
+func legacyTellAddress(run staffingfile.Reading, raw string) (staffing.TeamAddress, error) {
+	var short string
+	for _, part := range run.Staffing().Participations() {
+		if part.Label == raw {
+			short = part.Label
+			break
+		}
+		if part.Member.Name == raw {
+			short = part.Label
+		}
+	}
+	if short == "" {
+		return staffing.TeamAddress{}, i18n.Errorf("error.tell_target_unknown", raw)
+	}
+	member, err := name.ParseMemberName(short)
+	return staffing.TeamAddress{Instance: run.Name(), Member: member}, err
 }
 
 func (r teamRelay) sendCLI(ctx context.Context, in TellInput, caller staffingfile.Reading, to teamEndpoint, pane name.PaneID) (TellResult, error) {

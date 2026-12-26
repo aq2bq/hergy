@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
@@ -87,9 +86,10 @@ func teamAnswerIn(text string, choices []Party) (Party, bool) {
 	if len(words) == 0 {
 		return Party{}, false
 	}
-	addresses := make(map[name.TeamAddress]bool, len(words))
+	addresses := make(map[staffing.TeamAddress]bool, len(words))
 	for _, word := range words {
-		if address, err := name.ParseTeamAddress(word[1]); err == nil {
+		var address staffing.TeamAddress
+		if err := address.UnmarshalText([]byte(word[1])); err == nil {
 			addresses[address] = true
 		}
 	}
@@ -159,7 +159,7 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 
 // TeamReply contains the original reply and the selected outside participant.
 type TeamReply struct {
-	Address           name.TeamAddress
+	Address           staffing.TeamAddress
 	Sender, Recipient staffing.MemberRef
 	At                time.Time
 	Text              string

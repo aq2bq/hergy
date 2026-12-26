@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -22,8 +21,8 @@ func teamQuestionFixture(t *testing.T, queued bool) *turntaking.Instance {
 	stopped := &turntaking.TurnRecord{Agent: dev.Agent, Reply: "original result",
 		End: &turntaking.TurnEnd{At: at, Route: turntaking.TurnDone}}
 	dev.Agent.Last = stopped
-	from, err := name.ParseTeamAddress("@audit/writer")
-	if err != nil {
+	var from staffing.TeamAddress
+	if err := from.UnmarshalText([]byte("@audit/writer")); err != nil {
 		t.Fatal(err)
 	}
 	remote := turntaking.PartyRecord{Address: from, Outside: turntaking.OutsideAgent,
@@ -64,7 +63,9 @@ func TestTeamQuestionCheckpointKeepsLegacyCandidatesOnlyWhileQueued(t *testing.T
 			if err != nil {
 				t.Fatal(err)
 			}
-			var wire struct{ Turntaking savedInstance }
+			var wire struct {
+				Turntaking savedInstance `json:"turntaking"`
+			}
 			if err := json.Unmarshal(raw, &wire); err != nil {
 				t.Fatal(err)
 			}

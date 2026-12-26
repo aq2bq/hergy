@@ -53,13 +53,27 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 	dir, store := relay.dir, relay.store
 	entry := func(run staffingfile.Reading) teamEndpoint {
 		t.Helper()
-		endpoint, err := relay.recipient(run, name.TeamAddress{Instance: run.Name()})
+		endpoint, err := relay.recipient(run, staffing.TeamAddress{Instance: run.Name()})
 		if err != nil || endpoint.member.Name != run.Name().String()+"-lead" {
 			t.Fatalf("entry for %s = %+v, %v", run.Name(), endpoint, err)
 		}
 		return endpoint
 	}
 	from, to, unrelated := entry(studio), entry(audit), entry(design)
+	part, ok := participation(studio, from.member)
+	if !ok {
+		t.Fatal("missing studio caller")
+	}
+	t.Setenv("REX_BLOCK", string(part.Agent.Pane))
+	plan, err := Tell(t.Context(), TellInput{MemberInput: MemberInput{
+		Env: serveEnv(t), Member: "@audit", Dry: true,
+	}, Body: "dry run"})
+	if err != nil || plan.To.String() != "@audit" || plan.Queued {
+		t.Fatalf("dry plan = %+v, %v", plan, err)
+	}
+	if items, err := turnfile.ReadInbox(turnfile.InboxDir(dir, audit.Name().String())); err != nil || len(items) != 0 {
+		t.Fatalf("dry run wrote to audit's inbox: %v, %v", items, err)
+	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if err := relay.deposit(from, unrelated, "blocked", now); err == nil {
 		t.Fatal("sent to an unrelated team")
@@ -119,7 +133,7 @@ func TestWatcherTeamQuestionRoutesOriginalReplyOrReturnsItOutside(t *testing.T) 
 			relay, studio, audit, _ := teamRelayFixture(t)
 			endpoint := func(run staffingfile.Reading) teamEndpoint {
 				t.Helper()
-				p, err := relay.recipient(run, name.TeamAddress{Instance: run.Name()})
+				p, err := relay.recipient(run, staffing.TeamAddress{Instance: run.Name()})
 				if err != nil {
 					t.Fatal(err)
 				}

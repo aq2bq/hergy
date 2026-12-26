@@ -5,14 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func sampleTeamMessage(t *testing.T, to *Member) TeamMessage {
 	t.Helper()
-	address, err := name.ParseTeamAddress("@audit/writer")
-	if err != nil {
+	var address staffing.TeamAddress
+	if err := address.UnmarshalText([]byte("@audit/writer")); err != nil {
 		t.Fatal(err)
 	}
 	return TeamMessage{Address: address, Sender: staffing.MemberRef{Launch: "audit-run", Name: "audit-writer"},
@@ -22,13 +21,13 @@ func sampleTeamMessage(t *testing.T, to *Member) TeamMessage {
 func TestInboxReceiptSurvivesRestoreAndRepairsAnOlderAddress(t *testing.T) {
 	r := newRing()
 	input := sampleTeamMessage(t, r.dev)
-	if r.TeamMessageState(input) != InboxMissing || !r.ReceiveTeamMessage(input) ||
-		r.ReceiveTeamMessage(input) || r.TeamMessageState(input) != InboxPending {
+	if r.TeamMessageState(input) != InboxMissing || !r.ReceiveTeamMessages([]TeamMessage{input}) ||
+		r.ReceiveTeamMessages([]TeamMessage{input}) || r.TeamMessageState(input) != InboxPending {
 		t.Fatal("a new inbox message was lost or entered the box twice")
 	}
 	record := r.Record()
-	record.Handoffs[0].From.Address = name.TeamAddress{}
-	record.Handoffs[0].Message.From.Address = name.TeamAddress{}
+	record.Handoffs[0].From.Address = staffing.TeamAddress{}
+	record.Handoffs[0].Message.From.Address = staffing.TeamAddress{}
 	restarted, err := Restore(record)
 	if err != nil {
 		t.Fatal(err)
@@ -43,12 +42,20 @@ func TestInboxReceiptSurvivesRestoreAndRepairsAnOlderAddress(t *testing.T) {
 	}
 	dev.agent.ReadStatus(Idle, at)
 	restarted.DeliveryReceived(restarted.drainBox(dev, at).view())
-	if restarted.TeamMessageState(input) != InboxFinished || restarted.ReceiveTeamMessage(input) {
+	if restarted.TeamMessageState(input) != InboxFinished || restarted.ReceiveTeamMessage(input) ||
+		!restarted.ReceiveTeamMessages([]TeamMessage{input}) {
 		t.Fatal("the delivered message came back to the box")
 	}
-	input.Recipient.Launch = "old-run"
-	if restarted.TeamMessageState(input) != InboxStale || restarted.ReceiveTeamMessage(input) {
+	stale := input
+	stale.Recipient.Launch = "old-run"
+	if restarted.TeamMessageState(stale) != InboxStale || restarted.ReceiveTeamMessage(stale) {
 		t.Fatal("accepted an item for a replaced launch")
+	}
+	retired := input
+	retired.Recipient.Name = "retired"
+	removed := restarted.InboxRemovals([]TeamMessage{input, stale, retired})
+	if want := []InboxRemoval{{Index: 0}, {Index: 1}, {Index: 2, RecipientLeft: true}}; !slices.Equal(removed, want) {
+		t.Fatalf("inbox removals = %v, want %v", removed, want)
 	}
 }
 
@@ -60,8 +67,8 @@ func TestTeamQuestionOffersOutsideRepliesAndRestoresOrderedCandidates(t *testing
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRing()
 			input := sampleTeamMessage(t, r.dev)
-			pair, err := name.ParseTeamAddress("@design")
-			if err != nil {
+			var pair staffing.TeamAddress
+			if err := pair.UnmarshalText([]byte("@design")); err != nil {
 				t.Fatal(err)
 			}
 			waiter := OutsideMember(input.Address, input.Sender)
@@ -110,8 +117,8 @@ func TestTeamAnswerTakesPrecedenceOverLocalWords(t *testing.T) {
 	input := sampleTeamMessage(t, r.dev)
 	remote := OutsideMember(input.Address, input.Sender)
 	writer := r.AddMember("writer").Party()
-	humanTeam, err := name.ParseTeamAddress("@human")
-	if err != nil {
+	var humanTeam staffing.TeamAddress
+	if err := humanTeam.UnmarshalText([]byte("@human")); err != nil {
 		t.Fatal(err)
 	}
 	other := OutsideMember(humanTeam, staffing.MemberRef{Launch: "other", Name: "human-lead"})

@@ -54,7 +54,7 @@ func (r teamRelay) teamCandidates(run staffing.Run) ([]turntaking.Party, error) 
 			}
 			for _, part := range reading.Staffing().Participations() {
 				if part.Label == entry.String() {
-					choices = append(choices, turntaking.OutsideMember(name.TeamAddress{Instance: instance}, part.Member))
+					choices = append(choices, turntaking.OutsideMember(staffing.TeamAddress{Instance: instance}, part.Member))
 					break
 				}
 			}

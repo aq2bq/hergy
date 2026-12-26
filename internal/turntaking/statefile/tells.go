@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/recovery"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/turntaking"
@@ -25,19 +24,19 @@ type Tell struct {
 	Body         string
 	OriginPane   string
 	OriginMember staffing.MemberRef
-	TeamAddress  name.TeamAddress
+	TeamAddress  staffing.TeamAddress
 	TeamMember   staffing.MemberRef
 }
 
 type savedTellNote struct {
-	From         string           `json:"from"`
-	To           string           `json:"to"`
-	At           time.Time        `json:"at"`
-	Body         string           `json:"body,omitempty"`
-	OriginPane   string           `json:"origin_pane,omitempty"`
-	OriginMember savedMemberRef   `json:"origin_member,omitzero"`
-	TeamAddress  name.TeamAddress `json:"team_address,omitzero"`
-	TeamMember   savedMemberRef   `json:"team_member,omitzero"`
+	From         string               `json:"from"`
+	To           string               `json:"to"`
+	At           time.Time            `json:"at"`
+	Body         string               `json:"body,omitempty"`
+	OriginPane   string               `json:"origin_pane,omitempty"`
+	OriginMember savedMemberRef       `json:"origin_member,omitzero"`
+	TeamAddress  staffing.TeamAddress `json:"team_address,omitzero"`
+	TeamMember   savedMemberRef       `json:"team_member,omitzero"`
 }
 
 func (note Tell) saved() savedTellNote {
@@ -161,7 +160,7 @@ func takeNotesIf[T any](dir string, selectNote func(T) NoteAction) ([]T, error) 
 func (note Tell) Record(teamInstance *turntaking.Instance, origin staffing.AcceptedTellOrigin) *turntaking.Tell {
 	to := turntaking.FromOutside(turntaking.Human)
 	var disposition recovery.RecipientDisposition
-	if note.TeamAddress != (name.TeamAddress{}) {
+	if note.TeamAddress != (staffing.TeamAddress{}) {
 		to = turntaking.OutsideMember(note.TeamAddress, note.TeamMember)
 	} else if note.To != to.Label() {
 		member := teamInstance.NamedMember(note.To)

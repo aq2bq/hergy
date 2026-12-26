@@ -33,8 +33,8 @@ func runLink(ctx context.Context, opts *options.Link, stdout io.Writer) error {
 	}
 	instance, _ := name.ParseInstanceName(opts.Instance)
 	other, _ := name.ParseInstanceName(opts.Other)
-	_, err := fmt.Fprintln(stdout, i18n.Tf("relations.tell_hint", instance, name.TeamAddress{Instance: other},
-		other, name.TeamAddress{Instance: instance}))
+	_, err := fmt.Fprintln(stdout, i18n.Tf("relations.tell_hint", instance, staffing.TeamAddress{Instance: other},
+		other, staffing.TeamAddress{Instance: instance}))
 	return err
 }
 

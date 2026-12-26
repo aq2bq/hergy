@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
@@ -20,11 +20,11 @@ func InboxDir(stateDir, instance string) string {
 }
 
 type savedInboxItem struct {
-	Address   name.TeamAddress `json:"from"`
-	Sender    savedMemberRef   `json:"sender"`
-	Recipient savedMemberRef   `json:"recipient"`
-	At        time.Time        `json:"at"`
-	Text      string           `json:"text"`
+	Address   staffing.TeamAddress `json:"from"`
+	Sender    savedMemberRef       `json:"sender"`
+	Recipient savedMemberRef       `json:"recipient"`
+	At        time.Time            `json:"at"`
+	Text      string               `json:"text"`
 }
 
 // WriteInbox deposits one accepted message atomically.
