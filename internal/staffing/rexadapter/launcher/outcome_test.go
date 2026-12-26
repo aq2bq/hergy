@@ -93,6 +93,18 @@ func TestSubmitReportsReceiptSaveFailure(t *testing.T) {
 	requireConfirmedPrompt(t, l, member, progress.StartupPromptReceived)
 }
 
+func TestSubmitRequiresRecordingCommand(t *testing.T) {
+	instance, member := outcomeMember()
+	driver := &promptTerminal{saveErr: errors.New("cannot save receipt")}
+	var missing PromptRecording
+	l := testLauncher([]staffing.MemberStart{member}, instance.Observation(), driver, missing)
+
+	err := l.submit(&member, member.Name, staffing.PromptInitial, "")
+	if err == nil || driver.target != nil {
+		t.Fatalf("submit with no recording command returned %v and sent to %v with metadata (%q, %q, %q), want error before send", err, driver.target, driver.input.Command, driver.input.Executable, driver.input.Lang)
+	}
+}
+
 func TestCloseAgentPaneCallsFailureCallbackAfterCloseError(t *testing.T) {
 	instance, member := outcomeMember()
 	const pane name.PaneID = "fixture-pane"
