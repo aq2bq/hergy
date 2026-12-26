@@ -1,7 +1,9 @@
 package profilecheck
 
 import (
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,6 +32,8 @@ func TestProfileKindMustBeAStringForLaunchAndEditor(t *testing.T) {
 		accept     bool
 	}{
 		{name: "boolean kind", kind: "true"},
+		{name: "numeric kind", kind: "123"},
+		{name: "binary kind", kind: "!!binary Y29kZXg="},
 		{name: "quoted custom kind", kind: `"true"`, accept: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,6 +49,80 @@ func TestProfileKindMustBeAStringForLaunchAndEditor(t *testing.T) {
 			}
 			if tc.accept && profiles["sample"].Kind != "true" {
 				t.Fatalf("launch kind = %q, want true", profiles["sample"].Kind)
+			}
+		})
+	}
+}
+
+func TestProfileReadersKeepYAMLCompatibility(t *testing.T) {
+	for _, tc := range []struct {
+		name, doc    string
+		args         []string
+		env          map[string]string
+		model        agentmodel.Settings
+		editorAccept bool
+	}{
+		{
+			name:         "kind alias",
+			doc:          "version: 1\nprofiles:\n  base: {kind: &cli codex}\n  sample: {kind: *cli}\n",
+			editorAccept: true,
+		},
+		{
+			name: "args list alias",
+			doc:  "version: 1\nprofiles:\n  base: {kind: codex, args: &argv [--help]}\n  sample: {kind: codex, args: *argv}\n",
+			args: []string{"--help"},
+		},
+		{
+			name: "binary arg",
+			doc:  "version: 1\nprofiles:\n  sample: {kind: codex, args: [!!binary LS12]}\n",
+			args: []string{"--v"},
+		},
+		{
+			name: "env merge",
+			doc:  "version: 1\nprofiles:\n  base: {kind: codex, env: &env {MODE: test}}\n  sample: {kind: codex, env: {<<: *env, COLOR: blue}}\n",
+			env:  map[string]string{"MODE": "test", "COLOR": "blue"},
+		},
+		{
+			name: "profile merge",
+			doc:  "version: 1\nprofiles:\n  base: &base {kind: codex, args: [--help]}\n  sample: {<<: *base}\n",
+			args: []string{"--help"},
+		},
+		{
+			name: "fractional version",
+			doc:  "version: 1.0\nprofiles:\n  sample: {kind: codex}\n",
+		},
+		{
+			name:         "model field aliases",
+			doc:          "version: 1\nprofiles:\n  base: {kind: codex, model: &model demo, effort: &effort medium, fast: &fast false}\n  sample: {kind: codex, model: *model, effort: *effort, fast: *fast}\n",
+			model:        agentmodel.Settings{Model: "demo", Effort: "medium", Fast: agentmodel.FastOff},
+			editorAccept: true,
+		},
+		{
+			name:         "binary model",
+			doc:          "version: 1\nprofiles:\n  sample: {kind: codex, model: !!binary ZGVtbw==}\n",
+			model:        agentmodel.Settings{Model: "demo"},
+			editorAccept: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const path = "profiles.yaml"
+			profiles, err := profileyaml.ParseProfiles(tc.doc, path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			profile := profiles["sample"]
+			if profile.Kind != "codex" || !slices.Equal(profile.Args, tc.args) || !maps.Equal(profile.Env, tc.env) || profile.ModelSettings != tc.model {
+				t.Fatalf("launch profile = %+v", profile)
+			}
+			entries, problems := ReadAll(tc.doc, path, agentcli.ProfileRules{})
+			if hasError(problems) == tc.editorAccept {
+				t.Fatalf("editor diagnostics = %+v, accept = %t", problems, tc.editorAccept)
+			}
+			if tc.editorAccept {
+				entry := entries[len(entries)-1]
+				if entry.Name != "sample" || entry.Kind != profile.Kind || entry.ModelSettings != profile.ModelSettings {
+					t.Fatalf("editor entry = %+v, launch profile = %+v", entry, profile)
+				}
 			}
 		})
 	}
