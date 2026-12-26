@@ -10,6 +10,7 @@ import { globalPlaceNotice } from '../lib/screen-words.js';
 import { term } from '../lib/terms.generated.js';
 import { useEffect, useRef, useState } from '../lib/preact.js';
 import { Field } from '../lib/field.js';
+import { profileModelLabels } from '../lib/profile-model.js';
 import { ConflictNotice } from '../lib/conflict.js';
 import { movePage } from '../lib/page-position.js';
 import {
@@ -276,7 +277,7 @@ function ModelFields({ panel, changed }: { panel: PanelState; changed: ChangeSet
   const incompatibleFast = noFast && fast === true;
   const ariaInvalid = (field: string) => panel.problems.some((problem) => problem.sev === 'err' && problem.at === field);
   return <>
-    {settings.model ? <div class="field"><label for={`model-${panel.key}`}>モデル</label><div>
+    {settings.model ? <div class="field"><label for={`model-${panel.key}`}>{profileModelLabels.model}</label><div>
       <div class="model-picker">
         <Field id={`model-${panel.key}`} data-f="model" value={model}
           class={`in-model${changed.model ? ' changed' : ''}`} aria-invalid={ariaInvalid('model')}
@@ -287,7 +288,7 @@ function ModelFields({ panel, changed }: { panel: PanelState; changed: ChangeSet
       {options.unavailable ? <small class="model-field-hint">候補を取得できませんでした</small> : null}
       <ul class="vm" data-for="model">{problemsOf(panel, 'model')}</ul>
     </div></div> : null}
-    {settings.effort ? <div class="field"><label for={`effort-${panel.key}`}>推論の強さ</label><div>
+    {settings.effort ? <div class="field"><label for={`effort-${panel.key}`}>{profileModelLabels.effort}</label><div>
       <div class="model-picker">
         <Field id={`effort-${panel.key}`} data-f="effort" value={effort} disabled={needModel && !effort}
           class={`in-model${changed.effort ? ' changed' : ''}`} aria-invalid={(needModel && !!effort?.trim()) || ariaInvalid('effort')}
@@ -299,7 +300,7 @@ function ModelFields({ panel, changed }: { panel: PanelState; changed: ChangeSet
       {needModel ? <small class="model-field-hint" id={`effort-hint-${panel.key}`}>モデルを指定すると選べます</small> : null}
       <ul class="vm" data-for="effort">{problemsOf(panel, 'effort')}</ul>
     </div></div> : null}
-    {settings.fast ? <div class="field"><label for={`fast-${panel.key}`}>高速モード</label><div>
+    {settings.fast ? <div class="field"><label for={`fast-${panel.key}`}>{profileModelLabels.fast}</label><div>
       <select id={`fast-${panel.key}`} data-f="fast" class={`model-select${changed.fast ? ' changed' : ''}`}
         value={fast === undefined ? '' : fast ? 'on' : 'off'} disabled={noFast && fast === undefined}
         aria-invalid={incompatibleFast || ariaInvalid('fast')}

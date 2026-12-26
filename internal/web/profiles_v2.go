@@ -8,7 +8,6 @@ import (
 	"net/url"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
-	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
@@ -113,11 +112,9 @@ func (s *Server) p2ProfilePath(file string) (string, bool) {
 
 // p2Draft is the form's profile.
 type p2Draft struct {
-	Name    string      `json:"name"`
-	Kind    string      `json:"kind"`
-	Model   string      `json:"model,omitempty"`
-	Effort  string      `json:"effort,omitempty"`
-	Fast    *bool       `json:"fast,omitempty"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	profileModelJSON
 	Migrate bool        `json:"migrate,omitempty"`
 	Args    []string    `json:"args"`
 	Env     []p2EnvJSON `json:"env"`
@@ -129,11 +126,7 @@ func (d p2Draft) profileOf() settings.ProfileDraft {
 	for _, pair := range d.Env {
 		env = append(env, settings.EnvPair{Key: pair.Key, Value: pair.Value})
 	}
-	model := agentmodel.Settings{Model: agentmodel.Model(d.Model), Effort: agentmodel.Effort(d.Effort)}
-	if d.Fast != nil {
-		model.Fast = agentmodel.FastFromBool(*d.Fast)
-	}
-	return settings.ProfileDraft{Name: d.Name, Kind: d.Kind, ModelSettings: model, Args: d.Args, Env: env}
+	return settings.ProfileDraft{Name: d.Name, Kind: d.Kind, ModelSettings: d.settings(), Args: d.Args, Env: env}
 }
 
 // p2FileDoc is one profiles.yaml as a save answers it: the profiles the file

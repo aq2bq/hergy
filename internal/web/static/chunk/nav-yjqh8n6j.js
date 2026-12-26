@@ -9,7 +9,7 @@
 
 import {
   term
-} from "./nav-bbw1tvbh.js";
+} from "./nav-rccadyqj.js";
 
 // lib/address.ts
 var addressBrand = Symbol("RowAddress");

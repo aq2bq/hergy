@@ -11,14 +11,30 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 )
 
-func p2StoredDocOf(entry profilecheck.Entry) p2Draft {
-	driver := agentcli.Lookup(agentkind.FromProfile(entry.Kind))
-	doc := p2Draft{Name: entry.Name, Kind: entry.Kind, Args: entry.Args, Env: p2EnvPairs(entry.Env)}
-	doc.setModelSettings(driver.ProfileFields(), entry.ModelSettings)
-	return doc
+type profileModelJSON struct {
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+	Fast   *bool  `json:"fast,omitempty"`
 }
 
-func (d *p2Draft) setModelSettings(fields agentcli.ProfileFields, values agentmodel.Settings) {
+func (d profileModelJSON) settings() agentmodel.Settings {
+	values := agentmodel.Settings{Model: agentmodel.Model(d.Model), Effort: agentmodel.Effort(d.Effort)}
+	if d.Fast != nil {
+		values.Fast = agentmodel.FastFromBool(*d.Fast)
+	}
+	return values
+}
+
+func p2StoredDocOf(entry profilecheck.Entry) p2Draft {
+	driver := agentcli.Lookup(agentkind.FromProfile(entry.Kind))
+	return p2Draft{
+		Name: entry.Name, Kind: entry.Kind, Args: entry.Args, Env: p2EnvPairs(entry.Env),
+		profileModelJSON: profileModelJSONOf(driver.ProfileFields(), entry.ModelSettings),
+	}
+}
+
+func profileModelJSONOf(fields agentcli.ProfileFields, values agentmodel.Settings) profileModelJSON {
+	var d profileModelJSON
 	if fields.Model {
 		d.Model = string(values.Model)
 	}
@@ -28,6 +44,7 @@ func (d *p2Draft) setModelSettings(fields agentcli.ProfileFields, values agentmo
 	if fast, set := values.Fast.Bool(); fields.Fast && set {
 		d.Fast = &fast
 	}
+	return d
 }
 
 // p2DocOf presents legacy options in the dedicated fields. Saving writes the
@@ -67,6 +84,6 @@ func p2DocOf(entry profilecheck.Entry) p2Draft {
 			doc.Env = append(doc.Env, p2EnvJSON{Key: pair.Key, Value: value})
 		}
 	}
-	doc.setModelSettings(driver.ProfileFields(), values)
+	doc.profileModelJSON = profileModelJSONOf(driver.ProfileFields(), values)
 	return doc
 }
