@@ -154,7 +154,7 @@ func TestServeDispatchUsesParsedPortAndNoOpen(t *testing.T) {
 			t.Fatal(err)
 		}
 		var stdout, stderr bytes.Buffer
-		err = dispatch(ctx, env, opts, &stdout, &stderr)
+		err = dispatch(ctx, env, opts, nil, &stdout, &stderr)
 		return stdout.String(), stderr.String(), err
 	}
 

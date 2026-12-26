@@ -78,8 +78,8 @@ func standsIn(s *Spec, f *Flag) bool {
 // it accepts: the required ones bare, the others in brackets. The cheatsheet
 // for an agent prints it, so the line is read from the table and cannot fall
 // behind it. --lang and --help, which every command has, are left out.
-func Synopsis(kind Kind, lang string) string {
-	s := specOf(kind)
+func Synopsis(command string, lang string) string {
+	s := specNamed(command)
 	if s == nil {
 		return ""
 	}
@@ -131,8 +131,8 @@ func writeRows(b *strings.Builder, rows []row, col int) {
 // how to type it, its arguments, and every flag it accepts with what the flag
 // means for that command. It is read from the table, so a flag the parser takes
 // is a flag this lists, and one it refuses is not there.
-func CommandHelp(kind Kind) string {
-	s := specOf(kind)
+func CommandHelp(command string) string {
+	s := specNamed(command)
 	if s == nil || s.Bare {
 		return Usage()
 	}
@@ -202,7 +202,7 @@ func wrapDetail(text string, width int) string {
 
 // Summary is the one line that says what a command does: the same sentence as
 // its row in hergy --help.
-func Summary(kind Kind, lang string) string { return specOf(kind).Summary[lang] }
+func Summary(command string, lang string) string { return specNamed(command).Summary[lang] }
 
 // BuildUsage uses the same syntax and summary records as each command's page.
 // The locale generator owns the output; Usage reads it without a second table.

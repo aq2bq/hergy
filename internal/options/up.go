@@ -20,7 +20,7 @@ type Up struct {
 	session, host string
 }
 
-func (*Up) kind() Kind { return KindUp }
+func (*Up) command() {}
 
 var (
 	flagSession    = &Flag{Name: "session", Value: words.Label("value.name")}

@@ -163,22 +163,17 @@ func TestRequiredFlagsMatchTable(t *testing.T) {
 	}
 }
 
-// Commands returns every command word, in the order Kinds lists them.
-func Commands() []string {
-	names := make([]string, len(specs))
-	for i, s := range specs {
-		names[i] = s.Name
-	}
-	return names
-}
-
 // Flags returns the flags one command accepts, --lang and --help included: the
 // names the parser lets through. A cheatsheet test checks it names every flag.
 // The names are the long spellings, without the leading dashes, sorted.
-func Flags(kind Kind) []string {
-	out := make([]string, 0, len(allowed[kind]))
-	for name := range allowed[kind] {
-		out = append(out, name)
+func Flags(command string) []string {
+	s := specNamed(command)
+	if s == nil || s.Bare {
+		return nil
+	}
+	out := OwnFlags(command)
+	for _, u := range common {
+		out = append(out, u.Flag.Name)
 	}
 	sort.Strings(out)
 	return out
@@ -187,8 +182,8 @@ func Flags(kind Kind) []string {
 // OwnFlags returns the flags that belong to one command, without the --lang
 // and --help every command has. It is what the command's own line in a
 // cheatsheet has to name.
-func OwnFlags(kind Kind) []string {
-	s := specOf(kind)
+func OwnFlags(command string) []string {
+	s := specNamed(command)
 	if s == nil {
 		return nil
 	}

@@ -31,7 +31,6 @@ type Arg struct {
 // references to internal/words. The parser, hergy <command> --help and the cheatsheet's
 // command lines all read it.
 type Spec struct {
-	Kind    Kind
 	Name    string // the command word
 	Summary Text   // one line; the same sentence as the command's row in hergy --help
 	Args    []Arg
@@ -96,7 +95,7 @@ var specs = []Spec{
 		Name:    "transcript",
 		Summary: words.Label("transcript.summary"),
 		Args:    []Arg{{Name: words.Label("argument.team"), Desc: words.Label("argument.team-name")}},
-	}, optionalWord(func(o *Transcript, value string) { o.Instance = target.Unresolved(value) }), func(o *Transcript, _ arguments) error { return requireInstance(o.Instance, KindTranscript) },
+	}, optionalWord(func(o *Transcript, value string) { o.Instance = target.Unresolved(value) }), func(o *Transcript, args arguments) error { return requireInstance(o.Instance, args.command) },
 		number(&Flag{Name: "run", Value: words.Label("value.run"), read: integer("transcript.run_positive", true)}, words.Sentences("flag.run.transcript"), func(o *Transcript) *int { return &o.Run }),
 		toggle(flagJSON, words.Sentences("flag.json.transcript"), func(o *Transcript) *bool { return &o.JSON }),
 	),
@@ -330,50 +329,13 @@ var specs = []Spec{
 	),
 }
 
-// allowed is the flags each command accepts, read from specs and kept as a
-// lookup. Anything else is an error, so a flag that belongs to another command
-// never gets silently ignored.
-var allowed = buildAllowed()
-
-func buildAllowed() map[Kind]map[string]bool {
-	out := map[Kind]map[string]bool{}
-	for _, s := range specs {
-		if s.Bare {
-			continue
-		}
-		names := map[string]bool{}
-		for _, u := range s.Flags {
-			names[u.Flag.Name] = true
-		}
-		for _, u := range common {
-			names[u.Flag.Name] = true
-		}
-		out[s.Kind] = names
+// Commands returns the command words in cheatsheet order.
+func Commands() []string {
+	names := make([]string, len(specs))
+	for i, s := range specs {
+		names[i] = s.Name
 	}
-	return out
-}
-
-// Kinds lists every command kind, Help aside, in the order the cheatsheet shows
-// them. It comes from specs, so a command added there is picked up by the
-// cheatsheet tests.
-var Kinds = kindsOf(specs)
-
-func kindsOf(list []Spec) []Kind {
-	kinds := make([]Kind, len(list))
-	for i, s := range list {
-		kinds[i] = s.Kind
-	}
-	return kinds
-}
-
-// specOf is the table row of a command kind, or nil for Help.
-func specOf(kind Kind) *Spec {
-	for i := range specs {
-		if specs[i].Kind == kind {
-			return &specs[i]
-		}
-	}
-	return nil
+	return names
 }
 
 // specNamed is the table row for a command word, or nil.

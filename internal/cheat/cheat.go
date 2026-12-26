@@ -20,8 +20,8 @@ var Machine = "hergy cheat --ai\n\n" + commandLines("en", "  ")
 
 func commandLines(lang, indent string) string {
 	var b strings.Builder
-	for _, kind := range options.Kinds {
-		fmt.Fprintf(&b, "%s%s\n%s    %s\n", indent, options.Synopsis(kind, lang), indent, options.Summary(kind, lang))
+	for _, command := range options.Commands() {
+		fmt.Fprintf(&b, "%s%s\n%s    %s\n", indent, options.Synopsis(command, lang), indent, options.Summary(command, lang))
 	}
 	return b.String()
 }

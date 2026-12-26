@@ -85,39 +85,15 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
-	switch input := opts.(type) {
-	case *options.Help:
-		fmt.Fprint(stdout, input.Text())
-		if problem != nil {
-			fmt.Fprintf(stdout, "\n%s\n", i18n.Tf("usage.config_unreadable", problem))
+	var env environment.Env
+	if _, usage := opts.(options.UsageCommand); !usage {
+		env, err = commandEnvironment(opts, problem)
+		if err != nil {
+			fail(stderr, err)
+			return 1
 		}
-		return 0
-	case *options.Version:
-		fmt.Fprintln(stdout, version.Line())
-		return 0
-	case *options.Cheat:
-		if input.AI {
-			fmt.Fprint(stdout, cheat.Machine)
-		} else {
-			fmt.Fprint(stdout, cheat.People())
-		}
-		return 0
 	}
-
-	// Validate reports the broken configuration itself. Remote up leaves
-	// machine-local settings to the destination.
-	_, validating := opts.(*options.Validate)
-	if problem != nil && !validating && !isRemoteUp(opts) {
-		fail(stderr, problem)
-		return 1
-	}
-
-	env, err := localEnvironment(opts)
-	if err != nil {
-		fail(stderr, err)
-		return 1
-	}
-	if err := dispatch(ctx, env, opts, stdout, stderr); err != nil {
+	if err := dispatch(ctx, env, opts, problem, stdout, stderr); err != nil {
 		if reported, ok := errors.AsType[reportedError](err); ok {
 			return reported.code
 		}
@@ -130,6 +106,16 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 func isRemoteUp(command options.Command) bool {
 	up, ok := command.(*options.Up)
 	return ok && up.RemoteUp()
+}
+
+func commandEnvironment(command options.Command, problem error) (environment.Env, error) {
+	// Validate reports the broken configuration itself. Remote up leaves
+	// machine-local settings to the destination.
+	_, validating := command.(*options.Validate)
+	if problem != nil && !validating && !isRemoteUp(command) {
+		return environment.Env{}, problem
+	}
+	return localEnvironment(command)
 }
 
 func localEnvironment(command options.Command) (environment.Env, error) {
@@ -187,8 +173,10 @@ func fail(stderr io.Writer, err error) {
 	fmt.Fprintln(stderr, i18n.Tf("error.prefix", err))
 }
 
-func dispatch(ctx context.Context, env environment.Env, command options.Command, stdout, stderr io.Writer) error {
+func dispatch(ctx context.Context, env environment.Env, command options.Command, problem error, stdout, stderr io.Writer) error {
 	switch opts := command.(type) {
+	case *options.Help, *options.Version, *options.Cheat:
+		return dispatchUsage(command.(options.UsageCommand), problem, stdout)
 	case *options.Install:
 		return runInstall(ctx, opts, stdout)
 	case *options.Ls:
@@ -233,9 +221,30 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 		return runTurns(ctx, env, opts, stdout)
 	case *options.TurnDone:
 		return runTurnDone(ctx, opts, os.Stdin, stdout)
-	default:
-		return i18n.Errorf("error.unhandled_command")
 	}
+	return i18n.Errorf("error.unhandled_command")
+}
+
+func dispatchUsage(command options.UsageCommand, problem error, stdout io.Writer) error {
+	switch input := command.(type) {
+	case *options.Help:
+		fmt.Fprint(stdout, input.Text())
+		if problem != nil {
+			fmt.Fprintf(stdout, "\n%s\n", i18n.Tf("usage.config_unreadable", problem))
+		}
+		return nil
+	case *options.Version:
+		fmt.Fprintln(stdout, version.Line())
+		return nil
+	case *options.Cheat:
+		if input.AI {
+			fmt.Fprint(stdout, cheat.Machine)
+		} else {
+			fmt.Fprint(stdout, cheat.People())
+		}
+		return nil
+	}
+	return i18n.Errorf("error.unhandled_command")
 }
 
 func runLs(env environment.Env, stdout io.Writer) error {

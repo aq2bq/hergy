@@ -79,13 +79,13 @@ func memberOrAll(command, member string, all bool) error {
 	return nil
 }
 
-func requireInstance(team target.Input, kind Kind) error {
+func requireInstance(team target.Input, command string) error {
 	if team.String() == "" {
-		return missingSelection(kind)
+		return missingSelection(command)
 	}
 	return nil
 }
 
-type missingSelection Kind
+type missingSelection string
 
-func (m missingSelection) Error() string { return Synopsis(Kind(m), i18n.English) }
+func (m missingSelection) Error() string { return Synopsis(string(m), i18n.English) }
