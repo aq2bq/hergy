@@ -166,7 +166,7 @@ func TestRecoveryReloadPreservesClaimAcrossWriterSwitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	phase := record.Members["lead"]
-	if phase.Kind != recovery.Restarting || phase.Try != 1 || phase.Previous != "old" || phase.AwaitingReport.ID != "" {
+	if reflect.TypeOf(phase.State) != reflect.TypeFor[recovery.RestartingPhase]() || phase.Try != 1 || phase.State.(recovery.RestartingPhase).Previous != "old" || phase.State.(recovery.RestartingPhase).AwaitingReport.ID != "" {
 		t.Fatalf("legacy rewrite lost the claim or made up its result: %+v", phase)
 	}
 	if claimed, err := writeModel(path, observation{33, "second", "new", "live", "idle", false}); err != nil || claimed {
@@ -175,8 +175,51 @@ func TestRecoveryReloadPreservesClaimAcrossWriterSwitches(t *testing.T) {
 	if err := statefile.Load(path, &record); err != nil {
 		t.Fatal(err)
 	}
-	if got := record.Members["lead"]; got.Kind != recovery.Settled || got.Outcome != "" {
+	if got := record.Members["lead"]; reflect.TypeOf(got.State) != reflect.TypeFor[recovery.SettledPhase]() || got.State.(recovery.SettledPhase).Outcome != "" {
 		t.Fatalf("the registered ready invocation did not settle the claim without inventing the close result: %+v", got)
+	}
+}
+
+func TestLegacyRecoveryKeepsTheInvocationOfAFailedClaim(t *testing.T) {
+	start := time.Unix(1000, 0).UTC()
+	claimedAt := start.Add(recovery.ShellGrace)
+	o := []v017.Observation{{Member: "worker", Attempt: "original", Presence: v017.Shell}}
+	var old v017.Record
+	old.Step(generation, "old", start, o)
+	old.Step(generation, "new", start, o)
+	offer := old.Step(generation, "new", claimedAt, o)
+	if offer == nil || !old.Begin(*offer, claimedAt) {
+		t.Fatal("legacy writer did not start a claim")
+	}
+	old.NeedsHelp(*offer, v017.MissingSession, "recorded", []string{"alternative"})
+
+	path := filepath.Join(t.TempDir(), "recovery.json")
+	if err := v017.Save(path, old); err != nil {
+		t.Fatal(err)
+	}
+	want := readKeys(t, path)
+	var record recovery.Record
+	if err := statefile.Load(path, &record); err != nil {
+		t.Fatal(err)
+	}
+	if err := statefile.Save(path, record); err != nil {
+		t.Fatal(err)
+	}
+	got := readKeys(t, path)
+	delete(got, "recovery_model")
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the failed claim changed after rewrite: got %v, want %v", got, want)
+	}
+
+	var restored recovery.Record
+	if err := statefile.Load(path, &restored); err != nil {
+		t.Fatal(err)
+	}
+	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: generation, Name: "worker",
+		Hire: staffing.HireRef{Name: "worker", At: start.Add(time.Second)}}, ID: "original", Pane: "pane"}
+	restored.Step(generation, "new", claimedAt, []recovery.Observation{{Agent: ref, Presence: recovery.Shell}})
+	if phase := restored.Members["worker"]; reflect.TypeOf(phase.State) != reflect.TypeFor[recovery.NeedsPersonPhase]() || phase.Agent != ref || phase.Try != 1 {
+		t.Fatalf("the original invocation lost its failed claim: %+v", phase)
 	}
 }
 

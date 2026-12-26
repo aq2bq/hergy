@@ -30,7 +30,7 @@ func TestRecoveryStartsOnlyOnDifferentInstance(t *testing.T) {
 	old := shell
 	old.Report = ReadyReport
 	rec.Step("generation", "second", now.Add(ShellGrace), []Observation{old})
-	if rec.Members[shell.Member()].Kind != Restarting {
+	if !isRecoveryPhase[RestartingPhase](rec.Members[shell.Member()]) {
 		t.Fatal("old attempt settled restart")
 	}
 }
@@ -67,7 +67,7 @@ func TestRecoveryFailureSchedulesAnotherTryAndEventuallyStops(t *testing.T) {
 		}
 		now = now.Add(time.Minute << (i - 1))
 	}
-	if phase := rec.Members[shell.Member()]; phase.Kind != NeedsPerson || phase.On != AttemptsExhausted {
+	if phase := rec.Members[shell.Member()]; !isRecoveryPhase[NeedsPersonPhase](phase) || phase.Reason() != AttemptsExhausted {
 		t.Fatalf("last phase: %+v", phase)
 	}
 }
@@ -81,7 +81,7 @@ func TestPreviouslyEndedMemberStaysEnded(t *testing.T) {
 	rec.Step("generation", "first", now.Add(time.Second+EndGrace), []Observation{off})
 	off.Presence = Shell
 	rec.Step("generation", "second", now.Add(time.Minute), []Observation{off})
-	if rec.Members[off.Member()].Kind != Ended {
+	if !isRecoveryPhase[EndedPhase](rec.Members[off.Member()]) {
 		t.Fatal("ended member became a recovery target")
 	}
 }
@@ -94,7 +94,7 @@ func TestRecoveryPicksUpLateObservation(t *testing.T) {
 	rec.Step("generation", "second", start, []Observation{member})
 	late := start.Add(2 * ReportGrace)
 	rec.Step("generation", "second", late, []Observation{member})
-	if phase := rec.Members[member.Member()]; phase.Kind != NeedsPerson || phase.On != NoObservation {
+	if phase := rec.Members[member.Member()]; !isRecoveryPhase[NeedsPersonPhase](phase) || phase.Reason() != NoObservation {
 		t.Fatalf("missing observation: %+v", phase)
 	}
 	member.Presence = Shell
@@ -124,7 +124,7 @@ func TestRecoveryRecordsLiveMemberWithoutStatusAsNeedsPerson(t *testing.T) {
 	rec.Step("generation", "first", start, []Observation{member})
 	rec.Step("generation", "second", start, []Observation{member})
 	req := rec.Step("generation", "second", start.Add(ReportGrace), []Observation{member})
-	if phase := rec.Members[member.Member()]; req != nil || phase.Kind != NeedsPerson || phase.On != CannotTellIdle {
+	if phase := rec.Members[member.Member()]; req != nil || !isRecoveryPhase[NeedsPersonPhase](phase) || phase.Reason() != CannotTellIdle {
 		t.Fatalf("live member produced request %v and phase %+v", req, phase)
 	}
 }
@@ -140,13 +140,13 @@ func TestRecoveryWaitsForContinuousRestAndQuietTerminal(t *testing.T) {
 		t.Fatal("first resting observation triggered restart")
 	}
 	o.On = UnsentText
-	if req := step(start.Add(10 * time.Second)); req != nil || r.Members[o.Member()].On != UnsentText {
+	if req := step(start.Add(10 * time.Second)); req != nil || r.Members[o.Member()].Reason() != UnsentText {
 		t.Fatalf("draft result = %+v, record = %+v", req, r.Members[o.Member()])
 	}
 	o.On = Resting
 	o.LastInput = start.Add(18 * time.Second)
 	step(start.Add(19 * time.Second))
-	if req := step(start.Add(19*time.Second + RestingGrace)); req != nil || r.Members[o.Member()].On != RecentInput {
+	if req := step(start.Add(19*time.Second + RestingGrace)); req != nil || r.Members[o.Member()].Reason() != RecentInput {
 		t.Fatalf("recent input result = %+v, record = %+v", req, r.Members[o.Member()])
 	}
 	if req := step(o.LastInput.Add(QuietTerminal)); req == nil {
@@ -187,24 +187,24 @@ func TestRecoveryWaitsForContinuousUnclearScreenAndResumes(t *testing.T) {
 			}
 			step(0)
 			o.On = unclear
-			if p := step(91 * time.Second); p.Kind != Waiting || p.On != unclear {
+			if p := step(91 * time.Second); !isRecoveryPhase[WaitingPhase](p) || p.Reason() != unclear {
 				t.Fatalf("first unclear screen: %+v", p)
 			}
 			o.On = Resting
-			if p := step(92 * time.Second); p.Kind != Waiting || p.On != Resting {
+			if p := step(92 * time.Second); !isRecoveryPhase[WaitingPhase](p) || p.Reason() != Resting {
 				t.Fatalf("readable screen after one unclear observation: %+v", p)
 			}
 			o.On = unclear
 			step(93 * time.Second)
-			if p := step(93*time.Second + ReportGrace - time.Second); p.Kind != Waiting {
+			if p := step(93*time.Second + ReportGrace - time.Second); !isRecoveryPhase[WaitingPhase](p) {
 				t.Fatalf("gave up before a full grace period: %+v", p)
 			}
-			if p := step(93*time.Second + ReportGrace); p.Kind != NeedsPerson || p.On != unclear {
+			if p := step(93*time.Second + ReportGrace); !isRecoveryPhase[NeedsPersonPhase](p) || p.Reason() != unclear {
 				t.Fatalf("persistently unclear screen: %+v", p)
 			}
 			o.On = Resting
 			readable := 94*time.Second + ReportGrace
-			if p := step(readable); p.Kind != Waiting || p.On != Resting {
+			if p := step(readable); !isRecoveryPhase[WaitingPhase](p) || p.Reason() != Resting {
 				t.Fatalf("readable screen after giving up: %+v", p)
 			}
 			step(readable + RestingGrace - time.Second)
@@ -245,7 +245,7 @@ func TestRecoveryWaitsForTheReplacementReportAcrossTwoAttempts(t *testing.T) {
 		t.Fatal("second replacement did not address the current invocation")
 	}
 	o.Agent.ID, o.Presence, o.Report = "second-replacement", Live, ReadyReport
-	if req := step(secondAt + time.Second); req != nil || r.Members[o.Member()].Kind != Settled {
+	if req := step(secondAt + time.Second); req != nil || !isRecoveryPhase[SettledPhase](r.Members[o.Member()]) {
 		t.Fatalf("the second replacement's report did not settle recovery: %+v", r.Members[o.Member()])
 	}
 }
@@ -263,7 +263,6 @@ func TestRecoveryRestingGapStartsNewInterval(t *testing.T) {
 			o.Presence = Unavailable
 			return []Observation{o}
 		}},
-		{"process omitted", func(Observation) []Observation { return nil }},
 		{"classifier not read", func(o Observation) []Observation {
 			o.On = NoClassifier
 			return []Observation{o}
@@ -354,4 +353,9 @@ func TestRecoveryReconnectStartsNewRestingInterval(t *testing.T) {
 	if req := record.Step("generation", "new", at.Add(2*RestingGrace), []Observation{o}); req == nil {
 		t.Fatal("the new interval did not qualify")
 	}
+}
+
+func isRecoveryPhase[T PhaseState](phase Phase) bool {
+	_, ok := phase.State.(T)
+	return ok
 }

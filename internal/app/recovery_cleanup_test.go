@@ -112,7 +112,7 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 			if !ok || !found || next.Ref == agent.Ref || len(state.OwnedRexPanes()) != 2 {
 				t.Fatalf("Staffing did not keep both panes with the replacement registered: %+v", state.OwnedRexPanes())
 			}
-			if p := watch.Record.Members[label]; p.Kind != recovery.Restarting || p.Try != 1 || p.AwaitingReport != next.Ref || len(watch.Record.Restarts) != 1 {
+			if p := watch.Record.Members[label]; !isRecoveryPhase[recovery.RestartingPhase](p) || p.Try != 1 || p.State.(recovery.RestartingPhase).AwaitingReport != next.Ref || len(watch.Record.Restarts) != 1 {
 				t.Fatalf("Recovery lost the placed attempt: phase=%+v, restarts=%v", p, watch.Record.Restarts)
 			}
 
@@ -146,11 +146,13 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantPhase, wantOutcome, wantDeadline := recovery.Restarting, recovery.Outcome(""), placedAt.Add(recovery.ReportGrace)
+			wantPhase, wantOutcome, wantDeadline := reflect.TypeFor[recovery.RestartingPhase](), recovery.Outcome(""), placedAt.Add(recovery.ReportGrace)
 			if tc.readyFirst {
-				wantPhase, wantOutcome, wantDeadline = recovery.Settled, recovery.Recovered, time.Time{}
+				wantPhase, wantOutcome, wantDeadline = reflect.TypeFor[recovery.SettledPhase](), recovery.Recovered, time.Time{}
 			}
-			if p := watch.Record.Members[label]; p.Kind != wantPhase || p.Outcome != wantOutcome || !deadline.Equal(wantDeadline) {
+			p := watch.Record.Members[label]
+			settled, _ := p.State.(recovery.SettledPhase)
+			if reflect.TypeOf(p.State) != wantPhase || settled.Outcome != wantOutcome || !deadline.Equal(wantDeadline) {
 				t.Fatalf("before cleanup: phase=%+v, deadline=%v", p, deadline)
 			}
 			before := watch.Record.Snapshot()
@@ -230,7 +232,7 @@ func TestReplacementCleanupPreservesRecoveryProgress(t *testing.T) {
 			if _, err := rec.step(t.Context(), observation, at.Add(2*time.Second), nil); err != nil {
 				t.Fatal(err)
 			}
-			if p := watch.Record.Members[label]; p.Kind != recovery.Settled || p.Outcome != recovery.Recovered || p.Agent != next.Ref || len(watch.Record.Restarts) != 1 {
+			if p := watch.Record.Members[label]; !isRecoveryPhase[recovery.SettledPhase](p) || p.State.(recovery.SettledPhase).Outcome != recovery.Recovered || p.Agent != next.Ref || len(watch.Record.Restarts) != 1 {
 				t.Fatalf("the ready report did not settle the original replacement: phase=%+v, restarts=%v", p, watch.Record.Restarts)
 			}
 		})

@@ -1,18 +1,26 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
+	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"github.com/aq2bq/hergy/internal/statefile"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
@@ -148,5 +156,84 @@ func TestTurnProcessesUseTheSubscribedRexSnapshot(t *testing.T) {
 	if live.Agent.Member.Name != "demo-lead" || string(live.Agent.Pane) != lead.BlockID ||
 		live.Presence != recovery.Live || live.Report != recovery.ReadyReport {
 		t.Fatalf("observed invocation = %+v", live)
+	}
+}
+
+func TestRecoveryForgetsRowsWhenNoMembersAreRegistered(t *testing.T) {
+	r, member, initial, now := recoveryFixture(t)
+	run := initial.Run
+	name := member.ref.Member.Name
+	r.watch.Record.Members[name] = recovery.Phase{Agent: member.ref,
+		State: recovery.RestartingPhase{Since: now, Previous: member.ref.ID}, Attempts: recovery.Attempts{Try: 2}}
+	if err := r.watch.Save(); err != nil {
+		t.Fatal(err)
+	}
+	before := r.watch.Record.Snapshot()
+	savedBefore, err := os.ReadFile(r.watch.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	session := run.Launch().Workspace.ID
+	rexfixture.RexSocket(t, func(request rexfixture.RexRequest) string {
+		switch request.Method {
+		case "session.attach":
+			return fmt.Sprintf(`{"view":{"revision":1,"session_id":%q,"windows":[]}}`, session)
+		case "server.status":
+			return fmt.Sprintf(`{"instance_id":%q}`, initial.Instance)
+		default:
+			t.Errorf("unexpected Rex request %s", request.Method)
+			return ""
+		}
+	})
+	driver, err := rexdriver.OpenLaunch(t.Context(), run.Staffing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := rexclient.Endpoint(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	feed, err := driver.TurnFeed(t.Context(), endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer feed.Close()
+
+	path := r.store.Path(run.Name())
+	// A failed registration read leaves the outstanding claim in place.
+	if err := statefile.Write(path, ".test-registration-*", []byte(`{"staffing":`)); err != nil {
+		t.Fatal(err)
+	}
+	watcher := turnWatcher{recovery: r}
+	var syntax *json.SyntaxError
+	if err := watcher.runRexFeed(t.Context(), nil, feed); !errors.As(err, &syntax) || !reflect.DeepEqual(r.watch.Record.Snapshot(), before) {
+		t.Fatalf("malformed registration changed recovery: err=%v, record=%+v", err, r.watch.Record)
+	}
+	if raw, err := os.ReadFile(r.watch.Path); err != nil || !bytes.Equal(raw, savedBefore) {
+		t.Fatalf("malformed registration changed the saved claim: %s, err=%v", raw, err)
+	}
+
+	// An empty roster in the same generation removes the members' recovery rows.
+	registration := run.Staffing().Registration()
+	registration.Invocations = nil
+	raw, err := json.Marshal(staffingfile.FromLaunch(staffing.Restore(registration)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := statefile.Write(path, ".test-registration-*", raw); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, _, err := feed.CurrentWithProcesses(t.Context())
+	if err != nil || snapshot.Run.Generation() != run.Generation() || len(snapshot.Processes) != 0 {
+		t.Fatalf("valid empty registration: snapshot=%+v, err=%v", snapshot, err)
+	}
+	if _, err := r.step(t.Context(), observeTurnProcesses(snapshot), now, nil); err != nil {
+		t.Fatal(err)
+	}
+	var saved recovery.Record
+	if err := recoveryfile.Load(r.watch.Path, &saved); err != nil || !saved.BelongsTo(run.Generation()) ||
+		len(saved.Members) != 0 || len(r.watch.Record.Members) != 0 {
+		t.Fatalf("recovery kept rows for unregistered members: saved=%+v, current=%+v, err=%v", saved, r.watch.Record, err)
 	}
 }

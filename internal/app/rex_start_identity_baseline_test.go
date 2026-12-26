@@ -13,6 +13,8 @@ import (
 	"github.com/aq2bq/hergy/internal/app/teststate"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -20,6 +22,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"github.com/aq2bq/hergy/internal/statefile"
 )
 
 func TestRexCommandsAfterInterruptedUp(t *testing.T) {
@@ -109,7 +112,7 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 	}
 }
 
-func TestRexConcurrentUpCannotDisplaceReservedLaunch(t *testing.T) {
+func TestRexUpReservationCreatesNoRecoveryRows(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
@@ -127,7 +130,10 @@ func TestRexConcurrentUpCannotDisplaceReservedLaunch(t *testing.T) {
 			calls(t, filepath.Join(root, "calls")) != "" {
 			t.Fatalf("up before placing the first pane = %+v", saved.Staffing().Registration())
 		}
+		// Reserving the generation does not register a member for Recovery.
+		requireNoRecoveryRows(t, saved.Name().String())
 		_, retryErr = StartInstance(t.Context(), retry)
+		requireNoRecoveryRows(t, saved.Name().String())
 	}
 	if _, err := StartInstance(t.Context(), first); err != nil {
 		t.Fatal(err)
@@ -148,7 +154,7 @@ func TestRexConcurrentUpCannotDisplaceReservedLaunch(t *testing.T) {
 	downRexIdentityBaseline(t, retry, 2)
 }
 
-func TestRexDownCanEndAReservedUpBeforeItsFirstPane(t *testing.T) {
+func TestRexDownOfReservationCreatesNoRecoveryRows(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
@@ -158,6 +164,8 @@ func TestRexDownCanEndAReservedUpBeforeItsFirstPane(t *testing.T) {
 		if stopped || e.Progress == nil || e.Progress.Stage != i18n.T("progress.stage.creating_tab") {
 			return
 		}
+		// A reservation with no members can be ended before its first pane.
+		requireNoRecoveryRows(t, "demo")
 		downRexIdentityBaseline(t, in, 0)
 		stopped = true
 	}
@@ -167,6 +175,19 @@ func TestRexDownCanEndAReservedUpBeforeItsFirstPane(t *testing.T) {
 	}
 	if trace := calls(t, filepath.Join(root, "calls")); trace != "" {
 		t.Fatalf("up reached Rex after losing its reservation: %s", trace)
+	}
+	requireNoRecoveryRows(t, "demo")
+}
+
+func requireNoRecoveryRows(t *testing.T, instance string) {
+	t.Helper()
+	dir, err := statefile.DefaultDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record recovery.Record
+	if err := recoveryfile.Load(recoveryfile.Path(dir, instance), &record); err != nil || len(record.Members) != 0 {
+		t.Fatalf("recovery rows for %q = %+v, err = %v", instance, record.Members, err)
 	}
 }
 

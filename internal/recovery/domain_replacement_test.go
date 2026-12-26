@@ -172,7 +172,7 @@ func TestRetainedReplacementWaitsForTheNewInvocationReport(t *testing.T) {
 			record, launch, claim, pane, now := recoveryApprovalFixture(t, Exited)
 			result := closeRecoveryReplacement(t, launch, approveRecoveryFixture(t, record, launch, claim, pane), tc.oldClose)
 			wrongClaim := claim
-			wrongClaim.agent.Pane = "other-original-pane"
+			wrongClaim.key.agent.Pane = "other-original-pane"
 			if record.AcceptReplacement(claim, staffing.ReplacementResult{}) || record.AcceptReplacement(wrongClaim, result) {
 				t.Fatal("accepted zero result or mismatched old pane")
 			}
@@ -184,12 +184,12 @@ func TestRetainedReplacementWaitsForTheNewInvocationReport(t *testing.T) {
 			for _, observed := range []staffing.AgentRef{claim.Agent(), wrongPane} {
 				record.Step(record.Generation, record.Instance, now.Add(time.Second), []Observation{{Agent: observed, Presence: Live, Report: ReadyReport}})
 				p := record.Members[claim.Member()]
-				if p.Kind != Restarting || p.AwaitingReport != result.Current() {
+				if !isRecoveryPhase[RestartingPhase](p) || p.State.(RestartingPhase).AwaitingReport != result.Current() {
 					t.Fatalf("unrelated readiness changed recovery: %+v", p)
 				}
 			}
 			record.Step(record.Generation, record.Instance, now.Add(2*time.Second), []Observation{{Agent: result.Current(), Presence: Live, Report: ReadyReport}})
-			if p := record.Members[claim.Member()]; p.Kind != Settled || p.Outcome != Recovered || p.Agent != result.Current() {
+			if p := record.Members[claim.Member()]; !isRecoveryPhase[SettledPhase](p) || p.State.(SettledPhase).Outcome != Recovered || p.Agent != result.Current() {
 				t.Fatalf("replacement report did not settle recovery: %+v", p)
 			}
 		})
@@ -218,7 +218,9 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 
 		original := record.Members[claim.Member()]
 		changed := original
-		changed.Previous = "another-invocation"
+		claimState := original.State.(RestartingPhase)
+		claimState.Previous = "another-invocation"
+		changed.State = claimState
 		record.Members[claim.Member()] = changed
 		approval := record.ApproveReplacement(claim, current, request, pane, check, current.Conversation.Active())
 		if _, err := approval.Begin(launch, "replacement", current.Kind); !errors.Is(err, staffing.ErrRunChanged) {
@@ -241,12 +243,14 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 
 		original := record.Members[claim.Member()]
 		changed := original
-		changed.Previous = "another-invocation"
+		claimState := original.State.(RestartingPhase)
+		claimState.Previous = "another-invocation"
+		changed.State = claimState
 		record.Members[claim.Member()] = changed
 		if record.AcceptReplacement(claim, result) {
 			t.Fatal("accepted a result with a different recorded previous invocation")
 		}
-		if p := record.Members[claim.Member()]; p.AwaitingReport != original.AwaitingReport {
+		if p := record.Members[claim.Member()]; p.State.(RestartingPhase).AwaitingReport != original.State.(RestartingPhase).AwaitingReport {
 			t.Fatalf("rejected result changed the invocation awaiting a report: %+v", p)
 		}
 
@@ -254,7 +258,7 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 		if !record.AcceptReplacement(claim, result) {
 			t.Fatal("rejected a result with a matching recorded previous invocation")
 		}
-		if p := record.Members[claim.Member()]; p.AwaitingReport != result.Current() {
+		if p := record.Members[claim.Member()]; p.State.(RestartingPhase).AwaitingReport != result.Current() {
 			t.Fatalf("did not wait for the replacement invocation: %+v", p)
 		}
 	})
@@ -279,12 +283,12 @@ func TestChangedPaneUsesTheAttemptBudgetOnlyForShellAndExited(t *testing.T) {
 			decision := record.ReplacementFailed(claim, failure, now)
 			p := record.Members[claim.Member()]
 			if tc.presence == Live {
-				if decision != ReplacementCanceled || p.Kind != Waiting || p.On != RecentInput || !p.RestingSince.IsZero() || p.Try != 0 || len(record.Restarts) != 0 {
+				if decision != ReplacementCanceled || !isRecoveryPhase[WaitingPhase](p) || p.Reason() != RecentInput || p.State.(WaitingPhase).Rest != nil || p.Try != 0 || len(record.Restarts) != 0 {
 					t.Fatalf("changed live pane spent a try or kept rest evidence: %+v, restarts = %v", p, record.Restarts)
 				}
 				return
 			}
-			if decision != ReplacementRetry || p.Kind != Checking || p.Try != 1 || len(record.Restarts) != 1 {
+			if decision != ReplacementRetry || !isRecoveryPhase[CheckingPhase](p) || p.Try != 1 || len(record.Restarts) != 1 {
 				t.Fatalf("changed non-live pane did not use retry: %+v, restarts = %v", p, record.Restarts)
 			}
 			observed := []Observation{{Agent: claim.Agent(), Presence: tc.presence}}
@@ -292,5 +296,49 @@ func TestChangedPaneUsesTheAttemptBudgetOnlyForShellAndExited(t *testing.T) {
 				t.Fatalf("retry review = %v, want one minute after failure", next)
 			}
 		})
+	}
+}
+
+func TestRecoveryReplacementConfirmsTheStaffingObservation(t *testing.T) {
+	record, launch, claim, pane, now := recoveryApprovalFixture(t, Live)
+	agent, ok := launch.CurrentAgent(claim.Agent())
+	if !ok {
+		t.Fatal("missing original agent")
+	}
+	conversation := agent.Conversation.Active()
+	check := staffing.CheckConversation(conversation, staffing.ConversationStored)
+	record.RecordRestart(claim.Member(), conversation)
+	request, err := launch.RequestReplacement(agent.Ref, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := record.PrepareReplacement(claim, pane, check, "changed-conversation")
+	if _, err := stale.Begin(launch, agent, request, "replacement", agent.Kind); !errors.Is(err, staffing.ErrRunChanged) {
+		t.Fatalf("stale conversation authorized replacement: %v", err)
+	}
+	policy := record.PrepareReplacement(claim, pane, check, conversation)
+	confirm, err := policy.Begin(launch, agent, request, "replacement", agent.Kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh := staffing.ReplacementObservation{Pane: pane.Pane, Presence: uint8(pane.Presence), State: string(pane.State),
+		PID: pane.PID, LastInput: pane.LastInput, Screen: pane.Screen, Started: pane.Started}
+	if err := confirm.ConfirmPane(fresh, now); err != nil {
+		t.Fatalf("unchanged observation was rejected: %v", err)
+	}
+	fresh.PID++
+	if err := confirm.ConfirmPane(fresh, now); !errors.Is(err, ErrPaneChanged) {
+		t.Fatalf("changed process authorized replacement: %v", err)
+	}
+}
+
+func TestCheckingOfferCannotCancelAsALiveOffer(t *testing.T) {
+	record, _, claim, _, now := recoveryApprovalFixture(t, Shell)
+	claim.pane.observed.Presence = Live
+	if got := record.ReplacementFailed(claim, ErrPaneChanged, now); got != ReplacementRetry {
+		t.Fatalf("checking offer was canceled as a live offer: %v", got)
+	}
+	if phase := record.Members[claim.Member()]; !isRecoveryPhase[CheckingPhase](phase) || phase.Try != 1 {
+		t.Fatalf("checking offer lost its attempt: %+v", phase)
 	}
 }

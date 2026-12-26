@@ -146,15 +146,7 @@ func readModel(raw []byte) (recovery.Record, error) {
 		record.Members = make(map[string]recovery.Phase, len(saved.Members))
 	}
 	for label, member := range saved.Members {
-		phase := member.restore()
-		phase.Agent = member.Agent.restore()
-		phase.AwaitingReport = member.AwaitingReport.restore()
-		phase.Outcome = readOutcome(member.Outcome)
-		phase.ProcessStarted = member.ProcessStarted
-		if member.ReportsMissed != nil {
-			phase.KnowsReportsMissed, phase.ReportsMissed = true, *member.ReportsMissed
-		}
-		record.Members[label] = phase
+		record.Members[label] = member.restore()
 	}
 	return record, nil
 }
@@ -168,22 +160,9 @@ func importLegacy(old legacyRecord) recovery.Record {
 		record.Members = make(map[string]recovery.Phase, len(old.Members))
 	}
 	for label, member := range old.Members {
-		record.Members[label] = member.restore()
+		record.Members[label] = (savedPhase{phaseFields: member}).restore()
 	}
 	return record
-}
-
-func (p phaseFields) restore() recovery.Phase {
-	return recovery.Phase{
-		Kind: readPhaseKind(p.Kind), RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
-		UnclearSince: p.UnclearSince, Since: p.Since, Try: p.Try, On: readPhaseReason(p.On), Previous: p.Previous,
-		Conversation: p.Session, Alternatives: p.Alternatives,
-	}
-}
-
-func projectPhase(p recovery.Phase) phaseFields {
-	return phaseFields{Kind: savePhaseKind(p.Kind), RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
-		Since: p.Since, Try: p.Try, On: savePhaseReason(p.On), Previous: p.Previous, Session: p.Conversation, Alternatives: p.Alternatives}
 }
 
 func convert[T, U any](values []T, f func(T) U) []U {
@@ -213,13 +192,8 @@ func Save(path string, record recovery.Record) error {
 		out.Model.Members = make(map[string]savedPhase, len(record.Members))
 	}
 	for label, phase := range record.Members {
-		fields := projectPhase(phase)
-		out.Members[label] = fields
-		member := savedPhase{phaseFields: fields, ProcessStarted: phase.ProcessStarted, Agent: savedAgent(phase.Agent),
-			AwaitingReport: savedAgent(phase.AwaitingReport), Outcome: saveOutcome(phase.Outcome)}
-		if phase.KnowsReportsMissed {
-			member.ReportsMissed = &phase.ReportsMissed
-		}
+		member := projectPhase(phase)
+		out.Members[label] = member.phaseFields
 		out.Model.Members[label] = member
 	}
 	raw, err := json.MarshalIndent(out, "", "  ")

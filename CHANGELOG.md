@@ -17,6 +17,8 @@
   question by choosing their own name. In 0.18.0, this could crash the watcher.
 - Skip a queued handoff question when all the members waiting for the reply
   have left. Starting in 0.18.0, asking that question could crash the watcher.
+- Keep automatic restarts working for other members after a worker is closed
+  while waiting for its replacement. This could block restarts since 0.15.0.
 
 ## 0.18.0 - 2026-12-25
 

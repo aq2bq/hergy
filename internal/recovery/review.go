@@ -12,29 +12,32 @@ import (
 func (record Record) NextReview(observed []Observation, now time.Time) time.Time {
 	var next time.Time
 	for _, o := range observed {
-		p := record.Members[o.Member()]
+		p, found := record.Members[o.Member()]
+		if !found {
+			continue
+		}
 		var deadline time.Time
-		switch p.Kind {
-		case Ended:
-		case Settled:
-			if !p.Since.IsZero() {
-				deadline = p.Since.Add(EndGrace)
+		switch state := p.State.(type) {
+		case SettledPhase:
+			if !state.ExitSeen.IsZero() {
+				deadline = state.ExitSeen.Add(EndGrace)
 			}
-		case Checking:
+		case CheckingPhase:
 			grace := ReportGrace
 			if o.Presence == Shell || o.Presence == Exited {
 				grace = ShellGrace
 			}
-			deadline = p.Since.Add(grace)
+			deadline = state.Since.Add(grace)
 			if o.Presence == Live && o.Report == NoReport {
 				deadline = earlierDeadline(deadline, now.Add(time.Second))
 			}
-		case Waiting, NeedsPerson:
+		case WaitingPhase, NeedsPersonPhase:
 			if o.Presence == Live && o.Report == NoReport && o.On != NoClassifier && p.ObservesLive() {
 				deadline = now.Add(time.Second)
 			}
-		case Restarting:
-			deadline = p.Since.Add(ReportGrace)
+		case RestartingPhase:
+			deadline = state.Since.Add(ReportGrace)
+		case EndedPhase, UnknownPhase:
 		}
 		if !deadline.IsZero() {
 			if !now.Before(deadline) {
