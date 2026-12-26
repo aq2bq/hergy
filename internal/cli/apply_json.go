@@ -6,13 +6,13 @@ import (
 )
 
 type jsonApplyList struct {
-	Rex   jsonReadNote    `json:"rex"`
-	Count int             `json:"count"`
-	Teams []jsonApplyTeam `json:"teams"`
+	Rex       jsonReadNote        `json:"rex"`
+	Count     int                 `json:"count"`
+	Instances []jsonApplyInstance `json:"teams"`
 }
 
-type jsonApplyTeam struct {
-	Team        string              `json:"team"`
+type jsonApplyInstance struct {
+	Instance    string              `json:"team"`
 	Template    string              `json:"definition"`
 	Project     domainplace.Project `json:"project"`
 	ProjectName string              `json:"project_name"`

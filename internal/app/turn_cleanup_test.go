@@ -107,7 +107,7 @@ func (f cleanupWatcherFixture) watch(t *testing.T, afterDraw func() bool) {
 	if ctx.Err() != context.Canceled {
 		t.Fatalf("watcher did not finish the requested observations: %v; %s", ctx.Err(), f.out)
 	}
-	team := f.w.watch.Team()
+	team := f.w.watch.Instance()
 	if team == nil {
 		t.Fatalf("watcher did not read the team: %s", f.out)
 	}

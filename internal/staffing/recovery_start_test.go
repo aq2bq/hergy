@@ -8,7 +8,7 @@ import (
 )
 
 func TestRecoveryStartPrefersTheTemplateThenTheSavedHire(t *testing.T) {
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	member, _ := name.ParseMemberName("lead")
 	label, _ := team.Member(member)
 	configured := MemberStart{Name: label, Kind: agentkind.FromProfile("claude"), Prompt: "original prompt"}
@@ -36,20 +36,20 @@ func TestRecoveryStartPrefersTheTemplateThenTheSavedHire(t *testing.T) {
 }
 
 func TestDownRecordsUseTheAppropriateRegistrationGuard(t *testing.T) {
-	team, _ := name.ParseTeamName("registered")
-	observed, _ := name.ParseTeamName("observed")
-	tracked := Restore(Registration{Ref: "launch", Team: team.String()})
-	untracked := Restore(Registration{Ref: "", Team: team.String()})
+	team, _ := name.ParseInstanceName("registered")
+	observed, _ := name.ParseInstanceName("observed")
+	tracked := Restore(Registration{Ref: "launch", Instance: team.String()})
+	untracked := Restore(Registration{Ref: "", Instance: team.String()})
 	for _, tc := range []struct {
 		launch *Launch
 		label  string
 		want   DownRecordScope
-		team   name.TeamName
+		team   name.InstanceName
 	}{
 		{tracked, "observed", RegisteredDownRecords, team},
 		{nil, "observed", UnregisteredDownRecords, observed},
 		{untracked, "observed", UnregisteredDownRecords, observed},
-		{nil, "legacy.team", LegacyDownRecords, name.TeamName{}},
+		{nil, "legacy.team", LegacyDownRecords, name.InstanceName{}},
 	} {
 		if got, team := tc.launch.DownRecords(tc.label); got != tc.want || team != tc.team {
 			t.Errorf("%+v: record scope=%v team=%q", tc, got, team)

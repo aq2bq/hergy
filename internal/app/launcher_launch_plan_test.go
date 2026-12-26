@@ -46,7 +46,7 @@ func TestRexBootContinuesOnlyAfterMissingReceipt(t *testing.T) {
 func TestRexBootPreflightRejectsConflictingNamesOrBadDirectory(t *testing.T) {
 	f := newRexLaunch(t)
 	f.starts[0].Cwd += "/missing"
-	if err := f.Boot(""); err == nil || f.CreatedTeamTab() || !strings.Contains(err.Error(), f.starts[0].Cwd) {
+	if err := f.Boot(""); err == nil || f.CreatedInstanceTab() || !strings.Contains(err.Error(), f.starts[0].Cwd) {
 		t.Fatalf("bad directory: %v", err)
 	}
 	f.starts[0].Cwd = f.root
@@ -73,7 +73,7 @@ func TestRexStatusRowsMembersThenWorkers(t *testing.T) {
 		{PaneID: "nameless", TabID: "worker-tab"},
 	}
 	launch := staffing.Restore(staffing.Registration{
-		Ref: "run", Team: f.team.String(),
+		Ref: "run", Instance: f.team.String(),
 		Hires: []staffing.Hire{{Name: "demo-helper"}},
 		Invocations: map[string]staffing.Invocation{
 			"demo-lead":   {ID: "lead", Label: "demo-lead", Kind: agents[1].Kind, Pane: "member-pane"},
@@ -105,7 +105,7 @@ func TestRexBootKeepsCreatedTabWhenNamingFails(t *testing.T) {
 	f := newRexLaunch(t)
 	f.set(t, "fail-window-label", "yes")
 	err := f.Boot("hergy up demo")
-	if err == nil || !f.CreatedTeamTab() || strings.Contains(f.trace(t), "prompt") {
+	if err == nil || !f.CreatedInstanceTab() || strings.Contains(f.trace(t), "prompt") {
 		t.Fatalf("boot = %v, tab = %s, calls = %s", err, f.tabID(), f.trace(t))
 	}
 }
@@ -165,7 +165,7 @@ func TestRexBootStopsWhenTheReservationRefuses(t *testing.T) {
 		return nil, conflict
 	})
 	if err := f.Boot("hergy up demo"); !errors.Is(err, conflict) ||
-		f.CreatedTeamTab() || strings.TrimSpace(f.trace(t)) != "" {
+		f.CreatedInstanceTab() || strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("boot = %v, placement = %s, trace = %s", err, f.tabID(), f.trace(t))
 	}
 }

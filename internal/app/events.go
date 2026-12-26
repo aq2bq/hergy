@@ -73,7 +73,7 @@ func operationLauncher(ctx context.Context, r *Resolved, timeout int, observe fu
 		return nil, err
 	}
 	emit(observe, Event{Text: pluginNote()})
-	l := launcher.On(r.Starts, r.Team.Name.Observation(), r.Project, driver, timeout).WithContext(ctx)
+	l := launcher.On(r.Starts, r.Instance.Name.Observation(), r.Project, driver, timeout).WithContext(ctx)
 	l.Observe(observeLauncher(observe))
 	return l, nil
 }

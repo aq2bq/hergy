@@ -36,7 +36,7 @@ func checkRexSecondEscape(t *testing.T, stopsOnSecond bool) {
 	now := fixedOpsTime()
 	start := now
 	var output strings.Builder
-	out, err := StopMember(t.Context(), MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead",
+	out, err := StopMember(t.Context(), MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead",
 		Now: func() time.Time { return now },
 		Pause: func(d time.Duration) {
 			count := strings.Count(strings.TrimPrefix(readFile(t, trace), before), escape)

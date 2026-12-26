@@ -41,7 +41,7 @@ profiles:
 	if !slices.Equal(after.Starts[0].Args, before.Starts[0].Args) {
 		t.Fatalf("member args after migration = %q, want %q", after.Starts[0].Args, before.Starts[0].Args)
 	}
-	worker, err := prepareProfileHire(after, after.ModelTeamName(), "reader", "research", "inspect", "a")
+	worker, err := prepareProfileHire(after, after.ModelInstanceName(), "reader", "research", "inspect", "a")
 	if err != nil {
 		t.Fatal(err)
 	}

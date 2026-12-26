@@ -17,7 +17,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	node, _ := name.ParseMemberName("lead")
 	member, _ := team.Member(node)
 	start := staffing.MemberStart{Name: member, Short: node.Short(), Prompt: "Read the plan."}
@@ -32,7 +32,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 		waits = append(waits, wait)
 	})
 
-	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Team: team.String(), Up: "hergy up demo"}, team.String()); err != nil {
+	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Instance: team.String(), Up: "hergy up demo"}, team.String()); err != nil {
 		t.Fatal(err)
 	}
 	if driver.prompt != i18n.AgentText(start.Prompt) || !l.Received(member.String()) {

@@ -54,16 +54,16 @@ func TestTeamNamesAddsTheNamesTheRecordShows(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, record := range []launchlog.Record{
-		{Command: launchlog.CommandUp, Team: "demo-2", TeamYAML: def.TeamYAML.String()},
-		{Command: launchlog.CommandUp, Team: "demo", TeamYAML: def.TeamYAML.String()},
-		{Command: launchlog.CommandUp, Team: "other", TeamYAML: filepath.Join(f.proj, ".hergy", "teams", "other", "team.yaml")},
-		{Command: launchlog.CommandUp, Team: "", TeamYAML: def.TeamYAML.String()},
+		{Command: launchlog.CommandUp, Instance: "demo-2", TeamYAML: def.TeamYAML.String()},
+		{Command: launchlog.CommandUp, Instance: "demo", TeamYAML: def.TeamYAML.String()},
+		{Command: launchlog.CommandUp, Instance: "other", TeamYAML: filepath.Join(f.proj, ".hergy", "teams", "other", "team.yaml")},
+		{Command: launchlog.CommandUp, Instance: "", TeamYAML: def.TeamYAML.String()},
 	} {
 		if err := log.Append(record); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got := RecordedTeamNames(def)
+	got := RecordedInstanceNames(def)
 	want := []string{"demo", "demo-2"}
 	if strings.Join(namingStrings(got), ",") != strings.Join(want, ",") {
 		t.Errorf("teamNames = %v, want %v", got, want)

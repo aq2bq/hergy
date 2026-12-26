@@ -27,7 +27,7 @@ import (
 // MemberInput is an unresolved CLI member selection with an execution policy.
 type MemberInput struct {
 	Env         environment.Env
-	Team        target.Input
+	Instance    target.Input
 	Member      string
 	All, Dry    bool
 	Timeout     int
@@ -46,9 +46,9 @@ type MemberResult struct {
 func resolveMember(in MemberInput, dryRead bool) (*Resolved, error) {
 	cat := in.Env.Catalog(source.Disk{})
 	if dryRead {
-		return resolveTeamDry(cat, in.Env.ProjectRoot, in.Team)
+		return resolveInstanceDry(cat, in.Env.ProjectRoot, in.Instance)
 	}
-	read := discoverSession(context.Background(), in.Team.String())
+	read := discoverSession(context.Background(), in.Instance.String())
 	return resolveObservedMember(in, read)
 }
 
@@ -56,11 +56,11 @@ func resolveObservedMember(in MemberInput, read session) (*Resolved, error) {
 	if read.Err != nil {
 		return nil, read.Err
 	}
-	names := make([]domainname.TeamRef, len(read.Runs))
+	names := make([]domainname.InstanceRef, len(read.Runs))
 	for i, one := range read.Runs {
-		names[i] = one.Team
+		names[i] = one.Instance
 	}
-	selected, err := in.Team.ResolveTeam(names, currentTeamHint(read))
+	selected, err := in.Instance.ResolveInstance(names, currentInstanceHint(read))
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 	if err := sharedAgreementStops(in.Env.Catalog(source.Disk{})); err != nil {
 		return MemberResult{}, err
 	}
-	read := readLocatedSession(ctx, in.Team.String())
+	read := readLocatedSession(ctx, in.Instance.String())
 	r, err := resolveObservedMember(in, read)
 	if err != nil {
 		return MemberResult{}, err
@@ -114,7 +114,7 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 	if err != nil {
 		return out, err
 	}
-	inventory := read.ByTeam[r.Team.Name.String()]
+	inventory := read.ByInstance[r.Instance.Name.String()]
 	for _, member := range plan.Members {
 		if err := inventory.refuseMovedPane(member.Name.String()); err != nil {
 			return out, err
@@ -131,7 +131,7 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 	if in.All {
 		member = "--all"
 	}
-	plan.Next = "refresh " + member + " --team " + r.Team.Name.String()
+	plan.Next = "refresh " + member + " --team " + r.Instance.Name.String()
 	if in.Dry {
 		return out, nil
 	}
@@ -166,7 +166,7 @@ func Reprompt(ctx context.Context, in MemberInput) (MemberResult, error) {
 	if in.All {
 		member = "--all"
 	}
-	plan.Next = "reprompt " + member + " --team " + r.Team.Name.String()
+	plan.Next = "reprompt " + member + " --team " + r.Instance.Name.String()
 	if in.Dry {
 		return out, nil
 	}
@@ -205,7 +205,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 	if err != nil {
 		return out, err
 	}
-	worker, err := prepareProfileHire(r, r.ModelTeamName(), in.Name, in.Purpose, in.Task, in.From)
+	worker, err := prepareProfileHire(r, r.ModelInstanceName(), in.Name, in.Purpose, in.Task, in.From)
 	if err != nil {
 		return out, err
 	}
@@ -299,7 +299,7 @@ func StopMember(ctx context.Context, in MemberInput) (MemberResult, error) {
 	}
 	action, err := turnrex.Stop(driver, member.Name, CurrentPane(), eventWriter{in.Observe}, now, pause)
 	if action.FollowUpRefresh() {
-		out.Next = "refresh " + member.Name.String() + " --team " + r.Team.Name.String()
+		out.Next = "refresh " + member.Name.String() + " --team " + r.Instance.Name.String()
 	}
 	return out, err
 }
@@ -316,9 +316,9 @@ const (
 // FocusInput identifies the focus request and its membership policy.
 type FocusInput struct {
 	MemberInput
-	Policy   FocusPolicy
-	TeamName string
-	Views    []ProjectView
+	Policy       FocusPolicy
+	InstanceName string
+	Views        []ProjectView
 }
 
 // Focus revalidates membership under the chosen entry-point policy.
@@ -368,14 +368,14 @@ func observeCaller(ctx context.Context, r *Resolved, pane domainname.PaneID) dom
 }
 
 func focusLive(ctx context.Context, in FocusInput) error {
-	read := readNamedSession(ctx, in.TeamName)
+	read := readNamedSession(ctx, in.InstanceName)
 	if read.Err != nil {
 		return refuse("unavailable", errors.New(i18n.T("web.activity.rex_unavailable")))
 	}
-	run, found := staffingrex.FindRunning(read.Runs, in.TeamName)
+	run, found := staffingrex.FindRunning(read.Runs, in.InstanceName)
 	if found {
 		inventory := read.forRun(run.State)
-		for _, one := range readRunningTeamsIn(in.Views, session{Runs: []staffingrex.Running{run}}, false) {
+		for _, one := range readRunningInstancesIn(in.Views, session{Runs: []staffingrex.Running{run}}, false) {
 			target, ok := judgeOf(one, inventory, time.Now()).Responses.Focus(in.Member)
 			if !ok {
 				continue

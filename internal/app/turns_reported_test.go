@@ -78,7 +78,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 					f.w.sessions = &sessionlog.Recorder{
 						Log: sessionlog.At(t.TempDir()),
 						Run: func() sessionlog.Run {
-							return sessionlog.Run{Team: f.w.team, Generation: f.w.generation, Project: project}
+							return sessionlog.Run{Instance: f.w.team, Generation: f.w.generation, Project: project}
 						},
 						Now: f.w.clock, Report: func(err error) { t.Fatal(err) },
 					}
@@ -123,7 +123,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				f.now = f.now.Add(time.Second)
 				signal()
 				f.w.tick()
-				if got := currentQuestionReply(f.w.watch.Team().Record(), "lead"); got != "hook reply" {
+				if got := currentQuestionReply(f.w.watch.Instance().Record(), "lead"); got != "hook reply" {
 					t.Fatalf("immediate hook text = %q", got)
 				}
 			}
@@ -140,14 +140,14 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 				if f.w.display().Why != tc.wantReason || prompt.asks != 0 {
 					t.Fatalf("state why = %q, asks = %d; want why %q and zero asks", f.w.display().Why, prompt.asks, tc.wantReason)
 				}
-			} else if got := currentQuestionReply(f.w.watch.Team().Record(), "lead"); got != tc.wantReply || prompt.asks != 1 {
+			} else if got := currentQuestionReply(f.w.watch.Instance().Record(), "lead"); got != tc.wantReply || prompt.asks != 1 {
 				t.Fatalf("question text = %q, asks = %d; want %q and one ask", got, prompt.asks, tc.wantReply)
 			}
 		})
 	}
 }
 
-func currentQuestionReply(record turntaking.TeamRecord, name string) string {
+func currentQuestionReply(record turntaking.InstanceRecord, name string) string {
 	if member := recordedTurnMember(record, name); member != nil && member.Question != nil {
 		return member.Question.Turn.Reply
 	}

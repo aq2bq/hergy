@@ -32,7 +32,7 @@ import (
 
 type rexLaunch struct {
 	*launch.Launcher
-	team     name.TeamName
+	team     name.InstanceName
 	project  place.Project
 	root     string
 	events   []launch.Event
@@ -66,7 +66,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	}
 	root := teststate.RexLaunch(t)
 
-	team, _ := name.NewTeamName("demo")
+	team, _ := name.NewInstanceName("demo")
 	project, err := place.NewProject(root)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	now := time.Unix(10, 0)
 	f.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) { now = now.Add(wait) })
 	templateName, _ := name.ParseTemplateName("template")
-	run := sessionlog.Run{Team: team, Project: project}
+	run := sessionlog.Run{Instance: team, Project: project}
 	f.sessions = &sessionlog.Recorder{
 		Log: f.log, Run: func() sessionlog.Run { return run }, Now: func() time.Time { return f.now() },
 		Report: func(err error) { t.Error(err) },
@@ -242,7 +242,7 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 	if err := f.Boot("hergy up demo"); err != nil {
 		t.Fatal(err)
 	}
-	if !f.CreatedTeamTab() || f.WorkspaceID() != teststate.LaunchSession || f.WorkspaceLabel() != "launch-fixture" {
+	if !f.CreatedInstanceTab() || f.WorkspaceID() != teststate.LaunchSession || f.WorkspaceLabel() != "launch-fixture" {
 		t.Fatalf("launch placement = %+v", f.events)
 	}
 	if !slices.Equal(f.confirmed(), []string{"demo-lead", "demo-builder"}) {

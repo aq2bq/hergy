@@ -23,8 +23,8 @@ func ChooseReplyConversation(kind agentkind.Kind, reported, selected Conversatio
 // ConversationOwnerInference identifies the attribution a legacy history
 // suggests. Old history has no invocation ID proving that attribution.
 type ConversationOwnerInference struct {
-	Team, Generation, Agent string
-	Worker                  bool
+	Instance, Generation, Agent string
+	Worker                      bool
 }
 
 // ConversationUse is the saved or observed period attributed to one owner.

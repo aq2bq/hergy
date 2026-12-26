@@ -23,10 +23,10 @@ func TestDownExecutionDistinguishesPreviewRefusalAndSuccessfulRequests(t *testin
 		!watcher.Watcher || !worker.Caller || worker.Watcher || member.Watcher {
 		t.Fatalf("attempts = %+v, counts = %+v", result.Panes, result.Counts())
 	}
-	if got := result.TeamSummary(team, true, 1); got.Kind != DownCompleted || got.Count != 2 || got.Missing != 1 || !got.Dry {
+	if got := result.InstanceSummary(team, true, 1); got.Kind != DownCompleted || got.Count != 2 || got.Missing != 1 || !got.Dry {
 		t.Fatalf("team summary = %+v", got)
 	}
-	if got := (DownExecution{}).TeamSummary(team, true, 1); got.Kind != DownNothingVisible {
+	if got := (DownExecution{}).InstanceSummary(team, true, 1); got.Kind != DownNothingVisible {
 		t.Fatalf("absent team summary = %+v", got)
 	}
 	if got := (DownExecution{}).WorkerSummary(worker.Name, true, false); got.Kind != DownSkippedWorker || got.Target != worker.Name {
@@ -39,13 +39,13 @@ func TestDownExecutionDistinguishesPreviewRefusalAndSuccessfulRequests(t *testin
 
 func TestDownTimeoutKeepsPlanOrderBeforeOtherObservedPanes(t *testing.T) {
 	team := name.Observe("demo")
-	plan := TeamDownPlan{Panes: []PlannedPaneClose{{Pane: "a"}, {Pane: "b"}}}
+	plan := InstanceDownPlan{Panes: []PlannedPaneClose{{Pane: "a"}, {Pane: "b"}}}
 	remaining := []DownPlacement{
 		{Pane: "c", Name: name.Observe("third")},
 		{Pane: "b", Name: name.Observe("second")},
 		{Pane: "a", Name: name.Observe("first")},
 	}
-	got := plan.TeamTimeout(team, "caller", 200, remaining)
+	got := plan.InstanceTimeout(team, "caller", 200, remaining)
 	want := []name.Seen{name.Observe("first"), name.Observe("second"), name.Observe("third")}
 	if !slices.Equal(got.Remaining, want) || !got.Caller || got.Worker || got.Target != team || got.Milliseconds != 200 {
 		t.Fatalf("team timeout = %+v", got)
@@ -58,7 +58,7 @@ func TestDownTimeoutKeepsPlanOrderBeforeOtherObservedPanes(t *testing.T) {
 
 func TestDownMemberLabelsKeepTemplateOrderThenSortExtraLabels(t *testing.T) {
 	team := name.Observe("demo")
-	read := TeamDownState{Members: []name.Seen{
+	read := InstanceDownState{Members: []name.Seen{
 		name.Observe("demo-z"), name.Observe("demo-builder"), name.Observe("demo-turns"),
 		name.Observe("demo-builder"), name.Observe("demo-a"), name.Observe("demo-lead"),
 	}}
@@ -127,7 +127,7 @@ func TestDownNoticeSelectsCloseKind(t *testing.T) {
 
 func TestPlacementReportsOrderNoticesAndSuggestResendOnlyForAdditions(t *testing.T) {
 	var report PlacementReport
-	report.Team, report.Tab, report.TabID, report.SuggestResend = "demo", "demo tab", "id", true
+	report.Instance, report.Tab, report.TabID, report.SuggestResend = "demo", "demo tab", "id", true
 	report.Record("restarted", Refresh, nil, ReceiptConfirmed)
 	if got := report.Notices(); len(got) != 1 || got[0].Kind != MembersRestarted {
 		t.Fatalf("restart-only notices = %+v", got)
@@ -137,7 +137,7 @@ func TestPlacementReportsOrderNoticesAndSuggestResendOnlyForAdditions(t *testing
 	if len(got) != 3 || got[0].Kind != MembersRestarted || !slices.Equal(got[0].Members, []string{"restarted"}) ||
 		got[1].Kind != MembersAdded || !slices.Equal(got[1].Members, []string{"added"}) ||
 		got[1].Tab != report.Tab || got[1].TabID != report.TabID ||
-		got[2].Kind != ResendSuggested || got[2].Team != report.Team {
+		got[2].Kind != ResendSuggested || got[2].Instance != report.Instance {
 		t.Fatalf("mixed placement notices = %+v", got)
 	}
 	report.SuggestResend = false

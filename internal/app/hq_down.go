@@ -29,7 +29,7 @@ func (h *hqRead) Down(teamName string) (display.HQDown, error) {
 	if read.Err != nil {
 		return display.HQDown{}, hqRefuse(http.StatusServiceUnavailable, read.Err.Error())
 	}
-	target, found, err := registeredTeamDown(read, teamName)
+	target, found, err := registeredInstanceDown(read, teamName)
 	if err != nil {
 		return display.HQDown{}, hqRefuse(http.StatusServiceUnavailable, err.Error())
 	}
@@ -42,12 +42,12 @@ func (h *hqRead) Down(teamName string) (display.HQDown, error) {
 	if err != nil {
 		return display.HQDown{}, hqError(err)
 	}
-	result, err := DownTeam(context.Background(), h.stopInput(env, target))
+	result, err := DownInstance(context.Background(), h.stopInput(env, target))
 	if err != nil {
 		return display.HQDown{}, hqRefuse(http.StatusInternalServerError, err.Error())
 	}
 	workspace := one.State.Launch().Workspace
-	return display.HQDown{Team: teamName, Template: one.Template, Project: project.Path,
+	return display.HQDown{Instance: teamName, Template: one.Template, Project: project.Path,
 		Workspace: hqprogress.Workspace{ID: workspace.ID, Label: workspace.Label},
 		Closed:    display.HQClosed{Members: result.Closed.Members, Workers: result.Closed.Workers},
 		StoppedAt: time.Now().Format(time.RFC3339), Leftovers: hqLeftoversOf(result.Leftovers)}, nil
@@ -57,29 +57,29 @@ func (h *hqRead) stopInput(env environment.Env, target DownTarget) DownInput {
 	layer := target.team.State.Launch().Layer.At(env.ProjectRoot).Layer()
 	return DownInput{Env: env, Target: target, Layer: layer, Timeout: staffing.DefaultStartupTimeoutMS,
 		SelfPane: CurrentPane(), Now: h.stopNow, Pause: h.stopPause,
-		CancelPendingStart: h.launches.CancelTeam, Locks: h.locks}
+		CancelPendingStart: h.launches.CancelInstance, Locks: h.locks}
 }
 
 // findRunning is one running team the headquarters shows, by name.
-func (h *hqRead) findRunning(read session, name string) (RunningTeam, bool) {
+func (h *hqRead) findRunning(read session, name string) (RunningInstance, bool) {
 	for _, one := range h.act.teamsOf(read) {
 		if one.Name.String() == name {
 			return one, true
 		}
 	}
 
-	return RunningTeam{}, false
+	return RunningInstance{}, false
 }
 
 // stopTarget is presentation of the operation's plan, without its execution.
 type stopTarget struct{ members, workers []string }
 
-func (h *hqRead) stopTargets(env environment.Env, one RunningTeam, read session) stopTarget {
-	running := staffingrex.Running{Team: domainname.TeamFromObservation(one.Name), Template: one.Template, Project: one.Project, State: one.state}
+func (h *hqRead) stopTargets(env environment.Env, one RunningInstance, read session) stopTarget {
+	running := staffingrex.Running{Instance: domainname.InstanceFromObservation(one.Name), Template: one.Template, Project: one.Project, State: one.state}
 	target := teamDownTarget(running, read.forRun(one.state).Tabs)
 	in := h.stopInput(env, target)
 	in.PlanOnly = true
-	result, _ := DownTeam(context.Background(), in)
+	result, _ := DownInstance(context.Background(), in)
 	plan := result.Plan
 	return stopTarget{members: plan.MemberLabels, workers: seenStrings(plan.Workers)}
 }

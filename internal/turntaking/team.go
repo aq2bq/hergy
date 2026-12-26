@@ -43,7 +43,7 @@ func (p Party) Label() string {
 
 // Readiness describes whether the agent can receive watcher input.
 //
-//hergy:observation Team.ReadPanes for watcher decisions
+//hergy:observation Instance.ReadPanes for watcher decisions
 //hergy:observation display/BandReadinessMark for watcher band marks
 type Readiness uint8
 
@@ -84,7 +84,7 @@ func (a *Agent) Ref() staffing.AgentRef { return a.ref }
 // Member is one participation through agent replacements.
 type Member struct {
 	Name                         string
-	team                         *Team
+	team                         *Instance
 	answerName                   string
 	ref                          staffing.MemberRef
 	previousStart                time.Time
@@ -168,8 +168,8 @@ type DisplayTurn struct {
 	legacyDisplay bool
 }
 
-// Team owns the turns and handoffs of one launch.
-type Team struct {
+// Instance owns the turns and handoffs of one launch.
+type Instance struct {
 	launch      staffing.LaunchRef
 	members     []*Member
 	edges       []*Edge
@@ -178,11 +178,11 @@ type Team struct {
 	hookReplies map[hookKey]HookReplyDestination
 }
 
-// NewTeam creates an empty turn-taking model for a launch.
-func NewTeam(launch staffing.LaunchRef) *Team { return &Team{launch: launch} }
+// NewInstance creates an empty turn-taking model for a launch.
+func NewInstance(launch staffing.LaunchRef) *Instance { return &Instance{launch: launch} }
 
 // Member looks up the exact participation, including its hire identity.
-func (t *Team) Member(ref staffing.MemberRef) *Member {
+func (t *Instance) Member(ref staffing.MemberRef) *Member {
 	for _, member := range t.members {
 		if member.ref == ref {
 			return member
@@ -191,7 +191,7 @@ func (t *Team) Member(ref staffing.MemberRef) *Member {
 	return nil
 }
 
-func (t *Team) addMember(ref staffing.MemberRef, label string) *Member {
+func (t *Instance) addMember(ref staffing.MemberRef, label string) *Member {
 	if t.launch == "" || t.launch != ref.Launch || ref.Name == "" || label == "" || t.Member(ref) != nil || slices.ContainsFunc(t.turnsLog, func(entry turnLogEntry) bool {
 		return entry.Kind == MemberDeparted && entry.Member.ref == ref
 	}) {
@@ -203,7 +203,7 @@ func (t *Team) addMember(ref staffing.MemberRef, label string) *Member {
 }
 
 // SetRegisteredTurnEdges applies Staffing's definition edges to the current participants.
-func (t *Team) SetRegisteredTurnEdges(routes []staffing.TurnEdge) bool {
+func (t *Instance) SetRegisteredTurnEdges(routes []staffing.TurnEdge) bool {
 	var defined []Edge
 	for _, route := range routes {
 		from, to := t.Member(route.From), t.Member(route.To)
@@ -216,7 +216,7 @@ func (t *Team) SetRegisteredTurnEdges(routes []staffing.TurnEdge) bool {
 
 // SetDefinedEdges updates the definition routes for future handoff questions.
 // Hire edges continue to follow the registered participation.
-func (t *Team) SetDefinedEdges(defined []Edge) bool {
+func (t *Instance) SetDefinedEdges(defined []Edge) bool {
 	var edges []*Edge
 	for _, edge := range t.edges {
 		if edge.Kind == HireEdge {
@@ -233,7 +233,7 @@ func (t *Team) SetDefinedEdges(defined []Edge) bool {
 	return true
 }
 
-func (t *Team) hireEdge(hirerRef, workerRef staffing.MemberRef, hire staffing.HireRef) bool {
+func (t *Instance) hireEdge(hirerRef, workerRef staffing.MemberRef, hire staffing.HireRef) bool {
 	hirer, worker := t.Member(hirerRef), t.Member(workerRef)
 	if hirer == nil || worker == nil || hirer == worker || worker.hire != nil ||
 		hire == (staffing.HireRef{}) || worker.ref.Hire != hire {
@@ -244,7 +244,7 @@ func (t *Team) hireEdge(hirerRef, workerRef staffing.MemberRef, hire staffing.Hi
 	return true
 }
 
-func (t *Team) agent(ref staffing.AgentRef) *Agent {
+func (t *Instance) agent(ref staffing.AgentRef) *Agent {
 	member := t.Member(ref.Member)
 	if member != nil && member.agent != nil && member.agent.ref == ref {
 		return member.agent
@@ -253,7 +253,7 @@ func (t *Team) agent(ref staffing.AgentRef) *Agent {
 }
 
 // placeAgent binds Staffing's invocation to the local turn state.
-func (t *Team) placeAgent(m *Member, ref staffing.AgentRef) *Agent {
+func (t *Instance) placeAgent(m *Member, ref staffing.AgentRef) *Agent {
 	if m == nil || ref.Member != m.ref {
 		return nil
 	}
@@ -284,17 +284,17 @@ func (t *Team) placeAgent(m *Member, ref staffing.AgentRef) *Agent {
 	return m.agent
 }
 
-func (t *Team) contains(m *Member) bool {
+func (t *Instance) contains(m *Member) bool {
 	return m != nil && t.Member(m.ref) == m
 }
 
-func (t *Team) ownsAgent(a *Agent) bool {
+func (t *Instance) ownsAgent(a *Agent) bool {
 	return a != nil && t.contains(a.member) && a.member.agent == a
 }
 
 // Awaiting lists member handoffs whose input reached the recipient and whose
 // question, if any, has yet to be heard.
-func (t *Team) Awaiting() []string {
+func (t *Instance) Awaiting() []string {
 	lines := make(map[*Member][]string)
 	for _, h := range t.openings() {
 		if h.from.member != nil {
@@ -315,7 +315,7 @@ func (t *Team) Awaiting() []string {
 	return out
 }
 
-func (t *Team) openings() []*handoff {
+func (t *Instance) openings() []*handoff {
 	queued := make(map[*handoff]bool)
 	for _, member := range t.members {
 		for _, question := range member.waitingQuestions {
@@ -334,7 +334,7 @@ func (t *Team) openings() []*handoff {
 }
 
 // retainParticipations keeps registered members even when no agent is visible.
-func (t *Team) retainParticipations(at time.Time, members ...*Member) bool {
+func (t *Instance) retainParticipations(at time.Time, members ...*Member) bool {
 	if len(t.members) == len(members) && slices.Equal(t.members, members) {
 		return false
 	}
@@ -402,7 +402,7 @@ func (m *Member) forgetDepartedParties(keep func(Party) bool) {
 }
 
 // Candidates lists eligible destinations for a handoff question.
-func (t *Team) Candidates(member *Member, waiting []*Member) []*Member {
+func (t *Instance) Candidates(member *Member, waiting []*Member) []*Member {
 	out := slices.Clone(waiting)
 	add := func(candidate *Member) {
 		if candidate != nil && candidate != member && !slices.Contains(out, candidate) {

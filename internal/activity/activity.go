@@ -64,8 +64,8 @@ type Watch struct {
 
 // Input is everything the judgement reads (設計 5.2).
 type Input struct {
-	// Team is the team's name.
-	Team domainname.Seen
+	// Instance is the team's name.
+	Instance domainname.Seen
 	// Graph supplies the definition's nodes for the figure.
 	Graph *settings.Graph
 	// Agents are the live agents of the team. An agent whose Node is empty (a
@@ -98,10 +98,10 @@ type Node struct {
 	Lower bool
 }
 
-// Team is one team's activity (設計 5.2).
-type Team struct {
+// Instance is one team's activity (設計 5.2).
+type Instance struct {
 	Name      domainname.Seen
-	State     turntaking.TeamActivity
+	State     turntaking.InstanceActivity
 	Responses turntaking.HumanResponses
 	BoardRank int
 	// Line is the one line the section shows.
@@ -127,13 +127,13 @@ type Team struct {
 }
 
 // Of renders the judgement for a team from its observed roster.
-func Of(in Input) Team {
+func Of(in Input) Instance {
 	lives := livesOf(in)
 	members := make([]turntaking.ActivityObservation, len(lives))
 	for i, member := range lives {
 		watch, seen := in.Seen[member.agent.String()]
 		members[i] = turntaking.ActivityObservation{
-			Label: member.name, Short: domainname.ShortIn(member.agent, in.Team).String(), Sequence: member.seq,
+			Label: member.name, Short: domainname.ShortIn(member.agent, in.Instance).String(), Sequence: member.seq,
 			Crew: !member.hired, Pane: turntaking.ActivityPane{Member: member.name, Agent: member.agent.String(), Pane: member.pane},
 			Working: member.state == Active, Blocked: member.state == Blocked, Stopped: member.state == Idle,
 			SeenAt: watch.At, Seen: seen, Lower: watch.Lower,
@@ -146,20 +146,20 @@ func Of(in Input) Team {
 	}
 	timing := judgement.Timing()
 	label, selected := judgement.Member()
-	team := Team{Name: in.Team, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
+	team := Instance{Name: in.Instance, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
 	length := durationWords(timing)
 	switch team.State {
 	case turntaking.WaitingAnswer:
 		team.Line = i18n.Tf("activity.line_stuck", label, length)
 	case turntaking.WaitingTurn:
-		team.Line = TeamText(team.State)
+		team.Line = InstanceText(team.State)
 		if selected {
 			team.Line = i18n.Tf("activity.line_waiting_human", label, length)
 		}
 	case turntaking.TeamWorking:
 		team.Line = workingLine(lives)
 	case turntaking.Stalled:
-		team.Line = i18n.Tf("activity.line_no_agent", in.Team)
+		team.Line = i18n.Tf("activity.line_no_agent", in.Instance)
 		if selected {
 			team.Line = i18n.Tf("activity.line_team_stuck", length) + i18n.Tf("activity.line_last_turn", label)
 		}
@@ -175,7 +175,7 @@ func Of(in Input) Team {
 }
 
 // Sort projects the Activity list order and board priorities from Turn-taking.
-func Sort(teams []Team) {
+func Sort(teams []Instance) {
 	cards := make(turntaking.ActivityCards, len(teams))
 	for i, team := range teams {
 		cards[i] = turntaking.ActivityCard{Name: team.Name.String(), State: team.State, Elapsed: team.Stalled}

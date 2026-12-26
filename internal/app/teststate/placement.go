@@ -15,7 +15,7 @@ func PlaceRex(team, label string, kind agentkind.Kind, windowID, blockID string)
 	if err := requireStateHome(); err != nil {
 		return err
 	}
-	teamName, err := name.ParseTeamName(team)
+	teamName, err := name.ParseInstanceName(team)
 	if err != nil {
 		return err
 	}

@@ -92,8 +92,8 @@ func (s *Store) Cancel(id string) (Launch, bool) {
 	return op.snapshot(), true
 }
 
-// CancelTeam cancels active starts and applies that include team.
-func (s *Store) CancelTeam(team string, now func() time.Time) {
+// CancelInstance cancels active starts and applies that include team.
+func (s *Store) CancelInstance(team string, now func() time.Time) {
 	if now == nil {
 		now = time.Now
 	}
@@ -104,8 +104,8 @@ func (s *Store) CancelTeam(team string, now func() time.Time) {
 	})
 }
 
-// ActiveTeam finds the first active operation including team.
-func (s *Store) ActiveTeam(team string) (string, bool) {
+// ActiveInstance finds the first active operation including team.
+func (s *Store) ActiveInstance(team string) (string, bool) {
 	var id string
 	s.visit(func(op *Operation) {
 		if id == "" && op.activeFor(team) {
@@ -120,7 +120,7 @@ func (op *Operation) active() bool {
 }
 
 func (op *Operation) activeFor(team string) bool {
-	return op.active() && (op.launch.Team == team || slices.Contains(op.teams, team))
+	return op.active() && (op.launch.Instance == team || slices.Contains(op.teams, team))
 }
 
 func (op *Operation) cancelAt(now func() time.Time) {

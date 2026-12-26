@@ -30,7 +30,7 @@ func TestRexTellFromAnAgentOrTheHuman(t *testing.T) {
 	if !ok || attempt.BlockID == "" {
 		t.Fatal("missing sender's block")
 	}
-	in := TellInput{MemberInput: MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "b"}, Body: "Read the outline."}
+	in := TellInput{MemberInput: MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "b"}, Body: "Read the outline."}
 	shown := filepath.Join(root, "last-prompt.json")
 	for i, tc := range []struct{ block, prefix string }{{attempt.BlockID, "From demo-a:"}, {"", "From the human:"}} {
 		t.Setenv("REX_BLOCK", tc.block)
@@ -76,7 +76,7 @@ func TestRexExplicitTellSenderWinsAndAnEmptyBodyDoesNotSend(t *testing.T) {
 	startRexTestTeam(t, env, "demo")
 	t.Setenv("REX_BLOCK", testDemoRexBlockID(t, "demo-a"))
 	in := TellInput{
-		MemberInput: MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "a"},
+		MemberInput: MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "a"},
 		From:        "b", Now: fixedOpsTime,
 	}
 	trace := filepath.Join(root, "calls")
@@ -111,7 +111,7 @@ func TestRexNudgeAndStopRespectMemberState(t *testing.T) {
 		t.Fatal("missing sender")
 	}
 	t.Setenv("REX_BLOCK", attempt.BlockID)
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "b", Timeout: 2000}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "b", Timeout: 2000}
 	trace := filepath.Join(root, "calls")
 	prompt := filepath.Join(root, "last-prompt.json")
 	original := readFile(t, trace)
@@ -170,7 +170,7 @@ func TestRexTellNamesBadPartiesAndResolvesTheHiredWorker(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "helper", Timeout: 2000, Now: fixedOpsTime}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "helper", Timeout: 2000, Now: fixedOpsTime}
 	hi := HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Inspect the outline."}
 	if _, err := Hire(t.Context(), hi); err != nil {
 		t.Fatal(err)
@@ -277,7 +277,7 @@ func TestRexMemberOperationsCancelThroughTheirSharedContext(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(cancel)
 			cancelled := false
-			in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "a", Now: fixedOpsTime, Timeout: 2000,
+			in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "a", Now: fixedOpsTime, Timeout: 2000,
 				Observe: func(e Event) {
 					if command == "reprompt" && e.Plan != nil || e.Progress != nil && e.Progress.Waiting != nil {
 						cancel()
@@ -317,7 +317,7 @@ func TestRexHireSavesTheWorkerBeforeReportingSuccess(t *testing.T) {
 	state := teamState(t, "demo")
 	point := store.Path(state.Name())
 	var warnings []string
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000, Observe: func(e Event) {
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000, Observe: func(e Event) {
 		if strings.Contains(e.Text, "hired: demo-helper") {
 			if err := os.Rename(point, point+".backup"); err != nil {
 				t.Fatal(err)
@@ -354,7 +354,7 @@ func TestRexUnconfirmedRefreshAndHireDoNotRecordReceipts(t *testing.T) {
 			startRexTestTeam(t, env, "demo")
 			before := teamState(t, "demo")
 			writeFile(t, filepath.Join(root, "no-receipt-"+task.target), "")
-			in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "a", Now: fixedOpsTime, Timeout: 2000}
+			in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "a", Now: fixedOpsTime, Timeout: 2000}
 			var err error
 			if task.command == "hire" {
 				_, err = Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Read the sample."})
@@ -406,7 +406,7 @@ func TestRexTeamCommandsResolveWithoutLaunchHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	alpha, err := name.ParseTeamName("alpha")
+	alpha, err := name.ParseInstanceName("alpha")
 	if err != nil {
 		t.Fatal(err)
 	}

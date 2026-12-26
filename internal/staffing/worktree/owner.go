@@ -17,9 +17,9 @@ type LeftoverOwner struct {
 	Hired bool
 }
 
-// TeamOwner reads the current run's start time.
-func TeamOwner(projectRoot domainplace.Project, teamName string) LeftoverOwner {
-	since, known := staffingfile.TeamStartedAt(projectRoot, teamName)
+// InstanceOwner reads the current run's start time.
+func InstanceOwner(projectRoot domainplace.Project, teamName string) LeftoverOwner {
+	since, known := staffingfile.InstanceStartedAt(projectRoot, teamName)
 	return LeftoverOwner{Name: teamName, Since: since, Known: known}
 }
 

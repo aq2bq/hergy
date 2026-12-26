@@ -25,7 +25,7 @@ func checkEmptyTeamStop(t *testing.T, withHistory bool) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Inspect the outline."}); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func checkEmptyTeamStop(t *testing.T, withHistory bool) {
 	}
 	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 	turn := turnfile.Path(dir, "demo")
-	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "demo", Holder: "a", Since: activityNow}); err != nil {
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Instance: "demo", Holder: "a", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	signal := filepath.Join(turnfile.SignalDir(dir, "demo"), "pending.json")

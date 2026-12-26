@@ -40,8 +40,8 @@ import (
 
 // WatchInput selects the team and presentation sink for its watcher.
 type WatchInput struct {
-	Env  environment.Env
-	Team target.Input
+	Env      environment.Env
+	Instance target.Input
 
 	Log     bool
 	Width   func() int
@@ -53,11 +53,11 @@ type WatchInput struct {
 func WatchTurns(ctx context.Context, in WatchInput) error {
 	env := in.Env
 	stdout := eventWriter{in.Observe}
-	r, err := resolveTeam(env.Catalog(source.Disk{}), env.ProjectRoot, in.Team)
+	r, err := resolveInstance(env.Catalog(source.Disk{}), env.ProjectRoot, in.Instance)
 	if err != nil {
 		return err
 	}
-	run, err := readTurnRun(r.ModelTeamName())
+	run, err := readTurnRun(r.ModelInstanceName())
 	if err != nil {
 		return err
 	}
@@ -73,14 +73,14 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	if in.Log {
-		return printTurnsLog(r.Team.Name.String(), turnfile.LogPath(dir, r.Team.Name.String()), stdout)
+		return printTurnsLog(r.Instance.Name.String(), turnfile.LogPath(dir, r.Instance.Name.String()), stdout)
 	}
-	logFile, err := turnfile.OpenLog(turnfile.LogPath(dir, r.Team.Name.String()))
+	logFile, err := turnfile.OpenLog(turnfile.LogPath(dir, r.Instance.Name.String()))
 	if err != nil {
 		return err
 	}
 	defer func() { _ = logFile.Close() }()
-	w := newTurnWatcher(r.ModelTeamName(), r.Team.Template.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), turnfile.StampLog(logFile, time.Now))
+	w := newTurnWatcher(r.ModelInstanceName(), r.Instance.Template.Graph, bound, turnfile.Path(dir, r.Instance.Name.String()), turnfile.StampLog(logFile, time.Now))
 	w.generation = run.Generation()
 	store, err := staffingfile.Open()
 	if err != nil {
@@ -96,8 +96,8 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	w.band = newTurnBand(w.team.String(), in.Width, stdout)
 	defer w.band.End()
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
-	w.signals = turnfile.SignalDir(dir, r.Team.Name.String())
-	w.tells = turnfile.TellDir(dir, r.Team.Name.String())
+	w.signals = turnfile.SignalDir(dir, r.Instance.Name.String())
+	w.tells = turnfile.TellDir(dir, r.Instance.Name.String())
 	var wired []string
 	for _, start := range r.Starts {
 		if start.Signal.Wired {
@@ -160,13 +160,13 @@ func hirersIn(launch *staffing.Launch) (map[string]string, map[string]domainname
 // turnWatcher is one team's watcher: its current state, the last observation,
 // and the terminal operations for actions.
 type turnWatcher struct {
-	team       domainname.TeamName
+	team       domainname.InstanceName
 	graph      *settings.Graph
 	terminal   turnrex.Prompter
 	generation staffing.LaunchRef
 	watch      *turnfile.Watch
 	out        io.Writer
-	read       func() (tabs []staffingrex.TeamTab, agents []staffingrex.Agent, agentsRead bool, err error)
+	read       func() (tabs []staffingrex.InstanceTab, agents []staffingrex.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
 	recovery   *turnRecovery
 	clock      func() time.Time
@@ -175,7 +175,7 @@ type turnWatcher struct {
 	band       *turnrex.Band
 }
 
-func newTurnWatcher(teamName domainname.TeamName, graph *settings.Graph, h turnrex.Prompter, path string, out io.Writer) *turnWatcher {
+func newTurnWatcher(teamName domainname.InstanceName, graph *settings.Graph, h turnrex.Prompter, path string, out io.Writer) *turnWatcher {
 	return &turnWatcher{
 		team: teamName, graph: graph, terminal: h, watch: &turnfile.Watch{Path: path}, out: out,
 		clock: time.Now,
@@ -216,7 +216,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		names[domainname.ShortIn(label, w.team.Observation()).String()] = label
 	}
 	changed = w.applyTurnEdges(launch) || changed
-	tickStart := w.watch.Team().LogLength()
+	tickStart := w.watch.Instance().LogLength()
 	behavior := w.effects(names)
 	var panes []staffing.PaneObservation
 	for _, observation := range agents {
@@ -242,7 +242,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 	}
 	changed = w.settleTurnExits(launch, at) || changed
 	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
-		tickStart != w.watch.Team().LogLength() || paneChanged
+		tickStart != w.watch.Instance().LogLength() || paneChanged
 	if changed {
 		if err := w.watch.Save(w.team.String()); err != nil {
 			fmt.Fprint(w.out, i18n.Tf("turns.save_error", err.Error()))
@@ -304,7 +304,7 @@ func (w *turnWatcher) readTick() (agents []staffingrex.Agent, agentsRead bool, e
 		}
 		launch := run.Staffing()
 		live := make([]sessionlog.LiveAgent, 0, len(agents))
-		for _, agent := range staffingrex.TeamAgents(launch, agents) {
+		for _, agent := range staffingrex.InstanceAgents(launch, agents) {
 			_, worker := launch.HiredWorker(agent.Name.String())
 			live = append(live, sessionlog.LiveAgent{Agent: agent, Worker: worker})
 		}

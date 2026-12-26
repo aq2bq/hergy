@@ -135,7 +135,7 @@ type checkpointWriter struct {
 }
 
 // Checkpoint captures the facts and relationships owned by this team.
-func captureCheckpoint(t turntaking.TeamRecord) Checkpoint {
+func captureCheckpoint(t turntaking.InstanceRecord) Checkpoint {
 	w := checkpointWriter{
 		save:    Checkpoint{Launch: t.Launch},
 		members: make(map[*turntaking.MemberRecord]int), agents: make(map[*turntaking.AgentRecord]int), turns: make(map[*turntaking.TurnRecord]int),
@@ -320,14 +320,14 @@ func (r *checkpointReader) party(p savedParty) turntaking.PartyRecord {
 	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember}
 }
 
-func restoreCheckpoint(c Checkpoint) (*turntaking.Team, error) {
+func restoreCheckpoint(c Checkpoint) (*turntaking.Instance, error) {
 	r := checkpointReader{valid: c.Launch != "",
 		members: restoredObjects[turntaking.MemberRecord](len(c.Members)), agents: restoredObjects[turntaking.AgentRecord](len(c.Agents)),
 		turns: restoredObjects[turntaking.TurnRecord](len(c.Turns)), handoffs: restoredObjects[turntaking.HandoffRecord](len(c.Handoffs)),
 		questions: restoredObjects[turntaking.QuestionRecord](len(c.Questions)), tells: restoredObjects[turntaking.TellRecord](len(c.Tells)),
 		edges: restoredObjects[turntaking.EdgeRecord](len(c.Edges))}
 	r.restoreRelations(c)
-	record := turntaking.TeamRecord{Launch: c.Launch, Participations: savedRefs(&r, r.members, c.Roster),
+	record := turntaking.InstanceRecord{Launch: c.Launch, Participations: savedRefs(&r, r.members, c.Roster),
 		Handoffs: savedRefs(&r, r.handoffs, c.HandoffOrder), Edges: savedRefs(&r, r.edges, c.EdgeOrder)}
 	for _, entry := range c.Log {
 		line := turntaking.TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: savedRef(&r, r.turns, entry.Turn),

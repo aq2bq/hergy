@@ -14,8 +14,8 @@ import (
 // ActivityRow is one row of the list: the judgement of one team and what the wire
 // needs beside it.
 type ActivityRow struct {
-	Team activity.Team
-	Turn *turntaking.DisplayReading
+	Instance activity.Instance
+	Turn     *turntaking.DisplayReading
 
 	Template    string
 	Error       string
@@ -30,18 +30,18 @@ type ActivityRow struct {
 // turns them into the list's items, counting the band's two numbers on the way:
 // the running teams, and the members that are waiting for the human.
 func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
-	judged := make([]activity.Team, len(rows))
+	judged := make([]activity.Instance, len(rows))
 	byName := make(map[string]ActivityRow, len(rows))
 	for i, row := range rows {
-		judged[i] = row.Team
-		byName[row.Team.Name.String()] = row
+		judged[i] = row.Instance
+		byName[row.Instance.Name.String()] = row
 	}
 	activity.Sort(judged)
 	items := make([]ActivityItem, 0, len(judged))
 	waiting := 0
 	for _, judged := range judged {
 		row := byName[judged.Name.String()]
-		row.Team = judged
+		row.Instance = judged
 		items = append(items, ActivityItemOf(row))
 		waiting += len(judged.Responses.Waiting)
 	}
@@ -50,13 +50,13 @@ func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
 
 // ActivityItemOf is one row of the list as the boundary writes it (spec-activity 3).
 func ActivityItemOf(row ActivityRow) ActivityItem {
-	t := row.Team
+	t := row.Instance
 	item := ActivityItem{
 		Name: t.Name.String(),
 
 		Summary: ActivitySummary{
 			Template:  row.Template,
-			State:     string(activity.TeamTerm(t.State)),
+			State:     string(activity.InstanceTerm(t.State)),
 			BoardRank: t.BoardRank,
 			StallHint: t.Responses.Stall != nil,
 		},
@@ -86,7 +86,7 @@ func ActivityTurnFrom(st *turntaking.DisplayReading) *ActivityTurn {
 }
 
 // sinceOf omits the time for a working team or when the start is unknown.
-func sinceOf(t activity.Team) *ActivitySince {
+func sinceOf(t activity.Instance) *ActivitySince {
 	if t.Last == "" || t.State == turntaking.TeamWorking || t.At.IsZero() {
 		return nil
 	}
@@ -94,7 +94,7 @@ func sinceOf(t activity.Team) *ActivitySince {
 }
 
 // ActivityDetails projects the chosen question sources and captured screens.
-func ActivityDetails(t activity.Team, titles, from map[string]string, screens map[turntaking.ActivityPane]string) ActivityDoc {
+func ActivityDetails(t activity.Instance, titles, from map[string]string, screens map[turntaking.ActivityPane]string) ActivityDoc {
 	primary := t.Responses.Primary
 	question := questionFromScreen(primary.Question, screens[primary.ActivityPane])
 	if question == "" && primary.Question == turntaking.PermissionQuestion {
@@ -132,7 +132,7 @@ func ActivityReplyTargets(responses turntaking.HumanResponses, starting bool) []
 	return rows
 }
 
-func docNodes(t activity.Team, titles map[string]string, screens map[turntaking.ActivityPane]string) []ActivityNode {
+func docNodes(t activity.Instance, titles map[string]string, screens map[turntaking.ActivityPane]string) []ActivityNode {
 	out := make([]ActivityNode, 0, len(t.Nodes))
 	for _, node := range t.Nodes {
 		row := ActivityNode{
@@ -168,7 +168,7 @@ func questionFromScreen(kind turntaking.HumanQuestion, text string) string {
 
 // docHired is a team's workers as the opened part shows them: the name without
 // the team's own prefix (X1, 2.5), the member that added it, and its title.
-func docHired(t activity.Team, teamName domainname.Seen, titles, from map[string]string) []ActivityNode {
+func docHired(t activity.Instance, teamName domainname.Seen, titles, from map[string]string) []ActivityNode {
 	out := make([]ActivityNode, 0, len(t.Hired))
 	for _, hired := range t.Hired {
 		out = append(out, ActivityNode{

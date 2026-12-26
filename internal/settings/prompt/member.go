@@ -19,9 +19,9 @@ import (
 // Run is what a prompt needs beyond the definition: the facts of this run, which
 // are the team's at run time, not the definition's.
 type Run struct {
-	// Team is the team name at run time: --as, else the definition name. It
+	// Instance is the team name at run time: --as, else the definition name. It
 	// prefixes every member's agent name.
-	Team domainname.Naming
+	Instance domainname.Naming
 	// Executable is the hergy binary, embedded in the hire command a member
 	// reads; empty means "hergy".
 	Executable string
@@ -149,7 +149,7 @@ func Member(def *templatefile.File, node *settings.MemberNode, run Run) (*Built,
 	case settings.MemberPromptTemplate:
 		templateOrigin = prompttext.Origin{Kind: "member", Name: node.Name.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
 	case settings.TeamPromptTemplate:
-		templateOrigin = prompttext.Origin{Kind: "team", Name: run.Team.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
+		templateOrigin = prompttext.Origin{Kind: "team", Name: run.Instance.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
 	case settings.DefaultPromptTemplate:
 	}
 	if err := checkTemplate(run, def, node, template, origin); err != nil {
@@ -173,10 +173,10 @@ func Member(def *templatefile.File, node *settings.MemberNode, run Run) (*Built,
 		return text, true
 	}
 
-	memberName := run.Team.Member(node.Name)
-	teamOrigin := prompttext.Origin{Kind: "team", Name: run.Team.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
+	memberName := run.Instance.Member(node.Name)
+	teamOrigin := prompttext.Origin{Kind: "team", Name: run.Instance.String(), Path: run.shown(def.TeamYAML.String()), Place: promptPlace(def.Layer)}
 	simple := map[string]i18n.AgentText{
-		"team": i18n.AgentText(run.Team.String()),
+		"team": i18n.AgentText(run.Instance.String()),
 		"role": i18n.AgentText(node.Role),
 		"name": i18n.AgentText(memberName),
 	}
@@ -233,13 +233,13 @@ func Member(def *templatefile.File, node *settings.MemberNode, run Run) (*Built,
 			return out
 		},
 		"roster": func() []agentPart {
-			return oneSegment("roster", Roster(run.Lang, RosterOf(def, run.Team, run), memberName), teamOrigin)
+			return oneSegment("roster", Roster(run.Lang, RosterOf(def, run.Instance, run), memberName), teamOrigin)
 		},
 		"contact": func() []agentPart {
 			return oneSegment("contact", ContactMember(run.Lang), prompttext.Origin{Kind: "hergy"})
 		},
 		"turns": func() []agentPart {
-			return oneSegment("turns", TurnsNote(run.Lang, TurnsOf(def, node.Name.String(), run.Team)), teamOrigin)
+			return oneSegment("turns", TurnsNote(run.Lang, TurnsOf(def, node.Name.String(), run.Instance)), teamOrigin)
 		},
 		"workers": func() []agentPart {
 			workers := def.Graph.WorkersFor(node.Name.String())
@@ -340,7 +340,7 @@ func hireCommand(run Run, shortName string) i18n.AgentText {
 		executable = "hergy"
 	}
 	return i18n.Textf(run.Lang, "hire.command",
-		shellQuote(executable), run.Team, run.language(), shellQuote(run.Base.String()), shortName)
+		shellQuote(executable), run.Instance, run.language(), shellQuote(run.Base.String()), shortName)
 }
 
 func shellQuote(s string) string {

@@ -9,7 +9,7 @@ import (
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func readTurnRun(name domainname.TeamName) (staffingfile.Reading, error) {
+func readTurnRun(name domainname.InstanceName) (staffingfile.Reading, error) {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return staffingfile.Reading{}, err
@@ -25,15 +25,15 @@ func forgetDownWorker(in DownInput, worker *staffingrex.DownWorker) error {
 	if err != nil {
 		return err
 	}
-	path := turnfile.Path(dir, worker.Team.String())
-	model, legacy, err := turnfile.ReadTeam(path)
+	path := turnfile.Path(dir, worker.Instance.String())
+	model, legacy, err := turnfile.ReadInstance(path)
 	if err != nil {
 		return err
 	}
 	at := operationTime(in.Now)
 	if model != nil {
 		if model.RemoveWorker(worker.Plan, at) {
-			return turnfile.Write(path, worker.Team.String(), model)
+			return turnfile.Write(path, worker.Instance.String(), model)
 		}
 		return nil
 	}

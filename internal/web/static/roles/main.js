@@ -43,7 +43,7 @@ import {
   restoreRole,
   editRoleAssignments,
   YamlTab2
-} from "../chunk/nav-eg7jes7f.js";
+} from "../chunk/nav-n27shx47.js";
 import {
   takeDraft2,
   setDirty2
@@ -56,7 +56,7 @@ import {
   globalTemplateNotice,
   globalPlaceNotice,
   noTeamTemplates
-} from "../chunk/nav-x7g766j3.js";
+} from "../chunk/nav-rptt8n1v.js";
 import {
   Measure,
   fromJSON2,

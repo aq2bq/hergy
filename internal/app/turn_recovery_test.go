@@ -403,9 +403,9 @@ func TestGoneDeliveryIsOnlyRequeuedDuringRecovery(t *testing.T) {
 		if _, err := f.w.prepareTurnModel(run.Staffing(), f.now); err != nil {
 			t.Fatal(err)
 		}
-		member := f.w.watch.Team().NamedMember("lead")
-		f.w.watch.Team().RecordLegacyTell("human", "lead", "body", f.now, recovery.RestoreHeldTell(member.Agent().Ref()))
-		batch := readBoxDelivery(t, f.w.watch.Team(), member.Agent().Ref(), f.now)
+		member := f.w.watch.Instance().NamedMember("lead")
+		f.w.watch.Instance().RecordLegacyTell("human", "lead", "body", f.now, recovery.RestoreHeldTell(member.Agent().Ref()))
+		batch := readBoxDelivery(t, f.w.watch.Instance(), member.Agent().Ref(), f.now)
 		f.w.effects(nil).Deliver(batch, "")
 		if repairing {
 			if len(member.Box()) != 1 {

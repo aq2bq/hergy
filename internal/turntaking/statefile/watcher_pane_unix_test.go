@@ -15,7 +15,7 @@ import (
 
 func TestWatcherPanesUsesOnlyLiveMarkersWithoutReplacingOtherWatchers(t *testing.T) {
 	dir := t.TempDir()
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

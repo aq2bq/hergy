@@ -47,7 +47,7 @@ func (p HirePlan) Alternatives() []name.ShortName { return p.alternatives }
 
 // PlanHire checks the proposed identity and matches the purpose to the current
 // team template. An explicit hirer must exist and define that purpose.
-func PlanHire(team name.TeamName, members []MemberStart, worker, purpose, from string) HirePlan {
+func PlanHire(team name.InstanceName, members []MemberStart, worker, purpose, from string) HirePlan {
 	workerName, err := name.ParseWorkerName(worker)
 	if err != nil {
 		return HirePlan{refusal: HireInvalidWorkerName}

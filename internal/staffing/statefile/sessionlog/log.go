@@ -18,7 +18,7 @@ import (
 
 // Run identifies the Staffing launch described by a team history.
 type Run struct {
-	Team       domainname.TeamName
+	Instance   domainname.InstanceName
 	Generation staffing.LaunchRef
 	Project    domainplace.Project
 }
@@ -47,7 +47,7 @@ type reference struct {
 
 // Record is one observation of a team run or one of its native sessions.
 type Record struct {
-	Team            string               `json:"team"`
+	Instance        string               `json:"team"`
 	Generation      string               `json:"generation"`
 	Project         string               `json:"project"`
 	Phase           Phase                `json:"phase"`
@@ -71,14 +71,14 @@ type Log struct{ dir string }
 // At selects the directory containing the team's history files.
 func At(dir string) Log { return Log{dir: dir} }
 
-func (l Log) path(team domainname.TeamName) (string, error) {
-	if _, err := domainname.ParseTeamName(team.String()); err != nil {
+func (l Log) path(team domainname.InstanceName) (string, error) {
+	if _, err := domainname.ParseInstanceName(team.String()); err != nil {
 		return "", err
 	}
 	return filepath.Join(l.dir, team.String()+".jsonl"), nil
 }
 
-func (l Log) append(team domainname.TeamName, record Record) error {
+func (l Log) append(team domainname.InstanceName, record Record) error {
 	return l.update(team, true, func(f *os.File) error { return writeRecord(f, record) })
 }
 
@@ -96,7 +96,7 @@ func writeRecord(f *os.File, record Record) error {
 
 // update serializes writes and lets the watcher verify its reading under the
 // same lock. The append-only history keeps the same inode for a team.
-func (l Log) update(team domainname.TeamName, create bool, change func(*os.File) error) (err error) {
+func (l Log) update(team domainname.InstanceName, create bool, change func(*os.File) error) (err error) {
 	path, err := l.path(team)
 	if err != nil {
 		return err
@@ -121,7 +121,7 @@ func (l Log) update(team domainname.TeamName, create bool, change func(*os.File)
 
 // Read returns the records in append order. Added JSON fields are optional
 // for readers of either older or newer records.
-func (l Log) Read(team domainname.TeamName) ([]Record, error) {
+func (l Log) Read(team domainname.InstanceName) ([]Record, error) {
 	path, err := l.path(team)
 	if err != nil {
 		return nil, err
@@ -137,7 +137,7 @@ func (l Log) Read(team domainname.TeamName) ([]Record, error) {
 	return readRecords(f, team)
 }
 
-func readRecords(f *os.File, team domainname.TeamName) ([]Record, error) {
+func readRecords(f *os.File, team domainname.InstanceName) ([]Record, error) {
 	decoder := json.NewDecoder(f)
 	var records []Record
 	for {
@@ -149,7 +149,7 @@ func readRecords(f *os.File, team domainname.TeamName) ([]Record, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: record %d: %w", f.Name(), len(records)+1, err)
 		}
-		if record.Team != team.String() || record.Generation == "" {
+		if record.Instance != team.String() || record.Generation == "" {
 			return nil, fmt.Errorf("%s: record %d has an invalid run", f.Name(), len(records)+1)
 		}
 		records = append(records, record)

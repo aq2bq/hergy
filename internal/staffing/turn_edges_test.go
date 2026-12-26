@@ -32,7 +32,7 @@ func TestTurnEdgesUseOnlyRegisteredMembersAndTheLastConfirmedDestinations(t *tes
 		}, want: []string{"demo-reviewer", "demo-builder"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			launch := Restore(Registration{Ref: "launch", Team: "demo", Received: tc.receipts,
+			launch := Restore(Registration{Ref: "launch", Instance: "demo", Received: tc.receipts,
 				Hires: []Hire{{Name: "demo-helper", Time: time.Unix(1, 0)}},
 				Invocations: map[string]Invocation{
 					"demo-lead": {ID: "lead", Pane: "lead-pane"}, "demo-builder": {ID: "builder"},

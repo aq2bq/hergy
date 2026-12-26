@@ -11,7 +11,7 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	st := &LegacyState{
-		Team: "t", Holder: "lead", From: "human", Since: at,
+		Instance: "t", Holder: "lead", From: "human", Since: at,
 		Opened:  map[string][]LegacyOpening{"old": {{By: "lead", At: at}}, "lead": {{By: "old", At: at}, {By: "human", At: at}, {By: "spec", At: at}}},
 		Started: map[string]time.Time{"old": at, "lead": at},
 		Told:    map[string]LegacyTell{"old": {To: "lead", At: at}, "lead": {To: "old", At: at}},
@@ -24,13 +24,13 @@ func TestForgetAbsentWhenOldStateIsLoaded(t *testing.T) {
 	if err := WriteLegacy(path, st); err != nil {
 		t.Fatal(err)
 	}
-	_, loaded, err := ReadTeam(path)
+	_, loaded, err := ReadInstance(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	loaded.RemoveMember("old", at.Add(time.Minute))
 	want := &LegacyState{
-		Team: "t", Holder: "lead", From: "human", Since: at,
+		Instance: "t", Holder: "lead", From: "human", Since: at,
 		Opened:  map[string][]LegacyOpening{"lead": {{By: "human", At: at}, {By: "spec", At: at}}},
 		Started: map[string]time.Time{"lead": at}, Told: map[string]LegacyTell{},
 		Asked:   map[string]LegacyQuestion{"lead": {Candidates: []string{"spec"}, Waiting: []string{"spec"}}},

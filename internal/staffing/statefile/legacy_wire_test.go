@@ -109,7 +109,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 	}
 }
 
-func legacyRegistration(t *testing.T, launch statefile.LaunchInputs) (statefile.Store, domainname.TeamName, staffing.LaunchRef, time.Time) {
+func legacyRegistration(t *testing.T, launch statefile.LaunchInputs) (statefile.Store, domainname.InstanceName, staffing.LaunchRef, time.Time) {
 	t.Helper()
 	store := statefile.AtWithIDs(t.TempDir(), func() string { return "generation" }, cryptorand.Text)
 	name := testName(t)
@@ -133,7 +133,7 @@ func legacyReceipt(at time.Time, body string) []statefile.Receipt {
 	return []statefile.Receipt{{Name: "demo-lead", Short: "lead", Prompt: body, Time: at, Start: "start", Env: "env"}}
 }
 
-func applyWireStep(store statefile.Store, name domainname.TeamName, gen staffing.LaunchRef, step int, at time.Time) error {
+func applyWireStep(store statefile.Store, name domainname.InstanceName, gen staffing.LaunchRef, step int, at time.Time) error {
 	switch step {
 	case 0:
 		return store.Hire(name, gen, legacyWorker(at))
@@ -192,7 +192,7 @@ func oldReceipts(at time.Time, body string) []v017.Receipt {
 	return []v017.Receipt{{Name: r.Name, Short: r.Short, Prompt: r.Prompt, Time: r.Time, Start: r.Start, Env: r.Env}}
 }
 
-func applyLegacyWireStep(store v017.Store, name domainname.TeamName, gen v017.Generation, step int, at time.Time) error {
+func applyLegacyWireStep(store v017.Store, name domainname.InstanceName, gen v017.Generation, step int, at time.Time) error {
 	switch step {
 	case 0:
 		return store.Hire(name, gen, v017.Worker(legacyWorker(at)))
@@ -414,16 +414,16 @@ func testLaunch(t *testing.T) statefile.LaunchInputs {
 		Workers: []statefile.WorkerTemplate{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
 }
 
-func testName(t *testing.T) domainname.TeamName {
+func testName(t *testing.T) domainname.InstanceName {
 	t.Helper()
-	name, err := domainname.ParseTeamName("demo")
+	name, err := domainname.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return name
 }
 
-func requireState(t *testing.T, store statefile.Store, name domainname.TeamName) statefile.Reading {
+func requireState(t *testing.T, store statefile.Store, name domainname.InstanceName) statefile.Reading {
 	t.Helper()
 	state, exists, err := store.Read(name)
 	if err != nil || !exists {

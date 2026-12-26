@@ -101,7 +101,7 @@ func TestRexTellRejectsAnExitedAgentNeedingHelpWithoutRecordingAHandoff(t *testi
 				writeFile(t, filepath.Join(root, "fail-resolve"), testDemoRexBlockID(t, "demo-lead"))
 			}
 			want := "demo-lead has exited and will not restart automatically. The message was not held." + tc.hint
-			in := TellInput{MemberInput: MemberInput{Env: serveEnv(t), Team: opsTeam(t, "demo"), Member: "lead"}, Body: "Read the outline."}
+			in := TellInput{MemberInput: MemberInput{Env: serveEnv(t), Instance: opsTeam(t, "demo"), Member: "lead"}, Body: "Read the outline."}
 			result, err := Tell(t.Context(), in)
 			if err == nil || err.Error() != want || result.Queued {
 				t.Fatalf("in-process tell = %+v, %v, want %q without a queue entry", result, err, want)
@@ -140,7 +140,7 @@ func TestRexTellHoldsWorkForALiveAgentNeedingHelp(t *testing.T) {
 func TestRexTellQueuesForALiveRecipientInProcess(t *testing.T) {
 	watcher, root := newTellRecoveryFixture(t, recovery.Live, true, false)
 	writeFile(t, filepath.Join(root, "fail-prompt-demo-lead"), "")
-	in := TellInput{MemberInput: MemberInput{Env: serveEnv(t), Team: opsTeam(t, "demo"), Member: "lead"},
+	in := TellInput{MemberInput: MemberInput{Env: serveEnv(t), Instance: opsTeam(t, "demo"), Member: "lead"},
 		Body: "Read the outline.", Now: func() time.Time { return watcher.now }}
 	recoveryPath := watcher.w.recovery.watch.Path
 	if err := os.Rename(recoveryPath, recoveryPath+".held"); err != nil {
@@ -206,9 +206,9 @@ func runHeldTell(t *testing.T, watcher *turnsFixture) {
 	watcher.now = note.At.Add(time.Second)
 }
 
-func assertTellRecoveryWork(t *testing.T, watcher *turnsFixture, box, handoffs int) turntaking.TeamRecord {
+func assertTellRecoveryWork(t *testing.T, watcher *turnsFixture, box, handoffs int) turntaking.InstanceRecord {
 	t.Helper()
-	team, _, err := turnfile.ReadTeam(watcher.w.watch.Path)
+	team, _, err := turnfile.ReadInstance(watcher.w.watch.Path)
 	if err != nil || team == nil {
 		t.Fatalf("read saved watcher state: team=%v err=%v", team, err)
 	}

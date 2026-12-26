@@ -15,7 +15,7 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-func registeredDown(t *testing.T, team name.TeamName) staffing.Down {
+func registeredDown(t *testing.T, team name.InstanceName) staffing.Down {
 	t.Helper()
 	store, err := staffingfile.Open()
 	if err != nil {

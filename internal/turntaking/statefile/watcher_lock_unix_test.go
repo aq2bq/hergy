@@ -13,7 +13,7 @@ import (
 
 func TestWatcherLockTracksAllWatchers(t *testing.T) {
 	dir := t.TempDir()
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	hold := func() *os.File {
 		t.Helper()
 		f, err := HoldWatcher(dir, team)
@@ -60,7 +60,7 @@ func TestWatcherLockTracksAllWatchers(t *testing.T) {
 
 func TestWatchingDoesNotCreateMissingLock(t *testing.T) {
 	dir := t.TempDir()
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	if Watching(dir, team) {
 		t.Fatal("reported a watcher without a lock file")
 	}

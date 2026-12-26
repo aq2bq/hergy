@@ -5,9 +5,9 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
-// TeamNamesForTemplate reads distinct run names for the recorded definition path,
+// InstanceNamesForTemplate reads distinct instance names for the recorded template path,
 // in first-launch order.
-func (l Log) TeamNamesForTemplate(path domainplace.Seen) ([]domainname.Naming, error) {
+func (l Log) InstanceNamesForTemplate(path domainplace.Seen) ([]domainname.Naming, error) {
 	records, err := l.Read()
 	if err != nil {
 		return nil, err
@@ -19,11 +19,11 @@ func (l Log) TeamNamesForTemplate(path domainplace.Seen) ([]domainname.Naming, e
 		if !samePath && (record.TeamYAML != "" || path.String() != "") {
 			continue
 		}
-		if record.Team == "" || seen[record.Team] {
+		if record.Instance == "" || seen[record.Instance] {
 			continue
 		}
-		seen[record.Team] = true
-		names = append(names, domainname.RunningNames(domainname.TeamFromObservation(domainname.Observe(record.Team))))
+		seen[record.Instance] = true
+		names = append(names, domainname.RunningNames(domainname.InstanceFromObservation(domainname.Observe(record.Instance))))
 	}
 	return names, nil
 }

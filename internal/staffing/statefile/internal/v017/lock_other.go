@@ -5,7 +5,7 @@ package runningstate
 import (
 	"errors"
 
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	domainname "github.com/aq2bq/hergy/internal/staffing/statefile/internal/legacyname"
 )
 
 func (s Store) locked(_ domainname.TeamName, _ func() error) error {

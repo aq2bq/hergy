@@ -49,7 +49,7 @@ type tell struct {
 	handoff  *handoff
 }
 
-func (t *Team) recordTell(from, to Party, text string, at time.Time, disposition recovery.RecipientDisposition) *tell {
+func (t *Instance) recordTell(from, to Party, text string, at time.Time, disposition recovery.RecipientDisposition) *tell {
 	h := t.newHandoff(from, to)
 	if h == nil {
 		return nil
@@ -86,18 +86,18 @@ func (t *Team) recordTell(from, to Party, text string, at time.Time, disposition
 }
 
 // CanTell checks both parties before the boundary attempts terminal input.
-func (t *Team) CanTell(origin staffing.AcceptedTellOrigin, to Party) bool {
+func (t *Instance) CanTell(origin staffing.AcceptedTellOrigin, to Party) bool {
 	from, ok := t.tellParty(origin)
 	return ok && t.canHandOn(from, to) && (to.member == nil || to.member.agent == nil || !to.member.agent.exitSettled)
 }
 
-func (t *Team) canHandOn(from, to Party) bool {
+func (t *Instance) canHandOn(from, to Party) bool {
 	return from.member != to.member &&
 		(from.member == nil || t.contains(from.member)) &&
 		(to.member == nil || t.contains(to.member))
 }
 
-func (t *Team) newHandoff(from, to Party) *handoff {
+func (t *Instance) newHandoff(from, to Party) *handoff {
 	if !t.canHandOn(from, to) {
 		return nil
 	}
@@ -110,12 +110,12 @@ func (t *Team) newHandoff(from, to Party) *handoff {
 // handoff. The submission's legacy display points to the last sender.
 type boxDelivery struct {
 	recipient staffing.AgentRef
-	team      *Team
+	team      *Instance
 	messages  []*message
 	handoffs  []*handoff
 }
 
-func (t *Team) drainBox(m *Member, at time.Time) *boxDelivery {
+func (t *Instance) drainBox(m *Member, at time.Time) *boxDelivery {
 	if !t.contains(m) {
 		return nil
 	}
@@ -127,7 +127,7 @@ func (t *Team) drainBox(m *Member, at time.Time) *boxDelivery {
 	return t.deliverBox(m, at)
 }
 
-func (t *Team) deliverBox(m *Member, at time.Time) *boxDelivery {
+func (t *Instance) deliverBox(m *Member, at time.Time) *boxDelivery {
 	batch := &boxDelivery{recipient: m.agent.ref, team: t, messages: m.box}
 	m.box = nil
 	for _, msg := range batch.messages {
@@ -139,12 +139,12 @@ func (t *Team) deliverBox(m *Member, at time.Time) *boxDelivery {
 	return batch
 }
 
-func (t *Team) recordDeliveryAttempt(h *handoff, at time.Time) {
+func (t *Instance) recordDeliveryAttempt(h *handoff, at time.Time) {
 	h.message.lastAttempt = at
 	t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: DeliveryAttempted, At: at, Handoff: h})
 }
 
-func (t *Team) deliveryReceived(d *boxDelivery) {
+func (t *Instance) deliveryReceived(d *boxDelivery) {
 	for _, msg := range d.messages {
 		if msg.boxDelivery == d && msg.state == Submitted {
 			msg.state = Delivered
@@ -152,7 +152,7 @@ func (t *Team) deliveryReceived(d *boxDelivery) {
 	}
 }
 
-func (t *Team) requeueDelivery(d *boxDelivery) {
+func (t *Instance) requeueDelivery(d *boxDelivery) {
 	var retry []*message
 	for _, msg := range d.messages {
 		if msg.boxDelivery == d && msg.state == Submitted && msg.handoff.state == Awaiting {
@@ -167,7 +167,7 @@ func (t *Team) requeueDelivery(d *boxDelivery) {
 	}
 }
 
-func (t *Team) deliveryFailed(d *boxDelivery, at time.Time) {
+func (t *Instance) deliveryFailed(d *boxDelivery, at time.Time) {
 	var failed []*handoff
 	for _, msg := range d.messages {
 		if msg.boxDelivery == d && msg.state == Submitted && msg.handoff.state == Awaiting {
@@ -178,7 +178,7 @@ func (t *Team) deliveryFailed(d *boxDelivery, at time.Time) {
 	t.resolveAwaiting(failed, nil, at)
 }
 
-func (t *Team) deliverAnswer(q *question, to *Member, at time.Time) (*boxDelivery, *message) {
+func (t *Instance) deliverAnswer(q *question, to *Member, at time.Time) (*boxDelivery, *message) {
 	from := q.turn.agent.member.Party()
 	h := t.newHandoff(from, to.Party())
 	if h == nil {

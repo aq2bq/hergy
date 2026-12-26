@@ -14,9 +14,9 @@ type OperationLocks struct {
 type teamOperation struct{ cancel context.CancelFunc }
 
 // OperationBusy identifies the team already reserved by another operation.
-type OperationBusy struct{ Team string }
+type OperationBusy struct{ Instance string }
 
-func (e *OperationBusy) Error() string { return "team already has an operation: " + e.Team }
+func (e *OperationBusy) Error() string { return "team already has an operation: " + e.Instance }
 
 // Acquire reserves the selected teams until the returned release function runs.
 func (l *OperationLocks) Acquire(ctx context.Context, names []string) (context.Context, func(), error) {
@@ -30,7 +30,7 @@ func (l *OperationLocks) Acquire(ctx context.Context, names []string) (context.C
 	}
 	for _, name := range names {
 		if l.teams[name] != nil {
-			return nil, nil, &OperationBusy{Team: name}
+			return nil, nil, &OperationBusy{Instance: name}
 		}
 	}
 	child, cancel := context.WithCancel(ctx)
@@ -50,8 +50,8 @@ func (l *OperationLocks) Acquire(ctx context.Context, names []string) (context.C
 	}, nil
 }
 
-// CancelTeam cancels the entire operation that includes this team.
-func (l *OperationLocks) CancelTeam(name string) {
+// CancelInstance cancels the entire operation that includes this team.
+func (l *OperationLocks) CancelInstance(name string) {
 	if l == nil {
 		return
 	}

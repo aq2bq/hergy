@@ -60,11 +60,11 @@ func TestNewRexSessionXDGEnvironment(t *testing.T) {
 				}
 				return ""
 			})
-			team, err := name.ParseTeamName("demo")
+			team, err := name.ParseInstanceName("demo")
 			if err != nil {
 				t.Fatal(err)
 			}
-			local := &Resolved{Team: ResolvedTeam{
+			local := &Resolved{Instance: ResolvedInstance{
 				Name:     team.Ref(),
 				Template: &templatefile.File{Template: settings.Template{Name: fixtureTemplateName()}},
 			}}
@@ -120,7 +120,7 @@ func TestNewRexSessionChecksLocalTeamBeforeCreation(t *testing.T) {
 			in := StartInput{Env: env, Request: startrequest.Request{
 				Template: fixtureTemplateName(), Name: "demo", Destination: place.NewRexSession(tc.label, ""),
 			}}
-			if _, err := StartTeam(t.Context(), in); err == nil || err.Error() != tc.want {
+			if _, err := StartInstance(t.Context(), in); err == nil || err.Error() != tc.want {
 				t.Fatalf("start in new session = %v, want %q", err, tc.want)
 			}
 			if got := readFile(t, calls); got != before {

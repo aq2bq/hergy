@@ -20,7 +20,7 @@ func TestHelpersRequireExplicitAbsoluteStateHome(t *testing.T) {
 				t.Setenv("XDG_STATE_HOME", root)
 				var err error
 				if action == "write" {
-					err = Write(Team{Name: "demo", Template: "demo", Project: t.TempDir()})
+					err = Write(Instance{Name: "demo", Template: "demo", Project: t.TempDir()})
 				} else {
 					err = Hire("demo", Worker{Name: "demo-worker"})
 				}
@@ -40,7 +40,7 @@ func TestExplicitStateHomeKeepsTeamAndWorkerAwayFromHome(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", root)
-	if err := Write(Team{Name: "demo", Template: "demo", Project: project}); err != nil {
+	if err := Write(Instance{Name: "demo", Template: "demo", Project: project}); err != nil {
 		t.Fatal(err)
 	}
 	if err := Hire("demo", Worker{Name: "demo-worker", From: "lead"}); err != nil {
@@ -50,7 +50,7 @@ func TestExplicitStateHomeKeepsTeamAndWorkerAwayFromHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, _ := domainname.ParseTeamName("demo")
+	name, _ := domainname.ParseInstanceName("demo")
 	state, exists, err := store.Read(name)
 	if err != nil || !exists || len(state.Workers()) != 1 || state.Workers()[0].Name != "demo-worker" {
 		t.Fatalf("explicit state: exists=%t workers=%+v err=%v", exists, state.Workers(), err)

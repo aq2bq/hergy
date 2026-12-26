@@ -36,8 +36,8 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.payload), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			team, old, err := ReadTeam(path)
-			if err != nil || team != nil || old == nil || old.Team != "fixture" {
+			team, old, err := ReadInstance(path)
+			if err != nil || team != nil || old == nil || old.Instance != "fixture" {
 				t.Fatalf("legacy import input = %v, %+v, %v", team, old, err)
 			}
 			view, err := ReadDisplay(path)
@@ -87,7 +87,7 @@ func TestLookupDistinguishesMissingStateFromHumanHolder(t *testing.T) {
 	if st, err := ReadDisplay(path); err != nil || st != nil {
 		t.Fatalf("missing state = %+v, %v", st, err)
 	}
-	if err := WriteLegacy(path, &LegacyState{Team: "demo", Holder: "human"}); err != nil {
+	if err := WriteLegacy(path, &LegacyState{Instance: "demo", Holder: "human"}); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := ReadDisplay(path); err != nil || st == nil || st.Holder != "human" {

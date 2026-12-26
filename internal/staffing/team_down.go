@@ -9,9 +9,9 @@ type DownPlacement struct {
 	Tab  string
 }
 
-// TeamDownObservation holds placements in Rex read order. A second live read
+// InstanceDownObservation holds placements in Rex read order. A second live read
 // can supply names for visible panes without changing the original live roster.
-type TeamDownObservation struct {
+type InstanceDownObservation struct {
 	Live, Visible, LiveAtPaneRead []DownPlacement
 	PaneTabs                      map[string]name.Seen
 	Hires                         map[PaneRef]HireRef
@@ -24,16 +24,16 @@ type PlannedPaneClose struct {
 	Worker, Stopped bool
 }
 
-// TeamDownPlan orders closes, holding the caller back until the other panes disappear.
-type TeamDownPlan struct {
+// InstanceDownPlan orders closes, holding the caller back until the other panes disappear.
+type InstanceDownPlan struct {
 	Missing []name.Seen
 	Panes   []PlannedPaneClose
 	Caller  *PlannedPaneClose
 }
 
-// PlanTeamDown plans closes from observations of owned launch panes. Explicit
+// PlanInstanceDown plans closes from observations of owned launch panes. Explicit
 // members come first, then live workers, then the remaining visible panes.
-func PlanTeamDown(team name.Seen, members []name.Seen, observed TeamDownObservation, caller PaneRef) TeamDownPlan {
+func PlanInstanceDown(team name.Seen, members []name.Seen, observed InstanceDownObservation, caller PaneRef) InstanceDownPlan {
 	named := downPanesInReportOrder(team, observed)
 	visible := make(map[PaneRef]bool, len(named))
 	namedByName := make(map[name.Seen]PaneRef, len(named))
@@ -58,7 +58,7 @@ func PlanTeamDown(team name.Seen, members []name.Seen, observed TeamDownObservat
 		}
 	}
 
-	var plan TeamDownPlan
+	var plan InstanceDownPlan
 	seen := make(map[PaneRef]bool)
 	add := func(entry PlannedPaneClose) {
 		if seen[entry.Pane] {
@@ -92,7 +92,7 @@ func PlanTeamDown(team name.Seen, members []name.Seen, observed TeamDownObservat
 	return plan
 }
 
-func downPanesInReportOrder(team name.Seen, observed TeamDownObservation) []PlannedPaneClose {
+func downPanesInReportOrder(team name.Seen, observed InstanceDownObservation) []PlannedPaneClose {
 	liveByPane := make(map[PaneRef]name.Seen)
 	for _, placement := range observed.LiveAtPaneRead {
 		if placement.Name.String() != "" && placement.Pane != "" {
@@ -124,22 +124,22 @@ func downPanesInReportOrder(team name.Seen, observed TeamDownObservation) []Plan
 	return append(named, remaining...)
 }
 
-// TeamDownPhase closes panes and then waits for their disappearance. The first
+// InstanceDownPhase closes panes and then waits for their disappearance. The first
 // phase leaves the caller visible so failures can still be reported.
-type TeamDownPhase struct {
+type InstanceDownPhase struct {
 	Panes         []PlannedPaneClose
 	Keep          PaneRef
 	ClosingCaller bool
 }
 
 // ClosePhases keeps the caller until the earlier close is confirmed.
-func (p TeamDownPlan) ClosePhases() []TeamDownPhase {
-	first := TeamDownPhase{Panes: p.Panes}
+func (p InstanceDownPlan) ClosePhases() []InstanceDownPhase {
+	first := InstanceDownPhase{Panes: p.Panes}
 	if p.Caller == nil {
-		return []TeamDownPhase{first}
+		return []InstanceDownPhase{first}
 	}
 	first.Keep = p.Caller.Pane
-	return []TeamDownPhase{first, {Panes: []PlannedPaneClose{*p.Caller}, ClosingCaller: true}}
+	return []InstanceDownPhase{first, {Panes: []PlannedPaneClose{*p.Caller}, ClosingCaller: true}}
 }
 
 // LegacyWorkerPanes plans a worker close when there is no saved hire plan.

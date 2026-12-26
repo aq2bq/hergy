@@ -55,7 +55,7 @@ func TeamEffect(in TeamInput, op settings.TemplateEdit) EffectReport {
 	if err != nil {
 		return report
 	}
-	report.Lines = effectLines(before.Run.Team, before, after, templatediff.Of(before, after))
+	report.Lines = effectLines(before.Run.Instance, before, after, templatediff.Of(before, after))
 	return report
 }
 
@@ -87,7 +87,7 @@ func teamView(cat *catalog.Catalog, in TeamInput) (templatediff.View, error) {
 	return templatediff.View{
 		Template: def, Profiles: profiles, ProfileRules: cat.ProfileRules(),
 		Run: prompt.Run{
-			Team: domainname.TemplateNames(def.Name), Base: cat.Base(),
+			Instance: domainname.TemplateNames(def.Name), Base: cat.Base(),
 			Reader: overlay.Reader(), Sources: overlay, Display: overlay.Display,
 		},
 	}, nil

@@ -27,13 +27,13 @@ func Projects(records []Record) ([]domainplace.Project, map[domainplace.Project]
 	return candidates, last
 }
 
-// LastTeamsByWorkspace is the newest team each workspace label appears with in
+// LastInstancesByWorkspace is the newest team each workspace label appears with in
 // the launch record.
-func LastTeamsByWorkspace(records []Record) map[string]string {
+func LastInstancesByWorkspace(records []Record) map[string]string {
 	out := map[string]string{}
 	for _, record := range records {
-		if record.StartedInWorkspace() && record.Team != "" {
-			out[record.Workspace] = record.Team
+		if record.StartedInWorkspace() && record.Instance != "" {
+			out[record.Workspace] = record.Instance
 		}
 	}
 	return out

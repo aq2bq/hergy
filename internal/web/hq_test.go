@@ -38,7 +38,7 @@ func (f fakeHQ) AddProject(path string, _ int) (display.HQProjects, error) {
 }
 func (f fakeHQ) RemoveProject(string) (display.HQProjects, int, error) { return f.projects, 0, nil }
 func (f fakeHQ) Running(_ context.Context) display.HQRunning {
-	if f.running.Teams != nil {
+	if f.running.Instances != nil {
 		return f.running
 	}
 	return display.HQRunning{Rex: display.ActivityNote{OK: true}}
@@ -62,7 +62,7 @@ type launchHQ struct {
 func (f *launchHQ) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 	f.started = append(f.started, in)
 	return hqprogress.Launch{
-		ID: "l-1", Action: display.ActionLaunch, Team: in.Template, Template: in.Template,
+		ID: "l-1", Action: display.ActionLaunch, Instance: in.Template, Template: in.Template,
 		Place: in.Place.String(), Project: projectPath(string(in.Project)), ProjectName: "proj",
 		Workspace: hqprogress.Workspace{ID: "w-1", Label: "workspace"}, Tab: hqprogress.Tab{ID: "t-1", Label: in.Template},
 		Phase: "starting", Steps: []hqprogress.Step{}, Error: "",
@@ -378,8 +378,8 @@ func TestTheBandSaysHowManyProjects(t *testing.T) {
 // answer goes through the API, so openapi.yaml holds the field (n-e3de).
 func TestHQRunningCarriesWhyATemplateCannotBeBuilt(t *testing.T) {
 	f := newFixture(t)
-	hq := fakeHQ{running: display.HQRunning{Rex: display.ActivityNote{OK: true}, Teams: []display.HQRunningTeam{{
-		Team: fixtureTeam("core"), Template: "core", Place: "project", Project: projectPath(f.proj), ProjectName: "proj",
+	hq := fakeHQ{running: display.HQRunning{Rex: display.ActivityNote{OK: true}, Instances: []display.HQRunningInstance{{
+		Instance: fixtureTeam("core"), Template: "core", Place: "project", Project: projectPath(f.proj), ProjectName: "proj",
 		Members: []display.HQMember{{Name: "lead", Agent: "core-lead", Live: true, State: "idle"}},
 		Workers: []display.HQWorker{}, Waiting: []string{}, NotUp: []string{},
 		Error: "ロール名「進行管理」は使えません",

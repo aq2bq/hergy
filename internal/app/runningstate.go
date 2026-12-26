@@ -27,8 +27,8 @@ func operationTime(now func() time.Time) time.Time {
 }
 
 func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Workspace, now func() time.Time) staffingfile.LaunchInputs {
-	launch := staffingfile.LaunchInputs{Template: r.Team.Template.Name, Project: env.ProjectRoot,
-		Layer: domainplace.Selection(r.Team.Template.Layer), TeamYAML: r.Team.Template.TeamYAML.Project(),
+	launch := staffingfile.LaunchInputs{Template: r.Instance.Template.Name, Project: env.ProjectRoot,
+		Layer: domainplace.Selection(r.Instance.Template.Layer), TeamYAML: r.Instance.Template.TeamYAML.Project(),
 		Workspace: workspace, StartedAt: operationTime(now), Executable: executable(), Lang: i18n.HandedLanguage()}
 	for _, worker := range r.workerProfiles {
 		launch.Workers = append(launch.Workers, staffingfile.WorkerTemplate(worker))
@@ -80,7 +80,7 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 		if label == "" {
 			label = workspace.Label
 		}
-		previous, _, err := store.Read(r.ModelTeamName())
+		previous, _, err := store.Read(r.ModelInstanceName())
 		if err != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
@@ -89,9 +89,9 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 			return nil, err
 		}
 		facts := launchFacts(in.Env, r, staffingfile.Workspace{ID: id, Label: label}, in.Now)
-		driver, gen, err := start.Begin(store, r.ModelTeamName(), facts, previous.Generation(), result)
+		driver, gen, err := start.Begin(store, r.ModelInstanceName(), facts, previous.Generation(), result)
 		if errors.Is(err, staffingfile.ErrReserved) {
-			current, _, readErr := store.ReadLaunch(r.ModelTeamName())
+			current, _, readErr := store.ReadLaunch(r.ModelInstanceName())
 			if readErr != nil {
 				return nil, words.Errorf("up.state-unavailable", i18n.English, readErr)
 			}
@@ -110,9 +110,9 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 		if !began {
 			return nil
 		}
-		if l.CreatedTeamTab() {
-			return store.PublishStartup(r.ModelTeamName(), r.generation, result)
+		if l.CreatedInstanceTab() {
+			return store.PublishStartup(r.ModelInstanceName(), r.generation, result)
 		}
-		return store.EndGeneration(r.ModelTeamName(), r.generation)
+		return store.EndGeneration(r.ModelInstanceName(), r.generation)
 	}
 }

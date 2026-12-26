@@ -30,14 +30,14 @@ func TestCanonicalTemplatePathKeepsOldRecordsAndNormalizesNewOnes(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Team.Template.TeamYAML.String() != canonical {
-		t.Fatalf("definition path=%s", r.Team.Template.TeamYAML)
+	if r.Instance.Template.TeamYAML.String() != canonical {
+		t.Fatalf("definition path=%s", r.Instance.Template.TeamYAML)
 	}
 	log, err := launchlog.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := launchlog.Record{Command: launchlog.CommandUp, Workspace: "workspace", WorkspaceID: "w1", Team: "demo", Project: env.ProjectRoot.String(), TeamYAML: filepath.Join(alias, "teams", "demo", "team.yaml")}
+	old := launchlog.Record{Command: launchlog.CommandUp, Workspace: "workspace", WorkspaceID: "w1", Instance: "demo", Project: env.ProjectRoot.String(), TeamYAML: filepath.Join(alias, "teams", "demo", "team.yaml")}
 	if err := log.Append(old); err != nil {
 		t.Fatal(err)
 	}

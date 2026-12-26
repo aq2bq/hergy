@@ -9,7 +9,7 @@ import (
 )
 
 func TestSessionlogKeepsSavedReasons(t *testing.T) {
-	team, err := domainname.ParseTeamName("demo")
+	team, err := domainname.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -97,7 +97,7 @@ func (r *recoverySessionRex) ReadBlock(block rexid.Block, method string, out any
 func recoverySessionLaunch(t *testing.T) (*staffing.Launch, staffing.Agent) {
 	t.Helper()
 	const label = "demo-lead"
-	launch := staffing.Restore(staffing.Registration{Ref: "generation", Team: "demo",
+	launch := staffing.Restore(staffing.Registration{Ref: "generation", Instance: "demo",
 		Invocations: map[string]staffing.Invocation{
 			label: {Label: label, ID: "original", Kind: agentkind.FromRecord("codex"),
 				Window: "window", Pane: "block:01a27827-3a33-7c5c-b1d2-efc82d98023c"},

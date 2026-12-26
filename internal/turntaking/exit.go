@@ -9,7 +9,7 @@ import (
 
 // ObserveExit makes one registered invocation unavailable without ending its
 // member's pending handoffs while Recovery can still replace it.
-func (t *Team) ObserveExit(exit staffing.AgentExited) bool {
+func (t *Instance) ObserveExit(exit staffing.AgentExited) bool {
 	if !exit.Valid() {
 		return false
 	}
@@ -23,7 +23,7 @@ func (t *Team) ObserveExit(exit staffing.AgentExited) bool {
 
 // UnsettledExits reports previously accepted exit observations that are
 // waiting for a Recovery decision.
-func (t *Team) UnsettledExits() []staffing.AgentRef {
+func (t *Instance) UnsettledExits() []staffing.AgentRef {
 	var refs []staffing.AgentRef
 	for _, member := range t.members {
 		if a := member.agent; a != nil && a.exited && !a.exitSettled {
@@ -35,7 +35,7 @@ func (t *Team) UnsettledExits() []staffing.AgentRef {
 
 // SettleExit closes work for an observed exit only after Recovery has ruled
 // out replacement. A replacement registered in the meantime takes precedence.
-func (t *Team) SettleExit(disposition recovery.RecipientDisposition, at time.Time) bool {
+func (t *Instance) SettleExit(disposition recovery.RecipientDisposition, at time.Time) bool {
 	if !disposition.ReplacementRuledOut() {
 		return false
 	}
@@ -73,7 +73,7 @@ func (t *Team) SettleExit(disposition recovery.RecipientDisposition, at time.Tim
 	return true
 }
 
-func (t *Team) returnAfterExit(h *handoff, at time.Time) {
+func (t *Instance) returnAfterExit(h *handoff, at time.Time) {
 	h.state = ReturnedToOutside
 	if msg := h.message; msg != nil && (msg.state == Boxed || msg.state == Submitted) {
 		msg.state = Undelivered

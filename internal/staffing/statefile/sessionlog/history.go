@@ -16,7 +16,7 @@ import (
 // History holds the runs in the order they first appeared. Damaged lines
 // without a known or adjacent generation are recorded as Unassigned.
 type History struct {
-	Team       domainname.TeamName
+	Instance   domainname.InstanceName
 	Runs       []ArchivedRun
 	Unassigned []SessionID
 }
@@ -28,8 +28,8 @@ type ArchivedRun struct {
 	Damaged    []SessionID
 }
 
-// Teams lists the checked team names with a regular history file.
-func (l Log) Teams() ([]domainname.TeamName, error) {
+// Instances lists the checked team names with a regular history file.
+func (l Log) Instances() ([]domainname.InstanceName, error) {
 	entries, err := os.ReadDir(l.dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -37,13 +37,13 @@ func (l Log) Teams() ([]domainname.TeamName, error) {
 	if err != nil {
 		return nil, err
 	}
-	var teams []domainname.TeamName
+	var teams []domainname.InstanceName
 	for _, entry := range entries {
 		raw, ok := strings.CutSuffix(entry.Name(), ".jsonl")
 		if !ok || !entry.Type().IsRegular() {
 			continue
 		}
-		if name, err := domainname.ParseTeamName(raw); err == nil {
+		if name, err := domainname.ParseInstanceName(raw); err == nil {
 			teams = append(teams, name)
 		}
 	}
@@ -52,24 +52,24 @@ func (l Log) Teams() ([]domainname.TeamName, error) {
 
 // History reads one line at a time so a damaged run does not obscure an
 // intact run. The recorder's strict Read still rejects damaged input.
-func (l Log) History(team domainname.TeamName) (History, error) {
+func (l Log) History(team domainname.InstanceName) (History, error) {
 	path, err := l.path(team)
 	if err != nil {
-		return History{Team: team}, err
+		return History{Instance: team}, err
 	}
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return History{Team: team}, nil
+		return History{Instance: team}, nil
 	}
 	if err != nil {
-		return History{Team: team}, err
+		return History{Instance: team}, err
 	}
 	defer func() { _ = f.Close() }()
 	return readHistory(f, team)
 }
 
-func readHistory(f *os.File, team domainname.TeamName) (History, error) {
-	h := historyReader{History: History{Team: team}, indices: make(map[string]int)}
+func readHistory(f *os.File, team domainname.InstanceName) (History, error) {
+	h := historyReader{History: History{Instance: team}, indices: make(map[string]int)}
 	reader := bufio.NewReader(f)
 	for {
 		line, err := reader.ReadBytes('\n')
@@ -95,7 +95,7 @@ type historyReader struct {
 
 func (h *historyReader) add(line []byte) {
 	var record Record
-	if json.Unmarshal(line, &record) == nil && record.Team == h.Team.String() && record.Generation != "" && validPhase(record.Phase) {
+	if json.Unmarshal(line, &record) == nil && record.Instance == h.Instance.String() && record.Generation != "" && validPhase(record.Phase) {
 		if record.Reason == unknownReason && record.unknownReason == "herdr_error" {
 			record.Reason = AgentReadError
 		}
@@ -108,7 +108,7 @@ func (h *historyReader) add(line []byte) {
 
 	team, generation, id := damagedFields(line)
 	switch {
-	case team == h.Team.String() && generation != "":
+	case team == h.Instance.String() && generation != "":
 		run := h.run(generation)
 		run.Damaged = append(run.Damaged, id)
 	case id != (SessionID{}):

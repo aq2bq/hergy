@@ -41,9 +41,9 @@ type LaunchInputs struct {
 func (s Reading) SameReading(other Reading) bool { return source.SameVersion(s.file, other.file) }
 
 // Name is the checked team name identifying this run.
-func (s Reading) Name() domainname.TeamName {
+func (s Reading) Name() domainname.InstanceName {
 	if s.model == nil {
-		return domainname.TeamName{}
+		return domainname.InstanceName{}
 	}
 	return s.model.Name()
 }

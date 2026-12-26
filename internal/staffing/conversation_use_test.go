@@ -11,7 +11,7 @@ func TestConversationConflictUsesOnlyCompetingNativeConversations(t *testing.T) 
 	start := time.Unix(10, 100)
 	current := ConversationUse{
 		Key:   ConversationKey{Agent: "agent", Kind: "native", Value: "first"},
-		Owner: ConversationOwnerInference{Team: "team", Generation: "first", Agent: "lead"},
+		Owner: ConversationOwnerInference{Instance: "team", Generation: "first", Agent: "lead"},
 		Start: start, End: start.Add(100), Complete: true,
 	}
 	other := current

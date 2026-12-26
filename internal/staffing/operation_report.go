@@ -25,24 +25,24 @@ const (
 
 // LaunchNotice carries the facts of one milestone.
 type LaunchNotice struct {
-	Kind    LaunchNoticeKind
-	Team    string
-	Member  string
-	Members []string
-	Tab     string
-	TabID   string
-	Pane    PaneRef
-	Rows    int
-	Cause   error
+	Kind     LaunchNoticeKind
+	Instance string
+	Member   string
+	Members  []string
+	Tab      string
+	TabID    string
+	Pane     PaneRef
+	Rows     int
+	Cause    error
 }
 
 func (LaunchNotice) staffingReport() {}
 
 // PlacementReport keeps members in execution order within each outcome.
 type PlacementReport struct {
-	Restarted, Added []string
-	Team, Tab, TabID string
-	SuggestResend    bool
+	Restarted, Added     []string
+	Instance, Tab, TabID string
+	SuggestResend        bool
 }
 
 // Notices gives the placement summaries in their reporting order.
@@ -54,7 +54,7 @@ func (r PlacementReport) Notices() []LaunchNotice {
 	if len(r.Added) != 0 {
 		notices = append(notices, LaunchNotice{Kind: MembersAdded, Members: r.Added, Tab: r.Tab, TabID: r.TabID})
 		if r.SuggestResend {
-			notices = append(notices, LaunchNotice{Kind: ResendSuggested, Team: r.Team})
+			notices = append(notices, LaunchNotice{Kind: ResendSuggested, Instance: r.Instance})
 		}
 	}
 	return notices
@@ -103,8 +103,8 @@ const (
 
 // StartupContinuation carries the operation and its original command when needed.
 type StartupContinuation struct {
-	Operation StartupOperation
-	Team, Up  string
+	Operation    StartupOperation
+	Instance, Up string
 }
 
 // StartupWait identifies the question and where it needs an answer.

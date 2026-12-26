@@ -11,11 +11,11 @@ import (
 func TestNamingKeepsTheRunningAndProspectiveBranches(t *testing.T) {
 	member, _ := name.ParseMemberName("lead")
 	worker, _ := name.ParseWorkerName("build")
-	team, _ := name.ParseTeamName("hotfix")
+	team, _ := name.ParseInstanceName("hotfix")
 	template, _ := name.ParseTemplateName("Upper")
 	running := name.RunningNames(team.Ref())
 	prospective := name.TemplateNames(template)
-	legacy := name.RunningNames(name.TeamFromObservation(fixtureObservation("Upper")))
+	legacy := name.RunningNames(name.InstanceFromObservation(fixtureObservation("Upper")))
 	for _, tc := range []struct {
 		names          name.Naming
 		member, worker string
@@ -55,7 +55,7 @@ func TestObservedWorkerDerivesItsAgentFromOneLabel(t *testing.T) {
 		{"worker:team/a/b", "team", "a/b", "team-a/b"},
 	} {
 		worker, ok := fixtureObservation(tc.label).WorkerTab()
-		if !ok || worker.Team().String() != tc.team || worker.Short().String() != tc.short || worker.Agent().String() != tc.agent || worker.Label().String() != tc.label {
+		if !ok || worker.Instance().String() != tc.team || worker.Short().String() != tc.short || worker.Agent().String() != tc.agent || worker.Label().String() != tc.label {
 			t.Fatalf("WorkerTab(%q) = %+v, %v", tc.label, worker, ok)
 		}
 	}

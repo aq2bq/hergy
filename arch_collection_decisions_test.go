@@ -34,13 +34,13 @@ var collectionReadings = map[string]string{
 	"internal/recovery/rexadapter.ObserveLive -> internal/staffing.Agent.MatchesRecoveryStart":       "Checks that the start data exists before the conversation read.",
 	"internal/recovery/rexadapter.ObserveLive -> internal/recovery.Observation.ReadLiveConversation": "Checks the result of the preceding conversation read.",
 	"internal/staffing/rexadapter/launcher.waitDownPanes -> internal/staffing.LaunchDown.TimedOut":   "Stops polling the closed panes at the deadline.",
-	"internal/app.planTeam -> internal/staffing.Plan.HasLegacyReceipt":                               "Renders a warning already computed by the member plan.",
-	"internal/app.planTeam -> internal/staffing.Plan.Changed":                                        "Renders the member's existing apply plan.",
+	"internal/app.planInstance -> internal/staffing.Plan.HasLegacyReceipt":                           "Renders a warning already computed by the member plan.",
+	"internal/app.planInstance -> internal/staffing.Plan.Changed":                                    "Renders the member's existing apply plan.",
 	"internal/app.resumeOverrides -> internal/staffing.ConversationSelection.ConflictsWith":          "Checks an already selected conversation before opening a pane.",
 	"internal/app.restart -> internal/recovery.Record.ObservationFailed":                             "Saves the attempt after the pane read failed.",
 	"internal/app.restart -> internal/recovery.Record.MayClaim":                                      "Claims an offered candidate after reading its pane.",
-	"internal/app.observeTurnExits -> internal/turntaking.Team.ObserveExit":                          "Records each witnessed signal and tracks whether persistence is needed.",
-	"internal/app.settleTurnExits -> internal/turntaking.Team.SettleExit":                            "Applies each resolved exit and tracks whether persistence is needed.",
+	"internal/app.observeTurnExits -> internal/turntaking.Instance.ObserveExit":                      "Records each witnessed signal and tracks whether persistence is needed.",
+	"internal/app.settleTurnExits -> internal/turntaking.Instance.SettleExit":                        "Applies each resolved exit and tracks whether persistence is needed.",
 }
 
 func collectionCalls(pkg architecturePackage, file *ast.File, observations map[observationType][]string) []collectionCall {

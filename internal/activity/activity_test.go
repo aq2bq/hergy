@@ -68,7 +68,7 @@ func TestOfStates(t *testing.T) {
 	cases := []struct {
 		name     string
 		in       Input
-		state    turntaking.TeamActivity
+		state    turntaking.InstanceActivity
 		line     string
 		last     string
 		stalled  time.Duration
@@ -127,7 +127,7 @@ func TestOfStates(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			c.in.Team = fixtureSeen("demo")
+			c.in.Instance = fixtureSeen("demo")
 			c.in.Now = now
 			got := Of(c.in)
 			if got.State != c.state {
@@ -161,7 +161,7 @@ func TestOfStates(t *testing.T) {
 // stopped for hours (5.2). The node waiting for the human comes first.
 func TestOfLowerBound(t *testing.T) {
 	in := Input{
-		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Team: fixtureSeen("demo"),
+		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Instance: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Seen:   map[string]Watch{"demo-lead": watchedAgo(9 * time.Minute)},
@@ -185,9 +185,9 @@ func TestOfLowerBound(t *testing.T) {
 // waits for the human.
 func TestOfNoAgents(t *testing.T) {
 	got := Of(Input{
-		Team:  fixtureSeen("demo"),
-		Graph: graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
-		Now:   now,
+		Instance: fixtureSeen("demo"),
+		Graph:    graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
+		Now:      now,
 	})
 	if got.State != turntaking.Stalled {
 		t.Errorf("State = %v, want Stalled", got.State)
@@ -212,7 +212,7 @@ func TestOfNoAgents(t *testing.T) {
 // second. There is no lower bound either, because nothing was watched.
 func TestOfUnknownLength(t *testing.T) {
 	got := Of(Input{
-		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Team: fixtureSeen("demo"),
+		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}), Instance: fixtureSeen("demo"),
 		Graph:  graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 4}},
 		Now:    now,
@@ -235,8 +235,8 @@ func TestOfUnknownLength(t *testing.T) {
 // out of the graph's nodes.
 func TestTeamHired(t *testing.T) {
 	got := Of(Input{
-		Team:  fixtureSeen("demo"),
-		Graph: graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
+		Instance: fixtureSeen("demo"),
+		Graph:    graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{
 			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "working", Seq: 1},
 			{Agent: fixtureSeen("demo-zoe"), Status: "idle", Seq: 2},
@@ -265,8 +265,8 @@ func TestTeamHired(t *testing.T) {
 // so a team whose only working agent is a worker does not read as stopped.
 func TestOfWorkerAgent(t *testing.T) {
 	got := Of(Input{
-		Team:  fixtureSeen("demo"),
-		Graph: graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
+		Instance: fixtureSeen("demo"),
+		Graph:    graphOf([]string{"lead"}, [2]string{"human", "lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{
 			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 1},
 			{Agent: fixtureSeen("demo-coder"), Status: "working", Seq: 2},
@@ -287,7 +287,7 @@ func TestOfWorkerAgent(t *testing.T) {
 // TestSort: the teams waiting for a human come first, the one waiting longest
 // first, then the stopped ones, then the working ones (5.2).
 func TestSort(t *testing.T) {
-	teams := []Team{
+	teams := []Instance{
 		{Name: fixtureSeen("working"), State: turntaking.TeamWorking},
 		{Name: fixtureSeen("stopped-short"), State: turntaking.Stalled, Stalled: time.Minute},
 		{Name: fixtureSeen("answer"), State: turntaking.WaitingAnswer, Stalled: 2 * time.Minute},
@@ -304,7 +304,7 @@ func TestSort(t *testing.T) {
 }
 
 // names is the order of the teams, for a failure message.
-func names(teams []Team) []string {
+func names(teams []Instance) []string {
 	out := make([]string, 0, len(teams))
 	for _, team := range teams {
 		out = append(out, team.Name.String())
@@ -376,7 +376,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			c.in.Team, c.in.Now = fixtureSeen("demo"), now
+			c.in.Instance, c.in.Now = fixtureSeen("demo"), now
 			if got := Of(c.in).Line; got != c.want {
 				t.Errorf("Line = %q, want %q", got, c.want)
 			}
@@ -385,7 +385,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 }
 
 func TestResponseOrderWithoutTemplateMatchesTheObservedNodeList(t *testing.T) {
-	team := Of(Input{Team: name.Observe("demo"), Agents: []Agent{
+	team := Of(Input{Instance: name.Observe("demo"), Agents: []Agent{
 		{Node: name.Observe("a"), Agent: name.Observe("demo-a"), Status: "blocked", Seq: 1},
 		{Node: name.Observe("b"), Agent: name.Observe("demo-b"), Status: "blocked", Seq: 2},
 	}})

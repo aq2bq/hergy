@@ -53,7 +53,7 @@ type ObservedStop struct {
 
 // ObserveStop takes a stop transition qualified by the boundary. A hook-only
 // feed qualifies a new done report, but does not qualify ordinary idle.
-func (t *Team) observeStop(a *Agent, stop ObservedStop) {
+func (t *Instance) observeStop(a *Agent, stop ObservedStop) {
 	if !t.ownsAgent(a) || !a.readiness.acceptsBox() {
 		return
 	}
@@ -79,7 +79,7 @@ func sameStop(old, next *ObservedStop) bool {
 	return old.Seq == next.Seq
 }
 
-func (t *Team) checkStopReading(a *Agent, current ObservedStop, at time.Time, reply func() string) *turnResult {
+func (t *Instance) checkStopReading(a *Agent, current ObservedStop, at time.Time, reply func() string) *turnResult {
 	if !t.ownsAgent(a) || a.stop == nil {
 		return nil
 	}
@@ -93,21 +93,21 @@ func (t *Team) checkStopReading(a *Agent, current ObservedStop, at time.Time, re
 	return t.finishStop(a, at, LateStopInference, reply())
 }
 
-func (t *Team) finishStop(a *Agent, at time.Time, route EndRoute, reply string) *turnResult {
+func (t *Instance) finishStop(a *Agent, at time.Time, route EndRoute, reply string) *turnResult {
 	stop := a.stop
 	a.stop = nil
 	result := t.finish(stop.turn, TurnEnd{Route: route, At: at, Stop: stop}, reply)
 	return &result
 }
 
-func (t *Team) turnToEnd(a *Agent, at time.Time) *turn {
+func (t *Instance) turnToEnd(a *Agent, at time.Time) *turn {
 	if a.current != nil {
 		return a.current
 	}
 	return t.begin(a, SeenMidTurnInference, at)
 }
 
-func (t *Team) turnDoneReading(notice staffing.AcceptedTurnDone, stop *ObservedStop, matchObservedStop bool, readAt time.Time) (*turnResult, bool) {
+func (t *Instance) turnDoneReading(notice staffing.AcceptedTurnDone, stop *ObservedStop, matchObservedStop bool, readAt time.Time) (*turnResult, bool) {
 	if !notice.Valid() || notice.Agent().Member.Launch != t.launch {
 		return nil, true
 	}
@@ -149,7 +149,7 @@ func (t *Team) turnDoneReading(notice staffing.AcceptedTurnDone, stop *ObservedS
 	return result, false
 }
 
-func (t *Team) finishTurnDoneRead(a *Agent, at time.Time, source, reply string, stop *ObservedStop, matchObservedStop bool, readAt time.Time) (result *turnResult, dropped bool) {
+func (t *Instance) finishTurnDoneRead(a *Agent, at time.Time, source, reply string, stop *ObservedStop, matchObservedStop bool, readAt time.Time) (result *turnResult, dropped bool) {
 	if !t.ownsAgent(a) {
 		return nil, true
 	}
@@ -210,7 +210,7 @@ func (a *Agent) hookPrecedesCurrent(written time.Time) bool {
 		current.start != LegacyStartInference && written.Before(current.startedAt)
 }
 
-func (t *Team) finishExitedTurnDone(a *Agent, at time.Time, source, reply string, stop *ObservedStop) (*turnResult, bool) {
+func (t *Instance) finishExitedTurnDone(a *Agent, at time.Time, source, reply string, stop *ObservedStop) (*turnResult, bool) {
 	// The accepted reply is still evidence, even after the wait was
 	// settled. Preserve it for the outside without starting a question.
 	turn := a.last

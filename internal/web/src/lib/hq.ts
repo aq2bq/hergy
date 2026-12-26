@@ -15,7 +15,7 @@
 // （チームの図の部品）、lib/hq/run.js（一覧の「動き」の欄）、lib/hq/sheets.js
 // （欄と探す欄）。画面はここから import して読む。
 import {
-  st, setRunning, projectName, runningTeam, templateOf, bandActivity,
+  st, setRunning, projectName, runningInstance, templateOf, bandActivity,
   readAll, readCore, readGroups, readRunning, startReads,
 } from './hq/state.js';
 import { parseOpen, readOpen, token, writeOpen } from './address.js';
@@ -24,7 +24,7 @@ import {
   closeSheet, projectsSheet, startSheet, stopSheet, mountSearch, moveSel,
   resetSearch, searchHook, sheetOpen, searchBoxOpen, closeBox,
 } from './hq/sheets.js';
-import { TeamFigure } from './hq/figure.js';
+import { InstanceFigure } from './hq/figure.js';
 
 declare global {
   interface Window {
@@ -105,8 +105,8 @@ function stickBar() {
 // A screen imports what it reads: nothing of the headquarters goes through a
 // global any more.
 export {
-  st as state, setRunning, token, parseOpen, readOpen, writeOpen, projectName, runningTeam, templateOf, readGroups, bandActivity,
-  readRunning, readCore, readAll, stopSheet, startSheet, closeSheet, RunCell, TeamFigure,
+  st as state, setRunning, token, parseOpen, readOpen, writeOpen, projectName, runningInstance, templateOf, readGroups, bandActivity,
+  readRunning, readCore, readAll, stopSheet, startSheet, closeSheet, RunCell, InstanceFigure,
 };
 
 function showSearch(open: boolean): void {

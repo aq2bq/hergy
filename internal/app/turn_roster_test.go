@@ -18,7 +18,7 @@ import (
 func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	st := &turnfile.LegacyState{Team: "demo", Holder: "old", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
+	st := &turnfile.LegacyState{Instance: "demo", Holder: "old", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
 	if err := turnfile.WriteLegacy(f.w.watch.Path, st); err != nil {
 		t.Fatal(err)
 	}
@@ -41,13 +41,13 @@ func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 func TestWatcherIgnoresAnObservedWorkerWithoutARegisteredStart(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	f.w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
-		return []staffingrex.TeamTab{{ID: "tw", Label: fixtureSeen("worker:demo/worker"), Agents: fixtureSeenList([]string{"demo-worker"})}}, f.agents, true, nil
+	f.w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
+		return []staffingrex.InstanceTab{{ID: "tw", Label: fixtureSeen("worker:demo/worker"), Agents: fixtureSeenList([]string{"demo-worker"})}}, f.agents, true, nil
 	}
 	f.set("demo-worker", "working", 1)
 	f.tell(t, "worker")
 	f.w.tick()
-	if f.w.watch.Team().NamedMember("worker") != nil || f.w.display().Holder != "human" || len(f.w.display().Waits) != 0 {
+	if f.w.watch.Instance().NamedMember("worker") != nil || f.w.display().Holder != "human" || len(f.w.display().Waits) != 0 {
 		t.Fatalf("observation admitted an unregistered worker: %+v", f.w.display())
 	}
 }
@@ -89,7 +89,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	if err := turnfile.WriteLegacy(f.w.watch.Path, &turnfile.LegacyState{Team: "demo", Holder: "human", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}}}); err != nil {
+	if err := turnfile.WriteLegacy(f.w.watch.Path, &turnfile.LegacyState{Instance: "demo", Holder: "human", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.w.load(); err != nil {
@@ -130,7 +130,7 @@ func TestWatcherCanFollowARetriedStartAfterCancellation(t *testing.T) {
 
 	a := stage()
 	f.w.tick()
-	team := f.w.watch.Team()
+	team := f.w.watch.Instance()
 	pending := team.NamedMember("reviewer")
 	if pending == nil || pending.Agent() != nil {
 		t.Fatalf("pending participation = %+v", pending)

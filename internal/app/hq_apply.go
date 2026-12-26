@@ -37,7 +37,7 @@ func (h *hqRead) ApplyMembers(names []string) (hqprogress.Launch, error) {
 			}
 		})
 		input.Accepted = func(selection ApplySelection) {
-			op = h.launches.Start(applyLaunch(selection.Selected), selection.Teams(), cancel, "")
+			op = h.launches.Start(applyLaunch(selection.Selected), selection.Instances(), cancel, "")
 			ready <- answer{launch: op.Snapshot()}
 		}
 		_, err := Apply(ctx, input)
@@ -73,16 +73,16 @@ func applyLaunch(selected []PlannedMember) hqprogress.Launch {
 		Action: display.ActionApply, Phase: "starting", Steps: []hqprogress.Step{},
 		Members: shortsOfStarts(selected),
 	}
-	first := selected[0].Team
+	first := selected[0].Instance
 	same := true
 	for _, member := range selected {
-		if member.Team.Name != first.Name {
+		if member.Instance.Name != first.Name {
 			same = false
 			break
 		}
 	}
 	if same {
-		launch.Team = first.Name.String()
+		launch.Instance = first.Name.String()
 		launch.Template = first.Template
 		launch.Project = first.Project
 		launch.ProjectName = first.ProjectName

@@ -13,14 +13,14 @@ func TestWatcherDomainReadinessAndQuestionReplies(t *testing.T) {
 	for _, readiness := range []Readiness{Unknown, WaitingForPermission} {
 		dev.Agent().ReadStatus(readiness, at)
 		r.recordTell(lead.Party(), dev.Party(), "held", at, true)
-		if readDelivery(r.Team, dev, dev.Agent().readiness, at) != nil || len(dev.Box()) == 0 {
+		if readDelivery(r.Instance, dev, dev.Agent().readiness, at) != nil || len(dev.Box()) == 0 {
 			t.Fatalf("the watcher delivered a box while readiness was %v", readiness)
 		}
 	}
 	dev.Agent().ReadStatus(Idle, at.Add(time.Second))
-	r.DeliveryReceived(readDelivery(r.Team, dev, Idle, at.Add(time.Second)))
-	readWorking(r.Team, dev.Agent(), at.Add(2*time.Second), false)
-	readHook(r.Team, acceptedHook(t, dev.Agent(), at.Add(3*time.Second), "result"), false)
+	r.DeliveryReceived(readDelivery(r.Instance, dev, Idle, at.Add(time.Second)))
+	readWorking(r.Instance, dev.Agent(), at.Add(2*time.Second), false)
+	readHook(r.Instance, acceptedHook(t, dev.Agent(), at.Add(3*time.Second), "result"), false)
 	dev.Agent().ReadStatus(Idle, at.Add(4*time.Second))
 	q := dev.Question()
 	if q == nil || dev.question.turn.reply != "result" || len(q.Waiting()) != 1 || q.Waiting()[0].Name != "lead" {
@@ -51,9 +51,9 @@ func TestWatcherDomainReadinessAndQuestionReplies(t *testing.T) {
 			t.Fatalf("answer %q = %q, want %q", item.text, got, item.want)
 		}
 	}
-	readWorking(r.Team, lead.Agent(), at.Add(5*time.Second), false)
-	readWorking(r.Team, dev.Agent(), at.Add(6*time.Second), false)
-	readHook(r.Team, acceptedHook(t, dev.Agent(), at.Add(7*time.Second), "lead"), false)
+	readWorking(r.Instance, lead.Agent(), at.Add(5*time.Second), false)
+	readWorking(r.Instance, dev.Agent(), at.Add(6*time.Second), false)
+	readHook(r.Instance, acceptedHook(t, dev.Agent(), at.Add(7*time.Second), "lead"), false)
 	if messages := lead.Box(); len(messages) != 1 || messages[0].Text() != "result" || dev.Question() != nil {
 		t.Fatalf("complete answer while recipient is working: box=%v question=%v", messages, dev.Question())
 	}

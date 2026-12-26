@@ -22,9 +22,9 @@ func (l *Launch) RecordStartup(result StartupResult) {
 // the launch.
 func (l *Launch) Reserved() bool { return l != nil && l.registration.Reserved }
 
-// CanUpWithTeamName permits replacing a published launch after all its panes
+// CanUpWithInstanceName permits replacing a published launch after all its panes
 // have been observed absent. A starting launch keeps its reservation.
-func (l *Launch) CanUpWithTeamName(result LaunchDown) bool {
+func (l *Launch) CanUpWithInstanceName(result LaunchDown) bool {
 	return !l.Reserved() && l.CanFinishDown(result)
 }
 

@@ -23,7 +23,7 @@ func TestLegacyPayloadAndBlobsDoNotAffectHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, err := log.Read()
-	want := Record{Time: "2026-11-01T01:00:00Z", Command: CommandUp, Project: projectPath("/project").String(), Team: "alias", TeamYAML: projectPath("/project/team.yaml").String(), Workspace: "workspace", WorkspaceID: "w1"}
+	want := Record{Time: "2026-11-01T01:00:00Z", Command: CommandUp, Project: projectPath("/project").String(), Instance: "alias", TeamYAML: projectPath("/project/team.yaml").String(), Workspace: "workspace", WorkspaceID: "w1"}
 	want.resolvePaths()
 	if err != nil || !reflect.DeepEqual(records, []Record{want}) {
 		t.Fatalf("legacy metadata=%+v err=%v", records, err)
@@ -31,7 +31,7 @@ func TestLegacyPayloadAndBlobsDoNotAffectHistory(t *testing.T) {
 	if got, found, err := log.Latest(projectPath("/project/team.yaml")); err != nil || !found || !reflect.DeepEqual(got, want) {
 		t.Fatalf("legacy latest=%+v found=%t err=%v", got, found, err)
 	}
-	if err := log.Append(Record{Command: CommandReprompt, Team: "alias"}); err != nil {
+	if err := log.Append(Record{Command: CommandReprompt, Instance: "alias"}); err != nil {
 		t.Fatal(err)
 	}
 	after, err := os.ReadFile(path)

@@ -50,7 +50,7 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 				t.Fatal(err)
 			}
 			workspace := staffingfile.Workspace{ID: teststate.LaunchSession}
-			driver, generation, err := start.Begin(store, r.ModelTeamName(), launchFacts(in.Env, r, workspace, in.Now), "", staffing.LaunchDown{})
+			driver, generation, err := start.Begin(store, r.ModelInstanceName(), launchFacts(in.Env, r, workspace, in.Now), "", staffing.LaunchDown{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 			// would leave behind, before the normal startup finalizer runs.
 			switch tc.checkpoint {
 			case "block created but not registered":
-				if _, err := store.StageMemberStart(r.ModelTeamName(), generation, first.Name.String(), first.Kind, staffing.ConversationSelection{}); err != nil {
+				if _, err := store.StageMemberStart(r.ModelInstanceName(), generation, first.Name.String(), first.Kind, staffing.ConversationSelection{}); err != nil {
 					t.Fatal(err)
 				}
 				window, block = startUnregisteredRexIdentityBlock(t, root, first)
@@ -91,7 +91,7 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 			if out := mustRun(t, "status", "--lang", "en"); !strings.Contains(out, tc.status) {
 				t.Fatalf("status = %s, want %q", out, tc.status)
 			}
-			_, err = StartTeam(t.Context(), in)
+			_, err = StartInstance(t.Context(), in)
 			if !rexIdentityReservedRefusal(err) || calls(t, trace) != before {
 				t.Fatalf("retry up = %v, want a reservation refusal with down guidance; Rex calls = %s", err, calls(t, trace))
 			}
@@ -127,9 +127,9 @@ func TestRexConcurrentUpCannotDisplaceReservedLaunch(t *testing.T) {
 			calls(t, filepath.Join(root, "calls")) != "" {
 			t.Fatalf("up before placing the first pane = %+v", saved.Staffing().Registration())
 		}
-		_, retryErr = StartTeam(t.Context(), retry)
+		_, retryErr = StartInstance(t.Context(), retry)
 	}
-	if _, err := StartTeam(t.Context(), first); err != nil {
+	if _, err := StartInstance(t.Context(), first); err != nil {
 		t.Fatal(err)
 	}
 	if reserved == "" || !rexIdentityReservedRefusal(retryErr) {
@@ -142,7 +142,7 @@ func TestRexConcurrentUpCannotDisplaceReservedLaunch(t *testing.T) {
 	if out := mustRun(t, "status", "demo", "--lang", "en"); !strings.Contains(out, "demo-lead: idle") {
 		t.Fatalf("status after the first up completed = %s", out)
 	}
-	if _, err := StartTeam(t.Context(), retry); err == nil || !strings.Contains(err.Error(), "is already running") {
+	if _, err := StartInstance(t.Context(), retry); err == nil || !strings.Contains(err.Error(), "is already running") {
 		t.Fatalf("up after the first launch completed = %v", err)
 	}
 	downRexIdentityBaseline(t, retry, 2)
@@ -161,7 +161,7 @@ func TestRexDownCanEndAReservedUpBeforeItsFirstPane(t *testing.T) {
 		downRexIdentityBaseline(t, in, 0)
 		stopped = true
 	}
-	_, err := StartTeam(t.Context(), in)
+	_, err := StartInstance(t.Context(), in)
 	if !stopped || err == nil || !strings.Contains(err.Error(), "team run changed") {
 		t.Fatalf("interrupted up = %v, down ran = %v", err, stopped)
 	}
@@ -237,7 +237,7 @@ func TestRexUpRefusesARegistrationChangedDuringItsFinalPaneRead(t *testing.T) {
 			})
 			trace := filepath.Join(root, "calls")
 			before := calls(t, trace)
-			_, err = StartTeam(t.Context(), in)
+			_, err = StartInstance(t.Context(), in)
 			select {
 			case changeErr := <-changed:
 				if changeErr != nil {
@@ -277,7 +277,7 @@ func TestRexUpRefusesUnreadableStateBeforeBoot(t *testing.T) {
 			writeFile(t, path, "{")
 		}
 	}
-	_, err := StartTeam(t.Context(), in)
+	_, err := StartInstance(t.Context(), in)
 	if err == nil || !strings.Contains(err.Error(), "cannot save the running team instance state") {
 		t.Fatalf("up with unreadable state = %v", err)
 	}
@@ -321,7 +321,7 @@ func downRexIdentityBaseline(t *testing.T, in StartInput, members int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := DownTeam(t.Context(), DownInput{Env: in.Env, Target: target, Timeout: 2000})
+	result, err := DownInstance(t.Context(), DownInput{Env: in.Env, Target: target, Timeout: 2000})
 	if err != nil || result.Closed.Members != members {
 		t.Fatalf("down closed %+v, err = %v", result.Closed, err)
 	}

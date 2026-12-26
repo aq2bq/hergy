@@ -18,17 +18,17 @@ func (*Down) kind() Kind { return KindDown }
 // Status selects the running team to inspect.
 type Status struct {
 	projectOption
-	Team target.Input
-	JSON bool
+	Instance target.Input
+	JSON     bool
 }
 
 func (*Status) kind() Kind { return KindStatus }
 
 // Transcript selects a team run from its transcript history.
 type Transcript struct {
-	Team target.Input
-	Run  int
-	JSON bool
+	Instance target.Input
+	Run      int
+	JSON     bool
 }
 
 func (*Transcript) kind() Kind { return KindTranscript }
@@ -36,7 +36,7 @@ func (*Transcript) kind() Kind { return KindTranscript }
 // Refresh selects members to restart.
 type Refresh struct {
 	projectOption
-	Team           target.Input
+	Instance       target.Input
 	Member         string
 	All, Dry, JSON bool
 	Timeout        int
@@ -47,7 +47,7 @@ func (*Refresh) kind() Kind { return KindRefresh }
 // Reprompt selects members to send the bootstrap prompt to again.
 type Reprompt struct {
 	projectOption
-	Team           target.Input
+	Instance       target.Input
 	Member         string
 	All, Dry, JSON bool
 }
@@ -57,7 +57,7 @@ func (*Reprompt) kind() Kind { return KindReprompt }
 // Apply selects changes to apply to a running team.
 type Apply struct {
 	projectOption
-	Team      target.Input
+	Instance  target.Input
 	Members   []string
 	Dry, JSON bool
 	Timeout   int
@@ -68,8 +68,8 @@ func (*Apply) kind() Kind { return KindApply }
 // Focus selects the member to focus.
 type Focus struct {
 	projectOption
-	Team   target.Input
-	Member string
+	Instance target.Input
+	Member   string
 }
 
 func (*Focus) kind() Kind { return KindFocus }
@@ -77,7 +77,7 @@ func (*Focus) kind() Kind { return KindFocus }
 // Nudge selects a recipient and carries the message text.
 type Nudge struct {
 	projectOption
-	Team         target.Input
+	Instance     target.Input
 	Member, Body string
 	Dry          bool
 }
@@ -87,9 +87,9 @@ func (*Nudge) kind() Kind { return KindNudge }
 // Stop selects the member whose turn is interrupted.
 type Stop struct {
 	projectOption
-	Team   target.Input
-	Member string
-	Dry    bool
+	Instance target.Input
+	Member   string
+	Dry      bool
 }
 
 func (*Stop) kind() Kind { return KindStop }
@@ -97,7 +97,7 @@ func (*Stop) kind() Kind { return KindStop }
 // Tell carries a recipient, sender, and message.
 type Tell struct {
 	projectOption
-	Team               target.Input
+	Instance           target.Input
 	Member, Body, From string
 	Dry                bool
 }
@@ -107,7 +107,7 @@ func (*Tell) kind() Kind { return KindTell }
 // Hire carries the worker name, purpose, and task.
 type Hire struct {
 	projectOption
-	Team                      target.Input
+	Instance                  target.Input
 	Name, Purpose, Task, From string
 	Dry, JSON                 bool
 	Timeout                   int
@@ -118,15 +118,15 @@ func (*Hire) kind() Kind { return KindHire }
 // Turns selects a team to watch or read its log.
 type Turns struct {
 	projectOption
-	Team target.Input
-	Log  bool
+	Instance target.Input
+	Log      bool
 }
 
 func (*Turns) kind() Kind { return KindTurns }
 
 // TurnDone carries a harness signal from the command line.
 type TurnDone struct {
-	Team         target.Input
+	Instance     target.Input
 	Member, Body string
 }
 
@@ -250,7 +250,7 @@ func turnDoneWords(o *TurnDone, words []string) error {
 	if len(words) < 2 || len(words) > 3 {
 		return problem("error.turn_done_needs_names")
 	}
-	o.Team, o.Member = target.Unresolved(words[0]), words[1]
+	o.Instance, o.Member = target.Unresolved(words[0]), words[1]
 	if len(words) == 3 {
 		o.Body = words[2]
 	}

@@ -591,7 +591,7 @@ func (k apiTeam) checkWorkerPrompt(in apiIn) (any, *apiErr) {
 	if built.Worker == nil {
 		return nil, refuse(http.StatusUnprocessableEntity, i18n.T("error.worker_prompt_required"))
 	}
-	return apiCheck{Prompt: built.Worker.Segments, PromptTeam: built.Names.Team}, nil
+	return apiCheck{Prompt: built.Worker.Segments, PromptInstanceName: built.Names.Instance}, nil
 }
 
 // checkFigure answers what is wrong with the figure a panel holds: the saved

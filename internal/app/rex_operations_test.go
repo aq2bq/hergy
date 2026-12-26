@@ -32,7 +32,7 @@ import (
 func startRexTestTeam(t *testing.T, env environment.Env, alias string) {
 	t.Helper()
 	destination := place.ExistingRexSession(teststate.LaunchSession)
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime,
+	_, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime,
 		Request: startrequest.Request{Template: fixtureTemplateName(), Name: alias, Destination: destination, Timeout: 2000}})
 	if err != nil {
 		t.Fatalf("start %s: %v", alias, err)
@@ -67,17 +67,18 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	}
 
 	var early struct {
-		Team, Project string
-		Template      string `json:"definition"`
-		TeamYAML      string `json:"team_yaml"`
-		Workspace     staffingfile.Workspace
-		StartedAt     time.Time `json:"started_at"`
-		Members       []staffingfile.Receipt
+		Instance  string `json:"team"`
+		Project   string
+		Template  string `json:"definition"`
+		TeamYAML  string `json:"team_yaml"`
+		Workspace staffingfile.Workspace
+		StartedAt time.Time `json:"started_at"`
+		Members   []staffingfile.Receipt
 	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "registration-at-run.json"))), &early); err != nil {
 		t.Fatal(err)
 	}
-	if early.Team != "alpha" || early.Template != "demo" || early.Project != f.proj ||
+	if early.Instance != "alpha" || early.Template != "demo" || early.Project != f.proj ||
 		early.TeamYAML != filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml") ||
 		early.Workspace.ID != teststate.LaunchSession || !early.StartedAt.Equal(activityNow) || len(early.Members) != 0 {
 		t.Fatalf("Rex placement saw incomplete startup facts: %+v", early)
@@ -88,7 +89,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, err := log.Read()
-	if err != nil || len(records) != 1 || records[0].Team != "alpha" || records[0].Command != launchlog.CommandUp || records[0].Project != f.proj || records[0].WorkspaceID != teststate.LaunchSession {
+	if err != nil || len(records) != 1 || records[0].Instance != "alpha" || records[0].Command != launchlog.CommandUp || records[0].Project != f.proj || records[0].WorkspaceID != teststate.LaunchSession {
 		t.Fatalf("launch history = %+v, %v", records, err)
 	}
 	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
@@ -99,7 +100,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 	}
 	stateHome := os.Getenv("XDG_STATE_HOME")
 	turn := turnfile.Path(filepath.Join(stateHome, "hergy"), "alpha")
-	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "alpha", Holder: "lead", Since: activityNow}); err != nil {
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Instance: "alpha", Holder: "lead", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(stateHome, "hergy")
@@ -154,7 +155,7 @@ func opsTeam(t *testing.T, raw string) target.Input {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return parsed.(*options.Reprompt).Team
+	return parsed.(*options.Reprompt).Instance
 }
 
 func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
@@ -165,12 +166,12 @@ func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
 	startRexTestTeam(t, env, "demo")
 	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 	turn := turnfile.Path(dir, "demo")
-	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "demo", Holder: "human", From: "lead", Since: activityNow.Add(-time.Minute)}); err != nil {
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Instance: "demo", Holder: "human", From: "lead", Since: activityNow.Add(-time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	reader := NewReader(ReaderInput{Env: env, Context: t.Context(), Now: fixedOpsTime})
 	t.Cleanup(reader.Close)
-	in := StatusInput{MemberInput: MemberInput{Env: env, Team: opsTeam(t, "demo")}, Now: fixedOpsTime}
+	in := StatusInput{MemberInput: MemberInput{Env: env, Instance: opsTeam(t, "demo")}, Now: fixedOpsTime}
 	assertRead := func(watching bool, judgement, slug string) {
 		t.Helper()
 		status, err := Status(t.Context(), in)
@@ -236,7 +237,7 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := activityNow.Add(2 * time.Minute)
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Now: func() time.Time { return at }, Timeout: 2000}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Now: func() time.Time { return at }, Timeout: 2000}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Inspect the outline."}); err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +260,7 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 	writeFile(t, templateFile, "[broken")
 
 	turn := turnfile.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
-	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Team: "demo", Holder: "a", Since: at,
+	if err := turnfile.WriteLegacy(turn, &turnfile.LegacyState{Instance: "demo", Holder: "a", Since: at,
 		Opened: map[string][]turnfile.LegacyOpening{"a": {{By: "b"}}, "helper": {{By: "a"}}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +276,7 @@ func TestRexHireAndWorkerStopKeepRunFactsSeparate(t *testing.T) {
 	if len(next.Workers()) != 1 || next.Workers()[0].Name != "demo-reader" || next.Generation() != state.Generation() || len(next.Members()) != len(state.Members()) {
 		t.Fatalf("worker stop changed the team: generation=%s, workers=%+v, members=%d", next.Generation(), next.Workers(), len(next.Members()))
 	}
-	model, saved, err := turnfile.ReadTeam(turn)
+	model, saved, err := turnfile.ReadInstance(turn)
 	if err != nil || model != nil || saved == nil || len(saved.Opened["helper"]) != 0 || len(saved.Opened["a"]) != 1 {
 		t.Fatalf("worker stop waits = %+v, %v", saved, err)
 	}
@@ -333,7 +334,7 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 			env := serveEnv(t)
 			in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 				Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000, Dry: true}}
-			if _, err := StartTeam(t.Context(), in); err != nil {
+			if _, err := StartInstance(t.Context(), in); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
@@ -348,7 +349,7 @@ func TestRexFailedLaunchKeepsOnlyPlacedRun(t *testing.T) {
 				writeFile(t, filepath.Join(root, outcome.file), outcome.value+"\n")
 			}
 			in.Dry = false
-			if _, err := StartTeam(ctx, in); err == nil {
+			if _, err := StartInstance(ctx, in); err == nil {
 				t.Fatal("up succeeded despite the fake Rex failure")
 			}
 			log, err := launchlog.Open()
@@ -399,7 +400,7 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 			startRexTestTeam(t, env, "demo")
 			dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 			path := turnfile.Path(dir, "demo")
-			if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
+			if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: "demo", Holder: "lead", Since: activityNow}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.marker != "" {
@@ -413,7 +414,7 @@ func TestRexStopKeepsTurnUntilItsCleanupBoundary(t *testing.T) {
 			cancelled, described := 0, false
 			trace := filepath.Join(root, "calls")
 			original := readFile(t, trace)
-			out, err := DownTeam(t.Context(), DownInput{Env: env, Target: target,
+			out, err := DownInstance(t.Context(), DownInput{Env: env, Target: target,
 				Now:   func() time.Time { return now },
 				Pause: func(d time.Duration) { now = now.Add(d) },
 				Observe: func(event DownEvent) {
@@ -456,7 +457,7 @@ func TestRexLaunchStillRunsWithoutWritableHistory(t *testing.T) {
 	env := serveEnv(t)
 	writeFile(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "launches"), "not a directory\n")
 	var warnings []string
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
+	_, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Warning != "" {
@@ -479,7 +480,7 @@ func TestRexStartCancellationWhileWaitingKeepsTheRunWithoutHistory(t *testing.T)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	sawQuestion, sawCancellation := false, false
-	_, err := StartTeam(ctx, StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
+	_, err := StartInstance(ctx, StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000},
 		Observe: func(e Event) {
 			if e.Progress != nil && e.Progress.Waiting != nil {
@@ -558,7 +559,7 @@ func TestRexDryWorkerAndEmptyTeamStop(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Inspect the outline."}); err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +600,7 @@ func TestRexStateUnavailableRefusesBeforePlacingABlock(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	writeFile(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "teams"), "not a directory")
-	_, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
+	_, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 		Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}})
 	if err == nil {
 		t.Fatal("startup accepted an unwritable registration directory")
@@ -622,7 +623,7 @@ func TestRexStopsOnlyTheNamedAliasInItsWorkspace(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "alpha")
-	if _, err := StartTeam(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(), Name: "beta",
+	if _, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(), Name: "beta",
 		Destination: place.ExistingRexSession(teststate.SecondLaunchSession), Timeout: 2000}}); err != nil {
 		t.Fatal(err)
 	}
@@ -674,7 +675,7 @@ func TestRexStopsOnlyTheNamedAliasInItsWorkspace(t *testing.T) {
 	free, betaBusy := false, false
 	for _, option := range options.Workspaces {
 		free = free || option.ID == teststate.LaunchSession && option.Selectable
-		betaBusy = betaBusy || option.ID == teststate.SecondLaunchSession && !option.Selectable && option.Team == "beta"
+		betaBusy = betaBusy || option.ID == teststate.SecondLaunchSession && !option.Selectable && option.Instance == "beta"
 	}
 	if !free || !betaBusy {
 		t.Fatalf("start options used an older layout: %+v", options.Workspaces)
@@ -722,14 +723,14 @@ func TestRexStopCancellationKeepsTurnAfterFirstClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := turnfile.Path(filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy"), "demo")
-	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: "demo", Holder: "lead", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	trace := filepath.Join(root, "calls")
 	original := readFile(t, trace)
-	out, err := DownTeam(ctx, DownInput{Env: env, Target: target, Now: fixedOpsTime, Observe: func(e DownEvent) {
+	out, err := DownInstance(ctx, DownInput{Env: env, Target: target, Now: fixedOpsTime, Observe: func(e DownEvent) {
 		if e.Text != "" && strings.Count(strings.TrimPrefix(readFile(t, trace), original), "close ") == 1 {
 			cancel()
 		}
@@ -758,7 +759,7 @@ func TestRexCLIAndScreenStopCloseTheCallingBlockLast(t *testing.T) {
 			t.Setenv("REX_BLOCK", lead.BlockID)
 			dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy")
 			path := turnfile.Path(dir, "demo")
-			if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Holder: "lead", Since: activityNow}); err != nil {
+			if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: "demo", Holder: "lead", Since: activityNow}); err != nil {
 				t.Fatal(err)
 			}
 			if entry == "CLI" {
@@ -815,7 +816,7 @@ func TestRexDownAfterRenamingAnExitedTeamsTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
+	result, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000, Now: fixedOpsTime})
 	closed := result.Closed
 	if err != nil || closed.Members+closed.Workers+closed.Watchers != len(owned) {
 		t.Fatalf("down = %+v, %v, calls = %s", closed, err, readFile(t, trace))
@@ -843,7 +844,7 @@ func TestRexDownUsesRegisteredHireAfterItsTabDisappears(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Read the outline."}); err != nil {
 		t.Fatal(err)
 	}

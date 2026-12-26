@@ -17,7 +17,7 @@ type ResumeHistory struct {
 
 // ResumeSessions reads one project's history. An interrupted resume retains
 // every selection made before boot, even for members it did not reach.
-func (l Log) ResumeSessions(team domainname.TeamName, project domainplace.Project) (ResumeHistory, error) {
+func (l Log) ResumeSessions(team domainname.InstanceName, project domainplace.Project) (ResumeHistory, error) {
 	records, err := l.Read(team)
 	if err != nil {
 		return ResumeHistory{}, err

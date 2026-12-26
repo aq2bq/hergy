@@ -16,5 +16,5 @@ func (a *Reader) ApplyCount(ctx context.Context) int { return a.Apply(ctx).Count
 func (a *Reader) plan(ctx context.Context, now time.Time) DeliveryPlan {
 	checks := make(source.FileChecks)
 	return computeDelivery(deliveryInput{Views: a.projectViews(), Session: a.readActivityAt(ctx), Now: now,
-		build: a.buildReader(checks), compare: func(team RunningTeam) map[string]staffing.ApplyComparison { return a.readDrift(team, checks) }})
+		build: a.buildReader(checks), compare: func(team RunningInstance) map[string]staffing.ApplyComparison { return a.readDrift(team, checks) }})
 }

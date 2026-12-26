@@ -34,10 +34,10 @@ func TestRexApplyKeepsRemovedMemberOutput(t *testing.T) {
 		r := newActivityRead(env)
 		t.Cleanup(r.Close)
 		list := r.Apply(t.Context())
-		if !list.Rex.OK || len(list.Teams) != 1 {
+		if !list.Rex.OK || len(list.Instances) != 1 {
 			t.Fatalf("apply list = %+v", list)
 		}
-		members := list.Teams[0].Members
+		members := list.Instances[0].Members
 		i := slices.IndexFunc(members, func(row ApplyMember) bool { return row.Name == "demo-builder" })
 		if (i >= 0) != wantRemoved {
 			t.Fatalf("removed member included = %t, want %t, list = %+v", i >= 0, wantRemoved, list)
@@ -58,7 +58,7 @@ func TestRexApplyKeepsRemovedMemberOutput(t *testing.T) {
 	}
 	out, _, code := run("apply", "--dry", "--json")
 	var wire struct {
-		Teams []struct {
+		Instances []struct {
 			Members []struct {
 				Name             string
 				How              string
@@ -67,13 +67,13 @@ func TestRexApplyKeepsRemovedMemberOutput(t *testing.T) {
 				Changes          json.RawMessage
 				ConversationLost bool `json:"conversation_lost"`
 			}
-		}
+		} `json:"teams"`
 	}
-	if err := json.Unmarshal([]byte(out), &wire); err != nil || code != 1 || len(wire.Teams) != 1 {
+	if err := json.Unmarshal([]byte(out), &wire); err != nil || code != 1 || len(wire.Instances) != 1 {
 		t.Fatalf("dry JSON = (%d) %s, decode error = %v", code, out, err)
 	}
 	found := false
-	for _, row := range wire.Teams[0].Members {
+	for _, row := range wire.Instances[0].Members {
 		if row.WhyNot == why {
 			found = true
 			if row.Name != "" || row.How != "cannot" || row.CanApply || row.ConversationLost || string(row.Changes) != "null" {

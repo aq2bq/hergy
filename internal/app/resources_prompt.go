@@ -16,7 +16,7 @@ import (
 
 // ResourcePromptNames is the shared resource model.
 type ResourcePromptNames struct {
-	Team         string
+	Instance     string
 	Naming       domainname.Naming
 	Kind, Status string
 	Runs         []display.PromptRun
@@ -131,7 +131,7 @@ func PreviewResourcePrompts(s resource.Scope, in ResourcePromptInput) (*Resource
 		out.Worker = &ResourcePromptText{Name: names.Worker(in.Worker.Name), Text: built.Text, Segments: built.Segments}
 		return out, nil
 	}
-	run := prompt.Run{Team: out.Names.Naming, Base: project, Executable: in.Executable, Lang: in.Language, Reader: overlay.Reader(), Sources: overlay, Display: overlay.Display}
+	run := prompt.Run{Instance: out.Names.Naming, Base: project, Executable: in.Executable, Lang: in.Language, Reader: overlay.Reader(), Sources: overlay, Display: overlay.Display}
 	for i := range out.Template.Graph.Members {
 		member := &out.Template.Graph.Members[i]
 		if in.Member != "" && member.Name.String() != in.Member {
@@ -154,7 +154,7 @@ func (in ResourcePromptInput) promptNames(project domainplace.Project, name, pla
 	if in.Run != "" {
 		picked = in.Run
 	}
-	names := ResourcePromptNames{Team: name, Kind: "definition", Status: "none", Runs: []display.PromptRun{}}
+	names := ResourcePromptNames{Instance: name, Kind: "definition", Status: "none", Runs: []display.PromptRun{}}
 	if in.WithRuns && in.Runs != nil {
 		runs, err := in.Runs(project, name, place)
 		if err != nil {
@@ -164,7 +164,7 @@ func (in ResourcePromptInput) promptNames(project domainplace.Project, name, pla
 		}
 	}
 	if names.Kind == "run" {
-		names.Naming = domainname.RunningNames(names.Selected.Team)
+		names.Naming = domainname.RunningNames(names.Selected.Instance)
 	} else {
 		d, _ := domainname.ParseTemplateName(name)
 		names.Naming = domainname.TemplateNames(d)
@@ -174,11 +174,11 @@ func (in ResourcePromptInput) promptNames(project domainplace.Project, name, pla
 
 // SelectResourcePromptName reads or changes the selected resource.
 func SelectResourcePromptName(template string, runs []display.PromptRun, picked string) ResourcePromptNames {
-	out := ResourcePromptNames{Runs: runs, Team: template, Kind: "definition", Status: "none"}
+	out := ResourcePromptNames{Runs: runs, Instance: template, Kind: "definition", Status: "none"}
 	if picked != "" {
 		for _, run := range runs {
-			if run.Team.String() == picked {
-				out.Team, out.Kind, out.Status, out.Selected = picked, "run", "picked", &run
+			if run.Instance.String() == picked {
+				out.Instance, out.Kind, out.Status, out.Selected = picked, "run", "picked", &run
 				return out
 			}
 		}
@@ -189,7 +189,7 @@ func SelectResourcePromptName(template string, runs []display.PromptRun, picked 
 	}
 	if len(runs) == 1 {
 		selected := runs[0]
-		out.Team, out.Kind, out.Status, out.Selected = selected.Team.String(), "run", "single", &selected
+		out.Instance, out.Kind, out.Status, out.Selected = selected.Instance.String(), "run", "single", &selected
 	} else if len(runs) > 1 {
 		out.Status = "choose"
 	}

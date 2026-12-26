@@ -24,9 +24,9 @@ func (w Input) TemplateName() domainname.TemplateName {
 	return n
 }
 
-// ResolveTeam selects an observed running team. A pane may supply an inferred
+// ResolveInstance selects an observed running team. A pane may supply an inferred
 // team only when the command omitted its own word.
-func (w Input) ResolveTeam(teams []domainname.TeamRef, inferred domainname.Seen) (domainname.TeamRef, error) {
+func (w Input) ResolveInstance(teams []domainname.InstanceRef, inferred domainname.Seen) (domainname.InstanceRef, error) {
 	raw := w.raw
 	if raw == "" {
 		raw = inferred.String()
@@ -37,18 +37,18 @@ func (w Input) ResolveTeam(teams []domainname.TeamRef, inferred domainname.Seen)
 				return team, nil
 			}
 		}
-		return domainname.TeamRef{}, errors.New(i18n.Tf("error.team_not_running", raw) + "\n" + i18n.Tf("next", "status"))
+		return domainname.InstanceRef{}, errors.New(i18n.Tf("error.team_not_running", raw) + "\n" + i18n.Tf("next", "status"))
 	}
 	switch len(teams) {
 	case 1:
 		return teams[0], nil
 	case 0:
-		return domainname.TeamRef{}, i18n.Errorf("error.no_running_teams")
+		return domainname.InstanceRef{}, i18n.Errorf("error.no_running_teams")
 	default:
 		names := make([]string, len(teams))
 		for i, team := range teams {
 			names[i] = team.String()
 		}
-		return domainname.TeamRef{}, errors.New(i18n.Tf("error.need_running_team", strings.Join(names, i18n.T("list.separator"))) + "\n" + i18n.Tf("next", "status"))
+		return domainname.InstanceRef{}, errors.New(i18n.Tf("error.need_running_team", strings.Join(names, i18n.T("list.separator"))) + "\n" + i18n.Tf("next", "status"))
 	}
 }

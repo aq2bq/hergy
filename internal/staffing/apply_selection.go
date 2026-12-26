@@ -13,21 +13,21 @@ const (
 
 // ApplySelectionInput names the requested members, team and selection policy.
 type ApplySelectionInput struct {
-	Names  []string
-	Team   string
-	Policy ApplyPolicy
+	Names    []string
+	Instance string
+	Policy   ApplyPolicy
 }
 
 // ApplyCandidate is an observed member and the availability of its planned change.
 type ApplyCandidate struct {
-	Team, Name, Short string
-	Plan              Plan
+	Instance, Name, Short string
+	Plan                  Plan
 }
 
 // ApplyListing gives the display order used by the partial-selection policy.
 type ApplyListing struct {
-	Team    string
-	Members []string
+	Instance string
+	Members  []string
 }
 
 // ApplyRefusalCause identifies why a request cannot select a member.
@@ -44,9 +44,9 @@ const (
 
 // ApplyRefusal identifies a request or member that cannot be selected.
 type ApplyRefusal struct {
-	Cause ApplyRefusalCause
-	Name  string
-	Teams []string
+	Cause     ApplyRefusalCause
+	Name      string
+	Instances []string
 }
 
 // ApplySelectionPlan gives the members ready for apply, those left and the
@@ -65,7 +65,7 @@ func SelectApply(candidates map[string]ApplyCandidate, listed []ApplyListing, in
 	}
 	named := make(map[string]bool)
 	for _, name := range in.Names {
-		candidate, invalid := resolveApplyName(candidates, name, in.Team)
+		candidate, invalid := resolveApplyName(candidates, name, in.Instance)
 		if invalid.Cause != 0 {
 			return ApplySelectionPlan{Invalid: invalid}
 		}
@@ -76,7 +76,7 @@ func SelectApply(candidates map[string]ApplyCandidate, listed []ApplyListing, in
 	}
 	var out ApplySelectionPlan
 	for i, listing := range listed {
-		if in.Team != "" && listing.Team != in.Team {
+		if in.Instance != "" && listing.Instance != in.Instance {
 			continue
 		}
 		out.Listings = append(out.Listings, i)
@@ -126,7 +126,7 @@ func selectWholeApply(candidates map[string]ApplyCandidate, names []string) Appl
 }
 
 func resolveApplyName(candidates map[string]ApplyCandidate, name, team string) (ApplyCandidate, ApplyRefusal) {
-	matches := func(m ApplyCandidate) bool { return team == "" || m.Team == team }
+	matches := func(m ApplyCandidate) bool { return team == "" || m.Instance == team }
 	if candidate, ok := candidates[name]; ok && matches(candidate) {
 		return candidate, ApplyRefusal{}
 	}
@@ -135,7 +135,7 @@ func resolveApplyName(candidates map[string]ApplyCandidate, name, team string) (
 	for _, candidate := range candidates {
 		if matches(candidate) && candidate.Short == name {
 			found = candidate
-			teams = append(teams, candidate.Team)
+			teams = append(teams, candidate.Instance)
 		}
 	}
 	switch len(teams) {
@@ -145,14 +145,14 @@ func resolveApplyName(candidates map[string]ApplyCandidate, name, team string) (
 		return found, ApplyRefusal{}
 	default:
 		slices.Sort(teams)
-		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyAmbiguousMember, Name: name, Teams: teams}
+		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyAmbiguousMember, Name: name, Instances: teams}
 	}
 }
 
 // ApplyBatch groups the selected member indexes for one team. Placements are
 // executed before resends, while Members retains the original reporting order.
 type ApplyBatch struct {
-	Team                         string
+	Instance                     string
 	Members, Placements, Resends []int
 }
 
@@ -162,11 +162,11 @@ func ApplyBatches(selected []ApplyCandidate) []ApplyBatch {
 	var batches []ApplyBatch
 	at := make(map[string]int)
 	for i, member := range selected {
-		index, exists := at[member.Team]
+		index, exists := at[member.Instance]
 		if !exists {
 			index = len(batches)
-			at[member.Team] = index
-			batches = append(batches, ApplyBatch{Team: member.Team})
+			at[member.Instance] = index
+			batches = append(batches, ApplyBatch{Instance: member.Instance})
 		}
 		batch := &batches[index]
 		batch.Members = append(batch.Members, i)

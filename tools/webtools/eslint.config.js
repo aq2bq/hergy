@@ -15,7 +15,7 @@ const scrollOwners = {
 };
 const activityPresentation = {
   'activity/board.tsx': 'countsLine',
-  'lib/hq/figure.tsx': 'TeamFigure|PackedFigure',
+  'lib/hq/figure.tsx': 'InstanceFigure|PackedFigure',
 };
 const settingsChoices = ['profiles/state.ts', 'roles/state.ts', 'teams/state.ts'];
 const scoped = [...new Set([...Object.keys(scrollOwners), ...Object.keys(activityPresentation), ...settingsChoices,

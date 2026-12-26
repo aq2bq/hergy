@@ -11,7 +11,7 @@ import type { components } from '../../../../apicontract/api-types';
 
 type ApplyChange = components['schemas']['ApplyChange'];
 type ApplyMember = components['schemas']['ApplyMember'];
-type ApplyTeam = components['schemas']['ApplyTeam'];
+type ApplyInstance = components['schemas']['ApplyTeam'];
 import {
   count, opened, answer, note, chosen, scope,
   teams, canApply, applyLabel, toggle, close, send, openSheet,
@@ -69,7 +69,7 @@ function teamOf(path: string | undefined): string {
 }
 const enc = (s: string): string => encodeURIComponent(String(s == null ? '' : s));
 
-function linkFor(change: ApplyChange, group: ApplyTeam): string {
+function linkFor(change: ApplyChange, group: ApplyInstance): string {
   const kind = change.kind || '';
   if (kind === 'turn' || kind === 'worker' || kind === 'worker_profile' || kind === 'roster' || kind === 'template' || kind === 'prompt') {
     return `/teams?open=${enc(group.definition || group.team)}`;
@@ -101,12 +101,12 @@ function Sheet(): JSX.Element | null {
     <div class="apl-h"><b>{term('apply')}{scope.value ? `: ${scope.value}` : ''}</b><button class="apl-x" type="button" data-apl="close" aria-label="閉じる" onClick={press(close)}>×</button></div>
     <div class="apl-intro">{INTRO}</div>
     <p class="apl-note err" data-apl-note hidden={!note.value}>{note.value}</p>
-    {groups.length ? groups.map((g) => <Team group={g} />) : <p class="apl-empty">{`${term('apply')}していない変更はありません。`}</p>}
+    {groups.length ? groups.map((g) => <Instance group={g} />) : <p class="apl-empty">{`${term('apply')}していない変更はありません。`}</p>}
     <div class="apl-acts"><button class="apl-btn apl-primary" type="button" data-apl="send" disabled={!canApply.value} onClick={press(send)}>{applyLabel.value}</button><button class="apl-btn" type="button" data-apl="close" onClick={press(close)}>やめる</button></div>
   </section>;
 }
 
-function Team({ group }: { group: ApplyTeam }): JSX.Element {
+function Instance({ group }: { group: ApplyInstance }): JSX.Element {
   const templateLabel = group.definition && group.definition !== group.team
     ? <>（{term('team-template')} <code>{group.definition}</code>）</>
     : '';
@@ -127,7 +127,7 @@ function Team({ group }: { group: ApplyTeam }): JSX.Element {
 // then the state as a word and a sentence, and what changed. A member hergy
 // cannot apply has no check: a dash stands where it would be, and the reason
 // comes as a sentence (d-7b45).
-function Member({ m, group }: { m: ApplyMember; group: ApplyTeam }): JSX.Element {
+function Member({ m, group }: { m: ApplyMember; group: ApplyInstance }): JSX.Element {
   const can = !!m.can_apply;
   const st = STATE[m.state] || { word: m.state, why: '' };
   const how = HOW[m.how] || '';

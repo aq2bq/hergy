@@ -159,7 +159,7 @@ func TestRexScreenApplyAddsAndResends(t *testing.T) {
 			defer reader.Close()
 			launch, err := reader.ApplyMembers([]string{"demo-builder", "demo-lead"})
 			if err != nil || launch.Action != display.ActionApply || launch.Phase != "starting" ||
-				launch.Team != "demo" || launch.Project != env.ProjectRoot {
+				launch.Instance != "demo" || launch.Project != env.ProjectRoot {
 				t.Fatalf("accepted screen apply = %+v, %v", launch, err)
 			}
 			done := waitForScreenApply(ctx, t, reader, launch.ID)
@@ -216,7 +216,7 @@ func checkApplyHistory(t *testing.T, env environment.Env, want ...string) {
 	}
 	records, err := log.Read()
 	if err != nil || len(records) != 2 || records[0].Command != launchlog.CommandUp ||
-		records[1].Command != launchlog.CommandApply || records[1].Team != "demo" ||
+		records[1].Command != launchlog.CommandApply || records[1].Instance != "demo" ||
 		records[1].Project != env.ProjectRoot.String() {
 		t.Fatalf("expected up followed by apply in the launch history of demo: %+v, %v", records, err)
 	}

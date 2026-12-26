@@ -62,9 +62,9 @@ type StartPlan struct {
 	Command   string
 }
 
-// StartTeam owns definition checks, its start lock, name collision checking,
+// StartInstance owns definition checks, its start lock, name collision checking,
 // workspace selection, boot, cancellation and the confirmed-recipient record.
-func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
+func StartInstance(ctx context.Context, in StartInput) (*Plan, error) {
 	rex, isRex := in.Destination.(domainplace.RexSession)
 	if isRex && rex.Server() != "" {
 		return nil, startInNewRexSession(ctx, in, rex, nil)
@@ -73,7 +73,7 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	in.Template = r.Team.Template.Name
+	in.Template = r.Instance.Template.Name
 	if isRex && !in.Dry && !in.keepNewWorkspace {
 		return nil, startInNewRexSession(ctx, in, rex, r)
 	}
@@ -81,9 +81,9 @@ func StartTeam(ctx context.Context, in StartInput) (*Plan, error) {
 }
 
 func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
-	command := startCommand(in.Template.String(), r.Team.Name.String())
+	command := startCommand(in.Template.String(), r.Instance.Name.String())
 	if in.Resume {
-		command = resumeCommand(in.Template.String(), r.Team.Name.String())
+		command = resumeCommand(in.Template.String(), r.Instance.Name.String())
 	}
 	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: strings.TrimPrefix(command, "hergy ")}
 	if in.Dry {
@@ -93,7 +93,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		}
 		return plan, err
 	}
-	release, err := source.LockTeamStart(r.Team.Template.TeamYAML.String())
+	release, err := source.LockTeamStart(r.Instance.Template.TeamYAML.String())
 	if err != nil {
 		return nil, refuse("conflict", i18n.Errorf("web.rename.busy"))
 	}
@@ -103,7 +103,7 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		return nil, err
 	}
 	plan.Resolved, plan.Members = r, r.Starts
-	child, releaseOperation, err := in.Locks.Acquire(ctx, []string{r.Team.Name.String()})
+	child, releaseOperation, err := in.Locks.Acquire(ctx, []string{r.Instance.Name.String()})
 	if err != nil {
 		return nil, operationRefusal(err)
 	}
@@ -152,7 +152,7 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		emit(in.Observe, Event{Text: note})
 	}
 	emit(in.Observe, Event{Text: pluginNote()})
-	l := launcher.OnBoot(r.Starts, r.Team.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout).WithContext(ctx).WithWatcher(watcherCommand(r.Team.Name.String(), in.Env.ProjectRoot))
+	l := launcher.OnBoot(r.Starts, r.Instance.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout).WithContext(ctx).WithWatcher(watcherCommand(r.Instance.Name.String(), in.Env.ProjectRoot))
 	l.Observe(observeLauncher(in.Observe))
 	l.WithSessions(startSessionRecorder(r, in.Now, in.Observe))
 	var warnings recordingWarnings
@@ -171,7 +171,7 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 		if project == "" {
 			project = filepath.Base(in.Env.ProjectRoot.String())
 		}
-		return &display.LaunchFailure{Failed: f, Project: project, Command: display.FailedStartCommand(f, r.Team.Name.String(), command)}
+		return &display.LaunchFailure{Failed: f, Project: project, Command: display.FailedStartCommand(f, r.Instance.Name.String(), command)}
 	}
 	observe := startFailureObserver(in.Observe)
 	err := execute(ctx, l, observe, transform, func() error {
@@ -259,7 +259,7 @@ func checkStartNameAvailable(ctx context.Context, in StartInput, r *Resolved) er
 	if err != nil {
 		return refuse("unavailable", err)
 	}
-	saved, _, err := store.Read(r.ModelTeamName())
+	saved, _, err := store.Read(r.ModelInstanceName())
 	if err != nil {
 		return refuse("unavailable", err)
 	}
@@ -290,11 +290,11 @@ func checkRegisteredStartName(ctx context.Context, in StartInput, r *Resolved, l
 }
 
 func occupiedStartName(in StartInput, r *Resolved) error {
-	return &Refusal{Kind: "conflict", At: "name", SuggestedName: (staffing.LaunchNaming{Template: in.Template.String()}).Alternative(in.ProjectName), Err: words.Errorf("up.name-taken", i18n.English, r.Team.Name.String())}
+	return &Refusal{Kind: "conflict", At: "name", SuggestedName: (staffing.LaunchNaming{Template: in.Template.String()}).Alternative(in.ProjectName), Err: words.Errorf("up.name-taken", i18n.English, r.Instance.Name.String())}
 }
 
 func reservedStartName(r *Resolved) error {
-	return &Refusal{Kind: "conflict", At: "name", Err: i18n.Errorf("up.name_reserved", r.Team.Name.String(), r.Team.Name.String())}
+	return &Refusal{Kind: "conflict", At: "name", Err: i18n.Errorf("up.name_reserved", r.Instance.Name.String(), r.Instance.Name.String())}
 }
 
 // chooseWorkspace resolves the screen's explicit Rex session choice.
@@ -323,7 +323,7 @@ func chooseWorkspace(ctx context.Context, env environment.Env, destination domai
 			continue
 		}
 		if run, occupied := staffingrex.RunInWorkspace(read.Runs, space.ID); occupied {
-			return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_busy", space.Label, run.Team))
+			return staffingrex.Workspace{}, refuse("conflict", i18n.Errorf("web.hq.workspace_busy", space.Label, run.Instance))
 		}
 		return space, nil
 	}

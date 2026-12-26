@@ -14,8 +14,8 @@ import (
 // example's order is what a person reads in core's member list.
 func TestOfNodesStopLastFirst(t *testing.T) {
 	got := Of(Input{
-		Team:  fixtureSeen("core"),
-		Graph: graphOf([]string{"lead", "impl-a", "impl-b"}, [2]string{"lead", "human"}),
+		Instance: fixtureSeen("core"),
+		Graph:    graphOf([]string{"lead", "impl-a", "impl-b"}, [2]string{"lead", "human"}),
 		Agents: []Agent{
 			{Agent: fixtureSeen("core-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 40},
 			{Agent: fixtureSeen("core-impl-a"), Node: fixtureSeen("impl-a"), Status: "idle", Seq: 30},
@@ -37,8 +37,8 @@ func TestOfNodesStopLastFirst(t *testing.T) {
 // first — not by name.
 func TestHiredStopLastFirst(t *testing.T) {
 	got := Of(Input{
-		Team:  fixtureSeen("demo"),
-		Graph: graphOf([]string{"lead"}, [2]string{"human", "lead"}),
+		Instance: fixtureSeen("demo"),
+		Graph:    graphOf([]string{"lead"}, [2]string{"human", "lead"}),
 		Agents: []Agent{
 			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 1},
 			{Agent: fixtureSeen("demo-zoe"), Status: "idle", Seq: 2},
@@ -62,8 +62,8 @@ func TestHiredStopLastFirst(t *testing.T) {
 func TestNodeAt(t *testing.T) {
 	at := now.Add(-90 * time.Minute)
 	got := Of(Input{
-		Team:  fixtureSeen("demo"),
-		Graph: graphOf([]string{"lead", "spec", "other"}, [2]string{"human", "lead"}),
+		Instance: fixtureSeen("demo"),
+		Graph:    graphOf([]string{"lead", "spec", "other"}, [2]string{"human", "lead"}),
 		Agents: []Agent{
 			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 3},
 			{Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "working", Seq: 2},
@@ -105,8 +105,8 @@ func TestStateWordsAndVocabularyIDs(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"status state", TeamText(turntaking.WaitingAnswer) + "/" + TeamText(turntaking.WaitingTurn) + "/" + TeamText(turntaking.Stalled) + "/" + TeamText(turntaking.TeamWorking), "waiting for permission/waiting for a reply/stalled/working"},
-		{"team term", string(TeamTerm(turntaking.WaitingAnswer)), "waiting-for-permission"},
+		{"status state", InstanceText(turntaking.WaitingAnswer) + "/" + InstanceText(turntaking.WaitingTurn) + "/" + InstanceText(turntaking.Stalled) + "/" + InstanceText(turntaking.TeamWorking), "waiting for permission/waiting for a reply/stalled/working"},
+		{"team term", string(InstanceTerm(turntaking.WaitingAnswer)), "waiting-for-permission"},
 		{"member term", string(Active.Term()), "working"},
 		{"a node's state", Blocked.Slug() + "/" + HandedOver.Slug() + "/" + Active.Slug() + "/" + Idle.Slug() + "/" + Absent.Slug(), "blocked/handed/active/idle/absent"},
 	}

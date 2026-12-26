@@ -40,7 +40,7 @@ func TestE8DisplayUsesTheHandoffOfTheQuestionOrFailure(t *testing.T) {
 	r.start(r.dev, at.Add(time.Second))
 	r.tell(r.spec, r.lead, at.Add(2*time.Second))
 	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "result"), TurnAsked)
-	requireDisplay(t, r.Team, "dev", "lead", "")
+	requireDisplay(t, r.Instance, "dev", "lead", "")
 	if r.DisplayTurn().Handoff != questionHandoff.view() {
 		t.Fatal("question display points to the wrong handoff")
 	}
@@ -51,7 +51,7 @@ func TestE8DisplayUsesTheHandoffOfTheQuestionOrFailure(t *testing.T) {
 	box := r.drainBox(r.dev, at.Add(time.Second))
 	r.tell(r.lead, r.spec, at.Add(2*time.Second))
 	r.deliveryFailed(box, at.Add(3*time.Second))
-	requireDisplay(t, r.Team, "human", "spec", DeliveryUndelivered)
+	requireDisplay(t, r.Instance, "human", "spec", DeliveryUndelivered)
 	if r.DisplayTurn().Handoff != failed.view() {
 		t.Fatal("failure display points to the wrong handoff")
 	}
@@ -61,7 +61,7 @@ func TestExitedAgentCanStillSupplyAcceptedTurnDone(t *testing.T) {
 	r := newRing()
 	agent := r.dev.Agent()
 	turn := r.start(r.dev, at)
-	if _, dropped := readHook(r.Team, staffing.AcceptedTurnDone{}, false); !dropped {
+	if _, dropped := readHook(r.Instance, staffing.AcceptedTurnDone{}, false); !dropped {
 		t.Fatal("zero acceptance can advance a turn")
 	}
 	exit, ok := registeredAgent(agent).ObserveAgentExit(agent.Ref())
@@ -69,7 +69,7 @@ func TestExitedAgentCanStillSupplyAcceptedTurnDone(t *testing.T) {
 		t.Fatal("exit was not recorded")
 	}
 	notice := acceptedHook(t, agent, at.Add(time.Second), "last reply")
-	got, dropped := readHook(r.Team, notice, false)
+	got, dropped := readHook(r.Instance, notice, false)
 	if dropped || got == nil || got.Kind != TurnRested || got.Turn != turn.view() ||
 		turn.reply != "last reply" || agent.current != nil {
 		t.Fatalf("accepted completion was lost or started another turn: %+v", got)
@@ -131,7 +131,7 @@ func TestAcceptedWorkerTurnDoneCannotReachSameNameRehire(t *testing.T) {
 	r.Roster(at.Add(2*time.Second), r.lead, r.spec, r.dev)
 	worker := r.Hire(r.lead, "scroll", 2)
 	turn := r.start(worker, at.Add(time.Minute))
-	got, dropped := readHook(r.Team, notice, false)
+	got, dropped := readHook(r.Instance, notice, false)
 	if old.Ref() == worker.Ref() || handoff.state != Removed || handoff.To() != old.Party() {
 		t.Fatal("same-name hire reused the previous participation")
 	}
@@ -157,14 +157,14 @@ func TestLateTurnDoneCannotCloseANewerTurn(t *testing.T) {
 	next := r.tell(r.spec, r.dev, began.Add(-time.Second)).handoff
 	turn := r.start(r.dev, began)
 	notice := acceptedHook(t, a, written, "result x")
-	result, dropped := readHook(r.Team, notice, true)
+	result, dropped := readHook(r.Instance, notice, true)
 	if dropped || result == nil || result.Kind != QuestionBoxed || result.Turn != first.turn.view() || first.turn.reply != "result x" {
 		t.Fatalf("late turn-done did not correct the earlier turn: %+v", result)
 	}
 	if a.current != turn || next.state != Awaiting || r.dev.Question() != nil {
 		t.Fatal("late completion changed the second turn or its handoff")
 	}
-	result, dropped = readHook(r.Team, acceptedHook(t, a, began, "result y"), true)
+	result, dropped = readHook(r.Instance, acceptedHook(t, a, began, "result y"), true)
 	if dropped || result == nil || result.Turn != turn.view() {
 		t.Fatal("the actual second completion was lost")
 	}
@@ -173,8 +173,8 @@ func TestLateTurnDoneCannotCloseANewerTurn(t *testing.T) {
 func TestFirstWorkingReadingDoesNotSetAnEarliestTurnDoneTime(t *testing.T) {
 	r := newRing()
 	a := r.dev.Agent()
-	turn := readWorking(r.Team, a, at.Add(2*time.Second), true)
-	result, dropped := readHook(r.Team, acceptedHook(t, a, at.Add(time.Second), "already written"), true)
+	turn := readWorking(r.Instance, a, at.Add(2*time.Second), true)
+	result, dropped := readHook(r.Instance, acceptedHook(t, a, at.Add(time.Second), "already written"), true)
 	if dropped || result == nil || result.Turn != turn.view() {
 		t.Fatal("a first observation was mistaken for evidence of a start")
 	}
@@ -193,7 +193,7 @@ func TestE3ExitOnlySettlesWithNoReplacementAndReturnsTheBox(t *testing.T) {
 			t.Fatal("Staffing did not announce exit or a zero disposition could settle it")
 		}
 		if !slices.Equal(r.UnsettledExits(), []staffing.AgentRef{a.Ref()}) ||
-			tell.state != Awaiting || !isOpenTurn(turn) || len(dev.Box()) != 1 || readDelivery(r.Team, dev, dev.Agent().readiness, at) != nil {
+			tell.state != Awaiting || !isOpenTurn(turn) || len(dev.Box()) != 1 || readDelivery(r.Instance, dev, dev.Agent().readiness, at) != nil {
 			t.Fatal("exit alone consumed the turn or allowed delivery")
 		}
 		var record recovery.Record
@@ -221,7 +221,7 @@ func TestE3ExitOnlySettlesWithNoReplacementAndReturnsTheBox(t *testing.T) {
 			boxed.state != ReturnedToOutside || boxed.message.state != Undelivered {
 			t.Fatal("final exit did not settle the turn and both handoffs")
 		}
-		requireWaits(t, r.Team)
-		requireDisplay(t, r.Team, "human", "lead", RecipientExited)
+		requireWaits(t, r.Instance)
+		requireDisplay(t, r.Instance, "human", "lead", RecipientExited)
 	}
 }

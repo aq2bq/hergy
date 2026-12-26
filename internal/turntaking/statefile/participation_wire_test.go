@@ -17,7 +17,7 @@ func TestParticipationKeepsCheckpointRosterKey(t *testing.T) {
 		Launch: "launch", Name: "worker",
 		Hire: staffing.HireRef{Name: "worker", At: at},
 	}
-	team := turntaking.NewTeam(ref.Launch)
+	team := turntaking.NewInstance(ref.Launch)
 	team.SetParticipations([]staffing.Participation{{
 		Label: ref.Name, Member: ref,
 		Agent: staffing.AgentRef{Member: ref, ID: "invocation", Pane: "pane"},
@@ -41,7 +41,7 @@ func TestParticipationKeepsCheckpointRosterKey(t *testing.T) {
 	if err := json.Unmarshal(wire.Model["Roster"], &roster); err != nil || len(roster) != 1 || roster[0] != 1 {
 		t.Fatalf("checkpoint Roster = %s, %v; want [1]", wire.Model["Roster"], err)
 	}
-	loaded, _, err := ReadTeam(path)
+	loaded, _, err := ReadInstance(path)
 	if err != nil {
 		t.Fatal(err)
 	}

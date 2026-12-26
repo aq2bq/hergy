@@ -25,9 +25,9 @@ import (
 // session holds the observed runs and the inventory scoped to each one.
 type session struct {
 	Runs       []staffingrex.Running
-	ByTeam     map[string]session
+	ByInstance map[string]session
 	Seen       map[string]activity.Watch
-	Tabs       []staffingrex.TeamTab
+	Tabs       []staffingrex.InstanceTab
 	Agents     []staffingrex.Agent
 	Workspaces []staffingrex.Workspace
 	AgentsRead bool
@@ -39,7 +39,7 @@ type session struct {
 	state      staffingfile.Reading
 }
 
-func (s session) forRun(run staffingfile.Reading) session { return s.ByTeam[run.Name().String()] }
+func (s session) forRun(run staffingfile.Reading) session { return s.ByInstance[run.Name().String()] }
 
 func readSession(ctx context.Context) session {
 	return readNamedSession(ctx, "")
@@ -57,8 +57,8 @@ func readNamedSession(ctx context.Context, wanted string) session {
 func observeSession(ctx context.Context, reader *rexdriver.RexReader, wanted string) session {
 	var snapshot rexdriver.Snapshot
 	var err error
-	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
-		snapshot, err = reader.Team(ctx, explicit)
+	if explicit, parseErr := name.ParseInstanceName(wanted); parseErr == nil {
+		snapshot, err = reader.Instance(ctx, explicit)
 	} else {
 		snapshot, err = reader.All(ctx)
 	}
@@ -81,13 +81,13 @@ func readLocatedSession(ctx context.Context, wanted string) session {
 // session and separately locates the launch's owned blocks across the server.
 func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wanted string, requireLocations bool) session {
 	read := observeSession(ctx, reader, wanted)
-	if read.Err != nil && len(read.ByTeam) == 0 {
+	if read.Err != nil && len(read.ByInstance) == 0 {
 		return read
 	}
 	read.Runs = nil
 	var unread error
-	for _, team := range slices.Sorted(maps.Keys(read.ByTeam)) {
-		run := read.ByTeam[team]
+	for _, team := range slices.Sorted(maps.Keys(read.ByInstance)) {
+		run := read.ByInstance[team]
 		local, visible := staffingrex.RunningLaunch(run.state, run.panes)
 		if run.Err == nil {
 			locations, err := reader.LaunchPaneLocations(ctx, run.state)
@@ -97,7 +97,7 @@ func observeLocatedSession(ctx context.Context, reader *rexdriver.RexReader, wan
 			}
 		}
 		run.Workspaces = read.Workspaces
-		read.ByTeam[team] = run
+		read.ByInstance[team] = run
 		if run.Err != nil {
 			unread = errors.Join(unread, run.Err)
 			continue
@@ -154,8 +154,8 @@ func discoverSession(ctx context.Context, wanted string) session {
 	}
 	defer reader.Close()
 	var layout rexdriver.Layout
-	if explicit, parseErr := name.ParseTeamName(wanted); parseErr == nil {
-		layout, err = reader.TeamLayout(ctx, explicit)
+	if explicit, parseErr := name.ParseInstanceName(wanted); parseErr == nil {
+		layout, err = reader.InstanceLayout(ctx, explicit)
 	} else {
 		layout, err = reader.Layout(ctx)
 	}
@@ -166,19 +166,19 @@ func discoverSession(ctx context.Context, wanted string) session {
 }
 
 func layoutSession(layout rexdriver.Layout) session {
-	read := session{Workspaces: layout.Workspaces(), ByTeam: make(map[string]session)}
+	read := session{Workspaces: layout.Workspaces(), ByInstance: make(map[string]session)}
 	for _, run := range layout.Runs() {
 		state := run.State()
 		if err := run.Err(); err != nil {
-			read.ByTeam[state.Name().String()] = session{Err: err, state: state}
+			read.ByInstance[state.Name().String()] = session{Err: err, state: state}
 			read.Err = errors.Join(read.Err, err)
 			continue
 		}
-		tabs := staffingrex.CollectTeamTabs(run.Tabs(), nil, run.Panes())
+		tabs := staffingrex.CollectInstanceTabs(run.Tabs(), nil, run.Panes())
 		if running, visible := staffingrex.RunningLaunch(state, run.Panes()); visible {
 			read.Runs = append(read.Runs, running)
 		}
-		read.ByTeam[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
+		read.ByInstance[state.Name().String()] = session{Tabs: tabs, panes: run.Panes(), state: state}
 	}
 	if len(read.Runs) > 0 {
 		read.Err = nil
@@ -193,7 +193,7 @@ func snapshotSession(snapshot rexdriver.Snapshot) session {
 		state := run.State()
 		agents, err := snapshot.Agents(run)
 		watching := run.Watching() || dirErr == nil && turnfile.Watching(stateDir, state.Name())
-		inventory := session{Tabs: staffingrex.CollectTeamTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
+		inventory := session{Tabs: staffingrex.CollectInstanceTabs(run.Tabs(), agents, run.Panes()), Agents: agents, AgentsRead: err == nil, Err: err, state: state, panes: run.Panes(),
 			watching: watching, Seen: make(map[string]activity.Watch, len(agents)), targets: make(map[string]rexdriver.ScreenTarget)}
 		for _, agent := range agents {
 			if !agent.StatusAt.IsZero() {
@@ -203,7 +203,7 @@ func snapshotSession(snapshot rexdriver.Snapshot) session {
 				inventory.targets[agent.Name.String()] = target
 			}
 		}
-		read.ByTeam[state.Name().String()] = inventory
+		read.ByInstance[state.Name().String()] = inventory
 	}
 	var unread error
 	read.Runs = slices.DeleteFunc(read.Runs, func(run staffingrex.Running) bool {

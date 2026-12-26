@@ -177,7 +177,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{launch: s.Restore(s.Registration{Ref: "run-c", Team: "diff"}), refs: make(map[string]s.AgentRef),
+	f := &fixture{launch: s.Restore(s.Registration{Ref: "run-c", Instance: "diff"}), refs: make(map[string]s.AgentRef),
 		readings: make(map[string]legacy.Agent), replies: make(map[string]string), projection: filepath.Join(t.TempDir(), "projection.json")}
 	var nodes []settings.MemberNode
 	for _, name := range []string{"dev", "lead", "spec"} {
@@ -338,13 +338,13 @@ func (f *fixture) advance(t *testing.T, e event) tick {
 
 type engine struct {
 	old    *legacy.State
-	next   *tt.Team
+	next   *tt.Instance
 	failed tt.BoxDelivery
 	hook   *tt.TurnResult
 }
 
 func oldEngine() engine {
-	name, err := domainname.ParseTeamName("diff")
+	name, err := domainname.ParseInstanceName("diff")
 	if err != nil {
 		panic(err)
 	}
@@ -352,13 +352,13 @@ func oldEngine() engine {
 }
 
 func (f *fixture) newEngine() engine {
-	team := tt.NewTeam(f.launch.Ref())
+	team := tt.NewInstance(f.launch.Ref())
 	team.SetParticipations(f.roster(), epoch)
 	f.edges(team)
 	return engine{next: team}
 }
 
-func (f *fixture) edges(team *tt.Team) {
+func (f *fixture) edges(team *tt.Instance) {
 	var defined []tt.Edge
 	for _, edge := range f.graph.DefinedEdges {
 		from, to := team.Member(f.refs[edge.From.Name].Member), team.Member(f.refs[edge.To.Name].Member)
@@ -472,7 +472,7 @@ func (f *fixture) switchEngine(t *testing.T, trial engine) engine {
 		return engine{old: old}
 	}
 	must(t, legacy.Save(path, trial.old))
-	model, old, err := turnstore.ReadTeam(path)
+	model, old, err := turnstore.ReadInstance(path)
 	must(t, err)
 	if model != nil || old == nil {
 		t.Fatal("a frozen writer's file must take the legacy import path")

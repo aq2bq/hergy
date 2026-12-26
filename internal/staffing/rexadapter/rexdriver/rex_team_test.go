@@ -23,7 +23,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	def, _ := name.ParseTemplateName("demo")
 	lead, _ := name.ParseMemberName("lead")
 	other, _ := name.ParseMemberName("other")

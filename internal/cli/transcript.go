@@ -15,11 +15,11 @@ import (
 )
 
 func runTranscript(ctx context.Context, opts *options.Transcript, out io.Writer) error {
-	name, err := domainname.ParseTeamName(opts.Team.String())
+	name, err := domainname.ParseInstanceName(opts.Instance.String())
 	if err != nil {
 		return err
 	}
-	result, err := app.ReadTranscript(ctx, app.TranscriptInput{Team: name, Run: opts.Run})
+	result, err := app.ReadTranscript(ctx, app.TranscriptInput{Instance: name, Run: opts.Run})
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func runTranscript(ctx context.Context, opts *options.Transcript, out io.Writer)
 }
 
 func writeTranscript(out io.Writer, result app.TranscriptResult) error {
-	if _, err := fmt.Fprintln(out, i18n.Tf("transcript.header", result.Team, result.Run)); err != nil {
+	if _, err := fmt.Fprintln(out, i18n.Tf("transcript.header", result.Instance, result.Run)); err != nil {
 		return err
 	}
 	for _, row := range result.Rows {

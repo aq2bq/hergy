@@ -16,7 +16,7 @@ func Hire(team string, worker Worker) error {
 	if err := requireStateHome(); err != nil {
 		return err
 	}
-	name, err := domainname.ParseTeamName(team)
+	name, err := domainname.ParseInstanceName(team)
 	if err != nil {
 		return err
 	}

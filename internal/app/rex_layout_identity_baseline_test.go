@@ -46,7 +46,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 			env := serveEnv(t)
 			startRexTestTeam(t, env, "demo")
 			if tc.scene == "worker pane move" {
-				member := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+				member := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 				if _, err := Hire(t.Context(), HireInput{MemberInput: member, Name: "helper", From: "a",
 					Purpose: "research", Task: "Check the outline."}); err != nil {
 					t.Fatal(err)
@@ -109,7 +109,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 				if tc.scene != "session move" {
 					ctx, cancel := context.WithCancel(t.Context())
 					cancel()
-					if err := WatchTurns(ctx, WatchInput{Env: env, Team: opsTeam(t, "demo")}); err != nil {
+					if err := WatchTurns(ctx, WatchInput{Env: env, Instance: opsTeam(t, "demo")}); err != nil {
 						t.Fatalf("watcher restart = %v", err)
 					}
 				}
@@ -127,7 +127,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					result, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Dry: true, Timeout: 2000})
+					result, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Dry: true, Timeout: 2000})
 					if err != nil || result.Closed != (staffing.DownCounts{Members: 3, Workers: 1, Watchers: 1}) {
 						t.Fatalf("team down classifies the moved worker as %+v, err = %v", result.Closed, err)
 					}
@@ -144,7 +144,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 			t.Run("up again", func(t *testing.T) {
 				in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{Template: fixtureTemplateName(),
 					Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000}}
-				_, err := StartTeam(t.Context(), in)
+				_, err := StartInstance(t.Context(), in)
 				if err == nil || !strings.Contains(err.Error(), "is already running") {
 					t.Fatalf("up did not report the existing launch: %v", err)
 				}
@@ -199,7 +199,7 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a",
 		Purpose: "research", Task: "Check the outline."}); err != nil {
 		t.Fatal(err)
@@ -277,14 +277,14 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 			Session      json.RawMessage
 		}
 		var report struct {
-			Team    string
-			Members []row
+			Instance string `json:"team"`
+			Members  []row
 		}
 		out := mustRun(t, "status", "demo", "--json", "--lang", "en")
 		if err := json.Unmarshal([]byte(out), &report); err != nil {
 			t.Fatal(err)
 		}
-		if report.Team != "demo" || len(report.Members) != 4 || strings.Contains(out, `"other_sessions"`) {
+		if report.Instance != "demo" || len(report.Members) != 4 || strings.Contains(out, `"other_sessions"`) {
 			t.Fatalf("status roster = %s", out)
 		}
 		for _, member := range report.Members {
@@ -352,13 +352,13 @@ func TestRexRetainsLaunchWhenMovedPaneLocationCannotBeRead(t *testing.T) {
 			case "status":
 				assertRexIdentityLocationFailure(t, "status", "demo", "--lang", "en")
 			case "up":
-				if _, err := StartTeam(t.Context(), in); err == nil {
+				if _, err := StartInstance(t.Context(), in); err == nil {
 					t.Error("up admitted a replacement after target.resolve failed")
 				}
 			case "down":
 				target, err := ResolveDown(downInput("demo"))
 				if err == nil {
-					_, err = DownTeam(t.Context(), DownInput{Env: in.Env, Target: target, Timeout: 2000})
+					_, err = DownInstance(t.Context(), DownInput{Env: in.Env, Target: target, Timeout: 2000})
 				}
 				if err == nil {
 					t.Error("down treated a lookup error as confirmed absence")
@@ -462,7 +462,7 @@ func TestRexDownClosesPanesInTheirCurrentSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := DownTeam(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
+	res, err := DownInstance(t.Context(), DownInput{Env: env, Target: target, Timeout: 2000})
 	if err != nil || res.Closed != (staffing.DownCounts{Members: 2, Watchers: 1}) {
 		t.Fatalf("down = %+v, %v", res.Closed, err)
 	}

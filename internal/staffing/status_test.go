@@ -9,7 +9,7 @@ import (
 )
 
 func TestStatusRosterUsesCurrentInvocationsInTemplateAndHireOrder(t *testing.T) {
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestStatusRosterUsesCurrentInvocationsInTemplateAndHireOrder(t *testing.T) 
 		}
 		configured = append(configured, MemberStart{Name: agent, Role: label, Kind: agentkind.FromProfile("claude")})
 	}
-	launch := Restore(Registration{Ref: "launch", Team: "demo", Invocations: map[string]Invocation{
+	launch := Restore(Registration{Ref: "launch", Instance: "demo", Invocations: map[string]Invocation{
 		"demo-lead":    {Label: "demo-lead", ID: "lead", Pane: "lead-pane"},
 		"demo-zextra":  {Label: "demo-zextra", ID: "zextra"},
 		"demo-aextra":  {Label: "demo-aextra", ID: "aextra"},

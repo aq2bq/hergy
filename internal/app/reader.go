@@ -30,7 +30,7 @@ type Reader struct {
 	reader   source.Reader
 	settings *environment.Readings
 
-	builds *source.MemoTable[domainname.TeamName, serveBuild]
+	builds *source.MemoTable[domainname.InstanceName, serveBuild]
 
 	rex    *rexdriver.RexReader
 	rexErr error
@@ -42,7 +42,7 @@ type Reader struct {
 func newActivityReadWith(env environment.Env, reader source.Reader, launches *hqprogress.Store) *Reader {
 	read := &Reader{env: env, reader: reader, settings: &environment.Readings{}}
 	if _, ok := reader.(*source.Memo); ok {
-		read.builds = &source.MemoTable[domainname.TeamName, serveBuild]{}
+		read.builds = &source.MemoTable[domainname.InstanceName, serveBuild]{}
 	}
 	read.hq = newHQRead(read, launches)
 	return read

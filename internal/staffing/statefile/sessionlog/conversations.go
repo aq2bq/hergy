@@ -18,12 +18,12 @@ type RecordedConversation struct {
 
 // Conversations attributes each observed native reference to its recorded
 // attempt. observe supplies the most recent confirmed reading of a live pane.
-func (r ArchivedRun) Conversations(team name.TeamName, observe func(Record) time.Time) []RecordedConversation {
+func (r ArchivedRun) Conversations(team name.InstanceName, observe func(Record) time.Time) []RecordedConversation {
 	var out []RecordedConversation
 	for _, attempt := range Attempts(r.Records, r.Generation) {
 		start := attempt.Start
 		conversation := RecordedConversation{Name: start.Name, Use: staffing.ConversationUse{
-			Owner: staffing.ConversationOwnerInference{Team: team.String(), Generation: r.Generation, Agent: start.Agent, Worker: start.Worker},
+			Owner: staffing.ConversationOwnerInference{Instance: team.String(), Generation: r.Generation, Agent: start.Agent, Worker: start.Worker},
 		}}
 		if conversation.Name == "" {
 			conversation.Name = start.Agent
@@ -109,8 +109,8 @@ func validBounds(start, end time.Time) bool {
 // ConversationObservations supply the latest confirmed invocation and launch
 // observations to the history reader.
 type ConversationObservations struct {
-	Invocation func(name.TeamName, Record) time.Time
-	Launch     func(name.TeamName, string) time.Time
+	Invocation func(name.InstanceName, Record) time.Time
+	Launch     func(name.InstanceName, string) time.Time
 }
 
 // ConversationCompetition is the history that may contain competing records.
@@ -132,14 +132,14 @@ func (l Log) CompetingConversations(selected History, generation string, uses []
 	if len(wanted) == 0 {
 		return ConversationCompetition{}, nil
 	}
-	names, err := l.Teams()
+	names, err := l.Instances()
 	if err != nil {
 		return ConversationCompetition{}, err
 	}
 	out := ConversationCompetition{Uses: slices.Clone(uses)}
 	for _, team := range names {
 		history := selected
-		if team != selected.Team {
+		if team != selected.Instance {
 			history, err = l.History(team)
 			if err != nil {
 				return ConversationCompetition{}, err
@@ -147,7 +147,7 @@ func (l Log) CompetingConversations(selected History, generation string, uses []
 		}
 		out.addDamage(history.Unassigned, staffing.ConversationDamage{})
 		for _, run := range history.Runs {
-			if team != selected.Team || run.Generation != generation {
+			if team != selected.Instance || run.Generation != generation {
 				out.addRun(team, run, observed, wanted)
 			}
 		}
@@ -155,7 +155,7 @@ func (l Log) CompetingConversations(selected History, generation string, uses []
 	return out, nil
 }
 
-func (c *ConversationCompetition) addRun(team name.TeamName, run ArchivedRun, observed ConversationObservations,
+func (c *ConversationCompetition) addRun(team name.InstanceName, run ArchivedRun, observed ConversationObservations,
 	wanted map[staffing.ConversationKey]bool) {
 	invocation := func(record Record) time.Time { return observed.Invocation(team, record) }
 	var damage staffing.ConversationDamage

@@ -113,7 +113,7 @@ type resumeLogRow struct {
 func checkResumeHistory(t *testing.T, rows []resumeLogRow, want map[string]string) {
 	t.Helper()
 	dir := t.TempDir()
-	team, _ := domainname.ParseTeamName("core")
+	team, _ := domainname.ParseInstanceName("core")
 	project, _ := domainplace.NewProject(dir)
 	file, err := os.Create(filepath.Join(dir, "core.jsonl"))
 	if err != nil {

@@ -31,7 +31,7 @@ func TestTranscriptDoesNotAttributeTheSameAgySecondToTwoOwners(t *testing.T) {
 			t.Fatal(err)
 		}
 		return transcriptCandidate{window: window, use: staffing.ConversationUse{
-			Key: ref, Owner: staffing.ConversationOwnerInference{Team: team, Agent: "lead"},
+			Key: ref, Owner: staffing.ConversationOwnerInference{Instance: team, Agent: "lead"},
 			Start: at.Add(start), End: at.Add(end), Complete: true,
 		}}
 	}

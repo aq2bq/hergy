@@ -58,7 +58,7 @@ func (r StatusRoster) Screens() []StatusScreen {
 type StatusReading struct {
 	Rows             []StatusLine
 	Members, Workers int
-	Activity         TeamActivity
+	Activity         InstanceActivity
 	MovedSession     *StatusSession
 }
 

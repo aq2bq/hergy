@@ -37,12 +37,12 @@ func TestRexTranscriptConfirmsTheExactLiveBlockAfterFailedClose(t *testing.T) {
 	}
 
 	write(current.ID)
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 1, 1, 0, 0, 3, 456_000_000, time.UTC)
-	live, err := app.ReadTranscript(t.Context(), app.TranscriptInput{Team: team, Now: func() time.Time { return at }})
+	live, err := app.ReadTranscript(t.Context(), app.TranscriptInput{Instance: team, Now: func() time.Time { return at }})
 	if err != nil || live.Incomplete() || len(live.Rows) != 2 || live.Sessions[0].After != 1 {
 		t.Fatalf("live block did not supply the injected end: %+v, %v", live, err)
 	}
@@ -66,11 +66,11 @@ func TestRexTranscriptWithholdsDamagedTailWhileTheOtherRunIsLive(t *testing.T) {
 		older.Replace(transcriptRecord(t, "other", generation, "builder", "codex", codexFixtureID, block.ID, "closing", false)),
 		"corrupt",
 	}, "\n"))
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := app.TranscriptInput{Team: team, Now: func() time.Time {
+	input := app.TranscriptInput{Instance: team, Now: func() time.Time {
 		return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
 	}}
 	live, err := app.ReadTranscript(t.Context(), input)

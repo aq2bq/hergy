@@ -12,12 +12,12 @@ import (
 var at = time.Date(2026, 11, 6, 21, 20, 0, 0, time.UTC)
 
 type ring struct {
-	*Team
+	*Instance
 	lead, spec, dev *Member
 }
 
 func newRing() ring {
-	r := ring{Team: NewTeam("ring")}
+	r := ring{Instance: NewInstance("ring")}
 	r.lead, r.spec, r.dev = r.AddMember("lead"), r.AddMember("spec"), r.AddMember("dev")
 	r.HandsTheTurnTo(FromOutside(Human), r.lead.Party())
 	r.HandsTheTurnTo(r.lead.Party(), FromOutside(Human))
@@ -83,7 +83,7 @@ func (r ring) recordTell(from, to Party, text string, at time.Time, recovering b
 		}
 		decision = recovery.RestoreHeldTell(ref)
 	}
-	return r.Team.recordTell(from, to, text, at, decision)
+	return r.Instance.recordTell(from, to, text, at, decision)
 }
 
 func (r ring) tell(from, to *Member, when time.Time) *tell {
@@ -125,7 +125,7 @@ func requireResult(t *testing.T, got *turnResult, kind TurnResultKind) *turnResu
 	return got
 }
 
-func requireDisplay(t *testing.T, team *Team, holder, from string, why OutsideReason) {
+func requireDisplay(t *testing.T, team *Instance, holder, from string, why OutsideReason) {
 	t.Helper()
 	d := team.DisplayTurn()
 	if d.Holder.Label() != holder || d.From.Label() != from || d.Why != why {
@@ -133,7 +133,7 @@ func requireDisplay(t *testing.T, team *Team, holder, from string, why OutsideRe
 	}
 }
 
-func requireWaits(t *testing.T, team *Team, want ...string) {
+func requireWaits(t *testing.T, team *Instance, want ...string) {
 	t.Helper()
 	if got := team.Awaiting(); !slices.Equal(got, want) {
 		t.Fatalf("awaiting = %v, want %v", got, want)
@@ -190,7 +190,7 @@ func TestOutsideTurnsRestIndependently(t *testing.T) {
 			t.Fatal("outside created a question or a message")
 		}
 	}
-	requireDisplay(t, r.Team, "human", "dev", "")
+	requireDisplay(t, r.Instance, "human", "dev", "")
 	r.recordTell(FromOutside(Human), r.dev.Party(), "outside", at.Add(2*time.Minute), false)
 	turn, show := r.workingStarted(r.dev.Agent(), at.Add(3*time.Minute), false)
 	if show || turn.start != Recorded {
@@ -208,8 +208,8 @@ func TestTellPassesTheTurnWithoutReplyingToItsSender(t *testing.T) {
 	if in.from != r.lead.Party() || in.to != r.dev.Party() || in.handoff.state != Awaiting {
 		t.Fatalf("tell = %+v", in)
 	}
-	requireDisplay(t, r.Team, "dev", "lead", "")
-	requireWaits(t, r.Team, "lead → dev")
+	requireDisplay(t, r.Instance, "dev", "lead", "")
+	requireWaits(t, r.Instance, "lead → dev")
 	turn := r.start(r.dev, at.Add(time.Second))
 	r.tell(r.dev, r.spec, at.Add(time.Minute))
 	r.start(r.spec, at.Add(time.Minute))
@@ -217,8 +217,8 @@ func TestTellPassesTheTurnWithoutReplyingToItsSender(t *testing.T) {
 	if got.Turn != turn || in.handoff.state != Passed || r.dev.question != nil {
 		t.Fatal("handoff was not consumed by the sender's turn")
 	}
-	requireDisplay(t, r.Team, "spec", "dev", "")
-	requireWaits(t, r.Team, "dev → spec")
+	requireDisplay(t, r.Instance, "spec", "dev", "")
+	requireWaits(t, r.Instance, "dev → spec")
 }
 
 func TestQuestionHandsTheOriginalReplyAsAnswered(t *testing.T) {
@@ -234,7 +234,7 @@ func TestQuestionHandsTheOriginalReplyAsAnswered(t *testing.T) {
 	if h.state != Asked {
 		t.Fatal("handoff did not enter Asked")
 	}
-	requireWaits(t, r.Team)
+	requireWaits(t, r.Instance)
 	answering, show := r.workingStarted(r.dev.Agent(), at.Add(2*time.Minute), false)
 	if show || answering.answering != q {
 		t.Fatal("question answer looked like outside input")
@@ -246,7 +246,7 @@ func TestQuestionHandsTheOriginalReplyAsAnswered(t *testing.T) {
 	if h.state != Passed || r.dev.question != nil || got.Delivery.handoffs[0].From() != r.dev.Party() {
 		t.Fatal("question did not pass the old turn and hand off the new one")
 	}
-	requireDisplay(t, r.Team, "lead", "dev", "")
+	requireDisplay(t, r.Instance, "lead", "dev", "")
 	r.start(r.lead, at.Add(4*time.Minute))
 	got = requireResult(t, r.stop(r.lead, 7, at.Add(5*time.Minute), "通った。次は段 2。"), TurnAsked)
 	if got.Question.turn.agent.member != r.lead || !slices.Equal(got.Waiting, []*Member{r.dev}) {
@@ -270,7 +270,7 @@ func TestQuestionDeliveryWaitsForAWorkingRecipient(t *testing.T) {
 		out.handoffs[0].To() != r.spec.Party() || len(r.spec.box) != 0 {
 		t.Fatalf("box delivery = %+v", out)
 	}
-	requireWaits(t, r.Team, "dev → spec")
+	requireWaits(t, r.Instance, "dev → spec")
 }
 
 func TestQuestionReturnsOutsideWithReasonAndText(t *testing.T) {
@@ -289,7 +289,7 @@ func TestQuestionReturnsOutsideWithReasonAndText(t *testing.T) {
 			if got.Why != tc.why || got.Turn.end.Route != LateStopInference || (len(got.Text) > 0) != tc.text || r.dev.question != nil {
 				t.Fatalf("result = %+v", got)
 			}
-			requireDisplay(t, r.Team, "human", "dev", tc.why)
+			requireDisplay(t, r.Instance, "human", "dev", tc.why)
 		})
 	}
 }
@@ -302,7 +302,7 @@ func TestSilentHandoffReturnsOutsideWithoutQuestion(t *testing.T) {
 	if got.Why != Silent || !slices.Equal(got.Waiting, []*Member{r.lead}) || r.dev.question != nil {
 		t.Fatalf("result = %+v", got)
 	}
-	requireDisplay(t, r.Team, "human", "dev", Silent)
+	requireDisplay(t, r.Instance, "human", "dev", Silent)
 }
 
 func TestTellWhileWorkingBelongsToNextTurn(t *testing.T) {
@@ -352,8 +352,8 @@ func TestWaitingForPermissionKeepsTheTurn(t *testing.T) {
 	if r.dev.Agent().current != turn || r.dev.question != nil || turn.end != nil {
 		t.Fatal("waiting for permission was treated as completion")
 	}
-	requireDisplay(t, r.Team, "dev", "spec", "")
-	requireWaits(t, r.Team, "spec → dev")
+	requireDisplay(t, r.Instance, "dev", "spec", "")
+	requireWaits(t, r.Instance, "spec → dev")
 }
 
 func TestObservedOutsideStartHasTheLegacyHumanLabel(t *testing.T) {
@@ -363,7 +363,7 @@ func TestObservedOutsideStartHasTheLegacyHumanLabel(t *testing.T) {
 	if !show || turn.start != OutsideStartInference || !turn.startedAt.Equal(at) {
 		t.Fatalf("turn = %+v", turn)
 	}
-	requireDisplay(t, r.Team, "lead", "human", "")
+	requireDisplay(t, r.Instance, "lead", "human", "")
 }
 
 func TestFoldedTellAsksAfterOpenGrace(t *testing.T) {
@@ -402,13 +402,13 @@ func TestTellOutsideMarksAnInternalTurnWithoutQuestion(t *testing.T) {
 	if tell.from != r.dev.Party() || tell.to != FromOutside(Human) || tell.message != nil || tell.handoff.state != ReturnedToOutside {
 		t.Fatalf("tell = %+v", tell)
 	}
-	requireDisplay(t, r.Team, "dev", "lead", "")
+	requireDisplay(t, r.Instance, "dev", "lead", "")
 	got := requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "人への報告"), TurnReturnedToOutside)
 	if got.Why != "" || !slices.Equal(got.Waiting, []*Member{r.lead}) || r.dev.question != nil || h.state != ReturnedToOutside {
 		t.Fatalf("result = %+v", got)
 	}
-	requireWaits(t, r.Team)
-	requireDisplay(t, r.Team, "human", "dev", "")
+	requireWaits(t, r.Instance)
+	requireDisplay(t, r.Instance, "human", "dev", "")
 }
 
 func TestTellOutsideInAnOutsideTurnStillRests(t *testing.T) {
@@ -419,7 +419,7 @@ func TestTellOutsideInAnOutsideTurnStillRests(t *testing.T) {
 	if (got.Turn.end == nil || got.Turn.end.Route == UnseenEndInference) || r.dev.Agent().current != nil {
 		t.Fatal("outside turn left a question or awaiting fold")
 	}
-	requireDisplay(t, r.Team, "human", "dev", "")
+	requireDisplay(t, r.Instance, "human", "dev", "")
 }
 
 func TestTellOutsideAnswersTheQuestion(t *testing.T) {
@@ -431,8 +431,8 @@ func TestTellOutsideAnswersTheQuestion(t *testing.T) {
 	if got.Why != "" || q.state != QuestionAnswered || !slices.Equal(got.Waiting, []*Member{r.lead}) || r.dev.question != nil {
 		t.Fatalf("result = %+v", got)
 	}
-	requireWaits(t, r.Team)
-	requireDisplay(t, r.Team, "human", "dev", "")
+	requireWaits(t, r.Instance)
+	requireDisplay(t, r.Instance, "human", "dev", "")
 }
 
 func TestOutsideAnswerWords(t *testing.T) {
@@ -454,14 +454,14 @@ func TestRecoveringTellWaitsAndRetriesOnlyAfterRefusal(t *testing.T) {
 	if tell.handoff == nil || tell.handoff.state != Awaiting || len(r.dev.box) != 1 {
 		t.Fatal("queued tell already created a handoff")
 	}
-	requireWaits(t, r.Team)
+	requireWaits(t, r.Instance)
 	r.dev.Agent().ReadStatus(Idle, at)
 	out := r.drainBox(r.dev, at.Add(time.Second))
 	if out == nil || len(out.messages) != 1 || out.messages[0].text != tell.message.text {
 		t.Fatalf("delivery = %+v", out)
 	}
 	r.RequeueDelivery(out.view())
-	requireWaits(t, r.Team)
+	requireWaits(t, r.Instance)
 	if len(r.dev.box) != 1 || tell.handoff.state != Awaiting {
 		t.Fatal("refused delivery was lost")
 	}
@@ -470,7 +470,7 @@ func TestRecoveringTellWaitsAndRetriesOnlyAfterRefusal(t *testing.T) {
 	} else {
 		r.DeliveryReceived(next.view())
 	}
-	requireWaits(t, r.Team, "lead → dev")
+	requireWaits(t, r.Instance, "lead → dev")
 	if r.drainBox(r.dev, at.Add(time.Second)) != nil {
 		t.Fatal("duplicate delivery")
 	}

@@ -76,9 +76,9 @@ func checkPlannedRexResume(ctx context.Context, plan *Plan) {
 		}
 	}
 	resolved := plan.Resolved
-	command := watcherCommand(resolved.Team.Name.String(), resolved.Project)
+	command := watcherCommand(resolved.Instance.Name.String(), resolved.Project)
 	cwd := resolved.Project.String()
-	label := resolved.Team.Name.Observation().Watcher().String()
+	label := resolved.Instance.Name.Observation().Watcher().String()
 	if warning, ok := rexResumeWarning(assessment, assessment.ForecastWatcher(label, command, cwd)); ok {
 		plan.RexResumeWarnings = append(plan.RexResumeWarnings, warning)
 	}

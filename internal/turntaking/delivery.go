@@ -33,7 +33,7 @@ func (observation DeliveryObservation) HoldsTellDuringRecovery(disposition recov
 
 // ObserveDelivery resolves a box delivery from the input outcome and the
 // recipient's recovery reading.
-func (t *Team) ObserveDelivery(batch BoxDelivery, observation DeliveryObservation, disposition recovery.RecipientDisposition, at time.Time) MessageState {
+func (t *Instance) ObserveDelivery(batch BoxDelivery, observation DeliveryObservation, disposition recovery.RecipientDisposition, at time.Time) MessageState {
 	switch {
 	case observation == InputConfirmed:
 		t.DeliveryReceived(batch)

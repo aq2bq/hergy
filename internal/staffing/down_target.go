@@ -26,20 +26,20 @@ func (request DownRequest) AfterRegistrationRead(found bool) RegistrationLookup 
 	if found {
 		return DownUseRegistration
 	}
-	if _, err := name.ParseTeamName(string(request)); err == nil {
+	if _, err := name.ParseInstanceName(string(request)); err == nil {
 		return DownReadAll
 	}
 	return DownUseCandidates
 }
 
 // DownWorkerName is the short and full name of a candidate belonging to a launch.
-type DownWorkerName struct{ Team, Short, Agent, Label name.Seen }
+type DownWorkerName struct{ Instance, Short, Agent, Label name.Seen }
 
 // DownSelection describes the selected target or why a request is ambiguous.
 type DownSelection struct {
-	Team    name.Seen
-	Workers []DownWorkerName
-	Refusal DownRefusal
+	Instance name.Seen
+	Workers  []DownWorkerName
+	Refusal  DownRefusal
 }
 
 // DownRefusal distinguishes the ways a down request can fail to select a target.
@@ -62,7 +62,7 @@ func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) D
 		case 0:
 			return DownSelection{Refusal: DownNoTeam}
 		case 1:
-			return DownSelection{Team: teams[0]}
+			return DownSelection{Instance: teams[0]}
 		default:
 			return DownSelection{Refusal: DownNeedTeam}
 		}
@@ -70,7 +70,7 @@ func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) D
 	var selection DownSelection
 	for _, team := range teams {
 		if team.String() == string(request) {
-			selection.Team = team
+			selection.Instance = team
 			break
 		}
 	}
@@ -80,9 +80,9 @@ func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) D
 		}
 	}
 	switch {
-	case selection.Team.String() != "" && len(selection.Workers) > 0:
+	case selection.Instance.String() != "" && len(selection.Workers) > 0:
 		selection.Refusal = DownBoth
-	case selection.Team.String() != "" || len(selection.Workers) == 1:
+	case selection.Instance.String() != "" || len(selection.Workers) == 1:
 	case len(selection.Workers) > 1:
 		selection.Refusal = DownAmbiguousWorker
 	default:
@@ -91,19 +91,19 @@ func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) D
 	return selection
 }
 
-// TeamDownState captures the observed named member panes for down reporting.
-type TeamDownState struct {
+// InstanceDownState captures the observed named member panes for down reporting.
+type InstanceDownState struct {
 	Members, LiveMembers []name.Seen
 }
 
 // Stopped reports whether there is a member pane but no live member in the tab.
-func (s TeamDownState) Stopped() bool {
+func (s InstanceDownState) Stopped() bool {
 	return len(s.LiveMembers) == 0 && len(s.Members) > 0
 }
 
 // Roster gives down its reporting order. A stopped launch uses its named
 // panes, and an unreadable definition falls back to the observed live members.
-func (s TeamDownState) Roster(defined []name.Seen, templateReadable bool) ([]name.Seen, bool) {
+func (s InstanceDownState) Roster(defined []name.Seen, templateReadable bool) ([]name.Seen, bool) {
 	if s.Stopped() {
 		return s.Members, true
 	}
@@ -132,7 +132,7 @@ func RegisteredDownCandidates(running []name.Seen, registered []*Launch) []int {
 
 // MemberLabels lists named member panes for a preview, in definition order
 // followed by the remaining labels in name order.
-func (s TeamDownState) MemberLabels(team name.Seen, configured []MemberStart) []string {
+func (s InstanceDownState) MemberLabels(team name.Seen, configured []MemberStart) []string {
 	remaining := make(map[string]bool, len(s.Members))
 	for _, pane := range s.Members {
 		if pane.String() != team.Watcher().String() {

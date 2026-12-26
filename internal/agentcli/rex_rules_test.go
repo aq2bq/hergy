@@ -26,7 +26,7 @@ func checkRexResumePlan(t *testing.T, kind agentkind.Kind, args []string, adjust
 	member := LaunchInput{Kind: kind, Short: "lead", Cwd: t.TempDir(), Args: args}
 	member.Signal = Wire(member, "demo", here)
 	program, err := driver.Plan(Invocation{
-		Member: member, Team: "demo", Generation: "generation", Attempt: "ATTEMPT", Env: map[string]string{},
+		Member: member, Instance: "demo", Generation: "generation", Attempt: "ATTEMPT", Env: map[string]string{},
 	})
 	if err != nil {
 		t.Fatal(err)

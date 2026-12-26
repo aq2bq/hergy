@@ -12,14 +12,14 @@ func fixtureMemberName(s string) domainname.MemberName {
 	return n
 }
 
-func fixtureRunningTeam(s string) domainname.TeamRef {
-	return domainname.TeamFromObservation(fixtureSeen(s))
+func fixtureRunningTeam(s string) domainname.InstanceRef {
+	return domainname.InstanceFromObservation(fixtureSeen(s))
 }
 
 func fixtureSeen(s string) domainname.Seen { return domainname.Observe(s) }
 
-func fixtureDemoTeam() domainname.TeamName {
-	n, e := domainname.ParseTeamName("demo")
+func fixtureDemoTeam() domainname.InstanceName {
+	n, e := domainname.ParseInstanceName("demo")
 	if e != nil {
 		panic(e)
 	}

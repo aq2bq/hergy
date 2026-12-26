@@ -26,24 +26,24 @@ import (
 func (h *hqRead) Running(ctx context.Context) display.HQRunning {
 	now := h.act.clock()
 	read := h.act.readActivityAt(ctx)
-	out := display.HQRunning{Rex: display.ActivityNote{OK: true}, Teams: []display.HQRunningTeam{}}
+	out := display.HQRunning{Rex: display.ActivityNote{OK: true}, Instances: []display.HQRunningInstance{}}
 	if read.Err != nil {
 		out.Rex = display.ActivityNote{OK: false, Text: i18n.T("web.activity.rex_unavailable")}
 		return out
 	}
 	for _, one := range h.act.teamsOf(read) {
-		out.Teams = append(out.Teams, h.runningOf(one, read, now))
+		out.Instances = append(out.Instances, h.runningOf(one, read, now))
 	}
 	return out
 }
 
 // runningOf is one running team as the headquarters names it.
-func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) display.HQRunningTeam {
+func (h *hqRead) runningOf(one RunningInstance, read session, now time.Time) display.HQRunningInstance {
 	judged := judgeRead(one, read, now)
 	teamName := one.Name
-	out := display.HQRunningTeam{
+	out := display.HQRunningInstance{
 
-		Team:        domainname.TeamFromObservation(teamName),
+		Instance:    domainname.InstanceFromObservation(teamName),
 		Template:    one.Template,
 		Place:       one.Place.API(),
 		Project:     one.Project,
@@ -87,7 +87,7 @@ func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) display
 
 // protocolWorkerTab is the label hergy gives one worker's tab.
 func protocolWorkerTab(teamName, worker domainname.Seen) string {
-	return domainname.RunningNames(domainname.TeamFromObservation(teamName)).WorkerTab(worker.String())
+	return domainname.RunningNames(domainname.InstanceFromObservation(teamName)).WorkerTab(worker.String())
 }
 
 // Workspaces is GET /api/hq/workspaces: Rex's workspaces, the team in each, and
@@ -98,23 +98,23 @@ func (h *hqRead) Workspaces(ctx context.Context) display.HQWorkspaces {
 	if read.Err != nil {
 		return out
 	}
-	teams := h.visibleWorkspaceTeams(read)
-	last := launchlog.LastTeamsByWorkspace(h.launchRecords())
+	teams := h.visibleWorkspaceInstances(read)
+	last := launchlog.LastInstancesByWorkspace(h.launchRecords())
 	for _, space := range read.Workspaces {
 		out.Workspaces = append(out.Workspaces, display.WorkspaceFrom(space, teams[space.ID], last[space.Label]))
 	}
 	return out
 }
 
-// visibleWorkspaceTeams projects Staffing's matching tab registrations into the
+// visibleWorkspaceInstances projects Staffing's matching tab registrations into the
 // workspaces visible to this headquarters.
-func (h *hqRead) visibleWorkspaceTeams(read session) map[string]hqprogress.Workspace {
+func (h *hqRead) visibleWorkspaceInstances(read session) map[string]hqprogress.Workspace {
 	teams := make(map[string]hqprogress.Workspace)
 	views := h.act.projectViews()
 	for _, run := range read.Runs {
 		workspace := run.State.Launch().Workspace.ID
 		if project, ok := projectOf(run, views); ok && workspace != "" {
-			teams[workspace] = hqprogress.Workspace{Team: run.Team.String(), TeamProject: project.Path}
+			teams[workspace] = hqprogress.Workspace{Instance: run.Instance.String(), InstanceProject: project.Path}
 		}
 	}
 	return teams
@@ -132,7 +132,7 @@ func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *hq
 	squatter := ""
 	for _, running := range read.Runs {
 		if running.State.Launch().Workspace.ID == record.WorkspaceID {
-			squatter = running.Team.String()
+			squatter = running.Instance.String()
 			break
 		}
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const unusedDomainFunction = "internal/turntaking.Team.CanTell" // Calling this before dispatch would reject self-tells, a user-visible change.
+const unusedDomainFunction = "internal/turntaking.Instance.CanTell" // Calling this before dispatch would reject self-tells, a user-visible change.
 
 type domainFunction struct {
 	name   string

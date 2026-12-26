@@ -12,10 +12,10 @@ func TestLatestMemberSessions(t *testing.T) {
 	log := At(t.TempDir())
 	project, _ := domainplace.NewProject(t.TempDir())
 	other, _ := domainplace.NewProject(t.TempDir())
-	team, _ := domainname.ParseTeamName("core")
+	team, _ := domainname.ParseInstanceName("core")
 	record := func(project domainplace.Project, run, name string, phase Phase, pane domainname.PaneID, worker bool, id string) {
 		t.Helper()
-		row := Record{Team: team.String(), Project: project.String(), Generation: run, Phase: phase, Agent: name, Pane: pane, Kind: "codex", Worker: worker}
+		row := Record{Instance: team.String(), Project: project.String(), Generation: run, Phase: phase, Agent: name, Pane: pane, Kind: "codex", Worker: worker}
 		if id != "" {
 			row.Reference = &reference{Source: "integration", Agent: "codex", Kind: "session_id", Value: id}
 		}

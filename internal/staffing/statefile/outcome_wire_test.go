@@ -28,7 +28,7 @@ func TestStartupAndBootstrapKeepTheirSavedValues(t *testing.T) {
 			Result: tc.receipt,
 		}
 		raw := fileWithOutcomes(tc.saved)
-		l := staffing.Restore(staffing.Registration{Ref: "launch", Team: "demo", Startup: tc.startup, Bootstrap: []staffing.PromptOutcome{outcome}})
+		l := staffing.Restore(staffing.Registration{Ref: "launch", Instance: "demo", Startup: tc.startup, Bootstrap: []staffing.PromptOutcome{outcome}})
 		assertOutcomeBytes(t, l, raw)
 		restored := readOutcomeFile(t, raw)
 		got := restored.Registration()
@@ -52,7 +52,7 @@ func TestReplacementStagesKeepTheirSavedValuesAndOldPaneOwnership(t *testing.T) 
 		}
 		raw := fileWithOutcomes(`,"replacements":{"member":{"previous":{"id":"first","label":"member","kind":"","block_id":"old"},"request":"next","stage":` + strconv.Itoa(value) + `}}`)
 		replacement := staffing.Replacement{Previous: staffing.Invocation{ID: "first", Label: "member", Pane: "old"}, Request: "next", Stage: stage}
-		l := staffing.Restore(staffing.Registration{Ref: "launch", Team: "demo", Replacements: map[string]staffing.Replacement{"member": replacement}})
+		l := staffing.Restore(staffing.Registration{Ref: "launch", Instance: "demo", Replacements: map[string]staffing.Replacement{"member": replacement}})
 		assertOutcomeBytes(t, l, raw)
 		restored := readOutcomeFile(t, raw)
 		if got := restored.Registration().Replacements["member"]; got != replacement {

@@ -6,9 +6,9 @@ import "context"
 // An unavailable session preserves ls's definition-only fallback.
 func RunningTemplates() map[string][]string {
 	out := map[string][]string{}
-	if runs, err := discoverTeams(context.Background(), ""); err == nil {
+	if runs, err := discoverInstances(context.Background(), ""); err == nil {
 		for _, t := range runs {
-			out[t.Template] = append(out[t.Template], t.Team.String())
+			out[t.Template] = append(out[t.Template], t.Instance.String())
 		}
 	}
 	return out

@@ -80,7 +80,7 @@ func TestRexClaudeStopCarriesInvocation(t *testing.T) {
 
 func stopHookMember(t *testing.T) *staffing.MemberStart {
 	t.Helper()
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	short, _ := name.ParseMemberName("lead")
 	full, _ := team.Member(short)
 	member := &staffing.MemberStart{Kind: agentkind.FromProfile("claude"), Name: full, Short: short.Short(), Cwd: t.TempDir()}
@@ -117,7 +117,7 @@ func rexClaudeFixture(t *testing.T, member *staffing.MemberStart, replacement bo
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	def, _ := name.ParseTemplateName("demo")
 	session, _ := rexid.ParseSession("session:01a27827-3a32-7de2-8311-7bab3356b0bd")
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")

@@ -13,7 +13,7 @@ func TestP1OutsideWorkerTurnUsesHiringMember(t *testing.T) {
 	if !show || turn.start != OutsideStartInference {
 		t.Fatal("P1 did not display the outside start")
 	}
-	requireDisplay(t, r.Team, "scroll", "human", "")
+	requireDisplay(t, r.Instance, "scroll", "human", "")
 	got := requireResult(t, r.stop(worker, 3, at.Add(time.Minute), "終わった"), TurnAsked)
 	if got.Question.turn != turn || turn.end.Route != LateStopInference ||
 		!slices.Equal(got.Waiting, []*Member{r.spec}) || !slices.Equal(got.Question.candidates, []*Member{r.spec}) {
@@ -32,15 +32,15 @@ func TestP2SettlesUnseenEndAfterGrace(t *testing.T) {
 	if a.current != turn || h.state != Awaiting {
 		t.Fatal("P2 settled before grace")
 	}
-	requireWaits(t, r.Team, "lead → dev")
-	requireDisplay(t, r.Team, "dev", "lead", "")
+	requireWaits(t, r.Instance, "lead → dev")
+	requireDisplay(t, r.Instance, "dev", "lead", "")
 	r.settleHandoffs(a, stoppedAt.Add(OpenGrace))
 	if turn.end == nil || turn.end.Route != UnseenEndInference || a.current != nil ||
 		r.dev.question != nil || h.state != ReturnedToOutside {
 		t.Fatal("P2 did not settle the unobserved turn")
 	}
-	requireWaits(t, r.Team)
-	requireDisplay(t, r.Team, "human", "lead", EndUnconfirmed)
+	requireWaits(t, r.Instance)
+	requireDisplay(t, r.Instance, "human", "lead", EndUnconfirmed)
 
 }
 
@@ -52,7 +52,7 @@ func TestP3ReplacementRetainsMemberAwaitingAndBox(t *testing.T) {
 	if r.Roster(at, r.lead, r.spec, r.dev) {
 		t.Fatal("P3 changed the roster")
 	}
-	requireWaits(t, r.Team, "lead → dev")
+	requireWaits(t, r.Instance, "lead → dev")
 	if len(r.dev.box) != 1 {
 		t.Fatal("P3 lost the message")
 	}
@@ -63,7 +63,7 @@ func TestP3ReplacementRetainsMemberAwaitingAndBox(t *testing.T) {
 			if next == old || h.To() != r.dev.Party() || h.state != Awaiting || !slices.Equal(r.dev.box, []*message{boxed.message}) {
 				t.Fatalf("%s lost member relations", operation)
 			}
-			requireWaits(t, r.Team, "lead → dev")
+			requireWaits(t, r.Instance, "lead → dev")
 			if result, dropped := r.turnDone(old, at.Add(time.Second), "claude", "old", nil, false); result != nil || !dropped {
 				t.Fatalf("%s allowed old agent to close a turn", operation)
 			}
@@ -79,7 +79,7 @@ func TestP3ReplacementRetainsMemberAwaitingAndBox(t *testing.T) {
 func TestHireEdgeRemainsAfterOneHandoffAndOutsideTellTakesPrecedence(t *testing.T) {
 	r := newRing()
 	w := r.Hire(r.spec, "scroll", 1)
-	requireWaits(t, r.Team)
+	requireWaits(t, r.Instance)
 	first := requireResult(t, r.stop(w, 1, at, "first"), TurnAsked).Question
 	r.start(w, at.Add(time.Second))
 	requireResult(t, r.stop(w, 2, at.Add(2*time.Second), "nobody"), TurnReturnedToOutside)
@@ -133,7 +133,7 @@ func TestOutsideAgentAndHumanKeepTheSameLegacyLabel(t *testing.T) {
 	}
 	r.start(r.dev, at.Add(time.Second))
 	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "for the outside"), TurnRested)
-	requireWaits(t, r.Team)
+	requireWaits(t, r.Instance)
 }
 
 func TestFirstWorkingReadingKeepsUnknownStartEvidence(t *testing.T) {
@@ -142,7 +142,7 @@ func TestFirstWorkingReadingKeepsUnknownStartEvidence(t *testing.T) {
 	if turn.start != SeenMidTurnInference || shown {
 		t.Fatal("n-1f2e current display and beginning evidence must be distinguishable")
 	}
-	requireDisplay(t, r.Team, "human", "human", "")
+	requireDisplay(t, r.Instance, "human", "human", "")
 }
 
 func TestQuestionOrDeliveryFailureReturnsTheDisplayOutside(t *testing.T) {
@@ -152,7 +152,7 @@ func TestQuestionOrDeliveryFailureReturnsTheDisplayOutside(t *testing.T) {
 	if q.state != QuestionUnanswered || q.handoffs[0].state != ReturnedToOutside || r.dev.question != nil {
 		t.Fatal("failed question remained outstanding")
 	}
-	requireDisplay(t, r.Team, "human", "dev", Unanswered)
+	requireDisplay(t, r.Instance, "human", "dev", Unanswered)
 
 	r = newRing()
 	r.askDev()
@@ -162,15 +162,15 @@ func TestQuestionOrDeliveryFailureReturnsTheDisplayOutside(t *testing.T) {
 	if got.Delivery.messages[0].state != Undelivered {
 		t.Fatal("delivery failure was lost")
 	}
-	requireDisplay(t, r.Team, "human", "dev", DeliveryUndelivered)
-	requireWaits(t, r.Team)
+	requireDisplay(t, r.Instance, "human", "dev", DeliveryUndelivered)
+	requireWaits(t, r.Instance)
 }
 
 func TestHomeBoxKeepsEverySender(t *testing.T) {
 	r := newRing()
 	first := r.recordTell(r.lead.Party(), r.dev.Party(), "first", at, true)
 	second := r.recordTell(r.spec.Party(), r.dev.Party(), "second", at.Add(time.Second), true)
-	requireWaits(t, r.Team)
+	requireWaits(t, r.Instance)
 	if first.handoff.state != Awaiting || second.handoff.state != Awaiting {
 		t.Fatal("each boxed tell must already have its own waiting handoff")
 	}
@@ -180,8 +180,8 @@ func TestHomeBoxKeepsEverySender(t *testing.T) {
 		!slices.Equal(got.handoffs, []*handoff{first.handoff, second.handoff}) {
 		t.Fatalf("batch = %+v", got)
 	}
-	requireWaits(t, r.Team, "lead → dev", "spec → dev")
-	requireDisplay(t, r.Team, "dev", "spec", "")
+	requireWaits(t, r.Instance, "lead → dev", "spec → dev")
+	requireDisplay(t, r.Instance, "dev", "spec", "")
 	r.DeliveryReceived(got.view())
 	r.start(r.dev, at.Add(3*time.Second))
 	end := requireResult(t, r.stop(r.dev, 5, at.Add(time.Minute), "A と B の結果"), TurnAsked)
@@ -204,7 +204,7 @@ func TestHomeFoldedTellAfterABusyTurn(t *testing.T) {
 	if second.state != Passed || second.turn != turn || r.dev.question != nil {
 		t.Fatal("folded tell did not share the same outgoing handoff")
 	}
-	requireWaits(t, r.Team, "dev → lead")
+	requireWaits(t, r.Instance, "dev → lead")
 }
 
 func TestUnseenEndAcceptsALateCompletionForTheSameTurn(t *testing.T) {
@@ -234,14 +234,14 @@ func TestDisplayFollowsLogOrderAtTheSameTimestamp(t *testing.T) {
 	// which one supplied the most recent holder.
 	r.tell(r.lead, r.dev, at)
 	r.tell(r.dev, r.spec, at)
-	requireWaits(t, r.Team, "lead → dev", "dev → spec")
-	requireDisplay(t, r.Team, "spec", "dev", "")
+	requireWaits(t, r.Instance, "lead → dev", "dev → spec")
+	requireDisplay(t, r.Instance, "spec", "dev", "")
 	entries := r.turnsLog
 	if len(entries) != 2 || entries[0].At != entries[1].At || entries[1].Kind != DeliveryAttempted {
 		t.Fatalf("log = %+v", entries)
 	}
 	r.Roster(at, r.lead, r.dev)
-	requireDisplay(t, r.Team, "human", "spec", Unanswered)
+	requireDisplay(t, r.Instance, "human", "spec", Unanswered)
 	if r.DisplayTurn().Since != at {
 		t.Fatal("projection changed the time of the event")
 	}

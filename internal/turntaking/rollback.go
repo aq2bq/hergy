@@ -10,7 +10,7 @@ type RollbackQuestion struct {
 
 // RollbackQuestions lists the queued questions to show before reverting to a
 // watcher that only reads the legacy state.
-func (t *Team) RollbackQuestions() []RollbackQuestion {
+func (t *Instance) RollbackQuestions() []RollbackQuestion {
 	var pending []RollbackQuestion
 	for _, m := range t.members {
 		for _, q := range m.waitingQuestions {

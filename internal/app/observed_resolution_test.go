@@ -22,7 +22,7 @@ func downInput(raw string) target.Input {
 }
 func TestDownChoiceKeepsLegacyWorkersAndRefusesAmbiguity(t *testing.T) {
 	team := fixtureSeen("Upper")
-	worker := staffing.DownWorkerName{Team: team, Short: fixtureSeen("1"), Agent: fixtureSeen("Upper-1"), Label: fixtureSeen("worker:Upper/1")}
+	worker := staffing.DownWorkerName{Instance: team, Short: fixtureSeen("1"), Agent: fixtureSeen("Upper-1"), Label: fixtureSeen("worker:Upper/1")}
 	teams := []domainname.Seen{team}
 	resolve := func(raw string, worker staffing.DownWorkerName) (staffing.DownSelection, error) {
 		input := downInput(raw)
@@ -34,7 +34,7 @@ func TestDownChoiceKeepsLegacyWorkersAndRefusesAmbiguity(t *testing.T) {
 		t.Fatalf("lost observed worker: %#v, %v", choice, err)
 	}
 	choice, err = resolve("Upper", worker)
-	if err != nil || choice.Team != team {
+	if err != nil || choice.Instance != team {
 		t.Fatalf("lost observed team: %#v, %v", choice, err)
 	}
 	worker.Short = team
@@ -44,7 +44,7 @@ func TestDownChoiceKeepsLegacyWorkersAndRefusesAmbiguity(t *testing.T) {
 }
 
 func TestUnreadableTemplateKeepsObservedRowsOutsideMemberPattern(t *testing.T) {
-	got := activity.Of(activity.Input{Team: fixtureSeen("Upper"), Graph: nil, Now: activityNow, Agents: []activity.Agent{
+	got := activity.Of(activity.Input{Instance: fixtureSeen("Upper"), Graph: nil, Now: activityNow, Agents: []activity.Agent{
 		{Agent: fixtureSeen("Upper-1"), Node: fixtureSeen("1"), Status: "working", Seq: 1},
 		{Agent: fixtureSeen("Upper-Other"), Node: fixtureSeen("Other"), Status: "idle", Seq: 2},
 	}})

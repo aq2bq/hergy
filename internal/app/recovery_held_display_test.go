@@ -44,7 +44,7 @@ func TestRexRecoveryStatusAndWatcherLogForARecipientNeedingHelp(t *testing.T) {
 				t.Fatalf("status row = %q, want suffix %q (stdout %q)", row, tc.text, stdout)
 			}
 
-			in := StatusInput{MemberInput: MemberInput{Env: serveEnv(t), Team: opsTeam(t, "demo")}, Now: fixedOpsTime}
+			in := StatusInput{MemberInput: MemberInput{Env: serveEnv(t), Instance: opsTeam(t, "demo")}, Now: fixedOpsTime}
 			checkRecovery := func(t *testing.T, moved bool) {
 				t.Helper()
 				result, err := Status(t.Context(), in)

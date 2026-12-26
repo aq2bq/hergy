@@ -5,9 +5,9 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
-// TeamTab is a Rex window and the agents, named panes and working directories read
+// InstanceTab is a Rex window and the agents, named panes and working directories read
 // with it. Membership and cleanup use the contents; identity uses its label.
-type TeamTab struct {
+type InstanceTab struct {
 	ID          string
 	Label       domainname.Seen
 	WorkspaceID string
@@ -20,11 +20,11 @@ type TeamTab struct {
 	PaneDirs []domainplace.Seen
 }
 
-// CollectTeamTabs pairs Rex's tabs with the names of the live agents and of the named
+// CollectInstanceTabs pairs Rex's tabs with the names of the live agents and of the named
 // panes in each, which is what tells hergy's own tabs apart: hergy names a
 // member's agent and pane "<team>-<member>". A pane that is there without its
 // agent still says the tab is the team's (d-da92).
-func CollectTeamTabs(tabs []Tab, agents []Agent, panes []Pane) []TeamTab {
+func CollectInstanceTabs(tabs []Tab, agents []Agent, panes []Pane) []InstanceTab {
 	inTab := map[string][]domainname.Seen{}
 	for _, agent := range agents {
 		if agent.Name.String() != "" && agent.TabID != "" {
@@ -39,9 +39,9 @@ func CollectTeamTabs(tabs []Tab, agents []Agent, panes []Pane) []TeamTab {
 			dirsInTab[pane.TabID] = append(dirsInTab[pane.TabID], pane.Cwd)
 		}
 	}
-	out := make([]TeamTab, 0, len(tabs))
+	out := make([]InstanceTab, 0, len(tabs))
 	for _, tab := range tabs {
-		out = append(out, TeamTab{
+		out = append(out, InstanceTab{
 			ID: tab.ID, Label: tab.Label, WorkspaceID: tab.WorkspaceID,
 			Agents: inTab[tab.ID], Panes: panesInTab[tab.ID], PaneDirs: dirsInTab[tab.ID],
 		})

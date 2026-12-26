@@ -60,7 +60,7 @@ func TestResumeAlternativesUseNewestUniqueStoredSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder := sessionlog.Recorder{Log: log, Run: func() sessionlog.Run {
-		return sessionlog.Run{Team: run.Name(), Generation: run.Generation(), Project: project}
+		return sessionlog.Run{Instance: run.Name(), Generation: run.Generation(), Project: project}
 	}, Now: func() time.Time { return f.now }, Report: func(err error) { t.Fatal(err) }}
 	for _, id := range []string{newest, older, newest, newest} {
 		start.Resume = &staffing.Resume{SessionKind: "id", SessionValue: id}

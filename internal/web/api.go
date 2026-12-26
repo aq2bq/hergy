@@ -41,9 +41,9 @@ type apiIn struct {
 	Doc      json.RawMessage       `json:"doc"`
 	Text     string                `json:"text"`
 	Hash     string                `json:"hash"`
-	// RunningTeam is the running team a screen picked for a prompt reading
+	// RunningInstance is the running team a screen picked for a prompt reading
 	// (⑤ r-ba9b): empty means it picked none.
-	RunningTeam     string          `json:"running_team"`
+	RunningInstance string          `json:"running_team"`
 	Run             string          `json:"run"`
 	Reset           bool            `json:"reset"`
 	RenameUsers     bool            `json:"rename_users"`
@@ -328,8 +328,8 @@ type apiCheck struct {
 	// (the worker preview). PromptTeam is the name those pieces were built
 	// with: the running team's when one runs, the definition's otherwise
 	// (⑤ r-ba9b).
-	Prompt     []prompttext.Segment `json:"prompt,omitempty"`
-	PromptTeam string               `json:"prompt_team,omitempty"`
+	Prompt             []prompttext.Segment `json:"prompt,omitempty"`
+	PromptInstanceName string               `json:"prompt_team,omitempty"`
 }
 
 // apiSaved is the answer of PUT /api/{kind}/{name}: the one document as GET

@@ -22,7 +22,7 @@ func (r Recorder) Watch(read func() ([]LiveAgent, bool)) {
 		read()
 		return
 	}
-	path, err := r.Log.path(run.Team)
+	path, err := r.Log.path(run.Instance)
 	if err != nil {
 		read()
 		r.Report(err)
@@ -40,7 +40,7 @@ func (r Recorder) Watch(read func() ([]LiveAgent, bool)) {
 
 func (r Recorder) recordWatch(run Run, before os.FileInfo, agents []LiveAgent) error {
 	at := r.Now()
-	return r.Log.update(run.Team, false, func(file *os.File) error {
+	return r.Log.update(run.Instance, false, func(file *os.File) error {
 		after, err := file.Stat()
 		if err != nil {
 			return err
@@ -50,7 +50,7 @@ func (r Recorder) recordWatch(run Run, before os.FileInfo, agents []LiveAgent) e
 		if !os.SameFile(before, after) || before.Size() != after.Size() {
 			return nil
 		}
-		history, err := readHistory(file, run.Team)
+		history, err := readHistory(file, run.Instance)
 		if err != nil {
 			return err
 		}

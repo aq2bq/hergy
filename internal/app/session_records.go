@@ -19,6 +19,6 @@ func sessionRecorder(run func() sessionlog.Run, now func() time.Time, report fun
 
 func startSessionRecorder(r *Resolved, now func() time.Time, observe func(Event)) *sessionlog.Recorder {
 	return sessionRecorder(func() sessionlog.Run {
-		return sessionlog.Run{Team: r.ModelTeamName(), Generation: r.generation, Project: r.Project}
+		return sessionlog.Run{Instance: r.ModelInstanceName(), Generation: r.generation, Project: r.Project}
 	}, now, func(text string) { warning(observe, text) })
 }

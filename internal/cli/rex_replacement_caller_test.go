@@ -19,7 +19,7 @@ func TestRexRefreshAndApplyRefuseToReplaceTheCallingPane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.StartTeam(t.Context(), app.StartInput{Env: serveEnv(t), Request: startrequest.Request{
+	if _, err := app.StartInstance(t.Context(), app.StartInput{Env: serveEnv(t), Request: startrequest.Request{
 		Template: template, Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000,
 	}}); err != nil {
 		t.Fatal(err)
@@ -28,7 +28,7 @@ func TestRexRefreshAndApplyRefuseToReplaceTheCallingPane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

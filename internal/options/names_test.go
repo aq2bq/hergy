@@ -25,7 +25,7 @@ func TestCommandWordsKeepTheirUnresolvedMeaning(t *testing.T) {
 		case *Show:
 			template = input.Template.String()
 		case *Status:
-			team = input.Team.String()
+			team = input.Instance.String()
 		case *Down:
 			target = input.Target.String()
 		}

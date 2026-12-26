@@ -1,5 +1,5 @@
 import { profileTuning } from '../api.js';
-import { stopTeamLabel, launchLabel } from '../screen-words.js';
+import { stopInstanceLabel, launchLabel } from '../screen-words.js';
 import { term } from '../terms.generated.js';
 import { dangerAttrs } from '../../lib/danger.js';
 // lib/hq/sheets.tsx — 本部の欄と、帯の探す欄（n-7f3c、spec 2・3・5 章）。
@@ -20,7 +20,7 @@ import { token } from '../address.js';
 import {
   st, projectName, readJSONOr, readGroups, readCore, readRunning,
   noteStarting, templateDoc, listProject, unlistProject, groupOf, projectOfGroup,
-  groupLabel, runningTeam,
+  groupLabel, runningInstance,
 } from './state.js';
 
 type HQProject = components['schemas']['HQProject'];
@@ -436,7 +436,7 @@ function RunSheet({ id, launch: first }: { id: string; launch: HQLaunch }): JSX.
         <a class="hq-btn primary" href={`/activity?open=${encodeURIComponent(token(launch.team, launch.project))}`}>{`${term('activity')}で見る`}</a><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></>
         : launch.phase === 'failed'
           ? <><p class="hq-err" data-role="launch-error">{launch.error || verb + 'できませんでした'}</p>
-            {launch.tab.id ? <button type="button" class="hq-btn danger" {...dangerAttrs('stopTeam')} data-hq="stop" data-team={launch.team} onClick={() => stopSheet(launch.team)}>{stopTeamLabel()}</button> : ''}
+            {launch.tab.id ? <button type="button" class="hq-btn danger" {...dangerAttrs('stopTeam')} data-hq="stop" data-team={launch.team} onClick={() => stopSheet(launch.team)}>{stopInstanceLabel()}</button> : ''}
             <button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></>
           : launch.phase === 'cancelled'
             ? <><p class="hq-sub">{`${verb}をやめました。`}{raised || applied ? `ペインは残っています（${term('team-instance')}を${term('down')}欄から操作できます）。` : `作ったタブとペインは残っています（${term('team-instance')}を${term('down')}欄から操作できます）。`}</p><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></>
@@ -459,7 +459,7 @@ function StopSheet({ team }: { team: string }): JSX.Element {
   const [result, setResult] = useState<HQStopped | null>(null);
   // Closing panes can remove the row while this request still awaits name
   // release. Keep the submitted operation and its eventual refusal visible.
-  const [running] = useState(() => runningTeam(team));
+  const [running] = useState(() => runningInstance(team));
 
   const stop = async (): Promise<void> => {
     try {

@@ -6,8 +6,8 @@ import (
 	"fmt"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	name "github.com/aq2bq/hergy/internal/staffing/statefile/internal/legacyname"
 )
 
 // RexAttempt is an invocation staged before Rex starts its process.

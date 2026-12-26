@@ -8,7 +8,7 @@ import (
 )
 
 func TestWatcherRegistrationRejectsConflictingRequests(t *testing.T) {
-	launch := Restore(Registration{Ref: "launch", Team: "demo"})
+	launch := Restore(Registration{Ref: "launch", Instance: "demo"})
 	const label = "demo-turns"
 	const first WatcherRef = "watcher-one"
 	const second WatcherRef = "watcher-two"

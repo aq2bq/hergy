@@ -10,7 +10,7 @@ import (
 // ActivityCard is one team's ordering information.
 type ActivityCard struct {
 	Name    string
-	State   TeamActivity
+	State   InstanceActivity
 	Elapsed time.Duration
 }
 
@@ -46,7 +46,7 @@ func (cards ActivityCards) Order() []ActivityOrder {
 	return out
 }
 
-func (state TeamActivity) activityGroup() int {
+func (state InstanceActivity) activityGroup() int {
 	switch state {
 	case WaitingAnswer, WaitingTurn:
 		return 0
@@ -58,7 +58,7 @@ func (state TeamActivity) activityGroup() int {
 	return 2
 }
 
-func (state TeamActivity) boardRank() int {
+func (state InstanceActivity) boardRank() int {
 	switch state {
 	case WaitingAnswer:
 		return 0

@@ -47,7 +47,7 @@ func TestReplacementKeepsAnExitedRecipientsBox(t *testing.T) {
 	member.Agent().ReadStatus(Idle, replaced.Add(time.Second))
 	message := handoffs[0].message
 	if message.state != Delivered {
-		batch := readDelivery(r.Team, member, Idle, replaced.Add(time.Second))
+		batch := readDelivery(r.Instance, member, Idle, replaced.Add(time.Second))
 		if batch == nil {
 			t.Fatal("replacement could not receive the previous invocation's box")
 		}

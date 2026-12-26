@@ -16,7 +16,7 @@ func TestReadViewsKeepLiveIdentityAndCopyMutableResults(t *testing.T) {
 	recorded := r.tell(r.lead, r.dev, at)
 	agent := r.dev.Agent()
 	start := at.Add(time.Second)
-	turn := readWorking(r.Team, agent, start, false)
+	turn := readWorking(r.Instance, agent, start, false)
 	working := PaneReading{Agent: agent.Ref(), Readiness: Working, ReportedAt: start}
 	stopAt := at.Add(time.Minute)
 	stopped := PaneReading{Agent: agent.Ref(), Readiness: Done, ReportedAt: stopAt, Sequence: 3, ReportsDone: true}
@@ -71,7 +71,7 @@ func TestReadViewsKeepLiveIdentityAndCopyMutableResults(t *testing.T) {
 func TestOnlyOwningTeamCanResolveDelivery(t *testing.T) {
 	r := newRing()
 	tell := r.recordTell(r.lead.Party(), r.dev.Party(), "queued", at, true)
-	batch := readDelivery(r.Team, r.dev, Idle, at.Add(time.Second))
+	batch := readDelivery(r.Instance, r.dev, Idle, at.Add(time.Second))
 	if batch == nil {
 		t.Fatal("missing delivery from the watcher reading")
 	}

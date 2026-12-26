@@ -13,7 +13,7 @@ func TestOfUsesTheTurnOnlyWithAWatcher(t *testing.T) {
 		statuses []string
 		turn     *turntaking.DisplayReading
 		watching bool
-		want     turntaking.TeamActivity
+		want     turntaking.InstanceActivity
 	}{
 		{"permission before human turn", []string{"blocked", "working"}, fixtureTurn("human", "", time.Time{}), true, turntaking.WaitingAnswer},
 		{"human before working", []string{"idle", "working"}, fixtureTurn("human", "lead", time.Time{}), true, turntaking.WaitingTurn},
@@ -27,7 +27,7 @@ func TestOfUsesTheTurnOnlyWithAWatcher(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			in := Input{Team: fixtureSeen("demo"), Graph: graphOf([]string{"lead", "dev"}, [2]string{"lead", "human"}), Turn: c.turn, Watching: c.watching, Now: now}
+			in := Input{Instance: fixtureSeen("demo"), Graph: graphOf([]string{"lead", "dev"}, [2]string{"lead", "human"}), Turn: c.turn, Watching: c.watching, Now: now}
 			for i, status := range c.statuses {
 				name := []string{"lead", "dev"}[i]
 				in.Agents = append(in.Agents, Agent{Agent: fixtureSeen("demo-" + name), Node: fixtureSeen(name), Status: status, Seq: i + 1})
@@ -40,7 +40,7 @@ func TestOfUsesTheTurnOnlyWithAWatcher(t *testing.T) {
 }
 
 func TestOfMarksTheTurnSenderInsteadOfTheLastStop(t *testing.T) {
-	got := Of(Input{Team: fixtureSeen("demo"), Graph: graphOf([]string{"lead", "dev"}, [2]string{"dev", "human"}),
+	got := Of(Input{Instance: fixtureSeen("demo"), Graph: graphOf([]string{"lead", "dev"}, [2]string{"dev", "human"}),
 		Agents:   []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle", Seq: 1}, {Agent: fixtureSeen("demo-dev"), Node: fixtureSeen("dev"), Status: "idle", Seq: 9}},
 		Watching: true, Turn: fixtureTurn("human", "lead", now.Add(-time.Minute)), Now: now})
 	for _, node := range got.Nodes {
@@ -51,7 +51,7 @@ func TestOfMarksTheTurnSenderInsteadOfTheLastStop(t *testing.T) {
 }
 
 func TestOfDoesNotMarkAHumanHandoffWithoutAWatcher(t *testing.T) {
-	got := Of(Input{Team: fixtureSeen("demo"), Graph: graphOf([]string{"lead"}, [2]string{"lead", "human"}),
+	got := Of(Input{Instance: fixtureSeen("demo"), Graph: graphOf([]string{"lead"}, [2]string{"lead", "human"}),
 		Agents: []Agent{{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle"}},
 		Turn:   fixtureTurn("human", "lead", time.Time{}), Watching: false, Now: now})
 	if got.State != turntaking.Stalled || got.Nodes[0].State != Idle {
@@ -67,7 +67,7 @@ func fixtureTurn(holder, from string, since time.Time) *turntaking.DisplayReadin
 func TestOfKeepsObservedOrderForEqualChangeSequences(t *testing.T) {
 	for _, tc := range []struct {
 		status string
-		state  turntaking.TeamActivity
+		state  turntaking.InstanceActivity
 	}{
 		{"blocked", turntaking.WaitingAnswer},
 		{"idle", turntaking.Stalled},
@@ -75,7 +75,7 @@ func TestOfKeepsObservedOrderForEqualChangeSequences(t *testing.T) {
 		t.Run(tc.status, func(t *testing.T) {
 			first := ago(3 * time.Minute)
 			in := Input{
-				Team: fixtureSeen("demo"), Now: now, Graph: graphOf([]string{"zeta", "alpha"}),
+				Instance: fixtureSeen("demo"), Now: now, Graph: graphOf([]string{"zeta", "alpha"}),
 				Agents: []Agent{
 					{Agent: fixtureSeen("demo-alpha"), Node: fixtureSeen("alpha"), Status: tc.status, Seq: 9},
 					{Agent: fixtureSeen("demo-zeta"), Node: fixtureSeen("zeta"), Status: tc.status, Seq: 9},
@@ -96,7 +96,7 @@ func TestOfKeepsObservedOrderForEqualChangeSequences(t *testing.T) {
 
 func TestOfUsesTheLastMatchingSenderWatchForAnUndatedHandoff(t *testing.T) {
 	got := Of(Input{
-		Team: fixtureSeen("demo"), Now: now, Graph: graphOf([]string{"lead"}),
+		Instance: fixtureSeen("demo"), Now: now, Graph: graphOf([]string{"lead"}),
 		Watching: true, Turn: fixtureTurn("human", "lead", time.Time{}),
 		Agents: []Agent{
 			{Agent: fixtureSeen("demo-lead"), Node: fixtureSeen("lead"), Status: "idle"},
@@ -110,7 +110,7 @@ func TestOfUsesTheLastMatchingSenderWatchForAnUndatedHandoff(t *testing.T) {
 }
 
 func TestSortPutsPermissionBeforeATurnAtTheSameDuration(t *testing.T) {
-	teams := []Team{
+	teams := []Instance{
 		{Name: fixtureSeen("alpha"), State: turntaking.WaitingTurn, Stalled: time.Minute},
 		{Name: fixtureSeen("zeta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},
 		{Name: fixtureSeen("beta"), State: turntaking.WaitingAnswer, Stalled: time.Minute},

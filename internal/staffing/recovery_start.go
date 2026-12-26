@@ -14,7 +14,7 @@ type RecoveryHire struct {
 }
 
 // RecoveryStart prefers the current team template to retained hire data.
-func (l *Launch) RecoveryStart(team name.TeamName, starts []MemberStart, member string) RecoveryStart {
+func (l *Launch) RecoveryStart(team name.InstanceName, starts []MemberStart, member string) RecoveryStart {
 	for _, start := range starts {
 		if start.Name.String() == member {
 			return RecoveryStart{Configured: &start}

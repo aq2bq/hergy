@@ -67,7 +67,7 @@ func TestRexAliasIsUsableDuringStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	var observed bool
-	_, err = app.StartTeam(t.Context(), app.StartInput{
+	_, err = app.StartInstance(t.Context(), app.StartInput{
 		Env: serveEnv(t), Request: startrequest.Request{Template: template, Name: "alias", Timeout: 2000},
 		Now: func() time.Time { return time.Unix(100, 0) },
 		Observe: func(event app.Event) {
@@ -202,7 +202,7 @@ func TestRexWorkerDownKeepsTheHireUntilItsPaneDisappears(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	teamName, err := name.ParseTeamName("demo")
+	teamName, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

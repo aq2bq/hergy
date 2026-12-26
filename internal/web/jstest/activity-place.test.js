@@ -25,7 +25,7 @@ test('activity links and figures use the launch place even when another place ho
     return undefined;
   });
   await import('../src/activity/main');
-  const { teams } = await import('../src/activity/state');
+  const { instances: teams } = await import('../src/activity/state');
   await settle();
   const link = (name) => new URL(document.querySelector(`.hq-tile[data-team="${name}"] .hq-tactions a`).href).searchParams.get('open');
   expect(link('global-run')).toBe('shared|global');

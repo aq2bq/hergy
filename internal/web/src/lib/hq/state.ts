@@ -18,7 +18,7 @@ import type { components } from '../../../../apicontract/api-types';
 
 type HQProjects = components['schemas']['HQProjects'];
 type HQRunning = components['schemas']['HQRunning'];
-type HQRunningTeam = components['schemas']['HQRunningTeam'];
+type HQRunningInstance = components['schemas']['HQRunningTeam'];
 type HQWorkspace = components['schemas']['HQWorkspace'];
 type HQTeamGroups = components['schemas']['HQTeamGroups'];
 type HQRoleGroups = components['schemas']['HQRoleGroups'];
@@ -32,8 +32,8 @@ type AnyGroup = HQTeamGroup | HQRoleGroup | HQProfileGroup;
 type HQLaunch = components['schemas']['HQLaunch'];
 type GroupKind = 'teams' | 'roles' | 'profiles';
 type GroupSets = { teams: HQTeamGroup[]; roles: HQRoleGroup[]; profiles: HQProfileGroup[] };
-export type RunningTeam = Omit<HQRunningTeam, 'not_up'> & { not_up?: string[]; provisional?: boolean };
-type RunningState = Omit<HQRunning, 'teams'> & { teams: RunningTeam[] };
+export type RunningInstance = Omit<HQRunningInstance, 'not_up'> & { not_up?: string[]; provisional?: boolean };
+type RunningState = Omit<HQRunning, 'teams'> & { teams: RunningInstance[] };
 
 export { bandActivity } from '../band-counts.js';
 
@@ -95,12 +95,12 @@ export const itemGroup = (_kind: GroupKind, _name: string, group: string): AnyGr
 
 // runningFor is the running teams a team template has: its own, of its place
 // and its project (spec 5 章).
-export function runningFor(templateName: string, place: string, project: string): RunningTeam[] {
+export function runningFor(templateName: string, place: string, project: string): RunningInstance[] {
   return (st.running.value.teams || []).filter((t) => t.definition === templateName
     && (t.place || 'project') === (place || 'project')
     && (place === 'global' || !project || t.project === project));
 }
-export const runningTeam = (name: string): RunningTeam | null => st.running.value.teams.find((t) => t.team === name) || null;
+export const runningInstance = (name: string): RunningInstance | null => st.running.value.teams.find((t) => t.team === name) || null;
 
 function teamDocumentAt(item: TeamItem, place: string): TeamDocument | null {
   const row = item.places[place];
@@ -251,13 +251,13 @@ export async function readRunning() {
 // sameTeam is the team a row is about: its name and its project. Two readings of
 // one team are one row, whether one of them is the provisional line a start adds
 // before rex has a tab (r-5b96 audit S1).
-const sameTeam = (t: Pick<HQRunningTeam, 'team' | 'project'>): string => t.team + '\u0000' + (t.project || '');
+const sameInstance = (t: Pick<HQRunningInstance, 'team' | 'project'>): string => t.team + '\u0000' + (t.project || '');
 function mergeRunning(running: HQRunning): RunningState {
-  const real: RunningTeam[] = (running.teams || []).slice();
-  const seen = new Set(real.map(sameTeam));
+  const real: RunningInstance[] = (running.teams || []).slice();
+  const seen = new Set(real.map(sameInstance));
   // A provisional row stands only for a team the real reading has not found yet:
   // once it is found, the provisional one goes at once.
-  const provisional = (st.running.value.teams || []).filter((t) => t.provisional && !seen.has(sameTeam(t)));
+  const provisional = (st.running.value.teams || []).filter((t) => t.provisional && !seen.has(sameInstance(t)));
   return Object.assign({}, running, { teams: real.concat(provisional) });
 }
 
@@ -265,7 +265,7 @@ function mergeRunning(running: HQRunning): RunningState {
 // it: the row says 起動の途中 at once, and the next reading replaces this with the
 // team as rex sees it (r-5b96 audit R5).
 export function noteStarting(launch: HQLaunch): void {
-  const teams = (st.running.value.teams || []).filter((t) => sameTeam(t) !== sameTeam(launch));
+  const teams = (st.running.value.teams || []).filter((t) => sameInstance(t) !== sameInstance(launch));
   teams.push({
     team: launch.team, definition: launch.definition, place: launch.place,
     project: launch.project, project_name: launch.project_name,

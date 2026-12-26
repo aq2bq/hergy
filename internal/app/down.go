@@ -61,7 +61,7 @@ type DownEvent struct {
 // DownPlan is the input's resolved provenance and names, shared by text, JSON
 // and the screen's confirmation. Built is absent when closing needs no definition.
 type DownPlan struct {
-	Team         staffingrex.Running
+	Instance     staffingrex.Running
 	Built        *Resolved
 	Reason       error
 	Stopped      bool
@@ -74,7 +74,7 @@ type DownPlan struct {
 }
 
 // DownedWorker identifies the single worker selected by down.
-type DownedWorker struct{ Team, Agent domainname.Seen }
+type DownedWorker struct{ Instance, Agent domainname.Seen }
 
 // DownResult carries the counts and rendered report. OperationErr distinguishes an execution failure from a
 // later cleanup failure, preserving the CLI's reporting and exit codes.
@@ -91,10 +91,10 @@ type DownResult struct {
 	Next         string
 }
 
-// DownTeam owns preconditions, execution and cleanup for every whole-team stop.
+// DownInstance owns preconditions, execution and cleanup for every whole-team stop.
 // The run ends only after its registered panes have disappeared from Rex.
-func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
-	if in.Target.team.Team.String() == "" {
+func DownInstance(ctx context.Context, in DownInput) (out DownResult, err error) {
+	if in.Target.team.Instance.String() == "" {
 		return out, i18n.Errorf("error.no_running_teams")
 	}
 	if in.Target.worker != nil {
@@ -102,7 +102,7 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 	}
 	out.Plan = teamDownPlan(in)
 	plan := &out.Plan
-	dirs := staffingrex.TeamPaneDirs(in.Target.tabs, plan.Team.Team.Observation())
+	dirs := staffingrex.InstancePaneDirs(in.Target.tabs, plan.Instance.Instance.Observation())
 	if in.PlanOnly {
 		out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 		out.HasLeftovers = true
@@ -152,10 +152,10 @@ func DownTeam(ctx context.Context, in DownInput) (out DownResult, err error) {
 		}
 		return out, closeErr
 	}
-	return completeTeamDown(ctx, in, out, execution.Outcome, closeErr, dirs)
+	return completeInstanceDown(ctx, in, out, execution.Outcome, closeErr, dirs)
 }
 
-func completeTeamDown(ctx context.Context, in DownInput, out DownResult, outcome staffing.LaunchDown, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
+func completeInstanceDown(ctx context.Context, in DownInput, out DownResult, outcome staffing.LaunchDown, closeErr error, dirs []domainplace.Seen) (DownResult, error) {
 	plan := &out.Plan
 	out.Started, out.OperationErr = true, closeErr
 	if ctx.Err() != nil {
@@ -167,29 +167,29 @@ func completeTeamDown(ctx context.Context, in DownInput, out DownResult, outcome
 	}
 	out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	if err := finishDownRun(in.Target.team.State.Staffing(), plan.Team.Team.String(), outcome); err != nil {
+	if err := finishDownRun(in.Target.team.State.Staffing(), plan.Instance.Instance.String(), outcome); err != nil {
 		return out, err
 	}
-	in.Locks.CancelTeam(plan.Team.Team.String())
+	in.Locks.CancelInstance(plan.Instance.Instance.String())
 	if in.CancelPendingStart != nil {
-		in.CancelPendingStart(plan.Team.Team.String(), in.Now)
+		in.CancelPendingStart(plan.Instance.Instance.String(), in.Now)
 	}
 	out.Next = downResumeCommand(plan)
 	return out, nil
 }
 
 func downResumeCommand(plan *DownPlan) string {
-	if plan.Team.Template == "" {
+	if plan.Instance.Template == "" {
 		return ""
 	}
-	return resumeCommand(plan.Team.Template, plan.Team.Team.String()) + " -C '" + strings.ReplaceAll(plan.Project.String(), "'", "'\\''") + "'"
+	return resumeCommand(plan.Instance.Template, plan.Instance.Instance.String()) + " -C '" + strings.ReplaceAll(plan.Project.String(), "'", "'\\''") + "'"
 }
 
 func teamDownPlan(in DownInput) DownPlan {
 	chosen := in.Target.team
 	project := stopProject(chosen.Project, in.Env.ProjectRoot)
-	plan := DownPlan{Team: chosen, Project: project,
-		Workers: staffingrex.WorkerNames(chosen.State.Staffing()), Owner: worktree.TeamOwner(project, chosen.Team.String())}
+	plan := DownPlan{Instance: chosen, Project: project,
+		Workers: staffingrex.WorkerNames(chosen.State.Staffing()), Owner: worktree.InstanceOwner(project, chosen.Instance.String())}
 	plan.Built, plan.Reason = buildRunningIn(in.Env.Catalog(source.Disk{}), in.Env.ProjectRoot, chosen, in.Layer)
 	var configured []staffing.MemberStart
 	var defined []domainname.Seen
@@ -199,7 +199,7 @@ func teamDownPlan(in DownInput) DownPlan {
 			defined = append(defined, start.Name.Observation())
 		}
 	}
-	plan.MemberLabels = in.Target.observed.MemberLabels(chosen.Team.Observation(), configured)
+	plan.MemberLabels = in.Target.observed.MemberLabels(chosen.Instance.Observation(), configured)
 	plan.Members, plan.Stopped = in.Target.observed.Roster(defined, plan.Reason == nil)
 	if plan.Stopped {
 		plan.Reason = nil
@@ -210,18 +210,18 @@ func teamDownPlan(in DownInput) DownPlan {
 func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, report func(launcher.Event)) (*launcher.Launcher, error) {
 	r := plan.Built
 	if r == nil {
-		r = &Resolved{Team: ResolvedTeam{Name: plan.Team.Team}}
+		r = &Resolved{Instance: ResolvedInstance{Name: plan.Instance.Instance}}
 	}
 	state := in.Target.team.State
 	bound, err := rexdriver.OpenLaunch(ctx, state.Staffing())
 	if err != nil {
 		return nil, err
 	}
-	l := launcher.On(r.Starts, plan.Team.Team.Observation(), plan.Project, bound, in.Timeout).Observe(report)
+	l := launcher.On(r.Starts, plan.Instance.Instance.Observation(), plan.Project, bound, in.Timeout).Observe(report)
 	l.WithContext(ctx).WithDownClock(in.Now, in.Pause)
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
-			return sessionlog.Run{Team: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}
+			return sessionlog.Run{Instance: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}
 		}, in.Now, func(text string) { downEvent(in, DownEvent{Text: text}) }))
 	}
 	return l, nil
@@ -235,9 +235,9 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 		return out, i18n.Errorf("error.unhandled_command")
 	}
 	project := stopProject(in.Target.team.Project, in.Env.ProjectRoot)
-	out.Plan = DownPlan{Team: staffingrex.Running{Team: domainname.TeamFromObservation(worker.Team)},
-		Project: project, Worker: &DownedWorker{Team: worker.Team, Agent: worker.Agent},
-		Workers: []domainname.Seen{worker.Agent}, Owner: worktree.WorkerOwner(project, worker.Team.String(), worker.Agent.String())}
+	out.Plan = DownPlan{Instance: staffingrex.Running{Instance: domainname.InstanceFromObservation(worker.Instance)},
+		Project: project, Worker: &DownedWorker{Instance: worker.Instance, Agent: worker.Agent},
+		Workers: []domainname.Seen{worker.Agent}, Owner: worktree.WorkerOwner(project, worker.Instance.String(), worker.Agent.String())}
 	dirs := staffingrex.WorkerPaneDirs(in.Target.tabs, worker.Label)
 	if in.PlanOnly {
 		out.Leftovers = worktree.GitLeftovers(project, out.Plan.Owner.Since, dirs)
@@ -277,7 +277,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	if err == nil && !in.Dry {
 		store, stateErr := staffingfile.Open()
 		if stateErr == nil {
-			name, nameErr := domainname.ParseTeamName(worker.Team.String())
+			name, nameErr := domainname.ParseInstanceName(worker.Instance.String())
 			if nameErr == nil {
 				if worker.Plan.Valid() {
 					stateErr = store.FinishWorkerDown(name, in.Target.team.State.Generation(), worker.Plan, execution.Outcome)
@@ -300,7 +300,7 @@ func DownWorker(ctx context.Context, in DownInput) (out DownResult, err error) {
 	return out, err
 }
 
-func confirmWorkerDown(team domainname.TeamName, plan staffing.Down) error {
+func confirmWorkerDown(team domainname.InstanceName, plan staffing.Down) error {
 	store, err := staffingfile.Open()
 	if err != nil {
 		return err

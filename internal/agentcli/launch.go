@@ -29,9 +29,9 @@ func (s LaunchInput) startArgs() []string {
 
 // Invocation carries a reserved attempt and its frame environment.
 type Invocation struct {
-	Member                    LaunchInput
-	Team, Generation, Attempt string
-	Env                       map[string]string
+	Member                        LaunchInput
+	Instance, Generation, Attempt string
+	Env                           map[string]string
 }
 
 // Program is the command to start. Discard releases the prepared files when

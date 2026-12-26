@@ -76,25 +76,25 @@ type HQRef struct {
 // HQRunning is GET /api/hq/running: the running teams of the listed projects,
 // read from the same activity reading the activity screen uses.
 type HQRunning struct {
-	Rex   ActivityNote    `json:"rex"`
-	Teams []HQRunningTeam `json:"teams"`
+	Rex       ActivityNote        `json:"rex"`
+	Instances []HQRunningInstance `json:"teams"`
 }
 
-// HQRunningTeam is one running team with the project and workspace it runs in.
-type HQRunningTeam struct {
-	Team         domainname.TeamRef    `json:"team"`
-	Template     string                `json:"definition"`
-	Place        string                `json:"place"`
-	Project      domainplace.Project   `json:"project"`
-	ProjectName  string                `json:"project_name"`
-	Workspace    hqprogress.Workspace  `json:"workspace"`
-	Tab          hqprogress.Tab        `json:"tab"`
-	Starting     bool                  `json:"starting"`
-	Launch       string                `json:"launch,omitempty"`
-	Members      []HQMember            `json:"members"`
-	Workers      []HQWorker            `json:"workers"`
-	Waiting      []string              `json:"waiting"`
-	ReplyTargets []ActivityReplyTarget `json:"reply_targets,omitempty"`
+// HQRunningInstance is one running team with the project and workspace it runs in.
+type HQRunningInstance struct {
+	Instance     domainname.InstanceRef `json:"team"`
+	Template     string                 `json:"definition"`
+	Place        string                 `json:"place"`
+	Project      domainplace.Project    `json:"project"`
+	ProjectName  string                 `json:"project_name"`
+	Workspace    hqprogress.Workspace   `json:"workspace"`
+	Tab          hqprogress.Tab         `json:"tab"`
+	Starting     bool                   `json:"starting"`
+	Launch       string                 `json:"launch,omitempty"`
+	Members      []HQMember             `json:"members"`
+	Workers      []HQWorker             `json:"workers"`
+	Waiting      []string               `json:"waiting"`
+	ReplyTargets []ActivityReplyTarget  `json:"reply_targets,omitempty"`
 	// NotUp is the members the definition has that no agent of the team is live
 	// for, by short name: the ones a screen offers 起動 for (r-5d1a).
 	NotUp []string `json:"not_up"`
@@ -153,8 +153,8 @@ type HQLaunchProject struct {
 
 // HQClash is a running team already using the definition's name.
 type HQClash struct {
-	Team    string              `json:"team"`
-	Project domainplace.Project `json:"project"`
+	Instance string              `json:"team"`
+	Project  domainplace.Project `json:"project"`
 }
 
 // HQWorkspaceChoice is one workspace in the start sheet: why it is where it is in
@@ -183,7 +183,7 @@ type HQWorkspaceIn struct {
 
 // HQDown is POST /api/hq/stop's answer.
 type HQDown struct {
-	Team      string               `json:"team"`
+	Instance  string               `json:"team"`
 	Template  string               `json:"definition,omitempty"`
 	Project   domainplace.Project  `json:"project"`
 	Workspace hqprogress.Workspace `json:"workspace"`
@@ -347,8 +347,8 @@ type ActivityNode struct {
 
 // PromptRun identifies a live instance and its execution project.
 type PromptRun struct {
-	Team    domainname.TeamRef  `json:"team"`
-	Project domainplace.Project `json:"project"`
+	Instance domainname.InstanceRef `json:"team"`
+	Project  domainplace.Project    `json:"project"`
 }
 
 // RecordedPrompt is the exact blob body, without a sending preamble.

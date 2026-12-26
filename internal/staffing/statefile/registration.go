@@ -69,7 +69,7 @@ type LegacyRegistration struct {
 	Backend         string                `json:"backend"`
 	Topology        *Topology             `json:"topology,omitempty"`
 	Generation      string                `json:"generation"`
-	Team            string                `json:"team"`
+	Instance        string                `json:"team"`
 	Template        string                `json:"definition"`
 	Project         string                `json:"project"`
 	Layer           domainplace.Selection `json:"layer"`
@@ -212,7 +212,7 @@ func ImportLegacy(old LegacyRegistration) *staffing.Launch {
 
 func fromFields(f LegacyRegistration) staffing.Registration {
 	out := staffing.Registration{
-		Ref: staffing.LaunchRef(f.Generation), Team: f.Team, Template: f.Template,
+		Ref: staffing.LaunchRef(f.Generation), Instance: f.Instance, Template: f.Template,
 		Place:     staffing.LaunchPlace{Project: f.Project, Layer: string(f.Layer), TeamYAML: f.TeamYAML, Workspace: staffing.Workspace(f.Workspace)},
 		StartedAt: f.StartedAt, Executable: f.Executable, Lang: f.Lang, Reserved: f.Reserved,
 		WorkerProfilesAtLaunch: convert(f.WorkerTemplates, func(w WorkerTemplate) staffing.WorkerProfileAtLaunch { return staffing.WorkerProfileAtLaunch(w) }),
@@ -225,7 +225,7 @@ func fromFields(f LegacyRegistration) staffing.Registration {
 	}
 	if f.RexAttempts != nil {
 		out.Invocations = make(map[string]staffing.Invocation, len(f.RexAttempts))
-		watcherLabel := domainname.Observe(f.Team).Watcher().String()
+		watcherLabel := domainname.Observe(f.Instance).Watcher().String()
 		for label, a := range f.RexAttempts {
 			// The legacy wire format stores the watcher as a kind-less Rex row.
 			if label == watcherLabel && a.Label == label && a.ID != "" && a.Kind.IsZero() {
@@ -275,7 +275,7 @@ func FromLaunch(l *staffing.Launch) File {
 // Project makes the original registration keys from the launch's facts.
 func Project(l staffing.Registration) LegacyRegistration {
 	out := LegacyRegistration{
-		Backend: "rex", Generation: string(l.Ref), Team: l.Team, Template: l.Template,
+		Backend: "rex", Generation: string(l.Ref), Instance: l.Instance, Template: l.Template,
 		Project: l.Place.Project, Layer: domainplace.Selection(l.Place.Layer), TeamYAML: l.Place.TeamYAML,
 		Workspace: Workspace(l.Place.Workspace), StartedAt: l.StartedAt,
 		Executable: l.Executable, Lang: l.Lang, Reserved: l.Reserved,

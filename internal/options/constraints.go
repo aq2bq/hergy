@@ -88,7 +88,7 @@ func memberOrAll(command, member string, all bool) error {
 	return nil
 }
 
-func requireTeam(team target.Input, kind Kind) error {
+func requireInstance(team target.Input, kind Kind) error {
 	if team.String() == "" {
 		return missingSelection(kind)
 	}

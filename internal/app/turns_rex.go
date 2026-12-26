@@ -73,8 +73,8 @@ func (w *turnWatcher) runRexFeed(ctx context.Context, files *turnfile.Changes, f
 			return err
 		}
 		w.advancePendingCleanups(ctx, feed, snapshot)
-		w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
-			return staffingrex.CollectTeamTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
+		w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
+			return staffingrex.CollectInstanceTabs(snapshot.Tabs, snapshot.Agents, snapshot.Panes), snapshot.Agents, true, nil
 		}
 		observed := observeTurnProcesses(snapshot)
 		deadline := time.Time{}

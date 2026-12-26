@@ -24,7 +24,7 @@ import (
 type Rex struct {
 	ctx             context.Context
 	caller          rexid.Block
-	team            name.TeamName
+	team            name.InstanceName
 	generation      staffing.LaunchRef
 	session         rexid.Session
 	store           staffingfile.Store
@@ -33,7 +33,7 @@ type Rex struct {
 	cleanupFailures map[staffing.PendingCleanup]bool
 }
 
-func (r *Rex) bind(team name.TeamName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {
+func (r *Rex) bind(team name.InstanceName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {
 	r.team, r.generation, r.session, r.store = team, gen, session, store
 }
 

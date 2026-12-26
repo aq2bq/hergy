@@ -9,7 +9,7 @@ import (
 
 func operationRefusal(err error) error {
 	if busy, ok := errors.AsType[*staffing.OperationBusy](err); ok {
-		return refuse("conflict", i18n.Errorf("apply.refused_busy", busy.Team))
+		return refuse("conflict", i18n.Errorf("apply.refused_busy", busy.Instance))
 	}
 	return err
 }

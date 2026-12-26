@@ -17,7 +17,7 @@ func TestStartupNextNamesTheWayOnForEachCommand(t *testing.T) {
 		next  staffing.StartupContinuation
 		words string
 	}{
-		{"up", staffing.StartupContinuation{Operation: staffing.StartupUp, Team: "demo", Up: "hergy up demo"}, "hergy up demo"},
+		{"up", staffing.StartupContinuation{Operation: staffing.StartupUp, Instance: "demo", Up: "hergy up demo"}, "hergy up demo"},
 		{"hire", staffing.StartupContinuation{Operation: staffing.StartupHire}, "hergy hire"},
 		{"refresh", staffing.StartupContinuation{Operation: staffing.StartupRefresh}, "hergy refresh demo-lead"},
 	} {

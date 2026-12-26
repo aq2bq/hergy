@@ -21,8 +21,8 @@ type Doc = staffingfile.Doc
 // WorkerTemplate is one startup worker profile supplied by a test.
 type WorkerTemplate = staffingfile.WorkerTemplate
 
-// Team describes one run independently of its live Rex fixture.
-type Team struct {
+// Instance describes one run independently of its live Rex fixture.
+type Instance struct {
 	Name, Template, Project, Layer, TeamYAML string
 	WorkspaceID, WorkspaceLabel              string
 	StartedAt                                time.Time
@@ -33,11 +33,11 @@ type Team struct {
 
 // Write begins a run in the test's XDG_STATE_HOME. Empty Layer means local;
 // empty TeamYAML means the named definition in the project's .hergy directory.
-func Write(in Team) error {
+func Write(in Instance) error {
 	if err := requireStateHome(); err != nil {
 		return err
 	}
-	name, err := domainname.ParseTeamName(in.Name)
+	name, err := domainname.ParseInstanceName(in.Name)
 	if err != nil {
 		return err
 	}

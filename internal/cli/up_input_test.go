@@ -29,13 +29,13 @@ func TestUpDispatchUsesExplicitResumeConversation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			out := mustRun(t, append(argv, tc.args...)...)
 			var plan struct {
-				Team    string
-				Members []struct{ Name, Resume string }
+				Instance string `json:"team"`
+				Members  []struct{ Name, Resume string }
 			}
 			if err := json.Unmarshal([]byte(out), &plan); err != nil {
 				t.Fatal(err)
 			}
-			if plan.Team != "alias" || len(plan.Members) != 2 {
+			if plan.Instance != "alias" || len(plan.Members) != 2 {
 				t.Fatalf("unexpected plan: %+v", plan)
 			}
 			if lead := plan.Members[0]; lead.Name != "alias-lead" || lead.Resume != "resume ("+tc.id+")" {

@@ -42,7 +42,7 @@ func TestWatcherRestartAfterUnappliedMemberChange(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "turns.json")
 			watcher := watcherFromCurrentTemplate(t, env, path)
 			watcher.tick()
-			if got := watcher.watch.Team().NamedMember("builder") != nil; got != (change == "remove") {
+			if got := watcher.watch.Instance().NamedMember("builder") != nil; got != (change == "remove") {
 				t.Fatalf("builder present before edit = %t", got)
 			}
 			before, hadAgent := teamState(t, "demo").Staffing().Agent("demo-builder")
@@ -50,7 +50,7 @@ func TestWatcherRestartAfterUnappliedMemberChange(t *testing.T) {
 			writeFile(t, teamYAML, edited)
 			reopened := watcherFromCurrentTemplate(t, env, path)
 			reopened.tick()
-			builder := reopened.watch.Team().NamedMember("builder")
+			builder := reopened.watch.Instance().NamedMember("builder")
 			after, hasAgent := teamState(t, "demo").Staffing().Agent("demo-builder")
 			if hadAgent != hasAgent || before.Ref != after.Ref {
 				t.Fatalf("watcher restart changed Staffing registration: before %+v, after %+v", before.Ref, after.Ref)
@@ -79,14 +79,14 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
 	path := filepath.Join(t.TempDir(), "turns.json")
-	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Asked: map[string]turnfile.LegacyQuestion{
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: "demo", Asked: map[string]turnfile.LegacyQuestion{
 		"builder": {At: fixedOpsTime(), Candidates: []string{"lead"}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
 	watcher := watcherFromCurrentTemplate(t, env, path)
 	watcher.tick()
-	team := watcher.watch.Team()
+	team := watcher.watch.Instance()
 	builder := team.NamedMember("builder")
 	question := builder.Question()
 	if question == nil || !slices.Equal(question.Candidates(), []*turntaking.Member{team.NamedMember("lead")}) {
@@ -105,7 +105,7 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	writeFile(t, teamYAML, edited)
 	result, err := Apply(t.Context(), ApplyInput{
 		Env: env, Now: fixedOpsTime, Timeout: 2000,
-		Selection: staffing.ApplySelectionInput{Team: "demo", Names: []string{"demo-builder"}},
+		Selection: staffing.ApplySelectionInput{Instance: "demo", Names: []string{"demo-builder"}},
 	})
 	if err != nil || result.FinalError != nil {
 		t.Fatalf("apply edited edge = %v, %v", err, result.FinalError)
@@ -152,14 +152,14 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 
 func watcherFromCurrentTemplate(t *testing.T, env environment.Env, path string) *turnWatcher {
 	t.Helper()
-	r, err := resolveTeam(env.Catalog(source.Disk{}), env.ProjectRoot, selection.Unresolved("demo"))
+	r, err := resolveInstance(env.Catalog(source.Disk{}), env.ProjectRoot, selection.Unresolved("demo"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := newTurnWatcher(r.ModelTeamName(), r.Team.Template.Graph, nil, path, io.Discard)
+	w := newTurnWatcher(r.ModelInstanceName(), r.Instance.Template.Graph, nil, path, io.Discard)
 	w.generation = r.generation
 	w.clock = fixedOpsTime
-	w.read = func() ([]staffingrex.TeamTab, []staffingrex.Agent, bool, error) {
+	w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
 		read := readNamedSession(t.Context(), "demo")
 		if read.Err != nil {
 			return nil, nil, false, read.Err
@@ -174,7 +174,7 @@ func watcherFromCurrentTemplate(t *testing.T, env environment.Env, path string) 
 }
 
 func watcherRoutesBuilderToLead(w *turnWatcher) bool {
-	return slices.ContainsFunc(w.watch.Team().Record().Edges, func(edge *turntaking.EdgeRecord) bool {
+	return slices.ContainsFunc(w.watch.Instance().Record().Edges, func(edge *turntaking.EdgeRecord) bool {
 		return edge.Kind == turntaking.DefinedEdge && edge.From.Member != nil && edge.To.Member != nil &&
 			edge.From.Member.Name == "builder" && edge.To.Member.Name == "lead"
 	})

@@ -14,13 +14,13 @@ const (
 
 // DownRecords identifies the registration to check before removing turn and
 // recovery records. Older names that cannot be registered have no such check.
-func (l *Launch) DownRecords(observedName string) (DownRecordScope, name.TeamName) {
+func (l *Launch) DownRecords(observedName string) (DownRecordScope, name.InstanceName) {
 	if l != nil && l.Ref() != "" {
 		return RegisteredDownRecords, l.Name()
 	}
-	team, err := name.ParseTeamName(observedName)
+	team, err := name.ParseInstanceName(observedName)
 	if err != nil {
-		return LegacyDownRecords, name.TeamName{}
+		return LegacyDownRecords, name.InstanceName{}
 	}
 	return UnregisteredDownRecords, team
 }

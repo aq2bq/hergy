@@ -22,7 +22,7 @@ import (
 // name; the agent name is "<team>-<name>", like the team's own members. from
 // names the hiring member; empty means the one member whose workers: name this
 // purpose (d-6f03).
-func PrepareHire(team domainname.TeamName, starts []staffing.MemberStart, profiles map[string]settings.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
+func PrepareHire(team domainname.InstanceName, starts []staffing.MemberStart, profiles map[string]settings.Profile, name, purpose, task, from string) (*staffing.MemberStart, error) {
 	selection := staffing.PlanHire(team, starts, name, purpose, from)
 	if err := hireRefusal(selection, team, starts, name, purpose, from); err != nil {
 		return nil, err
@@ -34,7 +34,7 @@ func PrepareHire(team domainname.TeamName, starts []staffing.MemberStart, profil
 	}
 
 	built, err := prompt.Worker(prompt.WorkerInput{
-		Team: team.String(), Lead: lead.Name.String(), LeadRole: lead.Role,
+		Instance: team.String(), Lead: lead.Name.String(), LeadRole: lead.Role,
 		Purpose: purpose, Name: agentName.String(), Task: task,
 	})
 	if err != nil {
@@ -59,7 +59,7 @@ func PrepareHire(team domainname.TeamName, starts []staffing.MemberStart, profil
 	return worker, nil
 }
 
-func hireRefusal(plan staffing.HirePlan, team domainname.TeamName, members []staffing.MemberStart, worker, purpose, from string) error {
+func hireRefusal(plan staffing.HirePlan, team domainname.InstanceName, members []staffing.MemberStart, worker, purpose, from string) error {
 	switch plan.Refusal() {
 	case staffing.HireInvalidWorkerName:
 		return i18n.Errorf("error.worker_name_pattern")

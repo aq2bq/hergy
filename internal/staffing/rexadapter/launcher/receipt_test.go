@@ -14,7 +14,7 @@ func TestHireRetryPreservesTaskAsOneShellArgument(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	member, _ := name.ParseMemberName("helper")
 	agent, _ := team.Member(member)
 	worker := staffing.MemberStart{Name: agent, Short: member.Short()}

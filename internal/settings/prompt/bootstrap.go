@@ -21,9 +21,9 @@ func MemberBootstrap(def *templatefile.File, index int, run Run, profiles map[st
 	if err := catalog.RoleNameProblem(node.Role); err != nil {
 		return Bootstrap{}, err
 	}
-	agent, err := run.Team.MemberTarget(node.Name)
+	agent, err := run.Instance.MemberTarget(node.Name)
 	if err != nil {
-		return Bootstrap{}, i18n.Errorf("error.agent_name_pattern", run.Team.Member(node.Name))
+		return Bootstrap{}, i18n.Errorf("error.agent_name_pattern", run.Instance.Member(node.Name))
 	}
 	built, err := Member(def, node, run)
 	if err != nil {

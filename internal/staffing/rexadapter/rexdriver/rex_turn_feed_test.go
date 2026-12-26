@@ -40,7 +40,7 @@ func feedTeam(t *testing.T) *Rex {
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseTeamName("demo")
+	team, _ := name.ParseInstanceName("demo")
 	def, _ := name.ParseTemplateName("demo")
 	session, _ := rexid.ParseSession(feedSession)
 	window, _ := rexid.ParseWindow(feedWindow)

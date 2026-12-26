@@ -92,12 +92,12 @@ type View struct {
 // so a screen should say nothing (C4). A member that reads the same on both
 // sides has no Change.
 func Of(before, after View) []Change {
-	team := before.Run.Team
+	team := before.Run.Instance
 	if team.String() == "" {
 		team = domainname.TemplateNames(before.Template.Name)
 	}
-	before.Run.Team = team
-	after.Run.Team = team
+	before.Run.Instance = team
+	after.Run.Instance = team
 
 	rosterMoves := !slices.Equal(prompt.RosterOf(before.Template, team, before.Run), prompt.RosterOf(after.Template, team, after.Run))
 

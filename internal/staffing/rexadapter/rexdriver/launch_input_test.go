@@ -12,7 +12,7 @@ import (
 
 func TestRexLaunchKeepsArgOrderAndReservedEnvironment(t *testing.T) {
 	t.Setenv("REX_SERVER", "fixture-server")
-	team, err := name.ParseTeamName("demo")
+	team, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}

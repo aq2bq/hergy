@@ -16,25 +16,25 @@ import (
 // the short name on its tab ("worker:<team>/<short>"), its agent name, and the
 // tab's label.
 type DownWorker struct {
-	Team  domainname.Seen
-	Short domainname.Seen
-	Agent domainname.Seen
-	Label domainname.Seen
-	Plan  staffing.Down
+	Instance domainname.Seen
+	Short    domainname.Seen
+	Agent    domainname.Seen
+	Label    domainname.Seen
+	Plan     staffing.Down
 }
 
 // runningWorkersOf reads worker candidates from each launch's saved hires.
 func runningWorkersOf(running []Running) []DownWorker {
 	var out []DownWorker
 	for _, run := range running {
-		team := run.Team.Observation()
+		team := run.Instance.Observation()
 		for _, hire := range run.State.Workers() {
 			agent := domainname.Observe(hire.Name)
 			short := domainname.ShortIn(agent, team)
 			plan, ok := run.State.PlanWorkerDown(hire.Name)
 			if ok {
-				label := domainname.Observe(domainname.RunningNames(run.Team).WorkerTab(short.String()))
-				out = append(out, DownWorker{Team: team, Agent: agent, Short: short, Label: label, Plan: plan})
+				label := domainname.Observe(domainname.RunningNames(run.Instance).WorkerTab(short.String()))
+				out = append(out, DownWorker{Instance: team, Agent: agent, Short: short, Label: label, Plan: plan})
 			}
 		}
 	}
@@ -48,12 +48,12 @@ func runningWorkersOf(running []Running) []DownWorker {
 func PickDown(running []Running, input target.Input) (Running, *DownWorker, error) {
 	teams := make([]domainname.Seen, len(running))
 	for i, one := range running {
-		teams[i] = one.Team.Observation()
+		teams[i] = one.Instance.Observation()
 	}
 	var workers []staffing.DownWorkerName
 	owned := runningWorkersOf(running)
 	for _, worker := range owned {
-		workers = append(workers, staffing.DownWorkerName{Team: worker.Team, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
+		workers = append(workers, staffing.DownWorkerName{Instance: worker.Instance, Short: worker.Short, Agent: worker.Agent, Label: worker.Label})
 	}
 	choice := staffing.DownRequest(input.String()).Select(teams, workers)
 	if err := DownSelectionError(input.String(), teams, choice); err != nil {
@@ -62,13 +62,13 @@ func PickDown(running []Running, input target.Input) (Running, *DownWorker, erro
 	if len(choice.Workers) != 0 {
 		worker := choice.Workers[0]
 		for _, candidate := range owned {
-			if candidate.Team == worker.Team && candidate.Agent == worker.Agent {
+			if candidate.Instance == worker.Instance && candidate.Agent == worker.Agent {
 				return Running{}, &candidate, nil
 			}
 		}
 		panic("unreachable worker choice")
 	}
-	one, _ := FindRunning(running, choice.Team.String())
+	one, _ := FindRunning(running, choice.Instance.String())
 	return one, nil, nil
 }
 
@@ -84,7 +84,7 @@ func DownSelectionError(raw string, teams []domainname.Seen, selection staffing.
 		}
 		return errors.New(i18n.Tf("error.need_running_team", strings.Join(names, i18n.T("list.separator"))) + "\n" + i18n.Tf("next", "status"))
 	case staffing.DownBoth:
-		return i18n.Errorf("error.down_both", raw, selection.Team, selection.Workers[0].Agent)
+		return i18n.Errorf("error.down_both", raw, selection.Instance, selection.Workers[0].Agent)
 	case staffing.DownAmbiguousWorker:
 		names := make([]string, len(selection.Workers))
 		for i, worker := range selection.Workers {
@@ -102,7 +102,7 @@ func DownSelectionError(raw string, teams []domainname.Seen, selection staffing.
 func IncludeRegisteredRuns(running []Running, registrations []staffingfile.Reading) []Running {
 	names := make([]domainname.Seen, len(running))
 	for i, run := range running {
-		names[i] = run.Team.Observation()
+		names[i] = run.Instance.Observation()
 	}
 	launches := make([]*staffing.Launch, len(registrations))
 	for i, registration := range registrations {
@@ -118,10 +118,10 @@ func IncludeRegisteredRuns(running []Running, registrations []staffingfile.Readi
 // RegisteredRun projects the launch facts used to close a team without its tab.
 func RegisteredRun(state staffingfile.Reading) Running {
 	launch := state.Launch()
-	return Running{State: state, Team: state.Name().Ref(), Template: launch.Template.String(), Project: launch.Project}
+	return Running{State: state, Instance: state.Name().Ref(), Template: launch.Template.String(), Project: launch.Project}
 }
 
-// ObserveTeamDown supplies named member panes and live agents for the plan.
-func ObserveTeamDown(tabs []TeamTab, team domainname.Seen) staffing.TeamDownState {
-	return staffing.TeamDownState{Members: MemberPanes(tabs, team), LiveMembers: MemberAgents(tabs, team)}
+// ObserveInstanceDown supplies named member panes and live agents for the plan.
+func ObserveInstanceDown(tabs []InstanceTab, team domainname.Seen) staffing.InstanceDownState {
+	return staffing.InstanceDownState{Members: MemberPanes(tabs, team), LiveMembers: MemberAgents(tabs, team)}
 }

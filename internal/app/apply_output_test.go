@@ -103,8 +103,8 @@ func TestRexApplyKeepsListAndDryRunOutput(t *testing.T) {
 			plain, _, plainCode := run("apply", "--dry")
 			raw, _, jsonCode := run("apply", "--dry", "--json")
 			var wire struct {
-				Count int
-				Teams []struct {
+				Count     int
+				Instances []struct {
 					Notes   []string
 					Members []struct {
 						Name             string
@@ -114,30 +114,30 @@ func TestRexApplyKeepsListAndDryRunOutput(t *testing.T) {
 						Changes          []display.ApplyChange
 						ConversationLost bool `json:"conversation_lost"`
 					}
-				}
+				} `json:"teams"`
 			}
 			if err := json.Unmarshal([]byte(raw), &wire); err != nil {
 				t.Fatalf("dry JSON = %q: %v", raw, err)
 			}
 			if tc.how == "" {
-				if !list.Rex.OK || list.Count != 0 || len(list.Teams) != 0 || wire.Count != 0 || len(wire.Teams) != 0 ||
+				if !list.Rex.OK || list.Count != 0 || len(list.Instances) != 0 || wire.Count != 0 || len(wire.Instances) != 0 ||
 					plainCode != 0 || jsonCode != 0 || plain != "there is no change to apply\n" {
 					t.Fatalf("empty apply: list=%+v, text=(%d) %q, JSON=(%d) %s", list, plainCode, plain, jsonCode, raw)
 				}
 				return
 			}
 
-			if !list.Rex.OK || list.Count != 1 || len(list.Teams) != 1 || len(list.Teams[0].Members) != 1 ||
-				wire.Count != 1 || len(wire.Teams) != 1 || len(wire.Teams[0].Members) != 1 {
+			if !list.Rex.OK || list.Count != 1 || len(list.Instances) != 1 || len(list.Instances[0].Members) != 1 ||
+				wire.Count != 1 || len(wire.Instances) != 1 || len(wire.Instances[0].Members) != 1 {
 				t.Fatalf("apply list = %+v, dry JSON = %s", list, raw)
 			}
-			row, jsonRow := list.Teams[0].Members[0], wire.Teams[0].Members[0]
+			row, jsonRow := list.Instances[0].Members[0], wire.Instances[0].Members[0]
 			wantNotes := []string{}
 			if tc.note != "" {
 				wantNotes = append(wantNotes, tc.note)
 			}
-			if !reflect.DeepEqual(list.Teams[0].Notes, wantNotes) || !reflect.DeepEqual(wire.Teams[0].Notes, wantNotes) {
-				t.Fatalf("notes = %q, JSON notes = %q, want %q", list.Teams[0].Notes, wire.Teams[0].Notes, wantNotes)
+			if !reflect.DeepEqual(list.Instances[0].Notes, wantNotes) || !reflect.DeepEqual(wire.Instances[0].Notes, wantNotes) {
+				t.Fatalf("notes = %q, JSON notes = %q, want %q", list.Instances[0].Notes, wire.Instances[0].Notes, wantNotes)
 			}
 			canApply, lost := tc.why == "", tc.how == "restart"
 			if row.Name != "demo-lead" || display.ApplyHow(row.How) != tc.how ||

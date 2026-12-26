@@ -21,8 +21,8 @@ func TestApplyChangeKindsKeepTheirWebJSON(t *testing.T) {
 		{Kind: staffing.StartChanged, Text: "changed"},
 		{Kind: staffing.EnvironmentChanged, Text: "changed"},
 	}
-	list := ApplyDTO(app.ApplyList{Teams: []app.ApplyTeam{{Members: []app.ApplyMember{{Changes: changes}, {}}}}})
-	data, err := json.Marshal(list.Teams[0].Members[0].Changes)
+	list := ApplyDTO(app.ApplyList{Instances: []app.ApplyInstance{{Members: []app.ApplyMember{{Changes: changes}, {}}}}})
+	data, err := json.Marshal(list.Instances[0].Members[0].Changes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestApplyChangeKindsKeepTheirWebJSON(t *testing.T) {
 	if string(data) != want {
 		t.Fatalf("changes = %s, want %s", data, want)
 	}
-	if empty := list.Teams[0].Members[1].Changes; empty == nil || len(empty) != 0 {
+	if empty := list.Instances[0].Members[1].Changes; empty == nil || len(empty) != 0 {
 		t.Fatalf("empty changes = %#v, want an empty array", empty)
 	}
 }

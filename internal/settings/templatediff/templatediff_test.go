@@ -101,7 +101,7 @@ func (l layer) view(t *testing.T, def *templatefile.File) templatediff.View {
 		Template: def,
 		Profiles: l.profiles(),
 		Run: prompt.Run{
-			Team:       fixtureDemoNaming(),
+			Instance:   fixtureDemoNaming(),
 			Executable: "hergy",
 			Base:       projectPath(l.team),
 			Reader:     source.Disk{},
@@ -254,8 +254,8 @@ func TestOfARuleDocumentChangeMovesTheAgreements(t *testing.T) {
 	}
 
 	changes := templatediff.Of(
-		templatediff.View{Template: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
-		templatediff.View{Template: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
+		templatediff.View{Template: before, Profiles: l.profiles(), Run: prompt.Run{Instance: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
+		templatediff.View{Template: after, Profiles: l.profiles(), Run: prompt.Run{Instance: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
 	)
 	if len(changes) != 2 {
 		t.Fatalf("Of = %+v, want both members", changes)
@@ -291,8 +291,8 @@ func TestProseWhitespaceChangesBothReaders(t *testing.T) {
 	}
 
 	changes := templatediff.Of(
-		templatediff.View{Template: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
-		templatediff.View{Template: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
+		templatediff.View{Template: before, Profiles: l.profiles(), Run: prompt.Run{Instance: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
+		templatediff.View{Template: after, Profiles: l.profiles(), Run: prompt.Run{Instance: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
 	)
 	if len(changes) != 2 {
 		t.Fatalf("Of = %+v, want both readers to receive the changed prose", changes)
@@ -344,8 +344,8 @@ func TestFirstLineTitleChangeUpdatesEveryRoster(t *testing.T) {
 		t.Fatal(err)
 	}
 	changes := templatediff.Of(
-		templatediff.View{Template: before, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
-		templatediff.View{Template: after, Profiles: l.profiles(), Run: prompt.Run{Team: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
+		templatediff.View{Template: before, Profiles: l.profiles(), Run: prompt.Run{Instance: fixtureDemoNaming(), Base: projectPath(l.team), Reader: cat.Reader(), Sources: cat}},
+		templatediff.View{Template: after, Profiles: l.profiles(), Run: prompt.Run{Instance: fixtureDemoNaming(), Base: projectPath(l.team), Reader: with.Reader(), Sources: with}},
 	)
 	if len(changes) != 2 {
 		t.Fatalf("changes=%+v", changes)

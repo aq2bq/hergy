@@ -70,7 +70,7 @@ function rowsFor(ref, rows, of, current) {
 }
 
 // lib/screen-words.ts
-function teamStatusReadFailure() {
+function instanceStatusReadFailure() {
   return `${term("team-instance")}の${term("status")}を読めませんでした`;
 }
 function globalTemplateNotice() {
@@ -88,11 +88,11 @@ function launchLabel(place) {
 function launchWaitingLabel() {
   return `${term("start")}の途中 · ${term("waiting-for-permission")}`;
 }
-function stopTeamLabel() {
+function stopInstanceLabel() {
   return `${term("team-instance")}を${term("down")}…`;
 }
 function turnRecipientLabel() {
   return `${term("hands-the-turn-to")}相手`;
 }
 
-export { rowAddress, token2, parseOpen2, readOpen2, writeOpen2, placeGroup, rowsFor, teamStatusReadFailure, globalTemplateNotice, globalPlaceNotice, noTeamTemplates, launchLabel, launchWaitingLabel, stopTeamLabel, turnRecipientLabel };
+export { rowAddress, token2, parseOpen2, readOpen2, writeOpen2, placeGroup, rowsFor, instanceStatusReadFailure, globalTemplateNotice, globalPlaceNotice, noTeamTemplates, launchLabel, launchWaitingLabel, stopInstanceLabel, turnRecipientLabel };

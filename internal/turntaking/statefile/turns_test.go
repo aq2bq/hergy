@@ -16,7 +16,7 @@ import (
 
 func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	team := turntaking.NewTeam("one")
+	team := turntaking.NewInstance("one")
 	dev := staffing.MemberRef{Launch: "one", Name: "dev"}
 	lead := staffing.MemberRef{Launch: "one", Name: "lead"}
 	devAgent := staffing.AgentRef{Member: dev, ID: "dev-1", Pane: "dev-pane"}
@@ -54,7 +54,7 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	if err = os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loaded, legacy, err := ReadTeam(path)
+	loaded, legacy, err := ReadInstance(path)
 	if err != nil || loaded == nil || legacy != nil {
 		t.Fatalf("model-only reload: team=%v legacy=%v err=%v", loaded, legacy, err)
 	}
@@ -110,7 +110,7 @@ func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 			if err := os.WriteFile(path, tc.raw, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if loaded, legacy, err := ReadTeam(path); err == nil || loaded != nil || legacy != nil {
+			if loaded, legacy, err := ReadInstance(path); err == nil || loaded != nil || legacy != nil {
 				t.Fatalf("ReadTeam returned %v, %v, %v for a corrupt file", loaded, legacy, err)
 			}
 			if display, err := ReadDisplay(path); err == nil || display != nil {

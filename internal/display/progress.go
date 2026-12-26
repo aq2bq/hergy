@@ -25,7 +25,7 @@ type Waiting struct{ Member, Agent, Workspace, Tab, Pane string }
 
 // LaunchDoneText renders the final progress line.
 func LaunchDoneText(launch hqprogress.Launch) string {
-	subject := launch.Team
+	subject := launch.Instance
 	if launch.Action == ActionRefresh || launch.Action == ActionApply {
 		subject = strings.Join(launch.Members, i18n.T("list.separator"))
 	}
@@ -40,7 +40,7 @@ func wayOn(launch hqprogress.Launch, member string) string {
 	case ActionApply:
 		return i18n.Tf("web.apply.command", member)
 	}
-	return StartCommand(launch.Template, launch.Team)
+	return StartCommand(launch.Template, launch.Instance)
 }
 
 // ObserveLaunch projects one startup event to the headquarters progress view.
