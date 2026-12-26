@@ -54,7 +54,7 @@ func (a *Reader) List(ctx context.Context) display.ActivityList {
 	for _, one := range teams {
 		judged := judgeRead(one, read, now)
 		rows = append(rows, display.ActivityRow{
-			Team: judged.Instance, Turn: judged.turn,
+			Instance: judged.Instance, Turn: judged.turn,
 			Template: one.Template, Error: one.Broken, Project: one.Project,
 			ProjectName: one.ProjectName, Place: one.Place,
 			Workspace: display.ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
@@ -156,5 +156,5 @@ func hireSources(state stafffile.Reading) map[string]string {
 
 // FocusMember rechecks membership before moving focus; it never answers a prompt.
 func (a *Reader) FocusMember(teamName, member string) error {
-	return hqOperationError(Focus(context.Background(), FocusInput{MemberInput: MemberInput{Env: a.env, Member: member}, Policy: FocusLive, TeamName: teamName, Views: a.projectViews()}))
+	return hqOperationError(Focus(context.Background(), FocusInput{MemberInput: MemberInput{Env: a.env, Member: member}, Policy: FocusLive, InstanceName: teamName, Views: a.projectViews()}))
 }

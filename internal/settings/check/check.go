@@ -236,7 +236,7 @@ func BreakLine(display func(string) string, path string, err error) string {
 // than the file on disk.
 func promptFindings(in Input, def *templatefile.File) []Finding {
 	run := prompt.Run{
-		Team: domainname.TemplateNames(def.Name), Reader: in.Catalog.Reader(), Sources: in.Catalog,
+		Instance: domainname.TemplateNames(def.Name), Reader: in.Catalog.Reader(), Sources: in.Catalog,
 		Display: in.Catalog.Display, Base: in.Catalog.Base(),
 	}
 	var out []Finding
@@ -317,8 +317,8 @@ func profileFindings(in Input, def *templatefile.File) []Finding {
 // memberPromptError is what stops one member's prompt from being built, and the
 // field it is about.
 func memberPromptError(def *templatefile.File, node *settings.MemberNode, run prompt.Run, i int) (string, error) {
-	if _, err := run.Team.MemberTarget(node.Name); err != nil {
-		return fmt.Sprintf("members[%d].name", i), i18n.Errorf("error.agent_name_pattern", run.Team.Member(node.Name))
+	if _, err := run.Instance.MemberTarget(node.Name); err != nil {
+		return fmt.Sprintf("members[%d].name", i), i18n.Errorf("error.agent_name_pattern", run.Instance.Member(node.Name))
 	}
 	if _, err := prompt.Member(def, node, run); err != nil {
 		return promptField(err, node, i), err

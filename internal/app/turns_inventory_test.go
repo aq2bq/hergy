@@ -35,7 +35,7 @@ func TestUnreadInventoryRetainsTurnInputs(t *testing.T) {
 func TestModelImportFailureRetainsTurnInputs(t *testing.T) {
 	f := newTurnsFixture(t)
 	registered := f.register(t)
-	if err := turnfile.WriteLegacy(f.w.watch.Path, &turnfile.LegacyState{Team: "another-team", Holder: "human"}); err != nil {
+	if err := turnfile.WriteLegacy(f.w.watch.Path, &turnfile.LegacyState{Instance: "another-team", Holder: "human"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.w.load(); err != nil {

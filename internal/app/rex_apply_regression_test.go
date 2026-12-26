@@ -47,7 +47,7 @@ func TestRexApplyDrift(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n"+tc.extra)
 			got := reader.Apply(t.Context())
-			if !got.Rex.OK || got.Count == 0 || len(got.Teams) != 1 || len(got.Teams[0].Members) == 0 {
+			if !got.Rex.OK || got.Count == 0 || len(got.Instances) != 1 || len(got.Instances[0].Members) == 0 {
 				t.Fatalf("apply = %+v", got)
 			}
 			if tc.how == staffing.Refresh {
@@ -56,7 +56,7 @@ func TestRexApplyDrift(t *testing.T) {
 					t.Fatalf("restart dry plan = %s", out)
 				}
 			}
-			for _, row := range got.Teams[0].Members {
+			for _, row := range got.Instances[0].Members {
 				if row.How != tc.how || row.CanApply != (tc.how != staffing.Cannot) ||
 					row.ConversationLost != (tc.how == staffing.Refresh) || (tc.how == staffing.Cannot && row.WhyNot == "") {
 					t.Fatalf("apply member = %+v, want %v", row, tc.how)
@@ -101,7 +101,7 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 	}
 
 	at := activityNow.Add(time.Minute)
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: func() time.Time { return at }}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: func() time.Time { return at }}
 	if _, err := Reprompt(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
@@ -120,16 +120,16 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 		t.Fatalf("reprompt did not send a preamble before the recorded body: %+v", sent)
 	}
 	got := reader.Apply(t.Context())
-	if !got.Rex.OK || len(got.Teams) != 1 || got.Count == 0 {
+	if !got.Rex.OK || len(got.Instances) != 1 || got.Count == 0 {
 		t.Fatalf("reprompt hid start drift: %+v", got)
 	}
-	for _, row := range got.Teams[0].Members {
+	for _, row := range got.Instances[0].Members {
 		if row.How != staffing.Refresh {
 			t.Errorf("reprompt left non-start drift: %+v", row)
 		}
 	}
 	records, err := log.Read()
-	if err != nil || len(records) != 1 || records[0].Command != launchlog.CommandReprompt || records[0].Team != "demo" {
+	if err != nil || len(records) != 1 || records[0].Command != launchlog.CommandReprompt || records[0].Instance != "demo" {
 		t.Fatalf("reprompt history = %+v, %v", records, err)
 	}
 	if err := os.RemoveAll(log.Dir()); err != nil {
@@ -282,7 +282,7 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
-	inMember := MemberInput{Env: env, Team: opsTeam(t, "alias"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
+	inMember := MemberInput{Env: env, Instance: opsTeam(t, "alias"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
 	if _, err := Reprompt(t.Context(), inMember); err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestRexUndeliveredAliasCanReprompt(t *testing.T) {
 	}
 	records, err := log.Read()
 	if err != nil || len(records) != 2 || records[0].Command != launchlog.CommandUp || records[1].Command != launchlog.CommandReprompt ||
-		records[0].Team != "alias" || records[1].Team != "alias" {
+		records[0].Instance != "alias" || records[1].Instance != "alias" {
 		t.Fatalf("alias launch history = %+v, %v", records, err)
 	}
 }
@@ -350,7 +350,7 @@ func TestRexRefreshRecordsEnvironmentOfReplacementBlock(t *testing.T) {
 	startRexTestTeam(t, env, "demo")
 	before := teamState(t, "demo")
 	writeFile(t, path, profiles+"edited}\n")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
 	for _, all := range []bool{false, true} {
 		in.Dry, in.All = true, all
 		res, err := Refresh(t.Context(), in)
@@ -398,7 +398,7 @@ func TestRexRepromptKeepsTheGenerationItResolved(t *testing.T) {
 	trace := filepath.Join(root, "calls")
 	original := readFile(t, trace)
 	changed := false
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}
 	in.Observe = func(e Event) {
 		if e.Plan == nil {
 			return
@@ -511,12 +511,12 @@ func TestRunTopologyMemberTurnsReachThePlanAndDisappearOnReplacement(t *testing.
 		t.Fatalf("helper plan omitted edited turns: %v", err)
 	}
 	plan := topologyDelivery(t, "demo")
-	member := plan.Teams[0].Members
+	member := plan.Instances[0].Members
 	if !slices.ContainsFunc(member, func(m ApplyMember) bool { return m.Name == "demo-helper" && m.How == staffing.Start }) {
 		t.Fatalf("edited topology not in apply plan: %+v", plan)
 	}
 	result, err := Apply(t.Context(), ApplyInput{Env: serveEnv(t), Now: fixedOpsTime, Timeout: 2000,
-		Selection: staffing.ApplySelectionInput{Team: "demo", Names: []string{"demo-helper"}}})
+		Selection: staffing.ApplySelectionInput{Instance: "demo", Names: []string{"demo-helper"}}})
 	if err != nil || result.FinalError != nil {
 		t.Fatalf("apply edited topology = %v, %v", err, result.FinalError)
 	}

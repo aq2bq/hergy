@@ -16,7 +16,7 @@ import (
 // downPlan is hergy down --dry --json's answer: the names it would close, and
 // what the panes would leave in git (r-b65e).
 type downPlan struct {
-	Team      string            `json:"team"`
+	Instance  string            `json:"team"`
 	Members   []domainname.Seen `json:"members"`
 	Workers   []domainname.Seen `json:"workers"`
 	Leftovers jsonLeftovers     `json:"leftovers"`

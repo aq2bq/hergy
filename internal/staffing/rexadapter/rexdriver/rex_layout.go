@@ -131,7 +131,7 @@ func (r *Rex) planMember(member *staffing.MemberStart, a staffingfile.RexAttempt
 	env := rexadapter.PlacementEnv(member.PaneEnv())
 	env[harness.EnvRexGeneration], env[harness.EnvRexAttempt] = r.generation.String(), a.ID
 	program, err := harness.Lookup(member.Kind).Plan(harness.Invocation{
-		Member: rexadapter.LaunchInput(member), Team: r.team.String(), Generation: r.generation.String(), Attempt: a.ID, Env: env,
+		Member: rexadapter.LaunchInput(member), Instance: r.team.String(), Generation: r.generation.String(), Attempt: a.ID, Env: env,
 	})
 	return program, env, err
 }

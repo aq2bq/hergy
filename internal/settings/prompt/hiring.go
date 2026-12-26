@@ -16,7 +16,7 @@ func WorkerPreview(def *templatefile.File, names domainname.Naming, from, purpos
 		return nil, err
 	}
 	return Worker(WorkerInput{
-		Team: names.String(), Lead: names.Member(member.Name), LeadRole: member.Role,
+		Instance: names.String(), Lead: names.Member(member.Name), LeadRole: member.Role,
 		Purpose: purpose, Name: names.Worker(worker), Task: task,
 	})
 }

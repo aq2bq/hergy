@@ -25,8 +25,8 @@ import (
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
-// ResolvedTeam is the selected identity and its definition.
-type ResolvedTeam struct {
+// ResolvedInstance is the selected identity and its definition.
+type ResolvedInstance struct {
 	Name     domainname.InstanceRef
 	Template *templatefile.File
 }
@@ -39,7 +39,7 @@ type Resolved struct {
 	generation     staffing.LaunchRef
 	workerProfiles []staffing.WorkerProfileReading
 	Project        domainplace.Project
-	Team           ResolvedTeam
+	Instance       ResolvedInstance
 	Starts         []staffing.MemberStart
 	Profiles       map[string]settings.Profile
 	ProfilesYAML   string
@@ -76,7 +76,7 @@ func BuildResolved(cat *catalog.Catalog, base domainplace.Project, def *template
 	return &Resolved{
 		workerProfiles: workers,
 		Project:        base,
-		Team:           ResolvedTeam{Name: model.Ref(), Template: def},
+		Instance:       ResolvedInstance{Name: model.Ref(), Template: def},
 		Starts:         starts,
 		Profiles:       profiles,
 		ProfilesYAML:   profilesYAML,
@@ -96,10 +96,10 @@ func executable() string {
 func startsOf(cat *catalog.Catalog, def *templatefile.File, runName string, base domainplace.Project, profiles map[string]settings.Profile, reader source.Reader) ([]staffing.MemberStart, error) {
 	d, _ := domainname.ParseTemplateName(runName)
 	names := domainname.TemplateNames(d)
-	if model, err := d.Team(); err == nil {
+	if model, err := d.InstanceName(); err == nil {
 		names = domainname.RunningNames(model.Ref())
 	}
-	run := prompt.Run{Team: names, Executable: executable(), Base: base, Reader: reader, Sources: cat, Display: cat.Display}
+	run := prompt.Run{Instance: names, Executable: executable(), Base: base, Reader: reader, Sources: cat, Display: cat.Display}
 	starts := make([]staffing.MemberStart, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		node := &def.Graph.Members[i]
@@ -164,20 +164,20 @@ func (r *Resolved) SelectStarts(name string) ([]staffing.MemberStart, error) {
 // reads a definition print it (hergy show and the screens): a team command's
 // header leaves it out (d-5f55).
 func (r *Resolved) DescriptionLine() string {
-	line, _, _ := strings.Cut(r.Team.Template.Description, "\n")
+	line, _, _ := strings.Cut(r.Instance.Template.Description, "\n")
 	return strings.TrimSpace(line)
 }
 
 // UsesProfiles reports whether any member reads a named profile, so the caller
 // shows profiles.yaml only when it is actually in effect.
 func (r *Resolved) UsesProfiles() bool {
-	return r.ProfilesYAML != "" && (len(r.Starts) > 0 || len(r.Team.Template.Graph.Workers) > 0)
+	return r.ProfilesYAML != "" && (len(r.Starts) > 0 || len(r.Instance.Template.Graph.Workers) > 0)
 }
 
 // ModelInstanceName is the boundary from the existing operation read model to a
 // checked name. A resolved team's starts have already passed the checked member constructors.
 func (r *Resolved) ModelInstanceName() domainname.InstanceName {
-	model, _ := r.Team.Name.Model()
+	model, _ := r.Instance.Name.Model()
 	return model
 }
 
@@ -193,7 +193,7 @@ func resolveInstance(cat *catalog.Catalog, base domainplace.Project, word target
 	inferred := currentInstanceHint(read)
 	names := make([]domainname.InstanceRef, len(running))
 	for i, one := range running {
-		names[i] = one.Team
+		names[i] = one.Instance
 	}
 	selected, err := word.ResolveInstance(names, inferred)
 	if err != nil {
@@ -216,7 +216,7 @@ func resolveInstanceDry(cat *catalog.Catalog, base domainplace.Project, word tar
 	}
 	for _, state := range currentInstanceStates() {
 		if state.Name().String() == name && state.Launch().Project.Compare(base) == domainplace.Same {
-			return buildRunning(cat, base, staffingrex.Running{Team: state.Name().Ref(), Template: state.Launch().Template.String(), Project: state.Launch().Project, State: state})
+			return buildRunning(cat, base, staffingrex.Running{Instance: state.Name().Ref(), Template: state.Launch().Template.String(), Project: state.Launch().Project, State: state})
 		}
 	}
 	template := name
@@ -270,7 +270,7 @@ func buildRunningIn(cat *catalog.Catalog, _ domainplace.Project, running staffin
 		if err != nil {
 			return nil, err
 		}
-		name, ok := running.Team.Model()
+		name, ok := running.Instance.Model()
 		if !ok {
 			return nil, i18n.Errorf("error.no_running_teams")
 		}

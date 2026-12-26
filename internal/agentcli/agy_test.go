@@ -35,7 +35,7 @@ func TestAgyLaunchPreparesPrivateWorkspaceForEachAttempt(t *testing.T) {
 	member.ResumeArgs = []string{"--conversation", agyFixtureID}
 	env := map[string]string{EnvRexResumeToken: "profile-placeholder"}
 	program, err := Lookup(agentkind.FromProfile("agy")).Plan(Invocation{
-		Member: member, Team: "demo", Generation: "fixture-generation", Attempt: attempt, Env: env,
+		Member: member, Instance: "demo", Generation: "fixture-generation", Attempt: attempt, Env: env,
 	})
 	if err != nil {
 		t.Fatal(err)

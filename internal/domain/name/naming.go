@@ -39,7 +39,7 @@ func (n Naming) MemberTarget(member MemberName) (AgentName, error) {
 		if n.team.String() != "" {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Member(member), Max: 32}
 		}
-		t, err = n.template.Team()
+		t, err = n.template.InstanceName()
 		if err != nil {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Member(member), Max: 32}
 		}
@@ -67,7 +67,7 @@ func (n Naming) WorkerTarget(worker WorkerName) (AgentName, error) {
 		if n.team.String() != "" {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Worker(worker.s), Max: 32}
 		}
-		t, err = n.template.Team()
+		t, err = n.template.InstanceName()
 		if err != nil {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Worker(worker.s), Max: 32}
 		}

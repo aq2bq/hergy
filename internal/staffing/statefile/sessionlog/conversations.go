@@ -23,7 +23,7 @@ func (r ArchivedRun) Conversations(team name.InstanceName, observe func(Record) 
 	for _, attempt := range Attempts(r.Records, r.Generation) {
 		start := attempt.Start
 		conversation := RecordedConversation{Name: start.Name, Use: staffing.ConversationUse{
-			Owner: staffing.ConversationOwnerInference{Team: team.String(), Generation: r.Generation, Agent: start.Agent, Worker: start.Worker},
+			Owner: staffing.ConversationOwnerInference{Instance: team.String(), Generation: r.Generation, Agent: start.Agent, Worker: start.Worker},
 		}}
 		if conversation.Name == "" {
 			conversation.Name = start.Agent
@@ -139,7 +139,7 @@ func (l Log) CompetingConversations(selected History, generation string, uses []
 	out := ConversationCompetition{Uses: slices.Clone(uses)}
 	for _, team := range names {
 		history := selected
-		if team != selected.Team {
+		if team != selected.Instance {
 			history, err = l.History(team)
 			if err != nil {
 				return ConversationCompetition{}, err
@@ -147,7 +147,7 @@ func (l Log) CompetingConversations(selected History, generation string, uses []
 		}
 		out.addDamage(history.Unassigned, staffing.ConversationDamage{})
 		for _, run := range history.Runs {
-			if team != selected.Team || run.Generation != generation {
+			if team != selected.Instance || run.Generation != generation {
 				out.addRun(team, run, observed, wanted)
 			}
 		}

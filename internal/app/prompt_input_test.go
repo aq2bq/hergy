@@ -101,7 +101,7 @@ func TestRexApplyKeepsOnlyConfirmedReplacementPromptsAfterRefusal(t *testing.T) 
 			in.Dry = true
 			next, err := Apply(t.Context(), in)
 			var pending []string
-			for _, team := range next.Plan.Apply.Teams {
+			for _, team := range next.Plan.Apply.Instances {
 				for _, member := range team.Members {
 					pending = append(pending, member.Name)
 				}
@@ -180,7 +180,7 @@ func TestRexRepromptRepairsAConfirmedPromptMissingItsBody(t *testing.T) {
 	}
 	writeFile(t, path, string(data))
 	bootstrap := state.Staffing().Registration().Bootstrap
-	if _, err := Reprompt(t.Context(), MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}); err != nil {
+	if _, err := Reprompt(t.Context(), MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead", Now: fixedOpsTime, Timeout: 2000}); err != nil {
 		t.Fatal(err)
 	}
 	saved := teamState(t, "demo")
@@ -216,7 +216,7 @@ func TestRexRepromptWarnsOncePerSaveFailureKindWithoutResending(t *testing.T) {
 	var warnings, confirmed []string
 	// Make the state unreadable after each send, then restore it before the
 	// next member is read. The operation must warn and keep the send result.
-	_, err = Reprompt(t.Context(), MemberInput{Env: env, Team: opsTeam(t, "demo"), All: true, Timeout: 2000,
+	_, err = Reprompt(t.Context(), MemberInput{Env: env, Instance: opsTeam(t, "demo"), All: true, Timeout: 2000,
 		Now: func() time.Time {
 			if err := os.Rename(path, path+".original"); err != nil {
 				t.Fatal(err)
@@ -275,7 +275,7 @@ func TestRexRefreshWarnsWhenAnAdversePromptResultCannotBeSaved(t *testing.T) {
 			path := store.Path(team)
 			var warnings []string
 			var submitted, disrupted bool
-			_, err = Refresh(t.Context(), MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Timeout: 2000,
+			_, err = Refresh(t.Context(), MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead", Timeout: 2000,
 				Now: func() time.Time {
 					if submitted && !disrupted {
 						if err := os.Rename(path, path+".original"); err != nil {
@@ -333,7 +333,7 @@ func TestRexRepromptKeepsTheEarlierConfirmationAfterARefusal(t *testing.T) {
 	agreement := filepath.Join(f.proj, ".hergy", "teams", "demo", "agreement.md")
 	writeFile(t, agreement, readFile(t, agreement)+"\n- Read the revised outline.\n")
 	writeFile(t, filepath.Join(root, "fail-prompt-demo-builder"), "")
-	_, err := Reprompt(t.Context(), MemberInput{Env: env, Team: opsTeam(t, "demo"), All: true, Now: fixedOpsTime, Timeout: 2000})
+	_, err := Reprompt(t.Context(), MemberInput{Env: env, Instance: opsTeam(t, "demo"), All: true, Now: fixedOpsTime, Timeout: 2000})
 	if err == nil || launcher.IsUndelivered(err) {
 		t.Fatalf("reprompt after refusal = %v", err)
 	}

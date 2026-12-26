@@ -9,9 +9,9 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// TeamRecord is a detached copy of the team's facts. Its references point to
+// InstanceRecord is a detached copy of the team's facts. Its references point to
 // records in this copy, independently of any storage format.
-type TeamRecord struct {
+type InstanceRecord struct {
 	Launch         staffing.LaunchRef
 	Participations []*MemberRecord
 	Handoffs       []*HandoffRecord
@@ -148,13 +148,13 @@ type recordWriter struct {
 }
 
 // Record copies the team and its references without exposing mutable turns.
-func (t *Instance) Record() TeamRecord {
+func (t *Instance) Record() InstanceRecord {
 	w := recordWriter{
 		members: map[*Member]*MemberRecord{}, agents: map[*Agent]*AgentRecord{}, turns: map[*turn]*TurnRecord{},
 		handoffs: map[*handoff]*HandoffRecord{}, questions: map[*question]*QuestionRecord{},
 		tells: map[*tell]*TellRecord{}, edges: map[*Edge]*EdgeRecord{},
 	}
-	record := TeamRecord{Launch: t.launch, Participations: related(t.members, w.member),
+	record := InstanceRecord{Launch: t.launch, Participations: related(t.members, w.member),
 		Handoffs: related(t.handoffs, w.handoff), Edges: related(t.edges, w.edge), Openings: related(t.openings(), w.handoff)}
 	for _, entry := range t.turnsLog {
 		line := TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: w.turn(entry.Turn), Handoff: w.handoff(entry.Handoff),
@@ -299,7 +299,7 @@ type recordReader struct {
 }
 
 // Restore rebuilds a team from observed facts and references in a detached record.
-func Restore(record TeamRecord) (*Instance, error) {
+func Restore(record InstanceRecord) (*Instance, error) {
 	t := NewInstance(record.Launch)
 	r := recordReader{team: t, valid: record.Launch != "",
 		members: map[*MemberRecord]*Member{}, agents: map[*AgentRecord]*Agent{}, turns: map[*TurnRecord]*turn{},

@@ -7,7 +7,7 @@ import (
 	tt "github.com/aq2bq/hergy/internal/turntaking"
 )
 
-func recordedMember(record tt.TeamRecord, ref staffing.MemberRef) *tt.MemberRecord {
+func recordedMember(record tt.InstanceRecord, ref staffing.MemberRef) *tt.MemberRecord {
 	for _, member := range record.Participations {
 		if member.Ref == ref {
 			return member
@@ -16,7 +16,7 @@ func recordedMember(record tt.TeamRecord, ref staffing.MemberRef) *tt.MemberReco
 	return nil
 }
 
-func recordedHook(record tt.TeamRecord, accepted staffing.AcceptedTurnDone) bool {
+func recordedHook(record tt.InstanceRecord, accepted staffing.AcceptedTurnDone) bool {
 	signal := accepted.Signal()
 	signal.At = signal.At.UTC()
 	return slices.ContainsFunc(record.Hooks, func(h tt.HookRecord) bool {

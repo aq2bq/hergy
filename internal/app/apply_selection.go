@@ -26,13 +26,13 @@ type ApplySelection struct {
 func selectApply(plan DeliveryPlan, in staffing.ApplySelectionInput) (ApplySelection, error) {
 	candidates := make(map[string]staffing.ApplyCandidate, len(plan.Members))
 	for name, member := range plan.Members {
-		candidates[name] = staffing.ApplyCandidate{Team: member.Team.Name.String(),
+		candidates[name] = staffing.ApplyCandidate{Instance: member.Instance.Name.String(),
 			Name: member.Start.Name.String(), Short: member.Start.Short.String(),
 			Plan: member.Plan}
 	}
-	listed := make([]staffing.ApplyListing, 0, len(plan.Apply.Teams))
-	for _, team := range plan.Apply.Teams {
-		listing := staffing.ApplyListing{Team: team.Team, Members: make([]string, 0, len(team.Members))}
+	listed := make([]staffing.ApplyListing, 0, len(plan.Apply.Instances))
+	for _, team := range plan.Apply.Instances {
+		listing := staffing.ApplyListing{Instance: team.Instance, Members: make([]string, 0, len(team.Members))}
 		for _, member := range team.Members {
 			listing.Members = append(listing.Members, member.Name)
 		}
@@ -56,7 +56,7 @@ func selectApply(plan DeliveryPlan, in staffing.ApplySelectionInput) (ApplySelec
 		out.Remaining = append(out.Remaining, ApplyLeft{Member: member, WhyLeft: why})
 	}
 	for _, i := range selected.Listings {
-		row := plan.Apply.Teams[i]
+		row := plan.Apply.Instances[i]
 		if row.Error != "" {
 			out.Broken = append(out.Broken, row)
 		}
@@ -76,7 +76,7 @@ func applyRefusalText(refusal staffing.ApplyRefusal, plan DeliveryPlan) string {
 	case staffing.ApplyUnchangedMember:
 		return i18n.Tf("apply.no_change", refusal.Name)
 	case staffing.ApplyAmbiguousMember:
-		return i18n.Tf("error.need_running_team", strings.Join(refusal.Teams, i18n.T("list.separator")))
+		return i18n.Tf("error.need_running_team", strings.Join(refusal.Instances, i18n.T("list.separator")))
 	case staffing.ApplyUnavailableMember:
 		return plan.Members[refusal.Name].WhyNot
 	default:
@@ -87,7 +87,7 @@ func applyRefusalText(refusal staffing.ApplyRefusal, plan DeliveryPlan) string {
 func (s ApplySelection) batches() []staffing.ApplyBatch {
 	candidates := make([]staffing.ApplyCandidate, len(s.Selected))
 	for i, member := range s.Selected {
-		candidates[i] = staffing.ApplyCandidate{Team: member.Team.Name.String(), Plan: member.Plan}
+		candidates[i] = staffing.ApplyCandidate{Instance: member.Instance.Name.String(), Plan: member.Plan}
 	}
 	return staffing.ApplyBatches(candidates)
 }
@@ -96,7 +96,7 @@ func (s ApplySelection) batches() []staffing.ApplyBatch {
 func (s ApplySelection) Instances() []string {
 	var out []string
 	for _, batch := range s.batches() {
-		out = append(out, batch.Team)
+		out = append(out, batch.Instance)
 	}
 	return out
 }

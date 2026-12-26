@@ -15,14 +15,14 @@ type ReadNote struct {
 
 // ApplyList is the operation's read model, projected into DTOs by adapters.
 type ApplyList struct {
-	Rex   ReadNote
-	Count int
-	Teams []ApplyInstance
+	Rex       ReadNote
+	Count     int
+	Instances []ApplyInstance
 }
 
 // ApplyInstance is one running team's changes and team-wide notes.
 type ApplyInstance struct {
-	Team, Template     string
+	Instance, Template string
 	Project            domainplace.Project
 	ProjectName, Error string
 	Notes              []string

@@ -18,7 +18,7 @@ import (
 func TestWatcherFirstTickForgetsOldWorkersAndSaves(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	st := &turnfile.LegacyState{Team: "demo", Holder: "old", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
+	st := &turnfile.LegacyState{Instance: "demo", Holder: "old", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}, "builder": {{By: "lead", At: f.now}}}}
 	if err := turnfile.WriteLegacy(f.w.watch.Path, st); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestWatcherForgetsStoppedWorkerWithoutAnotherTurn(t *testing.T) {
 func TestWatcherKeepsTellAndStateWhenRunCannotBeRead(t *testing.T) {
 	f := newTurnsFixture(t)
 	f.register(t)
-	if err := turnfile.WriteLegacy(f.w.watch.Path, &turnfile.LegacyState{Team: "demo", Holder: "human", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}}}); err != nil {
+	if err := turnfile.WriteLegacy(f.w.watch.Path, &turnfile.LegacyState{Instance: "demo", Holder: "human", Opened: map[string][]turnfile.LegacyOpening{"old": {{By: "lead", At: f.now}}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.w.load(); err != nil {

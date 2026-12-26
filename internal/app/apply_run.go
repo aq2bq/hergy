@@ -120,16 +120,16 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 }
 func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, batch staffing.ApplyBatch, warnings *recordingWarnings) error {
 	group := selection.membersAt(batch.Members)
-	state, err := applyInstanceState(group[0].Team)
+	state, err := applyInstanceState(group[0].Instance)
 	if err != nil {
 		return err
 	}
-	env, err := in.Env.AtProject(group[0].Team.Project)
+	env, err := in.Env.AtProject(group[0].Instance.Project)
 	if err != nil {
 		return err
 	}
 	cat := env.Catalog(source.Disk{})
-	r, err := buildRunningIn(cat, env.ProjectRoot, staffingrex.Running{Team: domainname.InstanceFromObservation(group[0].Team.Name), Template: group[0].Team.Template, State: state}, group[0].Team.Place.Layer())
+	r, err := buildRunningIn(cat, env.ProjectRoot, staffingrex.Running{Instance: domainname.InstanceFromObservation(group[0].Instance.Name), Template: group[0].Instance.Template, State: state}, group[0].Instance.Place.Layer())
 	if err != nil {
 		return err
 	}
@@ -265,7 +265,7 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, select
 			return err
 		}
 		group := selection.membersAt(batch.Members)
-		return &display.LaunchFailure{Failed: f, Project: group[0].Team.ProjectName, Command: applyFix(group)}
+		return &display.LaunchFailure{Failed: f, Project: group[0].Instance.ProjectName, Command: applyFix(group)}
 	}
 	return errors.Join(missing...)
 }

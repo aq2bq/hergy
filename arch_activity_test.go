@@ -17,7 +17,7 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 	for _, name := range []string{
 		"ActivityObservation", "ActivityTiming", "ActivityJudgement", "DisplayReading",
 		"ActivityCards", "ActivityCard", "ActivityOrder",
-		"JudgeActivity", "TeamActivity", "ActivityPane", "HumanResponses",
+		"JudgeActivity", "InstanceActivity", "ActivityPane", "HumanResponses",
 		"HumanResponse", "HumanQuestion", "ActivityStall", "PermissionQuestion", "TurnQuestion",
 		"Meaning", "OutsideReason", "OutsideHolding", "AskedMemberHolding",
 		"Silent", "Nobody", "Unclear", "Unanswered", "DeliveryUndelivered", "RecipientExited", "EndUnconfirmed",

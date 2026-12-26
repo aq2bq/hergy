@@ -25,7 +25,7 @@ import (
 // runApply is hergy apply [<member>...] [--team <team>] [--dry] [--json].
 func runApply(ctx context.Context, env environment.Env, opts *options.Apply, stdout, stderr io.Writer) error {
 	printed := false
-	result, err := app.Apply(ctx, app.ApplyInput{Env: env, Selection: staffing.ApplySelectionInput{Names: opts.Members, Team: opts.Team.String(), Policy: staffing.ContinueAvailable},
+	result, err := app.Apply(ctx, app.ApplyInput{Env: env, Selection: staffing.ApplySelectionInput{Names: opts.Members, Instance: opts.Instance.String(), Policy: staffing.ContinueAvailable},
 		Timeout: opts.Timeout, Dry: opts.Dry, RequirePane: true, Observe: cliEvents(stdout, stderr, env),
 		Accepted: func(selection app.ApplySelection) { printBroken(stdout, selection.Broken); printed = true }})
 	if !printed {
@@ -52,7 +52,7 @@ func runApply(ctx context.Context, env environment.Env, opts *options.Apply, std
 // reason hergy status writes, then hergy validate.
 func printBroken(stdout io.Writer, broken []app.ApplyInstance) {
 	for _, team := range broken {
-		fmt.Fprintln(stdout, i18n.Tf("apply.broken_team", team.Team, team.Error))
+		fmt.Fprintln(stdout, i18n.Tf("apply.broken_team", team.Instance, team.Error))
 	}
 	if len(broken) > 0 {
 		fmt.Fprintln(stdout, i18n.T("apply.broken_fix"))
@@ -61,7 +61,7 @@ func printBroken(stdout io.Writer, broken []app.ApplyInstance) {
 
 type chosen = app.ApplyLeft
 
-func groupByTeam(members []plannedMember) [][]plannedMember {
+func groupByInstance(members []plannedMember) [][]plannedMember {
 	return (app.ApplySelection{Selected: members}).Groups()
 }
 
@@ -102,7 +102,7 @@ func teamNotes(teams []app.ApplyInstance) map[string][]string {
 	out := map[string][]string{}
 	for _, team := range teams {
 		if len(team.Notes) > 0 {
-			out[team.Team] = team.Notes
+			out[team.Instance] = team.Notes
 		}
 	}
 	return out
@@ -112,24 +112,24 @@ func teamNotes(teams []app.ApplyInstance) map[string][]string {
 // The plan carries the teams' own notes the way GET /api/apply does, so the
 // command line and the sheet say the same thing.
 func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMember, remaining []chosen, asJSON bool) error {
-	notes := teamNotes(plan.Apply.Teams)
+	notes := teamNotes(plan.Apply.Instances)
 	if asJSON {
-		list := jsonApplyList{Rex: jsonReadNote{OK: true}, Teams: []jsonApplyTeam{}}
+		list := jsonApplyList{Rex: jsonReadNote{OK: true}, Instances: []jsonApplyInstance{}}
 		byTeam := map[string]int{}
 		add := func(member plannedMember) {
-			index, ok := byTeam[member.Team.Name.String()]
+			index, ok := byTeam[member.Instance.Name.String()]
 			if !ok {
-				own := notes[member.Team.Name.String()]
+				own := notes[member.Instance.Name.String()]
 				if own == nil {
 					own = []string{}
 				}
-				list.Teams = append(list.Teams, jsonApplyTeam{
-					Team: member.Team.Name.String(), Template: member.Team.Template,
-					Project: member.Team.Project, ProjectName: member.Team.ProjectName,
+				list.Instances = append(list.Instances, jsonApplyInstance{
+					Instance: member.Instance.Name.String(), Template: member.Instance.Template,
+					Project: member.Instance.Project, ProjectName: member.Instance.ProjectName,
 					Notes: own, Members: []jsonApplyMember{},
 				})
-				index = len(list.Teams) - 1
-				byTeam[member.Team.Name.String()] = index
+				index = len(list.Instances) - 1
+				byTeam[member.Instance.Name.String()] = index
 			}
 			shown := jsonApplyMember{
 				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
@@ -137,7 +137,7 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 				CanApply: member.CanApply(), WhyNot: member.WhyNot,
 				ConversationLost: member.Plan.ConversationLost(),
 			}
-			list.Teams[index].Members = append(list.Teams[index].Members, shown)
+			list.Instances[index].Members = append(list.Instances[index].Members, shown)
 		}
 		for _, member := range selected {
 			add(member)
@@ -145,8 +145,8 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 		for _, one := range remaining {
 			add(one.Member)
 		}
-		for i := range list.Teams {
-			list.Count += len(list.Teams[i].Members)
+		for i := range list.Instances {
+			list.Count += len(list.Instances[i].Members)
 		}
 		out, err := json.Marshal(list)
 		if err != nil {
@@ -161,10 +161,10 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 	}
 	fmt.Fprintln(stdout, i18n.T("apply.plan"))
 	applied := map[string]bool{}
-	for _, group := range groupByTeam(selected) {
-		applied[group[0].Team.Name.String()] = true
-		fmt.Fprintf(stdout, "%s\n", group[0].Team.Name)
-		for _, note := range notes[group[0].Team.Name.String()] {
+	for _, group := range groupByInstance(selected) {
+		applied[group[0].Instance.Name.String()] = true
+		fmt.Fprintf(stdout, "%s\n", group[0].Instance.Name)
+		for _, note := range notes[group[0].Instance.Name.String()] {
 			fmt.Fprintf(stdout, "  %s\n", note)
 		}
 		for _, member := range group {
@@ -178,13 +178,13 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 	// sheet shows them beside the members it cannot apply too.
 	left := map[string]bool{}
 	for _, one := range remaining {
-		left[one.Member.Team.Name.String()] = true
+		left[one.Member.Instance.Name.String()] = true
 	}
-	for _, team := range plan.Apply.Teams {
-		if applied[team.Team] || !left[team.Team] {
+	for _, team := range plan.Apply.Instances {
+		if applied[team.Instance] || !left[team.Instance] {
 			continue
 		}
-		fmt.Fprintf(stdout, "%s\n", team.Team)
+		fmt.Fprintf(stdout, "%s\n", team.Instance)
 		for _, note := range team.Notes {
 			fmt.Fprintf(stdout, "  %s\n", note)
 		}

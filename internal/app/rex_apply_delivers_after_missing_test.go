@@ -56,7 +56,7 @@ func TestRexApplyRestoresDeliveryAndKeepsPreviousConversationHistory(t *testing.
 		t.Fatal(err)
 	}
 	recorder := sessionRecorder(func() sessionlog.Run {
-		return sessionlog.Run{Team: run.Name(), Generation: run.Generation(), Project: run.Launch().Project}
+		return sessionlog.Run{Instance: run.Name(), Generation: run.Generation(), Project: run.Launch().Project}
 	}, func() time.Time { return f.now }, func(message string) { t.Error(message) })
 	if recorder == nil {
 		t.Fatal("session history unavailable")

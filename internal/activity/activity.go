@@ -64,8 +64,8 @@ type Watch struct {
 
 // Input is everything the judgement reads (設計 5.2).
 type Input struct {
-	// Team is the team's name.
-	Team domainname.Seen
+	// Instance is the team's name.
+	Instance domainname.Seen
 	// Graph supplies the definition's nodes for the figure.
 	Graph *settings.Graph
 	// Agents are the live agents of the team. An agent whose Node is empty (a
@@ -101,7 +101,7 @@ type Node struct {
 // Instance is one team's activity (設計 5.2).
 type Instance struct {
 	Name      domainname.Seen
-	State     turntaking.TeamActivity
+	State     turntaking.InstanceActivity
 	Responses turntaking.HumanResponses
 	BoardRank int
 	// Line is the one line the section shows.
@@ -133,7 +133,7 @@ func Of(in Input) Instance {
 	for i, member := range lives {
 		watch, seen := in.Seen[member.agent.String()]
 		members[i] = turntaking.ActivityObservation{
-			Label: member.name, Short: domainname.ShortIn(member.agent, in.Team).String(), Sequence: member.seq,
+			Label: member.name, Short: domainname.ShortIn(member.agent, in.Instance).String(), Sequence: member.seq,
 			Crew: !member.hired, Pane: turntaking.ActivityPane{Member: member.name, Agent: member.agent.String(), Pane: member.pane},
 			Working: member.state == Active, Blocked: member.state == Blocked, Stopped: member.state == Idle,
 			SeenAt: watch.At, Seen: seen, Lower: watch.Lower,
@@ -146,7 +146,7 @@ func Of(in Input) Instance {
 	}
 	timing := judgement.Timing()
 	label, selected := judgement.Member()
-	team := Instance{Name: in.Team, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
+	team := Instance{Name: in.Instance, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
 	length := durationWords(timing)
 	switch team.State {
 	case turntaking.WaitingAnswer:
@@ -159,7 +159,7 @@ func Of(in Input) Instance {
 	case turntaking.TeamWorking:
 		team.Line = workingLine(lives)
 	case turntaking.Stalled:
-		team.Line = i18n.Tf("activity.line_no_agent", in.Team)
+		team.Line = i18n.Tf("activity.line_no_agent", in.Instance)
 		if selected {
 			team.Line = i18n.Tf("activity.line_team_stuck", length) + i18n.Tf("activity.line_last_turn", label)
 		}

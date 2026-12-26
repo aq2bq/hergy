@@ -7,18 +7,18 @@ import (
 
 func TestSelectApplyResolvesNamesAndKeepsTheChosenOrder(t *testing.T) {
 	candidates := map[string]ApplyCandidate{
-		"a-lead": {Team: "a", Name: "a-lead", Short: "lead", Plan: Plan{changed: true, action: Reprompt}},
-		"b-lead": {Team: "b", Name: "b-lead", Short: "lead", Plan: Plan{changed: true, action: Reprompt}},
-		"a-paid": {Team: "a", Name: "a-paid", Short: "paid", Plan: Plan{changed: true}},
-		"a-idle": {Team: "a", Name: "a-idle", Short: "idle"},
+		"a-lead": {Instance: "a", Name: "a-lead", Short: "lead", Plan: Plan{changed: true, action: Reprompt}},
+		"b-lead": {Instance: "b", Name: "b-lead", Short: "lead", Plan: Plan{changed: true, action: Reprompt}},
+		"a-paid": {Instance: "a", Name: "a-paid", Short: "paid", Plan: Plan{changed: true}},
+		"a-idle": {Instance: "a", Name: "a-idle", Short: "idle"},
 	}
-	listed := []ApplyListing{{Team: "a", Members: []string{"a-paid", "a-lead"}}, {Team: "b", Members: []string{"b-lead"}}}
-	got := SelectApply(candidates, listed, ApplySelectionInput{Team: "a", Names: []string{"lead", "paid"}})
+	listed := []ApplyListing{{Instance: "a", Members: []string{"a-paid", "a-lead"}}, {Instance: "b", Members: []string{"b-lead"}}}
+	got := SelectApply(candidates, listed, ApplySelectionInput{Instance: "a", Names: []string{"lead", "paid"}})
 	if !slices.Equal(got.Selected, []string{"a-lead"}) || !slices.Equal(got.Remaining, []string{"a-paid"}) || !slices.Equal(got.Listings, []int{0}) {
 		t.Fatalf("partial selection = %+v", got)
 	}
 	got = SelectApply(candidates, listed, ApplySelectionInput{Names: []string{"lead"}})
-	if got.Invalid.Cause != ApplyAmbiguousMember || !slices.Equal(got.Invalid.Teams, []string{"a", "b"}) {
+	if got.Invalid.Cause != ApplyAmbiguousMember || !slices.Equal(got.Invalid.Instances, []string{"a", "b"}) {
 		t.Fatalf("ambiguous selection = %+v", got)
 	}
 	got = SelectApply(candidates, listed, ApplySelectionInput{

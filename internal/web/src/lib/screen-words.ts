@@ -1,7 +1,7 @@
 // Shared sentences stay together so every screen uses the same vocabulary.
 import { term } from './terms.generated.js';
 
-export function teamStatusReadFailure(): string {
+export function instanceStatusReadFailure(): string {
   return `${term('team-instance')}の${term('status')}を読めませんでした`;
 }
 
@@ -25,7 +25,7 @@ export function launchWaitingLabel(): string {
   return `${term('start')}の途中 · ${term('waiting-for-permission')}`;
 }
 
-export function stopTeamLabel(): string {
+export function stopInstanceLabel(): string {
   return `${term('team-instance')}を${term('down')}…`;
 }
 

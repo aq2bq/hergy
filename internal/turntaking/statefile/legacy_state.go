@@ -11,7 +11,7 @@ import (
 // LegacyState is the old name-keyed wire shape. Roster is supplied by Staffing
 // at import and is not part of the turns file.
 type LegacyState struct {
-	Team          string                     `json:"team"`
+	Instance      string                     `json:"team"`
 	Holder        string                     `json:"holder"`
 	Since         time.Time                  `json:"since"`
 	From          string                     `json:"from,omitempty"`

@@ -15,7 +15,7 @@ import { runStart } from '../hq/sheets.js';
 import type { components } from '../../../../apicontract/api-types';
 
 type ApplyList = components['schemas']['ApplyList'];
-type ApplyTeam = components['schemas']['ApplyTeam'];
+type ApplyInstance = components['schemas']['ApplyTeam'];
 
 // 帯の数の読み直し（画面が見えている間だけ）。
 export const POLL = 15000;
@@ -45,7 +45,7 @@ export const scope = signal<string>('');
 export const chosen = signal<Set<string>>(new Set());
 
 // teams is the answer's teams, narrowed to the sheet's scope.
-export const teams = computed((): ApplyTeam[] => (answer.value && answer.value.teams ? answer.value.teams : [])
+export const teams = computed((): ApplyInstance[] => (answer.value && answer.value.teams ? answer.value.teams : [])
   .filter((g) => !scope.value || g.team === scope.value));
 
 // pickable is the members a send may reach, in the answer's own order.
@@ -70,7 +70,7 @@ export const applyLabel = computed((): string => (picks.value.length
 
 // teamCount is how many members of one team are not applied yet: the number a
 // screen puts beside that team (the 動き column, the activity screen).
-export function teamCount(team: string): number {
+export function instanceCount(team: string): number {
   const a = all.value;
   let n = 0;
   ((a && a.teams) || []).forEach((g) => { if (g.team === team) n += (g.members || []).length; });

@@ -127,7 +127,7 @@ func TestDownNoticeSelectsCloseKind(t *testing.T) {
 
 func TestPlacementReportsOrderNoticesAndSuggestResendOnlyForAdditions(t *testing.T) {
 	var report PlacementReport
-	report.Team, report.Tab, report.TabID, report.SuggestResend = "demo", "demo tab", "id", true
+	report.Instance, report.Tab, report.TabID, report.SuggestResend = "demo", "demo tab", "id", true
 	report.Record("restarted", Refresh, nil, ReceiptConfirmed)
 	if got := report.Notices(); len(got) != 1 || got[0].Kind != MembersRestarted {
 		t.Fatalf("restart-only notices = %+v", got)
@@ -137,7 +137,7 @@ func TestPlacementReportsOrderNoticesAndSuggestResendOnlyForAdditions(t *testing
 	if len(got) != 3 || got[0].Kind != MembersRestarted || !slices.Equal(got[0].Members, []string{"restarted"}) ||
 		got[1].Kind != MembersAdded || !slices.Equal(got[1].Members, []string{"added"}) ||
 		got[1].Tab != report.Tab || got[1].TabID != report.TabID ||
-		got[2].Kind != ResendSuggested || got[2].Team != report.Team {
+		got[2].Kind != ResendSuggested || got[2].Instance != report.Instance {
 		t.Fatalf("mixed placement notices = %+v", got)
 	}
 	report.SuggestResend = false

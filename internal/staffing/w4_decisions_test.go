@@ -73,13 +73,13 @@ func TestPreferredStatusReportRanksUrgencyBeforeRecency(t *testing.T) {
 
 func TestApplyBatchesPreserveSelectionAndPrioritizePlacements(t *testing.T) {
 	batches := ApplyBatches([]ApplyCandidate{
-		{Team: "b", Plan: Plan{action: Reprompt}},
-		{Team: "a", Plan: Plan{action: Reprompt}},
-		{Team: "b", Plan: Plan{action: Start}},
-		{Team: "b", Plan: Plan{action: Refresh}},
-		{Team: "b", Plan: Plan{action: Reprompt}},
+		{Instance: "b", Plan: Plan{action: Reprompt}},
+		{Instance: "a", Plan: Plan{action: Reprompt}},
+		{Instance: "b", Plan: Plan{action: Start}},
+		{Instance: "b", Plan: Plan{action: Refresh}},
+		{Instance: "b", Plan: Plan{action: Reprompt}},
 	})
-	if len(batches) != 2 || batches[0].Team != "b" || batches[1].Team != "a" ||
+	if len(batches) != 2 || batches[0].Instance != "b" || batches[1].Instance != "a" ||
 		!slices.Equal(batches[0].Members, []int{0, 2, 3, 4}) ||
 		!slices.Equal(batches[0].Placements, []int{2, 3}) ||
 		!slices.Equal(batches[0].Resends, []int{0, 4}) {
@@ -153,7 +153,7 @@ func TestDownTargetSelectionPrefersRegistrationAndRejectsAmbiguity(t *testing.T)
 		t.Fatal("registration lookup changed")
 	}
 	team := name.Observe("demo")
-	worker := DownWorkerName{Team: team, Short: team, Agent: name.Observe("demo-demo")}
+	worker := DownWorkerName{Instance: team, Short: team, Agent: name.Observe("demo-demo")}
 	teams := []name.Seen{team}
 	workers := []DownWorkerName{worker}
 	if got := request.Select(teams, workers); got.Refusal != DownBoth {
@@ -162,7 +162,7 @@ func TestDownTargetSelectionPrefersRegistrationAndRejectsAmbiguity(t *testing.T)
 	if got := DownRequest("demo-demo").Select(teams, workers); !slices.Equal(got.Workers, workers) || got.Refusal != DownNoRefusal {
 		t.Fatalf("full worker name = %+v", got)
 	}
-	if got := DownRequest("").Select(teams, workers); got.Team != team || got.Refusal != DownNoRefusal {
+	if got := DownRequest("").Select(teams, workers); got.Instance != team || got.Refusal != DownNoRefusal {
 		t.Fatalf("implicit team = %+v", got)
 	}
 	if got := request.Select(nil, append(workers, worker)); got.Refusal != DownAmbiguousWorker {
@@ -172,8 +172,8 @@ func TestDownTargetSelectionPrefersRegistrationAndRejectsAmbiguity(t *testing.T)
 
 func TestDownCandidatesAddOnlyRegisteredUnseenLaunches(t *testing.T) {
 	running := []name.Seen{name.Observe("visible")}
-	visible := Restore(Registration{Ref: "old", Team: "visible"})
-	stopped := Restore(Registration{Ref: "new", Team: "stopped"})
+	visible := Restore(Registration{Ref: "old", Instance: "visible"})
+	stopped := Restore(Registration{Ref: "new", Instance: "stopped"})
 	if got := RegisteredDownCandidates(running, []*Launch{nil, visible, stopped, stopped}); !slices.Equal(got, []int{2}) {
 		t.Fatalf("registered candidates = %v", got)
 	}

@@ -24,7 +24,7 @@ import { chars } from '../lib/prose-editor.js';
 import { Field } from '../lib/field.js';
 import { ConflictNotice } from '../lib/conflict.js';
 import { runningFor } from '../lib/hq/state.js';
-import { openSheet, teamCount } from '../lib/apply/state.js';
+import { openSheet, instanceCount } from '../lib/apply/state.js';
 import { problemText } from '../lib/api.js';
 import { RunCell } from '../lib/hq/run.js';
 import { state as hq, projectName as hqProjectName } from '../lib/hq.js';
@@ -349,7 +349,7 @@ function TeamPanel({ r }: { r: Rec }) {
       {r.resetError.value && <span role="alert" class="sev err">{r.resetError.value}</span>}
       {r.editing.modified.value && <button class="btn sm" type="button" data-act="reset-topology" {...dangerAttrs('resetTopology')}
         disabled={!!teamChanges(r) || r.editing.team.saving.value || r.resetting.value} onClick={() => resetFigure(r)}>{term('team-template')}に戻す</button>}
-      {!!teamCount(r.run) && <button class="btn sm" type="button" data-act="apply-team" onClick={() => openSheet(r.run)}>{term('apply')} · {teamCount(r.run)}</button>}
+      {!!instanceCount(r.run) && <button class="btn sm" type="button" data-act="apply-team" onClick={() => openSheet(r.run)}>{term('apply')} · {instanceCount(r.run)}</button>}
     </span>
   </header> : (
     <header class="ph"><code class="path">{r.teamPath.value}</code>

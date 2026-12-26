@@ -8,7 +8,7 @@ import (
 // WorkerInput is what one worker's prompt is built from: the team, the member
 // that hires it, its purpose and agent name, and the task the hire gives it.
 type WorkerInput struct {
-	Team     string
+	Instance string
 	Lead     string // the hiring member's agent name
 	LeadRole string
 	Purpose  string
@@ -22,7 +22,7 @@ type WorkerInput struct {
 // exactly (r-4cf9).
 func Worker(in WorkerInput) (*Built, error) {
 	simple := map[string]i18n.AgentText{
-		"team":      i18n.AgentText(in.Team),
+		"team":      i18n.AgentText(in.Instance),
 		"lead":      i18n.AgentText(in.Lead),
 		"lead_role": i18n.AgentText(in.LeadRole),
 		"purpose":   i18n.AgentText(in.Purpose),

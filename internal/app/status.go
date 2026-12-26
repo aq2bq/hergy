@@ -22,7 +22,7 @@ import (
 
 // InstanceStatus contains every value a CLI or DTO needs to display one team.
 type InstanceStatus struct {
-	Team              RunningInstance
+	Instance          RunningInstance
 	Rows              []status.Row
 	Members, Workers  int
 	Judgement         string
@@ -46,7 +46,7 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 		return nil, err
 	}
 	defer reader.Close()
-	read := observeLocatedSession(ctx, reader, in.Team.String(), true)
+	read := observeLocatedSession(ctx, reader, in.Instance.String(), true)
 	if read.Err != nil {
 		return nil, read.Err
 	}
@@ -54,16 +54,16 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	if len(read.Runs) > 0 {
 		assessment = readRexResumeAssessment(ctx)
 	}
-	if in.Team.String() != "" {
+	if in.Instance.String() != "" {
 		r, err := resolveObservedMember(in.MemberInput, read)
 		if err != nil {
 			if len(read.Runs) > 0 {
-				return nil, errors.New(err.Error() + "\n" + i18n.Tf("status.can_down", in.Team.String()))
+				return nil, errors.New(err.Error() + "\n" + i18n.Tf("status.can_down", in.Instance.String()))
 			}
 			return nil, err
 		}
-		state := read.ByTeam[r.Team.Name.String()].state
-		one := RunningInstance{Name: r.Team.Name.Observation(), Template: r.Team.Template.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
+		state := read.ByInstance[r.Instance.Name.String()].state
+		one := RunningInstance{Name: r.Instance.Name.Observation(), Template: r.Instance.Template.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
 		result, err := statusInstance(ctx, in, one, read.forRun(state), reader, assessment)
 		if err != nil {
 			return nil, err
@@ -88,7 +88,7 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 }
 
 func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, read session, reader *rexdriver.RexReader, assessment recoveryrex.ResumeAssessment) (InstanceStatus, error) {
-	out := InstanceStatus{Team: one, Watching: read.watching}
+	out := InstanceStatus{Instance: one, Watching: read.watching}
 	if one.Built == nil {
 		return out, nil
 	}
@@ -143,7 +143,7 @@ func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, re
 	out.Rows = status.Rows(reading)
 	out.Members, out.Workers, out.MoveHint = reading.Members, reading.Workers, status.MoveHint(reading)
 	out.Judgement = activity.InstanceText(reading.Activity)
-	if in.Team.String() != "" {
+	if in.Instance.String() != "" {
 		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
 	}
 	return out, nil

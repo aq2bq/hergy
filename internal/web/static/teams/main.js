@@ -61,7 +61,7 @@ import {
   editTeam,
   restoreTeam,
   YamlTab2
-} from "../chunk/nav-eg7jes7f.js";
+} from "../chunk/nav-n27shx47.js";
 import {
   num,
   sizeGuideNotice,
@@ -86,20 +86,20 @@ import {
   readOpen2,
   writeOpen2,
   rowsFor,
-  teamStatusReadFailure,
+  instanceStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-x7g766j3.js";
+} from "../chunk/nav-rptt8n1v.js";
 import {
   st,
   projectName2,
   runningFor,
-  teamCount,
+  instanceCount,
   openSheet
-} from "../chunk/nav-rsdp2c19.js";
+} from "../chunk/nav-hzkfsyt8.js";
 import {
   RunCell2
-} from "../chunk/nav-ygderw2e.js";
+} from "../chunk/nav-615sbcvz.js";
 import {
   copyGroupOf,
   groupPlace,
@@ -3559,14 +3559,14 @@ function createPromptSource({ wait = 260 } = {}) {
   }
   const pickedRun = (r) => r.run || runOf(dkey(r));
   const pickRun = (r, team) => setRun(dkey(r), team);
-  function liveTeams(r) {
+  function liveInstances(r) {
     if (!st.running.value.rex || !st.running.value.rex.ok)
       return [];
     const project = r.project && r.project !== "global" ? r.project : CURRENT;
     return structuredClone(runningFor((r.parent || r).name.value, r.place.value, project));
   }
   function runningRevision(r) {
-    return liveTeams(r).map((t) => [t.team, t.project || "", ...(t.members || []).map((m) => `${m.name}:${m.live ? "1" : "0"}`)].join("\x00")).sort().join("\x01");
+    return liveInstances(r).map((t) => [t.team, t.project || "", ...(t.members || []).map((m) => `${m.name}:${m.live ? "1" : "0"}`)].join("\x00")).sort().join("\x01");
   }
   function useKeepPick(r) {
     const picked = pickedRun(r);
@@ -3574,7 +3574,7 @@ function createPromptSource({ wait = 260 } = {}) {
     h(() => {
       if (!picked || !st.running.value.rex || !st.running.value.rex.ok)
         return;
-      if (!liveTeams(r).some((one) => one.team === picked))
+      if (!liveInstances(r).some((one) => one.team === picked))
         setRun(dkey(r), "");
     }, [picked, revision]);
   }
@@ -3667,7 +3667,7 @@ function createPromptSource({ wait = 260 } = {}) {
     return made;
   }
   function workerBody(r, from, purpose) {
-    return { from, purpose, name: WORKER_NAME, task: WORKER_TASK, runningTeam: pickedRun(r) };
+    return { from, purpose, name: WORKER_NAME, task: WORKER_TASK, runningInstance: pickedRun(r) };
   }
   function reloadPrompt(r, ask) {
     const slot = memberSlotFor(r, ask);
@@ -3716,16 +3716,16 @@ function createPromptSource({ wait = 260 } = {}) {
       err: slot.error.value
     };
   }
-  return Object.freeze({ pickedRun, pickRun, liveTeams, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt });
+  return Object.freeze({ pickedRun, pickRun, liveInstances, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt });
 }
-var { pickedRun, pickRun, liveTeams, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt } = createPromptSource();
+var { pickedRun, pickRun, liveInstances, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt } = createPromptSource();
 function noteOf(answer, name, error) {
   if (error)
     return `${error} 文を表示できません。`;
   if (!answer)
     return "";
   if (answer.status === "error")
-    return `${answer.reason || teamStatusReadFailure()} そのため、${term("team-template-name")} ${name} で作っています。`;
+    return `${answer.reason || instanceStatusReadFailure()} そのため、${term("team-template-name")} ${name} で作っています。`;
   if (answer.selected)
     return `実行中の${term("team-instance")} ${answer.team} の名前で作っています。`;
   const runs = answer.runs || [];
@@ -5863,7 +5863,7 @@ function TeamPanel({ r }) {
               "に戻す"
             ]
           }),
-          !!teamCount(r.run) && /* @__PURE__ */ u("button", {
+          !!instanceCount(r.run) && /* @__PURE__ */ u("button", {
             class: "btn sm",
             type: "button",
             "data-act": "apply-team",
@@ -5871,7 +5871,7 @@ function TeamPanel({ r }) {
             children: [
               term("apply"),
               " · ",
-              teamCount(r.run)
+              instanceCount(r.run)
             ]
           })
         ]

@@ -23,11 +23,11 @@ func TestMemberCommandsDispatchParsedSelection(t *testing.T) {
 
 	t.Run("status", func(t *testing.T) {
 		out := mustRun(t, "status", "alias", "--json")
-		var got statusJSONTeam
+		var got statusJSONInstance
 		if err := json.Unmarshal([]byte(out), &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Team != "alias" || len(got.Members) != 2 || got.Members[0].Name != "alias-lead" ||
+		if got.Instance != "alias" || len(got.Members) != 2 || got.Members[0].Name != "alias-lead" ||
 			!got.Members[0].Live || got.Members[1].Live {
 			t.Errorf("wrong status for the named run: %s", out)
 		}
@@ -64,9 +64,9 @@ func TestMemberCommandsDispatchParsedSelection(t *testing.T) {
 		if err := json.Unmarshal([]byte(out), &plan); err != nil {
 			t.Fatal(err)
 		}
-		if plan.Count != 1 || len(plan.Teams) != 1 || plan.Teams[0].Team != "alias" ||
-			len(plan.Teams[0].Members) != 1 || plan.Teams[0].Members[0].Name != "alias-builder" ||
-			plan.Teams[0].Members[0].How != "start" {
+		if plan.Count != 1 || len(plan.Instances) != 1 || plan.Instances[0].Instance != "alias" ||
+			len(plan.Instances[0].Members) != 1 || plan.Instances[0].Members[0].Name != "alias-builder" ||
+			plan.Instances[0].Members[0].How != "start" {
 			t.Fatalf("apply did not plan the selected member: %s", out)
 		}
 	})

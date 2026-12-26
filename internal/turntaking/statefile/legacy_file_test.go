@@ -18,7 +18,7 @@ func TestLoadSaveAndClearKeepAndForgetTheTurn(t *testing.T) {
 	if err != nil || team != nil || old != nil {
 		t.Fatalf("ReadTeam of missing file = %v, %v, %v", team, old, err)
 	}
-	st := &LegacyState{Team: "demo", Holder: turntaking.NewInstance("").DisplayReading().Holder}
+	st := &LegacyState{Instance: "demo", Holder: turntaking.NewInstance("").DisplayReading().Holder}
 	if st.Holder != "human" {
 		t.Fatalf("new team holder = %q, want the human", st.Holder)
 	}

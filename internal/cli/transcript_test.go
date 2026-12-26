@@ -36,7 +36,7 @@ func TestTranscriptReadsOnlyOwnedEventsFromThreeStores(t *testing.T) {
 		t.Errorf("explicit latest run differs from the default:\n%s", explicit)
 	}
 	result := parseTranscriptResult(t, out)
-	if result.Run != 2 || result.Team != "demo" || len(result.Sessions) != 3 {
+	if result.Run != 2 || result.Instance != "demo" || len(result.Sessions) != 3 {
 		t.Fatalf("wrong run or sessions: %+v", result)
 	}
 	got := make([]string, 0, len(result.Rows))

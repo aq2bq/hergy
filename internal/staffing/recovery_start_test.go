@@ -38,8 +38,8 @@ func TestRecoveryStartPrefersTheTemplateThenTheSavedHire(t *testing.T) {
 func TestDownRecordsUseTheAppropriateRegistrationGuard(t *testing.T) {
 	team, _ := name.ParseInstanceName("registered")
 	observed, _ := name.ParseInstanceName("observed")
-	tracked := Restore(Registration{Ref: "launch", Team: team.String()})
-	untracked := Restore(Registration{Ref: "", Team: team.String()})
+	tracked := Restore(Registration{Ref: "launch", Instance: team.String()})
+	untracked := Restore(Registration{Ref: "", Instance: team.String()})
 	for _, tc := range []struct {
 		launch *Launch
 		label  string

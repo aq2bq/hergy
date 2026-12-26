@@ -1360,7 +1360,7 @@ function editTeam(identity, input) {
       ...creation(),
       part: "worker",
       hash: team.read.value.hash,
-      running_team: worker.runningTeam,
+      running_team: worker.runningInstance,
       doc: { name: worker.name, purpose: worker.purpose, task: worker.task, from: worker.from, preview: true, ops: operations(team.read.value) }
     }), { signal })).json,
     promptInput: () => ({ ...scope(), ...creation(), part: "team", hash: team.read.value.hash, doc: { ops: operations(team.read.value) } }),

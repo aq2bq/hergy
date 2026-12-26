@@ -36,8 +36,8 @@ import {
 import {
   token2,
   launchLabel,
-  stopTeamLabel
-} from "./nav-x7g766j3.js";
+  stopInstanceLabel
+} from "./nav-rptt8n1v.js";
 
 // lib/band-counts.ts
 var scr = (name) => document.querySelector('.screens .scr[data-screen="' + name + '"]');
@@ -146,7 +146,7 @@ function groupOf(kind) {
 function runningFor(templateName, place, project) {
   return (st.running.value.teams || []).filter((t) => t.definition === templateName && (t.place || "project") === (place || "project") && (place === "global" || !project || t.project === project));
 }
-var runningTeam2 = (name) => st.running.value.teams.find((t) => t.team === name) || null;
+var runningInstance2 = (name) => st.running.value.teams.find((t) => t.team === name) || null;
 function teamDocumentAt(item, place) {
   const row = item.places[place];
   return row ? row.doc : null;
@@ -269,15 +269,15 @@ async function readRunning2() {
   bandActivity2();
   say();
 }
-var sameTeam = (t) => t.team + "\x00" + (t.project || "");
+var sameInstance = (t) => t.team + "\x00" + (t.project || "");
 function mergeRunning(running) {
   const real = (running.teams || []).slice();
-  const seen = new Set(real.map(sameTeam));
-  const provisional = (st.running.value.teams || []).filter((t) => t.provisional && !seen.has(sameTeam(t)));
+  const seen = new Set(real.map(sameInstance));
+  const provisional = (st.running.value.teams || []).filter((t) => t.provisional && !seen.has(sameInstance(t)));
   return Object.assign({}, running, { teams: real.concat(provisional) });
 }
 function noteStarting(launch) {
-  const teams = (st.running.value.teams || []).filter((t) => sameTeam(t) !== sameTeam(launch));
+  const teams = (st.running.value.teams || []).filter((t) => sameInstance(t) !== sameInstance(launch));
   teams.push({
     team: launch.team,
     definition: launch.definition,
@@ -1307,7 +1307,7 @@ function RunSheet({ id, launch: first }) {
               "data-hq": "stop",
               "data-team": launch.team,
               onClick: () => stopSheet2(launch.team),
-              children: stopTeamLabel()
+              children: stopInstanceLabel()
             }) : "",
             /* @__PURE__ */ u("button", {
               type: "button",
@@ -1360,7 +1360,7 @@ function runStart(launch) {
 function StopSheet({ team }) {
   const [error, setError] = d("");
   const [result, setResult] = d(null);
-  const [running] = d(() => runningTeam2(team));
+  const [running] = d(() => runningInstance2(team));
   const stop = async () => {
     try {
       const request = { team };
@@ -1861,7 +1861,7 @@ var blocked = O(() => !!(answer.value && answer.value.rex && answer.value.rex.ok
 var picks = O(() => pickable.value.filter((name) => chosen.value.has(name)));
 var canApply = O(() => !sending.value && !blocked.value && picks.value.length > 0);
 var applyLabel = O(() => picks.value.length ? `選んだ ${picks.value.length} 人に${term("apply")}する` : `${term("apply")}する人を選んでください`);
-function teamCount(team) {
+function instanceCount(team) {
   const a = all.value;
   let n = 0;
   (a && a.teams || []).forEach((g) => {
@@ -1955,11 +1955,11 @@ var memberStateWord = {
   handed: term("handed"),
   absent: term("not-running")
 };
-var teamStateWord = {
+var instanceStateWord = {
   answer: term("waiting-for-permission"),
   turn: term("handed"),
   stalled: term("stalled"),
   working: term("working")
 };
 
-export { bandActivity2, st, setRunning2, projectName2, runningFor, runningTeam2, lastWorkspaceOf, templateOf2, readCore2, readGroups2, readAll2, readRunning2, startReads, sheetOpen, closeSheet2, startSheet2, stopSheet2, projectsSheet, searchBoxOpen, closeBox, moveSel, mountSearch, resetSearch, searchHook, POLL, count, opened, answer, note, scope, chosen, teams, canApply, applyLabel, teamCount, toggle, readCount, readTeams, openSheet, close, send, memberStateWord, teamStateWord };
+export { bandActivity2, st, setRunning2, projectName2, runningFor, runningInstance2, lastWorkspaceOf, templateOf2, readCore2, readGroups2, readAll2, readRunning2, startReads, sheetOpen, closeSheet2, startSheet2, stopSheet2, projectsSheet, searchBoxOpen, closeBox, moveSel, mountSearch, resetSearch, searchHook, POLL, count, opened, answer, note, scope, chosen, teams, canApply, applyLabel, instanceCount, toggle, readCount, readTeams, openSheet, close, send, memberStateWord, instanceStateWord };

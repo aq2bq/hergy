@@ -18,7 +18,7 @@ import (
 
 // Run identifies the Staffing launch described by a team history.
 type Run struct {
-	Team       domainname.InstanceName
+	Instance   domainname.InstanceName
 	Generation staffing.LaunchRef
 	Project    domainplace.Project
 }
@@ -47,7 +47,7 @@ type reference struct {
 
 // Record is one observation of a team run or one of its native sessions.
 type Record struct {
-	Team            string               `json:"team"`
+	Instance        string               `json:"team"`
 	Generation      string               `json:"generation"`
 	Project         string               `json:"project"`
 	Phase           Phase                `json:"phase"`
@@ -149,7 +149,7 @@ func readRecords(f *os.File, team domainname.InstanceName) ([]Record, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: record %d: %w", f.Name(), len(records)+1, err)
 		}
-		if record.Team != team.String() || record.Generation == "" {
+		if record.Instance != team.String() || record.Generation == "" {
 			return nil, fmt.Errorf("%s: record %d has an invalid run", f.Name(), len(records)+1)
 		}
 		records = append(records, record)

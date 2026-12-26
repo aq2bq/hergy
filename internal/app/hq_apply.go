@@ -73,16 +73,16 @@ func applyLaunch(selected []PlannedMember) hqprogress.Launch {
 		Action: display.ActionApply, Phase: "starting", Steps: []hqprogress.Step{},
 		Members: shortsOfStarts(selected),
 	}
-	first := selected[0].Team
+	first := selected[0].Instance
 	same := true
 	for _, member := range selected {
-		if member.Team.Name != first.Name {
+		if member.Instance.Name != first.Name {
 			same = false
 			break
 		}
 	}
 	if same {
-		launch.Team = first.Name.String()
+		launch.Instance = first.Name.String()
 		launch.Template = first.Template
 		launch.Project = first.Project
 		launch.ProjectName = first.ProjectName

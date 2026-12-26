@@ -11,13 +11,13 @@ import type { JSX } from 'preact';
 
 type FigureMember = { name: string; state: string; doing?: string };
 type FigureWorker = { name: string; state: string; from: string; doing?: string };
-type FigureTeam = { name: string; crew?: FigureMember[]; workers?: FigureWorker[] };
+type FigureInstance = { name: string; crew?: FigureMember[]; workers?: FigureWorker[] };
 type Point = [number, number];
-type Props = { team: FigureTeam; turns?: [string, string][]; W?: number; H?: number; layout?: 'default' | 'packed' };
+type Props = { instance: FigureInstance; turns?: [string, string][]; W?: number; H?: number; layout?: 'default' | 'packed' };
 
-export function TeamFigure({ team, turns, W = 440, H = 236, layout = 'default' }: Props): JSX.Element {
-  if (layout === 'packed') return <PackedFigure team={team} turns={turns} W={W} />;
-  const t = team || {};
+export function InstanceFigure({ instance, turns, W = 440, H = 236, layout = 'default' }: Props): JSX.Element {
+  if (layout === 'packed') return <PackedFigure instance={instance} turns={turns} W={W} />;
+  const t = instance || {};
   const crew = t.crew || [];
   const pos: Record<string, Point> = { human: [W / 2, 30] };
   const n = crew.length;
@@ -104,8 +104,8 @@ const nodeState = (state: string): string => {
 
 const ownerlessHeading = '雇い主不明';
 
-function PackedFigure({ team, turns, W }: { team: FigureTeam; turns?: [string, string][]; W: number }): JSX.Element {
-  const t = team || {}, crew = t.crew || [], workers = t.workers || [];
+function PackedFigure({ instance, turns, W }: { instance: FigureInstance; turns?: [string, string][]; W: number }): JSX.Element {
+  const t = instance || {}, crew = t.crew || [], workers = t.workers || [];
   const memberDotRadius = 11;
   const memberLabelGap = 6;
   const workerDotRadius = 6;

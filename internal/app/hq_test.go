@@ -123,7 +123,7 @@ func hqFixture(t *testing.T) (*fixture, environment.Env, string) {
 		}
 		if err := log.Append(launchlog.Record{
 			Time: "2026-10-24T09:00:00+09:00", Command: launchlog.CommandUp,
-			Project: one.project, Team: one.teamName,
+			Project: one.project, Instance: one.teamName,
 			TeamYAML:    filepath.Join(one.project, ".hergy", "teams", one.teamName, "team.yaml"),
 			Workspace:   map[string]string{f.proj: "proj-dev", other: "ledger-dev"}[one.project],
 			WorkspaceID: map[string]string{f.proj: hqProjectSession, other: hqLedgerSession}[one.project],
@@ -178,8 +178,8 @@ func TestActivityAndRunningAgreeAboutTheListedProjects(t *testing.T) {
 
 	list := read.List(t.Context())
 	running := read.Running(t.Context())
-	if len(list.Items) != 2 || len(running.Teams) != 2 {
-		t.Fatalf("activity has %d rows, running has %d teams", len(list.Items), len(running.Teams))
+	if len(list.Items) != 2 || len(running.Instances) != 2 {
+		t.Fatalf("activity has %d rows, running has %d teams", len(list.Items), len(running.Instances))
 	}
 	states := map[string]string{}
 	places := map[string]string{}
@@ -190,14 +190,14 @@ func TestActivityAndRunningAgreeAboutTheListedProjects(t *testing.T) {
 			t.Errorf("a row does not say its project and workspace: %+v", item)
 		}
 	}
-	for _, one := range running.Teams {
-		if places[one.Team.String()] != one.Place || one.Place != "project" {
-			t.Errorf("%s: activity place %q and running place %q must both be project", one.Team, places[one.Team.String()], one.Place)
+	for _, one := range running.Instances {
+		if places[one.Instance.String()] != one.Place || one.Place != "project" {
+			t.Errorf("%s: activity place %q and running place %q must both be project", one.Instance, places[one.Instance.String()], one.Place)
 		}
-		if !stateMatches(states[one.Team.String()], one.Members) {
-			t.Errorf("%s: running members %+v do not agree with the activity state %q", one.Team, one.Members, states[one.Team.String()])
+		if !stateMatches(states[one.Instance.String()], one.Members) {
+			t.Errorf("%s: running members %+v do not agree with the activity state %q", one.Instance, one.Members, states[one.Instance.String()])
 		}
-		if one.Team.String() == "ledger" && one.Project.String() != other {
+		if one.Instance.String() == "ledger" && one.Project.String() != other {
 			t.Errorf("ledger belongs to %q, want %q", one.Project, other)
 		}
 	}
@@ -258,13 +258,13 @@ func TestLaunchOptionsOffersTheLastWorkspaceThenTheFreeOnes(t *testing.T) {
 		t.Errorf("the first workspace = %+v, want the last one", options.Workspaces[0])
 	}
 	busy := options.Workspaces[len(options.Workspaces)-1]
-	if busy.Selectable || busy.Team == "" {
+	if busy.Selectable || busy.Instance == "" {
 		t.Errorf("the busy workspace = %+v, want it last and not selectable", busy)
 	}
 	if options.SuggestedName != "core-"+filepath.Base(env.ProjectRoot.String()) {
 		t.Errorf("suggested name = %q", options.SuggestedName)
 	}
-	if len(options.Clash) != 1 || options.Clash[0].Team != "core" {
+	if len(options.Clash) != 1 || options.Clash[0].Instance != "core" {
 		t.Errorf("clash = %+v, want the running core", options.Clash)
 	}
 }
@@ -423,7 +423,7 @@ func TestStartLaunchRefusesAGlobalTemplateInAShadowingProject(t *testing.T) {
 func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	var launches hqprogress.Store
 	op := launches.Start(hqprogress.Launch{
-		Team: "core", Template: "core", Project: projectPath("/p"), ProjectName: "p",
+		Instance: "core", Template: "core", Project: projectPath("/p"), ProjectName: "p",
 		Phase: "starting", Steps: []hqprogress.Step{},
 	}, nil, nil, "")
 	display.ObserveLaunch(op, display.Progress{Stage: "起動しています"})
@@ -493,13 +493,13 @@ func TestServeNamesTheConfigFileOnABrokenProjectPath(t *testing.T) {
 }
 
 // teamNamed is one team of a running reading, by name.
-func teamNamed(running display.HQRunning, name string) display.HQRunningTeam {
-	for _, one := range running.Teams {
-		if one.Team.String() == name {
+func teamNamed(running display.HQRunning, name string) display.HQRunningInstance {
+	for _, one := range running.Instances {
+		if one.Instance.String() == name {
 			return one
 		}
 	}
-	return display.HQRunningTeam{}
+	return display.HQRunningInstance{}
 }
 
 // TestRunningNamesTheMembersNoAgentIsLiveFor: GET /api/hq/running names, for each

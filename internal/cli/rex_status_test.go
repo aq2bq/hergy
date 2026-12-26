@@ -27,11 +27,11 @@ func TestRexStatusMarksAnUnchangedWorkingScreen(t *testing.T) {
 	now = now.Add(12 * time.Minute)
 	wantCLIContains(t, mustRun(t, "status", "demo"), "demo-lead: working (unchanged for 12 min)\n")
 	out := mustRun(t, "status", "demo", "--json")
-	var got statusJSONTeam
+	var got statusJSONInstance
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Team != "demo" || len(got.Members) != 2 {
+	if got.Instance != "demo" || len(got.Members) != 2 {
 		t.Fatalf("status JSON: %s", out)
 	}
 	lead, builder := got.Members[0], got.Members[1]
@@ -173,7 +173,7 @@ func TestRexStatusKeepsTemplateAndHireOrderInTextAndJSON(t *testing.T) {
 	}
 	var list statusJSONList
 	raw := mustRun(t, "status", "--json")
-	if err := json.Unmarshal([]byte(raw), &list); err != nil || len(list.Teams) != 1 {
+	if err := json.Unmarshal([]byte(raw), &list); err != nil || len(list.Instances) != 1 {
 		t.Fatalf("status list = %s, %v", raw, err)
 	}
 	want := []statusRowJSON{
@@ -182,7 +182,7 @@ func TestRexStatusKeepsTemplateAndHireOrderInTextAndJSON(t *testing.T) {
 		{Name: "demo-zeta", State: "blocked", Live: true, Worker: true},
 		{Name: "demo-alpha", State: "done", Live: true, Worker: true},
 	}
-	if got := list.Teams[0].Members; !slices.Equal(got, want) {
+	if got := list.Instances[0].Members; !slices.Equal(got, want) {
 		t.Fatalf("status JSON rows = %+v, want %+v", got, want)
 	}
 }

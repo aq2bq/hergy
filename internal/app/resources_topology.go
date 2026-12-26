@@ -66,7 +66,7 @@ func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []dis
 	}
 	missing := &resource.Failure{Missing: true, Text: i18n.T("web.prompt.no_running")}
 	if ref.Kind() != domainplace.Template || !slices.ContainsFunc(runs, func(run display.PromptRun) bool {
-		return run.Team.String() == team && run.Project.Compare(s.Catalog.Base()) == domainplace.Same
+		return run.Instance.String() == team && run.Project.Compare(s.Catalog.Base()) == domainplace.Same
 	}) {
 		return out, missing
 	}

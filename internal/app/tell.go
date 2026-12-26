@@ -83,7 +83,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 			return out, i18n.Errorf("error.tell_human_from_person")
 		}
 		if err := recordInstanceTell(r, func(staffingfile.Reading) error {
-			return recordTell(r.Team.Name.Observation(), out, outsideTurnLabel, "", in.Now)
+			return recordTell(r.Instance.Name.Observation(), out, outsideTurnLabel, "", in.Now)
 		}); err != nil {
 			return out, err
 		}
@@ -131,7 +131,7 @@ func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties
 	var hires turntaking.TellParties
 	if driver != nil {
 		for _, hire := range read.state.Workers() {
-			hires = append(hires, tellPartyName(r.Team.Name.Observation(), domainname.Observe(hire.Name)))
+			hires = append(hires, tellPartyName(r.Instance.Name.Observation(), domainname.Observe(hire.Name)))
 		}
 	}
 	party, found := parties.Recipient(raw, hires, func(worker string) recovery.RecipientDisposition {
@@ -146,7 +146,7 @@ func findTellRecipient(r *Resolved, read session, driver *rexdriver.Rex, parties
 
 func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput, text i18n.AgentText) error {
 	return recordInstanceTell(r, func(run staffingfile.Reading) error {
-		short := domainname.ShortIn(out.To, r.Team.Name.Observation()).String()
+		short := domainname.ShortIn(out.To, r.Instance.Name.Observation()).String()
 		if err := driver.Prompt(out.To, text); err != nil {
 			observation := turnrex.DeliveryObservation(err)
 			if !observation.NeedsRecipientDisposition() {
@@ -161,7 +161,7 @@ func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput,
 			if !observation.HoldsTellDuringRecovery(disposition) {
 				return err
 			}
-			if err := recordTell(r.Team.Name.Observation(), *out, short, string(text), in.Now); err != nil {
+			if err := recordTell(r.Instance.Name.Observation(), *out, short, string(text), in.Now); err != nil {
 				return err
 			}
 			out.Queued = true
@@ -169,7 +169,7 @@ func sendTell(r *Resolved, driver *rexdriver.Rex, out *TellResult, in TellInput,
 			return nil
 		}
 		emit(in.Observe, Event{Text: fmt.Sprintf(i18n.T("send.sent"), out.To.String(), text)})
-		return recordTell(r.Team.Name.Observation(), *out, short, "", in.Now)
+		return recordTell(r.Instance.Name.Observation(), *out, short, "", in.Now)
 	})
 }
 
@@ -179,7 +179,7 @@ func tellRecoveryHint(r *Resolved, driver *rexdriver.Rex, recipient staffing.Age
 	if _, err := r.Member(member); err != nil {
 		return ""
 	}
-	team := r.Team.Name.String()
+	team := r.Instance.Name.String()
 	if paneRemains {
 		return " " + i18n.Tf("send.recovery_refresh", member, team)
 	}
@@ -194,18 +194,18 @@ func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) 
 		r, err := resolveMember(in.MemberInput, true)
 		return r, session{}, err
 	}
-	read := readLocatedSession(ctx, in.Team.String())
+	read := readLocatedSession(ctx, in.Instance.String())
 	r, err := resolveObservedMember(in.MemberInput, read)
 	if err != nil {
 		return nil, session{}, err
 	}
-	return r, read.ByTeam[r.Team.Name.String()], nil
+	return r, read.ByInstance[r.Instance.Name.String()], nil
 }
 
 // tellParties supplies configured members and registered workers. A moved
 // worker stays selectable so tell can explain how to return its pane.
 func tellParties(r *Resolved, read session) turntaking.TellParties {
-	team := r.Team.Name.Observation()
+	team := r.Instance.Name.Observation()
 	parties := make(turntaking.TellParties, 0, len(r.Starts))
 	for _, s := range r.Starts {
 		parties = append(parties, tellPartyName(team, s.Name.Observation()))
@@ -257,7 +257,7 @@ func recoveringRecipient(r *Resolved, driver *rexdriver.Rex, launch *staffing.La
 		return recovery.RecipientDisposition{}, false
 	}
 	var record recovery.Record
-	if recoveryfile.Load(recoveryfile.Path(dir, r.Team.Name.String()), &record) != nil ||
+	if recoveryfile.Load(recoveryfile.Path(dir, r.Instance.Name.String()), &record) != nil ||
 		record.Generation != agent.Ref.Member.Launch || record.Instance == "" {
 		return recovery.RecipientDisposition{}, false
 	}

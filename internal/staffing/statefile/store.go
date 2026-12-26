@@ -80,7 +80,7 @@ func (s Store) begin(team domainname.InstanceName, launch LaunchInputs, previous
 		}
 		generation = staffing.LaunchRef(s.newGeneration())
 		reg := staffing.Registration{
-			Ref: generation, Team: team.String(), Template: launch.Template.String(),
+			Ref: generation, Instance: team.String(), Template: launch.Template.String(),
 			Place: staffing.LaunchPlace{Project: launch.Project.String(), Layer: string(launch.Layer),
 				TeamYAML: launch.TeamYAML.String(), Workspace: staffing.Workspace(launch.Workspace)},
 			StartedAt: launch.StartedAt, Executable: launch.Executable, Lang: launch.Lang, Reserved: previous != nil,
@@ -148,7 +148,7 @@ func (s Store) read(name domainname.InstanceName, cached Reading) (Reading, bool
 		return Reading{}, false, err
 	}
 	data := Project(model.Registration())
-	if data.Team != name.String() {
+	if data.Instance != name.String() {
 		return Reading{}, false, fmt.Errorf("%s: team name does not match", s.Path(name))
 	}
 	location, err := readLaunchLocation(model)

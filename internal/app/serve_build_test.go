@@ -47,8 +47,8 @@ func TestServeRebuildsOnTheNextReadAfterTemplateReplacement(t *testing.T) {
 	if err := os.Rename(tmp, path); err != nil {
 		t.Fatal(err)
 	}
-	if after := read(); after == before || !strings.Contains(after.Team.Template.Description, "請求 API") {
-		t.Fatalf("replacement did not rebuild: %q", after.Team.Template.Description)
+	if after := read(); after == before || !strings.Contains(after.Instance.Template.Description, "請求 API") {
+		t.Fatalf("replacement did not rebuild: %q", after.Instance.Template.Description)
 	}
 }
 
@@ -74,7 +74,7 @@ func TestServeApplyInvalidatesMemoWhenTheReceiptChanges(t *testing.T) {
 	check(true)
 	check(true)
 
-	input := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: fixedOpsTime}
+	input := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: fixedOpsTime}
 	if _, err := Reprompt(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestServeApplyReusesComparisonAcrossReadinessObservations(t *testing.T) {
 		t.Fatalf("run snapshot = %+v", read)
 	}
 	team := read.Runs[0].State.Name()
-	inventory := read.ByTeam[team.String()]
+	inventory := read.ByInstance[team.String()]
 	check := func(want staffing.Action) *serveDrift {
 		t.Helper()
 		checks := make(source.FileChecks)
@@ -121,7 +121,7 @@ func TestServeApplyReusesComparisonAcrossReadinessObservations(t *testing.T) {
 			inventory.Agents[i].Status = "working"
 		}
 	}
-	read.ByTeam[team.String()] = inventory
+	read.ByInstance[team.String()] = inventory
 	if got := check(staffing.Cannot); got != cached {
 		t.Fatal("readiness changed the settings comparison cache")
 	}

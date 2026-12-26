@@ -43,7 +43,7 @@ func TestPromptHistoryReadsLiveMembersOnly(t *testing.T) {
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 	runs, err := read.PromptRuns(env.ProjectRoot, "core", "project")
-	if err != nil || len(runs) != 1 || runs[0].Team.String() != "core" {
+	if err != nil || len(runs) != 1 || runs[0].Instance.String() != "core" {
 		t.Fatalf("runs = %+v, %v", runs, err)
 	}
 	if _, err := read.PromptHistory(env.ProjectRoot, "core", "project", "lead", "core"); err != nil {

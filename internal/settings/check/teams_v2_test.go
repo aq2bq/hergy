@@ -186,7 +186,7 @@ func TestTEAMS_M4_ThePreviewIsThePromptsAgreementPart(t *testing.T) {
 		t.Fatal("core has no lead to build a prompt for")
 	}
 	built, err := prompt.Member(def, lead, prompt.Run{
-		Team: fixtureNaming("core"), Base: cat.Base(), Reader: cat.Reader(), Sources: cat, Display: cat.Display,
+		Instance: fixtureNaming("core"), Base: cat.Base(), Reader: cat.Reader(), Sources: cat, Display: cat.Display,
 	})
 	if err != nil {
 		t.Fatalf("lead's prompt did not build: %v", err)

@@ -18,7 +18,7 @@
 // - ワーカーのプレビューもここが読む。名前と依頼は hire のときに決まるので、
 //   画面の仮の値（WORKER_NAME・WORKER_TASK）で組み、画面が <> で描く。
 import { term } from '../lib/terms.generated.js';
-import { teamStatusReadFailure } from '../lib/screen-words.js';
+import { instanceStatusReadFailure } from '../lib/screen-words.js';
 import { signal, useEffect } from '../lib/preact.js';
 import { readPromptComparison, problemText } from '../lib/api.js';
 import type { Schemas } from '../lib/api.js';
@@ -95,10 +95,10 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   const pickedRun = (r: Rec): string => r.run || runOf(dkey(r));
   const pickRun = (r: Rec, team: string): void => setRun(dkey(r), team);
 
-  // liveTeams is the running teams of this definition, as rex's last reading
+  // liveInstances is the running teams of this definition, as rex's last reading
   // named them. A reading that failed says nothing about the teams: it answers
   // none, and the pick is not cleared by it.
-  function liveTeams(r: Rec): { team: string; project?: string; members?: { name: string; live?: boolean }[] }[] {
+  function liveInstances(r: Rec): { team: string; project?: string; members?: { name: string; live?: boolean }[] }[] {
 	if (!st.running.value.rex || !st.running.value.rex.ok) return [];
   	const project = r.project && r.project !== 'global' ? r.project : CURRENT;
     return structuredClone(runningFor((r.parent || r).name.value, r.place.value, project));
@@ -107,7 +107,7 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   // runningRevision is the live teams of this definition as one string: the part
   // of the key that makes a start, a stop or an alias a reason to read again.
   function runningRevision(r: Rec): string {
-  	return liveTeams(r)
+    return liveInstances(r)
   		.map((t) => [t.team, t.project || '', ...(t.members || []).map((m) => `${m.name}:${m.live ? '1' : '0'}`)].join('\u0000'))
   		.sort()
   		.join('\u0001');
@@ -121,7 +121,7 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   	const revision = runningRevision(r);
   	useEffect(() => {
 		if (!picked || !st.running.value.rex || !st.running.value.rex.ok) return;
-  		if (!liveTeams(r).some((one) => one.team === picked)) setRun(dkey(r), '');
+      if (!liveInstances(r).some((one) => one.team === picked)) setRun(dkey(r), '');
   	}, [picked, revision]);
   }
 
@@ -211,9 +211,9 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
 
   // workerBody is the check the worker's preview sends: the draft, the picked
   // running team, and the placeholder name and task.
-  type WorkerAsk = { from: string; purpose: string; name: string; task: string; runningTeam: string };
+  type WorkerAsk = { from: string; purpose: string; name: string; task: string; runningInstance: string };
   function workerBody(r: Rec, from: string, purpose: string): WorkerAsk {
-    return { from, purpose, name: WORKER_NAME, task: WORKER_TASK, runningTeam: pickedRun(r) };
+    return { from, purpose, name: WORKER_NAME, task: WORKER_TASK, runningInstance: pickedRun(r) };
   }
 
   // reloadPrompt reads again now (the full panel's 再取得). It is a convenience:
@@ -265,16 +265,16 @@ export function createPromptSource({ wait = 260 }: { wait?: number } = {}) {
   	};
   }
 
-  return Object.freeze({ pickedRun, pickRun, liveTeams, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt });
+  return Object.freeze({ pickedRun, pickRun, liveInstances, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt });
 }
-export const { pickedRun, pickRun, liveTeams, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt } = createPromptSource();
+export const { pickedRun, pickRun, liveInstances, runningRevision, promptKey, workerKey, reloadPrompt, usePrompt, useWorkerPrompt } = createPromptSource();
 
 // noteOf is the one place the column's note words are made. The server says
 // which name and why (status, kind, runs, selected); the words are here.
 export function noteOf(answer: Answer | null, name: string, error: string): string {
 	if (error) return `${error} 文を表示できません。`;
 	if (!answer) return '';
-	if (answer.status === 'error') return `${answer.reason || teamStatusReadFailure()} そのため、${term('team-template-name')} ${name} で作っています。`;
+	if (answer.status === 'error') return `${answer.reason || instanceStatusReadFailure()} そのため、${term('team-template-name')} ${name} で作っています。`;
 	if (answer.selected) return `実行中の${term('team-instance')} ${answer.team} の名前で作っています。`;
 	const runs = answer.runs || [];
 	if (runs.length > 1) return `動いている${term('team-instance')}が ${runs.length} つあるため、${term('team-template-name')} ${name} で作っています。全文と差分のパネルで${term('team-instance')}を選ぶと、その名前で作ります。`;

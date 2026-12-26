@@ -7,10 +7,12 @@ import (
 )
 
 // InstanceText is the state label a person reads in hergy status.
-func InstanceText(state turntaking.TeamActivity) string { return InstanceTerm(state).Text(i18n.English) }
+func InstanceText(state turntaking.InstanceActivity) string {
+	return InstanceTerm(state).Text(i18n.English)
+}
 
 // InstanceTerm is the vocabulary ID the activity API gives the screen.
-func InstanceTerm(state turntaking.TeamActivity) words.TermID {
+func InstanceTerm(state turntaking.InstanceActivity) words.TermID {
 	switch state {
 	case turntaking.WaitingAnswer:
 		return words.TermWaitingForPermission

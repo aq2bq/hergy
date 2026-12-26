@@ -25,7 +25,7 @@ func TestReadUsesOnlyTheAuthoritativeStaffingField(t *testing.T) {
 }
 
 func TestStaffingFactsRoundTripAcrossAnOldWriter(t *testing.T) {
-	l := ImportLegacy(LegacyRegistration{Backend: "rex", Generation: "launch", Team: "demo", Workers: []Worker{{Name: "demo-worker", Time: time.Unix(123, 456)}, {Name: "unknown-worker"}}})
+	l := ImportLegacy(LegacyRegistration{Backend: "rex", Generation: "launch", Instance: "demo", Workers: []Worker{{Name: "demo-worker", Time: time.Unix(123, 456)}, {Name: "unknown-worker"}}})
 	worker := l.Member("demo-worker")
 	newFile, err := json.Marshal(FromLaunch(l))
 	if err != nil {
@@ -48,7 +48,7 @@ func TestStaffingFactsRoundTripAcrossAnOldWriter(t *testing.T) {
 func TestBootstrapHistoryKeepsItsInvocationEvenAfterAnotherHire(t *testing.T) {
 	hiredAt := time.Unix(123, 456).UTC()
 	l := ImportLegacy(LegacyRegistration{
-		Backend: "rex", Generation: "launch", Team: "demo",
+		Backend: "rex", Generation: "launch", Instance: "demo",
 		Workers:     []Worker{{Name: "demo-worker", Time: hiredAt}},
 		RexAttempts: map[string]RexAttempt{"demo-worker": {ID: "first", Label: "demo-worker", BlockID: "pane"}},
 	})
@@ -90,7 +90,7 @@ func TestBootstrapHistoryKeepsItsInvocationEvenAfterAnotherHire(t *testing.T) {
 }
 
 func TestUpResumeSelectionDoesNotChangeTheLegacySessionSlot(t *testing.T) {
-	l := ImportLegacy(LegacyRegistration{Backend: "rex", Generation: "launch", Team: "demo"})
+	l := ImportLegacy(LegacyRegistration{Backend: "rex", Generation: "launch", Instance: "demo"})
 	const selected = "chosen"
 	start, err := l.Stage("demo-lead", "attempt", agentkind.FromProfile("codex"), staffing.ConversationSelection{Ref: selected})
 	if err != nil {

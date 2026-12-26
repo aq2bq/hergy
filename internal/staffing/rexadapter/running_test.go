@@ -47,7 +47,7 @@ func TestRunningLaunchRequiresAnOwnedPane(t *testing.T) {
 		t.Fatal("same label supplied launch identity")
 	}
 	moved := Pane{ID: domainname.PaneID(block.String()), Label: fixtureSeen("renamed"), TabID: "different"}
-	if got, ok := RunningLaunch(state, []Pane{moved}); !ok || got.Team.String() != "fresh" ||
+	if got, ok := RunningLaunch(state, []Pane{moved}); !ok || got.Instance.String() != "fresh" ||
 		got.Template != "definition" || got.TabID != moved.TabID || got.State.Launch().Workspace.ID != session {
 		t.Fatalf("running = %+v, %t", got, ok)
 	}
@@ -57,7 +57,7 @@ func TestRunningLaunchRequiresAnOwnedPane(t *testing.T) {
 }
 
 func TestFindRunning(t *testing.T) {
-	running := []Running{{Team: fixtureRunningTeam("a"), Template: "x"}, {Team: fixtureRunningTeam("b"), Template: "y"}}
+	running := []Running{{Instance: fixtureRunningTeam("a"), Template: "x"}, {Instance: fixtureRunningTeam("b"), Template: "y"}}
 	if got, ok := FindRunning(running, "b"); !ok || got.Template != "y" {
 		t.Fatal(got, ok)
 	}

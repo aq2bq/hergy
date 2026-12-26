@@ -50,8 +50,8 @@ func TestDefaultDirFollowsXDGStateHome(t *testing.T) {
 func TestAppendAndRead(t *testing.T) {
 	log := testLog(t)
 	for _, rec := range []Record{
-		{Time: "2026-10-15T22:10:03+09:00", Command: CommandUp, Project: "/tmp/project", Team: "demo", TeamYAML: "/tmp/project/team.yaml", Workspace: "workspace", WorkspaceID: "w1"},
-		{Time: "2026-10-15T22:20:00+09:00", Command: CommandReprompt, Team: "demo"},
+		{Time: "2026-10-15T22:10:03+09:00", Command: CommandUp, Project: "/tmp/project", Instance: "demo", TeamYAML: "/tmp/project/team.yaml", Workspace: "workspace", WorkspaceID: "w1"},
+		{Time: "2026-10-15T22:20:00+09:00", Command: CommandReprompt, Instance: "demo"},
 	} {
 		if err := log.Append(rec); err != nil {
 			t.Fatal(err)
@@ -61,7 +61,7 @@ func TestAppendAndRead(t *testing.T) {
 	if err != nil || len(records) != 2 {
 		t.Fatalf("records=%+v err=%v", records, err)
 	}
-	if records[0].Command != CommandUp || records[1].Command != CommandReprompt || records[0].Team != "demo" || records[0].WorkspaceID != "w1" {
+	if records[0].Command != CommandUp || records[1].Command != CommandReprompt || records[0].Instance != "demo" || records[0].WorkspaceID != "w1" {
 		t.Fatalf("metadata changed: %+v", records)
 	}
 	if _, err := os.Stat(filepath.Join(log.Dir(), "blobs")); !os.IsNotExist(err) {

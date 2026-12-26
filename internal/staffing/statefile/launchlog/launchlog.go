@@ -43,7 +43,7 @@ type Record struct {
 	Time                      string `json:"time"`
 	Command                   string `json:"command"`
 	Project                   string `json:"project"`
-	Team                      string `json:"team"`
+	Instance                  string `json:"team"`
 	TeamYAML                  string `json:"team_yaml"`
 	Workspace                 string `json:"workspace,omitempty"`
 	WorkspaceID               string `json:"workspace_id,omitempty"`

@@ -15,7 +15,7 @@ func TestOperationLocksReserveEveryTeamAndCancelTheWholeOperation(t *testing.T) 
 	defer release()
 	for _, name := range []string{"first", "second"} {
 		_, _, err := locks.Acquire(context.Background(), []string{name})
-		if busy, ok := errors.AsType[*OperationBusy](err); !ok || busy.Team != name {
+		if busy, ok := errors.AsType[*OperationBusy](err); !ok || busy.Instance != name {
 			t.Errorf("%s was not reserved: %v", name, err)
 		}
 	}

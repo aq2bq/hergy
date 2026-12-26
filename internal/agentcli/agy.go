@@ -98,7 +98,7 @@ func planAgy(in Invocation) (Program, error) {
 	}
 	bin := launcherExecutable()
 	command := shellWords(append(rexTurnEnv(stateDir, in.Generation, in.Attempt),
-		bin, "turn-done", in.Team, in.Member.Short)...)
+		bin, "turn-done", in.Instance, in.Member.Short)...)
 	dir := agyAttemptDir(stateDir, in.Attempt)
 	if _, err := prepareAgyWorkspace(dir, command); err != nil {
 		return Program{}, err

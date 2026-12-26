@@ -21,10 +21,10 @@ type LegacyRoster struct {
 // Names and timestamps establish inferences, because the old file records no
 // identity for the invocation, hire, or turn.
 func ImportLegacy(old LegacyState) (*turntaking.Instance, error) {
-	if old.Roster.Launch == "" || old.Team == "" || old.Team != old.Roster.Name {
+	if old.Roster.Launch == "" || old.Instance == "" || old.Instance != old.Roster.Name {
 		return nil, errors.New("legacy turns team does not match a Staffing launch")
 	}
-	record := turntaking.TeamRecord{Launch: old.Roster.Launch}
+	record := turntaking.InstanceRecord{Launch: old.Roster.Launch}
 	members := make(map[string]*turntaking.MemberRecord, len(old.Roster.Members))
 	byRef := make(map[staffing.MemberRef]*turntaking.MemberRecord, len(old.Roster.Members))
 	for _, reg := range old.Roster.Members {
@@ -68,7 +68,7 @@ func ImportLegacy(old LegacyState) (*turntaking.Instance, error) {
 	return turntaking.Restore(record)
 }
 
-func importLegacyDisplay(record *turntaking.TeamRecord, old LegacyState, members map[string]*turntaking.MemberRecord) {
+func importLegacyDisplay(record *turntaking.InstanceRecord, old LegacyState, members map[string]*turntaking.MemberRecord) {
 	if old.Holder != "" && old.Holder != "human" && members[old.Holder] == nil {
 		old.Holder, old.From, old.Why, old.Since = "human", old.Holder, outsideReasonCode(turntaking.Unanswered), old.Roster.ReadAt
 	}
@@ -82,7 +82,7 @@ func importLegacyDisplay(record *turntaking.TeamRecord, old LegacyState, members
 	record.Log = append(record.Log, turntaking.TurnLogRecord{Kind: turntaking.LegacyDisplayRead, At: old.Since, Legacy: display})
 }
 
-func importLegacyHandoffs(record *turntaking.TeamRecord, old LegacyState, m *turntaking.MemberRecord, members map[string]*turntaking.MemberRecord) {
+func importLegacyHandoffs(record *turntaking.InstanceRecord, old LegacyState, m *turntaking.MemberRecord, members map[string]*turntaking.MemberRecord) {
 	for _, opening := range old.Opened[m.Name] {
 		h := inferLegacyHandoff(record, members, m, opening.By)
 		if h == nil {
@@ -126,7 +126,7 @@ func legacyParty(members map[string]*turntaking.MemberRecord, name string) (turn
 	return turntaking.PartyRecord{}, false
 }
 
-func inferLegacyHandoff(record *turntaking.TeamRecord, roster map[string]*turntaking.MemberRecord, to *turntaking.MemberRecord, by string) *turntaking.HandoffRecord {
+func inferLegacyHandoff(record *turntaking.InstanceRecord, roster map[string]*turntaking.MemberRecord, to *turntaking.MemberRecord, by string) *turntaking.HandoffRecord {
 	from, ok := legacyParty(roster, by)
 	if !ok {
 		return nil
@@ -179,7 +179,7 @@ func importLegacyAgent(a *turntaking.AgentRecord, old LegacyState) {
 	}
 }
 
-func importLegacyQuestion(record *turntaking.TeamRecord, roster map[string]*turntaking.MemberRecord, a *turntaking.AgentRecord, saved LegacyQuestion) {
+func importLegacyQuestion(record *turntaking.InstanceRecord, roster map[string]*turntaking.MemberRecord, a *turntaking.AgentRecord, saved LegacyQuestion) {
 	finished := &turntaking.TurnRecord{Agent: a, Start: turntaking.LegacyStartInference, Reply: saved.Text,
 		End: &turntaking.TurnEnd{Route: turntaking.LegacyEndInference, At: saved.At}}
 	if saved.Seq != 0 {

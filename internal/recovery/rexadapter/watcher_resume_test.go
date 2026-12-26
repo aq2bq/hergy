@@ -51,7 +51,7 @@ func TestWatcherResumeReadsOnlyTheRecordedWatcher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	launch := staffing.Restore(staffing.Registration{Ref: "generation", Team: "demo"})
+	launch := staffing.Restore(staffing.Registration{Ref: "generation", Instance: "demo"})
 	for _, tt := range []struct {
 		name        string
 		recordedPID int

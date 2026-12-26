@@ -29,7 +29,7 @@ func TestOutsideReasonsKeepLegacyAndCheckpointWire(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "turns.json")
-			old := LegacyState{Team: "fixture", Holder: "human", From: "human", Why: tc.wire, Since: at}
+			old := LegacyState{Instance: "fixture", Holder: "human", From: "human", Why: tc.wire, Since: at}
 			if err := WriteLegacy(path, &old); err != nil {
 				t.Fatal(err)
 			}

@@ -5,11 +5,11 @@
 // /api/activity/{team}、それに本部の読み（/api/hq/running、チームテンプレートの turns）
 // を読む。サーバーが判定した状態と時刻を、画面のラベルに変換する。
 import { term } from '../lib/terms.generated.js';
-import { memberStateWord, teamStateWord } from '../lib/state-words.js';
+import { memberStateWord, instanceStateWord } from '../lib/state-words.js';
 import { signal, computed } from '../lib/preact.js';
 import { resource } from '../lib/resource';
 import { read, problemText } from '../lib/api.js';
-import { teamStatusReadFailure } from '../lib/screen-words.js';
+import { instanceStatusReadFailure } from '../lib/screen-words.js';
 import * as A from '../lib/hq.js';
 import { placeGroup, rowAddress } from '../lib/address.js';
 import type { components } from '../../../apicontract/api-types';
@@ -33,7 +33,7 @@ export type CrewMember = {
   doing: string;
 };
 type Worker = { name: string; state: string; doing: string; from: string };
-export type ActivityTeam = {
+export type ActivityInstance = {
   name: string;
   project: string;
   projectName: string;
@@ -56,7 +56,7 @@ type ActivityBoard = {
   items: ActivityItem[];
   note: ActivityNote;
   docs: Map<string, ActivityDocument>;
-  teams: ActivityTeam[];
+  instances: ActivityInstance[];
 };
 type ActivityWords = { none?: string };
 
@@ -64,9 +64,9 @@ type ActivityWords = { none?: string };
 export const POLL = 10000;
 // The API returns state term IDs such as waiting-for-permission and handed.
 // The screen maps them to display classes and uses those classes for the labels.
-const ST = teamStateWord;
+const ST = instanceStateWord;
 const NS = memberStateWord;
-const teamStates: Record<ActivitySummary['state'], string> = {
+const instanceStates: Record<ActivitySummary['state'], string> = {
   'waiting-for-permission': 'answer', handed: 'turn', stalled: 'stalled', working: 'working',
 };
 const nodeStates: Record<ActivityNode['state'], string> = {
@@ -80,7 +80,7 @@ const enc = (s: unknown): string => encodeURIComponent(String(s == null ? '' : s
 // reading (spec 6 章): the reading replaces the answers, not the pick.
 export const selected = signal<string | null>(null);
 
-export function openedTeam(): { name: string; group: string } {
+export function openedInstance(): { name: string; group: string } {
   if (!A) return { name: '', group: '' };
   const one = A.readOpen(new URLSearchParams(location.search))[0];
   return one || { name: '', group: '' };
@@ -97,9 +97,9 @@ function memberOrderOf(template: ActivityTemplate | null, nodes: CrewMember[]): 
 // sheetOf reads one team as the board draws it: the members in the definition's
 // order with their live state, the workers under the member that added them, the
 // turns of team.yaml, and the sentence of the waiting row (spec 6 章).
-function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): ActivityTeam {
+function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): ActivityInstance {
   const doc = docs.get(item.name);
-  const run = A ? A.runningTeam(item.name) : null;
+  const run = A ? A.runningInstance(item.name) : null;
   const templateName = item.summary.definition || item.name;
   const template = (A && A.templateOf(item.project, templateName, item.place)) || null;
   const nodes: CrewMember[] = doc ? (doc.nodes || []).map((n) => ({
@@ -118,7 +118,7 @@ function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): Activ
   })) : ((run && run.workers) || []).map((w: HQWorker) => ({
     name: w.name, state: w.live ? 'active' : 'idle', doing: '', from: '',
   }));
-  const state = teamStates[item.summary.state];
+  const state = instanceStates[item.summary.state];
   return {
     name: item.name, project: item.project, projectName: item.project_name || (A ? A.projectName(item.project) : ''),
     workspace: (item.workspace && item.workspace.label) || (run && run.workspace && run.workspace.label) || '',
@@ -160,16 +160,16 @@ async function readBoard(stop: AbortSignal): Promise<ActivityBoard> {
   }));
   for (const name of Array.from(docs.keys())) if (wanted.indexOf(name) < 0) docs.delete(name);
 
-  const teams = items.slice().sort((a, b) => a.summary.board_rank - b.summary.board_rank || a.name.localeCompare(b.name))
+  const instances = items.slice().sort((a, b) => a.summary.board_rank - b.summary.board_rank || a.name.localeCompare(b.name))
     .map((t) => sheetOf(t, docs));
   // The pick is the address's (an opened team) while the screen has none of it,
   // and the first team otherwise (spec 6 章).
-  if (!selected.value || !teams.some((t) => t.name === selected.value)) {
-    const pick = openedTeam();
-    const found = pick.name ? teams.find((t) => t.name === pick.name && (!pick.group || t.project === pick.group)) : null;
-    selected.value = found ? found.name : (teams[0] ? teams[0].name : null);
+  if (!selected.value || !instances.some((t) => t.name === selected.value)) {
+    const pick = openedInstance();
+    const found = pick.name ? instances.find((t) => t.name === pick.name && (!pick.group || t.project === pick.group)) : null;
+    selected.value = found ? found.name : (instances[0] ? instances[0].name : null);
   }
-  return { items, note, docs, teams };
+  return { items, note, docs, instances };
 }
 
 // reading is the screen's one reading. A ten-second tick that lands while one is
@@ -177,16 +177,16 @@ async function readBoard(stop: AbortSignal): Promise<ActivityBoard> {
 // request is dropped by the resource itself.
 export const reading = resource(readBoard);
 
-export const fetchError = computed(() => reading.error.value ? problemText(reading.error.value, teamStatusReadFailure()) : '');
+export const fetchError = computed(() => reading.error.value ? problemText(reading.error.value, instanceStatusReadFailure()) : '');
 
-export const teams = computed<ActivityTeam[]>(() => (reading.value.value ? reading.value.value.teams : []));
-export const empty = computed(() => reading.value.value !== null && teams.value.length === 0);
+export const instances = computed<ActivityInstance[]>(() => (reading.value.value ? reading.value.value.instances : []));
+export const empty = computed(() => reading.value.value !== null && instances.value.length === 0);
 export const note = computed<ActivityNote>(() => (reading.value.value && reading.value.value.note) || { ok: true, text: '' });
 export const noneText = words.none || `並べた${term('project')}に、動いている${term('team-instance')}はありません。${term('team-template')}の画面で${term('start')}できます。`;
 // current is the opened team: the pick, or the first team while the pick is not
 // in the reading.
-export const current = computed<ActivityTeam | null>(() => {
-  const rows = teams.value;
+export const current = computed<ActivityInstance | null>(() => {
+  const rows = instances.value;
   return rows.find((t) => t.name === selected.value) || rows[0] || null;
 });
 
@@ -202,7 +202,7 @@ export function refresh(): Promise<ActivityBoard | undefined> | undefined {
 // and a shared link stand where the person stands (spec 6 章).
 export function pick(name: string): void {
   selected.value = name;
-  const t = teams.value.find((x) => x.name === name);
+  const t = instances.value.find((x) => x.name === name);
   if (t && A) {
     const q = new URLSearchParams(location.search);
     // The team's own project is the place it stands in; the activity screen

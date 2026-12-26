@@ -48,7 +48,7 @@ func TestRexActivityAndStatusFollowTheLastOwnedWorkerPane(t *testing.T) {
 			if _, err := StartInstance(t.Context(), other); err != nil {
 				t.Fatal(err)
 			}
-			member := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+			member := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 			if _, err := Hire(t.Context(), HireInput{MemberInput: member, Name: "helper", From: "a",
 				Purpose: "research", Task: "Read the outline."}); err != nil {
 				t.Fatal(err)
@@ -173,7 +173,7 @@ func TestSnapshotSessionUsesTheWatcherLock(t *testing.T) {
 	if len(runs) != 1 || runs[0].Watching() {
 		t.Fatalf("wanted one team without a watcher on the registered block, got %+v", runs)
 	}
-	if snapshotSession(snapshot).ByTeam[team.String()].watching {
+	if snapshotSession(snapshot).ByInstance[team.String()].watching {
 		t.Error("team without a watcher was reported as watched")
 	}
 	dir := filepath.Join(f.state, "hergy")
@@ -182,13 +182,13 @@ func TestSnapshotSessionUsesTheWatcherLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = watcher.Close() })
-	if !snapshotSession(snapshot).ByTeam[team.String()].watching {
+	if !snapshotSession(snapshot).ByInstance[team.String()].watching {
 		t.Error("team with a watcher outside the registered block was reported as unwatched")
 	}
 	if err := watcher.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if snapshotSession(snapshot).ByTeam[team.String()].watching {
+	if snapshotSession(snapshot).ByInstance[team.String()].watching {
 		t.Error("team was still reported as watched after the watcher exited")
 	}
 }
@@ -237,7 +237,7 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 		}
 	}
 	if err := turnfile.WriteLegacy(turnfile.Path(filepath.Join(f.state, "hergy"), team.String()), &turnfile.LegacyState{
-		Team: team.String(), Holder: "human", From: "lead", Since: activityNow.Add(-time.Minute),
+		Instance: team.String(), Holder: "human", From: "lead", Since: activityNow.Add(-time.Minute),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -313,10 +313,10 @@ exec "${0%/*}/rex-fixture" "$@"
 	if _, ok := r.One(t.Context(), "rex-core"); !ok {
 		t.Fatal("missing activity detail")
 	}
-	if got := r.Running(t.Context()); !got.Rex.OK || len(got.Teams) != 1 {
+	if got := r.Running(t.Context()); !got.Rex.OK || len(got.Instances) != 1 {
 		t.Fatalf("running = %+v", got)
 	}
-	if got := r.Workspaces(t.Context()); len(got.Workspaces) != 1 || got.Workspaces[0].Team != "rex-core" {
+	if got := r.Workspaces(t.Context()); len(got.Workspaces) != 1 || got.Workspaces[0].Instance != "rex-core" {
 		t.Fatalf("workspaces = %+v", got)
 	}
 	if got, err := r.Projects(t.Context()); err != nil || got.Current.Running != 1 {

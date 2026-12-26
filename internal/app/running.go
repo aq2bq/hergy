@@ -97,12 +97,12 @@ type ProjectView struct {
 // readRunningInstancesIn keeps the runs whose registered projects are visible.
 // Agent supplies tab existence; state supplies each run's provenance.
 func readRunningInstancesIn(views []ProjectView, read session, _ bool) []RunningInstance {
-	return buildRunningInstances(views, read, buildTeam)
+	return buildRunningInstances(views, read, buildInstance)
 }
 
 type teamBuild func(*catalog.Catalog, staffingrex.Running) (*catalog.Catalog, *Resolved, error)
 
-func buildTeam(cat *catalog.Catalog, entry staffingrex.Running) (*catalog.Catalog, *Resolved, error) {
+func buildInstance(cat *catalog.Catalog, entry staffingrex.Running) (*catalog.Catalog, *Resolved, error) {
 	if entry.State.Name().String() == "" {
 		built, err := buildRunning(cat, cat.Base(), entry)
 		return cat, built, err
@@ -122,7 +122,7 @@ func buildRunningInstances(views []ProjectView, read session, build teamBuild) [
 		}
 		launch := entry.State.Launch()
 		one := RunningInstance{
-			Name: entry.Team.Observation(), Template: entry.Template, state: entry.State,
+			Name: entry.Instance.Observation(), Template: entry.Template, state: entry.State,
 			Project: view.Path, ProjectName: view.Name, Place: launch.Layer.At(view.Path),
 		}
 		if entry.TabID != "" {
@@ -142,7 +142,7 @@ func buildRunningInstances(views []ProjectView, read session, build teamBuild) [
 			continue
 		}
 		one.Built = r
-		one.Place = domainplace.Selection(r.Team.Template.Layer).At(view.Path)
+		one.Place = domainplace.Selection(r.Instance.Template.Layer).At(view.Path)
 		out = append(out, one)
 	}
 	return out
@@ -171,7 +171,7 @@ func judgeOf(one RunningInstance, read session, now time.Time) judgedInstance {
 	var graph *settings.Graph
 	agents := agentsOf(read, one.Name)
 	if one.Built != nil {
-		graph = one.Built.Team.Template.Graph
+		graph = one.Built.Instance.Template.Graph
 	} else {
 		// The definition is the thing that could not be read, so the graph here
 		// is made of the team's live agents alone: the row and the right-hand
@@ -181,12 +181,12 @@ func judgeOf(one RunningInstance, read session, now time.Time) judgedInstance {
 	}
 	turn, watching := readInstanceTurn(one.Name, read.watching)
 	return judgedInstance{Instance: activity.Of(activity.Input{
-		Team:   one.Name,
-		Graph:  graph,
-		Agents: agents,
-		Seen:   read.Seen,
-		Now:    now,
-		Turn:   turn, Watching: watching,
+		Instance: one.Name,
+		Graph:    graph,
+		Agents:   agents,
+		Seen:     read.Seen,
+		Now:      now,
+		Turn:     turn, Watching: watching,
 	}), turn: turn}
 }
 

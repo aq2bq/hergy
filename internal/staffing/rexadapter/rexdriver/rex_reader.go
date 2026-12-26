@@ -262,8 +262,8 @@ func (r *RexReader) Layout(ctx context.Context) (Layout, error) {
 	return r.layout(ctx, r.registrations.List)
 }
 
-// TeamLayout reads one registration and its placement.
-func (r *RexReader) TeamLayout(ctx context.Context, team name.InstanceName) (Layout, error) {
+// InstanceLayout reads one registration and its placement.
+func (r *RexReader) InstanceLayout(ctx context.Context, team name.InstanceName) (Layout, error) {
 	return r.layout(ctx, func() ([]staffingfile.Reading, error) { return r.teamRun(team) })
 }
 

@@ -78,7 +78,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 					f.w.sessions = &sessionlog.Recorder{
 						Log: sessionlog.At(t.TempDir()),
 						Run: func() sessionlog.Run {
-							return sessionlog.Run{Team: f.w.team, Generation: f.w.generation, Project: project}
+							return sessionlog.Run{Instance: f.w.team, Generation: f.w.generation, Project: project}
 						},
 						Now: f.w.clock, Report: func(err error) { t.Fatal(err) },
 					}
@@ -147,7 +147,7 @@ func TestReportedDoneClosesAnAgyTurnAfterTheSignalGrace(t *testing.T) {
 	}
 }
 
-func currentQuestionReply(record turntaking.TeamRecord, name string) string {
+func currentQuestionReply(record turntaking.InstanceRecord, name string) string {
 	if member := recordedTurnMember(record, name); member != nil && member.Question != nil {
 		return member.Question.Turn.Reply
 	}

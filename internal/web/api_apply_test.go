@@ -31,8 +31,8 @@ func TestApplyAPIAnswersTheCountAndTheDrift(t *testing.T) {
 	f := newFixture(t)
 	reading := &fakeApply{answer: ApplyList{
 		Count: 2,
-		Teams: []ApplyTeam{{
-			Team: "demo", Template: "demo", Project: projectPath("/p/demo"), ProjectName: "demo",
+		Instances: []ApplyInstance{{
+			Instance: "demo", Template: "demo", Project: projectPath("/p/demo"), ProjectName: "demo",
 			Notes: []string{},
 			Members: []ApplyMember{
 				{

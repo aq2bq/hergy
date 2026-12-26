@@ -7,4 +7,6 @@ func fixtureSeen(s string) domainname.Seen {
 	_ = n.UnmarshalText([]byte(s))
 	return n
 }
-func fixtureTeam(s string) domainname.InstanceRef { return domainname.InstanceFromObservation(fixtureSeen(s)) }
+func fixtureTeam(s string) domainname.InstanceRef {
+	return domainname.InstanceFromObservation(fixtureSeen(s))
+}

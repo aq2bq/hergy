@@ -46,7 +46,7 @@ func TestRexMemberSenderAndRefreshFollowPaneLayoutChanges(t *testing.T) {
 			changeRexPane(t, root, lead, edit)
 			t.Run("tell from member", func(t *testing.T) {
 				t.Setenv("REX_BLOCK", lead.BlockID)
-				in := TellInput{MemberInput: MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "builder"}, Body: "Check the outline."}
+				in := TellInput{MemberInput: MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "builder"}, Body: "Check the outline."}
 				out, err := Tell(t.Context(), in)
 				if err != nil || out.From.String() != lead.Label || out.To.String() != builder.Label {
 					t.Fatalf("tell = %+v, %v", out, err)
@@ -54,7 +54,7 @@ func TestRexMemberSenderAndRefreshFollowPaneLayoutChanges(t *testing.T) {
 				assertRexIdentityPrompt(t, root, builder.BlockID, "From demo-lead: "+in.Body)
 			})
 			t.Run("refresh", func(t *testing.T) {
-				in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: fixedOpsTime}
+				in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Member: "lead", Timeout: 2000, Now: fixedOpsTime}
 				if _, err := Refresh(t.Context(), in); err != nil {
 					t.Fatal(err)
 				}
@@ -146,7 +146,7 @@ func TestRexWorkerDownTabUsesTheObservedWindow(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a",
 		Purpose: "research", Task: "Check the outline."}); err != nil {
 		t.Fatal(err)

@@ -537,7 +537,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 			if err != nil {
 				continue
 			}
-			printLedger(stdout, r.Team.Template, ledger)
+			printLedger(stdout, r.Instance.Template, ledger)
 		}
 	}
 	// Every role document is its own unit, checked once however many teams use
@@ -873,7 +873,7 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 	}
 	plan := result.Plan
 	if opts.JSON && err == nil {
-		return writeDownPlan(stdout, downPlan{Team: plan.Team.Team.String(), Members: plan.Members, Workers: plan.Workers, Leftovers: hqLeftoversOf(result.Leftovers)})
+		return writeDownPlan(stdout, downPlan{Instance: plan.Instance.Instance.String(), Members: plan.Members, Workers: plan.Workers, Leftovers: hqLeftoversOf(result.Leftovers)})
 	}
 	if result.HasLeftovers {
 		printLeftovers(stdout, result.Leftovers, plan.Owner, opts.Dry)
@@ -892,7 +892,7 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 		return err
 	}
 	if opts.Dry && (plan.Worker != nil || result.Closed.Members+result.Closed.Workers+result.Closed.Watchers > 0) {
-		name := plan.Team.Team.String()
+		name := plan.Instance.Instance.String()
 		if plan.Worker != nil {
 			name = plan.Worker.Agent.String()
 		}
@@ -908,11 +908,11 @@ func printStopPlan(stdout io.Writer, plan app.DownPlan, env environment.Env) {
 	switch {
 	case plan.Worker != nil:
 		field(stdout, label("worker"), plan.Worker.Agent.String())
-		indentField(stdout, 1, label("team"), plan.Worker.Team.String())
+		indentField(stdout, 1, label("team"), plan.Worker.Instance.String())
 	case plan.Stopped:
-		field(stdout, label("team"), plan.Team.Team.String())
+		field(stdout, label("team"), plan.Instance.Instance.String())
 	case plan.Reason != nil:
-		field(stdout, label("team"), startedFrom(plan.Team.Team.String(), plan.Team.Template))
+		field(stdout, label("team"), startedFrom(plan.Instance.Instance.String(), plan.Instance.Template))
 		detail := plan.Reason.Error()
 		if i := strings.Index(detail, "\nnext:"); i >= 0 {
 			detail = detail[:i]
@@ -929,15 +929,15 @@ func printStopPlan(stdout io.Writer, plan app.DownPlan, env environment.Env) {
 // working. It only reads Agent, so it runs outside a Rex-managed pane too.
 // With no team name it lists every running team, one block each.
 func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) error {
-	rows, err := app.Status(context.Background(), app.StatusInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team}, stdout, io.Discard), Now: screenClock})
+	rows, err := app.Status(context.Background(), app.StatusInput{MemberInput: memberInput(env, app.MemberInput{Instance: opts.Instance}, stdout, io.Discard), Now: screenClock})
 	if err != nil {
 		return err
 	}
-	if opts.Team.String() != "" {
+	if opts.Instance.String() != "" {
 		one := rows[0]
-		r := one.Team.Built
+		r := one.Instance.Built
 		if opts.JSON {
-			return writeStatusJSON(stdout, statusJSONTeam{Team: one.Team.Name.String(), Template: one.Team.Template, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
+			return writeStatusJSON(stdout, statusJSONInstance{Instance: one.Instance.Name.String(), Template: one.Instance.Template, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
 		}
 		printHeader(stdout, r, env, true)
 		for _, row := range one.Rows {
@@ -956,9 +956,9 @@ func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) erro
 		}
 		return nil
 	}
-	return printStatusTeams(stdout, rows, opts.JSON)
+	return printStatusInstances(stdout, rows, opts.JSON)
 }
-func printStatusTeams(stdout io.Writer, rows []app.InstanceStatus, asJSON bool) error {
+func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bool) error {
 	if len(rows) == 0 {
 		if asJSON {
 			return printStatusJSONList(stdout, nil)
@@ -966,15 +966,15 @@ func printStatusTeams(stdout io.Writer, rows []app.InstanceStatus, asJSON bool) 
 		fmt.Fprintln(stdout, i18n.T("status.none"))
 		return nil
 	}
-	var teams []statusJSONTeam
+	var teams []statusJSONInstance
 	for i, one := range rows {
-		entry := one.Team
+		entry := one.Instance
 		if asJSON {
 			if entry.Built == nil {
-				teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching})
+				teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching})
 				continue
 			}
-			teams = append(teams, statusJSONTeam{Team: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
+			teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
 			continue
 		}
 		if i > 0 {
@@ -1030,10 +1030,10 @@ func statusJSONRows(rows []status.Row) []statusRowJSON {
 	return out
 }
 
-// statusJSONTeam is one team's rows: the team name, the definition it was
+// statusJSONInstance is one team's rows: the team name, the definition it was
 // booted from (empty when that cannot be read, with the reason in Error).
-type statusJSONTeam struct {
-	Team              string                     `json:"team"`
+type statusJSONInstance struct {
+	Instance          string                     `json:"team"`
 	Template          string                     `json:"definition,omitempty"`
 	Error             string                     `json:"error,omitempty"`
 	Members           []statusRowJSON            `json:"members"`
@@ -1043,14 +1043,14 @@ type statusJSONTeam struct {
 
 // statusJSONList is status --json with no team name: every running team.
 type statusJSONList struct {
-	Teams []statusJSONTeam `json:"teams"`
+	Instances []statusJSONInstance `json:"teams"`
 }
 
-func printStatusJSONList(w io.Writer, teams []statusJSONTeam) error {
+func printStatusJSONList(w io.Writer, teams []statusJSONInstance) error {
 	if teams == nil {
-		teams = []statusJSONTeam{}
+		teams = []statusJSONInstance{}
 	}
-	return writeStatusJSON(w, statusJSONList{Teams: teams})
+	return writeStatusJSON(w, statusJSONList{Instances: teams})
 }
 
 func writeStatusJSON(w io.Writer, value any) error {
@@ -1064,13 +1064,13 @@ var screenClock = time.Now
 
 // runFocus moves the focus to one member's pane.
 func runFocus(env environment.Env, opts *options.Focus, stdout io.Writer) error {
-	return app.Focus(context.Background(), app.FocusInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member}, stdout, io.Discard), Policy: app.FocusConfigured})
+	return app.Focus(context.Background(), app.FocusInput{MemberInput: memberInput(env, app.MemberInput{Instance: opts.Instance, Member: opts.Member}, stdout, io.Discard), Policy: app.FocusConfigured})
 }
 func runNudge(env environment.Env, opts *options.Nudge, stdout io.Writer) error {
-	return app.Nudge(context.Background(), memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard), opts.Body)
+	return app.Nudge(context.Background(), memberInput(env, app.MemberInput{Instance: opts.Instance, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard), opts.Body)
 }
 func runStop(env environment.Env, opts *options.Stop, stdout io.Writer) error {
-	out, err := app.StopMember(context.Background(), memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard))
+	out, err := app.StopMember(context.Background(), memberInput(env, app.MemberInput{Instance: opts.Instance, Member: opts.Member, Dry: opts.Dry}, stdout, io.Discard))
 	if out.Next != "" {
 		printNext(stdout, out.Next)
 	}
@@ -1094,15 +1094,15 @@ func displayMemberResult(out app.MemberResult, err error, env environment.Env, d
 	return operationError(err)
 }
 func runRefresh(ctx context.Context, env environment.Env, opts *options.Refresh, stdout, stderr io.Writer) error {
-	out, err := app.Refresh(ctx, memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr))
+	out, err := app.Refresh(ctx, memberInput(env, app.MemberInput{Instance: opts.Instance, Member: opts.Member, All: opts.All, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr))
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
 func runReprompt(ctx context.Context, env environment.Env, opts *options.Reprompt, stdout, stderr io.Writer) error {
-	out, err := app.Reprompt(ctx, memberInput(env, app.MemberInput{Team: opts.Team, Member: opts.Member, All: opts.All, Dry: opts.Dry}, stdout, stderr))
+	out, err := app.Reprompt(ctx, memberInput(env, app.MemberInput{Instance: opts.Instance, Member: opts.Member, All: opts.All, Dry: opts.Dry}, stdout, stderr))
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, options.DefaultTimeoutMS, stdout)
 }
 func runHire(ctx context.Context, env environment.Env, opts *options.Hire, stdout, stderr io.Writer) error {
-	out, err := app.Hire(ctx, app.HireInput{MemberInput: memberInput(env, app.MemberInput{Team: opts.Team, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
+	out, err := app.Hire(ctx, app.HireInput{MemberInput: memberInput(env, app.MemberInput{Instance: opts.Instance, Dry: opts.Dry, Timeout: opts.Timeout}, stdout, stderr), Name: opts.Name, Purpose: opts.Purpose, Task: opts.Task, From: opts.From})
 	return displayMemberResult(out, err, env, opts.Dry, opts.JSON, opts.Timeout, stdout)
 }
 
@@ -1149,11 +1149,11 @@ func printRexResumeWarnings(w io.Writer, warnings []display.RexResumeWarning) {
 // here: a team command shows a running team, and the description is read where
 // a person picks or reads a definition (d-5f55).
 func printHeader(w io.Writer, r *app.Resolved, env environment.Env, withTeam bool) {
-	def := r.Team.Template
+	def := r.Instance.Template
 	if withTeam {
 		// A team is called by its name. The definition it was booted from is
 		// named only when the two differ (I2).
-		field(w, label("team"), startedFrom(r.Team.Name.String(), def.Name.String()))
+		field(w, label("team"), startedFrom(r.Instance.Name.String(), def.Name.String()))
 	} else {
 		field(w, label("definition"), def.Name.String())
 	}
@@ -1251,14 +1251,14 @@ func printPlanJSON(w io.Writer, dry *app.Plan, timeout int) error {
 	}
 	plan := map[string]any{
 		"mode":               dry.Mode,
-		"team":               dry.Resolved.Team.Name,
+		"team":               dry.Resolved.Instance.Name,
 		"startup_timeout_ms": timeout,
 		"members":            plans,
 	}
 	if len(dry.RexResumeWarnings) != 0 {
 		plan["rex_resume_warnings"] = dry.RexResumeWarnings
 	}
-	if def := dry.Resolved.Team.Template; def != nil && len(def.Graph.DefinedEdges) > 0 {
+	if def := dry.Resolved.Instance.Template; def != nil && len(def.Graph.DefinedEdges) > 0 {
 		turns := make([]string, len(def.Graph.DefinedEdges))
 		for i, turn := range def.Graph.DefinedEdges {
 			turns[i] = turn.String()

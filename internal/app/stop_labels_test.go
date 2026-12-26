@@ -12,9 +12,9 @@ import (
 )
 
 func TestStopMemberLabelsFollowTheTemplateOrder(t *testing.T) {
-	run := staffingrex.Running{Team: fixtureRunningTeam("demo")}
+	run := staffingrex.Running{Instance: fixtureRunningTeam("demo")}
 	tabs := []staffingrex.InstanceTab{{
-		Label: run.Team.Observation(),
+		Label: run.Instance.Observation(),
 		Panes: []domainname.Seen{
 			fixtureSeen("demo-retired"), fixtureSeen("demo-builder"),
 			fixtureSeen("demo-turns"), fixtureSeen("demo-lead"),
@@ -26,8 +26,8 @@ func TestStopMemberLabelsFollowTheTemplateOrder(t *testing.T) {
 		built.Starts = append(built.Starts, staffing.MemberStart{Short: member.Short()})
 	}
 	want := []string{"lead", "builder", "retired"}
-	observed := staffingrex.ObserveInstanceDown(tabs, run.Team.Observation())
-	if got := observed.MemberLabels(run.Team.Observation(), built.Starts); !slices.Equal(got, want) {
+	observed := staffingrex.ObserveInstanceDown(tabs, run.Instance.Observation())
+	if got := observed.MemberLabels(run.Instance.Observation(), built.Starts); !slices.Equal(got, want) {
 		t.Fatalf("stop labels = %v; want %v", got, want)
 	}
 }

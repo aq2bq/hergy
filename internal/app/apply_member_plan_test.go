@@ -41,11 +41,11 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 	judged := activity.Instance{Nodes: []activity.Node{changed}, Hired: []activity.Node{removed, worker}}
 	template := &templatefile.File{}
 	template.Graph = settings.NewGraph(nil, nil, nil)
-	running := RunningInstance{Name: name.Observe("demo"), Built: &Resolved{Starts: starts, Team: ResolvedTeam{Template: template}}}
+	running := RunningInstance{Name: name.Observe("demo"), Built: &Resolved{Starts: starts, Instance: ResolvedInstance{Template: template}}}
 	project := t.TempDir()
 	store := staffingfile.At(project)
 	record := staffingfile.LegacyRegistration{
-		Backend: "rex", Team: "demo", Template: "demo", Project: project,
+		Backend: "rex", Instance: "demo", Template: "demo", Project: project,
 		TeamYAML:  filepath.Join(project, "team.yaml"),
 		Workspace: staffingfile.Workspace{ID: teststate.LaunchSession},
 		Members: []staffingfile.Receipt{
@@ -70,7 +70,7 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 	}, func(r RunningInstance) map[string]staffing.ApplyComparison {
 		return compareDelivery(r, nil)
 	})
-	if len(plan.Members) != 3 || plan.Apply.Count != 3 || len(plan.Apply.Teams) != 1 {
+	if len(plan.Members) != 3 || plan.Apply.Count != 3 || len(plan.Apply.Instances) != 1 {
 		t.Fatalf("apply team = %+v", plan)
 	}
 	for i, want := range []struct {
@@ -82,7 +82,7 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 		{"demo-changed", staffing.Refresh, true},
 		{"demo-removed", staffing.Cannot, false},
 	} {
-		member := plan.Apply.Teams[0].Members[i]
+		member := plan.Apply.Instances[0].Members[i]
 		if member.Name != want.name || member.How != want.how || member.ConversationLost != want.lost || member.CanApply != want.how.CanApply() {
 			t.Errorf("apply member = %+v, want %+v", member, want)
 		}

@@ -32,7 +32,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 		waits = append(waits, wait)
 	})
 
-	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Team: team.String(), Up: "hergy up demo"}, team.String()); err != nil {
+	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Instance: team.String(), Up: "hergy up demo"}, team.String()); err != nil {
 		t.Fatal(err)
 	}
 	if driver.prompt != i18n.AgentText(start.Prompt) || !l.Received(member.String()) {

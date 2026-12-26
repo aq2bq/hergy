@@ -55,7 +55,7 @@ func TestObservedWorkerDerivesItsAgentFromOneLabel(t *testing.T) {
 		{"worker:team/a/b", "team", "a/b", "team-a/b"},
 	} {
 		worker, ok := fixtureObservation(tc.label).WorkerTab()
-		if !ok || worker.Team().String() != tc.team || worker.Short().String() != tc.short || worker.Agent().String() != tc.agent || worker.Label().String() != tc.label {
+		if !ok || worker.Instance().String() != tc.team || worker.Short().String() != tc.short || worker.Agent().String() != tc.agent || worker.Label().String() != tc.label {
 			t.Fatalf("WorkerTab(%q) = %+v, %v", tc.label, worker, ok)
 		}
 	}

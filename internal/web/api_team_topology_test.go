@@ -13,7 +13,7 @@ func TestTeamTopologyAPI(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	f := newFixture(t)
 	s := f.server(t)
-	s.act = promptReaderFixture{runs: []display.PromptRun{{Team: fixtureTeam("alpha"), Project: s.cat.Base()}}}
+	s.act = promptReaderFixture{runs: []display.PromptRun{{Instance: fixtureTeam("alpha"), Project: s.cat.Base()}}}
 	if err := teststate.Write(teststate.Instance{Name: "alpha", Template: "demo", Project: f.proj}); err != nil {
 		t.Fatal(err)
 	}

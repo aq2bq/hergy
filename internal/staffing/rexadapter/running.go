@@ -14,7 +14,7 @@ import (
 // Running is a registered launch observed through one or more owned panes.
 type Running struct {
 	State    staffingfile.Reading
-	Team     domainname.InstanceRef
+	Instance domainname.InstanceRef
 	Template string
 	TabID    string
 	Project  domainplace.Project
@@ -72,7 +72,7 @@ func MemberPanes(tabs []InstanceTab, name domainname.Seen) []domainname.Seen {
 // FindRunning returns the running team with this name.
 func FindRunning(running []Running, name string) (Running, bool) {
 	for _, team := range running {
-		if team.Team.String() == name {
+		if team.Instance.String() == name {
 			return team, true
 		}
 	}

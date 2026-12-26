@@ -43,7 +43,7 @@ func TestWatcherIgnoresInternalCodexThreadsDuringSuccessiveTurns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := TurnDone(TurnDoneInput{Team: "demo", Member: "lead", Payload: string(payload), Now: f.w.clock}); err != nil {
+		if err := TurnDone(TurnDoneInput{Instance: "demo", Member: "lead", Payload: string(payload), Now: f.w.clock}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -32,8 +32,8 @@ func Projects(records []Record) ([]domainplace.Project, map[domainplace.Project]
 func LastInstancesByWorkspace(records []Record) map[string]string {
 	out := map[string]string{}
 	for _, record := range records {
-		if record.StartedInWorkspace() && record.Team != "" {
-			out[record.Workspace] = record.Team
+		if record.StartedInWorkspace() && record.Instance != "" {
+			out[record.Workspace] = record.Instance
 		}
 	}
 	return out

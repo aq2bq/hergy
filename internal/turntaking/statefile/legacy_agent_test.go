@@ -75,8 +75,8 @@ func TestImportLegacyAgentRestAndStops(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			old := tc.old
-			old.Team = "demo"
-			old.Roster = LegacyRoster{Launch: member.Launch, Name: old.Team, ReadAt: signal,
+			old.Instance = "demo"
+			old.Roster = LegacyRoster{Launch: member.Launch, Name: old.Instance, ReadAt: signal,
 				Members: []staffing.Participation{{Label: name, Member: member, Agent: ref}}}
 			team, err := ImportLegacy(old)
 			if err != nil {

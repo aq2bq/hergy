@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
-func recordedTurnMember(record turntaking.TeamRecord, name string) *turntaking.MemberRecord {
+func recordedTurnMember(record turntaking.InstanceRecord, name string) *turntaking.MemberRecord {
 	for _, member := range record.Participations {
 		if member.Name == name {
 			return member

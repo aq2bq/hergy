@@ -14,8 +14,8 @@ import (
 // ActivityRow is one row of the list: the judgement of one team and what the wire
 // needs beside it.
 type ActivityRow struct {
-	Team activity.Instance
-	Turn *turntaking.DisplayReading
+	Instance activity.Instance
+	Turn     *turntaking.DisplayReading
 
 	Template    string
 	Error       string
@@ -33,15 +33,15 @@ func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
 	judged := make([]activity.Instance, len(rows))
 	byName := make(map[string]ActivityRow, len(rows))
 	for i, row := range rows {
-		judged[i] = row.Team
-		byName[row.Team.Name.String()] = row
+		judged[i] = row.Instance
+		byName[row.Instance.Name.String()] = row
 	}
 	activity.Sort(judged)
 	items := make([]ActivityItem, 0, len(judged))
 	waiting := 0
 	for _, judged := range judged {
 		row := byName[judged.Name.String()]
-		row.Team = judged
+		row.Instance = judged
 		items = append(items, ActivityItemOf(row))
 		waiting += len(judged.Responses.Waiting)
 	}
@@ -50,7 +50,7 @@ func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
 
 // ActivityItemOf is one row of the list as the boundary writes it (spec-activity 3).
 func ActivityItemOf(row ActivityRow) ActivityItem {
-	t := row.Team
+	t := row.Instance
 	item := ActivityItem{
 		Name: t.Name.String(),
 

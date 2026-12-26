@@ -79,7 +79,7 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
 	path := filepath.Join(t.TempDir(), "turns.json")
-	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "demo", Asked: map[string]turnfile.LegacyQuestion{
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: "demo", Asked: map[string]turnfile.LegacyQuestion{
 		"builder": {At: fixedOpsTime(), Candidates: []string{"lead"}},
 	}}); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	writeFile(t, teamYAML, edited)
 	result, err := Apply(t.Context(), ApplyInput{
 		Env: env, Now: fixedOpsTime, Timeout: 2000,
-		Selection: staffing.ApplySelectionInput{Team: "demo", Names: []string{"demo-builder"}},
+		Selection: staffing.ApplySelectionInput{Instance: "demo", Names: []string{"demo-builder"}},
 	})
 	if err != nil || result.FinalError != nil {
 		t.Fatalf("apply edited edge = %v, %v", err, result.FinalError)
@@ -156,7 +156,7 @@ func watcherFromCurrentTemplate(t *testing.T, env environment.Env, path string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := newTurnWatcher(r.ModelInstanceName(), r.Team.Template.Graph, nil, path, io.Discard)
+	w := newTurnWatcher(r.ModelInstanceName(), r.Instance.Template.Graph, nil, path, io.Discard)
 	w.generation = r.generation
 	w.clock = fixedOpsTime
 	w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {

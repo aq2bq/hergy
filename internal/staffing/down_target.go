@@ -33,13 +33,13 @@ func (request DownRequest) AfterRegistrationRead(found bool) RegistrationLookup 
 }
 
 // DownWorkerName is the short and full name of a candidate belonging to a launch.
-type DownWorkerName struct{ Team, Short, Agent, Label name.Seen }
+type DownWorkerName struct{ Instance, Short, Agent, Label name.Seen }
 
 // DownSelection describes the selected target or why a request is ambiguous.
 type DownSelection struct {
-	Team    name.Seen
-	Workers []DownWorkerName
-	Refusal DownRefusal
+	Instance name.Seen
+	Workers  []DownWorkerName
+	Refusal  DownRefusal
 }
 
 // DownRefusal distinguishes the ways a down request can fail to select a target.
@@ -62,7 +62,7 @@ func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) D
 		case 0:
 			return DownSelection{Refusal: DownNoTeam}
 		case 1:
-			return DownSelection{Team: teams[0]}
+			return DownSelection{Instance: teams[0]}
 		default:
 			return DownSelection{Refusal: DownNeedTeam}
 		}
@@ -70,7 +70,7 @@ func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) D
 	var selection DownSelection
 	for _, team := range teams {
 		if team.String() == string(request) {
-			selection.Team = team
+			selection.Instance = team
 			break
 		}
 	}
@@ -80,9 +80,9 @@ func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) D
 		}
 	}
 	switch {
-	case selection.Team.String() != "" && len(selection.Workers) > 0:
+	case selection.Instance.String() != "" && len(selection.Workers) > 0:
 		selection.Refusal = DownBoth
-	case selection.Team.String() != "" || len(selection.Workers) == 1:
+	case selection.Instance.String() != "" || len(selection.Workers) == 1:
 	case len(selection.Workers) > 1:
 		selection.Refusal = DownAmbiguousWorker
 	default:

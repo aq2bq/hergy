@@ -41,8 +41,8 @@ func recordLaunchIn(env environment.Env, r *Resolved, command string, workspace 
 func writeLaunch(log launchlog.Log, env environment.Env, r *Resolved, command string, workspace launchlog.Workspace) error {
 	return log.Append(launchlog.Record{
 		Time: time.Now().Format(time.RFC3339), Command: command,
-		Project: env.ProjectRoot.String(), Team: r.Team.Name.String(),
-		TeamYAML:  r.Team.Template.TeamYAML.Project().String(),
+		Project: env.ProjectRoot.String(), Instance: r.Instance.Name.String(),
+		TeamYAML:  r.Instance.Template.TeamYAML.Project().String(),
 		Workspace: workspace.Label, WorkspaceID: workspace.ID,
 	})
 }

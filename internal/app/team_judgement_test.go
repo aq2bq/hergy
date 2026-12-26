@@ -24,7 +24,7 @@ func TestActivityAndHQReportTheSameWaitingMembers(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Review the outline."}); err != nil {
 		t.Fatal(err)
 	}
@@ -53,20 +53,20 @@ func TestActivityAndHQReportTheSameWaitingMembers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			writeFile(t, filepath.Join(root, member+".status"), teststate.LaunchStatus(tc.member))
 			writeFile(t, filepath.Join(root, worker+".status"), teststate.LaunchStatus(tc.worker))
-			state := &turnfile.LegacyState{Team: run.Name().String(), Holder: "human", From: tc.from, Since: activityNow}
+			state := &turnfile.LegacyState{Instance: run.Name().String(), Holder: "human", From: tc.from, Since: activityNow}
 			if err := turnfile.WriteLegacy(turnfile.Path(dir, "demo"), state); err != nil {
 				t.Fatal(err)
 			}
 
 			list := reader.List(t.Context())
 			hq := reader.Running(t.Context())
-			if !list.Rex.OK || list.Running != 1 || len(list.Items) != 1 || !hq.Rex.OK || len(hq.Teams) != 1 || len(hq.Teams[0].Workers) != 1 {
+			if !list.Rex.OK || list.Running != 1 || len(list.Items) != 1 || !hq.Rex.OK || len(hq.Instances) != 1 || len(hq.Instances[0].Workers) != 1 {
 				t.Fatalf("expected one running team and its worker: activity=%+v, HQ=%+v", list, hq)
 			}
 			if got := list.Items[0].Summary.State; string(got) != tc.badge {
 				t.Fatalf("activity state = %q, want %q", got, tc.badge)
 			}
-			names := hq.Teams[0].Waiting
+			names := hq.Instances[0].Waiting
 			if list.Waiting != len(names) || !slices.Equal(names, tc.want) {
 				t.Fatalf("activity waiting = %d, HQ waiting = %v, want %v", list.Waiting, names, tc.want)
 			}
@@ -210,11 +210,11 @@ func TestLegacyOutsideHolderWithoutSinceStillAffectsActivity(t *testing.T) {
 	if turn != nil || !watching {
 		t.Fatalf("missing file: got (%+v, %t), want (nil, true)", turn, watching)
 	}
-	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: name.String(), Holder: "human", From: "a"}); err != nil {
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: name.String(), Holder: "human", From: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	turn, watching = readInstanceTurn(name, true)
-	input := activity.Input{Team: name, Watching: watching, Turn: turn}
+	input := activity.Input{Instance: name, Watching: watching, Turn: turn}
 	if got := activity.Of(input); got.State != turntaking.WaitingTurn || got.Last != "a" {
 		t.Errorf("legacy outside holder activity = %+v, want a reply to a", got)
 	}

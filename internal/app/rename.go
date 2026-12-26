@@ -18,7 +18,7 @@ func (a *Reader) CheckTemplateRename(target domainplace.Project) error {
 		return hqRefuse(http.StatusServiceUnavailable, i18n.T("web.rename.unavailable"))
 	}
 	if running, exists := staffingrex.RunFromTemplate(read.Runs, target); exists {
-		return hqRefuse(http.StatusConflict, i18n.Tf("web.rename.running", running.Team.String()))
+		return hqRefuse(http.StatusConflict, i18n.Tf("web.rename.running", running.Instance.String()))
 	}
 	return nil
 }

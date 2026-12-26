@@ -53,7 +53,7 @@ func TestResumeProcessSelection(t *testing.T) {
 func TestRunningResumeUsesOnlyTheCurrentRegistrationInTheFeed(t *testing.T) {
 	kind := agentkind.FromRecord("claude")
 	launch := staffing.Restore(staffing.Registration{
-		Ref: "generation", Team: "demo",
+		Ref: "generation", Instance: "demo",
 		Place: staffing.LaunchPlace{Workspace: staffing.Workspace{ID: "workspace"}},
 		Invocations: map[string]staffing.Invocation{
 			"demo-current": {Label: "demo-current", ID: "current", Pane: "pane", Kind: kind},

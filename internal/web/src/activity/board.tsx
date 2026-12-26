@@ -1,26 +1,26 @@
-import { launchWaitingLabel, stopTeamLabel } from '../lib/screen-words.js';
+import { launchWaitingLabel, stopInstanceLabel } from '../lib/screen-words.js';
 import { term } from '../lib/terms.generated.js';
 import { call, problemText } from '../lib/api';
 import { useState, useEffect, useRef } from '../lib/preact';
 // The activity board draws each team's figure and the members waiting for a human.
 import type { JSX } from 'preact';
 import * as A from '../lib/hq.js';
-import { openSheet, teamCount } from '../lib/apply/state.js';
-import { teams, empty, fetchError, note, current, noneText, ST, NS, pick, openedTeam } from './state.js';
-import type { ActivityTeam, ActivityReplyTarget } from './state.js';
+import { openSheet, instanceCount } from '../lib/apply/state.js';
+import { instances, empty, fetchError, note, current, noneText, ST, NS, pick, openedInstance } from './state.js';
+import type { ActivityInstance, ActivityReplyTarget } from './state.js';
 import { Figure } from './figure.js';
 import { clockText, lengthText, sinceText } from './time.js';
 import { movePage } from '../lib/page-position.js';
 
 // An unnamed session is left out whole, so no separator stands
 // without a word (r-5b96 audit 11).
-const whereText = (t: ActivityTeam, node: ActivityReplyTarget): string => [
+const whereText = (t: ActivityInstance, node: ActivityReplyTarget): string => [
   t.workspace ? `${term('workspace')} ${t.workspace}` : '',
   `タブ ${t.name}`,
   `ペイン ${node.agent}`,
 ].filter(Boolean).join(' · ');
 // A waiting member's question and the action to answer it live in its team card.
-function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
+function Waiting({ instance: t }: { instance: ActivityInstance }): JSX.Element | null {
 
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
@@ -44,7 +44,7 @@ function Waiting({ team: t }: { team: ActivityTeam }): JSX.Element | null {
   })}{error ? <p role="alert" class="hq-err">{error}</p> : null}</div>;
 }
 
-function countsLine(t: ActivityTeam): JSX.Element {
+function countsLine(t: ActivityInstance): JSX.Element {
   const states: [string, string, boolean][] = [
     ['active', NS.active, true], ['idle', NS.idle, true], ['blocked', NS.blocked, false],
     ['handed', NS.handed, false], ['absent', NS.absent, false],
@@ -61,11 +61,11 @@ function countsLine(t: ActivityTeam): JSX.Element {
 
 // turnLine は、hergy の見張りが記録したターンの持ち主（r-bc26）。文はサーバーが
 // 作り、ここは出すだけ。見張りが見ていないチームには出さない。
-function turnLine(t: ActivityTeam): JSX.Element | '' {
+function turnLine(t: ActivityInstance): JSX.Element | '' {
   return t.turn ? <p class="hq-turn" data-role="turn">{t.turn.text}</p> : '';
 }
 
-function Tile({ team: t }: { team: ActivityTeam }): JSX.Element {
+function Tile({ instance: t }: { instance: ActivityInstance }): JSX.Element {
   const sel = t.name === current.value?.name;
   const projectWorkspace = [t.projectName, t.workspace].filter(Boolean).join(' · ');
   const latest = t.lastActivityAt;
@@ -76,23 +76,23 @@ function Tile({ team: t }: { team: ActivityTeam }): JSX.Element {
   // 同じ文で、hergy status が書くもの（r-fc16）。
   const broken = t.error ? <p class="hq-why" data-role="definition-error">{t.error}</p> : '';
   const templateHref = `/teams?open=${encodeURIComponent(A.token(t.templateName, t.place === 'global' ? 'global' : t.project))}`;
-  const changed = teamCount(t.name);
+  const changed = instanceCount(t.name);
   return <article class={'hq-tile ' + t.state + (sel ? ' sel' : '')} data-team={t.name}>
     <button type="button" class="hq-th" data-pick={t.name} aria-pressed={sel ? 'true' : 'false'} onClick={() => pick(t.name)}>
       <span class="hq-tn">{t.name}</span>{projectWorkspace ? <span class="hq-pw">{projectWorkspace}</span> : ''}
       <span class={'st ' + t.state}>{t.starting ? launchWaitingLabel() : (ST[t.state] || '')}</span>
       <span class="hq-tl">{t.since ? <><b>{lengthText(t.since.seconds, t.since.lower)}</b> {sinceText(t.since.at, t.since.lower)}</> : ''}</span>
     </button>
-    <Figure team={t} />
+    <Figure instance={t} />
     {turnLine(t)}
     {broken}
     {stall}
-    <Waiting team={t} />
+    <Waiting instance={t} />
     {countsLine(t)}
     <div class="hq-tactions" aria-label={`${t.name} の操作`}>
       <a class="hq-btn sm" href={templateHref}>{`${term('team-template')}を開く`}</a>
       {changed > 0 ? <button type="button" class="hq-btn sm" data-hq="apply" data-team={t.name} onClick={() => openSheet(t.name)}>{`${term('apply')}していない変更 `}<b>{changed}</b></button> : ''}
-      <button type="button" class="hq-btn sm danger" data-hq="stop" data-team={t.name} onClick={() => A.stopSheet(t.name)}>{stopTeamLabel()}</button>
+      <button type="button" class="hq-btn sm danger" data-hq="stop" data-team={t.name} onClick={() => A.stopSheet(t.name)}>{stopInstanceLabel()}</button>
     </div>
   </article>;
 }
@@ -105,9 +105,9 @@ export function Board(): JSX.Element {
 }
 
 function BoardRows(): JSX.Element {
-  const rows = teams.value;
+  const rows = instances.value;
   const n = note.value;
-  const fromAddress = useRef(openedTeam().name);
+  const fromAddress = useRef(openedInstance().name);
   useEffect(() => {
     if (!fromAddress.current) return;
     const tile = Array.from(document.querySelectorAll<HTMLElement>('.hq-tile[data-team]')).find((el) => el.dataset.team === fromAddress.current);
@@ -117,5 +117,5 @@ function BoardRows(): JSX.Element {
   }, [rows]);
   if (!rows.length) return empty.value ? <p class="gone">{n.ok ? noneText : n.text}</p> : <></>;
   if (!n.ok) return <p class="gone">{n.text}</p>;
-  return <div class="hq-board"><div class="hq-tiles">{rows.map((t) => <Tile key={t.name} team={t} />)}</div>{rows.some(t => t.workers.some(w => !w.from)) ? <p class="hq-worker-guide">{`雇い主不明：${term('launch-record')}には、${term('worker')}を雇った${term('member')}の情報がありません。${term('worker')}のペインで確認してください。`}</p> : null}</div>;
+  return <div class="hq-board"><div class="hq-tiles">{rows.map((t) => <Tile key={t.name} instance={t} />)}</div>{rows.some(t => t.workers.some(w => !w.from)) ? <p class="hq-worker-guide">{`雇い主不明：${term('launch-record')}には、${term('worker')}を雇った${term('member')}の情報がありません。${term('worker')}のペインで確認してください。`}</p> : null}</div>;
 }

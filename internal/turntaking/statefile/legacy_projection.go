@@ -7,9 +7,9 @@ import (
 	"github.com/aq2bq/hergy/internal/turntaking"
 )
 
-func projectLegacy(display turntaking.DisplayReading, record turntaking.TeamRecord, name string) LegacyState {
+func projectLegacy(display turntaking.DisplayReading, record turntaking.InstanceRecord, name string) LegacyState {
 	view := LegacyState{
-		Team: name, Holder: display.Holder, From: display.From, Why: outsideReasonCode(display.Why), Since: display.Since,
+		Instance: name, Holder: display.Holder, From: display.From, Why: outsideReasonCode(display.Why), Since: display.Since,
 		Opened: make(map[string][]LegacyOpening), Started: make(map[string]time.Time), Told: make(map[string]LegacyTell),
 		Asked: make(map[string]LegacyQuestion), Rested: make(map[string]LegacyRest), Pending: make(map[string][]LegacyMessage),
 		Handed: make(map[string]int), HandedReports: make(map[string]time.Time), Waiting: make(map[string]LegacyStop),

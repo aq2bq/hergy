@@ -6,12 +6,12 @@ import domainplace "github.com/aq2bq/hergy/internal/domain/place"
 // Workspace is one Rex workspace: its id, its label, and the team that is in
 // it (one team to a workspace, d-73fc).
 type Workspace struct {
-	ID          string              `json:"id"`
-	Label       string              `json:"label"`
-	Focused     bool                `json:"focused,omitempty"`
-	Team        string              `json:"team,omitempty"`
-	TeamProject domainplace.Project `json:"team_project,omitzero"`
-	LastTeam    string              `json:"last_team,omitempty"`
+	ID              string              `json:"id"`
+	Label           string              `json:"label"`
+	Focused         bool                `json:"focused,omitempty"`
+	Instance        string              `json:"team,omitempty"`
+	InstanceProject domainplace.Project `json:"team_project,omitzero"`
+	LastInstance    string              `json:"last_team,omitempty"`
 }
 
 // Tab is one team's tab.
@@ -24,7 +24,7 @@ type Tab struct {
 type Launch struct {
 	ID          string              `json:"id"`
 	Action      string              `json:"action"`
-	Team        string              `json:"team"`
+	Instance    string              `json:"team"`
 	Template    string              `json:"definition"`
 	Place       string              `json:"place"`
 	Project     domainplace.Project `json:"project"`

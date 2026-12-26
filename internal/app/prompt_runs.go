@@ -29,9 +29,9 @@ func (a *Reader) PromptRuns(project domainplace.Project, template, place string)
 func promptRunsOf(live display.HQRunning, project domainplace.Project, template, place string) []display.PromptRun {
 	out := []display.PromptRun{}
 	at := domainplace.Selection(place).At(project)
-	for _, r := range live.Teams {
+	for _, r := range live.Instances {
 		if r.Template == template && r.Place == place && at.IncludesProject(r.Project) {
-			out = append(out, display.PromptRun{Team: r.Team, Project: r.Project})
+			out = append(out, display.PromptRun{Instance: r.Instance, Project: r.Project})
 		}
 	}
 	return out
@@ -46,12 +46,12 @@ func (a *Reader) PromptHistory(_ domainplace.Project, template, place, member, r
 	if !live.Rex.OK {
 		return out, fmt.Errorf("%s", live.Rex.Text)
 	}
-	var team *display.HQRunningTeam
-	for i := range live.Teams {
-		if live.Teams[i].Team.String() != running {
+	var team *display.HQRunningInstance
+	for i := range live.Instances {
+		if live.Instances[i].Instance.String() != running {
 			continue
 		}
-		team = &live.Teams[i]
+		team = &live.Instances[i]
 		break
 	}
 	if team == nil {
@@ -74,7 +74,7 @@ func (a *Reader) PromptHistory(_ domainplace.Project, template, place, member, r
 	if err != nil {
 		return out, err
 	}
-	key, err := domainname.ParseInstanceName(team.Team.String())
+	key, err := domainname.ParseInstanceName(team.Instance.String())
 	if err != nil {
 		return out, err
 	}

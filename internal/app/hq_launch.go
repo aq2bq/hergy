@@ -159,7 +159,7 @@ func clashesIn(read session, act *Reader, name string, _ domainplace.Project) []
 	}
 	for _, one := range act.teamsOf(read) {
 		if one.Name.String() == name {
-			out = append(out, display.HQClash{Team: one.Name.String(), Project: one.Project})
+			out = append(out, display.HQClash{Instance: one.Name.String(), Project: one.Project})
 		}
 	}
 	return out
@@ -204,9 +204,9 @@ func (h *hqRead) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
 			if event.Start != nil {
 				start := event.Start
 				r := start.Resolved
-				op = h.launches.Start(hqprogress.Launch{Action: display.ActionLaunch, Team: r.Team.Name.String(), Template: r.Team.Template.Name.String(), Place: in.Place.String(),
+				op = h.launches.Start(hqprogress.Launch{Action: display.ActionLaunch, Instance: r.Instance.Name.String(), Template: r.Instance.Template.Name.String(), Place: in.Place.String(),
 					Project: env.ProjectRoot, ProjectName: h.projectNameIn(env.ProjectRoot), Workspace: hqprogress.Workspace{ID: start.Workspace.ID, Label: start.Workspace.Label},
-					Tab: hqprogress.Tab{Label: r.Team.Name.String()}, Phase: "starting", Steps: []hqprogress.Step{}},
+					Tab: hqprogress.Tab{Label: r.Instance.Name.String()}, Phase: "starting", Steps: []hqprogress.Step{}},
 					nil, cancel, i18n.T("progress.stage.creating_tab"))
 				ready <- answer{launch: op.Snapshot()}
 			}
@@ -293,5 +293,5 @@ func (h *hqRead) CancelLaunch(id string) (hqprogress.Launch, bool) {
 
 // activeLaunch is the start this serve is carrying out for one team, if any.
 func (h *hqRead) activeLaunch(teamName string) (string, bool) {
-	return h.launches.ActiveTeam(teamName)
+	return h.launches.ActiveInstance(teamName)
 }

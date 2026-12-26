@@ -17,5 +17,5 @@ func runTurnDone(ctx context.Context, opts *options.TurnDone, stdin io.Reader, s
 			return err
 		}
 	}
-	return app.TurnDone(app.TurnDoneInput{Team: opts.Team.String(), Member: opts.Member, Payload: opts.Body, Raw: raw, Context: ctx, Stdout: stdout})
+	return app.TurnDone(app.TurnDoneInput{Instance: opts.Instance.String(), Member: opts.Member, Payload: opts.Body, Raw: raw, Context: ctx, Stdout: stdout})
 }

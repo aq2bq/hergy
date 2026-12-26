@@ -126,7 +126,7 @@ func TestLaunchObservationsOnlyApplyToThePlacedInvocation(t *testing.T) {
 
 func TestUpMayReplaceOnlyPublishedLaunchesWithNoVisiblePane(t *testing.T) {
 	for _, reserved := range []bool{false, true} {
-		launch := Restore(Registration{Ref: "run", Team: "demo", Reserved: reserved, Invocations: map[string]Invocation{
+		launch := Restore(Registration{Ref: "run", Instance: "demo", Reserved: reserved, Invocations: map[string]Invocation{
 			"demo-lead": {ID: "id", Label: "demo-lead", Pane: "pane"},
 		}})
 		plan := launch.PlanDown()

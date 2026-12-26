@@ -37,7 +37,7 @@ func currentInstanceHint(read session) name.Seen {
 	}
 	for _, run := range read.Runs {
 		if slices.ContainsFunc(read.forRun(run.State).panes, func(p staffingrex.Pane) bool { return p.ID == pane }) {
-			return run.Team.Observation()
+			return run.Instance.Observation()
 		}
 	}
 	return name.Seen{}

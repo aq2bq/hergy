@@ -32,38 +32,38 @@ import {
   bandActivity2,
   setRunning2,
   projectName2,
-  runningTeam2,
+  runningInstance2,
   templateOf2,
   readGroups2,
   stopSheet2,
-  teamCount,
+  instanceCount,
   openSheet,
   memberStateWord,
-  teamStateWord
-} from "../chunk/nav-rsdp2c19.js";
+  instanceStateWord
+} from "../chunk/nav-hzkfsyt8.js";
 import {
   rowAddress,
   token2,
   readOpen2,
   writeOpen2,
   placeGroup,
-  teamStatusReadFailure,
+  instanceStatusReadFailure,
   launchWaitingLabel,
-  stopTeamLabel
-} from "../chunk/nav-x7g766j3.js";
+  stopInstanceLabel
+} from "../chunk/nav-rptt8n1v.js";
 import {
-  TeamFigure2,
+  InstanceFigure2,
   exports_hq
-} from "../chunk/nav-ygderw2e.js";
+} from "../chunk/nav-615sbcvz.js";
 import {
   resource
 } from "../chunk/nav-1yheef89.js";
 
 // activity/state.ts
 var POLL = 1e4;
-var ST = teamStateWord;
+var ST = instanceStateWord;
 var NS = memberStateWord;
-var teamStates = {
+var instanceStates = {
   "waiting-for-permission": "answer",
   handed: "turn",
   stalled: "stalled",
@@ -79,7 +79,7 @@ var nodeStates = {
 var words = JSON.parse((document.getElementById("activity-words") || {}).textContent || "{}");
 var enc = (s) => encodeURIComponent(String(s == null ? "" : s));
 var selected = y(null);
-function openedTeam() {
+function openedInstance() {
   if (!exports_hq)
     return { name: "", group: "" };
   const one = readOpen2(new URLSearchParams(location.search))[0];
@@ -95,7 +95,7 @@ function memberOrderOf(template, nodes) {
 }
 function sheetOf(item, docs) {
   const doc = docs.get(item.name);
-  const run = exports_hq ? runningTeam2(item.name) : null;
+  const run = exports_hq ? runningInstance2(item.name) : null;
   const templateName = item.summary.definition || item.name;
   const template = exports_hq && templateOf2(item.project, templateName, item.place) || null;
   const nodes = doc ? (doc.nodes || []).map((n) => ({
@@ -124,7 +124,7 @@ function sheetOf(item, docs) {
     doing: "",
     from: ""
   }));
-  const state = teamStates[item.summary.state];
+  const state = instanceStates[item.summary.state];
   return {
     name: item.name,
     project: item.project,
@@ -167,22 +167,22 @@ async function readBoard(stop) {
   for (const name of Array.from(docs.keys()))
     if (wanted.indexOf(name) < 0)
       docs.delete(name);
-  const teams = items.slice().sort((a, b) => a.summary.board_rank - b.summary.board_rank || a.name.localeCompare(b.name)).map((t) => sheetOf(t, docs));
-  if (!selected.value || !teams.some((t) => t.name === selected.value)) {
-    const pick = openedTeam();
-    const found = pick.name ? teams.find((t) => t.name === pick.name && (!pick.group || t.project === pick.group)) : null;
-    selected.value = found ? found.name : teams[0] ? teams[0].name : null;
+  const instances = items.slice().sort((a, b) => a.summary.board_rank - b.summary.board_rank || a.name.localeCompare(b.name)).map((t) => sheetOf(t, docs));
+  if (!selected.value || !instances.some((t) => t.name === selected.value)) {
+    const pick = openedInstance();
+    const found = pick.name ? instances.find((t) => t.name === pick.name && (!pick.group || t.project === pick.group)) : null;
+    selected.value = found ? found.name : instances[0] ? instances[0].name : null;
   }
-  return { items, note, docs, teams };
+  return { items, note, docs, instances };
 }
 var reading = resource(readBoard);
-var fetchError = O(() => reading.error.value ? problemText2(reading.error.value, teamStatusReadFailure()) : "");
-var teams = O(() => reading.value.value ? reading.value.value.teams : []);
-var empty = O(() => reading.value.value !== null && teams.value.length === 0);
+var fetchError = O(() => reading.error.value ? problemText2(reading.error.value, instanceStatusReadFailure()) : "");
+var instances = O(() => reading.value.value ? reading.value.value.instances : []);
+var empty = O(() => reading.value.value !== null && instances.value.length === 0);
 var note = O(() => reading.value.value && reading.value.value.note || { ok: true, text: "" });
 var noneText = words.none || `並べた${term("project")}に、動いている${term("team-instance")}はありません。${term("team-template")}の画面で${term("start")}できます。`;
 var current = O(() => {
-  const rows = teams.value;
+  const rows = instances.value;
   return rows.find((t) => t.name === selected.value) || rows[0] || null;
 });
 function refresh() {
@@ -192,7 +192,7 @@ function refresh() {
 }
 function pick(name) {
   selected.value = name;
-  const t = teams.value.find((x) => x.name === name);
+  const t = instances.value.find((x) => x.name === name);
   if (t && exports_hq) {
     const q = new URLSearchParams(location.search);
     writeOpen2(q, [rowAddress(name, t.project || placeGroup("project"))]);
@@ -201,14 +201,14 @@ function pick(name) {
 }
 
 // activity/figure.tsx
-function Figure({ team }) {
-  const unknown = team.workers.some((w) => !team.crew.some((m) => m.name === w.from));
+function Figure({ instance }) {
+  const unknown = instance.workers.some((w) => !instance.crew.some((m) => m.name === w.from));
   return /* @__PURE__ */ u("div", {
     class: "hq-fig",
     children: [
-      /* @__PURE__ */ u(TeamFigure2, {
-        team,
-        turns: team.turns,
+      /* @__PURE__ */ u(InstanceFigure2, {
+        instance,
+        turns: instance.turns,
         W: 440,
         layout: "packed"
       }),
@@ -245,7 +245,7 @@ var whereText = (t, node) => [
   `タブ ${t.name}`,
   `ペイン ${node.agent}`
 ].filter(Boolean).join(" · ");
-function Waiting({ team: t }) {
+function Waiting({ instance: t }) {
   const [error, setError] = d("");
   const [pending, setPending] = d("");
   const [moved, setMoved] = d("");
@@ -354,7 +354,7 @@ function turnLine(t) {
     children: t.turn.text
   }) : "";
 }
-function Tile({ team: t }) {
+function Tile({ instance: t }) {
   const sel = t.name === current.value?.name;
   const projectWorkspace = [t.projectName, t.workspace].filter(Boolean).join(" · ");
   const latest = t.lastActivityAt;
@@ -376,7 +376,7 @@ function Tile({ team: t }) {
     children: t.error
   }) : "";
   const templateHref = `/teams?open=${encodeURIComponent(token2(t.templateName, t.place === "global" ? "global" : t.project))}`;
-  const changed = teamCount(t.name);
+  const changed = instanceCount(t.name);
   return /* @__PURE__ */ u("article", {
     class: "hq-tile " + t.state + (sel ? " sel" : ""),
     "data-team": t.name,
@@ -415,13 +415,13 @@ function Tile({ team: t }) {
         ]
       }),
       /* @__PURE__ */ u(Figure, {
-        team: t
+        instance: t
       }),
       turnLine(t),
       broken,
       stall,
       /* @__PURE__ */ u(Waiting, {
-        team: t
+        instance: t
       }),
       countsLine(t),
       /* @__PURE__ */ u("div", {
@@ -452,7 +452,7 @@ function Tile({ team: t }) {
             "data-hq": "stop",
             "data-team": t.name,
             onClick: () => stopSheet2(t.name),
-            children: stopTeamLabel()
+            children: stopInstanceLabel()
           })
         ]
       })
@@ -472,9 +472,9 @@ function Board() {
   });
 }
 function BoardRows() {
-  const rows = teams.value;
+  const rows = instances.value;
   const n = note.value;
-  const fromAddress = A(openedTeam().name);
+  const fromAddress = A(openedInstance().name);
   h(() => {
     if (!fromAddress.current)
       return;
@@ -500,7 +500,7 @@ function BoardRows() {
       /* @__PURE__ */ u("div", {
         class: "hq-tiles",
         children: rows.map((t) => /* @__PURE__ */ u(Tile, {
-          team: t
+          instance: t
         }, t.name))
       }),
       rows.some((t) => t.workers.some((w) => !w.from)) ? /* @__PURE__ */ u("p", {

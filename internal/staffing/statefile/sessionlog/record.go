@@ -113,7 +113,7 @@ func (r *Recorder) ReplyConversation(agent rexadapter.Agent, worker bool) staffi
 }
 
 func (r Recorder) find(run Run, name domainname.Seen, pane domainname.PaneID, worker bool) (Record, bool) {
-	records, err := r.Log.Read(run.Team)
+	records, err := r.Log.Read(run.Instance)
 	if err != nil {
 		r.Report(err)
 		return Record{}, false
@@ -130,11 +130,11 @@ func (r Recorder) save(run Run, record Record) {
 	if run.Generation.String() == "" {
 		return
 	}
-	record.Team = run.Team.String()
+	record.Instance = run.Instance.String()
 	record.Generation = run.Generation.String()
 	record.Project = run.Project.String()
 	record.At = r.Now()
-	if err := r.Log.append(run.Team, record); err != nil {
+	if err := r.Log.append(run.Instance, record); err != nil {
 		r.Report(err)
 	}
 }

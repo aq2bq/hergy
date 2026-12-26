@@ -13,9 +13,9 @@ import (
 // WorkspaceFrom is one workspace with the team in it and the team that last ran
 // there.
 func WorkspaceFrom(space staffingrex.Workspace, running hqprogress.Workspace, last string) hqprogress.Workspace {
-	one := hqprogress.Workspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastTeam: last}
-	one.Team = running.Team
-	one.TeamProject = running.TeamProject
+	one := hqprogress.Workspace{ID: space.ID, Label: space.Label, Focused: space.Focused, LastInstance: last}
+	one.Instance = running.Instance
+	one.InstanceProject = running.InstanceProject
 	return one
 }
 
@@ -30,7 +30,7 @@ func WorkspaceChoices(workspaces []staffingrex.Workspace, occupied map[string]hq
 			Workspace: hqprogress.Workspace{ID: space.ID, Label: space.Label, Focused: space.Focused},
 		}
 		if one, taken := occupied[space.ID]; taken {
-			choice.Team, choice.TeamProject = one.Team, one.TeamProject
+			choice.Instance, choice.InstanceProject = one.Instance, one.InstanceProject
 			choice.Why = "busy"
 			choices = append(choices, choice)
 			continue

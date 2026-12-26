@@ -146,7 +146,7 @@ func TestReadObservationWithoutRequestedTime(t *testing.T) {
 
 func TestReplyConversationUsesTheLiveIDOrTheSamePanesResume(t *testing.T) {
 	team, _ := domainname.ParseInstanceName("fixture")
-	run := Run{Team: team, Generation: "launch"}
+	run := Run{Instance: team, Generation: "launch"}
 	recorder := Recorder{
 		Log: At(t.TempDir()), Run: func() Run { return run },
 		Now: time.Now, Report: func(err error) { t.Fatal(err) },

@@ -20,7 +20,7 @@ import {
   setRunning2,
   projectName2,
   runningFor,
-  runningTeam2,
+  runningInstance2,
   lastWorkspaceOf,
   templateOf2,
   readCore2,
@@ -39,10 +39,10 @@ import {
   mountSearch,
   resetSearch,
   searchHook,
-  teamCount,
+  instanceCount,
   openSheet,
   memberStateWord
-} from "./nav-rsdp2c19.js";
+} from "./nav-hzkfsyt8.js";
 import {
   token2,
   parseOpen2,
@@ -50,7 +50,7 @@ import {
   writeOpen2,
   launchLabel,
   launchWaitingLabel
-} from "./nav-x7g766j3.js";
+} from "./nav-rptt8n1v.js";
 var __defProp = Object.defineProperty;
 var __returnValue = (v) => v;
 function __exportSetter(name, newValue) {
@@ -69,8 +69,8 @@ var __export = (target, all) => {
 // lib/hq.ts
 var exports_hq = {};
 __export(exports_hq, {
+  InstanceFigure: () => InstanceFigure2,
   RunCell: () => RunCell2,
-  TeamFigure: () => TeamFigure2,
   bandActivity: () => bandActivity2,
   closeSheet: () => closeSheet2,
   parseOpen: () => parseOpen2,
@@ -80,7 +80,7 @@ __export(exports_hq, {
   readGroups: () => readGroups2,
   readOpen: () => readOpen2,
   readRunning: () => readRunning2,
-  runningTeam: () => runningTeam2,
+  runningInstance: () => runningInstance2,
   setRunning: () => setRunning2,
   startSheet: () => startSheet2,
   state: () => st,
@@ -99,7 +99,7 @@ function RunCell2({ templateName, place, project }) {
         const label = t.starting ? launchWaitingLabel() : (t.waiting || []).length ? `動いている · ${term("waiting-for-permission")}` : "動いている";
         const where = [place === "global" ? t.project_name || projectName2(t.project) : "", t.workspace.label || t.workspace.id || ""].filter(Boolean).join(" · ");
         const notUp = t.not_up || [];
-        const changed = teamCount(t.team);
+        const changed = instanceCount(t.team);
         return /* @__PURE__ */ u(S, {
           children: [
             /* @__PURE__ */ u("span", {
@@ -180,14 +180,14 @@ function RunCell2({ templateName, place, project }) {
 }
 
 // lib/hq/figure.tsx
-function TeamFigure2({ team, turns, W = 440, H = 236, layout = "default" }) {
+function InstanceFigure2({ instance, turns, W = 440, H = 236, layout = "default" }) {
   if (layout === "packed")
     return /* @__PURE__ */ u(PackedFigure, {
-      team,
+      instance,
       turns,
       W
     });
-  const t = team || {};
+  const t = instance || {};
   const crew = t.crew || [];
   const pos = { human: [W / 2, 30] };
   const n = crew.length;
@@ -373,8 +373,8 @@ var nodeState = (state) => {
   return memberStateWord[state] || state || `${term("status")}不明`;
 };
 var ownerlessHeading = "雇い主不明";
-function PackedFigure({ team, turns, W }) {
-  const t = team || {}, crew = t.crew || [], workers = t.workers || [];
+function PackedFigure({ instance, turns, W }) {
+  const t = instance || {}, crew = t.crew || [], workers = t.workers || [];
   const memberDotRadius = 11;
   const memberLabelGap = 6;
   const workerDotRadius = 6;
@@ -751,4 +751,4 @@ document.addEventListener("click", (event) => {
     showSearch(trigger.getAttribute("aria-expanded") !== "true");
 });
 
-export { RunCell2, TeamFigure2, exports_hq };
+export { RunCell2, InstanceFigure2, exports_hq };

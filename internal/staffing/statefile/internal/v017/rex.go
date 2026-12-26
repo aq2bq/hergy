@@ -6,8 +6,8 @@ import (
 	"fmt"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
-	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	name "github.com/aq2bq/hergy/internal/staffing/statefile/internal/legacyname"
 )
 
 // RexAttempt is an invocation staged before Rex starts its process.
@@ -40,19 +40,19 @@ func (s State) RexAttempts() []RexAttempt {
 var ErrRunChanged = errors.New("team run changed")
 
 // NewRexAttempt records an invocation before creating the block.
-func (s Store) NewRexAttempt(team name.InstanceName, gen Generation, label string, kind agentkind.Kind) (RexAttempt, error) {
+func (s Store) NewRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind) (RexAttempt, error) {
 	return s.reserveRexAttempt(team, gen, label, kind, "")
 }
 
 // ReplaceRexAttempt accepts only the previously placed invocation.
-func (s Store) ReplaceRexAttempt(team name.InstanceName, gen Generation, previous RexAttempt, kind agentkind.Kind) (RexAttempt, error) {
+func (s Store) ReplaceRexAttempt(team name.TeamName, gen Generation, previous RexAttempt, kind agentkind.Kind) (RexAttempt, error) {
 	if previous.ID == "" || previous.BlockID == "" {
 		return RexAttempt{}, ErrRunChanged
 	}
 	return s.reserveRexAttempt(team, gen, previous.Label, kind, previous.ID)
 }
 
-func (s Store) reserveRexAttempt(team name.InstanceName, gen Generation, label string, kind agentkind.Kind, previous string) (RexAttempt, error) {
+func (s Store) reserveRexAttempt(team name.TeamName, gen Generation, label string, kind agentkind.Kind, previous string) (RexAttempt, error) {
 	a := RexAttempt{ID: rand.Text(), Label: label, Kind: kind}
 	err := s.mutateRex(team, gen, func(data *snapshot) error {
 		if data.RexAttempts[label].ID != previous {
@@ -68,7 +68,7 @@ func (s Store) reserveRexAttempt(team name.InstanceName, gen Generation, label s
 }
 
 // CancelRexAttempt drops a failed creation while preserving a later attempt.
-func (s Store) CancelRexAttempt(team name.InstanceName, gen Generation, a, previous RexAttempt) error {
+func (s Store) CancelRexAttempt(team name.TeamName, gen Generation, a, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(data *snapshot) error {
 		current := data.RexAttempts[a.Label]
 		if current.ID != a.ID || current.BlockID != "" {
@@ -84,7 +84,7 @@ func (s Store) CancelRexAttempt(team name.InstanceName, gen Generation, a, previ
 }
 
 // RestoreRexAttempt restores an invocation after its failed replacement was closed.
-func (s Store) RestoreRexAttempt(team name.InstanceName, gen Generation, replacement, previous RexAttempt) error {
+func (s Store) RestoreRexAttempt(team name.TeamName, gen Generation, replacement, previous RexAttempt) error {
 	return s.mutateRex(team, gen, func(data *snapshot) error {
 		current := data.RexAttempts[replacement.Label]
 		if current.ID != replacement.ID || current.BlockID != replacement.BlockID {
@@ -96,7 +96,7 @@ func (s Store) RestoreRexAttempt(team name.InstanceName, gen Generation, replace
 }
 
 // PlaceRexAttempt attaches the returned block to its invocation.
-func (s Store) PlaceRexAttempt(team name.InstanceName, gen Generation, a RexAttempt, window rexid.Window, block rexid.Block) error {
+func (s Store) PlaceRexAttempt(team name.TeamName, gen Generation, a RexAttempt, window rexid.Window, block rexid.Block) error {
 	return s.mutateRex(team, gen, func(data *snapshot) error {
 		current := data.RexAttempts[a.Label]
 		if current.ID != a.ID {
@@ -116,7 +116,7 @@ func (s Store) PlaceRexAttempt(team name.InstanceName, gen Generation, a RexAtte
 
 // ObserveRexTurn binds a native session to a reported block, even when the
 // block creation request has yet to return its ID.
-func (s Store) ObserveRexTurn(team name.InstanceName, generation, label, attempt, source string, block rexid.Block, sessionID string) (bool, error) {
+func (s Store) ObserveRexTurn(team name.TeamName, generation, label, attempt, source string, block rexid.Block, sessionID string) (bool, error) {
 	changed := false
 	err := s.mutateRex(team, Generation{value: generation}, func(data *snapshot) error {
 		a := data.RexAttempts[label]
@@ -133,7 +133,7 @@ func (s Store) ObserveRexTurn(team name.InstanceName, generation, label, attempt
 	return changed && err == nil, err
 }
 
-func (s Store) mutateRex(team name.InstanceName, gen Generation, change func(*snapshot) error) error {
+func (s Store) mutateRex(team name.TeamName, gen Generation, change func(*snapshot) error) error {
 	applied := false
 	err := s.WithGeneration(team, gen, func(state State) error {
 		if err := change(&state.data); err != nil {

@@ -33,13 +33,13 @@ type DeliveryPlan struct {
 
 // PlannedMember binds a member to its run, drift and execution choice.
 type PlannedMember struct {
-	Team    RunningInstance
-	Start   staffing.MemberStart
-	State   string
-	Plan    staffing.Plan
-	Changes []Change
-	WhyNot  string
-	Rule    words.RuleID
+	Instance RunningInstance
+	Start    staffing.MemberStart
+	State    string
+	Plan     staffing.Plan
+	Changes  []Change
+	WhyNot   string
+	Rule     words.RuleID
 }
 
 // CanApply says whether hergy may apply the drift to this member now: a member
@@ -66,7 +66,7 @@ func byAgentOf(judged activity.Instance) map[string]activity.Node {
 // and the members the definition no longer has.
 func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.Instance, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningInstance) map[string]staffing.ApplyComparison) {
 	row := ApplyInstance{
-		Team: running.Name.String(), Template: running.Template,
+		Instance: running.Name.String(), Template: running.Template,
 		Project: running.Project, ProjectName: running.ProjectName,
 		Notes: []string{}, Members: []ApplyMember{},
 	}
@@ -79,7 +79,7 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 	if running.Built == nil {
 		if roster.Broken {
 			row.Error = running.Broken
-			one.Apply.Teams = append(one.Apply.Teams, row)
+			one.Apply.Instances = append(one.Apply.Instances, row)
 		}
 		return
 	}
@@ -134,14 +134,14 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 		row.Members = append(row.Members, applyMemberReading(planned, label, short))
 	}
 	if len(row.Members) > 0 {
-		one.Apply.Teams = append(one.Apply.Teams, row)
+		one.Apply.Instances = append(one.Apply.Instances, row)
 		one.Apply.Count += len(row.Members)
 	}
 }
 
 func plannedMember(team RunningInstance, start staffing.MemberStart, state, short string, changes []Change, choice staffing.Plan) PlannedMember {
 	member := PlannedMember{
-		Team: team, Start: start, State: state,
+		Instance: team, Start: start, State: state,
 		Plan: choice, Changes: changes,
 	}
 	if !member.CanApply() {
@@ -183,7 +183,7 @@ func compareDelivery(running RunningInstance, cat *catalog.Catalog) map[string]s
 // rebuildDeliveryPrompt builds the current settings with the receipt's executable
 // and language and the running team's own project.
 func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningInstance, start staffing.MemberStart, command, language string) (*staffing.RebuiltPrompt, error) {
-	node, ok := running.Built.Team.Template.Graph.Member(start.Short.String())
+	node, ok := running.Built.Instance.Template.Graph.Member(start.Short.String())
 	if !ok {
 		return nil, nil
 	}
@@ -191,10 +191,10 @@ func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningInstance, start 
 		command = executable()
 	}
 	run := prompt.Run{
-		Team: domainname.RunningNames(running.Built.Team.Name), Executable: command, Base: running.Project, Lang: language,
+		Instance: domainname.RunningNames(running.Built.Instance.Name), Executable: command, Base: running.Project, Lang: language,
 		Reader: cat.Reader(), Sources: cat, Display: cat.Display,
 	}
-	built, err := prompt.Member(running.Built.Team.Template, &node, run)
+	built, err := prompt.Member(running.Built.Instance.Template, &node, run)
 	if err != nil {
 		return nil, err
 	}
@@ -229,14 +229,14 @@ type deliveryInput struct {
 
 // computeDelivery calculates drift without depending on a web DTO.
 func computeDelivery(in deliveryInput) DeliveryPlan {
-	one := DeliveryPlan{Apply: ApplyList{Teams: []ApplyInstance{}, Rex: ReadNote{OK: true}}, Members: map[string]PlannedMember{}}
+	one := DeliveryPlan{Apply: ApplyList{Instances: []ApplyInstance{}, Rex: ReadNote{OK: true}}, Members: map[string]PlannedMember{}}
 	if in.Session.Err != nil {
 		one.Apply.Rex = ReadNote{Text: in.Session.Err.Error()}
 		return one
 	}
 	build := in.build
 	if build == nil {
-		build = buildTeam
+		build = buildInstance
 	}
 	compare := in.compare
 	if compare == nil {

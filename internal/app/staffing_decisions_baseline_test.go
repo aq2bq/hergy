@@ -30,9 +30,9 @@ func TestStartNameDefaultsAndNormalizesExplicitNames(t *testing.T) {
 }
 
 func TestApplyGroupsKeepFirstTeamAndMemberOrder(t *testing.T) {
-	first := PlannedMember{Team: RunningInstance{Name: name.Observe("b")}, State: "first"}
-	second := PlannedMember{Team: RunningInstance{Name: name.Observe("a")}, State: "second"}
-	third := PlannedMember{Team: RunningInstance{Name: name.Observe("b")}, State: "third"}
+	first := PlannedMember{Instance: RunningInstance{Name: name.Observe("b")}, State: "first"}
+	second := PlannedMember{Instance: RunningInstance{Name: name.Observe("a")}, State: "second"}
+	third := PlannedMember{Instance: RunningInstance{Name: name.Observe("b")}, State: "third"}
 	selected := ApplySelection{Selected: []PlannedMember{first, second, third}}
 	if got, want := selected.Instances(), []string{"b", "a"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("team order = %v, want %v", got, want)
@@ -54,7 +54,7 @@ func TestApplyBrokenTemplateRequiresAnObservedAgent(t *testing.T) {
 		}
 		var plan DeliveryPlan
 		planInstance(&plan, running, judged, byAgentOf(judged), readiness, nil)
-		if shown := len(plan.Apply.Teams) != 0; shown != live {
+		if shown := len(plan.Apply.Instances) != 0; shown != live {
 			t.Errorf("observed agent %t: broken definition shown %t", live, shown)
 		}
 	}

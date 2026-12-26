@@ -25,7 +25,7 @@ func forgetDownWorker(in DownInput, worker *staffingrex.DownWorker) error {
 	if err != nil {
 		return err
 	}
-	path := turnfile.Path(dir, worker.Team.String())
+	path := turnfile.Path(dir, worker.Instance.String())
 	model, legacy, err := turnfile.ReadInstance(path)
 	if err != nil {
 		return err
@@ -33,7 +33,7 @@ func forgetDownWorker(in DownInput, worker *staffingrex.DownWorker) error {
 	at := operationTime(in.Now)
 	if model != nil {
 		if model.RemoveWorker(worker.Plan, at) {
-			return turnfile.Write(path, worker.Team.String(), model)
+			return turnfile.Write(path, worker.Instance.String(), model)
 		}
 		return nil
 	}

@@ -17,10 +17,10 @@ func TestRexApplyNamesAStartWithAnEmptyChangesList(t *testing.T) {
 	read := app.NewReader(app.ReaderInput{Env: serveEnv(t), Context: t.Context()})
 	defer read.Close()
 	out := web.ApplyDTO(read.Apply(t.Context()))
-	if out.Count == 0 || len(out.Teams) != 1 {
+	if out.Count == 0 || len(out.Instances) != 1 {
 		t.Fatalf("apply plan has no pending start: %+v", out)
 	}
-	for _, member := range out.Teams[0].Members {
+	for _, member := range out.Instances[0].Members {
 		if member.Name != "demo-builder" {
 			continue
 		}

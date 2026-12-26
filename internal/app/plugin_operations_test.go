@@ -27,8 +27,8 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 	activityRex(t, f)
 	env := serveEnv(t)
 	state := teamState(t, "rex-core")
-	chosen := staffingrex.Running{Team: state.Name().Ref(), Template: "core", Project: state.Launch().Project, State: state}
-	resolved := &Resolved{Team: ResolvedTeam{Name: chosen.Team}, Project: chosen.Project,
+	chosen := staffingrex.Running{Instance: state.Name().Ref(), Template: "core", Project: state.Launch().Project, State: state}
+	resolved := &Resolved{Instance: ResolvedInstance{Name: chosen.Instance}, Project: chosen.Project,
 		Starts: []staffing.MemberStart{{Kind: agentkind.FromProfile("claude"), Cwd: filepath.Join(f.proj, "absent")}}, generation: state.Generation()}
 	pluginDir := filepath.Join(f.state, "hergy", "opencode", "hergy-turns")
 	for _, tt := range []struct {
@@ -56,7 +56,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := Tell(t.Context(), TellInput{MemberInput: MemberInput{Env: env, Team: opts.(*options.Tell).Team, Member: "lead"}, Body: "fixture"})
+			got, _ := Tell(t.Context(), TellInput{MemberInput: MemberInput{Env: env, Instance: opts.(*options.Tell).Instance, Member: "lead"}, Body: "fixture"})
 			if got.To.String() != "rex-core-lead" {
 				t.Fatalf("tell recipient = %q, want rex-core-lead", got.To.String())
 			}
@@ -73,7 +73,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			broken.Team = absent.Ref()
+			broken.Instance = absent.Ref()
 			broken.State = staffingfile.Reading{}
 			out, err := DownInstance(t.Context(), DownInput{Env: env, Target: DownTarget{team: broken}, RequirePane: true})
 			if err == nil || out.Plan.Reason == nil || out.PluginNote != "" {
@@ -88,7 +88,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 		}},
 		{"down worker", func(t *testing.T) {
 			out, err := DownWorker(t.Context(), DownInput{Env: env, RequirePane: true, Target: DownTarget{
-				team: chosen, worker: &staffingrex.DownWorker{Team: chosen.Team.Observation()},
+				team: chosen, worker: &staffingrex.DownWorker{Instance: chosen.Instance.Observation()},
 			}})
 			if err == nil || out.Plan.Worker == nil || out.PluginNote != "" {
 				t.Fatalf("worker down = %+v, %v", out, err)

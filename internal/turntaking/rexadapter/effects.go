@@ -25,7 +25,7 @@ type Prompter interface {
 // Effects makes the chosen Turn-taking effects visible and supplies the
 // results of terminal input back to the same Team.
 type Effects struct {
-	Team     *turntaking.Instance
+	Instance *turntaking.Instance
 	Band     *Band
 	Log      io.Writer
 	Prompt   Prompter
@@ -149,7 +149,7 @@ func (w Effects) Ask(member string, question turntaking.Question, route string) 
 		err = w.Prompt.PromptWait(target, text, int(input.Wait.Milliseconds()))
 	}
 	if err != nil {
-		w.Team.QuestionFailed(question, w.Clock())
+		w.Instance.QuestionFailed(question, w.Clock())
 		fmt.Fprint(w.Log, i18n.Tf("turns.to_human_unanswered", member, err.Error()))
 	}
 	w.Band.Note("", member, "?", w.Clock())
@@ -176,7 +176,7 @@ func (w Effects) promptBatch(batch turntaking.BoxDelivery, text i18n.AgentText, 
 	if observed == turntaking.InputRecipientGone && target != nil && w.Recovery != nil {
 		disposition = w.Recovery(batch.Recipient())
 	}
-	switch w.Team.ObserveDelivery(batch, observed, disposition, w.Clock()) {
+	switch w.Instance.ObserveDelivery(batch, observed, disposition, w.Clock()) {
 	case turntaking.Delivered:
 		fmt.Fprint(w.Log, i18n.Tf("turns.delivered", from, to, strings.Count(string(text), "\n")+1, route))
 	case turntaking.Undelivered:

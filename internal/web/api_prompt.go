@@ -33,16 +33,16 @@ type promptComparisonIn struct {
 }
 type promptComparison struct {
 	display.PromptHistory
-	Segments   []prompttext.Segment `json:"segments"`
-	Current    *string              `json:"current"`
-	Problems   []apiProblem         `json:"problems"`
-	Diff       []PromptDiffLine     `json:"diff"`
-	Project    domainplace.Project  `json:"project"`
-	Executable string               `json:"executable"`
-	Language   string               `json:"language"`
-	Team       string               `json:"team"`
-	Member     string               `json:"member"`
-	Draft      bool                 `json:"draft"`
+	Segments     []prompttext.Segment `json:"segments"`
+	Current      *string              `json:"current"`
+	Problems     []apiProblem         `json:"problems"`
+	Diff         []PromptDiffLine     `json:"diff"`
+	Project      domainplace.Project  `json:"project"`
+	Executable   string               `json:"executable"`
+	Language     string               `json:"language"`
+	InstanceName string               `json:"team"`
+	Member       string               `json:"member"`
+	Draft        bool                 `json:"draft"`
 }
 
 func (s *Server) apiPromptComparison(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +123,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	query := app.ResourcePromptInput{Run: in.Run, Target: resource.ExistingTarget(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningTeam, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Template: ask.Template, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
+	query := app.ResourcePromptInput{Run: in.Run, Target: resource.ExistingTarget(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningInstance, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Template: ask.Template, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
 	if in.New || in.Base != nil {
 		row, bad := s.t2DraftRowOf(in.apiIn)
 		if bad != nil {
@@ -205,7 +205,7 @@ func (s *Server) comparePrompt(in promptComparisonIn) (*promptComparison, *apiEr
 	}
 	out := &promptComparison{
 		Segments: []prompttext.Segment{},
-		Problems: []apiProblem{}, Diff: []PromptDiffLine{}, Team: in.Name, Member: in.Member,
+		Problems: []apiProblem{}, Diff: []PromptDiffLine{}, InstanceName: in.Name, Member: in.Member,
 		Draft:      len(body.ops) > 0 || in.New || in.Base != nil,
 		Executable: promptExecutable(), Language: i18n.HandedLanguage(), Project: s.cat.Base(),
 	}
@@ -215,7 +215,7 @@ func (s *Server) comparePrompt(in promptComparisonIn) (*promptComparison, *apiEr
 		return nil, refusal
 	}
 	out.Project = built.Project
-	out.Team = built.Names.Team
+	out.InstanceName = built.Names.Instance
 	readerOK, asked := false, false
 	var history display.PromptHistory
 	var readErr error
@@ -224,7 +224,7 @@ func (s *Server) comparePrompt(in promptComparisonIn) (*promptComparison, *apiEr
 			readerOK = true
 			if built.Names.Selected != nil {
 				asked = true
-				history, readErr = reader.PromptHistory(built.Project, in.Name, in.Place.String(), in.Member, built.Names.Selected.Team.String())
+				history, readErr = reader.PromptHistory(built.Project, in.Name, in.Place.String(), in.Member, built.Names.Selected.Instance.String())
 			}
 		}
 	}

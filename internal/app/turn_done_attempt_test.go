@@ -52,7 +52,7 @@ func TestRexTurnDoneBelongsToTheInvocationBeforePlacement(t *testing.T) {
 	t.Setenv("CODEX_HOME", codexHome)
 	t.Setenv(harness.EnvNotifyThen, "")
 	writeCodexTurnRollout(t, codexHome, id)
-	input := TurnDoneInput{Team: "demo", Member: "lead", Payload: `{"type":"agent-turn-complete","thread-id":"` + id + `","last-assistant-message":"done"}`, Now: func() time.Time { return f.now }}
+	input := TurnDoneInput{Instance: "demo", Member: "lead", Payload: `{"type":"agent-turn-complete","thread-id":"` + id + `","last-assistant-message":"done"}`, Now: func() time.Time { return f.now }}
 	if err := TurnDone(input); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestCodexTurnDoneUsesOnlyStoredConversations(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := TurnDone(TurnDoneInput{Team: "demo", Member: "lead", Payload: string(payload), Now: fixedOpsTime}); err != nil {
+				if err := TurnDone(TurnDoneInput{Instance: "demo", Member: "lead", Payload: string(payload), Now: fixedOpsTime}); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -23,11 +23,11 @@ import (
 
 // TurnDoneInput carries the harness payload and its observed turn identity.
 type TurnDoneInput struct {
-	Team, Member, Payload string
-	Raw                   []byte
-	Stdout                io.Writer
-	Context               context.Context
-	Now                   func() time.Time
+	Instance, Member, Payload string
+	Raw                       []byte
+	Stdout                    io.Writer
+	Context                   context.Context
+	Now                       func() time.Time
 }
 
 // TurnDone records a harness signal and preserves the user's notify hook.
@@ -61,7 +61,7 @@ func TurnDone(in TurnDoneInput) error {
 	}
 	notice.AfterTurn(saved)
 	if disposition == staffing.InternalThreadSignal {
-		return logInternalThread(dir, in.Team, sig.Member, sig.At)
+		return logInternalThread(dir, in.Instance, sig.Member, sig.At)
 	}
 	return nil
 }
@@ -87,7 +87,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 		return saved, staffing.DiscardSignal, err
 	}
 	sig.Block = block.String()
-	team, err := name.ParseInstanceName(in.Team)
+	team, err := name.ParseInstanceName(in.Instance)
 	if err != nil {
 		return saved, staffing.DiscardSignal, err
 	}
@@ -114,7 +114,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 	if disposition != staffing.SignalAccepted && disposition != staffing.AwaitingPlacement {
 		return saved, disposition, nil
 	}
-	if err := turnfile.WriteSignal(turnfile.SignalDir(dir, in.Team), sig); err != nil {
+	if err := turnfile.WriteSignal(turnfile.SignalDir(dir, in.Instance), sig); err != nil {
 		return saved, staffing.DiscardSignal, err
 	}
 	saved.SessionID = string(signal.ReportedConversation())

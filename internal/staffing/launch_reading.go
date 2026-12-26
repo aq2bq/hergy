@@ -9,7 +9,7 @@ import (
 
 // Name is the checked team name assigned to the launch.
 func (l *Launch) Name() name.InstanceName {
-	team, _ := name.ParseInstanceName(l.registration.Team)
+	team, _ := name.ParseInstanceName(l.registration.Instance)
 	return team
 }
 

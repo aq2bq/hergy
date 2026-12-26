@@ -21,7 +21,7 @@ func TestWatcherTreatsAnInvalidOrphanAsAnAbsentRecipient(t *testing.T) {
 		t.Run(operation, func(t *testing.T) {
 			f := newTurnsFixture(t)
 			f.register(t)
-			old := &turnfile.LegacyState{Team: "demo", Holder: "1"}
+			old := &turnfile.LegacyState{Instance: "demo", Holder: "1"}
 			if operation == "ask" {
 				old.Asked = map[string]turnfile.LegacyQuestion{"1": {At: f.now}}
 			} else {

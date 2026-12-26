@@ -34,7 +34,7 @@ func PrepareHire(team domainname.InstanceName, starts []staffing.MemberStart, pr
 	}
 
 	built, err := prompt.Worker(prompt.WorkerInput{
-		Team: team.String(), Lead: lead.Name.String(), LeadRole: lead.Role,
+		Instance: team.String(), Lead: lead.Name.String(), LeadRole: lead.Role,
 		Purpose: purpose, Name: agentName.String(), Task: task,
 	})
 	if err != nil {

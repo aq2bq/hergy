@@ -10,8 +10,8 @@ func TestLaunchParticipationsFollowRegisteredStartsAndHires(t *testing.T) {
 	const launchRef LaunchRef = "launch"
 	hiredAt := time.Unix(123, 0).UTC()
 	launch := Restore(Registration{
-		Ref:  launchRef,
-		Team: "demo",
+		Ref:      launchRef,
+		Instance: "demo",
 		Hires: []Hire{
 			{Name: "demo-helper", From: "zeta", Time: hiredAt},
 			{Name: "demo-never-started", From: "zeta", Time: hiredAt},

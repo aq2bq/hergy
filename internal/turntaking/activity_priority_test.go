@@ -14,7 +14,7 @@ func TestJudgeActivityPrioritizesPermissionOutsideWorkAndRest(t *testing.T) {
 		name    string
 		turn    *DisplayReading
 		members []ActivityObservation
-		state   TeamActivity
+		state   InstanceActivity
 		label   string
 	}{
 		{"permission before outside and work", outside, []ActivityObservation{working, stopped, blocked}, WaitingAnswer, "blocked"},
@@ -37,7 +37,7 @@ func TestJudgeActivityChoosesGreatestSequenceAndKeepsFirstTie(t *testing.T) {
 	for _, state := range []struct {
 		name       string
 		permission bool
-		want       TeamActivity
+		want       InstanceActivity
 	}{
 		{"blocked", true, WaitingAnswer},
 		{"stopped", false, Stalled},

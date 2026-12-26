@@ -46,7 +46,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 			env := serveEnv(t)
 			startRexTestTeam(t, env, "demo")
 			if tc.scene == "worker pane move" {
-				member := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+				member := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 				if _, err := Hire(t.Context(), HireInput{MemberInput: member, Name: "helper", From: "a",
 					Purpose: "research", Task: "Check the outline."}); err != nil {
 					t.Fatal(err)
@@ -109,7 +109,7 @@ func TestRexCommandsFollowRegisteredPaneIdentity(t *testing.T) {
 				if tc.scene != "session move" {
 					ctx, cancel := context.WithCancel(t.Context())
 					cancel()
-					if err := WatchTurns(ctx, WatchInput{Env: env, Team: opsTeam(t, "demo")}); err != nil {
+					if err := WatchTurns(ctx, WatchInput{Env: env, Instance: opsTeam(t, "demo")}); err != nil {
 						t.Fatalf("watcher restart = %v", err)
 					}
 				}
@@ -199,7 +199,7 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a",
 		Purpose: "research", Task: "Check the outline."}); err != nil {
 		t.Fatal(err)
@@ -277,14 +277,14 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 			Session      json.RawMessage
 		}
 		var report struct {
-			Team    string
-			Members []row
+			Instance string `json:"team"`
+			Members  []row
 		}
 		out := mustRun(t, "status", "demo", "--json", "--lang", "en")
 		if err := json.Unmarshal([]byte(out), &report); err != nil {
 			t.Fatal(err)
 		}
-		if report.Team != "demo" || len(report.Members) != 4 || strings.Contains(out, `"other_sessions"`) {
+		if report.Instance != "demo" || len(report.Members) != 4 || strings.Contains(out, `"other_sessions"`) {
 			t.Fatalf("status roster = %s", out)
 		}
 		for _, member := range report.Members {

@@ -48,16 +48,16 @@ type ApplyIn struct {
 // ApplyList is GET /api/apply: the running teams that differ from their saved
 // definition, and the band's count. Only teams and members with drift are here.
 type ApplyList struct {
-	Rex   display.ActivityNote `json:"rex"`
-	Count int                  `json:"count"`
-	Teams []ApplyTeam          `json:"teams"`
+	Rex       display.ActivityNote `json:"rex"`
+	Count     int                  `json:"count"`
+	Instances []ApplyInstance      `json:"teams"`
 }
 
-// ApplyTeam is one running team's drift, and the notes that are the team's
+// ApplyInstance is one running team's drift, and the notes that are the team's
 // rather than a member's (a worker profile change takes effect from the next
 // worker, so it is not applied to anyone).
-type ApplyTeam struct {
-	Team        string              `json:"team"`
+type ApplyInstance struct {
+	Instance    string              `json:"team"`
 	Template    string              `json:"definition"`
 	Project     domainplace.Project `json:"project"`
 	ProjectName string              `json:"project_name"`
@@ -111,7 +111,7 @@ func (s *Server) apiApply(w http.ResponseWriter, r *http.Request) {
 // emptyApply is what a server with no applier answers: nothing to apply, and a
 // Rex that could be read.
 func emptyApply() ApplyList {
-	return ApplyList{Rex: display.ActivityNote{OK: true}, Teams: []ApplyTeam{}}
+	return ApplyList{Rex: display.ActivityNote{OK: true}, Instances: []ApplyInstance{}}
 }
 
 // apiApplyList answers GET /api/apply.

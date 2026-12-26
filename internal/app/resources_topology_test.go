@@ -32,7 +32,7 @@ func openFigure(t *testing.T, name string) RunTopology {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs := []display.PromptRun{{Team: fixtureRunningTeam(name), Project: env.ProjectRoot}}
+	runs := []display.PromptRun{{Instance: fixtureRunningTeam(name), Project: env.ProjectRoot}}
 	r, bad := OpenTopology(resource.Scope{Catalog: cat}, ref, name, runs)
 	if bad != nil {
 		t.Fatal(bad)
@@ -109,7 +109,7 @@ func readTopologyTeam(t *testing.T, name string) *Resolved {
 	t.Helper()
 	env := serveEnv(t)
 	state := teamState(t, name)
-	r, err := buildRunning(env.Catalog(source.Disk{}), env.ProjectRoot, staffingrex.Running{Team: state.Name().Ref(), State: state})
+	r, err := buildRunning(env.Catalog(source.Disk{}), env.ProjectRoot, staffingrex.Running{Instance: state.Name().Ref(), State: state})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,10 +118,10 @@ func readTopologyTeam(t *testing.T, name string) *Resolved {
 
 func topologyDelivery(t *testing.T, names ...string) ApplyList {
 	t.Helper()
-	read := session{ByTeam: map[string]session{}}
+	read := session{ByInstance: map[string]session{}}
 	for _, name := range names {
 		run := teamState(t, name)
-		read.Runs = append(read.Runs, staffingrex.Running{Team: run.Name().Ref(), Template: run.Launch().Template.String(), Project: run.Launch().Project, State: run})
+		read.Runs = append(read.Runs, staffingrex.Running{Instance: run.Name().Ref(), Template: run.Launch().Template.String(), Project: run.Launch().Project, State: run})
 		var tab staffingrex.InstanceTab
 		tab.Label, tab.WorkspaceID = run.Name().Observation(), testRexSession
 		var agents []staffingrex.Agent
@@ -133,7 +133,7 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 				Name: agent, Status: "idle", PaneID: domainname.PaneID(invocation.Pane), TabID: invocation.Window,
 			})
 		}
-		read.ByTeam[name] = session{state: run, Agents: agents, Tabs: []staffingrex.InstanceTab{tab}, AgentsRead: true}
+		read.ByInstance[name] = session{state: run, Agents: agents, Tabs: []staffingrex.InstanceTab{tab}, AgentsRead: true}
 	}
 	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}), Session: read, Now: time.Now()}).Apply
 }
@@ -184,7 +184,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 		t.Fatalf("stale edit: %v", bad)
 	}
 	plan := topologyDelivery(t, "demo", "second")
-	if len(plan.Teams) != 1 || plan.Teams[0].Team != "demo" || plan.Count != 1 || plan.Teams[0].Members[0].How != staffing.Reprompt {
+	if len(plan.Instances) != 1 || plan.Instances[0].Instance != "demo" || plan.Count != 1 || plan.Instances[0].Members[0].How != staffing.Reprompt {
 		t.Fatalf("plan: %+v", plan)
 	}
 	receiveTopology(t, "demo")
@@ -277,19 +277,19 @@ func TestApplyNamedRunDoesNotSelectItsSibling(t *testing.T) {
 		comparison := launch.CompareApply(staffing.ApplySettings{Name: full.String()}, func(_, _ string) (*staffing.RebuiltPrompt, error) {
 			return &staffing.RebuiltPrompt{Member: staffing.MemberStart{Prompt: "after"}}, nil
 		}, nil)
-		plan.Members[full.String()] = PlannedMember{Team: RunningInstance{Name: fixtureSeen(run)},
+		plan.Members[full.String()] = PlannedMember{Instance: RunningInstance{Name: fixtureSeen(run)},
 			Start: staffing.MemberStart{Name: full, Short: a.Short()}, State: "idle",
 			Plan: launch.PlanApply(full.String(), comparison, true, staffing.MemberStopped)}
-		plan.Apply.Teams = append(plan.Apply.Teams, ApplyInstance{Team: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
+		plan.Apply.Instances = append(plan.Apply.Instances, ApplyInstance{Instance: run, Members: []ApplyMember{{Name: full.String(), Short: "a"}}})
 	}
 	if _, err := selectApply(plan, staffing.ApplySelectionInput{Names: []string{"a"}}); err == nil {
 		t.Fatal("ambiguous short name selected a team")
 	}
 	selection, err := selectApply(plan, staffing.ApplySelectionInput{Names: []string{"demo-a"}})
-	if err != nil || len(selection.Selected) != 1 || selection.Selected[0].Team.Name.String() != "demo" {
+	if err != nil || len(selection.Selected) != 1 || selection.Selected[0].Instance.Name.String() != "demo" {
 		t.Fatalf("full name selected %d teams, err=%v", len(selection.Selected), err)
 	}
-	if _, err = selectApply(plan, staffing.ApplySelectionInput{Team: "second", Names: []string{"demo-a"}}); err == nil {
+	if _, err = selectApply(plan, staffing.ApplySelectionInput{Instance: "second", Names: []string{"demo-a"}}); err == nil {
 		t.Fatal("accepted a member of the wrong team")
 	}
 }

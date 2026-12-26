@@ -177,7 +177,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{launch: s.Restore(s.Registration{Ref: "run-c", Team: "diff"}), refs: make(map[string]s.AgentRef),
+	f := &fixture{launch: s.Restore(s.Registration{Ref: "run-c", Instance: "diff"}), refs: make(map[string]s.AgentRef),
 		readings: make(map[string]legacy.Agent), replies: make(map[string]string), projection: filepath.Join(t.TempDir(), "projection.json")}
 	var nodes []settings.MemberNode
 	for _, name := range []string{"dev", "lead", "spec"} {

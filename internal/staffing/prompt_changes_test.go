@@ -173,7 +173,7 @@ func readLegacyRuleFixture(text, path string) (string, error) {
 
 func compareDeliveredFixture(received Receipt, current MemberStart, docs []PromptDocument) []DeliveryChange {
 	received.Input.Agent.Member.Name = current.Name.String()
-	launch := Restore(Registration{Team: fixtureDemoTeam().String(), Received: []Receipt{received}})
+	launch := Restore(Registration{Instance: fixtureDemoTeam().String(), Received: []Receipt{received}})
 	return launch.CompareReceivedPrompt(current, docs, readLegacyRuleFixture)
 }
 

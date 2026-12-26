@@ -58,7 +58,7 @@ func TestRexActivityBoardKeepsPermissionAheadOfAnOlderHandoff(t *testing.T) {
 	}
 	defer func() { _ = watcher.Close() }()
 	if err := turnfile.WriteLegacy(turnfile.Path(turns, "ledger"), &turnfile.LegacyState{
-		Team: "ledger", Holder: "human", From: "lead", Since: fixedOpsTime().Add(-time.Hour),
+		Instance: "ledger", Holder: "human", From: "lead", Since: fixedOpsTime().Add(-time.Hour),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -122,11 +122,11 @@ func TestRexApplyReportsWorkerProfileDriftWithoutRestartingTheMember(t *testing.
 	r := newActivityRead(env)
 	r.now = fixedOpsTime
 	list := r.Apply(t.Context())
-	if !list.Rex.OK || len(list.Teams) != 1 || len(list.Teams[0].Notes) != 1 ||
-		!strings.Contains(list.Teams[0].Notes[0], "調査") || len(list.Teams[0].Members) != 1 {
+	if !list.Rex.OK || len(list.Instances) != 1 || len(list.Instances[0].Notes) != 1 ||
+		!strings.Contains(list.Instances[0].Notes[0], "調査") || len(list.Instances[0].Members) != 1 {
 		t.Fatalf("worker drift = %+v", list)
 	}
-	lead := list.Teams[0].Members[0]
+	lead := list.Instances[0].Members[0]
 	if lead.How != staffing.Reprompt || lead.ConversationLost {
 		t.Fatalf("worker profile changed the member process: %+v", lead)
 	}
@@ -233,10 +233,10 @@ func TestActivityBadgeAndTurnLineUseOneStateReading(t *testing.T) {
 	}
 	judged := judgeRead(teams[0], read, activityNow)
 	path := turnfile.Path(filepath.Join(f.state, "hergy"), "rex-core")
-	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Team: "rex-core", Holder: "lead", From: "human", Since: activityNow}); err != nil {
+	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: "rex-core", Holder: "lead", From: "human", Since: activityNow}); err != nil {
 		t.Fatal(err)
 	}
-	item := display.ActivityItemOf(display.ActivityRow{Team: judged.Instance, Turn: judged.turn})
+	item := display.ActivityItemOf(display.ActivityRow{Instance: judged.Instance, Turn: judged.turn})
 	if item.Summary.State != "handed" || item.Summary.Turn == nil || item.Summary.Turn.Holder != "human" {
 		t.Fatalf("badge and turn diverged after the source changed: %+v", item.Summary)
 	}
@@ -246,8 +246,8 @@ func TestDownRefusesAWorkerNameTwoTeamsHave(t *testing.T) {
 	a, b := fixtureSeen("alpha"), fixtureSeen("beta")
 	input := downInput("helper")
 	workers := []staffing.DownWorkerName{
-		{Team: a, Short: fixtureSeen("helper"), Agent: fixtureSeen("alpha-helper"), Label: fixtureSeen("worker:alpha/helper")},
-		{Team: b, Short: fixtureSeen("helper"), Agent: fixtureSeen("beta-helper"), Label: fixtureSeen("worker:beta/helper")},
+		{Instance: a, Short: fixtureSeen("helper"), Agent: fixtureSeen("alpha-helper"), Label: fixtureSeen("worker:alpha/helper")},
+		{Instance: b, Short: fixtureSeen("helper"), Agent: fixtureSeen("beta-helper"), Label: fixtureSeen("worker:beta/helper")},
 	}
 	teams := []name.Seen{a, b}
 	choice := staffing.DownRequest(input.String()).Select(teams, workers)
@@ -330,7 +330,7 @@ func TestRexProjectAliasReadsTheSameRun(t *testing.T) {
 	r := newActivityRead(env)
 	r.now = fixedOpsTime
 	runs, err := r.PromptRuns(projectPath(alias), "demo", "project")
-	if err != nil || len(runs) != 1 || runs[0].Team.String() != "demo-hotfix" || runs[0].Project != env.ProjectRoot {
+	if err != nil || len(runs) != 1 || runs[0].Instance.String() != "demo-hotfix" || runs[0].Project != env.ProjectRoot {
 		t.Fatalf("alias prompt runs = %+v, %v", runs, err)
 	}
 	history, err := r.PromptHistory(projectPath(alias), "demo", "project", "lead", "demo-hotfix")
@@ -358,7 +358,7 @@ func TestRexActivityDetailReadsOnlyTheNeededScreenAndKeepsWorkerProvenance(t *te
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
 	startRexTestTeam(t, env, "demo")
-	in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
+	in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Timeout: 2000, Now: fixedOpsTime}
 	if _, err := Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Inspect the outline."}); err != nil {
 		t.Fatal(err)
 	}
@@ -431,10 +431,10 @@ func TestRunningTeamReadsItsRegisteredProjectTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := teamState(t, "demo-live")
-	run := staffingrex.Running{Team: state.Name().Ref(), Template: "demo", Project: state.Launch().Project, State: state}
+	run := staffingrex.Running{Instance: state.Name().Ref(), Template: "demo", Project: state.Launch().Project, State: state}
 	got := readRunningInstances(serveEnv(t), session{Runs: []staffingrex.Running{run}})
 	if len(got) != 1 || got[0].Built == nil || got[0].Project.Compare(projectPath(other)) != place.Same ||
-		!strings.HasPrefix(got[0].Built.Team.Template.Description, "Other project.") {
+		!strings.HasPrefix(got[0].Built.Instance.Template.Description, "Other project.") {
 		t.Fatalf("run picked the wrong project definition: %+v", got)
 	}
 }

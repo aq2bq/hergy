@@ -9,11 +9,11 @@ func TestLatestWorkspaceSurvivesLaterOperations(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			log := testLog(t)
 			path := projectPath("/project/.hergy/teams/demo/team.yaml")
-			up := Record{Command: CommandUp, TeamYAML: path.String(), Team: "demo", Workspace: "workspace", WorkspaceID: "w1"}
+			up := Record{Command: CommandUp, TeamYAML: path.String(), Instance: "demo", Workspace: "workspace", WorkspaceID: "w1"}
 			if err := log.Append(up); err != nil {
 				t.Fatal(err)
 			}
-			later := Record{Command: command, TeamYAML: path.String(), Team: "demo"}
+			later := Record{Command: command, TeamYAML: path.String(), Instance: "demo"}
 			if err := log.Append(later); err != nil {
 				t.Fatal(err)
 			}

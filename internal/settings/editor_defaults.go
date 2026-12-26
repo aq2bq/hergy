@@ -86,7 +86,7 @@ func DuplicateRoleName(original string) string { return original + "-2" }
 // If no name fits, the original stays in the draft for the user to edit.
 func (names EditorNames) DuplicateTemplateName(original string) string {
 	if suggestion := names.numbered(original, 2, 999, func(candidate string) bool {
-		return len(utf16.Encode([]rune(candidate))) <= name.MaxNewInstanceNameLength
+		return len(utf16.Encode([]rune(candidate))) <= name.MaxNewTemplateOrInstanceNameLength
 	}); suggestion != "" {
 		return suggestion
 	}

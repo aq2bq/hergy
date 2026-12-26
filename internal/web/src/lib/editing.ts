@@ -731,7 +731,7 @@ export type TeamEditing = {
   checkTeam: () => Promise<void>; checkAgreement: () => Promise<void>;
   save: (part: 'team' | 'agreement', overwrite?: boolean) => Promise<RawAnswer<Answer<'team', 'save'>> | undefined>;
   checkRename: (name: string, signal: AbortSignal) => Promise<Schemas['TeamRenamePreview'] | null>;
-  workerPreview: (worker: { from: string; purpose: string; name: string; task: string; runningTeam: string }, signal: AbortSignal) => Promise<Answer<'team', 'check'> | null>;
+  workerPreview: (worker: { from: string; purpose: string; name: string; task: string; runningInstance: string }, signal: AbortSignal) => Promise<Answer<'team', 'check'> | null>;
   promptInput: () => Omit<Schemas['PromptComparisonRequest'], 'member'>;
   take: () => TeamCarry; restore: (carry: TeamCarry) => boolean; matches: (carry: TeamCarry) => boolean; dispose: () => void;
 };
@@ -880,7 +880,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     refresh: async () => { team.invalidateOriginal(); agreement.invalidateOriginal(); await checkTeam(); await Promise.all([agreement.checkOriginal(), agreement.check()]); },
     checkTeam, checkAgreement: async () => { if (!agreement.read.value.saved && !agreement.read.value.draft.text) return; await Promise.all([agreement.checkOriginal(), agreement.check()]); }, save,
     checkRename: async (name, signal) => (await apiCheck('team', request('team', meta.value.name, { ...scope(), rename_to: name }), { signal })).json?.rename || null,
-    workerPreview: async (worker, signal) => (await apiCheck('team', request('team', meta.value.name, { ...scope(), ...creation(), part: 'worker', hash: team.read.value.hash, running_team: worker.runningTeam,
+    workerPreview: async (worker, signal) => (await apiCheck('team', request('team', meta.value.name, { ...scope(), ...creation(), part: 'worker', hash: team.read.value.hash, running_team: worker.runningInstance,
       doc: { name: worker.name, purpose: worker.purpose, task: worker.task, from: worker.from, preview: true, ops: operations(team.read.value) } }), { signal })).json,
     promptInput: () => ({ ...scope(), ...creation(), part: 'team', hash: team.read.value.hash, doc: { ops: operations(team.read.value) } }),
     take, matches: (carry) => team.matches(carry.team),

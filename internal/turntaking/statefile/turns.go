@@ -13,7 +13,7 @@ import (
 
 type savedInstance struct {
 	Checkpoint
-	Team              string                  `json:"team"`
+	Instance          string                  `json:"team"`
 	RollbackQuestions []savedRollbackQuestion `json:"rollback_questions,omitempty"`
 }
 
@@ -41,7 +41,7 @@ func ReadInstance(path string) (*turntaking.Instance, *LegacyState, error) {
 		return team, nil, err
 	}
 	var legacy LegacyState
-	if err := json.Unmarshal(raw, &legacy); err != nil || legacy.Team == "" {
+	if err := json.Unmarshal(raw, &legacy); err != nil || legacy.Instance == "" {
 		return nil, nil, err
 	}
 	return nil, &legacy, nil
@@ -72,7 +72,7 @@ func Write(path, name string, team *turntaking.Instance) error {
 	value := struct {
 		LegacyState
 		Model savedInstance `json:"turntaking"`
-	}{projectLegacy(team.DisplayReading(), record, name), savedInstance{Checkpoint: captureCheckpoint(record), Team: name, RollbackQuestions: rollbackWire(team)}}
+	}{projectLegacy(team.DisplayReading(), record, name), savedInstance{Checkpoint: captureCheckpoint(record), Instance: name, RollbackQuestions: rollbackWire(team)}}
 	return writeTurns(path, value)
 }
 

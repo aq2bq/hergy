@@ -13,7 +13,7 @@ type Kind string
 
 // The kinds of name whose validation can fail.
 const (
-	Team        Kind = "team"
+	Instance    Kind = "team"
 	Template    Kind = "definition"
 	Member      Kind = "member"
 	Worker      Kind = "worker"
@@ -51,8 +51,8 @@ const MaxMemberNameLength = 32
 // MaxAgentNameLength bounds the composed agent name.
 const MaxAgentNameLength = 32
 
-// MaxNewInstanceNameLength bounds newly assigned team and definition names.
-const MaxNewInstanceNameLength = 25
+// MaxNewTemplateOrInstanceNameLength bounds newly assigned team and definition names.
+const MaxNewTemplateOrInstanceNameLength = 25
 
 var identifier = regexp.MustCompile(IdentifierPattern)
 
@@ -68,7 +68,7 @@ type InstanceName struct{ s string }
 
 // NewInstanceName checks a newly assigned name (at most 25 characters).
 func NewInstanceName(s string) (InstanceName, error) {
-	if err := plain(s, MaxNewInstanceNameLength, Team); err != nil {
+	if err := plain(s, MaxNewTemplateOrInstanceNameLength, Instance); err != nil {
 		return InstanceName{}, err
 	}
 	return InstanceName{s: s}, nil
@@ -76,7 +76,7 @@ func NewInstanceName(s string) (InstanceName, error) {
 
 // ParseInstanceName reads an existing name (at most 32 characters).
 func ParseInstanceName(s string) (InstanceName, error) {
-	if err := plain(s, 32, Team); err != nil {
+	if err := plain(s, 32, Instance); err != nil {
 		return InstanceName{}, err
 	}
 	return InstanceName{s: s}, nil
@@ -108,7 +108,7 @@ type TemplateName struct{ s string }
 
 // NewTemplateName checks a newly assigned name (at most 25 characters).
 func NewTemplateName(s string) (TemplateName, error) {
-	if err := plain(s, MaxNewInstanceNameLength, Template); err != nil {
+	if err := plain(s, MaxNewTemplateOrInstanceNameLength, Template); err != nil {
 		return TemplateName{}, err
 	}
 	return TemplateName{s: s}, nil

@@ -45,7 +45,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-eg7jes7f.js";
+} from "../chunk/nav-n27shx47.js";
 import {
   rowAddress,
   readOpen2,
@@ -54,7 +54,7 @@ import {
   globalTemplateNotice,
   globalPlaceNotice,
   noTeamTemplates
-} from "../chunk/nav-x7g766j3.js";
+} from "../chunk/nav-rptt8n1v.js";
 import {
   copyGroupOf,
   ProjectView

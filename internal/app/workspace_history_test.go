@@ -15,7 +15,7 @@ func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
 			f, env, _ := hqFixture(t)
 			log := launchlog.At(filepath.Join(f.state, "hergy", "launches"))
 			path := projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml"))
-			if err := log.Append(launchlog.Record{Command: command, Team: "core", Project: env.ProjectRoot.String(), TeamYAML: path.String()}); err != nil {
+			if err := log.Append(launchlog.Record{Command: command, Instance: "core", Project: env.ProjectRoot.String(), TeamYAML: path.String()}); err != nil {
 				t.Fatal(err)
 			}
 			h := newActivityRead(env).hq
@@ -50,14 +50,14 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	for _, project := range []string{f.proj, t.TempDir()} {
 		// These old entries carry real launch identity fields. Skipping empty team
 		// or definition names is insufficient to keep them out of history.
-		if err := log.Append(launchlog.Record{Command: "hire", Team: "legacy-alias", Project: project, TeamYAML: path.String(), Workspace: "proj-dev", WorkspaceID: hqProjectSession}); err != nil {
+		if err := log.Append(launchlog.Record{Command: "hire", Instance: "legacy-alias", Project: project, TeamYAML: path.String(), Workspace: "proj-dev", WorkspaceID: hqProjectSession}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if got, _ := launchlog.Projects(h.launchRecords()); !reflect.DeepEqual(got, before) {
 		t.Fatalf("hire introduced a project: got=%v want=%v", got, before)
 	}
-	if got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]; !found || got.Team != "core" {
+	if got, found := h.projectFacts(t.Context(), h.launchRecords(), h.act.projectViews()).last[env.ProjectRoot]; !found || got.Instance != "core" {
 		t.Fatalf("hire replaced project history: %+v %t", got, found)
 	}
 	if got := launchlog.LastInstancesByWorkspace(h.launchRecords())["proj-dev"]; got != "core" {
@@ -70,7 +70,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := RecordedInstanceNames(r.Team.Template)
+	names := RecordedInstanceNames(r.Instance.Template)
 	if len(names) != 1 || names[0].String() != "core" {
 		t.Fatalf("hire introduced an alias: %+v", names)
 	}

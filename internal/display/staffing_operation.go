@@ -53,13 +53,13 @@ func StaffingReport(report staffing.OperationReport) string {
 func launchNotice(r staffing.LaunchNotice) string {
 	switch r.Kind {
 	case staffing.BootCompleted:
-		return i18n.Tf("launcher.boot_complete", r.Team, r.TabID)
+		return i18n.Tf("launcher.boot_complete", r.Instance, r.TabID)
 	case staffing.BootPromptsSubmitted:
 		return i18n.T("launcher.boot_submitted")
 	case staffing.WatcherFailed:
-		return i18n.Tf("launcher.watcher_failed", r.Team, r.Cause.Error(), r.Team)
+		return i18n.Tf("launcher.watcher_failed", r.Instance, r.Cause.Error(), r.Instance)
 	case staffing.WatcherStarted:
-		return i18n.Tf("launcher.watcher_started", r.Team, r.Pane)
+		return i18n.Tf("launcher.watcher_started", r.Instance, r.Pane)
 	case staffing.WatcherSized:
 		return i18n.Tf("launcher.watcher_rows", r.Pane, r.Rows)
 	case staffing.MemberFocused:
@@ -75,7 +75,7 @@ func launchNotice(r staffing.LaunchNotice) string {
 	case staffing.MembersAdded:
 		return i18n.Tf("launcher.refresh_added", strings.Join(r.Members, ", "), tabNamed(r.Tab, r.TabID))
 	case staffing.ResendSuggested:
-		return i18n.Tf("next", i18n.Tf("launcher.refresh_added_next", r.Team)) + "\n"
+		return i18n.Tf("next", i18n.Tf("launcher.refresh_added_next", r.Instance)) + "\n"
 	case staffing.PromptsResent:
 		return i18n.Tf("launcher.reprompt_submitted", strings.Join(r.Members, ", "))
 	default:
@@ -98,7 +98,7 @@ func StartupWaitLine(wait *staffing.StartupWait) string {
 	tab := tabNamed(wait.Tab, wait.TabID)
 	switch wait.Operation {
 	case staffing.StartupUp:
-		return i18n.Tf("launcher.startup_next_up", tab, wait.Member, wait.Team, wait.Up)
+		return i18n.Tf("launcher.startup_next_up", tab, wait.Member, wait.Instance, wait.Up)
 	case staffing.StartupHire:
 		return i18n.Tf("launcher.startup_next_hire", tab, wait.Member)
 	case staffing.StartupRefresh:
@@ -111,7 +111,7 @@ func StartupWaitLine(wait *staffing.StartupWait) string {
 func startupCommand(next staffing.StartupContinuation, member string) string {
 	switch next.Operation {
 	case staffing.StartupUp:
-		return i18n.Tf("launcher.startup_command_up", next.Team, next.Up)
+		return i18n.Tf("launcher.startup_command_up", next.Instance, next.Up)
 	case staffing.StartupHire:
 		return i18n.T("launcher.startup_command_hire")
 	case staffing.StartupRefresh:

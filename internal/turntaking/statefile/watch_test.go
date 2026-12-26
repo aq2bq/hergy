@@ -9,7 +9,7 @@ import (
 func TestWatcherPendingReadingBeforeLegacyImport(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "team.json")
 	legacy := &LegacyState{
-		Team: "fixture", Holder: "recipient",
+		Instance: "fixture", Holder: "recipient",
 		Asked:   map[string]LegacyQuestion{"recipient": {Waiting: []string{"sender"}}},
 		Pending: map[string][]LegacyMessage{"other": {{From: "sender", Text: "queued"}}},
 	}

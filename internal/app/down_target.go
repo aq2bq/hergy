@@ -37,7 +37,7 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 	if read.Err != nil {
 		return DownTarget{}, read.Err
 	}
-	_, found := read.ByTeam[input.String()]
+	_, found := read.ByInstance[input.String()]
 	switch staffing.DownRequest(input.String()).AfterRegistrationRead(found) {
 	case staffing.DownUseRegistration:
 		target, _, err := registeredInstanceDown(read, input.String())
@@ -57,7 +57,7 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 	chosen, worker, err := staffingrex.PickDown(running, input)
 	if err == nil {
 		if worker != nil {
-			owner, _ := staffingrex.FindRunning(running, worker.Team.String())
+			owner, _ := staffingrex.FindRunning(running, worker.Instance.String())
 			return DownTarget{team: owner, worker: worker, tabs: tabs}, nil
 		}
 		return teamDownTarget(chosen, tabs), nil
@@ -68,8 +68,8 @@ func ResolveDown(input target.Input) (DownTarget, error) {
 // downRuns includes registrations whose tab is absent from the observation.
 func downRuns(read session) []staffingrex.Running {
 	var registrations []staffingfile.Reading
-	for _, name := range slices.Sorted(maps.Keys(read.ByTeam)) {
-		inventory := read.ByTeam[name]
+	for _, name := range slices.Sorted(maps.Keys(read.ByInstance)) {
+		inventory := read.ByInstance[name]
 		if inventory.Err == nil {
 			registrations = append(registrations, inventory.state)
 		}
@@ -79,7 +79,7 @@ func downRuns(read session) []staffingrex.Running {
 
 // registeredInstanceDown resolves a named run even when it has no Rex window.
 func registeredInstanceDown(read session, name string) (DownTarget, bool, error) {
-	inventory, found := read.ByTeam[name]
+	inventory, found := read.ByInstance[name]
 	if !found || inventory.Err != nil {
 		return DownTarget{}, found, inventory.Err
 	}
@@ -88,5 +88,5 @@ func registeredInstanceDown(read session, name string) (DownTarget, bool, error)
 
 // teamDownTarget assembles the close target from one team's observation.
 func teamDownTarget(one staffingrex.Running, tabs []staffingrex.InstanceTab) DownTarget {
-	return DownTarget{team: one, tabs: tabs, observed: staffingrex.ObserveInstanceDown(tabs, one.Team.Observation())}
+	return DownTarget{team: one, tabs: tabs, observed: staffingrex.ObserveInstanceDown(tabs, one.Instance.Observation())}
 }

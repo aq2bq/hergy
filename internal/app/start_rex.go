@@ -39,7 +39,7 @@ func startInNewRexSession(ctx context.Context, in StartInput, dest domainplace.R
 				req.Env = append(req.Env, key+"="+value)
 			}
 		}
-		template, name, lang = local.Team.Template.Name.String(), local.Team.Name.String(), i18n.HandedLanguage()
+		template, name, lang = local.Instance.Template.Name.String(), local.Instance.Name.String(), i18n.HandedLanguage()
 	}
 	req.Command = rexUpCommand(bin, template, name, lang, in)
 	req.Output = func(screen string, failed bool) {

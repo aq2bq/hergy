@@ -23,7 +23,7 @@ func turnAtomicWrites(stateDir string) []atomicWriteCase {
 		{
 			name: "turns legacy", caller: "turntaking/statefile.writeTurns", path: path, prefix: ".turns-",
 			write: func() error {
-				return turnfile.WriteLegacy(turnfile.Path(stateDir, team), &turnfile.LegacyState{Team: team, Holder: "human"})
+				return turnfile.WriteLegacy(turnfile.Path(stateDir, team), &turnfile.LegacyState{Instance: team, Holder: "human"})
 			},
 		},
 		{

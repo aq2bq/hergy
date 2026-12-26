@@ -40,8 +40,8 @@ import (
 
 // WatchInput selects the team and presentation sink for its watcher.
 type WatchInput struct {
-	Env  environment.Env
-	Team target.Input
+	Env      environment.Env
+	Instance target.Input
 
 	Log     bool
 	Width   func() int
@@ -53,7 +53,7 @@ type WatchInput struct {
 func WatchTurns(ctx context.Context, in WatchInput) error {
 	env := in.Env
 	stdout := eventWriter{in.Observe}
-	r, err := resolveInstance(env.Catalog(source.Disk{}), env.ProjectRoot, in.Team)
+	r, err := resolveInstance(env.Catalog(source.Disk{}), env.ProjectRoot, in.Instance)
 	if err != nil {
 		return err
 	}
@@ -73,14 +73,14 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	if in.Log {
-		return printTurnsLog(r.Team.Name.String(), turnfile.LogPath(dir, r.Team.Name.String()), stdout)
+		return printTurnsLog(r.Instance.Name.String(), turnfile.LogPath(dir, r.Instance.Name.String()), stdout)
 	}
-	logFile, err := turnfile.OpenLog(turnfile.LogPath(dir, r.Team.Name.String()))
+	logFile, err := turnfile.OpenLog(turnfile.LogPath(dir, r.Instance.Name.String()))
 	if err != nil {
 		return err
 	}
 	defer func() { _ = logFile.Close() }()
-	w := newTurnWatcher(r.ModelInstanceName(), r.Team.Template.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), turnfile.StampLog(logFile, time.Now))
+	w := newTurnWatcher(r.ModelInstanceName(), r.Instance.Template.Graph, bound, turnfile.Path(dir, r.Instance.Name.String()), turnfile.StampLog(logFile, time.Now))
 	w.generation = run.Generation()
 	store, err := staffingfile.Open()
 	if err != nil {
@@ -96,8 +96,8 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	w.band = newTurnBand(w.team.String(), in.Width, stdout)
 	defer w.band.End()
 	w.sessions = startSessionRecorder(r, w.clock, in.Observe)
-	w.signals = turnfile.SignalDir(dir, r.Team.Name.String())
-	w.tells = turnfile.TellDir(dir, r.Team.Name.String())
+	w.signals = turnfile.SignalDir(dir, r.Instance.Name.String())
+	w.tells = turnfile.TellDir(dir, r.Instance.Name.String())
 	var wired []string
 	for _, start := range r.Starts {
 		if start.Signal.Wired {

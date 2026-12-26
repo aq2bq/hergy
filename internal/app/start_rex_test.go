@@ -64,7 +64,7 @@ func TestNewRexSessionXDGEnvironment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			local := &Resolved{Team: ResolvedTeam{
+			local := &Resolved{Instance: ResolvedInstance{
 				Name:     team.Ref(),
 				Template: &templatefile.File{Template: settings.Template{Name: fixtureTemplateName()}},
 			}}

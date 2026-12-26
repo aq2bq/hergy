@@ -46,8 +46,8 @@ func Resolve(raw Seen, teams []Seen) (team, short Seen, ok bool) {
 // supplied independently, so deriving its agent cannot concatenate arbitrary observations.
 type ObservedWorker struct{ label, team, short Seen }
 
-// Team is the team part read from the tab.
-func (n ObservedWorker) Team() Seen { return n.team }
+// Instance is the team part read from the tab.
+func (n ObservedWorker) Instance() Seen { return n.team }
 
 // Short is the worker part read from the tab.
 func (n ObservedWorker) Short() Seen { return n.short }
@@ -71,8 +71,8 @@ func (n Seen) WorkerTab() (ObservedWorker, bool) {
 	return ObservedWorker{label: n, team: Seen{s: a}, short: Seen{s: b}}, true
 }
 
-// Team is the fallible conversion from an existing definition to a run name.
-func (n TemplateName) Team() (InstanceName, error) { return ParseInstanceName(n.s) }
+// InstanceName is the fallible conversion from an existing definition to a run name.
+func (n TemplateName) InstanceName() (InstanceName, error) { return ParseInstanceName(n.s) }
 
 // PaneLabel is either a model agent label, a watcher label, or a label read from
 // Rex. It cannot be implemented outside this package.

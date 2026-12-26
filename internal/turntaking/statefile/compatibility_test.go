@@ -26,7 +26,7 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	launch := staffing.Restore(staffing.Registration{Ref: "generation", Team: "demo", Invocations: map[string]staffing.Invocation{
+	launch := staffing.Restore(staffing.Registration{Ref: "generation", Instance: "demo", Invocations: map[string]staffing.Invocation{
 		"dev": {Label: "dev", ID: "dev-1", Pane: "dev-pane"},
 	}})
 	dev, _ := launch.Agent("dev")
@@ -89,7 +89,7 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 				}
 				if team == nil {
 					if legacy == nil {
-						legacy = &turnfile.LegacyState{Team: "demo", Holder: "human"}
+						legacy = &turnfile.LegacyState{Instance: "demo", Holder: "human"}
 					}
 					legacy.Roster = turnfile.LegacyRoster{Launch: launch.Ref(), Name: "demo", Members: roster, ReadAt: at}
 					team, err = turnfile.ImportLegacy(*legacy)

@@ -49,7 +49,7 @@ func LedgerFindings(def *templatefile.File, teams []domainname.Naming, writes []
 		}
 		name := writeName(write.Why)
 		if name == settings.QuestionAdd && judgesQuestion {
-			outside, err := asksOutsideTeam(def, teams, write.Node, decider)
+			outside, err := asksOutsideInstance(def, teams, write.Node, decider)
 			if err != nil {
 				return nil, err
 			}
@@ -89,10 +89,10 @@ func teamWriter(def *templatefile.File, teams []domainname.Naming, actor string)
 	return best, member, true
 }
 
-// asksOutsideTeam is whether a question's decider is no member of the team: the
+// asksOutsideInstance is whether a question's decider is no member of the team: the
 // human, another team, or nobody. A decider is written the way gy records a
 // writer, so a member's is its agent name.
-func asksOutsideTeam(def *templatefile.File, teams []domainname.Naming, node string, decider Decider) (bool, error) {
+func asksOutsideInstance(def *templatefile.File, teams []domainname.Naming, node string, decider Decider) (bool, error) {
 	who, err := decider(node)
 	if err != nil {
 		return false, err

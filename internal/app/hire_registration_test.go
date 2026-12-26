@@ -37,7 +37,7 @@ func TestRexHireRegistrationAtPlacementAndAfterFailure(t *testing.T) {
 			}
 			t.Setenv("HERGY_TEST_REGISTRATION_PROBE", store.Path(teamState(t, "demo").Name()))
 			writeFile(t, filepath.Join(root, tc.marker), tc.contents)
-			in := MemberInput{Env: env, Team: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
+			in := MemberInput{Env: env, Instance: opsTeam(t, "demo"), Now: fixedOpsTime, Timeout: 2000}
 			_, err = Hire(t.Context(), HireInput{MemberInput: in, Name: "helper", From: "a", Purpose: "research", Task: "Read the outline."})
 			if err == nil {
 				t.Fatal("expected hire to fail")

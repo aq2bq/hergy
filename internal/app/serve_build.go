@@ -34,7 +34,7 @@ type serveBuild struct {
 
 func (a *Reader) buildReader(checks source.FileChecks) teamBuild {
 	if a.builds == nil {
-		return buildTeam
+		return buildInstance
 	}
 	return func(cat *catalog.Catalog, entry staffingrex.Running) (*catalog.Catalog, *Resolved, error) {
 		return a.readBuild(cat, entry, checks)
@@ -70,7 +70,7 @@ func (a *Reader) pruneBuilds(read session) {
 	builds, unlock := a.builds.Lock()
 	defer unlock()
 	maps.DeleteFunc(builds, func(team domainname.InstanceName, _ serveBuild) bool {
-		_, found := read.ByTeam[team.String()]
+		_, found := read.ByInstance[team.String()]
 		return !found
 	})
 }

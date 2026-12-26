@@ -20,14 +20,14 @@ import (
 
 // TranscriptInput selects a team's recorded run. Run zero selects the last run.
 type TranscriptInput struct {
-	Team domainname.InstanceName
-	Run  int
-	Now  func() time.Time
+	Instance domainname.InstanceName
+	Run      int
+	Now      func() time.Time
 }
 
 // TranscriptResult contains the selected run, ordered rows and session reports.
 type TranscriptResult struct {
-	Team     string              `json:"team"`
+	Instance string              `json:"team"`
 	Run      int                 `json:"run"`
 	Rows     []TranscriptRow     `json:"rows"`
 	Sessions []TranscriptSession `json:"sessions"`
@@ -70,32 +70,32 @@ func ReadTranscript(ctx context.Context, in TranscriptInput) (TranscriptResult, 
 	if err != nil {
 		return TranscriptResult{}, err
 	}
-	history, err := log.History(in.Team)
+	history, err := log.History(in.Instance)
 	if err != nil {
 		return TranscriptResult{}, err
 	}
 	runs := history.Runs
 	if len(runs) == 0 && len(history.Unassigned) == 0 {
-		return TranscriptResult{}, i18n.Errorf("transcript.no_team", in.Team.String())
+		return TranscriptResult{}, i18n.Errorf("transcript.no_team", in.Instance.String())
 	}
 	run := in.Run
 	if run == 0 {
 		run = len(runs)
 	}
-	result := TranscriptResult{Team: in.Team.String(), Run: run, Rows: []TranscriptRow{}, Sessions: []TranscriptSession{}}
+	result := TranscriptResult{Instance: in.Instance.String(), Run: run, Rows: []TranscriptRow{}, Sessions: []TranscriptSession{}}
 	if len(runs) == 0 {
-		result.Sessions = append(result.Sessions, TranscriptSession{Session: 1, Name: result.Team, Reason: "format"})
+		result.Sessions = append(result.Sessions, TranscriptSession{Session: 1, Name: result.Instance, Reason: "format"})
 		return result, nil
 	}
 	if run < 1 || run > len(runs) {
-		return result, i18n.Errorf("transcript.no_run", in.Team.String(), run)
+		return result, i18n.Errorf("transcript.no_run", in.Instance.String(), run)
 	}
 	archive := runs[run-1]
 	live := transcriptInventory{read: sync.OnceValue(func() session { return readSession(ctx) }), at: now}
-	selected := transcriptCandidates(history.Team, archive, live)
+	selected := transcriptCandidates(history.Instance, archive, live)
 	if len(archive.Damaged) != 0 || len(selected) == 0 {
 		if len(selected) == 0 {
-			selected = []transcriptCandidate{{name: result.Team, reason: sessionlog.ReasonCode(sessionlog.StartFailed)}}
+			selected = []transcriptCandidate{{name: result.Instance, reason: sessionlog.ReasonCode(sessionlog.StartFailed)}}
 		}
 		if len(archive.Damaged) != 0 {
 			for i := range selected {
@@ -230,7 +230,7 @@ func (l transcriptInventory) current(name domainname.InstanceName, generation st
 	if inventory.Err != nil {
 		return nil
 	}
-	read, ok := inventory.ByTeam[name.String()]
+	read, ok := inventory.ByInstance[name.String()]
 	if !ok || read.state.Generation().String() != generation {
 		return nil
 	}
