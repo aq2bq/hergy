@@ -110,26 +110,6 @@ type EdgeRecord struct {
 	From, To PartyRecord
 }
 
-// TurnLogRecord preserves an ordered fact for projecting the turn display.
-type TurnLogRecord struct {
-	Kind       TurnLogKind
-	At         time.Time
-	Turn       *TurnRecord
-	Handoff    *HandoffRecord
-	Member     *MemberRecord
-	Resolution TurnResultKind
-	Reason     OutsideReason
-	Legacy     *LegacyDisplayRecord
-}
-
-// LegacyDisplayRecord is the display observed in an imported file.
-type LegacyDisplayRecord struct {
-	Holder, From           string
-	HolderParty, FromParty PartyRecord
-	Since                  time.Time
-	Why                    OutsideReason
-}
-
 // HookRecord preserves how the model accounted for an accepted reply.
 type HookRecord struct {
 	Agent       staffing.AgentRef
@@ -157,13 +137,7 @@ func (t *Instance) Record() InstanceRecord {
 	record := InstanceRecord{Launch: t.launch, Participations: related(t.members, w.member),
 		Handoffs: related(t.handoffs, w.handoff), Edges: related(t.edges, w.edge), Openings: related(t.openings(), w.handoff)}
 	for _, entry := range t.turnsLog {
-		line := TurnLogRecord{Kind: entry.Kind, At: entry.At, Turn: w.turn(entry.Turn), Handoff: w.handoff(entry.Handoff),
-			Member: w.member(entry.Member), Resolution: entry.Resolution, Reason: entry.Reason}
-		if d := entry.Legacy; d != nil {
-			line.Legacy = &LegacyDisplayRecord{Holder: d.legacyHolder, From: d.legacyFrom, HolderParty: w.party(d.Holder),
-				FromParty: w.party(d.From), Since: d.Since, Why: d.Why}
-		}
-		record.Log = append(record.Log, line)
+		record.Log = append(record.Log, w.writeLog(entry))
 	}
 	for key, destination := range t.hookReplies {
 		record.Hooks = append(record.Hooks, HookRecord{Agent: key.Agent, Signal: key.Fact, Destination: destination})
@@ -308,14 +282,12 @@ func Restore(record InstanceRecord) (*Instance, error) {
 	}
 	t.members, t.handoffs, t.edges = related(record.Participations, r.member), related(record.Handoffs, r.handoff), related(record.Edges, r.edge)
 	for _, entry := range record.Log {
-		line := turnLogEntry{Kind: entry.Kind, At: entry.At, Turn: r.turn(entry.Turn),
-			Handoff: r.handoff(entry.Handoff), Member: r.member(entry.Member), Resolution: entry.Resolution, Reason: entry.Reason}
-		if d := entry.Legacy; d != nil {
-			line.Legacy = &DisplayTurn{Holder: r.party(d.HolderParty), From: r.party(d.FromParty), Since: d.Since, Why: d.Why,
-				legacyDisplay: true, legacyHolder: d.Holder, legacyFrom: d.From}
+		fact := r.readLogFact(entry)
+		if fact == nil {
+			r.valid = false
+			continue
 		}
-		r.valid = r.valid && validLogEntry(line)
-		t.turnsLog = append(t.turnsLog, line)
+		t.turnsLog = append(t.turnsLog, turnLogEntry{At: entry.At, Fact: fact})
 	}
 	if len(record.Hooks) != 0 {
 		t.hookReplies = make(map[hookKey]HookReplyDestination, len(record.Hooks))
@@ -432,20 +404,5 @@ func (r *recordReader) linkMessages() {
 		if tell.handoff != nil {
 			tell.message = tell.handoff.message
 		}
-	}
-}
-
-func validLogEntry(line turnLogEntry) bool {
-	switch line.Kind {
-	case OutsideTurnStarted, TurnResolved, QuestionFailed:
-		return line.Turn != nil
-	case DeliveryAttempted, HandoffReturned:
-		return line.Handoff != nil
-	case MemberDeparted, HolderExited:
-		return line.Member != nil
-	case LegacyDisplayRead:
-		return line.Legacy != nil
-	default:
-		return false
 	}
 }

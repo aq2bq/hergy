@@ -85,7 +85,7 @@ func (t *Instance) workingStarted(a *Agent, at time.Time, firstReading bool) (*t
 	}
 	shown := !recorded && !firstReading
 	if shown {
-		t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: OutsideTurnStarted, At: at, Turn: turn})
+		t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: outsideTurnStartedFact{Turn: turn}})
 	}
 	return turn, shown
 }
@@ -161,23 +161,6 @@ const (
 	DeliveryUndelivered OutsideReason = "undelivered"
 	RecipientExited     OutsideReason = "recipient-exited"
 	EndUnconfirmed      OutsideReason = "end-unconfirmed"
-)
-
-// TurnResultKind is the resolution code kept in the turn log and checkpoint.
-type TurnResultKind uint8
-
-// Resolution codes keep their checkpoint values.
-const (
-	// TurnRested and the remaining outcomes describe completion and handoff actions.
-	TurnRested TurnResultKind = iota
-	TurnPassed
-	TurnReturnedToOutside
-	TurnAsked
-	AnswerBoxed
-	AnswerDelivered
-	TurnEndUnseen
-	QuestionBoxed
-	QuestionUpdated
 )
 
 type turnResult struct {
@@ -367,7 +350,7 @@ func (t *Instance) resolveAwaiting(handoffs []*handoff, last *turn, at time.Time
 			(h.turn == last || h.acceptedDuring == last) {
 			h.unseenEnd = last
 		}
-		t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: HandoffReturned, At: at, Handoff: h, Reason: reason})
+		t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: handoffReturnedFact{Handoff: h, Reason: reason}})
 	}
 	if len(folded) == 0 {
 		return nil

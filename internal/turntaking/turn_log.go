@@ -5,64 +5,105 @@ import (
 	"time"
 )
 
-// TurnLogKind distinguishes the facts the watcher records.
-type TurnLogKind uint8
-
-// Log kinds describe changes recorded by the watcher.
-const (
-	// OutsideTurnStarted and the remaining kinds describe observable changes.
-	OutsideTurnStarted TurnLogKind = iota
-	TurnResolved
-	DeliveryAttempted
-	HandoffReturned
-	QuestionFailed
-	MemberDeparted
-	LegacyDisplayRead
-	HolderExited
-)
-
-// TurnLogEntry is one ordered turn-taking fact. Entries with identical
+// turnLogEntry is one ordered turn-taking fact. Entries with identical
 // timestamps are still ordered by their position in the log.
 type turnLogEntry struct {
-	Kind       TurnLogKind
-	At         time.Time
-	Turn       *turn
-	Resolution TurnResultKind
-	Handoff    *handoff
-	Reason     OutsideReason
-	Member     *Member
-	Legacy     *DisplayTurn
+	At   time.Time
+	Fact turnLogFact
 }
 
+//sumtype:decl
+type turnLogFact interface{ turnLogFact() }
+
+type (
+	outsideTurnStartedFact struct{ Turn *turn }
+	turnResolvedFact       struct {
+		Turn       *turn
+		Resolution turnResolution
+	}
+	deliveryAttemptedFact struct{ Handoff *handoff }
+	handoffReturnedFact   struct {
+		Handoff *handoff
+		Reason  OutsideReason
+	}
+	questionFailedFact    struct{ Turn *turn }
+	memberDepartedFact    struct{ Member *Member }
+	holderExitedFact      struct{ Member *Member }
+	legacyDisplayReadFact struct{ Display DisplayTurn }
+)
+
+func (outsideTurnStartedFact) turnLogFact() {}
+func (turnResolvedFact) turnLogFact()       {}
+func (deliveryAttemptedFact) turnLogFact()  {}
+func (handoffReturnedFact) turnLogFact()    {}
+func (questionFailedFact) turnLogFact()     {}
+func (memberDepartedFact) turnLogFact()     {}
+func (holderExitedFact) turnLogFact()       {}
+func (legacyDisplayReadFact) turnLogFact()  {}
+
+//sumtype:decl
+type turnResolution interface{ turnResolution() }
+
+type (
+	restedResolution            struct{}
+	passedResolution            struct{}
+	returnedToOutsideResolution struct{ Reason OutsideReason }
+	askedResolution             struct{ Handoff *handoff }
+	askedWithoutHandoff         struct{}
+	answerBoxedResolution       struct{}
+	answerDeliveredResolution   struct{}
+	endUnseenResolution         struct{}
+	questionBoxedResolution     struct{}
+	questionUpdatedResolution   struct{}
+	unknownResolution           struct{ Code uint8 }
+)
+
+func (restedResolution) turnResolution()            {}
+func (passedResolution) turnResolution()            {}
+func (returnedToOutsideResolution) turnResolution() {}
+func (askedResolution) turnResolution()             {}
+func (askedWithoutHandoff) turnResolution()         {}
+func (answerBoxedResolution) turnResolution()       {}
+func (answerDeliveredResolution) turnResolution()   {}
+func (endUnseenResolution) turnResolution()         {}
+func (questionBoxedResolution) turnResolution()     {}
+func (questionUpdatedResolution) turnResolution()   {}
+func (unknownResolution) turnResolution()           {}
+
 func (t *Instance) logTurnResult(result turnResult, at time.Time) turnResult {
-	entry := turnLogEntry{Kind: TurnResolved, At: at, Turn: result.Turn}
+	var resolution turnResolution
 	switch outcome := result.Outcome.(type) {
 	case restedOutcome:
-		entry.Resolution = TurnRested
+		resolution = restedResolution{}
 	case passedOutcome:
-		entry.Resolution = TurnPassed
+		resolution = passedResolution{}
 	case returnedToOutsideOutcome:
-		entry.Resolution, entry.Reason = TurnReturnedToOutside, outcome.Why
+		resolution = returnedToOutsideResolution{Reason: outcome.Why}
 	case askedOutcome:
-		entry.Resolution = TurnAsked
 		outcome.Question.askedAt = at
+		var opener *handoff
 		for _, handoff := range outcome.Question.handoffs {
 			if handoff.From().member != nil {
-				entry.Handoff = handoff
+				opener = handoff
 			}
 		}
+		if opener == nil {
+			resolution = askedWithoutHandoff{}
+		} else {
+			resolution = askedResolution{Handoff: opener}
+		}
 	case answerBoxedOutcome:
-		entry.Resolution = AnswerBoxed
+		resolution = answerBoxedResolution{}
 	case answerDeliveredOutcome:
-		entry.Resolution = AnswerDelivered
+		resolution = answerDeliveredResolution{}
 	case endUnseenOutcome:
-		entry.Resolution = TurnEndUnseen
+		resolution = endUnseenResolution{}
 	case questionBoxedOutcome:
-		entry.Resolution = QuestionBoxed
+		resolution = questionBoxedResolution{}
 	case questionUpdatedOutcome:
-		entry.Resolution = QuestionUpdated
+		resolution = questionUpdatedResolution{}
 	}
-	t.turnsLog = append(t.turnsLog, entry)
+	t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: turnResolvedFact{Turn: result.Turn, Resolution: resolution}})
 	return result
 }
 
@@ -74,38 +115,37 @@ func (t *Instance) DisplayTurn() DisplayTurn {
 func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 	outside := FromOutside(OutsideUnidentified)
 	for i, entry := range slices.Backward(entries) {
-
-		switch entry.Kind {
-		case LegacyDisplayRead:
-			return *entry.Legacy
-		case OutsideTurnStarted:
-			return DisplayTurn{Holder: entry.Turn.agent.member.Party(), From: outside, Since: entry.At}
-		case TurnResolved:
-			member := entry.Turn.agent.member.Party()
-			switch entry.Resolution {
-			case TurnRested, TurnReturnedToOutside:
-				return DisplayTurn{Holder: outside, From: member, Since: entry.At, Why: entry.Reason}
-			case TurnAsked:
-				if entry.Handoff == nil {
-					return DisplayTurn{Holder: member, From: outside, Since: entry.At}
-				}
-				return DisplayTurn{Holder: member, From: entry.Handoff.From(), Handoff: entry.Handoff.view(), Since: entry.At}
-			case TurnPassed, AnswerBoxed, AnswerDelivered, TurnEndUnseen, QuestionBoxed, QuestionUpdated:
-				// These records do not change the display.
-
+		switch fact := entry.Fact.(type) {
+		case legacyDisplayReadFact:
+			return fact.Display
+		case outsideTurnStartedFact:
+			return DisplayTurn{Holder: fact.Turn.agent.member.Party(), From: outside, Since: entry.At}
+		case turnResolvedFact:
+			member := fact.Turn.agent.member.Party()
+			switch resolution := fact.Resolution.(type) {
+			case restedResolution:
+				return DisplayTurn{Holder: outside, From: member, Since: entry.At}
+			case returnedToOutsideResolution:
+				return DisplayTurn{Holder: outside, From: member, Since: entry.At, Why: resolution.Reason}
+			case askedResolution:
+				return DisplayTurn{Holder: member, From: resolution.Handoff.From(), Handoff: resolution.Handoff.view(), Since: entry.At}
+			case askedWithoutHandoff:
+				return DisplayTurn{Holder: member, From: outside, Since: entry.At}
+			case passedResolution, answerBoxedResolution, answerDeliveredResolution, endUnseenResolution, questionBoxedResolution, questionUpdatedResolution, unknownResolution:
+				// These records leave the preceding display in effect.
 			}
-		case DeliveryAttempted:
-			return DisplayTurn{Holder: entry.Handoff.To(), From: entry.Handoff.From(), Handoff: entry.Handoff.view(), Since: entry.At}
-		case HandoffReturned:
-			return DisplayTurn{Holder: outside, From: entry.Handoff.From(), Handoff: entry.Handoff.view(), Since: entry.At, Why: entry.Reason}
-		case QuestionFailed:
-			return DisplayTurn{Holder: outside, From: entry.Turn.agent.member.Party(), Since: entry.At, Why: Unanswered}
-		case HolderExited:
-			return DisplayTurn{Holder: outside, From: entry.Member.Party(), Since: entry.At, Why: RecipientExited}
-		case MemberDeparted:
+		case deliveryAttemptedFact:
+			return DisplayTurn{Holder: fact.Handoff.To(), From: fact.Handoff.From(), Handoff: fact.Handoff.view(), Since: entry.At}
+		case handoffReturnedFact:
+			return DisplayTurn{Holder: outside, From: fact.Handoff.From(), Handoff: fact.Handoff.view(), Since: entry.At, Why: fact.Reason}
+		case questionFailedFact:
+			return DisplayTurn{Holder: outside, From: fact.Turn.agent.member.Party(), Since: entry.At, Why: Unanswered}
+		case holderExitedFact:
+			return DisplayTurn{Holder: outside, From: fact.Member.Party(), Since: entry.At, Why: RecipientExited}
+		case memberDepartedFact:
 			previous := projectDisplayTurn(entries[:i])
-			if previous.Holder == entry.Member.Party() {
-				return DisplayTurn{Holder: outside, From: entry.Member.Party(), Since: entry.At, Why: Unanswered}
+			if previous.Holder == fact.Member.Party() {
+				return DisplayTurn{Holder: outside, From: fact.Member.Party(), Since: entry.At, Why: Unanswered}
 			}
 			return previous
 		}

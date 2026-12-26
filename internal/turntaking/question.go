@@ -125,7 +125,7 @@ func (t *Instance) questionFailed(q *question, at time.Time) {
 	member.question = nil
 	q.state = QuestionUnanswered
 	setHandoffs(q.handoffs, ReturnedToOutside)
-	t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: QuestionFailed, At: at, Turn: q.turn})
+	t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: questionFailedFact{Turn: q.turn}})
 }
 
 func (t *Instance) abandonQuestion(q *question) {
