@@ -87,6 +87,10 @@ func TestInboxWatcherTakesOverWithoutDeliveringBeforeSave(t *testing.T) {
 	f.set("demo-lead", "idle", 1)
 	f.w.tick()
 	recipient := f.w.watch.Instance().NamedMember("lead").Ref()
+	stale, err := turntaking.Restore(f.w.watch.Instance().Record())
+	if err != nil {
+		t.Fatal(err)
+	}
 	f.w.closeInbox()
 	lease, err := turnfile.TryWatchInbox(f.w.inbox)
 	if err != nil || lease == nil {
@@ -112,6 +116,15 @@ func TestInboxWatcherTakesOverWithoutDeliveringBeforeSave(t *testing.T) {
 	f.w.tick()
 	if f.w.inboxLock == nil || len(prompt.deliveries) != 0 {
 		t.Fatalf("takeover before stopped: deliveries=%v", prompt.deliveries)
+	}
+	// Another watcher saves its earlier model before this reader stops.
+	if err := turnfile.Write(f.w.watch.Path, "demo", stale); err != nil {
+		t.Fatal(err)
+	}
+	f.w.closeInbox()
+	f.w.tick()
+	if state := f.w.watch.Instance().TeamMessageState(input); state != turntaking.InboxPending {
+		t.Fatalf("takeover lost a message after a stale checkpoint write: %v", state)
 	}
 	if err := turnfile.WriteInbox(f.w.inbox, turntaking.TeamMessage{
 		Sender: input.Sender, Recipient: input.Recipient, At: f.now, Text: "another message",
