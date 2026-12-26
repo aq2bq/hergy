@@ -193,7 +193,8 @@ func (t *Instance) Member(ref staffing.MemberRef) *Member {
 
 func (t *Instance) addMember(ref staffing.MemberRef, label string) *Member {
 	if t.launch == "" || t.launch != ref.Launch || ref.Name == "" || label == "" || t.Member(ref) != nil || slices.ContainsFunc(t.turnsLog, func(entry turnLogEntry) bool {
-		return entry.Kind == MemberDeparted && entry.Member.ref == ref
+		departed, ok := entry.Fact.(memberDepartedFact)
+		return ok && departed.Member.ref == ref
 	}) {
 		return nil
 	}
@@ -349,7 +350,7 @@ func (t *Instance) retainParticipations(at time.Time, members ...*Member) bool {
 				q.state = QuestionUnanswered
 			}
 			if m.agent != nil {
-				t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: MemberDeparted, At: at, Member: m})
+				t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: memberDepartedFact{Member: m}})
 			}
 			m.agent, m.question, m.box, m.hire, m.waitingQuestions = nil, nil, nil, nil, nil
 			changed = true

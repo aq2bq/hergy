@@ -188,6 +188,9 @@ func TestHomeBoxKeepsEverySender(t *testing.T) {
 	if !slices.Equal(end.Waiting, []*Member{r.lead, r.spec}) {
 		t.Fatalf("waiting = %v", end.Waiting)
 	}
+	if display := r.DisplayTurn(); display.Handoff != second.handoff.view() {
+		t.Fatalf("asked turn opener = %+v, want the last member handoff", display.Handoff)
+	}
 }
 
 func TestHomeFoldedTellAfterABusyTurn(t *testing.T) {
@@ -238,8 +241,11 @@ func TestDisplayFollowsLogOrderAtTheSameTimestamp(t *testing.T) {
 	requireWaits(t, r.Instance, "lead → dev", "dev → spec")
 	requireDisplay(t, r.Instance, "spec", "dev", "")
 	entries := r.turnsLog
-	if len(entries) != 2 || entries[0].At != entries[1].At || entries[1].Kind != DeliveryAttempted {
+	if len(entries) != 2 || entries[0].At != entries[1].At {
 		t.Fatalf("log = %+v", entries)
+	}
+	if _, ok := entries[1].Fact.(deliveryAttemptedFact); !ok {
+		t.Fatalf("last fact = %+v, want a delivery attempt", entries[1].Fact)
 	}
 	r.Roster(at, r.lead, r.dev)
 	requireDisplay(t, r.Instance, "human", "spec", Unanswered)

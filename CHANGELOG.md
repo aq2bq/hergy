@@ -15,6 +15,8 @@
   previously pointed to `roles/<role>.yaml`.
 - Return the handoff to the human when a member answers a restored handoff
   question by choosing their own name. In 0.18.0, this could crash the watcher.
+- Skip a queued handoff question when all the members waiting for the reply
+  have left. Starting in 0.18.0, asking that question could crash the watcher.
 
 ## 0.18.0 - 2026-12-25
 

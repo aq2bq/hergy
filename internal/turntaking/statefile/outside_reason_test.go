@@ -42,16 +42,8 @@ func TestOutsideReasonsKeepLegacyAndCheckpointWire(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			record := teamInstance.Record()
 			if got := teamInstance.DisplayTurn().Why; got != tc.reason {
 				t.Fatalf("legacy reason = %q, want %q", got, tc.reason)
-			}
-			// A checkpoint carries a reason on log entries as well as the
-			// reason observed in an imported display.
-			record.Log[0].Reason = tc.reason
-			teamInstance, err = turntaking.Restore(record)
-			if err != nil {
-				t.Fatal(err)
 			}
 			if err := Write(path, "fixture", teamInstance); err != nil {
 				t.Fatal(err)
@@ -88,15 +80,15 @@ func TestOutsideReasonsKeepLegacyAndCheckpointWire(t *testing.T) {
 				t.Fatalf("expected one saved log entry: %s", raw)
 			}
 			entry := wire.Model.Log[0]
-			if entry.Reason == nil || entry.Legacy.Why == nil || *entry.Reason != tc.wire || *entry.Legacy.Why != tc.wire {
-				t.Fatalf("checkpoint reason must be %q: %s", tc.wire, raw)
+			if entry.Reason == nil || *entry.Reason != "" || entry.Legacy.Why == nil || *entry.Legacy.Why != tc.wire {
+				t.Fatalf("want an empty log reason and legacy reason %q: %s", tc.wire, raw)
 			}
 			restored, legacy, err := ReadInstance(path)
 			if err != nil || restored == nil || legacy != nil {
 				t.Fatalf("checkpoint read = %v, %+v, %v", restored, legacy, err)
 			}
-			if restored.DisplayTurn().Why != tc.reason || restored.Record().Log[0].Reason != tc.reason {
-				t.Fatalf("checkpoint changed the reason %q", tc.reason)
+			if restored.DisplayTurn().Why != tc.reason || restored.Record().Log[0].Reason != "" {
+				t.Fatalf("want an empty log reason and restored display reason %q", tc.reason)
 			}
 		})
 	}

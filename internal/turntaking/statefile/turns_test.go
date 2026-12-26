@@ -185,3 +185,62 @@ func TestCheckpointKeepsCompletionAndHookJSON(t *testing.T) {
 		t.Errorf("checkpoint hook key = %s, want %s", got, wantHook)
 	}
 }
+
+func TestUnknownTurnResolutionSurvivesCheckpointSave(t *testing.T) {
+	at := time.Unix(123, 0).UTC()
+	const unknown turntaking.TurnResultKind = 241
+	display := roundTripTurnResolution(t, at, unknown)
+	if display.Holder != "dev" || !display.Since.Equal(at) {
+		t.Fatalf("unknown resolution changed the preceding display: %+v", display)
+	}
+}
+
+func TestAskedWithoutHandoffSurvivesCheckpointSave(t *testing.T) {
+	at := time.Unix(123, 0).UTC()
+	display := roundTripTurnResolution(t, at, turntaking.TurnAsked)
+	if display.Holder != "dev" || display.From != turntaking.FromOutside(turntaking.OutsideUnidentified).Label() ||
+		!display.Since.Equal(at.Add(time.Second)) {
+		t.Fatalf("display = %+v, want dev with an unidentified opener", display)
+	}
+}
+
+func roundTripTurnResolution(t *testing.T, at time.Time, resolution turntaking.TurnResultKind) turntaking.DisplayReading {
+	t.Helper()
+	member := &turntaking.MemberRecord{Name: "dev", Ref: staffing.MemberRef{Launch: "fixture", Name: "dev"}}
+	agent := &turntaking.AgentRecord{Member: member, Ref: staffing.AgentRef{Member: member.Ref, ID: "dev-1", Pane: "dev-pane"}}
+	member.Agent = agent
+	turn := &turntaking.TurnRecord{Agent: agent, Start: turntaking.OutsideStartInference, StartedAt: at}
+	record := turntaking.InstanceRecord{Launch: member.Ref.Launch, Participations: []*turntaking.MemberRecord{member}, Log: []turntaking.TurnLogRecord{
+		{Kind: turntaking.OutsideTurnStarted, At: at, Turn: turn},
+		{Kind: turntaking.TurnResolved, At: at.Add(time.Second), Turn: turn, Resolution: resolution},
+	}}
+	var wire struct {
+		Model savedInstance `json:"turntaking"`
+	}
+	wire.Model = savedInstance{Checkpoint: captureCheckpoint(record), Instance: "fixture"}
+	path := filepath.Join(t.TempDir(), "turns.json")
+	if err := writeTurns(path, wire); err != nil {
+		t.Fatal(err)
+	}
+
+	instance, legacy, err := ReadInstance(path)
+	if err != nil || instance == nil || legacy != nil {
+		t.Fatalf("read checkpoint resolution = %v, %+v, %v", instance, legacy, err)
+	}
+	display := instance.DisplayReading()
+	if err := Write(path, "fixture", instance); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire.Model = savedInstance{}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	if log := wire.Model.Log; len(log) != 2 || log[1].Kind != turntaking.TurnResolved || log[1].Resolution != resolution || log[1].Handoff != 0 {
+		t.Fatalf("saved log = %+v, want resolution %d with no handoff in the second entry", log, resolution)
+	}
+	return display
+}

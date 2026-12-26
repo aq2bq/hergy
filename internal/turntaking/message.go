@@ -141,7 +141,7 @@ func (t *Instance) deliverBox(m *Member, at time.Time) *boxDelivery {
 
 func (t *Instance) recordDeliveryAttempt(h *handoff, at time.Time) {
 	h.message.lastAttempt = at
-	t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: DeliveryAttempted, At: at, Handoff: h})
+	t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: deliveryAttemptedFact{Handoff: h}})
 }
 
 func (t *Instance) deliveryReceived(d *boxDelivery) {

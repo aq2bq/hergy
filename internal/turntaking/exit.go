@@ -68,7 +68,7 @@ func (t *Instance) SettleExit(disposition recovery.RecipientDisposition, at time
 	}
 	member.box = nil
 	if !returned && t.DisplayTurn().Holder == member.Party() {
-		t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: HolderExited, At: at, Member: member})
+		t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: holderExitedFact{Member: member}})
 	}
 	return true
 }
@@ -78,5 +78,5 @@ func (t *Instance) returnAfterExit(h *handoff, at time.Time) {
 	if msg := h.message; msg != nil && (msg.state == Boxed || msg.state == Submitted) {
 		msg.state = Undelivered
 	}
-	t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: HandoffReturned, At: at, Handoff: h, Reason: RecipientExited})
+	t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: handoffReturnedFact{Handoff: h, Reason: RecipientExited}})
 }

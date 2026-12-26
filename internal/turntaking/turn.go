@@ -85,7 +85,7 @@ func (t *Instance) workingStarted(a *Agent, at time.Time, firstReading bool) (*t
 	}
 	shown := !recorded && !firstReading
 	if shown {
-		t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: OutsideTurnStarted, At: at, Turn: turn})
+		t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: outsideTurnStartedFact{Turn: turn}})
 	}
 	return turn, shown
 }
@@ -163,23 +163,6 @@ const (
 	EndUnconfirmed      OutsideReason = "end-unconfirmed"
 )
 
-// TurnResultKind is the resolution code kept in the turn log and checkpoint.
-type TurnResultKind uint8
-
-// Resolution codes keep their checkpoint values.
-const (
-	// TurnRested and the remaining outcomes describe completion and handoff actions.
-	TurnRested TurnResultKind = iota
-	TurnPassed
-	TurnReturnedToOutside
-	TurnAsked
-	AnswerBoxed
-	AnswerDelivered
-	TurnEndUnseen
-	QuestionBoxed
-	QuestionUpdated
-)
-
 type turnResult struct {
 	Turn      *turn
 	Corrected bool
@@ -200,6 +183,7 @@ type (
 	askedOutcome struct {
 		Question *question
 		Waiting  []*Member
+		Opener   *handoff
 	}
 	answerBoxedOutcome struct {
 		Question *question
@@ -222,6 +206,17 @@ type (
 		Waiting  []*Member
 	}
 )
+
+// newAskedOutcome uses the last member handoff as the opening shown in the log.
+// Callers have already checked that at least one member is waiting.
+func newAskedOutcome(q *question, waiting []*Member) askedOutcome {
+	for _, opener := range slices.Backward(q.handoffs) {
+		if opener.from.member != nil {
+			return askedOutcome{Question: q, Waiting: waiting, Opener: opener}
+		}
+	}
+	panic("an asked turn requires a member handoff")
+}
 
 func (t *Instance) finish(turn *turn, end TurnEnd, reply string) turnResult {
 	return t.finishRead(turn, end, reply, end.At)
@@ -285,7 +280,7 @@ func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault, boxQuest
 			return turnResult{Turn: turn, Outcome: questionBoxedOutcome{Question: q, Waiting: waiting}}
 		}
 		m.question = q
-		return turnResult{Turn: turn, Outcome: askedOutcome{Question: q, Waiting: waiting}}
+		return turnResult{Turn: turn, Outcome: newAskedOutcome(q, waiting)}
 	}
 }
 
@@ -367,7 +362,7 @@ func (t *Instance) resolveAwaiting(handoffs []*handoff, last *turn, at time.Time
 			(h.turn == last || h.acceptedDuring == last) {
 			h.unseenEnd = last
 		}
-		t.turnsLog = append(t.turnsLog, turnLogEntry{Kind: HandoffReturned, At: at, Handoff: h, Reason: reason})
+		t.turnsLog = append(t.turnsLog, turnLogEntry{At: at, Fact: handoffReturnedFact{Handoff: h, Reason: reason}})
 	}
 	if len(folded) == 0 {
 		return nil
