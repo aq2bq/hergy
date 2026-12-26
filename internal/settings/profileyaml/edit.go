@@ -13,45 +13,54 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// OpKind is which one edit an Op is.
-type OpKind int
-
-const (
-	// OpSetKind writes one profile's kind.
-	OpSetKind OpKind = iota
-	// OpSetArgs writes one profile's args.
-	OpSetArgs
-	// OpSetEnv writes one profile's env.
-	OpSetEnv
-	// OpAdd appends one profile to the file.
-	OpAdd
-	// OpRemove takes one profile out of the file.
-	OpRemove
-	// OpRename writes another name on one profile's key.
-	OpRename
-	// OpSetModelSetting writes or removes one model setting.
-	OpSetModelSetting
-)
-
-// Op is one edit to a profiles.yaml: one profile, one change. Build it with the
-// constructors below, which name the fields each kind reads.
+// Op is one edit to a profiles.yaml. An edit naming a missing profile is
+// refused so an action on a stale row cannot silently do nothing (I8).
 //
-// An op that names a profile the file does not hold is an error rather than a
-// silent no-op, so a screen that acts on a stale page is told rather than
-// writing nothing (I8).
-type Op struct {
-	Kind       OpKind
-	Name       string             // the profile the op names
-	KindName   string             // OpSetKind, OpAdd: the kind it runs
-	NewName    string             // OpRename: the name it is written with
-	Args       []string           // OpSetArgs
-	EnvPairs   []settings.EnvPair // OpSetEnv: the pairs in the order the screen shows them
-	modelKey   string
-	modelValue *yaml.Node
+//sumtype:decl
+type Op interface{ profileEdit() }
+
+// KindEdit changes a profile's agent kind.
+type KindEdit struct{ Name, Kind string }
+
+func (KindEdit) profileEdit() {}
+
+// ArgsEdit replaces a profile's arguments in order.
+type ArgsEdit struct {
+	Name string
+	Args []string
 }
 
-// SetKind is the op that writes one profile's kind.
-func SetKind(name, kind string) Op { return Op{Kind: OpSetKind, Name: name, KindName: kind} }
+func (ArgsEdit) profileEdit() {}
+
+// EnvEdit replaces the environment in the order supplied.
+type EnvEdit struct {
+	Name  string
+	Pairs []settings.EnvPair
+}
+
+func (EnvEdit) profileEdit() {}
+
+// AddEdit appends a profile.
+type AddEdit struct{ Name, Kind string }
+
+func (AddEdit) profileEdit() {}
+
+// RemoveEdit removes a profile.
+type RemoveEdit struct{ Name string }
+
+func (RemoveEdit) profileEdit() {}
+
+// RenameEdit changes a profile's key while preserving its place and contents.
+type RenameEdit struct{ Name, NewName string }
+
+func (RenameEdit) profileEdit() {}
+
+type modelSettingEdit struct {
+	name, key string
+	value     *yaml.Node
+}
+
+func (modelSettingEdit) profileEdit() {}
 
 // SetModel writes or clears the model.
 func SetModel(name string, value agentmodel.Model) Op {
@@ -69,28 +78,7 @@ func SetFast(name string, value agentmodel.Fast) Op {
 }
 
 func setModelSetting(name, key string, settings agentmodel.Settings) Op {
-	return Op{Kind: OpSetModelSetting, Name: name, modelKey: key, modelValue: modelSettingNode(key, settings)}
-}
-
-// SetArgs is the op that writes one profile's args, in the order given.
-func SetArgs(name string, args []string) Op { return Op{Kind: OpSetArgs, Name: name, Args: args} }
-
-// SetEnvInOrder is the op that writes one profile's env in the order the screen
-// shows it, so a person's rows come back the way they wrote them (r-c683 R7).
-func SetEnvInOrder(name string, pairs []settings.EnvPair) Op {
-	return Op{Kind: OpSetEnv, Name: name, EnvPairs: pairs}
-}
-
-// Add is the op that appends one profile.
-func Add(name, kind string) Op { return Op{Kind: OpAdd, Name: name, KindName: kind} }
-
-// Remove is the op that takes one profile out.
-func Remove(name string) Op { return Op{Kind: OpRemove, Name: name} }
-
-// Rename is the op that writes another name on one profile's key, keeping the
-// position, the comments and everything under it.
-func Rename(old, next string) Op {
-	return Op{Kind: OpRename, Name: old, NewName: next}
+	return modelSettingEdit{name: name, key: key, value: modelSettingNode(key, settings)}
 }
 
 // EditYAML changes one place in a profiles.yaml and writes the file back
@@ -127,19 +115,102 @@ func EditYAML(text []byte, path string, op Op) ([]byte, error) {
 		return nil, i18n.Errorf("error.edit_shape", path, key)
 	}
 
+	profiles := yamledit.MappingValue(root, "profiles")
+	switch op := op.(type) {
+	case AddEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return addLines(src, root, profiles, op)
+		}, func(want *yaml.Node) error {
+			if _, ok := findProfile(want, op.Name); ok {
+				return i18n.Errorf("error.edit_profile_twice", op.Name)
+			}
+			want.Content = append(want.Content, scalarValue(op.Name),
+				&yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
+					scalarValue("kind"), scalarValue(op.Kind),
+				}})
+			return nil
+		})
+	case RemoveEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			if yamledit.MappingKeyNode(profiles, op.Name) == nil {
+				return i18n.Errorf("error.edit_no_profile", op.Name)
+			}
+			removeProfileLines(src, root, profiles, op.Name)
+			return nil
+		}, func(want *yaml.Node) error {
+			removeMapKey(want, op.Name)
+			return nil
+		})
+	case RenameEdit:
+		return writeEdit(text, path, func(src *yamledit.Source) error {
+			return renameLines(src, profiles, op)
+		}, func(want *yaml.Node) error {
+			return renameTree(want, op)
+		})
+	case KindEdit:
+		return writeField(text, path, profiles, op.Name, "kind", scalarValue(op.Kind), func(src *yamledit.Source, item *yaml.Node) error {
+			return putKeyLines(src, item, "kind", op.Kind, "profiles."+op.Name+".kind")
+		})
+	case ArgsEdit:
+		return writeField(text, path, profiles, op.Name, "args", seqValue(op.Args), func(src *yamledit.Source, item *yaml.Node) error {
+			if len(op.Args) == 0 && item.Style&yaml.FlowStyle != 0 {
+				yamledit.RemoveFlowKeyLines(src, item, "args")
+				return nil
+			}
+			return yamledit.ReplaceSeq(src, item, "args", op.Args)
+		})
+	case EnvEdit:
+		env := make(map[string]string, len(op.Pairs))
+		for _, pair := range op.Pairs {
+			env[pair.Key] = pair.Value
+		}
+		return writeField(text, path, profiles, op.Name, "env", mapValue(env), func(src *yamledit.Source, item *yaml.Node) error {
+			if len(op.Pairs) == 0 && item.Style&yaml.FlowStyle != 0 {
+				yamledit.RemoveFlowKeyLines(src, item, "env")
+				return nil
+			}
+			return yamledit.ReplaceMap(src, item, "env", orderedEnvPairs(op.Pairs))
+		})
+	case modelSettingEdit:
+		return writeField(text, path, profiles, op.name, op.key, op.value, func(src *yamledit.Source, item *yaml.Node) error {
+			return putModelSettingLines(src, item, op.key, op.value, "profiles."+op.name+"."+op.key)
+		})
+	default:
+		return nil, i18n.Errorf("error.edit_unknown_op")
+	}
+}
+
+// writeField finds the existing profile independently in the source and
+// expected tree. A nil value removes the corresponding key from the tree.
+func writeField(text []byte, path string, profiles *yaml.Node, name, key string, value *yaml.Node, lines func(*yamledit.Source, *yaml.Node) error) ([]byte, error) {
+	item, ok := findProfile(profiles, name)
+	if !ok {
+		return nil, i18n.Errorf("error.edit_no_profile", name)
+	}
+	return writeEdit(text, path, func(src *yamledit.Source) error {
+		return lines(src, item)
+	}, func(want *yaml.Node) error {
+		item, ok := findProfile(want, name)
+		if !ok {
+			return i18n.Errorf("error.edit_no_profile", name)
+		}
+		putValue(item, key, value)
+		return nil
+	})
+}
+
+func writeEdit(text []byte, path string, lines func(*yamledit.Source) error, tree func(*yaml.Node) error) ([]byte, error) {
 	src := yamledit.New(text, path)
-	if err := applyLines(src, root, op); err != nil {
+	if err := lines(src); err != nil {
 		return nil, err
 	}
-
 	var want yaml.Node
 	if err := yaml.Unmarshal(text, &want); err != nil {
 		return nil, i18n.Errorf("error.edit_yaml", path, err)
 	}
-	if err := applyTree(want.Content[0], op); err != nil {
+	if err := tree(ensureMapping(want.Content[0], "profiles")); err != nil {
 		return nil, err
 	}
-
 	out := src.Bytes()
 	if err := yamledit.SameValues(&want, out, path, profileSaveBug()); err != nil {
 		return nil, err
@@ -154,49 +225,6 @@ func profileSaveBug() yamledit.Bug {
 	return yamledit.Bug{
 		Operation:  i18n.T("bug.operation_profile_save"),
 		Workaround: i18n.T("bug.workaround_profiles_yaml"),
-	}
-}
-
-// applyLines is the edit on the file's own lines: one profile, and every other
-// line left as it was.
-func applyLines(src *yamledit.Source, root *yaml.Node, op Op) error {
-	profiles := yamledit.MappingValue(root, "profiles")
-	switch op.Kind {
-	case OpAdd:
-		return addLines(src, root, profiles, op)
-	case OpRemove:
-		if yamledit.MappingKeyNode(profiles, op.Name) == nil {
-			return i18n.Errorf("error.edit_no_profile", op.Name)
-		}
-		removeProfileLines(src, root, profiles, op.Name)
-		return nil
-	case OpRename:
-		return renameLines(src, profiles, op)
-	case OpSetKind, OpSetArgs, OpSetEnv, OpSetModelSetting:
-	default:
-		return i18n.Errorf("error.edit_unknown_op")
-	}
-	item, ok := findProfile(profiles, op.Name)
-	if !ok {
-		return i18n.Errorf("error.edit_no_profile", op.Name)
-	}
-	switch op.Kind {
-	case OpSetKind:
-		return putKeyLines(src, item, "kind", op.KindName, "profiles."+op.Name+".kind")
-	case OpSetModelSetting:
-		return putModelSettingLines(src, item, op.modelKey, op.modelValue, "profiles."+op.Name+"."+op.modelKey)
-	case OpSetArgs:
-		if len(op.Args) == 0 && item.Style&yaml.FlowStyle != 0 {
-			yamledit.RemoveFlowKeyLines(src, item, "args")
-			return nil
-		}
-		return yamledit.ReplaceSeq(src, item, "args", op.Args)
-	default:
-		if len(op.EnvPairs) == 0 && item.Style&yaml.FlowStyle != 0 {
-			yamledit.RemoveFlowKeyLines(src, item, "env")
-			return nil
-		}
-		return yamledit.ReplaceMap(src, item, "env", orderedEnvPairs(op.EnvPairs))
 	}
 }
 
@@ -237,7 +265,7 @@ func emptyMappingLine(src *yamledit.Source, root *yaml.Node, key string) {
 
 // renameLines writes another name on one profile's key, on the key's own line,
 // so the profile stays where it was and the comments above it stay with it.
-func renameLines(src *yamledit.Source, profiles *yaml.Node, op Op) error {
+func renameLines(src *yamledit.Source, profiles *yaml.Node, op RenameEdit) error {
 	if profiles == nil || yamledit.MappingKeyNode(profiles, op.Name) == nil {
 		return i18n.Errorf("error.edit_no_profile", op.Name)
 	}
@@ -253,7 +281,7 @@ func renameLines(src *yamledit.Source, profiles *yaml.Node, op Op) error {
 // addLines appends one profile after the last one, lined up with the profiles
 // beside it. A file with no profiles: key gets one, and a profiles: key whose
 // value was written on its own line is opened for the new entry.
-func addLines(src *yamledit.Source, root, profiles *yaml.Node, op Op) error {
+func addLines(src *yamledit.Source, root, profiles *yaml.Node, op AddEdit) error {
 	if err := src.Writable(op.Name, "profiles"); err != nil {
 		return err
 	}
@@ -263,7 +291,7 @@ func addLines(src *yamledit.Source, root, profiles *yaml.Node, op Op) error {
 	if profiles == nil {
 		src.Append("profiles:",
 			yamledit.Spaces(2)+yamledit.ScalarLiteral(op.Name, 0)+":",
-			yamledit.Spaces(4)+"kind: "+yamledit.ScalarLiteral(op.KindName, 0))
+			yamledit.Spaces(4)+"kind: "+yamledit.ScalarLiteral(op.Kind, 0))
 		return nil
 	}
 	if profiles.Style&yaml.FlowStyle != 0 || len(profiles.Content) == 0 {
@@ -276,13 +304,13 @@ func addLines(src *yamledit.Source, root, profiles *yaml.Node, op Op) error {
 		src.ReplaceLine(keyNode.Line, []string{yamledit.Spaces(yamledit.LeadingSpaces(src.Line(keyNode.Line))) + "profiles:"})
 		src.Insert(keyNode.Line,
 			yamledit.Spaces(2)+yamledit.ScalarLiteral(op.Name, 0)+":",
-			yamledit.Spaces(4)+"kind: "+yamledit.ScalarLiteral(op.KindName, 0))
+			yamledit.Spaces(4)+"kind: "+yamledit.ScalarLiteral(op.Kind, 0))
 		return nil
 	}
 	indent := yamledit.MappingIndent(profiles)
 	src.Insert(yamledit.NodeEndLine(profiles),
 		yamledit.Spaces(indent)+yamledit.ScalarLiteral(op.Name, 0)+":",
-		yamledit.Spaces(indent+2)+"kind: "+yamledit.ScalarLiteral(op.KindName, 0))
+		yamledit.Spaces(indent+2)+"kind: "+yamledit.ScalarLiteral(op.Kind, 0))
 	return nil
 }
 
@@ -375,54 +403,8 @@ func findProfile(profiles *yaml.Node, name string) (*yaml.Node, bool) {
 	return nil, false
 }
 
-// applyTree is the edit a reader means, on the tree: the value the written lines
-// have to read back as.
-func applyTree(root *yaml.Node, op Op) error {
-	profiles := ensureMapping(root, "profiles")
-	switch op.Kind {
-	case OpSetKind, OpSetArgs, OpSetEnv, OpSetModelSetting:
-		item, ok := findProfile(profiles, op.Name)
-		if !ok {
-			return i18n.Errorf("error.edit_no_profile", op.Name)
-		}
-		switch op.Kind {
-		case OpSetKind:
-			putScalar(item, "kind", op.KindName)
-		case OpSetArgs:
-			putValue(item, "args", seqValue(op.Args))
-		case OpSetModelSetting:
-			putValue(item, op.modelKey, op.modelValue)
-		default:
-			env := make(map[string]string, len(op.EnvPairs))
-			for _, pair := range op.EnvPairs {
-				env[pair.Key] = pair.Value
-			}
-			putValue(item, "env", mapValue(env))
-		}
-		return nil
-	case OpAdd:
-		if _, ok := findProfile(profiles, op.Name); ok {
-			return i18n.Errorf("error.edit_profile_twice", op.Name)
-		}
-		profiles.Content = append(profiles.Content,
-			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: op.Name},
-			&yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
-				{Kind: yaml.ScalarNode, Tag: "!!str", Value: "kind"},
-				{Kind: yaml.ScalarNode, Tag: "!!str", Value: op.KindName},
-			}})
-		return nil
-	case OpRemove:
-		removeMapKey(profiles, op.Name)
-		return nil
-	case OpRename:
-		return renameTree(profiles, op)
-	default:
-		return i18n.Errorf("error.edit_unknown_op")
-	}
-}
-
 // renameTree is the rename on the tree: the key keeps its place in the mapping.
-func renameTree(profiles *yaml.Node, op Op) error {
+func renameTree(profiles *yaml.Node, op RenameEdit) error {
 	for i := 0; i+1 < len(profiles.Content); i += 2 {
 		key := profiles.Content[i]
 		if key.Value == op.Name {
@@ -453,11 +435,6 @@ func ensureMapping(root *yaml.Node, key string) *yaml.Node {
 		v.Content = nil
 	}
 	return v
-}
-
-// putScalar writes a scalar for a key of a mapping.
-func putScalar(mapping *yaml.Node, key, value string) {
-	putValue(mapping, key, scalarValue(value))
 }
 
 // putValue writes a value for a key of a mapping, taking the key out when the

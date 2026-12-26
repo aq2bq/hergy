@@ -26,7 +26,7 @@ func (s Scope) DeleteResource(target Target, in Delete) *Failure {
 		if before.Hash != in.Hash {
 			return &Failure{Text: "changed", Path: before.Path, Conflict: true}
 		}
-		edited, err := profileyaml.EditYAML([]byte(before.Text), s.Catalog.Display(before.Path), profileyaml.Remove(name))
+		edited, err := profileyaml.EditYAML([]byte(before.Text), s.Catalog.Display(before.Path), profileyaml.RemoveEdit{Name: name})
 		if err != nil {
 			return &Failure{Text: err.Error()}
 		}

@@ -31,7 +31,7 @@ func TestModelSettingsYAMLBooleansAndComments(t *testing.T) {
 
 func TestModelSettingsCanMigrateAFlowProfile(t *testing.T) {
 	raw := []byte("version: 1\nprofiles: {p: {kind: claude, args: [--model, opus]}, q: {kind: codex}} # keep\n")
-	edits := []Op{SetModel("p", "opus"), SetEffort("p", "high"), SetFast("p", agentmodel.FastOff), SetArgs("p", nil)}
+	edits := []Op{SetModel("p", "opus"), SetEffort("p", "high"), SetFast("p", agentmodel.FastOff), ArgsEdit{Name: "p", Args: nil}}
 	for _, edit := range edits {
 		var err error
 		raw, err = EditYAML(raw, "profiles.yaml", edit)

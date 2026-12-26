@@ -36,7 +36,7 @@ func TestModelSettingsPreserveLegacyInvocations(t *testing.T) {
 			edited := raw
 			for _, op := range []profileyaml.Op{
 				profileyaml.SetModel(name, legacy.Settings.Model), profileyaml.SetEffort(name, legacy.Settings.Effort), profileyaml.SetFast(name, legacy.Settings.Fast),
-				profileyaml.SetArgs(name, legacy.Args), profileyaml.SetEnvInOrder(name, orderedTestEnv(legacy.Env)),
+				profileyaml.ArgsEdit{Name: name, Args: legacy.Args}, profileyaml.EnvEdit{Name: name, Pairs: orderedTestEnv(legacy.Env)},
 			} {
 				edited, err = profileyaml.EditYAML(edited, path, op)
 				if err != nil {

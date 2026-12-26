@@ -34,13 +34,13 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 	saved, found := resourceProfileEntry(entries, original)
 	switch {
 	case original == "":
-		ops := []profileyaml.Op{profileyaml.Add(draft.Name, draft.Kind)}
+		ops := []profileyaml.Op{profileyaml.AddEdit{Name: draft.Name, Kind: draft.Kind}}
 		ops = appendModelOps(ops, draft.Name, draft, profilecheck.Entry{})
 		if len(draft.Args) > 0 {
-			ops = append(ops, profileyaml.SetArgs(draft.Name, draft.Args))
+			ops = append(ops, profileyaml.ArgsEdit{Name: draft.Name, Args: draft.Args})
 		}
 		if len(draft.Env) > 0 {
-			ops = append(ops, profileyaml.SetEnvInOrder(draft.Name, draft.Env))
+			ops = append(ops, profileyaml.EnvEdit{Name: draft.Name, Pairs: draft.Env})
 		}
 		return ops, nil
 	case !found:
@@ -49,18 +49,18 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 	var ops []profileyaml.Op
 	name := original
 	if draft.Name != original {
-		ops = append(ops, profileyaml.Rename(original, draft.Name))
+		ops = append(ops, profileyaml.RenameEdit{Name: original, NewName: draft.Name})
 		name = draft.Name
 	}
 	if draft.Kind != saved.Kind {
-		ops = append(ops, profileyaml.SetKind(name, draft.Kind))
+		ops = append(ops, profileyaml.KindEdit{Name: name, Kind: draft.Kind})
 	}
 	ops = appendModelOps(ops, name, draft, saved)
 	if !slices.Equal(draft.Args, saved.Args) {
-		ops = append(ops, profileyaml.SetArgs(name, draft.Args))
+		ops = append(ops, profileyaml.ArgsEdit{Name: name, Args: draft.Args})
 	}
 	if !sameResourceEnv(draft.Env, saved.Env) {
-		ops = append(ops, profileyaml.SetEnvInOrder(name, draft.Env))
+		ops = append(ops, profileyaml.EnvEdit{Name: name, Pairs: draft.Env})
 	}
 	return ops, nil
 }

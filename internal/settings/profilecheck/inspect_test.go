@@ -163,7 +163,7 @@ func TestCheckDraftSaysTheScreensSentences(t *testing.T) {
 // were.
 func TestRenameKeepsEveryOtherLine(t *testing.T) {
 	text := "version: 1\nprofiles:\n  # 計画\n  planner:\n    kind: claude\n    args: [--x]  # 重い\n  coder:\n    kind: codex\n"
-	out, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.Rename("planner", "plan"))
+	out, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.RenameEdit{Name: "planner", NewName: "plan"})
 	if err != nil {
 		t.Fatalf("the rename was refused: %v", err)
 	}
@@ -171,10 +171,10 @@ func TestRenameKeepsEveryOtherLine(t *testing.T) {
 	if string(out) != want {
 		t.Errorf("the rename wrote:\n%s\nwant:\n%s", out, want)
 	}
-	if _, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.Rename("coder", "planner")); err == nil {
+	if _, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.RenameEdit{Name: "coder", NewName: "planner"}); err == nil {
 		t.Errorf("a rename onto a name that is there was allowed")
 	}
-	if _, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.Rename("nosuch", "x")); err == nil {
+	if _, err := profileyaml.EditYAML([]byte(text), "profiles.yaml", profileyaml.RenameEdit{Name: "nosuch", NewName: "x"}); err == nil {
 		t.Errorf("a rename of a profile that is not there was allowed")
 	}
 }
