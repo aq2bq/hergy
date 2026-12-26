@@ -47,7 +47,7 @@ func TestCommandLanguageInput(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			writeFile(t, config, "version: 1\nlang: "+tc.config+"\n")
-			if got := options.ScanLang(tc.argv); got != tc.scanned {
+			if got := options.Read(tc.argv).ExplicitLanguage(); got != tc.scanned {
 				t.Errorf("ScanLang = %q, want %q", got, tc.scanned)
 			}
 			invocation := options.Read(tc.argv)

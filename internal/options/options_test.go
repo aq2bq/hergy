@@ -215,3 +215,13 @@ func TestParsePreservesErrorPriority(t *testing.T) {
 		t.Errorf("--help did not precede timeout range validation: %v, %v", command, err)
 	}
 }
+
+func commandName(kind Kind) string {
+	if s := specOf(kind); s != nil {
+		return s.Name
+	}
+	return "help"
+}
+
+// Parse reads argv without choosing a language.
+func Parse(argv []string) (Command, error) { return Read(argv).Command() }

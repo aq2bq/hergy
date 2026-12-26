@@ -24,34 +24,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The node-range write (段 4): the lines one node's own text is on, replaced,
-// added after, or taken out. This is what a rule document writes a rule with.
-
-// NodeRange is the lines a node's own text is on: its first line and the last
-// line of the node (a block value under it counts as the node's own).
-func NodeRange(n *yaml.Node) (from, to int) {
-	return n.Line, NodeEndLine(n)
-}
-
-// ReplaceNode puts lines where a node's own lines were. Every line outside that
-// range stays as it was.
-func ReplaceNode(src *Source, n *yaml.Node, lines []string) {
-	from, to := NodeRange(n)
-	src.Replace(from, to, lines)
-}
-
-// InsertAfterNode writes lines after a node's last line.
-func InsertAfterNode(src *Source, n *yaml.Node, lines ...string) {
-	src.Insert(NodeEndLine(n), lines...)
-}
-
-// RemoveNode takes a node's own lines out, with the comment lines the file wrote
-// above the node's first line at its own indent (they are the node's, and the
-// node is going).
-func RemoveNode(src *Source, n *yaml.Node) {
-	src.Remove(src.ItemStartLine(n), NodeEndLine(n))
-}
-
 // Bug is what a write says when the lines it wrote do not read back as the
 // change the caller meant: hergy's own fault, not the person's, so the sentence
 // says so and hands in the way around it (d-040e E3). Only the caller knows

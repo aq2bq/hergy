@@ -52,7 +52,7 @@ func TestOperationsRefreshTheSamePlugin(t *testing.T) {
 			}
 		}},
 		{"tell to member", func(t *testing.T) {
-			opts, err := options.Parse([]string{"tell", "lead", "fixture", "--team", "rex-core"})
+			opts, err := options.Read([]string{"tell", "lead", "fixture", "--team", "rex-core"}).Command()
 			if err != nil {
 				t.Fatal(err)
 			}

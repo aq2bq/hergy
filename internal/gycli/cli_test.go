@@ -35,7 +35,7 @@ func fakeGy(t *testing.T, script string) {
 func TestNoGyIsSilent(t *testing.T) {
 	t.Setenv("HERGY_GY", "")
 	t.Setenv("PATH", t.TempDir())
-	questions, err := OpenQuestions(t.TempDir())
+	questions, err := openQuestions(t.TempDir())
 	if err != nil || questions != nil {
 		t.Fatalf("OpenQuestions without gy = %v, %v; want none and no error", questions, err)
 	}
@@ -49,7 +49,7 @@ func TestMissingGyIsSilent(t *testing.T) {
 	dir := t.TempDir()
 	gyToml(t, dir)
 	t.Setenv("HERGY_GY", filepath.Join(dir, "not-here"))
-	questions, err := OpenQuestions(dir)
+	questions, err := openQuestions(dir)
 	if err != nil || questions != nil {
 		t.Fatalf("OpenQuestions with a gy that is not there = %v, %v; want none and no error", questions, err)
 	}
@@ -82,7 +82,7 @@ func callsOf(t *testing.T, log string) []string {
 // gy.toml, is no gy either (設計 5.3).
 func TestGyWithoutAConfigIsSilent(t *testing.T) {
 	fakeGy(t, "exit 0\n")
-	questions, err := OpenQuestions(t.TempDir())
+	questions, err := openQuestions(t.TempDir())
 	if err != nil || questions != nil {
 		t.Fatalf("OpenQuestions outside a gy project = %v, %v; want none and no error", questions, err)
 	}
@@ -105,7 +105,7 @@ fi
 echo '[{"id":"q-1","title":"Which way?","created":"2026-10-17T02:59:58Z"}]'
 `)
 
-	questions, err := OpenQuestions(dir)
+	questions, err := openQuestions(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestAnUnreadableGyIsAnError(t *testing.T) {
 	gyToml(t, dir)
 	fakeGy(t, "echo 'boom' >&2\nexit 1\n")
 
-	questions, err := OpenQuestions(dir)
+	questions, err := openQuestions(dir)
 	if err == nil {
 		t.Fatalf("OpenQuestions = %v, nil; want an error from the failing gy", questions)
 	}
@@ -298,7 +298,7 @@ echo '[{"id":"q-1","title":"mine","created":"2026-10-17T02:59:58Z"}]'
 `)
 
 	for range 2 {
-		if _, err := OpenQuestions(dir); err != nil {
+		if _, err := openQuestions(dir); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -311,4 +311,8 @@ echo '[{"id":"q-1","title":"mine","created":"2026-10-17T02:59:58Z"}]'
 	if lists != 2 {
 		t.Errorf("two reads ran %d lists, want 2 (one of each, the second remembered)", lists)
 	}
+}
+
+func openQuestions(dir string) ([]Question, error) {
+	return OpenQuestionsBy(dir, nil)
 }

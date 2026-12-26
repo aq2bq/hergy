@@ -151,7 +151,7 @@ func TestRexStartAndStopAnAlias(t *testing.T) {
 
 func opsTeam(t *testing.T, raw string) target.Input {
 	t.Helper()
-	parsed, err := options.Parse([]string{"reprompt", "lead", "--team", raw})
+	parsed, err := options.Read([]string{"reprompt", "lead", "--team", raw}).Command()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,20 +1,13 @@
-// Package prose reads Markdown definitions without rewriting their text.
+// Package prose describes Markdown definitions without rewriting their text.
 package prose
 
 import (
-	"os"
 	"strings"
 	"unicode/utf8"
 )
 
 // Document keeps the exact text read from a definition.
 type Document struct{ Text string }
-
-// Read reads a definition without normalizing whitespace or line endings.
-func Read(path string) (Document, error) {
-	data, err := os.ReadFile(path)
-	return Document{Text: string(data)}, err
-}
 
 // Title returns the first line without its Markdown heading marker, or fallback
 // when that line is empty. It never searches later lines for a title.

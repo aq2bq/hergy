@@ -169,15 +169,6 @@ func CommandHelp(kind Kind) string {
 	return b.String()
 }
 
-func has(s Spec, f *Flag) bool {
-	for _, u := range s.Flags {
-		if u.Flag == f {
-			return true
-		}
-	}
-	return false
-}
-
 // wrapDetail keeps prose independent of a display's width. Facts are written
 // once in words; only the help renderer introduces presentation line breaks.
 func wrapDetail(text string, width int) string {
