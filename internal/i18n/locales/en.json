@@ -1,4 +1,8 @@
 {
+  "error.team_tell_recipient_left": "the recipient has left the team instance",
+  "relations.tell_hint": "From %s, use `hergy tell %s \"<text>\"`. From %s, use `hergy tell %s \"<text>\"`. Add /member to select a specific recipient.",
+  "status.turn_team": "handed to %s (from %s)",
+  "activity.turn_team": "handed to %s%s",
   "error.team_tell_sender": "A team address requires a caller in a registered member pane.",
   "error.team_tell_human": "A tell cannot hand off to the human of another team instance.",
   "error.team_tell_no_entry": "%s has no entry member. Specify a member with @instance/member.",

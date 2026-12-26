@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -27,7 +28,13 @@ func runLink(ctx context.Context, opts *options.Link, stdout io.Writer) error {
 	if err := app.Link(ctx, opts.Other, opts.Instance, opts.Kind); err != nil {
 		return relationError(err)
 	}
-	_, err := fmt.Fprintln(stdout, i18n.Tf("relations.linked", opts.Instance, opts.Other))
+	if _, err := fmt.Fprintln(stdout, i18n.Tf("relations.linked", opts.Instance, opts.Other)); err != nil {
+		return err
+	}
+	instance, _ := name.ParseInstanceName(opts.Instance)
+	other, _ := name.ParseInstanceName(opts.Other)
+	_, err := fmt.Fprintln(stdout, i18n.Tf("relations.tell_hint", instance, name.TeamAddress{Instance: other},
+		other, name.TeamAddress{Instance: instance}))
 	return err
 }
 

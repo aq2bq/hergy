@@ -66,6 +66,8 @@ func ActivityTurnText(turn turntaking.Meaning) string {
 	switch holder := turn.Holder.(type) {
 	case turntaking.OutsideHolding:
 		text = i18n.Tf("activity.turn_human", from, turnReasonText(holder.Why))
+	case turntaking.TeamHolding:
+		text = i18n.Tf("activity.turn_team", holder.Address, from)
 	case turntaking.AskedMemberHolding:
 		text = i18n.Tf("activity.turn_holder_asked", holder.Name, from)
 	case turntaking.MemberHolding:
@@ -85,6 +87,8 @@ func StatusTurn(name domainname.Seen, st *turntaking.DisplayReading, watching bo
 		switch holder := turn.Holder.(type) {
 		case turntaking.OutsideHolding:
 			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(holder.Why))
+		case turntaking.TeamHolding:
+			text = i18n.Tf("status.turn_team", holder.Address, turn.From)
 		case turntaking.AskedMemberHolding:
 			text = i18n.Tf("status.turn_holder_asked", holder.Name, turn.From)
 		case turntaking.MemberHolding:

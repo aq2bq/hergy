@@ -10,6 +10,7 @@ const (
 	TermParent                TermID = "parent"
 	TermChild                 TermID = "child"
 	TermPair                  TermID = "pair"
+	TermEntryMember           TermID = "entry-member"
 	TermDescription           TermID = "description"
 	TermMember                TermID = "member"
 	TermMemberName            TermID = "member-name"

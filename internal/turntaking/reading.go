@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
 // TurnHolder identifies the holder for the visible turn line.
@@ -20,9 +22,13 @@ type AskedMemberHolding struct{ Name string }
 // OutsideHolding explains why the turn is held outside the team instance.
 type OutsideHolding struct{ Why OutsideReason }
 
+// TeamHolding identifies the recipient of a completed handoff to another instance.
+type TeamHolding struct{ Address name.TeamAddress }
+
 func (MemberHolding) turnHolder()      {}
 func (AskedMemberHolding) turnHolder() {}
 func (OutsideHolding) turnHolder()     {}
+func (TeamHolding) turnHolder()        {}
 
 // Meaning is the turn data the status and activity renderers need.
 type Meaning struct {
@@ -67,9 +73,12 @@ func (r *DisplayReading) Meaning() (Meaning, bool) {
 		return Meaning{}, false
 	}
 	view := Meaning{From: r.From, Waits: r.Waits}
+	team, teamErr := name.ParseTeamAddress(r.Holder)
 	switch {
 	case r.OutsideHolding():
 		view.Holder = OutsideHolding{Why: r.Why}
+	case teamErr == nil:
+		view.Holder = TeamHolding{Address: team}
 	case r.Asked:
 		view.Holder = AskedMemberHolding{Name: r.Holder}
 	default:
