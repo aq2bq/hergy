@@ -197,43 +197,54 @@ class Team:
 
     def up(self, extra=()):
         self.configure()
-        argv = self.command("up", self.name, "--timeout", "40000", *extra)
-        control = self.lab.launch(f"rexlab-{self.name}-up", argv, self.project)
-
-        def started():
-            for member in MEMBERS:
-                self.prepared(member)
-            return self.lab.record(control, "process").get("last_exit")
-
+        control = self.lab.launch(f"rexlab-{self.name}-up", self.command(*self.up_args(extra)), self.project)
         try:
-            rc = wait(78, started, "hergy up did not finish")
-            output = self.lab.screen(control)
-            self.lab.evidence("team-up", {"team": self.name, "exit": rc, "output": output})
-            if rc["exit_code"] != 0:
-                panes = {member: self.screen(member) for member in MEMBERS if self.target(member)}
-                self.lab.evidence("failed-start-screens", panes)
-                for member, capture in panes.items():
-                    output += f"\n{member} terminal:\n" + "\n".join(capture.splitlines()[-24:])
-                raise RuntimeError(f"hergy up exited {rc['exit_code']}:\n{ACCOUNT.sub('[account]', output)}")
-            sessions = {}
-            for member in MEMBERS:
-                sessions[member] = self.session(member)
-                archive = self.archive(member, sessions[member])
-                wait(45, lambda: any(role == "assistant" and READY in text
-                                     for role, text in session_messages(archive, member)),
-                     lambda: f"{member} did not reply to the bootstrap:\n{ACCOUNT.sub('[account]', self.screen(member))}")
-                wait(25, lambda: self.status_ready(member), f"{member} is not ready after the bootstrap")
-            watcher = wait(15, self.watcher, "turn watcher did not come up")
-            baseline = self.instance() if self.lab.meta["source_recovery"] else self.lab.server_status().get("instance_id")
-            if not baseline:
-                raise RuntimeError("Rex did not report its initial instance")
-            self.lab.evidence("baseline", {"team": self.name, "sessions": sessions, "watcher": watcher,
-                                           "instance": baseline,
-                                           "instance_source": "watcher" if self.lab.meta["source_recovery"] else "server"})
-            return sessions
+            def result():
+                exit_status = self.lab.record(control, "process").get("last_exit")
+                if exit_status:
+                    return {**exit_status, "stdout": self.lab.screen(control), "stderr": ""}
+
+            return self.finish_up(self.wait_up(result, 78, "hergy up did not finish"))
         finally:
             self.lab.evidence("up-controller", self.lab.screen(control))
             self.lab.close(control)
+
+    def up_args(self, extra):
+        return ["up", self.name, "--timeout", "40000", *extra]
+
+    def wait_up(self, result, timeout, failure):
+        def started():
+            for member in MEMBERS:
+                self.prepared(member)
+            return result()
+
+        return wait(timeout, started, failure)
+
+    def finish_up(self, result):
+        output = result["stdout"] + result["stderr"]
+        self.lab.evidence("team-up", {"team": self.name, "exit": result, "output": output})
+        if result["exit_code"] != 0:
+            panes = {member: self.screen(member) for member in MEMBERS if self.target(member)}
+            self.lab.evidence("failed-start-screens", panes)
+            for member, capture in panes.items():
+                output += f"\n{member} terminal:\n" + "\n".join(capture.splitlines()[-24:])
+            raise RuntimeError(f"hergy up exited {result['exit_code']}:\n{ACCOUNT.sub('[account]', output)}")
+        sessions = {}
+        for member in MEMBERS:
+            sessions[member] = self.session(member)
+            archive = self.archive(member, sessions[member])
+            wait(45, lambda: any(role == "assistant" and READY in text
+                                 for role, text in session_messages(archive, member)),
+                 lambda: f"{member} did not reply to the bootstrap:\n{ACCOUNT.sub('[account]', self.screen(member))}")
+            wait(25, lambda: self.status_ready(member), f"{member} is not ready after the bootstrap")
+        watcher = wait(15, self.watcher, "turn watcher did not come up")
+        baseline = self.instance() if self.lab.meta["source_recovery"] else self.lab.server_status().get("instance_id")
+        if not baseline:
+            raise RuntimeError("Rex did not report its initial instance")
+        self.lab.evidence("baseline", {"team": self.name, "sessions": sessions, "watcher": watcher,
+                                       "instance": baseline,
+                                       "instance_source": "watcher" if self.lab.meta["source_recovery"] else "server"})
+        return sessions
 
     def command(self, *args):
         return [str(self.lab.binary), *args, "-C", str(self.project), "--lang", "en"]
