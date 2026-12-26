@@ -9,9 +9,13 @@
 - Use `hergy tell @instance` or `hergy tell @instance/member` to hand off to a
   related team instance. The receiving watcher delivers the message through its
   box and offers replies to linked teams in handoff questions.
+- Start a child team instance in another project with `hergy up --parent`.
+  Members who can hand off to the human also receive instructions for sending
+  to their parent or pair. Stopping a parent lists its children that stay running.
 
 ### Fixed
 
+- Use the registered project for named `hergy status`.
 - Deliver boxed messages and handoff questions once the recipient is ready, and serialize watcher input with `hergy tell`.
 
 ## 0.18.2 - 2026-12-26

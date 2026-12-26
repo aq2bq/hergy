@@ -112,19 +112,34 @@ func (s Store) readRelations() (staffing.Relations, bool, error) {
 
 // Link adds a relation if both observed launches are still registered and published.
 func (s Store) Link(relation staffing.Relation) error {
-	return s.changeRelation(relation.A, relation.B, func(relations *staffing.Relations) error {
+	return s.changeRelation(relation.A, relation.B, false, func(relations *staffing.Relations) error {
 		return relations.Link(relation)
 	})
 }
 
 // Unlink removes the relation between two still-registered, published launches.
 func (s Store) Unlink(a, b staffing.Run) error {
-	return s.changeRelation(a, b, func(relations *staffing.Relations) error {
+	return s.changeRelation(a, b, false, func(relations *staffing.Relations) error {
 		return relations.Unlink(a, b)
 	})
 }
 
-func (s Store) changeRelation(a, b staffing.Run, change func(*staffing.Relations) error) error {
+// LinkParentForStartup links a published parent to a child reserved by up.
+func (s Store) LinkParentForStartup(parent, child staffing.Run) error {
+	return s.changeRelation(parent, child, true, func(relations *staffing.Relations) error {
+		return relations.Link(staffing.Relation{Kind: staffing.ParentChild, A: parent, B: child})
+	})
+}
+
+// RetireStartupRelations removes links made before publishing a failed start.
+func (s Store) RetireStartupRelations(team name.InstanceName, generation staffing.LaunchRef) error {
+	return s.WithGeneration(team, generation, func(current Reading) error {
+		_, err := s.retireRelations(current.Run())
+		return err
+	})
+}
+
+func (s Store) changeRelation(a, b staffing.Run, reservedB bool, change func(*staffing.Relations) error) error {
 	aName, err := name.ParseInstanceName(a.Instance)
 	if err != nil {
 		return err
@@ -138,10 +153,10 @@ func (s Store) changeRelation(a, b staffing.Run, change func(*staffing.Relations
 		first, second = second, first
 	}
 	apply := func() error {
-		if err := s.requirePublishedRun(aName, a); err != nil {
+		if err := s.requireRun(aName, a, false); err != nil {
 			return err
 		}
-		if err := s.requirePublishedRun(bName, b); err != nil {
+		if err := s.requireRun(bName, b, reservedB); err != nil {
 			return err
 		}
 		return s.updateRelations(change)
@@ -154,23 +169,26 @@ func (s Store) changeRelation(a, b staffing.Run, change func(*staffing.Relations
 	})
 }
 
-func (s Store) requirePublishedRun(team name.InstanceName, run staffing.Run) error {
+func (s Store) requireRun(team name.InstanceName, run staffing.Run, reserved bool) error {
 	reg, exists, err := s.Read(team)
 	if err != nil {
 		return err
 	}
-	if !exists || reg.Generation() != run.Launch || reg.model.Reserved() {
+	if !exists || reg.Generation() != run.Launch || reg.model.Reserved() != reserved {
 		return staffing.LinkRefusal{Reason: staffing.RunNotLive, Run: run}
 	}
 	return nil
 }
 
 // retireRelations runs while Finish holds the retiring launch's name lock.
-func (s Store) retireRelations(run staffing.Run) error {
-	return s.updateRelations(func(relations *staffing.Relations) error {
+func (s Store) retireRelations(run staffing.Run) ([]staffing.Counterpart, error) {
+	var counterparts []staffing.Counterpart
+	err := s.updateRelations(func(relations *staffing.Relations) error {
+		counterparts = relations.Of(run)
 		relations.Retire(run)
 		return nil
 	})
+	return counterparts, err
 }
 
 func (s Store) updateRelations(change func(*staffing.Relations) error) error {

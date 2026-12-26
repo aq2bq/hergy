@@ -50,6 +50,7 @@ func TestRexRelationCommands(t *testing.T) {
 	if strings.Contains(baselineJSON, "relations") {
 		t.Fatalf("unlinked status has relations: %s", baselineJSON)
 	}
+	reject("--parent and --host cannot be used together", "up", "review", "--parent", "studio", "--session", "review", "--host", "elsewhere")
 	reject("Choose exactly one", "link", "audit")
 	reject("Choose exactly one", "link", "audit", "--parent", "studio", "--pair", "design")
 	reject("is not a running team instance", "link", "audit", "--parent", "missing")
@@ -68,6 +69,7 @@ func TestRexRelationCommands(t *testing.T) {
 	}
 
 	t.Setenv("REX_BLOCK", design.Blocks[0].ID)
+	reject("design cannot start a child of studio", "up", "review", "--as", "inspection", "--parent", "studio")
 	reject("design is not one of the two team instances", "unlink", "audit", "studio")
 	t.Setenv("REX_BLOCK", worker.ID)
 	mustRun(t, "unlink", "studio", "audit")
@@ -113,5 +115,25 @@ func TestRexRelationCallerRegistrationReadFailure(t *testing.T) {
 	relations, err := store.Relations()
 	if err != nil || len(relations.All()) != 0 {
 		t.Fatalf("relations changed after caller read failure: %v, %v", relations.All(), err)
+	}
+}
+
+func TestRexParentDownNamesTheRemainingChildren(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "review")
+	studio := cliWindow(1, "studio", cliBlock(1, "studio-lead", "idle"))
+	audit := cliWindow(2, "audit", cliBlock(2, "audit-lead", "idle"))
+	registerCLIRun(t, f.proj, "studio", "review", studio)
+	registerCLIRun(t, f.proj, "audit", "review", audit)
+	placeCLIWindows(t, root, studio, audit)
+	cliRexCaller(t, root)
+	mustRun(t, "link", "audit", "--parent", "studio")
+	wantCLIContains(t, mustRun(t, "down", "studio"), "Child team instances still running: audit\n")
+	got := mustRun(t, "status", "audit")
+	if strings.Contains(got, "parent: studio") {
+		t.Fatalf("down left a relation to the stopped parent: %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, audit.Blocks[0].ID)); err != nil {
+		t.Fatalf("down affected the child pane: %v", err)
 	}
 }

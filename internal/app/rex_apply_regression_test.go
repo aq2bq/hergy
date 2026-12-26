@@ -436,7 +436,7 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	original := readFile(t, role)
 	writeFile(t, role, "- Written after the prompt was built.\n")
 	var warnings recordingWarnings
-	l, err := operationLauncher(t.Context(), resolved, 2000, promptRecording(launchlog.CommandReprompt, fixedOpsTime, &warnings), nil)
+	l, err := operationLauncher(t.Context(), resolved, 2000, promptRecording(resolved, launchlog.CommandReprompt, fixedOpsTime, &warnings), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

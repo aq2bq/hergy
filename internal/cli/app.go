@@ -198,7 +198,7 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 	case *options.Down:
 		return runDown(ctx, env, opts, options.DefaultTimeoutMS, stdout, stderr)
 	case *options.Status:
-		return runStatus(env, opts, stdout)
+		return runStatus(env, opts, stdout, stderr)
 	case *options.Link, *options.Unlink:
 		return runRelationCommand(ctx, opts, stdout)
 	case *options.Transcript:
@@ -871,6 +871,9 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 		if event.Text != "" {
 			fmt.Fprint(stdout, event.Text)
 		}
+		if event.Warning != "" {
+			fmt.Fprintln(stderr, event.Warning)
+		}
 		if event.Failure != nil {
 			fail(stderr, event.Failure)
 		}
@@ -908,6 +911,9 @@ func runDown(ctx context.Context, env environment.Env, opts *options.Down, timeo
 		}
 		printNext(stdout, "down "+name)
 	}
+	if len(result.Children) > 0 {
+		fmt.Fprintln(stdout, i18n.Tf("down.children_remaining", strings.Join(result.Children, ", ")))
+	}
 	if result.Next != "" {
 		printNext(stdout, result.Next)
 	}
@@ -938,8 +944,8 @@ func printStopPlan(stdout io.Writer, plan app.DownPlan, env environment.Env) {
 // line each, then the judgement: who is waiting on the human, or that nobody is
 // working. It only reads Agent, so it runs outside a Rex-managed pane too.
 // With no team name it lists every running team, one block each.
-func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) error {
-	rows, err := app.Status(context.Background(), app.StatusInput{MemberInput: memberInput(env, app.MemberInput{Instance: opts.Instance}, stdout, io.Discard), Now: screenClock})
+func runStatus(env environment.Env, opts *options.Status, stdout, stderr io.Writer) error {
+	rows, err := app.Status(context.Background(), app.StatusInput{MemberInput: memberInput(env, app.MemberInput{Instance: opts.Instance}, stdout, stderr), Now: screenClock})
 	if err != nil {
 		return err
 	}

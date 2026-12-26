@@ -94,7 +94,7 @@ func TestDownOnlyClearsTheLegacyTurnWhenUnregistered(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := finishDownRun(nil, team, staffing.LaunchDown{}); err != nil {
+		if _, err := finishDownRun(nil, team, staffing.LaunchDown{}); err != nil {
 			t.Fatal(err)
 		}
 		for _, path := range []string{turn, record} {

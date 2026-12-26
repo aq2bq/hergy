@@ -37,7 +37,7 @@ func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Worksp
 }
 
 type recordingWarnings struct {
-	state, launch error
+	state, launch, relations error
 }
 
 func (w *recordingWarnings) stateFailed(err error) {
@@ -52,6 +52,12 @@ func (w *recordingWarnings) launchFailed(err error) {
 	}
 }
 
+func (w *recordingWarnings) relationsFailed(err error) {
+	if w.relations == nil {
+		w.relations = err
+	}
+}
+
 func (w *recordingWarnings) emit(observe func(Event)) {
 	if w.state != nil {
 		warning(observe, i18n.Tf("state.not_recorded", w.state))
@@ -59,20 +65,24 @@ func (w *recordingWarnings) emit(observe func(Event)) {
 	if w.launch != nil {
 		warning(observe, i18n.Tf("launch.not_recorded", w.launch))
 	}
+	if w.relations != nil {
+		warning(observe, relationWarning(w.relations))
+	}
 }
 
-func promptRecording(command string, now func() time.Time, warnings *recordingWarnings) launcher.PromptRecording {
+func promptRecording(r *Resolved, command string, now func() time.Time, warnings *recordingWarnings) launcher.PromptRecording {
 	return launcher.PromptRecording{
-		Command: command, Executable: executable(), Lang: i18n.HandedLanguage(),
+		Preamble: teamPromptPreamble(r, warnings),
+		Command:  command, Executable: executable(), Lang: i18n.HandedLanguage(),
 		Now: func() time.Time { return operationTime(now) }, SaveFailed: warnings.stateFailed,
 	}
 }
 
 // prepareRunningState installs the start operation's write at the launcher's
 // workspace boundary; cleanup removes it only if no tab was created.
-func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdriver.Start, in StartInput, r *Resolved, workspace WorkspaceInfo) func(staffing.StartupResult) error {
+func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdriver.Start, in StartInput, r *Resolved, workspace WorkspaceInfo, parent staffing.Run) func(staffing.StartupResult) error {
 	store, stateErr := staffingfile.Open()
-	began := false
+	began, linked := false, false
 	l.BeforeBoot(func(id, label string) (launcher.Terminal, error) {
 		if stateErr != nil {
 			return nil, words.Errorf("up.state-unavailable", i18n.English, stateErr)
@@ -104,15 +114,26 @@ func prepareRunningState(ctx context.Context, l *launcher.Launcher, start rexdri
 			return nil, words.Errorf("up.state-unavailable", i18n.English, err)
 		}
 		r.generation, began = gen, true
+		if parent.Launch != "" {
+			child := staffing.Run{Instance: r.Instance.Name.String(), Launch: gen}
+			if err := store.LinkParentForStartup(parent, child); err != nil {
+				return nil, err
+			}
+			linked = true
+		}
 		return driver, nil
 	})
 	return func(result staffing.StartupResult) error {
 		if !began {
 			return nil
 		}
-		if l.CreatedInstanceTab() {
-			return store.PublishStartup(r.ModelInstanceName(), r.generation, result)
+		var relationErr error
+		if linked && result != staffing.StartupComplete {
+			relationErr = store.RetireStartupRelations(r.ModelInstanceName(), r.generation)
 		}
-		return store.EndGeneration(r.ModelInstanceName(), r.generation)
+		if l.CreatedInstanceTab() {
+			return errors.Join(relationErr, store.PublishStartup(r.ModelInstanceName(), r.generation, result))
+		}
+		return errors.Join(relationErr, store.EndGeneration(r.ModelInstanceName(), r.generation))
 	}
 }

@@ -15,3 +15,24 @@ Start settings work in the project's `.hergy/`; ask the person before changing `
 
 When displaying environment variables, pass one name per `printenv` call.
 
+## Run a child team from your pane
+
+When your task calls for a child team on the same Rex server, use your command
+tool in your own registered parent pane. For this `hergy up --parent` launch,
+you can proceed without waiting to show the person a dry plan. The rules above
+for startup questions, sending keys, and trust settings still apply.
+
+For example, from `studio`:
+
+```sh
+hergy up review -C ../other --as audit --parent studio
+hergy status audit
+hergy transcript audit
+hergy down audit
+```
+
+Use `hergy tell @studio "<message>"` to hand work back to the parent.
+A linked team address goes to its entry member. Add a member name, as in
+`@studio/writer`, to send to that member. Run `hergy tell` from your own pane
+so hergy can identify the sender.
+

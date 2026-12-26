@@ -14,10 +14,10 @@ import (
 type Up struct {
 	projectOption
 	startrequest.Request
-	JSON          bool
-	Lang          string
-	Argv          []string
-	session, host string
+	JSON                  bool
+	Lang                  string
+	Argv                  []string
+	session, host, parent string
 }
 
 func (*Up) command() {}
@@ -42,6 +42,7 @@ func upSpec() Spec {
 	}, optionalWord(func(o *Up, raw string) { o.Template, _ = name.ParseTemplateName(raw) }), validateUp,
 		word(&Flag{Name: "as", Value: words.Label("value.team")}, words.Sentences("flag.as.up"), func(o *Up) *string { return &o.Name }),
 		word(flagSession, words.Sentences("flag.session.up"), func(o *Up) *string { return &o.session }),
+		word(flagParent, words.Sentences("flag.parent.up"), func(o *Up) *string { return &o.parent }),
 		word(flagHost, words.Sentences("flag.host.up"), func(o *Up) *string { return &o.host }),
 		toggle(flagResume, words.Sentences("flag.resume.up"), func(o *Up) *bool { return &o.Resume }),
 		resumeChoice(flagResumeFrom, words.Sentences("flag.resume-from.up"), func(o *Up) *[]startrequest.ResumeOverride { return &o.ResumeOverrides }),
@@ -62,6 +63,16 @@ func validateUp(o *Up, args arguments) error {
 		return problem("up.resume.override_needs_resume", o.ResumeOverrides[0].Flag())
 	}
 	hasSession, hasHost := args.has(flagSession), args.has(flagHost)
+	if args.has(flagParent) {
+		if hasHost {
+			return problem("up.parent.local_only")
+		}
+		parent, err := name.ParseInstanceName(o.parent)
+		if err != nil {
+			return err
+		}
+		o.Parent = parent
+	}
 	if hasHost && !hasSession {
 		return problem("up.destination.host_requires_session")
 	}

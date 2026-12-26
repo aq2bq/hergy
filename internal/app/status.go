@@ -58,7 +58,7 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	}
 	relations, err := store.Relations()
 	if err != nil {
-		return nil, err
+		warning(in.Observe, relationWarning(err))
 	}
 	var assessment recoveryrex.ResumeAssessment
 	if len(read.Runs) > 0 {
@@ -73,7 +73,7 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 			return nil, err
 		}
 		state := read.ByInstance[r.Instance.Name.String()].state
-		one := RunningInstance{Name: r.Instance.Name.Observation(), Template: r.Instance.Template.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
+		one := RunningInstance{Name: r.Instance.Name.Observation(), Template: r.Instance.Template.Name.String(), Project: r.Project, Built: r, state: state}
 		result, err := statusInstance(ctx, in, one, read.forRun(state), reader, assessment, relations)
 		if err != nil {
 			return nil, err
