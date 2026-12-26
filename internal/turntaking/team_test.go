@@ -44,7 +44,7 @@ func TestRosterPrunesReferencesFromRetainedRun(t *testing.T) {
 	if old.Agent() != nil || len(old.box) != 0 || old.question != nil || keepLead.tell != nil || r.lead.Agent().current != keepLead {
 		t.Fatal("roster pruning lost a retained turn or kept removed-member state")
 	}
-	if !slices.Equal(q.Waiting(), []*Member{r.spec}) || !slices.Equal(q.candidates, []*Member{r.spec}) ||
+	if !slices.Equal(q.Waiting(), []Party{r.spec.Party()}) || !slices.Equal(q.candidates, []Party{r.spec.Party()}) ||
 		len(r.lead.box) != 1 || r.lead.box[0] != keepBoxed.message || keepOutside.handoff.state != Awaiting || keepSpec.handoff.state != Awaiting {
 		t.Fatal("roster pruning removed unrelated references")
 	}

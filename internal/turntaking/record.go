@@ -239,7 +239,12 @@ func (w *recordWriter) question(q *question) *QuestionRecord {
 	value, fresh := recordObject(q, w.questions)
 	if fresh {
 		*value = QuestionRecord{Turn: w.turn(q.turn), Handoffs: related(q.handoffs, w.handoff),
-			Candidates: related(q.candidates, w.member), AskedAt: q.askedAt, State: q.state}
+			AskedAt: q.askedAt, State: q.state}
+		for _, c := range q.candidates {
+			if c.member != nil {
+				value.Candidates = append(value.Candidates, w.member(c.member))
+			}
+		}
 	}
 	return value
 }
@@ -367,7 +372,10 @@ func (r *recordReader) question(q *QuestionRecord) *question {
 	value, fresh := recordObject(q, r.questions)
 	if fresh {
 		*value = question{turn: r.turn(q.Turn), handoffs: related(q.Handoffs, r.handoff),
-			candidates: related(q.Candidates, r.member), state: q.State, askedAt: q.AskedAt}
+			state: q.State, askedAt: q.AskedAt}
+		for _, c := range q.Candidates {
+			value.candidates = append(value.candidates, r.member(c).Party())
+		}
 		r.valid = r.valid && value.turn != nil
 	}
 	return value

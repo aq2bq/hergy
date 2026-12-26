@@ -145,15 +145,25 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 	return DisplayTurn{}
 }
 
+// LegacyLabels gives the v0.17 projection its holder and sender names.
+func (d DisplayTurn) LegacyLabels() (holder, from string) {
+	return d.labels(func(p Party) string {
+		if p.member == nil {
+			return "human"
+		}
+		return p.Label()
+	})
+}
+
 // labels keeps the names witnessed in an imported display.
-func (d DisplayTurn) labels() (holder, from string) {
+func (d DisplayTurn) labels(label func(Party) string) (holder, from string) {
 	if d.legacyDisplay {
 		return d.legacyHolder, d.legacyFrom
 	}
 	if d.Since.IsZero() {
 		return "human", ""
 	}
-	return d.Holder.Label(), d.From.Label()
+	return label(d.Holder), label(d.From)
 }
 
 // LogLength reports how many records the watcher has written.
