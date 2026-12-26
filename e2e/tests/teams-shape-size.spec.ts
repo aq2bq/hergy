@@ -1,4 +1,4 @@
-// TEAMS-C4 — walked in a browser: the figure of a team definition is drawn at
+// TEAMS-C4 — walked in a browser: the figure of a team template is drawn at
 // its own size and fits the window (r-e39c, d-943f). A two-member team is no
 // longer stretched to the column's width, and a team of eight is laid out in
 // rows instead of a ring too tall for the screen: at 1440×900 and 1280×720 the

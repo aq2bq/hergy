@@ -40,14 +40,19 @@ const (
 // validate warns about it (d-3cae). It is kept in step with
 // files/<lang>/team.yaml by a test.
 var DescriptionPlaceholder = map[string]string{
-	Fallback: "which case this team is meant for, in one line",
-	"ja":     "このチームが想定するケースを 1 行で",
+	Fallback: "which case this team template is meant for, in one line",
+	"ja":     "このチームテンプレートが想定するケースを 1 行で",
 }
 
 // IsPlaceholderDescription reports whether a description is still a starter
 // example, in any language: a definition carried from another language still
 // has not said which case its team is meant for.
 func IsPlaceholderDescription(description string) bool {
+	// Recognize examples written by earlier releases.
+	switch description {
+	case "which case this team is meant for, in one line", "このチームが想定するケースを 1 行で":
+		return true
+	}
 	for _, example := range DescriptionPlaceholder {
 		if description == example {
 			return true

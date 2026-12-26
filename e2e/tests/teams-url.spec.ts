@@ -19,7 +19,7 @@ test('qualified team URLs open one place and keep it across tabs, reload and bac
     const opened = page.locator('.tdef.open');
     await expect(opened).toHaveCount(1);
     await expect(opened).toHaveAttribute('data-key', `core.${place}`);
-    await expect(page.getByText(/チーム定義 .* が見つかりません/)).toHaveCount(0);
+    await expect(page.getByText(/チームテンプレート .* が見つかりません/)).toHaveCount(0);
     await opened.getByRole('tab', { name: /^規則/ }).click();
     await expect(page).toHaveURL((url) => url.searchParams.get('open') === written && url.searchParams.get('agree') === written);
     await page.reload();
@@ -39,5 +39,5 @@ test('qualified team URLs open one place and keep it across tabs, reload and bac
   await page.goto(`${app.base}/teams?${new URLSearchParams({ open: 'core|/other/project' })}`);
   await ready(page);
   await expect(page.locator('.tdef.open')).toHaveCount(0);
-  await expect(page.getByText('チーム定義 core が見つかりません。')).toBeVisible();
+  await expect(page.getByText('チームテンプレート core が見つかりません。')).toBeVisible();
 });

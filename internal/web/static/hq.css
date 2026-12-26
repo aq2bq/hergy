@@ -126,7 +126,7 @@
 
 .pill.hq-ov { border: 1px dashed var(--muted); color: var(--muted); text-decoration: none; background: none; }
 
-/* チーム定義の一覧に「動き」の列 */
+/* チームテンプレートの一覧に「動き」の列 */
 @media (min-width: 1181px) {
   .hq-teams .list .head, .hq-teams .list .sum {
     grid-template-columns: 14px minmax(9rem, .8fr) minmax(0, 1.6fr) 9rem 4rem 4rem 4rem 11.5rem 12.5rem;

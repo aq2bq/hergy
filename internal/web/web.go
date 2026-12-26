@@ -3,7 +3,7 @@
 // (spec-nav.md, spec-profiles.md, spec-roles.md).
 //
 // What it shows comes from the model, through one place: the catalog the app
-// hands in reads every team definition, profile and rule document, and check and
+// hands in reads every team template, profile and rule document, and check and
 // rules turn them into the sentences and the changes a screen draws. This
 // package decides no rule of the model itself; it lays out what those functions
 // returned (P1).

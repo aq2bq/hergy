@@ -220,7 +220,7 @@ test('COPY-P4 a profile copied from the global layer to the project', async ({ p
   expect(readFileSync(dstFile, 'utf8'), 'the project file still holds the copy after opening the page again').toContain('planner');
 });
 
-test('COPY-P5 a team definition copied from the project to the global layer', async ({ page, app }) => {
+test('COPY-P5 a team template copied from the project to the global layer', async ({ page, app }) => {
   const srcFile = path.join(app.proj, '.hergy', 'teams', 'alpha-dev', 'team.yaml');
   const dstFile = path.join(app.cfg, 'hergy', 'teams', 'alpha-dev', 'team.yaml');
   const before = readFileSync(srcFile, 'utf8');
@@ -246,7 +246,7 @@ test('COPY-P5 a team definition copied from the project to the global layer', as
   expect(readFileSync(dstFile, 'utf8'), 'the global file is still the copy after opening the page again').toContain('注文の流れを作り直す');
 });
 
-test('COPY-P6 a team definition copied from the global layer to the project', async ({ page, app }) => {
+test('COPY-P6 a team template copied from the global layer to the project', async ({ page, app }) => {
   const srcFile = path.join(app.cfg, 'hergy', 'teams', 'shared', 'team.yaml');
   const dstFile = path.join(app.proj, '.hergy', 'teams', 'shared', 'team.yaml');
   const before = readFileSync(srcFile, 'utf8');
@@ -392,7 +392,7 @@ test('COPY-V4 a profile copied from the global layer to the project comes into t
   await copyShows(page, PROFILES, GLOBAL, ALPHA, 'planner');
 });
 
-test('COPY-V5 a team definition copied from the project to the global layer comes into the window', async ({ page, app }) => {
+test('COPY-V5 a team template copied from the project to the global layer comes into the window', async ({ page, app }) => {
   await viewport(page, 2000, 480);
   fillRows(app, 'teams', 24);
   await page.goto(`${app.base}/teams`);
@@ -403,7 +403,7 @@ test('COPY-V5 a team definition copied from the project to the global layer come
   await copyShows(page, TEAMS, ALPHA, GLOBAL, 'alpha-dev');
 });
 
-test('COPY-V6 a team definition copied from the global layer to the project comes into the window', async ({ page, app }) => {
+test('COPY-V6 a team template copied from the global layer to the project comes into the window', async ({ page, app }) => {
   await viewport(page, 2000, 480);
   fillRows(app, 'teams', 24);
   await page.goto(`${app.base}/teams`);
@@ -499,7 +499,7 @@ async function sentenceRead(page: Page, el: string, tail: string, what: string):
 // reasonRead is sentenceRead for one row's foot.
 const reasonRead = (page: Page, row: string, tail: string, what: string) => sentenceRead(page, whyIn(row), tail, what);
 
-test('COPY-S1 a team definition copied from another listed project to the global layer saves', async ({ page, app }) => {
+test('COPY-S1 a team template copied from another listed project to the global layer saves', async ({ page, app }) => {
   const srcFile = betaFile(app, path.join('teams', 'beta-dev', 'team.yaml'));
   const dstFile = path.join(app.cfg, 'hergy', 'teams', 'beta-dev', 'team.yaml');
   const before = readFileSync(srcFile, 'utf8');
@@ -528,7 +528,7 @@ test('COPY-S1 a team definition copied from another listed project to the global
   expect(readFileSync(dstFile, 'utf8'), 'the global file is still the copy after opening the page again').toContain('見積もりの計算をそろえる');
 });
 
-test('COPY-S2 a team definition whose source is broken is copied and saved as it is', async ({ page, app }) => {
+test('COPY-S2 a team template whose source is broken is copied and saved as it is', async ({ page, app }) => {
   // The 0.9.5 shape: team.yaml still writes mission:, and no description.
   const dir = betaFile(app, path.join('teams', 'old-dev'));
   mkdirSync(dir, { recursive: true });
@@ -584,7 +584,7 @@ test('COPY-S3 a copy whose name the global layer already holds says why its save
   await readTo<string>(page, `${copy}.querySelector('.in-name').value`, 'the name field holds the name the person typed').toBe('shared');
   await readTo<boolean>(page, `${copy}.querySelector('.detail [data-act=t-save]').disabled`, 'the save is shut while the name is taken').toBe(true);
   // The reason is read whole at a wide window and at a narrow one (ac-456e).
-  await reasonRead(page, copy, 'pass another team definition name', 'a copy whose name is taken');
+  await reasonRead(page, copy, 'pass another team template name', 'a copy whose name is taken');
 });
 
 test('COPY-S4 a copy whose source cannot be read says why its save is shut', async ({ page, app }) => {
@@ -645,7 +645,7 @@ test('COPY-S6 a copy that grows an error says why its save is shut, and the reas
   await reasonRead(page, copy, 'add a one-line description: to team.yaml', 'a copy that grew an error');
 });
 
-test('COPY-S7 a team definition with its own rules is copied with the rules of its project', async ({ page, app }) => {
+test('COPY-S7 a team template with its own rules is copied with the rules of its project', async ({ page, app }) => {
   // The same name stands in both projects, with rules and a description of its
   // own: the copy into the global layer must carry beta's two files, not the
   // ones of the project serve was started in (ac-f07b).
@@ -716,7 +716,7 @@ test('COPY-C1 the copy says it brings the definition alone, and names what the g
 
   // The row says what the copy is: the definition's two files alone, and the
   // names it can bring, listed one by one (ac-8ae7, d-dc81).
-  await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy says the definition is what is written').toContain('グローバルに書くのは、このチーム定義だけです');
+  await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy says the definition is what is written').toContain('グローバルに書くのは、このチームテンプレートだけです');
   await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy names the role the global layer does not hold').toContain('ロール builder');
   await readTo<string>(page, `${CARRY_NOTE('beta-dev')}.textContent`, 'the copy names the profile the global layer does not hold').toContain('プロファイル beta-fast');
   await readTo<string>(page, writesOfCopy('beta-dev'), 'before anything is chosen the save writes the definition alone').toBe('team.yaml');
@@ -810,7 +810,7 @@ test('COPY-C4 a name the global layer holds when the save comes is not written o
 // copies -------------------------------------------------------------------
 //
 // A copy of a role or a profile that cannot be saved must say why and what to
-// fix, the way a team definition's copy does. The sentence is read the same way:
+// fix, the way a team template's copy does. The sentence is read the same way:
 // the whole of it, its last character too, inside the window at 1520 and at 500,
 // with nothing cut and the page standing still sideways.
 // copyRowIn is the row under one head that is not there yet: the one whose panel

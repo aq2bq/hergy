@@ -97,7 +97,7 @@ const TEAM: Shape<TeamWritten> = { fields: [
 
 type Agreement = { text: string };
 const TEAM_AGREEMENT: Shape<Agreement> = { fields: [
-  { key: 'text', label: term('team-agreement'), get: (v) => v.text },
+  { key: 'text', label: term('team-template-agreement'), get: (v) => v.text },
 ] };
 
 type ProfileWritten = { name: string; kind: string; model?: string; effort?: string; fast?: boolean; args: string[]; env: { key: string; value: string }[] };
@@ -774,7 +774,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
   const teamYaml = textEditing('team', { ...scope(), text: input.teamText || '', hash: input.hash, part: 'team', problem: input.readable === false ? 'unreadable' : '' }, () => meta.value.name);
   const agreementYaml = textEditing('team', { ...scope(), text: input.agreementText ?? input.agreement?.text ?? '', hash: input.agreementHash, part: 'agreement' }, () => meta.value.name);
   const bornValue = () => ({ name: meta.value.name, team: teamDocument(team.read.value.draft), agreement: agreement.read.value.draft.text });
-  const bornShape: Shape<ReturnType<typeof bornValue>> = { fields: [ { key: 'name', label: '名前（保存先のファイルも変わる）', get: (v) => v.name }, { key: 'team', label: term('team-definition'), get: (v) => v.team }, { key: 'agreement', label: term('team-agreement'), get: (v) => v.agreement } ] };
+  const bornShape: Shape<ReturnType<typeof bornValue>> = { fields: [ { key: 'name', label: '名前（保存先のファイルも変わる）', get: (v) => v.name }, { key: 'team', label: term('team-template'), get: (v) => v.team }, { key: 'agreement', label: term('team-template-agreement'), get: (v) => v.agreement } ] };
   if (meta.value.seeded) set({ born: bornValue() });
   function changedOptions(next: Partial<TeamOptions>): void { set(next); team.change(teamDocument(team.read.value.draft)); }
   async function checkTeam(): Promise<void> {
@@ -864,7 +864,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     act: (next) => { actions.value = [...operations(team.read.value), ...snapshot(next)]; team.change(applyTeamActions(team.read.value.draft, next)); },
     replaceOperations: (next) => { actions.value = snapshot([...next]); team.change(applyTeamActions(team.read.value.saved || initialTeam, next)); },
     moveTo: (target) => {
-      if (!meta.value.fresh || target.name !== null) throw new Error(`保存前の${term('team-definition')}だけ${term('place')}を変えられます`);
+      if (!meta.value.fresh || target.name !== null) throw new Error(`保存前の${term('team-template')}だけ${term('place')}を変えられます`);
       const next = editTeam(target, { name: meta.value.name, team: teamDocument(null), hash: '', agreement: null, agreementHash: '', how: meta.value.how, base: meta.value.base, seeded: false });
       const carry = next.take();
       carry.folder = { ...snapshot(meta.value), seeded: false, teamPath: '', agreementPath: '' };

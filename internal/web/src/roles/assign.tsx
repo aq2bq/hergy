@@ -3,7 +3,7 @@ import { term } from '../lib/terms.generated.js';
 import { ProjectView } from '../lib/project-view';
 // roles/assign.js — 割り当てのタブ（spec 4 章、spec-roles 2「割り当てのタブ」）。
 //
-// チーム定義ごとのカードと、メンバーのロールの選択を描く。押し込みは自分の
+// チームテンプレートごとのカードと、メンバーのロールの選択を描く。押し込みは自分の
 // onClick / onChange から state.js の関数を直接呼ぶ（webui-preact-design 5 章 1）。
 // 選んだロールは、そのチームの保存が書くまで画面の下書き（state.js）。
 import { useEffect, useRef } from '../lib/preact.js';
@@ -60,7 +60,7 @@ function Team({ t }: { t: TeamCard }) {
   const errs = t.members.filter((m) => !roleByName(m.draft)).length;
   const refusal = teamErrorOf(t.id);
   return <section class="team" data-t={t.id} data-place={t.place || 'project'} ref={el}>
-      <header class="th"><span class="tl">{term('team-definition')}</span><code class="tid">{t.id}</code><span class="pill on">{LNAME[t.place] || LNAME.project}</span>
+      <header class="th"><span class="tl">{term('team-template')}</span><code class="tid">{t.id}</code><span class="pill on">{LNAME[t.place] || LNAME.project}</span>
         <span class="tside">{errs ? <span class="sev err">問題 {errs}</span> : ''}{dirty ? <><span class="dirty">{dirty} 人</span><button class="btn primary" data-act="t-save" disabled={errs > 0} onClick={() => doAssignSave(t.id)}>保存</button></> : okOf('t' + t.id) ? <span class="ok">保存しました</span> : ''}</span>
         {t.place === 'global' ? <span class="tnote" data-role="place-note">{globalDefinitionNotice()}</span> : ''}
         {refusal ? <span class="errline">{refusal}</span> : ''}

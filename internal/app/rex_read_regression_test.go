@@ -278,7 +278,7 @@ func TestRexCLIStatusKeepsEnglishLabelsAndExplainsLiveStates(t *testing.T) {
 			writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus(c.lead))
 			writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-builder")+".status"), teststate.LaunchStatus(c.builder))
 			out := mustRun(t, "status", "demo", "--lang", c.lang)
-			for _, want := range []string{"team: demo\n", "demo-lead: " + c.lead, "demo-builder: " + c.builder, "\n" + c.judgement + "\n"} {
+			for _, want := range []string{"team instance: demo\n", "demo-lead: " + c.lead, "demo-builder: " + c.builder, "\n" + c.judgement + "\n"} {
 				if !strings.Contains(out, want) {
 					t.Errorf("status omitted %q:\n%s", want, out)
 				}
@@ -343,7 +343,7 @@ func TestRexProjectAliasReadsTheSameRun(t *testing.T) {
 func TestRexEmptySessionStatusAndDown(t *testing.T) {
 	newFixture(t)
 	teststate.RexLaunch(t)
-	if out := mustRun(t, "status"); !strings.Contains(out, "no teams are running") {
+	if out := mustRun(t, "status"); !strings.Contains(out, "no team instances are running") {
 		t.Fatalf("status of empty session = %q", out)
 	}
 	out, stderr, code := run("down", "demo", "--dry")

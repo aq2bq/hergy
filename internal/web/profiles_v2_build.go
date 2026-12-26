@@ -283,7 +283,7 @@ func (s *Server) p2AssignData(data p2Data, project, shared p2File, defs []p2Def,
 	return data
 }
 
-// p2Team is one team definition's card on the assign tab. The place is the layer
+// p2Team is one team template's card on the assign tab. The place is the layer
 // p2Defs read the file from, so the card's hash and its save both stand on that
 // file (r-f8b9).
 func (s *Server) p2Team(def p2Def, project, shared p2File) p2Team {

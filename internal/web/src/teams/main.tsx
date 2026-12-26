@@ -1,4 +1,4 @@
-// teams/main.tsx — チーム定義の画面の入口（webui-preact-design 4 章）。
+// teams/main.tsx — チームテンプレートの画面の入口（webui-preact-design 4 章）。
 //
 // mount と、住所・帯への受け渡しだけを持つ。描くのは view.tsx（一覧・パネル・
 // YAML）と canvas.tsx（トポロジー）、状態は state.ts の signal、押し込みは部品が

@@ -124,7 +124,7 @@ test('a global definition opens the project start, and a clash seeds the suggest
 
   expect(sheet().querySelector('.hq-h b').textContent).toBe('プロジェクトを選んで起動する');
   expect(nameField().value).toBe('shared-alpha');
-  expect(sheet().querySelector('[data-role=clash]').textContent).toContain('shared という名前のチームが');
+  expect(sheet().querySelector('[data-role=clash]').textContent).toContain('shared という名前のチームインスタンスが');
 });
 
 test('a name the server refuses stands beside the name field, not with the sheet error', async () => {

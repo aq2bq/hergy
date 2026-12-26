@@ -1,7 +1,7 @@
 // SHOWCASE-A1 follow-up, a start that stopped partway (r-cf68, d-5f02): the
 // start sheet says which member herdr refused, why in herdr's own words, what
 // started and what is left, and offers the way to put the remains away —
-// 「チームを終了する…」 opens the stop sheet for the same team. The answers are
+// 「チームインスタンスを終了する…」 opens the stop sheet for the same team. The answers are
 // the test's, so what the sheet makes of them is what is read.
 import { expect, test } from 'bun:test';
 import { serve, settle } from './page.js';
@@ -66,12 +66,12 @@ test('a start that failed says who, why and what is left, and opens the stop she
   const { mountDialogs } = await import('../src/lib/dialogs.js');
   mountDialogs();
   const stop = sheet.querySelector('[data-hq=stop]');
-  expect(stop.textContent).toBe('チームを終了する…');
+  expect(stop.textContent).toBe('チームインスタンスを終了する…');
   stop.click();
   await settle();
   const ask = document.querySelector('.confirm');
   expect(ask).not.toBe(null);
-  expect(ask.querySelector('h2').textContent).toBe('チーム draft を終了しますか');
+  expect(ask.querySelector('h2').textContent).toBe('チームインスタンス draft を終了しますか');
   expect(ask.textContent).toContain('会話は残りません');
   ask.querySelector('.btn.danger.solid').click();
   await settle();

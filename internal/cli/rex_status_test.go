@@ -75,7 +75,7 @@ func TestRexStatusReportsMembersAndJudgement(t *testing.T) {
 			}
 			placeCLIWindows(t, root, windows...)
 			out := mustRun(t, "status", "demo", "--lang", "ja")
-			wantCLIContains(t, out, "team: demo\n", "demo-lead: "+tc.lead+"\n",
+			wantCLIContains(t, out, "team instance: demo\n", "demo-lead: "+tc.lead+"\n",
 				"demo-builder: "+tc.builderText+"\n", "no watcher is running", "\n"+tc.judgement+"\n")
 			if tc.worker {
 				wantCLIContains(t, out, "demo-helper: idle (worker)\n")
@@ -97,18 +97,18 @@ func TestRexStatusAndLsDistinguishTeamNamesFromDefinitions(t *testing.T) {
 
 	for _, name := range []string{"alpha", "beta"} {
 		out := mustRun(t, "status", name)
-		wantCLIContains(t, out, "team: "+name+" (from demo)\n", name+"-lead:")
+		wantCLIContains(t, out, "team instance: "+name+" (from demo)\n", name+"-lead:")
 		if strings.Count(out, "-lead:") != 1 {
 			t.Errorf("status for %s includes a sibling: %s", name, out)
 		}
 	}
 	out := mustRun(t, "status")
-	wantCLIContains(t, out, "team: alpha (from demo)\n  members: 2\n  workers: 0\n  stalled\n",
-		"team: beta (from demo)\n  members: 2\n  workers: 0\n  working\n")
-	if strings.Count(out, "team: ") != 2 {
+	wantCLIContains(t, out, "team instance: alpha (from demo)\n  members: 2\n  workers: 0\n  stalled\n",
+		"team instance: beta (from demo)\n  members: 2\n  workers: 0\n  working\n")
+	if strings.Count(out, "team instance: ") != 2 {
 		t.Errorf("unexpected team in status: %s", out)
 	}
-	wantCLIContains(t, mustRun(t, "ls"), "team definition: demo\n", "  running: alpha, beta\n")
+	wantCLIContains(t, mustRun(t, "ls"), "team template: demo\n", "  running: alpha, beta\n")
 	if _, stderr, code := run("status", "demo"); code == 0 {
 		t.Errorf("an unregistered window became a running team: %s", stderr)
 	}
@@ -134,14 +134,14 @@ func TestRexStatusContinuesPastUnavailableDefinitions(t *testing.T) {
 	}
 	placeCLIWindows(t, root, away, broken, missing, local)
 	out := mustRun(t, "status")
-	wantCLIContains(t, out, "team: a-away (from other)\n  the team definition is not in this project",
-		"team: b-broken (from broken)\n  detail:", ".hergy/teams/broken/team.yaml",
-		"team: c-missing (from missing)", "team: z-local (from demo)\n  members: 2\n")
+	wantCLIContains(t, out, "team instance: a-away (from other)\n  the team template is not in this project",
+		"team instance: b-broken (from broken)\n  detail:", ".hergy/teams/broken/team.yaml",
+		"team instance: c-missing (from missing)", "team instance: z-local (from demo)\n  members: 2\n")
 }
 
 func TestRexStatusWithoutRunningTeams(t *testing.T) {
 	newCLIRex(t)
-	wantLines(t, mustRun(t, "status"), "no teams are running")
+	wantLines(t, mustRun(t, "status"), "no team instances are running")
 	wantCLIContains(t, mustRun(t, "status", "--json"), `"teams": []`)
 }
 

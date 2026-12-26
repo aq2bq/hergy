@@ -82,7 +82,7 @@ type t2TestFile struct {
 	Problems []t2TestProblem `json:"problems"`
 }
 
-// t2TestItem is one team definition of the list.
+// t2TestItem is one team template of the list.
 type t2TestItem struct {
 	Name      string                  `json:"name"`
 	Effective string                  `json:"effective"`
@@ -187,7 +187,7 @@ func TestTEAMS_S3_ListCarriesTheTable(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /teams answers %d, want 200", resp.StatusCode)
 	}
-	for _, want := range []string{`data-tab="list"`, `data-screen="teams">チーム定義`} {
+	for _, want := range []string{`data-tab="list"`, `data-screen="teams">チームテンプレート`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the teams page does not hold %q", want)
 		}

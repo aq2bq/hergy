@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// TestATurnProblemStopsUpDryAndShowsInValidate: a team definition with a member
+// TestATurnProblemStopsUpDryAndShowsInValidate: a team template with a member
 // that hands the turn to nobody saves, but up --dry stops and validate says the
 // same sentence with the fix (d-9abb, r-df77).
 func TestATurnProblemStopsUpDryAndShowsInValidate(t *testing.T) {

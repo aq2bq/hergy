@@ -2,7 +2,7 @@ import { globalPlaceNotice } from '../lib/screen-words.js';
 import { term } from '../lib/terms.generated.js';
 import { runDanger, dangerAttrs } from '../lib/danger.js';
 import { ProjectView } from '../lib/project-view';
-// teams/view.tsx — チーム定義の画面の一覧とパネル（webui-preact-design 4 章）。
+// teams/view.tsx — チームテンプレートの画面の一覧とパネル（webui-preact-design 4 章）。
 //
 // 一覧の行・パネル・足・YAML のタブ・トポロジーの器を描く。class と data-* と
 // 文書の表示選択は保存対象から独立させる。状態は state.ts の
@@ -82,7 +82,7 @@ export function App() {
 }
 
 // ---- 一覧 --------------------------------------------------------------
-// List is the team definitions under one head per place, each head carrying the
+// List is the team templates under one head per place, each head carrying the
 // button that adds a definition to that place alone (r-410c, d-e77c). The list
 // above carries no add button.
 export function List() {
@@ -90,14 +90,14 @@ export function List() {
   // the one project's lists as though the projects were not there (r-1db7 L1).
   if (HQ && HQ.error) return <p class="hq-err" data-role="hq-error">{HQ.error}</p>;
   const head = (
-    <div class="head"><span></span><span>{term('team-definition-name')}</span><span>{term('description')}</span><span>{term('member')}</span><span>{term('worker')}</span><span>{`${term('rule')}とひな形（目安 1,200 字）`}</span>{HQ ? <span class="hq-runh">{term('running-column')}</span> : null}</div>
+    <div class="head"><span></span><span>{term('team-template-name')}</span><span>{term('description')}</span><span>{term('member')}</span><span>{term('worker')}</span><span>{`${term('rule')}とひな形（目安 1,200 字）`}</span>{HQ ? <span class="hq-runh">{term('running-column')}</span> : null}</div>
   );
   const body = placeGroups().map((g) => {
     const rows = groupRecs(g.key);
     return <>{PlaceHead({ g })}{rows.map((r) => <Row key={r.key.value} r={r} />)}
     </>;
   });
-  return <>{missingOpen.value.length ? <p role="status">{`${term('team-definition')} `}{missingOpen.value.join('、')} が見つかりません。<a href="/teams">一覧を見る</a></p> : null}<div class="list hq-grouped">{head}{body}</div></>;
+  return <>{missingOpen.value.length ? <p role="status">{`${term('team-template')} `}{missingOpen.value.join('、')} が見つかりません。<a href="/teams">一覧を見る</a></p> : null}<div class="list hq-grouped">{head}{body}</div></>;
 }
 
 // PlaceHead is one place's head (spec 4 章, d-e77c): its name, where it is,
@@ -113,8 +113,8 @@ function PlaceHead({ g }: { g: TeamGroup }) {
       <span class="hq-gn">{g.name}</span><span class="hq-gp">{g.display || ''}</span>
       {g.global
         ? <span class="hq-gc">{globalPlaceNotice()}</span>
-        : <span class="hq-gc">{`${term('team-definition')} `}<b>{count}</b>{HQ ? <>{` · 動いている${term('team')} `}<b>{live}</b></> : null}</span>}
-      <button class="btn sm hq-add" data-act="new" data-group={key} data-place={target} onClick={() => pressNew(key)}>＋ {said}{` に${term('team-definition')}を追加`}</button>
+        : <span class="hq-gc">{`${term('team-template')} `}<b>{count}</b>{HQ ? <>{` · 動いている${term('team-instance')} `}<b>{live}</b></> : null}</span>}
+      <button class="btn sm hq-add" data-act="new" data-group={key} data-place={target} onClick={() => pressNew(key)}>＋ {said}{` に${term('team-template')}を追加`}</button>
     </div>;
 }
 
@@ -168,7 +168,7 @@ function NameCell({ r, open }: { r: Rec; open: boolean }) {
   if (!open) return <><span class="nm">{name || <span class="none">—</span>}</span>{tag}</>;
   return (
     <>
-      <Field id={'nm-' + r.dom} class={'in-name' + ((r.nameIssues.value || []).length ? ' bad' : '')} data-f="name" value={name} placeholder={term('team-definition-name')} spellcheck={false} autocomplete="off" aria-label={term('team-definition-name')} onInput={(e: Event) => pressName(r, inputValue(e))} />{tag}
+      <Field id={'nm-' + r.dom} class={'in-name' + ((r.nameIssues.value || []).length ? ' bad' : '')} data-f="name" value={name} placeholder={term('team-template-name')} spellcheck={false} autocomplete="off" aria-label={term('team-template-name')} onInput={(e: Event) => pressName(r, inputValue(e))} />{tag}
     </>
   );
 }
@@ -271,9 +271,9 @@ function FigurePicker({ r }: { r: Rec }) {
   };
   return <span class="sel figure-picker">
     <select data-act="figure-target" aria-label={term('topology')} value={selected?.team || ''} onChange={(e) => pick(e.currentTarget.value)}>
-      <option value="">{term('team-definition')} · {r.name.value}{teamChanges(r) ? ' •' : ''}</option>
-      {live.map((t) => <option key={t.team} value={t.team}>{term('team')} · {t.team}{r.place.value === 'global' ? ' · ' + t.project_name : ''}{runRow(r, t.team)?.editing.team.dirty.value ? ' •' : ''}</option>)}
-      {selected?.team && !live.some((t) => t.team === selected.team) && <option value={selected.team} disabled>{term('team')} · {selected.team}</option>}
+      <option value="">{term('team-template')} · {r.name.value}{teamChanges(r) ? ' •' : ''}</option>
+      {live.map((t) => <option key={t.team} value={t.team}>{term('team-instance')} · {t.team}{r.place.value === 'global' ? ' · ' + t.project_name : ''}{runRow(r, t.team)?.editing.team.dirty.value ? ' •' : ''}</option>)}
+      {selected?.team && !live.some((t) => t.team === selected.team) && <option value={selected.team} disabled>{term('team-instance')} · {selected.team}</option>}
     </select>
   </span>;
 }
@@ -286,7 +286,7 @@ function DtabsNav({ r }: { r: Rec }) {
   ];
   return (
     <>
-      <span class="dtl" role="tablist" aria-label={`${term('team-definition')}の編集`}>{tabs.map(([t, label, n, ch]) => <button class={'dtab' + (cur === t ? ' on' : '')} data-act="dtab" data-t={t} role="tab" aria-selected={cur === t} tabIndex={cur === t ? 0 : -1} onClick={() => pressDtab(r, t)}>{label}{n !== '' ? <span class="n">{n}</span> : null}{ch ? <i class="dot"></i> : null}</button>)}</span>
+      <span class="dtl" role="tablist" aria-label={`${term('team-template')}の編集`}>{tabs.map(([t, label, n, ch]) => <button class={'dtab' + (cur === t ? ' on' : '')} data-act="dtab" data-t={t} role="tab" aria-selected={cur === t} tabIndex={cur === t ? 0 : -1} onClick={() => pressDtab(r, t)}>{label}{n !== '' ? <span class="n">{n}</span> : null}{ch ? <i class="dot"></i> : null}</button>)}</span>
       {cur === 'shape' && !r.draftRow && <FigurePicker r={r} />}
       {!(cur === 'shape' && selectedRun(r)?.team) && <span class="dacts">{!r.draftRow ? <Rename r={r} /> : null}<Dacts r={r} /></span>}
     </>
@@ -343,12 +343,12 @@ function TeamPanel({ r }: { r: Rec }) {
   // (r-ea17).
   const both = !!r.mark.value;
   const head = r.run ? <header class="ph">
-    <span class="state on">{term('team')} · {r.run}</span>
+    <span class="state on">{term('team-instance')} · {r.run}</span>
     <code class="path">{r.project}</code>
     <span class="phr">
       {r.resetError.value && <span role="alert" class="sev err">{r.resetError.value}</span>}
       {r.editing.modified.value && <button class="btn sm" type="button" data-act="reset-topology" {...dangerAttrs('resetTopology')}
-        disabled={!!teamChanges(r) || r.editing.team.saving.value || r.resetting.value} onClick={() => resetFigure(r)}>{term('team-definition')}に戻す</button>}
+        disabled={!!teamChanges(r) || r.editing.team.saving.value || r.resetting.value} onClick={() => resetFigure(r)}>{term('team-template')}に戻す</button>}
       {!!teamCount(r.run) && <button class="btn sm" type="button" data-act="apply-team" onClick={() => openSheet(r.run)}>{term('apply')} · {teamCount(r.run)}</button>}
     </span>
   </header> : (
@@ -430,7 +430,7 @@ function CarryNote({ r }: { r: Rec }) {
   const missing = c.roles.length + c.profiles.length;
   return (
     <div class="carry">
-      <div class="st-item"><span>{`${term('global')}に書くのは、この${term('team-definition')}だけです。`}{missing
+      <div class="st-item"><span>{`${term('global')}に書くのは、この${term('team-template')}だけです。`}{missing
         ? `${term('member')}が使う${term('role')}と${term('profile')}のうち、${term('global')}に無いものは、選んだものだけを一緒に書きます。`
         : `${term('member')}が使う${term('role')}と${term('profile')}は${term('global')}にそろっているので、どの${term('project')}からも${term('start')}できます。`}</span></div>
       {c.roles.map((name) => (
@@ -568,7 +568,7 @@ function AgreePanel({ r }: { r: Rec }) {
    window.addEventListener('resize', fit);
    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('resize', fit); };
   }, [active.join('|')]);
-  const docs = [{key: 'agreement', label: `${term('team-agreement')} ${r.name.value}`, members: r.draft.value.members.map(m => m.name).join('、'), status: `${agreementChanged(r) ? '未保存' : '保存済み'}${agreeIssues(r).length ? ` · 問題・警告 ${agreeIssues(r).length}` : ''}`},
+  const docs = [{key: 'agreement', label: `${term('team-template-agreement')} ${r.name.value}`, members: r.draft.value.members.map(m => m.name).join('、'), status: `${agreementChanged(r) ? '未保存' : '保存済み'}${agreeIssues(r).length ? ` · 問題・警告 ${agreeIssues(r).length}` : ''}`},
    ...names.map(name => ({key: 'role:' + name, label: `${term('role')} ${name}`, members: r.draft.value.members.filter(m => m.role === name).map(m => m.name).join('、'), status: roleSummary(r, name)}))];
   return (
     <div class="prose-workspace" ref={workspace} data-mode={active.length === 1 ? 'single' : active.length === 2 ? 'compare' : 'all'}>
@@ -582,7 +582,7 @@ function AgreePanel({ r }: { r: Rec }) {
      {active.length > 1 ? <p class="prose-compare-note">比較中 {active.length} 文書。</p> : null}
      <div class="prose-tools"><EqualWidths /><span class="prose-drag-hint">{transferKeys()}</span><span class="prose-wheel-hint">本文を読み進めるときは、欄を一度押してからホイールを回します。</span>{places.length ? <span class="prose-scope"><span>確認できた範囲</span>{places.map((place) => <span class="scope-place">{place}</span>)}</span> : null}</div><div class="prose-board"><section hidden={!active.includes('agreement')} class={'prose-column panel agree-p' + (shadowed ? ' shadowed' : '')} data-uid={r.uid} data-l={r.place.value} data-key={dkey(r)} data-mode={mode}>
       <div class="pmain">
-        <RuleDoc transfer={r.draftRow ? undefined : teamTransfer(r)} row={rowOfPanel(r)} issues={agreeIssues(r)} hasName={false} heading={{ id: `team-prose-${r.uid}`, kind: term('team-definition'), name: r.name.value, title: r.agreeDraft.value.title,
+        <RuleDoc transfer={r.draftRow ? undefined : teamTransfer(r)} row={rowOfPanel(r)} issues={agreeIssues(r)} hasName={false} heading={{ id: `team-prose-${r.uid}`, kind: term('team-template'), name: r.name.value, title: r.agreeDraft.value.title,
             path: `${placeName(r.place.value)} · teams/${r.name.value}/agreement.md`, members: r.draft.value.members.map((m) => m.name).join('、'),
             template: r.check.value?.templateSize || 0, state: (agreementChanged(r) ? '未保存' : '保存済み') + (shadowed ? `（${term('inactive')}）` : '') }}
           onDraft={(draft) => { r.editing.agreement.change(draft); scheduleAgree(r); }}
@@ -600,13 +600,13 @@ function AgreePanel({ r }: { r: Rec }) {
 // own part.
 const keyOfFile = (f: YFile): string => f.file;
 
-// With no team definition at all, the YAML tab has no file to show. It says
+// With no team template at all, the YAML tab has no file to show. It says
 // what is missing and the one thing that makes the files (n-f2ef).
 function YamlEmpty() {
   return (
     <section class="yed yempty">
-      <p>{`${term('team-definition')}はまだありません。`}</p>
-      <p>{`一覧の『＋ ${term('team-definition')}を追加』で作ると、ここに team.yaml と agreement.md が並びます。`}</p>
+      <p>{`${term('team-template')}はまだありません。`}</p>
+      <p>{`一覧の『＋ ${term('team-template')}を追加』で作ると、ここに team.yaml と agreement.md が並びます。`}</p>
       <span><button class="btn" data-act="tab" data-t="list" onClick={() => pressTab('list')}>一覧へ</button></span></section>
   );
 }

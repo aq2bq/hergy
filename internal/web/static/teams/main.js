@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-nyjvg26d.js";
+} from "../chunk/nav-xr52m5hk.js";
 import {
   S,
   R,
@@ -29,7 +29,7 @@ import {
   dropUndo,
   dangerAttrs,
   runDanger
-} from "../chunk/nav-v377b26v.js";
+} from "../chunk/nav-mw8xkdfk.js";
 import {
   term,
   call2,
@@ -44,12 +44,12 @@ import {
   saved2,
   bases2,
   problemText2
-} from "../chunk/nav-3ap05btp.js";
+} from "../chunk/nav-9h2qsf9e.js";
 import {
   carryTo2,
   takeDraft2,
   setDirty2
-} from "../chunk/nav-xrhx0n96.js";
+} from "../chunk/nav-b2dnha2d.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -61,7 +61,7 @@ import {
   editTeam,
   restoreTeam,
   YamlTab2
-} from "../chunk/nav-29xmh3gc.js";
+} from "../chunk/nav-ftbb3y7p.js";
 import {
   num,
   sizeGuideNotice,
@@ -78,7 +78,7 @@ import {
   Counts2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-x63sn8tw.js";
+} from "../chunk/nav-g6chwq6x.js";
 import {
   rowAddress,
   token2,
@@ -89,29 +89,29 @@ import {
   teamStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-9mwzwvhr.js";
+} from "../chunk/nav-d8zqqnsx.js";
 import {
   st,
   projectName2,
   runningFor,
   teamCount,
   openSheet
-} from "../chunk/nav-p6ehxv4q.js";
+} from "../chunk/nav-hrqdkns2.js";
 import {
   RunCell2
-} from "../chunk/nav-tcxexn9d.js";
+} from "../chunk/nav-qx1xnw9b.js";
 import {
   copyGroupOf,
   groupPlace,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-5fy3b690.js";
+} from "../chunk/nav-xe35k53m.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
 import {
   resource
-} from "../chunk/nav-5t5wgaqh.js";
+} from "../chunk/nav-1yheef89.js";
 
 // teams/selection-table.ts
 var SIDE_RULES = [
@@ -218,7 +218,7 @@ function showOnly(uid, name) {
 function teamTransfer(r) {
   return {
     id: documentID("team", r.name.value, r.place.value, projectOfGroup(groupOfRecord(r)) || CURRENT),
-    label: `${term("team-definition")} ${r.name.value}（${r.place.value === "global" ? term("global") : placeGroups().find((g) => g.key === groupOfRecord(r))?.name || currentProjectName() || CURRENT}）`,
+    label: `${term("team-template")} ${r.name.value}（${r.place.value === "global" ? term("global") : placeGroups().find((g) => g.key === groupOfRecord(r))?.name || currentProjectName() || CURRENT}）`,
     text: () => r.agreeDraft.value.text,
     set: (text) => {
       r.editing.agreement.change({ ...r.agreeDraft.value, text, title: title(text) });
@@ -427,7 +427,7 @@ function Editor({ session, onScanned, visible }) {
       model.error.value = "保存しましたが、文書の再検査に失敗しました。";
     }
     refreshAfterRoleSave().catch(() => {
-      model.error.value = `保存しましたが、${term("team-definition")}を再検査できませんでした。`;
+      model.error.value = `保存しましたが、${term("team-template")}を再検査できませんでした。`;
     });
     return true;
   }
@@ -899,7 +899,7 @@ var okOf = (key) => {
   const r = canvasRows().find((r) => key.slice(1) === dkey(r));
   return !!r && editorOf(r, key[0]).read.value.savedLine;
 };
-var refusalOf = (r, which) => editorOf(r, which).read.value.refusal || (r.draftRow && !r.seeded.value && r.editing.team.checkingError.value ? problemText2(r.editing.team.checkingError.value, `元にした${term("team-definition")}を読めませんでした`) : "");
+var refusalOf = (r, which) => editorOf(r, which).read.value.refusal || (r.draftRow && !r.seeded.value && r.editing.team.checkingError.value ? problemText2(r.editing.team.checkingError.value, `元にした${term("team-template")}を読めませんでした`) : "");
 var conflictAt = (r, which) => editorOf(r, which).read.value.conflict;
 var setDtab = (dom, t) => {
   put({ dtab: { ...state.value.dtab, [dom]: t } });
@@ -1191,10 +1191,10 @@ function resetFigure(r) {
   const parent = r.parent;
   if (!r.run || !parent)
     return;
-  const label = term("team-definition") + "に戻す";
+  const label = term("team-template") + "に戻す";
   runDanger("resetTopology", {
     confirm: { title: label, label },
-    lost: [term("team") + " " + r.run + " · " + term("topology")],
+    lost: [term("team-instance") + " " + r.run + " · " + term("topology")],
     run: async () => {
       r.resetting.value = true;
       try {
@@ -1367,7 +1367,7 @@ var vlistParts = (r) => {
     if (m.field === "description")
       return term("description");
     if (m.field === "name")
-      return term("team-definition-name");
+      return term("team-template-name");
     return "";
   };
   const file = (m) => m.role + ".md";
@@ -1410,7 +1410,7 @@ async function refreshAfterRoleSave() {
   await Promise.all(recs.value.map(async (r) => {
     await r.editing.refresh();
     if (r.editing.team.checkingError.value || r.editing.agreement.checkingError.value)
-      throw new Error(`${term("role")}は保存しましたが、${term("team-definition")}を再検査できませんでした。文書を読み直してください`);
+      throw new Error(`${term("role")}は保存しましたが、${term("team-template")}を再検査できませんでした。文書を読み直してください`);
   }));
   const roleList = await list2("role");
   ROLES.value = (roleList.items || []).map((item) => {
@@ -1532,7 +1532,7 @@ async function renamed(r, name, json) {
   recs.value = recs.value.filter((x) => x !== r);
   const item = (json.items || []).find((x) => x.name === name);
   if (!item)
-    throw new Error(`保存した${term("team-definition")}を読めませんでした。画面を読み直してください`);
+    throw new Error(`保存した${term("team-template")}を読めませんでした。画面を読み直してください`);
   const next = defOf(itemInGroup(item, group), group);
   next.renameNotes.value = json.rename?.notes || [];
   if (GROUPS) {
@@ -1724,7 +1724,7 @@ function pressYfile(file) {
   put({ yfile: file });
   syncURL();
 }
-var teamLabel = (r) => r.name.value || `新しい${term("team-definition")}`;
+var teamLabel = (r) => r.name.value || `新しい${term("team-template")}`;
 var currentProjectName = () => {
   const p = HQ && HQ.projects || null;
   return p && p.current && p.current.name || "";
@@ -2859,7 +2859,7 @@ function memberMsgs(r, t, m) {
   if (issues.invalid)
     msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
   if (issues.taken)
-    msgs.push(`この${term("team")}にもういます`);
+    msgs.push(`この${term("team-template")}にもういます`);
   if (issues.tooLong)
     msgs.push(`${term("agent-name")} ${r.name.value}-${m.name} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
@@ -2878,7 +2878,7 @@ function SideAttr({ r }) {
             }),
             /* @__PURE__ */ u("span", {
               class: "cv-k",
-              children: term(r.run ? "team" : "team-definition")
+              children: term(r.run ? "team-instance" : "team-template")
             })
           ]
         }),
@@ -3156,7 +3156,7 @@ function SideAttr({ r }) {
             }),
             /* @__PURE__ */ u("span", {
               class: "cv-k",
-              children: `あなた。${term("team")}に 1 人だけで、外せない`
+              children: `あなた。${term("team-template")}に 1 人だけで、外せない`
             })
           ]
         }),
@@ -3430,7 +3430,7 @@ var labels = {
   turns: term("turn"),
   workers: term("worker"),
   role_doc: `${term("role")}の${term("rule")}`,
-  team_rules: term("team-agreement")
+  team_rules: term("team-template-agreement")
 };
 function originLines(text, segments) {
   if (segments.map((segment) => segment.text).join("") !== text)
@@ -3725,15 +3725,15 @@ function noteOf(answer, name, error) {
   if (!answer)
     return "";
   if (answer.status === "error")
-    return `${answer.reason || teamStatusReadFailure()} そのため、${term("team-definition-name")} ${name} で作っています。`;
+    return `${answer.reason || teamStatusReadFailure()} そのため、${term("team-template-name")} ${name} で作っています。`;
   if (answer.selected)
-    return `実行中の${term("team")} ${answer.team} の名前で作っています。`;
+    return `実行中の${term("team-instance")} ${answer.team} の名前で作っています。`;
   const runs = answer.runs || [];
   if (runs.length > 1)
-    return `動いている${term("team")}が ${runs.length} つあるため、${term("team-definition-name")} ${name} で作っています。全文と差分のパネルで${term("team")}を選ぶと、その名前で作ります。`;
+    return `動いている${term("team-instance")}が ${runs.length} つあるため、${term("team-template-name")} ${name} で作っています。全文と差分のパネルで${term("team-instance")}を選ぶと、その名前で作ります。`;
   if (runs.length === 0)
-    return `この${term("team-definition")}から動いている${term("team")}が無いため、${term("team-definition-name")} ${name} で作っています。`;
-  return `${term("team-definition-name")} ${name} で作っています。`;
+    return `この${term("team-template")}から動いている${term("team-instance")}が無いため、${term("team-template-name")} ${name} で作っています。`;
+  return `${term("team-template-name")} ${name} で作っています。`;
 }
 
 // teams/canvas/prompt-comparison.tsx
@@ -3801,7 +3801,7 @@ function PromptComparison({ r, member, close }) {
         children: [
           !r.run && !!answer?.runs.length && /* @__PURE__ */ u("label", {
             children: [
-              `実行中の${term("team")} `,
+              `実行中の${term("team-instance")} `,
               /* @__PURE__ */ u("select", {
                 value: picked || answer.selected?.team || "",
                 onChange: (event) => {
@@ -3811,7 +3811,7 @@ function PromptComparison({ r, member, close }) {
                 children: [
                   /* @__PURE__ */ u("option", {
                     value: "",
-                    children: `${term("team")}を選ぶ`
+                    children: `${term("team-instance")}を選ぶ`
                   }),
                   answer.runs.map((run) => /* @__PURE__ */ u("option", {
                     value: run.team,
@@ -3883,7 +3883,7 @@ function PromptComparison({ r, member, close }) {
               }),
               /* @__PURE__ */ u("p", {
                 children: [
-                  answer.draft ? "未保存の編集を含む" : `保存済みの${term("team-definition")}`,
+                  answer.draft ? "未保存の編集を含む" : `保存済みの${term("team-template")}`,
                   " · ",
                   answer.team,
                   " · ",
@@ -3948,7 +3948,7 @@ function PromptComparison({ r, member, close }) {
                 text: answer.current,
                 lines
               }) : /* @__PURE__ */ u("p", {
-                children: `${term("team-definition")}に問題があるため、今の文を組み立てられません。`
+                children: `${term("team-template")}に問題があるため、今の文を組み立てられません。`
               })),
               view === "diff" && /* @__PURE__ */ u(Difference, {
                 answer,
@@ -4145,7 +4145,7 @@ function PLines({ lines, a, b, slot }) {
   }));
 }
 var prange = (a, b) => b - a > 1 ? `${a + 1}–${b}` : `${a + 1}`;
-var PROMPT_BLOCKED = `この${term("team-definition")}には問題があるので、hergy は${term("prompt")}を組みません（hergy up も止まります）。下の${term("settings-check")}の欄の問題を直すと、ここに出ます。`;
+var PROMPT_BLOCKED = `この${term("team-template")}には問題があるので、hergy は${term("prompt")}を組みません（hergy up も止まります）。下の${term("settings-check")}の欄の問題を直すと、ここに出ます。`;
 function MemberPrompt({ r, m }) {
   const [opened, setOpened] = d(false);
   const prompt = usePrompt(r, { member: m.name });
@@ -4872,7 +4872,7 @@ function nameMsgs(r, v, issues) {
   if (issues.invalid)
     msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
   if (issues.taken)
-    msgs.push(`この${term("team")}にもういます`);
+    msgs.push(`この${term("team-template")}にもういます`);
   if (issues.tooLong)
     msgs.push(`${term("agent-name")} ${r.name.value}-${v} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
@@ -5047,7 +5047,7 @@ function Canvas({ r, vlist }) {
                   event.stopPropagation();
                   select(r, { how: "field", what: null });
                 },
-                children: `${term("team")}の${term("description")}を編集`
+                children: `${term("team-template")}の${term("description")}を編集`
               }),
               cur ? /* @__PURE__ */ u("button", {
                 class: "btn sm cv-edit-selection",
@@ -5165,7 +5165,7 @@ function Rename({ r }) {
   }
   return /* @__PURE__ */ u("section", {
     class: "team-rename",
-    "aria-label": `${term("team-definition-name")}の変更`,
+    "aria-label": `${term("team-template-name")}の変更`,
     children: [
       /* @__PURE__ */ u("button", {
         class: "btn",
@@ -5182,7 +5182,7 @@ function Rename({ r }) {
         children: [
           /* @__PURE__ */ u("label", {
             children: [
-              `新しい${term("team-definition-name")} `,
+              `新しい${term("team-template-name")} `,
               /* @__PURE__ */ u("input", {
                 value: name,
                 disabled: saving,
@@ -5304,7 +5304,7 @@ function List() {
     children: [
       /* @__PURE__ */ u("span", {}),
       /* @__PURE__ */ u("span", {
-        children: term("team-definition-name")
+        children: term("team-template-name")
       }),
       /* @__PURE__ */ u("span", {
         children: term("description")
@@ -5340,7 +5340,7 @@ function List() {
       missingOpen.value.length ? /* @__PURE__ */ u("p", {
         role: "status",
         children: [
-          `${term("team-definition")} `,
+          `${term("team-template")} `,
           missingOpen.value.join("、"),
           " が見つかりません。",
           /* @__PURE__ */ u("a", {
@@ -5385,13 +5385,13 @@ function PlaceHead({ g }) {
       }) : /* @__PURE__ */ u("span", {
         class: "hq-gc",
         children: [
-          `${term("team-definition")} `,
+          `${term("team-template")} `,
           /* @__PURE__ */ u("b", {
             children: count
           }),
           HQ ? /* @__PURE__ */ u(S, {
             children: [
-              ` · 動いている${term("team")} `,
+              ` · 動いている${term("team-instance")} `,
               /* @__PURE__ */ u("b", {
                 children: live
               })
@@ -5408,7 +5408,7 @@ function PlaceHead({ g }) {
         children: [
           "＋ ",
           said,
-          ` に${term("team-definition")}を追加`
+          ` に${term("team-template")}を追加`
         ]
       })
     ]
@@ -5499,10 +5499,10 @@ function NameCell({ r, open }) {
         class: "in-name" + ((r.nameIssues.value || []).length ? " bad" : ""),
         "data-f": "name",
         value: name,
-        placeholder: term("team-definition-name"),
+        placeholder: term("team-template-name"),
         spellcheck: false,
         autocomplete: "off",
-        "aria-label": term("team-definition-name"),
+        "aria-label": term("team-template-name"),
         onInput: (e) => pressName(r, inputValue(e))
       }),
       tag
@@ -5695,7 +5695,7 @@ function FigurePicker({ r }) {
         /* @__PURE__ */ u("option", {
           value: "",
           children: [
-            term("team-definition"),
+            term("team-template"),
             " · ",
             r.name.value,
             teamChanges(r) ? " •" : ""
@@ -5704,7 +5704,7 @@ function FigurePicker({ r }) {
         live.map((t) => /* @__PURE__ */ u("option", {
           value: t.team,
           children: [
-            term("team"),
+            term("team-instance"),
             " · ",
             t.team,
             r.place.value === "global" ? " · " + t.project_name : "",
@@ -5715,7 +5715,7 @@ function FigurePicker({ r }) {
           value: selected.team,
           disabled: true,
           children: [
-            term("team"),
+            term("team-instance"),
             " · ",
             selected.team
           ]
@@ -5735,7 +5735,7 @@ function DtabsNav({ r }) {
       /* @__PURE__ */ u("span", {
         class: "dtl",
         role: "tablist",
-        "aria-label": `${term("team-definition")}の編集`,
+        "aria-label": `${term("team-template")}の編集`,
         children: tabs.map(([t, label, n, ch]) => /* @__PURE__ */ u("button", {
           class: "dtab" + (cur === t ? " on" : ""),
           "data-act": "dtab",
@@ -5834,7 +5834,7 @@ function TeamPanel({ r }) {
       /* @__PURE__ */ u("span", {
         class: "state on",
         children: [
-          term("team"),
+          term("team-instance"),
           " · ",
           r.run
         ]
@@ -5859,7 +5859,7 @@ function TeamPanel({ r }) {
             disabled: !!teamChanges(r) || r.editing.team.saving.value || r.resetting.value,
             onClick: () => resetFigure(r),
             children: [
-              term("team-definition"),
+              term("team-template"),
               "に戻す"
             ]
           }),
@@ -6024,7 +6024,7 @@ function CarryNote({ r }) {
         class: "st-item",
         children: /* @__PURE__ */ u("span", {
           children: [
-            `${term("global")}に書くのは、この${term("team-definition")}だけです。`,
+            `${term("global")}に書くのは、この${term("team-template")}だけです。`,
             missing ? `${term("member")}が使う${term("role")}と${term("profile")}のうち、${term("global")}に無いものは、選んだものだけを一緒に書きます。` : `${term("member")}が使う${term("role")}と${term("profile")}は${term("global")}にそろっているので、どの${term("project")}からも${term("start")}できます。`
           ]
         })
@@ -6342,7 +6342,7 @@ function AgreePanel({ r }) {
     };
   }, [active.join("|")]);
   const docs = [
-    { key: "agreement", label: `${term("team-agreement")} ${r.name.value}`, members: r.draft.value.members.map((m) => m.name).join("、"), status: `${agreementChanged(r) ? "未保存" : "保存済み"}${agreeIssues(r).length ? ` · 問題・警告 ${agreeIssues(r).length}` : ""}` },
+    { key: "agreement", label: `${term("team-template-agreement")} ${r.name.value}`, members: r.draft.value.members.map((m) => m.name).join("、"), status: `${agreementChanged(r) ? "未保存" : "保存済み"}${agreeIssues(r).length ? ` · 問題・警告 ${agreeIssues(r).length}` : ""}` },
     ...names.map((name) => ({ key: "role:" + name, label: `${term("role")} ${name}`, members: r.draft.value.members.filter((m) => m.role === name).map((m) => m.name).join("、"), status: roleSummary(r, name) }))
   ];
   return /* @__PURE__ */ u("div", {
@@ -6449,7 +6449,7 @@ function AgreePanel({ r }) {
                   hasName: false,
                   heading: {
                     id: `team-prose-${r.uid}`,
-                    kind: term("team-definition"),
+                    kind: term("team-template"),
                     name: r.name.value,
                     title: r.agreeDraft.value.title,
                     path: `${placeName(r.place.value)} · teams/${r.name.value}/agreement.md`,
@@ -6486,10 +6486,10 @@ function YamlEmpty() {
     class: "yed yempty",
     children: [
       /* @__PURE__ */ u("p", {
-        children: `${term("team-definition")}はまだありません。`
+        children: `${term("team-template")}はまだありません。`
       }),
       /* @__PURE__ */ u("p", {
-        children: `一覧の『＋ ${term("team-definition")}を追加』で作ると、ここに team.yaml と agreement.md が並びます。`
+        children: `一覧の『＋ ${term("team-template")}を追加』で作ると、ここに team.yaml と agreement.md が並びます。`
       }),
       /* @__PURE__ */ u("span", {
         children: /* @__PURE__ */ u("button", {

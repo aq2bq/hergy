@@ -19,7 +19,7 @@ func TestCommandHelpNeedsNoHerdrAndPrintsThatCommandsFlags(t *testing.T) {
 		not  []string
 	}{
 		{[]string{"new", "--help", "--lang", "ja"},
-			[]string{"hergy new - Write a starter team definition", "<definition>"},
+			[]string{"hergy new - Write a starter team template", "<definition>"},
 			[]string{"--timeout", "--as", "--purpose", "--local", "--global"}},
 		{[]string{"up", "--help"},
 			[]string{"hergy up - Start a team", "--as <team>", "--timeout <ms>"},

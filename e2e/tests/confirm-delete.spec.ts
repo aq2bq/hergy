@@ -90,7 +90,7 @@ test('DEL-PLACE-2 the headquarters stop asks in the same dialog', async ({ page,
   await page.goto(`${app.base}/teams`); await ready(page);
   await page.locator('.tdef .hq-runc [data-hq="stop"]').click();
   const ask = page.locator('.confirm');
-  await expect(ask.locator('h2')).toHaveText('チーム core を終了しますか');
+  await expect(ask.locator('h2')).toHaveText('チームインスタンス core を終了しますか');
   await expect(page.getByRole('button', { name: 'やめる', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
@@ -145,7 +145,7 @@ test('DEL-PLACE-3 a role and a profile are asked for in the same dialog', async 
 test('DEL-PLACE-4 a new row with input asks before it is thrown away', async ({ page, app }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const ask = page.locator('.confirm');
-  // A new team definition that the person typed a name into.
+  // A new team template that the person typed a name into.
   await page.goto(`${app.base}/teams`); await ready(page);
   await page.locator('.list .hq-gh [data-act="new"]').first().click();
   const draft = page.locator('.tdef[data-name^="~new"]');

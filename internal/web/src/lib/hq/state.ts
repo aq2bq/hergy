@@ -2,11 +2,11 @@
 //
 // ここが持つのは、本部の API（/api/hq/…）から読んだ状態と、その読み方だけ:
 // 並べたプロジェクト、動いているチーム、ワークスペース、探す欄が読む一覧
-// （チーム定義・ロール・プロファイル）、そして 10 秒ごとの読み。帯の数
+// （チームテンプレート・ロール・プロファイル）、そして 10 秒ごとの読み。帯の数
 // （プロジェクト N・アクティビティ N・待ち N）もここが書く（spec 2 章）。
 //
 // 描くのは lib/hq/figure.js（図）、lib/hq/sheets.js（欄と探す欄）、
-// lib/hq/run.js（チーム定義の一覧の「動き」の欄）。入口は lib/hq.js で、
+// lib/hq/run.js（チームテンプレートの一覧の「動き」の欄）。入口は lib/hq.js で、
 // 画面は lib/hq.js から import して読む。
 import { term } from '../terms.generated.js';
 import { runDanger } from '../danger.js';
@@ -39,7 +39,7 @@ export { bandActivity } from '../band-counts.js';
 
 export const POLL = 10000;
 // esc is the words a sheet puts in its markup (the sheets that are still strings:
-// the run cell of the team definition's list).
+// the run cell of the team template's list).
 const ESCAPE: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s: unknown): string => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESCAPE[c]);
 
@@ -93,7 +93,7 @@ export function groupOf(kind: GroupKind): AnyGroup[] {
 }
 export const itemGroup = (_kind: GroupKind, _name: string, group: string): AnyGroup | null => groupOf(_kind).find((g) => groupKey(g) === group) || null;
 
-// runningFor is the running teams a team definition has: its own, of its place
+// runningFor is the running teams a team template has: its own, of its place
 // and its project (spec 5 章).
 export function runningFor(definition: string, place: string, project: string): RunningTeam[] {
   return (st.running.value.teams || []).filter((t) => t.definition === definition
@@ -107,7 +107,7 @@ function teamDocumentAt(item: TeamItem, place: string): TeamDocument | null {
   return row ? row.doc : null;
 }
 
-// lastWorkspaceOf is where a team definition ran last, as the launch record wrote
+// lastWorkspaceOf is where a team template ran last, as the launch record wrote
 // it (the workspace whose last_team is this definition). Empty when the record
 // has none.
 export function lastWorkspaceOf(definition: string): string {
@@ -115,7 +115,7 @@ export function lastWorkspaceOf(definition: string): string {
   return ws ? ws.label : '';
 }
 
-// definitionOf is one team definition's document, from the groups the search
+// definitionOf is one team template's document, from the groups the search
 // reads: the activity's figure uses its turns (spec 6 章). An explicit place
 // selects only that source; callers without a place keep the effective lookup.
 export function definitionOf(project: string, definition: string, place?: 'project' | 'global'): TeamDocument | null {
@@ -136,7 +136,7 @@ export function definitionOf(project: string, definition: string, place?: 'proje
   return null;
 }
 
-// globalDefinition is one global team definition's own document, for the start
+// globalDefinition is one global team template's own document, for the start
 // sheet of a global definition (its members do not depend on the project).
 export function globalDefinition(definition: string): TeamDocument | null {
   const g = groupOf('teams').find((x) => x.global);
@@ -208,7 +208,7 @@ export async function readCore() {
   say();
 }
 
-// readGroups reads the lists a search looks through: the team definitions, roles
+// readGroups reads the lists a search looks through: the team templates, roles
 // and profiles of every listed project and the global layer.
 export async function readGroups() {
   if (st.groupsLoaded.value) return;

@@ -223,7 +223,7 @@ func gitRoot(dir string) (string, bool) {
 	return dir, false
 }
 
-// TeamDir is where a team definition's files live in one layer.
+// TeamDir is where a team template's files live in one layer.
 func (e Env) TeamDir(name, layer string) string {
 	if layer == source.LayerLocal {
 		return filepath.Join(e.LocalDir, "teams", name)

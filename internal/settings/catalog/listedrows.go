@@ -16,7 +16,7 @@ import (
 // numbers are (r-ea17, d-4d88). The Settings catalog supplies the same rows to
 // the list and to the count.
 //
-// A row is one name in one place: a team definition's directory, a role's
+// A row is one name in one place: a team template's directory, a role's
 // document (or, on the project's side, a name the list still shows without one:
 // a legacy .yaml, or a name only a member names), and a profile in a layer's
 // profiles.yaml — or, where the file cannot be read, the one row that stands

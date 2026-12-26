@@ -240,7 +240,7 @@ func TestRexResumeRefusesARegisteredExitedTeamWithAVisibleTab(t *testing.T) {
 	}, "\n")
 	writeTranscriptLog(t, f, "demo", strings.ReplaceAll(previous, "alias", "demo"))
 	_, stderr, code := run("up", "demo", "--resume")
-	if code != 1 || !strings.Contains(stderr, "a team named demo is already running") {
+	if code != 1 || !strings.Contains(stderr, "a team instance named demo is already running") {
 		t.Fatalf("resume exit %d, stderr %q", code, stderr)
 	}
 	onlyCLIRexReads(t, root)

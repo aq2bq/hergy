@@ -2,7 +2,7 @@
 // definition and a profile. The layers are hers (I11): a name hergy resolves
 // goes local first, then global, and the layer never leaves this package.
 //
-// A team definition of the global layer reads the project's profiles too (K1):
+// A team template of the global layer reads the project's profiles too (K1):
 // there is one way to a name, so a definition carried from one project to
 // another reads what the project it stands in carries.
 package catalog
@@ -310,10 +310,10 @@ func (c *Catalog) hasFile(path string) bool {
 	return c.reader.IsFile(document.Doc{Path: path})
 }
 
-// ErrNotFound says a team definition name has none: in the layer asked for, or
+// ErrNotFound says a team template name has none: in the layer asked for, or
 // in either one. A caller that has to tell "no such definition" from "a
 // definition that does not read" asks errors.Is.
-var ErrNotFound = errors.New("no team definition")
+var ErrNotFound = errors.New("no team template")
 
 // notFoundError is a not-found message: the text a person reads, and the
 // sentinel ErrNotFound for such a caller. The sentinel is not in the text.
@@ -364,7 +364,7 @@ func (r Listing) EffectiveLayer() domainplace.Selection {
 	return domainplace.Selection((settings.LayerPresence{Project: r.Local, Global: r.Global}).Resolve("global").Effective)
 }
 
-// Definitions returns the visible team definitions, local and global, by name.
+// Definitions returns the visible team templates, local and global, by name.
 func (c *Catalog) Definitions() []Listing {
 	byName := map[string]*Listing{}
 	add := func(name string, local bool, path string) {
@@ -395,7 +395,7 @@ func (c *Catalog) Definitions() []Listing {
 	return rows
 }
 
-// Definition reads a team definition by name. layer forces one layer ("local" or
+// Definition reads a team template by name. layer forces one layer ("local" or
 // "global", for a screen that shows one); empty means the one way, local first.
 // It is the read validate and the screens that show one layer take; a screen
 // reads by name alone (Read). A definition whose turns cannot hold does not read
@@ -405,7 +405,7 @@ func (c *Catalog) Definition(name, layer string) (*definitionfile.File, error) {
 	return c.definition(name, layer, readStops)
 }
 
-// DefinitionForEffect reads a team definition the way a screen's card needs it:
+// DefinitionForEffect reads a team template the way a screen's card needs it:
 // one whose turns cannot hold is read with its graph rather than refused, because
 // the parts of a prompt a change would move are readable from a graph that stops
 // the definition (spec-teams 1.4.4, 監査 R11). check.TeamEffect reads the two
@@ -611,7 +611,7 @@ func (c *Catalog) candidates(layer string) error {
 	return notFoundError{b.String()}
 }
 
-// candidateNames is every team definition name visible in either layer.
+// candidateNames is every team template name visible in either layer.
 func (c *Catalog) candidateNames() []string {
 	seen := map[string]bool{}
 	var names []string
@@ -705,7 +705,7 @@ func (c *Catalog) SharedProfileFile() string {
 	return filepath.Join(c.globalDir, "profiles.yaml")
 }
 
-// Profiles reads the profiles a team definition names: the global layer's
+// Profiles reads the profiles a team template names: the global layer's
 // profiles.yaml, with the local layer's laid over them (K1). The files read are
 // returned local first. Either may be absent.
 func (c *Catalog) Profiles() (map[string]settings.Profile, string, error) {
@@ -759,7 +759,7 @@ func (c *Catalog) fileText(path string) (text string, ok bool, err error) {
 }
 
 // LayerProfiles is one layer's own profiles.yaml, read alone: what the layer
-// holds, rather than what a team definition sees of both. A copy into the global
+// holds, rather than what a team template sees of both. A copy into the global
 // layer asks it so the names only the project holds can be named (r-7e4a).
 func (c *Catalog) LayerProfiles(layer string) (map[string]settings.Profile, error) {
 	path := filepath.Join(c.LayerDir(layer), "profiles.yaml")
@@ -793,7 +793,7 @@ func (c *Catalog) LayerRole(layer, name string) (document.Doc, bool) {
 	return document.Doc{}, false
 }
 
-// Profile returns the named profile, and whether a team definition sees it.
+// Profile returns the named profile, and whether a team template sees it.
 func (c *Catalog) Profile(name string) (settings.Profile, bool) {
 	profiles, _, err := c.Profiles()
 	if err != nil {

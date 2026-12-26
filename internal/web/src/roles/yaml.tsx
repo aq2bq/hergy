@@ -45,7 +45,7 @@ function ychecksText(file: SavedFileEntry) {
 function YamlPageBody() {
   const files = filesList();
   // With no role document at all, the tab says what is missing and the one thing
-  // that makes the documents (n-f2ef, the same shape as the team definition's
+  // that makes the documents (n-f2ef, the same shape as the team template's
   // YAML tab).
   const picked = state.value.yfile;
   const chosen = picked && files.some(({ r, l }) => keyOfYed(r, l) === picked)

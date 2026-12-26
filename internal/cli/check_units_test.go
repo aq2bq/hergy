@@ -137,7 +137,7 @@ func teamList(t *testing.T, base string) []teamListItem {
 }
 
 // TestCHECK_TheCountsAreOnePerDefinition: the row's badge, the validate column
-// and the YAML tab's team.yaml head count the same team definition's check — for
+// and the YAML tab's team.yaml head count the same team template's check — for
 // the saved file and for the unsaved text the YAML tab carries (d-a575).
 func TestCHECK_TheCountsAreOnePerDefinition(t *testing.T) {
 	_, base := checkFixture(t)
@@ -220,9 +220,9 @@ func TestCHECK_ALeftoverAgreementIsOnEveryUnit(t *testing.T) {
 }
 
 // TestCHECK_EachAnswerNamesItsOwnUnit: a role document's own problems name no
-// team or member (ac-be51 1); a team definition's answer does not carry a role
+// team or member (ac-be51 1); a team template's answer does not carry a role
 // document's own warning (ac-be51 2); and a combination problem stands on the
-// team definition, naming the role document and rule it came from (ac-be51 3).
+// team template, naming the role document and rule it came from (ac-be51 3).
 func TestCHECK_EachAnswerNamesItsOwnUnit(t *testing.T) {
 	f, base := checkFixture(t)
 
@@ -266,7 +266,7 @@ func TestCHECK_EachAnswerNamesItsOwnUnit(t *testing.T) {
 }
 
 // teamSize is one line of validate's size list.
-var teamSizeLine = regexp.MustCompile(`^  team (.+): ([\d,]+) characters \(the provisional budget is [\d,]+\)$`)
+var teamSizeLine = regexp.MustCompile(`^  team template (.+): ([\d,]+) characters \(the provisional budget is [\d,]+\)$`)
 var roleSizeLine = regexp.MustCompile(`^  role (.+): ([\d,]+) characters \(the provisional budget is [\d,]+\)$`)
 
 // TestCHECK_ValidateSplitsTheUnitsAndSizes: hergy validate keeps a role

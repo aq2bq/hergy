@@ -27,10 +27,10 @@ func TestRexCommandsAfterInterruptedUp(t *testing.T) {
 		checkpoint, status string
 		closed             int
 	}{
-		{"reserved", "no teams are running", 0},
-		{"block created but not registered", "no teams are running", 0},
-		{"block registered before tab name", "team: demo", 1},
-		{"tab named before publish", "team: demo", 1},
+		{"reserved", "no team instances are running", 0},
+		{"block created but not registered", "no team instances are running", 0},
+		{"block registered before tab name", "team instance: demo", 1},
+		{"tab named before publish", "team instance: demo", 1},
 	} {
 		t.Run(tc.checkpoint, func(t *testing.T) {
 			newFixture(t)
@@ -278,7 +278,7 @@ func TestRexUpRefusesUnreadableStateBeforeBoot(t *testing.T) {
 		}
 	}
 	_, err := StartTeam(t.Context(), in)
-	if err == nil || !strings.Contains(err.Error(), "cannot save the running team state") {
+	if err == nil || !strings.Contains(err.Error(), "cannot save the running team instance state") {
 		t.Fatalf("up with unreadable state = %v", err)
 	}
 	if trace := calls(t, filepath.Join(root, "calls")); trace != "" {

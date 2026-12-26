@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 )
 
-// TeamInput is what one team definition's check needs.
+// TeamInput is what one team template's check needs.
 type TeamInput struct {
 	Catalog *catalog.Catalog          // reads the two layers
 	Name    string                    // the definition name (the teams/<name>/ directory)
@@ -46,14 +46,14 @@ type TeamCounts struct {
 	Turns   int `json:"turns"`
 }
 
-// TeamReport is what one team definition's check found (C2).
+// TeamReport is what one team template's check found (C2).
 type TeamReport struct {
 	Problems []Finding  `json:"problems"`
 	Graph    TeamGraph  `json:"graph"`
 	Counts   TeamCounts `json:"counts"`
 }
 
-// Team checks one team definition's team.yaml (C2): it applies Ops to the saved
+// Team checks one team template's team.yaml (C2): it applies Ops to the saved
 // text, lays it over the catalog with catalog.With, and calls check.Definition.
 //
 // The findings are the ones hergy validate prints, so a screen shows no sentence

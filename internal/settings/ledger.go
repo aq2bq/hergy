@@ -2,7 +2,7 @@ package settings
 
 import "slices"
 
-// Ledger is one rule a team definition writes in ledger:: a write, and the
+// Ledger is one rule a team template writes in ledger:: a write, and the
 // members allowed to make it. It is the shape hergy can check now; another
 // shape (a chain, an order) would be a new field beside it (spec-ledger, 足さないもの).
 type Ledger struct {

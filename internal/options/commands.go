@@ -132,14 +132,14 @@ type TurnDone struct {
 
 func (*TurnDone) kind() Kind { return KindTurnDone }
 
-// Ls lists team definitions in the selected project.
+// Ls lists team templates in the selected project.
 type Ls struct {
 	projectOption
 }
 
 func (*Ls) kind() Kind { return KindLs }
 
-// Show selects a team definition to display.
+// Show selects a team template to display.
 type Show struct {
 	projectOption
 	Definition target.Input
@@ -147,7 +147,7 @@ type Show struct {
 
 func (*Show) kind() Kind { return KindShow }
 
-// New names a starter team definition.
+// New names a starter team template.
 type New struct {
 	projectOption
 	Definition target.Input

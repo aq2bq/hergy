@@ -214,7 +214,7 @@ export const dtabOf = (r: Rec): string => state.value.dtab[r.dom] || 'shape';
 export const pmodeOf = (r: Rec): string => state.value.pmode[dkey(r)] || 'edit';
 const editorOf = (r: Rec, which: string) => which === 'a' ? r.editing.agreement : r.editing.team;
 export const okOf = (key: string): boolean => { const r = canvasRows().find((r) => key.slice(1) === dkey(r)); return !!r && editorOf(r, key[0]).read.value.savedLine; };
-export const refusalOf = (r: Rec, which: string): string => editorOf(r, which).read.value.refusal || (r.draftRow && !r.seeded.value && r.editing.team.checkingError.value ? apiProblemText(r.editing.team.checkingError.value, `元にした${term('team-definition')}を読めませんでした`) : '');
+export const refusalOf = (r: Rec, which: string): string => editorOf(r, which).read.value.refusal || (r.draftRow && !r.seeded.value && r.editing.team.checkingError.value ? apiProblemText(r.editing.team.checkingError.value, `元にした${term('team-template')}を読めませんでした`) : '');
 export const conflictAt = (r: Rec, which: string) => editorOf(r, which).read.value.conflict;
 const setDtab = (dom: string, t: string) => { put({ dtab: { ...state.value.dtab, [dom]: t } }); };
 const dropDtab = (dom: string) => { const m = { ...state.value.dtab }; delete m[dom]; put({ dtab: m }); };
@@ -525,10 +525,10 @@ function figureOf(parent: Rec, choice: RunChoice, data: Answer<'team', 'get'>): 
 export function resetFigure(r: Rec): void {
   const parent = r.parent;
   if (!r.run || !parent) return;
-  const label = term('team-definition') + 'に戻す';
+  const label = term('team-template') + 'に戻す';
   runDanger('resetTopology', {
     confirm: { title: label, label },
-    lost: [term('team') + ' ' + r.run + ' · ' + term('topology')],
+    lost: [term('team-instance') + ' ' + r.run + ' · ' + term('topology')],
     run: async () => {
       r.resetting.value = true;
       try {
@@ -730,7 +730,7 @@ export const vlistParts = (r: Rec) => {
     if (m.node) return nodeName(m.node);
     if (m.worker != null && m.worker >= 0) return purposeOf(m.worker);
     if (m.field === 'description') return term('description');
-    if (m.field === 'name') return term('team-definition-name');
+    if (m.field === 'name') return term('team-template-name');
     return '';
   };
   const file = (m: Finding): string => m.role + '.md';
@@ -766,7 +766,7 @@ export async function refreshAfterRoleSave(): Promise<void> {
   apiSaved();
   await Promise.all(recs.value.map(async (r) => {
     await r.editing.refresh();
-    if (r.editing.team.checkingError.value || r.editing.agreement.checkingError.value) throw new Error(`${term('role')}は保存しましたが、${term('team-definition')}を再検査できませんでした。文書を読み直してください`);
+    if (r.editing.team.checkingError.value || r.editing.agreement.checkingError.value) throw new Error(`${term('role')}は保存しましたが、${term('team-template')}を再検査できませんでした。文書を読み直してください`);
   }));
   const roleList = await apiList('role');
   ROLES.value = (roleList.items || []).map((item) => {
@@ -869,7 +869,7 @@ export async function renamed(r: Rec, name: string, json: Schemas['TeamSaved']):
   withOpen(r, false);
   recs.value = recs.value.filter((x) => x !== r);
   const item = (json.items || []).find((x) => x.name === name);
-  if (!item) throw new Error(`保存した${term('team-definition')}を読めませんでした。画面を読み直してください`);
+  if (!item) throw new Error(`保存した${term('team-template')}を読めませんでした。画面を読み直してください`);
   const next = defOf(itemInGroup(item, group), group);
   next.renameNotes.value = json.rename?.notes || [];
   if (GROUPS) {
@@ -1035,7 +1035,7 @@ export const chosenFile = () => { const keys = fileKeys(), y = state.value.yfile
 export function pressYfile(file: string) { put({ yfile: file }); syncURL(); }
 
 // ---- 描くための小さな問い ----------------------------------------------
-export const teamLabel = (r: Rec) => r.name.value || `新しい${term('team-definition')}`;
+export const teamLabel = (r: Rec) => r.name.value || `新しい${term('team-template')}`;
 export const currentProjectName = (): string => {
   const p: Schemas['HQProjects'] | null = (HQ && HQ.projects) || null;
   return (p && p.current && p.current.name) || '';

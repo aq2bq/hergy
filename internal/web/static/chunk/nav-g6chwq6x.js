@@ -20,7 +20,7 @@ import {
   mark,
   term,
   problemText2
-} from "./nav-3ap05btp.js";
+} from "./nav-9h2qsf9e.js";
 import {
   Field
 } from "./nav-9htrbyn7.js";
@@ -207,7 +207,7 @@ function TransferMenu({ source, index, target: initialTarget, at: initialAt, mov
   const parts = blocks(original), [start, end] = blockRange(parts, index, children);
   const destination = prepared?.destination ?? target?.text() ?? "";
   const choice = targets.find((x) => x.id === selected);
-  const groups = [...new Set(targets.map((t) => `${t.kind === "team" ? term("team-definition") : term("role")} · ${t.group}`))];
+  const groups = [...new Set(targets.map((t) => `${t.kind === "team" ? term("team-template") : term("role")} · ${t.group}`))];
   const insertion = at < 0 ? destination.length : at;
   h(() => {
     dialog.current?.showModal();
@@ -354,7 +354,7 @@ function TransferMenu({ source, index, target: initialTarget, at: initialAt, mov
                       }),
                       groups.map((group) => /* @__PURE__ */ u("optgroup", {
                         label: group,
-                        children: targets.filter((t) => `${t.kind === "team" ? term("team-definition") : term("role")} · ${t.group}` === group).map((t) => /* @__PURE__ */ u("option", {
+                        children: targets.filter((t) => `${t.kind === "team" ? term("team-template") : term("role")} · ${t.group}` === group).map((t) => /* @__PURE__ */ u("option", {
                           value: t.id,
                           children: t.label
                         }))
@@ -400,7 +400,7 @@ function TransferMenu({ source, index, target: initialTarget, at: initialAt, mov
           /* @__PURE__ */ u("p", {
             children: [
               "選んだ範囲の空白と改行はそのまま写し、境目に空行がないときだけ補います。",
-              choice?.kind === "role" ? `共有${term("role")}への保存は、その文書を読むすべての${term("team")}に${term("apply")}されます。` : ""
+              choice?.kind === "role" ? `共有${term("role")}への保存は、その文書を読むすべての${term("team-template")}に${term("apply")}されます。` : ""
             ]
           }),
           choice?.otherProject ? /* @__PURE__ */ u("p", {
@@ -594,9 +594,9 @@ function ProseHeader({ heading, text, children, position }) {
       }) : null,
       heading.otherTeams ? /* @__PURE__ */ u("p", {
         class: "prose-readers prose-other-teams",
-        title: `ほかの${term("team")}: ${heading.otherTeams}`,
+        title: `ほかの${term("team-template")}: ${heading.otherTeams}`,
         children: [
-          `ほかの${term("team")}: `,
+          `ほかの${term("team-template")}: `,
           heading.otherTeams
         ]
       }) : null,
@@ -841,7 +841,7 @@ function ProseEditor({ text, heading, onChange, transfer }) {
         as: "textarea",
         fieldRef: input,
         "aria-label": `${heading.name} の${term("rule")}の全文`,
-        placeholder: heading.kind === term("team-definition") ? `${term("team-agreement")}は任意です。` : "",
+        placeholder: heading.kind === term("team-template") ? `${term("team-template-agreement")}は任意です。` : "",
         value: text,
         spellcheck: false,
         onInput: (event) => {
@@ -954,7 +954,7 @@ function RuleDoc2({ row, hasName = true, heading, nameError, issues, onDraft, re
               rename.change(event.currentTarget.checked);
             }
           }),
-          `使っている${term("team")}の${term("role-name")}も変更する`
+          `使っている${term("team-instance")}の${term("role-name")}も変更する`
         ]
       }) : null,
       /* @__PURE__ */ u(ProseEditor, {

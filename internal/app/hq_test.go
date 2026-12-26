@@ -298,7 +298,7 @@ func TestLaunchOptionsCarriesTheDescription(t *testing.T) {
 	}
 }
 
-// catGlobalDefs is how many team definitions the global layer holds, for a test
+// catGlobalDefs is how many team templates the global layer holds, for a test
 // that does not want to write the number down.
 func catGlobalDefs(t *testing.T, env environment.Env) []string {
 	t.Helper()

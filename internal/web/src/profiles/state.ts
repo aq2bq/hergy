@@ -3,7 +3,7 @@
 // サーバーの答えはここだけに入る（5 章 2）。部品（view.tsx）は signal を読んで
 // 描くだけで、捕まえておいた要素に書き込まない。画面は 3 つのタブを持つ:
 // 一覧（プロファイルの行と、行の中のプロジェクト/グローバルの面）、
-// 割り当て（チーム定義のメンバーのプロファイル）、YAML（profiles.yaml の面）。
+// 割り当て（チームテンプレートのメンバーのプロファイル）、YAML（profiles.yaml の面）。
 import { term } from '../lib/terms.generated.js';
 import { signal, computed } from '../lib/preact.js';
 import { editProfile, editProfileAssignments, editYaml, profileFiles, type ProfileAssignments, type YamlEditing, type ProfileEditing } from '../lib/editing.js';
@@ -695,7 +695,7 @@ export function take(): Carried {
 }
 
 // ---- the assign tab -----------------------------------------------------
-// The cards come from the island's own reading of the team definitions; the
+// The cards come from the island's own reading of the team templates; the
 // picks a person makes are this screen's.
 const assignmentEdits = new Map<string, ProfileAssignments>();
 export const assign = signal<Assign>({ empty: false, teams: [] });

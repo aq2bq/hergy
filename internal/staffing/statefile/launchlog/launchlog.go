@@ -70,7 +70,7 @@ type Log struct{ dir string }
 // or ~/.local/state/hergy/launches when XDG_STATE_HOME is unset or not absolute.
 // State is not settings, so it is not put under the config directory, and it is
 // not put in the project: a launch is a fact about this machine, and the global
-// layer's team definitions have no project of their own.
+// layer's team templates have no project of their own.
 func DefaultDir() (string, error) {
 	if xdg := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(xdg) {
 		return filepath.Join(xdg, "hergy", "launches"), nil

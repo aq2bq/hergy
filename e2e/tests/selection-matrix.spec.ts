@@ -192,7 +192,7 @@ const WALKS: Walk[] = [
   },
   {
     name: 'the team description edited', how: 'field',
-    press: async (page) => { await panel(page).getByRole('button', { name: 'チームの説明を編集' }).click(); },
+    press: async (page) => { await panel(page).getByRole('button', { name: 'チームテンプレートの説明を編集' }).click(); },
     pick: noPick,
   },
   {

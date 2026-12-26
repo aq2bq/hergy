@@ -85,8 +85,8 @@ test('NAV-N6 the changes one screen carries', async ({ page, app }) => {
   await expect(page.locator('.screens .dot')).toHaveCount(0);
 });
 
-test('NAV-N10 the team definition carries the description a person did not save', async ({ page, app }) => {
-  // ac-afc9: the changes a person made on the team definition screen are carried
+test('NAV-N10 the team template carries the description a person did not save', async ({ page, app }) => {
+  // ac-afc9: the changes a person made on the team template screen are carried
   // by the band like the roles screen's and the profiles screen's (spec-nav
   // 1.5). The description is typed and not saved, the band walks to the roles screen
   // and back, and the field holds the typed text — with no exception on the way

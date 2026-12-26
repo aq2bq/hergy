@@ -58,7 +58,7 @@ test('typing a name another member holds leaves that member, its turns and its w
   // spec: another member holds it. The word stands beside the field, the field
   // keeps the letters, and the draft holds one spec — the member that was there.
   await type('spec');
-  expect(msgs()).toContain('このチームにもういます');
+  expect(msgs()).toContain('このチームテンプレートにもういます');
   expect(field().value).toBe('spec');
   expect(members().filter((n) => n === 'spec').length).toBe(1);
 

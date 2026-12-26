@@ -14,7 +14,7 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 )
 
-var errTeamLockBusy = errors.New("team definition is locked")
+var errTeamLockBusy = errors.New("team template is locked")
 
 // LockTeams excludes renames from other renames and cooperating starts. Lock
 // files stay in state: removing a locked inode would permit a second lock for

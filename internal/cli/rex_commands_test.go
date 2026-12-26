@@ -35,7 +35,7 @@ func TestRexDownDryPrintsWhatItWouldClose(t *testing.T) {
 	registerCLIRun(t, f.proj, "demo", "demo", window)
 	placeCLIWindows(t, root, window)
 	out := mustRun(t, "down", "demo", "--dry")
-	wantCLIContains(t, out, "team: demo\n", "team.yaml: .hergy/teams/demo/team.yaml",
+	wantCLIContains(t, out, "team instance: demo\n", "team.yaml: .hergy/teams/demo/team.yaml",
 		"demo-lead: would close (pane "+lead.ID+")", "demo-builder: would close (pane "+builder.ID+")",
 		"would close: 2", "would skip: 0", "next: down demo")
 	onlyCLIRexReads(t, root)
@@ -82,7 +82,7 @@ func TestRexCommandsRefuseAnUnregisteredTarget(t *testing.T) {
 	if code == 0 || out != "" {
 		t.Fatalf("down accepted an unregistered window: exit %d, stdout %q", code, out)
 	}
-	wantCLIContains(t, stderr, "neither a running team nor a worker", "hergy status", "next: status")
+	wantCLIContains(t, stderr, "neither a running team instance nor a worker", "hergy status", "next: status")
 	_, stderr, code = run("hire", "helper", "--team", "dev", "--purpose", "調査", "--task", "read")
 	if code == 0 {
 		t.Fatal("hire accepted an unregistered window")
@@ -134,7 +134,7 @@ func TestRexUpCreatesDistinctNamedRunsAndReportsAnUnlistedProject(t *testing.T) 
 	if alphaCode != 0 {
 		t.Fatalf("start alpha: %s%s", alphaOut, alphaErr)
 	}
-	wantCLIContains(t, alphaOut, "team: alpha (from demo)", "submitted: alpha-lead", "submitted: alpha-builder")
+	wantCLIContains(t, alphaOut, "team instance: alpha (from demo)", "submitted: alpha-lead", "submitted: alpha-builder")
 	wantCLIContains(t, alphaErr, "hergy projects add .")
 	if strings.Contains(alphaOut, "role file:") || strings.Contains(alphaOut, "member:") {
 		t.Errorf("up prints per-member provenance:\n%s", alphaOut)
@@ -145,7 +145,7 @@ func TestRexUpCreatesDistinctNamedRunsAndReportsAnUnlistedProject(t *testing.T) 
 	if betaCode != 0 {
 		t.Fatalf("start beta: %s%s", betaOut, betaErr)
 	}
-	wantCLIContains(t, betaOut, "team: beta (from demo)", "submitted: beta-lead", "submitted: beta-builder")
+	wantCLIContains(t, betaOut, "team instance: beta (from demo)", "submitted: beta-lead", "submitted: beta-builder")
 	wantCLIContains(t, betaErr, "hergy projects add "+f.proj)
 	t.Chdir(f.proj)
 	if out := mustRun(t, "up", "demo", "--as", "preview", "--dry"); strings.Contains(out, "hergy projects add") {

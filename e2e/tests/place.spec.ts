@@ -328,7 +328,7 @@ test.describe('the headquarters', () => {
 test.describe('the one project, teams', () => {
   test.use({ reads: 'teams' });
 
-  test('PLACE-T1 a team definition added under the project head', async ({ page, app }) => {
+  test('PLACE-T1 a team template added under the project head', async ({ page, app }) => {
     const file = path.join(app.proj, '.hergy', 'teams', 'place-t1', 'team.yaml');
     const global = path.join(app.cfg, 'hergy', 'teams', 'place-t1', 'team.yaml');
     await page.goto(`${app.base}/teams`);
@@ -343,7 +343,7 @@ test.describe('the one project, teams', () => {
 
     // The row is found by the 新規 mark it carries until its save (PLACE-R1).
     const head = page.locator('#view .list .hq-gh[data-place="project"]');
-    await head.getByRole('button', { name: 'にチーム定義を追加' }).click();
+    await head.getByRole('button', { name: 'にチームテンプレートを追加' }).click();
     const added = page.locator('#view .list .tdef').filter({ has: page.locator('.tag') });
     await expect(added, 'the head added one row').toHaveCount(1);
     await expect(added.locator('[data-act=pick-place], [data-act=pick-layer]'), 'the new row carries no place switch').toHaveCount(0);
@@ -366,7 +366,7 @@ test.describe('the one project, teams', () => {
     await readTo<number>(page, countIn(TEAMS, 'project'), 'the added definition stands under the project after opening the page again').toBe(beforeProject + 1);
   });
 
-  test('PLACE-T2 a team definition added under the global head', async ({ page, app }) => {
+  test('PLACE-T2 a team template added under the global head', async ({ page, app }) => {
     const file = path.join(app.cfg, 'hergy', 'teams', 'place-t2', 'team.yaml');
     const project = path.join(app.proj, '.hergy', 'teams', 'place-t2', 'team.yaml');
     await page.goto(`${app.base}/teams`);
@@ -379,7 +379,7 @@ test.describe('the one project, teams', () => {
 
     // The row is found by the 新規 mark it carries until its save (PLACE-R1).
     const head = page.locator('#view .list .hq-gh[data-place="global"]');
-    await head.getByRole('button', { name: 'にチーム定義を追加' }).click();
+    await head.getByRole('button', { name: 'にチームテンプレートを追加' }).click();
     const added = page.locator('#view .list .tdef').filter({ has: page.locator('.tag') });
     await expect(added, 'the head added one row').toHaveCount(1);
     await expect(added.locator('[data-act=pick-place], [data-act=pick-layer]'), 'the new row carries no place switch').toHaveCount(0);
@@ -403,7 +403,7 @@ test.describe('the one project, teams', () => {
 test.describe('the headquarters, teams', () => {
   test.use({ reads: 'hq' });
 
-  test('PLACE-T3 a team definition added under a listed project head', async ({ page, app }) => {
+  test('PLACE-T3 a team template added under a listed project head', async ({ page, app }) => {
     const file = path.join(app.proj, '.hergy', 'teams', 'place-t3', 'team.yaml');
     const global = path.join(app.cfg, 'hergy', 'teams', 'place-t3', 'team.yaml');
     await page.goto(`${app.base}/teams`);
@@ -417,7 +417,7 @@ test.describe('the headquarters, teams', () => {
 
     // The row is found by the 新規 mark it carries until its save (PLACE-R1).
     const head = page.locator('#view .list .hq-gh[data-place="project"]').first();
-    await head.getByRole('button', { name: 'にチーム定義を追加' }).click();
+    await head.getByRole('button', { name: 'にチームテンプレートを追加' }).click();
     const added = page.locator('#view .list .tdef').filter({ has: page.locator('.tag') });
     await expect(added, 'the head added one row').toHaveCount(1);
     await expect(added.locator('[data-act=pick-place], [data-act=pick-layer]'), 'the new row carries no place switch').toHaveCount(0);
@@ -437,7 +437,7 @@ test.describe('the headquarters, teams', () => {
     await readTo<number>(page, countIn(TEAMS, 'project'), 'the added definition stands under the project after opening the page again').toBe(beforeProject + 1);
   });
 
-  test('PLACE-T4 a team definition added under the global head', async ({ page, app }) => {
+  test('PLACE-T4 a team template added under the global head', async ({ page, app }) => {
     const file = path.join(app.cfg, 'hergy', 'teams', 'place-t4', 'team.yaml');
     const project = path.join(app.proj, '.hergy', 'teams', 'place-t4', 'team.yaml');
     await page.goto(`${app.base}/teams`);
@@ -448,7 +448,7 @@ test.describe('the headquarters, teams', () => {
 
     // The row is found by the 新規 mark it carries until its save (PLACE-R1).
     const head = page.locator('#view .list .hq-gh[data-place="global"]');
-    await head.getByRole('button', { name: 'にチーム定義を追加' }).click();
+    await head.getByRole('button', { name: 'にチームテンプレートを追加' }).click();
     const added = page.locator('#view .list .tdef').filter({ has: page.locator('.tag') });
     await expect(added, 'the head added one row').toHaveCount(1);
     await expect(added.locator('[data-act=pick-place], [data-act=pick-layer]'), 'the new row carries no place switch').toHaveCount(0);

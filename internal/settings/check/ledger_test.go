@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
-// ledgerDef is a team definition with the two members a ledger: test names, and
+// ledgerDef is a team template with the two members a ledger: test names, and
 // the rules a test writes.
 func ledgerDef(rules ...settings.Ledger) *definitionfile.File {
 	return &definitionfile.File{Definition: settings.Definition{

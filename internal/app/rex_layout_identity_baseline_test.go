@@ -215,7 +215,7 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 
 	t.Run("text", func(t *testing.T) {
 		list := mustRun(t, "status", "--lang", "en")
-		if !strings.Contains(list, "team: demo") || !strings.Contains(list, "second-fixture") {
+		if !strings.Contains(list, "team instance: demo") || !strings.Contains(list, "second-fixture") {
 			t.Errorf("moved team list status = %s", list)
 		}
 		out := mustRun(t, "status", "demo", "--lang", "en")

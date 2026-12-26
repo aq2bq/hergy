@@ -100,53 +100,53 @@ const trimEnd = (text: string): string => text.replace(/\n+$/, '');
 test('a member: the text and the note follow no run, one run and its alias', async ({ page, app }) => {
   setLive(app, []);
   await page.goto(`${app.base}/teams?open=core`); await ready(page); await openMember(page);
-  await expect(note(page)).toContainText('このチーム定義から動いているチームが無いため、チーム定義名 core で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('このチームテンプレートから動いているチームインスタンスが無いため、チームテンプレート名 core で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core')));
 
   // One team starts, under another name: the screen reads again by itself.
   setLive(app, ['core-hotfix']);
-  await expect(note(page)).toContainText('実行中のチーム core-hotfix の名前で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('実行中のチームインスタンス core-hotfix の名前で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core-hotfix')));
 
   // It stops and the definition's own team starts: the name changes again.
   setLive(app, ['core']);
-  await expect(note(page)).toContainText('実行中のチーム core の名前で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('実行中のチームインスタンス core の名前で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core')));
 
   // Nothing runs: the definition's name is back.
   setLive(app, []);
-  await expect(note(page)).toContainText('チーム定義名 core で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('チームテンプレート名 core で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core')));
 });
 
 test('a member: two runs ask for a pick, and the pick is the one both panels use', async ({ page, app }) => {
   setLive(app, ['core', 'core-hotfix']);
   await page.goto(`${app.base}/teams?open=core`); await ready(page); await openMember(page);
-  await expect(note(page)).toContainText('動いているチームが 2 つあるため、チーム定義名 core で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('動いているチームインスタンスが 2 つあるため、チームテンプレート名 core で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core')));
 
   await panel(page).getByRole('button', { name: '全文と差分を読む', exact: true }).click();
   await dialog(page).locator('.prompt-controls select').selectOption('core-hotfix');
-  await expect(note(page)).toContainText('実行中のチーム core-hotfix の名前で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('実行中のチームインスタンス core-hotfix の名前で作っています。', { timeout: 15_000 });
   await dialog(page).getByRole('button', { name: '今の文', exact: true }).click();
   await expect.poll(() => currentText(page).then(trimEnd), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core-hotfix')));
   await dialog(page).getByRole('button', { name: '閉じる', exact: true }).click();
 
   // One of the two stops: the pick stood for the one that is still running.
   setLive(app, ['core-hotfix']);
-  await expect(note(page)).toContainText('実行中のチーム core-hotfix の名前で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('実行中のチームインスタンス core-hotfix の名前で作っています。', { timeout: 15_000 });
 
   // The picked team stops and the other remains: the screen lets the pick go
   // and takes the one team still running.
   setLive(app, ['core']);
-  await expect(note(page)).toContainText('実行中のチーム core の名前で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('実行中のチームインスタンス core の名前で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core')));
 });
 
 test('a member: an unsaved role edit is in the current text', async ({ page, app }) => {
   setLive(app, ['core-hotfix']);
   await page.goto(`${app.base}/teams?open=core`); await ready(page); await openMember(page);
-  await expect(note(page)).toContainText('実行中のチーム core-hotfix の名前で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('実行中のチームインスタンス core-hotfix の名前で作っています。', { timeout: 15_000 });
   // The attribute panel's role pick changes the draft, not the file.
   await page.locator('.cv-side [data-cv-side="attr"]').click();
   await page.locator('.cv-side select[data-cv-f="m-role"]').selectOption('builder');
@@ -179,10 +179,10 @@ test('a worker: two runs use the pick, and an unsaved purpose is in the preview'
   await page.goto(`${app.base}/teams?open=core`); await ready(page);
   // The pick is made where both panels read it: the member's full panel.
   await openMember(page);
-  await expect(note(page)).toContainText('動いているチームが 2 つあるため、チーム定義名 core で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('動いているチームインスタンスが 2 つあるため、チームテンプレート名 core で作っています。', { timeout: 15_000 });
   await panel(page).getByRole('button', { name: '全文と差分を読む', exact: true }).click();
   await dialog(page).locator('.prompt-controls select').selectOption('core-hotfix');
-  await expect(note(page)).toContainText('実行中のチーム core-hotfix の名前で作っています。', { timeout: 15_000 });
+  await expect(note(page)).toContainText('実行中のチームインスタンス core-hotfix の名前で作っています。', { timeout: 15_000 });
   await dialog(page).getByRole('button', { name: '閉じる', exact: true }).click();
 
   await openWorker(page);

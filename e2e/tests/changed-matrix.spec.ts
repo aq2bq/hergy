@@ -256,7 +256,7 @@ test.describe('profiles assign', () => {
 // A duplicate nobody touched goes at once; one change asks. Copy too.
 test.describe('duplicate and copy ask once touched', () => {
   test.use({ reads: 'teams' });
-  test('team definition', async ({ page, app }) => {
+  test('team template', async ({ page, app }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const act of ['dup', 'copy']) {
       await page.goto(`${app.base}/teams?open=research`); await ready(page);

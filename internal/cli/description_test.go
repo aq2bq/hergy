@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// descriptionTeam writes one local team definition whose team.yaml writes the given
+// descriptionTeam writes one local team template whose team.yaml writes the given
 // description line (empty for a definition that writes none), over the starter
 // team's own files, so show, up --dry and validate read a definition. The
 // starter files are written the first time only; every later call rewrites
@@ -38,7 +38,7 @@ func TestShowPrintsTheDescriptionAndATeamCommandDoesNot(t *testing.T) {
 	if want := "description: hergy をよくする\n"; !strings.HasPrefix(show, want) {
 		t.Errorf("show does not open with the description:\n%s", show)
 	}
-	if !strings.Contains(show, "team definition: demo\n") {
+	if !strings.Contains(show, "team template: demo\n") {
 		t.Errorf("show does not carry the header after the description:\n%s", show)
 	}
 
@@ -47,7 +47,7 @@ func TestShowPrintsTheDescriptionAndATeamCommandDoesNot(t *testing.T) {
 		t.Errorf("up --dry prints the description:\n%s", plan)
 	}
 
-	if !strings.HasPrefix(plan, "mode: boot\nteam: demo\n") {
+	if !strings.HasPrefix(plan, "mode: boot\nteam instance: demo\n") {
 		t.Errorf("up --dry does not open with the plan and the team:\n%s", plan)
 	}
 }
@@ -142,10 +142,10 @@ func TestTwoDescriptionsBuildTheSamePrompts(t *testing.T) {
 	mustRun(t, "new", "demo")
 	path := filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
 	starter := readFile(t, path)
-	writeFile(t, path, strings.Replace(starter, "description: このチームが想定するケースを 1 行で",
+	writeFile(t, path, strings.Replace(starter, "description: このチームテンプレートが想定するケースを 1 行で",
 		"description: 注文の流れを作り直す", 1))
 	first := mustRun(t, "up", "demo", "--dry")
-	writeFile(t, path, strings.Replace(starter, "description: このチームが想定するケースを 1 行で",
+	writeFile(t, path, strings.Replace(starter, "description: このチームテンプレートが想定するケースを 1 行で",
 		"description: 見積もりの計算をそろえる", 1))
 	second := mustRun(t, "up", "demo", "--dry")
 	if first != second {

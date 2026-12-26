@@ -43,10 +43,17 @@ var glossary = buildGlossary()
 
 func buildGlossary() []term {
 	bans := []term{
-		{id: "team-name"},
-		{id: "team-definition-name"},
-		{id: "team-definition"},
-		{id: "team"},
+		{id: "team-instance-name"},
+		{id: "team-template-name"},
+		{id: "team-template", banned: []ban{
+			{lang: "en", word: "team definition", whole: true},
+			{lang: "en", word: "team definitions", whole: true},
+			{lang: "en", word: "Team definition", whole: true},
+			{lang: "en", word: "Team definitions", whole: true},
+			{lang: "ja", word: "チーム定義"},
+			{lang: "ja", word: "チームの定義"},
+		}},
+		{id: "team-instance"},
 		{id: "description", banned: []ban{
 			// mission: was the old key on team.yaml and the old word for this
 			// line (d-5f55): a definition that still writes it is stopped with
@@ -99,7 +106,7 @@ func buildGlossary() []term {
 			{lang: "ja", word: "役割ファイル"},
 		}},
 		{id: "role-name"},
-		{id: "team-agreement"},
+		{id: "team-template-agreement"},
 		{id: "shared-agreement"},
 		{id: "human"},
 		{id: "hands-the-turn-to", banned: []ban{
@@ -362,6 +369,9 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 		}
 		sort.Strings(keys)
 		for _, key := range keys {
+			if bare := bareTeamInLocale(lang, key, messages[key]); bare != "" {
+				hits = append(hits, hit{where: path + ":" + key, word: bare, want: "team template / team instance (チームテンプレート／チームインスタンス)"})
+			}
 			if lang == "ja" || !words.GeneratedLocaleKey(key) {
 				check(path+":"+key, key, lang, messages[key])
 			}
@@ -457,6 +467,38 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 	t.Fatal(b.String())
 }
 
+// Locale prose distinguishes the two concepts. These exceptions cover literal
+// syntax and the historical name for the retired agreement.yaml.
+var localeTeamExceptions = map[string]struct {
+	fragments []string
+	reason    string
+}{
+	"usage":                              {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
+	"cheat.people":                       {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
+	"error.rename_definition_workaround": {[]string{"team:"}, "team.yaml key"},
+	"error.team_name_mismatch":           {[]string{"`team`"}, "team.yaml key"},
+	"error.shared_agreement_gone":        {[]string{"全チームの規則"}, "historical label for the retired shared agreement"},
+}
+
+var localeTeamSyntax = regexp.MustCompile(`--team\b|\bteam\.yaml\b|%+\{team\}|<team>|\bteam/worker\b|/api/team\b|/teams\b|\bteams/`)
+var localeEnglishTeam = regexp.MustCompile(`(?i)\bteams?\b`)
+var localeEnglishTeamTerms = regexp.MustCompile(`(?i)\bteam (?:template|instance)s?\b`)
+
+func bareTeamInLocale(lang, key, message string) string {
+	for _, fragment := range localeTeamExceptions[key].fragments {
+		message = strings.ReplaceAll(message, fragment, "")
+	}
+	message = localeTeamSyntax.ReplaceAllString(message, "")
+	if lang == "en" {
+		return localeEnglishTeam.FindString(localeEnglishTeamTerms.ReplaceAllString(message, ""))
+	}
+	message = strings.NewReplacer("チームテンプレート", "", "チームインスタンス", "").Replace(message)
+	if strings.Contains(message, "チーム") {
+		return "チーム"
+	}
+	return ""
+}
+
 // screensSources is where the screens' own words stand: their modules under
 // src/, the styles beside them in static/ (which the build does not write), and
 // the templates. The scripts under static/ are what webbuild makes of src/, so
@@ -487,7 +529,7 @@ func screenSource(path string) bool {
 
 // TestScreensNameTheirNameFields: a screen writes the name of the thing it names
 // with the glossary's word, not 「名前」 alone (ac-ae5f). A field or a column is
-// the element's own text (「ロール名」「チーム定義名」「メンバー名」「プロファイ
+// the element's own text (「ロール名」「チームテンプレート名」「メンバー名」「プロファイ
 // ル名」), and a search or a label is the same word; the walk over the screens'
 // sources catches the bare word, so one word cannot drift back.
 func TestScreensNameTheirNameFields(t *testing.T) {
@@ -526,7 +568,7 @@ func TestScreensNameTheirNameFields(t *testing.T) {
 		return
 	}
 	var b strings.Builder
-	b.WriteString("a screen writes 「名前」 alone; write the glossary's word (ロール名・チーム定義名・メンバー名・プロファイル名):\n")
+	b.WriteString("a screen writes 「名前」 alone; write the glossary's word (ロール名・チームテンプレート名・メンバー名・プロファイル名):\n")
 	for _, hit := range hits {
 		b.WriteString("  " + hit + "\n")
 	}

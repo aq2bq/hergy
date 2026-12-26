@@ -304,25 +304,25 @@ var terms = {
     en: "stop",
     ja: "止める"
   },
-  team: {
-    en: "team",
-    ja: "チーム"
+  "team-instance": {
+    en: "team instance",
+    ja: "チームインスタンス"
   },
-  "team-agreement": {
-    en: "team agreement",
-    ja: "チームの規則"
+  "team-instance-name": {
+    en: "team instance name",
+    ja: "チームインスタンス名"
   },
-  "team-definition": {
-    en: "team definition",
-    ja: "チーム定義"
+  "team-template": {
+    en: "team template",
+    ja: "チームテンプレート"
   },
-  "team-definition-name": {
-    en: "team definition name",
-    ja: "チーム定義名"
+  "team-template-agreement": {
+    en: "team template agreement",
+    ja: "チームテンプレートの規則"
   },
-  "team-name": {
-    en: "team name",
-    ja: "チーム名"
+  "team-template-name": {
+    en: "team template name",
+    ja: "チームテンプレート名"
   },
   tell: {
     en: "tell",

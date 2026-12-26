@@ -355,7 +355,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 				Agents: []Agent{{Agent: fixtureSeen("demo-spec"), Node: fixtureSeen("spec"), Status: "idle", Seq: 2}},
 				Seen:   map[string]Watch{"demo-spec": ago(4 * time.Minute)},
 			},
-			want: "the team has been stuck for 4 minutes; the last turn was spec",
+			want: "the team instance has been stuck for 4 minutes; the last turn was spec",
 		},
 		{
 			name: "working",
@@ -371,7 +371,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 		{
 			name: "no live agent",
 			in:   Input{Graph: twoWay},
-			want: "team demo has no live agent",
+			want: "team instance demo has no live agent",
 		},
 	}
 	for _, c := range cases {

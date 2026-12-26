@@ -1,4 +1,4 @@
-// Package check turns one team definition into the sentences a person reads
+// Package check turns one team template into the sentences a person reads
 // about it: what stops hergy from using it, and what it warns about. hergy
 // validate and the WebUI print the same findings from here, so a sentence a
 // person reads on a screen is the sentence the command line prints (C2).
@@ -99,7 +99,7 @@ const (
 	KindRule
 	// KindBetween is a problem that only the combination of the documents one
 	// member reads can cause: an id two of them hold, a derived rule across them
-	// (d-a575). It belongs to the team definition's check.
+	// (d-a575). It belongs to the team template's check.
 	KindBetween
 	// KindSize is the warning that one definition is over the provisional size
 	// budget of its own unit (d-81c1, d-00a9).
@@ -148,7 +148,7 @@ func sharedAgreementFindings(cat *catalog.Catalog) []Finding {
 	return []Finding{{Kind: KindRead, Stops: true, Text: SharedAgreementText(cat, docs)}}
 }
 
-// Definition checks one team definition and returns what it found, in the order
+// Definition checks one team template and returns what it found, in the order
 // a person reads it: what stops it (one finding per thing to fix), then the
 // warnings.
 //
@@ -349,7 +349,7 @@ func promptField(err error, node *settings.MemberNode, i int) string {
 	}
 }
 
-// oldFileFindings warns about files a team definition used to keep where hergy
+// oldFileFindings warns about files a team template used to keep where hergy
 // no longer reads them (段 4, spec/32 D1): a protocol.yaml that was not renamed
 // to agreement.yaml, and role documents that were not moved out of the
 // definition's folder. The warning names each file and the place it goes now,

@@ -48,7 +48,7 @@ func TestHireNamesTheWorkerAfterTheTeam(t *testing.T) {
 	for _, line := range []string{
 		"mode: spawn",
 		"member: dev-researcher",
-		"    You are dev-researcher on team dev, a research worker hired by dev-lead.",
+		"    You are dev-researcher on team instance dev, a research worker hired by dev-lead.",
 	} {
 		if !strings.Contains(got, line+"\n") {
 			t.Fatalf("hire --dry is missing %q:\n%s", line, got)

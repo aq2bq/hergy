@@ -93,7 +93,7 @@ export function Canvas({ r, vlist }: { r: Rec; vlist: JSX.Element }): JSX.Elemen
         <div class="cv-tools">
           <button class="btn sm" type="button" data-cv-act="m-add" disabled={!rolesIn()}>{`＋ ${term('member')}`}</button>
           <button class="btn sm" type="button" data-cv-act="w-add">{`＋ ${term('worker')}`}</button>
-          {!r.run && <button class="btn sm" type="button" onClick={(event) => { event.stopPropagation(); select(r, { how: 'field', what: null }); }}>{`${term('team')}の${term('description')}を編集`}</button>}
+          {!r.run && <button class="btn sm" type="button" onClick={(event) => { event.stopPropagation(); select(r, { how: 'field', what: null }); }}>{`${term('team-template')}の${term('description')}を編集`}</button>}
           {cur ? <button class="btn sm cv-edit-selection" type="button" onClick={(event) => { event.stopPropagation(); const panel = box.current?.querySelector<HTMLElement>('.cv-side'); if (!panel) return; const summary = box.current?.closest('.tdef')?.querySelector<HTMLElement>(':scope > .sum')?.offsetHeight || 0; movePage('editSelection', panel, { extra: summary + 12 }); (panel.querySelector<HTMLElement>('input, select') || panel.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true }); }}>選択した属性を編集</button> : null}
         </div>
         <div class="cv-canvas"><Figure r={r} /><Menu r={r} /></div>

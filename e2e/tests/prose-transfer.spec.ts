@@ -46,7 +46,7 @@ test('copy a heading to another role and team, preserving bytes and undoing draf
  expect(readFileSync(b, 'utf8')).toBe(separate(targetBefore) + source);
  expect(readFileSync(a, 'utf8')).toBe(source);
  await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
- dialog = await menu(page, row.locator('.agree-p'), '合意', 'チーム定義 migrate（proj）');
+ dialog = await menu(page, row.locator('.agree-p'), '合意', 'チームテンプレート migrate（proj）');
  await dialog.getByLabel('挿入位置').selectOption('0');
  await expect(dialog.getByText('題の前へ挿入すると、文書の題が変わります。')).toBeVisible();
  const position = dialog.getByLabel('挿入位置').locator('option:checked');

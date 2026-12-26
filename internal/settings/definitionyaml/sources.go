@@ -135,7 +135,7 @@ type rawMember struct {
 	MaySpawn yaml.Node      `yaml:"may_spawn"`
 }
 
-// Read reads one team definition: the members (the frames), the workers each
+// Read reads one team template: the members (the frames), the workers each
 // member may hire, and the team's own agreement. It builds the graph, so the
 // readers of a definition share one graph (d-11f8). It does not build a prompt:
 // that is a projection (prompt.Member), and this package does not import it.

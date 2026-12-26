@@ -65,7 +65,7 @@ test.describe('delete: the words and the loss agree', () => {
     expect(text(file), 'the deleted entry stayed').not.toContain('solo:');
   });
 
-  test('a team definition with its agreement: the folder goes with both files', async ({ page, app }, info) => {
+  test('a team template with its agreement: the folder goes with both files', async ({ page, app }, info) => {
     const dir = path.join(app.proj, '.hergy', 'teams', 'core');
     await page.goto(`${app.base}/teams?open=core`); await ready(page);
     await page.locator('.tdef[data-name="core"] [data-act="del"]').click();
@@ -84,7 +84,7 @@ test.describe('delete: the words and the loss agree', () => {
     expect(existsSync(dir), 'the folder the confirmation said goes stayed').toBe(false);
   });
 
-  test('a team definition with no agreement: only team.yaml is said and goes', async ({ page, app }) => {
+  test('a team template with no agreement: only team.yaml is said and goes', async ({ page, app }) => {
     const dir = path.join(app.proj, '.hergy', 'teams', 'bare');
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, 'team.yaml'), text(path.join(app.proj, '.hergy', 'teams', 'docs', 'team.yaml')));
@@ -98,7 +98,7 @@ test.describe('delete: the words and the loss agree', () => {
     expect(existsSync(dir), 'the folder the confirmation said goes stayed').toBe(false);
   });
 
-  test('a team definition whose folder holds another file: that file is said to stay, and stays', async ({ page, app }) => {
+  test('a team template whose folder holds another file: that file is said to stay, and stays', async ({ page, app }) => {
     const dir = path.join(app.proj, '.hergy', 'teams', 'core');
     writeFileSync(path.join(dir, 'notes.txt'), 'keep me\n');
     await page.goto(`${app.base}/teams?open=core`); await ready(page);
@@ -405,7 +405,7 @@ async function saysNo(page: Page, trigger: Locator, unchanged: () => Promise<voi
 test.describe('answers: only 実行 does it', () => {
   test.use({ reads: 'teams' });
 
-  test('a team definition is deleted only by 実行', async ({ page, app }) => {
+  test('a team template is deleted only by 実行', async ({ page, app }) => {
     const file = path.join(app.proj, '.hergy', 'teams', 'core', 'team.yaml');
     await page.goto(`${app.base}/teams?open=core`); await ready(page);
     const row = page.locator('.tdef[data-name="core"]');
@@ -450,7 +450,7 @@ test.describe('answers: only 実行 does it', () => {
     expect(text(file), 'the entry stayed after 実行').not.toContain('codex-mini:');
   });
 
-  test('a new team definition with input goes only by 実行', async ({ page, app }) => {
+  test('a new team template with input goes only by 実行', async ({ page, app }) => {
     await page.goto(`${app.base}/teams`); await ready(page);
     await page.locator('.list .hq-gh [data-act="new"]').first().click();
     const draft = page.locator('.tdef[data-name^="~new"]');

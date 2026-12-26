@@ -253,7 +253,7 @@ type ActivitySpace struct {
 // ActivitySummary is the tile's definition, state and how long that state has
 // lasted.
 type ActivitySummary struct {
-	// Definition is the team definition the team was booted from, which the row
+	// Definition is the team template the team was booted from, which the row
 	// writes under the team's name when the two differ (2.2).
 	Definition string `json:"definition"`
 	// State is the vocabulary ID for the team state.

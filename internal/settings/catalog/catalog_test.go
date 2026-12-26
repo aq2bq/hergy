@@ -169,7 +169,7 @@ func TestProfilesWithoutFilesIsEmpty(t *testing.T) {
 	}
 }
 
-// TestGlobalDefinitionReadsTheProjectProfile: a team definition of the global
+// TestGlobalDefinitionReadsTheProjectProfile: a team template of the global
 // layer reads the project's profiles.yaml, so a definition carried from one
 // project to another reads what the project it stands in carries (K1).
 func TestGlobalDefinitionReadsTheProjectProfile(t *testing.T) {

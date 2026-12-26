@@ -90,8 +90,8 @@ test('the activity tile and its actions fit at 1440 and 760 pixels', async ({ pa
     await page.setViewportSize({ width, height: 1000 });
     const tile = page.locator('.hq-tile svg.packed');
     await expect(tile).toBeVisible();
-    await expect(page.locator('.hq-tile .hq-tactions a')).toHaveText('チーム定義を開く');
-    await expect(page.locator('.hq-tile .hq-tactions [data-hq="stop"]')).toHaveText('チームを終了する…');
+    await expect(page.locator('.hq-tile .hq-tactions a')).toHaveText('チームテンプレートを開く');
+    await expect(page.locator('.hq-tile .hq-tactions [data-hq="stop"]')).toHaveText('チームインスタンスを終了する…');
 
     const overlaps = await tile.evaluate((svg) => {
       const rects = [...svg.querySelectorAll('text[data-label-width]')].map((label) => {

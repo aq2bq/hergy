@@ -21,7 +21,7 @@ const textOf = (segments) => segments.map((segment) => segment.text).join('');
 function comparison(over = {}) {
   const segments = over.segments || aliasSegments;
   return {
-    runs: [], selected: null, status: 'stopped', reason: '動いているチームがないため、今の文だけを表示します',
+    runs: [], selected: null, status: 'stopped', reason: '動いているチームインスタンスがないため、今の文だけを表示します',
     recorded: null, current: textOf(segments), segments, problems: [], diff: [],
     project: '/example', executable: 'hergy', language: 'ja', team: 'core', member: 'lead', draft: true,
     ...over,
@@ -50,7 +50,7 @@ test('the note names the team the shown text was built with, in every case', asy
         // taken by the server, so the owner has to let it go itself.
         return comparison({ runs: [{ team: 'core', project: '/example' }], selected: sent === 'core-hotfix' ? null : { team: 'core', project: '/example' }, team: 'core', segments: memberSegments, status: sent === 'core-hotfix' ? 'choose' : 'stopped', reason: sent === 'core-hotfix' ? '実行中のチームを選んでください' : '' });
       }
-      if (mode === 'error') return comparison({ status: 'error', reason: 'チームの状態を読めません', runs: [], selected: null, team: 'core', segments: memberSegments });
+      if (mode === 'error') return comparison({ status: 'error', reason: 'チームインスタンスの状態を読めません', runs: [], selected: null, team: 'core', segments: memberSegments });
       const alias = sent === 'core-hotfix';
       return comparison({
         runs: [{ team: 'core', project: '/example' }, { team: 'core-hotfix', project: '/example' }],
@@ -93,29 +93,29 @@ test('the note names the team the shown text was built with, in every case', asy
 
   // Two runs, none picked: the definition's name. The panel's pick is taken,
   // and the column builds with that team's name.
-  expect(note()).toContain('動いているチームが 2 つあるため、チーム定義名 core で作っています。');
+  expect(note()).toContain('動いているチームインスタンスが 2 つあるため、チームテンプレート名 core で作っています。');
   await openDialog();
   choose(document.querySelector('.prompt-controls select'), 'core-hotfix'); await flush(); await flush();
   await closeDialog();
-  expect(note()).toContain('実行中のチーム core-hotfix の名前で作っています。');
+  expect(note()).toContain('実行中のチームインスタンス core-hotfix の名前で作っています。');
   expect(roster()).toContain('core-hotfix-builder');
 
   // A failed reading of the team state says nothing about the runs, so the pick
   // stands: the reason is shown, and the next reading still names the pick.
   mode = 'error';
   await reread();
-  expect(note()).toContain('チームの状態を読めません そのため、チーム定義名 core で作っています。');
+  expect(note()).toContain('チームインスタンスの状態を読めません そのため、チームテンプレート名 core で作っています。');
   mode = 'two';
   await reread();
   const afterError = asked.filter((one) => one.url.startsWith('/api/team/prompt-comparison'));
   expect(afterError[afterError.length - 1].body.running_team).toBe('core-hotfix');
-  expect(note()).toContain('実行中のチーム core-hotfix の名前で作っています。');
+  expect(note()).toContain('実行中のチームインスタンス core-hotfix の名前で作っています。');
 
   // One running team: its name is taken and shown.
   mode = 'one';
   live(['core-hotfix']);
   await reread();
-  expect(note()).toContain('実行中のチーム core-hotfix の名前で作っています。');
+  expect(note()).toContain('実行中のチームインスタンス core-hotfix の名前で作っています。');
   expect(roster()).toContain('core-hotfix-builder');
 
   // The picked team stops: the owner lets the pick go, and the next read takes
@@ -123,7 +123,7 @@ test('the note names the team the shown text was built with, in every case', asy
   mode = 'stale';
   live(['core']);
   await reread();
-  expect(note()).toContain('実行中のチーム core の名前で作っています。');
+  expect(note()).toContain('実行中のチームインスタンス core の名前で作っています。');
   const afterStale = asked.filter((one) => one.url.startsWith('/api/team/prompt-comparison'));
   expect(afterStale[afterStale.length - 1].body.running_team).toBe('');
 
@@ -132,11 +132,11 @@ test('the note names the team the shown text was built with, in every case', asy
   mode = 'two';
   live(['core', 'core-hotfix']);
   await reread();
-  expect(note()).toContain('動いているチームが 2 つあるため、チーム定義名 core で作っています。');
+  expect(note()).toContain('動いているチームインスタンスが 2 つあるため、チームテンプレート名 core で作っています。');
   await openDialog();
   choose(document.querySelector('.prompt-controls select'), 'core-hotfix'); await flush(); await flush();
   await closeDialog();
-  expect(note()).toContain('実行中のチーム core-hotfix の名前で作っています。');
+  expect(note()).toContain('実行中のチームインスタンス core-hotfix の名前で作っています。');
 
   // A failed re-read leaves no old text: the note says so, and no roster stands.
   mode = 'netfail';

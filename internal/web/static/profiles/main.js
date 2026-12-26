@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-nyjvg26d.js";
+} from "../chunk/nav-xr52m5hk.js";
 import {
   S,
   R,
@@ -24,7 +24,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-v377b26v.js";
+} from "../chunk/nav-mw8xkdfk.js";
 import {
   term,
   profileModelOptions2,
@@ -32,11 +32,11 @@ import {
   problemText2,
   profileModel2,
   profileTuning2
-} from "../chunk/nav-3ap05btp.js";
+} from "../chunk/nav-9h2qsf9e.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-xrhx0n96.js";
+} from "../chunk/nav-b2dnha2d.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -45,7 +45,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-29xmh3gc.js";
+} from "../chunk/nav-ftbb3y7p.js";
 import {
   rowAddress,
   readOpen2,
@@ -54,15 +54,15 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-9mwzwvhr.js";
+} from "../chunk/nav-d8zqqnsx.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-5fy3b690.js";
+} from "../chunk/nav-xe35k53m.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-5t5wgaqh.js";
+import"../chunk/nav-1yheef89.js";
 
 // profiles/state.ts
 function mustElement(id) {
@@ -2388,7 +2388,7 @@ function TeamCard({ team }) {
         children: [
           /* @__PURE__ */ u("span", {
             class: "tl",
-            children: term("team-definition")
+            children: term("team-template")
           }),
           /* @__PURE__ */ u("code", {
             class: "tid",

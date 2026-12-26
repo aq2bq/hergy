@@ -61,7 +61,7 @@ type RoleDiff struct {
 	RemovedAtEnd  bool  `json:"removedAtEnd"`
 }
 
-// RoleReader is one member that reads the document: the team definition it
+// RoleReader is one member that reads the document: the team template it
 // plays the role in and its name. It says who uses the role (a reason to take it
 // to another project), not how much it is handed: the amount is what the prompt
 // preview shows, and no team-dependent amount is part of this check (d-8bbf).
@@ -107,7 +107,7 @@ func rolePath(cat *catalog.Catalog, place, name string) string {
 	return filepath.Join(cat.LayerDir(place), "roles", name+".md")
 }
 
-// roleDefinitions is every readable team definition that plays one role, once
+// roleDefinitions is every readable team template that plays one role, once
 // each, in the order a name is looked up (the project's own first).
 func roleDefinitions(cat *catalog.Catalog, role string) []*definitionfile.File {
 	seen := map[string]bool{}

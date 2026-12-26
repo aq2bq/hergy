@@ -240,7 +240,7 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 }
 
 func runLs(env environment.Env, stdout io.Writer) error {
-	// The running teams, grouped by the team definition they were booted from.
+	// The running teams, grouped by the team template they were booted from.
 	// Outside Rex the tabs cannot be read; then only the definitions show.
 	running := app.RunningDefinitions()
 	shown := 0
@@ -517,7 +517,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 				continue
 			}
 			checked++
-			// The team definition's own check: its team.yaml, its rules and the
+			// The team template's own check: its team.yaml, its rules and the
 			// documents its members read together. A role document's own
 			// problems are not here; they are the role definition's (d-a575).
 			findings := teamFindingsFor(row, layer, check.Definition(check.Input{Catalog: cat, Name: row.Name, Layer: layer}))
@@ -542,7 +542,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 	}
 	// Every role document is its own unit, checked once however many teams use
 	// it (d-a575): the section keeps a role document's own warnings out of the
-	// team definitions' sections.
+	// team templates' sections.
 	for _, layer := range []string{source.LayerGlobal, source.LayerLocal} {
 		dir := filepath.Join(cat.LayerDir(layer), "roles")
 		matches, _ := filepath.Glob(filepath.Join(dir, "*.md"))
@@ -569,7 +569,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 }
 
 // reportFile writes one settings file's own line: where it is, as a person
-// writes it, whether it reads, and why it does not. A team definition's findings
+// writes it, whether it reads, and why it does not. A team template's findings
 // come from internal/check; this is the config.yaml and profiles.yaml line.
 func reportFile(stdout io.Writer, env environment.Env, path string, err error) {
 	field(stdout, label("file"), env.Display(path))
@@ -624,7 +624,7 @@ func cliFindingText(finding check.Finding) string {
 // printRoleFindings writes one role document's own check under its file line, in
 // the section for role definitions: the result, then what stops it, then the
 // warnings (d-a575). The sentences are the role check's own and name no team:
-// a problem a team's turns cause belongs to that team definition's section.
+// a problem a team's turns cause belongs to that team template's section.
 func printRoleFindings(stdout io.Writer, env environment.Env, path string, problems []settings.Problem) int {
 	field(stdout, label("file"), env.Display(path))
 	stops := 0
@@ -721,7 +721,7 @@ func reportProfileFile(stdout io.Writer, env environment.Env, path string, repor
 	}
 }
 
-// teamSize is one team definition's own size (d-00a9): the prompt part of its
+// teamSize is one team template's own size (d-00a9): the prompt part of its
 // rules and the words of its templates. The per-member totals are gone (d-b87a);
 // the unit a person fixes is the definition.
 type teamSize struct {
@@ -737,7 +737,7 @@ type roleSize struct {
 }
 
 // printSize writes what each definition holds, after the rules count: the size
-// of the team definition's rules and templates, and of each role document, with
+// of the team template's rules and templates, and of each role document, with
 // the provisional limit beside each (d-b87a). A number over its limit is already
 // a warning under the definition it belongs to, so this section does not say it
 // twice. The numbers move no exit code: a large guide is one to look at, not a

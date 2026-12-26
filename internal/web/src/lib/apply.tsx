@@ -62,7 +62,7 @@ mountBand();
 mountLayer();
 readCount();
 // The screens that show one team's own number read the whole answer too: the
-// 動き column of the team definitions' list, and the activity screen's team.
+// 動き column of the team templates' list, and the activity screen's team.
 const showsTeams = /^\/(teams|activity)/.test(location.pathname);
 if (showsTeams) readTeams();
 setInterval(() => {

@@ -58,7 +58,7 @@ function memberMsgs(r: Rec, t: Team, m: Member): string[] {
   const msgs: string[] = [];
   const issues = memberNameIssues(r.name.value, m.name, t.members.filter((other) => other !== m).map((other) => other.name));
   if (issues.invalid) msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
-  if (issues.taken) msgs.push(`この${term('team')}にもういます`);
+  if (issues.taken) msgs.push(`この${term('team-template')}にもういます`);
   if (issues.tooLong) msgs.push(`${term('agent-name')} ${r.name.value}-${m.name} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
 }
@@ -69,7 +69,7 @@ export function SideAttr({ r }: { r: Rec }): JSX.Element | null {
     const d = changes.list, humanIn = t.turns.some(([, b]) => b === 'human');
     return (
       <>
-        <div class="cv-t"><code>{team}</code><span class="cv-k">{term(r.run ? 'team' : 'team-definition')}</span></div>
+        <div class="cv-t"><code>{team}</code><span class="cv-k">{term(r.run ? 'team-instance' : 'team-template')}</span></div>
         {!r.run && <div class="cv-f"><label for={`cv-mi-${r.uid}`}>{term('description')}</label><Field id={`cv-mi-${r.uid}`} class="cv-body in-description" data-cv-f="description" value={t.description} autocomplete="off" spellcheck={false} /></div>}
         <div class="cv-note">{`${term('member')} `}{t.members.length}{` · ${term('worker')} `}{t.workers.length}{` · ${term('turn')} `}{t.turns.length}</div>
         {humanIn ? '' : <div class="cv-warn">{`${term('human')}に届く${term('turn')}がありません。${term('human')}の点の縁の丸から、または${term('human')}へ渡す${term('member')}の縁の丸から、線を引いてください`}</div>}
@@ -119,7 +119,7 @@ export function SideAttr({ r }: { r: Rec }): JSX.Element | null {
   if (id === 'human') {
     return (
       <>
-        <div class="cv-t"><code>{term('human')}</code><span class="cv-k">{`あなた。${term('team')}に 1 人だけで、外せない`}</span></div>
+        <div class="cv-t"><code>{term('human')}</code><span class="cv-k">{`あなた。${term('team-template')}に 1 人だけで、外せない`}</span></div>
         <div class="cv-sec"><span class="cv-sl">{turnRecipientLabel()}</span>{turnRows(changes, id, 'out')}{addTurnSel(t, id)}</div>
         <div class="cv-sec"><span class="cv-sl">{`${term('turn')}を受け取る相手`}</span>{turnRows(changes, id, 'in')}</div>
       </>

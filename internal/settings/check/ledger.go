@@ -12,7 +12,7 @@ import (
 
 // LedgerWrite is one write of the ledger, as the ledger check reads it: the
 // writer, the node it is about, and why. The first two words of why name the
-// write (gy writes "req approve r-1c42"), which is what a team definition's
+// write (gy writes "req approve r-1c42"), which is what a team template's
 // ledger: rules speak of (spec-ledger).
 type LedgerWrite struct {
 	Actor string
@@ -25,7 +25,7 @@ type LedgerWrite struct {
 // its decider is nobody in the team.
 type Decider func(node string) (string, error)
 
-// LedgerFindings is what one team definition's ledger: rules say about the
+// LedgerFindings is what one team template's ledger: rules say about the
 // ledger: every write of a writer of this team that a rule gives to other
 // members. teams are the names the definition runs under: its own, and the names
 // the launch record shows it was started as (--as). A writer of no name in teams

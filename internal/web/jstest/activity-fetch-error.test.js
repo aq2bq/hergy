@@ -29,7 +29,7 @@ test('activity shows a failed fetch, recovers, and retains cards after a later f
   answers[2].reject(new TypeError('Failed to fetch'));
   await third;
   await settle();
-  expect(document.querySelector('[data-role="hq-error"]')?.textContent).toBe('チームの状態を読めませんでした');
+  expect(document.querySelector('[data-role="hq-error"]')?.textContent).toBe('チームインスタンスの状態を読めませんでした');
   expect(document.querySelector('.hq-tile')?.dataset.team).toBe('core');
 
   const fourth = state.refresh();

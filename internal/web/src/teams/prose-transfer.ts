@@ -13,7 +13,7 @@ import type { Rec } from './state.js';
 export function teamTransfer(r: Rec): TransferSource {
  return {
   id: documentID('team', r.name.value, r.place.value, projectOfGroup(groupOfRecord(r)) || CURRENT),
-  label: `${term('team-definition')} ${r.name.value}（${r.place.value === 'global' ? term('global') : placeGroups().find((g) => g.key === groupOfRecord(r))?.name || currentProjectName() || CURRENT}）`,
+  label: `${term('team-template')} ${r.name.value}（${r.place.value === 'global' ? term('global') : placeGroups().find((g) => g.key === groupOfRecord(r))?.name || currentProjectName() || CURRENT}）`,
   text: () => r.agreeDraft.value.text,
   set: (text) => { r.editing.agreement.change({ ...r.agreeDraft.value, text, title: title(text) }); scheduleAgree(r); },
   save: async () => { const text = r.agreeDraft.value.text; await saveAgree(r); return r.agreeSaved.value?.text === text; },

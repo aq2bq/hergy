@@ -36,7 +36,7 @@ func checkEmptyTeamStop(t *testing.T, withHistory bool) {
 		strings.Contains(out, "demo-a: would close") || readFile(t, trace) != before {
 		t.Fatalf("worker dry stop = %s", out)
 	}
-	if _, stderr, code := run("down", "nowhere"); code == 0 || !strings.Contains(stderr, "neither a running team nor a worker") {
+	if _, stderr, code := run("down", "nowhere"); code == 0 || !strings.Contains(stderr, "neither a running team instance nor a worker") {
 		t.Fatalf("down nowhere = %d %s", code, stderr)
 	}
 	state := teamState(t, "demo")

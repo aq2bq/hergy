@@ -68,7 +68,7 @@ test('the tile action opens the stop sheet for that team', async ({ page, app })
   // the irreversible words stand there, and the run button is 終了する.
   const ask = page.locator('.confirm');
   await expect(ask).toBeVisible();
-  await expect(ask.locator('h2')).toHaveText('チーム core を終了しますか');
+  await expect(ask.locator('h2')).toHaveText('チームインスタンス core を終了しますか');
   await expect(ask).toContainText('Close the panes of 5 members (lead, analyst, impl-a, impl-b, reviewer).');
   await expect(ask).toContainText('This cannot be taken back.');
   await expect(ask.locator('.btn.danger.solid')).toHaveText('終了する');
@@ -94,13 +94,13 @@ for (const theme of ['light', 'dark'] as const) {
     for (const [team, definition, place] of [['core-hotfix', 'blueprint', 'global'], ['migrate', 'migrate', 'project']]) {
       await page.goto(`${app.base}/activity`);
       await ready(page);
-      await page.locator(`.hq-tile[data-team="${team}"]`).getByRole('link', { name: 'チーム定義を開く' }).click();
+      await page.locator(`.hq-tile[data-team="${team}"]`).getByRole('link', { name: 'チームテンプレートを開く' }).click();
       await ready(page);
       const opened = page.locator(`.tdef.open[data-key$=".${place}"]`);
       await expect(opened).toHaveCount(1);
       await expect(opened.locator('.c-name .nm')).toHaveText(definition);
       if (place === 'global') await expect(opened.locator('.c-place .pill.on')).toHaveText('グローバル');
-      await expect(page.getByText(/チーム定義 .* が見つかりません/)).toHaveCount(0);
+      await expect(page.getByText(/チームテンプレート .* が見つかりません/)).toHaveCount(0);
     }
   });
 }
@@ -118,12 +118,12 @@ for (const listed of [true, false]) {
     const tile = page.locator('.hq-tile[data-team="core-hotfix"]');
     await expect(tile.locator('.hq-e.turn[data-from="human"][data-to="lead"], .hq-e.turn[data-from="lead"][data-to="human"]')).toHaveCount(1);
     await expect(tile.locator('.hq-e.turn[data-from="human"][data-to="tester"], .hq-e.turn[data-from="tester"][data-to="human"]')).toHaveCount(0);
-    await tile.getByRole('link', { name: 'チーム定義を開く' }).click();
+    await tile.getByRole('link', { name: 'チームテンプレートを開く' }).click();
     await ready(page);
     await expect(page.locator('.tdef.open')).toHaveCount(1);
     await expect(page.locator('.tdef.open')).toHaveAttribute('data-key', `${listed ? 'blueprint|global' : 'blueprint'}.global`);
     await expect(page.locator('.tdef.open .c-name .nm')).toHaveText('blueprint');
-    await expect(page.getByText(/チーム定義 .* が見つかりません/)).toHaveCount(0);
+    await expect(page.getByText(/チームテンプレート .* が見つかりません/)).toHaveCount(0);
   });
 }
 
@@ -132,7 +132,7 @@ test('a removed launch definition keeps the existing not-found wording', async (
   rmSync(dir, { recursive: true });
   await page.goto(`${app.base}/activity`);
   await ready(page);
-  await page.locator('.hq-tile[data-team="core-hotfix"]').getByRole('link', { name: 'チーム定義を開く' }).click();
+  await page.locator('.hq-tile[data-team="core-hotfix"]').getByRole('link', { name: 'チームテンプレートを開く' }).click();
   await ready(page);
-  await expect(page.getByText('チーム定義 blueprint が見つかりません。')).toBeVisible();
+  await expect(page.getByText('チームテンプレート blueprint が見つかりません。')).toBeVisible();
 });

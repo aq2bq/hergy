@@ -175,7 +175,7 @@ func TestCopyWithoutItsProjectSaysWhy(t *testing.T) {
 	if err := json.Unmarshal([]byte(said), &refused); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(refused.Text, "The team definition this one stands on cannot be read") || !strings.Contains(refused.Text, "again") {
+	if !strings.Contains(refused.Text, "The team template this one stands on cannot be read") || !strings.Contains(refused.Text, "again") {
 		t.Errorf("the refusal says %q, want what could not be read and how to fix it", refused.Text)
 	}
 	// The file is named once, by its path: the sentence does not say team.yaml

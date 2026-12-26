@@ -180,7 +180,7 @@ test('HQ-WRITE-P1 a listed project’s role uses its own hash and leaves the ser
   expect({ profiles: read(served.profiles), role: read(served.role), team: read(served.team) }).toEqual(before);
 });
 
-test('HQ-WRITE-P1 a listed project’s team definition is saved and deleted with its own file’s hash', async ({ page, app }) => {
+test('HQ-WRITE-P1 a listed project’s team template is saved and deleted with its own file’s hash', async ({ page, app }) => {
   const { alpha, beta: betaDir } = projects(app);
   listedFiles(betaDir);
   const served = servedFiles(alpha);

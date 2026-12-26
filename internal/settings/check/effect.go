@@ -59,7 +59,7 @@ func TeamEffect(in TeamInput, op settings.DefinitionEdit) EffectReport {
 	return report
 }
 
-// teamView is one read state of a team definition, as defdiff.Of wants it: the
+// teamView is one read state of a team template, as defdiff.Of wants it: the
 // ops applied, laid over the catalog, with the profiles and the facts a prompt
 // is built with. The definition is read the way a screen's card needs it, so a
 // change whose result stops the definition (the last turn a member hands out,

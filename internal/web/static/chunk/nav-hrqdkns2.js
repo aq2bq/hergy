@@ -21,7 +21,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-v377b26v.js";
+} from "./nav-mw8xkdfk.js";
 import {
   term,
   Refusal2,
@@ -32,12 +32,12 @@ import {
   applyMembers2,
   problemText2,
   profileTuning2
-} from "./nav-3ap05btp.js";
+} from "./nav-9h2qsf9e.js";
 import {
   token2,
   launchLabel,
   stopTeamLabel
-} from "./nav-9mwzwvhr.js";
+} from "./nav-d8zqqnsx.js";
 
 // lib/band-counts.ts
 var scr = (name) => document.querySelector('.screens .scr[data-screen="' + name + '"]');
@@ -498,9 +498,9 @@ function ProjectsSheet() {
       /* @__PURE__ */ u("span", {
         class: "hq-pc",
         children: [
-          `${term("team-definition")} `,
+          `${term("team-template")} `,
           project.definitions || 0,
-          ` · 動いている${term("team")} `,
+          ` · 動いている${term("team-instance")} `,
           project.running || 0
         ]
       }),
@@ -540,7 +540,7 @@ function ProjectsSheet() {
         children: [
           `最後の${term("start")} `,
           mmdd(project.last_launch),
-          ` · ${term("team-definition")} `,
+          ` · ${term("team-template")} `,
           project.definitions || 0
         ]
       }),
@@ -572,9 +572,9 @@ function ProjectsSheet() {
       /* @__PURE__ */ u("span", {
         class: "hq-pc",
         children: [
-          `${term("team-definition")} `,
+          `${term("team-template")} `,
           current.definitions || 0,
-          ` · 動いている${term("team")} `,
+          ` · 動いている${term("team-instance")} `,
           current.running || 0
         ]
       }),
@@ -725,7 +725,7 @@ function ProjectsSheet() {
         children: [
           /* @__PURE__ */ u("span", {
             class: "hq-lbl",
-            children: `パスで並べる（まだ${term("team")}を${term("start")}したことのない${term("project")}）`
+            children: `パスで並べる（まだ${term("team-instance")}を${term("start")}したことのない${term("project")}）`
           }),
           /* @__PURE__ */ u("div", {
             class: "hq-acts",
@@ -846,7 +846,7 @@ function StartSheet({ definition, place, project }) {
   };
   const members = membersOf();
   const clash = options.clash || [];
-  const wsWhy = (w) => w.why === "last" ? `前に ${definition} が動いた${term("workspace")}` : w.why === "project" ? `${term("project")}の名前で始まる${term("workspace")}` : w.why === "busy" ? `${w.team} が動いている（1 つの${term("workspace")}に${term("team")}は 1 つ）` : `hergy の${term("team")}はいない`;
+  const wsWhy = (w) => w.why === "last" ? `前に ${definition} が動いた${term("workspace")}` : w.why === "project" ? `${term("project")}の名前で始まる${term("workspace")}` : w.why === "busy" ? `${w.team} が動いている（1 つの${term("workspace")}に${term("team-instance")}は 1 つ）` : `hergy の${term("team-instance")}はいない`;
   const start = async () => {
     const proj = isGlobal ? chosen : project;
     if (!proj) {
@@ -904,7 +904,7 @@ function StartSheet({ definition, place, project }) {
         class: "hq-kv",
         children: [
           /* @__PURE__ */ u("dt", {
-            children: term("team-definition")
+            children: term("team-template")
           }),
           /* @__PURE__ */ u("dd", {
             children: [
@@ -967,7 +967,7 @@ function StartSheet({ definition, place, project }) {
             }) : "—"
           }),
           /* @__PURE__ */ u("dt", {
-            children: term("team-name")
+            children: term("team-instance-name")
           }),
           /* @__PURE__ */ u("dd", {
             "data-role": "team-name",
@@ -980,12 +980,12 @@ function StartSheet({ definition, place, project }) {
                   setAsName(e.currentTarget.value);
                   setNameError("");
                 },
-                "aria-label": term("team-name")
+                "aria-label": term("team-instance-name")
               }),
               /* @__PURE__ */ u("p", {
                 class: "hq-sub",
                 children: [
-                  `空なら、${term("team-name")}は${term("team-definition-name")} `,
+                  `空なら、${term("team-instance-name")}は${term("team-template-name")} `,
                   /* @__PURE__ */ u("code", {
                     children: definition
                   }),
@@ -997,7 +997,7 @@ function StartSheet({ definition, place, project }) {
                 "data-role": "clash",
                 children: [
                   definition,
-                  ` という名前の${term("team")}が `,
+                  ` という名前の${term("team-instance")}が `,
                   clash.map((c) => projectName2(c.project)).join(" · "),
                   ` で動いています。この名前で${term("start")}します（hergy up --as と同じ）。`
                 ]
@@ -1323,7 +1323,7 @@ function RunSheet({ id, launch: first }) {
               class: "hq-sub",
               children: [
                 `${verb}をやめました。`,
-                raised || applied ? `ペインは残っています（${term("team")}を${term("down")}欄から操作できます）。` : `作ったタブとペインは残っています（${term("team")}を${term("down")}欄から操作できます）。`
+                raised || applied ? `ペインは残っています（${term("team-instance")}を${term("down")}欄から操作できます）。` : `作ったタブとペインは残っています（${term("team-instance")}を${term("down")}欄から操作できます）。`
               ]
             }),
             /* @__PURE__ */ u("button", {
@@ -1391,7 +1391,7 @@ function StopSheet({ team }) {
         }),
         /* @__PURE__ */ u("p", {
           class: "hq-sub",
-          children: `この${term("team")}は動いていません。読み直してから、もう一度お試しください。`
+          children: `この${term("team-instance")}は動いていません。読み直してから、もう一度お試しください。`
         })
       ]
     });
@@ -1538,14 +1538,14 @@ function stopSheet2(team) {
     openSheet2(/* @__PURE__ */ u(StopSheet, {
       team
     }));
-  }, loss: { kind: "activity", name: team }, confirm: { title: `${term("team")} ${team} を終了しますか`, label: term("down") } });
+  }, loss: { kind: "activity", name: team }, confirm: { title: `${term("team-instance")} ${team} を終了しますか`, label: term("down") } });
 }
 function projectsSheet() {
   openSheet2(/* @__PURE__ */ u(ProjectsSheet, {}), "left");
 }
 var KINDS = [
-  ["live", `動いている${term("team")}`],
-  ["def", term("team-definition")],
+  ["live", `動いている${term("team-instance")}`],
+  ["def", term("team-template")],
   ["ws", term("workspace")],
   ["member", term("member")],
   ["role", term("role")],
@@ -1642,7 +1642,7 @@ function liveEntries() {
       group: last ? last.project : "",
       project: last ? last.project_name || projectName2(last.project) : "",
       label: w.label,
-      sub: last ? `${last.team} が動いている` : `hergy の${term("team")}はいない${w.last_team ? `（前は ${w.last_team}）` : ""}`,
+      sub: last ? `${last.team} が動いている` : `hergy の${term("team-instance")}はいない${w.last_team ? `（前は ${w.last_team}）` : ""}`,
       text: `${w.label} ${last ? last.team : ""} ${w.last_team || ""}`,
       href: last ? `/activity?open=${encodeURIComponent(token2(last.team, last.project))}` : ""
     });
@@ -1711,7 +1711,7 @@ function Results() {
   else if (!groups.length)
     body = /* @__PURE__ */ u("p", {
       class: "hq-sub",
-      children: `「${q}」に合うものはありません。${term("find")}のは、並べた${term("project")}と${term("global")}の、${term("team")}・${term("workspace")}・${term("member")}・${term("role")}・${term("profile")}です。`
+      children: `「${q}」に合うものはありません。${term("find")}のは、並べた${term("project")}と${term("global")}の、${term("team-instance")}・${term("workspace")}・${term("member")}・${term("role")}・${term("profile")}です。`
     });
   else {
     let i = 0;

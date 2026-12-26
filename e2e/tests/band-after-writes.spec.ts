@@ -209,7 +209,7 @@ test.describe('teams', () => {
     const rename = page.locator('#view .tdef[data-name="docs"]').first();
     await rename.locator('.sum').click();
     await rename.getByRole('button', { name: '名前を変更', exact: true }).click();
-    await rename.getByLabel('新しいチーム定義名').fill('band-renamed');
+    await rename.getByLabel('新しいチームテンプレート名').fill('band-renamed');
     await rename.getByRole('button', { name: '名前を保存', exact: true }).click();
     await expect(page.locator('#view .tdef[data-name="band-renamed"]')).toHaveCount(1);
     await agree(page, 'teams', rows);

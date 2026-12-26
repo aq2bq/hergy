@@ -25,7 +25,7 @@ test('saving new folders in two places updates their drawn address without leavi
   pendingSave.resolve({ name, hash: 't2', text: '', path: 'team.yaml', items: [] });
   await saving; pendingSave = undefined; await settle();
   const row = document.querySelector(`.tdef[data-name="${name}"]`);
-  const rename = row.querySelector('[aria-label="チーム定義名の変更"] input');
+  const rename = row.querySelector('[aria-label="チームテンプレート名の変更"] input');
   expect(!!rename).toBe(typed); if (typed) expect(rename.value).toBe('later-name');
  }
 });

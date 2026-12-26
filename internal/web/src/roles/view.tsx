@@ -56,7 +56,7 @@ export function List() {
     {HQ && HQ.error
       ? <p class="hq-err" data-role="hq-error">{HQ.error}</p>
       : <div class="list">
-        <div class="head"><span></span><span>{term('role-name')}</span><span>{term('place')}</span><span>大きさ</span><span>{`使っている${term('team')}`}</span></div>
+        <div class="head"><span></span><span>{term('role-name')}</span><span>{term('place')}</span><span>大きさ</span><span>{`使っている${term('team-template')}`}</span></div>
         <div id="rows">{rowsHTML()}</div>
       </div>}</>;
 }
@@ -190,7 +190,7 @@ function detail(r: RoleRow) {
 function usage(r: RoleRow) {
   const readers = whoReads(curName(r), r.group);
   if (!readers.length) return '';
-  return <><span class="lbl">{`使っている${term('team')}`}</span>{readers.map(({ t, m }) => <button class="uchip" data-act="goto" data-t={t.id} data-m={m.name} data-i={m.index} onClick={() => pressGoto(t.id, m.name, m.index)}><span class="g">{r.group === 'global' ? `${projectNameOf(t.group)}: ` : ''}{t.id}</span>{m.name}</button>)}</>;
+  return <><span class="lbl">{`使っている${term('team-template')}`}</span>{readers.map(({ t, m }) => <button class="uchip" data-act="goto" data-t={t.id} data-m={m.name} data-i={m.index} onClick={() => pressGoto(t.id, m.name, m.index)}><span class="g">{r.group === 'global' ? `${projectNameOf(t.group)}: ` : ''}{t.id}</span>{m.name}</button>)}</>;
 }
 
 // onChange is the shared part saying the document it was handed changed: the row

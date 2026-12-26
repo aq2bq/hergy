@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 )
 
-// File is a team definition with its YAML and agreement locations.
+// File is a team template with its YAML and agreement locations.
 type File struct {
 	settings.Definition
 	// Version is the format version team.yaml wrote.
