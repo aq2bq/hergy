@@ -137,7 +137,7 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 		add(settings.Error, "kind", value.Line, i18n.Tf("error.not_plain_kind", label+".kind"))
 		return entry, problems
 	}
-	problems = append(problems, unknownKeys(value, path, "kind", "args", "env", "model", "effort", "fast")...)
+	problems = append(problems, unknownKeys(value, path, profileyaml.ProfileKeys()...)...)
 
 	kindNode := yamlMappingValue(value, "kind")
 	entry.KindLine = value.Line
@@ -151,19 +151,12 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 	}
 	entry.Args, entry.ArgsLine, problems = readArgs(entry.Args, value, label, problems)
 	entry.Env, entry.EnvLines, problems = readEnv(entry.Env, value, label, problems)
-	for _, field := range []string{"model", "effort", "fast"} {
-		node := yamlMappingValue(value, field)
-		if node == nil {
-			continue
-		}
-		var raw any
-		err := node.Decode(&raw)
-		if err == nil {
-			err = profileyaml.SetModelSettingValue(&entry.ModelSettings, field, raw)
-		}
-		if err != nil {
-			add(settings.Error, field, node.Line, fmt.Sprintf("%s.%s: %v", label, field, err))
-		}
+	model, modelProblems := profileyaml.ReadModelSettings(func(key string) *yaml.Node {
+		return yamlMappingValue(value, key)
+	})
+	entry.ModelSettings = model
+	for _, problem := range modelProblems {
+		add(settings.Error, problem.Field, problem.Line, fmt.Sprintf("%s.%s: %v", label, problem.Field, problem.Err))
 	}
 	if entry.Kind != "" {
 		for _, problem := range ModelSettingsProblems(rules, name, entry.Kind, entry.ModelSettings, entry.Args, envMap(entry.Env)) {

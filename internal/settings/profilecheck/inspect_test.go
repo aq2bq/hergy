@@ -83,9 +83,10 @@ func TestProfileReadersKeepYAMLCompatibility(t *testing.T) {
 			env:  map[string]string{"MODE": "test", "COLOR": "blue"},
 		},
 		{
-			name: "profile merge",
-			doc:  "version: 1\nprofiles:\n  base: &base {kind: codex, args: [--help]}\n  sample: {<<: *base}\n",
-			args: []string{"--help"},
+			name:  "profile merge",
+			doc:   "version: 1\nprofiles:\n  base: &base {kind: codex, args: [--help], model: demo}\n  sample: {<<: *base}\n",
+			args:  []string{"--help"},
+			model: agentmodel.Settings{Model: "demo"},
 		},
 		{
 			name: "fractional version",

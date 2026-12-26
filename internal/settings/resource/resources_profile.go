@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
@@ -35,7 +36,7 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 	switch {
 	case original == "":
 		ops := []profileyaml.Op{profileyaml.AddEdit{Name: draft.Name, Kind: draft.Kind}}
-		ops = appendModelOps(ops, draft.Name, draft, profilecheck.Entry{})
+		ops = append(ops, profileyaml.ModelSettingEdits(draft.Name, agentmodel.Settings{}, draft.ModelSettings)...)
 		if len(draft.Args) > 0 {
 			ops = append(ops, profileyaml.ArgsEdit{Name: draft.Name, Args: draft.Args})
 		}
@@ -55,7 +56,7 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 	if draft.Kind != saved.Kind {
 		ops = append(ops, profileyaml.KindEdit{Name: name, Kind: draft.Kind})
 	}
-	ops = appendModelOps(ops, name, draft, saved)
+	ops = append(ops, profileyaml.ModelSettingEdits(name, saved.ModelSettings, draft.ModelSettings)...)
 	if !slices.Equal(draft.Args, saved.Args) {
 		ops = append(ops, profileyaml.ArgsEdit{Name: name, Args: draft.Args})
 	}
@@ -63,20 +64,6 @@ func resourceProfileOps(entries []profilecheck.Entry, draft settings.ProfileDraf
 		ops = append(ops, profileyaml.EnvEdit{Name: name, Pairs: draft.Env})
 	}
 	return ops, nil
-}
-
-func appendModelOps(ops []profileyaml.Op, name string, draft settings.ProfileDraft, saved profilecheck.Entry) []profileyaml.Op {
-	next, old := draft.ModelSettings, saved.ModelSettings
-	if next.Model != old.Model {
-		ops = append(ops, profileyaml.SetModel(name, next.Model))
-	}
-	if next.Effort != old.Effort {
-		ops = append(ops, profileyaml.SetEffort(name, next.Effort))
-	}
-	if next.Fast != old.Fast {
-		ops = append(ops, profileyaml.SetFast(name, next.Fast))
-	}
-	return ops
 }
 
 // resourceProfileEntry is one name's entry in a file.
