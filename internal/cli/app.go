@@ -199,6 +199,8 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 		return runDown(ctx, env, opts, options.DefaultTimeoutMS, stdout, stderr)
 	case *options.Status:
 		return runStatus(env, opts, stdout)
+	case *options.Link, *options.Unlink:
+		return runRelationCommand(ctx, opts, stdout)
 	case *options.Transcript:
 		return runTranscript(ctx, opts, stdout)
 	case *options.Refresh:
@@ -945,11 +947,14 @@ func runStatus(env environment.Env, opts *options.Status, stdout io.Writer) erro
 		one := rows[0]
 		r := one.Instance.Built
 		if opts.JSON {
-			return writeStatusJSON(stdout, statusJSONInstance{Instance: one.Instance.Name.String(), Template: one.Instance.Template, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
+			return writeStatusJSON(stdout, statusJSONInstance{Instance: one.Instance.Name.String(), Template: one.Instance.Template, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings, Relations: statusJSONRelations(one.Relations)})
 		}
 		printHeader(stdout, r, env, true)
 		for _, row := range one.Rows {
 			field(stdout, row.Name, row.Text())
+		}
+		for _, relation := range one.Relations {
+			field(stdout, relation.Kind, relation.Run.Instance)
 		}
 		for _, row := range one.Turn {
 			field(stdout, row.Label, row.Value)
@@ -979,16 +984,19 @@ func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bo
 		entry := one.Instance
 		if asJSON {
 			if entry.Built == nil {
-				teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching})
+				teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Relations: statusJSONRelations(one.Relations)})
 				continue
 			}
-			teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings})
+			teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings, Relations: statusJSONRelations(one.Relations)})
 			continue
 		}
 		if i > 0 {
 			fmt.Fprintln(stdout)
 		}
 		field(stdout, label("team"), startedFrom(entry.Name.String(), entry.Template))
+		for _, relation := range one.Relations {
+			indentField(stdout, 1, relation.Kind, relation.Run.Instance)
+		}
 		if entry.Built == nil {
 			if entry.Elsewhere {
 				fmt.Fprintf(stdout, "  %s\n", i18n.T("status.template_elsewhere"))
@@ -1038,6 +1046,19 @@ func statusJSONRows(rows []status.Row) []statusRowJSON {
 	return out
 }
 
+type statusRelationJSON struct {
+	Kind string `json:"kind"`
+	Team string `json:"team"`
+}
+
+func statusJSONRelations(relations []staffing.Counterpart) []statusRelationJSON {
+	var out []statusRelationJSON
+	for _, relation := range relations {
+		out = append(out, statusRelationJSON{Kind: relation.Kind, Team: relation.Run.Instance})
+	}
+	return out
+}
+
 // statusJSONInstance is one team's rows: the team name, the template it was
 // booted from (empty when that cannot be read, with the reason in Error).
 type statusJSONInstance struct {
@@ -1047,6 +1068,7 @@ type statusJSONInstance struct {
 	Members           []statusRowJSON            `json:"members"`
 	Watching          bool                       `json:"watching"`
 	RexResumeWarnings []display.RexResumeWarning `json:"rex_resume_warnings,omitempty"`
+	Relations         []statusRelationJSON       `json:"relations,omitempty"`
 }
 
 // statusJSONList is status --json with no team name: every running team.

@@ -2,6 +2,7 @@ package options
 
 import (
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -28,6 +29,10 @@ func TestEveryOwnFlagReachesTheCheckedCommand(t *testing.T) {
 
 func flagContractLines(spec *Spec, use Use) (before, after []string) {
 	flag := use.Flag
+	if slices.Contains(spec.oneOf, flag) {
+		base := argvWithoutChoice(spec, len(spec.Args), nil)
+		return append(slices.Clone(base), "--"+flag.Name, "previous"), append(base, flagArgs(flag)...)
+	}
 	if use.Required {
 		base := argvOf(spec, len(spec.Args), flag)
 		return append(append([]string(nil), base...), "--"+flag.Name, "previous"), append(base, flagArgs(flag)...)

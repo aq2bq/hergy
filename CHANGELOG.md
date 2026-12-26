@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Use `hergy link` and `hergy unlink` to manage parent-child and pair relations
+  between running team instances. `hergy status` shows their relations.
+
 ## 0.18.2 - 2026-12-26
 
 ### Fixed

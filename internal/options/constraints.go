@@ -2,6 +2,7 @@ package options
 
 import (
 	"slices"
+	"strings"
 
 	target "github.com/aq2bq/hergy/internal/selection"
 
@@ -21,6 +22,19 @@ func (s Spec) validateFlags(args arguments) error {
 	for flag := range args.last {
 		if !s.accepts(flag) {
 			return problem("error.flag_not_allowed", flag.Name, s.Name)
+		}
+	}
+	if len(s.oneOf) != 0 {
+		var choices []string
+		selected := 0
+		for _, flag := range s.oneOf {
+			choices = append(choices, spelling(flag))
+			if args.has(flag) {
+				selected++
+			}
+		}
+		if selected != 1 {
+			return problem("error.one_of_flags", strings.Join(choices, ", "))
 		}
 	}
 	for _, rule := range s.flagRules {
