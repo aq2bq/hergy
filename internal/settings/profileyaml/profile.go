@@ -21,7 +21,7 @@ type rawProfiles struct {
 }
 
 type rawProfile struct {
-	Kind   string         `yaml:"kind"`
+	Kind   yaml.Node      `yaml:"kind"`
 	Model  yaml.Node      `yaml:"model"`
 	Effort yaml.Node      `yaml:"effort"`
 	Fast   yaml.Node      `yaml:"fast"`
@@ -80,7 +80,7 @@ func parseProfiles(text, path string) (map[string]settings.Profile, error) {
 		if err != nil {
 			return nil, i18n.Errorf("error.profile_name_pattern", label)
 		}
-		kind, err := kindOf(value.Kind, label+".kind")
+		kind, err := ReadKind(&value.Kind, label+".kind")
 		if err != nil {
 			return nil, err
 		}
@@ -111,8 +111,10 @@ func parseProfiles(text, path string) (map[string]settings.Profile, error) {
 	return out, nil
 }
 
-func kindOf(value, label string) (string, error) {
-	if !settings.ValidAgentKind(value) {
+// ReadKind resolves YAML aliases and requires a string agent name.
+func ReadKind(node *yaml.Node, label string) (string, error) {
+	var value string
+	if node == nil || node.ShortTag() != "!!str" || node.Decode(&value) != nil || !settings.ValidAgentKind(value) {
 		return "", i18n.Errorf("error.not_plain_kind", label)
 	}
 	return value, nil

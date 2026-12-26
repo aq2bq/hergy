@@ -10,6 +10,10 @@
 - Keep Save available in the Web UI when a selected role document appears in
   the global settings during validation of a team template being copied there.
   A stale missing-role error could block the copy since 0.9.6.
+- Require a YAML string for a profile's `kind` when launching or editing.
+  Values such as `kind: true`, `kind: 123`, and `kind: !!binary Y29kZXg=` fail
+  validation. A quoted name or an alias to a string is accepted. The launch
+  reader and editor had disagreed since 0.8.0.
 
 ## 0.18.1 - 2026-12-26
 

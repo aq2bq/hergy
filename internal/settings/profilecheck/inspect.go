@@ -143,13 +143,11 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 	entry.KindLine = value.Line
 	if kindNode != nil {
 		entry.KindLine = kindNode.Line
-		if kind := readKind(kindNode); kind != "" {
-			entry.Kind = kind
-		} else {
-			add(settings.Error, "kind", kindNode.Line, i18n.Tf("error.not_plain_kind", label+".kind"))
-		}
+	}
+	if kind, err := profileyaml.ReadKind(kindNode, label+".kind"); err != nil {
+		add(settings.Error, "kind", entry.KindLine, err.Error())
 	} else {
-		add(settings.Error, "kind", value.Line, i18n.Tf("error.not_plain_kind", label+".kind"))
+		entry.Kind = kind
 	}
 	entry.Args, entry.ArgsLine, problems = readArgs(entry.Args, value, label, problems)
 	entry.Env, entry.EnvLines, problems = readEnv(entry.Env, value, label, problems)
@@ -187,15 +185,6 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 	}
 	entry.Problems = problems
 	return entry, problems
-}
-
-// readKind is a kind a profile can run, or "" when the file wrote none hergy
-// can read.
-func readKind(node *yaml.Node) string {
-	if node.Kind != yaml.ScalarNode || node.Tag != "!!str" || !settings.ValidAgentKind(node.Value) {
-		return ""
-	}
-	return node.Value
 }
 
 // readArgs reads args: and the problems of its items. A value that is not a
