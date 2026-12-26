@@ -50,6 +50,7 @@ func TestRexRelationCommands(t *testing.T) {
 	if strings.Contains(baselineJSON, "relations") {
 		t.Fatalf("unlinked status has relations: %s", baselineJSON)
 	}
+	reject("--parent and --host cannot be used together", "up", "review", "--parent", "studio", "--session", "review", "--host", "elsewhere")
 	reject("Choose exactly one", "link", "audit")
 	reject("Choose exactly one", "link", "audit", "--parent", "studio", "--pair", "design")
 	reject("is not a running team instance", "link", "audit", "--parent", "missing")
@@ -68,6 +69,7 @@ func TestRexRelationCommands(t *testing.T) {
 	}
 
 	t.Setenv("REX_BLOCK", design.Blocks[0].ID)
+	reject("design cannot start a child of studio", "up", "review", "--as", "inspection", "--parent", "studio")
 	reject("design is not one of the two team instances", "unlink", "audit", "studio")
 	t.Setenv("REX_BLOCK", worker.ID)
 	mustRun(t, "unlink", "studio", "audit")

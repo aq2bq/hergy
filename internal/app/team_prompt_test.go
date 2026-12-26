@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
@@ -73,5 +75,44 @@ func TestRexRepromptShowsCurrentRelationsWithoutChangingReceiptOrDrift(t *testin
 	}
 	if sent := reprompt("lead"); strings.Contains(sent, "hergy tell @studio") || !strings.Contains(sent, "hergy tell @design") {
 		t.Fatalf("reprompt did not reflect unlink: %s", sent)
+	}
+}
+
+func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	in := rexIdentityStartInput(t)
+	startRexTestTeam(t, in.Env, "studio")
+	parent := teamState(t, "studio").Run()
+	resolved, err := resolveStart(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := rexdriver.InSession(t.Context(), teststate.SecondLaunchSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent bool
+	in.Observe = func(event Event) {
+		if event.Progress == nil || event.Progress.Stage != i18n.Tf("progress.stage.submitting", "demo-builder") {
+			return
+		}
+		child := teamState(t, "demo")
+		attempt, ok := child.RexAttempt("demo-lead")
+		if !ok || !child.Staffing().Reserved() {
+			t.Fatal("child lead was not placed in a reserved launch")
+		}
+		assertRexIdentityPrompt(t, root, attempt.BlockID, "hergy tell @studio")
+		t.Setenv("REX_BLOCK", attempt.BlockID)
+		out := mustRun(t, "tell", "@studio", "Startup result")
+		if !strings.Contains(out, "Queued for @studio") {
+			t.Fatalf("tell during startup = %q", out)
+		}
+		sent = true
+	}
+	launch := StartPlan{Resolved: resolved, Workspace: WorkspaceInfo{ID: teststate.SecondLaunchSession}, parent: parent}
+	if err := bootHere(t.Context(), in, &Plan{Resolved: resolved}, launch, start); err != nil || !sent {
+		t.Fatalf("startup tell ran=%t, startup error=%v", sent, err)
 	}
 }
