@@ -27,11 +27,12 @@ lab down
 
 1. `up` の commit が対象と同じで、`doctor` が exit 0 なら始める。Rex の規則も試すなら `up --installed-rules`。
 2. 再起動の前後で、会話 ID、引数、伝言の往復を比べる。hergy による復帰は、新しい lab の `check` で判定する。5 分ほどかかる。
-3. agy と opencode は `.local/rexlab/trial/p/.hergy` に種類ごとのチームを書き、`run -- hergy up` で起動する。1 人の失敗で後ろが止まるため、分ける。
+3. claude のいるチームは `up` か `member-up` で起動する。`run -- hergy up` では、信頼や `CLAUDE.md` の import の確認に lab が答えず、止まる。
+4. agy と opencode は `.local/rexlab/trial/p/.hergy` に種類ごとのチームを書き、`run -- hergy up` で起動する。1 人の失敗で後ろが止まるため、分ける。
    - agy：model は `agy models` から選ぶ。無い名前は、警告なしで既定のモデルに替わる。引数 `--settings '{"trustedWorkspaces":["<p の絶対パス>"]}'` で信頼の確認を避ける。
    - opencode：`tools/rexlab/openai_stub.py` が出すプロファイルを使う。外に送らず、届いた model と effort が出る。
-4. ペインの内容は `lab capture <名前>` で読む。session や block の ID を手で渡さない。ID は起動し直すたびに変わり、`rex capture` に古い ID を渡すと `session ... not found` になる。
-5. 証拠は stderr に出る場所の `events.jsonl` で読む。`fail` は直す前に依頼者へ知らせ、`unverified` は合格にしない。
-6. `down` の `remaining_processes: 0` で終える。lab の名前は使い回す。
+5. ペインの内容は `lab capture <名前>` で読む。session や block の ID を手で渡さない。ID は起動し直すたびに変わり、`rex capture` に古い ID を渡すと `session ... not found` になる。
+6. 証拠は stderr に出る場所の `events.jsonl` で読む。`fail` は直す前に依頼者へ知らせ、`unverified` は合格にしない。
+7. `down` の `remaining_processes: 0` で終える。lab の名前は使い回す。
 
 HOME を変えない。認証情報をコピーしない。ログインや未知の確認が出たら、選ばずに止めて知らせる。環境の理由で 2 回止まったら、繰り返さずに `tools/rexlab` を直す。
