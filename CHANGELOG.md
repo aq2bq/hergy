@@ -1,13 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.18.2 - 2026-12-26
 
 ### Fixed
 
 - Make the Profiles screen use the same YAML values as launch. Since 0.8.0,
   it could show different arguments or environment variables for the same
   profile.
-
 - Keep the Rex event feed connected when a newer Rex sends an unrecognized
   event with a different payload shape. This could interrupt the feed since
   0.12.11.
@@ -20,8 +19,9 @@
   reader and editor had disagreed since 0.8.0.
 - Point to `hergy migrate` when it receives unexpected positional arguments.
   This diagnostic had pointed to `hergy validate` since 0.9.7.
-- Reject prompt submissions with no recording command before sending them to
-  Rex. Such a submission could previously hide a receipt save failure.
+- On a live Rex server, switching the watcher from 0.18.1 to 0.18.2 and back
+  kept the members, their conversations, and the turn, and 0.18.1 read the
+  records 0.18.2 saved. The fixes in this list have unit test coverage only.
 
 ## 0.18.1 - 2026-12-26
 
