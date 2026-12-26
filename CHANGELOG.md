@@ -6,6 +6,14 @@
 
 - Use team template for saved settings and team instance for a team started on Rex in the CLI, Web UI, and documentation.
 
+### Fixed
+
+- Let `hergy tell` and other commands read profiles with `model`, `effort`, or
+  `fast` when run outside the team instance's registered project. In 0.18.0,
+  these commands could fail with “model settings require agent CLI rules”.
+- Point to `roles/<role>.md` when a role document is missing. The message
+  previously pointed to `roles/<role>.yaml`.
+
 ## 0.18.0 - 2026-12-25
 
 ### Added
