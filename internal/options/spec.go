@@ -41,6 +41,7 @@ type Spec struct {
 	// than the table lists.
 	Variadic bool
 
+	oneOf     []*Flag // exactly one of these flags must be supplied
 	flagRules []flagRule
 	input     func(arguments) (Command, error)
 	layerHint string
@@ -93,6 +94,8 @@ var specs = []Spec{
 		toggle(flagJSON, words.Sentences("flag.json.status"), func(o *Status) *bool { return &o.JSON }),
 		word(flagDir, descDir, func(o *Status) *string { return &o.Dir }),
 	),
+	linkSpec(),
+	unlinkSpec(),
 	commandSpec[Transcript](Spec{
 		Name:    "transcript",
 		Summary: words.Label("transcript.summary"),

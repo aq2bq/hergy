@@ -1,6 +1,7 @@
 package options
 
 import (
+	"slices"
 	"sort"
 	"testing"
 )
@@ -9,7 +10,7 @@ import (
 // "does the command take this flag" without tripping on the value.
 var validValue = map[string]string{
 	"as": "alpha", "fresh": "lead", "resume-from": "lead=conversation", "dir": ".", "team": "t", "profile": "p", "purpose": "x",
-	"session": "start", "host": "lab", "workspace": "start", "task": "t", "from": "m", "lang": "en", "timeout": "5000", "port": "8787", "run": "1",
+	"session": "start", "host": "lab", "workspace": "start", "task": "t", "from": "m", "lang": "en", "timeout": "5000", "port": "8787", "run": "1", "parent": "studio", "pair": "audit",
 }
 
 // flagArgs writes a flag the way the command line does: the switch alone, or
@@ -21,9 +22,18 @@ func flagArgs(f *Flag) []string {
 	return []string{"--" + f.Name, validValue[f.Name]}
 }
 
-// argvOf is a command line for one command: n positional arguments, then every
-// required flag of the command except skip.
+// argvOf fills the required flags and one alternative, excluding skip.
 func argvOf(s *Spec, n int, skip *Flag) []string {
+	argv := argvWithoutChoice(s, n, skip)
+	for _, flag := range s.oneOf {
+		if flag != skip {
+			return append(argv, flagArgs(flag)...)
+		}
+	}
+	return argv
+}
+
+func argvWithoutChoice(s *Spec, n int, skip *Flag) []string {
 	argv := []string{s.Name}
 	for i := range n {
 		if i < len(s.Args) && len(s.Args[i].Choices) > 0 {
@@ -75,7 +85,11 @@ func TestParserAcceptsExactlyTheTable(t *testing.T) {
 					n-- // --all stands in for <member>; the two together are an error
 				}
 			}
-			argv := append(argvOf(s, n, nil), flagArgs(f)...)
+			base := argvOf(s, n, nil)
+			if slices.Contains(s.oneOf, f) {
+				base = argvWithoutChoice(s, n, nil)
+			}
+			argv := append(base, flagArgs(f)...)
 			if f == flagJSON && accepts(s, flagDry) {
 				argv = append(argv, "--dry") // --json is an error without --dry
 			}
@@ -159,6 +173,26 @@ func TestRequiredFlagsMatchTable(t *testing.T) {
 			if !u.Required && err != nil {
 				t.Errorf("hergy %s: the table does not require --%s, but Parse refuses the command without it: %v", s.Name, u.Flag.Name, err)
 			}
+		}
+	}
+}
+
+func TestRequiredAlternativesMatchTable(t *testing.T) {
+	for i := range specs {
+		s := &specs[i]
+		if len(s.oneOf) == 0 {
+			continue
+		}
+		base := argvWithoutChoice(s, len(s.Args), nil)
+		if _, err := Parse(base); err == nil {
+			t.Errorf("hergy %s accepts none of the required alternatives", s.Name)
+		}
+		var combined []string
+		for _, flag := range s.oneOf {
+			combined = append(combined, flagArgs(flag)...)
+		}
+		if _, err := Parse(append(base, combined...)); err == nil {
+			t.Errorf("hergy %s accepts all of the required alternatives", s.Name)
 		}
 	}
 }

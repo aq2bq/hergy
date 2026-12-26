@@ -1,0 +1,51 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/aq2bq/hergy/internal/app"
+	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/options"
+	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/words"
+)
+
+func runLink(ctx context.Context, opts *options.Link, stdout io.Writer) error {
+	if err := app.Link(ctx, opts.Other, opts.Instance, opts.Kind); err != nil {
+		return relationError(err)
+	}
+	_, err := fmt.Fprintln(stdout, i18n.Tf("relations.linked", opts.Instance, opts.Other))
+	return err
+}
+
+func runUnlink(ctx context.Context, opts *options.Unlink, stdout io.Writer) error {
+	if err := app.Unlink(ctx, opts.Instance, opts.Other); err != nil {
+		return relationError(err)
+	}
+	_, err := fmt.Fprintln(stdout, i18n.Tf("relations.unlinked", opts.Instance, opts.Other))
+	return err
+}
+
+func relationError(err error) error {
+	var refusal staffing.LinkRefusal
+	if !errors.As(err, &refusal) {
+		return err
+	}
+	switch refusal.Reason {
+	case staffing.RunNotLive:
+		return i18n.Errorf("relations.not_running", refusal.Run.Instance)
+	case staffing.SelfRelation:
+		return i18n.Errorf("relations.self")
+	case staffing.RelationExists:
+		return i18n.Errorf("relations.exists")
+	case staffing.RelationLimit:
+		return i18n.Errorf("relations.limit", refusal.Run.Instance, words.TermID(refusal.Role).Text(i18n.English))
+	case staffing.RelationCycle:
+		return i18n.Errorf("relations.cycle")
+	default:
+		return err
+	}
+}
