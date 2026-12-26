@@ -6,7 +6,9 @@
 
 - Use `hergy link` and `hergy unlink` to manage parent-child and pair relations
   between running team instances. `hergy status` shows their relations.
-- Use `hergy tell @instance` or `hergy tell @instance/member` to hand off to a related team instance. The receiving watcher delivers the message through its box and offers replies to linked teams in handoff questions.
+- Use `hergy tell @instance` or `hergy tell @instance/member` to hand off to a
+  related team instance. The receiving watcher delivers the message through its
+  box and offers replies to linked teams in handoff questions.
 
 ### Fixed
 
