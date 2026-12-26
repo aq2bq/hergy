@@ -8,25 +8,69 @@ import (
 	"strings"
 )
 
-// These limits may decrease as the corresponding code is retired.
-// A package outside this list has a limit of zero.
-var productionDeadcodeLimits = map[string]int{
-	// B1: Remove each frozen writer after every live state file has the
-	// model fields and rollback to a v0.17 writer is no longer needed.
-	"internal/recovery/statefile/internal/v017":       23,
-	"internal/staffing/statefile/internal/v017":       49,
-	"internal/staffing/statefile/internal/legacyname": 2,
-	"internal/turntaking/statefile/internal/v017":     42,
+// The v0.17 packages keep their frozen writers until live state files have the
+// model fields and rollback to a v0.17 writer is no longer needed.
+var productionDeadcodeFrozenPackages = map[string]bool{
+	"internal/recovery/statefile/internal/v017":   true,
+	"internal/staffing/statefile/internal/v017":   true,
+	"internal/turntaking/statefile/internal/v017": true,
+}
 
-	// Test fixtures.
-	"internal/app/teststate":        13,
-	"internal/rexclient/rexfixture": 3,
-
-	// Packages outside the S4 refactor.
-	"internal/apicontract": 6,
-	"internal/gycli":       6,
-	"internal/options":     5,
-	"internal/words":       4,
+// These functions are reachable from tests or retained for compatibility.
+var productionDeadcodeAllowlist = map[string][]string{
+	"internal/apicontract": {
+		"Checker.Failures",
+		"Checker.Report",
+		"Checker.Wrap",
+		"Checker.fail",
+		"NewChecker",
+		"Spec",
+	},
+	"internal/app/teststate": {
+		"Hire",
+		"LaunchStatus",
+		"PlaceRex",
+		"RexLaunch",
+		"Write",
+		"launchBlockReply",
+		"launchFile",
+		"launchReply",
+		"launchView",
+		"launchWindowSession",
+		"requireStateHome",
+		"sessionID",
+		"traceLaunchCapture",
+	},
+	"internal/gycli": {
+		"CLI.captureList",
+		"CLI.list",
+		"CLI.questions",
+		"CLI.writers",
+		"OpenQuestionsBy",
+		"parseTime",
+	},
+	"internal/options": {
+		"Commands",
+		"Flags",
+		"Help.kind",
+		"Invocation.ParsedLanguage",
+		"OwnFlags",
+	},
+	"internal/rexclient/rexfixture": {
+		"RexRequest.Args",
+		"RexRequest.Result",
+		"RexSocket",
+	},
+	"internal/staffing/statefile/internal/legacyname": {
+		"ParseDefinitionName",
+		"ParseTeamName",
+	},
+	"internal/words": {
+		"GeneratedLocaleKey",
+		"Labels",
+		"Rules",
+		"Terms",
+	},
 }
 
 func (r *runner) deadcodeGate() error {
@@ -52,7 +96,7 @@ func (r *runner) deadcodeGate() error {
 func checkProductionDeadcode(out string) error {
 	var packages []struct {
 		Path  string
-		Funcs []json.RawMessage
+		Funcs []struct{ Name string }
 	}
 	if err := json.Unmarshal([]byte(out), &packages); err != nil {
 		return fmt.Errorf("read deadcode report: %w", err)
@@ -60,8 +104,13 @@ func checkProductionDeadcode(out string) error {
 	var excess []string
 	for _, pkg := range packages {
 		path := strings.TrimPrefix(pkg.Path, "github.com/aq2bq/hergy/")
-		if count, limit := len(pkg.Funcs), productionDeadcodeLimits[path]; count > limit {
-			excess = append(excess, fmt.Sprintf("%s: %d (limit %d)", path, count, limit))
+		if productionDeadcodeFrozenPackages[path] {
+			continue
+		}
+		for _, fn := range pkg.Funcs {
+			if !slices.Contains(productionDeadcodeAllowlist[path], fn.Name) {
+				excess = append(excess, fmt.Sprintf("%s: %s", path, fn.Name))
+			}
 		}
 	}
 	if len(excess) > 0 {

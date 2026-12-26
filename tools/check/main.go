@@ -60,7 +60,7 @@ var gates = []gate{
 	{"reading", Hard, "no walk compares what the page said once: an expect( never takes an awaited read, a reading is read again until it matches (e2e/tests/*.spec.ts, r-291a)", (*runner).readingGate},
 	{"e2e", Hard, "the browser walks of e2e/tests (*.spec.ts) in Playwright, run by bun: e2e/bun.lock's dependency and Playwright's pinned chromium are fetched into .bin/ and e2e/.bin/ when missing (d-bb0d)", (*runner).e2eGate},
 	{"coverage", Ratchet, "cross-package and domain-only coverage against .testcoverage.yml; thresholds move up only", (*runner).coverageGate},
-	{"deadcode", Ratchet, "deadcode -test ./... reports nothing and production-only findings stay within each package limit", (*runner).deadcodeGate},
+	{"deadcode", Ratchet, "deadcode -test ./... reports nothing and production-only findings match the allowlist", (*runner).deadcodeGate},
 	{"vuln", Hard, "govulncheck ./... finds no vulnerability", (*runner).vulnGate},
 }
 
