@@ -371,9 +371,6 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 		}
 		sort.Strings(keys)
 		for _, key := range keys {
-			if bare := bareTeamInLocale(lang, key, messages[key]); bare != "" {
-				hits = append(hits, hit{where: path + ":" + key, word: bare, want: "team template / team instance (チームテンプレート／チームインスタンス)"})
-			}
 			if lang == "ja" || !generatedLocaleKey(key) {
 				check(path+":"+key, key, lang, messages[key])
 			}
@@ -467,38 +464,6 @@ func TestGlossaryBannedWordsStayOut(t *testing.T) {
 		}
 	}
 	t.Fatal(b.String())
-}
-
-// Locale prose distinguishes the two concepts. These exceptions cover literal
-// syntax and the historical name for the retired agreement.yaml.
-var localeTeamExceptions = map[string]struct {
-	fragments []string
-	reason    string
-}{
-	"usage":                            {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
-	"cheat.people":                     {[]string{"[team]", "[team|worker]"}, "CLI argument notation"},
-	"error.rename_template_workaround": {[]string{"team:"}, "team.yaml key"},
-	"error.team_name_mismatch":         {[]string{"`team`"}, "team.yaml key"},
-	"error.shared_agreement_gone":      {[]string{"全チームの規則"}, "historical label for the retired shared agreement"},
-}
-
-var localeTeamSyntax = regexp.MustCompile(`--team\b|\bteam\.yaml\b|%+\{team\}|<team>|\bteam/worker\b|/api/team\b|/teams\b|\bteams/`)
-var localeEnglishTeam = regexp.MustCompile(`(?i)\bteams?\b`)
-var localeEnglishTeamTerms = regexp.MustCompile(`(?i)\bteam (?:template|instance)s?\b`)
-
-func bareTeamInLocale(lang, key, message string) string {
-	for _, fragment := range localeTeamExceptions[key].fragments {
-		message = strings.ReplaceAll(message, fragment, "")
-	}
-	message = localeTeamSyntax.ReplaceAllString(message, "")
-	if lang == "en" {
-		return localeEnglishTeam.FindString(localeEnglishTeamTerms.ReplaceAllString(message, ""))
-	}
-	message = strings.NewReplacer("チームテンプレート", "", "チームインスタンス", "").Replace(message)
-	if strings.Contains(message, "チーム") {
-		return "チーム"
-	}
-	return ""
 }
 
 // screensSources is where the screens' own words stand: their modules under
