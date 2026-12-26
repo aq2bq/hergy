@@ -77,7 +77,7 @@ func TestDisplayMeaningAndPendingFollowQuestionBeforeBox(t *testing.T) {
 	}
 	q := r.askDev()
 	view := r.DisplayReading()
-	if got, ok := view.Meaning(); !ok || got.Kind != AskedMemberHolding || got.Holder != "dev" || got.From != "lead" {
+	if got, ok := view.Meaning(); !ok || got.Holder != (AskedMemberHolding{Name: "dev"}) || got.From != "lead" {
 		t.Fatalf("question display = %+v, %v", got, ok)
 	}
 	if got := r.Pending(); got.QuestionMember != "dev" || !slices.Equal(got.Waiting, []string{"lead"}) || len(got.Boxed) != 0 {
@@ -85,7 +85,7 @@ func TestDisplayMeaningAndPendingFollowQuestionBeforeBox(t *testing.T) {
 	}
 	r.questionFailed(q, at.Add(time.Hour))
 	view = r.DisplayReading()
-	if got, ok := view.Meaning(); !ok || got.Kind != OutsideHolding || got.Why != Unanswered {
+	if got, ok := view.Meaning(); !ok || got.Holder != (OutsideHolding{Why: Unanswered}) {
 		t.Fatalf("outside display = %+v, %v", got, ok)
 	}
 }

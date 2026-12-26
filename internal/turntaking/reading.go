@@ -6,25 +6,33 @@ import (
 	"time"
 )
 
-// HolderKind supplies the interpretation shared by status and activity.
-type HolderKind uint8
+// TurnHolder identifies the holder for the visible turn line.
+//
+//sumtype:decl
+type TurnHolder interface{ turnHolder() }
 
-// Holder kinds distinguish an outside holder and a member with or without a question.
-const (
-	// MemberHolding indicates a member has the turn with no pending question.
-	MemberHolding HolderKind = iota
-	AskedMemberHolding
-	OutsideHolding
-)
+// MemberHolding identifies the member with the turn and no pending question.
+type MemberHolding struct{ Name string }
+
+// AskedMemberHolding identifies the member with the turn and a pending question.
+type AskedMemberHolding struct{ Name string }
+
+// OutsideHolding explains why the turn is held outside the team instance.
+type OutsideHolding struct{ Why OutsideReason }
+
+func (MemberHolding) turnHolder()      {}
+func (AskedMemberHolding) turnHolder() {}
+func (OutsideHolding) turnHolder()     {}
 
 // Meaning is the turn data the status and activity renderers need.
 type Meaning struct {
-	Kind         HolderKind
-	Holder, From string
-	Why          OutsideReason
-	FromOutside  bool
-	Waits        []string
+	Holder TurnHolder
+	From   string
+	Waits  []string
 }
+
+// FromHuman reports whether the sender's display label denotes the human.
+func (m Meaning) FromHuman() bool { return m.From == "human" }
 
 // DisplayReading gives displays one reading of the turn and its waiting handoffs.
 type DisplayReading struct {
@@ -58,12 +66,14 @@ func (r *DisplayReading) Meaning() (Meaning, bool) {
 	if r == nil || r.Since.IsZero() {
 		return Meaning{}, false
 	}
-	view := Meaning{Holder: r.Holder, From: r.From, FromOutside: r.From == "human", Waits: r.Waits}
+	view := Meaning{From: r.From, Waits: r.Waits}
 	switch {
 	case r.OutsideHolding():
-		view.Kind, view.Why = OutsideHolding, r.Why
+		view.Holder = OutsideHolding{Why: r.Why}
 	case r.Asked:
-		view.Kind = AskedMemberHolding
+		view.Holder = AskedMemberHolding{Name: r.Holder}
+	default:
+		view.Holder = MemberHolding{Name: r.Holder}
 	}
 	return view, true
 }

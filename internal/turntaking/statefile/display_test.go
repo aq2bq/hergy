@@ -60,7 +60,7 @@ func TestLegacyDisplayKeepsTimelineAndActivityFacts(t *testing.T) {
 			if ok != tc.hasLine {
 				t.Fatalf("display line present = %t, want %t", ok, tc.hasLine)
 			}
-			if ok && (line.Kind != turntaking.AskedMemberHolding || line.Why != "" || line.From != "sender") {
+			if ok && (line.Holder != (turntaking.AskedMemberHolding{Name: tc.holder}) || line.From != "sender") {
 				t.Fatalf("display line = %+v", line)
 			}
 		})

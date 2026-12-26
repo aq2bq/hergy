@@ -59,17 +59,17 @@ func turnWaitsText(waits []string) string {
 // ActivityTurnText renders the Activity line for a known turn.
 func ActivityTurnText(turn turntaking.Meaning) string {
 	from := turn.From
-	if turn.FromOutside {
+	if turn.FromHuman() {
 		from = i18n.T("activity.turn_the_human")
 	}
 	var text string
-	switch turn.Kind {
+	switch holder := turn.Holder.(type) {
 	case turntaking.OutsideHolding:
-		text = i18n.Tf("activity.turn_human", from, turnReasonText(turn.Why))
+		text = i18n.Tf("activity.turn_human", from, turnReasonText(holder.Why))
 	case turntaking.AskedMemberHolding:
-		text = i18n.Tf("activity.turn_holder_asked", turn.Holder, from)
-	default:
-		text = i18n.Tf("activity.turn_holder", turn.Holder, from)
+		text = i18n.Tf("activity.turn_holder_asked", holder.Name, from)
+	case turntaking.MemberHolding:
+		text = i18n.Tf("activity.turn_holder", holder.Name, from)
 	}
 	if waits := turnWaitsText(turn.Waits); waits != "" {
 		text += i18n.T("list.separator") + i18n.Tf("activity.turn_waits", waits)
@@ -82,13 +82,13 @@ func StatusTurn(name domainname.Seen, st *turntaking.DisplayReading, watching bo
 	var fields []Field
 	if turn, ok := st.Meaning(); ok {
 		var text string
-		switch turn.Kind {
+		switch holder := turn.Holder.(type) {
 		case turntaking.OutsideHolding:
-			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(turn.Why))
+			text = i18n.Tf("status.turn_human", turn.From, turnReasonText(holder.Why))
 		case turntaking.AskedMemberHolding:
-			text = i18n.Tf("status.turn_holder_asked", turn.Holder, turn.From)
-		default:
-			text = i18n.Tf("status.turn_holder", turn.Holder, turn.From)
+			text = i18n.Tf("status.turn_holder_asked", holder.Name, turn.From)
+		case turntaking.MemberHolding:
+			text = i18n.Tf("status.turn_holder", holder.Name, turn.From)
 		}
 		fields = append(fields, Field{Label: i18n.T("status.turn"), Value: text})
 		if waits := turnWaitsText(turn.Waits); waits != "" {
