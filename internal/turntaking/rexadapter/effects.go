@@ -71,21 +71,21 @@ func (w Effects) completeTurn(member, source string, result *turntaking.TurnResu
 	if source != "" {
 		route = i18n.Tf("turns.route_signal", source)
 	}
-	switch result.Kind {
-	case turntaking.TurnRested:
+	switch outcome := result.Outcome.(type) {
+	case turntaking.RestedOutcome:
 		fmt.Fprint(w.Log, i18n.Tf("turns.rested", member, route))
 		w.Band.Note(member, "", "⟲", w.Clock())
-	case turntaking.TurnReturnedToOutside:
-		w.toHuman(member, result.Why, memberLabels(result.Waiting), route)
-	case turntaking.TurnAsked:
-		w.Ask(member, result.Question, route)
-	case turntaking.AnswerDelivered:
-		w.Deliver(result.Delivery, route)
-	case turntaking.AnswerBoxed:
-		from, to := result.Message.From().Label(), result.Message.To().Label()
+	case turntaking.ReturnedToOutsideOutcome:
+		w.toHuman(member, outcome.Why, memberLabels(outcome.Waiting), route)
+	case turntaking.AskedOutcome:
+		w.Ask(member, outcome.Question, route)
+	case turntaking.AnswerDeliveredOutcome:
+		w.Deliver(outcome.Delivery, route)
+	case turntaking.AnswerBoxedOutcome:
+		from, to := outcome.Message.From().Label(), outcome.Message.To().Label()
 		fmt.Fprint(w.Log, i18n.Tf("turns.boxed", from, to, route))
 		w.Band.Note(from, to, "→", w.Clock())
-	case turntaking.TurnPassed, turntaking.TurnEndUnseen, turntaking.QuestionBoxed, turntaking.QuestionUpdated:
+	case turntaking.PassedOutcome, turntaking.EndUnseenOutcome, turntaking.QuestionBoxedOutcome, turntaking.QuestionUpdatedOutcome:
 		// These transitions need no new input or watcher log line.
 	}
 }

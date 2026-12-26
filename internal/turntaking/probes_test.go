@@ -14,7 +14,7 @@ func TestP1OutsideWorkerTurnUsesHiringMember(t *testing.T) {
 		t.Fatal("P1 did not display the outside start")
 	}
 	requireDisplay(t, r.Instance, "scroll", "human", "")
-	got := requireResult(t, r.stop(worker, 3, at.Add(time.Minute), "終わった"), TurnAsked)
+	_, got := requireResult[askedOutcome](t, r.stop(worker, 3, at.Add(time.Minute), "終わった"))
 	if got.Question.turn != turn || turn.end.Route != LateStopInference ||
 		!slices.Equal(got.Waiting, []*Member{r.spec}) || !slices.Equal(got.Question.candidates, []*Member{r.spec}) {
 		t.Fatalf("P1 = %+v", got)
@@ -80,19 +80,19 @@ func TestHireEdgeRemainsAfterOneHandoffAndOutsideTellTakesPrecedence(t *testing.
 	r := newRing()
 	w := r.Hire(r.spec, "scroll", 1)
 	requireWaits(t, r.Instance)
-	first := requireResult(t, r.stop(w, 1, at, "first"), TurnAsked).Question
+	_, first := requireResult[askedOutcome](t, r.stop(w, 1, at, "first"))
 	r.start(w, at.Add(time.Second))
-	requireResult(t, r.stop(w, 2, at.Add(2*time.Second), "nobody"), TurnReturnedToOutside)
+	requireResult[returnedToOutsideOutcome](t, r.stop(w, 2, at.Add(2*time.Second), "nobody"))
 	r.recordTell(FromOutside(Human), w.Party(), "from the person", at.Add(3*time.Second), false)
 	r.start(w, at.Add(4*time.Second))
-	requireResult(t, r.stop(w, 3, at.Add(5*time.Second), "outside reply"), TurnRested)
+	requireResult[restedOutcome](t, r.stop(w, 3, at.Add(5*time.Second), "outside reply"))
 	r.start(w, at.Add(6*time.Second))
-	second := requireResult(t, r.stop(w, 4, at.Add(7*time.Second), "second"), TurnAsked).Question
-	if one, two := first.handoffs[0], second.handoffs[0]; one == two || one.edge == nil || one.edge != two.edge {
+	_, second := requireResult[askedOutcome](t, r.stop(w, 4, at.Add(7*time.Second), "second"))
+	if one, two := first.Question.handoffs[0], second.Question.handoffs[0]; one == two || one.edge == nil || one.edge != two.edge {
 		t.Fatal("hire should supply separate handoffs across turns")
 	}
 	r.Roster(at.Add(8*time.Second), r.lead, r.spec, r.dev)
-	if w.hire != nil || slices.Contains(r.edges, second.handoffs[0].edge) {
+	if w.hire != nil || slices.Contains(r.edges, second.Question.handoffs[0].edge) {
 		t.Fatal("hire edge survived worker removal")
 	}
 }
@@ -100,7 +100,7 @@ func TestHireEdgeRemainsAfterOneHandoffAndOutsideTellTakesPrecedence(t *testing.
 func TestTemplateEdgeOffersACandidateWithoutCreatingAHandoff(t *testing.T) {
 	r := newRing()
 	r.start(r.dev, at)
-	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "result"), TurnRested)
+	requireResult[restedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "result"))
 	if r.dev.question != nil || !slices.Equal(r.Candidates(r.dev, nil), []*Member{r.spec}) {
 		t.Fatal("template edge must offer spec without making it wait")
 	}
@@ -117,7 +117,7 @@ func TestWorkingTellAndPermissionBlockedAnswerHaveDifferentDelivery(t *testing.T
 	}
 	r.spec.Agent().ReadStatus(WaitingForPermission, at)
 	r.start(r.dev, at.Add(3*time.Minute))
-	requireResult(t, r.stop(r.dev, 5, at.Add(4*time.Minute), "t-spec"), AnswerBoxed)
+	requireResult[answerBoxedOutcome](t, r.stop(r.dev, 5, at.Add(4*time.Minute), "t-spec"))
 	box := r.spec.box
 	if len(box) != 1 || box[0].delivery != QuestionDelivery || box[0].text != q.turn.reply {
 		t.Fatal("question answer was not boxed")
@@ -132,7 +132,7 @@ func TestOutsideAgentAndHumanKeepTheSameLegacyLabel(t *testing.T) {
 		t.Fatal("outside identities or existing display were conflated")
 	}
 	r.start(r.dev, at.Add(time.Second))
-	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "for the outside"), TurnRested)
+	requireResult[restedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "for the outside"))
 	requireWaits(t, r.Instance)
 }
 
@@ -157,7 +157,7 @@ func TestQuestionOrDeliveryFailureReturnsTheDisplayOutside(t *testing.T) {
 	r = newRing()
 	r.askDev()
 	r.start(r.dev, at.Add(2*time.Minute))
-	got := requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), "lead"), AnswerDelivered)
+	_, got := requireResult[answerDeliveredOutcome](t, r.stop(r.dev, 5, at.Add(3*time.Minute), "lead"))
 	r.deliveryFailed(got.Delivery, at.Add(3*time.Minute))
 	if got.Delivery.messages[0].state != Undelivered {
 		t.Fatal("delivery failure was lost")
@@ -184,7 +184,7 @@ func TestHomeBoxKeepsEverySender(t *testing.T) {
 	requireDisplay(t, r.Instance, "dev", "spec", "")
 	r.DeliveryReceived(got.view())
 	r.start(r.dev, at.Add(3*time.Second))
-	end := requireResult(t, r.stop(r.dev, 5, at.Add(time.Minute), "A と B の結果"), TurnAsked)
+	_, end := requireResult[askedOutcome](t, r.stop(r.dev, 5, at.Add(time.Minute), "A と B の結果"))
 	if !slices.Equal(end.Waiting, []*Member{r.lead, r.spec}) {
 		t.Fatalf("waiting = %v", end.Waiting)
 	}
@@ -196,11 +196,11 @@ func TestHomeFoldedTellAfterABusyTurn(t *testing.T) {
 	turn := r.start(r.dev, at.Add(time.Second))
 	second := r.tell(r.spec, r.dev, at.Add(2*time.Second)).handoff
 	r.recordTell(r.dev.Party(), r.lead.Party(), "両方の結果", at.Add(3*time.Second), false)
-	requireResult(t, r.stop(r.dev, 5, at.Add(time.Minute), "両方終わった"), TurnPassed)
+	requireResult[passedOutcome](t, r.stop(r.dev, 5, at.Add(time.Minute), "両方終わった"))
 	if first.state != Passed || second.state != Awaiting {
 		t.Fatalf("before grace: first=%v second=%v", first.state, second.state)
 	}
-	requireResult(t, r.settleHandoffs(r.dev.Agent(), at.Add(time.Hour)), TurnPassed)
+	requireResult[passedOutcome](t, r.settleHandoffs(r.dev.Agent(), at.Add(time.Hour)))
 	if second.state != Passed || second.turn != turn || r.dev.question != nil {
 		t.Fatal("folded tell did not share the same outgoing handoff")
 	}
@@ -217,8 +217,9 @@ func TestUnseenEndAcceptsALateCompletionForTheSameTurn(t *testing.T) {
 	if (turn.end == nil || turn.end.Route != UnseenEndInference) || h.state != ReturnedToOutside {
 		t.Fatal("unseen end not settled")
 	}
-	if got, dropped := r.turnDone(r.dev.Agent(), stopped.Add(time.Second), "claude", "late", nil, true); dropped ||
-		got == nil || got.Turn != h.turn || got.Kind != TurnAsked || got.Turn.reply != "late" {
+	late, dropped := r.turnDone(r.dev.Agent(), stopped.Add(time.Second), "claude", "late", nil, true)
+	requireResult[askedOutcome](t, late)
+	if dropped || late.Turn != h.turn || late.Turn.reply != "late" {
 		t.Fatal("late completion did not correct the inferred end")
 	}
 	next := r.start(r.dev, stopped.Add(2*time.Minute))
@@ -307,7 +308,7 @@ func TestWorkerRehireKeepsPriorHireOutOfTheNewTurn(t *testing.T) {
 	if h.state != Removed || h.To().member != old || len(nextTurn.handoffs) != 0 || !isOpenTurn(nextTurn) {
 		t.Fatal("the old hire's handoff attached to the new hire")
 	}
-	got := requireResult(t, r.stop(next, 1, at.Add(time.Minute), "new result"), TurnAsked)
+	_, got := requireResult[askedOutcome](t, r.stop(next, 1, at.Add(time.Minute), "new result"))
 	if final := got.Question.handoffs[0]; final.To().member != next || final.edge.Hire != next.Ref().Hire {
 		t.Fatal("new worker did not use its own HireEdge")
 	}

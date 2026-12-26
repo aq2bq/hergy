@@ -82,7 +82,8 @@ func TestAnswerToSelfInRestoredQuestionReturnsHandoffToHuman(t *testing.T) {
 		t.Fatalf("effects = %+v, want one completion", results)
 	}
 	result := results[0].Completion
-	if result.Kind != turntaking.TurnReturnedToOutside || result.Why != turntaking.DeliveryUndelivered ||
+	outside, ok := result.Outcome.(turntaking.ReturnedToOutsideOutcome)
+	if !ok || outside.Why != turntaking.DeliveryUndelivered ||
 		len(result.Text) != 1 || result.Text[0] != completed.Reply {
 		t.Fatalf("completion = %+v, want the original reply returned outside after failed delivery", result)
 	}

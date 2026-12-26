@@ -418,8 +418,10 @@ func (f *fixture) apply(r *engine, e event, step tick) {
 			r.hook = effect.Completion
 		}
 		delivery := effect.Delivery
-		if effect.Completion != nil && effect.Completion.Delivery != nil {
-			delivery = effect.Completion.Delivery
+		if effect.Completion != nil {
+			if delivered, ok := effect.Completion.Outcome.(tt.AnswerDeliveredOutcome); ok {
+				delivery = delivered.Delivery
+			}
 		}
 		if delivery == nil {
 			continue

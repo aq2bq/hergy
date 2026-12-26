@@ -11,7 +11,7 @@ func TestTurnDoneClosesOnceBeforeObservedStop(t *testing.T) {
 	r.tell(r.spec, r.dev, at.Add(-time.Minute))
 	turn := r.start(r.dev, at.Add(-time.Second))
 	result, dropped := r.turnDone(r.dev.Agent(), at, "claude", "d6465cd を積んだ。", nil, true)
-	got := requireResult(t, result, TurnAsked)
+	_, got := requireResult[askedOutcome](t, result)
 	if dropped || got.Question.turn != turn || turn.reply != "d6465cd を積んだ。" || turn.end.Route != TurnDone ||
 		turn.end.Source != "claude" || turn.end.Stop != nil {
 		t.Fatalf("turn-done = %+v", got)
@@ -58,8 +58,8 @@ func TestAnswerTurnDoesNotDisplayAnOutsideStart(t *testing.T) {
 				r.tell(r.spec, r.lead, at)
 			}
 			got, dropped := r.turnDone(r.lead.Agent(), at, "claude", "nobody", nil, !tc.hookOnly)
-			requireResult(t, got, TurnReturnedToOutside)
-			if dropped || got.Why != Nobody || got.Turn.end.Route != TurnDone || got.Turn.end.Source != "claude" ||
+			_, outside := requireResult[returnedToOutsideOutcome](t, got)
+			if dropped || outside.Why != Nobody || got.Turn.end.Route != TurnDone || got.Turn.end.Source != "claude" ||
 				r.lead.question != nil {
 				t.Fatalf("answer = %+v", got)
 			}
@@ -86,16 +86,17 @@ func TestReportedStopWaitsForTurnDoneBeforeFallback(t *testing.T) {
 		var got *turnResult
 		if getsSignal {
 			got, _ = r.turnDone(a, at.Add(2*time.Second), "opencode", "合図から", &stop, true)
-			requireResult(t, got, TurnAsked)
-			if got.Question.turn.reply != "合図から" || got.Turn.end.Route != TurnDone {
+			_, asked := requireResult[askedOutcome](t, got)
+			if asked.Question.turn.reply != "合図から" || got.Turn.end.Route != TurnDone {
 				t.Fatal("turn-done did not take precedence")
 			}
 		} else {
 			if early := r.checkStop(a, stop, at.Add(SignalGrace-time.Second), "ペインから"); early != nil {
 				t.Fatal("fallback ran before grace")
 			}
-			got = requireResult(t, r.checkStop(a, stop, at.Add(SignalGrace), "ペインから"), TurnAsked)
-			if got.Question.turn.reply != "ペインから" || got.Turn.end.Route != LateStopInference {
+			got = r.checkStop(a, stop, at.Add(SignalGrace), "ペインから")
+			_, asked := requireResult[askedOutcome](t, got)
+			if asked.Question.turn.reply != "ペインから" || got.Turn.end.Route != LateStopInference {
 				t.Fatal("fallback did not use pane text")
 			}
 		}
@@ -123,13 +124,13 @@ func TestWorkingAfterTurnDoneCanOpenTheNextTurn(t *testing.T) {
 	h := r.tell(r.dev, r.lead, at.Add(30*time.Second)).handoff
 	a := r.lead.Agent()
 	got, _ := r.turnDone(a, at.Add(time.Minute), "claude", "起動しました", nil, true)
-	requireResult(t, got, TurnRested)
+	requireResult[restedOutcome](t, got)
 	if next := a.current; next == nil || next.start != NextTurnInference || h.turn != next {
 		t.Fatal("handoff missed the inferred next turn")
 	}
 	got, _ = r.turnDone(a, at.Add(2*time.Minute), "claude", "dev への答え", nil, true)
-	requireResult(t, got, TurnAsked)
-	if got.Question.turn.agent.member != r.lead || !slices.Equal(got.Waiting, []*Member{r.dev}) {
+	_, asked := requireResult[askedOutcome](t, got)
+	if asked.Question.turn.agent.member != r.lead || !slices.Equal(asked.Waiting, []*Member{r.dev}) {
 		t.Fatalf("result = %+v", got)
 	}
 }
@@ -164,12 +165,13 @@ func TestReportedDoneWaitsForTurnDoneAndHoldsBox(t *testing.T) {
 	if a.stop == nil || r.drainBox(r.dev, at) != nil {
 		t.Fatal("a reported stop waiting for turn-done let the box overtake")
 	}
-	got := requireResult(t, r.checkStop(a, stop, at.Add(SignalGrace), "reported reply"), TurnAsked)
-	if got.Question.turn.reply != "reported reply" || len(r.dev.box) != 1 || r.dev.box[0] != boxed.message {
+	got, asked := requireResult[askedOutcome](t, r.checkStop(a, stop, at.Add(SignalGrace), "reported reply"))
+	if asked.Question.turn.reply != "reported reply" || len(r.dev.box) != 1 || r.dev.box[0] != boxed.message {
 		t.Fatal("reported reply or queued tell lost")
 	}
-	if result, dropped := r.turnDone(a, at, "agy", "hook reply", &stop, true); dropped ||
-		result == nil || result.Question != got.Question || got.Turn.end.Route != TurnDone || got.Turn.reply != "hook reply" {
+	result, dropped := r.turnDone(a, at, "agy", "hook reply", &stop, true)
+	_, updated := requireResult[questionUpdatedOutcome](t, result)
+	if dropped || updated.Question != asked.Question || got.Turn.end.Route != TurnDone || got.Turn.reply != "hook reply" {
 		t.Fatal("late turn-done did not replace the agy fallback without asking again")
 	}
 }

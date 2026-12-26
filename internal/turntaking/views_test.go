@@ -25,11 +25,11 @@ func TestReadViewsKeepLiveIdentityAndCopyMutableResults(t *testing.T) {
 	r.ReadPanes(input)
 	input.Before, input.At = input.Now, stopAt.Add(SignalGrace)
 	effects := r.ReadPanes(input)
-	if len(effects) != 1 || effects[0].Completion == nil || effects[0].Completion.Kind != TurnAsked {
+	if len(effects) != 1 {
 		t.Fatalf("reported stop effects = %+v", effects)
 	}
 	got := effects[0].Completion
-	question := got.Question
+	question := requireOutcome[AskedOutcome](t, got).Question
 	handoff, message := recorded.handoff.view(), recorded.message.view()
 
 	for _, view := range []any{got.Turn, question, handoff, message} {

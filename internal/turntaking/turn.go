@@ -134,7 +134,7 @@ func (t *Instance) endBeforeNextStart(ended *turn, at time.Time) {
 		}
 	}
 	a.current, a.last, a.stop = nil, ended, nil
-	t.logTurnResult(turnResult{Kind: TurnEndUnseen, Turn: ended}, at)
+	t.logTurnResult(turnResult{Turn: ended, Outcome: endUnseenOutcome{}}, at)
 }
 
 func (a *Agent) discardProvisionalTurn() {
@@ -163,10 +163,10 @@ const (
 	EndUnconfirmed      OutsideReason = "end-unconfirmed"
 )
 
-// TurnResultKind identifies the next action after a turn is resolved.
+// TurnResultKind is the resolution code kept in the turn log and checkpoint.
 type TurnResultKind uint8
 
-// Completion outcomes describe what the watcher can do next.
+// Resolution codes keep their checkpoint values.
 const (
 	// TurnRested and the remaining outcomes describe completion and handoff actions.
 	TurnRested TurnResultKind = iota
@@ -181,16 +181,47 @@ const (
 )
 
 type turnResult struct {
-	Kind      TurnResultKind
-	Corrected bool
 	Turn      *turn
-	Question  *question
-	Waiting   []*Member
-	Why       OutsideReason
+	Corrected bool
 	Text      []string // text for the outside, when the watcher displays it
-	Delivery  *boxDelivery
-	Message   *message
+	Outcome   turnOutcome
 }
+
+//sumtype:decl
+type turnOutcome interface{ outcomeView() TurnOutcome }
+
+type (
+	restedOutcome            struct{}
+	passedOutcome            struct{ Waiting []*Member }
+	returnedToOutsideOutcome struct {
+		Waiting []*Member
+		Why     OutsideReason
+	}
+	askedOutcome struct {
+		Question *question
+		Waiting  []*Member
+	}
+	answerBoxedOutcome struct {
+		Question *question
+		Waiting  []*Member
+		Message  *message
+	}
+	answerDeliveredOutcome struct {
+		Question *question
+		Waiting  []*Member
+		Message  *message
+		Delivery *boxDelivery
+	}
+	endUnseenOutcome     struct{}
+	questionBoxedOutcome struct {
+		Question *question
+		Waiting  []*Member
+	}
+	questionUpdatedOutcome struct {
+		Question *question
+		Waiting  []*Member
+	}
+)
 
 func (t *Instance) finish(turn *turn, end TurnEnd, reply string) turnResult {
 	return t.finishRead(turn, end, reply, end.At)
@@ -213,14 +244,8 @@ func (t *Instance) finishRead(turn *turn, end TurnEnd, reply string, readAt time
 	if q := turn.answering; q != nil && a.member.question == q {
 		return t.logTurnResult(t.answer(turn, q, readAt), readAt)
 	}
-	protected := a.member.question
-	result := t.handOn(turn, turn.handoffs, true)
-	if a.exited && result.Question != nil {
-		a.member.question = protected
-		a.member.waitingQuestions = append(a.member.waitingQuestions, result.Question)
-		result.Kind = QuestionBoxed
-	}
-	if end.Route == LateStopInference && result.Why == Silent {
+	result := t.handOn(turn, turn.handoffs, true, a.exited)
+	if outside, ok := result.Outcome.(returnedToOutsideOutcome); ok && end.Route == LateStopInference && outside.Why == Silent {
 		for _, h := range turn.handoffs {
 			if h.state == ReturnedToOutside {
 				h.unseenEnd = turn
@@ -230,7 +255,7 @@ func (t *Instance) finishRead(turn *turn, end TurnEnd, reply string, readAt time
 	return t.logTurnResult(result, readAt)
 }
 
-func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault bool) turnResult {
+func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault, boxQuestion bool) turnResult {
 	m := turn.agent.member
 	handoffs = slices.DeleteFunc(slices.Clone(handoffs), func(h *handoff) bool { return h.state != Awaiting })
 	if hireDefault && len(handoffs) == 0 && m.hire != nil {
@@ -241,25 +266,27 @@ func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault bool) tur
 		handoffs = []*handoff{h}
 	}
 	waiting := waitingMembers(handoffs)
-	result := turnResult{Turn: turn, Waiting: waiting}
 	switch {
 	case len(waiting) == 0:
 		setHandoffs(handoffs, Rested)
-		result.Kind = TurnRested
+		return turnResult{Turn: turn, Outcome: restedOutcome{}}
 	case turn.tell != nil && turn.tell.to.member != nil:
 		setHandoffs(handoffs, Passed)
-		result.Kind = TurnPassed
+		return turnResult{Turn: turn, Outcome: passedOutcome{Waiting: waiting}}
 	case turn.tell != nil:
-		return returnOutside(result, handoffs, "")
+		return returnOutside(turn, handoffs, waiting, "", nil)
 	case strings.TrimSpace(turn.reply) == "":
-		return returnOutside(result, handoffs, Silent)
+		return returnOutside(turn, handoffs, waiting, Silent, nil)
 	default:
 		setHandoffs(handoffs, Asked)
 		q := &question{turn: turn, handoffs: handoffs, candidates: t.Candidates(m, waiting), state: QuestionAsked}
+		if boxQuestion {
+			m.waitingQuestions = append(m.waitingQuestions, q)
+			return turnResult{Turn: turn, Outcome: questionBoxedOutcome{Question: q, Waiting: waiting}}
+		}
 		m.question = q
-		result.Kind, result.Question = TurnAsked, q
+		return turnResult{Turn: turn, Outcome: askedOutcome{Question: q, Waiting: waiting}}
 	}
-	return result
 }
 
 func waitingMembers(handoffs []*handoff) []*Member {
@@ -280,10 +307,9 @@ func setHandoffs(handoffs []*handoff, state HandoffState) {
 	}
 }
 
-func returnOutside(result turnResult, handoffs []*handoff, why OutsideReason) turnResult {
+func returnOutside(turn *turn, handoffs []*handoff, waiting []*Member, why OutsideReason, text []string) turnResult {
 	setHandoffs(handoffs, ReturnedToOutside)
-	result.Kind, result.Why = TurnReturnedToOutside, why
-	return result
+	return turnResult{Turn: turn, Text: text, Outcome: returnedToOutsideOutcome{Waiting: waiting, Why: why}}
 }
 
 // OpenGrace is the time allowed for another working reading or a hook.
@@ -303,7 +329,7 @@ func (t *Instance) settleHandoffs(a *Agent, at time.Time) *turnResult {
 	if current := a.current; current != nil {
 		current.end = &TurnEnd{Route: UnseenEndInference, At: at}
 		a.current, a.last, a.stop = nil, current, nil
-		t.logTurnResult(turnResult{Kind: TurnEndUnseen, Turn: current}, at)
+		t.logTurnResult(turnResult{Turn: current, Outcome: endUnseenOutcome{}}, at)
 	}
 
 	var awaiting []*handoff
@@ -347,7 +373,7 @@ func (t *Instance) resolveAwaiting(handoffs []*handoff, last *turn, at time.Time
 		return nil
 	}
 	last.legacyRest = false
-	result := t.logTurnResult(t.handOn(last, folded, false), at)
+	result := t.logTurnResult(t.handOn(last, folded, false, false), at)
 	return &result
 }
 

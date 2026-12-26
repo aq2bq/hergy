@@ -29,7 +29,8 @@ func TestRosterPrunesReferencesFromRetainedRun(t *testing.T) {
 	r.tell(old, r.lead, at)
 	r.tell(r.spec, r.lead, at)
 	r.start(r.lead, at)
-	q := requireResult(t, r.stop(r.lead, 3, at, "keep question"), TurnAsked).Question
+	_, asked := requireResult[askedOutcome](t, r.stop(r.lead, 3, at, "keep question"))
+	q := asked.Question
 	r.tell(old, r.lead, at)
 	keepOutside := r.recordTell(FromOutside(Human), r.lead.Party(), "outside", at, false)
 	keepSpec := r.tell(r.spec, r.lead, at)
