@@ -69,11 +69,11 @@ func TestLaunchPlansFromItsLatestReceiptAndCurrentObservation(t *testing.T) {
 	stopped := launch.PlanApply(member, current, true, MemberStopped)
 	changes := stopped.Changes()
 	if stopped.Action() != Refresh || !stopped.HasLegacyReceipt() ||
-		len(changes) != 2 || changes[0].Kind != PromptChanged || changes[1].Kind != StartChanged {
+		len(changes) != 2 || changes[0] != (PromptTextChanged{}) || changes[1] != (StartCommandChanged{}) {
 		t.Fatalf("stopped plan = %+v, changes = %+v", stopped, changes)
 	}
-	changes[0].Kind = EnvironmentChanged
-	if stopped.Changes()[0].Kind != PromptChanged {
+	changes[0] = PaneEnvironmentChanged{}
+	if stopped.Changes()[0] != (PromptTextChanged{}) {
 		t.Fatal("caller modified the stored comparison via a plan")
 	}
 	if got := launch.PlanApply(member, current, true, MemberWorking); got.Action() != Cannot || got.ApplyBlock() != ApplyMemberNotReady {

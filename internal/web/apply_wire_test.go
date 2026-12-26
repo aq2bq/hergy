@@ -5,21 +5,20 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/app"
-	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 func TestApplyChangeKindsKeepTheirWebJSON(t *testing.T) {
 	changes := []app.Change{
-		{Kind: staffing.NoPromptReceipt, Text: "changed"},
-		{Kind: staffing.PromptChanged, Text: "changed"},
-		{Kind: staffing.RosterChanged, Text: "changed"},
-		{Kind: staffing.TemplateChanged, Text: "changed"},
-		{Kind: staffing.TurnChanged, Text: "changed"},
-		{Kind: staffing.WorkerChanged, Text: "changed"},
-		{Kind: staffing.WorkerProfileChanged, Text: "changed"},
-		{Kind: staffing.DocumentChanged, Document: "rules.md", Text: "changed", Diff: "diff"},
-		{Kind: staffing.StartChanged, Text: "changed"},
-		{Kind: staffing.EnvironmentChanged, Text: "changed"},
+		{Kind: "no_record", Text: "changed"},
+		{Kind: "prompt", Text: "changed"},
+		{Kind: "roster", Text: "changed"},
+		{Kind: "template", Text: "changed"},
+		{Kind: "turn", Text: "changed"},
+		{Kind: "worker", Text: "changed"},
+		{Kind: "worker_profile", Text: "changed"},
+		{Kind: "document", Document: "rules.md", Text: "changed", Diff: "diff"},
+		{Kind: "start", Text: "changed"},
+		{Kind: "env", Text: "changed"},
 	}
 	list := ApplyDTO(app.ApplyList{Instances: []app.ApplyInstance{{Members: []app.ApplyMember{{Changes: changes}, {}}}}})
 	data, err := json.Marshal(list.Instances[0].Members[0].Changes)

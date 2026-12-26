@@ -2,6 +2,12 @@ package display
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -9,27 +15,37 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
+var deliveryCases = []struct {
+	change staffing.DeliveryChange
+	code   string
+	key    string
+	arg    string
+}{
+	{nil, "", "", ""},
+	{staffing.MissingPrompt{}, "no_record", "delivery.no_record", ""},
+	{staffing.PromptTextChanged{}, "prompt", "delivery.prompt_changed", ""},
+	{staffing.PromptRosterChanged{}, "roster", "delivery.roster_changed", ""},
+	{staffing.PromptTemplateChanged{}, "template", "delivery.template_changed", ""},
+	{staffing.TurnAdded{Turn: "lead → builder"}, "turn", "delivery.turn_added", "lead → builder"},
+	{staffing.TurnRemoved{Turn: "lead → builder"}, "turn", "delivery.turn_removed", "lead → builder"},
+	{staffing.WorkerProfileReplaced{Worker: "review"}, "worker_profile", "delivery.worker_profile_changed", "review"},
+	{staffing.WorkerAdded{Worker: "review"}, "worker", "delivery.worker_added", "review"},
+	{staffing.WorkerRemoved{Worker: "review"}, "worker", "delivery.worker_removed", "review"},
+	{staffing.RuleTextChanged{DocumentName: "guide.md"}, "document", "delivery.document_changed", "guide.md"},
+	{staffing.RuleTextUnreadable{DocumentName: "guide.md"}, "document", "delivery.document_unreadable", "guide.md"},
+	{staffing.StartCommandChanged{}, "start", "apply.start_changed", ""},
+	{staffing.PaneEnvironmentChanged{}, "env", "apply.env_changed", ""},
+}
+
 func TestApplyChangesKeepExistingCodesAndFields(t *testing.T) {
-	wantCodes := map[staffing.ChangeKind]string{
-		staffing.NoChange:             "",
-		staffing.NoPromptReceipt:      "no_record",
-		staffing.PromptChanged:        "prompt",
-		staffing.RosterChanged:        "roster",
-		staffing.TemplateChanged:      "template",
-		staffing.TurnChanged:          "turn",
-		staffing.WorkerChanged:        "worker",
-		staffing.WorkerProfileChanged: "worker_profile",
-		staffing.DocumentChanged:      "document",
-		staffing.StartChanged:         "start",
-		staffing.EnvironmentChanged:   "env",
-	}
-	for kind := range staffing.ChangeKindCount {
-		code, ok := wantCodes[kind]
-		if !ok {
+	for kind, tc := range deliveryCases {
+		code := tc.code
+		if tc.change != nil && code == "" {
 			t.Errorf("no wire expectation for Apply change %d", kind)
 			continue
 		}
-		source := DeliveryChange{Kind: kind, Document: "guide.md", Turn: "lead", Worker: "review",
+		projected, _, _ := deliveryMessage(tc.change)
+		source := DeliveryChange{Kind: projected.Kind, Document: "guide.md", Turn: "lead", Worker: "review",
 			Text: "changed", Diff: "delta", Handed: "agent text"}
 		got, err := json.Marshal(ApplyChanges([]DeliveryChange{source}))
 		want := `[{"kind":"` + code + `","document":"guide.md","turn":"lead","worker":"review","text":"changed","diff":"delta"}]`
@@ -44,30 +60,13 @@ func TestApplyChangesKeepExistingCodesAndFields(t *testing.T) {
 
 func TestDeliveryMessagesCoverEveryChangeDetail(t *testing.T) {
 	useApplyJapanese(t)
-	want := map[staffing.ChangeDetail]struct {
-		key string
-		arg string
-	}{
-		staffing.MissingPrompt:          {"delivery.no_record", ""},
-		staffing.PromptTextChanged:      {"delivery.prompt_changed", ""},
-		staffing.PromptRosterChanged:    {"delivery.roster_changed", ""},
-		staffing.PromptTemplateChanged:  {"delivery.template_changed", ""},
-		staffing.TurnAdded:              {"delivery.turn_added", "lead → builder"},
-		staffing.TurnRemoved:            {"delivery.turn_removed", "lead → builder"},
-		staffing.WorkerProfileReplaced:  {"delivery.worker_profile_changed", "review"},
-		staffing.WorkerAdded:            {"delivery.worker_added", "review"},
-		staffing.WorkerRemoved:          {"delivery.worker_removed", "review"},
-		staffing.RuleTextChanged:        {"delivery.document_changed", "guide.md"},
-		staffing.RuleTextUnreadable:     {"delivery.document_unreadable", "guide.md"},
-		staffing.StartCommandChanged:    {"apply.start_changed", ""},
-		staffing.PaneEnvironmentChanged: {"apply.env_changed", ""},
-	}
-	for detail := staffing.NoChangeDetail + 1; detail < staffing.ChangeDetailCount; detail++ {
-		change := staffing.DeliveryChange{
-			Detail: detail, Turn: "lead → builder", Worker: "review", DocumentName: "guide.md",
+	checkDeliveryChangeFixtures(t)
+	for detail, expected := range deliveryCases {
+		change := expected.change
+		if change == nil {
+			continue
 		}
-		expected, ok := want[detail]
-		if !ok {
+		if expected.key == "" {
 			t.Errorf("missing expected message for detail %d", detail)
 			continue
 		}
@@ -79,6 +78,53 @@ func TestDeliveryMessagesCoverEveryChangeDetail(t *testing.T) {
 		if got.Text != text || got.Handed != handed {
 			t.Errorf("detail %d: got %q / %q, want %q / %q", detail, got.Text, got.Handed, text, handed)
 		}
+	}
+}
+
+func checkDeliveryChangeFixtures(t *testing.T) {
+	t.Helper()
+	fixtures := make(map[string]bool)
+	for _, tc := range deliveryCases {
+		if typ := reflect.TypeOf(tc.change); typ != nil {
+			if !typ.Comparable() {
+				t.Errorf("%s cannot be compared by dedupe", typ)
+			}
+			fixtures[typ.Name()] = true
+		}
+	}
+
+	// Read each marker declaration independently of the fixtures. A new
+	// variant needs a fixture even after the production switch handles it.
+	files, err := filepath.Glob("../staffing/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	for _, path := range files {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, declaration := range f.Decls {
+			method, ok := declaration.(*ast.FuncDecl)
+			if !ok || method.Recv == nil || method.Name.Name != "deliveryChange" {
+				continue
+			}
+			receiver, ok := method.Recv.List[0].Type.(*ast.Ident)
+			if !ok {
+				t.Fatalf("%s: delivery changes must use named value types", fset.Position(method.Pos()))
+			}
+			if !fixtures[receiver.Name] {
+				t.Errorf("missing delivery change fixture for %s", receiver.Name)
+			}
+			delete(fixtures, receiver.Name)
+		}
+	}
+	for name := range fixtures {
+		t.Errorf("delivery change fixture for %s has no marker declaration", name)
 	}
 }
 

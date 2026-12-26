@@ -1,24 +1,5 @@
 package staffing
 
-// ChangeKind identifies an Apply difference from the member's last receipt.
-type ChangeKind uint8
-
-// The spellings are also the Apply output keys.
-const (
-	NoChange ChangeKind = iota
-	NoPromptReceipt
-	PromptChanged
-	RosterChanged
-	TemplateChanged
-	TurnChanged
-	WorkerChanged
-	WorkerProfileChanged
-	DocumentChanged
-	StartChanged
-	EnvironmentChanged
-	ChangeKindCount
-)
-
 // WorkerProfileReading identifies the configured worker and its current profile.
 type WorkerProfileReading struct {
 	From, Purpose, Profile, Start, Env string
