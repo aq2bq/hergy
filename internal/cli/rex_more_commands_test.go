@@ -98,7 +98,7 @@ func TestRexDownKeepsTheCallersBlockOnFailure(t *testing.T) {
 			t.Setenv("REX_BLOCK", builder.ID)
 			writeFile(t, filepath.Join(root, scenario), lead.ID+"\n")
 			paths := cliTurnFiles(t, f)
-			opts, err := options.Parse([]string{"down", "demo"})
+			opts, err := options.Read([]string{"down", "demo"}).Command()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -143,7 +143,7 @@ func TestRexDownRegistrationAfterReleaseOutcomes(t *testing.T) {
 			if tc.marker != "" {
 				writeFile(t, filepath.Join(root, tc.marker), lead.ID+"\n")
 			}
-			opts, err := options.Parse([]string{"down", "demo"})
+			opts, err := options.Read([]string{"down", "demo"}).Command()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -188,7 +188,7 @@ func TestRexWorkerDownKeepsTheHireUntilItsPaneDisappears(t *testing.T) {
 	placeCLIWindows(t, root, team, workerTab)
 	cliRexCaller(t, root)
 	writeFile(t, filepath.Join(root, "keep-block"), worker.ID+"\n")
-	opts, err := options.Parse([]string{"down", "helper"})
+	opts, err := options.Read([]string{"down", "helper"}).Command()
 	if err != nil {
 		t.Fatal(err)
 	}

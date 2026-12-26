@@ -35,7 +35,7 @@ func TestMain(m *testing.M) {
 }
 func Run(args []string, stdout, stderr io.Writer) int {
 	configured, _ := environment.Lang()
-	lang, _ := i18n.Resolve(options.ScanLang(args), configured)
+	lang, _ := i18n.Resolve(options.Read(args).ExplicitLanguage(), configured)
 	_ = i18n.Use(lang)
 	cmd := exec.Command(fixtureCLI, args...)
 	cmd.Stdin = os.Stdin

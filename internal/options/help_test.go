@@ -401,3 +401,12 @@ func TestAWordArgumentIsWrittenBare(t *testing.T) {
 		}
 	}
 }
+
+func has(s Spec, f *Flag) bool {
+	for _, u := range s.Flags {
+		if u.Flag == f {
+			return true
+		}
+	}
+	return false
+}

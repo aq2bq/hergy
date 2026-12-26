@@ -36,18 +36,6 @@ type Question struct {
 	Writer  string
 }
 
-// OpenQuestions reads the open questions of one project, as the activity shows
-// them: the title, the options, the decider and when it was asked, and the
-// writer that asked it (設計 5.3).
-//
-// A project with no gy.toml, or a machine with no gy on PATH, is no gy here:
-// the answer is no questions and no error, so the activity is made from Rex
-// alone (I17). A gy that is there and cannot be read is an error, told apart
-// from the absent case.
-func OpenQuestions(dir string) ([]Question, error) {
-	return OpenQuestionsBy(dir, nil)
-}
-
 // OpenQuestionsBy reads the open questions of one project that one of writers
 // asked, newest read first in gy's own order (6 A5): a screen names the Rex
 // names of one team's members and shows only what they asked, and the questions

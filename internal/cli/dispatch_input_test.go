@@ -143,7 +143,7 @@ func TestServeDispatchUsesParsedPortAndNoOpen(t *testing.T) {
 	env := serveEnv(t)
 	serve := func(port string) (string, string, error) {
 		t.Helper()
-		opts, err := options.Parse([]string{"serve", "--port", port, "--no-open"})
+		opts, err := options.Read([]string{"serve", "--port", port, "--no-open"}).Command()
 		if err != nil {
 			t.Fatal(err)
 		}

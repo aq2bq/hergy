@@ -14,9 +14,9 @@ func TestProductionDeadcodeLimits(t *testing.T) {
 		num  int
 		want string
 	}{
-		{"at limit", "internal/prose", 1, ""},
-		{"below limit", "internal/prose", 0, ""},
-		{"above limit", "internal/prose", 2, "internal/prose: 2 (limit 1)"},
+		{"at limit", "internal/words", 4, ""},
+		{"below limit", "internal/words", 0, ""},
+		{"above limit", "internal/words", 5, "internal/words: 5 (limit 4)"},
 		{"unlisted package", "internal/staffing", 1, "internal/staffing: 1 (limit 0)"},
 	}
 	for _, tc := range cases {

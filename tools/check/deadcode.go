@@ -24,11 +24,9 @@ var productionDeadcodeLimits = map[string]int{
 
 	// Packages outside the S4 refactor.
 	"internal/apicontract": 6,
-	"internal/gycli":       7,
-	"internal/options":     9,
-	"internal/prose":       1,
+	"internal/gycli":       6,
+	"internal/options":     5,
 	"internal/words":       4,
-	"internal/yamledit":    4,
 }
 
 func (r *runner) deadcodeGate() error {

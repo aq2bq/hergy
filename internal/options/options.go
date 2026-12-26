@@ -97,13 +97,6 @@ func (i Invocation) ExplicitLanguage() string { return i.first.value }
 // ParsedLanguage is the last language value accepted by the command grammar.
 func (i Invocation) ParsedLanguage() string { return i.parsed }
 
-// Parse reads argv without choosing a language.
-func Parse(argv []string) (Command, error) { return Read(argv).Command() }
-
-// ScanLang exposes the first literal language spelling, even past a point
-// where command parsing would stop or treat the word as data.
-func ScanLang(argv []string) string { return Read(argv).ExplicitLanguage() }
-
 type languageScan struct {
 	value   string
 	found   bool

@@ -14,7 +14,7 @@ import (
 )
 
 func downInput(raw string) target.Input {
-	o, e := options.Parse([]string{"down", raw})
+	o, e := options.Read([]string{"down", raw}).Command()
 	if e != nil {
 		panic(e)
 	}

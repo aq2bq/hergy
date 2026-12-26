@@ -424,10 +424,3 @@ func OwnFlags(kind Kind) []string {
 	sort.Strings(out)
 	return out
 }
-
-func commandName(kind Kind) string {
-	if s := specOf(kind); s != nil {
-		return s.Name
-	}
-	return "help"
-}

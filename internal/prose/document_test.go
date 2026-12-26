@@ -1,29 +1,6 @@
 package prose
 
-import (
-	"os"
-	"path/filepath"
-	"testing"
-)
-
-func TestReadKeepsTextIntact(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("XDG_STATE_HOME", dir)
-	path := filepath.Join(dir, "role.md")
-	text := "# 題\r\n\r\n  本文 → %{role_doc}\r\n\t末尾  "
-	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := Read(path)
-	if err != nil || got.Text != text {
-		t.Fatalf("read: %#v, %v", got, err)
-	}
-
-	if _, err := Read(filepath.Join(dir, "missing")); err == nil {
-		t.Fatal("missing file accepted")
-	}
-}
+import "testing"
 
 func TestTitleAndCountLeaveTextIntact(t *testing.T) {
 	for _, tc := range []struct {
