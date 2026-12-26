@@ -6,24 +6,28 @@ import (
 	"testing"
 )
 
-func TestProductionDeadcodeLimits(t *testing.T) {
+func TestProductionDeadcodeAllowlist(t *testing.T) {
 	const module = "github.com/aq2bq/hergy/"
 	cases := []struct {
-		name string
-		pkg  string
-		num  int
-		want string
+		name  string
+		pkg   string
+		names []string
+		want  string
 	}{
-		{"at limit", "internal/words", 4, ""},
-		{"below limit", "internal/words", 0, ""},
-		{"above limit", "internal/words", 5, "internal/words: 5 (limit 4)"},
-		{"unlisted package", "internal/staffing", 1, "internal/staffing: 1 (limit 0)"},
+		{"allowed names", "internal/words", []string{"Labels", "Rules", "Terms", "GeneratedLocaleKey"}, ""},
+		{"subset", "internal/words", []string{"Labels"}, ""},
+		{"unlisted package", "internal/staffing", []string{"Terms"}, "internal/staffing: Terms"},
+		{"frozen package", "internal/staffing/statefile/internal/v017", []string{"anotherFrozenFunction"}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			funcs := make([]struct{ Name string }, len(tc.names))
+			for i, name := range tc.names {
+				funcs[i].Name = name
+			}
 			out, err := json.Marshal([]any{map[string]any{
 				"Path":  module + tc.pkg,
-				"Funcs": make([]struct{}, tc.num),
+				"Funcs": funcs,
 			}})
 			if err != nil {
 				t.Fatal(err)
@@ -45,5 +49,14 @@ func TestProductionDeadcodeLimits(t *testing.T) {
 func TestProductionDeadcodeRejectsInvalidReport(t *testing.T) {
 	if err := checkProductionDeadcode("invalid"); err == nil {
 		t.Fatal("invalid deadcode JSON passed")
+	}
+}
+
+func TestProductionDeadcodeRejectsSameCountWithNewName(t *testing.T) {
+	const report = `[{"Path":"github.com/aq2bq/hergy/internal/words","Funcs":[
+		{"Name":"Labels"},{"Name":"Rules"},{"Name":"Terms"},{"Name":"unexpected"}
+	]}]`
+	if err := checkProductionDeadcode(report); err == nil || !strings.Contains(err.Error(), "internal/words: unexpected") {
+		t.Fatalf("checkProductionDeadcode = %v, want internal/words: unexpected", err)
 	}
 }
