@@ -72,6 +72,7 @@ func operationLauncher(ctx context.Context, r *Resolved, timeout int, recording 
 	if err != nil {
 		return nil, err
 	}
+	recording.Preamble = teamPromptPreamble(r)
 	l := launcher.On(r.Starts, r.Instance.Name.Observation(), r.Project, driver, timeout, recording)
 	l.WithContext(ctx)
 	l.Observe(observeLauncher(observe))
