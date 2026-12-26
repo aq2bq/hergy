@@ -420,12 +420,12 @@ func addProfiles(path string, add []settings.Profile) error {
 			}
 			text = []byte("version: 1\n")
 		}
-		edited, err := profileyaml.EditYAML(text, path, profileyaml.Add(one.Name.String(), one.Kind))
+		edited, err := profileyaml.EditYAML(text, path, profileyaml.AddEdit{Name: one.Name.String(), Kind: one.Kind})
 		if err != nil {
 			return err
 		}
 		if len(one.Args) > 0 {
-			if edited, err = profileyaml.EditYAML(edited, path, profileyaml.SetArgs(one.Name.String(), one.Args)); err != nil {
+			if edited, err = profileyaml.EditYAML(edited, path, profileyaml.ArgsEdit{Name: one.Name.String(), Args: one.Args}); err != nil {
 				return err
 			}
 		}
@@ -434,7 +434,7 @@ func addProfiles(path string, add []settings.Profile) error {
 			for _, key := range slices.Sorted(maps.Keys(one.Env)) {
 				pairs = append(pairs, settings.EnvPair{Key: key, Value: one.Env[key]})
 			}
-			if edited, err = profileyaml.EditYAML(edited, path, profileyaml.SetEnvInOrder(one.Name.String(), pairs)); err != nil {
+			if edited, err = profileyaml.EditYAML(edited, path, profileyaml.EnvEdit{Name: one.Name.String(), Pairs: pairs}); err != nil {
 				return err
 			}
 		}
@@ -454,7 +454,7 @@ func addProfiles(path string, add []settings.Profile) error {
 func addStarterProfile(path string) error {
 	switch text, err := os.ReadFile(path); {
 	case err == nil:
-		out, editErr := profileyaml.EditYAML(text, path, profileyaml.Add(scaffold.ProfileName, scaffold.ProfileKind))
+		out, editErr := profileyaml.EditYAML(text, path, profileyaml.AddEdit{Name: scaffold.ProfileName, Kind: scaffold.ProfileKind})
 		if editErr != nil {
 			return editErr
 		}

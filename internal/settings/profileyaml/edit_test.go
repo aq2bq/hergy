@@ -47,37 +47,37 @@ func TestEditYAMLWritesOnlyThePlaceThatMoved(t *testing.T) {
 	}{
 		{
 			name: "kind: the profile's own line, and nothing else",
-			op:   profileyaml.SetKind("planner", "codex"),
+			op:   profileyaml.KindEdit{Name: "planner", Kind: "codex"},
 			want: strings.Replace(hand, "    kind: claude\n", "    kind: codex\n", 1),
 		},
 		{
 			name: "args: a block list gains its item at the end",
-			op:   profileyaml.SetArgs("coder", []string{"--y", "--z", "--w"}),
+			op:   profileyaml.ArgsEdit{Name: "coder", Args: []string{"--y", "--z", "--w"}},
 			want: strings.Replace(hand, "      - --y\n      - --z\n", "      - --y\n      - --z\n      - --w\n", 1),
 		},
 		{
 			name: "args: a flow list stays on the key's line, with its comment",
-			op:   profileyaml.SetArgs("planner", []string{"--model", "sonnet"}),
+			op:   profileyaml.ArgsEdit{Name: "planner", Args: []string{"--model", "sonnet"}},
 			want: strings.Replace(hand, `args: ["--model", "opus"]   # 重いほう`, "args: [--model, sonnet]   # 重いほう", 1),
 		},
 		{
 			name: "env: a flow mapping stays on the key's line",
-			op:   profileyaml.SetEnvInOrder("coder", []settings.EnvPair{{Key: "B", Value: "three"}, {Key: "C", Value: "four"}}),
+			op:   profileyaml.EnvEdit{Name: "coder", Pairs: []settings.EnvPair{{Key: "B", Value: "three"}, {Key: "C", Value: "four"}}},
 			want: strings.Replace(hand, "env: {B: two}", "env: {B: three, C: four}", 1),
 		},
 		{
 			name: "env: a block mapping follows the supplied order",
-			op:   profileyaml.SetEnvInOrder("planner", []settings.EnvPair{{Key: "C", Value: "two"}, {Key: "A", Value: "one"}}),
+			op:   profileyaml.EnvEdit{Name: "planner", Pairs: []settings.EnvPair{{Key: "C", Value: "two"}, {Key: "A", Value: "one"}}},
 			want: strings.Replace(hand, "    env:\n      A: one\n", "    env:\n      C: two\n      A: one\n", 1),
 		},
 		{
 			name: "add: the new profile goes after the last one",
-			op:   profileyaml.Add("newp", "opencode"),
+			op:   profileyaml.AddEdit{Name: "newp", Kind: "opencode"},
 			want: hand + "  newp:\n    kind: opencode\n",
 		},
 		{
 			name: "remove: the profile's own lines go, and its comment above them",
-			op:   profileyaml.Remove("spare"),
+			op:   profileyaml.RemoveEdit{Name: "spare"},
 			want: strings.Replace(hand, "  spare:\n    kind: gemini\n", "", 1),
 		},
 	}
@@ -98,10 +98,10 @@ func TestEditYAMLWritesOnlyThePlaceThatMoved(t *testing.T) {
 // file has not got is an error, not a silent no-op or an append (I8).
 func TestEditYAMLRefusesAProfileTheFileDoesNotHold(t *testing.T) {
 	for _, op := range []profileyaml.Op{
-		profileyaml.SetKind("nosuch", "claude"),
-		profileyaml.SetArgs("nosuch", []string{"--x"}),
-		profileyaml.SetEnvInOrder("nosuch", []settings.EnvPair{{Key: "A", Value: "one"}}),
-		profileyaml.Remove("nosuch"),
+		profileyaml.KindEdit{Name: "nosuch", Kind: "claude"},
+		profileyaml.ArgsEdit{Name: "nosuch", Args: []string{"--x"}},
+		profileyaml.EnvEdit{Name: "nosuch", Pairs: []settings.EnvPair{{Key: "A", Value: "one"}}},
+		profileyaml.RemoveEdit{Name: "nosuch"},
 	} {
 		if out, err := profileyaml.EditYAML([]byte(hand), "profiles.yaml", op); err == nil {
 			t.Errorf("op %+v wrote\n%q\nwant a refusal", op, out)
@@ -112,7 +112,7 @@ func TestEditYAMLRefusesAProfileTheFileDoesNotHold(t *testing.T) {
 // TestEditYAMLRefusesAProfileAlreadyThere: adding a name hergy already resolves
 // is an error rather than a second entry (I8).
 func TestEditYAMLRefusesAProfileAlreadyThere(t *testing.T) {
-	if out, err := profileyaml.EditYAML([]byte(hand), "profiles.yaml", profileyaml.Add("coder", "claude")); err == nil {
+	if out, err := profileyaml.EditYAML([]byte(hand), "profiles.yaml", profileyaml.AddEdit{Name: "coder", Kind: "claude"}); err == nil {
 		t.Errorf("adding a name that is there wrote\n%q\nwant a refusal", out)
 	}
 }
@@ -189,7 +189,7 @@ func TestEditYAMLRemovesAProfileFromEveryShapeTheFileWrites(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := profileyaml.EditYAML([]byte(tc.text), "profiles.yaml", profileyaml.Remove(tc.target))
+			got, err := profileyaml.EditYAML([]byte(tc.text), "profiles.yaml", profileyaml.RemoveEdit{Name: tc.target})
 			if err != nil {
 				t.Fatalf("the delete stopped: %v", err)
 			}
@@ -211,7 +211,7 @@ func TestEditYAMLRemovesAProfileFromEveryShapeTheFileWrites(t *testing.T) {
 // neither key, the way hergy writes a file (設計 3.7).
 
 func TestEditYAMLTakesAnEmptyArgsAndEnvOut(t *testing.T) {
-	out, err := profileyaml.EditYAML([]byte(hand), "profiles.yaml", profileyaml.SetArgs("coder", nil))
+	out, err := profileyaml.EditYAML([]byte(hand), "profiles.yaml", profileyaml.ArgsEdit{Name: "coder", Args: nil})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestEditYAMLRemovesEnvironmentWithNoOrderedPairs(t *testing.T) {
 		{name: "empty removes flow", env: "    env: {A: one}\n", pairs: []settings.EnvPair{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := profileyaml.EditYAML([]byte(head+tc.env+tail), "profiles.yaml", profileyaml.SetEnvInOrder("planner", tc.pairs))
+			got, err := profileyaml.EditYAML([]byte(head+tc.env+tail), "profiles.yaml", profileyaml.EnvEdit{Name: "planner", Pairs: tc.pairs})
 			if err != nil {
 				t.Fatal(err)
 			}
