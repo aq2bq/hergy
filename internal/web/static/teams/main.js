@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-q2xpagc0.js";
+} from "../chunk/nav-zpa7wagk.js";
 import {
   S,
   R,
@@ -29,7 +29,7 @@ import {
   dropUndo,
   dangerAttrs,
   runDanger
-} from "../chunk/nav-56szhnvb.js";
+} from "../chunk/nav-8qxppc5j.js";
 import {
   term,
   call2,
@@ -44,12 +44,12 @@ import {
   saved2,
   bases2,
   problemText2
-} from "../chunk/nav-rccadyqj.js";
+} from "../chunk/nav-j9b1r6xp.js";
 import {
   carryTo2,
   takeDraft2,
   setDirty2
-} from "../chunk/nav-hk6rwgg3.js";
+} from "../chunk/nav-87ehw9fq.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -61,7 +61,7 @@ import {
   editTemplate,
   restoreTemplate,
   YamlTab2
-} from "../chunk/nav-1bkn7rgq.js";
+} from "../chunk/nav-20wyvynh.js";
 import {
   num,
   sizeGuideNotice,
@@ -78,7 +78,7 @@ import {
   Counts2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-281vh8w9.js";
+} from "../chunk/nav-fwk0w185.js";
 import {
   rowAddress,
   token2,
@@ -89,29 +89,29 @@ import {
   instanceStatusReadFailure,
   globalPlaceNotice,
   turnRecipientLabel
-} from "../chunk/nav-yjqh8n6j.js";
+} from "../chunk/nav-qfe4g8jr.js";
 import {
   st,
   projectName2,
   runningFor,
   instanceCount,
   openSheet
-} from "../chunk/nav-jemrw39m.js";
+} from "../chunk/nav-rcc8nx1f.js";
 import {
   RunCell2
-} from "../chunk/nav-xqp5chvr.js";
+} from "../chunk/nav-061px7y1.js";
 import {
   copyGroupOf,
   groupPlace,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-6hcn63xh.js";
+} from "../chunk/nav-kp1cggzk.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
 import {
   resource
-} from "../chunk/nav-zatgxhfq.js";
+} from "../chunk/nav-af60pg7g.js";
 
 // templates/selection-table.ts
 var SIDE_RULES = [

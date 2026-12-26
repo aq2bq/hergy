@@ -2,6 +2,7 @@ package options
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -74,6 +75,18 @@ func standsIn(s *Spec, f *Flag) bool {
 	return false
 }
 
+func syntaxStart(s *Spec, lang string) []string {
+	words := append([]string{"hergy " + s.Name}, argWords(s, lang)...)
+	if len(s.oneOf) != 0 {
+		var choices []string
+		for _, flag := range s.oneOf {
+			choices = append(choices, withValue(spelling(flag), flag, lang))
+		}
+		words = append(words, "("+strings.Join(choices, " | ")+")")
+	}
+	return words
+}
+
 // Synopsis is the command line of one command, in a language, with every flag
 // it accepts: the required ones bare, the others in brackets. The cheatsheet
 // for an agent prints it, so the line is read from the table and cannot fall
@@ -83,10 +96,10 @@ func Synopsis(command string, lang string) string {
 	if s == nil {
 		return ""
 	}
-	words := append([]string{"hergy " + s.Name}, argWords(s, lang)...)
+	words := syntaxStart(s, lang)
 	for i := 0; i < len(s.Flags); i++ {
 		u := s.Flags[i]
-		if standsIn(s, u.Flag) {
+		if standsIn(s, u.Flag) || slices.Contains(s.oneOf, u.Flag) {
 			continue
 		}
 		if u.Required {
@@ -103,7 +116,7 @@ func Synopsis(command string, lang string) string {
 // the flags it cannot run without, then a bracket for all the others, which the
 // table below spells out.
 func usageLine(s *Spec, lang string) string {
-	words := append([]string{"hergy " + s.Name}, argWords(s, lang)...)
+	words := syntaxStart(s, lang)
 	for _, u := range s.Flags {
 		if u.Required {
 			words = append(words, withValue(spelling(u.Flag), u.Flag, lang))
