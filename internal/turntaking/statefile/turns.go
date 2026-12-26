@@ -72,7 +72,7 @@ func Write(path, name string, teamInstance *turntaking.Instance) error {
 	value := struct {
 		LegacyState
 		Model savedInstance `json:"turntaking"`
-	}{projectLegacy(teamInstance.DisplayReading(), record, name), savedInstance{Checkpoint: captureCheckpoint(record), Instance: name, RollbackQuestions: rollbackWire(teamInstance)}}
+	}{projectLegacy(teamInstance.DisplayTurn(), record, name), savedInstance{Checkpoint: captureCheckpoint(record), Instance: name, RollbackQuestions: rollbackWire(teamInstance)}}
 	return writeTurns(path, value)
 }
 

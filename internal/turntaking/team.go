@@ -33,12 +33,15 @@ func (m *Member) Party() Party { return Party{member: m} }
 // FromOutside returns a party outside the team instance.
 func FromOutside(who Outside) Party { return Party{outside: who} }
 
-// Label preserves the existing projection, which uses human for the outside.
+// Label names the party for display.
 func (p Party) Label() string {
-	if p.member == nil {
-		return "human"
+	if p.member != nil {
+		return p.member.Name
 	}
-	return p.member.Name
+	if p.outsideMember.Name != "" {
+		return p.outsideMember.Name
+	}
+	return "human"
 }
 
 // Readiness describes whether the agent can receive watcher input.

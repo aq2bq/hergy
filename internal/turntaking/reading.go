@@ -48,7 +48,7 @@ type DisplayReading struct {
 // DisplayReading reads the holder and its handoff from the team instance's ordered log.
 func (t *Instance) DisplayReading() DisplayReading {
 	display := t.DisplayTurn()
-	holder, from := display.labels()
+	holder, from := display.labels(Party.Label)
 	asked := display.Holder.member != nil && display.Holder.member.question != nil &&
 		legacySeq(display.Holder.member.question.turn) != 0
 	return DisplayReading{Holder: holder, From: from, Why: display.Why, Since: display.Since,
