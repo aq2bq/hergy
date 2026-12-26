@@ -129,9 +129,23 @@ func TestCatalogForRegistrationUsesProfileRulesAtSavedLayer(t *testing.T) {
 	}
 	env := newEnv(t)
 	savedDir := t.TempDir()
-	write(t, filepath.Join(savedDir, "profiles.yaml"), "version: 1\nprofiles:\n  fixture:\n    kind: agy\n    model: example-model\n    effort: high\n")
+	profilePath := filepath.Join(savedDir, "profiles.yaml")
 	savedPath := projectPath(filepath.Join(savedDir, "teams", "demo", "team.yaml"))
-	cat := CatalogForRegistration(env.Catalog(source.Disk{}), env.ProjectRoot, "demo", domainplace.Selection(source.LayerGlobal), savedPath)
+	caller := catalog.New(agentcli.ProfileRules{}, env.GlobalDir, env.LocalDir, env.ProjectRoot, source.Disk{},
+		func(path string) string { return "shown " + path }).InRepo(true)
+	caller = caller.With(profilePath, "version: 1\nprofiles:\n  fixture:\n    kind: agy\n    model: example-model\n    effort: high\n")
+	caller, reader := caller.Track()
+
+	cat := CatalogForRegistration(caller, env.ProjectRoot, "demo", domainplace.Selection(source.LayerGlobal), savedPath)
+	if got := cat.NewPlace(catalog.NewProfile, "fixture"); got != filepath.Join(env.LocalDir, "profiles.yaml") {
+		t.Errorf("new profile goes to %q after resolving the saved layer; want the project layer", got)
+	}
+	if got := cat.Display(profilePath); got != caller.Display(profilePath) {
+		t.Errorf("saved layer display = %q; want %q", got, caller.Display(profilePath))
+	}
+	if cat.Reader() != reader {
+		t.Error("saved layer replaced the caller's reader")
+	}
 	profiles, _, err := cat.Profiles()
 	if err != nil {
 		t.Fatal(err)
