@@ -8,7 +8,7 @@ import { dangerAttrs } from '../../lib/danger.js';
 // どれも本文の後ろに 1 つだけ立ち、外を押すか Esc で閉じる。中身は Preact が描き、
 // 押し込みは欄が自分で受ける（webui-preact-design 5 章 1）。
 //
-// 探すのは帯の #hq-q から。並べたプロジェクトとグローバルのチーム定義・
+// 探すのは帯の #hq-q から。並べたプロジェクトとグローバルのチームテンプレート・
 // ワークスペース・メンバー・ロール・プロファイルを一度に読み、/ で開き、
 // ↑↓ で選び、Enter で行く（spec 3 章）。
 import { render as draw, signal, computed, useEffect, useLayoutEffect, useRef, useState } from '../preact.js';
@@ -139,16 +139,16 @@ function ProjectsSheet(): JSX.Element {
     location.reload();
   };
   const row = (project: HQProject): JSX.Element => <div class="hq-li" key={project.path} data-path={project.path}><span class="hq-pn">{project.name}</span><span class="hq-pp">{project.display}</span>
-      <span class="hq-pc">{`${term('team-definition')} `}{project.definitions || 0}{` · 動いている${term('team')} `}{project.running || 0}</span>
+      <span class="hq-pc">{`${term('team-template')} `}{project.definitions || 0}{` · 動いている${term('team-instance')} `}{project.running || 0}</span>
       <span class="hq-act"><button type="button" class="hq-btn sm" data-hq="unlist" data-path={project.path} onClick={async (e: Event) => { const host = (e.currentTarget as HTMLElement).closest('.hq-li') as HTMLElement | null; const no = await unlistProject(project.path, host); if (no) setError(no); }} {...dangerAttrs('unlistProject')}>外す</button></span></div>;
   const cand = (project: HQProject): JSX.Element => <div class="hq-li cand" key={project.path} data-path={project.path}><span class="hq-pn">{project.name}</span><span class="hq-pp">{project.display}</span>
-      <span class="hq-pc">{`最後の${term('start')} `}{mmdd(project.last_launch)}{` · ${term('team-definition')} `}{project.definitions || 0}</span>
+      <span class="hq-pc">{`最後の${term('start')} `}{mmdd(project.last_launch)}{` · ${term('team-template')} `}{project.definitions || 0}</span>
       <span class="hq-act"><button type="button" class="hq-btn sm" data-hq="list" data-path={project.path} onClick={rewrite(listProject, project.path)}>並べる</button></span></div>;
   // Without projects:, the project serve was started in is not listed yet. It
   // stands in the sheet with 並べる, and listing anything lists it first, so the
   // teams a person is looking at do not fall out of the screen (r-5b96 audit 7).
   const currentRow = currentOnly
-    ? <div class="hq-li" key={current.path} data-path={current.path}><span class="hq-pn">{current.name}</span><span class="hq-pp">{current.display}</span><span class="hq-pc">{`${term('team-definition')} `}{current.definitions || 0}{` · 動いている${term('team')} `}{current.running || 0}</span><span class="hq-act"><button type="button" class="hq-btn sm" data-hq="list" data-path={current.path} onClick={rewrite(listProject, current.path)}>並べる</button></span></div>
+    ? <div class="hq-li" key={current.path} data-path={current.path}><span class="hq-pn">{current.name}</span><span class="hq-pp">{current.display}</span><span class="hq-pc">{`${term('team-template')} `}{current.definitions || 0}{` · 動いている${term('team-instance')} `}{current.running || 0}</span><span class="hq-act"><button type="button" class="hq-btn sm" data-hq="list" data-path={current.path} onClick={rewrite(listProject, current.path)}>並べる</button></span></div>
     : '';
   const unlisted = p.mode === 'listed' && !current.listed
     ? <div class="hq-li cand" key={current.path} data-path={current.path}><span class="hq-pn">{current.name}</span><span class="hq-pp">{current.display}</span><span class="hq-pc">{`この serve を${term('start')}した${term('project')}（並んでいない）`}</span><span class="hq-act"><button type="button" class="hq-btn sm" data-hq="list" data-path={current.path} onClick={rewrite(listProject, current.path)}>並べる</button></span></div>
@@ -179,7 +179,7 @@ function ProjectsSheet(): JSX.Element {
         : <div class="hq-sec"><span class="hq-lbl">並べている {listed.length}</span>{listed.length ? listed.map(row) : <p class="hq-sub">まだありません</p>}</div>}
       <div class="hq-sec"><span class="hq-lbl">{`${term('start')}の記録にあって、並べていない${term('project')}`}</span>{unlisted}{others.length ? others : unlisted ? '' : <p class="hq-sub">ありません</p>}</div>
       <p class="hq-note">並びは <code>~/.config/hergy/config.yaml</code> の <code>projects:</code>{` に書きます。外しても、その${term('project')}のファイルは変わりません。`}{currentOnly ? <> 並べると <code>config.yaml</code> に <code>projects:</code>{` を作ります。この serve を${term('start')}した `}{current.name} も一緒に並べます。</> : ''}</p>
-      <div class="hq-sec hq-foot"><span class="hq-lbl">{`パスで並べる（まだ${term('team')}を${term('start')}したことのない${term('project')}）`}</span><div class="hq-acts"><Seeded id="hq-path" class="hq-sel" placeholder="~/src/…" autoComplete="off" aria-label={`${term('project')}のパス`} value={path} onInput={(e) => setPath(e.currentTarget.value)} /><button type="button" class="hq-btn sm" data-hq="add" onClick={add}>並べる</button></div><Err text={error} /></div>
+      <div class="hq-sec hq-foot"><span class="hq-lbl">{`パスで並べる（まだ${term('team-instance')}を${term('start')}したことのない${term('project')}）`}</span><div class="hq-acts"><Seeded id="hq-path" class="hq-sel" placeholder="~/src/…" autoComplete="off" aria-label={`${term('project')}のパス`} value={path} onInput={(e) => setPath(e.currentTarget.value)} /><button type="button" class="hq-btn sm" data-hq="add" onClick={add}>並べる</button></div><Err text={error} /></div>
     </>;
 }
 
@@ -266,7 +266,7 @@ function StartSheet({ definition, place, project }: { definition: string; place:
   };
   const members = membersOf();
   const clash = options.clash || [];
-  const wsWhy = (w: HQWorkspaceChoice): string => (w.why === 'last' ? `前に ${definition} が動いた${term('workspace')}` : w.why === 'project' ? `${term('project')}の名前で始まる${term('workspace')}` : w.why === 'busy' ? `${w.team} が動いている（1 つの${term('workspace')}に${term('team')}は 1 つ）` : `hergy の${term('team')}はいない`);
+  const wsWhy = (w: HQWorkspaceChoice): string => (w.why === 'last' ? `前に ${definition} が動いた${term('workspace')}` : w.why === 'project' ? `${term('project')}の名前で始まる${term('workspace')}` : w.why === 'busy' ? `${w.team} が動いている（1 つの${term('workspace')}に${term('team-instance')}は 1 つ）` : `hergy の${term('team-instance')}はいない`);
   const start = async (): Promise<void> => {
     const proj = isGlobal ? chosen : project;
     if (!proj) { setError(`どの${term('project')}で${term('start')}するかを選んでください`); return; }
@@ -308,7 +308,7 @@ function StartSheet({ definition, place, project }: { definition: string; place:
   return <>
       <Head title={title} label={definition} />
       <dl class="hq-kv">
-        <dt>{term('team-definition')}</dt><dd><code>{definition}</code>（{isGlobal ? term('global') : projectName(chosen)}）</dd>
+        <dt>{term('team-template')}</dt><dd><code>{definition}</code>（{isGlobal ? term('global') : projectName(chosen)}）</dd>
         <dt>{term('description')}</dt><dd data-role="description">{options.description || '—'}</dd>
         <dt>{term('project')}</dt><dd>{isGlobal
           ? <><select id="hq-proj" class="hq-sel" onChange={(e) => pickProject(e.currentTarget.value)}><option value="">選んでください</option>{(options.projects || []).map((x: HQLaunchProject) => (x.available
@@ -316,10 +316,10 @@ function StartSheet({ definition, place, project }: { definition: string; place:
             : <option value="" disabled>{`${x.name}（${x.reason}）`}</option>))}</select></>
           : <code>{projectName(chosen)}</code>}</dd>
         <dt>{term('member')}</dt><dd data-role="members">{members.length ? <>{`${members.length} 人: `}{spaced(members.map((m) => <code>{m.name}</code>))}</> : '—'}</dd>
-        <dt>{term('team-name')}</dt><dd data-role="team-name">
-          <Seeded id="hq-as" class="hq-sel" value={asName} onInput={(e) => { setAsName(e.currentTarget.value); setNameError(''); }} aria-label={term('team-name')} />
-          <p class="hq-sub">{`空なら、${term('team-name')}は${term('team-definition-name')} `}<code>{definition}</code> です。</p>
-          {clash.length ? <p class="hq-sub" data-role="clash">{definition}{` という名前の${term('team')}が `}{clash.map((c) => projectName(c.project)).join(' · ')}{` で動いています。この名前で${term('start')}します（hergy up --as と同じ）。`}</p> : ''}
+        <dt>{term('team-instance-name')}</dt><dd data-role="team-name">
+          <Seeded id="hq-as" class="hq-sel" value={asName} onInput={(e) => { setAsName(e.currentTarget.value); setNameError(''); }} aria-label={term('team-instance-name')} />
+          <p class="hq-sub">{`空なら、${term('team-instance-name')}は${term('team-template-name')} `}<code>{definition}</code> です。</p>
+          {clash.length ? <p class="hq-sub" data-role="clash">{definition}{` という名前の${term('team-instance')}が `}{clash.map((c) => projectName(c.project)).join(' · ')}{` で動いています。この名前で${term('start')}します（hergy up --as と同じ）。`}</p> : ''}
           {nameError ? <p class="hq-err" data-role="name-error">{nameError}</p> : ''}
         </dd>
       </dl>
@@ -439,7 +439,7 @@ function RunSheet({ id, launch: first }: { id: string; launch: HQLaunch }): JSX.
             {launch.tab.id ? <button type="button" class="hq-btn danger" {...dangerAttrs('stopTeam')} data-hq="stop" data-team={launch.team} onClick={() => stopSheet(launch.team)}>{stopTeamLabel()}</button> : ''}
             <button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></>
           : launch.phase === 'cancelled'
-            ? <><p class="hq-sub">{`${verb}をやめました。`}{raised || applied ? `ペインは残っています（${term('team')}を${term('down')}欄から操作できます）。` : `作ったタブとペインは残っています（${term('team')}を${term('down')}欄から操作できます）。`}</p><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></>
+            ? <><p class="hq-sub">{`${verb}をやめました。`}{raised || applied ? `ペインは残っています（${term('team-instance')}を${term('down')}欄から操作できます）。` : `作ったタブとペインは残っています（${term('team-instance')}を${term('down')}欄から操作できます）。`}</p><button type="button" class="hq-btn" data-hqx="close" onClick={closeSheet}>閉じる</button></>
             : <button type="button" class="hq-btn danger" data-hq="abort" data-launch={id} onClick={abort}>{verb}をやめる</button>}</div>
     </>;
 }
@@ -478,7 +478,7 @@ function StopSheet({ team }: { team: string }): JSX.Element {
   if (result) return <StopResult result={result} team={team} />;
   if (!running) {
     readRunning();
-    return <><Head title={term('down')} label={team} /><p class="hq-sub">{`この${term('team')}は動いていません。読み直してから、もう一度お試しください。`}</p></>;
+    return <><Head title={term('down')} label={team} /><p class="hq-sub">{`この${term('team-instance')}は動いていません。読み直してから、もう一度お試しください。`}</p></>;
   }
   return <>
       <Head title={error ? "終了できませんでした" : term('down')} label={team} />
@@ -522,7 +522,7 @@ export function startSheet(definition: string, place: string, project: string): 
 // stopSheet asks in the shared dialog, listing the panes it will close, and runs
 // the stop only after the person chose 終了する (r-d480, d-021e).
 export function stopSheet(team: string): void {
-  runDanger('stopTeam', { run: () => { openSheet(<StopSheet team={team} />); }, loss: { kind: 'activity', name: team }, confirm: { title: `${term('team')} ${team} を終了しますか`, label: term('down') } });
+  runDanger('stopTeam', { run: () => { openSheet(<StopSheet team={team} />); }, loss: { kind: 'activity', name: team }, confirm: { title: `${term('team-instance')} ${team} を終了しますか`, label: term('down') } });
 }
 
 export function projectsSheet(): void {
@@ -532,7 +532,7 @@ export function projectsSheet(): void {
 // ---- 横断して探す（spec 3 章） -------------------------------------------
 // Each result group shows five rows and the rest as ほか N 件.
 const KINDS: [SearchKind, string][] = [
-  ['live', `動いている${term('team')}`], ['def', term('team-definition')], ['ws', term('workspace')], ['member', term('member')],
+  ['live', `動いている${term('team-instance')}`], ['def', term('team-template')], ['ws', term('workspace')], ['member', term('member')],
   ['role', term('role')], ['profile', term('profile')],
 ];
 const CAP = 5;
@@ -625,7 +625,7 @@ function liveEntries(): SearchEntry[] {
     out.push({
       kind: 'ws', group: last ? last.project : '', project: last ? (last.project_name || projectName(last.project)) : '',
       label: w.label,
-      sub: last ? `${last.team} が動いている` : `hergy の${term('team')}はいない${w.last_team ? `（前は ${w.last_team}）` : ''}`,
+      sub: last ? `${last.team} が動いている` : `hergy の${term('team-instance')}はいない${w.last_team ? `（前は ${w.last_team}）` : ''}`,
       text: `${w.label} ${last ? last.team : ''} ${w.last_team || ''}`,
       href: last ? `/activity?open=${encodeURIComponent(token(last.team, last.project))}` : '',
     });
@@ -699,7 +699,7 @@ function Results(): JSX.Element | null {
   const q = text.trim();
   let body: JSX.Element | JSX.Element[];
   if (loading) body = <p class="hq-sub">読み込んでいます…</p>;
-  else if (!groups.length) body = <p class="hq-sub">{`「${q}」に合うものはありません。${term('find')}のは、並べた${term('project')}と${term('global')}の、${term('team')}・${term('workspace')}・${term('member')}・${term('role')}・${term('profile')}です。`}</p>;
+  else if (!groups.length) body = <p class="hq-sub">{`「${q}」に合うものはありません。${term('find')}のは、並べた${term('project')}と${term('global')}の、${term('team-instance')}・${term('workspace')}・${term('member')}・${term('role')}・${term('profile')}です。`}</p>;
   else {
     let i = 0;
     body = groups.map((g) => {

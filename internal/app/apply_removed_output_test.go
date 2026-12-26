@@ -28,7 +28,7 @@ func TestRexApplyKeepsRemovedMemberOutput(t *testing.T) {
 	).Replace(body)
 	writeFile(t, team, body)
 
-	const why = "builder is no longer in the topology. Stop the team and start it again to apply this (hergy down, then hergy up)"
+	const why = "builder is no longer in the topology. Stop the team instance and start it again to apply this (hergy down, then hergy up)"
 	checkList := func(wantRemoved bool) {
 		t.Helper()
 		r := newActivityRead(env)

@@ -24,14 +24,14 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// This file is the team kind (spec-boundary 4, 5, 8): the team definitions the
+// This file is the team kind (spec-boundary 4, 5, 8): the team templates the
 // team screen reads and writes, together with the agreement that belongs to each
 // one. Resource operations own their checks, edits and writes. This adapter
 // decodes requests and lays out the operation results, so it makes no sentence of its
 // own (spec-teams X1) and every line an edit does not touch comes back byte for
 // byte.
 //
-// One team definition holds two documents, so apiIn.Part says which one a
+// One team template holds two documents, so apiIn.Part says which one a
 // payload is about: "team" is the figure (team.yaml) and "agreement" is the
 // team's own agreement.md.
 
@@ -67,7 +67,7 @@ type apiTeamSummary struct {
 	Limit int `json:"limit"`
 }
 
-// apiTeamMember is one member of a team definition: the name a person writes,
+// apiTeamMember is one member of a team template: the name a person writes,
 // the role they play and the profile they run with.
 type apiTeamMember struct {
 	Name    string `json:"name"`
@@ -82,7 +82,7 @@ type apiTeamWorker struct {
 	Profile string `json:"profile"`
 }
 
-// apiTeamDoc is one team definition as the screen reads it: the description, the
+// apiTeamDoc is one team template as the screen reads it: the description, the
 // members, the workers, the turns of the draft, the prompt's own lines, and the
 // team's own agreement.
 type apiTeamDoc struct {
@@ -124,7 +124,7 @@ type apiTeamAgree struct {
 	Doc  *r2Doc `json:"doc,omitempty"`
 }
 
-// apiTeamGet is one team definition in one place, the answer of GET
+// apiTeamGet is one team template in one place, the answer of GET
 // /api/team/{name}.
 type apiTeamGet struct {
 	Modified  bool       `json:"modified,omitempty"`
@@ -253,7 +253,7 @@ func (s *Server) t2FilesAt(name, place string) []apiFile {
 	return out
 }
 
-// t2DocOf is one place's team definition in the screen's shape.
+// t2DocOf is one place's team template in the screen's shape.
 func (s *Server) t2DocOf(name, layer string, def *definitionfile.File) apiTeamDoc {
 	return s.t2DocWithAgree(def, s.t2AgreeOf(name, layer))
 }

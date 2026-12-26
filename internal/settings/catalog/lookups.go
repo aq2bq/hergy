@@ -4,7 +4,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
-// MemberRef is one member of one team definition (定義 × メンバー), as a reverse
+// MemberRef is one member of one team template (定義 × メンバー), as a reverse
 // lookup names it (C8): which definition, which member, and, for a worker, which
 // purpose. A member's own name is the short name team.yaml writes; a worker is
 // named by the member that hires it and the purpose it is hired for.
@@ -14,7 +14,7 @@ type MemberRef struct {
 	Purpose    string // a worker's purpose; "" when the ref is a member
 }
 
-// Readers is the members of every readable team definition that read one rule
+// Readers is the members of every readable team template that read one rule
 // document (C8): a role document or a team's own agreement. The document is told
 // by its path, the way a screen holds it. A definition that does not read is
 // left out: what cannot be read has no members to name.
@@ -82,7 +82,7 @@ func (c *Catalog) ProfileUsers(name string) (members, workers []MemberRef) {
 	return members, workers
 }
 
-// readable is every team definition a name resolves to that reads, in the order
+// readable is every team template a name resolves to that reads, in the order
 // the list holds them (by name). A definition that does not read is left out: a
 // reverse lookup names members of teams hergy can read.
 func (c *Catalog) readable() []*definitionfile.File {

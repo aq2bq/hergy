@@ -9,7 +9,7 @@
 
 import {
   term
-} from "./nav-3ap05btp.js";
+} from "./nav-9h2qsf9e.js";
 
 // lib/address.ts
 var addressBrand = Symbol("RowAddress");
@@ -71,16 +71,16 @@ function rowsFor(ref, rows, of, current) {
 
 // lib/screen-words.ts
 function teamStatusReadFailure() {
-  return `${term("team")}の${term("status")}を読めませんでした`;
+  return `${term("team-instance")}の${term("status")}を読めませんでした`;
 }
 function globalDefinitionNotice() {
-  return `${term("global")}の${term("team-definition")}です。直すと、すべての${term("project")}の同じ${term("team-definition")}が変わります`;
+  return `${term("global")}の${term("team-template")}です。直すと、すべての${term("project")}の同じ${term("team-template")}が変わります`;
 }
 function globalPlaceNotice() {
   return `どの${term("project")}からも使える。同じ名前があれば、その${term("project")}のほうが使われる`;
 }
 function noTeamDefinitions() {
-  return `${term("team-definition")}はありません`;
+  return `${term("team-template")}はありません`;
 }
 function launchLabel(place) {
   return place === "global" ? `${term("project")}を選んで${term("start")}する` : `この${term("project")}で${term("start")}する`;
@@ -89,7 +89,7 @@ function launchWaitingLabel() {
   return `${term("start")}の途中 · ${term("waiting-for-permission")}`;
 }
 function stopTeamLabel() {
-  return `${term("team")}を${term("down")}…`;
+  return `${term("team-instance")}を${term("down")}…`;
 }
 function turnRecipientLabel() {
   return `${term("hands-the-turn-to")}相手`;

@@ -8,11 +8,11 @@ English | [日本語](README.ja.md)
 
 hergy is a small CLI, built on [gy](https://github.com/aq2bq/gy) and [Rex](https://www.superlogical.com/rex), for getting through highly uncertain work with a team of AI agents.
 
-hergy is for people who want to build things with a team of AI agents, with as little effort as possible. Write in YAML who runs in which role on which model, and hergy brings the whole team up at once.
+hergy is for people who want to build things with a team of AI agents, with as little effort as possible. Write in YAML who runs in which role on which model, and hergy starts a team instance with all its members at once.
 
 ## What hergy does, and what it doesn't
 
-hergy only manages and runs the team's makeup and its rules. The AI agent harnesses that vendors provide, such as Claude Code, Codex and OpenCode, are used as they are. Coordination between agents, status checks and startup use the terminal that hosts the team.
+hergy reads the roster and agreement from a team template and uses them to start a team instance. The AI agent harnesses that vendors provide, such as Claude Code, Codex and OpenCode, are used as they are. Coordination between agents, status checks and startup use the terminal that hosts the team instance.
 Needs, questions, requirements, acceptance criteria, decisions and the like that come up during a session are all recorded in gy and used from there.
 
 For now, hergy aims to make putting a team together easy, by managing and running the roles and rules you set for your team as files.
@@ -30,15 +30,15 @@ You also need [Rex](https://www.superlogical.com/rex) and the agent CLIs you use
 
 ### Telling the AI about hergy
 
-Put a sentence like the following in a prompt or in AGENTS.md / CLAUDE.md so it gets across, and the AI agent reads the hergy skill before it starts or joins a team.
+Put a sentence like the following in a prompt or in AGENTS.md / CLAUDE.md so it gets across, and the AI agent reads the hergy skill before it starts or joins a team instance.
 
 ```
-When you start or close a hergy team, write a hergy team definition, or work inside a team hergy started, read the hergy skill.
+When you start or close a hergy team instance, write a hergy team template, or work inside an instance hergy started, read the hergy skill.
 ```
 
 ## Getting started
 
-Start by writing a team definition.
+Start by writing a team template.
 
 ```sh
 hergy new myteam
@@ -51,19 +51,19 @@ hergy up myteam --dry
 hergy up myteam
 ```
 
-Stop a team with `hergy down myteam`. Run the printed `next:` command or use
+Stop a team instance with `hergy down myteam`. Run the printed `next:` command or use
 `hergy up myteam --resume` to resume the members' last recorded conversations in
-this project. For a team started with `--as <team>`, use the same name again.
+this project. For an instance started with `--as <team>`, use the same name again.
 Workers stay closed. Add `--dry` to see which members can resume and why the
-others would start fresh. If no member can resume, the team stays closed.
+others would start fresh. If no member can resume, the instance stays closed.
 
 When unsure, read `hergy cheat` or `hergy <command> --help`.
 
-## A team definition (team.yaml)
+## A team template (team.yaml)
 
 ```yaml
 version: 1
-description: "which case this team is meant for"
+description: "which case this team template is meant for"
 team: myteam
 cwd: .
 

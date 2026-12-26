@@ -11,7 +11,7 @@ import (
 )
 
 // RoleEntry is one row of the roles list a screen shows (3.5, spec/38 T2), in
-// the shape a team definition's row has (C1): a role is a name in a layer, so a
+// the shape a team template's row has (C1): a role is a name in a layer, so a
 // person reads it without being told which layer it came from (I11).
 type RoleEntry struct {
 	// Name is the role's name, as a member's role writes it.
@@ -34,7 +34,7 @@ type RoleEntry struct {
 
 // Roles is every role a name resolves to, as the roles list shows it (3.5,
 // spec/38 T2): one row per name, the project's document where both layers hold
-// the name. A role a team definition names is a row whether or not a document is
+// the name. A role a team template names is a row whether or not a document is
 // there — a role is born when a member names one (3.5), and a definition that
 // does not read still names its members' roles (spec-roles 1.2.10) — and a role
 // document a layer holds is a row too. The order is the project's document names
@@ -75,7 +75,7 @@ func (c *Catalog) Roles() []RoleEntry {
 }
 
 // ProfileEntry is one row of the profiles list a screen shows (3.7, spec/38 T2),
-// in the shape a team definition's row has (C1). A profile has no row of its own
+// in the shape a team template's row has (C1). A profile has no row of its own
 // for "a document is not there": a row is born where a profiles.yaml defines the
 // name, so there is always one to read.
 type ProfileEntry struct {
@@ -141,7 +141,7 @@ func (c *Catalog) ProfileEntries() []ProfileEntry {
 	return out
 }
 
-// namedRoles is every role the team definitions name, read from each file as it
+// namedRoles is every role the team templates name, read from each file as it
 // is: a definition that does not read still names the roles its members play, so
 // the role screen shows a row for a role a member points at (spec-roles 1.2.10).
 func (c *Catalog) namedRoles() []string {

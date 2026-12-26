@@ -329,7 +329,7 @@ func TestHQBandCountsEveryGroup(t *testing.T) {
 	}
 }
 
-// writeOtherTeam writes one project with a team definition of its own.
+// writeOtherTeam writes one project with a team template of its own.
 func writeOtherTeam(t *testing.T, dir string) {
 	t.Helper()
 	team := filepath.Join(dir, ".hergy", "teams", "ledger-dev")

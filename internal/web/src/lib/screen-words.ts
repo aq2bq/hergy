@@ -2,11 +2,11 @@
 import { term } from './terms.generated.js';
 
 export function teamStatusReadFailure(): string {
-  return `${term('team')}の${term('status')}を読めませんでした`;
+  return `${term('team-instance')}の${term('status')}を読めませんでした`;
 }
 
 export function globalDefinitionNotice(): string {
-  return `${term('global')}の${term('team-definition')}です。直すと、すべての${term('project')}の同じ${term('team-definition')}が変わります`;
+  return `${term('global')}の${term('team-template')}です。直すと、すべての${term('project')}の同じ${term('team-template')}が変わります`;
 }
 
 export function globalPlaceNotice(): string {
@@ -14,7 +14,7 @@ export function globalPlaceNotice(): string {
 }
 
 export function noTeamDefinitions(): string {
-  return `${term('team-definition')}はありません`;
+  return `${term('team-template')}はありません`;
 }
 
 export function launchLabel(place: string): string {
@@ -26,7 +26,7 @@ export function launchWaitingLabel(): string {
 }
 
 export function stopTeamLabel(): string {
-  return `${term('team')}を${term('down')}…`;
+  return `${term('team-instance')}を${term('down')}…`;
 }
 
 export function turnRecipientLabel(): string {

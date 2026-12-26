@@ -45,7 +45,7 @@ test('the assign card stands in the global place, says so, and saves there', asy
 
   const card = document.querySelector('.team[data-g="shared"]');
   expect(card).not.toBe(null);
-  // The card names the place in the same word the team definition screen uses,
+  // The card names the place in the same word the team template screen uses,
   // and says what a change to a global definition reaches.
   expect(card.querySelector('.pill.on').textContent).toBe('グローバル');
   const note = card.querySelector('[data-role=place-note]');

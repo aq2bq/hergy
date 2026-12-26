@@ -31,7 +31,7 @@ const STATE: Record<string, { word: string; why: string }> = {
 // (d-7b45). The parenthesis says what happens to the conversation.
 const HOW: Record<string, string> = { resend: term('reprompt'), start: term('start'), restart: term('refresh') };
 const COST: Record<string, string> = { resend: '（会話は残る）', start: '（新しいペインで始める）', restart: '（会話が消える）' };
-const INTRO = `${term('team-definition')}の${term('description')}だけを変えたときは、ずれが出ないので、ここには出ません。`;
+const INTRO = `${term('team-template')}の${term('description')}だけを変えたときは、ずれが出ないので、ここには出ません。`;
 
 // press keeps a press out of the page underneath and calls the action.
 const press = (fn: () => unknown) => (e: { preventDefault: () => void }): void => { e.preventDefault(); fn(); };
@@ -46,7 +46,7 @@ export function BandButton(): JSX.Element {
     class="apl-bandbtn"
     data-apl="open"
     aria-haspopup="dialog"
-    title={`${term('team-definition')}を直したあと、まだ${term('apply')}していない人`}
+    title={`${term('team-template')}を直したあと、まだ${term('apply')}していない人`}
     aria-label={`${term('apply')}していない変更 ${n}`}
     hidden={n <= 0}
     onClick={press(openSheet)}
@@ -57,7 +57,7 @@ export function BandButton(): JSX.Element {
 // The server names each change's document by the path a screen shows
 // (".hergy/roles/builder.yaml", ".hergy/teams/core/agreement.md"). A role's
 // rule opens on the role screen, the team's own rules on its rules tab, and
-// everything else a member reads opens on its team definition.
+// everything else a member reads opens on its team template.
 const baseName = (p: string | undefined): string => String(p == null ? '' : p).replace(/\\/g, '/').split('/').pop() || '';
 function roleOf(path: string | undefined): string {
   const m = /(^|\/)roles\/([^/]+)$/.exec(String(path == null ? '' : path).replace(/\\/g, '/'));
@@ -108,7 +108,7 @@ function Sheet(): JSX.Element | null {
 
 function Team({ group }: { group: ApplyTeam }): JSX.Element {
   const def = group.definition && group.definition !== group.team
-    ? <>（{term('team-definition')} <code>{group.definition}</code>）</>
+    ? <>（{term('team-template')} <code>{group.definition}</code>）</>
     : '';
   const where = group.project_name ? <span class="apl-where">{group.project_name}</span> : '';
   const notes = (group.notes || []).map((t) => <p class="apl-tnote">{t}</p>);
@@ -116,7 +116,7 @@ function Team({ group }: { group: ApplyTeam }): JSX.Element {
   // stands in the same words hergy status uses (the row of 動き says the same).
   const broken = group.error ? <p class="apl-err" data-role="definition-error">{group.error}</p> : '';
   return <div class="apl-team">
-    <div class="apl-th">{`${term('team')} `}<code>{group.team}</code>{def}{where}</div>
+    <div class="apl-th">{`${term('team-instance')} `}<code>{group.team}</code>{def}{where}</div>
     {broken}
     {notes}
     <div class="apl-ms">{(group.members || []).map((m) => <Member m={m} group={group} />)}</div>

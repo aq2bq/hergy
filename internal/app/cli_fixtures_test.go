@@ -57,7 +57,7 @@ func workersFixture(t *testing.T) {
 	workersProject(t, f)
 }
 
-// workersProject lays the team definition and the profiles the hire tests use,
+// workersProject lays the team template and the profiles the hire tests use,
 // in a project of its own, and says nothing about a team running.
 func workersProject(t *testing.T, f *fixture) {
 	t.Helper()
@@ -73,7 +73,7 @@ func workersProject(t *testing.T, f *fixture) {
 		"version: 1\nprofiles:\n  seeker:\n    kind: claude\n  developer:\n    kind: codex\n")
 }
 
-// descriptionTeam writes one local team definition whose team.yaml writes the given
+// descriptionTeam writes one local team template whose team.yaml writes the given
 // description line (empty for a definition that writes none), over the starter
 // team's own files, so show, up --dry and validate read a definition. The
 // starter files are written the first time only; every later call rewrites

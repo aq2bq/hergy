@@ -27,14 +27,14 @@ for (const width of [1440, 1000, 640]) {
   await expect(role).toBeVisible(); await expect(row.locator('.prose-column:visible')).toHaveCount(1);
   const originalRole = readFileSync(path.join(app.proj, '.hergy/roles/builder.md'), 'utf8');
   await role.getByRole('textbox').fill(originalRole + '\n# ロールの編集\n');
-  await row.locator('.prose-documents').getByRole('button', { name: /^チームの規則 core / }).click();
+  await row.locator('.prose-documents').getByRole('button', { name: /^チームテンプレートの規則 core / }).click();
   await expect(team).toHaveValue(originalTeam + '\n# 残す下書き\n');
   await expect(builder).toContainText('未保存');
   await builder.click(); await role.getByRole('button', { name: '保存', exact: true }).click();
   await expect(role.locator('.prose-status')).toContainText('保存しました');
   expect(readFileSync(path.join(app.proj, '.hergy/teams/core/agreement.md'), 'utf8')).toBe(originalTeam);
   expect(readFileSync(path.join(app.proj, '.hergy/roles/builder.md'), 'utf8')).toBe(originalRole + '\n# ロールの編集\n');
-  await row.locator('.prose-documents').getByRole('checkbox', { name: 'チームの規則 core を並べる' }).check();
+  await row.locator('.prose-documents').getByRole('checkbox', { name: 'チームテンプレートの規則 core を並べる' }).check();
   await expect(row.locator('.prose-column:visible')).toHaveCount(2);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
  });

@@ -1,8 +1,8 @@
 version: 1
-# description is required: one line saying which case this team is meant for. The
-# places a person picks a definition (the team list, a definition's screen, the
+# description is required: one line saying which case this team template is meant for. The
+# places a person picks a team template (the template list, the template screen, the
 # start sheet and hergy show) read it. Write your own here.
-description: which case this team is meant for, in one line
+description: which case this team template is meant for, in one line
 members:
   - name: lead
     role: lead

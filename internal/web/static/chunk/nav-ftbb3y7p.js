@@ -19,7 +19,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-v377b26v.js";
+} from "./nav-mw8xkdfk.js";
 import {
   term,
   Refusal2,
@@ -28,10 +28,10 @@ import {
   del2,
   saved2,
   problemText2
-} from "./nav-3ap05btp.js";
+} from "./nav-9h2qsf9e.js";
 import {
   resource
-} from "./nav-5t5wgaqh.js";
+} from "./nav-1yheef89.js";
 
 // lib/conflict.tsx
 var str = (v) => typeof v === "string" ? v : "";
@@ -344,7 +344,7 @@ var TEAM = { fields: [
   { key: "workers", label: term("worker"), get: (v) => v.workers.map((w) => ({ from: w.from, purpose: w.purpose, profile: w.profile })) }
 ] };
 var TEAM_AGREEMENT = { fields: [
-  { key: "text", label: term("team-agreement"), get: (v) => v.text }
+  { key: "text", label: term("team-template-agreement"), get: (v) => v.text }
 ] };
 var PROFILE = { fields: [
   { key: "name", label: "名前（保存先のファイルも変わる）", get: (v) => v.name },
@@ -1173,7 +1173,7 @@ function editTeam(identity, input) {
   const teamYaml = textEditing("team", { ...scope(), text: input.teamText || "", hash: input.hash, part: "team", problem: input.readable === false ? "unreadable" : "" }, () => meta.value.name);
   const agreementYaml = textEditing("team", { ...scope(), text: input.agreementText ?? input.agreement?.text ?? "", hash: input.agreementHash, part: "agreement" }, () => meta.value.name);
   const bornValue = () => ({ name: meta.value.name, team: teamDocument(team.read.value.draft), agreement: agreement.read.value.draft.text });
-  const bornShape = { fields: [{ key: "name", label: "名前（保存先のファイルも変わる）", get: (v) => v.name }, { key: "team", label: term("team-definition"), get: (v) => v.team }, { key: "agreement", label: term("team-agreement"), get: (v) => v.agreement }] };
+  const bornShape = { fields: [{ key: "name", label: "名前（保存先のファイルも変わる）", get: (v) => v.name }, { key: "team", label: term("team-template"), get: (v) => v.team }, { key: "agreement", label: term("team-template-agreement"), get: (v) => v.agreement }] };
   if (meta.value.seeded)
     set({ born: bornValue() });
   function changedOptions(next) {
@@ -1321,7 +1321,7 @@ function editTeam(identity, input) {
     },
     moveTo: (target) => {
       if (!meta.value.fresh || target.name !== null)
-        throw new Error(`保存前の${term("team-definition")}だけ${term("place")}を変えられます`);
+        throw new Error(`保存前の${term("team-template")}だけ${term("place")}を変えられます`);
       const next = editTeam(target, { name: meta.value.name, team: teamDocument(null), hash: "", agreement: null, agreementHash: "", how: meta.value.how, base: meta.value.base, seeded: false });
       const carry = next.take();
       carry.folder = { ...snapshot(meta.value), seeded: false, teamPath: "", agreementPath: "" };

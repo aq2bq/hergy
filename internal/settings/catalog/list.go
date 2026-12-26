@@ -5,7 +5,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// Entry is one row of the team definition list a screen shows (C1): what a
+// Entry is one row of the team template list a screen shows (C1): what a
 // person reads about a name without being told which layer it came from (I11).
 type Entry struct {
 	// Name is the definition's name: the directory under teams/.
@@ -25,7 +25,7 @@ type Entry struct {
 	Err error
 }
 
-// Entries is every team definition a name resolves to, as a list shows it (C1,
+// Entries is every team template a name resolves to, as a list shows it (C1,
 // I11): one row per name, the project's own where both layers hold the name. A
 // name that is there but does not read is a row too, with Err set: the list does
 // not drop a definition because its file is broken (spec/31 D1).
@@ -56,7 +56,7 @@ func (c *Catalog) Entries() []Entry {
 	return out
 }
 
-// Read reads one team definition by name, the one way a name is resolved (K1,
+// Read reads one team template by name, the one way a name is resolved (K1,
 // I11): the project's own first, then the one outside it. A screen reads by name
 // alone through this, so no screen is handed a layer; validate and the screens
 // that show one layer take Definition.

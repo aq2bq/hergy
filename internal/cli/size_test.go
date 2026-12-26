@@ -21,9 +21,9 @@ type sizedTeam struct {
 	roleChars int
 }
 
-// writeSizedTeam writes one team definition whose own agreement holds n rules of
+// writeSizedTeam writes one team template whose own agreement holds n rules of
 // the text it is given, and a layer's role document with one harmless rule. The
-// size of a team definition is the prompt part of its own rules (d-00a9): its
+// size of a team template is the prompt part of its own rules (d-00a9): its
 // agreement's Markdown, with no template written. The size of a role document is
 // the part of it that goes into the prompt.
 func writeSizedTeam(t *testing.T, f *fixture, global bool, name string, n int, text string) sizedTeam {
@@ -59,7 +59,7 @@ func writeSizedTeam(t *testing.T, f *fixture, global bool, name string, n int, t
 }
 
 // TestValidateCountsTheSizeAndWarnsWithoutFailing: hergy validate prints each
-// team definition's own size and each role document's own size, with the
+// team template's own size and each role document's own size, with the
 // provisional budget beside them, and warns over the budget without failing
 // (d-00a9, d-b87a). A per-member total is nowhere.
 func TestValidateCountsTheSizeAndWarnsWithoutFailing(t *testing.T) {
@@ -131,7 +131,7 @@ func TestValidateTellsTwoDefinitionsOfTheSameNameApart(t *testing.T) {
 	}
 }
 
-// TestValidateSizesADefinitionThatDoesNotRead: a team definition whose check
+// TestValidateSizesADefinitionThatDoesNotRead: a team template whose check
 // stops (a worker names a profile that is not there) still has its size in the
 // list: the file reads, so the size can be measured (T13 R1). The size is the
 // effective definition's, the one the screen's list shows.

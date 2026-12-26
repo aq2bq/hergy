@@ -16,7 +16,7 @@ import (
 )
 
 // This file gathers what the profile screens show (r-c683): the two
-// profiles.yaml files and the profiles they hold, the team definitions that read
+// profiles.yaml files and the profiles they hold, the team templates that read
 // them and the members and workers that name a profile, and the problems the
 // same reading the command line uses found. The screens decide nothing of the
 // model themselves; they lay out what this reading returned.
@@ -142,7 +142,7 @@ type p2Assign struct {
 	Empty bool        `json:"empty"`
 }
 
-// p2Team is one team definition's card. Place is the layer whose team.yaml the
+// p2Team is one team template's card. Place is the layer whose team.yaml the
 // card's save writes: a name resolves to the project's own first and the global
 // one otherwise (d-0f32), so a global definition is saved into the global file,
 // and every project that reads it changes. The screen shows the place for that
@@ -225,7 +225,7 @@ type p2File struct {
 	problems []settings.Problem
 }
 
-// p2Member and p2Worker are one person of a team definition that names a
+// p2Member and p2Worker are one person of a team template that names a
 // profile.
 type p2Member struct {
 	Name    string
@@ -239,7 +239,7 @@ type p2Worker struct {
 	Profile string
 }
 
-// p2Def is one team definition and the people that read profiles.
+// p2Def is one team template and the people that read profiles.
 type p2Def struct {
 	name    string
 	path    string
@@ -250,7 +250,7 @@ type p2Def struct {
 	hash    string
 }
 
-// p2Read reads both profiles.yaml files and every team definition.
+// p2Read reads both profiles.yaml files and every team template.
 func (s *Server) p2Read() (p2File, p2File, []p2Def) {
 	project := s.p2ReadFile(p2Project, s.cat.ProjectProfileFile())
 	shared := s.p2ReadFile(p2Shared, s.cat.SharedProfileFile())
@@ -296,7 +296,7 @@ func p2Label(file string) string {
 	return "プロジェクト"
 }
 
-// p2Defs reads every team definition's members and workers. It reads the YAML
+// p2Defs reads every team template's members and workers. It reads the YAML
 // directly rather than through definition.Read, because a definition whose
 // profile is missing still has to be shown and fixed here.
 func (s *Server) p2Defs() []p2Def {

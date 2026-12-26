@@ -93,14 +93,14 @@ test('AC-6e5b four member columns hold ten workers and keep turns above the memb
   expect(document.querySelectorAll('.hq-tile')).toHaveLength(2);
   expect(tile.querySelector('.hq-tc').textContent).toContain('メンバー 4人');
   expect(tile.querySelector('.hq-tc').textContent).toContain('ワーカー 10人');
-  expect(tile.querySelector('.hq-tactions a').textContent).toBe('チーム定義を開く');
+  expect(tile.querySelector('.hq-tactions a').textContent).toBe('チームテンプレートを開く');
   expect(tile.querySelector('.hq-tactions a').getAttribute('href')).toContain('/teams?open=');
   expect(tile.querySelector('[data-hq="apply"]').textContent).toContain('反映していない変更');
-  expect(tile.querySelector('[data-hq="stop"]').textContent).toBe('チームを終了する…');
+  expect(tile.querySelector('[data-hq="stop"]').textContent).toBe('チームインスタンスを終了する…');
   const idleTile = document.querySelector('.hq-tile[data-team="idle"]');
-  expect(idleTile.querySelector('.hq-tactions a').textContent).toBe('チーム定義を開く');
+  expect(idleTile.querySelector('.hq-tactions a').textContent).toBe('チームテンプレートを開く');
   expect(idleTile.querySelector('[data-hq="apply"]')).toBe(null);
-  expect(idleTile.querySelector('[data-hq="stop"]').textContent).toBe('チームを終了する…');
+  expect(idleTile.querySelector('[data-hq="stop"]').textContent).toBe('チームインスタンスを終了する…');
 
   const figure = tile.querySelector('svg.hq-svg.packed');
   const [, width] = figure.getAttribute('viewBox').match(/^0 0 (\d+) /);

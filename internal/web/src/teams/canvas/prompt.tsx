@@ -81,7 +81,7 @@ const prange = (a: number, b: number): string => (b - a > 1 ? `${a + 1}–${b}` 
 // d-20ac: a definition with a problem is not given a prompt, by hergy up or by
 // this column. The words are the screen's own; the problem itself is the
 // server's, under the canvas.
-const PROMPT_BLOCKED = `この${term('team-definition')}には問題があるので、hergy は${term('prompt')}を組みません（hergy up も止まります）。下の${term('settings-check')}の欄の問題を直すと、ここに出ます。`;
+const PROMPT_BLOCKED = `この${term('team-template')}には問題があるので、hergy は${term('prompt')}を組みません（hergy up も止まります）。下の${term('settings-check')}の欄の問題を直すと、ここに出ます。`;
 
 // MemberPrompt is the プロンプト tab's member text (r-1af1, r-f0be). It is built
 // where the whole-text panel builds it, with the same running team, so the same

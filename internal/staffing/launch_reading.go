@@ -13,7 +13,7 @@ func (l *Launch) Name() name.TeamName {
 	return team
 }
 
-// Definition names the team definition used at up.
+// Definition names the team template used at up.
 func (l *Launch) Definition() string { return l.registration.Definition }
 
 // Location records the definition's project and the chosen terminal workspace.

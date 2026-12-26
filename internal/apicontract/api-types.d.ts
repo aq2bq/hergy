@@ -29,8 +29,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * チーム定義の一覧
-         * @description チーム定義ごとに、プロジェクトとグローバルの読み取り、集計、YAML タブのファイルを返す。
+         * チームテンプレートの一覧
+         * @description チームテンプレートごとに、プロジェクトとグローバルの読み取り、集計、YAML タブのファイルを返す。
          */
         get: operations["listTeams"];
         put?: never;
@@ -48,7 +48,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** チーム定義を消すと何が消えるかを読む */
+        /** チームテンプレートを消すと何が消えるかを読む */
         get: operations["getDangerLossTeam"];
         put?: never;
         post?: never;
@@ -99,7 +99,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** チームを終了すると何が閉じるかを読む */
+        /** チームインスタンスを終了すると何が閉じるかを読む */
         get: operations["getDangerLossActivity"];
         put?: never;
         post?: never;
@@ -117,19 +117,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * チーム定義を 1 件読む
-         * @description 指定した場所のチーム定義とチームの規則を返す。
+         * チームテンプレートを 1 件読む
+         * @description 指定した場所のチームテンプレートとチームテンプレートの規則を返す。
          */
         get: operations["getTeam"];
         /**
-         * チーム定義を保存する
-         * @description チーム定義、チームの規則、または YAML の全文を保存する。
+         * チームテンプレートを保存する
+         * @description チームテンプレート、チームテンプレートの規則、または YAML の全文を保存する。
          */
         put: operations["saveTeam"];
         post?: never;
         /**
-         * チーム定義を消す
-         * @description 指定した場所のチーム定義とチームの規則を消し、残った一覧を返す。
+         * チームテンプレートを消す
+         * @description 指定した場所のチームテンプレートとチームテンプレートの規則を消し、残った一覧を返す。
          */
         delete: operations["deleteTeam"];
         options?: never;
@@ -146,7 +146,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 停止中のチーム定義の名前を変更する */
+        /** 停止中のチームテンプレートの名前を変更する */
         post: operations["renameTeam"];
         delete?: never;
         options?: never;
@@ -164,8 +164,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * チーム定義の下書きを検査する
-         * @description チーム定義、チームの規則、YAML 全文、またはワーカーの初期プロンプトを検査する。
+         * チームテンプレートの下書きを検査する
+         * @description チームテンプレート、チームテンプレートの規則、YAML 全文、またはワーカーの初期プロンプトを検査する。
          */
         post: operations["checkTeam"];
         delete?: never;
@@ -327,7 +327,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 動いているチームの一覧 */
+        /** 動いているチームインスタンスの一覧 */
         get: operations["listActivity"];
         put?: never;
         post?: never;
@@ -344,7 +344,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 動いているチームを 1 つ開く */
+        /** 動いているチームインスタンスを 1 つ開く */
         get: operations["getActivity"];
         /** アクティビティは読むだけなので断る */
         put: operations["saveActivity"];
@@ -399,7 +399,7 @@ export interface paths {
         };
         /**
          * 反映していない変更の一覧
-         * @description 動いているチームを保存した定義と比べ、メンバーごとにずれと反映の仕方を返す。ずれのあるチームとメンバーだけを返す。
+         * @description 動いているチームインスタンスを保存したチームテンプレートと比べ、メンバーごとにずれと反映の仕方を返す。ずれのあるチームインスタンスとメンバーだけを返す。
          */
         get: operations["listApply"];
         put?: never;
@@ -460,7 +460,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 並べたプロジェクトのチーム定義 */
+        /** 並べたプロジェクトのチームテンプレート */
         get: operations["listHQTeams"];
         put?: never;
         post?: never;
@@ -528,7 +528,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 動いているチーム */
+        /** 動いているチームインスタンス */
         get: operations["listHQRunning"];
         put?: never;
         post?: never;
@@ -581,7 +581,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** チームを起動する */
+        /** チームインスタンスを起動する */
         post: operations["startHQLaunch"];
         delete?: never;
         options?: never;
@@ -616,7 +616,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** チームを終了する */
+        /** チームインスタンスを終了する */
         post: operations["stopHQTeam"];
         delete?: never;
         options?: never;
@@ -643,7 +643,7 @@ export interface components {
             text: string;
             /** @description 文の何行目か（1 から） */
             line?: number;
-            /** @description 問題が立つチーム定義名（並べたプロジェクトの検査など） */
+            /** @description 問題が立つチームテンプレート名（並べたプロジェクトの検査など） */
             definition?: string;
             /** @description 組み合わせの問題が指すロール名 */
             role?: string;
@@ -807,7 +807,7 @@ export interface components {
         };
         /** @description POST /api/role/check の答え（spec-boundary 5）。問題、メンバーが読む Markdown、変更が動かした行と規則の矢印、その文書を読むメンバー。 */
         RoleCheck: {
-            /** @description チームとメンバーのひな形の固定文の文字数 */
+            /** @description チームテンプレートとメンバーのプロンプトの固定文の文字数 */
             template_size?: number;
             /** @description 見つかった問題 */
             problems: components["schemas"]["Problem"][];
@@ -849,7 +849,7 @@ export interface components {
         };
         /** @description そのロールの文書を読むメンバー 1 人。 */
         RoleReader: {
-            /** @description そのメンバーがいるチーム定義の名前 */
+            /** @description そのメンバーがいるチームテンプレートの名前 */
             definition: string;
             /** @description メンバー名 */
             member: string;
@@ -1034,7 +1034,7 @@ export interface components {
         };
         /** @description プロファイルを使う人 1 人。 */
         ProfileChip: {
-            /** @description その人がいるチーム定義の名前 */
+            /** @description その人がいるチームテンプレートの名前 */
             def: string;
             /** @description その人の識別子（m-<番号> はメンバー、w-<番号> はワーカー） */
             id: string;
@@ -1044,7 +1044,7 @@ export interface components {
             role: string;
             /** @description その人がワーカーか */
             worker: boolean;
-            /** @description そのチーム定義がプロジェクトのものか（グローバルのものなら false） */
+            /** @description そのチームテンプレートがプロジェクトのものか（グローバルのものなら false） */
             local: boolean;
         };
         /** @description YAML タブが読むファイル 1 つ。全体の文と、その文の問題。 */
@@ -1168,43 +1168,43 @@ export interface components {
             /** @description 名前を変えたとき、そのプロファイル名を名指す team.yaml も書き換えるか */
             rename_users?: boolean;
         };
-        /** @description 動いているチームのアクティビティと数 */
+        /** @description 動いているチームインスタンスのアクティビティと数 */
         ActivityList: {
-            /** @description アクティビティを表示するチームの一覧 */
+            /** @description アクティビティを表示するチームインスタンスの一覧 */
             items: components["schemas"]["ActivityItem"][];
-            /** @description 動いているチームの数 */
+            /** @description 動いているチームインスタンスの数 */
             running: number;
             /** @description 人間を待っているメンバーの数 */
             waiting: number;
             /** @description Rex を読めたかと、読めない理由 */
             rex: components["schemas"]["ActivityNote"];
         };
-        /** @description アクティビティの一覧にあるチームの札 1 件 */
+        /** @description アクティビティの一覧にあるチームインスタンスの札 1 件 */
         ActivityItem: {
-            /** @description チーム名 */
+            /** @description チームインスタンス名 */
             name: string;
-            /** @description チームの状態と長さ */
+            /** @description チームインスタンスの状態と長さ */
             summary: components["schemas"]["ActivitySummary"];
-            /** @description チーム定義を読めない理由。読めるときは空 */
+            /** @description チームテンプレートを読めない理由。読めるときは空 */
             error: string;
-            /** @description チームが属するプロジェクトの場所 */
+            /** @description チームインスタンスが属するプロジェクトの場所 */
             project: string;
             /** @description プロジェクト名 */
             project_name: string;
             /**
-             * @description 起動元のチーム定義の置き場所
+             * @description 起動元のチームテンプレートの置き場所
              * @enum {string}
              */
             place: "project" | "global";
-            /** @description チームが動いているワークスペース */
+            /** @description チームインスタンスが動いているワークスペース */
             workspace: components["schemas"]["ActivitySpace"];
         };
-        /** @description アクティビティの札に出すチームの状態 */
+        /** @description アクティビティの札に出すチームインスタンスの状態 */
         ActivitySummary: {
-            /** @description チームの起動元になったチーム定義名 */
+            /** @description チームインスタンスの起動元になったチームテンプレート名 */
             definition: string;
             /**
-             * @description チームのアクティビティ状態
+             * @description チームインスタンスのアクティビティ状態
              * @enum {string}
              */
             state: "waiting-for-permission" | "handed" | "stalled" | "working";
@@ -1214,7 +1214,7 @@ export interface components {
             board_rank: number;
             /** @description アクティビティ状態が続いている長さと開始時刻。ないときは省略 */
             since?: components["schemas"]["ActivitySince"] | null;
-            /** @description ターンの持ち主（hergy の見張りが記録したもの）。見張りが見ていないチームでは省略 */
+            /** @description ターンの持ち主（hergy の見張りが記録したもの）。見張りが見ていないチームインスタンスでは省略 */
             turn?: components["schemas"]["ActivityTurn"] | null;
         };
         /** @description ターンの持ち主と、誰から受けたか */
@@ -1250,23 +1250,23 @@ export interface components {
             /** @description 読み取り元を読めない理由。読めたときは空 */
             text: string;
         };
-        /** @description アクティビティのチームが動いているワークスペース */
+        /** @description アクティビティのチームインスタンスが動いているワークスペース */
         ActivitySpace: {
             /** @description ワークスペースの ID */
             id: string;
             /** @description ワークスペース名 */
             label: string;
         };
-        /** @description 開いたチームの札のデータ */
+        /** @description 開いたチームインスタンスの札のデータ */
         ActivityOpened: {
-            /** @description チームのメンバーとワーカー */
+            /** @description チームインスタンスのメンバーとワーカー */
             doc: components["schemas"]["ActivityDocument"];
         };
-        /** @description チームのメンバーとワーカー */
+        /** @description チームインスタンスのメンバーとワーカー */
         ActivityDocument: {
-            /** @description チーム定義のメンバーとそれぞれの状態 */
+            /** @description チームテンプレートのメンバーとそれぞれの状態 */
             nodes: components["schemas"]["ActivityNode"][];
-            /** @description チームのワーカーとそれぞれの状態 */
+            /** @description チームインスタンスのワーカーとそれぞれの状態 */
             hired: components["schemas"]["ActivityNode"][];
             /** @description 人間を待っている行に出す pane の確認 1 行。表示できないときは空 */
             question: string;
@@ -1274,7 +1274,7 @@ export interface components {
             reply_targets?: components["schemas"]["ActivityReplyTarget"][];
             /**
              * Format: int64
-             * @description 停滞したチームのメンバーで最も新しい状態変化の時刻
+             * @description 停滞したチームインスタンスのメンバーで最も新しい状態変化の時刻
              */
             last_activity_at?: number;
         };
@@ -1316,33 +1316,33 @@ export interface components {
             /** @description 反映するメンバーの エージェント名 */
             members: string[];
         };
-        /** @description 動いているチームの、保存した定義とのずれ */
+        /** @description 動いているチームインスタンスの、保存したチームテンプレートとのずれ */
         ApplyList: {
             /** @description Rex を読めたかと、読めない理由 */
             rex: components["schemas"]["ActivityNote"];
             /** @description 反映していない変更の数 */
             count: number;
-            /** @description ずれのあるチーム */
+            /** @description ずれのあるチームインスタンス */
             teams: components["schemas"]["ApplyTeam"][];
         };
-        /** @description 保存した定義とずれている動いているチーム */
+        /** @description 保存したチームテンプレートとずれている動いているチームインスタンス */
         ApplyTeam: {
-            /** @description チーム名 */
+            /** @description チームインスタンス名 */
             team: string;
-            /** @description チームの起動元になったチーム定義名 */
+            /** @description チームインスタンスの起動元になったチームテンプレート名 */
             definition: string;
-            /** @description チームが属するプロジェクトのパス */
+            /** @description チームインスタンスが属するプロジェクトのパス */
             project: string;
-            /** @description チームが属するプロジェクト名 */
+            /** @description チームインスタンスが属するプロジェクト名 */
             project_name: string;
-            /** @description チーム定義を組み立てられない理由。組み立てられないチームには反映するメンバーがいない */
+            /** @description チームテンプレートを組み立てられない理由。組み立てられないチームインスタンスには反映するメンバーがいない */
             error?: string;
-            /** @description メンバーごとではなくチームの知らせ（ワーカーのプロファイルの変更など） */
+            /** @description メンバーごとではなくチームインスタンスの知らせ（ワーカーのプロファイルの変更など） */
             notes: string[];
             /** @description ずれのあるメンバー */
             members: components["schemas"]["ApplyMember"][];
         };
-        /** @description 保存した定義とずれているメンバーと、反映の仕方 */
+        /** @description 保存したチームテンプレートとずれているメンバーと、反映の仕方 */
         ApplyMember: {
             /** @description メンバーの エージェント名 */
             name: string;
@@ -1393,7 +1393,7 @@ export interface components {
             current: components["schemas"]["HQProject"];
             /** @description 本部に表示するプロジェクト */
             projects: components["schemas"]["HQProject"][];
-            /** @description グローバルのチーム定義、ロール、プロファイルの数 */
+            /** @description グローバルのチームテンプレート、ロール、プロファイルの数 */
             global: components["schemas"]["HQGlobal"];
         };
         /** @description 本部に表示するプロジェクト */
@@ -1412,41 +1412,41 @@ export interface components {
             exists: boolean;
             /** @description プロジェクトに hergy の設定があるか */
             has_hergy: boolean;
-            /** @description チーム定義の数 */
+            /** @description チームテンプレートの数 */
             definitions: number;
             /** @description ロールの数 */
             roles: number;
             /** @description プロファイルの数 */
             profiles: number;
-            /** @description 動いているチームの数 */
+            /** @description 動いているチームインスタンスの数 */
             running: number;
-            /** @description 最後にチームを起動した時刻 */
+            /** @description 最後にチームインスタンスを起動した時刻 */
             last_launch?: string;
-            /** @description チーム定義を最後に起動したワークスペース */
+            /** @description チームテンプレートを最後に起動したワークスペース */
             last_workspace?: components["schemas"]["HQWorkspace"] | null;
             /** @description 並んでいないプロジェクトを候補に出す理由 */
             source?: string;
         };
-        /** @description グローバルの設定が持つチーム定義、ロール、プロファイルの数 */
+        /** @description グローバルの設定が持つチームテンプレート、ロール、プロファイルの数 */
         HQGlobal: {
             /** @description グローバルの設定の場所 */
             path: string;
             /** @description 画面に表示するグローバルの設定の場所 */
             display: string;
-            /** @description グローバルのチーム定義の数 */
+            /** @description グローバルのチームテンプレートの数 */
             definitions: number;
             /** @description グローバルのロールの数 */
             roles: number;
             /** @description グローバルのプロファイルの数 */
             profiles: number;
         };
-        /** @description プロジェクトとグローバル設定ごとの、チーム定義の一覧 */
+        /** @description プロジェクトとグローバル設定ごとの、チームテンプレートの一覧 */
         HQTeamGroups: {
             role_readers?: components["schemas"]["RoleReadership"];
-            /** @description 本部に表示するチーム定義のまとまり */
+            /** @description 本部に表示するチームテンプレートのまとまり */
             groups: components["schemas"]["HQTeamGroup"][];
         };
-        /** @description 1 つのプロジェクトまたはグローバル設定の、チーム定義の一覧 */
+        /** @description 1 つのプロジェクトまたはグローバル設定の、チームテンプレートの一覧 */
         HQTeamGroup: {
             /** @description この一覧が属するプロジェクト */
             project?: components["schemas"]["HQRef"] | null;
@@ -1458,7 +1458,7 @@ export interface components {
             path?: string;
             /** @description 画面に表示する場所 */
             display?: string;
-            /** @description この場所にあるチーム定義 */
+            /** @description この場所にあるチームテンプレート */
             list: components["schemas"]["TeamList"];
             /** @description グローバル設定の名前を上書きするプロジェクト */
             overridden_by?: {
@@ -1545,44 +1545,44 @@ export interface components {
             /** @description 画面に表示するプロジェクトの場所 */
             display: string;
         };
-        /** @description 本部が読む動いているチーム */
+        /** @description 本部が読む動いているチームインスタンス */
         HQRunning: {
             /** @description Rex を読めたかと、読めない理由 */
             rex: components["schemas"]["ActivityNote"];
-            /** @description 動いているチームの一覧 */
+            /** @description 動いているチームインスタンスの一覧 */
             teams: components["schemas"]["HQRunningTeam"][];
         };
-        /** @description 本部の一覧にある動いているチーム */
+        /** @description 本部の一覧にある動いているチームインスタンス */
         HQRunningTeam: {
-            /** @description チーム名 */
+            /** @description チームインスタンス名 */
             team: string;
-            /** @description チームの起動元になったチーム定義名 */
+            /** @description チームインスタンスの起動元になったチームテンプレート名 */
             definition: string;
-            /** @description チーム定義を読んだ場所 */
+            /** @description チームテンプレートを読んだ場所 */
             place: string;
-            /** @description チームが属するプロジェクトの場所 */
+            /** @description チームインスタンスが属するプロジェクトの場所 */
             project: string;
             /** @description プロジェクト名 */
             project_name: string;
-            /** @description チームが動いているワークスペース */
+            /** @description チームインスタンスが動いているワークスペース */
             workspace: components["schemas"]["HQWorkspace"];
-            /** @description チームが使っている tab */
+            /** @description チームインスタンスが使っている tab */
             tab: components["schemas"]["HQTab"];
-            /** @description チームが起動中か */
+            /** @description チームインスタンスが起動中か */
             starting: boolean;
             /** @description 起動中の操作 ID */
             launch?: string;
-            /** @description チーム定義のメンバー */
+            /** @description チームテンプレートのメンバー */
             members: components["schemas"]["HQMember"][];
-            /** @description チームが雇ったワーカー */
+            /** @description チームインスタンスが雇ったワーカー */
             workers: components["schemas"]["HQWorker"][];
             /** @description 人間の入力を待つメンバーと返答先 */
             reply_targets?: components["schemas"]["ActivityReplyTarget"][];
             /** @description 人間を待っているメンバー名 */
             waiting: string[];
-            /** @description チーム定義にいて agent が動いていないメンバー名 */
+            /** @description チームテンプレートにいて agent が動いていないメンバー名 */
             not_up: string[];
-            /** @description チーム定義を組み立てられない理由。組み立てられるときは省略 */
+            /** @description チームテンプレートを組み立てられない理由。組み立てられるときは省略 */
             error?: string;
         };
         /** @description Rex のワークスペース */
@@ -1593,21 +1593,21 @@ export interface components {
             label: string;
             /** @description Rex で選択中か */
             focused?: boolean;
-            /** @description ワークスペースで動いているチーム名 */
+            /** @description ワークスペースで動いているチームインスタンス名 */
             team?: string;
-            /** @description 動いているチームが属するプロジェクトの場所 */
+            /** @description 動いているチームインスタンスが属するプロジェクトの場所 */
             team_project?: string;
-            /** @description このワークスペースで最後に動いたチーム名 */
+            /** @description このワークスペースで最後に動いたチームインスタンス名 */
             last_team?: string;
         };
-        /** @description チームが使っている tab */
+        /** @description チームインスタンスが使っている tab */
         HQTab: {
             /** @description tab の ID */
             id: string;
             /** @description tab の名前 */
             label: string;
         };
-        /** @description 動いているチームのメンバー */
+        /** @description 動いているチームインスタンスのメンバー */
         HQMember: {
             /** @description メンバー名 */
             name: string;
@@ -1618,7 +1618,7 @@ export interface components {
             /** @description メンバーのアクティビティ状態 */
             state: string;
         };
-        /** @description チームが雇ったワーカー */
+        /** @description チームインスタンスが雇ったワーカー */
         HQWorker: {
             /** @description ワーカー名 */
             name: string;
@@ -1632,47 +1632,47 @@ export interface components {
             /** @description Rex が読むワークスペース */
             workspaces: components["schemas"]["HQWorkspace"][];
         };
-        /** @description チーム定義を起動する欄の選択肢 */
+        /** @description チームテンプレートを起動する欄の選択肢 */
         HQLaunchOptions: {
-            /** @description 起動するチーム定義名 */
+            /** @description 起動するチームテンプレート名 */
             definition: string;
-            /** @description チーム定義の説明（このチームが想定するケース） */
+            /** @description チームテンプレートの説明（想定するケース） */
             description: string;
-            /** @description チーム定義を読む場所 */
+            /** @description チームテンプレートを読む場所 */
             place: string;
-            /** @description チーム定義が属するプロジェクト */
+            /** @description チームテンプレートが属するプロジェクト */
             project?: components["schemas"]["HQRef"] | null;
-            /** @description 起動するチーム定義のメンバー */
+            /** @description 起動するチームテンプレートのメンバー */
             members: components["schemas"]["HQMember"][];
-            /** @description グローバルのチーム定義を起動できるプロジェクト */
+            /** @description グローバルのチームテンプレートを起動できるプロジェクト */
             projects?: components["schemas"]["HQLaunchProject"][];
-            /** @description 同じ名前で動いているチーム */
+            /** @description 同じ名前で動いているチームインスタンス */
             clash: components["schemas"]["HQClash"][];
-            /** @description チーム名が重なるときに提案する名前 */
+            /** @description チームインスタンス名が重なるときに提案する名前 */
             suggested_name: string;
-            /** @description チーム定義を最後に起動したワークスペース */
+            /** @description チームテンプレートを最後に起動したワークスペース */
             last_workspace?: components["schemas"]["HQWorkspace"] | null;
             /** @description 新しく作るワークスペース名 */
             new_workspace_name: string;
             /** @description 起動先に選べるワークスペース */
             workspaces: components["schemas"]["HQWorkspaceChoice"][];
         };
-        /** @description グローバルのチーム定義を起動できるプロジェクト */
+        /** @description グローバルのチームテンプレートを起動できるプロジェクト */
         HQLaunchProject: {
             /** @description プロジェクトの場所 */
             path: string;
             /** @description プロジェクト名 */
             name: string;
-            /** @description チーム定義をこのプロジェクトで起動できるか */
+            /** @description チームテンプレートをこのプロジェクトで起動できるか */
             available: boolean;
             /** @description 起動できない理由。起動できるときは空 */
             reason: string;
         };
-        /** @description 同じ名前で動いているチーム */
+        /** @description 同じ名前で動いているチームインスタンス */
         HQClash: {
-            /** @description 動いているチーム名 */
+            /** @description 動いているチームインスタンス名 */
             team: string;
-            /** @description チームが属するプロジェクトの場所 */
+            /** @description チームインスタンスが属するプロジェクトの場所 */
             project: string;
         };
         /** @description 起動先の候補となるワークスペース */
@@ -1683,26 +1683,26 @@ export interface components {
             label: string;
             /** @description Rex で選択中か */
             focused?: boolean;
-            /** @description ワークスペースで動いているチーム名 */
+            /** @description ワークスペースで動いているチームインスタンス名 */
             team?: string;
-            /** @description 動いているチームが属するプロジェクトの場所 */
+            /** @description 動いているチームインスタンスが属するプロジェクトの場所 */
             team_project?: string;
-            /** @description このワークスペースで最後に動いたチーム名 */
+            /** @description このワークスペースで最後に動いたチームインスタンス名 */
             last_team?: string;
             /** @description 起動先として選べるか */
             selectable: boolean;
             /** @description 起動先候補の並び順の理由 */
             why: string;
         };
-        /** @description 起動するチーム定義、チーム名、ワークスペース */
+        /** @description 起動するチームテンプレート、チームインスタンス名、ワークスペース */
         HQLaunchRequest: {
-            /** @description チーム定義が属するプロジェクトの場所 */
+            /** @description チームテンプレートが属するプロジェクトの場所 */
             project: string;
-            /** @description 起動するチーム定義名 */
+            /** @description 起動するチームテンプレート名 */
             definition: string;
-            /** @description チーム定義を読む場所 */
+            /** @description チームテンプレートを読む場所 */
             place: string;
-            /** @description 省くか空なら、チーム定義名をチーム名にする（空白だけの場合も含む） */
+            /** @description 省くか空なら、チームテンプレート名をチームインスタンス名にする（空白だけの場合も含む） */
             name?: string;
             /** @description 起動先にするワークスペース */
             workspace: components["schemas"]["HQWorkspaceRequest"];
@@ -1722,9 +1722,9 @@ export interface components {
             /** @description 外したプロジェクトを戻す位置（取り消すの戻し先、d-2cce） */
             at?: number;
         };
-        /** @description 終了するチーム */
+        /** @description 終了するチームインスタンス */
         HQStopRequest: {
-            /** @description 終了するチーム名 */
+            /** @description 終了するチームインスタンス名 */
             team: string;
         };
         /** @description 起動操作の現在の状態 */
@@ -1732,25 +1732,25 @@ export interface components {
             /** @description 起動操作の状態 */
             launch: components["schemas"]["HQLaunch"];
         };
-        /** @description チームまたはメンバーの起動操作 */
+        /** @description チームインスタンスまたはメンバーの起動操作 */
         HQLaunch: {
             /** @description 起動操作の ID */
             id: string;
-            /** @description チームの起動かメンバーの起動し直しか */
+            /** @description チームインスタンスの起動かメンバーの起動し直しか */
             action: string;
-            /** @description チーム名 */
+            /** @description チームインスタンス名 */
             team: string;
-            /** @description チームの起動元になったチーム定義名 */
+            /** @description チームインスタンスの起動元になったチームテンプレート名 */
             definition: string;
-            /** @description チーム定義を読んだ場所 */
+            /** @description チームテンプレートを読んだ場所 */
             place: string;
-            /** @description チームが属するプロジェクトの場所 */
+            /** @description チームインスタンスが属するプロジェクトの場所 */
             project: string;
             /** @description プロジェクト名 */
             project_name: string;
-            /** @description チームが使うワークスペース */
+            /** @description チームインスタンスが使うワークスペース */
             workspace: components["schemas"]["HQWorkspace"];
-            /** @description チームが使う tab */
+            /** @description チームインスタンスが使う tab */
             tab: components["schemas"]["HQTab"];
             /** @description 起動操作の状態 */
             phase: string;
@@ -1787,40 +1787,40 @@ export interface components {
             /** @description 起動時に実行した command */
             command: string;
         };
-        /** @description チーム名がすでに使われているときの断り */
+        /** @description チームインスタンス名がすでに使われているときの断り */
         HQLaunchNameTaken: {
-            /** @description チーム名が重なった理由 */
+            /** @description チームインスタンス名が重なった理由 */
             text: string;
             /** @description 文が指す欄（name） */
             at?: string;
             /** @description 重ならない名前の案 */
             suggested_name: string;
         };
-        /** @description 終了したチームと閉じた数 */
+        /** @description 終了したチームインスタンスと閉じた数 */
         HQStopped: {
-            /** @description 終了したチーム名 */
+            /** @description 終了したチームインスタンス名 */
             team: string;
-            /** @description チームの起動元になったチーム定義名 */
+            /** @description チームインスタンスの起動元になったチームテンプレート名 */
             definition?: string;
-            /** @description チームが属していたプロジェクトの場所 */
+            /** @description チームインスタンスが属していたプロジェクトの場所 */
             project: string;
-            /** @description チームが使っていたワークスペース */
+            /** @description チームインスタンスが使っていたワークスペース */
             workspace: components["schemas"]["HQWorkspace"];
             /** @description 閉じたメンバーとワーカーの数 */
             closed: components["schemas"]["HQClosed"];
-            /** @description チームを終了した時刻 */
+            /** @description チームインスタンスを終了した時刻 */
             stopped_at: string;
             /** @description 閉じたあとに git に残っているもの */
             leftovers: components["schemas"]["HQLeftovers"];
         };
-        /** @description 閉じたチームが git に残したもの。hergy は消さず、一覧と消すコマンドを示す */
+        /** @description 閉じたチームインスタンスが git に残したもの。hergy は消さず、一覧と消すコマンドを示す */
         HQLeftovers: {
-            /** @description チームが動いていた間にできた、プロジェクトのルートでないワークツリー */
+            /** @description チームインスタンスが動いていた間にできた、プロジェクトのルートでないワークツリー */
             worktrees: components["schemas"]["HQWorktree"][];
             /** @description このプロジェクトの stash の数 */
             stashes: number;
         };
-        /** @description チームが動いていた間にできたワークツリーと、消すと失うもの */
+        /** @description チームインスタンスが動いていた間にできたワークツリーと、消すと失うもの */
         HQWorktree: {
             /** @description ワークツリーの場所 */
             path: string;
@@ -1842,36 +1842,36 @@ export interface components {
             /** @description 閉じたワーカーの数 */
             workers: number;
         };
-        /** @description GET /api/team と DELETE /api/team/{name} が返すチーム定義の一覧。 */
+        /** @description GET /api/team と DELETE /api/team/{name} が返すチームテンプレートの一覧。 */
         TeamList: {
             role_readers?: components["schemas"]["RoleReadership"];
-            /** @description チーム定義ごとの読み取りと集計 */
+            /** @description チームテンプレートごとの読み取りと集計 */
             items: components["schemas"]["TeamItem"][] | null;
-            /** @description 場所とチーム定義名をキーにしたファイルのハッシュ */
+            /** @description 場所とチームテンプレート名をキーにしたファイルのハッシュ */
             hashes: {
                 [key: string]: string;
             };
-            /** @description YAML タブが読むチーム定義とチームの規則 */
+            /** @description YAML タブが読むチームテンプレートとチームテンプレートの規則 */
             files?: components["schemas"]["TeamFile"][];
         };
-        /** @description チーム定義の一覧にある 1 件。 */
+        /** @description チームテンプレートの一覧にある 1 件。 */
         TeamItem: {
-            /** @description チーム定義名 */
+            /** @description チームテンプレート名 */
             name: string;
-            /** @description 場所ごとのチーム定義 */
+            /** @description 場所ごとのチームテンプレート */
             places: {
                 [key: string]: components["schemas"]["TeamPlace"];
             };
             /**
-             * @description 有効なチーム定義の場所
+             * @description 有効なチームテンプレートの場所
              * @enum {string}
              */
             effective: "project" | "global";
-            /** @description 同じ名前のチーム定義がプロジェクトにあるため無効になっている置き場所 */
+            /** @description 同じ名前のチームテンプレートがプロジェクトにあるため無効になっている置き場所 */
             hidden: string[] | null;
-            /** @description チーム定義の一覧に出す集計 */
+            /** @description チームテンプレートの一覧に出す集計 */
             summary: components["schemas"]["TeamSummary"];
-            /** @description 有効なチーム定義の問題と警告の数 */
+            /** @description 有効なチームテンプレートの問題と警告の数 */
             problems: components["schemas"]["TeamCounts"];
             /**
              * @description 両方の置き場所にある名前の印。プロジェクトの行は in_effect、グローバルの行は hidden（r-ea17）
@@ -1879,9 +1879,9 @@ export interface components {
              */
             mark?: "in_effect" | "hidden";
         };
-        /** @description 1 つの場所にあるチーム定義の読み取り。 */
+        /** @description 1 つの場所にあるチームテンプレートの読み取り。 */
         TeamPlace: {
-            /** @description チーム定義の文書 */
+            /** @description チームテンプレートの文書 */
             doc: components["schemas"]["TeamDocument"];
             /** @description team.yaml の全文 */
             text: string;
@@ -1889,7 +1889,7 @@ export interface components {
             hash: string;
             /** @description team.yaml のパス */
             path: string;
-            /** @description チーム定義の問題と警告の数 */
+            /** @description チームテンプレートの問題と警告の数 */
             problems: components["schemas"]["TeamCounts"];
             /** @description team.yaml が読めない理由。行は出て、件数にも数える（r-ea17、d-17ab） */
             problem?: string;
@@ -1903,29 +1903,29 @@ export interface components {
         DangerLoss: {
             lines: string[];
         };
-        /** @description チーム定義にある問題と警告の数。 */
+        /** @description チームテンプレートにある問題と警告の数。 */
         TeamCounts: {
-            /** @description チーム定義を読めない、または保存を止める問題の数 */
+            /** @description チームテンプレートを読めない、または保存を止める問題の数 */
             err: number;
             /** @description 読めるが直したほうがよい問題の数 */
             warn: number;
         };
-        /** @description チーム定義の一覧に出す説明、メンバー、ワーカー、チームの規則の集計。 */
+        /** @description チームテンプレートの一覧に出す説明、メンバー、ワーカー、チームテンプレートの規則の集計。 */
         TeamSummary: {
-            /** @description チーム定義の説明 */
+            /** @description チームテンプレートの説明 */
             description: string;
-            /** @description チーム定義のメンバー */
+            /** @description チームテンプレートのメンバー */
             members: components["schemas"]["TeamMember"][] | null;
-            /** @description チーム定義のワーカー数 */
+            /** @description チームテンプレートのワーカー数 */
             workers: number;
-            /** @description team.yaml をチーム定義として読めなかったか */
+            /** @description team.yaml をチームテンプレートとして読めなかったか */
             broken?: boolean;
-            /** @description チーム定義の規則とテンプレートの文字数 */
+            /** @description チームテンプレートの規則とテンプレートの文字数 */
             size: number;
-            /** @description チーム定義に適用する文字数の上限 */
+            /** @description チームテンプレートに適用する文字数の上限 */
             limit: number;
         };
-        /** @description チーム定義に書くメンバー。 */
+        /** @description チームテンプレートに書くメンバー。 */
         TeamMember: {
             /** @description メンバー名 */
             name: string;
@@ -1934,7 +1934,7 @@ export interface components {
             /** @description メンバーが使うプロファイル名 */
             profile: string;
         };
-        /** @description チーム定義に書くワーカー。 */
+        /** @description チームテンプレートに書くワーカー。 */
         TeamWorker: {
             /** @description ワーカーを起動するメンバー名 */
             from: string;
@@ -1943,40 +1943,40 @@ export interface components {
             /** @description ワーカーが使うプロファイル名 */
             profile: string;
         };
-        /** @description team.yaml から読むチーム定義。 */
+        /** @description team.yaml から読むチームテンプレート。 */
         TeamDocument: {
-            /** @description チーム定義の説明 */
+            /** @description チームテンプレートの説明 */
             description: string;
-            /** @description チーム定義のメンバー */
+            /** @description チームテンプレートのメンバー */
             members: components["schemas"]["TeamMember"][] | null;
-            /** @description チーム定義のワーカー */
+            /** @description チームテンプレートのワーカー */
             workers: components["schemas"]["TeamWorker"][] | null;
             /** @description メンバーがターンを渡す先 */
             turns: components["schemas"]["TeamTurn"][] | null;
-            /** @description チーム定義に属するチームの規則 */
+            /** @description チームテンプレートの規則 */
             agreement?: components["schemas"]["TeamAgreement"];
-            /** @description team.yaml をチーム定義として読めなかったか */
+            /** @description team.yaml をチームテンプレートとして読めなかったか */
             broken?: boolean;
         };
-        /** @description チーム定義に書くターンを渡すエッジ。 */
+        /** @description チームテンプレートに書くターンを渡すエッジ。 */
         TeamTurn: {
             /** @description ターンを渡す元のノード名 */
             from: string;
             /** @description ターンを受け取る先のノード名 */
             to: string;
         };
-        /** @description チーム定義に属するチームの規則。 */
+        /** @description チームテンプレートの規則。 */
         TeamAgreement: {
             /** @description agreement.md のパス */
             path: string;
             /** @description agreement.md のハッシュ */
             hash: string;
-            /** @description チームの規則があるか */
+            /** @description チームテンプレートの規則があるか */
             has: boolean;
-            /** @description チームの規則の文書 */
+            /** @description チームテンプレートの規則の文書 */
             doc?: components["schemas"]["TeamProseDocument"];
         };
-        /** @description YAML タブが読むチーム定義またはチームの規則のファイル。 */
+        /** @description YAML タブが読むチームテンプレートまたはチームテンプレートの規則のファイル。 */
         TeamFile: {
             /**
              * @description ファイルがある場所。project または global。
@@ -1991,7 +1991,7 @@ export interface components {
             text: string;
             /** @description ファイルのハッシュ */
             hash: string;
-            /** @description ファイルが属するチーム定義名 */
+            /** @description ファイルが属するチームテンプレート名 */
             name?: string;
             /**
              * @description team.yaml または agreement.md の区別
@@ -2006,11 +2006,11 @@ export interface components {
             /** @description ファイルの検査で見つかった問題 */
             problems: components["schemas"]["Problem"][] | null;
         };
-        /** @description GET /api/team/{name} が返す 1 つの場所のチーム定義。 */
+        /** @description GET /api/team/{name} が返す 1 つの場所のチームテンプレート。 */
         TeamDefinitionRead: {
             modified?: boolean;
             problem?: string;
-            /** @description チーム定義の文書 */
+            /** @description チームテンプレートの文書 */
             doc: components["schemas"]["TeamDocument"];
             /** @description team.yaml の全文 */
             text: string;
@@ -2019,11 +2019,11 @@ export interface components {
             /** @description team.yaml のパス */
             path: string;
             /**
-             * @description 有効なチーム定義の場所
+             * @description 有効なチームテンプレートの場所
              * @enum {string}
              */
             effective: "project" | "global";
-            /** @description 同じ名前のチーム定義がプロジェクトにあるため無効になっている置き場所 */
+            /** @description 同じ名前のチームテンプレートがプロジェクトにあるため無効になっている置き場所 */
             hidden: string[] | null;
         };
         /** @description 初期プロンプトを由来ごとに分けた部分。 */
@@ -2046,18 +2046,18 @@ export interface components {
             /** @description 由来がある場所 */
             place?: string;
         };
-        /** @description team.yaml の全文と、元のチーム定義から変わる行。 */
+        /** @description team.yaml の全文と、元のチームテンプレートから変わる行。 */
         TeamPreview: {
             /** @description 保存するときに書く team.yaml の行 */
             lines: components["schemas"]["TeamYAMLLine"][];
             /** @description 元の team.yaml と変わる行の番号 */
             diff: components["schemas"]["TeamDiff"];
         };
-        /** @description team.yaml の 1 行と、その行が表すチーム定義の欄。 */
+        /** @description team.yaml の 1 行と、その行が表すチームテンプレートの欄。 */
         TeamYAMLLine: {
             /** @description team.yaml の行の文 */
             text: string;
-            /** @description 行が表すチーム定義の欄。該当がなければ空文字。 */
+            /** @description 行が表すチームテンプレートの欄。該当がなければ空文字。 */
             at: string;
         };
         /** @description 初期プロンプトの行が元の文書からどう変わるか。 */
@@ -2087,9 +2087,9 @@ export interface components {
             /** @description 初期プロンプトに加わる行 */
             added: string[] | null;
         };
-        /** @description チームの規則をメンバーが読む Markdown の行。 */
+        /** @description チームテンプレートの規則をメンバーが読む Markdown の行。 */
         TeamProseMarkdown: {
-            /** @description チームの規則から作った Markdown の行 */
+            /** @description チームテンプレートの規則から作った Markdown の行 */
             lines: components["schemas"]["TeamProseMarkdownLine"][] | null;
             /** @description Markdown 全体の文字数 */
             chars: number;
@@ -2101,16 +2101,16 @@ export interface components {
             /** @description 行が表す文書の部分 */
             part: string;
         };
-        /** @description チームの規則の Markdown に対する編集の影響。 */
+        /** @description チームテンプレートの規則の Markdown に対する編集の影響。 */
         TeamAgreementEffect: {
             /** @description Markdown の行の変化 */
             diff: components["schemas"]["TeamDiff"];
         };
-        /** @description チームの規則を読むメンバー。 */
+        /** @description チームテンプレートの規則を読むメンバー。 */
         TeamProseReader: {
-            /** @description メンバーが読むチーム定義名 */
+            /** @description メンバーが読むチームテンプレート名 */
             definition: string;
-            /** @description チーム定義のメンバー名 */
+            /** @description チームテンプレートのメンバー名 */
             member: string;
         };
         TeamRenamePreview: {
@@ -2128,44 +2128,44 @@ export interface components {
             agreement_exists: boolean;
         };
         TeamRenamed: components["schemas"]["TeamSaved"];
-        /** @description 保存済みまたは保存前のチーム定義、チームの規則、YAML 全文の検査結果。 */
+        /** @description 保存済みまたは保存前のチームテンプレート、チームテンプレートの規則、YAML 全文の検査結果。 */
         TeamCheckAnswer: {
-            /** @description チームとメンバーのひな形の固定文の文字数 */
+            /** @description チームテンプレートとメンバーのプロンプトの固定文の文字数 */
             template_size?: number;
             rename?: components["schemas"]["TeamRenamePreview"];
             /** @description 検査で見つかった問題 */
             problems: components["schemas"]["Problem"][] | null;
-            /** @description team.yaml またはチームの規則の検査表示 */
+            /** @description team.yaml またはチームテンプレートの規則の検査表示 */
             preview?: components["schemas"]["TeamPreview"] | components["schemas"]["TeamProseMarkdown"];
-            /** @description 編集で変わる初期プロンプトまたはチームの規則 */
+            /** @description 編集で変わる初期プロンプトまたはチームテンプレートの規則 */
             effect?: components["schemas"]["TeamEffect"] | components["schemas"]["TeamAgreementEffect"];
-            /** @description チームの規則を読むメンバー */
+            /** @description チームテンプレートの規則を読むメンバー */
             readers?: components["schemas"]["TeamProseReader"][] | null;
-            /** @description チーム定義またはチームの規則の文字数の上限 */
+            /** @description チームテンプレートまたはチームテンプレートの規則の文字数の上限 */
             limit?: number;
-            /** @description チーム定義またはチームの規則の文字数 */
+            /** @description チームテンプレートまたはチームテンプレートの規則の文字数 */
             size?: number;
             /** @description ワーカーに渡す初期プロンプト */
             prompt?: components["schemas"]["TeamPromptSegment"][];
-            /** @description ワーカーの初期プロンプトを組み立てたチーム名（動いているチームか定義名） */
+            /** @description ワーカーの初期プロンプトを組み立てたチームインスタンス名（動いているチームインスタンスか定義名） */
             prompt_team?: string;
-            /** @description 保存前のチーム定義。保存済みの検査の答えには無い */
+            /** @description 保存前のチームテンプレート。保存済みの検査の答えには無い */
             doc?: components["schemas"]["TeamDocument"];
             /** @description まだ保存していない定義だけが持つ欄。保存済みの検査の答えには無い */
             draft?: components["schemas"]["TeamCheckDraft"];
         };
         /** @description checkTeam が返す検査結果。保存済みでも保存前でも同じ形で、保存前だけの欄は draft の塊に入る。 */
         TeamCheckResponse: components["schemas"]["TeamCheckAnswer"];
-        /** @description まだ保存していないチーム定義だけが持つ欄。 */
+        /** @description まだ保存していないチームテンプレートだけが持つ欄。 */
         TeamCheckDraft: {
-            /** @description チーム定義名 */
+            /** @description チームテンプレート名 */
             name: string;
             /**
-             * @description チーム定義を保存する場所
+             * @description チームテンプレートを保存する場所
              * @enum {string}
              */
             place: "project" | "global";
-            /** @description 雛形から作ったチーム定義か */
+            /** @description 雛形から作ったチームテンプレートか */
             starter: boolean;
             /** @description team.yaml のパス */
             path: string;
@@ -2187,12 +2187,12 @@ export interface components {
             /** @description グローバルに無く、コピー元のプロジェクトにあるプロファイルの名前 */
             profiles: string[];
         };
-        /** @description 保存したチーム定義またはチームの規則と、保存後の一覧。 */
+        /** @description 保存したチームテンプレートまたはチームテンプレートの規則と、保存後の一覧。 */
         TeamSaved: {
             modified?: boolean;
             name?: string;
             rename?: components["schemas"]["TeamRenamePreview"];
-            /** @description 保存したチーム定義またはチームの規則の文書 */
+            /** @description 保存したチームテンプレートまたはチームテンプレートの規則の文書 */
             doc: components["schemas"]["TeamDocument"] | components["schemas"]["TeamProseDocument"];
             /** @description 保存したファイルの全文 */
             text: string;
@@ -2200,17 +2200,17 @@ export interface components {
             hash: string;
             /** @description 保存したファイルのパス */
             path: string;
-            /** @description 有効なチーム定義の場所 */
+            /** @description 有効なチームテンプレートの場所 */
             effective?: string;
-            /** @description 同じ名前のチーム定義がプロジェクトにあるため無効になっている置き場所 */
+            /** @description 同じ名前のチームテンプレートがプロジェクトにあるため無効になっている置き場所 */
             hidden?: string[];
-            /** @description 保存後のチーム定義の一覧 */
+            /** @description 保存後のチームテンプレートの一覧 */
             items?: components["schemas"]["TeamItem"][];
-            /** @description 場所とチーム定義名をキーにしたファイルのハッシュ */
+            /** @description 場所とチームテンプレート名をキーにしたファイルのハッシュ */
             hashes?: {
                 [key: string]: string;
             };
-            /** @description YAML タブが読むチーム定義とチームの規則 */
+            /** @description YAML タブが読むチームテンプレートとチームテンプレートの規則 */
             files?: components["schemas"]["TeamFile"][];
         };
         /** @description メンバーの本文の比較。保存・送信を行わない。 */
@@ -2222,13 +2222,13 @@ export interface components {
             rename_to?: string;
             /** @description 検査対象を持つ、並べたプロジェクトのパス */
             project?: string;
-            /** @description 検査するチーム定義の場所。project または global。 */
+            /** @description 検査するチームテンプレートの場所。project または global。 */
             place: string;
-            /** @description 検査するチーム定義名 */
+            /** @description 検査するチームテンプレート名 */
             name: string;
             /** @description 検査する対象。team、agreement、worker のいずれか */
             part?: string;
-            /** @description 雛形から作るチーム定義か */
+            /** @description 雛形から作るチームテンプレートか */
             new?: boolean;
             /** @description ひな形のロール lead と builder を使うか。押したときだけ、どちらの置き場所にも無いロールの文書を書く（r-54b8） */
             starter_roles?: boolean;
@@ -2238,11 +2238,11 @@ export interface components {
             carry_roles?: string[];
             /** @description コピーで一緒にグローバルに書くプロファイルの名前。選んだものだけを書き、グローバルにある同じ名前は上書きしない（r-7e4a） */
             carry_profiles?: string[];
-            /** @description 複製またはコピー元のチーム定義 */
+            /** @description 複製またはコピー元のチームテンプレート */
             base?: components["schemas"]["TeamBase"] | null;
             /** @description YAML 全文を入力するときの文 */
             text?: string;
-            /** @description 検査する編集、チームの規則の文書、またはワーカーの情報 */
+            /** @description 検査する編集、チームテンプレートの規則の文書、またはワーカーの情報 */
             doc: (components["schemas"]["TeamOperationDocument"] | components["schemas"]["TeamWorkerPromptRequest"]) | null;
         };
         PromptRun: {
@@ -2281,23 +2281,23 @@ export interface components {
             member: string;
             draft: boolean;
         };
-        /** @description チーム定義、チームの規則、YAML 全文、ワーカーの初期プロンプトの検査本文。 */
+        /** @description チームテンプレート、チームテンプレートの規則、YAML 全文、ワーカーの初期プロンプトの検査本文。 */
         TeamCheckRequest: {
             run?: string;
             rename_to?: string;
             /** @description 検査対象を持つ、並べたプロジェクトのパス */
             project?: string;
-            /** @description 検査するチーム定義の場所。project または global。 */
+            /** @description 検査するチームテンプレートの場所。project または global。 */
             place?: string;
-            /** @description 検査するチーム定義名 */
+            /** @description 検査するチームテンプレート名 */
             name?: string;
             /** @description 読み取った team.yaml のハッシュ。比較とワーカーのプレビューが使う */
             hash?: string;
-            /** @description 選んだ実行中のチーム名。空なら選んでいない */
+            /** @description 選んだ実行中のチームインスタンス名。空なら選んでいない */
             running_team?: string;
             /** @description 検査する対象。team、agreement、worker のいずれか */
             part?: string;
-            /** @description 雛形から作るチーム定義か */
+            /** @description 雛形から作るチームテンプレートか */
             new?: boolean;
             /** @description ひな形のロール lead と builder を使うか。押したときだけ、どちらの置き場所にも無いロールの文書を書く（r-54b8） */
             starter_roles?: boolean;
@@ -2307,14 +2307,14 @@ export interface components {
             carry_roles?: string[];
             /** @description コピーで一緒にグローバルに書くプロファイルの名前。選んだものだけを書き、グローバルにある同じ名前は上書きしない（r-7e4a） */
             carry_profiles?: string[];
-            /** @description 複製またはコピー元のチーム定義 */
+            /** @description 複製またはコピー元のチームテンプレート */
             base?: components["schemas"]["TeamBase"] | null;
             /** @description YAML 全文を入力するときの文 */
             text?: string;
-            /** @description 検査する編集、チームの規則の文書、またはワーカーの情報 */
+            /** @description 検査する編集、チームテンプレートの規則の文書、またはワーカーの情報 */
             doc?: (components["schemas"]["TeamOperationDocument"] | components["schemas"]["TeamWorkerPromptRequest"]) | null;
         };
-        /** @description チーム定義またはチームの規則を保存する本文。 */
+        /** @description チームテンプレートまたはチームテンプレートの規則を保存する本文。 */
         TeamSaveRequest: {
             run?: string;
             reset?: boolean;
@@ -2326,7 +2326,7 @@ export interface components {
             project?: string;
             /** @description 保存する場所。project または global。 */
             place?: string;
-            /** @description 保存するチーム定義名 */
+            /** @description 保存するチームテンプレート名 */
             name?: string;
             /** @description 保存する対象。team、agreement、folder のいずれか */
             part?: string;
@@ -2334,44 +2334,44 @@ export interface components {
             hash?: string;
             /** @description 読み取った agreement.md のハッシュ */
             agreement_hash?: string;
-            /** @description 雛形から作るチーム定義か */
+            /** @description 雛形から作るチームテンプレートか */
             new?: boolean;
             /** @description ひな形のロール lead と builder を使うか。押したときだけ、どちらの置き場所にも無いロールの文書を書く（r-54b8） */
             starter_roles?: boolean;
             /** @description ひな形のプロファイル claude-default を使うか。押したときだけ、どちらの置き場所にも無いプロファイルを書く（r-54b8） */
             starter_profile?: boolean;
-            /** @description 複製またはコピー元のチーム定義 */
+            /** @description 複製またはコピー元のチームテンプレート */
             base?: components["schemas"]["TeamBase"] | null;
             /** @description YAML 全文を保存するときの文 */
             text?: string;
-            /** @description 保存する編集またはチームの規則の文書 */
+            /** @description 保存する編集またはチームテンプレートの規則の文書 */
             doc?: components["schemas"]["TeamOperationDocument"];
         };
-        /** @description チーム定義の複製またはコピー元。 */
+        /** @description チームテンプレートの複製またはコピー元。 */
         TeamBase: {
-            /** @description 元のチーム定義がある場所 */
+            /** @description 元のチームテンプレートがある場所 */
             place?: string;
-            /** @description 元のチーム定義名 */
+            /** @description 元のチームテンプレート名 */
             name?: string;
-            /** @description 元のチーム定義があるプロジェクト（本部に並べたプロジェクトの名前）。省くと serve を起動したプロジェクト。 */
+            /** @description 元のチームテンプレートがあるプロジェクト（本部に並べたプロジェクトの名前）。省くと serve を起動したプロジェクト。 */
             project?: string;
         };
-        /** @description チーム定義またはチームの規則に加える編集。 */
+        /** @description チームテンプレートまたはチームテンプレートの規則に加える編集。 */
         TeamOperationDocument: {
-            /** @description チーム定義名 */
+            /** @description チームテンプレート名 */
             name?: string;
-            /** @description チーム定義に加える編集 */
+            /** @description チームテンプレートに加える編集 */
             ops?: components["schemas"]["TeamOperation"][] | null;
             /** @description 影響を検査する 1 つの編集 */
             op?: components["schemas"]["TeamOperation"] | null;
-            /** @description 編集するチームの規則の文書 */
+            /** @description 編集するチームテンプレートの規則の文書 */
             doc?: components["schemas"]["TeamProseDocumentRequest"] | null;
             /** @description ロールまたはプロファイルを変えるメンバー */
             members?: components["schemas"]["TeamDraftMember"][] | null;
             /** @description プロファイルを変えるワーカー */
             workers?: components["schemas"]["TeamDraftWorker"][] | null;
         };
-        /** @description チーム定義に加える 1 つの編集。 */
+        /** @description チームテンプレートに加える 1 つの編集。 */
         TeamOperation: {
             /** @description 編集の種類 */
             kind?: string;
@@ -2516,7 +2516,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description チーム定義の一覧 */
+            /** @description チームテンプレートの一覧 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2547,7 +2547,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description チーム定義の名前 */
+                /** @description チームテンプレートの名前 */
                 name: string;
             };
             cookie?: never;
@@ -2631,7 +2631,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description 動いているチームの名前 */
+                /** @description 動いているチームインスタンスの名前 */
                 name: string;
             };
             cookie?: never;
@@ -2660,14 +2660,14 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description チーム定義名 */
+                /** @description チームテンプレート名 */
                 name: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description 1 つの場所にあるチーム定義 */
+            /** @description 1 つの場所にあるチームテンプレート */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2698,19 +2698,19 @@ export interface operations {
                 Origin?: string;
             };
             path: {
-                /** @description チーム定義名 */
+                /** @description チームテンプレート名 */
                 name: string;
             };
             cookie?: never;
         };
-        /** @description 保存するチーム定義またはチームの規則 */
+        /** @description 保存するチームテンプレートまたはチームテンプレートの規則 */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TeamSaveRequest"];
             };
         };
         responses: {
-            /** @description 保存後のチーム定義と一覧 */
+            /** @description 保存後のチームテンプレートと一覧 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2750,14 +2750,14 @@ export interface operations {
                 Origin?: string;
             };
             path: {
-                /** @description チーム定義名 */
+                /** @description チームテンプレート名 */
                 name: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description 削除後のチーム定義の一覧 */
+            /** @description 削除後のチームテンプレートの一覧 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2802,7 +2802,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamRenamed"];
                 };
             };
-            /** @description 競合または動いているチームがある */
+            /** @description 競合または動いているチームインスタンスがある */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2823,7 +2823,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 動いているチームを確認できない */
+            /** @description 動いているチームインスタンスを確認できない */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2844,7 +2844,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description 検査するチーム定義またはチームの規則 */
+        /** @description 検査するチームテンプレートまたはチームテンプレートの規則 */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TeamCheckRequest"];
@@ -3414,7 +3414,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 開いたチームのアクティビティ */
+            /** @description 開いたチームインスタンスのアクティビティ */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3423,7 +3423,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActivityOpened"];
                 };
             };
-            /** @description 動いているチームが見つからない */
+            /** @description 動いているチームインスタンスが見つからない */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3610,7 +3610,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description 同じチームの反映が進んでいる */
+            /** @description 同じチームインスタンスの反映が進んでいる */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3801,7 +3801,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description プロジェクトごとのチーム定義 */
+            /** @description プロジェクトごとのチームテンプレート */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3921,7 +3921,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 動いているチームと Rex の状態 */
+            /** @description 動いているチームインスタンスと Rex の状態 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4052,7 +4052,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"] | components["schemas"]["HQLaunchNameTaken"];
                 };
             };
-            /** @description チームを起動できない */
+            /** @description チームインスタンスを起動できない */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4174,7 +4174,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 終了したチームと閉じた数 */
+            /** @description 終了したチームインスタンスと閉じた数 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4192,7 +4192,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description 動いているチームが見つからない */
+            /** @description 動いているチームインスタンスが見つからない */
             404: {
                 headers: {
                     [name: string]: unknown;

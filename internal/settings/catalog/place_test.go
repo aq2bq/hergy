@@ -17,7 +17,7 @@ func TestNewPlaceInsideTheProject(t *testing.T) {
 		want string
 		what string
 	}{
-		{NewTeam, "t", filepath.Join(l.local, "teams", "t"), "a team definition's directory"},
+		{NewTeam, "t", filepath.Join(l.local, "teams", "t"), "a team template's directory"},
 		{NewRole, "watcher", filepath.Join(l.local, "roles", "watcher.md"), "a role document"},
 		{NewProfile, "builder", filepath.Join(l.local, "profiles.yaml"), "a profile"},
 	}

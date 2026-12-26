@@ -76,7 +76,7 @@ test.describe('the team screen', () => {
   // shape is the row's topology panel: the save that writes team.yaml.
   const shape = '.tdef[data-name="core"] .panel.team-p';
 
-  test('RB41C-3 a team definition’s description is saved three times in a row', async ({ page, app }) => {
+  test('RB41C-3 a team template’s description is saved three times in a row', async ({ page, app }) => {
     const file = path.join(app.proj, '.hergy', 'teams', 'core', 'team.yaml');
     await page.goto(`${app.base}/teams?open=core`);
     await wait(page, there(`${shape} [data-act=t-save]`));

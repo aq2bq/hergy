@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-nyjvg26d.js";
+} from "../chunk/nav-xr52m5hk.js";
 import {
   S,
   R,
@@ -30,11 +30,11 @@ import {
   problemText2,
   roleModel2,
   teamModel2
-} from "../chunk/nav-3ap05btp.js";
+} from "../chunk/nav-9h2qsf9e.js";
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-v377b26v.js";
+} from "../chunk/nav-mw8xkdfk.js";
 import {
   ConflictNotice,
   roleProblems,
@@ -43,11 +43,11 @@ import {
   restoreRole,
   editRoleAssignments,
   YamlTab2
-} from "../chunk/nav-29xmh3gc.js";
+} from "../chunk/nav-ftbb3y7p.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-xrhx0n96.js";
+} from "../chunk/nav-b2dnha2d.js";
 import {
   rowAddress,
   readOpen2,
@@ -56,7 +56,7 @@ import {
   globalDefinitionNotice,
   globalPlaceNotice,
   noTeamDefinitions
-} from "../chunk/nav-9mwzwvhr.js";
+} from "../chunk/nav-d8zqqnsx.js";
 import {
   Measure,
   fromJSON2,
@@ -64,16 +64,16 @@ import {
   Badge2,
   Vm2,
   RuleDoc2
-} from "../chunk/nav-x63sn8tw.js";
+} from "../chunk/nav-g6chwq6x.js";
 import {
   copyGroupOf,
   projectOfGroup,
   ProjectView
-} from "../chunk/nav-5fy3b690.js";
+} from "../chunk/nav-xe35k53m.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-5t5wgaqh.js";
+import"../chunk/nav-1yheef89.js";
 
 // roles/state.ts
 var view = document.getElementById("view");
@@ -968,7 +968,7 @@ function Team({ t }) {
         children: [
           /* @__PURE__ */ u("span", {
             class: "tl",
-            children: term("team-definition")
+            children: term("team-template")
           }),
           /* @__PURE__ */ u("code", {
             class: "tid",
@@ -1345,7 +1345,7 @@ function List() {
                 children: "大きさ"
               }),
               /* @__PURE__ */ u("span", {
-                children: `使っている${term("team")}`
+                children: `使っている${term("team-template")}`
               })
             ]
           }),
@@ -1740,7 +1740,7 @@ function usage(r) {
     children: [
       /* @__PURE__ */ u("span", {
         class: "lbl",
-        children: `使っている${term("team")}`
+        children: `使っている${term("team-template")}`
       }),
       readers.map(({ t, m }) => /* @__PURE__ */ u("button", {
         class: "uchip",

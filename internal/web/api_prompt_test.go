@@ -291,7 +291,7 @@ func TestPromptComparisonResponseJSON(t *testing.T) {
 	run := `{"team":"demo","project":` + project + `}`
 	roleProblem := "member lead has no document for the role absent (looked in: " +
 		filepath.Join(f.proj, ".hergy", "roles", "absent.md") + ", " +
-		filepath.Join(f.global, "roles", "absent.md") + "); write the role document as roles/<role>.yaml"
+		filepath.Join(f.global, "roles", "absent.md") + "); write the role document as roles/<role>.md"
 	suffix := `,"segments":[],"current":null,"problems":[{"sev":"err","at":"members[0].role","field":"role","text":` +
 		quoted(roleProblem) + `}],"diff":[],"project":` + project + `,"executable":` + quoted(promptExecutable()) +
 		`,"language":"ja","team":"demo","member":"lead","draft":false}`
@@ -314,7 +314,7 @@ func TestPromptComparisonResponseJSON(t *testing.T) {
 		},
 		{
 			name: "no runs",
-			want: `{"runs":[],"selected":null,"status":"stopped","reason":"There is no running team, so only the current text is shown.","recorded":null`,
+			want: `{"runs":[],"selected":null,"status":"stopped","reason":"There is no running team instance, so only the current text is shown.","recorded":null`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

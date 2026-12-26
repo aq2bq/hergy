@@ -103,7 +103,7 @@ func TestRexHireRefusesBeforeOpeningPaneWhenRegistrationCannotBeSaved(t *testing
 	})
 	out, stderr, code := run("hire", "helper", "--purpose", "research", "--task", "Read the outline.", "--from", "a", "--team", "demo")
 	t.Logf("hire (%d):\n%s%s", code, out, stderr)
-	writeError := "cannot save the running team state: open " + filepath.Join(dir, ".team-") + "<id>: permission denied"
+	writeError := "cannot save the running team instance state: open " + filepath.Join(dir, ".team-") + "<id>: permission denied"
 	temporaryID := regexp.MustCompile(`\.team-[0-9]+`)
 	if code != 1 || !strings.Contains(temporaryID.ReplaceAllString(stderr, ".team-<id>"), "error: "+writeError+"\n") ||
 		strings.Contains(out, "hired:") {

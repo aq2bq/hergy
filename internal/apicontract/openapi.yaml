@@ -38,8 +38,8 @@ paths:
   /api/team:
     get:
       operationId: listTeams
-      summary: チーム定義の一覧
-      description: チーム定義ごとに、プロジェクトとグローバルの読み取り、集計、YAML タブのファイルを返す。
+      summary: チームテンプレートの一覧
+      description: チームテンプレートごとに、プロジェクトとグローバルの読み取り、集計、YAML タブのファイルを返す。
       parameters:
         - name: project
           in: query
@@ -49,7 +49,7 @@ paths:
             type: string
       responses:
         "200":
-          description: チーム定義の一覧
+          description: チームテンプレートの一覧
           content:
             application/json:
               schema:
@@ -67,12 +67,12 @@ paths:
   /api/danger/team/{name}:
     get:
       operationId: getDangerLossTeam
-      summary: チーム定義を消すと何が消えるかを読む
+      summary: チームテンプレートを消すと何が消えるかを読む
       parameters:
         - name: name
           in: path
           required: true
-          description: チーム定義の名前
+          description: チームテンプレートの名前
           schema: {type: string}
         - name: place
           in: query
@@ -142,12 +142,12 @@ paths:
   /api/danger/activity/{name}:
     get:
       operationId: getDangerLossActivity
-      summary: チームを終了すると何が閉じるかを読む
+      summary: チームインスタンスを終了すると何が閉じるかを読む
       parameters:
         - name: name
           in: path
           required: true
-          description: 動いているチームの名前
+          description: 動いているチームインスタンスの名前
           schema: {type: string}
         - name: place
           in: query
@@ -167,13 +167,13 @@ paths:
   /api/team/{name}:
     get:
       operationId: getTeam
-      summary: チーム定義を 1 件読む
-      description: 指定した場所のチーム定義とチームの規則を返す。
+      summary: チームテンプレートを 1 件読む
+      description: 指定した場所のチームテンプレートとチームテンプレートの規則を返す。
       parameters:
         - name: name
           in: path
           required: true
-          description: チーム定義名
+          description: チームテンプレート名
           schema:
             type: string
         - name: place
@@ -194,7 +194,7 @@ paths:
           schema: {type: string}
       responses:
         "200":
-          description: 1 つの場所にあるチーム定義
+          description: 1 つの場所にあるチームテンプレート
           content:
             application/json:
               schema:
@@ -211,13 +211,13 @@ paths:
                 description: 書き込み用トークンなどを断った理由
     put:
       operationId: saveTeam
-      summary: チーム定義を保存する
-      description: チーム定義、チームの規則、または YAML の全文を保存する。
+      summary: チームテンプレートを保存する
+      description: チームテンプレート、チームテンプレートの規則、または YAML の全文を保存する。
       parameters:
         - name: name
           in: path
           required: true
-          description: チーム定義名
+          description: チームテンプレート名
           schema:
             type: string
         - name: X-Hergy-Token
@@ -234,14 +234,14 @@ paths:
             type: string
       requestBody:
         required: true
-        description: 保存するチーム定義またはチームの規則
+        description: 保存するチームテンプレートまたはチームテンプレートの規則
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/TeamSaveRequest'
       responses:
         "200":
-          description: 保存後のチーム定義と一覧
+          description: 保存後のチームテンプレートと一覧
           content:
             application/json:
               schema:
@@ -258,13 +258,13 @@ paths:
                 description: 書き込み用トークンなどを断った理由
     delete:
       operationId: deleteTeam
-      summary: チーム定義を消す
-      description: 指定した場所のチーム定義とチームの規則を消し、残った一覧を返す。
+      summary: チームテンプレートを消す
+      description: 指定した場所のチームテンプレートとチームテンプレートの規則を消し、残った一覧を返す。
       parameters:
         - name: name
           in: path
           required: true
-          description: チーム定義名
+          description: チームテンプレート名
           schema:
             type: string
         - name: X-Hergy-Token
@@ -306,7 +306,7 @@ paths:
             type: string
       responses:
         "200":
-          description: 削除後のチーム定義の一覧
+          description: 削除後のチームテンプレートの一覧
           content:
             application/json:
               schema:
@@ -324,7 +324,7 @@ paths:
   /api/team/{name}/rename:
     post:
       operationId: renameTeam
-      summary: 停止中のチーム定義の名前を変更する
+      summary: 停止中のチームテンプレートの名前を変更する
       parameters:
         - name: name
           in: path
@@ -344,19 +344,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamRenamed'
         '409':
-          description: 競合または動いているチームがある
+          description: 競合または動いているチームインスタンスがある
         '422':
           description: 名前または保存対象の指定が不正
         '500':
           description: ファイルを移動できない
         '503':
-          description: 動いているチームを確認できない
+          description: 動いているチームインスタンスを確認できない
 
   /api/team/check:
     post:
       operationId: checkTeam
-      summary: チーム定義の下書きを検査する
-      description: チーム定義、チームの規則、YAML 全文、またはワーカーの初期プロンプトを検査する。
+      summary: チームテンプレートの下書きを検査する
+      description: チームテンプレート、チームテンプレートの規則、YAML 全文、またはワーカーの初期プロンプトを検査する。
       parameters:
         - name: X-Hergy-Token
           in: header
@@ -372,7 +372,7 @@ paths:
             type: string
       requestBody:
         required: true
-        description: 検査するチーム定義またはチームの規則
+        description: 検査するチームテンプレートまたはチームテンプレートの規則
         content:
           application/json:
             schema:
@@ -816,7 +816,7 @@ paths:
   /api/activity:
     get:
       operationId: listActivity
-      summary: 動いているチームの一覧
+      summary: 動いているチームインスタンスの一覧
       responses:
         "200":
           description: アクティビティの一覧と数
@@ -827,7 +827,7 @@ paths:
   /api/activity/{name}:
     get:
       operationId: getActivity
-      summary: 動いているチームを 1 つ開く
+      summary: 動いているチームインスタンスを 1 つ開く
       parameters:
         - name: name
           in: path
@@ -836,13 +836,13 @@ paths:
             type: string
       responses:
         "200":
-          description: 開いたチームのアクティビティ
+          description: 開いたチームインスタンスのアクティビティ
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActivityOpened'
         "404":
-          description: 動いているチームが見つからない
+          description: 動いているチームインスタンスが見つからない
           content:
             application/json:
               schema:
@@ -929,7 +929,7 @@ paths:
     get:
       operationId: listApply
       summary: 反映していない変更の一覧
-      description: 動いているチームを保存した定義と比べ、メンバーごとにずれと反映の仕方を返す。ずれのあるチームとメンバーだけを返す。
+      description: 動いているチームインスタンスを保存したチームテンプレートと比べ、メンバーごとにずれと反映の仕方を返す。ずれのあるチームインスタンスとメンバーだけを返す。
       responses:
         "200":
           description: 反映していない変更
@@ -974,7 +974,7 @@ paths:
                 type: string
                 description: 読み取りがない理由
         "409":
-          description: 同じチームの反映が進んでいる
+          description: 同じチームインスタンスの反映が進んでいる
           content:
             application/json:
               schema:
@@ -1105,10 +1105,10 @@ paths:
   /api/hq/teams:
     get:
       operationId: listHQTeams
-      summary: 並べたプロジェクトのチーム定義
+      summary: 並べたプロジェクトのチームテンプレート
       responses:
         "200":
-          description: プロジェクトごとのチーム定義
+          description: プロジェクトごとのチームテンプレート
           content:
             application/json:
               schema:
@@ -1179,10 +1179,10 @@ paths:
   /api/hq/running:
     get:
       operationId: listHQRunning
-      summary: 動いているチーム
+      summary: 動いているチームインスタンス
       responses:
         "200":
-          description: 動いているチームと Rex の状態
+          description: 動いているチームインスタンスと Rex の状態
           content:
             application/json:
               schema:
@@ -1220,19 +1220,19 @@ paths:
           required: false
           schema:
             type: string
-            description: 起動するチーム定義が属するプロジェクト
+            description: 起動するチームテンプレートが属するプロジェクト
         - name: definition
           in: query
           required: false
           schema:
             type: string
-            description: 起動するチーム定義名
+            description: 起動するチームテンプレート名
         - name: place
           in: query
           required: false
           schema:
             type: string
-            description: チーム定義を読む場所
+            description: チームテンプレートを読む場所
       responses:
         "200":
           description: 起動の選択肢
@@ -1255,7 +1255,7 @@ paths:
   /api/hq/launch:
     post:
       operationId: startHQLaunch
-      summary: チームを起動する
+      summary: チームインスタンスを起動する
       requestBody:
         required: true
         content:
@@ -1285,7 +1285,7 @@ paths:
                   - $ref: '#/components/schemas/Refusal'
                   - $ref: '#/components/schemas/HQLaunchNameTaken'
         "422":
-          description: チームを起動できない
+          description: チームインスタンスを起動できない
           content:
             application/json:
               schema:
@@ -1363,7 +1363,7 @@ paths:
   /api/hq/stop:
     post:
       operationId: stopHQTeam
-      summary: チームを終了する
+      summary: チームインスタンスを終了する
       requestBody:
         required: true
         content:
@@ -1372,7 +1372,7 @@ paths:
               $ref: '#/components/schemas/HQStopRequest'
       responses:
         "200":
-          description: 終了したチームと閉じた数
+          description: 終了したチームインスタンスと閉じた数
           content:
             application/json:
               schema:
@@ -1385,7 +1385,7 @@ paths:
                 type: string
                 description: 断った理由
         "404":
-          description: 動いているチームが見つからない
+          description: 動いているチームインスタンスが見つからない
           content:
             application/json:
               schema:
@@ -1422,7 +1422,7 @@ components:
           description: 文の何行目か（1 から）
         definition:
           type: string
-          description: 問題が立つチーム定義名（並べたプロジェクトの検査など）
+          description: 問題が立つチームテンプレート名（並べたプロジェクトの検査など）
         role:
           type: string
           description: 組み合わせの問題が指すロール名
@@ -1712,7 +1712,7 @@ components:
       properties:
         template_size:
           type: integer
-          description: チームとメンバーのひな形の固定文の文字数
+          description: チームテンプレートとメンバーのプロンプトの固定文の文字数
         problems:
           type: array
           description: 見つかった問題
@@ -1800,7 +1800,7 @@ components:
       properties:
         definition:
           type: string
-          description: そのメンバーがいるチーム定義の名前
+          description: そのメンバーがいるチームテンプレートの名前
         member:
           type: string
           description: メンバー名
@@ -2121,7 +2121,7 @@ components:
       properties:
         def:
           type: string
-          description: その人がいるチーム定義の名前
+          description: その人がいるチームテンプレートの名前
         id:
           type: string
           description: その人の識別子（m-<番号> はメンバー、w-<番号> はワーカー）
@@ -2136,7 +2136,7 @@ components:
           description: その人がワーカーか
         local:
           type: boolean
-          description: そのチーム定義がプロジェクトのものか（グローバルのものなら false）
+          description: そのチームテンプレートがプロジェクトのものか（グローバルのものなら false）
     File:
       description: YAML タブが読むファイル 1 つ。全体の文と、その文の問題。
       type: object
@@ -2359,7 +2359,7 @@ components:
           type: boolean
           description: 名前を変えたとき、そのプロファイル名を名指す team.yaml も書き換えるか
     ActivityList:
-      description: 動いているチームのアクティビティと数
+      description: 動いているチームインスタンスのアクティビティと数
       type: object
       additionalProperties: false
       required: [items, running, waiting, rex]
@@ -2368,10 +2368,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ActivityItem'
-          description: アクティビティを表示するチームの一覧
+          description: アクティビティを表示するチームインスタンスの一覧
         running:
           type: integer
-          description: 動いているチームの数
+          description: 動いているチームインスタンスの数
         waiting:
           type: integer
           description: 人間を待っているメンバーの数
@@ -2380,48 +2380,48 @@ components:
             - $ref: '#/components/schemas/ActivityNote'
           description: Rex を読めたかと、読めない理由
     ActivityItem:
-      description: アクティビティの一覧にあるチームの札 1 件
+      description: アクティビティの一覧にあるチームインスタンスの札 1 件
       type: object
       additionalProperties: false
       required: [name, summary, error, project, project_name, place, workspace]
       properties:
         name:
           type: string
-          description: チーム名
+          description: チームインスタンス名
         summary:
           allOf:
             - $ref: '#/components/schemas/ActivitySummary'
-          description: チームの状態と長さ
+          description: チームインスタンスの状態と長さ
         error:
           type: string
-          description: チーム定義を読めない理由。読めるときは空
+          description: チームテンプレートを読めない理由。読めるときは空
         project:
           type: string
-          description: チームが属するプロジェクトの場所
+          description: チームインスタンスが属するプロジェクトの場所
         project_name:
           type: string
           description: プロジェクト名
         place:
           type: string
           enum: [project, global]
-          description: 起動元のチーム定義の置き場所
+          description: 起動元のチームテンプレートの置き場所
         workspace:
           allOf:
             - $ref: '#/components/schemas/ActivitySpace'
-          description: チームが動いているワークスペース
+          description: チームインスタンスが動いているワークスペース
     ActivitySummary:
-      description: アクティビティの札に出すチームの状態
+      description: アクティビティの札に出すチームインスタンスの状態
       type: object
       additionalProperties: false
       required: [definition, state, board_rank]
       properties:
         definition:
           type: string
-          description: チームの起動元になったチーム定義名
+          description: チームインスタンスの起動元になったチームテンプレート名
         state:
           type: string
           enum: [waiting-for-permission, handed, stalled, working]
-          description: チームのアクティビティ状態
+          description: チームインスタンスのアクティビティ状態
         stall_hint:
           type: boolean
           description: 停滞の案内を出すか
@@ -2437,7 +2437,7 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/ActivityTurn'
-          description: ターンの持ち主（hergy の見張りが記録したもの）。見張りが見ていないチームでは省略
+          description: ターンの持ち主（hergy の見張りが記録したもの）。見張りが見ていないチームインスタンスでは省略
     ActivityTurn:
       description: ターンの持ち主と、誰から受けたか
       type: object
@@ -2486,7 +2486,7 @@ components:
           type: string
           description: 読み取り元を読めない理由。読めたときは空
     ActivitySpace:
-      description: アクティビティのチームが動いているワークスペース
+      description: アクティビティのチームインスタンスが動いているワークスペース
       type: object
       additionalProperties: false
       required: [id, label]
@@ -2498,7 +2498,7 @@ components:
           type: string
           description: ワークスペース名
     ActivityOpened:
-      description: 開いたチームの札のデータ
+      description: 開いたチームインスタンスの札のデータ
       type: object
       additionalProperties: false
       required: [doc]
@@ -2506,9 +2506,9 @@ components:
         doc:
           allOf:
             - $ref: '#/components/schemas/ActivityDocument'
-          description: チームのメンバーとワーカー
+          description: チームインスタンスのメンバーとワーカー
     ActivityDocument:
-      description: チームのメンバーとワーカー
+      description: チームインスタンスのメンバーとワーカー
       type: object
       additionalProperties: false
       required: [nodes, hired, question]
@@ -2517,12 +2517,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ActivityNode'
-          description: チーム定義のメンバーとそれぞれの状態
+          description: チームテンプレートのメンバーとそれぞれの状態
         hired:
           type: array
           items:
             $ref: '#/components/schemas/ActivityNode'
-          description: チームのワーカーとそれぞれの状態
+          description: チームインスタンスのワーカーとそれぞれの状態
         question:
           type: string
           description: 人間を待っている行に出す pane の確認 1 行。表示できないときは空
@@ -2534,7 +2534,7 @@ components:
         last_activity_at:
           type: integer
           format: int64
-          description: 停滞したチームのメンバーで最も新しい状態変化の時刻
+          description: 停滞したチームインスタンスのメンバーで最も新しい状態変化の時刻
     ActivityReplyTarget:
       description: 人間の入力を待つメンバーの返答先
       type: object
@@ -2597,7 +2597,7 @@ components:
             type: string
           description: 反映するメンバーの エージェント名
     ApplyList:
-      description: 動いているチームの、保存した定義とのずれ
+      description: 動いているチームインスタンスの、保存したチームテンプレートとのずれ
       type: object
       additionalProperties: false
       required: [rex, count, teams]
@@ -2614,40 +2614,40 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ApplyTeam'
-          description: ずれのあるチーム
+          description: ずれのあるチームインスタンス
     ApplyTeam:
-      description: 保存した定義とずれている動いているチーム
+      description: 保存したチームテンプレートとずれている動いているチームインスタンス
       type: object
       additionalProperties: false
       required: [team, definition, project, project_name, notes, members]
       properties:
         team:
           type: string
-          description: チーム名
+          description: チームインスタンス名
         definition:
           type: string
-          description: チームの起動元になったチーム定義名
+          description: チームインスタンスの起動元になったチームテンプレート名
         project:
           type: string
-          description: チームが属するプロジェクトのパス
+          description: チームインスタンスが属するプロジェクトのパス
         project_name:
           type: string
-          description: チームが属するプロジェクト名
+          description: チームインスタンスが属するプロジェクト名
         error:
           type: string
-          description: チーム定義を組み立てられない理由。組み立てられないチームには反映するメンバーがいない
+          description: チームテンプレートを組み立てられない理由。組み立てられないチームインスタンスには反映するメンバーがいない
         notes:
           type: array
           items:
             type: string
-          description: メンバーごとではなくチームの知らせ（ワーカーのプロファイルの変更など）
+          description: メンバーごとではなくチームインスタンスの知らせ（ワーカーのプロファイルの変更など）
         members:
           type: array
           items:
             $ref: '#/components/schemas/ApplyMember'
           description: ずれのあるメンバー
     ApplyMember:
-      description: 保存した定義とずれているメンバーと、反映の仕方
+      description: 保存したチームテンプレートとずれているメンバーと、反映の仕方
       type: object
       additionalProperties: false
       required: [name, short, role, state, how, changes, can_apply, conversation_lost]
@@ -2734,7 +2734,7 @@ components:
         global:
           allOf:
             - $ref: '#/components/schemas/HQGlobal'
-          description: グローバルのチーム定義、ロール、プロファイルの数
+          description: グローバルのチームテンプレート、ロール、プロファイルの数
     HQProject:
       description: 本部に表示するプロジェクト
       type: object
@@ -2764,7 +2764,7 @@ components:
           description: プロジェクトに hergy の設定があるか
         definitions:
           type: integer
-          description: チーム定義の数
+          description: チームテンプレートの数
         roles:
           type: integer
           description: ロールの数
@@ -2773,20 +2773,20 @@ components:
           description: プロファイルの数
         running:
           type: integer
-          description: 動いているチームの数
+          description: 動いているチームインスタンスの数
         last_launch:
           type: string
-          description: 最後にチームを起動した時刻
+          description: 最後にチームインスタンスを起動した時刻
         last_workspace:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/HQWorkspace'
-          description: チーム定義を最後に起動したワークスペース
+          description: チームテンプレートを最後に起動したワークスペース
         source:
           type: string
           description: 並んでいないプロジェクトを候補に出す理由
     HQGlobal:
-      description: グローバルの設定が持つチーム定義、ロール、プロファイルの数
+      description: グローバルの設定が持つチームテンプレート、ロール、プロファイルの数
       type: object
       additionalProperties: false
       required: [path, display, definitions, roles, profiles]
@@ -2799,7 +2799,7 @@ components:
           description: 画面に表示するグローバルの設定の場所
         definitions:
           type: integer
-          description: グローバルのチーム定義の数
+          description: グローバルのチームテンプレートの数
         roles:
           type: integer
           description: グローバルのロールの数
@@ -2807,7 +2807,7 @@ components:
           type: integer
           description: グローバルのプロファイルの数
     HQTeamGroups:
-      description: プロジェクトとグローバル設定ごとの、チーム定義の一覧
+      description: プロジェクトとグローバル設定ごとの、チームテンプレートの一覧
       type: object
       additionalProperties: false
       required: [groups]
@@ -2818,9 +2818,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HQTeamGroup'
-          description: 本部に表示するチーム定義のまとまり
+          description: 本部に表示するチームテンプレートのまとまり
     HQTeamGroup:
-      description: 1 つのプロジェクトまたはグローバル設定の、チーム定義の一覧
+      description: 1 つのプロジェクトまたはグローバル設定の、チームテンプレートの一覧
       type: object
       additionalProperties: false
       required: [list]
@@ -2845,7 +2845,7 @@ components:
         list:
           allOf:
             - $ref: '#/components/schemas/TeamList'
-          description: この場所にあるチーム定義
+          description: この場所にあるチームテンプレート
         overridden_by:
           type: object
           additionalProperties:
@@ -3007,7 +3007,7 @@ components:
           type: string
           description: 画面に表示するプロジェクトの場所
     HQRunning:
-      description: 本部が読む動いているチーム
+      description: 本部が読む動いているチームインスタンス
       type: object
       additionalProperties: false
       required: [rex, teams]
@@ -3020,39 +3020,39 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HQRunningTeam'
-          description: 動いているチームの一覧
+          description: 動いているチームインスタンスの一覧
     HQRunningTeam:
-      description: 本部の一覧にある動いているチーム
+      description: 本部の一覧にある動いているチームインスタンス
       type: object
       additionalProperties: false
       required: [team, definition, place, project, project_name, workspace, tab, starting, members, workers, waiting, not_up]
       properties:
         team:
           type: string
-          description: チーム名
+          description: チームインスタンス名
         definition:
           type: string
-          description: チームの起動元になったチーム定義名
+          description: チームインスタンスの起動元になったチームテンプレート名
         place:
           type: string
-          description: チーム定義を読んだ場所
+          description: チームテンプレートを読んだ場所
         project:
           type: string
-          description: チームが属するプロジェクトの場所
+          description: チームインスタンスが属するプロジェクトの場所
         project_name:
           type: string
           description: プロジェクト名
         workspace:
           allOf:
             - $ref: '#/components/schemas/HQWorkspace'
-          description: チームが動いているワークスペース
+          description: チームインスタンスが動いているワークスペース
         tab:
           allOf:
             - $ref: '#/components/schemas/HQTab'
-          description: チームが使っている tab
+          description: チームインスタンスが使っている tab
         starting:
           type: boolean
-          description: チームが起動中か
+          description: チームインスタンスが起動中か
         launch:
           type: string
           description: 起動中の操作 ID
@@ -3060,12 +3060,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HQMember'
-          description: チーム定義のメンバー
+          description: チームテンプレートのメンバー
         workers:
           type: array
           items:
             $ref: '#/components/schemas/HQWorker'
-          description: チームが雇ったワーカー
+          description: チームインスタンスが雇ったワーカー
         reply_targets:
           type: array
           items:
@@ -3080,10 +3080,10 @@ components:
           type: array
           items:
             type: string
-          description: チーム定義にいて agent が動いていないメンバー名
+          description: チームテンプレートにいて agent が動いていないメンバー名
         error:
           type: string
-          description: チーム定義を組み立てられない理由。組み立てられるときは省略
+          description: チームテンプレートを組み立てられない理由。組み立てられるときは省略
     HQWorkspace:
       description: Rex のワークスペース
       type: object
@@ -3101,15 +3101,15 @@ components:
           description: Rex で選択中か
         team:
           type: string
-          description: ワークスペースで動いているチーム名
+          description: ワークスペースで動いているチームインスタンス名
         team_project:
           type: string
-          description: 動いているチームが属するプロジェクトの場所
+          description: 動いているチームインスタンスが属するプロジェクトの場所
         last_team:
           type: string
-          description: このワークスペースで最後に動いたチーム名
+          description: このワークスペースで最後に動いたチームインスタンス名
     HQTab:
-      description: チームが使っている tab
+      description: チームインスタンスが使っている tab
       type: object
       additionalProperties: false
       required: [id, label]
@@ -3121,7 +3121,7 @@ components:
           type: string
           description: tab の名前
     HQMember:
-      description: 動いているチームのメンバー
+      description: 動いているチームインスタンスのメンバー
       type: object
       additionalProperties: false
       required: [name, agent, live, state]
@@ -3139,7 +3139,7 @@ components:
           type: string
           description: メンバーのアクティビティ状態
     HQWorker:
-      description: チームが雇ったワーカー
+      description: チームインスタンスが雇ったワーカー
       type: object
       additionalProperties: false
       required: [name, tab, live]
@@ -3165,48 +3165,48 @@ components:
             $ref: '#/components/schemas/HQWorkspace'
           description: Rex が読むワークスペース
     HQLaunchOptions:
-      description: チーム定義を起動する欄の選択肢
+      description: チームテンプレートを起動する欄の選択肢
       type: object
       additionalProperties: false
       required: [definition, description, place, members, clash, suggested_name, new_workspace_name, workspaces]
       properties:
         definition:
           type: string
-          description: 起動するチーム定義名
+          description: 起動するチームテンプレート名
         description:
           type: string
-          description: チーム定義の説明（このチームが想定するケース）
+          description: チームテンプレートの説明（想定するケース）
         place:
           type: string
-          description: チーム定義を読む場所
+          description: チームテンプレートを読む場所
         project:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/HQRef'
-          description: チーム定義が属するプロジェクト
+          description: チームテンプレートが属するプロジェクト
         members:
           type: array
           items:
             $ref: '#/components/schemas/HQMember'
-          description: 起動するチーム定義のメンバー
+          description: 起動するチームテンプレートのメンバー
         projects:
           type: array
           items:
             $ref: '#/components/schemas/HQLaunchProject'
-          description: グローバルのチーム定義を起動できるプロジェクト
+          description: グローバルのチームテンプレートを起動できるプロジェクト
         clash:
           type: array
           items:
             $ref: '#/components/schemas/HQClash'
-          description: 同じ名前で動いているチーム
+          description: 同じ名前で動いているチームインスタンス
         suggested_name:
           type: string
-          description: チーム名が重なるときに提案する名前
+          description: チームインスタンス名が重なるときに提案する名前
         last_workspace:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/HQWorkspace'
-          description: チーム定義を最後に起動したワークスペース
+          description: チームテンプレートを最後に起動したワークスペース
         new_workspace_name:
           type: string
           description: 新しく作るワークスペース名
@@ -3216,7 +3216,7 @@ components:
             $ref: '#/components/schemas/HQWorkspaceChoice'
           description: 起動先に選べるワークスペース
     HQLaunchProject:
-      description: グローバルのチーム定義を起動できるプロジェクト
+      description: グローバルのチームテンプレートを起動できるプロジェクト
       type: object
       additionalProperties: false
       required: [path, name, available, reason]
@@ -3229,22 +3229,22 @@ components:
           description: プロジェクト名
         available:
           type: boolean
-          description: チーム定義をこのプロジェクトで起動できるか
+          description: チームテンプレートをこのプロジェクトで起動できるか
         reason:
           type: string
           description: 起動できない理由。起動できるときは空
     HQClash:
-      description: 同じ名前で動いているチーム
+      description: 同じ名前で動いているチームインスタンス
       type: object
       additionalProperties: false
       required: [team, project]
       properties:
         team:
           type: string
-          description: 動いているチーム名
+          description: 動いているチームインスタンス名
         project:
           type: string
-          description: チームが属するプロジェクトの場所
+          description: チームインスタンスが属するプロジェクトの場所
     HQWorkspaceChoice:
       description: 起動先の候補となるワークスペース
       type: object
@@ -3262,13 +3262,13 @@ components:
           description: Rex で選択中か
         team:
           type: string
-          description: ワークスペースで動いているチーム名
+          description: ワークスペースで動いているチームインスタンス名
         team_project:
           type: string
-          description: 動いているチームが属するプロジェクトの場所
+          description: 動いているチームインスタンスが属するプロジェクトの場所
         last_team:
           type: string
-          description: このワークスペースで最後に動いたチーム名
+          description: このワークスペースで最後に動いたチームインスタンス名
         selectable:
           type: boolean
           description: 起動先として選べるか
@@ -3276,23 +3276,23 @@ components:
           type: string
           description: 起動先候補の並び順の理由
     HQLaunchRequest:
-      description: 起動するチーム定義、チーム名、ワークスペース
+      description: 起動するチームテンプレート、チームインスタンス名、ワークスペース
       type: object
       additionalProperties: false
       required: [project, definition, place, workspace]
       properties:
         project:
           type: string
-          description: チーム定義が属するプロジェクトの場所
+          description: チームテンプレートが属するプロジェクトの場所
         definition:
           type: string
-          description: 起動するチーム定義名
+          description: 起動するチームテンプレート名
         place:
           type: string
-          description: チーム定義を読む場所
+          description: チームテンプレートを読む場所
         name:
           type: string
-          description: 省くか空なら、チーム定義名をチーム名にする（空白だけの場合も含む）
+          description: 省くか空なら、チームテンプレート名をチームインスタンス名にする（空白だけの場合も含む）
         workspace:
           allOf:
             - $ref: '#/components/schemas/HQWorkspaceRequest'
@@ -3328,14 +3328,14 @@ components:
           minimum: 0
           description: 外したプロジェクトを戻す位置（取り消すの戻し先、d-2cce）
     HQStopRequest:
-      description: 終了するチーム
+      description: 終了するチームインスタンス
       type: object
       additionalProperties: false
       required: [team]
       properties:
         team:
           type: string
-          description: 終了するチーム名
+          description: 終了するチームインスタンス名
     HQLaunchEnvelope:
       description: 起動操作の現在の状態
       type: object
@@ -3347,7 +3347,7 @@ components:
             - $ref: '#/components/schemas/HQLaunch'
           description: 起動操作の状態
     HQLaunch:
-      description: チームまたはメンバーの起動操作
+      description: チームインスタンスまたはメンバーの起動操作
       type: object
       additionalProperties: false
       required: [id, action, team, definition, place, project, project_name, workspace, tab, phase, steps, waiting, error]
@@ -3357,30 +3357,30 @@ components:
           description: 起動操作の ID
         action:
           type: string
-          description: チームの起動かメンバーの起動し直しか
+          description: チームインスタンスの起動かメンバーの起動し直しか
         team:
           type: string
-          description: チーム名
+          description: チームインスタンス名
         definition:
           type: string
-          description: チームの起動元になったチーム定義名
+          description: チームインスタンスの起動元になったチームテンプレート名
         place:
           type: string
-          description: チーム定義を読んだ場所
+          description: チームテンプレートを読んだ場所
         project:
           type: string
-          description: チームが属するプロジェクトの場所
+          description: チームインスタンスが属するプロジェクトの場所
         project_name:
           type: string
           description: プロジェクト名
         workspace:
           allOf:
             - $ref: '#/components/schemas/HQWorkspace'
-          description: チームが使うワークスペース
+          description: チームインスタンスが使うワークスペース
         tab:
           allOf:
             - $ref: '#/components/schemas/HQTab'
-          description: チームが使う tab
+          description: チームインスタンスが使う tab
         phase:
           type: string
           description: 起動操作の状態
@@ -3443,14 +3443,14 @@ components:
           type: string
           description: 起動時に実行した command
     HQLaunchNameTaken:
-      description: チーム名がすでに使われているときの断り
+      description: チームインスタンス名がすでに使われているときの断り
       type: object
       additionalProperties: false
       required: [text, suggested_name]
       properties:
         text:
           type: string
-          description: チーム名が重なった理由
+          description: チームインスタンス名が重なった理由
         at:
           type: string
           description: 文が指す欄（name）
@@ -3458,37 +3458,37 @@ components:
           type: string
           description: 重ならない名前の案
     HQStopped:
-      description: 終了したチームと閉じた数
+      description: 終了したチームインスタンスと閉じた数
       type: object
       additionalProperties: false
       required: [team, project, workspace, closed, stopped_at, leftovers]
       properties:
         team:
           type: string
-          description: 終了したチーム名
+          description: 終了したチームインスタンス名
         definition:
           type: string
-          description: チームの起動元になったチーム定義名
+          description: チームインスタンスの起動元になったチームテンプレート名
         project:
           type: string
-          description: チームが属していたプロジェクトの場所
+          description: チームインスタンスが属していたプロジェクトの場所
         workspace:
           allOf:
             - $ref: '#/components/schemas/HQWorkspace'
-          description: チームが使っていたワークスペース
+          description: チームインスタンスが使っていたワークスペース
         closed:
           allOf:
             - $ref: '#/components/schemas/HQClosed'
           description: 閉じたメンバーとワーカーの数
         stopped_at:
           type: string
-          description: チームを終了した時刻
+          description: チームインスタンスを終了した時刻
         leftovers:
           allOf:
             - $ref: '#/components/schemas/HQLeftovers'
           description: 閉じたあとに git に残っているもの
     HQLeftovers:
-      description: 閉じたチームが git に残したもの。hergy は消さず、一覧と消すコマンドを示す
+      description: 閉じたチームインスタンスが git に残したもの。hergy は消さず、一覧と消すコマンドを示す
       type: object
       additionalProperties: false
       required: [worktrees, stashes]
@@ -3497,12 +3497,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HQWorktree'
-          description: チームが動いていた間にできた、プロジェクトのルートでないワークツリー
+          description: チームインスタンスが動いていた間にできた、プロジェクトのルートでないワークツリー
         stashes:
           type: integer
           description: このプロジェクトの stash の数
     HQWorktree:
-      description: チームが動いていた間にできたワークツリーと、消すと失うもの
+      description: チームインスタンスが動いていた間にできたワークツリーと、消すと失うもの
       type: object
       additionalProperties: false
       required: [path, branch, dirty, ahead, base, pane_cwd]
@@ -3538,7 +3538,7 @@ components:
           type: integer
           description: 閉じたワーカーの数
     TeamList:
-      description: GET /api/team と DELETE /api/team/{name} が返すチーム定義の一覧。
+      description: GET /api/team と DELETE /api/team/{name} が返すチームテンプレートの一覧。
       type: object
       additionalProperties: false
       required: [items, hashes]
@@ -3550,56 +3550,56 @@ components:
           nullable: true
           items:
             $ref: '#/components/schemas/TeamItem'
-          description: チーム定義ごとの読み取りと集計
+          description: チームテンプレートごとの読み取りと集計
         hashes:
           type: object
           additionalProperties:
             type: string
-            description: チーム定義のファイルのハッシュ
-          description: 場所とチーム定義名をキーにしたファイルのハッシュ
+            description: チームテンプレートのファイルのハッシュ
+          description: 場所とチームテンプレート名をキーにしたファイルのハッシュ
         files:
           type: array
           items:
             $ref: '#/components/schemas/TeamFile'
-          description: YAML タブが読むチーム定義とチームの規則
+          description: YAML タブが読むチームテンプレートとチームテンプレートの規則
     TeamItem:
-      description: チーム定義の一覧にある 1 件。
+      description: チームテンプレートの一覧にある 1 件。
       type: object
       additionalProperties: false
       required: [name, places, effective, hidden, summary, problems]
       properties:
         name:
           type: string
-          description: チーム定義名
+          description: チームテンプレート名
         places:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/TeamPlace'
-          description: 場所ごとのチーム定義
+          description: 場所ごとのチームテンプレート
         effective:
           type: string
           enum: [project, global]
-          description: 有効なチーム定義の場所
+          description: 有効なチームテンプレートの場所
         hidden:
           type: array
           nullable: true
           items:
             type: string
-          description: 同じ名前のチーム定義がプロジェクトにあるため無効になっている置き場所
+          description: 同じ名前のチームテンプレートがプロジェクトにあるため無効になっている置き場所
         summary:
           allOf:
             - $ref: '#/components/schemas/TeamSummary'
-          description: チーム定義の一覧に出す集計
+          description: チームテンプレートの一覧に出す集計
         problems:
           allOf:
             - $ref: '#/components/schemas/TeamCounts'
-          description: 有効なチーム定義の問題と警告の数
+          description: 有効なチームテンプレートの問題と警告の数
         mark:
           type: string
           enum: [in_effect, hidden]
           description: 両方の置き場所にある名前の印。プロジェクトの行は in_effect、グローバルの行は hidden（r-ea17）
     TeamPlace:
-      description: 1 つの場所にあるチーム定義の読み取り。
+      description: 1 つの場所にあるチームテンプレートの読み取り。
       type: object
       additionalProperties: false
       required: [doc, text, hash, path, problems]
@@ -3607,7 +3607,7 @@ components:
         doc:
           allOf:
             - $ref: '#/components/schemas/TeamDocument'
-          description: チーム定義の文書
+          description: チームテンプレートの文書
         text:
           type: string
           description: team.yaml の全文
@@ -3620,7 +3620,7 @@ components:
         problems:
           allOf:
             - $ref: '#/components/schemas/TeamCounts'
-          description: チーム定義の問題と警告の数
+          description: チームテンプレートの問題と警告の数
         problem:
           type: string
           description: team.yaml が読めない理由。行は出て、件数にも数える（r-ea17、d-17ab）
@@ -3638,7 +3638,7 @@ components:
           type: array
           items: {type: string}
     TeamCounts:
-      description: チーム定義にある問題と警告の数。
+      description: チームテンプレートにある問題と警告の数。
       type: object
       additionalProperties: false
       required: [err, warn]
@@ -3646,43 +3646,43 @@ components:
         err:
           type: integer
           minimum: 0
-          description: チーム定義を読めない、または保存を止める問題の数
+          description: チームテンプレートを読めない、または保存を止める問題の数
         warn:
           type: integer
           minimum: 0
           description: 読めるが直したほうがよい問題の数
     TeamSummary:
-      description: チーム定義の一覧に出す説明、メンバー、ワーカー、チームの規則の集計。
+      description: チームテンプレートの一覧に出す説明、メンバー、ワーカー、チームテンプレートの規則の集計。
       type: object
       additionalProperties: false
       required: [description, members, workers, size, limit]
       properties:
         description:
           type: string
-          description: チーム定義の説明
+          description: チームテンプレートの説明
         members:
           type: array
           nullable: true
           items:
             $ref: '#/components/schemas/TeamMember'
-          description: チーム定義のメンバー
+          description: チームテンプレートのメンバー
         workers:
           type: integer
           minimum: 0
-          description: チーム定義のワーカー数
+          description: チームテンプレートのワーカー数
         broken:
           type: boolean
-          description: team.yaml をチーム定義として読めなかったか
+          description: team.yaml をチームテンプレートとして読めなかったか
         size:
           type: integer
           minimum: 0
-          description: チーム定義の規則とテンプレートの文字数
+          description: チームテンプレートの規則とテンプレートの文字数
         limit:
           type: integer
           minimum: 0
-          description: チーム定義に適用する文字数の上限
+          description: チームテンプレートに適用する文字数の上限
     TeamMember:
-      description: チーム定義に書くメンバー。
+      description: チームテンプレートに書くメンバー。
       type: object
       additionalProperties: false
       required: [name, role, profile]
@@ -3697,7 +3697,7 @@ components:
           type: string
           description: メンバーが使うプロファイル名
     TeamWorker:
-      description: チーム定義に書くワーカー。
+      description: チームテンプレートに書くワーカー。
       type: object
       additionalProperties: false
       required: [from, purpose, profile]
@@ -3712,26 +3712,26 @@ components:
           type: string
           description: ワーカーが使うプロファイル名
     TeamDocument:
-      description: team.yaml から読むチーム定義。
+      description: team.yaml から読むチームテンプレート。
       type: object
       additionalProperties: false
       required: [description, members, workers, turns]
       properties:
         description:
           type: string
-          description: チーム定義の説明
+          description: チームテンプレートの説明
         members:
           type: array
           nullable: true
           items:
             $ref: '#/components/schemas/TeamMember'
-          description: チーム定義のメンバー
+          description: チームテンプレートのメンバー
         workers:
           type: array
           nullable: true
           items:
             $ref: '#/components/schemas/TeamWorker'
-          description: チーム定義のワーカー
+          description: チームテンプレートのワーカー
         turns:
           type: array
           nullable: true
@@ -3741,12 +3741,12 @@ components:
         agreement:
           allOf:
             - $ref: '#/components/schemas/TeamAgreement'
-          description: チーム定義に属するチームの規則
+          description: チームテンプレートの規則
         broken:
           type: boolean
-          description: team.yaml をチーム定義として読めなかったか
+          description: team.yaml をチームテンプレートとして読めなかったか
     TeamTurn:
-      description: チーム定義に書くターンを渡すエッジ。
+      description: チームテンプレートに書くターンを渡すエッジ。
       type: object
       additionalProperties: false
       required: [from, to]
@@ -3758,7 +3758,7 @@ components:
           type: string
           description: ターンを受け取る先のノード名
     TeamAgreement:
-      description: チーム定義に属するチームの規則。
+      description: チームテンプレートの規則。
       type: object
       additionalProperties: false
       required: [path, hash, has]
@@ -3771,13 +3771,13 @@ components:
           description: agreement.md のハッシュ
         has:
           type: boolean
-          description: チームの規則があるか
+          description: チームテンプレートの規則があるか
         doc:
           allOf:
             - $ref: '#/components/schemas/TeamProseDocument'
-          description: チームの規則の文書
+          description: チームテンプレートの規則の文書
     TeamFile:
-      description: YAML タブが読むチーム定義またはチームの規則のファイル。
+      description: YAML タブが読むチームテンプレートまたはチームテンプレートの規則のファイル。
       type: object
       additionalProperties: false
       required: [place, label, path, text, hash, problems]
@@ -3800,7 +3800,7 @@ components:
           description: ファイルのハッシュ
         name:
           type: string
-          description: ファイルが属するチーム定義名
+          description: ファイルが属するチームテンプレート名
         kind:
           type: string
           enum: [team, agreement]
@@ -3816,7 +3816,7 @@ components:
             $ref: '#/components/schemas/Problem'
           description: ファイルの検査で見つかった問題
     TeamDefinitionRead:
-      description: GET /api/team/{name} が返す 1 つの場所のチーム定義。
+      description: GET /api/team/{name} が返す 1 つの場所のチームテンプレート。
       type: object
       additionalProperties: false
       required: [doc, text, hash, path, effective, hidden]
@@ -3826,7 +3826,7 @@ components:
         doc:
           allOf:
             - $ref: '#/components/schemas/TeamDocument'
-          description: チーム定義の文書
+          description: チームテンプレートの文書
         text:
           type: string
           description: team.yaml の全文
@@ -3839,13 +3839,13 @@ components:
         effective:
           type: string
           enum: [project, global]
-          description: 有効なチーム定義の場所
+          description: 有効なチームテンプレートの場所
         hidden:
           type: array
           nullable: true
           items:
             type: string
-          description: 同じ名前のチーム定義がプロジェクトにあるため無効になっている置き場所
+          description: 同じ名前のチームテンプレートがプロジェクトにあるため無効になっている置き場所
     TeamPromptSegment:
       description: 初期プロンプトを由来ごとに分けた部分。
       type: object
@@ -3881,7 +3881,7 @@ components:
           type: string
           description: 由来がある場所
     TeamPreview:
-      description: team.yaml の全文と、元のチーム定義から変わる行。
+      description: team.yaml の全文と、元のチームテンプレートから変わる行。
       type: object
       additionalProperties: false
       required: [lines, diff]
@@ -3896,7 +3896,7 @@ components:
             - $ref: '#/components/schemas/TeamDiff'
           description: 元の team.yaml と変わる行の番号
     TeamYAMLLine:
-      description: team.yaml の 1 行と、その行が表すチーム定義の欄。
+      description: team.yaml の 1 行と、その行が表すチームテンプレートの欄。
       type: object
       additionalProperties: false
       required: [text, at]
@@ -3906,7 +3906,7 @@ components:
           description: team.yaml の行の文
         at:
           type: string
-          description: 行が表すチーム定義の欄。該当がなければ空文字。
+          description: 行が表すチームテンプレートの欄。該当がなければ空文字。
     TeamDiff:
       description: 初期プロンプトの行が元の文書からどう変わるか。
       type: object
@@ -3970,7 +3970,7 @@ components:
             type: string
           description: 初期プロンプトに加わる行
     TeamProseMarkdown:
-      description: チームの規則をメンバーが読む Markdown の行。
+      description: チームテンプレートの規則をメンバーが読む Markdown の行。
       type: object
       additionalProperties: false
       required: [lines, chars]
@@ -3980,7 +3980,7 @@ components:
           nullable: true
           items:
             $ref: '#/components/schemas/TeamProseMarkdownLine'
-          description: チームの規則から作った Markdown の行
+          description: チームテンプレートの規則から作った Markdown の行
         chars:
           type: integer
           description: Markdown 全体の文字数
@@ -3997,7 +3997,7 @@ components:
           type: string
           description: 行が表す文書の部分
     TeamAgreementEffect:
-      description: チームの規則の Markdown に対する編集の影響。
+      description: チームテンプレートの規則の Markdown に対する編集の影響。
       type: object
       additionalProperties: false
       required: [diff]
@@ -4007,17 +4007,17 @@ components:
             - $ref: '#/components/schemas/TeamDiff'
           description: Markdown の行の変化
     TeamProseReader:
-      description: チームの規則を読むメンバー。
+      description: チームテンプレートの規則を読むメンバー。
       type: object
       additionalProperties: false
       required: [definition, member]
       properties:
         definition:
           type: string
-          description: メンバーが読むチーム定義名
+          description: メンバーが読むチームテンプレート名
         member:
           type: string
-          description: チーム定義のメンバー名
+          description: チームテンプレートのメンバー名
     TeamRenamePreview:
       type: object
       additionalProperties: false
@@ -4042,14 +4042,14 @@ components:
     TeamRenamed:
       $ref: '#/components/schemas/TeamSaved'
     TeamCheckAnswer:
-      description: 保存済みまたは保存前のチーム定義、チームの規則、YAML 全文の検査結果。
+      description: 保存済みまたは保存前のチームテンプレート、チームテンプレートの規則、YAML 全文の検査結果。
       type: object
       additionalProperties: false
       required: [problems]
       properties:
         template_size:
           type: integer
-          description: チームとメンバーのひな形の固定文の文字数
+          description: チームテンプレートとメンバーのプロンプトの固定文の文字数
         rename:
           $ref: '#/components/schemas/TeamRenamePreview'
         problems:
@@ -4062,24 +4062,24 @@ components:
           oneOf:
             - $ref: '#/components/schemas/TeamPreview'
             - $ref: '#/components/schemas/TeamProseMarkdown'
-          description: team.yaml またはチームの規則の検査表示
+          description: team.yaml またはチームテンプレートの規則の検査表示
         effect:
           oneOf:
             - $ref: '#/components/schemas/TeamEffect'
             - $ref: '#/components/schemas/TeamAgreementEffect'
-          description: 編集で変わる初期プロンプトまたはチームの規則
+          description: 編集で変わる初期プロンプトまたはチームテンプレートの規則
         readers:
           type: array
           nullable: true
           items:
             $ref: '#/components/schemas/TeamProseReader'
-          description: チームの規則を読むメンバー
+          description: チームテンプレートの規則を読むメンバー
         limit:
           type: integer
-          description: チーム定義またはチームの規則の文字数の上限
+          description: チームテンプレートまたはチームテンプレートの規則の文字数の上限
         size:
           type: integer
-          description: チーム定義またはチームの規則の文字数
+          description: チームテンプレートまたはチームテンプレートの規則の文字数
         prompt:
           type: array
           items:
@@ -4087,11 +4087,11 @@ components:
           description: ワーカーに渡す初期プロンプト
         prompt_team:
           type: string
-          description: ワーカーの初期プロンプトを組み立てたチーム名（動いているチームか定義名）
+          description: ワーカーの初期プロンプトを組み立てたチームインスタンス名（動いているチームインスタンスか定義名）
         doc:
           allOf:
             - $ref: '#/components/schemas/TeamDocument'
-          description: 保存前のチーム定義。保存済みの検査の答えには無い
+          description: 保存前のチームテンプレート。保存済みの検査の答えには無い
         draft:
           allOf:
             - $ref: '#/components/schemas/TeamCheckDraft'
@@ -4101,21 +4101,21 @@ components:
       allOf:
         - $ref: '#/components/schemas/TeamCheckAnswer'
     TeamCheckDraft:
-      description: まだ保存していないチーム定義だけが持つ欄。
+      description: まだ保存していないチームテンプレートだけが持つ欄。
       type: object
       additionalProperties: false
       required: [name, place, starter, path, hash, writes, has_roles, has_profiles]
       properties:
         name:
           type: string
-          description: チーム定義名
+          description: チームテンプレート名
         place:
           type: string
           enum: [project, global]
-          description: チーム定義を保存する場所
+          description: チームテンプレートを保存する場所
         starter:
           type: boolean
-          description: 雛形から作ったチーム定義か
+          description: 雛形から作ったチームテンプレートか
         path:
           type: string
           description: team.yaml のパス
@@ -4154,7 +4154,7 @@ components:
             type: string
           description: グローバルに無く、コピー元のプロジェクトにあるプロファイルの名前
     TeamSaved:
-      description: 保存したチーム定義またはチームの規則と、保存後の一覧。
+      description: 保存したチームテンプレートまたはチームテンプレートの規則と、保存後の一覧。
       type: object
       additionalProperties: false
       required: [doc, text, hash, path]
@@ -4167,7 +4167,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/TeamDocument'
             - $ref: '#/components/schemas/TeamProseDocument'
-          description: 保存したチーム定義またはチームの規則の文書
+          description: 保存したチームテンプレートまたはチームテンプレートの規則の文書
         text:
           type: string
           description: 保存したファイルの全文
@@ -4179,28 +4179,28 @@ components:
           description: 保存したファイルのパス
         effective:
           type: string
-          description: 有効なチーム定義の場所
+          description: 有効なチームテンプレートの場所
         hidden:
           type: array
           items:
             type: string
-          description: 同じ名前のチーム定義がプロジェクトにあるため無効になっている置き場所
+          description: 同じ名前のチームテンプレートがプロジェクトにあるため無効になっている置き場所
         items:
           type: array
           items:
             $ref: '#/components/schemas/TeamItem'
-          description: 保存後のチーム定義の一覧
+          description: 保存後のチームテンプレートの一覧
         hashes:
           type: object
           additionalProperties:
             type: string
-            description: チーム定義のファイルのハッシュ
-          description: 場所とチーム定義名をキーにしたファイルのハッシュ
+            description: チームテンプレートのファイルのハッシュ
+          description: 場所とチームテンプレート名をキーにしたファイルのハッシュ
         files:
           type: array
           items:
             $ref: '#/components/schemas/TeamFile'
-          description: YAML タブが読むチーム定義とチームの規則
+          description: YAML タブが読むチームテンプレートとチームテンプレートの規則
     PromptComparisonRequest:
       description: メンバーの本文の比較。保存・送信を行わない。
       type: object
@@ -4217,16 +4217,16 @@ components:
           description: 検査対象を持つ、並べたプロジェクトのパス
         place:
           type: string
-          description: 検査するチーム定義の場所。project または global。
+          description: 検査するチームテンプレートの場所。project または global。
         name:
           type: string
-          description: 検査するチーム定義名
+          description: 検査するチームテンプレート名
         part:
           type: string
           description: 検査する対象。team、agreement、worker のいずれか
         new:
           type: boolean
-          description: 雛形から作るチーム定義か
+          description: 雛形から作るチームテンプレートか
         starter_roles:
           type: boolean
           description: ひな形のロール lead と builder を使うか。押したときだけ、どちらの置き場所にも無いロールの文書を書く（r-54b8）
@@ -4247,7 +4247,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/TeamBase'
           nullable: true
-          description: 複製またはコピー元のチーム定義
+          description: 複製またはコピー元のチームテンプレート
         text:
           type: string
           description: YAML 全文を入力するときの文
@@ -4256,7 +4256,7 @@ components:
             - $ref: '#/components/schemas/TeamOperationDocument'
             - $ref: '#/components/schemas/TeamWorkerPromptRequest'
           nullable: true
-          description: 検査する編集、チームの規則の文書、またはワーカーの情報
+          description: 検査する編集、チームテンプレートの規則の文書、またはワーカーの情報
     PromptRun:
       type: object
       additionalProperties: false
@@ -4317,7 +4317,7 @@ components:
         member: {type: string}
         draft: {type: boolean}
     TeamCheckRequest:
-      description: チーム定義、チームの規則、YAML 全文、ワーカーの初期プロンプトの検査本文。
+      description: チームテンプレート、チームテンプレートの規則、YAML 全文、ワーカーの初期プロンプトの検査本文。
       type: object
       additionalProperties: false
       properties:
@@ -4328,22 +4328,22 @@ components:
           description: 検査対象を持つ、並べたプロジェクトのパス
         place:
           type: string
-          description: 検査するチーム定義の場所。project または global。
+          description: 検査するチームテンプレートの場所。project または global。
         name:
           type: string
-          description: 検査するチーム定義名
+          description: 検査するチームテンプレート名
         hash:
           type: string
           description: 読み取った team.yaml のハッシュ。比較とワーカーのプレビューが使う
         running_team:
           type: string
-          description: 選んだ実行中のチーム名。空なら選んでいない
+          description: 選んだ実行中のチームインスタンス名。空なら選んでいない
         part:
           type: string
           description: 検査する対象。team、agreement、worker のいずれか
         new:
           type: boolean
-          description: 雛形から作るチーム定義か
+          description: 雛形から作るチームテンプレートか
         starter_roles:
           type: boolean
           description: ひな形のロール lead と builder を使うか。押したときだけ、どちらの置き場所にも無いロールの文書を書く（r-54b8）
@@ -4364,7 +4364,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/TeamBase'
           nullable: true
-          description: 複製またはコピー元のチーム定義
+          description: 複製またはコピー元のチームテンプレート
         text:
           type: string
           description: YAML 全文を入力するときの文
@@ -4373,9 +4373,9 @@ components:
             - $ref: '#/components/schemas/TeamOperationDocument'
             - $ref: '#/components/schemas/TeamWorkerPromptRequest'
           nullable: true
-          description: 検査する編集、チームの規則の文書、またはワーカーの情報
+          description: 検査する編集、チームテンプレートの規則の文書、またはワーカーの情報
     TeamSaveRequest:
-      description: チーム定義またはチームの規則を保存する本文。
+      description: チームテンプレートまたはチームテンプレートの規則を保存する本文。
       type: object
       additionalProperties: false
       properties:
@@ -4399,7 +4399,7 @@ components:
           description: 保存する場所。project または global。
         name:
           type: string
-          description: 保存するチーム定義名
+          description: 保存するチームテンプレート名
         part:
           type: string
           description: 保存する対象。team、agreement、folder のいずれか
@@ -4411,7 +4411,7 @@ components:
           description: 読み取った agreement.md のハッシュ
         new:
           type: boolean
-          description: 雛形から作るチーム定義か
+          description: 雛形から作るチームテンプレートか
         starter_roles:
           type: boolean
           description: ひな形のロール lead と builder を使うか。押したときだけ、どちらの置き場所にも無いロールの文書を書く（r-54b8）
@@ -4422,42 +4422,42 @@ components:
           allOf:
             - $ref: '#/components/schemas/TeamBase'
           nullable: true
-          description: 複製またはコピー元のチーム定義
+          description: 複製またはコピー元のチームテンプレート
         text:
           type: string
           description: YAML 全文を保存するときの文
         doc:
           allOf:
             - $ref: '#/components/schemas/TeamOperationDocument'
-          description: 保存する編集またはチームの規則の文書
+          description: 保存する編集またはチームテンプレートの規則の文書
     TeamBase:
-      description: チーム定義の複製またはコピー元。
+      description: チームテンプレートの複製またはコピー元。
       type: object
       additionalProperties: false
       properties:
         place:
           type: string
-          description: 元のチーム定義がある場所
+          description: 元のチームテンプレートがある場所
         name:
           type: string
-          description: 元のチーム定義名
+          description: 元のチームテンプレート名
         project:
           type: string
-          description: 元のチーム定義があるプロジェクト（本部に並べたプロジェクトの名前）。省くと serve を起動したプロジェクト。
+          description: 元のチームテンプレートがあるプロジェクト（本部に並べたプロジェクトの名前）。省くと serve を起動したプロジェクト。
     TeamOperationDocument:
-      description: チーム定義またはチームの規則に加える編集。
+      description: チームテンプレートまたはチームテンプレートの規則に加える編集。
       type: object
       additionalProperties: false
       properties:
         name:
           type: string
-          description: チーム定義名
+          description: チームテンプレート名
         ops:
           type: array
           nullable: true
           items:
             $ref: '#/components/schemas/TeamOperation'
-          description: チーム定義に加える編集
+          description: チームテンプレートに加える編集
         op:
           allOf:
             - $ref: '#/components/schemas/TeamOperation'
@@ -4467,7 +4467,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/TeamProseDocumentRequest'
           nullable: true
-          description: 編集するチームの規則の文書
+          description: 編集するチームテンプレートの規則の文書
         members:
           type: array
           nullable: true
@@ -4481,7 +4481,7 @@ components:
             $ref: '#/components/schemas/TeamDraftWorker'
           description: プロファイルを変えるワーカー
     TeamOperation:
-      description: チーム定義に加える 1 つの編集。
+      description: チームテンプレートに加える 1 つの編集。
       type: object
       additionalProperties: false
       properties:

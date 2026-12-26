@@ -2,7 +2,7 @@
 package prompttext
 
 // Origin is where one prompt segment came from: hergy's own words, the
-// team definition (its prompt or its roster/turns/workers), one member's own
+// team template (its prompt or its roster/turns/workers), one member's own
 // prompt, a role document, the team's rules, or the hire that names a worker's
 // task.
 type Origin struct {

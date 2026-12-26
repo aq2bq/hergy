@@ -67,7 +67,7 @@ func (counts *Counts) Read(c *Catalog, layer string, checks source.FileChecks) (
 	return held.defs, held.roles, held.profiles
 }
 
-// HoldsDefinition reports whether one layer holds a team definition of this name.
+// HoldsDefinition reports whether one layer holds a team template of this name.
 func (c *Catalog) HoldsDefinition(name, layer string) bool {
 	return c.hasFile(c.TeamYAML(name, layer))
 }

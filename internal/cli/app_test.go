@@ -113,7 +113,7 @@ func TestNewShape(t *testing.T) {
 	f := newFixture(t)
 	got := mustRun(t, "new", "demo")
 	wantLines(t, got,
-		"team definition: demo",
+		"team template: demo",
 		"dir: .hergy/teams/demo",
 		"file: .hergy/teams/demo/team.yaml",
 		"file: .hergy/teams/demo/agreement.md",
@@ -218,7 +218,7 @@ func TestLsReadsInEnglishAfterJapaneseNew(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo", "--lang", "ja")
 	got := mustRun(t, "ls")
-	if !strings.Contains(got, "team definition: demo\n") {
+	if !strings.Contains(got, "team template: demo\n") {
 		t.Fatalf("ls after a Japanese new must read in English:\n%s", got)
 	}
 	if !strings.Contains(got, "  path: .hergy/teams/demo/team.yaml\n") {
@@ -450,7 +450,7 @@ func TestLsShape(t *testing.T) {
 	mustRun(t, "new", "demo")
 	got := mustRun(t, "ls")
 	wantLines(t, got,
-		"team definition: demo",
+		"team template: demo",
 		"  path: .hergy/teams/demo/team.yaml",
 	)
 }
@@ -493,10 +493,10 @@ func TestValidateShape(t *testing.T) {
 		"checked: 5",
 		"problems: 0",
 		i18n.T("validate.size_heading"),
-		"  team .hergy/teams/demo: 202 characters (the provisional budget is 1,200)",
+		"  team template .hergy/teams/demo: 220 characters (the provisional budget is 1,200)",
 		"  role .hergy/roles/builder.md: 233 characters (the provisional budget is 1,200)",
 		"  role .hergy/roles/lead.md: 168 characters (the provisional budget is 1,200)",
-		"This budget is provisional, for cutting team and role definitions; it does not stop hergy up.",
+		"This budget is provisional, for reducing the size of team templates and role documents; it does not stop hergy up.",
 	)
 }
 
@@ -606,8 +606,8 @@ func TestShowShape(t *testing.T) {
 	mustRun(t, "new", "demo")
 	got := mustRun(t, "show", "demo")
 	wantLines(t, got,
-		"description: which case this team is meant for, in one line",
-		"team definition: demo",
+		"description: which case this team template is meant for, in one line",
+		"team template: demo",
 		"version: 1",
 		"team.yaml: .hergy/teams/demo/team.yaml",
 		"profiles: .hergy/profiles.yaml",
@@ -636,7 +636,7 @@ func TestShowLabelsStayEnglish(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	got := mustRun(t, "show", "demo", "--lang", "ja")
-	for _, line := range []string{"team definition: demo", "member: demo-lead", "  role: lead", "  role document: .hergy/roles/lead.md"} {
+	for _, line := range []string{"team template: demo", "member: demo-lead", "  role: lead", "  role document: .hergy/roles/lead.md"} {
 		if !strings.Contains(got, line+"\n") {
 			t.Fatalf("English output is missing %q:\n%s", line, got)
 		}
@@ -651,14 +651,14 @@ func TestUpDryShapePrintsThePromptUnescaped(t *testing.T) {
 	}
 	for _, line := range []string{
 		"mode: boot",
-		"team: demo",
+		"team instance: demo",
 		"timeout: 30000",
 		"member: demo-lead",
 		"  role: lead",
 		"  role document: .hergy/roles/lead.md",
 		"  reads: .hergy/teams/demo/agreement.md",
 		"  bootstrap prompt: |",
-		"    You are demo-lead (lead) on team demo.",
+		"    You are demo-lead (lead) on team instance demo.",
 		"    - Hand over a task the receiver can start without reading your conversation.",
 		"    - Work along the gy-loop skill, so that work can resume from gy when a conversation ends.",
 		"next: up demo",
@@ -813,7 +813,7 @@ func TestNotFoundTeamEndsWithNext(t *testing.T) {
 		t.Fatalf("up nosuch wrote to stdout: %q", stdout)
 	}
 	wantLines(t, stderr,
-		"error: there is no team definition nosuch (looked in: .hergy/teams/nosuch/team.yaml, "+
+		"error: there is no team template nosuch (looked in: .hergy/teams/nosuch/team.yaml, "+
 			filepath.Join(f.cfg, "hergy", "teams", "nosuch", "team.yaml")+"; candidates: demo); pick one of the candidates",
 		"next: up demo",
 	)
@@ -908,12 +908,12 @@ func TestNewWritesIntoTheProjectInsideARepository(t *testing.T) {
 		t.Fatalf("new did not write into the project inside a git repository:\n%s", got)
 	}
 	if _, err := os.Stat(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")); err != nil {
-		t.Fatalf("the team definition is not in the project: %v", err)
+		t.Fatalf("the team template is not in the project: %v", err)
 	}
 }
 
 // TestLayerFlagsAreGone: --local and --global are gone from the team commands
-// (段 3): typing one stops with the sentence that says a team definition name
+// (段 3): typing one stops with the sentence that says a team template name
 // resolves to the project's own first, rather than with "unknown option".
 func TestLayerFlagsAreGone(t *testing.T) {
 	newFixture(t)
@@ -954,7 +954,7 @@ func TestValidateWarnsAboutAHiddenGlobalDefinition(t *testing.T) {
 		"version: 1\ndescription: a description for the test\nprompt: \"%{role_doc}%{docs}\"\nmembers:\n  - name: a\n    role: lead\n    profile: claude-default\nturns:\n  - human -> a\n  - a -> human\n")
 
 	out := mustRun(t, "validate")
-	want := "warning: a team definition with this name is also in the project, so this one is not used (demo)"
+	want := "warning: a team template with this name is also in the project, so this one is not used (demo)"
 	if !strings.Contains(out, want) {
 		t.Fatalf("validate does not warn about the hidden global definition:\n%s", out)
 	}
@@ -974,7 +974,7 @@ func TestNewWritesIntoTheGlobalLayerOutsideARepository(t *testing.T) {
 		t.Fatalf("new printed no directory:\n%s", got)
 	}
 	if _, err := os.Stat(filepath.Join(f.cfg, "hergy", "teams", "demo", "team.yaml")); err != nil {
-		t.Fatalf("the team definition is not in the global layer: %v", err)
+		t.Fatalf("the team template is not in the global layer: %v", err)
 	}
 }
 
@@ -997,16 +997,16 @@ func TestNewWritesShortMemberNames(t *testing.T) {
 }
 
 // TestUpAsDryUsesTheTeamName: --as names the team, and the initial prompt shows
-// that name; without --as the team definition name is the team name.
+// that name; without --as the team template name is the team name.
 func TestUpAsDryUsesTheTeamName(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 
 	plain := mustRun(t, "up", "demo", "--dry")
 	for _, line := range []string{
-		"team: demo",
+		"team instance: demo",
 		"member: demo-lead",
-		"    You are demo-lead (lead) on team demo.",
+		"    You are demo-lead (lead) on team instance demo.",
 		"    - lead: Lead (lead) — demo-lead (you)",
 	} {
 		if !strings.Contains(plain, line+"\n") {
@@ -1019,11 +1019,11 @@ func TestUpAsDryUsesTheTeamName(t *testing.T) {
 
 	named := mustRun(t, "up", "demo", "--as", "alpha", "--dry")
 	for _, line := range []string{
-		"team: alpha (from demo)",
+		"team instance: alpha (from demo)",
 		"team.yaml: .hergy/teams/demo/team.yaml",
 		"member: alpha-lead",
 		"member: alpha-builder",
-		"    You are alpha-lead (lead) on team alpha.",
+		"    You are alpha-lead (lead) on team instance alpha.",
 		"    - lead: Lead (lead) — alpha-lead (you)",
 		"    - builder: Builder (builder) — alpha-builder",
 	} {
@@ -1043,10 +1043,10 @@ func TestUpAsDev2PrefixesTheMemberNames(t *testing.T) {
 	mustRun(t, "new", "dev")
 	got := mustRun(t, "up", "dev", "--as", "dev2", "--dry")
 	for _, line := range []string{
-		"team: dev2 (from dev)",
+		"team instance: dev2 (from dev)",
 		"member: dev2-lead",
 		"member: dev2-builder",
-		"    You are dev2-lead (lead) on team dev2.",
+		"    You are dev2-lead (lead) on team instance dev2.",
 		"    - lead: Lead (lead) — dev2-lead (you)",
 		"    - builder: Builder (builder) — dev2-builder",
 	} {
@@ -1136,7 +1136,7 @@ func TestHireCommandCarriesTheTeam(t *testing.T) {
 		t.Fatalf("the hire command with --as is wrong:\n%s", named)
 	}
 	if strings.Contains(named, "--team demo") {
-		t.Fatalf("the hire command names the team definition, not the team:\n%s", named)
+		t.Fatalf("the hire command names the team template, not the team:\n%s", named)
 	}
 	if !strings.Contains(named, "--from lead") {
 		t.Fatalf("the hire command with --as does not take the short member name:\n%s", named)
@@ -1152,7 +1152,7 @@ func workersFixture(t *testing.T) {
 
 }
 
-// workersProject lays the team definition and the profiles the hire tests use,
+// workersProject lays the team template and the profiles the hire tests use,
 // in a project of its own, and says nothing about a team running.
 func workersProject(t *testing.T, f *fixture) {
 	t.Helper()
@@ -1168,10 +1168,10 @@ func workersProject(t *testing.T, f *fixture) {
 		"version: 1\nprofiles:\n  seeker:\n    kind: claude\n  developer:\n    kind: codex\n")
 }
 
-// TestHireDryPlansWithoutHerdr: hire --dry is planned from the team definition
+// TestHireDryPlansWithoutHerdr: hire --dry is planned from the team template
 // and reads no herdr, so a team that is not running still gets the worker's
 // prompt (r-fe31, ac-73a9). The team is the one --team names; a name the launch
-// record does not know is a team definition name.
+// record does not know is a team template name.
 func TestHireDryPlansWithoutHerdr(t *testing.T) {
 	f := newFixture(t)
 	workersProject(t, f)
@@ -1343,7 +1343,7 @@ func TestCheatAIIsEnglishWhateverLang(t *testing.T) {
 }
 
 // TestLsWithoutHerdrShowsOnlyDefinitions: when herdr cannot be read (outside
-// herdr), ls shows the team definitions and no running teams.
+// herdr), ls shows the team templates and no running teams.
 func TestLsWithoutHerdrShowsOnlyDefinitions(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "qw")
@@ -1351,8 +1351,8 @@ func TestLsWithoutHerdrShowsOnlyDefinitions(t *testing.T) {
 	if strings.Contains(got, "running:") {
 		t.Fatalf("ls without herdr shows running teams:\n%s", got)
 	}
-	if !strings.Contains(got, "team definition: qw\n") {
-		t.Fatalf("ls without herdr does not show the team definition:\n%s", got)
+	if !strings.Contains(got, "team template: qw\n") {
+		t.Fatalf("ls without herdr does not show the team template:\n%s", got)
 	}
 }
 

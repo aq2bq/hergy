@@ -65,7 +65,7 @@ test.describe('UI review: waiting and editing', () => {
     await page.goto(app.base + '/teams?open=core'); await ready(page);
     const row = page.locator('.tdef[data-name="core"]');
     await row.locator('[data-act="dtab"][data-t="agree"]').click();
-    await expect(row.getByPlaceholder('チームの規則は任意です。')).toBeVisible();
+    await expect(row.getByPlaceholder('チームテンプレートの規則は任意です。')).toBeVisible();
     await expect(row.locator('.agree-p .vm')).not.toContainText('問題');
     await expect(row.locator('.agree-p').getByRole('button', { name: '元に戻す' })).not.toBeVisible();
     await expect(row.locator('.agree-p').getByRole('textbox', { name: '規則の全文' })).toBeVisible();

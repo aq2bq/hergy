@@ -19,7 +19,7 @@ type AgreementInput struct {
 	Text    string           // the complete Markdown document
 }
 
-// Agreement answers the rules tab with the team definition's one check (d-a575):
+// Agreement answers the rules tab with the team template's one check (d-a575):
 // it lays the agreement's draft over the team.yaml the caller has already
 // overlaid, checks the definition with check.Team, and shows the part of that
 // answer that stands in agreement.md. The panel therefore counts the same

@@ -4,7 +4,7 @@ import { HQ } from './state';
 import { ProjectView } from '../lib/project-view';
 // profiles/assign.tsx — 割り当てのタブ（spec 2 節、R6）。
 //
-// チーム定義ごとの札と、メンバー・ワーカーのプロファイルの選択を描く。押し込みは
+// チームテンプレートごとの札と、メンバー・ワーカーのプロファイルの選択を描く。押し込みは
 // 自分の onClick / onChange から actions.ts と state.ts の関数を直接呼ぶ
 // （webui-preact-design 5 章 1）。
 import { assign, assignKind, teamDirty, teamMissing, ISLAND, setPick, tellDirty, labelOf } from './state.js';
@@ -83,7 +83,7 @@ function TeamCard({ team }: { team: Team }) {
   return (
     <section class="team" data-g={team.name} data-hash={team.hash} data-place={team.place || 'project'}>
       <header class="th">
-        <span class="tl">{term('team-definition')}</span><code class="tid">{team.name}</code><span class="pill on">{labelOf(team.place)}</span><span class="tn">{team.members}</span>
+        <span class="tl">{term('team-template')}</span><code class="tid">{team.name}</code><span class="pill on">{labelOf(team.place)}</span><span class="tn">{team.members}</span>
         <span class="tside">{team.err > 0 ? <span class="sev err">問題 {team.err}</span> : ''}{team.saved && !dirty ? <span class="ok">保存しました</span> : ''}{dirty > 0 ? <><span class="dirty">{dirty} 人</span><button class="btn primary" data-act="g-save" disabled={missing > 0} onClick={() => pressTeamSave(team.name)}>保存</button></> : ''}</span>
         <code class="path">{team.path}</code>
         {team.place === 'global' ? <span class="tnote" data-role="place-note">{globalDefinitionNotice()}</span> : ''}

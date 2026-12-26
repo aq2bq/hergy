@@ -329,7 +329,7 @@ func TurnsOf(def *definitionfile.File, member string, team domainname.Naming) []
 // hireCommand is embedded in a member's prompt. It names the exact team and
 // project, so a hire works even when the member runs outside the project.
 // --team carries the team name the member runs under (hire takes a team name,
-// not a team definition name), so the hire finds the running team even when
+// not a team template name), so the hire finds the running team even when
 // --as named it, and the project's own definition wins by the one way a name is
 // looked up (段 3). The --from value is the hiring member's short name: the
 // command line takes the short name, and hergy adds the team name to the Rex

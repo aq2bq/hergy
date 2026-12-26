@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// writeFullTeam writes a team definition with everything a reverse lookup can
+// writeFullTeam writes a team template with everything a reverse lookup can
 // name: two members with their own role documents, a worker one of them may
 // hire, the team's own agreement, and the profiles all three name.
 func (l layers) writeFullTeam(t *testing.T, layer, name, description string) {

@@ -435,7 +435,7 @@ function roleRow(item: RoleListRow, i: number): RoleRow {
   return row;
 }
 
-// TeamCard is one team definition as the 割り当て tab holds it: the place its
+// TeamCard is one team template as the 割り当て tab holds it: the place its
 // save writes, that file's hash, and the members' roles.
 export type TeamCard = {
   id: string;

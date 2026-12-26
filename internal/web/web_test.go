@@ -85,7 +85,7 @@ func (f *fixture) write(t *testing.T, rel, text string) {
 	}
 }
 
-// writeTeam writes one team definition with a member, three workers, a turn to
+// writeTeam writes one team template with a member, three workers, a turn to
 // the human, a team agreement and a role document.
 func (f *fixture) writeTeam(t *testing.T, name, description string) {
 	t.Helper()
@@ -186,7 +186,7 @@ func hrefs(body string) []string {
 // this project running, each with a 302 — not a 301, because which of the two it
 // is changes as teams come and go (spec-nav.md 1.3, spec-activity 2.1, S6).
 func TestNAV_O1_RootGoesToTheRunningScreenOrTheDefinitions(t *testing.T) {
-	// Nothing running: the team definitions.
+	// Nothing running: the team templates.
 	f := newFixture(t)
 	resp, body := f.get(t, f.server(t), "/")
 	if resp.StatusCode != http.StatusFound {
@@ -247,7 +247,7 @@ func TestTheActivityCountsStandOnEveryBand(t *testing.T) {
 		}
 	}
 	// The opened rows are the page's own state, not a URL of their own (2.3).
-	if !strings.Contains(activity, "no teams are running") {
+	if !strings.Contains(activity, "no team instances are running") {
 		t.Errorf("the activity screen does not carry the word for an empty list:\n%s", activity)
 	}
 }
@@ -279,7 +279,7 @@ func TestTheBandWritesNoActivityNumberThatIsNotThere(t *testing.T) {
 }
 
 // TestTheBandCountsEveryRowTheListDraws: the band's role number is the number of
-// rows the list draws (r-ea17, d-4d88). A name only a team definition writes is
+// rows the list draws (r-ea17, d-4d88). A name only a team template writes is
 // one of those rows, even before a document stands behind it.
 func TestTheBandCountsEveryRowTheListDraws(t *testing.T) {
 	f := newFixture(t)

@@ -109,7 +109,7 @@ func WorkerPurpose(from, old, next string) DefinitionEdit {
 // AddMember is the op that appends one member. The three fields are required;
 // the name is the short name, and the agent name (<team>-<name>) is checked
 // where the file is written, from the team.yaml's own directory. A role that no
-// role document holds is allowed: the team definition's check reports it
+// role document holds is allowed: the team template's check reports it
 // (d-a575).
 func AddMember(name, role, profile string) DefinitionEdit {
 	return DefinitionEdit{Kind: OpAddMember, Member: strings.TrimSpace(name), Role: strings.TrimSpace(role), Profile: strings.TrimSpace(profile)}

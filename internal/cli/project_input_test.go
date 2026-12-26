@@ -16,8 +16,8 @@ func TestProjectCommandsDispatchToTheParsedDirectory(t *testing.T) {
 	if _, err := os.Stat(team); err != nil {
 		t.Fatal(err)
 	}
-	wantCLIContains(t, mustRun(t, "ls", "-C", f.proj), "team definition: sample")
-	wantCLIContains(t, mustRun(t, "show", "sample", "-C", f.proj), "team definition: sample")
+	wantCLIContains(t, mustRun(t, "ls", "-C", f.proj), "team template: sample")
+	wantCLIContains(t, mustRun(t, "show", "sample", "-C", f.proj), "team template: sample")
 	wantCLIContains(t, mustRun(t, "validate", "-C", f.proj), "sample")
 
 	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")

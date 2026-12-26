@@ -34,7 +34,7 @@ func TestHireDryResolvesTheRecordedTeamAndKeepsWorkersFromHiring(t *testing.T) {
 	workersProject(t, f)
 	registerCLIRun(t, f.proj, "alias", "dev")
 	out := mustRun(t, "hire", "researcher", "--purpose", "調査", "--task", "read", "--dry")
-	wantCLIContains(t, out, "team: alias (from dev)", "member: alias-researcher", "hergy tell alias-lead",
+	wantCLIContains(t, out, "team instance: alias (from dev)", "member: alias-researcher", "hergy tell alias-lead",
 		"A worker adds no teammates")
 	if strings.Contains(out, "hergy hire ") {
 		t.Errorf("worker was instructed to hire:\n%s", out)

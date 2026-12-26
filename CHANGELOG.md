@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Use team template for saved settings and team instance for a team started on Rex in the CLI, Web UI, and documentation.
+
 ## 0.18.0 - 2026-12-25
 
 ### Added

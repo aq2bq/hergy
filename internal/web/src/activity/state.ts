@@ -2,7 +2,7 @@
 //
 // サーバーの答えはここだけに入る（5 章 2）。部品（board.tsx）は signal を読んで
 // 描くだけで、捕まえておいた要素に書き込まない。 /api/activity と
-// /api/activity/{team}、それに本部の読み（/api/hq/running、チーム定義の turns）
+// /api/activity/{team}、それに本部の読み（/api/hq/running、チームテンプレートの turns）
 // を読む。サーバーが判定した状態と時刻を、画面のラベルに変換する。
 import { term } from '../lib/terms.generated.js';
 import { memberStateWord, teamStateWord } from '../lib/state-words.js';
@@ -136,7 +136,7 @@ function sheetOf(item: ActivityItem, docs: Map<string, ActivityDocument>): Activ
 // the headquarters reading and each team's sheet answer together or not at all,
 // so the pick and the scroll are never drawn against answers of another moment.
 async function readBoard(stop: AbortSignal): Promise<ActivityBoard> {
-  // The figures' turns are the team definitions' own, so the groups are read
+  // The figures' turns are the team templates' own, so the groups are read
   // with the activity (the other screens read them when their search opens).
   if (A && A.readGroups) await A.readGroups();
   const answer = await read<ActivityList>('/api/activity', { signal: stop });
@@ -182,7 +182,7 @@ export const fetchError = computed(() => reading.error.value ? problemText(readi
 export const teams = computed<ActivityTeam[]>(() => (reading.value.value ? reading.value.value.teams : []));
 export const empty = computed(() => reading.value.value !== null && teams.value.length === 0);
 export const note = computed<ActivityNote>(() => (reading.value.value && reading.value.value.note) || { ok: true, text: '' });
-export const noneText = words.none || `並べた${term('project')}に、動いている${term('team')}はありません。${term('team-definition')}の画面で${term('start')}できます。`;
+export const noneText = words.none || `並べた${term('project')}に、動いている${term('team-instance')}はありません。${term('team-template')}の画面で${term('start')}できます。`;
 // current is the opened team: the pick, or the first team while the pick is not
 // in the reading.
 export const current = computed<ActivityTeam | null>(() => {

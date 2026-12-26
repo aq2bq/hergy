@@ -25,7 +25,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// RunningTeam is one running team with its team definition built: what hergy
+// RunningTeam is one running team with its team template built: what hergy
 // status lists and what the activity screen shows. Broken says why a definition
 // that cannot be built could not be, in the words hergy status writes; the team
 // is still listed then, so one such team does not hide the rest.
@@ -33,7 +33,7 @@ type RunningTeam struct {
 	state staffingfile.Reading
 	// Name is the team's registered name.
 	Name domainname.Seen
-	// Definition is the team definition named in the saved run state. It differs from Name for a team booted with --as.
+	// Definition is the team template named in the saved run state. It differs from Name for a team booted with --as.
 	Definition string
 	// Built is the built definition: its graph, its members and its workers.
 	// nil when the definition cannot be built.

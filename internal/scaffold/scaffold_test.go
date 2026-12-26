@@ -36,3 +36,14 @@ func TestDescriptionPlaceholderIsWhatTheStarterWrites(t *testing.T) {
 		t.Error("IsPlaceholderDescription accepted a description that is not an example")
 	}
 }
+
+func TestRecognizesDescriptionsWrittenByEarlierStarters(t *testing.T) {
+	for _, example := range []string{
+		"which case this team is meant for, in one line",
+		"このチームが想定するケースを 1 行で",
+	} {
+		if !IsPlaceholderDescription(example) {
+			t.Errorf("IsPlaceholderDescription(%q) = false", example)
+		}
+	}
+}

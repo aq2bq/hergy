@@ -57,7 +57,7 @@ func RemoveNode(src *Source, n *yaml.Node) {
 // says so and hands in the way around it (d-040e E3). Only the caller knows
 // which screen the person is on, so the caller writes both texts.
 type Bug struct {
-	// Operation is what stopped, as the person sees it (チーム定義の保存).
+	// Operation is what stopped, as the person sees it (チームテンプレートの保存).
 	Operation string
 	// Workaround is the way around it, with the command or the place in the
 	// file to use instead.

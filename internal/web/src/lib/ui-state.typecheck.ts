@@ -75,7 +75,7 @@ declare const assignments: RoleAssignments;
 if (false) {
  // @ts-expect-error comparison answers are readonly
  assignments.rows.value[0].changed = true;
- const oldProps: RuleDocProps = { hasName: false, row: {saved: null, draft: {name: '', title: '', text: ''}}, heading: {kind: 'チーム定義', name: 'core'}, issues: [], onDraft: () => {},
+ const oldProps: RuleDocProps = { hasName: false, row: {saved: null, draft: {name: '', title: '', text: ''}}, heading: {kind: 'チームテンプレート', name: 'core'}, issues: [], onDraft: () => {},
   // @ts-expect-error RuleDoc has no old mutation callback
   onChange: () => {},
  };

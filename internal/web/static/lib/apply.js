@@ -32,12 +32,12 @@ import {
   close,
   send,
   memberStateWord
-} from "../chunk/nav-p6ehxv4q.js";
+} from "../chunk/nav-hrqdkns2.js";
 import {
   term
-} from "../chunk/nav-3ap05btp.js";
-import"../chunk/nav-v377b26v.js";
-import"../chunk/nav-9mwzwvhr.js";
+} from "../chunk/nav-9h2qsf9e.js";
+import"../chunk/nav-mw8xkdfk.js";
+import"../chunk/nav-d8zqqnsx.js";
 
 // lib/apply/view.tsx
 var STATE = {
@@ -49,7 +49,7 @@ var STATE = {
 };
 var HOW = { resend: term("reprompt"), start: term("start"), restart: term("refresh") };
 var COST = { resend: "（会話は残る）", start: "（新しいペインで始める）", restart: "（会話が消える）" };
-var INTRO = `${term("team-definition")}の${term("description")}だけを変えたときは、ずれが出ないので、ここには出ません。`;
+var INTRO = `${term("team-template")}の${term("description")}だけを変えたときは、ずれが出ないので、ここには出ません。`;
 var press = (fn) => (e) => {
   e.preventDefault();
   fn();
@@ -61,7 +61,7 @@ function BandButton() {
     class: "apl-bandbtn",
     "data-apl": "open",
     "aria-haspopup": "dialog",
-    title: `${term("team-definition")}を直したあと、まだ${term("apply")}していない人`,
+    title: `${term("team-template")}を直したあと、まだ${term("apply")}していない人`,
     "aria-label": `${term("apply")}していない変更 ${n}`,
     hidden: n <= 0,
     onClick: press(openSheet),
@@ -178,7 +178,7 @@ function Team({ group }) {
   const def = group.definition && group.definition !== group.team ? /* @__PURE__ */ u(S, {
     children: [
       "（",
-      term("team-definition"),
+      term("team-template"),
       " ",
       /* @__PURE__ */ u("code", {
         children: group.definition
@@ -205,7 +205,7 @@ function Team({ group }) {
       /* @__PURE__ */ u("div", {
         class: "apl-th",
         children: [
-          `${term("team")} `,
+          `${term("team-instance")} `,
           /* @__PURE__ */ u("code", {
             children: group.team
           }),

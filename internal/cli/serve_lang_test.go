@@ -31,7 +31,7 @@ func TestServeKeepsTheHandedLanguageAndAnswersInEnglish(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if !strings.Contains(string(body), "チーム定義") {
+	if !strings.Contains(string(body), "チームテンプレート") {
 		t.Errorf("the teams page lost its Japanese labels:\n%s", body)
 	}
 	if got, want := i18n.T("web.activity.rex_unavailable"), string(i18n.Text("en", "web.activity.rex_unavailable")); got != want {

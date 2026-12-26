@@ -8,7 +8,7 @@ export const topologySections = [
 ] as const;
 const labels: Record<string, string> = {
  roster: '名簿', contact: '連絡', turns: term('turn'), workers: term('worker'),
- role_doc: `${term('role')}の${term('rule')}`, team_rules: term('team-agreement'),
+ role_doc: `${term('role')}の${term('rule')}`, team_rules: term('team-template-agreement'),
 };
 export type OriginLine = {text: string; segments: Segment[]};
 // A SectionSpan is where one topology section stands in the current text: the

@@ -8,7 +8,7 @@ const id = (name = 'sample', project = '/work/alpha') => resourceIdentity('team'
 const open = () => editTeam(id(), { team: team(), hash: 't1', agreement: { name: '', title: 'sample', text: 'old rules' }, agreementHash: 'a1', name: 'sample' });
 const answer = (description = 'sent', name = 'sample') => ({ name, hash: 't2', text: 'yaml', path: `${name}/team.yaml`, doc: team(description), items: [{ name, effective: 'project', places: { project: { hash: 't2', path: `${name}/team.yaml`, doc: { ...team(description), agreement: { hash: 'a2', path: `${name}/agreement.md`, has: true, doc: { name: '', title: name, text: 'sent rules' } } } } } }] });
 for (const checkFirst of [false, true]) test(`new team name refusal survives validation, check first ${checkFirst}`, async () => {
- const pending = [], message = 'その名前は既にあります。別のチーム定義名を指定してください';
+ const pending = [], message = 'その名前は既にあります。別のチームテンプレート名を指定してください';
  serve((method) => { if (method === 'PUT') return Promise.reject(new Refusal(422, message, { at: 'name', text: message })); const one = later(); pending.push(one); return one.promise; });
  const e = editTeam(id(''), { name: 'taken', team: team(), hash: '', agreement: null, agreementHash: '', how: 'new', seeded: true });
  const checking = e.checkTeam();

@@ -9,7 +9,7 @@ import (
 // The kinds of thing NewPlace places. One name per thing hergy makes, so the
 // caller says what it is making rather than writing a path of its own.
 const (
-	// NewTeam is a team definition: teams/<name>/ in the layer, the directory
+	// NewTeam is a team template: teams/<name>/ in the layer, the directory
 	// hergy new writes team.yaml and agreement.md into.
 	NewTeam = "team"
 	// NewRole is a role document: roles/<name>.md in the layer. A role

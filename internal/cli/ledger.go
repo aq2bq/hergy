@@ -15,7 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 )
 
-// ledgerCheck checks team definitions' ledger: rules against the project's
+// ledgerCheck checks team templates' ledger: rules against the project's
 // ledger, reading gy once for the whole run. A definition that writes no
 // ledger: rule is not checked, so a project that writes none anywhere never
 // starts gy.
@@ -66,7 +66,7 @@ func (c *ledgerCheck) load() {
 	c.writes, c.err = ledger.Writes()
 }
 
-// teamNames is every name one team definition runs under: its own name, and the
+// teamNames is every name one team template runs under: its own name, and the
 // names the launch record shows teams were started as from this definition
 // (--as). A record belongs to the definition it read, so the team.yaml path is
 // what a record is matched by, the way launchlog.Latest matches one (M1).

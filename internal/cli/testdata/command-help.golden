@@ -1,26 +1,26 @@
 == hergy --help ==
-hergy - run a team of agents on Rex
+hergy - run a team instance of agents on Rex
 
 Usage: hergy <command> [options]
 
-  up [definition]                      Start a team or resume its members
-  down [team|worker]                   Stop a team, or one of its workers
+  up [definition]                      Start a team instance or resume its members
+  down [team|worker]                   Stop a team instance, or one of its workers
   status [team]                        Show how the members and workers are doing
-  transcript <team>                    Read a team's member and worker session records
+  transcript <team>                    Read a team instance's member and worker session records
   refresh <member>|--all               Restart a member
   reprompt <member>|--all              Send the bootstrap prompt again; the conversation stays
-  apply [member]...                    Apply changes to a running team
+  apply [member]...                    Apply changes to a running team instance
   focus <member>                       Move the focus to a member's pane
   nudge <member> [text]                Push an idle member to carry on
   stop <member>                        Interrupt a member's current turn
   tell <name> [text]                   Send a message to a member or worker
   hire <name>                          Add a worker
-  turns [team]                         Watch a team and ask a member that stopped without handing on
+  turns [team]                         Watch a team instance and ask a member that stopped without handing on
   turn-done <team> <member> [payload]  Tell hergy a member's turn ended (the harness calls this)
   install [rex]                        List or install integration settings
-  ls                                   List the team definitions
-  show <definition>                    Show the final team definition and where each value came from
-  new <definition>                     Write a starter team definition
+  ls                                   List the team templates
+  show <definition>                    Show the final team template and where each value came from
+  new <definition>                     Write a starter team template
   migrate                              Migrate legacy YAML definitions to Markdown rules
   validate                             Check the settings files
   serve                                Open the web UI in a browser
@@ -30,33 +30,34 @@ Usage: hergy <command> [options]
 
 Common options
   --dry                                Show what would happen, and do nothing
-  --as <team>                          Run the same team definition under another team name (up only)
-  --team <team>                        The team for apply, refresh, reprompt, hire, focus, nudge, stop and tell
+  --as <team>                          Run the same team template under another team instance name (up only)
+  --team <team>                        The team instance for apply, refresh, reprompt, hire, focus, nudge, stop and tell
   -C <dir>                             Use this directory as the project
   --lang en|ja                         Language of the text handed to agents and of the starter files (default en)
   --port <port>                        The port hergy serve listens on (default 8787)
 
-Where team definitions live
+Where team templates live
   Project                              .hergy/teams/<definition>/team.yaml
   Outside the project                  ~/.config/hergy/teams/<definition>/team.yaml
 
 Details of one command: hergy <command> --help
 
 == hergy up --help ==
-hergy up - Start a team or resume its members
+hergy up - Start a team instance or resume its members
 
 Usage: hergy up [definition] [options]
 
 Arguments
-  [definition]                 The team definition to start
+  [definition]                 The team template to start
                                (left out: the lone project one)
 
 Options
-  --as <team>                  Start the team under this team name (default: the team definition
-                               name)
-  --session <name>             Create a new Rex session with this name and start the team in it
+  --as <team>                  Start the team instance under this team instance name (default: the
+                               team template name)
+  --session <name>             Create a new Rex session with this name and start the team instance
+                               in it
   --host <name>                Create the --session session on another machine known to Rex
-  --resume                     Resume members from the last run of this team in the project
+  --resume                     Resume members from the last run of this team instance in the project
   --resume-from <member>=<ID>  Resume this member from the given conversation (<member>=<ID>;
                                repeatable)
   --fresh <member>             Start this member in a new conversation (repeatable)
@@ -69,12 +70,12 @@ Options
   -h, --help                   Show this text
 
 == hergy down --help ==
-hergy down - Stop a team, or one of its workers
+hergy down - Stop a team instance, or one of its workers
 
 Usage: hergy down [team|worker] [options]
 
 Arguments
-  [team|worker]    A team name, or a worker of one (short or agent name)
+  [team|worker]    A team instance name, or a worker of one (short or agent name)
 
 Options
   --dry            Print what would close and close nothing
@@ -89,7 +90,7 @@ hergy status - Show how the members and workers are doing
 Usage: hergy status [team] [options]
 
 Arguments
-  [team]           The team name (left out: every running team)
+  [team]           The team instance name (left out: every running team instance)
 
 Options
   --json           Print the rows as JSON (state and unchanged_minutes) instead of text
@@ -98,15 +99,15 @@ Options
   -h, --help       Show this text
 
 == hergy transcript --help ==
-hergy transcript - Read a team's member and worker session records
+hergy transcript - Read a team instance's member and worker session records
 
 Usage: hergy transcript <team> [options]
 
 Arguments
-  <team>          The team name
+  <team>          The team instance name
 
 Options
-  --run <number>  The team's run number (default: the latest run)
+  --run <number>  The team instance's run number (default: the latest run)
   --json          Print the records and unreadable sessions as JSON
   --lang en|ja    Language of the text handed to agents and of the starter files (default en)
   -h, --help      Show this text
@@ -121,7 +122,7 @@ Arguments
 
 Options
   --all            Restart every member (not with a member)
-  --team <team>    The team to act on, by team name.
+  --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would restart or be added, and change nothing
   --json           With --dry, print the plan as JSON (--dry is required)
   --timeout <ms>   Startup timeout in milliseconds, 3001..300000 (default 30000)
@@ -139,7 +140,7 @@ Arguments
 
 Options
   --all            Send it to every member (not with a member)
-  --team <team>    The team to act on, by team name.
+  --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would be sent and send nothing
   --json           With --dry, print the plan as JSON (--dry is required)
   -C, --dir <dir>  The project root to resolve against
@@ -147,7 +148,7 @@ Options
   -h, --help       Show this text
 
 == hergy apply --help ==
-hergy apply - Apply changes to a running team
+hergy apply - Apply changes to a running team instance
 
 Usage: hergy apply [member]... [options]
 
@@ -156,8 +157,8 @@ Arguments
                    (left out: every member with drift)
 
 Options
-  --team <team>    The team to act on, by team name.
-  --dry            Print each member's way of applying, what changed and the team's notes
+  --team <team>    The team instance to act on, by team instance name.
+  --dry            Print each member's way of applying, what changed and the team instance's notes
   --json           With --dry, print the plan as JSON (--dry is required)
   --timeout <ms>   Startup timeout in milliseconds, 3001..300000 (default 30000)
   -C, --dir <dir>  The project root to resolve against
@@ -173,7 +174,7 @@ Arguments
   <member>         The member to move to, by short member name or agent name
 
 Options
-  --team <team>    The team to act on, by team name.
+  --team <team>    The team instance to act on, by team instance name.
   -C, --dir <dir>  The project root to resolve against
   --lang en|ja     Language of the text handed to agents and of the starter files (default en)
   -h, --help       Show this text
@@ -188,7 +189,7 @@ Arguments
   [text]           What to send (left out: a short "carry on")
 
 Options
-  --team <team>    The team to act on, by team name.
+  --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would be sent and send nothing
   -C, --dir <dir>  The project root to resolve against
   --lang en|ja     Language of the text handed to agents and of the starter files (default en)
@@ -203,7 +204,7 @@ Arguments
   <member>         The member to stop, by short member name or agent name
 
 Options
-  --team <team>    The team to act on, by team name.
+  --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would stop and change nothing
   -C, --dir <dir>  The project root to resolve against
   --lang en|ja     Language of the text handed to agents and of the starter files (default en)
@@ -221,7 +222,7 @@ Arguments
 
 Options
   --from <member>  The member or worker the message is from (short name or agent name)
-  --team <team>    The team to act on, by team name.
+  --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would be sent and send nothing
   -C, --dir <dir>  The project root to resolve against
   --lang en|ja     Language of the text handed to agents and of the starter files (default en)
@@ -239,7 +240,7 @@ Options
   --purpose <purpose>  What the worker is for (required)
   --task <task>        The task text handed to the worker (required)
   --from <member>      The member that hires the worker (short member name or agent name)
-  --team <team>        The team, by team name or team definition name.
+  --team <team>        The team instance, by team instance name or team template name.
   --timeout <ms>       Startup timeout in milliseconds, 3001..300000 (default 30000)
   --dry                Print the plan and start nothing
   --json               With --dry, print the plan as JSON (--dry is required)
@@ -248,12 +249,12 @@ Options
   -h, --help           Show this text
 
 == hergy turns --help ==
-hergy turns - Watch a team and ask a member that stopped without handing on
+hergy turns - Watch a team instance and ask a member that stopped without handing on
 
 Usage: hergy turns [team] [options]
 
 Arguments
-  [team]           The team name (left out: the one running team)
+  [team]           The team instance name (left out: the one running team instance)
 
 Options
   --log            Print the watcher's log (each line with its time) and stop
@@ -267,7 +268,7 @@ hergy turn-done - Tell hergy a member's turn ended (the harness calls this)
 Usage: hergy turn-done <team> <member> [payload] [options]
 
 Arguments
-  <team>        The team name
+  <team>        The team instance name
   <member>      The member's or worker's short name
   [payload]     Codex's JSON (left out: read from stdin)
 
@@ -289,7 +290,7 @@ Options
   -h, --help    Show this text
 
 == hergy ls --help ==
-hergy ls - List the team definitions
+hergy ls - List the team templates
 
 Usage: hergy ls [options]
 
@@ -299,12 +300,12 @@ Options
   -h, --help       Show this text
 
 == hergy show --help ==
-hergy show - Show the final team definition and where each value came from
+hergy show - Show the final team template and where each value came from
 
 Usage: hergy show <definition> [options]
 
 Arguments
-  <definition>     The team definition to show
+  <definition>     The team template to show
 
 Options
   -C, --dir <dir>  The project root to resolve against
@@ -312,12 +313,12 @@ Options
   -h, --help       Show this text
 
 == hergy new --help ==
-hergy new - Write a starter team definition
+hergy new - Write a starter team template
 
 Usage: hergy new <definition> [options]
 
 Arguments
-  <definition>     The name of the team definition to write ([a-z][a-z0-9_-]{0,24})
+  <definition>     The name of the team template to write ([a-z][a-z0-9_-]{0,24})
 
 Options
   -C, --dir <dir>  The project root to resolve against
@@ -389,19 +390,19 @@ First steps
   hergy up myteam
 
 hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
-    Start a team or resume its members
+    Start a team instance or resume its members
 hergy down [team|worker] [--dry] [--json] [-C <dir>]
-    Stop a team, or one of its workers
+    Stop a team instance, or one of its workers
 hergy status [team] [--json] [-C <dir>]
     Show how the members and workers are doing
 hergy transcript <team> [--run <number>] [--json]
-    Read a team's member and worker session records
+    Read a team instance's member and worker session records
 hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
     Restart a member
 hergy reprompt <member>|--all [--team <team>] [--dry] [--json] [-C <dir>]
     Send the bootstrap prompt again; the conversation stays
 hergy apply [member]... [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
-    Apply changes to a running team
+    Apply changes to a running team instance
 hergy focus <member> [--team <team>] [-C <dir>]
     Move the focus to a member's pane
 hergy nudge <member> [text] [--team <team>] [--dry] [-C <dir>]
@@ -413,17 +414,17 @@ hergy tell <name> [text] [--from <member>] [--team <team>] [--dry] [-C <dir>]
 hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] [--timeout <ms>] [--dry] [--json] [-C <dir>]
     Add a worker
 hergy turns [team] [--log] [-C <dir>]
-    Watch a team and ask a member that stopped without handing on
+    Watch a team instance and ask a member that stopped without handing on
 hergy turn-done <team> <member> [payload]
     Tell hergy a member's turn ended (the harness calls this)
 hergy install [rex] [--dry]
     List or install integration settings
 hergy ls [-C <dir>]
-    List the team definitions
+    List the team templates
 hergy show <definition> [-C <dir>]
-    Show the final team definition and where each value came from
+    Show the final team template and where each value came from
 hergy new <definition> [-C <dir>]
-    Write a starter team definition
+    Write a starter team template
 hergy migrate [--dry] [--global] [-C <dir>]
     Migrate legacy YAML definitions to Markdown rules
 hergy validate [-C <dir>]
@@ -441,19 +442,19 @@ hergy cheat [--ai]
 hergy cheat --ai
 
   hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
-      Start a team or resume its members
+      Start a team instance or resume its members
   hergy down [team|worker] [--dry] [--json] [-C <dir>]
-      Stop a team, or one of its workers
+      Stop a team instance, or one of its workers
   hergy status [team] [--json] [-C <dir>]
       Show how the members and workers are doing
   hergy transcript <team> [--run <number>] [--json]
-      Read a team's member and worker session records
+      Read a team instance's member and worker session records
   hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
       Restart a member
   hergy reprompt <member>|--all [--team <team>] [--dry] [--json] [-C <dir>]
       Send the bootstrap prompt again; the conversation stays
   hergy apply [member]... [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
-      Apply changes to a running team
+      Apply changes to a running team instance
   hergy focus <member> [--team <team>] [-C <dir>]
       Move the focus to a member's pane
   hergy nudge <member> [text] [--team <team>] [--dry] [-C <dir>]
@@ -465,17 +466,17 @@ hergy cheat --ai
   hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] [--timeout <ms>] [--dry] [--json] [-C <dir>]
       Add a worker
   hergy turns [team] [--log] [-C <dir>]
-      Watch a team and ask a member that stopped without handing on
+      Watch a team instance and ask a member that stopped without handing on
   hergy turn-done <team> <member> [payload]
       Tell hergy a member's turn ended (the harness calls this)
   hergy install [rex] [--dry]
       List or install integration settings
   hergy ls [-C <dir>]
-      List the team definitions
+      List the team templates
   hergy show <definition> [-C <dir>]
-      Show the final team definition and where each value came from
+      Show the final team template and where each value came from
   hergy new <definition> [-C <dir>]
-      Write a starter team definition
+      Write a starter team template
   hergy migrate [--dry] [--global] [-C <dir>]
       Migrate legacy YAML definitions to Markdown rules
   hergy validate [-C <dir>]

@@ -108,7 +108,7 @@ func TestReadNamesABrokenLine(t *testing.T) {
 	}
 }
 
-// TestLatestPicksTheNewestOfOneDefinition: the last launch of a team definition
+// TestLatestPicksTheNewestOfOneDefinition: the last launch of a team template
 // with a workspace wins. Later prompt operations and another project's
 // same-named definition cannot hide it.
 func TestLatestPicksTheNewestOfOneDefinition(t *testing.T) {

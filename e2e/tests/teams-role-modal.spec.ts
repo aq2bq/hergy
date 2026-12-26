@@ -19,7 +19,7 @@ test('the topology action opens a single shared role column and keeps both draft
   const input = column.getByRole('textbox', { name: '規則の全文' });
   await input.fill('# 編集中\n残す本文\n');
   await row.getByRole('tab', { name: 'トポロジー', exact: true }).click();
-  await row.getByRole('button', { name: 'チームの説明を編集' }).click();
+  await row.getByRole('button', { name: 'チームテンプレートの説明を編集' }).click();
   await row.getByRole('textbox', { name: '説明', exact: true }).fill('編集中の説明');
   await row.getByRole('tab', { name: /^規則/ }).click();
   await expect(input).toHaveValue('# 編集中\n残す本文\n');

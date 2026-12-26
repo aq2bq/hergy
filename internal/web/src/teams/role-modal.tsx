@@ -131,7 +131,7 @@ function Editor({ session, onScanned, visible }: { session: Session; onScanned: 
     const answer = await (overwrite ? editor.overwrite() : editor.save());
     if (!answer?.json) return false;
     try { await check(); await model.context.run(); } catch { model.error.value = '保存しましたが、文書の再検査に失敗しました。'; }
-    void refreshAfterRoleSave().catch(() => { model.error.value = `保存しましたが、${term('team-definition')}を再検査できませんでした。`; });
+    void refreshAfterRoleSave().catch(() => { model.error.value = `保存しましたが、${term('team-template')}を再検査できませんでした。`; });
     return true;
   }
 

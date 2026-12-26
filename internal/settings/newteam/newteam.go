@@ -1,4 +1,4 @@
-// Package newteam writes a team definition's folder: the definition's own files,
+// Package newteam writes a team template's folder: the definition's own files,
 // the layer's role documents a starter team reads, and the starter profile in
 // the layer's profiles.yaml. hergy new (internal/cli) and the team screen
 // (internal/web) both call it, so the two cannot drift about what making a team
@@ -24,7 +24,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
 )
 
-// In is one write of a team definition's folder.
+// In is one write of a team template's folder.
 type In struct {
 	// Catalog reads the layers and says where each one is.
 	Catalog *catalog.Catalog
@@ -111,7 +111,7 @@ func Plan(in In) (Written, error) {
 	return plan(in)
 }
 
-// Write makes a team definition's folder: Files, and, for a starter write, the
+// Write makes a team template's folder: Files, and, for a starter write, the
 // layer's role documents (leaving one already there as it is) and the starter
 // profile in the layer's profiles.yaml (I7, K5). A write that cannot finish
 // takes back what it wrote, so a refused save leaves the layer as it was

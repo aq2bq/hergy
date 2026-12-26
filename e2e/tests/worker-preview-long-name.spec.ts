@@ -3,7 +3,7 @@ import { ready } from './helpers';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-// r-933c: a team definition's name may be up to 25 characters, and the worker
+// r-933c: a team template's name may be up to 25 characters, and the worker
 // preview still shows the hire's text. The preview's placeholder name is not a
 // name anyone is hired under, so its length is not held against it (d-26ce).
 test.use({ reads: 'teams' });

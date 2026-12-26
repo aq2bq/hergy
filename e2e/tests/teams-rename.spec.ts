@@ -7,7 +7,7 @@ import { realpathSync } from 'node:fs';
 test.use({ reads: 'teams' });
 
 for (const place of ['project', 'global'] as const) {
-  test(`rename a ${place} team definition without changing other bytes`, async ({ page, app }) => {
+  test(`rename a ${place} team template without changing other bytes`, async ({ page, app }) => {
     const old = place === 'project' ? 'core' : 'draft';
     const dir = path.join(place === 'project' ? path.join(app.proj, '.hergy') : path.join(app.cfg, 'hergy'), 'teams');
     const file = path.join(dir, old, 'team.yaml');
@@ -19,7 +19,7 @@ for (const place of ['project', 'global'] as const) {
     await ready(page);
     const row = page.locator(`.tdef[data-name="${old}"]`);
     await row.getByRole('button', { name: '名前を変更', exact: true }).click();
-    await row.getByLabel('新しいチーム定義名').fill('renamed');
+    await row.getByLabel('新しいチームテンプレート名').fill('renamed');
     await expect(row.locator('.team-rename')).toContainText('Launch records keep the previous name.');
     await row.getByRole('button', { name: '名前を保存', exact: true }).click();
     const renamed = page.locator('.tdef[data-name="renamed"]');
@@ -45,13 +45,13 @@ test('rename is blocked by unsaved edits and preserves a stale-file refusal', as
   await expect(row.getByRole('button', { name: '名前を変更', exact: true })).toBeDisabled();
   await description.fill(original);
   await row.getByRole('button', { name: '名前を変更', exact: true }).click();
-  await row.getByLabel('新しいチーム定義名').fill('renamed');
+  await row.getByLabel('新しいチームテンプレート名').fill('renamed');
   const file = path.join(app.proj, '.hergy/teams/core/agreement.md');
   const changed = `${readFileSync(file, 'utf8')}\n# another editor\n`;
   writeFileSync(file, changed);
   await row.getByRole('button', { name: '名前を保存', exact: true }).click();
   await expect(row.getByRole('alert')).toContainText('Reload the screen before renaming.');
-  await expect(row.getByLabel('新しいチーム定義名')).toHaveValue('renamed');
+  await expect(row.getByLabel('新しいチームテンプレート名')).toHaveValue('renamed');
   expect(readFileSync(file, 'utf8')).toBe(changed);
   expect(existsSync(path.join(app.proj, '.hergy/teams/renamed'))).toBe(false);
 });
@@ -68,7 +68,7 @@ test.describe('registered projects', () => {
     const row = page.locator(`.tdef[data-name="alpha-dev|${alpha}"]`);
     await row.getByRole('button', { name: /を開閉する/ }).click();
     await row.getByRole('button', { name: '名前を変更', exact: true }).click();
-    await row.getByLabel('新しいチーム定義名').fill('renamed');
+    await row.getByLabel('新しいチームテンプレート名').fill('renamed');
     await row.getByRole('button', { name: '名前を保存', exact: true }).click();
     await expect(page.locator(`.tdef[data-name="renamed|${alpha}"]`)).toHaveClass(/open/);
     await expect(draft).toHaveValue('ほかのプロジェクトの下書き');

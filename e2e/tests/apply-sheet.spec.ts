@@ -114,7 +114,7 @@ test('the sheet separates what is pressed from what is told, and handed reads on
     ['core-busy', '仕事中', false, '0px', false, 'default', '反映できない'],
   ]);
   await readTo(page, `(function(){var s=${sheet};return [s.intro, s.handed, s.old, s.lost];})()`,
-    'the sheet never said the state and the ways the way d-7b45 says').toEqual(['チーム定義の説明だけを変えたときは、ずれが出ないので、ここには出ません。', true, false, '（会話が消える）']);
+    'the sheet never said the state and the ways the way d-7b45 says').toEqual(['チームテンプレートの説明だけを変えたときは、ずれが出ないので、ここには出ません。', true, false, '（会話が消える）']);
 
   // The state's text is not the check: pressing it toggles nothing, and
   // pressing the check's line does.

@@ -120,7 +120,7 @@ func (s *Server) r2ReadingOf() r2Reading {
 }
 
 // r2Island is the JSON the role page carries (spec-boundary 5): the role list in
-// the boundary's shape, the team definitions the 割り当て tab reads, and the few
+// the boundary's shape, the team templates the 割り当て tab reads, and the few
 // words and places only the server can make.
 type r2Island struct {
 	InitialBody string            `json:"initialBody"`

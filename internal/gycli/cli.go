@@ -93,7 +93,7 @@ func open(dir string) (CLI, bool) {
 
 // Write is one write the ledger holds, as `gy list --since` writes it: who
 // wrote, about which node, and why. The first two words of why name the write
-// ("req approve r-1c42"), which is what a team definition's ledger: rules speak
+// ("req approve r-1c42"), which is what a team template's ledger: rules speak
 // of (spec-ledger).
 type Write struct {
 	Actor string

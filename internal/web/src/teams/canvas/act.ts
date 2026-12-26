@@ -415,7 +415,7 @@ export function onInput(r: Rec, e: Event): void {
 function nameMsgs(r: Rec, v: string, issues: ReturnType<typeof memberNameIssues>): string[] {
   const msgs: string[] = [];
   if (issues.invalid) msgs.push(`英小文字で始め、英小文字・数字・ハイフン・下線で ${memberAgentNameMax} 文字以内にしてください`);
-  if (issues.taken) msgs.push(`この${term('team')}にもういます`);
+  if (issues.taken) msgs.push(`この${term('team-template')}にもういます`);
   if (issues.tooLong) msgs.push(`${term('agent-name')} ${r.name.value}-${v} が ${memberAgentNameMax} 文字を超えます`);
   return msgs;
 }

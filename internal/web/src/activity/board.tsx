@@ -90,7 +90,7 @@ function Tile({ team: t }: { team: ActivityTeam }): JSX.Element {
     <Waiting team={t} />
     {countsLine(t)}
     <div class="hq-tactions" aria-label={`${t.name} の操作`}>
-      <a class="hq-btn sm" href={defHref}>{`${term('team-definition')}を開く`}</a>
+      <a class="hq-btn sm" href={defHref}>{`${term('team-template')}を開く`}</a>
       {changed > 0 ? <button type="button" class="hq-btn sm" data-hq="apply" data-team={t.name} onClick={() => openSheet(t.name)}>{`${term('apply')}していない変更 `}<b>{changed}</b></button> : ''}
       <button type="button" class="hq-btn sm danger" data-hq="stop" data-team={t.name} onClick={() => A.stopSheet(t.name)}>{stopTeamLabel()}</button>
     </div>

@@ -31,7 +31,7 @@ type ResolvedTeam struct {
 	Definition *definitionfile.File
 }
 
-// Resolved is one team definition read for a command: the team (the definition
+// Resolved is one team template read for a command: the team (the definition
 // and the name it runs under), the members as starts, and where the values came
 // from.
 // ResolvedTeam is a definition and the identity under which it runs.
@@ -45,7 +45,7 @@ type Resolved struct {
 	ProfilesYAML   string
 }
 
-// ReadDefinition reads a team definition by name (up, show) and builds its
+// ReadDefinition reads a team template by name (up, show) and builds its
 // members. layer forces one layer; empty is the one way, local first. runName
 // names the team at run time; empty means the definition name.
 func ReadDefinition(cat *catalog.Catalog, base domainplace.Project, name, runName string) (*Resolved, error) {
@@ -182,7 +182,7 @@ func (r *Resolved) ModelTeamName() domainname.TeamName {
 }
 
 // resolveTeam finds a running team by its team name (down, status, refresh,
-// reprompt, hire) and builds the team definition it was booted from. An empty
+// reprompt, hire) and builds the team template it was booted from. An empty
 // name picks the one running team, or stops and names the candidates.
 func resolveTeam(cat *catalog.Catalog, base domainplace.Project, word target.Input) (*Resolved, error) {
 	read := discoverSession(context.Background(), word.String())
@@ -231,7 +231,7 @@ func resolveTeamDry(cat *catalog.Catalog, base domainplace.Project, word target.
 }
 
 // recordedDefinitions is the newest launch of each team name this project has
-// had, from this machine's launch record: the team name and the team definition
+// had, from this machine's launch record: the team name and the team template
 // it stood on. It reads the record, not Rex, which is what a --dry plan has to
 // stand on; a record from another project is not this plan's.
 func recordedDefinitions(base domainplace.Project) map[string]string {

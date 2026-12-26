@@ -568,7 +568,7 @@ func TestRexDryWorkerAndEmptyTeamStop(t *testing.T) {
 		strings.Contains(out, "demo-a: would close") || readFile(t, trace) != before {
 		t.Fatalf("worker dry stop = %s", out)
 	}
-	if _, stderr, code := run("down", "nowhere"); code == 0 || !strings.Contains(stderr, "neither a running team nor a worker") {
+	if _, stderr, code := run("down", "nowhere"); code == 0 || !strings.Contains(stderr, "neither a running team instance nor a worker") {
 		t.Fatalf("down nowhere = %d %s", code, stderr)
 	}
 	state := teamState(t, "demo")
@@ -882,7 +882,7 @@ func TestRexOnlyVisibleWatcherKeepsTheLaunchVisible(t *testing.T) {
 		}
 	}
 	out := mustRun(t, "status")
-	if !strings.Contains(out, "team: demo") || strings.Contains(out, "demo-turns:") {
+	if !strings.Contains(out, "team instance: demo") || strings.Contains(out, "demo-turns:") {
 		t.Fatalf("status with only the watcher pane: %s", out)
 	}
 	watcher, ok := state.RexAttempt("demo-turns")

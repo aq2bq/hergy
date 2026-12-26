@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test';
 import { serve, settle } from './page.js';
 import { copyOf, draftRow, page, save, seed, typing, why } from './teams-copy-place.js';
 
-const TAKEN = 'チーム定義 "shared" はすでにあります: ~/.config/hergy/teams/shared（何も書き込んでいません）。別のチーム定義名を指定してください';
+const TAKEN = 'チームテンプレート "shared" はすでにあります: ~/.config/hergy/teams/shared（何も書き込んでいません）。別のチームテンプレート名を指定してください';
 
 test('a copy whose name is taken says so, and the save opens once the name is free again', async () => {
   page();
@@ -29,7 +29,7 @@ test('a copy whose name is taken says so, and the save opens once the name is fr
   await typing(copy.querySelector('.in-name[data-f=name]'), 'shared');
   copy = draftRow();
   expect(save(copy).disabled).toBe(true);
-  expect(why(copy)).toContain('別のチーム定義名');
+  expect(why(copy)).toContain('別のチームテンプレート名');
 
   // The name is free again: the save is offered, and the sentence is gone.
   await typing(copy.querySelector('.in-name[data-f=name]'), 'beta-dev');

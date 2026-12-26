@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-nyjvg26d.js";
+} from "../chunk/nav-xr52m5hk.js";
 import {
   S,
   R,
@@ -26,8 +26,8 @@ import {
   call2,
   read2,
   problemText2
-} from "../chunk/nav-3ap05btp.js";
-import"../chunk/nav-v377b26v.js";
+} from "../chunk/nav-9h2qsf9e.js";
+import"../chunk/nav-mw8xkdfk.js";
 import {
   bandActivity2,
   setRunning2,
@@ -40,7 +40,7 @@ import {
   openSheet,
   memberStateWord,
   teamStateWord
-} from "../chunk/nav-p6ehxv4q.js";
+} from "../chunk/nav-hrqdkns2.js";
 import {
   rowAddress,
   token2,
@@ -50,14 +50,14 @@ import {
   teamStatusReadFailure,
   launchWaitingLabel,
   stopTeamLabel
-} from "../chunk/nav-9mwzwvhr.js";
+} from "../chunk/nav-d8zqqnsx.js";
 import {
   TeamFigure2,
   exports_hq
-} from "../chunk/nav-tcxexn9d.js";
+} from "../chunk/nav-qx1xnw9b.js";
 import {
   resource
-} from "../chunk/nav-5t5wgaqh.js";
+} from "../chunk/nav-1yheef89.js";
 
 // activity/state.ts
 var POLL = 1e4;
@@ -180,7 +180,7 @@ var fetchError = O(() => reading.error.value ? problemText2(reading.error.value,
 var teams = O(() => reading.value.value ? reading.value.value.teams : []);
 var empty = O(() => reading.value.value !== null && teams.value.length === 0);
 var note = O(() => reading.value.value && reading.value.value.note || { ok: true, text: "" });
-var noneText = words.none || `並べた${term("project")}に、動いている${term("team")}はありません。${term("team-definition")}の画面で${term("start")}できます。`;
+var noneText = words.none || `並べた${term("project")}に、動いている${term("team-instance")}はありません。${term("team-template")}の画面で${term("start")}できます。`;
 var current = O(() => {
   const rows = teams.value;
   return rows.find((t) => t.name === selected.value) || rows[0] || null;
@@ -431,7 +431,7 @@ function Tile({ team: t }) {
           /* @__PURE__ */ u("a", {
             class: "hq-btn sm",
             href: defHref,
-            children: `${term("team-definition")}を開く`
+            children: `${term("team-template")}を開く`
           }),
           changed > 0 ? /* @__PURE__ */ u("button", {
             type: "button",

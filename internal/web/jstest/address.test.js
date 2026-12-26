@@ -47,7 +47,7 @@ describe('which rows an address names', () => {
   const row = (n, g) => ({ n, g });
   const screens = [
     {
-      name: 'team definitions and roles (one-project view)',
+      name: 'team templates and roles (one-project view)',
       rows: [row('core', 'project'), row('core', 'global'), row('beta-only', '/work/beta')],
       of: (one) => ({ name: one.n, group: one.g }),
     },

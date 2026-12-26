@@ -12,7 +12,7 @@ const flush = async () => { await settle(); await new Promise((r) => setTimeout(
 test('a definition with a problem says why, keeps the history entry available after it is fixed', async () => {
   history.replaceState({}, '', '/teams?open=core');
   layout('teams-data', island({ turns: [['human', 'lead']] }));
-  const blocked = 'このチーム定義には問題があるので、hergy はプロンプトを組みません';
+  const blocked = 'このチームテンプレートには問題があるので、hergy はプロンプトを組みません';
   // A new member that hands the turn to no one stops the prompt; once both
   // directions are there, the answer carries the lines of the unsaved draft.
   const answerFor = (body) => {

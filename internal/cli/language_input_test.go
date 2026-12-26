@@ -35,7 +35,7 @@ func TestCommandLanguageInput(t *testing.T) {
 			parseError: "hergy cheat takes no positional arguments: [--lang=ja]; run `hergy cheat` on its own"},
 		{name: "single dash only parsed", argv: []string{"cheat", "-lang", "ja"}, parsed: "ja", used: "en"},
 		{name: "language token consumed as another flag's value", argv: []string{"new", "--dir", "--lang=ja"}, scanned: "ja", used: "ja",
-			parseError: "hergy new needs a team definition name"},
+			parseError: "hergy new needs a team template name"},
 		{name: "language after help", argv: []string{"cheat", "--help", "--lang", "ja"}, scanned: "ja", used: "ja"},
 		{name: "flag-shaped message after separator", argv: []string{"nudge", "lead", "--team", "demo", "--dry", "--", "--lang=ja"}, scanned: "ja", used: "ja"},
 		{name: "parse error before language", argv: []string{"cheat", "--bogus", "--lang=ja"}, scanned: "ja", used: "ja",

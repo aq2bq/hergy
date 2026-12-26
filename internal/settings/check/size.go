@@ -11,7 +11,7 @@ import (
 )
 
 // The size of one guide, counted the way d-81c1 and d-00a9 decide: only the
-// prose a person writes and can cut. A team definition counts the part of its
+// prose a person writes and can cut. A team template counts the part of its
 // rules that goes into the prompt, and the template's own words; a role
 // definition counts the part of its document that goes into the prompt. The
 // roster, the turns, the workers, the hire command and hergy's own sentences are
@@ -26,7 +26,7 @@ const (
 	// RoleCharLimit is how many characters one role document's prompt part may
 	// hold.
 	RoleCharLimit = 1200
-	// TeamCharLimit is how many characters one team definition's rules and
+	// TeamCharLimit is how many characters one team template's rules and
 	// templates may hold.
 	TeamCharLimit = 1200
 )
@@ -42,7 +42,7 @@ func templateChars(template string) int {
 	return (prose.Document{Text: placeholder.ReplaceAllString(template, "")}).Chars()
 }
 
-// teamSizeChars is one team definition's size: the Markdown its own agreement
+// teamSizeChars is one team template's size: the Markdown its own agreement
 // draws into the prompt, plus the words of the templates a person wrote (the
 // team's prompt: and each member's prompt:). A template the team did not write
 // is hergy's own, and does not count.
@@ -63,7 +63,7 @@ func teamSizeChars(cat *catalog.Catalog, def *definitionfile.File) int {
 	return chars
 }
 
-// TeamSizeChars is one team definition's size, for a caller that shows the
+// TeamSizeChars is one team template's size, for a caller that shows the
 // number beside the provisional limit (hergy validate). It counts what
 // teamSizeChars does: the prompt part of the team's own rules and the words of
 // the templates the team wrote (d-00a9).
@@ -71,7 +71,7 @@ func TeamSizeChars(cat *catalog.Catalog, def *definitionfile.File) int {
 	return teamSizeChars(cat, def)
 }
 
-// teamSizeFinding is the warning a team definition over the provisional limit
+// teamSizeFinding is the warning a team template over the provisional limit
 // gets, or nil. It belongs to the definition's own check, so the row, the panel
 // and the YAML head count it with the rest of that definition's findings.
 func teamSizeFinding(cat *catalog.Catalog, def *definitionfile.File) []Finding {

@@ -57,7 +57,7 @@ for (const end of ['blank', 'new turn', 'existing turn', 'self', 'cancel', 'lost
   });
 }
 
-test('the team definition action opens the end sheet', async ({ page, app }) => {
+test('the team template action opens the end sheet', async ({ page, app }) => {
   await page.route('**/api/hq/running', (route) => route.fulfill({ json: {
     rex: { ok: true, text: '' },
     teams: [{
@@ -80,7 +80,7 @@ test('the team definition action opens the end sheet', async ({ page, app }) => 
   // answers (the panes it closes, the irreversible words) stand in its body, and
   // the run button is there, not where the trigger was.
   const ask = page.locator('.confirm');
-  await expect(ask.locator('h2')).toHaveText('チーム core を終了しますか');
+  await expect(ask.locator('h2')).toHaveText('チームインスタンス core を終了しますか');
   await expect(ask).toContainText('Close the panes of 1 members (core-lead).');
   await expect(ask).toContainText('This cannot be taken back.');
   await expect(ask.locator('.btn.danger.solid')).toHaveText('終了する');
