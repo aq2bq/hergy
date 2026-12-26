@@ -161,6 +161,10 @@ func TestLateTurnDoneCannotCloseANewerTurn(t *testing.T) {
 	if dropped || result == nil || result.Kind != QuestionBoxed || result.Turn != first.turn.view() || first.turn.reply != "result x" {
 		t.Fatalf("late turn-done did not correct the earlier turn: %+v", result)
 	}
+	queued := r.dev.waitingQuestions
+	if len(queued) != 1 || result.Question != queued[0].view() || queued[0].turn != first.turn {
+		t.Fatalf("boxed question = %+v, want the earlier turn's queued question", result.Question)
+	}
 	if a.current != turn || next.state != Awaiting || r.dev.Question() != nil {
 		t.Fatal("late completion changed the second turn or its handoff")
 	}

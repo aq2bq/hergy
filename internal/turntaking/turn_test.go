@@ -256,13 +256,16 @@ func TestQuestionHandsTheOriginalReplyAsAnswered(t *testing.T) {
 
 func TestQuestionDeliveryWaitsForAWorkingRecipient(t *testing.T) {
 	r := newRing()
-	r.askDev()
+	question := r.askDev().view()
 	r.start(r.spec, at.Add(time.Minute))
 	r.start(r.dev, at.Add(2*time.Minute))
-	requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), "spec へ"), AnswerBoxed)
+	result := requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), "spec へ"), AnswerBoxed).view()
 	box := r.spec.box
 	if len(box) != 1 || box[0].to != r.spec.Party() || box[0].text != "結果" {
 		t.Fatalf("box = %+v", box)
+	}
+	if result.Question != question || result.Message != box[0].view() {
+		t.Fatalf("boxed answer = %+v, want the original question and the queued message", result)
 	}
 	spec := requireResult(t, r.stop(r.spec, 6, at.Add(4*time.Minute), "照合した"), TurnRested)
 	out := r.drainBox(r.spec, at.Add(4*time.Minute))
