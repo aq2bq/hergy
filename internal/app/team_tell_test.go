@@ -1,19 +1,24 @@
 package app
 
 import (
+	"bytes"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/source"
 	"github.com/aq2bq/hergy/internal/staffing"
+	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/statefile"
+	"github.com/aq2bq/hergy/internal/turntaking"
 	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
-func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
+func teamRelayFixture(t *testing.T) (teamRelay, staffingfile.Reading, staffingfile.Reading, staffingfile.Reading) {
+	t.Helper()
 	newFixture(t)
 	start := func(instance string, block int) staffingfile.Reading {
 		t.Helper()
@@ -40,6 +45,12 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 	if err := store.Link(staffing.Relation{Kind: staffing.Pair, A: studio.Run(), B: audit.Run()}); err != nil {
 		t.Fatal(err)
 	}
+	return relay, studio, audit, design
+}
+
+func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
+	relay, studio, audit, design := teamRelayFixture(t)
+	dir, store := relay.dir, relay.store
 	entry := func(run staffingfile.Reading) teamEndpoint {
 		t.Helper()
 		endpoint, err := relay.recipient(run, name.TeamAddress{Instance: run.Name()})
@@ -86,5 +97,98 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 	}
 	if err := relay.deposit(to, from, "after unlink", now.Add(2*time.Second)); err == nil {
 		t.Fatal("sent an answer after unlink")
+	}
+}
+
+func TestWatcherTeamQuestionRoutesOriginalReplyOrReturnsItOutside(t *testing.T) {
+	for _, tc := range []struct {
+		label  string
+		unlink bool
+	}{{"accept", false}, {"unlink", true}} {
+		t.Run(tc.label, func(t *testing.T) {
+			relay, studio, audit, _ := teamRelayFixture(t)
+			endpoint := func(run staffingfile.Reading) teamEndpoint {
+				t.Helper()
+				p, err := relay.recipient(run, name.TeamAddress{Instance: run.Name()})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return p
+			}
+			from, to := endpoint(studio), endpoint(audit)
+			now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+			if err := relay.deposit(from, to, "request", now); err != nil {
+				t.Fatal(err)
+			}
+			def, err := registeredTemplate(relay.cat, audit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			part, ok := participation(audit, to.member)
+			if !ok {
+				t.Fatal("missing audit entry member")
+			}
+			invocation, ok := audit.Staffing().Agent(part.Member.Name)
+			if !ok {
+				t.Fatal("missing audit agent")
+			}
+			var log bytes.Buffer
+			prompt := &watcherPrompt{}
+			w := newTurnWatcher(audit.Name(), def.Graph, prompt, turnfile.Path(relay.dir, "audit"), &log)
+			w.generation, w.relay = audit.Generation(), &relay
+			w.inbox, w.signals = turnfile.InboxDir(relay.dir, "audit"), turnfile.SignalDir(relay.dir, "audit")
+			w.clock = func() time.Time { return now }
+			t.Cleanup(w.closeInbox)
+			agent := staffingrex.Agent{Name: name.Observe(part.Member.Name), PaneID: name.PaneID(part.Agent.Pane), Kind: invocation.Kind, Status: "idle", Seq: 1}
+			w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
+				return nil, []staffingrex.Agent{agent}, true, nil
+			}
+			w.tick()
+			if len(prompt.deliveries) != 1 || !strings.Contains(string(prompt.deliveries[0]), "@studio") {
+				t.Fatalf("delivery without an outside reply address: %v", prompt.deliveries)
+			}
+			step := func(status, reply string) {
+				t.Helper()
+				now = now.Add(time.Second)
+				agent.Seq++
+				agent.Status, agent.StatusAt = status, now
+				if reply != "" {
+					if err := turnfile.WriteSignal(w.signals, turnfile.Signal{
+						Member: part.Label, At: now, Text: reply, Source: invocation.Kind.String(),
+						Generation: audit.Generation().String(), Attempt: string(part.Agent.ID), Block: string(part.Agent.Pane),
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				w.tick()
+			}
+			step("working", "")
+			step("idle", "original result")
+			if len(prompt.questions) != 1 || !strings.Contains(string(prompt.questions[0]), "@studio") {
+				t.Fatalf("question without the outside candidate: %v", prompt.questions)
+			}
+			if tc.unlink {
+				if err := relay.store.Unlink(studio.Run(), audit.Run()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			step("working", "")
+			step("idle", "@studio")
+			items, err := turnfile.ReadInbox(turnfile.InboxDir(relay.dir, "studio"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			view := w.display()
+			if tc.unlink {
+				if len(items) != 0 || view.Why != turntaking.DeliveryUndelivered || !strings.Contains(log.String(), "original result") {
+					t.Fatalf("unlinked answer: inbox=%v turn=%+v log=%q", items, view, log.String())
+				}
+			} else if len(items) != 1 || !strings.Contains(items[0].Message.Text, "original result") || view.Holder != "@studio" || view.OutsideHolding() {
+				t.Fatalf("accepted answer: inbox=%v turn=%+v", items, view)
+			}
+			if other, err := turnfile.ReadDisplay(turnfile.Path(relay.dir, "studio")); err != nil || other != nil {
+				t.Fatalf("sending changed studio's turn: %+v, %v", other, err)
+			}
+		})
 	}
 }

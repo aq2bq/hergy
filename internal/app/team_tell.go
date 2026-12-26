@@ -112,6 +112,14 @@ func (r teamRelay) recipient(run staffingfile.Reading, address name.TeamAddress)
 	return teamEndpoint{}, i18n.Errorf("error.tell_target_unknown", address.String())
 }
 
+func (r teamRelay) endpointRun(instance name.InstanceName, generation staffing.LaunchRef) (staffingfile.Reading, error) {
+	run, exists, err := r.store.Read(instance)
+	if err == nil && (!exists || run.Generation() != generation) {
+		err = staffing.ErrRunChanged
+	}
+	return run, err
+}
+
 func (r teamRelay) related(from, to staffing.Run) error {
 	relations, err := r.store.Relations()
 	if err != nil {

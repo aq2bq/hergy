@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // QuestionState tracks the handoff question from asking through its answer.
@@ -57,9 +60,30 @@ func readAnswer(text string, choices []Party) Party {
 	return answerIn(lines[len(lines)-1], choices)
 }
 
+var teamAddressWord = regexp.MustCompile(`(?:^|[^A-Za-z0-9_@/-])(@[A-Za-z0-9_/-]+)`)
+
 func answerIn(text string, choices []Party) Party {
 	var matches []Party
 	text = strings.ToLower(text)
+	if slices.ContainsFunc(choices, Party.teamParty) {
+		if words := teamAddressWord.FindAllStringSubmatch(text, -1); len(words) > 0 {
+			for _, word := range words {
+				address, err := name.ParseTeamAddress(word[1])
+				if err != nil {
+					continue
+				}
+				for _, choice := range choices {
+					if choice.address == address && !slices.Contains(matches, choice) {
+						matches = append(matches, choice)
+					}
+				}
+			}
+			if len(matches) == 1 {
+				return matches[0]
+			}
+			return Party{}
+		}
+	}
 	for _, choice := range choices {
 		if choice.matchesAnswer(text) {
 			matches = append(matches, choice)
@@ -99,6 +123,8 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 	}
 	answer := readAnswer(turn.reply, q.choices())
 	switch {
+	case answer.teamParty():
+		return turnResult{Turn: turn, Outcome: teamAnswerOutcome{Question: q, Recipient: answer, At: at}}
 	case answer.member != nil:
 		if agent := answer.member.agent; agent != nil && agent.exitSettled {
 			return returnOutside(turn, q.handoffs, waiting, RecipientExited, []string{q.turn.reply})
@@ -119,6 +145,32 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 		q.state = QuestionUnclear
 		return returnOutside(turn, q.handoffs, waiting, Unclear, []string{turn.reply})
 	}
+}
+
+// TeamReply contains the original reply and the selected outside participant.
+type TeamReply struct {
+	Address           name.TeamAddress
+	Sender, Recipient staffing.MemberRef
+	At                time.Time
+	Text              string
+}
+
+// FinishTeamAnswer settles the handoff once the inbox submission is known.
+func (t *Instance) FinishTeamAnswer(result *TurnResult, accepted bool) {
+	turn := result.Turn.(turnReader).turn
+	outcome := result.Outcome.(TeamAnswerOutcome)
+	q := outcome.question
+	at := outcome.Reply.At
+	if !accepted {
+		t.logTurnResult(returnOutside(turn, q.handoffs, q.Waiting(), DeliveryUndelivered, []string{q.turn.reply}), at)
+		return
+	}
+	from, to := turn.agent.member.Party(), outcome.recipient
+	h := t.newHandoff(from, to)
+	h.state = Passed
+	turn.tell = &tell{from: from, to: to, at: at, handoff: h}
+	setHandoffs(q.handoffs, Passed)
+	t.logTurnResult(turnResult{Turn: turn, Outcome: passedOutcome{Waiting: q.Waiting()}}, at)
 }
 
 func (t *Instance) requeueQuestion(q *question) {

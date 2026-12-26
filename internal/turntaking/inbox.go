@@ -25,18 +25,24 @@ const (
 	InboxStale
 )
 
+func (t *Instance) inboxHandoff(input TeamMessage) *handoff {
+	for _, h := range t.handoffs {
+		m := h.message
+		if m != nil && m.from.outside == OutsideAgent && m.from.outsideMember == input.Sender &&
+			m.to.member != nil && m.to.member.ref == input.Recipient && m.at.Equal(input.At) {
+			return h
+		}
+	}
+	return nil
+}
+
 // TeamMessageState checks the receipt identity that older checkpoints retain.
 func (t *Instance) TeamMessageState(input TeamMessage) InboxState {
 	if t.Member(input.Recipient) == nil {
 		return InboxStale
 	}
-	for _, h := range t.handoffs {
-		m := h.message
-		if m == nil || m.from.outside != OutsideAgent || m.from.outsideMember != input.Sender ||
-			m.to.member == nil || m.to.member.ref != input.Recipient || !m.at.Equal(input.At) {
-			continue
-		}
-		if m.state == Delivered || m.state == Undelivered {
+	if h := t.inboxHandoff(input); h != nil {
+		if h.message.state == Delivered || h.message.state == Undelivered {
 			return InboxFinished
 		}
 		return InboxPending
@@ -44,18 +50,25 @@ func (t *Instance) TeamMessageState(input TeamMessage) InboxState {
 	return InboxMissing
 }
 
-// ReceiveTeamMessage adds a new inbox item to the recipient's box.
-func (t *Instance) ReceiveTeamMessage(input TeamMessage) InboxState {
-	state := t.TeamMessageState(input)
-	if state != InboxMissing {
-		return state
+// ReceiveTeamMessage merges one inbox item into the recipient's model.
+func (t *Instance) ReceiveTeamMessage(input TeamMessage) bool {
+	member := t.Member(input.Recipient)
+	if member == nil {
+		return false
 	}
 	from := OutsideMember(input.Address, input.Sender)
-	member := t.Member(input.Recipient)
+	if h := t.inboxHandoff(input); h != nil {
+		// A rollback may have saved the participation without its address.
+		if h.from.address != input.Address {
+			h.from, h.message.from = from, from
+			return true
+		}
+		return false
+	}
 	to := member.Party()
 	h := t.newHandoff(from, to)
 	h.message = &message{from: from, to: to, text: input.Text, at: input.At,
 		delivery: DirectTell, state: Boxed, handoff: h}
 	member.box = append(member.box, h.message)
-	return InboxMissing
+	return true
 }

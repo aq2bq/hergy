@@ -84,6 +84,8 @@ func (t *Instance) logTurnResult(result turnResult, at time.Time) turnResult {
 	case askedOutcome:
 		outcome.Question.askedAt = at
 		resolution = askedResolution{Handoff: outcome.Opener}
+	case teamAnswerOutcome:
+		return result
 	case answerBoxedOutcome:
 		resolution = answerBoxedResolution{}
 	case answerDeliveredOutcome:

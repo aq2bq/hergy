@@ -196,6 +196,11 @@ type (
 		Message  *message
 		Delivery *boxDelivery
 	}
+	teamAnswerOutcome struct {
+		Question  *question
+		Recipient Party
+		At        time.Time
+	}
 	endUnseenOutcome     struct{}
 	questionBoxedOutcome struct {
 		Question *question

@@ -108,11 +108,12 @@ type savedMessage struct {
 }
 
 type savedQuestion struct {
-	Turn       int                      `json:"Turn"`
-	Handoffs   []int                    `json:"Handoffs"`
-	Candidates []int                    `json:"Candidates"`
-	AskedAt    time.Time                `json:"AskedAt"`
-	State      turntaking.QuestionState `json:"State"`
+	Turn            int                      `json:"Turn"`
+	Handoffs        []int                    `json:"Handoffs"`
+	Candidates      []int                    `json:"Candidates"`
+	PartyCandidates []savedParty             `json:"PartyCandidates,omitempty"`
+	AskedAt         time.Time                `json:"AskedAt"`
+	State           turntaking.QuestionState `json:"State"`
 }
 
 type savedTell struct {
@@ -348,6 +349,9 @@ func (w *checkpointWriter) question(q *turntaking.QuestionRecord) int {
 	if fresh {
 		value := savedQuestion{Turn: w.turn(q.Turn), Handoffs: checkpointIDs(q.Handoffs, w.handoff),
 			Candidates: checkpointIDs(q.Candidates, w.member), AskedAt: q.AskedAt, State: q.State}
+		for _, party := range q.PartyCandidates {
+			value.PartyCandidates = append(value.PartyCandidates, w.party(party))
+		}
 		w.save.Questions[i-1] = value
 	}
 	return i
@@ -477,6 +481,9 @@ func (r *checkpointReader) restoreRelations(c Checkpoint) {
 	for i, row := range c.Questions {
 		*r.questions[i] = turntaking.QuestionRecord{Turn: savedRef(r, r.turns, row.Turn), Handoffs: savedRefs(r, r.handoffs, row.Handoffs),
 			Candidates: savedRefs(r, r.members, row.Candidates), State: row.State, AskedAt: row.AskedAt}
+		for _, party := range row.PartyCandidates {
+			r.questions[i].PartyCandidates = append(r.questions[i].PartyCandidates, r.party(party))
+		}
 	}
 	for i, row := range c.Tells {
 		*r.tells[i] = turntaking.TellRecord{From: r.party(row.From), To: r.party(row.To), At: row.At, Handoff: savedRef(r, r.handoffs, row.Handoff)}

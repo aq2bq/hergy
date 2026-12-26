@@ -17,5 +17,6 @@ func (w *turnWatcher) effects(names map[string]domainname.Seen) turnrex.Effects 
 		Instance: w.watch.Instance(), Band: w.band, Log: w.out, Prompt: w.terminal, Clock: w.clock,
 		Target:   func(short string) (domainname.Target, error) { return w.target(names, short) },
 		Recovery: w.recipientDisposition,
+		SendTeam: w.sendTeamAnswer,
 	}
 }

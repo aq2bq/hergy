@@ -87,6 +87,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 	if err != nil {
 		return err
 	}
+	w.relay = &teamRelay{store: store, dir: dir, cat: env.Catalog(source.Disk{})}
 	w.recovery = &turnRecovery{resolved: r, out: w.out, driver: recoveryrex.NewPaneReader(bound), sessions: bound, store: store,
 		watch:        &recoveryfile.Watch{Path: recoveryfile.Path(dir, w.team.String())},
 		lookupResume: func(kind agentkind.Kind) (harness.Resume, bool) { return harness.Lookup(kind).Resume() }}
@@ -176,6 +177,7 @@ type turnWatcher struct {
 	read       func() (tabs []staffingrex.InstanceTab, agents []staffingrex.Agent, agentsRead bool, err error)
 	sessions   *sessionlog.Recorder
 	recovery   *turnRecovery
+	relay      *teamRelay
 	clock      func() time.Time
 	signals    string
 	tells      string
@@ -228,6 +230,7 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		names[domainname.ShortIn(label, w.team.Observation()).String()] = label
 	}
 	changed = w.applyTurnEdges(launch) || changed
+	w.applyTeamCandidates(launch)
 	tickStart := w.watch.Instance().LogLength()
 	behavior := w.effects(names)
 	var panes []staffing.PaneObservation

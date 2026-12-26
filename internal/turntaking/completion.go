@@ -129,7 +129,7 @@ func (t *Instance) turnDoneReading(notice staffing.AcceptedTurnDone, stop *Obser
 		destination = ReplyUsedByQuestion
 	}
 	switch result.Outcome.(type) {
-	case askedOutcome, questionBoxedOutcome, questionUpdatedOutcome, answerDeliveredOutcome, answerBoxedOutcome:
+	case askedOutcome, questionBoxedOutcome, questionUpdatedOutcome, answerDeliveredOutcome, answerBoxedOutcome, teamAnswerOutcome:
 		destination = ReplyUsedByQuestion
 	case restedOutcome, returnedToOutsideOutcome, endUnseenOutcome:
 		// The reply stays with the outside or answers an existing question.

@@ -91,11 +91,12 @@ type MessageRecord struct {
 
 // QuestionRecord preserves a question and the handoffs it can resolve.
 type QuestionRecord struct {
-	Turn       *TurnRecord
-	Handoffs   []*HandoffRecord
-	Candidates []*MemberRecord
-	AskedAt    time.Time
-	State      QuestionState
+	Turn            *TurnRecord
+	Handoffs        []*HandoffRecord
+	Candidates      []*MemberRecord
+	PartyCandidates []PartyRecord
+	AskedAt         time.Time
+	State           QuestionState
 }
 
 // TellRecord preserves the participation and time of a tell.
@@ -242,8 +243,12 @@ func (w *recordWriter) question(q *question) *QuestionRecord {
 	if fresh {
 		*value = QuestionRecord{Turn: w.turn(q.turn), Handoffs: related(q.handoffs, w.handoff),
 			AskedAt: q.askedAt, State: q.state}
+		hasTeam := slices.ContainsFunc(q.candidates, Party.teamParty)
 		for _, c := range q.candidates {
-			if c.member != nil {
+			if hasTeam {
+				value.PartyCandidates = append(value.PartyCandidates, w.party(c))
+			}
+			if c.member != nil && (!hasTeam || q.turn.agent.member.question != q) {
 				value.Candidates = append(value.Candidates, w.member(c.member))
 			}
 		}
@@ -375,8 +380,14 @@ func (r *recordReader) question(q *QuestionRecord) *question {
 	if fresh {
 		*value = question{turn: r.turn(q.Turn), handoffs: related(q.Handoffs, r.handoff),
 			state: q.State, askedAt: q.AskedAt}
-		for _, c := range q.Candidates {
-			value.candidates = append(value.candidates, r.member(c).Party())
+		if q.PartyCandidates != nil {
+			for _, c := range q.PartyCandidates {
+				value.candidates = append(value.candidates, r.party(c))
+			}
+		} else {
+			for _, c := range q.Candidates {
+				value.candidates = append(value.candidates, r.member(c).Party())
+			}
 		}
 		r.valid = r.valid && value.turn != nil
 	}

@@ -58,7 +58,8 @@ func (w *turnWatcher) takeInbox() error {
 	}
 	w.inboxItems = items
 	for _, item := range items {
-		if state := w.watch.Instance().ReceiveTeamMessage(item.Message); state == turntaking.InboxMissing || state == turntaking.InboxFinished {
+		if w.watch.Instance().ReceiveTeamMessage(item.Message) ||
+			w.watch.Instance().TeamMessageState(item.Message) == turntaking.InboxFinished {
 			w.inboxDirty = true
 		}
 	}

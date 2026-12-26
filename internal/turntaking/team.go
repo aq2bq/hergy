@@ -194,12 +194,13 @@ type DisplayTurn struct {
 
 // Instance owns the turns and handoffs of one launch.
 type Instance struct {
-	launch      staffing.LaunchRef
-	members     []*Member
-	edges       []*Edge
-	handoffs    []*handoff
-	turnsLog    []turnLogEntry
-	hookReplies map[hookKey]HookReplyDestination
+	launch         staffing.LaunchRef
+	members        []*Member
+	edges          []*Edge
+	handoffs       []*handoff
+	turnsLog       []turnLogEntry
+	hookReplies    map[hookKey]HookReplyDestination
+	teamCandidates map[staffing.MemberRef][]Party
 }
 
 // NewInstance creates an empty turn-taking model for a launch.
@@ -426,6 +427,11 @@ func (m *Member) forgetDepartedParties(keep func(Party) bool) {
 	}
 }
 
+// SetTeamCandidates supplies the permitted parent and pair choices for this reading.
+func (t *Instance) SetTeamCandidates(choices map[staffing.MemberRef][]Party) {
+	t.teamCandidates = choices
+}
+
 // Candidates lists eligible destinations for a handoff question.
 func (t *Instance) Candidates(member *Member, waiting []Party) []Party {
 	out := slices.Clone(waiting)
@@ -442,6 +448,11 @@ func (t *Instance) Candidates(member *Member, waiting []Party) []Party {
 	}
 	if member.hire != nil {
 		add(member.hire.From)
+	}
+	for _, party := range t.teamCandidates[member.ref] {
+		if !slices.ContainsFunc(out, func(current Party) bool { return current.address == party.address }) {
+			out = append(out, party)
+		}
 	}
 	return out
 }
