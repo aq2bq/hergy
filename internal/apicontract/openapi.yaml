@@ -2420,7 +2420,7 @@ components:
           description: チームインスタンスの起動元になったチームテンプレート名
         state:
           type: string
-          enum: [waiting-for-permission, handed, stalled, working]
+          enum: [waiting-for-permission, handed, stalled, working, waiting-for-team]
           description: チームインスタンスのアクティビティ状態
         stall_hint:
           type: boolean

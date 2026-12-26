@@ -48,6 +48,7 @@ const (
 	TermStatus                TermID = "status"
 	TermWaitingForPermission  TermID = "waiting-for-permission"
 	TermHanded                TermID = "handed"
+	TermWaitingForTeam        TermID = "waiting-for-team"
 	TermWorking               TermID = "working"
 	TermIdle                  TermID = "idle"
 	TermNotRunning            TermID = "not-running"

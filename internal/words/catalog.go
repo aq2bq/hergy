@@ -56,7 +56,7 @@ var labels = map[string]Text{
 	"flag.parent.link":            english("Make this {{team-instance}} the {{parent}} of <team>"),
 	"flag.pair.link":              english("Make this {{team-instance}} the {{pair}} of <team>"),
 	"down.summary":                english("Stop a {{team-instance}}, or one of its {{worker}}s"),
-	"status.summary":              english("Show {{team-instance}} relations and how the {{member}}s and {{worker}}s are doing"),
+	"status.summary":              english("Show {{team-instance}} relations, {{member}} and {{worker}} status, and waits for another team"),
 	"transcript.summary":          english("Read a {{team-instance}}'s member and worker session records"),
 	"refresh.summary":             english("Restart a {{member}}"),
 	"reprompt.summary":            english("Send the {{bootstrap-prompt}} again; the conversation stays"),

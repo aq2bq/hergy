@@ -10,4 +10,5 @@ export const memberStateWord: Readonly<Record<string, string>> = {
 
 export const instanceStateWord: Readonly<Record<string, string>> = {
   answer: term('waiting-for-permission'), turn: term('handed'), stalled: term('stalled'), working: term('working'),
+  'team-wait': term('waiting-for-team'),
 };

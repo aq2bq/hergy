@@ -68,6 +68,7 @@ const ST = instanceStateWord;
 const NS = memberStateWord;
 const instanceStates: Record<ActivitySummary['state'], string> = {
   'waiting-for-permission': 'answer', handed: 'turn', stalled: 'stalled', working: 'working',
+  'waiting-for-team': 'team-wait',
 };
 const nodeStates: Record<ActivityNode['state'], string> = {
   'waiting-for-permission': 'blocked', handed: 'handed', working: 'active', idle: 'idle', 'not-running': 'absent',

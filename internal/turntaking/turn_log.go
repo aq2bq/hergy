@@ -3,6 +3,8 @@ package turntaking
 import (
 	"slices"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
 )
 
 // turnLogEntry is one ordered turn-taking fact. Entries with identical
@@ -127,7 +129,7 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 				return DisplayTurn{Holder: member, From: outside, Since: entry.At}
 			case passedResolution:
 				if tell := fact.Turn.tell; tell != nil && tell.to.teamParty() {
-					return DisplayTurn{Holder: tell.to, From: member, Since: entry.At}
+					return DisplayTurn{Holder: tell.to, From: member, Since: entry.At, teamPass: fact.Turn}
 				}
 			case answerBoxedResolution, answerDeliveredResolution, endUnseenResolution, questionBoxedResolution, questionUpdatedResolution, unknownResolution:
 				// These records leave the preceding display in effect.
@@ -149,6 +151,30 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 		}
 	}
 	return DisplayTurn{}
+}
+
+// TeamRecipient identifies the recipient launch of the displayed team handoff.
+func (d DisplayTurn) TeamRecipient() (staffing.TeamAddress, staffing.Run, bool) {
+	if d.teamPass == nil {
+		return staffing.TeamAddress{}, staffing.Run{}, false
+	}
+	address := d.Holder.address
+	return address, staffing.Run{Instance: address.Instance.String(), Launch: d.Holder.outsideMember.Launch}, true
+}
+
+// ReturnTurnFromTeam records the loss of the displayed handoff if it is still current.
+func (t *Instance) ReturnTurnFromTeam(held DisplayTurn, why OutsideReason, at time.Time) bool {
+	if held.teamPass == nil || t.DisplayTurn().teamPass != held.teamPass {
+		return false
+	}
+	for _, member := range t.members {
+		if agent := member.agent; agent != nil && agent.current != nil &&
+			agent.current.start != NextTurnInference && agent.current.startedAt.After(held.Since) {
+			return false
+		}
+	}
+	t.logTurnResult(turnResult{Turn: held.teamPass, Outcome: returnedToOutsideOutcome{Why: why}}, at)
+	return true
 }
 
 // LegacyLabels gives the v0.17 projection its holder and sender names.

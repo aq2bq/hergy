@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-9pha8jf4.js";
+} from "../chunk/nav-qgq5g63x.js";
 import {
   S,
   R,
@@ -26,8 +26,8 @@ import {
   call2,
   read2,
   problemText2
-} from "../chunk/nav-5y61tvwx.js";
-import"../chunk/nav-k3dbj3pm.js";
+} from "../chunk/nav-5gsz5rsb.js";
+import"../chunk/nav-ft1wn3bh.js";
 import {
   bandActivity2,
   setRunning2,
@@ -40,7 +40,7 @@ import {
   openSheet,
   memberStateWord,
   instanceStateWord
-} from "../chunk/nav-qb4yn6g5.js";
+} from "../chunk/nav-qc31mwjp.js";
 import {
   rowAddress,
   token2,
@@ -50,14 +50,14 @@ import {
   instanceStatusReadFailure,
   launchWaitingLabel,
   stopInstanceLabel
-} from "../chunk/nav-62z88mbh.js";
+} from "../chunk/nav-8bfa4q08.js";
 import {
   InstanceFigure2,
   exports_hq
-} from "../chunk/nav-wggwf8z5.js";
+} from "../chunk/nav-jrddd1xn.js";
 import {
   resource
-} from "../chunk/nav-6b8x5q8b.js";
+} from "../chunk/nav-pfa16e4b.js";
 
 // activity/state.ts
 var POLL = 1e4;
@@ -67,7 +67,8 @@ var instanceStates = {
   "waiting-for-permission": "answer",
   handed: "turn",
   stalled: "stalled",
-  working: "working"
+  working: "working",
+  "waiting-for-team": "team-wait"
 };
 var nodeStates = {
   "waiting-for-permission": "blocked",

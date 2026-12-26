@@ -10,7 +10,7 @@
 import {
   mountDialogs,
   runDanger
-} from "./nav-k3dbj3pm.js";
+} from "./nav-ft1wn3bh.js";
 
 // lib/nav.ts
 mountDialogs();

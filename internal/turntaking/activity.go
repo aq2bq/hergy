@@ -1,16 +1,21 @@
 package turntaking
 
-import "time"
+import (
+	"time"
+
+	"github.com/aq2bq/hergy/internal/staffing"
+)
 
 // InstanceActivity classifies the team instance's current activity.
 type InstanceActivity uint8
 
-// Activity states distinguish the two ways a team instance waits for a person from work and rest.
+// Activity states distinguish work, rest, and who the team instance is waiting for.
 const (
 	Stalled InstanceActivity = iota
 	TeamWorking
 	WaitingTurn
 	WaitingAnswer
+	WaitingForTeam
 )
 
 // ActivityObservation is one row from the observed roster in its original order.
@@ -38,6 +43,7 @@ type ActivityJudgement struct {
 	member    string
 	hasMember bool
 	timing    ActivityTiming
+	team      staffing.TeamAddress
 }
 
 // State returns the state decided for the team instance.
@@ -48,6 +54,9 @@ func (j ActivityJudgement) Member() (string, bool) { return j.member, j.hasMembe
 
 // Timing returns the observation associated with the selected member or turn.
 func (j ActivityJudgement) Timing() ActivityTiming { return j.timing }
+
+// Team is the address of the team instance whose reply is awaited.
+func (j ActivityJudgement) Team() staffing.TeamAddress { return j.team }
 
 // HandedOver reports whether this stopped member handed over the watched turn.
 func (j ActivityJudgement) HandedOver(member ActivityObservation) bool {
@@ -74,13 +83,21 @@ func JudgeActivity(turn *DisplayReading, watching bool, members []ActivityObserv
 			}
 		}
 	}
+	team := staffing.TeamAddress{}
+	if watching {
+		team = turn.teamAddress()
+	}
 	switch {
 	case blocked != nil:
 		return memberActivity(WaitingAnswer, *blocked, now)
 	case watching && turn.OutsideHolding():
-		return outsideActivity(turn, members, now)
+		return handoffActivity(WaitingTurn, turn, members, now)
 	case working:
 		return ActivityJudgement{state: TeamWorking}
+	case team != (staffing.TeamAddress{}):
+		wait := handoffActivity(WaitingForTeam, turn, members, now)
+		wait.team = team
+		return wait
 	case stopped != nil:
 		return memberActivity(Stalled, *stopped, now)
 	default:
@@ -92,8 +109,8 @@ func memberActivity(state InstanceActivity, member ActivityObservation, now time
 	return ActivityJudgement{state: state, member: member.Label, hasMember: true, timing: member.timing(now)}
 }
 
-func outsideActivity(turn *DisplayReading, members []ActivityObservation, now time.Time) ActivityJudgement {
-	judgement := ActivityJudgement{state: WaitingTurn, member: turn.From, hasMember: turn.From != ""}
+func handoffActivity(state InstanceActivity, turn *DisplayReading, members []ActivityObservation, now time.Time) ActivityJudgement {
+	judgement := ActivityJudgement{state: state, member: turn.From, hasMember: turn.From != ""}
 	if !turn.Since.IsZero() {
 		judgement.timing = ActivityTiming{At: turn.Since, Elapsed: max(now.Sub(turn.Since), 0), Known: true}
 		return judgement

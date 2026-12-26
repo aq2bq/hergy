@@ -32,6 +32,9 @@ func (w *turnWatcher) watchRex(ctx context.Context, bound *rexdriver.Rex) error 
 		return err
 	}
 	defer func() { _ = files.Close() }()
+	if err := files.WatchRelations(store.RelationsPath()); err != nil {
+		return err
+	}
 	endpoint, err := rexclient.Endpoint(ctx)
 	if err != nil {
 		return err

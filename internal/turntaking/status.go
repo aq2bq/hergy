@@ -58,7 +58,7 @@ func (r StatusRoster) Screens() []StatusScreen {
 type StatusReading struct {
 	Rows             []StatusLine
 	Members, Workers int
-	Activity         InstanceActivity
+	Activity         ActivityJudgement
 	MovedSession     *StatusSession
 }
 
@@ -104,7 +104,7 @@ func (r StatusRoster) Read(now time.Time) StatusReading {
 				Blocked: state == ActivityBlocked, Stopped: state == ActivityStopped})
 		}
 	}
-	reading.Activity = JudgeActivity(r.Turn, r.Watching, activity, now).State()
+	reading.Activity = JudgeActivity(r.Turn, r.Watching, activity, now)
 	return reading
 }
 

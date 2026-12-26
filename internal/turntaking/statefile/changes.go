@@ -6,15 +6,17 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
 )
 
-// Changes watches registration and the signal and tell inboxes.
+// Changes watches registrations, relations, and inboxes.
 type Changes struct {
 	watcher      *fsnotify.Watcher
 	registration string
+	relations    string
 	dirs         []string
 }
 
@@ -35,6 +37,15 @@ func WatchChanges(registration string, dirs ...string) (*Changes, error) {
 	return files, nil
 }
 
+// WatchRelations also wakes the watcher when the relations file changes.
+func (f *Changes) WatchRelations(path string) error {
+	if err := f.watcher.Add(filepath.Dir(path)); err != nil {
+		return err
+	}
+	f.relations = path
+	return nil
+}
+
 // Close stops the file subscription.
 func (f *Changes) Close() error { return f.watcher.Close() }
 
@@ -51,8 +62,13 @@ func (f *Changes) register() error {
 }
 
 func (f *Changes) changed(event fsnotify.Event) bool {
-	if event.Name == f.registration {
+	if event.Name == f.registration || event.Name == f.relations {
 		return event.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename|fsnotify.Remove) != 0
+	}
+	if filepath.Dir(event.Name) == filepath.Dir(f.registration) && filepath.Ext(event.Name) == ".json" &&
+		!strings.HasPrefix(filepath.Base(event.Name), ".") && event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+		// Older down commands remove the registration without writing relations.
+		return true
 	}
 	if !event.Has(fsnotify.Create) || filepath.Ext(event.Name) != ".json" {
 		return false

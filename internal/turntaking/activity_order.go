@@ -35,7 +35,7 @@ func (cards ActivityCards) Order() []ActivityOrder {
 		if d := cmp.Compare(left.State.activityGroup(), right.State.activityGroup()); d != 0 {
 			return d
 		}
-		if d := cmp.Compare(right.Elapsed, left.Elapsed); d != 0 {
+		if d := cmp.Compare(right.orderingElapsed(), left.orderingElapsed()); d != 0 {
 			return d
 		}
 		if d := cmp.Compare(a.BoardRank, b.BoardRank); d != 0 {
@@ -46,13 +46,20 @@ func (cards ActivityCards) Order() []ActivityOrder {
 	return out
 }
 
+func (card ActivityCard) orderingElapsed() time.Duration {
+	if card.State == WaitingForTeam {
+		return 0
+	}
+	return card.Elapsed
+}
+
 func (state InstanceActivity) activityGroup() int {
 	switch state {
 	case WaitingAnswer, WaitingTurn:
 		return 0
 	case Stalled:
 		return 1
-	case TeamWorking:
+	case TeamWorking, WaitingForTeam:
 		return 2
 	}
 	return 2
@@ -66,7 +73,7 @@ func (state InstanceActivity) boardRank() int {
 		return 1
 	case Stalled:
 		return 2
-	case TeamWorking:
+	case TeamWorking, WaitingForTeam:
 		return 3
 	}
 	return 3

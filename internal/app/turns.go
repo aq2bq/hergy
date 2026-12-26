@@ -189,6 +189,7 @@ type turnWatcher struct {
 	band       *turnrex.Band
 
 	teamReadErrors map[staffing.Run][]string
+	teamReturnLog  string
 }
 
 func newTurnWatcher(teamName domainname.InstanceName, graph *settings.Graph, h turnrex.Prompter, path string, out io.Writer) *turnWatcher {
@@ -232,7 +233,8 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		names[domainname.ShortIn(label, w.team.Observation()).String()] = label
 	}
 	changed = w.applyTurnEdges(launch) || changed
-	w.applyTeamCandidates(launch)
+	run := staffing.Run{Instance: w.team.String(), Launch: launch.Ref()}
+	relations, relationsErr := w.applyTeamCandidates(run)
 	tickStart := w.watch.Instance().LogLength()
 	behavior := w.effects(names)
 	var panes []staffing.PaneObservation
@@ -258,7 +260,10 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 		behavior.Perform(turnMemberLabel(effect.Agent, w.team.Observation()), effect)
 	}
 	changed = w.settleTurnExits(launch, at) || changed
-	changed = changed || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
+	if relationsErr == nil {
+		w.returnMissingTeamHolder(run, relations, at)
+	}
+	changed = changed || w.teamReturnLog != "" || len(tells) != 0 || len(signals) != 0 || len(effects) != 0 ||
 		tickStart != w.watch.Instance().LogLength() || paneChanged
 	if changed {
 		if err := w.watch.Save(w.team.String()); err != nil {
@@ -268,6 +273,10 @@ func (w *turnWatcher) tick(exits ...staffing.AgentExited) {
 			}
 		} else {
 			w.finishInbox()
+			if w.teamReturnLog != "" {
+				fmt.Fprint(w.out, w.teamReturnLog)
+				w.teamReturnLog = ""
+			}
 		}
 	}
 	w.draw()

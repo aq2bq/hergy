@@ -174,7 +174,20 @@ func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.
 	if _, err := w.watch.Prepare(studio.Generation(), studio.Name().String(), studio.Staffing().Participations(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	apply := func() { w.applyTeamCandidates(studio.Staffing()) }
+	candidates := func() ([]turntaking.Party, map[staffing.Run]error) {
+		t.Helper()
+		relations, err := relay.store.Relations()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return relay.teamCandidates(studio.Run(), relations)
+	}
+	apply := func(wantError bool) {
+		t.Helper()
+		if _, err := w.applyTeamCandidates(studio.Run()); (err != nil) != wantError {
+			t.Fatalf("candidate relation read error = %v, want error = %t", err, wantError)
+		}
+	}
 	checkErrors := func(peer, snapshot int) {
 		t.Helper()
 		got := log.String()
@@ -185,42 +198,42 @@ func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.
 	}
 
 	writeFile(t, templatePath, "broken: [")
-	choices, failures, err := relay.teamCandidates(studio.Run())
-	if err != nil || len(failures) != 1 || len(choices) != 1 || choices[0].Label() != "@audit" {
-		t.Fatalf("partial choices = %v, failures = %v, error = %v", choices, failures, err)
+	choices, failures := candidates()
+	if len(failures) != 1 || len(choices) != 1 || choices[0].Label() != "@audit" {
+		t.Fatalf("partial choices = %v, failures = %v", choices, failures)
 	}
-	apply()
-	apply()
+	apply(false)
+	apply(false)
 	checkErrors(1, 0)
 	writeFile(t, templatePath, "members: false")
-	apply()
+	apply(false)
 	writeFile(t, templatePath, "broken: [")
-	apply()
+	apply(false)
 	checkErrors(2, 0)
 
 	writeFile(t, relationsPath, "[")
-	apply()
-	apply()
+	apply(true)
+	apply(true)
 	checkErrors(2, 1)
 	writeFile(t, relationsPath, "{}")
-	apply()
+	apply(true)
 	writeFile(t, relationsPath, "[")
-	apply()
+	apply(true)
 	checkErrors(2, 2)
 	writeFile(t, relationsPath, relations)
-	apply()
+	apply(false)
 	checkErrors(2, 2)
 
 	writeFile(t, templatePath, template)
-	choices, failures, err = relay.teamCandidates(studio.Run())
-	if err != nil || len(failures) != 0 || len(choices) != 2 || choices[0].Label() != "@design" || choices[1].Label() != "@audit" {
-		t.Fatalf("recovered choices = %v, failures = %v, error = %v", choices, failures, err)
+	choices, failures = candidates()
+	if len(failures) != 0 || len(choices) != 2 || choices[0].Label() != "@design" || choices[1].Label() != "@audit" {
+		t.Fatalf("recovered choices = %v, failures = %v", choices, failures)
 	}
-	apply()
+	apply(false)
 	writeFile(t, templatePath, "broken: [")
-	apply()
+	apply(false)
 	writeFile(t, relationsPath, "[")
-	apply()
+	apply(true)
 	checkErrors(3, 3)
 }
 

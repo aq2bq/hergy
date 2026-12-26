@@ -1207,7 +1207,7 @@ export interface components {
              * @description チームインスタンスのアクティビティ状態
              * @enum {string}
              */
-            state: "waiting-for-permission" | "handed" | "stalled" | "working";
+            state: "waiting-for-permission" | "handed" | "stalled" | "working" | "waiting-for-team";
             /** @description 停滞の案内を出すか */
             stall_hint?: boolean;
             /** @description カードの表示順位。同じ順位のカードはブラウザーの名前順 */

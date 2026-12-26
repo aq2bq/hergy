@@ -24,7 +24,7 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 		"Readiness", "Working", "WaitingForPermission", "Idle", "Done", "Unknown", "ScreenReading",
 		"StatusReading", "StatusLine", "StatusRecovery", "StatusSession",
 		"StatusReported", "StatusAbsent", "StatusUnchanged", "StatusPermission",
-		"ActivityWorking", "ActivityBlocked", "ActivityStopped", "Stalled", "TeamWorking", "WaitingTurn", "WaitingAnswer",
+		"ActivityWorking", "ActivityBlocked", "ActivityStopped", "Stalled", "TeamWorking", "WaitingTurn", "WaitingAnswer", "WaitingForTeam",
 	} {
 		obj := domain.Scope().Lookup(name)
 		if obj == nil {
@@ -38,7 +38,7 @@ func checkActivityJudgementReferences(t *testing.T, code *architectureCode) {
 		"ActivityCards":       {"Order"},
 		"ActivityOrder":       {"Index", "BoardRank"},
 		"ActivityCard":        {"Name", "State", "Elapsed"},
-		"ActivityJudgement":   {"State", "Member", "Timing", "HandedOver", "Responses"},
+		"ActivityJudgement":   {"State", "Member", "Timing", "HandedOver", "Responses", "Team"},
 		"ActivityPane":        {"Member", "Agent", "Pane"},
 		"HumanResponses":      {"Waiting", "Primary", "Stall", "WaitingFor"},
 		"HumanResponse":       {"ActivityPane", "Question"},

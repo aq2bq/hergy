@@ -364,6 +364,10 @@ var terms = {
     en: "waiting for permission",
     ja: "許可待ち"
   },
+  "waiting-for-team": {
+    en: "waiting for another team",
+    ja: "別のチームの返事待ち"
+  },
   "waiting-for-the-human": {
     en: "waiting for the human",
     ja: "人間を待っている"

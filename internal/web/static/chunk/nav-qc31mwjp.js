@@ -21,7 +21,7 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-k3dbj3pm.js";
+} from "./nav-ft1wn3bh.js";
 import {
   term,
   Refusal2,
@@ -32,12 +32,12 @@ import {
   applyMembers2,
   problemText2,
   profileTuning2
-} from "./nav-5y61tvwx.js";
+} from "./nav-5gsz5rsb.js";
 import {
   token2,
   launchLabel,
   stopInstanceLabel
-} from "./nav-62z88mbh.js";
+} from "./nav-8bfa4q08.js";
 
 // lib/band-counts.ts
 var scr = (name) => document.querySelector('.screens .scr[data-screen="' + name + '"]');
@@ -1959,7 +1959,8 @@ var instanceStateWord = {
   answer: term("waiting-for-permission"),
   turn: term("handed"),
   stalled: term("stalled"),
-  working: term("working")
+  working: term("working"),
+  "team-wait": term("waiting-for-team")
 };
 
 export { bandActivity2, st, setRunning2, projectName2, runningFor, runningInstance2, lastWorkspaceOf, templateOf2, readCore2, readGroups2, readAll2, readRunning2, startReads, sheetOpen, closeSheet2, startSheet2, stopSheet2, projectsSheet, searchBoxOpen, closeBox, moveSel, mountSearch, resetSearch, searchHook, POLL, count, opened, answer, note, scope, chosen, teams, canApply, applyLabel, instanceCount, toggle, readCount, readTeams, openSheet, close, send, memberStateWord, instanceStateWord };

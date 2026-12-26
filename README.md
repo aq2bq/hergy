@@ -78,6 +78,9 @@ Use `hergy link audit --parent studio` to link running instances, or
 `hergy link audit --pair design` to connect peers. `hergy tell @audit` reaches
 the first member named by a `human -> member` edge in `audit`'s `turns:`.
 Use `hergy tell @audit/writer "<message>"` to address a specific member.
+`hergy status` and Activity show the linked team holding the turn and how
+long the sender has been waiting when its agents are idle. The turn returns
+to the human if the recipient team stops or the two teams are unlinked.
 Stopping a parent leaves its children running. `hergy down` lists those children.
 
 ## A team template (team.yaml)

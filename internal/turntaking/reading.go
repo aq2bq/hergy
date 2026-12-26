@@ -3,6 +3,7 @@ package turntaking
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -66,6 +67,14 @@ func (r *DisplayReading) OutsideHolding() bool {
 	return r != nil && r.OutsideHeld
 }
 
+func (r *DisplayReading) teamAddress() staffing.TeamAddress {
+	var address staffing.TeamAddress
+	if r != nil && strings.HasPrefix(r.Holder, "@") {
+		_ = address.UnmarshalText([]byte(r.Holder))
+	}
+	return address
+}
+
 // Meaning interprets the visible turn line. A reading can identify the holder
 // for activity even when it lacks a time for displaying the turn line.
 func (r *DisplayReading) Meaning() (Meaning, bool) {
@@ -73,12 +82,11 @@ func (r *DisplayReading) Meaning() (Meaning, bool) {
 		return Meaning{}, false
 	}
 	view := Meaning{From: r.From, Waits: r.Waits}
-	var team staffing.TeamAddress
-	teamErr := team.UnmarshalText([]byte(r.Holder))
+	team := r.teamAddress()
 	switch {
 	case r.OutsideHolding():
 		view.Holder = OutsideHolding{Why: r.Why}
-	case teamErr == nil && team != (staffing.TeamAddress{}):
+	case team != (staffing.TeamAddress{}):
 		view.Holder = TeamHolding{Address: team}
 	case r.Asked:
 		view.Holder = AskedMemberHolding{Name: r.Holder}

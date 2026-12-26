@@ -65,3 +65,19 @@ func TestJudgeActivityChoosesGreatestSequenceAndKeepsFirstTie(t *testing.T) {
 		})
 	}
 }
+
+func TestUndatedTeamReplyWaitUsesTheSendersObservedTime(t *testing.T) {
+	now := time.Unix(100, 0)
+	since := now.Add(-time.Minute)
+	sender := ActivityObservation{Label: "studio-lead", Short: "lead", Stopped: true, Seen: true, SeenAt: since, Lower: true, Crew: true}
+	reading := &DisplayReading{Holder: "@audit/writer", From: "lead"}
+	got := JudgeActivity(reading, true, []ActivityObservation{sender}, now)
+	if got.State() != WaitingForTeam || got.Team().String() != "@audit/writer" ||
+		got.Timing() != (ActivityTiming{At: since, Elapsed: time.Minute, Known: true, Lower: true}) {
+		t.Fatalf("team reply wait = %+v", got)
+	}
+	responses := got.Responses([]ActivityObservation{sender}, nil, true)
+	if len(responses.Waiting) != 0 || responses.Stall != nil || got.HandedOver(sender) {
+		t.Fatalf("team reply wait asks the human: %+v", responses)
+	}
+}
