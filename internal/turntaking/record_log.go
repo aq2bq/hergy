@@ -92,7 +92,7 @@ func (w *recordWriter) writeLogResolution(line *TurnLogRecord, resolution turnRe
 		line.Resolution, line.Reason = TurnReturnedToOutside, resolution.Reason
 	case askedResolution:
 		line.Resolution, line.Handoff = TurnAsked, w.handoff(resolution.Handoff)
-	case askedWithoutHandoff:
+	case restoredAskedWithoutHandoff:
 		line.Resolution = TurnAsked
 	case answerBoxedResolution:
 		line.Resolution = AnswerBoxed
@@ -160,7 +160,7 @@ func (r *recordReader) readLogResolution(line TurnLogRecord) turnResolution {
 		if handoff := r.handoff(line.Handoff); handoff != nil {
 			return askedResolution{Handoff: handoff}
 		}
-		return askedWithoutHandoff{}
+		return restoredAskedWithoutHandoff{}
 	case AnswerBoxed:
 		return answerBoxedResolution{}
 	case AnswerDelivered:

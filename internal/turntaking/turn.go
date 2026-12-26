@@ -183,6 +183,7 @@ type (
 	askedOutcome struct {
 		Question *question
 		Waiting  []*Member
+		Opener   *handoff
 	}
 	answerBoxedOutcome struct {
 		Question *question
@@ -205,6 +206,17 @@ type (
 		Waiting  []*Member
 	}
 )
+
+// newAskedOutcome uses the last member handoff as the opening shown in the log.
+// Callers have already checked that at least one member is waiting.
+func newAskedOutcome(q *question, waiting []*Member) askedOutcome {
+	for _, opener := range slices.Backward(q.handoffs) {
+		if opener.from.member != nil {
+			return askedOutcome{Question: q, Waiting: waiting, Opener: opener}
+		}
+	}
+	panic("an asked turn requires a member handoff")
+}
 
 func (t *Instance) finish(turn *turn, end TurnEnd, reply string) turnResult {
 	return t.finishRead(turn, end, reply, end.At)
@@ -268,7 +280,7 @@ func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault, boxQuest
 			return turnResult{Turn: turn, Outcome: questionBoxedOutcome{Question: q, Waiting: waiting}}
 		}
 		m.question = q
-		return turnResult{Turn: turn, Outcome: askedOutcome{Question: q, Waiting: waiting}}
+		return turnResult{Turn: turn, Outcome: newAskedOutcome(q, waiting)}
 	}
 }
 

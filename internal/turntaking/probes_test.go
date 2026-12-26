@@ -188,6 +188,9 @@ func TestHomeBoxKeepsEverySender(t *testing.T) {
 	if !slices.Equal(end.Waiting, []*Member{r.lead, r.spec}) {
 		t.Fatalf("waiting = %v", end.Waiting)
 	}
+	if display := r.DisplayTurn(); display.Handoff != second.handoff.view() {
+		t.Fatalf("asked turn opener = %+v, want the last member handoff", display.Handoff)
+	}
 }
 
 func TestHomeFoldedTellAfterABusyTurn(t *testing.T) {

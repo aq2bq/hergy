@@ -49,7 +49,6 @@ type (
 	passedResolution            struct{}
 	returnedToOutsideResolution struct{ Reason OutsideReason }
 	askedResolution             struct{ Handoff *handoff }
-	askedWithoutHandoff         struct{}
 	answerBoxedResolution       struct{}
 	answerDeliveredResolution   struct{}
 	endUnseenResolution         struct{}
@@ -58,11 +57,14 @@ type (
 	unknownResolution           struct{ Code uint8 }
 )
 
+// restoredAskedWithoutHandoff represents an older checkpoint's Asked entry with no opening handoff.
+type restoredAskedWithoutHandoff struct{}
+
 func (restedResolution) turnResolution()            {}
 func (passedResolution) turnResolution()            {}
 func (returnedToOutsideResolution) turnResolution() {}
 func (askedResolution) turnResolution()             {}
-func (askedWithoutHandoff) turnResolution()         {}
+func (restoredAskedWithoutHandoff) turnResolution() {}
 func (answerBoxedResolution) turnResolution()       {}
 func (answerDeliveredResolution) turnResolution()   {}
 func (endUnseenResolution) turnResolution()         {}
@@ -81,17 +83,7 @@ func (t *Instance) logTurnResult(result turnResult, at time.Time) turnResult {
 		resolution = returnedToOutsideResolution{Reason: outcome.Why}
 	case askedOutcome:
 		outcome.Question.askedAt = at
-		var opener *handoff
-		for _, handoff := range outcome.Question.handoffs {
-			if handoff.From().member != nil {
-				opener = handoff
-			}
-		}
-		if opener == nil {
-			resolution = askedWithoutHandoff{}
-		} else {
-			resolution = askedResolution{Handoff: opener}
-		}
+		resolution = askedResolution{Handoff: outcome.Opener}
 	case answerBoxedOutcome:
 		resolution = answerBoxedResolution{}
 	case answerDeliveredOutcome:
@@ -129,7 +121,7 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 				return DisplayTurn{Holder: outside, From: member, Since: entry.At, Why: resolution.Reason}
 			case askedResolution:
 				return DisplayTurn{Holder: member, From: resolution.Handoff.From(), Handoff: resolution.Handoff.view(), Since: entry.At}
-			case askedWithoutHandoff:
+			case restoredAskedWithoutHandoff:
 				return DisplayTurn{Holder: member, From: outside, Since: entry.At}
 			case passedResolution, answerBoxedResolution, answerDeliveredResolution, endUnseenResolution, questionBoxedResolution, questionUpdatedResolution, unknownResolution:
 				// These records leave the preceding display in effect.
