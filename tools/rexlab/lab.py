@@ -7,7 +7,6 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import shlex
 import signal
@@ -19,7 +18,7 @@ sys.dont_write_bytecode = True
 
 import no_status
 from checks import check, check_result, recovery_graces, source_records_recovery
-from probe import HERE, Probe, same_endpoint, wait, write_json
+from probe import COMMAND_DIR_FLAGS, HERE, NAME, Probe, same_endpoint, wait, write_json
 from team import MEMBERS, Team
 
 
@@ -43,7 +42,7 @@ def git(source, *args):
 
 
 def name_arg(value):
-    if not re.fullmatch(r"[a-z][a-z0-9-]{0,22}", value) or value == "evidence":
+    if not NAME.fullmatch(value) or value == "evidence":
         raise argparse.ArgumentTypeError("use 1 to 23 lowercase letters, digits, and hyphens")
     return value
 
@@ -169,9 +168,14 @@ def doctor(lab, expect_version=None):
     }
     if not lab.installed_rules:
         rule = next((item["rule"] for item in parsed["resume_rules"] if item["name"] == "hergy-turns"), {})
-        watcher_command = [str(lab.binary), "turns", {"match": "name"}, "-C", str(lab.proj), "--lang", "en"]
-        checks["language_and_rules"] = (rule.get("command") == watcher_command and rule.get("detect") is True
-                                       and rule.get("dir") == str(lab.proj))
+        watcher_command = [str(lab.binary), "turns", {"match": "name"}]
+        if "projects" in lab.meta or rule.get("dir") is None:
+            keep = {"action": "keep", "values": 1}
+            layout = rule.get("dir") is None and rule.get("flags") == {"-C": keep, "--lang": keep}
+        else:
+            watcher_command += ["-C", str(lab.proj), "--lang", "en"]
+            layout = rule.get("dir") == str(lab.proj)
+        checks["language_and_rules"] = rule.get("command") == watcher_command and rule.get("detect") is True and layout
     answers = {"checks": checks, "environment": env, "server": status, "rules_source": config,
                "witness_origin": lab.meta["witness_origin"], "expected_version": expected}
     lab.evidence("doctor", answers)
@@ -184,7 +188,12 @@ def doctor(lab, expect_version=None):
     return answers
 
 
-def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False):
+def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False, project=None, extra=()):
+    controlled = COMMAND_DIR_FLAGS | {"--as", "--host", "--dry", "--dry-run", "--json", "--lang", "--"}
+    if blocked := next((arg for arg in extra if arg.partition("=")[0] in controlled), None):
+        raise RuntimeError(f"up argument is controlled by the lab: {blocked}")
+    if claude_restore_fixture and project is not None:
+        raise RuntimeError("the Claude restore fixture requires the default lab project")
     if lab.meta:
         if installed_rules and not lab.installed_rules:
             raise RuntimeError("--installed-rules requires a new lab or one already using installed rules")
@@ -192,8 +201,8 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
             raise RuntimeError("the initial installed-rules setup did not finish; run down first")
         if source is not None and Path(lab.meta["source"]) != source:
             raise RuntimeError("an existing lab uses its original source build")
-        if team in lab.meta["teams"] or len(lab.meta["teams"]) >= 2:
-            raise RuntimeError("choose a new team name; a lab holds at most two teams")
+        if team in lab.meta["teams"] or len(lab.meta["teams"]) >= 3:
+            raise RuntimeError("choose a new team name; a lab holds at most three teams")
     else:
         source = source or HERE.parent.parent
         commit = git(source, "rev-parse", "HEAD")
@@ -215,12 +224,18 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
             install_rules(lab)
         launch_witness(lab)
     doctor(lab)
+    if project is not None:
+        if "projects" not in lab.meta and not lab.installed_rules:
+            raise RuntimeError("start a new lab to use named projects with project-aware Rex rules")
+        lab.create_project(project)
+        lab.meta.setdefault("projects", {})[team] = project
     lab.meta["teams"].append(team)
     lab.save()
-    sessions = Team(lab, team).up()
+    chosen = Team(lab, team)
+    sessions = chosen.up(extra)
     return {"lab": lab.root.name, "commit": lab.meta["commit"], "version": lab.meta["version"],
             "server_pid": lab.meta["pid"], "endpoint": lab.endpoint, "team": team,
-            "sessions": sessions, "evidence": str(lab.log)}
+            "sessions": sessions, "evidence": str(lab.log), "project": str(chosen.project)}
 
 
 def restart_server(lab, no_resume):
@@ -258,10 +273,10 @@ def restart_server(lab, no_resume):
     return result
 
 
-def execute_in_pane(root, output, argv):
+def execute_in_pane(root, team, output, argv):
     lab = Probe(Path(root))
     lab.guard()
-    if not os.environ.get("REX_BLOCK", "").startswith("block:") or Path.cwd() != lab.proj:
+    if not os.environ.get("REX_BLOCK", "").startswith("block:") or team not in lab.meta["teams"] or Path.cwd() != lab.team_project(team):
         raise RuntimeError("run did not start in a dedicated lab block")
     path = Path(output)
     evidence = lab.root.parent / "evidence"
@@ -280,6 +295,8 @@ def parse():
     up.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree to build")
     up.add_argument("--installed-rules", action="store_true", help="install Rex rules before starting a new lab team")
     up.add_argument("--team", type=name_arg, default="probe")
+    up.add_argument("--project", type=name_arg, help="named lab project (default: p)")
+    up.add_argument("extra", nargs=argparse.REMAINDER, help="extra hergy up arguments after --")
     diagnostic = cmds.add_parser("doctor", help="check the dedicated server and its execution environment")
     diagnostic.add_argument("--expect-version", metavar="VERSION",
                             help="verify and record the full hergy --version output after a binary replacement")
@@ -310,6 +327,9 @@ def parse():
                         help="no-status starts a fresh lab. Other checks use an existing lab")
     checks.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree for no-status")
     args = parser.parse_args()
+    if args.action == "up" and args.extra:
+        if args.extra.pop(0) != "--":
+            parser.error("extra hergy up arguments must follow --")
     if args.action == "check" and args.source is not None and args.mode != "no-status":
         parser.error("check --source is only for no-status; otherwise pass it to up")
     return args
@@ -342,7 +362,8 @@ def main():
             raise RuntimeError("lab does not exist; run up first")
         try:
             if args.action == "up":
-                result = begin(lab, args.source, args.team, installed_rules=args.installed_rules)
+                result = begin(lab, args.source, args.team, installed_rules=args.installed_rules,
+                               project=args.project, extra=args.extra)
             elif args.action == "doctor":
                 result = doctor(lab, args.expect_version)
             elif args.action == "down":
@@ -386,7 +407,7 @@ if __name__ == "__main__":
         if sys.argv[1:2] == ["_witness"]:
             witness(sys.argv[2])
         elif sys.argv[1:2] == ["_run"]:
-            execute_in_pane(sys.argv[2], sys.argv[3], sys.argv[4:])
+            execute_in_pane(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])
         else:
             sys.exit(main())
     except (OSError, RuntimeError, ValueError, KeyError, sp.SubprocessError) as err:

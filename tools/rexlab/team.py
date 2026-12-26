@@ -48,6 +48,7 @@ class Team:
     def __init__(self, lab, name):
         self.lab = lab
         self.name = name
+        self.project = lab.team_project(name)
         self.registered = lab.state / f"teams/{name}.json"
         self.recovered = lab.state / f"recovery/{name}.json"
         self.turns_log = lab.state / f"turns/{name}.log"
@@ -107,7 +108,7 @@ class Team:
             return ""
 
     def configure(self):
-        data = self.lab.proj / ".hergy"
+        data = self.project / ".hergy"
         (data / "roles").mkdir(parents=True, exist_ok=True)
         (data / "roles/member.md").write_text(
             f"# Lab member\nFor your first turn, reply with {READY} only. "
@@ -120,7 +121,7 @@ class Team:
                 "--model", MODELS["codex"], "--no-daemon",
                 "-c", "tui.notifications=false", "-c", "check_for_update_on_startup=false",
                 "-c", "mcp_servers={}",
-                "-c", "projects={" + json.dumps(str(self.lab.proj)) + '={trust_level="trusted"}}',
+                "-c", "projects={" + json.dumps(str(self.project)) + '={trust_level="trusted"}}',
             ]},
         }
         directory = data / "teams" / self.name
@@ -170,9 +171,10 @@ class Team:
                  lambda: f"could not select known trust choice:\n{ACCOUNT.sub('[account]', self.lab.screen(target))}")
         self.lab.key(target, "enter")
 
-    def up(self):
+    def up(self, extra=()):
         self.configure()
-        control = self.lab.launch(f"rexlab-{self.name}-up", self.command("up", self.name, "--timeout", "40000"))
+        argv = self.command("up", self.name, "--timeout", "40000", *extra)
+        control = self.lab.launch(f"rexlab-{self.name}-up", argv, self.project)
 
         def started():
             for member in MEMBERS:
@@ -210,11 +212,11 @@ class Team:
             self.lab.close(control)
 
     def command(self, *args):
-        return [str(self.lab.binary), *args, "-C", str(self.lab.proj), "--lang", "en"]
+        return [str(self.lab.binary), *args, "-C", str(self.project), "--lang", "en"]
 
     def hergy(self, *args):
         self.lab.guard()
-        out = sp.run(self.command(*args), env=self.lab.env(), cwd=self.lab.proj, text=True,
+        out = sp.run(self.command(*args), env=self.lab.env(), cwd=self.project, text=True,
                      capture_output=True, timeout=35)
         self.lab.evidence("hergy", {"args": args, "rc": out.returncode, "out": out.stdout, "err": out.stderr})
         if out.returncode:
@@ -248,7 +250,7 @@ class Team:
         log_at = len(self.watcher_log())
         self.lab.close(block)
         wait(15, lambda: process_identity(pid) != started, "the old watcher did not exit")
-        next_block = self.lab.run_block(block[0], f"{self.name}-turns", self.command("turns", self.name))
+        next_block = self.lab.run_block(block[0], f"{self.name}-turns", self.command("turns", self.name), self.project)
         def ready():
             found = self.watcher_block()
             if found and found[0] == next_block and any(
@@ -269,8 +271,8 @@ class Team:
         if not argv:
             raise RuntimeError("run requires a command after --")
         path = self.lab.log / ("run-" + uuid.uuid4().hex + ".json")
-        runner = [sys.executable, str(HERE / "lab.py"), "_run", str(self.lab.root), str(path), *argv]
-        target = self.lab.run_block(self.require_target(MEMBERS[0])[0], f"{self.name}-command", runner)
+        runner = [sys.executable, str(HERE / "lab.py"), "_run", str(self.lab.root), self.name, str(path), *argv]
+        target = self.lab.run_block(self.require_target(MEMBERS[0])[0], f"{self.name}-command", runner, self.project)
         try:
             result = wait(90, lambda: read(path),
                           lambda: f"the lab command did not report an exit:\n{self.lab.screen(target)}")
@@ -299,7 +301,7 @@ class Team:
         home = Path(env["HOME"])
         if member == "claude":
             store = Path(env.get("CLAUDE_CONFIG_DIR") or home / ".claude") / "projects"
-            slug = re.sub(r"[^a-zA-Z0-9]", "-", str(self.lab.proj))
+            slug = re.sub(r"[^a-zA-Z0-9]", "-", str(self.project))
             candidates = lambda: [store / slug / f"{session}.jsonl"]
         else:
             store = Path(env.get("CODEX_HOME") or home / ".codex") / "sessions"
