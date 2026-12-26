@@ -29,7 +29,7 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(3, "idle", "dev", "", ""), atSecond(14, "pulse", "dev", "", ""),
 			atSecond(20, "written-late turn-done", "dev", "", "late"),
 		}, func(_ *fixture, m engine) bool {
-			return m.hook != nil && m.hook.Corrected && m.hook.Kind == tt.TurnAsked
+			return m.hook != nil && m.hook.Corrected && reflect.TypeOf(m.hook.Outcome) == reflect.TypeFor[tt.AskedOutcome]()
 		}},
 		{3, []event{
 			atSecond(1, "working", "dev", "", ""), atSecond(2, "boxed tell", "dev", "lead", "x"),
@@ -86,7 +86,7 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(3, "idle", "dev", "", ""), atSecond(4, "tell", "dev", "spec", "y"),
 			atSecond(5, "working", "dev", "", ""), atSecond(7, "delayed turn-done", "dev", "", "old reply"),
 		}, func(_ *fixture, m engine) bool {
-			return m.hook != nil && m.hook.Corrected && m.hook.Kind == tt.QuestionBoxed
+			return m.hook != nil && m.hook.Corrected && reflect.TypeOf(m.hook.Outcome) == reflect.TypeFor[tt.QuestionBoxedOutcome]()
 		}},
 		{20, []event{
 			atSecond(1, "working", "spec", "", ""), atSecond(2, "tell", "spec", "dev", "mid-turn"),
@@ -102,7 +102,7 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(5, "working", "spec", "", ""), atSecond(6, "done", "spec", "", ""),
 			atSecond(7, "answer", "spec", "", "human"),
 		}, func(f *fixture, m engine) bool {
-			return m.hook != nil && m.hook.Kind == tt.TurnReturnedToOutside &&
+			return m.hook != nil && reflect.TypeOf(m.hook.Outcome) == reflect.TypeFor[tt.ReturnedToOutsideOutcome]() &&
 				m.next.Member(f.refs["spec"].Member).Question() == nil
 		}},
 		{21, []event{
@@ -112,7 +112,7 @@ func TestSection9CoverageWithoutLegacyOracle(t *testing.T) {
 			atSecond(7, "turn-done", "spec", "", "new reply"),
 		}, func(f *fixture, m engine) bool {
 			q := recordedMember(m.next.Record(), f.refs["spec"].Member).Question
-			return m.hook != nil && m.hook.Kind == tt.TurnAsked && q != nil && q.Turn.Reply == "new reply"
+			return m.hook != nil && reflect.TypeOf(m.hook.Outcome) == reflect.TypeFor[tt.AskedOutcome]() && q != nil && q.Turn.Reply == "new reply"
 		}},
 		{22, []event{
 			atSecond(1, "working", "lead", "", ""),

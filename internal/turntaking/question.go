@@ -85,38 +85,35 @@ func namesWord(text, word string) bool {
 func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 	turn.agent.member.question = nil
 	q.state = QuestionAnswered
-	result := turnResult{Turn: turn, Question: q, Waiting: q.Waiting()}
+	waiting := q.Waiting()
 	if tell := turn.tell; tell != nil {
 		if tell.to.member == nil {
-			return returnOutside(result, q.handoffs, "")
+			return returnOutside(turn, q.handoffs, waiting, "", nil)
 		}
 		setHandoffs(q.handoffs, Passed)
-		result.Kind = TurnPassed
-		return result
+		return turnResult{Turn: turn, Outcome: passedOutcome{Waiting: waiting}}
 	}
 	answer := ReadAnswer(turn.reply, q.candidates, func(candidate *Member) string { return candidate.answerName })
 	switch {
 	case answer.To != nil:
 		if agent := answer.To.agent; agent != nil && agent.exitSettled {
-			result.Text = []string{q.turn.reply}
-			return returnOutside(result, q.handoffs, RecipientExited)
+			return returnOutside(turn, q.handoffs, waiting, RecipientExited, []string{q.turn.reply})
 		}
-		setHandoffs(q.handoffs, Passed)
-		result.Delivery, result.Message = t.deliverAnswer(q, answer.To, at)
-		result.Kind = AnswerDelivered
-		if result.Delivery == nil {
-			result.Kind = AnswerBoxed
+		message := t.deliverAnswer(q, answer.To, at)
+		if message == nil {
+			return returnOutside(turn, q.handoffs, waiting, DeliveryUndelivered, []string{q.turn.reply})
 		}
-		return result
+		if delivery := message.boxDelivery; delivery != nil {
+			return turnResult{Turn: turn, Outcome: answerDeliveredOutcome{Question: q, Waiting: waiting, Message: message, Delivery: delivery}}
+		}
+		return turnResult{Turn: turn, Outcome: answerBoxedOutcome{Question: q, Waiting: waiting, Message: message}}
 	case answer.Outside:
-		result.Text = []string{q.turn.reply}
-		return returnOutside(result, q.handoffs, "")
+		return returnOutside(turn, q.handoffs, waiting, "", []string{q.turn.reply})
 	case answer.Nobody:
-		return returnOutside(result, q.handoffs, Nobody)
+		return returnOutside(turn, q.handoffs, waiting, Nobody, nil)
 	default:
 		q.state = QuestionUnclear
-		result.Text = []string{turn.reply}
-		return returnOutside(result, q.handoffs, Unclear)
+		return returnOutside(turn, q.handoffs, waiting, Unclear, []string{turn.reply})
 	}
 }
 

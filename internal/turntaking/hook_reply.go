@@ -59,7 +59,7 @@ func (t *Instance) correctInferredEnd(turn *turn, written, read time.Time, sourc
 	// An already issued question still points at this turn. Its reply is now
 	// authoritative and the question need not be sent a second time.
 	if q := m.question; q != nil && q.turn == turn {
-		return &turnResult{Kind: QuestionUpdated, Corrected: true, Turn: turn, Question: q, Waiting: q.Waiting()}
+		return &turnResult{Turn: turn, Corrected: true, Outcome: questionUpdatedOutcome{Question: q, Waiting: q.Waiting()}}
 	}
 
 	for _, h := range t.handoffs {
@@ -82,14 +82,9 @@ func (t *Instance) correctInferredEnd(turn *turn, written, read time.Time, sourc
 		}
 	}
 	associated := slices.DeleteFunc(slices.Clone(turn.handoffs), func(h *handoff) bool { return h.turn != turn })
-	protected := m.question
-	result := t.handOn(turn, associated, false)
+	boxQuestion := a.current != nil || m.question != nil || !a.readiness.acceptsBox()
+	result := t.handOn(turn, associated, false, boxQuestion)
 	result.Corrected = true
-	if q := result.Question; q != nil && (a.current != nil || protected != nil || !a.readiness.acceptsBox()) {
-		m.question = protected
-		m.waitingQuestions = append(m.waitingQuestions, q)
-		result.Kind = QuestionBoxed
-	}
 	logged := t.logTurnResult(result, read)
 	return &logged
 }
@@ -102,7 +97,7 @@ func (t *Instance) startQueuedQuestion(a *Agent, at time.Time) *turnResult {
 	q := m.waitingQuestions[0]
 	m.waitingQuestions = slices.Delete(m.waitingQuestions, 0, 1)
 	m.question = q
-	result := t.logTurnResult(turnResult{Kind: TurnAsked, Turn: q.turn, Question: q, Waiting: q.Waiting()}, at)
+	result := t.logTurnResult(turnResult{Turn: q.turn, Outcome: askedOutcome{Question: q, Waiting: q.Waiting()}}, at)
 	return &result
 }
 

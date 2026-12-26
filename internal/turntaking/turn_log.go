@@ -35,14 +35,32 @@ type turnLogEntry struct {
 }
 
 func (t *Instance) logTurnResult(result turnResult, at time.Time) turnResult {
-	entry := turnLogEntry{Kind: TurnResolved, At: at, Turn: result.Turn, Resolution: result.Kind, Reason: result.Why}
-	if result.Kind == TurnAsked {
-		result.Question.askedAt = at
-		for _, handoff := range result.Question.handoffs {
+	entry := turnLogEntry{Kind: TurnResolved, At: at, Turn: result.Turn}
+	switch outcome := result.Outcome.(type) {
+	case restedOutcome:
+		entry.Resolution = TurnRested
+	case passedOutcome:
+		entry.Resolution = TurnPassed
+	case returnedToOutsideOutcome:
+		entry.Resolution, entry.Reason = TurnReturnedToOutside, outcome.Why
+	case askedOutcome:
+		entry.Resolution = TurnAsked
+		outcome.Question.askedAt = at
+		for _, handoff := range outcome.Question.handoffs {
 			if handoff.From().member != nil {
 				entry.Handoff = handoff
 			}
 		}
+	case answerBoxedOutcome:
+		entry.Resolution = AnswerBoxed
+	case answerDeliveredOutcome:
+		entry.Resolution = AnswerDelivered
+	case endUnseenOutcome:
+		entry.Resolution = TurnEndUnseen
+	case questionBoxedOutcome:
+		entry.Resolution = QuestionBoxed
+	case questionUpdatedOutcome:
+		entry.Resolution = QuestionUpdated
 	}
 	t.turnsLog = append(t.turnsLog, entry)
 	return result

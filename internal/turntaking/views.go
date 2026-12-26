@@ -158,26 +158,105 @@ func (d *boxDelivery) view() BoxDelivery {
 
 // TurnResult describes the effect the watcher should perform.
 type TurnResult struct {
-	Kind      TurnResultKind
-	Corrected bool
 	Turn      Turn
-	Question  Question
-	Waiting   []*Member
-	Why       OutsideReason
+	Corrected bool
 	Text      []string
-	Delivery  BoxDelivery
-	Message   Message
+	Outcome   TurnOutcome
+}
+
+// TurnOutcome describes what ended the turn or happened to its handoff.
+//
+//sumtype:decl
+type TurnOutcome interface{ turnOutcome() }
+
+type (
+	// RestedOutcome means no member was waiting for this turn.
+	RestedOutcome struct{}
+	// PassedOutcome means the member handed on the turn directly.
+	PassedOutcome struct{ Waiting []*Member }
+	// ReturnedToOutsideOutcome means the turn went back to the human.
+	ReturnedToOutsideOutcome struct {
+		Waiting []*Member
+		Why     OutsideReason
+	}
+	// AskedOutcome carries the question the watcher should ask now.
+	AskedOutcome struct {
+		Question Question
+		Waiting  []*Member
+	}
+	// AnswerBoxedOutcome carries the answer queued for later delivery.
+	AnswerBoxedOutcome struct {
+		Question Question
+		Waiting  []*Member
+		Message  Message
+	}
+	// AnswerDeliveredOutcome carries the answer and batch offered for delivery now.
+	AnswerDeliveredOutcome struct {
+		Question Question
+		Waiting  []*Member
+		Message  Message
+		Delivery BoxDelivery
+	}
+	// EndUnseenOutcome means the turn ended without a known completion.
+	EndUnseenOutcome struct{}
+	// QuestionBoxedOutcome carries a question queued for later asking.
+	QuestionBoxedOutcome struct {
+		Question Question
+		Waiting  []*Member
+	}
+	// QuestionUpdatedOutcome carries an already asked question with a corrected reply.
+	QuestionUpdatedOutcome struct {
+		Question Question
+		Waiting  []*Member
+	}
+)
+
+func (RestedOutcome) turnOutcome()            {}
+func (PassedOutcome) turnOutcome()            {}
+func (ReturnedToOutsideOutcome) turnOutcome() {}
+func (AskedOutcome) turnOutcome()             {}
+func (AnswerBoxedOutcome) turnOutcome()       {}
+func (AnswerDeliveredOutcome) turnOutcome()   {}
+func (EndUnseenOutcome) turnOutcome()         {}
+func (QuestionBoxedOutcome) turnOutcome()     {}
+func (QuestionUpdatedOutcome) turnOutcome()   {}
+
+func (restedOutcome) outcomeView() TurnOutcome    { return RestedOutcome{} }
+func (endUnseenOutcome) outcomeView() TurnOutcome { return EndUnseenOutcome{} }
+
+func (o passedOutcome) outcomeView() TurnOutcome {
+	return PassedOutcome{Waiting: slices.Clone(o.Waiting)}
+}
+
+func (o returnedToOutsideOutcome) outcomeView() TurnOutcome {
+	return ReturnedToOutsideOutcome{Waiting: slices.Clone(o.Waiting), Why: o.Why}
+}
+
+func (o askedOutcome) outcomeView() TurnOutcome {
+	return AskedOutcome{Question: o.Question.view(), Waiting: slices.Clone(o.Waiting)}
+}
+
+func (o answerBoxedOutcome) outcomeView() TurnOutcome {
+	return AnswerBoxedOutcome{Question: o.Question.view(), Waiting: slices.Clone(o.Waiting), Message: o.Message.view()}
+}
+
+func (o answerDeliveredOutcome) outcomeView() TurnOutcome {
+	return AnswerDeliveredOutcome{Question: o.Question.view(), Waiting: slices.Clone(o.Waiting), Message: o.Message.view(), Delivery: o.Delivery.view()}
+}
+
+func (o questionBoxedOutcome) outcomeView() TurnOutcome {
+	return QuestionBoxedOutcome{Question: o.Question.view(), Waiting: slices.Clone(o.Waiting)}
+}
+
+func (o questionUpdatedOutcome) outcomeView() TurnOutcome {
+	return QuestionUpdatedOutcome{Question: o.Question.view(), Waiting: slices.Clone(o.Waiting)}
 }
 
 func (result *turnResult) view() *TurnResult {
 	if result == nil {
 		return nil
 	}
-	return &TurnResult{
-		Kind: result.Kind, Corrected: result.Corrected, Turn: result.Turn.view(), Question: result.Question.view(),
-		Waiting: slices.Clone(result.Waiting), Why: result.Why, Text: slices.Clone(result.Text),
-		Delivery: result.Delivery.view(), Message: result.Message.view(),
-	}
+	return &TurnResult{Turn: result.Turn.view(), Corrected: result.Corrected, Text: slices.Clone(result.Text), Outcome: result.Outcome.outcomeView()}
 }
 
 // Question returns the question already presented to the member.

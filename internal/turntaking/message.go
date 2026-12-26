@@ -178,19 +178,20 @@ func (t *Instance) deliveryFailed(d *boxDelivery, at time.Time) {
 	t.resolveAwaiting(failed, nil, at)
 }
 
-func (t *Instance) deliverAnswer(q *question, to *Member, at time.Time) (*boxDelivery, *message) {
+func (t *Instance) deliverAnswer(q *question, to *Member, at time.Time) *message {
 	from := q.turn.agent.member.Party()
 	h := t.newHandoff(from, to.Party())
 	if h == nil {
-		return nil, nil
+		return nil
 	}
+	setHandoffs(q.handoffs, Passed)
 	msg := &message{from: from, to: to.Party(), text: q.turn.reply, at: at, delivery: QuestionDelivery, state: Boxed, handoff: h}
 	h.message = msg
 	to.box = append(to.box, msg)
-	if to.agent == nil || to.agent.exited || to.agent.readiness == Working || to.agent.readiness == WaitingForPermission {
-		return nil, msg
+	if to.agent != nil && !to.agent.exited && to.agent.readiness != Working && to.agent.readiness != WaitingForPermission {
+		t.deliverBox(to, at)
 	}
-	return t.deliverBox(to, at), msg
+	return msg
 }
 
 // legacyMessageTime retains an actual wire timestamp, without assigning a

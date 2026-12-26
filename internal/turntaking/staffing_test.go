@@ -39,7 +39,7 @@ func TestE8DisplayUsesTheHandoffOfTheQuestionOrFailure(t *testing.T) {
 	questionHandoff := r.tell(r.lead, r.dev, at).handoff
 	r.start(r.dev, at.Add(time.Second))
 	r.tell(r.spec, r.lead, at.Add(2*time.Second))
-	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "result"), TurnAsked)
+	requireResult[askedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "result"))
 	requireDisplay(t, r.Instance, "dev", "lead", "")
 	if r.DisplayTurn().Handoff != questionHandoff.view() {
 		t.Fatal("question display points to the wrong handoff")
@@ -70,7 +70,8 @@ func TestExitedAgentCanStillSupplyAcceptedTurnDone(t *testing.T) {
 	}
 	notice := acceptedHook(t, agent, at.Add(time.Second), "last reply")
 	got, dropped := readHook(r.Instance, notice, false)
-	if dropped || got == nil || got.Kind != TurnRested || got.Turn != turn.view() ||
+	requireOutcome[RestedOutcome](t, got)
+	if dropped || got.Turn != turn.view() ||
 		turn.reply != "last reply" || agent.current != nil {
 		t.Fatalf("accepted completion was lost or started another turn: %+v", got)
 	}
@@ -135,7 +136,8 @@ func TestAcceptedWorkerTurnDoneCannotReachSameNameRehire(t *testing.T) {
 	if old.Ref() == worker.Ref() || handoff.state != Removed || handoff.To() != old.Party() {
 		t.Fatal("same-name hire reused the previous participation")
 	}
-	if dropped || got == nil || got.Kind != TurnReturnedToOutside || !containsReply(got.Text, "old") ||
+	requireOutcome[ReturnedToOutsideOutcome](t, got)
+	if dropped || !containsReply(got.Text, "old") ||
 		worker.Agent().current != turn || len(turn.handoffs) != 0 {
 		t.Fatalf("accepted evidence from the old hire changed the new turn: %+v", got)
 	}
@@ -158,8 +160,13 @@ func TestLateTurnDoneCannotCloseANewerTurn(t *testing.T) {
 	turn := r.start(r.dev, began)
 	notice := acceptedHook(t, a, written, "result x")
 	result, dropped := readHook(r.Instance, notice, true)
-	if dropped || result == nil || result.Kind != QuestionBoxed || result.Turn != first.turn.view() || first.turn.reply != "result x" {
+	boxed := requireOutcome[QuestionBoxedOutcome](t, result)
+	if dropped || result.Turn != first.turn.view() || first.turn.reply != "result x" {
 		t.Fatalf("late turn-done did not correct the earlier turn: %+v", result)
+	}
+	queued := r.dev.waitingQuestions
+	if len(queued) != 1 || boxed.Question != queued[0].view() || queued[0].turn != first.turn {
+		t.Fatalf("boxed question = %+v, want the earlier turn's queued question", boxed.Question)
 	}
 	if a.current != turn || next.state != Awaiting || r.dev.Question() != nil {
 		t.Fatal("late completion changed the second turn or its handoff")

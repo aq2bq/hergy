@@ -109,8 +109,10 @@ func TestWatcherConfirmedRexDelivery(t *testing.T) {
 		Now: []turntaking.PaneReading{{Agent: ref, Readiness: turntaking.Idle}}, At: f.now,
 		Signals: []staffing.AcceptedTurnDone{receipt},
 	}) {
-		if result := effect.Completion; result != nil && result.Question != nil {
-			question = result.Question
+		if result := effect.Completion; result != nil {
+			if asked, ok := result.Outcome.(turntaking.AskedOutcome); ok {
+				question = asked.Question
+			}
 		}
 	}
 	if question == nil {

@@ -123,17 +123,17 @@ func (t *Instance) turnDoneReading(notice staffing.AcceptedTurnDone, stop *Obser
 	// reply is available outside. No unverified association is needed.
 	destination := ReplyOutside
 	if result == nil {
-		result = &turnResult{Kind: TurnReturnedToOutside}
+		result = &turnResult{Outcome: returnedToOutsideOutcome{}}
 	}
 	if result.Turn != nil && result.Turn.answering != nil {
 		destination = ReplyUsedByQuestion
 	}
-	switch result.Kind {
-	case TurnAsked, QuestionBoxed, QuestionUpdated, AnswerDelivered, AnswerBoxed:
+	switch result.Outcome.(type) {
+	case askedOutcome, questionBoxedOutcome, questionUpdatedOutcome, answerDeliveredOutcome, answerBoxedOutcome:
 		destination = ReplyUsedByQuestion
-	case TurnRested, TurnReturnedToOutside, TurnEndUnseen:
+	case restedOutcome, returnedToOutsideOutcome, endUnseenOutcome:
 		// The reply stays with the outside or answers an existing question.
-	case TurnPassed:
+	case passedOutcome:
 		if destination != ReplyUsedByQuestion && result.Turn.tell != nil && result.Turn.tell.message != nil &&
 			result.Turn.tell.message.text == notice.Signal().Text {
 			destination = ReplyPassed
@@ -222,7 +222,7 @@ func (t *Instance) finishExitedTurnDone(a *Agent, at time.Time, source, reply st
 	}
 	turn.end, turn.reply = &TurnEnd{Route: TurnDone, At: at, Source: source, Stop: copyStop(stop)}, reply
 	a.last, a.current = turn, nil
-	return &turnResult{Kind: TurnReturnedToOutside, Turn: turn, Why: RecipientExited, Text: []string{reply}}, false
+	return &turnResult{Turn: turn, Text: []string{reply}, Outcome: returnedToOutsideOutcome{Why: RecipientExited}}, false
 }
 
 // These are stop evidence for the registered agent, independent of which

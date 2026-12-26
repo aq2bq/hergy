@@ -97,8 +97,10 @@ func checkEventSequence(t *testing.T, seed int64) {
 			if caller != caller.member.Agent() && (result != nil || !dropped) {
 				fail("stale agent's completion was accepted")
 			}
-			if result != nil && result.Delivery != nil {
-				attempts = append(attempts, result.Delivery)
+			if result != nil {
+				if delivered, ok := result.Outcome.(answerDeliveredOutcome); ok {
+					attempts = append(attempts, delivered.Delivery)
+				}
 			}
 		case 6:
 			log(step, "replace agent "+m.Name)

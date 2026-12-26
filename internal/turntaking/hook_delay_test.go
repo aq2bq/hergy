@@ -39,8 +39,11 @@ func TestHookCorrectsAnInferredEnd(t *testing.T) {
 				if len(r.dev.waitingQuestions) != 1 || r.dev.question != nil {
 					t.Fatal("late question should wait for the current turn")
 				}
-			} else if r.dev.question != got.Question {
-				t.Fatal("the corrected response should be asked now")
+			} else {
+				_, asked := requireResult[askedOutcome](t, got)
+				if r.dev.question != asked.Question {
+					t.Fatal("the corrected response should be asked now")
+				}
 			}
 		})
 	}
@@ -70,7 +73,8 @@ func TestAcceptedHookFromAReplacedInvocationKeepsOutsideReply(t *testing.T) {
 	ref.ID += "-replaced"
 	next := r.placeAgent(member, ref)
 	got, dropped := readHook(r.Instance, notice, false)
-	if dropped || got == nil || got.Kind != TurnReturnedToOutside || len(got.Text) != 1 || got.Text[0] != notice.Signal().Text ||
+	requireOutcome[ReturnedToOutsideOutcome](t, got)
+	if dropped || len(got.Text) != 1 || got.Text[0] != notice.Signal().Text ||
 		next.current != nil {
 		t.Fatalf("unmatched accepted hook did not retain the reply outside: %+v", got)
 	}

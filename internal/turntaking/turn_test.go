@@ -114,15 +114,33 @@ func (r ring) checkStop(a *Agent, stop ObservedStop, when time.Time, reply strin
 func (r ring) askDev() *question {
 	r.tell(r.lead, r.dev, at)
 	r.start(r.dev, at.Add(time.Second))
-	return r.stop(r.dev, 3, at.Add(time.Minute), "結果").Question
+	return r.stop(r.dev, 3, at.Add(time.Minute), "結果").Outcome.(askedOutcome).Question
 }
 
-func requireResult(t *testing.T, got *turnResult, kind TurnResultKind) *turnResult {
+func requireResult[T turnOutcome](t *testing.T, got *turnResult) (*turnResult, T) {
 	t.Helper()
-	if got == nil || got.Kind != kind {
-		t.Fatalf("want result %v, got %+v", kind, got)
+	var want T
+	if got == nil {
+		t.Fatalf("want result %T, got nil", want)
 	}
-	return got
+	outcome, ok := got.Outcome.(T)
+	if !ok {
+		t.Fatalf("want result %T, got %+v", want, got)
+	}
+	return got, outcome
+}
+
+func requireOutcome[T TurnOutcome](t *testing.T, got *TurnResult) T {
+	t.Helper()
+	var want T
+	if got == nil {
+		t.Fatalf("want outcome %T, got nil", want)
+	}
+	outcome, ok := got.Outcome.(T)
+	if !ok {
+		t.Fatalf("want outcome %T, got %+v", want, got)
+	}
+	return outcome
 }
 
 func requireDisplay(t *testing.T, teamInstance *Instance, holder, from string, why OutsideReason) {
@@ -185,7 +203,7 @@ func TestOutsideTurnsRestIndependently(t *testing.T) {
 		}
 	}
 	for _, m := range members {
-		requireResult(t, r.stop(m, 3, at.Add(time.Minute), "spec に渡す"), TurnRested)
+		requireResult[restedOutcome](t, r.stop(m, 3, at.Add(time.Minute), "spec に渡す"))
 		if m.question != nil || len(m.box) != 0 {
 			t.Fatal("outside created a question or a message")
 		}
@@ -196,7 +214,7 @@ func TestOutsideTurnsRestIndependently(t *testing.T) {
 	if show || turn.start != Recorded {
 		t.Fatal("outside tell displayed as typing")
 	}
-	got := requireResult(t, r.stop(r.dev, 5, at.Add(4*time.Minute), "了解"), TurnRested)
+	got, _ := requireResult[restedOutcome](t, r.stop(r.dev, 5, at.Add(4*time.Minute), "了解"))
 	if got.Turn.agent.member != r.dev {
 		t.Fatal("wrong turn rested")
 	}
@@ -213,7 +231,7 @@ func TestTellPassesTheTurnWithoutReplyingToItsSender(t *testing.T) {
 	turn := r.start(r.dev, at.Add(time.Second))
 	r.tell(r.dev, r.spec, at.Add(time.Minute))
 	r.start(r.spec, at.Add(time.Minute))
-	got := requireResult(t, r.stop(r.dev, 3, at.Add(2*time.Minute), "spec に渡した"), TurnPassed)
+	got, _ := requireResult[passedOutcome](t, r.stop(r.dev, 3, at.Add(2*time.Minute), "spec に渡した"))
 	if got.Turn != turn || in.handoff.state != Passed || r.dev.question != nil {
 		t.Fatal("handoff was not consumed by the sender's turn")
 	}
@@ -225,11 +243,11 @@ func TestQuestionHandsTheOriginalReplyAsAnswered(t *testing.T) {
 	r := newRing()
 	h := r.tell(r.lead, r.dev, at).handoff
 	r.start(r.dev, at.Add(time.Second))
-	got := requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "d6465cd を積んだ。"), TurnAsked)
-	q := got.Question
+	_, asked := requireResult[askedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "d6465cd を積んだ。"))
+	q := asked.Question
 	if q != r.dev.question || q.turn.reply != "d6465cd を積んだ。" || q.turn.end.Route != LateStopInference || q.turn.end.Stop.Seq != 3 ||
-		!slices.Equal(got.Waiting, []*Member{r.lead}) || !slices.Equal(q.candidates, []*Member{r.lead, r.spec}) {
-		t.Fatalf("question = %+v, result = %+v", q, got)
+		!slices.Equal(asked.Waiting, []*Member{r.lead}) || !slices.Equal(q.candidates, []*Member{r.lead, r.spec}) {
+		t.Fatalf("question = %+v, result = %+v", q, asked)
 	}
 	if h.state != Asked {
 		t.Fatal("handoff did not enter Asked")
@@ -239,32 +257,36 @@ func TestQuestionHandsTheOriginalReplyAsAnswered(t *testing.T) {
 	if show || answering.answering != q {
 		t.Fatal("question answer looked like outside input")
 	}
-	got = requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), "lead"), AnswerDelivered)
-	if msg := got.Delivery.messages[0]; msg.text != q.turn.reply || msg.to != r.lead.Party() || msg.from != r.dev.Party() {
+	_, delivered := requireResult[answerDeliveredOutcome](t, r.stop(r.dev, 5, at.Add(3*time.Minute), "lead"))
+	if msg := delivered.Delivery.messages[0]; msg.text != q.turn.reply || msg.to != r.lead.Party() || msg.from != r.dev.Party() {
 		t.Fatalf("message = %+v", msg)
 	}
-	if h.state != Passed || r.dev.question != nil || got.Delivery.handoffs[0].From() != r.dev.Party() {
+	if h.state != Passed || r.dev.question != nil || delivered.Delivery.handoffs[0].From() != r.dev.Party() {
 		t.Fatal("question did not pass the old turn and hand off the new one")
 	}
 	requireDisplay(t, r.Instance, "lead", "dev", "")
 	r.start(r.lead, at.Add(4*time.Minute))
-	got = requireResult(t, r.stop(r.lead, 7, at.Add(5*time.Minute), "通った。次は段 2。"), TurnAsked)
-	if got.Question.turn.agent.member != r.lead || !slices.Equal(got.Waiting, []*Member{r.dev}) {
+	_, asked = requireResult[askedOutcome](t, r.stop(r.lead, 7, at.Add(5*time.Minute), "通った。次は段 2。"))
+	if asked.Question.turn.agent.member != r.lead || !slices.Equal(asked.Waiting, []*Member{r.dev}) {
 		t.Fatal("delivered answer did not open lead's next turn")
 	}
 }
 
 func TestQuestionDeliveryWaitsForAWorkingRecipient(t *testing.T) {
 	r := newRing()
-	r.askDev()
+	question := r.askDev().view()
 	r.start(r.spec, at.Add(time.Minute))
 	r.start(r.dev, at.Add(2*time.Minute))
-	requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), "spec へ"), AnswerBoxed)
+	result, _ := requireResult[answerBoxedOutcome](t, r.stop(r.dev, 5, at.Add(3*time.Minute), "spec へ"))
+	boxed := requireOutcome[AnswerBoxedOutcome](t, result.view())
 	box := r.spec.box
 	if len(box) != 1 || box[0].to != r.spec.Party() || box[0].text != "結果" {
 		t.Fatalf("box = %+v", box)
 	}
-	spec := requireResult(t, r.stop(r.spec, 6, at.Add(4*time.Minute), "照合した"), TurnRested)
+	if boxed.Question != question || boxed.Message != box[0].view() {
+		t.Fatalf("boxed answer = %+v, want the original question and the queued message", result)
+	}
+	spec, _ := requireResult[restedOutcome](t, r.stop(r.spec, 6, at.Add(4*time.Minute), "照合した"))
 	out := r.drainBox(r.spec, at.Add(4*time.Minute))
 	if spec.Turn.agent.member != r.spec || out == nil || out.messages[0] != box[0] || out.handoffs[0].From() != r.dev.Party() ||
 		out.handoffs[0].To() != r.spec.Party() || len(r.spec.box) != 0 {
@@ -285,8 +307,8 @@ func TestQuestionReturnsOutsideWithReasonAndText(t *testing.T) {
 			r := newRing()
 			r.askDev()
 			r.start(r.dev, at.Add(2*time.Minute))
-			got := requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), tc.answer), TurnReturnedToOutside)
-			if got.Why != tc.why || got.Turn.end.Route != LateStopInference || (len(got.Text) > 0) != tc.text || r.dev.question != nil {
+			got, outside := requireResult[returnedToOutsideOutcome](t, r.stop(r.dev, 5, at.Add(3*time.Minute), tc.answer))
+			if outside.Why != tc.why || got.Turn.end.Route != LateStopInference || (len(got.Text) > 0) != tc.text || r.dev.question != nil {
 				t.Fatalf("result = %+v", got)
 			}
 			requireDisplay(t, r.Instance, "human", "dev", tc.why)
@@ -298,7 +320,7 @@ func TestSilentHandoffReturnsOutsideWithoutQuestion(t *testing.T) {
 	r := newRing()
 	r.tell(r.lead, r.dev, at)
 	r.start(r.dev, at.Add(time.Second))
-	got := requireResult(t, r.stop(r.dev, 2, at.Add(time.Minute), ""), TurnReturnedToOutside)
+	_, got := requireResult[returnedToOutsideOutcome](t, r.stop(r.dev, 2, at.Add(time.Minute), ""))
 	if got.Why != Silent || !slices.Equal(got.Waiting, []*Member{r.lead}) || r.dev.question != nil {
 		t.Fatalf("result = %+v", got)
 	}
@@ -309,7 +331,7 @@ func TestTellWhileWorkingBelongsToNextTurn(t *testing.T) {
 	r := newRing()
 	first := r.start(r.dev, at)
 	h := r.tell(r.lead, r.dev, at.Add(30*time.Second)).handoff
-	requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "人への答え"), TurnRested)
+	requireResult[restedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "人への答え"))
 	if h.turn != nil || h.state != Awaiting {
 		t.Fatal("first turn consumed tell")
 	}
@@ -317,7 +339,7 @@ func TestTellWhileWorkingBelongsToNextTurn(t *testing.T) {
 	if h.turn != next || first == next {
 		t.Fatal("tell wasn't attached to the next turn")
 	}
-	got := requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), "lead への答え"), TurnAsked)
+	_, got := requireResult[askedOutcome](t, r.stop(r.dev, 5, at.Add(3*time.Minute), "lead への答え"))
 	if !slices.Equal(got.Waiting, []*Member{r.lead}) {
 		t.Fatalf("waiting = %v", got.Waiting)
 	}
@@ -328,7 +350,7 @@ func TestOutsideTellDoesNotEraseMemberHandoff(t *testing.T) {
 	r.tell(r.lead, r.dev, at)
 	r.recordTell(FromOutside(Human), r.dev.Party(), "outside", at.Add(time.Second), false)
 	r.start(r.dev, at.Add(2*time.Second))
-	got := requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "人へ: はい。lead へ: 結果はこれ"), TurnAsked)
+	_, got := requireResult[askedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "人へ: はい。lead へ: 結果はこれ"))
 	if !slices.Equal(got.Waiting, []*Member{r.lead}) {
 		t.Fatal("outside tell erased lead's handoff")
 	}
@@ -337,7 +359,7 @@ func TestOutsideTellDoesNotEraseMemberHandoff(t *testing.T) {
 func TestUnopenedWorkerTurnUsesHireEdge(t *testing.T) {
 	r := newRing()
 	worker := r.Hire(r.spec, "scroll", 1)
-	got := requireResult(t, r.stop(worker, 3, at, "⑦ を push した"), TurnAsked)
+	_, got := requireResult[askedOutcome](t, r.stop(worker, 3, at, "⑦ を push した"))
 	if got.Question.turn.agent.member != worker || got.Waiting[0] != r.spec || got.Question.candidates[0] != r.spec ||
 		got.Question.handoffs[0].edge != worker.hire {
 		t.Fatalf("result = %+v", got)
@@ -372,7 +394,7 @@ func TestFoldedTellAsksAfterOpenGrace(t *testing.T) {
 		r.start(r.spec, at)
 		h := r.tell(r.lead, r.spec, at.Add(time.Minute)).handoff
 		endedAt := at.Add(3 * time.Minute)
-		got := requireResult(t, r.stop(r.spec, 3, endedAt, "起動しました。\nping"), TurnRested)
+		got, _ := requireResult[restedOutcome](t, r.stop(r.spec, 3, endedAt, "起動しました。\nping"))
 		if h.acceptedDuring != got.Turn || h.state != Awaiting {
 			t.Fatal("rest or next handoff missing")
 		}
@@ -386,9 +408,9 @@ func TestFoldedTellAsksAfterOpenGrace(t *testing.T) {
 		if early := r.settleHandoffs(r.spec.Agent(), endedAt.Add(OpenGrace-time.Second)); early != nil {
 			t.Fatalf("asked too early: %+v", early)
 		}
-		folded := requireResult(t, r.settleHandoffs(r.spec.Agent(), endedAt.Add(OpenGrace)), TurnAsked)
-		if folded.Turn != got.Turn || folded.Question.turn.reply != "起動しました。\nping" ||
-			!slices.Equal(folded.Waiting, []*Member{r.lead}) || h.turn != got.Turn {
+		folded, asked := requireResult[askedOutcome](t, r.settleHandoffs(r.spec.Agent(), endedAt.Add(OpenGrace)))
+		if folded.Turn != got.Turn || asked.Question.turn.reply != "起動しました。\nping" ||
+			!slices.Equal(asked.Waiting, []*Member{r.lead}) || h.turn != got.Turn {
 			t.Fatalf("folded tell = %+v", folded)
 		}
 	}
@@ -403,7 +425,7 @@ func TestTellOutsideMarksAnInternalTurnWithoutQuestion(t *testing.T) {
 		t.Fatalf("tell = %+v", tell)
 	}
 	requireDisplay(t, r.Instance, "dev", "lead", "")
-	got := requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "人への報告"), TurnReturnedToOutside)
+	_, got := requireResult[returnedToOutsideOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "人への報告"))
 	if got.Why != "" || !slices.Equal(got.Waiting, []*Member{r.lead}) || r.dev.question != nil || h.state != ReturnedToOutside {
 		t.Fatalf("result = %+v", got)
 	}
@@ -415,7 +437,7 @@ func TestTellOutsideInAnOutsideTurnStillRests(t *testing.T) {
 	r := newRing()
 	r.start(r.dev, at)
 	r.recordTell(r.dev.Party(), FromOutside(Human), "", at.Add(time.Second), false)
-	got := requireResult(t, r.stop(r.dev, 3, at.Add(time.Minute), "人への答え"), TurnRested)
+	got, _ := requireResult[restedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "人への答え"))
 	if (got.Turn.end == nil || got.Turn.end.Route == UnseenEndInference) || r.dev.Agent().current != nil {
 		t.Fatal("outside turn left a question or awaiting fold")
 	}
@@ -427,7 +449,7 @@ func TestTellOutsideAnswersTheQuestion(t *testing.T) {
 	q := r.askDev()
 	r.start(r.dev, at.Add(2*time.Minute))
 	r.recordTell(r.dev.Party(), FromOutside(Human), "", at.Add(2*time.Minute+time.Second), false)
-	got := requireResult(t, r.stop(r.dev, 5, at.Add(3*time.Minute), "人間に渡した"), TurnReturnedToOutside)
+	_, got := requireResult[returnedToOutsideOutcome](t, r.stop(r.dev, 5, at.Add(3*time.Minute), "人間に渡した"))
 	if got.Why != "" || q.state != QuestionAnswered || !slices.Equal(got.Waiting, []*Member{r.lead}) || r.dev.question != nil {
 		t.Fatalf("result = %+v", got)
 	}
