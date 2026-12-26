@@ -57,8 +57,8 @@ func TestHandwrittenSkillNamesExist(t *testing.T) {
 	}
 
 	flags := map[string]bool{}
-	for _, kind := range Kinds {
-		for _, name := range Flags(kind) {
+	for _, command := range Commands() {
+		for _, name := range Flags(command) {
 			flags[name] = true
 		}
 	}

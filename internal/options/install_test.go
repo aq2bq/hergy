@@ -35,7 +35,7 @@ func TestInstallInput(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if input := got.(*Install); got.kind() != KindInstall || (input.Target == InstallRex) != tc.rex || input.Dry != tc.dry {
+			if input := got.(*Install); (input.Target == InstallRex) != tc.rex || input.Dry != tc.dry {
 				t.Errorf("install input = %+v, want Rex %t and dry %t", got, tc.rex, tc.dry)
 			}
 		})

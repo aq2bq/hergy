@@ -14,6 +14,8 @@
   Values such as `kind: true`, `kind: 123`, and `kind: !!binary Y29kZXg=` fail
   validation. A quoted name or an alias to a string is accepted. The launch
   reader and editor had disagreed since 0.8.0.
+- Point to `hergy migrate` when it receives unexpected positional arguments.
+  This diagnostic had pointed to `hergy validate` since 0.9.7.
 
 ## 0.18.1 - 2026-12-26
 

@@ -13,7 +13,7 @@ type Down struct {
 	Dry, JSON bool
 }
 
-func (*Down) kind() Kind { return KindDown }
+func (*Down) command() {}
 
 // Status selects the running team to inspect.
 type Status struct {
@@ -22,7 +22,7 @@ type Status struct {
 	JSON     bool
 }
 
-func (*Status) kind() Kind { return KindStatus }
+func (*Status) command() {}
 
 // Transcript selects a team run from its transcript history.
 type Transcript struct {
@@ -31,7 +31,7 @@ type Transcript struct {
 	JSON     bool
 }
 
-func (*Transcript) kind() Kind { return KindTranscript }
+func (*Transcript) command() {}
 
 // Refresh selects members to restart.
 type Refresh struct {
@@ -42,7 +42,7 @@ type Refresh struct {
 	Timeout        int
 }
 
-func (*Refresh) kind() Kind { return KindRefresh }
+func (*Refresh) command() {}
 
 // Reprompt selects members to send the bootstrap prompt to again.
 type Reprompt struct {
@@ -52,7 +52,7 @@ type Reprompt struct {
 	All, Dry, JSON bool
 }
 
-func (*Reprompt) kind() Kind { return KindReprompt }
+func (*Reprompt) command() {}
 
 // Apply selects changes to apply to a running team.
 type Apply struct {
@@ -63,7 +63,7 @@ type Apply struct {
 	Timeout   int
 }
 
-func (*Apply) kind() Kind { return KindApply }
+func (*Apply) command() {}
 
 // Focus selects the member to focus.
 type Focus struct {
@@ -72,7 +72,7 @@ type Focus struct {
 	Member   string
 }
 
-func (*Focus) kind() Kind { return KindFocus }
+func (*Focus) command() {}
 
 // Nudge selects a recipient and carries the message text.
 type Nudge struct {
@@ -82,7 +82,7 @@ type Nudge struct {
 	Dry          bool
 }
 
-func (*Nudge) kind() Kind { return KindNudge }
+func (*Nudge) command() {}
 
 // Stop selects the member whose turn is interrupted.
 type Stop struct {
@@ -92,7 +92,7 @@ type Stop struct {
 	Dry      bool
 }
 
-func (*Stop) kind() Kind { return KindStop }
+func (*Stop) command() {}
 
 // Tell carries a recipient, sender, and message.
 type Tell struct {
@@ -102,7 +102,7 @@ type Tell struct {
 	Dry                bool
 }
 
-func (*Tell) kind() Kind { return KindTell }
+func (*Tell) command() {}
 
 // Hire carries the worker name, purpose, and task.
 type Hire struct {
@@ -113,7 +113,7 @@ type Hire struct {
 	Timeout                   int
 }
 
-func (*Hire) kind() Kind { return KindHire }
+func (*Hire) command() {}
 
 // Turns selects a team to watch or read its log.
 type Turns struct {
@@ -122,7 +122,7 @@ type Turns struct {
 	Log      bool
 }
 
-func (*Turns) kind() Kind { return KindTurns }
+func (*Turns) command() {}
 
 // TurnDone carries a harness signal from the command line.
 type TurnDone struct {
@@ -130,14 +130,14 @@ type TurnDone struct {
 	Member, Body string
 }
 
-func (*TurnDone) kind() Kind { return KindTurnDone }
+func (*TurnDone) command() {}
 
 // Ls lists team templates in the selected project.
 type Ls struct {
 	projectOption
 }
 
-func (*Ls) kind() Kind { return KindLs }
+func (*Ls) command() {}
 
 // Show selects a team template to display.
 type Show struct {
@@ -145,7 +145,7 @@ type Show struct {
 	Template target.Input
 }
 
-func (*Show) kind() Kind { return KindShow }
+func (*Show) command() {}
 
 // New names a starter team template.
 type New struct {
@@ -153,7 +153,7 @@ type New struct {
 	Template target.Input
 }
 
-func (*New) kind() Kind { return KindNew }
+func (*New) command() {}
 
 // Migrate selects a layer and whether to preview its migration.
 type Migrate struct {
@@ -161,14 +161,14 @@ type Migrate struct {
 	Dry, Global bool
 }
 
-func (*Migrate) kind() Kind { return KindMigrate }
+func (*Migrate) command() {}
 
 // Validate checks the settings for a project.
 type Validate struct {
 	projectOption
 }
 
-func (*Validate) kind() Kind { return KindValidate }
+func (*Validate) command() {}
 
 // Serve describes the local HTTP listener and browser behavior.
 type Serve struct {
@@ -177,26 +177,28 @@ type Serve struct {
 	NoOpen bool
 }
 
-func (*Serve) kind() Kind { return KindServe }
+func (*Serve) command() {}
 
 // Projects names the project directory to add.
 type Projects struct {
 	Path string
 }
 
-func (*Projects) kind() Kind { return KindProjects }
+func (*Projects) command() {}
 
 // Version requests the build version.
 type Version struct{}
 
-func (*Version) kind() Kind { return KindVersion }
+func (*Version) command()      {}
+func (*Version) usageCommand() {}
 
 // Cheat selects the human or agent cheatsheet.
 type Cheat struct {
 	AI bool
 }
 
-func (*Cheat) kind() Kind { return KindCheat }
+func (*Cheat) command()      {}
+func (*Cheat) usageCommand() {}
 
 func nudgeWords(o *Nudge, words []string) error {
 	if len(words) < 1 {

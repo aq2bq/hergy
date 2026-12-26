@@ -13,11 +13,11 @@ import (
 func TestCheatIsEveryCommandsLineAndSummary(t *testing.T) {
 	for _, lang := range []string{"en"} {
 		want := ""
-		for _, kind := range options.Kinds {
-			if options.Summary(kind, lang) == "" {
-				t.Errorf("command %d has no %s summary", kind, lang)
+		for _, command := range options.Commands() {
+			if options.Summary(command, lang) == "" {
+				t.Errorf("command %s has no %s summary", command, lang)
 			}
-			want += options.Synopsis(kind, lang) + "\n    " + options.Summary(kind, lang) + "\n"
+			want += options.Synopsis(command, lang) + "\n    " + options.Summary(command, lang) + "\n"
 		}
 		if got := commandLines(lang, ""); got != want {
 			t.Errorf("[%s] the command lines:\n got %q\nwant %q", lang, got, want)
@@ -26,8 +26,8 @@ func TestCheatIsEveryCommandsLineAndSummary(t *testing.T) {
 			t.Errorf("[%s] hergy cheat does not end with the command lines", lang)
 		}
 	}
-	for _, kind := range options.Kinds {
-		if line := "\n  " + options.Synopsis(kind, "en") + "\n      " + options.Summary(kind, "en") + "\n"; !strings.Contains(Machine, line) {
+	for _, command := range options.Commands() {
+		if line := "\n  " + options.Synopsis(command, "en") + "\n      " + options.Summary(command, "en") + "\n"; !strings.Contains(Machine, line) {
 			t.Errorf("hergy cheat --ai does not hold %q", line)
 		}
 	}

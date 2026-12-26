@@ -35,32 +35,17 @@ func wantText(t *testing.T, where string, tx Text) {
 	}
 }
 
-// TestEveryKindHasARow: a command kind that is not in the table is a command
-// with no flags, no summary and no --help.
-func TestEveryKindHasARow(t *testing.T) {
-	for kind := range kindEnd {
-		if kind == KindHelp {
-			continue // not a command: it is what --help and no command turn into
-		}
-		if specOf(kind) == nil {
-			t.Errorf("command kind %d has no row in the table (spec.go)", kind)
-		}
-	}
-	if len(Kinds) != len(specs) {
-		t.Errorf("Kinds lists %d commands, the table has %d", len(Kinds), len(specs))
-	}
+func TestCommandTableHasUniqueNames(t *testing.T) {
 	names := map[string]bool{}
-	for _, s := range specs {
+	for i := range specs {
+		s := &specs[i]
 		if s.Name == "" {
-			t.Errorf("a row of the table has no command word (kind %d)", s.Kind)
+			t.Error("a row of the table has no command word")
 		}
-		if names[s.Name] {
-			t.Errorf("two rows of the table are the command %q", s.Name)
+		if names[s.Name] || specNamed(s.Name) != s {
+			t.Errorf("command %q does not have a unique row", s.Name)
 		}
 		names[s.Name] = true
-		if specNamed(s.Name).Kind != s.Kind {
-			t.Errorf("the command %q is found as another kind", s.Name)
-		}
 	}
 }
 

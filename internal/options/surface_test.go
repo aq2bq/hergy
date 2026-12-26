@@ -65,19 +65,6 @@ type mention struct {
 	name string
 }
 
-func kindNamed(name string) (options.Kind, bool) {
-	for i, command := range options.Commands() {
-		if command == name {
-			return options.Kinds[i], true
-		}
-	}
-	return 0, false
-}
-
-func acceptsFlag(kind options.Kind, flag string) bool {
-	return slices.Contains(options.Flags(kind), flag)
-}
-
 // TestSurfacesPairACommandOnlyWithItsOwnFlags: wherever a line writes
 // "hergy <command>" and "--flag" together, the command takes the flag. A flag
 // that stands after one or more commands belongs to the one just before it; a
@@ -89,7 +76,7 @@ func TestSurfacesPairACommandOnlyWithItsOwnFlags(t *testing.T) {
 		for n, line := range strings.Split(s.text, "\n") {
 			var commands []mention
 			for _, m := range commandMention.FindAllStringSubmatchIndex(line, -1) {
-				if _, ok := kindNamed(line[m[2]:m[3]]); ok {
+				if slices.Contains(options.Commands(), line[m[2]:m[3]]) {
 					commands = append(commands, mention{m[2], line[m[2]:m[3]]})
 				}
 			}
@@ -117,8 +104,7 @@ func TestSurfacesPairACommandOnlyWithItsOwnFlags(t *testing.T) {
 				}
 				ok := false
 				for _, name := range bound {
-					kind, _ := kindNamed(name)
-					ok = ok || acceptsFlag(kind, flag)
+					ok = ok || slices.Contains(options.Flags(name), flag)
 				}
 				if !ok {
 					failures = append(failures, fmt.Sprintf("%s, line %d: --%s with hergy %s, which does not take it:\n    %s",
@@ -138,7 +124,6 @@ func TestSurfacesPairACommandOnlyWithItsOwnFlags(t *testing.T) {
 // command has, are not repeated on each line.
 func TestCheatAICommandLinesNameEveryFlag(t *testing.T) {
 	for _, command := range options.Commands() {
-		kind, _ := kindNamed(command)
 		line := ""
 		for l := range strings.SplitSeq(cheat.Machine, "\n") {
 			if l == "  hergy "+command || strings.HasPrefix(l, "  hergy "+command+" ") {
@@ -152,7 +137,7 @@ func TestCheatAICommandLinesNameEveryFlag(t *testing.T) {
 			t.Errorf("cheat --ai has no command line for hergy %s", command)
 			continue
 		}
-		for _, flag := range options.OwnFlags(kind) {
+		for _, flag := range options.OwnFlags(command) {
 			named := strings.Contains(line, "--"+flag) || (flag == "dir" && strings.Contains(line, "-C"))
 			if !named {
 				t.Errorf("cheat --ai: the line of hergy %s does not name --%s, a flag it takes:\n    %s", command, flag, strings.TrimSpace(line))

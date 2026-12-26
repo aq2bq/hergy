@@ -1,6 +1,7 @@
 package options
 
 import (
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -29,10 +30,11 @@ func helpOf(t *testing.T, command, flag string) string {
 	if err != nil {
 		t.Fatalf("hergy %s %s: %v", command, flag, err)
 	}
-	if got.kind() != KindHelp {
-		t.Fatalf("hergy %s %s: Kind = %d, want Help", command, flag, got.kind())
+	help, ok := got.(*Help)
+	if !ok {
+		t.Fatalf("hergy %s %s parsed %T, want Help", command, flag, got)
 	}
-	return got.(*Help).Text()
+	return help.Text()
 }
 
 // flagRow finds a line of the flag table: two spaces, then --name, or -C, --name.
@@ -67,7 +69,7 @@ func TestCommandHelpListsExactlyTheFlags(t *testing.T) {
 				listed = append(listed, m[1])
 			}
 			sort.Strings(listed)
-			want := Flags(s.Kind)
+			want := Flags(s.Name)
 			if strings.Join(listed, " ") != strings.Join(want, " ") {
 				t.Errorf("[%s] hergy %s --help lists --%s, but the command accepts --%s:\n%s",
 					lang, s.Name, strings.Join(listed, " --"), strings.Join(want, " --"), long)
@@ -152,7 +154,7 @@ func TestHelpWithoutACommandIsTheFullList(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse(%v): %v", argv, err)
 			}
-			if got.kind() != KindHelp || got.(*Help).Text() != Usage() {
+			if reflect.TypeOf(got) != reflect.TypeFor[*Help]() || got.(*Help).Text() != Usage() {
 				t.Errorf("[%s] Parse(%v) is not the full list:\n%s", lang, argv, got.(*Help).Text())
 			}
 		}
@@ -186,13 +188,13 @@ func TestEveryCommandHasItsOwnHelp(t *testing.T) {
 // before: an error ahead of it still wins, and one behind it is never read.
 func TestHelpStopsTheParseWhereItStands(t *testing.T) {
 	useLanguage(t, "en")
-	if got, err := Parse([]string{"new", "--help", "--bogus"}); err != nil || got.kind() != KindHelp {
+	if got, err := Parse([]string{"new", "--help", "--bogus"}); err != nil || reflect.TypeOf(got) != reflect.TypeFor[*Help]() {
 		t.Errorf("hergy new --help --bogus = %+v, %v; want the help", got, err)
 	}
 	if _, err := Parse([]string{"new", "--bogus", "--help"}); err == nil {
 		t.Error("hergy new --bogus --help printed help; the unknown option comes first and is an error")
 	}
-	if got, err := Parse([]string{"version", "--help"}); err != nil || got.kind() != KindVersion {
+	if got, err := Parse([]string{"version", "--help"}); err != nil || reflect.TypeOf(got) != reflect.TypeFor[*Version]() {
 		t.Errorf("hergy version --help = %+v, %v; want the version, as before", got, err)
 	}
 }
@@ -201,17 +203,17 @@ func TestHelpStopsTheParseWhereItStands(t *testing.T) {
 // command, written out for the shapes: optional argument, required flags, and a
 // flag standing in for an argument.
 func TestSynopsis(t *testing.T) {
-	tests := map[Kind]string{
-		KindNew:     "hergy new <template> [-C <dir>]",
-		KindUp:      "hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
-		KindRefresh: "hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
-		KindHire: "hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] " +
+	tests := map[string]string{
+		"new":     "hergy new <template> [-C <dir>]",
+		"up":      "hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
+		"refresh": "hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
+		"hire": "hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] " +
 			"[--timeout <ms>] [--dry] [--json] [-C <dir>]",
-		KindVersion: "hergy version",
+		"version": "hergy version",
 	}
-	for kind, want := range tests {
-		if got := Synopsis(kind, "en"); got != want {
-			t.Errorf("Synopsis(%s) =\n  %s\nwant\n  %s", commandName(kind), got, want)
+	for command, want := range tests {
+		if got := Synopsis(command, "en"); got != want {
+			t.Errorf("Synopsis(%s) =\n  %s\nwant\n  %s", command, got, want)
 		}
 	}
 }
@@ -333,7 +335,7 @@ func TestCommandHelpNamesArgumentsOnlyWhenThereAreSome(t *testing.T) {
 		if s.Bare {
 			continue
 		}
-		got := strings.Contains(CommandHelp(s.Kind), heading)
+		got := strings.Contains(CommandHelp(s.Name), heading)
 		if want := len(s.Args) > 0; got != want {
 			t.Errorf("hergy %s --help: arguments heading %t, want %t", s.Name, got, want)
 		}
@@ -385,10 +387,10 @@ func TestHasFindsOnlyTheCommandsOwnFlags(t *testing.T) {
 // the usage line writes the word without brackets and --help gives it no row.
 func TestAWordArgumentIsWrittenBare(t *testing.T) {
 	useLanguage(t, "en")
-	if got, want := Synopsis(KindProjects, "en"), "hergy projects add <directory>"; got != want {
+	if got, want := Synopsis("projects", "en"), "hergy projects add <directory>"; got != want {
 		t.Errorf("the synopsis reads %q, want %q", got, want)
 	}
-	help := CommandHelp(KindProjects)
+	help := CommandHelp("projects")
 	if !strings.Contains(help, "hergy projects add <directory> ") || strings.Contains(help, "\n  add ") {
 		t.Errorf("hergy projects --help:\n%s", help)
 	}

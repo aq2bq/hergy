@@ -1235,10 +1235,4 @@ func TestTeamCommandsRejectAs(t *testing.T) {
 }
 
 // commandNames projects the command words from the CLI syntax table.
-func commandNames() []string {
-	names := make([]string, 0, len(options.Kinds))
-	for _, kind := range options.Kinds {
-		names = append(names, strings.Fields(options.Synopsis(kind, "en"))[1])
-	}
-	return names
-}
+func commandNames() []string { return options.Commands() }

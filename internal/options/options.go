@@ -9,39 +9,6 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Kind identifies a command in help and the cheatsheets.
-type Kind int
-
-// Command kinds identify each row of the help table.
-const (
-	KindUp Kind = iota
-	KindDown
-	KindStatus
-	KindTranscript
-	KindRefresh
-	KindReprompt
-	KindApply
-	KindFocus
-	KindNudge
-	KindStop
-	KindTell
-	KindHire
-	KindTurns
-	KindTurnDone
-	KindLs
-	KindShow
-	KindNew
-	KindValidate
-	KindMigrate
-	KindServe
-	KindProjects
-	KindHelp
-	KindVersion
-	KindCheat
-	KindInstall
-	kindEnd
-)
-
 // Default CLI timeout and listener port, with the accepted bounds.
 const (
 	DefaultTimeoutMS = staffing.DefaultStartupTimeoutMS
@@ -52,8 +19,19 @@ const (
 )
 
 // Command is the checked input of one command.
+//
+//sumtype:decl
 type Command interface {
-	kind() Kind
+	command()
+}
+
+// UsageCommand renders standalone help or build information without loading a
+// project environment.
+//
+//sumtype:decl
+type UsageCommand interface {
+	Command
+	usageCommand()
 }
 
 // projectOption holds a CLI directory override where a command accepts -C.
@@ -64,18 +42,14 @@ func (p projectOption) ProjectDir() string { return p.Dir }
 // Help retains the command whose help was requested. Rendering happens after
 // language selection, just like parse diagnostics.
 type Help struct {
-	For Kind
+	forCommand string
 }
 
-func (*Help) kind() Kind { return KindHelp }
+func (*Help) command()      {}
+func (*Help) usageCommand() {}
 
 // Text renders the requested help in the current language.
-func (h *Help) Text() string {
-	if h.For == KindHelp {
-		return Usage()
-	}
-	return CommandHelp(h.For)
-}
+func (h *Help) Text() string { return CommandHelp(h.forCommand) }
 
 // Usage is the help text in the language in use.
 func Usage() string { return i18n.T("usage") }
@@ -120,10 +94,11 @@ type suppliedFlag struct {
 }
 
 type arguments struct {
-	argv  []string
-	words []string
-	flags []suppliedFlag
-	last  map[*Flag]flagValue
+	command string
+	argv    []string
+	words   []string
+	flags   []suppliedFlag
+	last    map[*Flag]flagValue
 }
 
 func (a arguments) has(flag *Flag) bool {
@@ -188,19 +163,23 @@ func (r *argumentReader) save(flag *Flag, value string) error {
 func Read(argv []string) Invocation {
 	var result Invocation
 	if len(argv) == 0 {
-		result.command = &Help{For: KindHelp}
+		result.command = &Help{}
 		return result
 	}
 	reader := argumentReader{args: arguments{argv: argv, last: make(map[*Flag]flagValue)}}
 	switch argv[0] {
 	case "help", "-h", "--help":
-		result.command = &Help{For: KindHelp}
-	case "version", "--version":
-		result.command = &Version{}
+		result.command = &Help{}
 	default:
-		reader.spec = specNamed(argv[0])
+		name := argv[0]
+		if name == "--version" {
+			name = "version"
+		}
+		reader.spec = specNamed(name)
 		if reader.spec == nil {
 			result.err = problem("error.unknown_command", argv[0])
+		} else if reader.spec.Bare {
+			result.command, result.err = reader.spec.input(arguments{})
 		}
 	}
 	result.first.observe(argv[0])
@@ -209,7 +188,7 @@ func Read(argv []string) Invocation {
 		if reader.spec != nil && result.err == nil && result.command == nil {
 			result.err = reader.take(word)
 			if errors.Is(result.err, errHelp) {
-				result.command, result.err = &Help{For: reader.spec.Kind}, nil
+				result.command, result.err = &Help{forCommand: reader.spec.Name}, nil
 			}
 		}
 	}

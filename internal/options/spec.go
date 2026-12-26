@@ -31,7 +31,6 @@ type Arg struct {
 // references to internal/words. The parser, hergy <command> --help and the cheatsheet's
 // command lines all read it.
 type Spec struct {
-	Kind    Kind
 	Name    string // the command word
 	Summary Text   // one line; the same sentence as the command's row in hergy --help
 	Args    []Arg
@@ -42,6 +41,7 @@ type Spec struct {
 	// than the table lists.
 	Variadic bool
 
+	flagRules []flagRule
 	input     func(arguments) (Command, error)
 	layerHint string
 }
@@ -70,8 +70,9 @@ const projectsAdd = "add"
 var specs = []Spec{
 	upSpec(),
 	commandSpec[Down](Spec{
-		Name:    "down",
-		Summary: words.Label("down.summary"),
+		flagRules: []flagRule{jsonRequiresDryRun},
+		Name:      "down",
+		Summary:   words.Label("down.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.team-or-worker"), Optional: true,
 			Desc: words.Label("argument.down-target"),
@@ -96,13 +97,14 @@ var specs = []Spec{
 		Name:    "transcript",
 		Summary: words.Label("transcript.summary"),
 		Args:    []Arg{{Name: words.Label("argument.team"), Desc: words.Label("argument.team-name")}},
-	}, optionalWord(func(o *Transcript, value string) { o.Instance = target.Unresolved(value) }), func(o *Transcript, _ arguments) error { return requireInstance(o.Instance, KindTranscript) },
+	}, optionalWord(func(o *Transcript, value string) { o.Instance = target.Unresolved(value) }), func(o *Transcript, args arguments) error { return requireInstance(o.Instance, args.command) },
 		number(&Flag{Name: "run", Value: words.Label("value.run"), read: integer("transcript.run_positive", true)}, words.Sentences("flag.run.transcript"), func(o *Transcript) *int { return &o.Run }),
 		toggle(flagJSON, words.Sentences("flag.json.transcript"), func(o *Transcript) *bool { return &o.JSON }),
 	),
 	commandSpec[Refresh](Spec{
-		Name:    "refresh",
-		Summary: words.Label("refresh.summary"),
+		flagRules: []flagRule{startupTimeoutRange, jsonRequiresDryRun},
+		Name:      "refresh",
+		Summary:   words.Label("refresh.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.member"), Or: flagAll,
 			Desc: words.Label("argument.refresh-member"),
@@ -119,8 +121,9 @@ var specs = []Spec{
 		word(flagDir, descDir, func(o *Refresh) *string { return &o.Dir }),
 	),
 	commandSpec[Reprompt](Spec{
-		Name:    "reprompt",
-		Summary: words.Label("reprompt.summary"),
+		flagRules: []flagRule{jsonRequiresDryRun},
+		Name:      "reprompt",
+		Summary:   words.Label("reprompt.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.member"), Or: flagAll,
 			Desc: words.Label("argument.reprompt-member"),
@@ -133,7 +136,8 @@ var specs = []Spec{
 		word(flagDir, descDir, func(o *Reprompt) *string { return &o.Dir }),
 	),
 	commandSpec[Apply](Spec{
-		Name: "apply", Variadic: true,
+		flagRules: []flagRule{startupTimeoutRange, jsonRequiresDryRun},
+		Name:      "apply", Variadic: true,
 		Summary: words.Label("apply.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.member"), Optional: true,
@@ -207,8 +211,9 @@ var specs = []Spec{
 		word(flagDir, descDir, func(o *Tell) *string { return &o.Dir }),
 	),
 	commandSpec[Hire](Spec{
-		Name:    "hire",
-		Summary: words.Label("hire.summary"),
+		flagRules: []flagRule{startupTimeoutRange, jsonRequiresDryRun},
+		Name:      "hire",
+		Summary:   words.Label("hire.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.name"),
 			Desc: words.Label("argument.hire-name"),
@@ -248,7 +253,7 @@ var specs = []Spec{
 	commandSpec[Ls](Spec{
 		Name:    "ls",
 		Summary: words.Label("ls.summary"),
-	}, noPositionals[*Ls]("error.ls_no_args"), nil,
+	}, nil, nil,
 		word(flagDir, descDir, func(o *Ls) *string { return &o.Dir }),
 	),
 	commandSpec[Show](Spec{
@@ -284,7 +289,7 @@ var specs = []Spec{
 	),
 	commandSpec[Migrate](Spec{
 		Name: "migrate", Summary: words.Label("migrate.summary"),
-	}, noPositionals[*Migrate]("error.validate_no_args"), nil,
+	}, nil, nil,
 		toggle(flagDry, words.Sentences("flag.dry.migrate"), func(o *Migrate) *bool { return &o.Dry }),
 		toggle(flagGlobal, words.Sentences("flag.global.migrate"), func(o *Migrate) *bool { return &o.Global }),
 		word(flagDir, descDir, func(o *Migrate) *string { return &o.Dir }),
@@ -292,13 +297,14 @@ var specs = []Spec{
 	commandSpec[Validate](Spec{
 		Name:    "validate",
 		Summary: words.Label("validate.summary"),
-	}, noPositionals[*Validate]("error.validate_no_args"), nil,
+	}, nil, nil,
 		word(flagDir, descDir, func(o *Validate) *string { return &o.Dir }),
 	),
 	commandSpec[Serve](Spec{
-		Name:    "serve",
-		Summary: words.Label("serve.summary"),
-	}, noPositionals[*Serve]("error.serve_no_args"), func(o *Serve, args arguments) error {
+		flagRules: []flagRule{listenerPortRange},
+		Name:      "serve",
+		Summary:   words.Label("serve.summary"),
+	}, nil, func(o *Serve, args arguments) error {
 		if !args.has(flagPort) {
 			o.Port = DefaultPort
 		}
@@ -325,55 +331,18 @@ var specs = []Spec{
 	commandSpec[Cheat](Spec{
 		Name:    "cheat",
 		Summary: words.Label("cheat.summary"),
-	}, noPositionals[*Cheat]("error.cheat_no_args"), nil,
+	}, nil, nil,
 		toggle(&Flag{Name: "ai"}, words.Sentences("flag.ai.cheat"), func(o *Cheat) *bool { return &o.AI }),
 	),
 }
 
-// allowed is the flags each command accepts, read from specs and kept as a
-// lookup. Anything else is an error, so a flag that belongs to another command
-// never gets silently ignored.
-var allowed = buildAllowed()
-
-func buildAllowed() map[Kind]map[string]bool {
-	out := map[Kind]map[string]bool{}
-	for _, s := range specs {
-		if s.Bare {
-			continue
-		}
-		names := map[string]bool{}
-		for _, u := range s.Flags {
-			names[u.Flag.Name] = true
-		}
-		for _, u := range common {
-			names[u.Flag.Name] = true
-		}
-		out[s.Kind] = names
+// Commands returns the command words in cheatsheet order.
+func Commands() []string {
+	names := make([]string, len(specs))
+	for i, s := range specs {
+		names[i] = s.Name
 	}
-	return out
-}
-
-// Kinds lists every command kind, Help aside, in the order the cheatsheet shows
-// them. It comes from specs, so a command added there is picked up by the
-// cheatsheet tests.
-var Kinds = kindsOf(specs)
-
-func kindsOf(list []Spec) []Kind {
-	kinds := make([]Kind, len(list))
-	for i, s := range list {
-		kinds[i] = s.Kind
-	}
-	return kinds
-}
-
-// specOf is the table row of a command kind, or nil for Help.
-func specOf(kind Kind) *Spec {
-	for i := range specs {
-		if specs[i].Kind == kind {
-			return &specs[i]
-		}
-	}
-	return nil
+	return names
 }
 
 // specNamed is the table row for a command word, or nil.

@@ -38,6 +38,6 @@ func TestHireDispatchUsesParsedHirerAndTask(t *testing.T) {
 	f := newFixture(t)
 	workersProject(t, f)
 	registerCLIRun(t, f.proj, "alias", "dev")
-	out := mustRun(t, "hire", "helper", "--team", "alias", "--from", "lead", "--purpose", "調査", "--task", "fixture task", "--dry")
-	wantCLIContains(t, out, "mode: spawn", "member: alias-helper", "profile: seeker", "fixture task", "hergy tell alias-lead")
+	out := mustRun(t, "hire", "helper", "--team", "alias", "--from", "lead", "--purpose", "調査", "--task", "fixture task", "--dry", "--timeout", "5432")
+	wantCLIContains(t, out, "mode: spawn", "member: alias-helper", "profile: seeker", "fixture task", "hergy tell alias-lead", "timeout: 5432")
 }
