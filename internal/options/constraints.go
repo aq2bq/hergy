@@ -47,15 +47,6 @@ func (s Spec) validateRetiredFlags(args arguments) error {
 	return nil
 }
 
-func noPositionals[T any](message string) func(T, []string) error {
-	return func(_ T, words []string) error {
-		if len(words) > 0 {
-			return problem(message, words)
-		}
-		return nil
-	}
-}
-
 func optionalWord[T any](set func(T, string)) func(T, []string) error {
 	return func(input T, words []string) error {
 		if len(words) > 1 {

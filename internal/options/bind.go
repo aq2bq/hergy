@@ -67,6 +67,8 @@ func commandSpec[T any, P commandPointer[T]](spec Spec, positionals func(P, []st
 			if err := positionals(out, args.words); err != nil {
 				return nil, err
 			}
+		} else if len(args.words) != 0 {
+			return nil, problem("error.no_positionals", spec.Name, args.words, spec.Name)
 		}
 		if err := spec.validateFlags(args); err != nil {
 			return nil, err

@@ -248,7 +248,7 @@ var specs = []Spec{
 	commandSpec[Ls](Spec{
 		Name:    "ls",
 		Summary: words.Label("ls.summary"),
-	}, noPositionals[*Ls]("error.ls_no_args"), nil,
+	}, nil, nil,
 		word(flagDir, descDir, func(o *Ls) *string { return &o.Dir }),
 	),
 	commandSpec[Show](Spec{
@@ -284,7 +284,7 @@ var specs = []Spec{
 	),
 	commandSpec[Migrate](Spec{
 		Name: "migrate", Summary: words.Label("migrate.summary"),
-	}, noPositionals[*Migrate]("error.validate_no_args"), nil,
+	}, nil, nil,
 		toggle(flagDry, words.Sentences("flag.dry.migrate"), func(o *Migrate) *bool { return &o.Dry }),
 		toggle(flagGlobal, words.Sentences("flag.global.migrate"), func(o *Migrate) *bool { return &o.Global }),
 		word(flagDir, descDir, func(o *Migrate) *string { return &o.Dir }),
@@ -292,13 +292,13 @@ var specs = []Spec{
 	commandSpec[Validate](Spec{
 		Name:    "validate",
 		Summary: words.Label("validate.summary"),
-	}, noPositionals[*Validate]("error.validate_no_args"), nil,
+	}, nil, nil,
 		word(flagDir, descDir, func(o *Validate) *string { return &o.Dir }),
 	),
 	commandSpec[Serve](Spec{
 		Name:    "serve",
 		Summary: words.Label("serve.summary"),
-	}, noPositionals[*Serve]("error.serve_no_args"), func(o *Serve, args arguments) error {
+	}, nil, func(o *Serve, args arguments) error {
 		if !args.has(flagPort) {
 			o.Port = DefaultPort
 		}
@@ -325,7 +325,7 @@ var specs = []Spec{
 	commandSpec[Cheat](Spec{
 		Name:    "cheat",
 		Summary: words.Label("cheat.summary"),
-	}, noPositionals[*Cheat]("error.cheat_no_args"), nil,
+	}, nil, nil,
 		toggle(&Flag{Name: "ai"}, words.Sentences("flag.ai.cheat"), func(o *Cheat) *bool { return &o.AI }),
 	),
 }
