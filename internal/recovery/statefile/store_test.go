@@ -188,3 +188,25 @@ func TestLegacyRecoveryDoesNotAttachToAHireMadeAfterTheRestart(t *testing.T) {
 		t.Fatalf("the new hire inherited the legacy recovery: request=%+v, phase=%+v", req, p)
 	}
 }
+
+func TestEmptySavedPhaseStepsLikeAMissingRecoveryRow(t *testing.T) {
+	at := time.Unix(1000, 0).UTC()
+	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: "gen", Name: "lead"}, ID: "invocation"}
+	observed := []recovery.Observation{{Agent: ref, Presence: recovery.Exited}}
+	for _, raw := range []string{
+		`{"generation":"gen","instance_id":"server","members":{"lead":{"phase":""}}}`,
+		`{"recovery_model":{"version":1,"launch":"gen","server_instance":"server","members":{"lead":{"phase":""}}}}`,
+	} {
+		record, err := Read([]byte(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		missing := recovery.Record{Generation: "gen", Instance: "server"}
+		gotOffer := record.Step("gen", "server", at, observed)
+		wantOffer := missing.Step("gen", "server", at, observed)
+		if got := record.Members["lead"]; gotOffer != nil || wantOffer != nil || got.Kind != recovery.Settled ||
+			!reflect.DeepEqual(got, missing.Members["lead"]) {
+			t.Fatalf("empty row = %+v, offer %v; missing row = %+v, offer %v", got, gotOffer, missing.Members["lead"], wantOffer)
+		}
+	}
+}
