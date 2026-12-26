@@ -16,7 +16,7 @@ func TestP1OutsideWorkerTurnUsesHiringMember(t *testing.T) {
 	requireDisplay(t, r.Instance, "scroll", "human", "")
 	_, got := requireResult[askedOutcome](t, r.stop(worker, 3, at.Add(time.Minute), "終わった"))
 	if got.Question.turn != turn || turn.end.Route != LateStopInference ||
-		!slices.Equal(got.Waiting, []*Member{r.spec}) || !slices.Equal(got.Question.candidates, []*Member{r.spec}) {
+		!slices.Equal(got.Waiting, []Party{r.spec.Party()}) || !slices.Equal(got.Question.candidates, []Party{r.spec.Party()}) {
 		t.Fatalf("P1 = %+v", got)
 	}
 }
@@ -101,7 +101,7 @@ func TestTemplateEdgeOffersACandidateWithoutCreatingAHandoff(t *testing.T) {
 	r := newRing()
 	r.start(r.dev, at)
 	requireResult[restedOutcome](t, r.stop(r.dev, 3, at.Add(time.Minute), "result"))
-	if r.dev.question != nil || !slices.Equal(r.Candidates(r.dev, nil), []*Member{r.spec}) {
+	if r.dev.question != nil || !slices.Equal(r.Candidates(r.dev, nil), []Party{r.spec.Party()}) {
 		t.Fatal("template edge must offer spec without making it wait")
 	}
 }
@@ -185,7 +185,7 @@ func TestHomeBoxKeepsEverySender(t *testing.T) {
 	r.DeliveryReceived(got.view())
 	r.start(r.dev, at.Add(3*time.Second))
 	_, end := requireResult[askedOutcome](t, r.stop(r.dev, 5, at.Add(time.Minute), "A と B の結果"))
-	if !slices.Equal(end.Waiting, []*Member{r.lead, r.spec}) {
+	if !slices.Equal(end.Waiting, []Party{r.lead.Party(), r.spec.Party()}) {
 		t.Fatalf("waiting = %v", end.Waiting)
 	}
 	if display := r.DisplayTurn(); display.Handoff != second.handoff.view() {

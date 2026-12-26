@@ -76,7 +76,7 @@ func (w Effects) completeTurn(member, source string, result *turntaking.TurnResu
 		fmt.Fprint(w.Log, i18n.Tf("turns.rested", member, route))
 		w.Band.Note(member, "", "⟲", w.Clock())
 	case turntaking.ReturnedToOutsideOutcome:
-		w.toHuman(member, outcome.Why, memberLabels(outcome.Waiting), route)
+		w.toHuman(member, outcome.Why, partyLabels(outcome.Waiting), route)
 	case turntaking.AskedOutcome:
 		w.Ask(member, outcome.Question, route)
 	case turntaking.AnswerDeliveredOutcome:
@@ -90,10 +90,10 @@ func (w Effects) completeTurn(member, source string, result *turntaking.TurnResu
 	}
 }
 
-func memberLabels(members []*turntaking.Member) []string {
+func partyLabels(parties []turntaking.Party) []string {
 	var labels []string
-	for _, member := range members {
-		labels = append(labels, member.Name)
+	for _, party := range parties {
+		labels = append(labels, party.Label())
 	}
 	return labels
 }
@@ -129,22 +129,22 @@ func (w Effects) Ask(member string, question turntaking.Question, route string) 
 	input := question.Input()
 	var candidates []string
 	for _, choice := range input.Choices {
-		switch {
-		case choice.Outside:
+		switch choice {
+		case turntaking.FromOutside(turntaking.Human):
 			candidates = append(candidates, string(i18n.Handed("send.who_human")))
-		case choice.Nobody:
+		case turntaking.NoOne():
 			candidates = append(candidates, string(i18n.Handed("turns.nobody")))
 		default:
-			candidates = append(candidates, choice.To.Name)
+			candidates = append(candidates, choice.Label())
 		}
 	}
-	waitingMembers := memberLabels(question.Waiting())
+	labels := partyLabels(question.Waiting())
 	var waiting i18n.AgentText
-	if len(waitingMembers) > 0 {
-		waiting = i18n.Handedf("turns.waiting_for", strings.Join(waitingMembers, ", "))
+	if len(labels) > 0 {
+		waiting = i18n.Handedf("turns.waiting_for", strings.Join(labels, ", "))
 	}
 	text := i18n.Handedf("turns.question", waiting, strings.Join(candidates, string(i18n.Handed("turns.or"))))
-	fmt.Fprint(w.Log, i18n.Tf("turns.asked", member, waitingText(waitingMembers), route))
+	fmt.Fprint(w.Log, i18n.Tf("turns.asked", member, waitingText(labels), route))
 	if err == nil {
 		err = w.Prompt.PromptWait(target, text, int(input.Wait.Milliseconds()))
 	}

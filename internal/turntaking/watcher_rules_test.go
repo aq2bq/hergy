@@ -23,12 +23,12 @@ func TestWatcherDomainReadinessAndQuestionReplies(t *testing.T) {
 	readHook(r.Instance, acceptedHook(t, dev.Agent(), at.Add(3*time.Second), "result"), false)
 	dev.Agent().ReadStatus(Idle, at.Add(4*time.Second))
 	q := dev.Question()
-	if q == nil || dev.question.turn.reply != "result" || len(q.Waiting()) != 1 || q.Waiting()[0].Name != "lead" {
+	if q == nil || dev.question.turn.reply != "result" || len(q.Waiting()) != 1 || q.Waiting()[0].Label() != "lead" {
 		t.Fatalf("wrong question after the handed turn: %v", q)
 	}
 	var names []string
 	for _, m := range q.Candidates() {
-		names = append(names, m.Name)
+		names = append(names, m.Label())
 	}
 	if !slices.Equal(names, []string{"lead", "spec"}) {
 		t.Fatalf("candidate order = %v", names)
@@ -37,15 +37,10 @@ func TestWatcherDomainReadinessAndQuestionReplies(t *testing.T) {
 	for _, item := range []struct{ text, want string }{
 		{"diff-lead", "lead"}, {"lead or spec\nlead", "lead"}, {"developer", ""}, {"lead or spec", ""}, {"human", "human"}, {"nobody", "nobody"},
 	} {
-		answer := ReadAnswer(item.text, q.Candidates(), func(m *Member) string { return "diff-" + m.Name })
+		answer := readAnswer(item.text, q.Input().Choices)
 		got := ""
-		switch {
-		case answer.To != nil:
-			got = answer.To.Name
-		case answer.Outside:
-			got = "human"
-		case answer.Nobody:
-			got = "nobody"
+		if answer != (Party{}) {
+			got = answer.Label()
 		}
 		if got != item.want {
 			t.Fatalf("answer %q = %q, want %q", item.text, got, item.want)

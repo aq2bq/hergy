@@ -89,7 +89,7 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	team := watcher.watch.Instance()
 	builder := team.NamedMember("builder")
 	question := builder.Question()
-	if question == nil || !slices.Equal(question.Candidates(), []*turntaking.Member{team.NamedMember("lead")}) {
+	if question == nil || !slices.Equal(question.Candidates(), []turntaking.Party{team.NamedMember("lead").Party()}) {
 		t.Fatalf("initial question = %+v", question)
 	}
 	if !watcherRoutesBuilderToLead(watcher) {
@@ -117,7 +117,7 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	if watcherRoutesBuilderToLead(watcher) || len(team.Candidates(builder, nil)) != 0 {
 		t.Fatal("a new question would still use the old edge after apply")
 	}
-	if builder.Question() != question || !slices.Equal(question.Candidates(), []*turntaking.Member{team.NamedMember("lead")}) {
+	if builder.Question() != question || !slices.Equal(question.Candidates(), []turntaking.Party{team.NamedMember("lead").Party()}) {
 		t.Fatal("apply changed the candidates of a question already asked")
 	}
 

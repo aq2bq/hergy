@@ -20,11 +20,12 @@ const (
 	OutsideAgent
 )
 
-// Party is a member participation or someone outside the team instance.
+// Party identifies a participant or the choice to hand on to nobody.
 type Party struct {
 	member        *Member
 	outside       Outside
 	outsideMember staffing.MemberRef
+	noOne         bool
 }
 
 // Party returns the member side of a handoff.
@@ -33,12 +34,23 @@ func (m *Member) Party() Party { return Party{member: m} }
 // FromOutside returns a party outside the team instance.
 func FromOutside(who Outside) Party { return Party{outside: who} }
 
-// Label preserves the existing projection, which uses human for the outside.
+// NoOne is the choice to hand on to nobody.
+func NoOne() Party { return Party{noOne: true} }
+
+func (p Party) waitsForReply() bool { return p.member != nil }
+
+// Label names the party for display.
 func (p Party) Label() string {
-	if p.member == nil {
-		return "human"
+	if p.noOne {
+		return "nobody"
 	}
-	return p.member.Name
+	if p.member != nil {
+		return p.member.Name
+	}
+	if p.outsideMember.Name != "" {
+		return p.outsideMember.Name
+	}
+	return "human"
 }
 
 // Readiness describes whether the agent can receive watcher input.
@@ -293,12 +305,12 @@ func (t *Instance) ownsAgent(a *Agent) bool {
 	return a != nil && t.contains(a.member) && a.member.agent == a
 }
 
-// Awaiting lists member handoffs whose input reached the recipient and whose
+// Awaiting lists handoffs whose input reached the recipient and whose
 // question, if any, has yet to be heard.
 func (t *Instance) Awaiting() []string {
 	lines := make(map[*Member][]string)
 	for _, h := range t.openings() {
-		if h.from.member != nil {
+		if h.from.waitsForReply() {
 			line := h.from.Label() + " → " + h.to.member.Name
 			if !slices.Contains(lines[h.to.member], line) {
 				lines[h.to.member] = append(lines[h.to.member], line)
@@ -397,26 +409,27 @@ func (m *Member) forgetDepartedParties(keep func(Party) bool) {
 		questions = append(questions, m.question)
 	}
 	for _, q := range questions {
-		q.candidates = slices.DeleteFunc(q.candidates, func(c *Member) bool { return !keep(c.Party()) })
+		q.candidates = slices.DeleteFunc(q.candidates, func(c Party) bool { return !keep(c) })
 		q.handoffs = slices.DeleteFunc(q.handoffs, func(h *handoff) bool { return !keep(h.from) })
 	}
 }
 
 // Candidates lists eligible destinations for a handoff question.
-func (t *Instance) Candidates(member *Member, waiting []*Member) []*Member {
+func (t *Instance) Candidates(member *Member, waiting []Party) []Party {
 	out := slices.Clone(waiting)
-	add := func(candidate *Member) {
-		if candidate != nil && candidate != member && !slices.Contains(out, candidate) {
+	self := member.Party()
+	add := func(candidate Party) {
+		if candidate.member != nil && candidate != self && !slices.Contains(out, candidate) {
 			out = append(out, candidate)
 		}
 	}
 	for _, edge := range t.edges {
-		if edge.Kind == DefinedEdge && edge.From == member.Party() {
-			add(edge.To.member)
+		if edge.Kind == DefinedEdge && edge.From == self {
+			add(edge.To)
 		}
 	}
 	if member.hire != nil {
-		add(member.hire.From.member)
+		add(member.hire.From)
 	}
 	return out
 }
