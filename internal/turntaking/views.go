@@ -102,16 +102,15 @@ func (t *turn) view() Turn {
 
 // Question is the read-only view of a question about a completed turn.
 type Question interface {
-	Candidates() []*Member
+	Candidates() []Party
 	Input() QuestionInput
-	Waiting() []*Member
+	Waiting() []Party
 	questionView()
 }
 
 type questionReader struct{ *question }
 
-func (questionReader) questionView()           {}
-func (q questionReader) Candidates() []*Member { return slices.Clone(q.candidates) }
+func (questionReader) questionView() {}
 
 func (q *question) view() Question {
 	if q == nil {
@@ -170,30 +169,30 @@ type TurnResult struct {
 type TurnOutcome interface{ turnOutcome() }
 
 type (
-	// RestedOutcome means no member was waiting for this turn.
+	// RestedOutcome means no party was waiting for this turn.
 	RestedOutcome struct{}
 	// PassedOutcome means the member handed on the turn directly.
-	PassedOutcome struct{ Waiting []*Member }
+	PassedOutcome struct{ Waiting []Party }
 	// ReturnedToOutsideOutcome means the turn went back to the human.
 	ReturnedToOutsideOutcome struct {
-		Waiting []*Member
+		Waiting []Party
 		Why     OutsideReason
 	}
 	// AskedOutcome carries the question the watcher should ask now.
 	AskedOutcome struct {
 		Question Question
-		Waiting  []*Member
+		Waiting  []Party
 	}
 	// AnswerBoxedOutcome carries the answer queued for later delivery.
 	AnswerBoxedOutcome struct {
 		Question Question
-		Waiting  []*Member
+		Waiting  []Party
 		Message  Message
 	}
 	// AnswerDeliveredOutcome carries the answer and batch offered for delivery now.
 	AnswerDeliveredOutcome struct {
 		Question Question
-		Waiting  []*Member
+		Waiting  []Party
 		Message  Message
 		Delivery BoxDelivery
 	}
@@ -202,12 +201,12 @@ type (
 	// QuestionBoxedOutcome carries a question queued for later asking.
 	QuestionBoxedOutcome struct {
 		Question Question
-		Waiting  []*Member
+		Waiting  []Party
 	}
 	// QuestionUpdatedOutcome carries an already asked question with a corrected reply.
 	QuestionUpdatedOutcome struct {
 		Question Question
-		Waiting  []*Member
+		Waiting  []Party
 	}
 )
 

@@ -106,7 +106,7 @@ func TestRecordRestoresQuestionBoxAndHookWithoutAliasing(t *testing.T) {
 	dev, lead := restored.NamedMember("dev"), restored.NamedMember("lead")
 	q := dev.Question()
 	if dev == r.dev || lead == r.lead || q == nil || dev.question.turn.reply != "reply" ||
-		q.Waiting()[0] != lead || dev.question.handoffs[0] != restored.handoffs[0] || len(lead.Box()) != 1 {
+		q.Waiting()[0] != lead.Party() || dev.question.handoffs[0] != restored.handoffs[0] || len(lead.Box()) != 1 {
 		t.Fatal("record restore lost relationships or reused pointers from the old team")
 	}
 	if disposition, kept := restored.hookReplies[keyForHook(hook)]; !kept || disposition != ReplyUsedByQuestion {

@@ -130,7 +130,7 @@ func TestWorkingAfterTurnDoneCanOpenTheNextTurn(t *testing.T) {
 	}
 	got, _ = r.turnDone(a, at.Add(2*time.Minute), "claude", "dev への答え", nil, true)
 	_, asked := requireResult[askedOutcome](t, got)
-	if asked.Question.turn.agent.member != r.lead || !slices.Equal(asked.Waiting, []*Member{r.dev}) {
+	if asked.Question.turn.agent.member != r.lead || !slices.Equal(asked.Waiting, []Party{r.dev.Party()}) {
 		t.Fatalf("result = %+v", got)
 	}
 }

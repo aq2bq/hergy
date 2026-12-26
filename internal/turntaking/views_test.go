@@ -43,14 +43,14 @@ func TestReadViewsKeepLiveIdentityAndCopyMutableResults(t *testing.T) {
 		recorded.handoff.state != Asked || r.DisplayTurn().Handoff != handoff {
 		t.Fatal("views disagree about the records they refer to")
 	}
-	question.Candidates()[0] = nil
+	question.Candidates()[0] = Party{}
 	end := got.Turn.End()
 	end.Source = "changed"
 	end.Stop.Seq = 55
 	copyOfTeam := r.Record()
 	copyOfTeam.Log[len(copyOfTeam.Log)-1].Handoff = nil
 	copyOfTeam.Handoffs[0].Message.Text = "changed"
-	if question.Candidates()[0] != r.lead || got.Turn.End().Source != "" || got.Turn.End().Stop.Seq != 3 ||
+	if question.Candidates()[0] != r.lead.Party() || got.Turn.End().Source != "" || got.Turn.End().Stop.Seq != 3 ||
 		r.DisplayTurn().Handoff != handoff || q.handoffs[0] != recorded.handoff ||
 		recorded.message.text == "changed" {
 		t.Fatal("a read view exposed mutable backing data")

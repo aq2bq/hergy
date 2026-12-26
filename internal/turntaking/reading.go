@@ -95,7 +95,7 @@ func (t *Instance) Pending() PendingReading {
 		if q := m.Question(); q != nil {
 			var waiting []string
 			for _, sender := range q.Waiting() {
-				waiting = append(waiting, sender.Name)
+				waiting = append(waiting, sender.Label())
 			}
 			return PendingReading{QuestionMember: m.Name, Waiting: waiting}
 		}

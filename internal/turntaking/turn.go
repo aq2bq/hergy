@@ -175,47 +175,46 @@ type turnOutcome interface{ outcomeView() TurnOutcome }
 
 type (
 	restedOutcome            struct{}
-	passedOutcome            struct{ Waiting []*Member }
+	passedOutcome            struct{ Waiting []Party }
 	returnedToOutsideOutcome struct {
-		Waiting []*Member
+		Waiting []Party
 		Why     OutsideReason
 	}
 	askedOutcome struct {
 		Question *question
-		Waiting  []*Member
+		Waiting  []Party
 		Opener   *handoff
 	}
 	answerBoxedOutcome struct {
 		Question *question
-		Waiting  []*Member
+		Waiting  []Party
 		Message  *message
 	}
 	answerDeliveredOutcome struct {
 		Question *question
-		Waiting  []*Member
+		Waiting  []Party
 		Message  *message
 		Delivery *boxDelivery
 	}
 	endUnseenOutcome     struct{}
 	questionBoxedOutcome struct {
 		Question *question
-		Waiting  []*Member
+		Waiting  []Party
 	}
 	questionUpdatedOutcome struct {
 		Question *question
-		Waiting  []*Member
+		Waiting  []Party
 	}
 )
 
-// newAskedOutcome uses the last member handoff as the opening shown in the log.
-// Callers have already checked that at least one member is waiting.
-func newAskedOutcome(q *question, waiting []*Member) askedOutcome {
+// newAskedOutcome shows the latest handoff from a party waiting for a reply.
+func newAskedOutcome(q *question, waiting []Party) askedOutcome {
 	for _, opener := range slices.Backward(q.handoffs) {
-		if opener.from.member != nil {
+		if slices.Contains(waiting, opener.from) {
 			return askedOutcome{Question: q, Waiting: waiting, Opener: opener}
 		}
 	}
-	panic("an asked turn requires a member handoff")
+	panic("an asked turn requires a party waiting for a reply")
 }
 
 func (t *Instance) finish(turn *turn, end TurnEnd, reply string) turnResult {
@@ -260,7 +259,7 @@ func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault, boxQuest
 		turn.handoffs = append(turn.handoffs, h)
 		handoffs = []*handoff{h}
 	}
-	waiting := waitingMembers(handoffs)
+	waiting := waitingParties(handoffs)
 	switch {
 	case len(waiting) == 0:
 		setHandoffs(handoffs, Rested)
@@ -284,11 +283,11 @@ func (t *Instance) handOn(turn *turn, handoffs []*handoff, hireDefault, boxQuest
 	}
 }
 
-func waitingMembers(handoffs []*handoff) []*Member {
-	var waiting []*Member
+func waitingParties(handoffs []*handoff) []Party {
+	var waiting []Party
 	for _, h := range handoffs {
-		if m := h.from.member; m != nil && !slices.Contains(waiting, m) {
-			waiting = append(waiting, m)
+		if h.from.waitsForReply() && !slices.Contains(waiting, h.from) {
+			waiting = append(waiting, h.from)
 		}
 	}
 	return waiting
@@ -302,7 +301,7 @@ func setHandoffs(handoffs []*handoff, state HandoffState) {
 	}
 }
 
-func returnOutside(turn *turn, handoffs []*handoff, waiting []*Member, why OutsideReason, text []string) turnResult {
+func returnOutside(turn *turn, handoffs []*handoff, waiting []Party, why OutsideReason, text []string) turnResult {
 	setHandoffs(handoffs, ReturnedToOutside)
 	return turnResult{Turn: turn, Text: text, Outcome: returnedToOutsideOutcome{Waiting: waiting, Why: why}}
 }
