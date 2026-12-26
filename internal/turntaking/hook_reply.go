@@ -96,8 +96,16 @@ func (t *Instance) startQueuedQuestion(a *Agent, at time.Time) *turnResult {
 	}
 	q := m.waitingQuestions[0]
 	m.waitingQuestions = slices.Delete(m.waitingQuestions, 0, 1)
-	m.question = q
-	result := t.logTurnResult(turnResult{Turn: q.turn, Outcome: askedOutcome{Question: q, Waiting: q.Waiting()}}, at)
+	waiting := q.Waiting()
+	var outcome turnOutcome
+	if len(waiting) == 0 {
+		t.abandonQuestion(q)
+		outcome = restedOutcome{}
+	} else {
+		m.question = q
+		outcome = askedOutcome{Question: q, Waiting: waiting}
+	}
+	result := t.logTurnResult(turnResult{Turn: q.turn, Outcome: outcome}, at)
 	return &result
 }
 

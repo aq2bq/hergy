@@ -86,6 +86,9 @@ func projectDisplayTurn(entries []turnLogEntry) DisplayTurn {
 			case TurnRested, TurnReturnedToOutside:
 				return DisplayTurn{Holder: outside, From: member, Since: entry.At, Why: entry.Reason}
 			case TurnAsked:
+				if entry.Handoff == nil {
+					return DisplayTurn{Holder: member, From: outside, Since: entry.At}
+				}
 				return DisplayTurn{Holder: member, From: entry.Handoff.From(), Handoff: entry.Handoff.view(), Since: entry.At}
 			case TurnPassed, AnswerBoxed, AnswerDelivered, TurnEndUnseen, QuestionBoxed, QuestionUpdated:
 				// These records do not change the display.
